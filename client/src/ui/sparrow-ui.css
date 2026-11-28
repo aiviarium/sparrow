@@ -37,6 +37,9 @@
   --sp-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
   --sp-focus: 0 0 0 1px var(--sp-accent), 0 0 0 3px rgba(181, 217, 76, 0.25);
   --sp-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06), 0 12px 32px rgba(0, 0, 0, 0.5);
+  /* Text selection: neutral, so it does not follow the OS accent colour. */
+  --sp-selection: rgba(255, 255, 255, 0.18);
+  --sp-selection-text: var(--sp-text);
 
   color: var(--sp-text);
   font: 400 13px/20px var(--sp-font);
@@ -44,6 +47,7 @@
   color-scheme: dark;
 }
 :where(.sp-ui) :where(*, *::before, *::after) { box-sizing: border-box; }
+:where(.sp-ui)::selection, :where(.sp-ui) ::selection { background: var(--sp-selection); color: var(--sp-selection-text); }
 :where(.sp-ui) :where(h1, h2, h3, p, dl, dd, form) { margin: 0; }
 :where(.sp-ui) :where(button, input, textarea, select) { font: inherit; color: inherit; }
 :where(.sp-ui) :where(button, a, input, textarea, [tabindex]):focus-visible { outline: none; box-shadow: var(--sp-focus); }
@@ -348,7 +352,10 @@
 :where(.sp-ui) :where(.sp-form__pair) { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 :where(.sp-ui) :where(.sp-checks) { display: flex; flex-direction: column; gap: 8px; }
 :where(.sp-ui) :where(.sp-check) { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-:where(.sp-ui) :where(.sp-check > input) { width: 15px; height: 15px; margin: 0; accent-color: var(--sp-accent); }
+:where(.sp-ui) :where(.sp-check > input) { flex: none; width: 16px; height: 16px; margin: 0; border: 1px solid var(--sp-line-strong); border-radius: 4px; background: var(--sp-field) center / 12px 12px no-repeat; cursor: pointer; appearance: none; -webkit-appearance: none; transition: background-color 80ms, border-color 80ms; }
+:where(.sp-ui) :where(.sp-check > input:hover) { border-color: var(--sp-text-3); }
+:where(.sp-ui) :where(.sp-check > input:checked) { border-color: var(--sp-accent); background-color: var(--sp-accent); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.6 3.6' fill='none' stroke='%2318181b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+:where(.sp-ui) :where(.sp-check > input:focus-visible) { outline: none; box-shadow: var(--sp-focus); }
 :where(.sp-ui) :where(.sp-problems) { margin: 6px 0 0; padding-left: 16px; white-space: normal; }
 :where(.sp-ui) :where(.sp-problems > li + li) { margin-top: 4px; }
 :where(.sp-ui) :where(.sp-savebar) { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: var(--sp-radius-lg); background: var(--sp-raised); box-shadow: var(--sp-shadow); }

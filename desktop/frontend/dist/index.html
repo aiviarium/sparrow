@@ -12,6 +12,8 @@
     <style>
       html, body { height: 100%; margin: 0; background: #0c0c0c; }
       #sparrow-root { height: 100%; }
+      /* Neutral text selection instead of the OS accent colour; a shell can set its own. */
+      ::selection { background: rgba(255, 255, 255, 0.18); color: #ededed; }
     </style>
     <!-- Recovery: Ctrl+Alt+Shift+R reloads into the stock UI on the embedded hub, with no shell modules. A plain
          script registered before anything else, so a broken shell or a failed bundle cannot take it away. -->
