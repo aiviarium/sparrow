@@ -129,6 +129,24 @@ type WebConfig struct {
 	RootKeys []string `json:"rootKeys"`
 	// MinHostAPI is the lowest client hostApi served (426 below it).
 	MinHostAPI string `json:"minHostApi"`
+	// OIDC enables OpenID Connect Bearer authentication (e.g. Zitadel).
+	OIDC *OIDCConfig `json:"oidc"`
+}
+
+// OIDCConfig configures OIDC JWT/introspection authentication on Web Profile endpoints.
+type OIDCConfig struct {
+	Issuer                    string   `json:"issuer"`
+	ClientID                  string   `json:"clientId"`
+	Audience                  string   `json:"audience"`
+	Scopes                    []string `json:"scopes"`
+	PrincipalClaim            string   `json:"principalClaim"`
+	PrincipalPrefix           string   `json:"principalPrefix"`
+	GroupsClaim               string   `json:"groupsClaim"`
+	DisableZitadelRoles       bool     `json:"disableZitadelRoles"`
+	AllowedAlgs               []string `json:"allowedAlgs"`
+	IntrospectionURL          string   `json:"introspectionUrl"`
+	IntrospectionClientID     string   `json:"introspectionClientId"`
+	IntrospectionClientSecret string   `json:"introspectionClientSecret"`
 }
 
 // UnmarshalJSON accepts true, false or an object.
@@ -382,7 +400,38 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		for _, t := range c.Tokens {
 			st.Tokens = append(st.Tokens, web.StaticToken{Token: t.Token, Principal: t.Principal, Groups: t.Groups})
 		}
-		so.Auth = st
+		var auths web.MultiAuthenticator
+		authInfo := &web.AuthDiscovery{}
+		if c.Web.OIDC != nil && c.Web.OIDC.Issuer != "" {
+			oa, oerr := web.NewOIDCAuthenticator(web.OIDCOptions{
+				Issuer:                    c.Web.OIDC.Issuer,
+				ClientID:                  c.Web.OIDC.ClientID,
+				Audience:                  c.Web.OIDC.Audience,
+				Scopes:                    c.Web.OIDC.Scopes,
+				PrincipalClaim:            c.Web.OIDC.PrincipalClaim,
+				PrincipalPrefix:           c.Web.OIDC.PrincipalPrefix,
+				GroupsClaim:               c.Web.OIDC.GroupsClaim,
+				DisableZitadelRoles:       c.Web.OIDC.DisableZitadelRoles,
+				AllowedAlgs:               c.Web.OIDC.AllowedAlgs,
+				IntrospectionURL:          c.Web.OIDC.IntrospectionURL,
+				IntrospectionClientID:     c.Web.OIDC.IntrospectionClientID,
+				IntrospectionClientSecret: c.Web.OIDC.IntrospectionClientSecret,
+			})
+			if oerr != nil {
+				h.Close(time.Second)
+				closeListeners()
+				return oerr
+			}
+			auths = append(auths, oa)
+			authInfo.Modes = append(authInfo.Modes, "oidc")
+			authInfo.OIDC = oa.DiscoveryInfo()
+		}
+		if len(st.Tokens) > 0 || len(auths) == 0 {
+			auths = append(auths, st)
+			authInfo.Modes = append(authInfo.Modes, "bearer")
+		}
+		so.Auth = auths
+		so.AuthInfo = authInfo
 		if c.SelfSigned && len(cert.Certificate) > 0 {
 			sum := sha256.Sum256(cert.Certificate[0])
 			so.CertHashes = [][]byte{sum[:]}

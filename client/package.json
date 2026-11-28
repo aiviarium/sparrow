@@ -13,7 +13,13 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    }
+    },
+    "./ui": {
+      "types": "./dist/ui/hub-ui.d.ts",
+      "default": "./dist/ui/hub-ui.js"
+    },
+    "./ui/sparrow-ui.css": "./dist/ui/sparrow-ui.css",
+    "./ui/brand/*": "./dist/ui/brand/*"
   },
   "files": [
     "dist",
@@ -21,7 +27,7 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/copy-ui-assets.mjs",
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "pretest": "npm run build",
     "test": "vitest run"

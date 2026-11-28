@@ -112,12 +112,14 @@ type Instance struct {
 	gen       uint64
 	closers   []func()
 	closed    bool
+	userLinks map[string]*UserLink
 }
 
 type peerWebTarget struct {
 	id         string
 	baseURL    string
 	authHeader string
+	authFn     func() string // the current header, for a user link whose token changes
 	client     *http.Client
 }
 
@@ -133,7 +135,26 @@ type peerModuleStore struct {
 
 func (s *peerModuleStore) addPeer(t peerWebTarget) {
 	s.mu.Lock()
+	for i := range s.peers {
+		if s.peers[i].id == t.id {
+			s.peers[i] = t
+			s.mu.Unlock()
+			return
+		}
+	}
 	s.peers = append(s.peers, t)
+	s.mu.Unlock()
+}
+
+func (s *peerModuleStore) removePeer(id string) {
+	s.mu.Lock()
+	out := s.peers[:0]
+	for _, p := range s.peers {
+		if p.id != id {
+			out = append(out, p)
+		}
+	}
+	s.peers = out
 	s.mu.Unlock()
 }
 
@@ -161,8 +182,12 @@ func (s *peerModuleStore) Open(hash []byte) ([]byte, bool) {
 			if err != nil {
 				continue
 			}
-			if peer.authHeader != "" {
-				req.Header.Set("Authorization", peer.authHeader)
+			auth := peer.authHeader
+			if peer.authFn != nil {
+				auth = peer.authFn()
+			}
+			if auth != "" {
+				req.Header.Set("Authorization", auth)
 			}
 			resp, err := peer.client.Do(req)
 			if err != nil {
@@ -483,6 +508,20 @@ func (i *Instance) AddPeer(ctx context.Context, p PeerConfig) error {
 	return i.commitLocked(ctx)
 }
 
+// RemovePeer removes a federated peer hub live at runtime.
+func (i *Instance) RemovePeer(ctx context.Context, id string) error {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return errors.New("localhub: peer id is required")
+	}
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	delete(i.doc.Nodes, id)
+	i.modStore.removePeer(id)
+	_ = i.adminCli.DeleteSecret(ctx, "peer-"+id)
+	return i.commitLocked(ctx)
+}
+
 // Close shuts down all attached local nodes, HTTP/WebTransport listeners, and the hub.
 func (i *Instance) Close() {
 	i.mu.Lock()
@@ -492,8 +531,13 @@ func (i *Instance) Close() {
 	}
 	i.closed = true
 	closers := append([]func(){}, i.closers...)
+	links := i.userLinks
+	i.userLinks = nil
 	i.mu.Unlock()
 
+	for _, l := range links {
+		l.Close()
+	}
 	for k := len(closers) - 1; k >= 0; k-- {
 		closers[k]()
 	}

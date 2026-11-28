@@ -6,3 +6,5 @@ export * from './web.js';
 export * from './snapshot.js';
 export * from './transport.js';
 export * from './hull.js';
+export * from './connect-uri.js';
+export * from './oidc.js';

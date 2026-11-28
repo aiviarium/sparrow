@@ -4,9 +4,13 @@ Runs the immutable `@aiviarium/sparrow-client` empty hull inside a native Wails 
 
 - **Local services:** Native Go services attach directly to the embedded hub (includes a built-in `desktop` facet with `annotations["app.locality"] = "local"`).
 - **1-hop federation over WebTransport:** Configure one or more remote Sparrow hubs as peers; their facets appear as `<peer-id>/<facet>` and their signed `web.modules` are proxied, hash-verified, and cached on disk for offline reloads.
-- **WebTransport + WebSocket:**
-  - **Local hub ↔ remote hubs (Go ↔ Go):** Always uses HTTP/3 **WebTransport** (with SPKI pinning) on Linux, macOS, and Windows.
-  - **WebView ↔ local hub (`127.0.0.1`):** Advertises both WebTransport (`serverCertificateHashes`) and WebSocket with a per-launch random bearer token. WebView2 (Windows/Chromium) connects over **WebTransport**; WebKitGTK (Linux) and WKWebView (macOS) automatically fall back to loopback WebSocket.
+- **WebTransport everywhere (including WebKitGTK & WKWebView):**
+  - **Local hub ↔ remote hubs (Go ↔ Go):** Uses HTTP/3 **WebTransport** (with SPKI pinning) on Linux, macOS, and Windows.
+  - **Direct mode on Linux/macOS (`!window.WebTransport`):** Automatically uses the Go loopback **WTBridge** (`desktop/localhub/wtbridge.go`), relaying loopback WebSocket from the WebView to real HTTP/3 **WebTransport** against the remote hub (`WT-Bridge`).
+  - **WebView2 (Windows/Chromium):** Connects natively over **WebTransport** (`WT`).
+- **OIDC PKCE (RFC 8252, S256):** Discovers hub auth via `GET /sparrow/auth` and supports both **System Browser** (`"system"`, default) and **In-App** (`"local"`) OIDC login flows, with ephemeral or fixed loopback `oidcCallbackPort` and `0600` token persistence.
+- **Connection Strings (`sparrow://`):** Accepts `sparrow://connect?...` and `sparrow://peer?...` via CLI positional argument, the OS link handler, or the sign-in flow.
+- **Built-in hub UI:** When no signed shell module mounts into `#sparrow-root`, a fallback workspace shows the hub (overview, nodes and peers, secrets). Connecting to another hub goes through a full-window sign-in flow, with the technical connect dialog under "Advanced setup". Signing out keeps a hub in the list without its token; forgetting it removes it, unlinks a peer, and goes back to the local hub if it was in use. Both delete `oidc-tokens.json`. It is replaced as soon as a shell mounts. Shells can reuse it, see [Hub UI for shell modules](#hub-ui-for-shell-modules).
 
 ## Build & Run
 
@@ -16,8 +20,8 @@ Runs the immutable `@aiviarium/sparrow-client` empty hull inside a native Wails 
 (cd ../client && npm run build)
 node frontend/build.mjs
 
-# 2. Run pure-Go localhub tests (no GTK/Wails required)
-go test -v ./localhub
+# 2. Run Go unit tests (connect URIs, OIDC PKCE, localhub, WTBridge)
+go test -v ./...
 
 # 3. Build the Wails desktop binary (Linux with WebKitGTK 4.1)
 go build -tags desktop,production,webkit2_41 -o sparrow-desktop .
@@ -27,12 +31,26 @@ wails dev
 wails build
 ```
 
+## Connecting to a Hub
+
+1. **Quick Connect (`sparrow://` URI):** Pass as a positional CLI argument, or paste into **Connect a hub** (Ctrl+Shift+K). A link given at startup opens the sign-in flow once the local hub is up. When a saved remote hub answers 401 or 403 at startup, the flow opens and asks to sign in again:
+   ```sh
+   ./sparrow-desktop "sparrow://connect?url=https://hub.example.com&name=Prod&auth=oidc&rk=<64-char-hex>"
+   ```
+2. **Direct mode via CLI flags:**
+   ```sh
+   ./sparrow-desktop -hub https://hub.example.com -token <token> -root-key <64-char-hex>
+   ```
+3. **Federated local-hub mode:** Add one or more peer hubs in the UI (or in `config.json` below) to federate remote facets (`<peer-id>/<facet>`) alongside local Go services.
+
 ## Optional Config (`SPARROW_DESKTOP_CONFIG` or `~/.config/sparrow-desktop/config.json`)
 
 ```json
 {
   "dataDir": "/path/to/data",
   "modulesDir": "/path/to/local-modules",
+  "oidcBrowser": "system",
+  "oidcCallbackPort": 0,
   "rootKeys": ["<64-char-hex-ed25519-pubkey>"],
   "peers": [
     {
@@ -43,5 +61,52 @@ wails build
       "webBaseUrl": "https://hub.example.com"
     }
   ]
+}
+```
+
+## Through this computer
+
+A hub can be reached directly (the window talks to it) or through the embedded hub, which then offers its facets as
+`<id>/<facet>` next to the local ones and caches its web modules.
+
+- With an invite that carries a link credential (`sparrow://peer`, or `sparrow://connect` with `peer`, `id`, `cred`),
+  the embedded hub links to it as a peer, the way hubs federate.
+- Without one, the embedded hub connects as the signed-in user (`localhub.UserLink`): towards the remote hub it is an
+  ordinary web client with the user's token, so the remote hub applies the user's own permissions; towards the embedded
+  hub it is a peer on a loopback `wss://` endpoint with a pinned self-signed certificate. Calls are relayed unchanged.
+  It works one way: the remote hub cannot call into this computer.
+
+A user link keeps its sign-in going: it refreshes the session ticket before the session expires and renews an expired
+or refused token with the OIDC refresh token. When that is not possible it reports `signed-out` (the
+`sparrow:userlink` event) and the window asks to sign in again. Refresh tokens stay in the config file and are never
+sent to the window. Saved user links start again with the app.
+
+## Startup and recovery
+
+The app starts on the sign-in screen unless a saved remote hub connects. Closing it (or "Skip for now") stays on the
+embedded hub.
+
+A build lists how it may reach remote hubs in `shippedRoutes` (default `direct,local`). A distribution that should only
+connect directly builds with `-ldflags "-X main.shippedRoutes=direct"`, and the sign-in flow then never offers "Through
+this computer".
+
+**Ctrl+Alt+Shift+R** reloads into recovery mode from any state: the embedded hub with the stock built-in UI, no trusted
+root keys, no module snapshot, and no shell modules. Saved hubs are not changed. The banner offers "Restart normally" and
+"Restart on this computer" (which also stops using the saved remote hub). The shortcut is registered by a plain script
+before anything else loads; if a shell hangs the page so that no key reaches it, start with `-recovery`.
+
+## Hub UI for shell modules
+
+The built-in UI is `@aiviarium/sparrow-client/ui` (see the client README); `npm run build` in `client/` and
+`node frontend/build.mjs` stage it under `frontend/dist/vendor/`. The desktop passes it to shell modules as
+`host.shared.desktop.ui`, bound to the desktop's own context, which includes saved hubs, federated peers and switching
+through the Go side:
+
+```js
+export default function register(host) {
+  const ui = host.shared.desktop.ui;
+  ui.ensureStyles();
+  ui.renderNodes(document.querySelector('#my-nodes')); // context defaults to ui.context
+  document.querySelector('#switch').onclick = () => ui.openSignIn();
 }
 ```
