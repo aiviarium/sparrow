@@ -345,7 +345,7 @@ func TestConnect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Subject != "user:alice" || c.Audience != "edge-1" || c.ExpiresAt().Format(time.RFC3339) != cr.TicketExpiresAt ||
+	if c.Subject != "user:alice" || c.Audience != "edge-1" || c.ExpiresAt().UTC().Format(time.RFC3339) != cr.TicketExpiresAt ||
 		c.SessionExpiresAt().UTC().Format(time.RFC3339) != cr.SessionExpiresAt {
 		t.Fatalf("claims %+v vs %+v", c, cr)
 	}
