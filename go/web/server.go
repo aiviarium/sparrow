@@ -29,6 +29,7 @@ import (
 
 // Paths of the Web Profile resources.
 const (
+	AuthPath    = "/sparrow/auth"
 	ConnectPath = "/sparrow/connect"
 	SchemaPath  = "/sparrow/schema/"
 	ModsPath    = "/sparrow/mods/"
@@ -70,7 +71,9 @@ type ServerOptions struct {
 	MinHostAPI string
 	// Modules is where module and asset files come from.
 	Modules ModuleSource
-	Logger  *slog.Logger
+	// AuthInfo is optional public auth discovery metadata served at GET /sparrow/auth.
+	AuthInfo *AuthDiscovery
+	Logger   *slog.Logger
 }
 
 // Server serves /sparrow/connect, /sparrow/schema/{hash} and
@@ -123,6 +126,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case r.URL.Path == AuthPath:
+		s.authInfo(w, r)
 	case r.URL.Path == ConnectPath:
 		s.connect(w, r)
 	case strings.HasPrefix(r.URL.Path, SchemaPath):
@@ -136,9 +141,24 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // Mount registers the server's paths on a mux.
 func (s *Server) Mount(mux *http.ServeMux) {
+	mux.Handle(AuthPath, s)
 	mux.Handle(ConnectPath, s)
 	mux.Handle(SchemaPath, s)
 	mux.Handle(ModsPath, s)
+}
+
+func (s *Server) authInfo(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "GET only", http.StatusMethodNotAllowed)
+		return
+	}
+	info := s.o.AuthInfo
+	if info == nil {
+		info = &AuthDiscovery{Modes: []string{"bearer"}}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(info)
 }
 
 func (s *Server) originAllowed(r *http.Request, origin string) bool {

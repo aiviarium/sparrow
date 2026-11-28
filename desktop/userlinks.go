@@ -1,0 +1,240 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/aiviarium/sparrow/desktop/localhub"
+	"github.com/aiviarium/sparrow/go/names"
+	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+)
+
+// UserLinkEvent is emitted to the window as "sparrow:userlink" when a user link changes state.
+type UserLinkEvent struct {
+	ProfileID string `json:"profileId"`
+	LinkID    string `json:"linkId"`
+	Name      string `json:"name"`
+	BaseURL   string `json:"baseUrl"`
+	State     string `json:"state"`
+	Error     string `json:"error,omitempty"`
+}
+
+// AddUserLink brings a hub in through this computer's hub as the signed-in user, without a link credential on
+// the hub's side. token is the access token from the sign-in (or an access key); a refresh token from the last
+// OIDC sign-in to baseURL is kept with it so the link stays signed in. The window then uses the local hub.
+func (a *App) AddUserLink(name, baseURL, token, rootKey string) (BootConfig, error) {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	token = strings.TrimSpace(token)
+	rootKey = strings.ToLower(strings.TrimSpace(rootKey))
+	if baseURL == "" {
+		return BootConfig{}, errors.New("hub baseUrl is required")
+	}
+	if rootKey != "" && !isHex64(rootKey) {
+		return BootConfig{}, errors.New("rootKey must be 64 hex characters")
+	}
+	if strings.TrimSpace(name) == "" {
+		name = defaultProfileName(baseURL)
+	}
+	profID := "user:" + baseURL
+
+	a.mu.Lock()
+	prof := SavedProfile{ID: profID, Name: strings.TrimSpace(name), Kind: "user-link", BaseURL: baseURL, Token: token}
+	for _, p := range a.cfg.SavedProfiles {
+		if p.ID == profID {
+			prof.LinkID = p.LinkID
+		}
+	}
+	if prof.LinkID == "" {
+		prof.LinkID = a.freeLinkIDLocked(baseURL)
+	}
+	if toks := a.lastOIDC[baseURL]; toks != nil && toks.AccessToken == token {
+		prof.RefreshToken, prof.TokenExpiry, prof.Issuer, prof.ClientID = toks.RefreshToken, toks.ExpiresAt, toks.Issuer, toks.ClientID
+	}
+	if rootKey != "" {
+		prof.RootKeys = []string{rootKey}
+		a.cfg.RootKeys = appendUnique(a.cfg.RootKeys, rootKey)
+	}
+	a.cfg.SavedProfiles = upsertProfile(a.cfg.SavedProfiles, prof)
+	a.cfg.ActiveProfileID = profID
+	a.cfg.Remote = nil
+	if a.wtBridge != nil {
+		_ = a.wtBridge.Close()
+		a.wtBridge = nil
+	}
+	err := saveDesktopConfig(a.configPath, a.cfg)
+	a.mu.Unlock()
+	if err != nil {
+		return BootConfig{}, err
+	}
+	if err := a.startUserLink(prof); err != nil {
+		return BootConfig{}, err
+	}
+	return a.HubConfig(), nil
+}
+
+// UserLinkState returns the state of a saved user link ("" when it is not running).
+func (a *App) UserLinkState(profileID string) string {
+	a.mu.Lock()
+	h := a.hub
+	var linkID string
+	for _, p := range a.cfg.SavedProfiles {
+		if p.ID == profileID {
+			linkID = p.LinkID
+		}
+	}
+	a.mu.Unlock()
+	if h == nil || linkID == "" {
+		return ""
+	}
+	if l := h.UserLink(linkID); l != nil {
+		return l.State()
+	}
+	return ""
+}
+
+// freeLinkIDLocked derives a local name from the hub's host that no peer or other link uses.
+func (a *App) freeLinkIDLocked(baseURL string) string {
+	host := baseURL
+	if u, err := url.Parse(baseURL); err == nil && u.Host != "" {
+		host = u.Host
+	}
+	var b strings.Builder
+	for _, c := range strings.ToLower(host) {
+		switch {
+		case c >= 'a' && c <= 'z', c >= '0' && c <= '9', c == '-', c == '.':
+			b.WriteRune(c)
+		default:
+			b.WriteRune('-')
+		}
+	}
+	base := strings.Trim(b.String(), ".-")
+	if !names.IsNodeID(base) {
+		base = "hub"
+	}
+	taken := map[string]bool{"desktop": true}
+	for _, p := range a.cfg.Peers {
+		taken[p.ID] = true
+	}
+	for _, p := range a.cfg.SavedProfiles {
+		if p.LinkID != "" {
+			taken[p.LinkID] = true
+		}
+	}
+	id := base
+	for n := 2; taken[id]; n++ {
+		id = fmt.Sprintf("%s-%d", base, n)
+	}
+	return id
+}
+
+func (a *App) startSavedUserLinks() {
+	a.mu.Lock()
+	var profs []SavedProfile
+	for _, p := range a.cfg.SavedProfiles {
+		if p.Kind == "user-link" && p.Token != "" {
+			profs = append(profs, p)
+		}
+	}
+	a.mu.Unlock()
+	for _, p := range profs {
+		if err := a.startUserLink(p); err != nil {
+			a.log.Warn("could not start user link", "hub", p.BaseURL, "err", err)
+		}
+	}
+}
+
+// ensureUserLink starts the link of a saved profile unless it runs.
+func (a *App) ensureUserLink(p SavedProfile) error {
+	a.mu.Lock()
+	h := a.hub
+	a.mu.Unlock()
+	if h != nil && h.UserLink(p.LinkID) != nil {
+		return nil
+	}
+	return a.startUserLink(p)
+}
+
+func (a *App) startUserLink(p SavedProfile) error {
+	a.mu.Lock()
+	h := a.hub
+	a.mu.Unlock()
+	if h == nil {
+		return errors.New("local hub is not running")
+	}
+	profID := p.ID
+	_, err := h.AddUserLink(a.baseCtx(), localhub.UserLinkConfig{
+		ID:      p.LinkID,
+		BaseURL: p.BaseURL,
+		Token:   func(ctx context.Context, force bool) (string, error) { return a.userLinkToken(ctx, profID, force) },
+		OnState: func(state string, err error) {
+			ev := UserLinkEvent{ProfileID: profID, LinkID: p.LinkID, Name: p.Name, BaseURL: p.BaseURL, State: state}
+			if err != nil {
+				ev.Error = err.Error()
+			}
+			if a.ctx != nil {
+				wailsruntime.EventsEmit(a.ctx, "sparrow:userlink", ev)
+			}
+		},
+		Logger: a.log,
+	})
+	return err
+}
+
+func (a *App) stopUserLink(linkID string) {
+	a.mu.Lock()
+	h := a.hub
+	a.mu.Unlock()
+	if h != nil {
+		_ = h.RemoveUserLink(a.baseCtx(), linkID)
+	}
+}
+
+// userLinkToken returns a user link's access token, renewing it with the refresh token when it is about to
+// expire or the hub refused it.
+func (a *App) userLinkToken(ctx context.Context, profID string, force bool) (string, error) {
+	a.mu.Lock()
+	var p *SavedProfile
+	for i := range a.cfg.SavedProfiles {
+		if a.cfg.SavedProfiles[i].ID == profID {
+			cp := a.cfg.SavedProfiles[i]
+			p = &cp
+		}
+	}
+	a.mu.Unlock()
+	if p == nil || p.Token == "" {
+		return "", errors.New("signed out")
+	}
+	fresh := p.TokenExpiry.IsZero() || time.Until(p.TokenExpiry) > 30*time.Second
+	if !force && fresh {
+		return p.Token, nil
+	}
+	if p.RefreshToken == "" || p.Issuer == "" || p.ClientID == "" {
+		if force {
+			return "", errors.New("the sign-in has ended and cannot be renewed here")
+		}
+		return p.Token, nil // no way to renew; let the hub decide
+	}
+	toks, err := RefreshOIDCToken(ctx, nil, p.Issuer, p.ClientID, p.RefreshToken)
+	if err != nil {
+		return "", err
+	}
+	a.mu.Lock()
+	for i := range a.cfg.SavedProfiles {
+		if q := &a.cfg.SavedProfiles[i]; q.ID == profID {
+			q.Token, q.TokenExpiry = toks.AccessToken, toks.ExpiresAt
+			if toks.RefreshToken != "" {
+				q.RefreshToken = toks.RefreshToken
+			}
+		}
+	}
+	err = saveDesktopConfig(a.configPath, a.cfg)
+	a.mu.Unlock()
+	if err != nil {
+		a.log.Warn("could not save renewed token", "err", err)
+	}
+	return toks.AccessToken, nil
+}
