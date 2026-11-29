@@ -55,6 +55,13 @@ const DefaultHeaderTimeout = 10 * time.Second
 // streams per connection.
 const DefaultMaxIncomingStreams = 256
 
+// DefaultInitialPacketSize is the size of QUIC's first packets, before path
+// MTU discovery: 1252 fits a 1280-byte IPv6 minimum MTU and an overlay
+// such as Nebula at a 1300-byte tunnel MTU (1300 less 28 bytes of IPv4 and
+// UDP headers is 1272; 1252 leaves room for IPv6). quic-go's own default,
+// 1280, is dropped on such links and the handshake never completes.
+const DefaultInitialPacketSize = 1252
+
 func quicConfig(c *quic.Config, maxIncoming int64) *quic.Config {
 	if c == nil {
 		c = &quic.Config{}
@@ -63,6 +70,9 @@ func quicConfig(c *quic.Config, maxIncoming int64) *quic.Config {
 	}
 	c.EnableDatagrams = true
 	c.EnableStreamResetPartialDelivery = true
+	if c.InitialPacketSize == 0 {
+		c.InitialPacketSize = DefaultInitialPacketSize
+	}
 	if c.MaxIncomingStreams == 0 {
 		if maxIncoming == 0 {
 			maxIncoming = DefaultMaxIncomingStreams
@@ -240,6 +250,10 @@ type DialOptions struct {
 	Header http.Header
 	// QUICConfig is cloned and adjusted.
 	QUICConfig *quic.Config
+	// DialAddr opens the QUIC connection; nil uses quic.DialAddrEarly. Set
+	// it to dial over a packet connection of your own, such as a user-space
+	// network stack (quic.DialEarly on a net.PacketConn).
+	DialAddr func(ctx context.Context, addr string, tlsCfg *tls.Config, cfg *quic.Config) (*quic.Conn, error)
 	// Linger overrides DefaultLinger.
 	Linger time.Duration
 	// HeaderTimeout overrides DefaultHeaderTimeout.
@@ -274,7 +288,7 @@ func Dial(ctx context.Context, url string, o *DialOptions) (*Conn, error) {
 			return errors.New("webtransport: server certificate does not match a pinned hash")
 		}
 	}
-	d := &wt.Dialer{TLSClientConfig: tc, QUICConfig: quicConfig(o.QUICConfig, 0)}
+	d := &wt.Dialer{TLSClientConfig: tc, QUICConfig: quicConfig(o.QUICConfig, 0), DialAddr: o.DialAddr}
 	_, sess, err := d.Dial(ctx, url, o.Header)
 	if err != nil {
 		d.Close()

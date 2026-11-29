@@ -318,7 +318,13 @@ type DialOptions struct {
 	// QUICConfig tunes WebTransport's QUIC connection (idle timeout,
 	// keep-alive, handshake timeout); nil uses quic-go's defaults.
 	QUICConfig *quic.Config
-	Header     http.Header
+	// DialAddr opens WebTransport's QUIC connection instead of quic-go's
+	// DialAddrEarly, for example over a user-space network stack
+	// (webtransport.DialOptions.DialAddr).
+	DialAddr func(ctx context.Context, addr string, tlsCfg *tls.Config, cfg *quic.Config) (*quic.Conn, error)
+	Header   http.Header
+	// HTTPClient carries WebSocket's HTTP request; set its transport's
+	// DialContext to dial over another network stack.
 	HTTPClient *http.Client
 }
 
@@ -348,7 +354,7 @@ func dialAny(ctx context.Context, url string, o DialOptions) (transport.Conn, er
 			wctx, cancel = context.WithTimeout(ctx, wait)
 			defer cancel()
 		}
-		c, err := webtransport.Dial(wctx, url, &webtransport.DialOptions{TLSConfig: o.TLSConfig, CertHashes: o.CertHashes, Header: o.Header, QUICConfig: o.QUICConfig})
+		c, err := webtransport.Dial(wctx, url, &webtransport.DialOptions{TLSConfig: o.TLSConfig, CertHashes: o.CertHashes, Header: o.Header, QUICConfig: o.QUICConfig, DialAddr: o.DialAddr})
 		if err == nil {
 			return c, nil
 		}

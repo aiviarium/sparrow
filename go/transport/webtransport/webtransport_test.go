@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quic-go/quic-go"
 	wt "github.com/quic-go/webtransport-go"
 
 	"github.com/aiviarium/sparrow/go/status"
@@ -309,5 +310,47 @@ func TestPinning(t *testing.T) {
 	}
 	if _, err := Dial(ctx, f.url, nil); err == nil {
 		t.Fatal("dialed a self-signed server without pinning")
+	}
+}
+
+// TestDialAddr: DialAddr carries the QUIC connection over a packet
+// connection the caller owns (here one bound by the test), and the session
+// works as with the default dialer.
+func TestDialAddr(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pc.Close()
+	used := false
+	dialAddr := func(ctx context.Context, addr string, tc *tls.Config, qc *quic.Config) (*quic.Conn, error) {
+		used = true
+		ua, err := net.ResolveUDPAddr("udp", addr)
+		if err != nil {
+			return nil, err
+		}
+		return quic.DialEarly(ctx, pc, ua, tc, qc)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	c, err := Dial(ctx, f.url, &DialOptions{CertHashes: [][]byte{f.hash}, DialAddr: dialAddr})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close(status.OK, "")
+	s := <-f.conns
+	defer s.Close(status.OK, "")
+	if !used {
+		t.Fatal("DialAddr was not used")
+	}
+	cl, _ := c.SharedLane(ctx)
+	if err := cl.WriteMessage([]byte{0x81, 0x07}); err != nil {
+		t.Fatal(err)
+	}
+	sl, _ := s.SharedLane(ctx)
+	if m, err := sl.ReadMessage(); err != nil || !bytes.Equal(m, []byte{0x81, 0x07}) {
+		t.Fatalf("%x %v", m, err)
 	}
 }
