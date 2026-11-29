@@ -107,6 +107,13 @@ func (sc *ServerCall) Principal() (string, bool) {
 	return p, ok && err == nil
 }
 
+// Groups returns the groups metadata key (10.6): the group principals of
+// the call's principal. Honour it only on an authenticated link to a hub.
+func (sc *ServerCall) Groups() ([]string, bool) {
+	g, ok, err := sc.c.md.Groups()
+	return g, ok && err == nil
+}
+
 // CallContext returns the context metadata key (10.6).
 func (sc *ServerCall) CallContext() ([]byte, bool) {
 	b, ok, err := sc.c.md.Context()

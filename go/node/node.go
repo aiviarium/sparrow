@@ -570,6 +570,26 @@ func (n *Node) Principal(call *session.ServerCall) (string, bool) {
 	return p, ok
 }
 
+// Groups returns the groups of the principal a call acts for, as named
+// by the hub (10.6). Like Principal it is honoured only on a trusted link,
+// and only with a principal; each entry is a group principal.
+func (n *Node) Groups(call *session.ServerCall) []string {
+	if _, ok := n.Principal(call); !ok {
+		return nil
+	}
+	gs, ok := call.Groups()
+	if !ok {
+		return nil
+	}
+	out := make([]string, 0, len(gs))
+	for _, g := range gs {
+		if names.IsPrincipal(g) && strings.HasPrefix(g, "group:") {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
 // CallFor makes a call on behalf of the principal of an incoming call: it
 // carries the call's context (10.6), so the hub checks both that principal
 // and the node.

@@ -694,3 +694,23 @@ func TestCanSendCounted(t *testing.T) {
 		t.Fatalf("zero-byte messages are never held back (remaining %d)", w.Remaining())
 	}
 }
+
+func TestGroupsKey(t *testing.T) {
+	md := Metadata{}
+	if _, ok, err := md.Groups(); ok || err != nil {
+		t.Fatal("empty")
+	}
+	md.SetGroups([]string{"group:a", "group:b"})
+	g, ok, err := md.Groups()
+	if !ok || err != nil || len(g) != 2 || g[1] != "group:b" {
+		t.Fatalf("%v %v %v", g, ok, err)
+	}
+	md[SigilKey(KeyGroups)] = cbor.AppendText(nil, "group:a")
+	if _, _, err := md.Groups(); !errors.Is(err, ErrMetadataValue) {
+		t.Fatal("a string is not a list of groups")
+	}
+	md[SigilKey(KeyGroups)] = append(cbor.AppendArrayHead(nil, 1), cbor.AppendUint(nil, 1)...)
+	if _, _, err := md.Groups(); !errors.Is(err, ErrMetadataValue) {
+		t.Fatal("a list of numbers is not a list of groups")
+	}
+}

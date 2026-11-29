@@ -542,6 +542,7 @@ Every call has a call ID chosen by the caller, whether it runs on the shared lan
 | 35 | `credit` | uint | Initial credit in bytes the caller grants for the callee's half, replacing the default. Any value is allowed; 0 makes the callee wait for a `Credit`. |
 | 36 | `context` | bytes | Hub Profile: opaque call context issued by a hub (section 10.6). |
 | 37 | `principal` | string | Hub Profile: the principal a forwarded call acts for (section 10.6). |
+| 38 | `groups` | array of strings | Hub Profile: the groups the hub holds for that principal (section 10.6). |
 
 ### 7.3 Call shapes
 
@@ -840,7 +841,7 @@ Every call the hub receives is checked before it is handled or forwarded: each o
 | A node, with a valid `context` | The context's principal and `node:<id>` |
 | A peer hub (section 10.8) | `node:<peer-id>`, and `peer:<peer-id>/<principal>` if the call names a principal |
 
-Because a node's own principal is always checked, a node can never do more than it may do itself, even while acting for an administrator. The hub derives principals only from the link and from contexts it issued, and ignores `principal` and `context` metadata everywhere else.
+Because a node's own principal is always checked, a node can never do more than it may do itself, even while acting for an administrator. The hub derives principals only from the link and from contexts it issued, and ignores `principal`, `groups` and `context` metadata everywhere else.
 
 When a decision changes, the hub sends `SchemaUpdate` deltas to the sessions affected and ends calls that are no longer allowed: `Error(permission_denied)` toward the caller and `Cancel(permission_denied)` toward the node.
 
@@ -851,7 +852,7 @@ Principals are strings of the form `kind:id`, where `kind` is `user`, `group` or
 When a call arrives for a node's facet, the hub:
 
 1. Authorizes it (section 10.4).
-2. Opens a call on the node's link with a new call ID, the node's own facet ID, and the same method ID, metadata and input. It sets `context` (towards a node that is not a peer hub) and `principal` (section 10.6), replacing any values the caller sent. It lowers `deadline` by the time already spent, including any wait for the node (section 10.7), and may set `credit` to any value no higher than the caller's, or than the default for the caller's stream if the caller sent none.
+2. Opens a call on the node's link with a new call ID, the node's own facet ID, and the same method ID, metadata and input. It sets `context` and `groups` (towards a node that is not a peer hub) and `principal` (section 10.6), replacing any values the caller sent, and leaves `groups` out when it holds none. It lowers `deadline` by the time already spent, including any wait for the node (section 10.7), and may set `credit` to any value no higher than the caller's, or than the default for the caller's stream if the caller sent none.
 3. Relays every later message of the call except `Credit`, changing only the call ID.
 
 The rules for the two calls, caller to hub and hub to node:
@@ -861,13 +862,15 @@ The rules for the two calls, caller to hub and hub to node:
 - **Size:** if a message is larger than the next hop's `maxMessageSize`, the hub ends both calls: `Error(message_too_large)` toward the caller and `Cancel(message_too_large)` toward the node.
 - **Endings:** the method flags, identical on both hops, decide how each half ends. If either link drops, the hub ends the other call: `Error(unavailable)` toward the caller and `Cancel(unavailable)` toward the node. When the node's final message arrives, the hub forwards it and, if the caller's half is still open, sends `End` to the node itself; it then forgets both calls and relays nothing more for them.
 - **No retries:** the hub never retries a call by itself; retrying is the caller's decision (section 5.2).
-- **Notifications** are relayed best-effort, with call ID 0 on both hops and no `context`, since no call stays open to bind one to. The hub still sets `principal`, and a node handling a notification calls the hub as itself.
+- **Notifications** are relayed best-effort, with call ID 0 on both hops and no `context`, since no call stays open to bind one to. The hub still sets `principal` and `groups`, and a node handling a notification calls the hub as itself.
 
 A call from a node to any facet is handled the same way: authorized, then answered by the hub or forwarded to the node that owns the facet.
 
 ### 10.6 Call context
 
 - **`context`** (metadata sigil 36) holds opaque bytes the hub issues for every call it forwards to a node: at least 128 random bits, mapped on the hub to the call and its principal. **`principal`** (sigil 37) names that principal, so the node can make its own finer decisions, such as access to single records.
+- **`groups`** (sigil 38) lists the group principals (`group:<id>`) the hub holds for that principal when it forwards the call, such as the groups its credential or identity provider names, so the node can decide by role without asking the identity provider again. It reflects the hub's view at the time of the call; it is not a grant, and the hub has already applied its own policy. A call acting for a node (`node:<id>`) carries none. A call a node makes with a `context` acts for the context's principal, and is forwarded with the groups the hub kept with that context.
+- A node honours `principal` and `groups` only on an authenticated hub link (section 10.2), and ignores `groups` on a call without `principal`.
 - While handling the call, the node includes the context in its own calls to act for the same principal (section 10.4).
 - A context is valid only on the link it was issued on, while its call is open and for 2 s after the call ends, so nested calls already sent are not lost to message reordering. It is never valid after the call's deadline.
 - A call with an unknown or expired context fails with `Error(permission_denied)`. It never falls back to the node's own principal.

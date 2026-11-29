@@ -384,6 +384,7 @@ export const MetaKeys = {
   credit: 35,
   context: 36,
   principal: 37,
+  groups: 38,
 } as const;
 
 function metaUint(md: Metadata | null | undefined, k: number): number | undefined {
@@ -406,6 +407,12 @@ export function metaCredit(md: Metadata | null | undefined): number | undefined 
 export function metaPrincipal(md: Metadata | null | undefined): string | undefined {
   const v = md?.get(MetaKeys.principal);
   return typeof v === 'string' ? v : undefined;
+}
+
+/** The groups key (Hub Profile): the group principals of a forwarded call's principal, if present and a list of strings. */
+export function metaGroups(md: Metadata | null | undefined): string[] | undefined {
+  const v = md?.get(MetaKeys.groups);
+  return Array.isArray(v) && v.every((g) => typeof g === 'string') ? (v as string[]) : undefined;
 }
 
 /** The call context key (Hub Profile), if present and bytes. */

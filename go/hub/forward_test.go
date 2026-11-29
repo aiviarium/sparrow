@@ -270,3 +270,88 @@ func TestContextGraceCancelsNested(t *testing.T) {
 		t.Fatal("the node's nested call was not cancelled")
 	}
 }
+
+// TestForwardedGroups: the hub names the groups of the principal a call
+// acts for (10.6), replacing what the caller sent, on calls, notifications
+// and calls a node makes with a context; a principal with no groups gets
+// no groups key.
+func TestForwardedGroups(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	f.secret("work-1", "work-cred")
+	f.secret("proxy-1", "proxy-cred")
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"work": dialInConfig("work-1"), "proxy": dialInConfig("proxy-1")},
+		Extensions: policy(grant("user:alice", "proxy", "use"), grant("*", "work", "use"), grant("node:proxy", "work", "use"))})
+	w := newWorker(t, f, "websocket", nil)
+	var seen []string
+	var p *nd.Node
+	b := nd.NewFacet("proxy", "1.0.0")
+	b.Service("P").Method("fire", nd.Unit, nd.Unit, func(ctx context.Context, c *session.ServerCall) (any, error) {
+		seen = p.Groups(c)
+		_, err := p.CallFor(ctx, c, "work", "meta", nil)
+		return nil, err
+	})
+	var err error
+	p, err = dialInNode(t, f, "websocket", "proxy", "proxy-cred", b.MustBuild())
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFacet(t, p, "work")
+	forged := wire.Metadata{}
+	forged.SetPrincipal("user:root")
+	forged.SetGroups([]string{"group:admin"})
+	take := func() wire.Metadata {
+		testutil.Eventually(t, 5*time.Second, func() bool { w.mu.Lock(); defer w.mu.Unlock(); return len(w.md) == 1 }, "call not relayed")
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		md := w.md[0]
+		w.md = nil
+		return md
+	}
+	alice := f.client("websocket", aliceToken)
+	waitFacet(t, alice, "work")
+	call, err := alice.Open(tctx(t), "work", "meta", nil, &session.CallOptions{Metadata: forged})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := call.Response(tctx(t)); err != nil {
+		t.Fatal(err)
+	}
+	md := take()
+	if p, _, _ := md.Principal(); p != "user:alice" {
+		t.Fatalf("principal %q", p)
+	}
+	if g, ok, err := md.Groups(); err != nil || !ok || len(g) != 1 || g[0] != "group:eng" {
+		t.Fatalf("groups %v %v %v, want [group:eng]", g, ok, err)
+	}
+	if err := alice.Notify(tctx(t), "work", "note", "n"); err != nil {
+		t.Fatal(err)
+	}
+	if g, _, _ := take().Groups(); len(g) != 1 || g[0] != "group:eng" {
+		t.Fatalf("notification groups %v", g)
+	}
+	// Through a node acting with the context: alice's groups again.
+	waitFacet(t, alice, "proxy")
+	if _, err := alice.Call(tctx(t), "proxy", "fire", nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) != 1 || seen[0] != "group:eng" {
+		t.Fatalf("the proxy saw groups %v", seen)
+	}
+	if g, _, _ := take().Groups(); len(g) != 1 || g[0] != "group:eng" {
+		t.Fatalf("nested groups %v", g)
+	}
+	// Bob has none: the forged key is dropped, and none is set.
+	bob := f.client("websocket", bobToken)
+	waitFacet(t, bob, "work")
+	call, err = bob.Open(tctx(t), "work", "meta", nil, &session.CallOptions{Metadata: forged})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := call.Response(tctx(t)); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := take().Groups(); ok {
+		t.Fatal("a principal with no groups got a groups key")
+	}
+}

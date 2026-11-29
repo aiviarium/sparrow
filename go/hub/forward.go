@@ -254,7 +254,7 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 		return
 	}
 	md := c.Metadata().Clone()
-	for _, k := range []uint64{wire.KeyDeadline, wire.KeyCredit, wire.KeyContext, wire.KeyPrincipal} {
+	for _, k := range []uint64{wire.KeyDeadline, wire.KeyCredit, wire.KeyContext, wire.KeyPrincipal, wire.KeyGroups} {
 		md.Delete(wire.SigilKey(k))
 	}
 	act := forwardActor(actors)
@@ -288,6 +288,9 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 		h.mu.Unlock()
 	}
 	md.SetPrincipal(act.Principal)
+	if len(act.Groups) > 0 && !toPeer {
+		md.SetGroups(act.Groups)
+	}
 	_ = start
 	octx := context.WithoutCancel(ctx)
 	// At the node's maxConcurrentCalls the call is refused, not queued
@@ -352,10 +355,14 @@ func (h *Hub) forwardNotification(v *viewer, c *session.ServerCall, actors []Act
 		return
 	}
 	md := c.Metadata().Clone()
-	for _, k := range []uint64{wire.KeyDeadline, wire.KeyCredit, wire.KeyContext, wire.KeyPrincipal} {
+	for _, k := range []uint64{wire.KeyDeadline, wire.KeyCredit, wire.KeyContext, wire.KeyPrincipal, wire.KeyGroups} {
 		md.Delete(wire.SigilKey(k))
 	}
-	md.SetPrincipal(forwardActor(actors).Principal)
+	act := forwardActor(actors)
+	md.SetPrincipal(act.Principal)
+	if len(act.Groups) > 0 && !n.cfg.IsPeer() {
+		md.SetGroups(act.Groups)
+	}
 	_ = l.sess.NotifyRaw(session.ForwardRequest(c, local, md))
 }
 

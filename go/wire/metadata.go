@@ -45,6 +45,7 @@ const (
 	KeyCredit    uint64 = 35 // uint, initial credit for the callee's half
 	KeyContext   uint64 = 36 // bytes, hub call context (Hub Profile)
 	KeyPrincipal uint64 = 37 // string, principal of a forwarded call (Hub Profile)
+	KeyGroups    uint64 = 38 // array of strings, that principal's groups (Hub Profile)
 )
 
 // TraceLen is the length of a packed traceparent: version (1), trace ID
@@ -123,6 +124,33 @@ func (m Metadata) Principal() (string, bool, error) {
 	return s, true, nil
 }
 
+// Groups returns the groups key: the group principals of a forwarded
+// call's principal.
+func (m Metadata) Groups() ([]string, bool, error) {
+	v, ok := m.get(KeyGroups)
+	if !ok {
+		return nil, false, nil
+	}
+	bad := fmt.Errorf("%w: groups must be an array of strings", ErrMetadataValue)
+	d := cbor.NewDecoder(v)
+	n, err := d.ArrayHead()
+	if err != nil || n < 0 {
+		return nil, true, bad
+	}
+	out := make([]string, 0, n)
+	for range n {
+		g, err := d.Text()
+		if err != nil {
+			return nil, true, bad
+		}
+		out = append(out, g)
+	}
+	if !d.Done() {
+		return nil, true, bad
+	}
+	return out, true, nil
+}
+
 func (m *Metadata) set(k Key, v cbor.Raw) {
 	if *m == nil {
 		*m = Metadata{}
@@ -159,6 +187,15 @@ func (m *Metadata) SetContext(b []byte) { m.SetBytes(KeyContext, b) }
 
 // SetPrincipal sets the principal key.
 func (m *Metadata) SetPrincipal(p string) { m.SetText(KeyPrincipal, p) }
+
+// SetGroups sets the groups key.
+func (m *Metadata) SetGroups(groups []string) {
+	b := cbor.AppendArrayHead(nil, len(groups))
+	for _, g := range groups {
+		b = cbor.AppendText(b, g)
+	}
+	m.set(SigilKey(KeyGroups), b)
+}
 
 // Delete removes a key.
 func (m Metadata) Delete(k Key) { delete(m, k) }
