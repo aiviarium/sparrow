@@ -160,6 +160,11 @@ NETSIM_SEED=123 go test ./netsimtest -run TestLossyWebTransport -v
 - `transport/pipe`: `Spawn` reaps the child it starts (killed `Options.KillAfter` after the
   connection ended if it has not exited; `Conn.Wait` returns its exit status); `Close` finishes this
   side's direction after the message being written and waits up to `Options.Linger` for the peer.
+- `transport/pipe` on a unix socket: `Listen` (socket file mode 0600 by default, a stale socket file
+  replaced, a live one refused) and `DialUnix`. `Conn.Peer` gives the other process's uid, gid and
+  pid as the kernel recorded them at connect time (`SO_PEERCRED`, Linux only; `ok` is false
+  elsewhere and for other byte streams), so a server can authorize by them in
+  `session.Config.Authenticate`.
 
 ## Hub
 

@@ -17,6 +17,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"sync"
@@ -76,6 +77,9 @@ type Conn struct {
 	wErr   error
 	closed atomic.Bool
 
+	// Set for a unix socket (unix.go).
+	peer *PeerCred
+
 	// Set by Spawn.
 	cmd       *exec.Cmd
 	killAfter time.Duration
@@ -86,8 +90,13 @@ type Conn struct {
 // New returns a pipe connection over rwc. Closing the connection closes
 // rwc. If rwc has a CloseWrite method (unix and TCP sockets), finishing
 // this side's direction uses it. Closing rwc must unblock a Write in
-// progress, as it does for os pipes and net.Conn.
+// progress, as it does for os pipes and net.Conn. For a *net.UnixConn the
+// peer's credentials are read too (Peer).
 func New(rwc io.ReadWriteCloser, o *Options) *Conn {
+	if uc, ok := rwc.(*net.UnixConn); ok {
+		cred, _ := peerOf(uc)
+		return newUnix(uc, cred, o)
+	}
 	closeW := rwc.Close
 	if cw, ok := rwc.(interface{ CloseWrite() error }); ok {
 		closeW = cw.CloseWrite

@@ -49,6 +49,29 @@ func TestMain(m *testing.M) {
 		lane, _ := Stdio(nil).SharedLane(context.Background())
 		_, _ = lane.ReadMessage()
 		os.Exit(3)
+	case "unixecho": // dials the socket PIPE_TEST_SOCK and echoes until it ends
+		c, err := DialUnix(context.Background(), os.Getenv("PIPE_TEST_SOCK"), nil)
+		if err != nil {
+			os.Exit(4)
+		}
+		lane, _ := c.SharedLane(context.Background())
+		for {
+			b, err := lane.ReadMessage()
+			if err != nil {
+				os.Exit(0)
+			}
+			if err := lane.WriteMessage(b); err != nil {
+				os.Exit(1)
+			}
+		}
+	case "unixhalf": // dials, writes half a frame and waits to be killed
+		c, err := net.Dial("unix", os.Getenv("PIPE_TEST_SOCK"))
+		if err != nil {
+			os.Exit(4)
+		}
+		_, _ = c.Write(wire.AppendFrame(nil, bytes.Repeat([]byte{1}, 1000))[:500])
+		time.Sleep(time.Minute)
+		os.Exit(0)
 	case "stubborn": // ignores the end of its input
 		_, _ = io.Copy(io.Discard, os.Stdin)
 		time.Sleep(time.Minute)
