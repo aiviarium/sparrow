@@ -225,9 +225,16 @@ func readMetadata(d *cbor.Decoder) (Metadata, error) {
 		if _, dup := m[k]; dup {
 			return nil, fmt.Errorf("wire: duplicate metadata key %v", k)
 		}
-		v, err := d.Raw()
+		raw, err := d.Raw()
 		if err != nil {
 			return nil, err
+		}
+		// Receivers accept any valid encoding (section 3.1) but keep the value in preferred form, so a
+		// re-encoded message is the same in every implementation (TS decodes metadata values and
+		// re-encodes them).
+		v, err := cbor.Canonical(raw, cbor.Options{})
+		if err != nil {
+			return nil, fmt.Errorf("wire: metadata key %v: %w", k, err)
 		}
 		if !k.IsText && (k.Sigil == KeyDeadline || k.Sigil == KeyCredit) {
 			if err := checkSafeInt(v); err != nil {
