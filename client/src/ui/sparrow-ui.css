@@ -166,6 +166,7 @@
 :where(.sp-ui) :where(.sp-sidebar__brand) { display: flex; align-items: center; height: 48px; padding: 0 16px; }
 :where(.sp-ui) :where(.sp-sidebar__brand > img) { display: block; height: 22px; }
 :where(.sp-ui) :where(.sp-sidebar__body) { display: flex; flex: 1; flex-direction: column; gap: 16px; min-height: 0; padding: 4px 8px 12px; overflow: auto; }
+:where(.sp-ui) :where(.sp-side-part) { display: contents; }
 :where(.sp-ui) :where(.sp-sidebar__foot) { padding: 8px; }
 :where(.sp-ui) :where(.sp-sidebar__foot > .sp-btn) { width: 100%; }
 
@@ -366,3 +367,78 @@
   :where(.sp-ui) :where(.sp-section__sub) { display: none; }
 }
 :where(.sp-ui) :where(.sp-field > .sp-seg) { align-self: flex-start; }
+
+/* ---------- Kit: the fallback for the sparrow.* parts (spec/ui.md) ---------- */
+:where(.sp-ui) :where(.sp-spinner--sm) { width: 12px; height: 12px; border-width: 2px; }
+:where(.sp-ui) :where(.sp-badge--warn) { background: color-mix(in srgb, var(--sp-warn) 14%, transparent); color: var(--sp-warn); }
+:where(.sp-ui) :where(.sp-note--warn) { background: color-mix(in srgb, var(--sp-warn) 12%, transparent); }
+:where(.sp-ui) :where(.sp-note--warn > .sp-icon) { color: var(--sp-warn); }
+:where(.sp-ui) :where(.sp-note__body) { flex: 1; }
+:where(.sp-ui) :where(.sp-note__title) { display: block; font-weight: 600; }
+:where(.sp-ui) :where(.sp-note__actions, .sp-empty__actions) { display: flex; flex: none; gap: 6px; }
+:where(.sp-ui) :where(.sp-empty__actions) { margin-top: 8px; }
+:where(.sp-ui) :where(.sp-empty > .sp-icon) { width: 28px; height: 28px; margin-bottom: 6px; color: var(--sp-text-3); }
+:where(.sp-ui) :where(.sp-stat__hint) { color: var(--sp-text-3); font-size: 11.5px; }
+:where(.sp-ui) :where(.sp-stat--ok .sp-stat__value) { color: var(--sp-ok); }
+:where(.sp-ui) :where(.sp-stat--warn .sp-stat__value) { color: var(--sp-warn); }
+:where(.sp-ui) :where(.sp-stat--danger .sp-stat__value) { color: var(--sp-danger); }
+:where(.sp-ui) :where(.sp-props > dd.sp-props__plain) { font-family: inherit; font-size: 12.5px; word-break: normal; }
+:where(.sp-ui) :where(.sp-icon-btn--sm) { width: 24px; height: 24px; }
+:where(.sp-ui) :where(.sp-icon-btn--danger:hover) { color: var(--sp-danger); }
+:where(.sp-ui) :where(.sp-icon-btn[disabled]) { color: var(--sp-text-4); cursor: not-allowed; }
+
+:where(.sp-ui) :where(.sp-list__row--open) { cursor: pointer; }
+:where(.sp-ui) :where(.sp-list__open) { padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+
+:where(.sp-ui) :where(.sp-table__sort) { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+:where(.sp-ui) :where(.sp-table__sort:hover) { color: var(--sp-text); }
+:where(.sp-ui) :where(.sp-table .sp-table__check) { width: 32px; padding-right: 0; }
+:where(.sp-ui) :where(.sp-table .sp-table__end) { text-align: right; }
+:where(.sp-ui) :where(.sp-table__row--open) { cursor: pointer; }
+:where(.sp-ui) :where(.sp-table__row--selected td) { background: var(--sp-active); }
+
+:where(.sp-ui.sp-menu, .sp-ui .sp-menu) { min-width: 160px; padding: 4px; border: 0; border-radius: 8px; color: var(--sp-text); background: var(--sp-raised); box-shadow: var(--sp-shadow); outline: none; }
+:where(.sp-ui) :where(.sp-menu__item) { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 5px; color: var(--sp-text); font-size: 12.5px; cursor: pointer; outline: none; }
+:where(.sp-ui) :where(.sp-menu__item[data-highlighted], .sp-menu__item:hover) { background: var(--sp-active); }
+:where(.sp-ui) :where(.sp-menu__item[data-disabled]) { color: var(--sp-text-4); cursor: not-allowed; }
+:where(.sp-ui) :where(.sp-menu__item--danger) { color: var(--sp-danger); }
+:where(.sp-ui) :where(.sp-menu__item > .sp-icon) { color: var(--sp-text-3); }
+
+:where(.sp-ui) :where(.sp-field__required) { color: var(--sp-text-3); }
+:where(.sp-ui) :where(.sp-field__error) { color: var(--sp-danger); font-size: 12px; line-height: 16px; }
+:where(.sp-ui) :where(.sp-input-row) { display: flex; align-items: center; gap: 8px; }
+:where(.sp-ui) :where(.sp-input-row > .sp-input, .sp-input-row > .sp-range) { flex: 1; min-width: 0; }
+:where(.sp-ui) :where(.sp-range) { accent-color: var(--sp-accent); }
+:where(.sp-ui) :where(select.sp-input) { padding-right: 6px; }
+:where(.sp-ui) :where(.sp-form__actions) { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ui-sdk shows dialogs and menus as popovers; these reset the browser's popover box and centre the dialog. */
+:where(.sp-ui.sp-dialog, .sp-ui .sp-dialog)[popover] { position: fixed; inset: 0; height: fit-content; margin: auto; padding: 0; border: 0; color: var(--sp-text); }
+:where(.sp-ui.sp-scrim)[popover] { width: auto; height: auto; margin: 0; border: 0; }
+:where(.sp-ui) :where(.sp-dialog--lg) { max-width: 760px; }
+:where(.sp-ui) :where(.sp-dialog::backdrop) { background: rgba(0, 0, 0, 0.6); }
+
+:where(.sp-ui.sp-toasts) { position: fixed; right: 16px; bottom: 16px; z-index: 2147483001; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px)); pointer-events: none; }
+:where(.sp-ui) :where(.sp-toast) { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; border-radius: var(--sp-radius-lg); background: var(--sp-raised); box-shadow: var(--sp-shadow); pointer-events: auto; }
+:where(.sp-ui) :where(.sp-toast__text) { flex: 1; min-width: 0; }
+:where(.sp-ui) :where(.sp-toast__title) { font-size: 12.5px; font-weight: 600; line-height: 18px; }
+:where(.sp-ui) :where(.sp-toast__desc) { color: var(--sp-text-3); font-size: 12px; line-height: 16px; }
+
+/* The place area: where the fallback shows a module's place, its trail and its views. */
+:where(.sp-ui) :where(.sp-area) { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
+:where(.sp-ui) :where(.sp-area__bar) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 28px; }
+:where(.sp-ui) :where(.sp-area__end) { display: flex; gap: 4px; margin-left: auto; }
+:where(.sp-ui) :where(.sp-area__row) { display: flex; flex: 1; gap: 16px; min-height: 0; }
+:where(.sp-ui) :where(.sp-area__main) { flex: 1; min-width: 0; }
+:where(.sp-ui) :where(.sp-area__side) { display: flex; flex: none; flex-direction: column; gap: 8px; width: min(360px, 40%); padding-left: 16px; border-left: 1px solid var(--sp-line); }
+:where(.sp-ui) :where(.sp-area__bottom) { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--sp-line); }
+:where(.sp-ui) :where(.sp-area__side-head) { display: flex; align-items: center; gap: 8px; }
+:where(.sp-ui) :where(.sp-area__side-title) { flex: 1; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+:where(.sp-ui) :where(.sp-area__status) { display: flex; align-items: center; gap: 12px; padding-top: 8px; border-top: 1px solid var(--sp-line); color: var(--sp-text-3); font-size: 11.5px; }
+:where(.sp-ui) :where(.sp-area__spacer) { flex: 1; }
+:where(.sp-ui) :where(.sp-trail) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; color: var(--sp-text-3); font-size: 12.5px; }
+:where(.sp-ui) :where(.sp-trail__step) { padding: 2px 4px; border: 0; border-radius: 4px; background: none; color: inherit; cursor: pointer; }
+:where(.sp-ui) :where(.sp-trail__step:hover) { background: var(--sp-hover); color: var(--sp-text); }
+:where(.sp-ui) :where(.sp-trail__here) { padding: 2px 4px; color: var(--sp-text); font-weight: 600; }
+:where(.sp-ui) :where(.sp-nav__records) { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 4px 16px; padding-left: 8px; border-left: 1px solid var(--sp-line); }
+:where(.sp-ui) :where(.sp-nav__item--record) { height: 26px; font-size: 12px; }

@@ -10,11 +10,16 @@
 // by --sp-* custom properties, so a shell restyles a view by overriding those, or the sp-* classes.
 
 import { cbor } from '@aiviarium/sparrow';
+import { createComponent, createEffect, createRoot } from 'solid-js';
 import { BRAND, STYLESHEET, ensureStyles, errText, esc, icon, note, q, qa } from './common.js';
 import type { LoadedModuleInfo } from '../hull.js';
 import { renderAccess, renderAdminNodes, renderAppSettings, editNode, type AdminSnapshot } from './settings.js';
+import { cell } from './kit/cell.js';
+import { PlaceArea, PlaceList, ensureOutlet, mount, root as uiRoot } from './kit/index.js';
 
 export { BRAND, STYLESHEET, ensureStyles, esc, icon } from './common.js';
+// The UI contract for web modules (spec/ui.md): parts, the kit, fields, places and navigation.
+export * from './kit/index.js';
 export { openSignIn, friendlyError, type SignInOptions } from './sign-in.js';
 export {
   renderAccess,
@@ -796,12 +801,20 @@ export interface Workspace {
    * schema change, say) or the Refresh button. Its scroll position is kept either way.
    */
   refresh(opts?: RefreshOptions): Promise<void>;
+  /** Stops following module places. The element is left as it is. */
+  dispose(): void;
 }
 
-/** The whole workspace: brand, hub switcher and views in a sidebar, and the current view. */
+/**
+ * The whole workspace: brand, hub switcher and views in a sidebar, and the current view. Places that modules
+ * register (spec/ui.md 5) are listed under Apps, and the open one is drawn by PlaceArea.
+ */
 export function mountWorkspace(el: HTMLElement, ctx: HubContext): Workspace {
   ensureStyles();
-  let view: ViewId = 'overview';
+  ensureOutlet();
+  let view: ViewId | 'place' = 'overview';
+  const inPlace = cell(false);
+  let unmountPlace: (() => void) | undefined;
   let admin = false;
   let drawnSession: HubSession | null | undefined;
   let viewToken = 0;
@@ -811,7 +824,11 @@ export function mountWorkspace(el: HTMLElement, ctx: HubContext): Workspace {
     <div class="sp-workspace__row">
       <aside class="sp-sidebar">
         <div class="sp-sidebar__brand"><img src="${BRAND.lockup}" alt="Sparrow" /></div>
-        <div class="sp-sidebar__body" data-side></div>
+        <div class="sp-sidebar__body">
+          <div class="sp-side-part" data-side></div>
+          <nav class="sp-nav" aria-label="Apps" data-apps hidden><div class="sp-nav__label">Apps</div><div class="sp-side-part" data-apps-list></div></nav>
+          <div class="sp-side-part" data-hubs></div>
+        </div>
         <div class="sp-sidebar__foot" data-foot></div>
       </aside>
       <section class="sp-main">
@@ -820,6 +837,8 @@ export function mountWorkspace(el: HTMLElement, ctx: HubContext): Workspace {
       </section>
     </div>`;
   const side = q(el, '[data-side]')!;
+  const hubsNav = q(el, '[data-hubs]')!;
+  const apps = q(el, '[data-apps]')!;
   const foot = q(el, '[data-foot]')!;
   const head = q(el, '[data-head]')!;
   const scroller = q(el, '[data-scroll]')!;
@@ -839,7 +858,7 @@ export function mountWorkspace(el: HTMLElement, ctx: HubContext): Workspace {
   function drawChrome(): void {
     const conn = ctx.connections;
     const remote = Boolean(ctx.hub?.remote);
-    const v = VIEWS[view];
+    const v = view === 'place' ? { title: placeLabel() } : VIEWS[view];
 
     const navItem = (id: ViewId) => {
       const it = VIEWS[id];
@@ -870,24 +889,23 @@ export function mountWorkspace(el: HTMLElement, ctx: HubContext): Workspace {
         <span class="sp-hub__text"><span class="sp-hub__name">${esc(ctx.hub?.name)}</span><span class="sp-hub__sub"><span data-live="transport"></span> · ${esc(ctx.hub?.principal)}</span></span>
         ${conn ? icon('chevrons', 'sp-icon--sm sp-hub__chev') : ''}
       </button>
-      <nav class="sp-nav" aria-label="Views">${(Object.keys(VIEWS) as ViewId[]).map(navItem).join('')}</nav>
-      ${hubs}`)) {
+      <nav class="sp-nav" aria-label="Views">${(Object.keys(VIEWS) as ViewId[]).map(navItem).join('')}</nav>`)) {
       qa(side, '[data-view]').forEach((b) => b.addEventListener('click', () => {
         if (b.dataset.view === view) return;
-        view = b.dataset.view as ViewId;
-        scroller.scrollTop = 0;
-        void refresh({ data: true });
+        show(b.dataset.view as ViewId);
       }));
       q(side, '[data-switch]')?.addEventListener('click', () => { openSignIn(ctx); });
-      q(side, '[data-local]')?.addEventListener('click', () => { if (ctx.hub?.remote) void conn!.useLocal(); });
-      qa(side, '[data-profile]').forEach((b) => b.addEventListener('click', () => {
+    }
+    if (put(hubsNav, hubs)) {
+      q(hubsNav, '[data-local]')?.addEventListener('click', () => { if (ctx.hub?.remote) void conn!.useLocal(); });
+      qa(hubsNav, '[data-profile]').forEach((b) => b.addEventListener('click', () => {
         if (b.getAttribute('aria-current') === 'page') return;
         const p = (conn!.profiles ?? []).find((x) => x.id === b.dataset.profile);
         // A hub saved without a sign-in goes through the sign-in flow instead of failing.
         if (p?.signedIn === false && p.baseUrl) openSignIn(ctx, { hub: { url: p.baseUrl, name: p.name } });
         else void conn!.selectProfile(b.dataset.profile!);
       }));
-      qa(side, '[data-forget]').forEach((b) => b.addEventListener('click', () => {
+      qa(hubsNav, '[data-forget]').forEach((b) => b.addEventListener('click', () => {
         const p = (conn!.profiles ?? []).find((x) => x.id === b.dataset.forget);
         if (p) void forgetHub(ctx, p);
       }));
@@ -917,8 +935,31 @@ export function mountWorkspace(el: HTMLElement, ctx: HubContext): Workspace {
     });
   }
 
+  function placeLabel(): string {
+    const id = uiRoot.nav.current()?.place;
+    return (id && uiRoot.contributions.places.get(id)?.label) || 'Apps';
+  }
+
+  function show(next: ViewId | 'place'): void {
+    if (next === view) return;
+    view = next;
+    inPlace.set(next === 'place');
+    scroller.scrollTop = 0;
+    void refresh({ data: true });
+  }
+
   async function drawView(): Promise<void> {
     const mine = ++viewToken;
+    if (view === 'place') {
+      // The place area is live: it follows navigation by itself, so it is mounted once and left alone.
+      if (!unmountPlace) {
+        viewRoot.innerHTML = '';
+        unmountPlace = mount(viewRoot, () => createComponent(PlaceArea, {}));
+      }
+      return;
+    }
+    unmountPlace?.();
+    unmountPlace = undefined;
     const top = scroller.scrollTop;
     // Views load their data before they touch the DOM, so the old view stays on screen until the new one is ready.
     await VIEWS[view].render(viewRoot, ctx);
@@ -930,7 +971,7 @@ export function mountWorkspace(el: HTMLElement, ctx: HubContext): Workspace {
     const sessionChanged = session !== drawnSession;
     if (sessionChanged || opts.data) {
       admin = await hasAdminAccess(session);
-      if (VIEWS[view].admin && !admin) view = 'overview';
+      if (view !== 'place' && VIEWS[view].admin && !admin) view = 'overview';
     }
     drawChrome();
     if (sessionChanged || opts.data) {
@@ -939,8 +980,40 @@ export function mountWorkspace(el: HTMLElement, ctx: HubContext): Workspace {
     }
   }
 
+  // Module places: list them under Apps, open the area when navigation moves to one, and leave it when the
+  // place goes away with its module.
+  const stopFollowing = createRoot((dispose) => {
+    mount(q(el, '[data-apps-list]')!, () => createComponent(PlaceList, { active: () => inPlace.get(), onPick: () => show('place') }));
+    createEffect(
+      () => uiRoot.contributions.places.list().length,
+      (n) => {
+        apps.hidden = n === 0;
+      },
+    );
+    createEffect(
+      // Reruns whenever navigation or the places change, so the title follows the place in view too.
+      () => {
+        const id = uiRoot.nav.current()?.place;
+        return !!id && !!uiRoot.contributions.places.get(id);
+      },
+      (exists) => {
+        if (exists && view !== 'place') show('place');
+        else if (view === 'place' && !exists) show('overview');
+        else if (view === 'place') drawChrome();
+      },
+    );
+    return dispose;
+  });
+
   void refresh({ data: true });
-  return { refresh };
+  return {
+    refresh,
+    dispose() {
+      stopFollowing();
+      unmountPlace?.();
+      unmountPlace = undefined;
+    },
+  };
 }
 
 /**
