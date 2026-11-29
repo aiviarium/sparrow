@@ -122,7 +122,10 @@ export interface TableProps<R = any> {
   selected?: string[];
   onSelect?: (keys: string[]) => void;
   sort?: Sort;
-  onSort?: (sort: Sort) => void;
+  /** A third press on a sorted column clears the sort, which passes undefined. */
+  onSort?: (sort: Sort | undefined) => void;
+  /** Rows can be dragged (or moved with the arrow keys on their handle) into a new order, while no sort is active. */
+  onReorder?: (keys: string[]) => void;
   empty?: JSX.Element;
 }
 

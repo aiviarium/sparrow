@@ -5,7 +5,7 @@
 import { Errored, For, Show, createMemo, type Component } from 'solid-js';
 import { Dynamic, render, type JSX } from '@solidjs/web';
 import { Callout, Empty, Icon, IconButton, Menu, Outlet } from './kit.js';
-import type { Segment } from './nav.js';
+import type { Ref, ResolvedView, Segment } from './nav.js';
 import { root } from './root.js';
 
 const nav = root.nav;
@@ -32,10 +32,20 @@ function Guarded<P extends Record<string, any>>(props: { component: Component<P>
 }
 
 function SegmentView(props: { seg: Segment | undefined }): JSX.Element {
-  const view = createMemo(() => nav.viewFor(props.seg));
+  // The view and its target change together: a view is remounted for a new target instead of seeing it change, so
+  // a record's view never runs against another place's segment (or none) while the area switches.
+  let last: { key: string; view: ResolvedView; target: Ref | undefined } | undefined;
+  const shown = createMemo(() => {
+    const view = nav.viewFor(props.seg);
+    if (!view) return undefined;
+    const target = props.seg?.ref;
+    const key = `${view.id}\u0000${target ? `${target.kind}\u0000${target.id}` : ''}`;
+    if (last?.key !== key || last.view !== view) last = { key, view, target };
+    return last;
+  });
   return (
-    <Show when={view()} fallback={<Empty icon="file" title="Nothing can show this">No view is registered for it.</Empty>}>
-      {(v) => <Guarded component={v().render} props={{ target: props.seg?.ref }} what={v().label} />}
+    <Show when={shown()} keyed fallback={<Empty icon="file" title="Nothing can show this">No view is registered for it.</Empty>}>
+      {(s) => <Guarded component={s.view.render} props={{ target: s.target }} what={s.view.label} />}
     </Show>
   );
 }

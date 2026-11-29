@@ -98,7 +98,7 @@
 :where(.sp-ui) :where(.sp-note__body) { min-width: 0; white-space: pre-wrap; word-break: break-word; }
 
 /* ---------- Fields ---------- */
-:where(.sp-ui) :where(.sp-field) { display: flex; flex-direction: column; gap: 6px; }
+:where(.sp-ui) :where(.sp-field) { position: relative; display: flex; flex-direction: column; gap: 6px; }
 :where(.sp-ui) :where(.sp-field__label) { color: var(--sp-text-2); font-size: 12px; font-weight: 500; line-height: 16px; }
 :where(.sp-ui) :where(.sp-field__help) { color: var(--sp-text-3); font-size: 12px; line-height: 16px; }
 :where(.sp-ui) :where(.sp-input) { width: 100%; height: 30px; padding: 0 10px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius); background: var(--sp-field); color: var(--sp-text); outline: none; }
@@ -107,6 +107,13 @@
 :where(.sp-ui) :where(.sp-input:focus) { border-color: var(--sp-accent); box-shadow: var(--sp-focus); }
 :where(.sp-ui) :where(.sp-input--error) { border-color: var(--sp-danger); }
 :where(.sp-ui) :where(textarea.sp-input) { height: auto; min-height: 76px; padding: 8px 10px; line-height: 18px; resize: vertical; }
+:where(.sp-ui) :where(textarea.sp-input)::-webkit-resizer { background: linear-gradient(135deg, transparent 0 55%, var(--sp-text-4) 55% 62%, transparent 62% 72%, var(--sp-text-4) 72% 79%, transparent 79%); }
+:where(.sp-ui) :where(textarea.sp-input)::-webkit-scrollbar-corner { background: transparent; }
+/* Native date and time inputs: the picker icon in the text colour, quiet until hovered. */
+:where(.sp-ui) :where(.sp-input)::-webkit-calendar-picker-indicator { opacity: 0.45; cursor: pointer; }
+:where(.sp-ui) :where(.sp-input:hover)::-webkit-calendar-picker-indicator { opacity: 0.8; }
+:where(.sp-ui) :where(.sp-input)::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+:where(.sp-ui) :where(.sp-input)::-webkit-datetime-edit-text { color: var(--sp-text-3); }
 :where(.sp-ui) :where(.sp-input.sp-mono) { font-size: 12px; }
 :where(.sp-ui) :where(.sp-form) { display: flex; flex-direction: column; gap: 14px; }
 :where(.sp-ui) :where(.sp-form__row) { display: flex; align-items: center; gap: 8px; }
@@ -197,6 +204,9 @@
 :where(.sp-ui) :where(.sp-main__title) { font-size: 13px; font-weight: 600; }
 :where(.sp-ui) :where(.sp-main__end) { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 :where(.sp-ui) :where(.sp-main__body) { flex: 1; min-height: 0; overflow: auto; }
+/* Scroll areas are containing blocks, so an absolutely positioned helper inside (like ui-sdk's hidden form input
+   for a select) scrolls with its content instead of stretching the page. */
+:where(.sp-ui) :where(.sp-sidebar__body, .sp-main__body) { position: relative; }
 :where(.sp-ui) :where(.sp-main__inner) { max-width: 1040px; margin: 0 auto; padding: 20px 24px 32px; }
 :where(.sp-ui) :where(.sp-main .sp-card, .sp-main .sp-stat) { background: var(--sp-bg); }
 
@@ -216,7 +226,7 @@
 :where(.sp-ui) :where(.sp-dialog__title) { font-size: 15px; font-weight: 600; line-height: 22px; }
 :where(.sp-ui) :where(.sp-dialog__sub) { color: var(--sp-text-3); font-size: 12px; line-height: 16px; }
 :where(.sp-ui) :where(.sp-dialog__tabs) { padding: 0 12px 8px; border-bottom: 1px solid var(--sp-line); }
-:where(.sp-ui) :where(.sp-dialog__body) { display: flex; flex-direction: column; gap: 16px; padding: 16px; overflow: auto; }
+:where(.sp-ui) :where(.sp-dialog__body) { position: relative; display: flex; flex-direction: column; gap: 16px; padding: 16px; overflow: auto; }
 :where(.sp-ui) :where(.sp-dialog__foot) { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--sp-line); }
 :where(.sp-ui) :where(.sp-dialog__hint) { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; color: var(--sp-text-3); font-size: 11px; }
 
@@ -396,6 +406,14 @@
 :where(.sp-ui) :where(.sp-table .sp-table__end) { text-align: right; }
 :where(.sp-ui) :where(.sp-table__row--open) { cursor: pointer; }
 :where(.sp-ui) :where(.sp-table__row--selected td) { background: var(--sp-active); }
+:where(.sp-ui) :where(.sp-table .sp-table__drag) { width: 24px; padding: 0 0 0 6px; }
+:where(.sp-ui) :where(.sp-table__grip) { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--sp-text-4); cursor: grab; outline: none; }
+:where(.sp-ui) :where(.sp-table__grip:hover) { color: var(--sp-text-2, var(--sp-text)); background: var(--sp-hover); }
+:where(.sp-ui) :where(.sp-table__grip:focus-visible) { color: var(--sp-text); box-shadow: var(--sp-focus); }
+:where(.sp-ui) :where(.sp-table__grip:active) { cursor: grabbing; }
+:where(.sp-ui) :where(.sp-table__row--dragging td) { opacity: 0.4; }
+:where(.sp-ui) :where(.sp-table__row--drop-before td) { box-shadow: inset 0 2px 0 var(--sp-accent); }
+:where(.sp-ui) :where(.sp-table__row--drop-after td) { box-shadow: inset 0 -2px 0 var(--sp-accent); }
 
 :where(.sp-ui.sp-menu, .sp-ui .sp-menu) { min-width: 160px; padding: 4px; border: 0; border-radius: 8px; color: var(--sp-text); background: var(--sp-raised); box-shadow: var(--sp-shadow); outline: none; }
 :where(.sp-ui) :where(.sp-menu__item) { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; border-radius: 5px; color: var(--sp-text); font-size: 12.5px; cursor: pointer; outline: none; }
@@ -408,8 +426,29 @@
 :where(.sp-ui) :where(.sp-field__error) { color: var(--sp-danger); font-size: 12px; line-height: 16px; }
 :where(.sp-ui) :where(.sp-input-row) { display: flex; align-items: center; gap: 8px; }
 :where(.sp-ui) :where(.sp-input-row > .sp-input, .sp-input-row > .sp-range) { flex: 1; min-width: 0; }
-:where(.sp-ui) :where(.sp-range) { accent-color: var(--sp-accent); }
-:where(.sp-ui) :where(select.sp-input) { padding-right: 6px; }
+/* The slider is drawn here instead of by the browser: a thin track, filled up to --sp-fill, and a small round thumb. */
+:where(.sp-ui) :where(.sp-range) { --sp-fill: 0%; appearance: none; height: 18px; margin: 0; padding: 0; background: transparent; cursor: pointer; }
+:where(.sp-ui) :where(.sp-range):focus-visible { outline: none; }
+:where(.sp-ui) :where(.sp-range):disabled { cursor: default; opacity: 0.5; }
+:where(.sp-ui) :where(.sp-range)::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--sp-accent) var(--sp-fill), var(--sp-line-strong) var(--sp-fill)); }
+:where(.sp-ui) :where(.sp-range)::-moz-range-track { height: 4px; border-radius: 2px; background: var(--sp-line-strong); }
+:where(.sp-ui) :where(.sp-range)::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--sp-accent); }
+:where(.sp-ui) :where(.sp-range)::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border: 2px solid var(--sp-surface); border-radius: 50%; background: var(--sp-accent); }
+:where(.sp-ui) :where(.sp-range)::-moz-range-thumb { width: 10px; height: 10px; border: 2px solid var(--sp-surface); border-radius: 50%; background: var(--sp-accent); }
+:where(.sp-ui) :where(.sp-range):focus-visible::-webkit-slider-thumb { box-shadow: var(--sp-focus); }
+:where(.sp-ui) :where(.sp-range):focus-visible::-moz-range-thumb { box-shadow: var(--sp-focus); }
+:where(.sp-ui) :where(.sp-range__value) { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; color: var(--sp-text); }
+/* The enum select (ui-sdk): an input-looking trigger and a menu-looking list. */
+:where(.sp-ui) :where(.sp-select) { display: flex; align-items: center; gap: 8px; text-align: left; cursor: pointer; }
+:where(.sp-ui) :where(.sp-select:disabled) { cursor: default; opacity: 0.6; }
+:where(.sp-ui) :where(.sp-select__value) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:where(.sp-ui) :where(.sp-select[data-placeholder] .sp-select__value) { color: var(--sp-text-4); }
+:where(.sp-ui) :where(.sp-select > .sp-icon) { color: var(--sp-text-3); }
+:where(.sp-ui) :where(.sp-select__list) { min-width: var(--anchor-width, 160px); max-height: 280px; overflow: auto; }
+:where(.sp-ui) :where(.sp-select__item) { justify-content: space-between; }
+:where(.sp-ui) :where(.sp-menu__item:focus, .sp-menu__item:focus-visible) { outline: none; box-shadow: none; }
+:where(.sp-ui) :where(.sp-select__item[data-selected]) { color: var(--sp-text); font-weight: 500; }
+:where(.sp-ui) :where(.sp-select__check) { display: inline-flex; color: var(--sp-accent); }
 :where(.sp-ui) :where(.sp-form__actions) { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* ui-sdk shows dialogs and menus as popovers; these reset the browser's popover box and centre the dialog. */

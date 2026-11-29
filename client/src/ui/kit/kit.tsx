@@ -4,6 +4,7 @@
 import { For, Show, createComponent, createMemo, createSignal, createUniqueId, untrack, type Component } from 'solid-js';
 import { Dynamic, type JSX } from '@solidjs/web';
 import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/solid/dialog';
+import { SelectContent, SelectItem, SelectItemIndicator, Select as SelectRoot, SelectTrigger, SelectValue } from '@ui-sdk/solid/select';
 import { MenuContent, MenuItem as MenuEntry, Menu as MenuRoot, MenuTrigger } from '@ui-sdk/solid/menu';
 import { ICONS } from '../common.js';
 import { FIELD_KINDS, JsonText, titleOf, validate, type FieldSpec } from './fields.js';
@@ -25,6 +26,8 @@ function def<N extends keyof KitParts>(name: N, impl: Component<KitParts[N]>): C
 const MORE_ICONS: Record<string, string> = {
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+  'chevron-down': '<path d="m6 9 6 6 6-6"/>',
+  grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
   'arrow-up': '<path d="M12 19V5M5 12l7-7 7 7"/>',
   'arrow-down': '<path d="M12 5v14M19 12l-7 7-7-7"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
@@ -236,9 +239,19 @@ const compare = (a: unknown, b: unknown): number => {
   return String(a).localeCompare(String(b), undefined, { numeric: true });
 };
 
+/** `keys` with `key` moved next to `target`: before it, or after it with `after`. */
+export function moveKey(keys: readonly string[], key: string, target: string, after: boolean): string[] {
+  if (key === target) return [...keys];
+  const out = keys.filter((k) => k !== key);
+  const i = out.indexOf(target);
+  if (i < 0) return [...keys];
+  out.splice(after ? i + 1 : i, 0, key);
+  return out;
+}
+
 export const Table = def('sparrow.table@1', (p) => {
-  const [ownSort, setOwnSort] = createSignal<Sort | undefined>(undefined);
-  const sort = () => p.sort ?? ownSort();
+  const ownSort = cell<Sort | undefined>(undefined);
+  const sort = () => p.sort ?? ownSort.get();
   const cellOf = (col: (typeof p.columns)[number], row: any): unknown => (col.value ? col.value(row) : row?.[col.key]);
   const rows = createMemo(() => {
     const s = sort();
@@ -258,15 +271,45 @@ export const Table = def('sparrow.table@1', (p) => {
   const allOn = () => p.rows.length > 0 && p.rows.every((r) => selected().has(p.key(r)));
   const sortBy = (key: string) => {
     const s = sort();
-    const next: Sort = { key, dir: s?.key === key && s.dir === 'asc' ? 'desc' : 'asc' };
+    // Ascending, descending, then back to the rows' own order.
+    const next: Sort | undefined = s?.key !== key ? { key, dir: 'asc' } : s.dir === 'asc' ? { key, dir: 'desc' } : undefined;
     if (p.onSort) p.onSort(next);
-    else setOwnSort(next);
+    else ownSort.set(next);
+  };
+  // Reordering: a handle per row while no sort is active. The drop target is read in the drop handler, so it lives
+  // in a cell (reads are immediate) rather than a signal.
+  const reorderable = () => !!p.onReorder && !sort();
+  const dragging = cell<string | undefined>(undefined);
+  const dropAt = cell<{ key: string; after: boolean } | undefined>(undefined);
+  let body: HTMLTableSectionElement | undefined;
+  const keys = () => p.rows.map((r) => p.key(r));
+  const moveTo = (key: string, target: string, after: boolean) => {
+    const next = moveKey(keys(), key, target, after);
+    if (next.some((k, i) => k !== keys()[i])) p.onReorder?.(next);
+  };
+  const endDrag = () => {
+    dragging.set(undefined);
+    dropAt.set(undefined);
+  };
+  const onHandleKey = (ev: KeyboardEvent, key: string) => {
+    if (ev.key !== 'ArrowUp' && ev.key !== 'ArrowDown') return;
+    ev.preventDefault();
+    const ks = keys();
+    const i = ks.indexOf(key);
+    const j = ev.key === 'ArrowUp' ? i - 1 : i + 1;
+    if (j < 0 || j >= ks.length) return;
+    moveTo(key, ks[j], ev.key === 'ArrowDown');
+    // The row's node moves, which can drop focus; put it back on the handle once it has.
+    setTimeout(() => body?.querySelector<HTMLElement>(`tr[data-key="${CSS.escape(key)}"] .sp-table__grip`)?.focus(), 0);
   };
   return (
     <Show when={p.rows.length > 0} fallback={p.empty}>
       <table class="sp-table">
         <thead>
           <tr>
+            <Show when={reorderable()}>
+              <th class="sp-table__drag" aria-label="Order" />
+            </Show>
             <Show when={p.onSelect}>
               <th class="sp-table__check">
                 <label class="sp-check">
@@ -302,13 +345,60 @@ export const Table = def('sparrow.table@1', (p) => {
             </Show>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={body}>
           <For each={rows()} keyed={(r: any) => p.key(r)}>
             {(row) => (
               <tr
-                class={{ 'sp-table__row--open': !!p.onOpen, 'sp-table__row--selected': selected().has(p.key(row())) }}
+                data-key={p.key(row())}
+                class={{
+                  'sp-table__row--open': !!p.onOpen,
+                  'sp-table__row--selected': selected().has(p.key(row())),
+                  'sp-table__row--dragging': dragging.get() === p.key(row()),
+                  'sp-table__row--drop-before': dropAt.get()?.key === p.key(row()) && !dropAt.get()!.after,
+                  'sp-table__row--drop-after': dropAt.get()?.key === p.key(row()) && dropAt.get()!.after,
+                }}
                 onClick={() => p.onOpen?.(row())}
+                onDragOver={(ev) => {
+                  const from = dragging.peek();
+                  if (!from) return;
+                  ev.preventDefault();
+                  const box = ev.currentTarget.getBoundingClientRect();
+                  const at = { key: p.key(row()), after: ev.clientY > box.top + box.height / 2 };
+                  const cur = dropAt.peek();
+                  if (cur?.key !== at.key || cur.after !== at.after) dropAt.set(at);
+                }}
+                onDrop={(ev) => {
+                  ev.preventDefault();
+                  const from = dragging.peek();
+                  const at = dropAt.peek();
+                  endDrag();
+                  if (from && at) moveTo(from, at.key, at.after);
+                }}
               >
+                <Show when={reorderable()}>
+                  <td class="sp-table__drag" onClick={(ev) => ev.stopPropagation()}>
+                    <button
+                      type="button"
+                      class="sp-table__grip"
+                      draggable="true"
+                      aria-label="Move row (arrow keys)"
+                      title="Drag to reorder"
+                      onKeyDown={(ev) => onHandleKey(ev, p.key(row()))}
+                      onDragStart={(ev) => {
+                        dragging.set(p.key(row()));
+                        if (ev.dataTransfer) {
+                          ev.dataTransfer.effectAllowed = 'move';
+                          ev.dataTransfer.setData('text/plain', p.key(row()));
+                          const tr = ev.currentTarget.closest('tr');
+                          if (tr) ev.dataTransfer.setDragImage(tr, 16, 16);
+                        }
+                      }}
+                      onDragEnd={endDrag}
+                    >
+                      <Icon name="grip" size="sm" />
+                    </button>
+                  </td>
+                </Show>
                 <Show when={p.onSelect}>
                   <td class="sp-table__check" onClick={(ev) => ev.stopPropagation()}>
                     <label class="sp-check">
@@ -436,6 +526,16 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const localDateTime = (d: Date | undefined) =>
   d && !Number.isNaN(d.getTime()) ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` : '';
 
+/** How far along its track a slider's value sits, as a percentage for the filled part. */
+const fillOf = (v: number | undefined, min = 0, max = 100): string =>
+  `${max > min ? Math.min(100, Math.max(0, (((v ?? min) - min) / (max - min)) * 100)) : 0}%`;
+
+/** An enum's choices for the select; one that is not required can be set back to nothing. */
+const enumItems = (spec: FieldSpec): { value: string; label: string }[] => [
+  ...(spec.required ? [] : [{ value: '', label: 'None' }]),
+  ...(spec.options ?? []).map((o) => ({ value: o.value, label: o.label ?? o.value })),
+];
+
 const CONTROLS = {
   text: textControl('text'),
   secret: textControl('password'),
@@ -464,6 +564,8 @@ const CONTROLS = {
         step={p.spec.step ?? 'any'}
         placeholder={p.spec.placeholder}
         readonly={p.spec.readOnly}
+        disabled={p.spec.slider && p.spec.readOnly}
+        style={p.spec.slider ? { '--sp-fill': fillOf(p.value, p.spec.min, p.spec.max) } : undefined}
         aria-invalid={p.invalid ? 'true' : undefined}
         onInput={(ev) => {
           const raw = ev.currentTarget.value;
@@ -471,7 +573,7 @@ const CONTROLS = {
         }}
       />
       <Show when={p.spec.slider || p.spec.unit}>
-        <span class="sp-muted">
+        <span class={p.spec.slider ? 'sp-range__value' : 'sp-muted'}>
           {p.spec.slider ? (p.value ?? '') : ''}
           {p.spec.unit ? ` ${p.spec.unit}` : ''}
         </span>
@@ -495,20 +597,30 @@ const CONTROLS = {
     <Show
       when={p.spec.segmented}
       fallback={
-        <select id={p.id} class={inputClass(p)} disabled={p.spec.readOnly} aria-invalid={p.invalid ? 'true' : undefined} onChange={(ev) => p.onChange(ev.currentTarget.value)}>
-          <Show when={!p.spec.required || !p.value}>
-            <option value="" selected={!p.value}>
-              {p.spec.placeholder ?? ''}
-            </option>
-          </Show>
-          <For each={p.spec.options ?? []}>
-            {(o) => (
-              <option value={o.value} selected={o.value === p.value}>
-                {o.label ?? o.value}
-              </option>
-            )}
-          </For>
-        </select>
+        <SelectRoot
+          items={enumItems(p.spec)}
+          value={p.value || ''}
+          placeholder={p.spec.placeholder ?? 'Choose…'}
+          disabled={p.spec.readOnly}
+          onValueChange={(v: string | null) => p.onChange(v ?? '')}
+        >
+          <SelectTrigger id={p.id} class={[inputClass(p), 'sp-select']} aria-invalid={p.invalid ? 'true' : undefined}>
+            <SelectValue class="sp-select__value" />
+            <Icon name="chevron-down" size="sm" />
+          </SelectTrigger>
+          <SelectContent class="sp-ui sp-menu sp-select__list" sideOffset={4}>
+            <For each={enumItems(p.spec)}>
+              {(o) => (
+                <SelectItem value={o.value} label={o.label} class="sp-menu__item sp-select__item">
+                  <span class={{ 'sp-muted': o.value === '' }}>{o.label}</span>
+                  <SelectItemIndicator class="sp-select__check">
+                    <Icon name="check" size="sm" />
+                  </SelectItemIndicator>
+                </SelectItem>
+              )}
+            </For>
+          </SelectContent>
+        </SelectRoot>
       }
     >
       <div class="sp-seg" role="radiogroup" id={p.id}>
