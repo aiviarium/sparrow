@@ -54,7 +54,16 @@ go env -w GOPRIVATE='github.com/aiviarium/*'
 go vet ./...
 go test -race ./...                 # unit tests and all test vectors
 go test ./conformance -v            # prints "vector coverage: N/N vectors checked and passing"
+make bench-hub                      # from the repository root: the hub at fleet scale (below)
 ```
+
+`make bench-hub` runs `go/hub/scale_test.go` (build tag `hubbench`, so the normal suite skips it): a
+hub with 100 nodes of 100 feature facets each, the same 100 definitions on every node, and 20 client
+sessions that see all 10,001 facets, then the 300-node shape of three distinct facets per node. It
+checks the budgets of the first shape (schema under 2 MB, under 30 MiB per see-everything session,
+every commit reaching every session within 2 s) and that a node's facet change composes and updates
+only the views that see the node. `HUBBENCH_NODES`, `HUBBENCH_FACETS`, `HUBBENCH_HOSTS` and
+`HUBBENCH_SHAPES` change the sizes.
 
 The suite runs in a few seconds (`go test ./...` about 5 s, `-race` about 15 s on 4 cores): tests run
 in parallel, the protocol timers are set to milliseconds where a test only waits for something to

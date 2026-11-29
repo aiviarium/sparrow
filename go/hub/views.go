@@ -264,12 +264,6 @@ func (h *Hub) invalidateViewsLocked() {
 	h.views = map[string]*view{}
 }
 
-func (h *Hub) invalidateViews() {
-	h.mu.Lock()
-	h.invalidateViewsLocked()
-	h.mu.Unlock()
-}
-
 // policyFor returns the policy narrowed to one actor (ActorPolicy).
 func (h *Hub) policyFor(who Actor) Policy {
 	return h.policy.For(who)
@@ -329,7 +323,7 @@ func (h *Hub) mayListLocked(v *viewer, n *node) bool {
 	if !n.cfg.IsEnabled() || (v.node != nil && v.node.id == n.id) {
 		return false
 	}
-	return !(v.kind == viewPeer && n.cfg.IsPeer())
+	return v.kind != viewPeer || !n.cfg.IsPeer()
 }
 
 // nodeChangedLocked handles a change of node n's listed facets from old

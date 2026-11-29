@@ -321,3 +321,61 @@ func TestContextValidity(t *testing.T) {
 		t.Fatal("an open call without deadline")
 	}
 }
+
+// Sessions with the same view key share one composed view, and a change
+// of a node's facets reaches only the sessions that see the node.
+func TestSharedViews(t *testing.T) {
+	t.Parallel()
+	cfg := &admin.Config{Nodes: map[string]*admin.NodeConfig{
+		"acme":   {Link: admin.DialIn("x")},
+		"charts": {Link: admin.DialIn("y")},
+	}, Extensions: map[string][]byte{PolicyExtension: EncodeGrants([]Grant{
+		grant("user:alice", "*", "use"), grant("user:bob", "charts.*", "use"),
+	})}}
+	h := unitHub(t, cfg)
+	if err := h.publish(t, "acme", schemaOf(testFacet(16, "acme", "1.0.0"))); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.publish(t, "charts", schemaOf(testFacet(16, "charts.svg", "1.0.0"))); err != nil {
+		t.Fatal(err)
+	}
+	client := func(p string) *viewer {
+		v := &viewer{h: h, kind: viewClient, actor: Actor{Principal: p}}
+		h.addViewer(v)
+		return v
+	}
+	a1, a2, b := client("user:alice"), client("user:alice"), client("user:bob")
+	c0, _ := h.counters()
+	s1, s2 := h.viewFor(a1), h.viewFor(a2)
+	if c, _ := h.counters(); c-c0 != 1 || s1 != s2 {
+		t.Fatalf("two alice sessions composed %d views", c-c0)
+	}
+	if got := facetNames(h.viewFor(b)); len(got) != 1 || got[0] != "charts.svg" {
+		t.Fatalf("bob sees %v", got)
+	}
+	// acme changes: only alice's sessions are affected, and bob's view is
+	// kept.
+	h.mu.Lock()
+	fs, err := h.checkNodeFacetsLocked(h.nodes["acme"], schemaOf(testFacet(16, "acme", "1.0.0"), testFacet(17, "acme.extra", "1.0.0")))
+	if err != nil {
+		h.mu.Unlock()
+		t.Fatal(err)
+	}
+	_, changed, affected := h.commitNodeFacetsLocked(h.nodes["acme"], fs)
+	h.mu.Unlock()
+	if !changed || len(affected) != 2 || affected[0] == b || affected[1] == b {
+		t.Fatalf("changed %v, affected %d sessions", changed, len(affected))
+	}
+	c1, _ := h.counters()
+	h.viewFor(b)
+	if got := facetNames(h.viewFor(a1)); len(got) != 4 || got[3] != "acme.extra" {
+		t.Fatalf("alice sees %v", got)
+	}
+	if c, _ := h.counters(); c-c1 != 1 {
+		t.Fatalf("%d views composed after the change, want 1 (alice's)", c-c1)
+	}
+	// Alice's two sessions hold one definition of each facet.
+	if v := h.viewFor(a2); !v.Facets[0].Sealed() || !v.Facets[1].Sealed() {
+		t.Fatal("view facets are not sealed")
+	}
+}
