@@ -45,6 +45,15 @@ type Policy interface {
 	Allowed(a Actor, f FacetRef, m *schema.Method) bool
 }
 
+// ActorPolicy is an optional interface of a Policy: For returns a policy
+// that makes the same decisions as this one for actor a, and may make
+// them faster. The hub uses it to compose a session's view, which asks
+// Visible for every facet.
+type ActorPolicy interface {
+	Policy
+	For(a Actor) Policy
+}
+
 // Level is a grant level.
 type Level int
 
@@ -181,6 +190,17 @@ func principalMatches(p string, a Actor) bool {
 	return false
 }
 
+// For returns the policy with only the grants that apply to a.
+func (p *GrantPolicy) For(a Actor) Policy {
+	gs := make([]Grant, 0, 4)
+	for _, g := range p.Grants {
+		if principalMatches(g.Principal, a) {
+			gs = append(gs, g)
+		}
+	}
+	return &GrantPolicy{Grants: gs}
+}
+
 // Visible needs view.
 func (p *GrantPolicy) Visible(a Actor, f FacetRef) bool { return p.level(a, f) >= LevelView }
 
@@ -231,6 +251,14 @@ func (p *hubPolicy) fixed(a Actor, f FacetRef) (bool, bool) {
 		}
 	}
 	return false, false
+}
+
+// For narrows the configured policy to a when it is an ActorPolicy.
+func (p *hubPolicy) For(a Actor) Policy {
+	if ap, ok := p.inner.(ActorPolicy); ok {
+		return &hubPolicy{inner: ap.For(a), bootstrap: p.bootstrap}
+	}
+	return p
 }
 
 func (p *hubPolicy) Visible(a Actor, f FacetRef) bool {

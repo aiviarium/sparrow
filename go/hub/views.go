@@ -3,7 +3,9 @@ package hub
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -128,21 +130,35 @@ type listedFacet struct {
 
 // hubFacetsLocked returns the hub's own facets.
 func (h *Hub) hubFacetsLocked() []listedFacet {
-	var out []listedFacet
-	if h.o.Web {
-		f := schema.WebFacet()
-		out = append(out, listedFacet{ref: FacetRef{ID: f.ID, Name: f.Name, Def: f}, def: f})
+	if h.ownFacets == nil {
+		if h.o.Web {
+			f := schema.WebFacet()
+			_ = f.Seal()
+			h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: f.ID, Name: f.Name, Def: f}, def: f})
+		}
+		af := adminiface.Facet(h.adminID)
+		_ = af.Seal()
+		h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: h.adminID, Name: af.Name, Def: af}, def: af, verified: true})
 	}
-	af := adminiface.Facet(h.adminID)
-	out = append(out, listedFacet{ref: FacetRef{ID: h.adminID, Name: af.Name, Def: af}, def: af, verified: true})
-	return out
+	return h.ownFacets
+}
+
+// sealed returns f's definition sealed (schema.Facet.Seal): f itself if
+// it is, else a sealed copy.
+func sealed(f *schema.Facet) *schema.Facet {
+	c := f.Canonical() // a sealed facet's is a copy that shares its definition
+	if err := c.Seal(); err != nil {
+		return f.Clone()
+	}
+	return c
 }
 
 // nodeFacetsLocked returns the facets a node lists: its last known facets
 // (10.7) as hub facets. A definition is the one in the table's history,
-// which is never modified once recorded (commitNodeFacetsLocked records a
-// new one), so it is shared, not copied: callers must not modify it. Only
-// a peer's facets, which are listed under another name, are copies.
+// which is sealed and never modified once recorded (commitNodeFacetsLocked
+// records a new one), so it is shared, not copied: callers must not modify
+// it. A peer's facets, which are listed under another name, are copies
+// that share their definitions.
 func (h *Hub) nodeFacetsLocked(n *node) []listedFacet {
 	out := make([]listedFacet, 0, len(n.listed))
 	for _, id := range n.listed {
@@ -154,8 +170,12 @@ func (h *Hub) nodeFacetsLocked(n *node) []listedFacet {
 		def := f
 		if n.cfg.IsPeer() {
 			name = names.Imported(n.id, f.Name)
-			def = f.Clone()
-			def.Name = name
+			c := *f
+			if !c.Sealed() {
+				c = *f.Clone()
+			}
+			c.Name = name
+			def = &c
 		}
 		out = append(out, listedFacet{ref: FacetRef{ID: id, Name: name, Node: n.id, Imported: n.cfg.IsPeer(), Def: def}, def: def,
 			verified: def.Implements != nil && h.ifaces[string(def.Implements)] != nil})
@@ -187,41 +207,96 @@ func (h *Hub) facetLocked(id uint64) (*listedFacet, *node) {
 	return nil, nil
 }
 
-// viewFor composes the schema of one session (10.3): the hub's own facets
-// and every node facet visible to the session's principal, without the
-// session's own facets (a node's) and without imported facets for a peer
-// (10.8: no re-export), plus the sparrow.defaults annotation.
-//
-// The facets are chosen under the hub's lock; the copy that Canonical
-// makes is taken after it is released, so sessions are composed in
-// parallel (the definitions are never modified, see nodeFacetsLocked).
-func (h *Hub) viewFor(v *viewer) *schema.Schema {
-	h.mu.Lock()
-	sc := h.viewForLocked(v)
-	h.mu.Unlock()
-	return sc.Canonical()
+// view is a composed schema, shared by every session with the same view
+// key (viewer.key): the same kind, the same acting principal and groups,
+// and the same own node.
+type view struct {
+	v    *viewer // whom it is for: a snapshot of the first session's kind, actor and node
+	once sync.Once
+	sc   *schema.Schema
+	hash []byte
+	err  error
 }
 
-// viewForLocked returns the view with facets that share the definitions
-// they were listed with; viewFor makes the copy.
-func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
+// key identifies the sessions that get the same view.
+func (v *viewer) key() string {
 	who := v.visibility()
+	own := ""
+	if v.node != nil {
+		own = v.node.id
+	}
+	groups := append([]string(nil), who.Groups...)
+	sort.Strings(groups)
+	return fmt.Sprintf("%d\x00%s\x00%s\x00%s", v.kind, own, who.Principal, strings.Join(groups, "\x00"))
+}
+
+// viewFor returns the schema of one session (10.3), composed once for
+// every session with the same view key until something it depends on
+// changes (invalidateViewsLocked, and nodeChangedLocked for a node's
+// facets). The result is shared: callers must not modify it.
+func (h *Hub) viewFor(v *viewer) *schema.Schema {
+	vw := h.viewOf(v)
+	return vw.sc
+}
+
+func (h *Hub) viewOf(v *viewer) *view {
+	snap := &viewer{h: h, kind: v.kind, actor: v.clientActor(), node: v.node}
+	k := snap.key()
+	h.mu.Lock()
+	vw := h.views[k]
+	if vw == nil {
+		vw = &view{v: snap}
+		h.views[k] = vw
+	}
+	h.mu.Unlock()
+	vw.once.Do(func() {
+		h.mu.Lock()
+		vw.sc = h.viewForLocked(vw.v)
+		h.mu.Unlock()
+		vw.hash, vw.err = vw.sc.Hash()
+	})
+	return vw
+}
+
+// invalidateViewsLocked forgets every composed view, after a change that
+// may affect any of them: a new document, a policy change.
+func (h *Hub) invalidateViewsLocked() {
+	h.views = map[string]*view{}
+}
+
+func (h *Hub) invalidateViews() {
+	h.mu.Lock()
+	h.invalidateViewsLocked()
+	h.mu.Unlock()
+}
+
+// policyFor returns the policy narrowed to one actor (ActorPolicy).
+func (h *Hub) policyFor(who Actor) Policy {
+	return h.policy.For(who)
+}
+
+// viewForLocked composes the schema of one session (10.3): the hub's own
+// facets and every node facet visible to the session's principal, without
+// the session's own facets (a node's) and without imported facets for a
+// peer (10.8: no re-export), plus the sparrow.defaults annotation. Every
+// facet is sealed and shares its definition with the table's.
+func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
+	h.nComposed.Add(1)
+	who := v.visibility()
+	pol := h.policyFor(who)
 	var fs []listedFacet
 	for _, f := range h.hubFacetsLocked() {
-		if h.policy.Visible(who, f.ref) {
+		if pol.Visible(who, f.ref) {
 			fs = append(fs, f)
 		}
 	}
 	for _, id := range sortedNodeIDs(h.nodes) {
 		n := h.nodes[id]
-		if !n.cfg.IsEnabled() || (v.node != nil && v.node.id == n.id) {
+		if !h.mayListLocked(v, n) {
 			continue
 		}
-		if v.kind == viewPeer && n.cfg.IsPeer() {
-			continue // never re-export an imported facet (10.8)
-		}
 		for _, f := range h.nodeFacetsLocked(n) {
-			if h.policy.Visible(who, f.ref) {
+			if pol.Visible(who, f.ref) {
 				fs = append(fs, f)
 			}
 		}
@@ -230,7 +305,7 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 	sc := &schema.Schema{Format: schema.Format, Name: h.o.SchemaName, Version: h.o.SchemaVersion,
 		Facets: make([]schema.Facet, 0, len(fs)), Annotations: schema.Annotations{}}
 	for _, f := range fs {
-		sc.Facets = append(sc.Facets, *f.def) // shares the definition's slices and maps until Canonical
+		sc.Facets = append(sc.Facets, *f.def) // shares the sealed definition
 	}
 	if d := h.defaultsLocked(fs); d != nil {
 		sc.Annotations[DefaultsAnnotation] = d
@@ -245,6 +320,59 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 		}
 	}
 	return sc
+}
+
+// mayListLocked reports whether node n's facets may appear in v's view at
+// all: n is enabled, is not v's own node, and is not a peer when v is one
+// (10.8: no re-export).
+func (h *Hub) mayListLocked(v *viewer, n *node) bool {
+	if !n.cfg.IsEnabled() || (v.node != nil && v.node.id == n.id) {
+		return false
+	}
+	return !(v.kind == viewPeer && n.cfg.IsPeer())
+}
+
+// nodeChangedLocked handles a change of node n's listed facets from old
+// to its current ones: it forgets the views that saw either and returns
+// the sessions that have them, the only ones whose schema can change.
+func (h *Hub) nodeChangedLocked(n *node, old []listedFacet) []*viewer {
+	cur := h.nodeFacetsLocked(n)
+	seen := map[string]bool{}
+	sees := func(v *viewer) bool {
+		if !h.mayListLocked(v, n) {
+			return false
+		}
+		who := v.visibility()
+		pol := h.policyFor(who)
+		for _, fs := range [][]listedFacet{old, cur} {
+			for _, f := range fs {
+				if pol.Visible(who, f.ref) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for k, vw := range h.views {
+		s := sees(vw.v)
+		seen[k] = s
+		if s {
+			delete(h.views, k)
+		}
+	}
+	var out []*viewer
+	for v := range h.viewers {
+		k := v.key()
+		s, ok := seen[k]
+		if !ok {
+			s = sees(v)
+			seen[k] = s
+		}
+		if s {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // DefaultsAnnotation is the top-level schema annotation naming the default
@@ -328,8 +456,8 @@ func (v *viewer) refresh(ackTimeout time.Duration) *session.PendingUpdate {
 	if cur == nil {
 		return nil
 	}
-	want := v.h.viewFor(v)
-	wh, err := want.Hash()
+	vw := v.h.viewOf(v)
+	want, wh, err := vw.sc, vw.hash, vw.err
 	if err != nil {
 		v.h.log.Error("composed schema has no hash", "err", err)
 		return nil
@@ -342,6 +470,9 @@ func (v *viewer) refresh(ackTimeout time.Duration) *session.PendingUpdate {
 		return s.Unacked(ackTimeout)
 	}
 	u, err := s.UpdateSchema(want, session.SchemaUpdateOptions{AckTimeout: ackTimeout})
+	if err == nil {
+		v.h.nUpdated.Add(1)
+	}
 	if err != nil {
 		v.h.log.Warn("schema update failed", "err", err)
 		// A view the session cannot take (it would break a rule of 6.6
@@ -354,11 +485,17 @@ func (v *viewer) refresh(ackTimeout time.Duration) *session.PendingUpdate {
 
 // refreshAll sends every session whose view changed a SchemaUpdate and
 // waits until each has acknowledged it or been closed (10.3). Each
-// downstream session gets ackTimeout (0: the default).
+// downstream session gets ackTimeout (0: the default). Views are composed
+// once per view key.
 func (h *Hub) refreshAll(ackTimeout time.Duration) {
 	h.mu.Lock()
 	vs := h.viewerListLocked()
 	h.mu.Unlock()
+	h.refreshViewers(vs, ackTimeout)
+}
+
+// refreshViewers is refreshAll for some sessions.
+func (h *Hub) refreshViewers(vs []*viewer, ackTimeout time.Duration) {
 	var wg sync.WaitGroup
 	for _, v := range vs {
 		wg.Add(1)

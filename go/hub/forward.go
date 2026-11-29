@@ -403,6 +403,9 @@ func (h *Hub) recheckCalls() {
 // updates for sessions whose view changed, and running calls that are no
 // longer allowed are ended (10.4). It waits for the updates.
 func (h *Hub) PolicyChanged() {
+	h.mu.Lock()
+	h.invalidateViewsLocked()
+	h.mu.Unlock()
 	h.refreshAll(0)
 	h.recheckCalls()
 }

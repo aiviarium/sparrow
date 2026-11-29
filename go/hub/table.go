@@ -24,6 +24,7 @@ type table struct {
 	store   *admin.Store
 	nextID  uint64
 	ids     map[facetKey]uint64
+	used    map[uint64]bool          // the IDs in ids
 	history map[uint64]*schema.Facet // last definition, with the hub facet ID
 	known   map[string][]uint64      // node -> hub facet IDs it last published
 }
@@ -31,7 +32,7 @@ type table struct {
 const fileTable = "hub.cbor"
 
 func newTable(store *admin.Store) (*table, error) {
-	t := &table{store: store, nextID: schema.FirstFreeFacetID, ids: map[facetKey]uint64{},
+	t := &table{store: store, nextID: schema.FirstFreeFacetID, ids: map[facetKey]uint64{}, used: map[uint64]bool{},
 		history: map[uint64]*schema.Facet{}, known: map[string][]uint64{}}
 	if store == nil {
 		return t, nil
@@ -49,7 +50,10 @@ func newTable(store *admin.Store) (*table, error) {
 	return t, nil
 }
 
-// encoding: [nextID, [[node, name, major, id]...], [[id, facet]...], [[node, [id...]]...]]
+// encoding: [nextID, [[node, name, major, id]...], history, [[node, [id...]]...]]
+// where history is a byte string holding a schema document (core 6.2)
+// whose facets are the recorded definitions, so each distinct definition
+// is written once. Files written before that hold [[id, facet]...] there.
 func (t *table) encode() []byte {
 	b := cbor.AppendArrayHead(nil, 4)
 	b = cbor.AppendUint(b, t.nextID)
@@ -71,16 +75,15 @@ func (t *table) encode() []byte {
 		hids = append(hids, id)
 	}
 	sort.Slice(hids, func(i, j int) bool { return hids[i] < hids[j] })
-	b = cbor.AppendArrayHead(b, len(hids))
+	hs := &schema.Schema{Format: schema.Format, Facets: make([]schema.Facet, 0, len(hids)), Annotations: schema.Annotations{}}
 	for _, id := range hids {
-		fb, err := t.history[id].CanonicalBytes()
-		if err != nil {
-			panic(err)
-		}
-		b = cbor.AppendArrayHead(b, 2)
-		b = cbor.AppendUint(b, id)
-		b = cbor.AppendBytes(b, fb)
+		hs.Facets = append(hs.Facets, *t.history[id])
 	}
+	hb, err := hs.Encode()
+	if err != nil {
+		panic(err)
+	}
+	b = cbor.AppendBytes(b, hb)
 	nodes := make([]string, 0, len(t.known))
 	for n := range t.known {
 		nodes = append(nodes, n)
@@ -136,27 +139,49 @@ func (t *table) decode(b []byte) error {
 			return err
 		}
 		t.ids[k] = id
+		t.used[id] = true
 	}
-	if n, err = d.ArrayHead(); err != nil {
-		return err
-	}
-	for i := 0; i < n; i++ {
-		if _, err := d.ArrayHead(); err != nil {
-			return err
-		}
-		id, err := d.Uint()
+	if m, _ := d.PeekMajor(); m == 2 {
+		hb, err := d.Bytes()
 		if err != nil {
 			return err
 		}
-		fb, err := d.Bytes()
+		hs, err := schema.DecodeSchema(hb)
 		if err != nil {
 			return err
 		}
-		f, err := schema.DecodeFacet(fb)
-		if err != nil {
-			return fail(err)
+		for i := range hs.Facets {
+			f := hs.Facets[i]
+			if err := f.Seal(); err != nil {
+				return err
+			}
+			t.history[f.ID] = &f
 		}
-		t.history[id] = f
+	} else {
+		if n, err = d.ArrayHead(); err != nil {
+			return err
+		}
+		for i := 0; i < n; i++ {
+			if _, err := d.ArrayHead(); err != nil {
+				return err
+			}
+			id, err := d.Uint()
+			if err != nil {
+				return err
+			}
+			fb, err := d.Bytes()
+			if err != nil {
+				return err
+			}
+			f, err := schema.DecodeFacet(fb)
+			if err != nil {
+				return fail(err)
+			}
+			if err := f.Seal(); err != nil {
+				return err
+			}
+			t.history[id] = f
+		}
 	}
 	if n, err = d.ArrayHead(); err != nil {
 		return err
@@ -205,21 +230,24 @@ func (t *table) allocate(k facetKey) uint64 {
 	if id, ok := t.ids[k]; ok {
 		return id
 	}
-	used := map[uint64]bool{}
-	for _, x := range t.ids {
-		used[x] = true
-	}
-	for used[t.nextID] {
+	for t.used[t.nextID] {
 		t.nextID++ // skip IDs pinned above the counter
 	}
 	id := t.nextID
 	t.nextID++
 	t.ids[k] = id
+	t.used[id] = true
 	return id
 }
 
 // fix pins a key to a given ID (the hub's own facets, configured IDs).
-func (t *table) fix(k facetKey, id uint64) { t.ids[k] = id }
+func (t *table) fix(k facetKey, id uint64) {
+	if old, ok := t.ids[k]; ok {
+		delete(t.used, old)
+	}
+	t.ids[k] = id
+	t.used[id] = true
+}
 
 // retire forgets every ID of a removed node; the IDs are never handed out
 // again because nextID only grows (10.3).
@@ -227,6 +255,7 @@ func (t *table) retire(node string) {
 	for k, id := range t.ids {
 		if k.node == node {
 			delete(t.ids, k)
+			delete(t.used, id)
 			delete(t.history, id)
 		}
 	}

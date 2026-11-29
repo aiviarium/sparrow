@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/quic-go/quic-go"
@@ -189,7 +190,20 @@ type Hub struct {
 	closed     bool
 	conns      map[transport.Conn]struct{} // connections ServeConn runs
 	wg         sync.WaitGroup
-	reconcile  sync.Mutex // serializes Apply
+	reconcile  sync.Mutex       // serializes Apply
+	views      map[string]*view // composed views by viewer key
+	ownFacets  []listedFacet    // the hub's own facets, sealed
+
+	// Counters for tests and benchmarks: views composed, and schema
+	// updates sent to sessions.
+	nComposed, nUpdated atomic.Int64
+	nApplying           atomic.Int64 // documents whose sessions are being refreshed
+}
+
+// counters returns the number of views composed and of schema updates
+// sent so far.
+func (h *Hub) counters() (composed, updated int64) {
+	return h.nComposed.Load(), h.nUpdated.Load()
 }
 
 // New opens the hub's state from the store and applies the persisted
@@ -235,7 +249,7 @@ func New(o Options) (*Hub, error) {
 	if o.RedialBackoffMax < o.RedialBackoff {
 		o.RedialBackoffMax = o.RedialBackoff
 	}
-	h := &Hub{o: o, log: o.Logger, clock: o.Clock, nodes: map[string]*node{}, viewers: map[*viewer]struct{}{}, conns: map[transport.Conn]struct{}{},
+	h := &Hub{o: o, log: o.Logger, clock: o.Clock, nodes: map[string]*node{}, viewers: map[*viewer]struct{}{}, views: map[string]*view{}, conns: map[transport.Conn]struct{}{},
 		ifaces: map[string]*schema.Interface{}, calls: map[*activeCall]struct{}{},
 		contexts: map[string]*callContext{}}
 	if h.log == nil {
@@ -291,7 +305,7 @@ func New(o Options) (*Hub, error) {
 // (for the Web Profile's /connect and schema resources, package web). An
 // empty principal is the anonymous viewer: only what everyone may see.
 func (h *Hub) SchemaFor(principal string, groups []string) (*schema.Schema, error) {
-	return h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: principal, Groups: groups}}), nil
+	return h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: principal, Groups: groups}}).Canonical(), nil
 }
 
 // Admin returns the administration manager.

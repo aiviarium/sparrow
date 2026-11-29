@@ -148,7 +148,7 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, er
 			return nil, &session.Error{Code: status.InvalidArgument, Message: err.Error()}
 		}
 		k := facetKey{node: n.id, name: f.Name, major: schema.Major(f.Version)}
-		nf := nodeFacet{local: f.ID, key: k, def: f.Clone()}
+		nf := nodeFacet{local: f.ID, key: k, def: sealed(f)}
 		if id, ok := h.tab.lookup(k); ok {
 			nf.hubID = id
 			nf.def.ID = id
@@ -175,8 +175,10 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, er
 }
 
 // commitNodeFacetsLocked allocates IDs, records the definitions and makes
-// them the node's listed facets. It reports whether anything changed.
-func (h *Hub) commitNodeFacetsLocked(n *node, fs []nodeFacet) (map[uint64]uint64, bool) {
+// them the node's listed facets. It reports whether anything changed and
+// returns the sessions whose views may have changed with it.
+func (h *Hub) commitNodeFacetsLocked(n *node, fs []nodeFacet) (map[uint64]uint64, bool, []*viewer) {
+	before := h.nodeFacetsLocked(n)
 	m := map[uint64]uint64{}
 	ids := make([]uint64, 0, len(fs))
 	changed := false
@@ -198,18 +200,17 @@ func (h *Hub) commitNodeFacetsLocked(n *node, fs []nodeFacet) (map[uint64]uint64
 	}
 	n.listed = ids
 	h.tab.known[n.id] = ids
-	if changed {
-		if err := h.tab.save(); err != nil {
-			h.log.Error("cannot persist the facet table", "err", err)
-		}
+	if !changed {
+		return m, false, nil
 	}
-	return m, changed
+	if err := h.tab.save(); err != nil {
+		h.log.Error("cannot persist the facet table", "err", err)
+	}
+	return m, true, h.nodeChangedLocked(n, before)
 }
 
 func facetEqual(a, b *schema.Facet) bool {
-	x, err1 := a.CanonicalBytes()
-	y, err2 := b.CanonicalBytes()
-	return err1 == nil && err2 == nil && bytes.Equal(x, y)
+	return a.ID == b.ID && a.Name == b.Name && a.SameDefinition(b)
 }
 
 func sameIDs(a, b []uint64) bool {
@@ -255,13 +256,13 @@ func (h *Hub) attach(n *node, l *link) {
 		}
 		return
 	}
-	mapping, changed := h.commitNodeFacetsLocked(n, fs)
+	mapping, changed, affected := h.commitNodeFacetsLocked(n, fs)
 	l.mu.Lock()
 	l.hubToLocal = mapping
 	l.mu.Unlock()
 	h.mu.Unlock()
 	if changed {
-		h.refreshAll(h.relayTimeout(n)) // the same limits as for an update (10.3)
+		h.refreshViewers(affected, h.relayTimeout(n)) // the same limits as for an update (10.3)
 	}
 	h.mu.Lock()
 	if ending(l.sess) || h.nodes[n.id] != n {
@@ -349,7 +350,7 @@ func (h *Hub) nodeSchemaUpdate(v *viewer, u *session.PeerSchemaUpdate) error {
 		h.mu.Unlock()
 		return err
 	}
-	mapping, changed := h.commitNodeFacetsLocked(n, fs)
+	mapping, changed, affected := h.commitNodeFacetsLocked(n, fs)
 	l.mu.Lock()
 	// Calls already forwarded keep their node-local IDs; new calls use the
 	// new mapping.
@@ -357,7 +358,7 @@ func (h *Hub) nodeSchemaUpdate(v *viewer, u *session.PeerSchemaUpdate) error {
 	l.mu.Unlock()
 	h.mu.Unlock()
 	if changed {
-		h.refreshAll(h.relayTimeout(n))
+		h.refreshViewers(affected, h.relayTimeout(n))
 	}
 	return nil
 }
@@ -457,6 +458,7 @@ func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 		added = append(added, n)
 	}
 	_ = h.tab.save()
+	h.invalidateViewsLocked()
 	h.mu.Unlock()
 
 	for _, n := range removed {
@@ -482,7 +484,9 @@ func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 		h.mu.Unlock()
 		n.setState(st, msg) // the node now reflects this revision
 	}
+	h.nApplying.Add(1)
 	go func() {
+		defer h.nApplying.Add(-1)
 		h.refreshAll(0)
 		h.recheckCalls()
 	}()
