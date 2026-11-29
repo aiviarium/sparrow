@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/schema"
+	"github.com/aiviarium/sparrow/go/session"
 	"github.com/aiviarium/sparrow/go/websign"
 )
 
@@ -301,7 +302,7 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 	}
 	resp := ConnectResponse{Ticket: ticket, TicketExpiresAt: c.ExpiresAt().UTC().Format(time.RFC3339),
 		SessionExpiresAt: login.Expires.UTC().Format(time.RFC3339), Endpoints: s.o.Endpoints,
-		ProtocolVersions: []uint64{1}, SchemaHash: b64.EncodeToString(hash), SchemaURL: SchemaPath + b64.EncodeToString(hash)}
+		ProtocolVersions: []uint64{session.ProtocolVersion}, SchemaHash: b64.EncodeToString(hash), SchemaURL: SchemaPath + b64.EncodeToString(hash)}
 	for _, h := range s.o.CertHashes {
 		resp.ServerCertificateHashes = append(resp.ServerCertificateHashes, b64.EncodeToString(h))
 	}

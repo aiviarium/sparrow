@@ -361,7 +361,7 @@ func (r *scenarioRun) stream(name string) transport.Stream {
 }
 
 func (r *scenarioRun) handshake(host *schema.Schema) {
-	r.send("shared", (&wire.Hello{Versions: []uint64{1}}).AppendTo(nil))
+	r.send("shared", (&wire.Hello{Versions: []uint64{ProtocolVersion}}).AppendTo(nil))
 	m := r.recv("shared", wire.KindWelcome)
 	w := m.(*wire.Welcome)
 	if !bytes.Equal(w.ServerSchema.Hash, schemaHash(r.t, host)) {

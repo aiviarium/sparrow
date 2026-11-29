@@ -16,6 +16,7 @@ import (
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/internal/vectors"
 	"github.com/aiviarium/sparrow/go/schema"
+	"github.com/aiviarium/sparrow/go/session"
 	"github.com/aiviarium/sparrow/go/websign"
 )
 
@@ -335,7 +336,7 @@ func TestConnect(t *testing.T) {
 		t.Fatal(err)
 	}
 	h, _ := f.host.byPrincipal["user:alice"].Hash()
-	if cr.SchemaHash != EncodeHash(h) || cr.SchemaURL != SchemaPath+EncodeHash(h) || len(cr.ProtocolVersions) != 1 || cr.ProtocolVersions[0] != 1 {
+	if cr.SchemaHash != EncodeHash(h) || cr.SchemaURL != SchemaPath+EncodeHash(h) || len(cr.ProtocolVersions) != 1 || cr.ProtocolVersions[0] != session.ProtocolVersion {
 		t.Fatalf("response %+v", cr)
 	}
 	if len(cr.ServerCertificateHashes) != 1 || cr.ServerCertificateHashes[0] != EncodeHash(bytes.Repeat([]byte{7}, 32)) {

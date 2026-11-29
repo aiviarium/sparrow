@@ -167,8 +167,8 @@ func scenarios() []*scenario {
 
 	s := newScenario("handshake-normal", "A normal session start: Hello, then Welcome with the full schema inline, then Ready. The client then makes one unary call on a new leased stream.", "4.1, 5.2, 5.4, 7.3",
 		o("schema", "schema/scenario-host", "session", "none: the client has just opened the transport", "client_cache", nil))
-	s.msg("client", "shared", []any{0, []any{1}, none, auth, nil, nil, none, false})
-	s.msg("server", "shared", []any{1, 1, none, testSessionID, none, []any{2, h, base}, none})
+	s.msg("client", "shared", []any{0, []any{2}, none, auth, nil, nil, none, false})
+	s.msg("server", "shared", []any{1, 2, none, testSessionID, none, []any{2, h, base}, none})
 	s.msg("client", "shared", []any{2, h})
 	s.expect("session_ready", "note", "the server dispatches calls only after Ready (5.2)")
 	s.msg("client", "lease:1", req(2, mEcho, none, "hello"))
@@ -179,10 +179,10 @@ func scenarios() []*scenario {
 
 	s = newScenario("handshake-optimistic-match", "Optimistic start (5.3) with a cached schema the server still serves: Hello, Ready and a call to an idempotent method go out in one flight on the shared lane, before Welcome. The server's schema matches, so it dispatches the call after Ready.", "5.2, 5.3",
 		o("schema", "schema/scenario-host", "session", "none", "client_cache", o("schema_hash", hx(h), "params", "defaults")))
-	s.msg("client", "shared", []any{0, []any{1}, none, auth, h, nil, none, true})
+	s.msg("client", "shared", []any{0, []any{2}, none, auth, h, nil, none, true})
 	s.msg("client", "shared", []any{2, h})
 	s.msg("client", "shared", req(2, mEcho, none, "early"), "note", "sent before Welcome arrives: shared lane only, within 64 KiB after Hello, default params")
-	s.msg("server", "shared", []any{1, 1, none, testSessionID, none, []any{0, h}, none})
+	s.msg("server", "shared", []any{1, 2, none, testSessionID, none, []any{0, h}, none})
 	s.expect("dispatched", "call_id", 2)
 	s.msg("server", "shared", []any{17, 2, "early"})
 	s.expect("call_ended", "call_id", 2)
@@ -190,10 +190,10 @@ func scenarios() []*scenario {
 
 	s = newScenario("handshake-optimistic-mismatch", "Optimistic start with a stale cached schema hash. The server MUST NOT dispatch any call of the session: it sends Welcome with its current schema so the client can update its cache, then GoAway(schema_mismatch) with retry_after_ms 0, and closes. The client reconnects and resends its calls; none of them ran (5.3).", "5.3, 5.6",
 		o("schema", "schema/scenario-host", "session", "none", "client_cache", o("schema_hash", hx(stale), "note", "the hash of schema/server-base, which this server does not serve")))
-	s.msg("client", "shared", []any{0, []any{1}, none, auth, stale, nil, none, true})
+	s.msg("client", "shared", []any{0, []any{2}, none, auth, stale, nil, none, true})
 	s.msg("client", "shared", []any{2, stale})
 	s.msg("client", "shared", req(2, mEcho, none, "early"))
-	s.msg("server", "shared", []any{1, 1, none, testSessionID, none, []any{2, h, base}, none})
+	s.msg("server", "shared", []any{1, 2, none, testSessionID, none, []any{2, h, base}, none})
 	s.msg("server", "shared", []any{9, 18, "schema changed", 0, nil}, "compare", "status")
 	s.expect("not_dispatched", "call_id", 2)
 	s.expect("session_closed", "by", "server")

@@ -40,7 +40,7 @@ class Raw {
   }
 }
 
-const hello: Message = { kind: 0, versions: [1], caps: {}, auth: null, knownSchema: null, clientSchema: null, params: {}, optimistic: false };
+const hello: Message = { kind: 0, versions: [2], caps: {}, auth: null, knownSchema: null, clientSchema: null, params: {}, optimistic: false };
 
 async function rawClient() {
   const f = facets(lib);
@@ -149,7 +149,7 @@ describe('client rules', () => {
     const { encodeSchema, schemaHash } = lib.schema;
     const sc = f.serverSchema;
     const hash = schemaHash(sc);
-    raw.send({ kind: 1, version: 1, caps: {}, sessionId: new Uint8Array(16), props: {}, serverSchema: { form: 2, hash, schema: encodeSchema(sc) }, params: {} });
+    raw.send({ kind: 1, version: 2, caps: {}, sessionId: new Uint8Array(16), props: {}, serverSchema: { form: 2, hash, schema: encodeSchema(sc) }, params: {} });
     await raw.next(2);
     const cli = await cliP;
     const count = f.server.services[0].methods.find((m: { name: string }) => m.name === 'count').id;
@@ -175,7 +175,7 @@ describe('client rules', () => {
     const sc = f.serverSchema;
     raw.send({
       kind: 1,
-      version: 1,
+      version: 2,
       caps: {},
       sessionId: new Uint8Array(16),
       props: {},

@@ -198,7 +198,7 @@ class Run {
   }
 
   async handshake() {
-    this.send(encodeMessage({ kind: 0, versions: [1], caps: {}, auth: null, knownSchema: null, clientSchema: null, params: {}, optimistic: false }));
+    this.send(encodeMessage({ kind: 0, versions: [2], caps: {}, auth: null, knownSchema: null, clientSchema: null, params: {}, optimistic: false }));
     const w = decodeMessage(await this.recvRaw(1));
     if (w.kind !== 1) throw new Error('want Welcome');
     this.send(encodeMessage({ kind: 2, schemaHash: w.serverSchema.hash }));

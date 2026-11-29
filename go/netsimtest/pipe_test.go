@@ -156,7 +156,7 @@ func TestPipeClosedMidMessage(t *testing.T) {
 	e := newEnv(t, nil)
 	w := e.startPipeWorker(e.pipeAddr)
 	base := e.h.Stats().Sessions
-	hello := (&wire.Hello{Versions: []uint64{1}, Auth: bearer(aliceToken)}).AppendTo(nil)
+	hello := (&wire.Hello{Versions: []uint64{session.ProtocolVersion}, Auth: bearer(aliceToken)}).AppendTo(nil)
 	frame := wire.AppendFrame(nil, hello)
 	for cut := 1; cut < len(frame); cut += 3 {
 		c, err := net.Dial("tcp", e.pipeAddr)

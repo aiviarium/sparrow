@@ -62,7 +62,7 @@ func FuzzClientHandshake(f *testing.F) {
 	var p wire.Params
 	p.Set(wire.ParamMaxMessageSize, 1<<14)
 	welcome := func(o wire.SchemaOffer) []byte {
-		return enc(&wire.Welcome{Version: 1, SessionID: []byte{1, 2}, ServerSchema: o, Params: p})
+		return enc(&wire.Welcome{Version: ProtocolVersion, SessionID: []byte{1, 2}, ServerSchema: o, Params: p})
 	}
 	f.Add([]byte{0}, joinFrames(welcome(wire.SchemaOffer{Kind: wire.OfferUnchanged, Hash: h})))
 	f.Add([]byte{1}, joinFrames(welcome(wire.SchemaOffer{Kind: wire.OfferOutOfBand, Hash: h, Location: "x"}), enc(&wire.Ping{Nonce: 1})))
@@ -145,11 +145,11 @@ func FuzzServerHandshake(f *testing.F) {
 	var p wire.Params
 	p.Set(wire.ParamMaxMessageSize, 1<<14)
 	f.Add(joinFrames(enc(hello(nil)), enc(&wire.Ready{SchemaHash: sh})))
-	f.Add(joinFrames(enc(&wire.Hello{Versions: []uint64{1}, KnownSchema: sh, Optimistic: true, Params: p}), enc(&wire.Ready{SchemaHash: sh}),
+	f.Add(joinFrames(enc(&wire.Hello{Versions: []uint64{ProtocolVersion}, KnownSchema: sh, Optimistic: true, Params: p}), enc(&wire.Ready{SchemaHash: sh}),
 		enc(reqMsg(2, tFacet, mEcho, cbor.AppendText(nil, "x")))))
 	f.Add(joinFrames(enc(&wire.Hello{Versions: []uint64{2, 1}, Auth: &wire.Auth{Scheme: "bearer", Credentials: cbor.AppendText(nil, "t")}})))
 	if len(cs) < 200 {
-		f.Add(joinFrames(enc(&wire.Hello{Versions: []uint64{1}, ClientSchema: &wire.InlineSchema{Hash: ch, Schema: cs}})))
+		f.Add(joinFrames(enc(&wire.Hello{Versions: []uint64{ProtocolVersion}, ClientSchema: &wire.InlineSchema{Hash: ch, Schema: cs}})))
 	}
 	f.Add(joinFrames(enc(&wire.Ping{Nonce: 1})))
 	for _, b := range fuzzseed.Hex("handshake.json") {

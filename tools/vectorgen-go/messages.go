@@ -202,7 +202,7 @@ func kindRange(k int) (string, string) {
 // ---------------------------------------------------------------------------
 
 func helloBasic() []any {
-	return []any{0, []any{1}, map[string]any{}, []any{"bearer", testTicket}, nil, nil, map[string]any{}, false}
+	return []any{0, []any{2}, map[string]any{}, []any{"bearer", testTicket}, nil, nil, map[string]any{}, false}
 }
 
 func handshakeVectors() O {
@@ -211,7 +211,7 @@ func handshakeVectors() O {
 	wparams := map[string]any{"maxMessageSize": 4194304, "maxStreams": 32, "leaseCredit": 2097152, "idleTimeoutMs": 20000}
 	var vs []any
 	vs = append(vs, msgVec("hello/basic",
-		"Minimal Hello: protocol version 1, no capabilities, a bearer ticket (fake), no cached schema, no client schema, default params, not optimistic.",
+		"Minimal Hello: protocol version 2, no capabilities, a bearer ticket (fake), no cached schema, no client schema, default params, not optimistic.",
 		"5.4", helloBasic()))
 	vs = append(vs, msgVec("hello/full",
 		"Hello speaking versions 2 and 1 (2 preferred), datagrams capability, bearer ticket, the cached server schema hash, the client's own schema inline as [2, hash, schema], and params limiting the server to 2 leased streams and 64 concurrent calls.",
@@ -221,23 +221,23 @@ func handshakeVectors() O {
 		"refs", o("known_schema", "schema/server-base", "client_schema", "schema/client")))
 	vs = append(vs, msgVec("hello/optimistic",
 		"Optimistic Hello (section 5.3): exactly one protocol version, the cached schema hash, optimistic = true.",
-		"5.3, 5.4", []any{0, []any{1}, map[string]any{}, []any{"bearer", testTicket}, r.baseHash, nil, map[string]any{}, true},
+		"5.3, 5.4", []any{0, []any{2}, map[string]any{}, []any{"bearer", testTicket}, r.baseHash, nil, map[string]any{}, true},
 		"refs", o("known_schema", "schema/server-base")))
 	vs = append(vs, msgVec("welcome/unchanged",
-		"Welcome choosing version 1, datagrams, a fixed TEST session_id (00..0f), server props, schema offer [0, hash] (client's cached schema is current) and server params.",
-		"5.4", []any{1, 1, map[string]any{"datagrams": true}, testSessionID, props, []any{0, r.baseHash}, wparams},
+		"Welcome choosing version 2, datagrams, a fixed TEST session_id (00..0f), server props, schema offer [0, hash] (client's cached schema is current) and server params.",
+		"5.4", []any{1, 2, map[string]any{"datagrams": true}, testSessionID, props, []any{0, r.baseHash}, wparams},
 		"refs", o("hash", "schema/server-base")))
 	vs = append(vs, msgVec("welcome/delta",
 		"Welcome with schema offer [1, hash, from, delta]: the delta of vector schema/delta-1-replace-facet from the schema the client named.",
-		"5.4, 6.6", []any{1, 1, map[string]any{}, testSessionID, props, []any{1, r.hA, r.baseHash, deltaA()}, map[string]any{}},
+		"5.4, 6.6", []any{1, 2, map[string]any{}, testSessionID, props, []any{1, r.hA, r.baseHash, deltaA()}, map[string]any{}},
 		"refs", o("hash", "schema/delta-1-replace-facet", "from", "schema/server-base")))
 	vs = append(vs, msgVec("welcome/full",
 		"Welcome with the full canonical schema inline: [2, hash, schema].",
-		"5.4, 6.2", []any{1, 1, map[string]any{}, testSessionID, props, []any{2, r.baseHash, r.base.doc}, wparams},
+		"5.4, 6.2", []any{1, 2, map[string]any{}, testSessionID, props, []any{2, r.baseHash, r.base.doc}, wparams},
 		"refs", o("hash", "schema/server-base")))
 	vs = append(vs, msgVec("welcome/out-of-band",
 		"Welcome telling the client to fetch the schema over HTTP: [3, hash, location]. The location uses the web profile URL with the hash in base64url without padding.",
-		"5.4, 9.3", []any{1, 1, map[string]any{}, testSessionID, props, []any{3, r.baseHash, "/sparrow/schema/" + b64url(r.baseHash)}, wparams},
+		"5.4, 9.3", []any{1, 2, map[string]any{}, testSessionID, props, []any{3, r.baseHash, "/sparrow/schema/" + b64url(r.baseHash)}, wparams},
 		"refs", o("hash", "schema/server-base")))
 	vs = append(vs, msgVec("ready",
 		"Ready naming the server schema hash the client loaded.",
@@ -248,10 +248,10 @@ func handshakeVectors() O {
 	hv := hubViewForNode()
 	vs = append(vs, msgVec("welcome/node-dial-in",
 		"The hub's Welcome to node 'acme.charts', which dialed in: the full schema of the hub's view the node may call, which leaves out the node's own facet (section 10.3).",
-		"10.2, 10.3", []any{1, 1, map[string]any{}, testSessionID, map[string]any{}, []any{2, schemaHash(hv), hv}, map[string]any{}}))
+		"10.2, 10.3", []any{1, 2, map[string]any{}, testSessionID, map[string]any{}, []any{2, schemaHash(hv), hv}, map[string]any{}}))
 	vs = append(vs, msgVec("goaway/unsupported-version",
 		"GoAway(unsupported_version) listing the server's versions.",
-		"5.4, 5.5", []any{9, 19, "no common protocol version", nil, []any{1}}))
+		"5.4, 5.5", []any{9, 19, "no common protocol version", nil, []any{2}}))
 	vs = append(vs, msgVec("goaway/unauthenticated",
 		"GoAway(unauthenticated) after a rejected credential.",
 		"5.4, 5.5", []any{9, 16, "credential rejected", nil, nil}))
@@ -506,7 +506,7 @@ func paramsVectors() []any {
 		o("name", "params/validation", "description", "Params as received in Hello or Welcome: a missing key means the default, unknown keys are ignored, and maxMessageSize, maxInlineBytes, sharedCredit and leaseCredit MUST be at least 16384 and maxConcurrentCalls at least 1. A peer that receives a smaller value closes the session with GoAway(invalid_argument) (5.4).",
 			"spec", "5.4", "type", "params_table", "minimums", o("maxMessageSize", 16384, "maxInlineBytes", 16384, "maxConcurrentCalls", 1, "sharedCredit", 16384, "leaseCredit", 16384), "entries", entries),
 		msgVec("hello/unknown-params-key", "Hello whose params carry an unknown key 'x-future-limit' next to maxStreams 2. The server ignores the unknown key (5.4).",
-			"5.4", []any{0, []any{1}, map[string]any{}, []any{"bearer", testTicket}, nil, nil, map[string]any{"maxStreams": 2, "x-future-limit": 7}, false}),
+			"5.4", []any{0, []any{2}, map[string]any{}, []any{"bearer", testTicket}, nil, nil, map[string]any{"maxStreams": 2, "x-future-limit": 7}, false}),
 		msgVec("goaway/params-too-small", "GoAway(invalid_argument) from a client whose server sent sharedCredit 1024 in Welcome.params: below the minimum of 16384 (5.4).",
 			"5.4", []any{9, 3, "sharedCredit 1024 is below 16384", nil, nil}),
 	}

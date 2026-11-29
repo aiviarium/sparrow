@@ -37,7 +37,7 @@ describe('pipe binding', () => {
     const c2s = new PassThrough();
     const s2c = new PassThrough();
     const srvP = Session.accept(pipeConn(c2s, s2c), { schema: f.serverSchema, handlers: serverHandlers(lib).handlers });
-    const hello = lib.wire.encodeMessage({ kind: 0, versions: [1], caps: {}, auth: null, knownSchema: null, clientSchema: null, params: {}, optimistic: false });
+    const hello = lib.wire.encodeMessage({ kind: 0, versions: [2], caps: {}, auth: null, knownSchema: null, clientSchema: null, params: {}, optimistic: false });
     // length as a 4-byte varint, written one byte at a time
     const prefix = new Uint8Array([0x80, 0, 0, hello.length]);
     for (const b of [...prefix, ...hello]) c2s.write(Uint8Array.of(b));

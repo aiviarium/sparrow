@@ -421,7 +421,7 @@ func integerRangeVectors(add func(O)) {
 		{"range/expires-at", "AuthStatus(ok) whose expires_at is -(2^53) s: a protocol_error.",
 			[]any{6, 0, cbor.Tag{Number: 1, Content: int64(-maxSafe - 1)}}},
 		{"range/params", "Hello whose params set maxMessageSize to 2^53: a protocol_error.",
-			[]any{0, []any{1}, map[string]any{}, nil, nil, nil, map[string]any{"maxMessageSize": big}, false}},
+			[]any{0, []any{2}, map[string]any{}, nil, nil, nil, map[string]any{"maxMessageSize": big}, false}},
 		{"range/uint-input", "Request whose input is the uint 2^64 - 1. Application values of type int or uint keep their full 64-bit range: the input is a payload, not an integer the message defines. Accepted.",
 			[]any{16, 2, 16, 0, map[any]any{}, uint64(math.MaxUint64)}},
 	}

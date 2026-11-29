@@ -11,7 +11,10 @@ import (
 )
 
 // ProtocolVersion is the protocol version this implementation speaks.
-const ProtocolVersion = 1
+// Version 2 added facet references to schemas and deltas (section 6.2),
+// which a version 1 peer would misread, so a peer that offers only 1 is
+// refused with GoAway(unsupported_version) listing 2.
+const ProtocolVersion = 2
 
 // Timing defaults (sections 5.2, 5.5, 5.6, 6.6, 7.5, 4.2).
 const (

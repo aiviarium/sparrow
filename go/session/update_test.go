@@ -236,7 +236,7 @@ func TestSchemaUpdateBadHash(t *testing.T) {
 			return
 		}
 		raw, _ := sch.Canonical().Encode()
-		p.send(&wire.Welcome{Version: 1, SessionID: make([]byte, 16), ServerSchema: wire.SchemaOffer{Kind: wire.OfferFull, Hash: schemaHash(t, sch), Schema: raw}})
+		p.send(&wire.Welcome{Version: ProtocolVersion, SessionID: make([]byte, 16), ServerSchema: wire.SchemaOffer{Kind: wire.OfferFull, Hash: schemaHash(t, sch), Schema: raw}})
 		p.recv() // Ready
 		f := testFacet(tFacet, "test")
 		f.Version = "1.0.1"

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -193,7 +194,7 @@ func TestHandshakeRejections(t *testing.T) {
 		p, _, ech := rawClient(t, Config{Schema: sc}, mem.Options{})
 		p.send(&wire.Hello{Versions: []uint64{7, 9}})
 		g := p.expectGoAway()
-		if status.Code(g.Status) != status.UnsupportedVersion || len(g.Versions) != 1 || g.Versions[0] != 1 {
+		if status.Code(g.Status) != status.UnsupportedVersion || len(g.Versions) != 1 || g.Versions[0] != ProtocolVersion {
 			t.Fatalf("got %+v", g)
 		}
 		mustCode(t, <-ech, status.UnsupportedVersion)
@@ -202,6 +203,36 @@ func TestHandshakeRejections(t *testing.T) {
 		go func() { _, _ = NewServer(context.Background(), scn, Config{Schema: sc}) }()
 		_, err := NewClient(tctx(t), cc, Config{Versions: []uint64{7}})
 		mustCode(t, err, status.UnsupportedVersion)
+	})
+	// Version 1 had no facet references, so a peer from before them is
+	// refused clearly rather than left to misread a schema.
+	t.Run("version-1-client", func(t *testing.T) {
+		p, _, ech := rawClient(t, Config{Schema: sc}, mem.Options{})
+		p.send(&wire.Hello{Versions: []uint64{1}})
+		g := p.expectGoAway()
+		if status.Code(g.Status) != status.UnsupportedVersion || len(g.Versions) != 1 || g.Versions[0] != 2 ||
+			g.Reason != "no common protocol version: the client offers [1], this server speaks 2" {
+			t.Fatalf("got %+v", g)
+		}
+		mustCode(t, <-ech, status.UnsupportedVersion)
+	})
+	t.Run("version-1-server", func(t *testing.T) {
+		// A server from before facet references answers as it did.
+		cc, scn := mem.Pipe(mem.Options{})
+		go func() {
+			lane, _ := scn.SharedLane(context.Background())
+			p := newRawPeer(t, scn, lane)
+			if h, ok := p.recv().(*wire.Hello); !ok || len(h.Versions) != 1 || h.Versions[0] != 2 {
+				t.Errorf("the client's Hello: %+v", h)
+				return
+			}
+			p.send(&wire.GoAway{Status: uint64(status.UnsupportedVersion), Reason: "no common protocol version", Versions: []uint64{1}})
+		}()
+		_, err := NewClient(tctx(t), cc, Config{})
+		mustCode(t, err, status.UnsupportedVersion)
+		if !strings.Contains(err.Error(), "the server speaks [1], this client [2]") {
+			t.Fatalf("the client's error: %v", err)
+		}
 	})
 	t.Run("unauthenticated", func(t *testing.T) {
 		cc, scn := mem.Pipe(mem.Options{})
@@ -253,7 +284,7 @@ func TestHandshakeRejections(t *testing.T) {
 		p, _, _ := rawClient(t, Config{Schema: sc}, mem.Options{})
 		cs := testSchema("client", testFacet(20, "cli"))
 		raw, _ := cs.Canonical().Encode()
-		p.send(&wire.Hello{Versions: []uint64{1}, ClientSchema: &wire.InlineSchema{Hash: make([]byte, 33), Schema: raw}})
+		p.send(&wire.Hello{Versions: []uint64{ProtocolVersion}, ClientSchema: &wire.InlineSchema{Hash: make([]byte, 33), Schema: raw}})
 		if g := p.expectGoAway(); status.Code(g.Status) != status.InvalidArgument {
 			t.Fatalf("got %+v", g)
 		}

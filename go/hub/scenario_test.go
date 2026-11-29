@@ -401,7 +401,7 @@ func (r *hscenarioRun) hubSession() *session.Session {
 }
 
 func (r *hscenarioRun) handshake(host *schema.Schema) {
-	r.send("shared", (&wire.Hello{Versions: []uint64{1}, Auth: bearer("v4.public.TEST-ONLY-TICKET")}).AppendTo(nil))
+	r.send("shared", (&wire.Hello{Versions: []uint64{session.ProtocolVersion}, Auth: bearer("v4.public.TEST-ONLY-TICKET")}).AppendTo(nil))
 	w := r.recv("shared", wire.KindWelcome).(*wire.Welcome)
 	r.sid = w.SessionID
 	if !bytes.Equal(w.ServerSchema.Hash, schemaHash(r.t, host)) {

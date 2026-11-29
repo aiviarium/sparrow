@@ -22,7 +22,7 @@ func chartValue() []any {
 // ["link", credential] and publishes its facets in client_schema (10.2).
 func nodeHello() []any {
 	r := schemas()
-	return []any{0, []any{1}, map[string]any{}, []any{"link", "TEST-ONLY link credential of acme.charts"}, nil, []any{2, r.nodeHash, r.node}, map[string]any{}, false}
+	return []any{0, []any{2}, map[string]any{}, []any{"link", "TEST-ONLY link credential of acme.charts"}, nil, []any{2, r.nodeHash, r.node}, map[string]any{}, false}
 }
 
 // hubViewForNode: the schema the hub sends node acme.charts, i.e. the server

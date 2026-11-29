@@ -288,6 +288,8 @@ The client schema is always sent inline and is small for typical clients. A clie
 
 If no version matches, the server sends `GoAway(unsupported_version)` with its versions in the `versions` field. If the credential is rejected, it sends `GoAway(unauthenticated)`.
 
+This document defines protocol version 2. Version 1 had no facet references (section 6.2) in schema documents and deltas, which a version 1 peer would misread, so a version 2 peer does not speak version 1: it refuses a client that offers only 1 with `GoAway(unsupported_version)` listing 2, and a version 1 server refuses a version 2 client the same way. Implementations SHOULD say in the error which versions each side speaks.
+
 ### 5.5 Control messages
 
 | Kind | Message | Direction | Purpose |
@@ -691,7 +693,7 @@ Response `200`:
     "webtransport": "https://edge-3.example.com/sparrow/wt",
     "websocket": "wss://edge-3.example.com/sparrow/ws"
   },
-  "protocolVersions": [1],
+  "protocolVersions": [2],
   "schemaHash": "AbC...",
   "schemaUrl": "/sparrow/schema/AbC...",
   "serverCertificateHashes": null

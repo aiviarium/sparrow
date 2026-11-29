@@ -67,7 +67,12 @@ import {
   type Welcome,
 } from './wire.js';
 
-export const PROTOCOL_VERSION = 1;
+/**
+ * The protocol version this implementation speaks. Version 2 added facet references to schemas and
+ * deltas (section 6.2), which a version 1 peer would misread, so a peer that offers only 1 is refused
+ * with GoAway(unsupported_version) listing 2.
+ */
+export const PROTOCOL_VERSION = 2;
 
 /** Defaults of the timers (5.2, 5.6, 6.6, 7.5) and limits of the session. */
 export const SessionDefaults = {
@@ -655,7 +660,8 @@ export class Session {
     const reject = (code: number, reason: string, versions: number[] | null = null) => {
       this.sendGoAwayAndClose(code, reason, null, versions);
     };
-    if (!h.versions.includes(PROTOCOL_VERSION)) return reject(Status.unsupported_version, 'no common protocol version', [PROTOCOL_VERSION]);
+    if (!h.versions.includes(PROTOCOL_VERSION))
+      return reject(Status.unsupported_version, `no common protocol version: the client offers [${h.versions.join(' ')}], this server speaks ${PROTOCOL_VERSION}`, [PROTOCOL_VERSION]);
     if (h.optimistic && (h.versions.length !== 1 || !h.knownSchema)) {
       return reject(Status.protocol_error, 'an optimistic Hello lists exactly one version and names its cached schema');
     }
@@ -1301,6 +1307,12 @@ export class Session {
 
   private onGoAway(g: GoAway): void {
     if (this.goAwayRecv) return;
+    if (this.role === 'client' && !this.welcomeDone && g.status === Status.unsupported_version) {
+      // An older or newer server: say which versions each side speaks.
+      const theirs = g.versions ?? [];
+      const ours = this.helloMsg?.versions ?? [];
+      g = { ...g, reason: `${g.reason}: the server speaks [${theirs.join(' ')}], this client [${ours.join(' ')}]` };
+    }
     this.goAwayRecv = g;
     this.draining = true;
     this.slotWaiter.wake();

@@ -551,7 +551,8 @@ func (s *Session) serverHandshake(ctx context.Context) error {
 		}
 	}
 	if !versionOK {
-		return reject(status.UnsupportedVersion, "no common protocol version", []uint64{ProtocolVersion})
+		return reject(status.UnsupportedVersion, fmt.Sprintf("no common protocol version: the client offers %v, this server speaks %d", h.Versions, ProtocolVersion),
+			[]uint64{ProtocolVersion})
 	}
 	if err := h.CheckOptimistic(); err != nil {
 		return reject(status.ProtocolError, err.Error(), nil)
@@ -1154,6 +1155,12 @@ func (s *Session) onGoAway(g *wire.GoAway) {
 	if s.goAwayRecv != nil {
 		s.mu.Unlock()
 		return
+	}
+	if s.role == wire.Client && !s.welcomeDone && status.Code(g.Status) == status.UnsupportedVersion {
+		// An older or newer server: say which versions each side speaks.
+		c := *g
+		c.Reason = fmt.Sprintf("%s: the server speaks %v, this client %v", g.Reason, g.Versions, s.hello.Versions)
+		g = &c
 	}
 	s.goAwayRecv = g
 	s.draining = true

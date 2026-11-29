@@ -114,7 +114,7 @@ func rawClient(t testing.TB, scfg Config, o mem.Options) (*rawPeer, chan *Sessio
 }
 
 func hello(known []byte) *wire.Hello {
-	return &wire.Hello{Versions: []uint64{1}, KnownSchema: known}
+	return &wire.Hello{Versions: []uint64{ProtocolVersion}, KnownSchema: known}
 }
 
 // handshake runs Hello / Welcome / Ready and returns the Welcome.

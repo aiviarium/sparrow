@@ -181,7 +181,7 @@ func rawServer(t *testing.T, ccfg Config) (*Session, *mem.Conn, transport.Stream
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &wire.Welcome{Version: 1, SessionID: make([]byte, 16), ServerSchema: wire.SchemaOffer{Kind: wire.OfferFull, Hash: schemaHash(t, host), Schema: raw}}
+	w := &wire.Welcome{Version: ProtocolVersion, SessionID: make([]byte, 16), ServerSchema: wire.SchemaOffer{Kind: wire.OfferFull, Hash: schemaHash(t, host), Schema: raw}}
 	w.Params.Set(wire.ParamMaxConcurrentCalls, 1)
 	p.send(w)
 	if _, ok := p.recv().(*wire.Ready); !ok {
@@ -259,7 +259,7 @@ func TestResetCountsUntilPeerEnd(t *testing.T) {
 	sch := testSchema("s")
 	raw, _ := sch.Canonical().Encode()
 	hash := schemaHash(t, sch)
-	srv.send(&wire.Welcome{Version: 1, SessionID: make([]byte, 16), ServerSchema: wire.SchemaOffer{Kind: wire.OfferFull, Hash: hash, Schema: raw}})
+	srv.send(&wire.Welcome{Version: ProtocolVersion, SessionID: make([]byte, 16), ServerSchema: wire.SchemaOffer{Kind: wire.OfferFull, Hash: hash, Schema: raw}})
 	r := <-ch
 	if r.err != nil {
 		t.Fatal(r.err)

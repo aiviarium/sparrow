@@ -70,7 +70,34 @@ describe('session over mem', () => {
     a.start({ message: (m) => got.push(decodeMessage(m)), error: () => {}, close: () => {} });
     a.send(encodeMessage({ kind: 0, versions: [9], caps: {}, auth: null, knownSchema: null, clientSchema: null, params: {}, optimistic: false }));
     await eventually(() => got.length > 0, 'GoAway');
-    expect(got[0]).toMatchObject({ kind: 9, status: Status.unsupported_version, versions: [1] });
+    expect(got[0]).toMatchObject({ kind: 9, status: Status.unsupported_version, versions: [2] });
+  });
+
+  // Version 1 had no facet references, so a peer from before them is refused clearly rather than
+  // left to misread a schema.
+  it('refuses a version 1 client, and reports a version 1 server', async () => {
+    const [a, b] = memPair();
+    const got: any[] = [];
+    Session.accept(b, {}).catch(() => {});
+    a.start({ message: (m) => got.push(decodeMessage(m)), error: () => {}, close: () => {} });
+    a.send(encodeMessage({ kind: 0, versions: [1], caps: {}, auth: null, knownSchema: null, clientSchema: null, params: {}, optimistic: false }));
+    await eventually(() => got.length > 0, 'GoAway');
+    expect(got[0]).toMatchObject({ kind: 9, status: Status.unsupported_version, versions: [2],
+      reason: 'no common protocol version: the client offers [1], this server speaks 2' });
+
+    const [c, d] = memPair();
+    d.start({
+      message: (m) => {
+        const h = decodeMessage(m) as any;
+        expect(h.versions).toEqual([2]);
+        d.send(encodeMessage({ kind: 9, status: Status.unsupported_version, reason: 'no common protocol version', retryAfterMs: null, versions: [1] }));
+      },
+      error: () => {},
+      close: () => {},
+    });
+    const err = await errOf(Session.connect(c, {}));
+    expect(err.status).toBe(Status.unsupported_version);
+    expect(err.message).toContain('the server speaks [1], this client [2]');
   });
 
   it('rejects params below the minimums with GoAway(invalid_argument)', async () => {
