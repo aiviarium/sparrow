@@ -90,10 +90,12 @@ type Column<R> = { key: string; title: string; spec?: FieldSpec; value?: (row: R
                    render?: (row: R) => JSX.Element; sortable?: boolean; align?: "start" | "end"; width?: string }
 ```
 
-Props: `rows: R[]`, `key: (row) => string`, `columns: Column<R>[]`, `onOpen?(row)`, `menu?(row): MenuItem[]`, `selected?: string[]`, `onSelect?(keys: string[])`, `sort?: { key, dir: "asc" | "desc" }`, `onSort?(sort)`, `empty?`.
+Props: `rows: R[]`, `key: (row) => string`, `columns: Column<R>[]`, `onOpen?(row)`, `menu?(row): MenuItem[]`, `selected?: string[]`, `onSelect?(keys: string[])`, `sort?: { key, dir: "asc" | "desc" }`, `onSort?(sort | undefined)`, `onReorder?(keys: string[])`, `empty?`.
 
 - A cell draws `render(row)` if given, else `value(row)` (default `row[key]`) through `sparrow.value@1` when the column has a `spec`, else as text.
 - Rows are keyed: an update to a row with the same key redraws that row in place. Sorting is client-side when `onSort` is absent.
+- Pressing a sortable column cycles ascending, descending and unsorted; unsorted passes `undefined` to `onSort`.
+- With `onReorder`, each row has a handle while no sort is active: dragging it, or the arrow keys while it has focus, moves the row, and `onReorder` gets every key in the new order. The table does not reorder on its own; the module applies the order to `rows`.
 - `keyedRows(key)` gives a reactive list with `upsert(row)`, `remove(key)` and `reset(rows)`, for tables fed by a stream.
 
 ### 3.2 Toasts, confirm and prompt
@@ -126,7 +128,7 @@ Each kind is a part `sparrow.field.<kind>@1` with props `{ id, spec, value, onCh
 | `longtext` | string | several lines |
 | `number` | number | number input; `slider` draws a range between `min` and `max` |
 | `boolean` | boolean | a switch |
-| `enum` | string | a select; `segmented` draws a segmented control |
+| `enum` | string | a select drawn by the kit, with "None" first unless `required`; `segmented` draws a segmented control |
 | `secret` | string | a password input; `stored` shows that a value is set |
 | `date` | string `YYYY-MM-DD` | date input |
 | `datetime` | Date | local date and time input |

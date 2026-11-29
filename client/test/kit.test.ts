@@ -13,6 +13,7 @@ import {
   encodeLocation,
   fieldsFor,
   keyedRows,
+  moveKey,
   root,
   shellUi,
   uiFor,
@@ -216,6 +217,38 @@ describe('kit', () => {
     list.remove('a');
     flush();
     expect(ids()).toEqual(['b']);
+  });
+
+  it('reorders rows by keyboard and hides the handles while sorted', () => {
+    expect(moveKey(['a', 'b', 'c'], 'a', 'c', true)).toEqual(['b', 'c', 'a']);
+    expect(moveKey(['a', 'b', 'c'], 'c', 'a', false)).toEqual(['c', 'a', 'b']);
+    const list = keyedRows((r: { id: string }) => r.id, [{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+    const onReorder = vi.fn((keys: string[]) => list.reset(keys.map((id) => ({ id }))));
+    const el = mountInto(Table, {
+      get rows() {
+        return list.rows();
+      },
+      key: (r: { id: string }) => r.id,
+      columns: [{ key: 'id', title: 'Id', sortable: true }],
+      onReorder,
+    });
+    const ids = () => Array.from(el.querySelectorAll('tbody tr')).map((tr) => tr.getAttribute('data-key'));
+    const grip = (k: string) => el.querySelector<HTMLButtonElement>(`tr[data-key="${k}"] .sp-table__grip`)!;
+    grip('a').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    flush();
+    expect(onReorder).toHaveBeenLastCalledWith(['b', 'a', 'c']);
+    expect(ids()).toEqual(['b', 'a', 'c']);
+    grip('b').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    expect(onReorder).toHaveBeenCalledTimes(1);
+    const sortBtn = el.querySelector<HTMLButtonElement>('.sp-table__sort')!;
+    sortBtn.click();
+    flush();
+    expect(el.querySelector('.sp-table__grip')).toBeNull();
+    sortBtn.click();
+    sortBtn.click();
+    flush();
+    expect(ids()).toEqual(['b', 'a', 'c']);
+    expect(el.querySelector('.sp-table__grip')).not.toBeNull();
   });
 
   it('asks through the outlet and resolves with the answer', async () => {
