@@ -139,7 +139,10 @@ func (h *Hub) hubFacetsLocked() []listedFacet {
 }
 
 // nodeFacetsLocked returns the facets a node lists: its last known facets
-// (10.7) as hub facets.
+// (10.7) as hub facets. A definition is the one in the table's history,
+// which is never modified once recorded (commitNodeFacetsLocked records a
+// new one), so it is shared, not copied: callers must not modify it. Only
+// a peer's facets, which are listed under another name, are copies.
 func (h *Hub) nodeFacetsLocked(n *node) []listedFacet {
 	out := make([]listedFacet, 0, len(n.listed))
 	for _, id := range n.listed {
@@ -148,9 +151,10 @@ func (h *Hub) nodeFacetsLocked(n *node) []listedFacet {
 			continue
 		}
 		name := f.Name
-		def := f.Clone()
+		def := f
 		if n.cfg.IsPeer() {
 			name = names.Imported(n.id, f.Name)
+			def = f.Clone()
 			def.Name = name
 		}
 		out = append(out, listedFacet{ref: FacetRef{ID: id, Name: name, Node: n.id, Imported: n.cfg.IsPeer(), Def: def}, def: def,
@@ -187,12 +191,19 @@ func (h *Hub) facetLocked(id uint64) (*listedFacet, *node) {
 // and every node facet visible to the session's principal, without the
 // session's own facets (a node's) and without imported facets for a peer
 // (10.8: no re-export), plus the sparrow.defaults annotation.
+//
+// The facets are chosen under the hub's lock; the copy that Canonical
+// makes is taken after it is released, so sessions are composed in
+// parallel (the definitions are never modified, see nodeFacetsLocked).
 func (h *Hub) viewFor(v *viewer) *schema.Schema {
 	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.viewForLocked(v)
+	sc := h.viewForLocked(v)
+	h.mu.Unlock()
+	return sc.Canonical()
 }
 
+// viewForLocked returns the view with facets that share the definitions
+// they were listed with; viewFor makes the copy.
 func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 	who := v.visibility()
 	var fs []listedFacet
@@ -219,7 +230,7 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 	sc := &schema.Schema{Format: schema.Format, Name: h.o.SchemaName, Version: h.o.SchemaVersion,
 		Facets: make([]schema.Facet, 0, len(fs)), Annotations: schema.Annotations{}}
 	for _, f := range fs {
-		sc.Facets = append(sc.Facets, *f.def.Clone())
+		sc.Facets = append(sc.Facets, *f.def) // shares the definition's slices and maps until Canonical
 	}
 	if d := h.defaultsLocked(fs); d != nil {
 		sc.Annotations[DefaultsAnnotation] = d
@@ -233,7 +244,7 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 			}
 		}
 	}
-	return sc.Canonical()
+	return sc
 }
 
 // DefaultsAnnotation is the top-level schema annotation naming the default
