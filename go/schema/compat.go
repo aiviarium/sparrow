@@ -39,6 +39,10 @@ func Compatible(old, nw *Facet) error {
 	if old.Name != nw.Name {
 		return errorf(CodeFacetRenamed, "facet %d: %q -> %q", id, old.Name, nw.Name)
 	}
+	if b := old.sealed(); b != nil && b == nw.sealed() {
+		_, err := nw.validate() // the same definition: compatible if valid
+		return err
+	}
 	if Major(old.Version) != Major(nw.Version) {
 		return errorf(CodeMajorVersionChanged, "facet %d: %s -> %s; a new major version is a new facet", id, old.Version, nw.Version)
 	}

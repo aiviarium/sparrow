@@ -156,9 +156,10 @@ func cloneDefs(types []TypeDef, services []Service, sigils []Sigil) ([]TypeDef, 
 	return t, s, g
 }
 
-// Clone returns a deep copy of the facet.
+// Clone returns a deep copy of the facet, which is not sealed.
 func (f *Facet) Clone() *Facet {
 	c := *f
+	c.b = nil
 	c.Types, c.Services, c.Sigils = cloneDefs(f.Types, f.Services, f.Sigils)
 	if f.Implements != nil {
 		c.Implements = append([]byte{}, f.Implements...)
@@ -213,17 +214,26 @@ func sortDefs(types []TypeDef, services []Service, sigils []Sigil) {
 	sort.SliceStable(sigils, func(i, j int) bool { return sigils[i].ID < sigils[j].ID })
 }
 
-// Canonical returns a sorted deep copy of the facet.
+// Canonical returns a sorted deep copy of the facet, or for a sealed
+// facet, which is canonical already, a copy that shares its definition.
 func (f *Facet) Canonical() *Facet {
+	if f.sealed() != nil {
+		c := *f
+		return &c
+	}
 	c := f.Clone()
 	sortDefs(c.Types, c.Services, c.Sigils)
-	sort.SliceStable(c.Retired, func(i, j int) bool {
-		if c.Retired[i].Space != c.Retired[j].Space {
-			return c.Retired[i].Space < c.Retired[j].Space
-		}
-		return c.Retired[i].ID < c.Retired[j].ID
-	})
+	sortRetired(c.Retired)
 	return c
+}
+
+func sortRetired(r []Retired) {
+	sort.SliceStable(r, func(i, j int) bool {
+		if r[i].Space != r[j].Space {
+			return r[i].Space < r[j].Space
+		}
+		return r[i].ID < r[j].ID
+	})
 }
 
 // Canonical returns a sorted deep copy of the interface.
@@ -233,14 +243,17 @@ func (i *Interface) Canonical() *Interface {
 	return c
 }
 
-// Canonical returns a sorted deep copy of the schema, facets sorted by ID.
+// Canonical returns a sorted copy of the schema, facets sorted by ID. It
+// is a deep copy, except that sealed facets share their definitions.
 func (s *Schema) Canonical() *Schema {
-	c := s.Clone()
-	for i := range c.Facets {
-		c.Facets[i] = *c.Facets[i].Canonical()
+	c := *s
+	c.Facets = make([]Facet, len(s.Facets))
+	for i := range s.Facets {
+		c.Facets[i] = *s.Facets[i].Canonical()
 	}
+	c.Annotations = s.Annotations.clone()
 	sort.SliceStable(c.Facets, func(i, j int) bool { return c.Facets[i].ID < c.Facets[j].ID })
-	return c
+	return &c
 }
 
 // CanonicalBytes returns the Core Deterministic Encoding of the canonical
@@ -262,8 +275,11 @@ func (f *Facet) HashInput() ([]byte, error) {
 }
 
 // Hash returns the facet hash, which does not depend on the facet's ID or
-// name.
+// name. For a sealed facet it is computed once and must not be modified.
 func (f *Facet) Hash() ([]byte, error) {
+	if b := f.sealed(); b != nil {
+		return b.hash, nil
+	}
 	b, err := f.HashInput()
 	if err != nil {
 		return nil, err

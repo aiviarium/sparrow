@@ -339,6 +339,16 @@ func (f *Facet) Validate() error {
 }
 
 func (f *Facet) validate() (*index, error) {
+	if b := f.sealed(); b != nil {
+		if !names.IsFacetName(f.Name) {
+			return nil, errorf(CodeInvalidName, "facet %d: facet name %q does not match the facet-name grammar", f.ID, f.Name)
+		}
+		ix, err := b.validity()
+		if err == nil {
+			return ix, nil
+		}
+		// Invalid: report it with this facet's ID.
+	}
 	where := fmt.Sprintf("facet %d", f.ID)
 	if annotationsHaveFloat(f.Annotations) || defsHaveFloat(f.Types, f.Services, f.Sigils) {
 		return nil, errorf(CodeFloat, "%s contains a float", where)
@@ -429,6 +439,20 @@ type ValidateOptions struct {
 // matching sparrow.web by name and facet hash, and every facet valid.
 func (s *Schema) Validate() error { return s.ValidateWith(ValidateOptions{}) }
 
+// checkOrder checks that the facets are listed sorted by ID, without
+// duplicates.
+func (s *Schema) checkOrder() error {
+	for i := 1; i < len(s.Facets); i++ {
+		if s.Facets[i-1].ID >= s.Facets[i].ID {
+			if s.Facets[i-1].ID == s.Facets[i].ID {
+				return errorf(CodeDuplicateFacetID, "facet %d", s.Facets[i].ID)
+			}
+			return errorf(CodeFacetsNotSorted, "facet %d listed after facet %d", s.Facets[i].ID, s.Facets[i-1].ID)
+		}
+	}
+	return nil
+}
+
 // ValidateWith is Validate with options.
 func (s *Schema) ValidateWith(o ValidateOptions) error {
 	if s.Format != Format {
@@ -439,6 +463,12 @@ func (s *Schema) ValidateWith(o ValidateOptions) error {
 	}
 	for i := range s.Facets {
 		f := &s.Facets[i]
+		if b := f.sealed(); b != nil {
+			if b.validity(); !b.float {
+				continue
+			}
+			return errorf(CodeFloat, "schema contains a float")
+		}
 		if annotationsHaveFloat(f.Annotations) || defsHaveFloat(f.Types, f.Services, f.Sigils) {
 			return errorf(CodeFloat, "schema contains a float")
 		}

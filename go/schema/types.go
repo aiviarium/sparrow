@@ -283,6 +283,8 @@ type Facet struct {
 	Implements  []byte // interface hash, nil = null
 	Retired     []Retired
 	Annotations Annotations
+
+	b *body // set by Seal
 }
 
 // Type returns the type with an ID, or nil.

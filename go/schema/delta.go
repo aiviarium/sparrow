@@ -3,6 +3,8 @@ package schema
 import (
 	"bytes"
 	"fmt"
+	"sort"
+	"sync"
 )
 
 // State is a peer's schema as tracked within one session: the current
@@ -10,30 +12,47 @@ import (
 // during the session, so that a removed facet ID only comes back as a
 // compatible successor with the same name and major version (6.1).
 //
-// A State is immutable; Apply returns a new one.
+// A State is immutable; Apply returns a new one. Its facets are sealed
+// (Facet.Seal), so states that list the same definitions share them.
 type State struct {
 	schema  *Schema
 	epoch   uint64
 	removed map[uint64]*Facet
+
+	hashOnce sync.Once
+	hash     []byte
+	hashErr  error
 }
 
 // NewState starts tracking a schema at epoch 0. The schema is validated
 // as a received document.
 func NewState(s *Schema) (*State, error) {
-	if err := s.Validate(); err != nil {
+	if err := s.checkOrder(); err != nil {
 		return nil, err
 	}
-	return &State{schema: s.Canonical(), removed: map[uint64]*Facet{}}, nil
+	c := s.Canonical()
+	if err := c.Seal(); err != nil {
+		return nil, err
+	}
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	return &State{schema: c, removed: map[uint64]*Facet{}}, nil
 }
 
-// Schema returns a copy of the current canonical schema.
-func (st *State) Schema() *Schema { return st.schema.Clone() }
+// Schema returns a copy of the current canonical schema. Its facets are
+// sealed: they may be renamed or given other IDs, but their definitions
+// must not be modified (Facet.Clone returns a modifiable copy).
+func (st *State) Schema() *Schema { return st.schema.shallow() }
 
 // Epoch returns the current epoch.
 func (st *State) Epoch() uint64 { return st.epoch }
 
 // Hash returns the current schema hash.
-func (st *State) Hash() ([]byte, error) { return st.schema.Hash() }
+func (st *State) Hash() ([]byte, error) {
+	st.hashOnce.Do(func() { st.hash, st.hashErr = st.schema.Hash() })
+	return st.hash, st.hashErr
+}
 
 // RemovedFacetIDs returns, sorted, the IDs of facets removed during the
 // session and not added back.
@@ -45,11 +64,16 @@ func (st *State) RemovedFacetIDs() []uint64 { return sortedKeys(st.removed) }
 // schema (6.6 rule 3). A receiver that gets an error closes the session
 // with schema_mismatch.
 func (st *State) Apply(d Delta) (*State, error) {
-	n := &State{schema: st.schema.Clone(), epoch: st.epoch + 1, removed: map[uint64]*Facet{}}
+	n := &State{schema: st.schema.shallow(), epoch: st.epoch + 1, removed: map[uint64]*Facet{}}
 	for k, v := range st.removed {
 		n.removed[k] = v
 	}
 	s := n.schema
+	at := make(map[uint64]int, len(s.Facets))
+	dead := map[int]bool{}
+	for i := range s.Facets {
+		at[s.Facets[i].ID] = i
+	}
 	for _, op := range d {
 		switch op.Op {
 		case OpPut:
@@ -57,7 +81,11 @@ func (st *State) Apply(d Delta) (*State, error) {
 				return nil, errorf(CodeMalformed, "put without a facet")
 			}
 			f := op.Facet.Canonical()
-			if cur := s.Facet(f.ID); cur != nil {
+			if err := f.Seal(); err != nil {
+				return nil, err
+			}
+			if i, ok := at[f.ID]; ok {
+				cur := &s.Facets[i]
 				if err := Compatible(cur, f); err != nil {
 					return nil, err
 				}
@@ -75,15 +103,17 @@ func (st *State) Apply(d Delta) (*State, error) {
 				}
 				delete(n.removed, f.ID)
 			}
+			at[f.ID] = len(s.Facets)
 			s.Facets = append(s.Facets, *f)
 		case OpRemove:
-			i := facetIndex(s, op.FacetID)
-			if i < 0 {
+			i, ok := at[op.FacetID]
+			if !ok {
 				return nil, errorf(CodeUnknownFacet, "facet %d", op.FacetID)
 			}
 			removed := s.Facets[i]
 			n.removed[op.FacetID] = &removed
-			s.Facets = append(s.Facets[:i:i], s.Facets[i+1:]...)
+			dead[i] = true // dropped from the list below
+			delete(at, op.FacetID)
 		case OpAnnotations:
 			s.Annotations = op.Annotations.clone()
 		case OpVersion:
@@ -92,8 +122,18 @@ func (st *State) Apply(d Delta) (*State, error) {
 			return nil, errorf(CodeUnknownDeltaOp, "delta op %d", op.Op)
 		}
 	}
-	n.schema = s.Canonical()
-	if err := n.schema.Validate(); err != nil {
+	if len(dead) > 0 {
+		keep := s.Facets[:0]
+		for i := range s.Facets {
+			if !dead[i] {
+				keep = append(keep, s.Facets[i])
+			}
+		}
+		s.Facets = keep
+	}
+	// Every facet is sealed, so canonical already: only the list is sorted.
+	sort.SliceStable(s.Facets, func(i, j int) bool { return s.Facets[i].ID < s.Facets[j].ID })
+	if err := s.Validate(); err != nil {
 		return nil, err
 	}
 	return n, nil
@@ -133,16 +173,31 @@ func facetIndex(s *Schema, id uint64) int {
 // changed. Facets are compared by canonical encoding.
 func Diff(old, nw *Schema) (Delta, error) {
 	oc, nc := old.Canonical(), nw.Canonical()
+	byID := func(s *Schema) map[uint64]*Facet {
+		m := make(map[uint64]*Facet, len(s.Facets))
+		for i := range s.Facets {
+			m[s.Facets[i].ID] = &s.Facets[i]
+		}
+		return m
+	}
+	om, nm := byID(oc), byID(nc)
 	var d Delta
 	for i := range oc.Facets {
-		if nc.Facet(oc.Facets[i].ID) == nil {
+		if nm[oc.Facets[i].ID] == nil {
 			d = append(d, DeltaOp{Op: OpRemove, FacetID: oc.Facets[i].ID})
 		}
 	}
 	for i := range nc.Facets {
 		f := &nc.Facets[i]
-		of := oc.Facet(f.ID)
+		of := om[f.ID]
 		if of != nil {
+			if b := f.sealed(); b != nil && b == of.sealed() {
+				if f.Name == of.Name {
+					continue
+				}
+				d = append(d, DeltaOp{Op: OpPut, Facet: f.shareOrClone()})
+				continue
+			}
 			a, err := of.CanonicalBytes()
 			if err != nil {
 				return nil, err
@@ -155,7 +210,7 @@ func Diff(old, nw *Schema) (Delta, error) {
 				continue
 			}
 		}
-		d = append(d, DeltaOp{Op: OpPut, Facet: f.Clone()})
+		d = append(d, DeltaOp{Op: OpPut, Facet: f.shareOrClone()})
 	}
 	if !annotationsEqual(oc.Annotations, nc.Annotations) {
 		d = append(d, DeltaOp{Op: OpAnnotations, Annotations: nc.Annotations.clone()})

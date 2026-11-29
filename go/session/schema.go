@@ -47,6 +47,9 @@ func (s *Session) PeerSchema() *schema.State {
 	return s.peer
 }
 
+// codecFor returns the codec of a facet of the current schema. Codecs of
+// sealed facets share their tables with every facet of the same
+// definition (value.New).
 func codecFor(mu interface {
 	Lock()
 	Unlock()

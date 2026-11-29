@@ -80,20 +80,38 @@ type Codec struct {
 	sigils  map[uint64]*schema.Sigil
 }
 
-// New returns a Codec for a facet, which must be valid.
+// tablesKey is the schema.Facet.Derived key of a definition's tables.
+type tablesKey struct{}
+
+// tables are a facet definition's lookup tables.
+type tables struct {
+	types   map[uint64]*schema.TypeDef
+	symbols map[string]uint64
+	sigils  map[uint64]*schema.Sigil
+}
+
+// New returns a Codec for a facet, which must be valid. Codecs of sealed
+// facets with the same definition share their tables (schema.Facet.Seal).
 func New(f *schema.Facet) (*Codec, error) {
 	if err := f.Validate(); err != nil {
 		return nil, err
 	}
-	c := &Codec{facet: f, types: f.TypeIndex(), symbols: map[string]uint64{}, sigils: map[uint64]*schema.Sigil{}}
-	for i := range f.Sigils {
-		s := &f.Sigils[i]
-		c.sigils[s.ID] = s
-		if s.Kind == schema.SigilSymbol {
-			c.symbols[s.Name] = s.ID
+	v, err := f.Derived(tablesKey{}, func(d *schema.Facet) (any, error) {
+		t := &tables{types: d.TypeIndex(), symbols: map[string]uint64{}, sigils: map[uint64]*schema.Sigil{}}
+		for i := range d.Sigils {
+			s := &d.Sigils[i]
+			t.sigils[s.ID] = s
+			if s.Kind == schema.SigilSymbol {
+				t.symbols[s.Name] = s.ID
+			}
 		}
+		return t, nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	return c, nil
+	t := v.(*tables)
+	return &Codec{facet: f, types: t.types, symbols: t.symbols, sigils: t.sigils}, nil
 }
 
 // Error is a value that does not match its type.

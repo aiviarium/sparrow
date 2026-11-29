@@ -220,7 +220,17 @@ func (r *reader) schema() *Schema {
 	return s
 }
 
+// facet reads a facet and seals it (Facet.seal: if it is in canonical
+// order).
 func (r *reader) facet() *Facet {
+	f := r.facetBody()
+	if r.err == nil {
+		_ = f.seal()
+	}
+	return f
+}
+
+func (r *reader) facetBody() *Facet {
 	f := &Facet{}
 	r.array("facet", 9)
 	f.ID = r.uint("facet id")

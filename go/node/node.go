@@ -89,7 +89,7 @@ func (n *Node) schemaLocked() *schema.Schema {
 	s := &schema.Schema{Format: schema.Format, Name: n.opts.SchemaName, Version: n.opts.Version,
 		Facets: []schema.Facet{}, Annotations: schema.Annotations{}}
 	for _, id := range ids {
-		s.Facets = append(s.Facets, *n.facets[id].Def.Clone())
+		s.Facets = append(s.Facets, n.facets[id].Def) // sealed: shares the definition
 	}
 	return s
 }
@@ -130,8 +130,12 @@ func (n *Node) Add(ctx context.Context, f *Facet) (uint64, error) {
 		return 0, fmt.Errorf("node: facet ID %d is taken", id)
 	}
 	old := n.facets[id]
-	nf := &Facet{Def: *f.Def.Clone(), handlers: f.handlers}
+	nf := &Facet{Def: *f.Def.Canonical(), handlers: f.handlers}
 	nf.Def.ID = id
+	if err := nf.Def.Seal(); err != nil {
+		n.mu.Unlock()
+		return 0, err
+	}
 	n.facets[id] = nf
 	sc := n.schemaLocked()
 	sess := n.sess
