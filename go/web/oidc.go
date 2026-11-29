@@ -55,9 +55,20 @@ type OIDCOptions struct {
 	PrincipalPrefix string
 	// GroupsClaim is the JWT claim containing a list of groups (default "groups").
 	GroupsClaim string
-	// DisableZitadelRoles disables extracting Zitadel's
-	// "urn:zitadel:iam:org:project:roles" object keys as "group:<role>".
+	// DisableZitadelRoles disables reading Zitadel's role claims (below)
+	// as "group:<role>".
 	DisableZitadelRoles bool
+	// ZitadelProjectID is the Zitadel project whose roles become groups:
+	// the keys of the claim "urn:zitadel:iam:org:project:<id>:roles".
+	// It defaults to Audience, which for Zitadel is the project's ID (the
+	// audience of service accounts' tokens too). When neither is set, the
+	// claim "urn:zitadel:iam:org:project:roles" is read instead; it holds
+	// the roles in the project of the client the token was issued to,
+	// which is the hub's project only because the audience is then
+	// ClientID. With a project audience that claim would let an
+	// application of another project, which may ask for this project as
+	// audience, bring its own project's roles.
+	ZitadelProjectID string
 	// AllowedAlgs restricts accepted JWT signing algorithms. Defaults to
 	// ["EdDSA", "ES256", "ES384", "RS256"]. "none" and "HS*" are always rejected.
 	AllowedAlgs []string
@@ -104,6 +115,9 @@ func NewOIDCAuthenticator(o OIDCOptions) (*OIDCAuthenticator, error) {
 	}
 	if o.ClockSkew <= 0 {
 		o.ClockSkew = 30 * time.Second
+	}
+	if o.ZitadelProjectID == "" {
+		o.ZitadelProjectID = o.Audience
 	}
 	if len(o.Scopes) == 0 {
 		o.Scopes = []string{"openid", "profile", "email", "offline_access"}
@@ -218,6 +232,15 @@ func (a *OIDCAuthenticator) verifyJWT(tok string) (*Login, error) {
 	if err := json.Unmarshal(payloadBytes, &claims); err != nil {
 		return nil, err
 	}
+	// An ID token is signed by the same keys and may carry the same aud as
+	// an access token (Zitadel's both have typ "JWT"), but it is a
+	// statement to the client, not a credential for the hub. These claims
+	// exist only in ID tokens (OIDC Core 2, 3.1.3.6, 3.3.2.11).
+	for _, c := range []string{"nonce", "at_hash", "c_hash"} {
+		if _, ok := claims[c]; ok {
+			return nil, errors.New("an ID token is not an access token")
+		}
+	}
 	return a.loginFromClaims(claims, tok)
 }
 
@@ -278,7 +301,11 @@ func (a *OIDCAuthenticator) loginFromClaims(claims map[string]any, rawTok string
 		}
 	}
 	if !a.o.DisableZitadelRoles {
-		if roles, ok := claims["urn:zitadel:iam:org:project:roles"].(map[string]any); ok {
+		rolesClaim := "urn:zitadel:iam:org:project:roles"
+		if a.o.ZitadelProjectID != "" {
+			rolesClaim = "urn:zitadel:iam:org:project:" + a.o.ZitadelProjectID + ":roles"
+		}
+		if roles, ok := claims[rolesClaim].(map[string]any); ok {
 			for role := range roles {
 				if role != "" {
 					groupSet["group:"+role] = true
@@ -292,20 +319,36 @@ func (a *OIDCAuthenticator) loginFromClaims(claims map[string]any, rawTok string
 	}
 	sort.Strings(groups)
 
-	sid, _ := claims["sid"].(string)
-	if sid == "" {
-		sid, _ = claims["jti"].(string)
-	}
-	if sid == "" {
-		sum := sha256.Sum256([]byte(rawTok))
-		sid = "oidc-" + hex.EncodeToString(sum[:8])
-	}
 	return &Login{
 		Principal: principal,
 		Groups:    groups,
-		Session:   sid,
+		Session:   loginSession(claims, rawTok),
 		Expires:   exp.Truncate(time.Second),
 	}, nil
+}
+
+// loginSession names the login session a token belongs to. AuthRefresh
+// with a ticket from a renewed token must name the same one (5.5), so it
+// has to survive the refresh grant: the "sid" claim when the provider
+// sets one. Zitadel's access tokens have none, but their token ID is
+// "V2_<session>-at_<token>", and the session part stays across refreshes
+// (checked against Zitadel v4.20.1). Otherwise every token is a session
+// of its own: its jti, or a hash of the token.
+func loginSession(claims map[string]any, rawTok string) string {
+	if sid, _ := claims["sid"].(string); sid != "" {
+		return sid
+	}
+	jti, _ := claims["jti"].(string)
+	if rest, ok := strings.CutPrefix(jti, "V2_"); ok {
+		if sess, _, ok := strings.Cut(rest, "-at_"); ok && sess != "" {
+			return "V2_" + sess
+		}
+	}
+	if jti != "" {
+		return jti
+	}
+	sum := sha256.Sum256([]byte(rawTok))
+	return "oidc-" + hex.EncodeToString(sum[:8])
 }
 
 func matchAudience(claims map[string]any, want string) bool {

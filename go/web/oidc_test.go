@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -179,5 +180,138 @@ func TestOIDCAuthenticatorEdDSAECDSARSAZitadelAndIntrospection(t *testing.T) {
 	}
 	if _, err := callAuth("opaque-bad"); err == nil {
 		t.Fatal("accepted inactive opaque token")
+	}
+}
+
+// zitadelIdP serves discovery and an Ed25519 JWKS, and signs tokens.
+type zitadelIdP struct {
+	srv  *httptest.Server
+	priv ed25519.PrivateKey
+}
+
+func newZitadelIdP(t *testing.T) *zitadelIdP {
+	t.Helper()
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	z := &zitadelIdP{priv: priv}
+	z.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/.well-known/openid-configuration":
+			_ = json.NewEncoder(w).Encode(map[string]any{"issuer": z.srv.URL, "jwks_uri": z.srv.URL + "/jwks"})
+		case "/jwks":
+			_ = json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]any{{
+				"kty": "OKP", "crv": "Ed25519", "use": "sig", "kid": "k1", "x": base64.RawURLEncoding.EncodeToString(pub)}}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(z.srv.Close)
+	return z
+}
+
+func (z *zitadelIdP) sign(t *testing.T, claims map[string]any) string {
+	base := map[string]any{"iss": z.srv.URL, "sub": "u1", "exp": time.Now().Add(time.Hour).Unix()}
+	for k, v := range claims {
+		base[k] = v
+	}
+	return makeJWT(t, "EdDSA", "k1", base, func(in []byte) []byte { return ed25519.Sign(z.priv, in) })
+}
+
+func authToken(a *OIDCAuthenticator, tok string) (*Login, error) {
+	req := httptest.NewRequest(http.MethodPost, ConnectPath, nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	return a.Authenticate(req)
+}
+
+// What real Zitadel v4 sends (spike 6 of the Rookery plan): the claim
+// without a project ID holds the roles in the project of the client the
+// token was issued to, also when that client asked for another project
+// as audience. With a project audience only that project's claim counts.
+func TestOIDCZitadelRolesOfTheAudienceProject(t *testing.T) {
+	z := newZitadelIdP(t)
+	roles := func(names ...string) map[string]any {
+		m := map[string]any{}
+		for _, n := range names {
+			m[n] = map[string]any{"org1": "example.com"}
+		}
+		return m
+	}
+	// bob signed in through an application of project "other" and asked
+	// for project "hub" as audience: ops is his role in "other" only.
+	cross := z.sign(t, map[string]any{
+		"aud":                               []any{"other-client", "other", "hub"},
+		"urn:zitadel:iam:org:project:roles": roles("ops"),
+		"urn:zitadel:iam:org:project:other:roles": roles("ops"),
+	})
+	own := z.sign(t, map[string]any{
+		"aud":                                   []any{"hub-client", "hub"},
+		"urn:zitadel:iam:org:project:roles":     roles("member"),
+		"urn:zitadel:iam:org:project:hub:roles": roles("member"),
+	})
+	a, err := NewOIDCAuthenticator(OIDCOptions{Issuer: z.srv.URL, ClientID: "hub-client", Audience: "hub"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l, err := authToken(a, cross); err != nil || len(l.Groups) != 0 {
+		t.Fatalf("cross-project token: %+v %v, want accepted with no groups", l, err)
+	}
+	if l, err := authToken(a, own); err != nil || !slices.Equal(l.Groups, []string{"group:member"}) {
+		t.Fatalf("own token: %+v %v", l, err)
+	}
+	// An explicit project ID wins over the audience.
+	b, _ := NewOIDCAuthenticator(OIDCOptions{Issuer: z.srv.URL, Audience: "hub", ZitadelProjectID: "other"})
+	if l, err := authToken(b, cross); err != nil || !slices.Equal(l.Groups, []string{"group:ops"}) {
+		t.Fatalf("ZitadelProjectID: %+v %v", l, err)
+	}
+	// With the client as audience the claim without a project ID is the
+	// client's own project, and it is read.
+	c, _ := NewOIDCAuthenticator(OIDCOptions{Issuer: z.srv.URL, ClientID: "hub-client"})
+	if l, err := authToken(c, own); err != nil || !slices.Equal(l.Groups, []string{"group:member"}) {
+		t.Fatalf("client audience: %+v %v", l, err)
+	}
+	if _, err := authToken(c, cross); err == nil {
+		t.Fatal("client audience accepted another client's token")
+	}
+}
+
+func TestOIDCRefusesIDTokens(t *testing.T) {
+	z := newZitadelIdP(t)
+	a, _ := NewOIDCAuthenticator(OIDCOptions{Issuer: z.srv.URL, ClientID: "app"})
+	if _, err := authToken(a, z.sign(t, map[string]any{"aud": "app", "jti": "x"})); err != nil {
+		t.Fatalf("access token refused: %v", err)
+	}
+	for _, c := range []string{"nonce", "at_hash", "c_hash"} {
+		if _, err := authToken(a, z.sign(t, map[string]any{"aud": "app", "azp": "app", c: "v"})); err == nil {
+			t.Fatalf("accepted an ID token (claim %s)", c)
+		}
+	}
+}
+
+func TestOIDCLoginSessionSurvivesRefresh(t *testing.T) {
+	z := newZitadelIdP(t)
+	a, _ := NewOIDCAuthenticator(OIDCOptions{Issuer: z.srv.URL, ClientID: "app"})
+	session := func(claims map[string]any) string {
+		claims["aud"] = "app"
+		l, err := authToken(a, z.sign(t, claims))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l.Session
+	}
+	// Zitadel: the token ID changes with the refresh, its session part does not.
+	s1 := session(map[string]any{"jti": "V2_401682067567480835-at_401682067567546371"})
+	s2 := session(map[string]any{"jti": "V2_401682067567480835-at_401682076862058499"})
+	if s1 != "V2_401682067567480835" || s1 != s2 {
+		t.Fatalf("sessions %q and %q", s1, s2)
+	}
+	if s := session(map[string]any{"sid": "s-1", "jti": "V2_9-at_1"}); s != "s-1" {
+		t.Fatalf("sid not preferred: %q", s)
+	}
+	for _, jti := range []string{"plain", "V2_-at_1", "V2_x"} {
+		if s := session(map[string]any{"jti": jti}); s != jti {
+			t.Fatalf("jti %q gave session %q", jti, s)
+		}
+	}
+	if s := session(map[string]any{}); !strings.HasPrefix(s, "oidc-") {
+		t.Fatalf("no jti: %q", s)
 	}
 }
