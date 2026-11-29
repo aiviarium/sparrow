@@ -54,6 +54,14 @@ func (st *State) Hash() ([]byte, error) {
 	return st.hash, st.hashErr
 }
 
+// EncodeDelta encodes a delta to be applied to this state, with facet
+// references to the facets it lists (Delta.EncodeFor).
+func (st *State) EncodeDelta(d Delta) ([]byte, error) { return d.EncodeFor(st.schema) }
+
+// DecodeDelta decodes a delta to be applied to this state, resolving its
+// facet references (DecodeDeltaFor).
+func (st *State) DecodeDelta(b []byte) (Delta, error) { return DecodeDeltaFor(st.schema, b) }
+
 // RemovedFacetIDs returns, sorted, the IDs of facets removed during the
 // session and not added back.
 func (st *State) RemovedFacetIDs() []uint64 { return sortedKeys(st.removed) }
@@ -157,15 +165,6 @@ func (st *State) ApplyUpdate(epoch uint64, hash []byte, d Delta) (*State, error)
 		return nil, errorf(CodeHashMismatch, "schema hash %x, update names %x", h, hash)
 	}
 	return n, nil
-}
-
-func facetIndex(s *Schema, id uint64) int {
-	for i := range s.Facets {
-		if s.Facets[i].ID == id {
-			return i
-		}
-	}
-	return -1
 }
 
 // Diff returns a delta that turns old into nw: removals first, then added

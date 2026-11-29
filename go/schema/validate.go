@@ -464,7 +464,7 @@ func (s *Schema) ValidateWith(o ValidateOptions) error {
 	for i := range s.Facets {
 		f := &s.Facets[i]
 		if b := f.sealed(); b != nil {
-			if b.validity(); !b.float {
+			if _, _ = b.validity(); !b.float {
 				continue
 			}
 			return errorf(CodeFloat, "schema contains a float")

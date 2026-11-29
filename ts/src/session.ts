@@ -740,7 +740,7 @@ export class Session {
       const old = this.opts.schemaByHash(known);
       if (old) {
         try {
-          return { form: 1, hash, from: known, delta: encodeDelta(diff(old, local.schema)) };
+          return { form: 1, hash, from: known, delta: encodeDelta(diff(old, local.schema), canonicalSchema(old)) };
         } catch {
           // fall through to a full offer
         }
@@ -806,7 +806,7 @@ export class Session {
         if (!known) throw new Error('server offered a delta but no schema is cached');
         const base = SchemaState.create(canonicalSchema(known));
         if (!bytesEqual(base.hash, o.from)) throw new Error('delta is from a schema this client does not have');
-        return base.apply(decodeDelta(o.delta)).schema;
+        return base.apply(decodeDelta(o.delta, base.schema)).schema;
       }
       case 2:
         return decodeSchema(o.schema, { maxBytes: 8 << 20 });
@@ -1203,7 +1203,7 @@ export class Session {
     let next: SchemaState;
     let d: Delta;
     try {
-      d = decodeDelta(rawDelta);
+      d = decodeDelta(rawDelta, cur.schema);
       next = cur.applyUpdate(epoch, hash, d);
     } catch (e) {
       this.fail(Status.schema_mismatch, (e as Error).message);
@@ -1256,7 +1256,7 @@ export class Session {
     const t = this.timer(opts.ackTimeoutMs ?? this.opts.schemaAckTimeoutMs ?? SessionDefaults.schemaAckTimeoutMs, () => {
       if (this.localAcked < epoch && !this.isClosed) this.fail(Status.schema_mismatch, 'SchemaAck did not arrive in time');
     });
-    this.write(encodeMessage({ kind: 3, epoch, hash: next.hash, delta: encodeDelta(d) }));
+    this.write(encodeMessage({ kind: 3, epoch, hash: next.hash, delta: encodeDelta(d, cur.schema) }));
     await this.waitEpoch(epoch);
     this.clock.clearTimeout(t);
     this.sessionTimers.delete(t);

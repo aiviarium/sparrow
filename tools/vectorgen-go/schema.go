@@ -212,6 +212,25 @@ func canonicalSchema(s []any) []any {
 	return c
 }
 
+// compactSchema writes a canonical schema as it goes on the wire (6.2):
+// a facet whose facet hash equals that of a facet listed before it is a
+// facet reference [id, name, same_as] to the first such facet.
+func compactSchema(c []any) []any {
+	out := deepCopy(c).([]any)
+	first := map[string]any{}
+	facets := out[3].([]any)
+	for i, p := range facets {
+		pd := p.([]any)
+		h := string(facetHash(pd))
+		if id, ok := first[h]; ok {
+			facets[i] = []any{pd[pID], pd[pName], id}
+			continue
+		}
+		first[h] = pd[pID]
+	}
+	return out
+}
+
 func h33(b []byte) []byte {
 	s := sha256.Sum256(b)
 	return append([]byte{0x01}, s[:]...)
@@ -978,7 +997,19 @@ func (st *schemaState) apply(delta []any) (*schemaState, *deltaError) {
 		op := opv.([]any)
 		switch num(op[0]) {
 		case 0:
-			p := canonicalFacet(op[1].([]any))
+			src := op[1].([]any)
+			if len(src) == 3 {
+				// A facet reference: the definition of facet same_as in
+				// the schema as it stands at this point (6.6).
+				j := indexByID(doc[3].([]any), pID, num(src[2]))
+				if j < 0 {
+					return nil, derr("unknown_facet", "facet %d refers to facet %d, which is not in the schema", num(src[0]), num(src[2]))
+				}
+				ref := deepCopy(doc[3].([]any)[j]).([]any)
+				ref[pID], ref[pName] = src[0], src[1]
+				src = ref
+			}
+			p := canonicalFacet(src)
 			id := num(p[pID])
 			facets := doc[3].([]any)
 			if i := indexByID(facets, pID, id); i >= 0 {

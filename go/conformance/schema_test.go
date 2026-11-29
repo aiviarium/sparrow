@@ -236,11 +236,14 @@ func TestSchema(t *testing.T) {
 		if h, _ := from.Hash(); !bytes.Equal(h, v.Hex("from_hash")) {
 			t.Fatalf("from hash %x", h)
 		}
-		d, err := schema.DecodeDelta(v.CBOR("delta"))
-		if err != nil {
+		d, err := from.DecodeDelta(v.CBOR("delta"))
+		if err != nil && v.Bool("expected_valid") {
 			t.Fatalf("decode delta: %v", err)
 		}
-		n, err := from.Apply(d)
+		var n *schema.State
+		if err == nil {
+			n, err = from.Apply(d)
+		}
 		if !v.Bool("expected_valid") {
 			if err == nil {
 				t.Fatalf("invalid delta accepted")
@@ -283,7 +286,7 @@ func TestSchema(t *testing.T) {
 		}
 		v.Into("schema_update", &su)
 		m := checkMessageBytes(t, "schema_update", su.Message, vectors.MustHex(su.CBOR)).(*wire.SchemaUpdate)
-		d2, err := schema.DecodeDelta(m.Delta)
+		d2, err := from.DecodeDelta(m.Delta)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -76,13 +76,20 @@ func DecodeInterface(b []byte) (*Interface, error) {
 	return i, r.finish()
 }
 
-// DecodeDelta decodes a delta.
-func DecodeDelta(b []byte) (Delta, error) {
+// DecodeDelta decodes a delta on its own: a facet reference in it may
+// only name a facet that an earlier put of the delta added (see
+// DecodeDeltaFor).
+func DecodeDelta(b []byte) (Delta, error) { return DecodeDeltaFor(nil, b) }
+
+// DecodeDeltaFor decodes a delta to be applied to base (6.6), against
+// which its facet references resolve. The puts of a reference share the
+// referenced facet's definition.
+func DecodeDeltaFor(base *Schema, b []byte) (Delta, error) {
 	if err := (DecodeOptions{}).check(b); err != nil {
 		return nil, err
 	}
 	r := &reader{d: cbor.NewDecoder(b)}
-	dl := r.delta()
+	dl := r.delta(base)
 	return dl, r.finish()
 }
 
@@ -213,16 +220,59 @@ func (r *reader) schema() *Schema {
 	s.Version = r.text("schema version")
 	n := r.array("facets")
 	s.Facets = make([]Facet, 0, n)
+	listed := map[uint64]int{}
 	for i := 0; i < n && r.err == nil; i++ {
-		s.Facets = append(s.Facets, *r.facet())
+		f, same, ref := r.facetOrRef()
+		if r.err != nil {
+			break
+		}
+		if ref {
+			j, ok := listed[same]
+			if !ok {
+				r.err = errorf(CodeUnknownFacet, "facet %d refers to facet %d, which is not listed before it", f.ID, same)
+				break
+			}
+			f = s.Facets[j].withName(f.ID, f.Name)
+		}
+		listed[f.ID] = len(s.Facets)
+		s.Facets = append(s.Facets, *f)
 	}
 	s.Annotations = r.annotations("schema annotations")
 	return s
 }
 
-// facet reads a facet and seals it (Facet.seal: if it is in canonical
-// order).
+// withName returns a copy of f, sharing its definition, with another ID
+// and name.
+func (f *Facet) withName(id uint64, name string) *Facet {
+	c := *f
+	c.ID, c.Name = id, name
+	return &c
+}
+
+// facetOrRef reads a facet or a facet reference [id, name, same_as]
+// (6.2). For a reference it returns a facet with only the ID and name,
+// and the referenced facet ID. A facet read in full is sealed.
+func (r *reader) facetOrRef() (*Facet, uint64, bool) {
+	n := r.array("facet", 9, 3)
+	if r.err != nil {
+		return &Facet{}, 0, false
+	}
+	if n == 3 {
+		f := &Facet{}
+		f.ID = r.uint("facet id")
+		f.Name = r.text("facet name")
+		same := r.uint("same_as")
+		return f, same, true
+	}
+	f := r.facetBody()
+	if r.err == nil {
+		_ = f.seal()
+	}
+	return f, 0, false
+}
+
 func (r *reader) facet() *Facet {
+	r.array("facet", 9)
 	f := r.facetBody()
 	if r.err == nil {
 		_ = f.seal()
@@ -230,9 +280,9 @@ func (r *reader) facet() *Facet {
 	return f
 }
 
+// facetBody reads the elements of a facet after its array head.
 func (r *reader) facetBody() *Facet {
 	f := &Facet{}
-	r.array("facet", 9)
 	f.ID = r.uint("facet id")
 	f.Name = r.text("facet name")
 	f.Version = r.text("facet version")
@@ -406,12 +456,26 @@ func (r *reader) sigils() []Sigil {
 	return out
 }
 
-func (r *reader) delta() Delta {
+// delta reads a delta. A facet reference in a put resolves against the
+// schema as it stands at that point: base (nil: none) with the delta's
+// earlier operations applied.
+func (r *reader) delta(base *Schema) Delta {
 	n := r.array("delta")
 	out := make(Delta, 0, n)
+	var cur map[uint64]*Facet // facet ID -> its definition at this point
+	at := func() map[uint64]*Facet {
+		if cur == nil {
+			cur = map[uint64]*Facet{}
+			if base != nil {
+				for i := range base.Facets {
+					cur[base.Facets[i].ID] = &base.Facets[i]
+				}
+			}
+		}
+		return cur
+	}
 	for i := 0; i < n && r.err == nil; i++ {
-		m := r.array("delta-op", 2)
-		_ = m
+		r.array("delta-op", 2)
 		op := DeltaOpKind(r.uint("delta-op kind"))
 		if r.err != nil {
 			break
@@ -419,9 +483,23 @@ func (r *reader) delta() Delta {
 		d := DeltaOp{Op: op}
 		switch op {
 		case OpPut:
-			d.Facet = r.facet()
+			f, same, ref := r.facetOrRef()
+			if r.err != nil {
+				break
+			}
+			if ref {
+				src := at()[same]
+				if src == nil {
+					r.err = errorf(CodeUnknownFacet, "facet %d refers to facet %d, which is not in the schema", f.ID, same)
+					break
+				}
+				f = src.withName(f.ID, f.Name)
+			}
+			d.Facet = f
+			at()[f.ID] = f
 		case OpRemove:
 			d.FacetID = r.uint("removed facet id")
+			delete(at(), d.FacetID)
 		case OpAnnotations:
 			d.Annotations = r.annotations("delta annotations")
 		case OpVersion:
@@ -605,13 +683,91 @@ func (w *writer) schema(s *Schema) {
 	w.b = cbor.AppendUint(cbor.AppendArrayHead(w.b, 5), s.Format)
 	w.b = cbor.AppendText(cbor.AppendText(w.b, s.Name), s.Version)
 	w.b = cbor.AppendArrayHead(w.b, len(s.Facets))
+	defs := defIndex{}
 	for i := range s.Facets {
-		w.facet(&s.Facets[i])
+		f := &s.Facets[i]
+		w.facetOrRef(f, defs.find(f))
+		defs.add(f)
 	}
 	w.annotations(s.Annotations)
 }
 
-func (w *writer) delta(d Delta) {
+// defIndex finds, by facet hash, a facet listed before: the first one
+// listed with each definition.
+type defIndex struct {
+	byHash map[string]uint64 // facet hash -> facet ID
+	byID   map[uint64]string // facet ID -> facet hash
+}
+
+func facetKeyOf(f *Facet) (string, bool) {
+	h, err := f.Hash()
+	return string(h), err == nil
+}
+
+// find returns the facet ID with f's definition, or -1.
+func (x *defIndex) find(f *Facet) int64 {
+	if x.byHash == nil {
+		return -1
+	}
+	k, ok := facetKeyOf(f)
+	if !ok {
+		return -1
+	}
+	if id, ok := x.byHash[k]; ok {
+		return int64(id)
+	}
+	return -1
+}
+
+func (x *defIndex) add(f *Facet) {
+	k, ok := facetKeyOf(f)
+	if !ok {
+		return
+	}
+	if x.byHash == nil {
+		x.byHash, x.byID = map[string]uint64{}, map[uint64]string{}
+	}
+	if old, ok := x.byID[f.ID]; ok && x.byHash[old] == f.ID {
+		delete(x.byHash, old)
+	}
+	x.byID[f.ID] = k
+	if _, ok := x.byHash[k]; !ok {
+		x.byHash[k] = f.ID
+	}
+}
+
+func (x *defIndex) remove(id uint64) {
+	if k, ok := x.byID[id]; ok {
+		delete(x.byID, id)
+		if x.byHash[k] == id {
+			delete(x.byHash, k)
+			for oid, ok2 := range x.byID { // another facet with that definition
+				if ok2 == k {
+					x.byHash[k] = oid
+					break
+				}
+			}
+		}
+	}
+}
+
+// facetOrRef writes f, or the reference [id, name, same] when same >= 0.
+func (w *writer) facetOrRef(f *Facet, same int64) {
+	if same < 0 {
+		w.facet(f)
+		return
+	}
+	w.b = cbor.AppendUint(cbor.AppendArrayHead(w.b, 3), f.ID)
+	w.b = cbor.AppendUint(cbor.AppendText(w.b, f.Name), uint64(same))
+}
+
+func (w *writer) delta(d Delta, base *Schema) {
+	defs := defIndex{}
+	if base != nil {
+		for i := range base.Facets {
+			defs.add(&base.Facets[i])
+		}
+	}
 	w.b = cbor.AppendArrayHead(w.b, len(d))
 	for _, op := range d {
 		w.b = cbor.AppendUint(cbor.AppendArrayHead(w.b, 2), uint64(op.Op))
@@ -622,8 +778,11 @@ func (w *writer) delta(d Delta) {
 				w.b = cbor.AppendNull(w.b)
 				continue
 			}
-			w.facet(op.Facet)
+			defs.remove(op.Facet.ID)
+			w.facetOrRef(op.Facet, defs.find(op.Facet))
+			defs.add(op.Facet)
 		case OpRemove:
+			defs.remove(op.FacetID)
 			w.b = cbor.AppendUint(w.b, op.FacetID)
 		case OpAnnotations:
 			w.annotations(op.Annotations)
@@ -637,7 +796,9 @@ func (w *writer) delta(d Delta) {
 }
 
 // Encode encodes the schema as it is, in list order. Annotation maps are
-// written with sorted keys and their values as stored.
+// written with sorted keys and their values as stored. A facet with the
+// same definition as one listed before it is written as a reference to
+// the first such facet (6.2).
 func (s *Schema) Encode() ([]byte, error) {
 	w := &writer{}
 	w.schema(s)
@@ -658,10 +819,17 @@ func (i *Interface) Encode() ([]byte, error) {
 	return w.b, w.err
 }
 
-// Encode encodes the delta. Facets in it are written as they are.
-func (d Delta) Encode() ([]byte, error) {
+// Encode encodes the delta on its own. A put whose facet has the same
+// definition as one an earlier put of the delta added is written as a
+// facet reference (6.6); see EncodeFor.
+func (d Delta) Encode() ([]byte, error) { return d.EncodeFor(nil) }
+
+// EncodeFor encodes a delta to be applied to base: a put whose facet has
+// the definition of a facet in the schema at that point (base with the
+// earlier operations applied) is written as a reference to it.
+func (d Delta) EncodeFor(base *Schema) ([]byte, error) {
 	w := &writer{}
-	w.delta(d)
+	w.delta(d, base)
 	return w.b, w.err
 }
 

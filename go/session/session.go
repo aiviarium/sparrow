@@ -685,7 +685,7 @@ func (s *Session) makeOffer(local *schema.State, hash, known []byte) wire.Schema
 	if known != nil && s.cfg.SchemaByHash != nil {
 		if old := s.cfg.SchemaByHash(known); old != nil {
 			if d, err := schema.Diff(old, local.Schema()); err == nil {
-				if raw, err := d.Encode(); err == nil {
+				if raw, err := d.EncodeFor(old.Canonical()); err == nil {
 					return wire.SchemaOffer{Kind: wire.OfferDelta, Hash: hash, From: known, Delta: raw}
 				}
 			}
@@ -825,11 +825,11 @@ func (s *Session) loadOffer(o *wire.SchemaOffer) (*schema.Schema, error) {
 		if err != nil || !bytes.Equal(known, o.From) {
 			return nil, errors.New("delta is from a schema this client does not have")
 		}
-		d, err := schema.DecodeDelta(o.Delta)
+		base, err := schema.NewState(s.cfg.KnownSchema.Canonical())
 		if err != nil {
 			return nil, err
 		}
-		base, err := schema.NewState(s.cfg.KnownSchema.Canonical())
+		d, err := base.DecodeDelta(o.Delta)
 		if err != nil {
 			return nil, err
 		}

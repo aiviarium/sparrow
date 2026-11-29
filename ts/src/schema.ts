@@ -329,16 +329,74 @@ export function interfaceTree(i: Interface): unknown {
   return [i.name, i.version, i.types.map(typeDefTree), i.services.map(serviceTree), i.sigils.map(sigilTree)];
 }
 
+/**
+ * A schema as it goes on the wire (6.2): a facet with the same definition
+ * (facet hash) as one listed before it is written as a facet reference
+ * [id, name, same_as] to the first such facet.
+ */
 export function schemaTree(s: Schema): unknown {
-  return [s.format, s.name, s.version, s.facets.map(facetTree), annotationsTree(s.annotations)];
+  const first = new Map<string, number>();
+  const facets = s.facets.map((f) => {
+    const h = hexOf(facetHash(f));
+    const same = first.get(h);
+    if (same !== undefined) return [f.id, f.name, same];
+    first.set(h, f.id);
+    return facetTree(f);
+  });
+  return [s.format, s.name, s.version, facets, annotationsTree(s.annotations)];
 }
 
-export function deltaTree(d: Delta): unknown {
+/** Finds, by facet hash, a facet of the schema at the current point of a delta. */
+class DefIndex {
+  private byHash = new Map<string, number>();
+  private byId = new Map<number, string>();
+
+  constructor(base?: Schema) {
+    for (const f of base?.facets ?? []) this.add(f);
+  }
+
+  find(f: Facet): number | undefined {
+    return this.byHash.get(hexOf(facetHash(f)));
+  }
+
+  add(f: Facet): void {
+    const h = hexOf(facetHash(f));
+    this.byId.set(f.id, h);
+    if (!this.byHash.has(h)) this.byHash.set(h, f.id);
+  }
+
+  remove(id: number): void {
+    const h = this.byId.get(id);
+    if (h === undefined) return;
+    this.byId.delete(id);
+    if (this.byHash.get(h) !== id) return;
+    this.byHash.delete(h);
+    for (const [other, oh] of this.byId) {
+      if (oh === h) {
+        this.byHash.set(h, other);
+        break;
+      }
+    }
+  }
+}
+
+/**
+ * A delta as it goes on the wire: a put whose facet has the definition of a
+ * facet in the schema at that point (base, if given, with the delta's
+ * earlier operations applied) is written as a facet reference (6.6).
+ */
+export function deltaTree(d: Delta, base?: Schema): unknown {
+  const defs = new DefIndex(base);
   return d.map((op) => {
     switch (op.op) {
-      case 'put':
-        return [0, facetTree(op.facet)];
+      case 'put': {
+        defs.remove(op.facet.id);
+        const same = defs.find(op.facet);
+        defs.add(op.facet);
+        return same === undefined ? [0, facetTree(op.facet)] : [0, [op.facet.id, op.facet.name, same]];
+      }
       case 'remove':
+        defs.remove(op.facetId);
         return [1, op.facetId];
       case 'annotations':
         return [2, annotationsTree(op.annotations)];
@@ -359,8 +417,9 @@ export function encodeFacet(f: Facet): Uint8Array {
 export function encodeInterface(i: Interface): Uint8Array {
   return encode(interfaceTree(i));
 }
-export function encodeDelta(d: Delta): Uint8Array {
-  return encode(deltaTree(d));
+/** Encodes a delta to be applied to base (see deltaTree). */
+export function encodeDelta(d: Delta, base?: Schema): Uint8Array {
+  return encode(deltaTree(d, base));
 }
 export function encodeTypeRef(t: TypeRef): Uint8Array {
   return encode(typeRefTree(t));
@@ -508,28 +567,83 @@ export function interfaceOf(v: unknown): Interface {
   };
 }
 
+/** A facet or a facet reference [id, name, same_as] (6.2). */
+function facetOrRef(v: unknown): Facet | { id: number; name: string; same: number } {
+  if (Array.isArray(v) && v.length === 3) {
+    return { id: uintOf(v[0], 'facet id'), name: textOf(v[1], 'facet name'), same: uintOf(v[2], 'same_as') };
+  }
+  return facetOf(v);
+}
+
+/** The facet a reference stands for: the definition of src, sealed, under another ID and name. */
+function resolveRef(list: Facet[], i: number, id: number, name: string): Facet {
+  if (!sealedBody(list[i])) list[i] = { ...sealFacet(list[i]) };
+  return { ...list[i], id, name };
+}
+
 export function schemaOf(v: unknown): Schema {
   const s = arr(v, 'schema', 5);
   const format = uintOf(s[0], 'schema format');
   if (format !== SCHEMA_FORMAT) throw err('unsupported_format', `schema format ${format}, want ${SCHEMA_FORMAT}`);
+  const facets: Facet[] = [];
+  const at = new Map<number, number>();
+  for (const x of arr(s[3], 'facets')) {
+    const f = facetOrRef(x);
+    let g: Facet;
+    if ('same' in f) {
+      const i = at.get(f.same);
+      if (i === undefined) throw err('unknown_facet', `facet ${f.id} refers to facet ${f.same}, which is not listed before it`);
+      g = resolveRef(facets, i, f.id, f.name);
+    } else {
+      g = f;
+    }
+    at.set(g.id, facets.length);
+    facets.push(g);
+  }
   return {
     format,
     name: textOf(s[1], 'schema name'),
     version: textOf(s[2], 'schema version'),
-    facets: arr(s[3], 'facets').map(facetOf),
+    facets,
     annotations: annotationsOf(s[4], 'schema annotations'),
   };
 }
 
-export function deltaOf(v: unknown): Delta {
+/**
+ * Decodes a delta tree. A facet reference resolves against the schema as it
+ * stands at that point: base (if given) with the delta's earlier operations
+ * applied (6.6).
+ */
+export function deltaOf(v: unknown, base?: Schema): Delta {
+  const cur: Facet[] = base ? base.facets.slice() : [];
+  const at = new Map<number, number>(cur.map((f, i) => [f.id, i]));
   return arr(v, 'delta').map((x) => {
     const o = arr(x, 'delta-op', 2);
     const op = uintOf(o[0], 'delta-op kind');
     switch (op) {
-      case 0:
-        return { op: 'put', facet: facetOf(o[1]) };
-      case 1:
-        return { op: 'remove', facetId: uintOf(o[1], 'removed facet id') };
+      case 0: {
+        const f = facetOrRef(o[1]);
+        let g: Facet;
+        if ('same' in f) {
+          const i = at.get(f.same);
+          if (i === undefined) throw err('unknown_facet', `facet ${f.id} refers to facet ${f.same}, which is not in the schema`);
+          g = resolveRef(cur, i, f.id, f.name);
+        } else {
+          g = f;
+        }
+        const j = at.get(g.id);
+        if (j !== undefined) cur[j] = g;
+        else {
+          at.set(g.id, cur.length);
+          cur.push(g);
+        }
+        return { op: 'put', facet: g };
+      }
+      case 1: {
+        const id = uintOf(o[1], 'removed facet id');
+        at.delete(id);
+        return { op: 'remove', facetId: id };
+      }
       case 2:
         return { op: 'annotations', annotations: annotationsOf(o[1], 'delta annotations') };
       case 3:
@@ -566,8 +680,9 @@ export function decodeFacet(b: Uint8Array): Facet {
 export function decodeInterface(b: Uint8Array): Interface {
   return interfaceOf(decodeDoc(b));
 }
-export function decodeDelta(b: Uint8Array): Delta {
-  return deltaOf(decodeDoc(b));
+/** Decodes a delta to be applied to base, against which its facet references resolve. */
+export function decodeDelta(b: Uint8Array, base?: Schema): Delta {
+  return deltaOf(decodeDoc(b), base);
 }
 
 // ---------------------------------------------------------------------------
@@ -638,8 +753,65 @@ function sortDefs(types: TypeDef[], services: Service[], sigils: Sigil[]): void 
   sigils.sort(byId);
 }
 
-/** A sorted deep copy of the facet (6.6). */
+// ---------------------------------------------------------------------------
+// Shared definitions: facets with the same facet hash hold one definition
+// ---------------------------------------------------------------------------
+
+interface Body {
+  hash: Uint8Array;
+  def: Facet; // canonical, id 0 and name ""
+  checked?: { index?: Index; error?: unknown };
+}
+
+const bodies = new WeakMap<object, Body>(); // keyed by the shared types array
+const liveBodies = new Map<string, WeakRef<Body>>();
+const reaper = new FinalizationRegistry<string>((key) => {
+  if (!liveBodies.get(key)?.deref()) liveBodies.delete(key);
+});
+
+const hexOf = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+
+/** The body of a sealed facet whose definition fields are still the body's. */
+function sealedBody(f: Facet): Body | undefined {
+  const b = bodies.get(f.types);
+  if (!b) return undefined;
+  const d = b.def;
+  return d.services === f.services && d.sigils === f.sigils && d.retired === f.retired && d.annotations === f.annotations &&
+    d.implements === f.implements && d.version === f.version
+    ? b
+    : undefined;
+}
+
+/** Whether a facet is sealed (see sealFacet). */
+export function isSealed(f: Facet): boolean {
+  return sealedBody(f) !== undefined;
+}
+
+/**
+ * Returns the facet sealed: canonical, with a definition shared by every
+ * sealed facet that has the same facet hash, so a schema that lists one
+ * definition many times holds it once, and its hash and validity are
+ * computed once. A sealed facet's id and name may change on a copy; its
+ * definition must not be modified (cloneFacet returns a modifiable copy).
+ */
+export function sealFacet(f: Facet): Facet {
+  if (sealedBody(f)) return f;
+  const def = { ...canonicalFacet(f), id: 0, name: '' };
+  const hash = hashBytes(encode(facetTree(def)));
+  const key = hexOf(hash);
+  let b = liveBodies.get(key)?.deref();
+  if (!b) {
+    b = { hash, def };
+    liveBodies.set(key, new WeakRef(b));
+    reaper.register(b, key);
+    bodies.set(def.types, b);
+  }
+  return { ...b.def, id: f.id, name: f.name };
+}
+
+/** A sorted deep copy of the facet (6.6); for a sealed facet, a copy sharing its definition. */
 export function canonicalFacet(f: Facet): Facet {
+  if (sealedBody(f)) return { ...f };
   const c = cloneFacet(f);
   sortDefs(c.types, c.services, c.sigils);
   c.retired.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -681,7 +853,7 @@ export function hashBytes(b: Uint8Array): Uint8Array {
 }
 
 export function facetHash(f: Facet): Uint8Array {
-  return hashBytes(facetHashInput(f));
+  return sealedBody(f)?.hash ?? hashBytes(facetHashInput(f));
 }
 
 export function interfaceCanonicalBytes(i: Interface): Uint8Array {
@@ -913,6 +1085,21 @@ function validateDefs(where: string, types: TypeDef[], services: Service[], sigi
 }
 
 function validateFacetIndex(f: Facet): Index {
+  const b = sealedBody(f);
+  if (b && isFacetName(f.name)) {
+    if (!b.checked) {
+      try {
+        b.checked = { index: checkFacet({ ...b.def, name: 'x' }) };
+      } catch (e) {
+        b.checked = { error: e };
+      }
+    }
+    if (b.checked.index) return b.checked.index;
+  }
+  return checkFacet(f); // also reports an invalid sealed facet under its own ID
+}
+
+function checkFacet(f: Facet): Index {
   const where = `facet ${f.id}`;
   if (annFloat(f.annotations) || defsHaveFloat(f.types, f.services, f.sigils)) throw err('float_in_canonical_data', `${where} contains a float`);
   if (!isFacetName(f.name)) throw err('invalid_name', `${where}: facet name ${JSON.stringify(f.name)} does not match the facet-name grammar`);
@@ -963,10 +1150,20 @@ export function validateInterface(i: Interface): void {
  * names, no reserved facet ID but 1, facet 1 matching sparrow.web, and every
  * facet valid.
  */
+function checkOrder(s: Schema): void {
+  for (let i = 1; i < s.facets.length; i++) {
+    const a = s.facets[i - 1].id;
+    const b = s.facets[i].id;
+    if (a === b) throw err('duplicate_facet_id', `facet ${b}`);
+    if (a > b) throw err('facets_not_sorted', `facet ${b} listed after facet ${a}`);
+  }
+}
+
 export function validateSchema(s: Schema, o: { allowUnsorted?: boolean } = {}): void {
   if (s.format !== SCHEMA_FORMAT) throw err('unsupported_format', `schema format ${s.format}, want ${SCHEMA_FORMAT}`);
   if (annFloat(s.annotations)) throw err('float_in_canonical_data', 'schema contains a float');
   for (const f of s.facets) {
+    if (sealedBody(f)) continue; // checked once with the definition (validateFacet)
     if (annFloat(f.annotations) || defsHaveFloat(f.types, f.services, f.sigils)) throw err('float_in_canonical_data', 'schema contains a float');
   }
   if (!o.allowUnsorted) {
@@ -1065,6 +1262,11 @@ function refEqual(a: TypeRef, b: TypeRef): boolean {
 export function checkCompatible(old: Facet, nw: Facet): void {
   const id = old.id;
   if (old.name !== nw.name) throw err('facet_renamed', `facet ${id}: ${JSON.stringify(old.name)} -> ${JSON.stringify(nw.name)}`);
+  const b = sealedBody(old);
+  if (b && b === sealedBody(nw)) {
+    validateFacet(nw); // the same definition
+    return;
+  }
   if (major(old.version) !== major(nw.version)) {
     throw err('major_version_changed', `facet ${id}: ${old.version} -> ${nw.version}; a new major version is a new facet`);
   }
@@ -1237,8 +1439,11 @@ export class SchemaState {
 
   /** Starts tracking a schema at epoch 0; validates it as a received document. */
   static create(s: Schema, o: { allowUnsorted?: boolean } = {}): SchemaState {
-    validateSchema(s, o);
-    return new SchemaState(canonicalSchema(s), 0, new Map());
+    if (!o.allowUnsorted) checkOrder(s);
+    const c = canonicalSchema(s);
+    c.facets = c.facets.map(sealFacet);
+    validateSchema(c);
+    return new SchemaState(c, 0, new Map());
   }
 
   get hash(): Uint8Array {
@@ -1262,11 +1467,11 @@ export class SchemaState {
   /** Applies a delta (compatibility, the re-add rule, validity of the result) at the next epoch. */
   apply(d: Delta): SchemaState {
     const removed = new Map(this.removed);
-    const s = cloneSchema(this.schema);
+    const s = { ...this.schema, facets: this.schema.facets.slice(), annotations: { ...this.schema.annotations } };
     for (const op of d) {
       switch (op.op) {
         case 'put': {
-          const f = canonicalFacet(op.facet);
+          const f = sealFacet(op.facet);
           const i = s.facets.findIndex((x) => x.id === f.id);
           if (i >= 0) {
             checkCompatible(s.facets[i], f);
@@ -1322,12 +1527,17 @@ export class SchemaState {
 export function diff(old: Schema, nw: Schema): Delta {
   const oc = canonicalSchema(old);
   const nc = canonicalSchema(nw);
+  const om = new Map(oc.facets.map((f) => [f.id, f]));
+  const nm = new Set(nc.facets.map((f) => f.id));
   const d: Delta = [];
-  for (const f of oc.facets) if (!nc.facets.some((x) => x.id === f.id)) d.push({ op: 'remove', facetId: f.id });
+  for (const f of oc.facets) if (!nm.has(f.id)) d.push({ op: 'remove', facetId: f.id });
   for (const f of nc.facets) {
-    const of = oc.facets.find((x) => x.id === f.id);
-    if (of && bytesEqual(facetCanonicalBytes(of), facetCanonicalBytes(f))) continue;
-    d.push({ op: 'put', facet: cloneFacet(f) });
+    const of = om.get(f.id);
+    if (of) {
+      const b = sealedBody(f);
+      if (b && b === sealedBody(of) ? of.name === f.name : bytesEqual(facetCanonicalBytes(of), facetCanonicalBytes(f))) continue;
+    }
+    d.push({ op: 'put', facet: sealedBody(f) ? { ...f } : cloneFacet(f) });
   }
   if (!bytesEqual(encode(annotationsTree(oc.annotations)), encode(annotationsTree(nc.annotations)))) {
     d.push({ op: 'annotations', annotations: { ...nc.annotations } });

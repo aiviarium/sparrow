@@ -185,7 +185,7 @@ func (s *Session) UpdateSchema(nw *schema.Schema, o SchemaUpdateOptions) (*Pendi
 	if err != nil {
 		return nil, err
 	}
-	raw, err := d.Encode()
+	raw, err := cur.EncodeDelta(d)
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +280,7 @@ func (s *Session) onSchemaUpdate(u *wire.SchemaUpdate) {
 		s.fail(status.SchemaMismatch, "SchemaUpdate from a peer that published no schema")
 		return
 	}
-	d, err := schema.DecodeDelta(u.Delta)
+	d, err := cur.DecodeDelta(u.Delta)
 	if err != nil {
 		s.fail(status.SchemaMismatch, "malformed delta: "+err.Error())
 		return

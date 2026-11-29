@@ -12,7 +12,7 @@ by [`tools/verify-js`](../tools/verify-js) and by the Go library's conformance t
 | `handshake.json` | `Hello`, `Welcome` (all four schema offers), `Ready`, `GoAway`, the handshake of a node that dials in, `params` defaults, unknown keys and minimums | 5.3–5.5, 10.2 |
 | `calls.json` | Every call message (kinds 16–25), every control message (kinds 3–9), `moduleRejected` | 5.5, 7.1–7.8, 9.4 |
 | `credit.json` | Bytes each message counts against credit, and credit sequences: a small window, messages that count zero bytes, a violation | 7.4 |
-| `schema.json` | Facets and facet hashes, interfaces and their hashes (references inside tombstones), conformance pass/fail, schemas and schema hashes, facet-hash invariance, valid and invalid deltas, the scenario schema | 6, 9.4 |
+| `schema.json` | Facets and facet hashes, interfaces and their hashes (references inside tombstones), conformance pass/fail, schemas and schema hashes, facet references, facet-hash invariance, valid and invalid deltas, the scenario schema | 6, 9.4 |
 | `signing.json` | TEST-ONLY Ed25519 keys and key_ids, certificates, revocation lists, web-module entries, acceptance cases, module-id scope rules | 9.4, 9.5 |
 | `status.json` | Core status codes and their WebTransport / WebSocket codes | 5.6, 8 |
 | `hub.json` | Forwarding (Request, Response, Error relay), node calls with a context, the hub's schema for a node, node IDs, facet ownership, principals, acting principals | 10 |
@@ -134,6 +134,11 @@ Points of the spec an implementer is most likely to trip over:
     is named `<enum name>.<value name>`, as in `Color.green` and `Kind.line`, and a kind-0 sigil is a
     value of exactly one enum (`sigil_in_two_enums`, `schema/delta-invalid-sigil-in-two-enums`). The admin
     interface names its value sigils the same way (`RevisionState.pending`, `NodeState.connected`, ...).
+14. In canonical form a facet whose facet hash equals that of a facet listed before it is written as a
+    facet reference `[id, name, same_as]` to the first such facet (`schema/shared-definitions`); the
+    `input` of `schema` vectors is always written in full. In a delta a reference names a facet of the
+    schema as it stands at that operation, so it resolves only against the schema the delta applies to
+    (`schema/delta-4-facet-references`, `schema/delta-invalid-facet-reference-*`).
 
 Error and reason codes such as `facets_not_sorted`, `facet1_mismatch`, `invalid_notification` and
 `invalid_name` are a vocabulary for these files only.

@@ -93,7 +93,7 @@ function stateOf(name: string): SchemaState {
   const c = stateCache.get(name);
   if (c) return c;
   const v = byName().get(name);
-  const st = v.type === 'schema' ? SchemaState.create(schemaOf(fromTJ(v.input))) : stateOf(v.from).apply(deltaOf(fromTJ(v.delta)));
+  const st = v.type === 'schema' ? SchemaState.create(schemaOf(fromTJ(v.input))) : ((b) => b.apply(deltaOf(fromTJ(v.delta), b.schema)))(stateOf(v.from));
   stateCache.set(name, st);
   return st;
 }
@@ -210,7 +210,7 @@ function checkMessageVector(v: TJ) {
       } else if (o.form === 1) {
         const from = [...byName().values()].find((s) => (s.type === 'schema' || (s.type === 'delta' && s.expected_valid)) && s.hash === hex(o.from));
         expect(from).toBeDefined();
-        const st = stateOf(from.name).apply(deltaOf(decode(o.delta)));
+        const st = ((b) => b.apply(deltaOf(decode(o.delta), b.schema)))(stateOf(from.name));
         expect(hex(st.hash)).toBe(hex(o.hash));
       } else if (o.form === 0) {
         expect(known(o.hash)).toBe(true);
@@ -223,7 +223,7 @@ function checkMessageVector(v: TJ) {
     case 3: {
       const want = byName().get(v.refs.hash).hash;
       expect(hex(m.hash)).toBe(want);
-      const st = stateOf('schema/server-base').applyUpdate(m.epoch, m.hash, deltaOf(decode(m.delta)));
+      const st = ((b) => b.applyUpdate(m.epoch, m.hash, deltaOf(decode(m.delta), b.schema)))(stateOf('schema/server-base'));
       expect(hex(st.hash)).toBe(want);
       break;
     }
@@ -466,7 +466,7 @@ function checkSchemaVector(v: TJ) {
     case 'delta': {
       const from = stateOf(v.from);
       expect(hex(from.hash)).toBe(v.from_hash);
-      const d = deltaOf(fromTJ(v.delta));
+      const d = () => deltaOf(fromTJ(v.delta), from.schema);
       if (v.expected_valid) {
         const st = stateOf(v.name);
         expect(hex(encode(schemaTree(st.schema)))).toBe(v.canonical_cbor);
@@ -481,10 +481,10 @@ function checkSchemaVector(v: TJ) {
           // Applying the update's delta to a state at epoch v.epoch-1 checks epoch and hash.
           const at = { ...from } as SchemaState;
           void at;
-          expect(hex(from.apply(deltaOf(decode(u.delta))).hash)).toBe(v.hash);
+          expect(hex(from.apply(deltaOf(decode(u.delta), from.schema)).hash)).toBe(v.hash);
         }
       } else {
-        expectSchemaError(() => from.apply(d), v.expected_error);
+        expectSchemaError(() => from.apply(d()), v.expected_error);
       }
       break;
     }

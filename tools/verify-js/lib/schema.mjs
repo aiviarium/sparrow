@@ -48,6 +48,21 @@ export function canonicalSchema(s) {
   return c;
 }
 
+// compactSchema writes a canonical schema as it goes on the wire (6.2): a
+// facet with the facet hash of a facet listed before it becomes a facet
+// reference [id, name, same_as] to the first such facet.
+export function compactSchema(c) {
+  const out = clone(c);
+  const first = new Map();
+  out[3] = out[3].map((p) => {
+    const h = hex(facetHash(p));
+    if (first.has(h)) return [p[P.id], p[P.name], first.get(h)];
+    first.set(h, p[P.id]);
+    return p;
+  });
+  return out;
+}
+
 const h33 = (bytes) => concat([0x01], createHash('sha256').update(bytes).digest());
 
 export function facetHashInput(p) {
@@ -387,7 +402,16 @@ export class SchemaState {
     for (const op of delta) {
       switch (op[0]) {
         case 0: {
-          const p = canonicalFacet(op[1]);
+          let src = op[1];
+          if (src.length === 3) {
+            // A facet reference resolves against the schema at this point.
+            const j = doc[3].findIndex((x) => x[P.id] === src[2]);
+            if (j < 0) throw new DeltaError('unknown_facet', `facet ${src[0]} refers to facet ${src[2]}`);
+            src = clone(doc[3][j]);
+            src[P.id] = op[1][0];
+            src[P.name] = op[1][1];
+          }
+          const p = canonicalFacet(src);
           const i = doc[3].findIndex((x) => x[P.id] === p[P.id]);
           if (i >= 0) {
             compatible(doc[3][i], p);

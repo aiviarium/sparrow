@@ -17,7 +17,8 @@ import { byName, fromTJ, loadScenarios, type TJ } from './helpers/tjson.js';
 function schemaVector(name: string): Schema {
   const v = byName().get(name);
   if (v.type === 'schema') return schemaOf(fromTJ(v.input));
-  return SchemaState.create(schemaVector(v.from)).apply(deltaOf(fromTJ(v.delta))).schema;
+  const base = SchemaState.create(schemaVector(v.from));
+  return base.apply(deltaOf(fromTJ(v.delta), base.schema)).schema;
 }
 
 class AsyncQueue<T> {

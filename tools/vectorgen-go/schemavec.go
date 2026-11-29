@@ -481,7 +481,7 @@ func schemaVectors() O {
 		if e := validateSentSchema(input); e != nil {
 			panic(fmt.Sprint(name, ": ", e))
 		}
-		c := canonicalSchema(input)
+		c := compactSchema(canonicalSchema(input))
 		hi := schemaHashInput(input)
 		hb := enc(hi)
 		add(o("name", name, "description", desc, "spec", "6.2, 6.6", "type", "schema",
@@ -492,6 +492,10 @@ func schemaVectors() O {
 	schemaVec("schema/server-base", "Server schema 'acme.host' with facets 1 (sparrow.web), 16 (acme.notes) and 17 (acme.charts), listed by ID as 6.1 requires (their contents unsorted), and top-level web.* annotations (web.apply, web.keys with the acme certificate, web.revoked). The schema hash covers [format, name, version, [* [facet_id, facet_name, facet_hash]], annotations].", serverSchemaInput())
 	schemaVec("schema/client", "Client schema as sent in Hello.client_schema.", clientSchemaInput())
 	schemaVec("schema/node-acme-charts", "The schema node 'acme.charts' publishes on its own link: the acme.charts facet under node-local facet ID 16. Its facet hash equals that of facet 17 in schema/server-base.", nodeSchemaInput())
+
+	shared := func(id int64, name string) []any { p := notesV1(); p[pID], p[pName] = id, name; return p }
+	schemaVec("schema/shared-definitions", "A hub's schema listing the same definition three times: acme.notes (16), beta.notes (18) and gamma.notes (19) differ only in facet ID and name, so they have the same facet hash. On the wire the first is written in full and the others as facet references [id, name, same_as] to facet 16 (6.2); acme.charts (17) is written in full. The schema hash is computed over the full facets as always.",
+		schemaDoc("acme.hub", "1.0.0", list(shared(16, "acme.notes"), chartsV1(), shared(18, "beta.notes"), shared(19, "gamma.notes")), nil))
 
 	scenarioSchemaVectors(add, schemaVec)
 
@@ -542,6 +546,8 @@ func schemaVectors() O {
 			"schema/delta-1-replace-facet", r.a, 2, deltaB()},
 		{"schema/delta-3-readd-facet", "Epoch 3: remove facet 18 and bring facet 17 back as acme.charts 1.0.1, a compatible successor of the 1.0.0 the session last saw (allowed, section 6.1).",
 			"schema/delta-2-new-major", r.b, 3, deltaC()},
+		{"schema/delta-4-facet-references", "Epoch 4: add facet 19 'beta.notes' as a facet reference to facet 16, and facet 20 'gamma.notes' as a reference to facet 19, which the same delta added. A reference names a facet of the schema as it stands at that point of the delta and stands for its definition under a new ID and name (6.6). After the delta, facets 19 and 20 are written as references to facet 16.",
+			"schema/delta-3-readd-facet", r.c, 4, []any{[]any{0, []any{19, "beta.notes", 16}}, []any{0, []any{20, "gamma.notes", 19}}}},
 	} {
 		res, e := d.st.apply(d.delta)
 		if e != nil {
@@ -553,7 +559,7 @@ func schemaVectors() O {
 		add(o("name", d.name, "description", d.desc, "spec", "6.6", "type", "delta",
 			"from", d.from, "from_hash", hx(schemaHash(d.st.doc)), "epoch", d.epoch, "delta", tj(d.delta),
 			"expected_valid", true, "removed_facet_ids_after", res.removedIDs(),
-			"canonical_cbor", hx(enc(res.doc)), "facet_hashes", facetHashes(res.doc), "hash", hx(h),
+			"canonical_cbor", hx(enc(compactSchema(res.doc))), "facet_hashes", facetHashes(res.doc), "hash", hx(h),
 			"schema_update", o("message", tj(upd), "diag", diag(ub), "cbor", hx(ub))))
 	}
 
@@ -681,6 +687,10 @@ func schemaVectors() O {
 			"schema/delta-1-replace-facet", "sigil_in_two_enums", r.a, []any{[]any{0, mod(func(p []any) {
 				p[pTypes] = append(p[pTypes].([]any), enumDef(76, "Shade", list(70), nil))
 			})}}},
+		{"schema/delta-invalid-facet-reference-unknown", "Add facet 19 as a facet reference to facet 99, which the schema does not list (6.6).",
+			"schema/delta-1-replace-facet", "unknown_facet", r.a, []any{[]any{0, []any{19, "beta.notes", 99}}}},
+		{"schema/delta-invalid-facet-reference-removed", "Remove facet 16, then add facet 19 as a facet reference to it. A reference resolves against the schema as it stands at that point of the delta, where facet 16 is gone (6.6).",
+			"schema/delta-1-replace-facet", "unknown_facet", r.a, []any{[]any{1, 16}, []any{0, []any{19, "beta.notes", 16}}}},
 		{"schema/delta-invalid-readd-renamed", "Facet 17 was removed in epoch 2. Bringing ID 17 back with a different name ('acme.maps') is not allowed (section 6.1).",
 			"schema/delta-2-new-major", "removed_facet_mismatch", r.b, []any{[]any{0, chartsFacet(chartsOpts{id: facetCharts, name: "acme.maps", version: "1.0.0", noExtras: true})}}},
 	}

@@ -14,7 +14,7 @@ import {
   concat, decodeCDE, decodeTJ, encTJ, eqTJ, fmtFloat, hex, unhex, varintDecode, varintEncode,
 } from './lib/cbor.mjs';
 import {
-  P, SchemaState, DeltaError, canonicalFacet, canonicalIface, canonicalSchema, facetHash, facetHashInput, ifaceHash,
+  P, SchemaState, DeltaError, canonicalFacet, canonicalIface, canonicalSchema, compactSchema, facetHash, facetHashInput, ifaceHash,
   schemaHash, schemaHashInput, conforms, validateFacet, validateIface, validateSchema, validateSentSchema,
 } from './lib/schema.mjs';
 import { checkValue } from './lib/value.mjs';
@@ -461,8 +461,8 @@ function checkSchema(v) {
     }
     case 'schema': {
       expectOk(() => validateSentSchema(v.input), v, 'JS schema validation (as sent)');
-      check(eqTJ(canonicalSchema(v.input), v.canonical), v, 'canonical schema');
-      checkEq(hex(encTJ(canonicalSchema(v.input))), v.canonical_cbor, v, 'canonical schema bytes (JS canonicalised from unsorted input)');
+      check(eqTJ(compactSchema(canonicalSchema(v.input)), v.canonical), v, 'canonical schema');
+      checkEq(hex(encTJ(compactSchema(canonicalSchema(v.input)))), v.canonical_cbor, v, 'canonical schema bytes (JS canonicalised from unsorted input)');
       checkEq(unhex(v.canonical_cbor).length, v.canonical_length, v, 'canonical length');
       check(eqTJ(facetHashesOf(v.input), v.facet_hashes), v, 'facet hashes');
       check(eqTJ(schemaHashInput(v.input), v.hash_input), v, 'schema hash input');
@@ -497,7 +497,7 @@ function checkSchema(v) {
       checkEq(hex(schemaHash(stateOf(v.from).doc)), v.from_hash, v, 'from_hash');
       if (v.expected_valid) {
         const st = stateOf(v.name);
-        checkEq(hex(encTJ(st.doc)), v.canonical_cbor, v, 'canonical bytes after delta');
+        checkEq(hex(encTJ(compactSchema(st.doc))), v.canonical_cbor, v, 'canonical bytes after delta');
         check(eqTJ(facetHashesOf(st.doc), v.facet_hashes), v, 'facet hashes after delta');
         checkEq(hex(schemaHash(st.doc)), v.hash, v, 'hash after delta');
         check(eqTJ(st.removedIds(), v.removed_facet_ids_after), v, `removed facet ids ${JSON.stringify(st.removedIds())}`);

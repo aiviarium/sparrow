@@ -343,9 +343,11 @@ schema = [
   format:      2,
   name:        tstr,             ; e.g. "sparrow.host"
   version:     tstr,             ; informative
-  facets:      [* facet],
+  facets:      [* facet / facet-ref],
   annotations: annotations
 ]
+
+facet-ref = [id: uint, name: tstr, same_as: uint]  ; the definition of facet same_as, under this id and name
 
 facet = [
   id:          uint,
@@ -361,6 +363,8 @@ facet = [
 
 annotations = { * tstr => any }  ; profile-defined metadata; unknown keys MUST be ignored
 ```
+
+A **facet reference** stands for a facet whose definition, everything its facet hash covers (section 6.6), is that of the facet with ID `same_as` listed before it in the same `facets` list; only its `id` and `name` are its own. A schema that lists one definition many times, such as a hub's schema with the same plugin on many nodes, carries it once. A reference to a facet that is not listed before it makes the document invalid (`unknown_facet`). A receiver treats a facet given as a reference exactly like the same facet given in full.
 
 In CDDL, `any` means any CBOR value. Sparrow's run-time typed value is the built-in type `dynamic` (section 6.3). Annotation keys starting with `sparrow.` are reserved for this spec: `sparrow.defaults` (section 10.3) and the hint `sparrow.level` (section 10.4).
 
@@ -454,7 +458,7 @@ It contains its services and exactly the types and sigils those services reach, 
 
 ### 6.6 Canonical form, hashes, epochs and deltas
 
-- **Canonical form:** within a facet or interface, types, services and sigils are sorted by ID, methods by ID within their service, fields and variants by tag, enum values and errors by sigil ID, and `retired` by space then ID; a schema's facets are sorted by ID. Every other array, including those inside annotations, keeps its order. The result is encoded with Core Deterministic Encoding (section 3.2).
+- **Canonical form:** within a facet or interface, types, services and sigils are sorted by ID, methods by ID within their service, fields and variants by tag, enum values and errors by sigil ID, and `retired` by space then ID; a schema's facets are sorted by ID, and a facet whose facet hash equals that of a facet listed before it is written as a facet reference (section 6.2) to the first such facet, every other facet in full. Every other array, including those inside annotations, keeps its order. The result is encoded with Core Deterministic Encoding (section 3.2). A schema document sent in any other form (a facet in full where a reference could stand) is still valid.
 - **Hashes** are all `0x01 || SHA-256(canonical bytes)`, 33 bytes; the leading byte names the algorithm.
   - A **facet hash** covers the canonical facet with its `name` set to an empty string and its `id` set to 0, so a facet keeps its hash under any facet ID or name a hub gives it.
   - An **interface hash** covers the canonical interface.
@@ -465,19 +469,23 @@ It contains its services and exactly the types and sigils those services reach, 
 ```
 delta = [* delta-op]
 delta-op =
-    [0, facet]           ; add a facet, or replace the facet with the same ID
-  / [1, facet_id: uint]  ; remove a facet
-  / [2, annotations]     ; replace top-level annotations
-  / [3, version: tstr]   ; replace the version string
+    [0, facet / facet-ref]  ; add a facet, or replace the facet with the same ID
+  / [1, facet_id: uint]     ; remove a facet
+  / [2, annotations]        ; replace top-level annotations
+  / [3, version: tstr]      ; replace the version string
 ```
+
+The operations apply in order. A facet reference in a delta names a facet of the schema as it stands at that operation: the schema the delta applies to, with the delta's earlier operations applied. It may therefore name a facet the same delta added, and not one it removed. A sender SHOULD write a facet as a reference whenever a facet with the same facet hash is in the schema at that point. A reference to a facet that is not there is a failure under rule 3.
 
 Rules for live updates:
 
 1. The owner MUST NOT send any message that uses a facet or ID added in epoch N, whether a request, response, item or error detail, until it has received `SchemaAck` for N. This holds for responses too, even on a call whose request already used those IDs. Such messages wait in a queue. If the ack has not arrived within 10 s, the owner closes the session with `GoAway(schema_mismatch)`. The receiver MUST send `SchemaAck` as soon as it has applied the delta and checked the hash (a hub relaying a node's facets acks as section 10.3 describes); downloading modules, writing snapshots and other follow-up work happen afterwards.
 2. A replacing facet MUST be a compatible change of the facet it replaces (section 6.7); a receiver MAY verify this, and a hub MUST verify it for facets it receives from nodes, and every top-level ID it drops MUST appear in its `retired`. Methods that disappear, with their facet or alone, reject new calls with `unimplemented`; calls already running finish, and receivers keep the old definitions until those calls end.
-3. After applying a delta, the receiver MUST check that every facet is valid (every reference resolves within its facet, references inside tombstones excepted; no reserved or retired ID is defined; no facet ID outside the rules of section 6.1; no float anywhere) and that the new schema hash matches the one in `SchemaUpdate`. On any failure it closes the session with `GoAway(schema_mismatch)`, and the next connection fetches the full schema.
+3. After applying a delta, the receiver MUST check that every facet reference resolved and that every facet is valid (every reference resolves within its facet, references inside tombstones excepted; no reserved or retired ID is defined; no facet ID outside the rules of section 6.1; no float anywhere) and that the new schema hash matches the one in `SchemaUpdate`. On any failure it closes the session with `GoAway(schema_mismatch)`, and the next connection fetches the full schema.
 
-Facet IDs and the IDs inside facets SHOULD stay stable across restarts, rebuilds and every server of a deployment, so reconnecting clients usually get `Unchanged` or a small delta. A server sends a delta only if it still has the schema the client named; otherwise it sends the full schema. Reference implementations MUST publish test vectors for facets, interfaces, schemas, deltas and their hashes.
+Facet IDs and the IDs inside facets SHOULD stay stable across restarts, rebuilds and every server of a deployment, so reconnecting clients usually get `Unchanged` or a small delta. A server sends a delta only if it still has the schema the client named; otherwise it sends the full schema. Reference implementations MUST publish test vectors for facets, interfaces, schemas, deltas and their hashes, including facet references.
+
+A receiver can hold each distinct definition once, however many facets list it, since a facet's definition never changes in place: a replacement is a new definition (rule 2).
 
 ### 6.7 Evolution rules
 
@@ -819,7 +827,7 @@ A node publishes its facets in whichever schema it owns on the link, and the hub
 
 ### 10.3 Composition
 
-- **Schemas:** for each session the hub builds its schema from the hub's own facets and every node facet `visible` to the session's principal (section 10.4). A node's own facets are left out of the schema the hub sends to that node.
+- **Schemas:** for each session the hub builds its schema from the hub's own facets and every node facet `visible` to the session's principal (section 10.4). A node's own facets are left out of the schema the hub sends to that node. Facets of different nodes with the same definition, such as one plugin running on many nodes, differ only in ID and name, so the hub sends the definition once and the other facets as facet references (sections 6.2 and 6.6). Sessions whose schemas list the same facets can share one composed schema; a change reaches, and is relayed to, only the sessions whose schema it changes.
 - **Facet IDs** are stable for the triple (node ID, facet name, major version) across sessions and restarts. A new major version is a new facet: one delta removes the old facet and adds the new one. A node moves its own facet to a new major version the same way, by removing it and adding it under a new node-local facet ID, or by reconnecting. A hub never reuses a facet ID: removing a node retires its facet IDs, and a node added again gets new ones. A disabled node's facets are hidden but keep their IDs. Within a major version a replacement MUST be compatible (section 6.6, rule 2); the hub verifies this and closes a node session whose update is not with `GoAway(schema_mismatch)`.
 - **Interfaces:** the hub MUST verify a facet's `implements` claim (section 6.5) against the interface document, and treats a failed claim, or a claim to an interface it holds no document for, like an incompatible update. How a hub obtains interface documents is its configuration. Clients find every implementation of an interface by reading `implements` in their schema. For every interface with at least one visible implementation, the hub names one as the default in the top-level schema annotation `sparrow.defaults`, a map from interface hash (bytes) to facet ID; a caller with no reason to choose calls the default.
 - **Client facets** are scoped to their session. The hub may call them itself, but never adds them to another session's schema. Nodes reach a client only through calls the client makes, such as responses and server streams.
@@ -889,7 +897,7 @@ The hub lists the **last known facets** of every enabled configured node, the fa
 A peer hub is a node of another hub. As for every node, exactly one side opens the link (section 10.2), and each side publishes the facets it exports in the schema it owns. On top of the node rules:
 
 - **Exports** are the facets `visible` to `node:<peer-id>`.
-- **Names:** the importing hub lists each imported facet as `<peer-id>/<name>`, instead of requiring the node-ID prefix. `/` cannot occur in node IDs, so imported names never collide with local ones. Names are not hashed, so facet hashes stay the same.
+- **Names:** the importing hub lists each imported facet as `<peer-id>/<name>`, instead of requiring the node-ID prefix. `/` cannot occur in node IDs, so imported names never collide with local ones. Names are not hashed, so facet hashes stay the same, and an imported facet can be sent as a facet reference to a local facet with the same definition, or the other way round.
 - **Principals:** a call from a peer may name the principal it acts for in `principal`. The receiving hub checks both `node:<peer-id>` and `peer:<peer-id>/<principal>` (section 10.4). It refuses with `Error(permission_denied)` a call whose named principal already starts with `peer:`, and a call from a peer that carries a `context`. A hub never forwards a call acting for a `peer:` principal to another peer; such a call fails with `Error(permission_denied)`.
 - **No re-export:** a hub MUST NOT export a facet it imported from a peer. With the previous rule, every call crosses at most one peer link, so routing loops and identity chains cannot occur.
 - A failed peer link behaves like an offline node.
