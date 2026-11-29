@@ -13,7 +13,7 @@ Sparrow is a binary, bidirectional, streaming RPC protocol. At session start the
 - **Self-describing:** a fixed client can discover and call any service the host exposes, including services plugins add while the session is open.
 - **Compact and fast:** CBOR encoding, positional structs, numeric IDs instead of repeated strings; raw byte streams with no re-encoding.
 - **Streaming in both directions:** unary, server-stream, client-stream and bidi-stream calls, plus raw binary streams, initiated by either peer.
-- **Browser-first, Go-canonical:** the reference server is Go; the primary client is a browser over WebTransport.
+- **Browser-compatible, Go-canonical:** the reference server is Go. Browsers are full clients over WebTransport, but they are one kind of peer among many: servers, nodes and services call each other the same way, with no browser or UI involved.
 - **Neutral core:** the core spec says nothing about authentication methods, HTTP endpoints or UI. Those belong to profiles.
 
 ### 1.2 Non-goals

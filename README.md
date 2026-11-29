@@ -4,8 +4,9 @@ Sparrow is a binary, bidirectional, streaming RPC protocol. At session start the
 schema describing its services and types; after that, messages refer to methods, types and enum
 values by compact numeric IDs, so a client can call services it was never compiled against.
 Messages are CBOR, the primary transport is WebTransport (WebSocket as fallback, and a pipe binding
-for peers on one machine, such as a process and the extensions it starts), the reference server is
-Go and the primary client is a browser.
+for peers on one machine, such as a process and the extensions it starts), and the reference server is
+Go. Browsers can be full clients, but servers and services call each other just as well, with no
+browser involved.
 
 **Status: draft.** The spec is a working draft and will change; so will the vectors.
 
