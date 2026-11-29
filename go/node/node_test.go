@@ -154,6 +154,43 @@ func TestNodePublish(t *testing.T) {
 	}
 }
 
+// TestNodeAddWhileConnecting: a facet added after the handshake's schema
+// was taken, before the session is attached, still reaches the peer.
+func TestNodeAddWhileConnecting(t *testing.T) {
+	t.Parallel()
+	cc, sc := mem.Pipe(mem.Options{})
+	ctx := tctx(t)
+	hubCh := make(chan *session.Session, 1)
+	go func() {
+		s, err := session.NewServer(ctx, sc, session.Config{Schema: &schema.Schema{Format: 2, Name: "hub", Version: "1",
+			Annotations: schema.Annotations{}}, Handler: session.NewMux()})
+		if err != nil {
+			t.Error(err)
+		}
+		hubCh <- s
+	}()
+	var n *Node
+	added := false
+	n = New(Options{ID: "greeter", Session: func(*session.Config) {
+		if !added {
+			added = true
+			if _, err := n.Add(ctx, greeter(t, "greeter.late", "1.0.0", false)); err != nil {
+				t.Error(err)
+			}
+		}
+	}})
+	if _, err := n.Add(ctx, greeter(t, "greeter", "1.0.0", false)); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.Connect(ctx, cc, true); err != nil {
+		t.Fatal(err)
+	}
+	hub := <-hubCh
+	if hub.PeerFacet("greeter") == nil || hub.PeerFacet("greeter.late") == nil {
+		t.Fatalf("the hub sees %v", hub.PeerSchema())
+	}
+}
+
 // TestNodeServe: a hub dials a node (the node is the Sparrow server and
 // publishes its facets in Welcome) over WebSocket.
 func TestNodeServe(t *testing.T) {

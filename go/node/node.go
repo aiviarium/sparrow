@@ -51,9 +51,14 @@ type Node struct {
 	opts Options
 	mux  *session.Mux
 
-	mu      sync.Mutex
-	facets  map[uint64]*Facet
-	nextID  uint64
+	// pubMu orders SchemaUpdates, so the last one sent is the newest.
+	pubMu  sync.Mutex
+	mu     sync.Mutex
+	facets map[uint64]*Facet
+	nextID uint64
+	// gen counts changes to facets, so a session that started on an older
+	// schema learns of a change made while it was connecting.
+	gen     uint64
 	sess    *session.Session
 	last    *session.Session // the latest session, also once it ended
 	trusted bool
@@ -137,18 +142,19 @@ func (n *Node) Add(ctx context.Context, f *Facet) (uint64, error) {
 		return 0, err
 	}
 	n.facets[id] = nf
-	sc := n.schemaLocked()
+	n.gen++
 	sess := n.sess
 	n.mu.Unlock()
 	n.installHandlers(id, nf)
 	if sess != nil {
-		if err := n.publish(ctx, sess, sc); err != nil {
+		if err := n.publish(ctx, sess); err != nil {
 			n.mu.Lock()
 			if old != nil {
 				n.facets[id] = old
 			} else {
 				delete(n.facets, id)
 			}
+			n.gen++
 			n.mu.Unlock()
 			n.mux.RemoveFacet(id)
 			if old != nil {
@@ -174,11 +180,11 @@ func (n *Node) Remove(ctx context.Context, name string) error {
 		return fmt.Errorf("node: no facet %q", name)
 	}
 	delete(n.facets, id)
-	sc := n.schemaLocked()
+	n.gen++
 	sess := n.sess
 	n.mu.Unlock()
 	if sess != nil {
-		if err := n.publish(ctx, sess, sc); err != nil {
+		if err := n.publish(ctx, sess); err != nil {
 			return err
 		}
 	}
@@ -188,8 +194,14 @@ func (n *Node) Remove(ctx context.Context, name string) error {
 	return nil
 }
 
-func (n *Node) publish(ctx context.Context, sess *session.Session, sc *schema.Schema) error {
+// publish sends the node's current schema on sess and waits for the ack.
+func (n *Node) publish(ctx context.Context, sess *session.Session) error {
+	n.pubMu.Lock()
+	n.mu.Lock()
+	sc := n.schemaLocked()
+	n.mu.Unlock()
 	u, err := sess.UpdateSchema(sc, session.SchemaUpdateOptions{})
+	n.pubMu.Unlock()
 	if err != nil {
 		return err
 	}
@@ -218,9 +230,12 @@ func (n *Node) FacetID(name string) (uint64, bool) {
 // Mux returns the node's call router, for raw handlers.
 func (n *Node) Mux() *session.Mux { return n.mux }
 
-func (n *Node) config() session.Config {
+func (n *Node) config() (session.Config, uint64) {
+	n.mu.Lock()
+	sc, gen := n.schemaLocked(), n.gen
+	n.mu.Unlock()
 	cfg := session.Config{
-		Schema:  n.Schema(),
+		Schema:  sc,
 		Params:  n.opts.Params,
 		Handler: n.mux,
 		Auth:    n.opts.Auth,
@@ -237,7 +252,7 @@ func (n *Node) config() session.Config {
 		// for its downstream sessions run out first (10.3).
 		cfg.SchemaAckTimeout = MinHubAckTimeout
 	}
-	return cfg
+	return cfg, gen
 }
 
 // MinHubAckTimeout is the least time a node gives its hub to acknowledge a
@@ -248,19 +263,19 @@ const MinHubAckTimeout = 10 * time.Second
 // Sparrow client) and returns once it is ready. trusted marks the link as
 // an authenticated hub link.
 func (n *Node) Connect(ctx context.Context, conn transport.Conn, trusted bool) error {
-	s, err := session.NewClient(ctx, conn, n.config())
+	cfg, gen := n.config()
+	s, err := session.NewClient(ctx, conn, cfg)
 	if err != nil {
 		return err
 	}
-	n.attach(s, trusted)
-	return nil
+	return n.attach(ctx, s, trusted, gen)
 }
 
 // Serve runs the server side of a session on conn, for a node that a hub
 // dials (10.2); the node's facets travel in Welcome. authenticate, if set,
 // checks the hub's Hello.auth.
 func (n *Node) Serve(ctx context.Context, conn transport.Conn, authenticate func(*wire.Auth) error) error {
-	cfg := n.config()
+	cfg, gen := n.config()
 	if authenticate != nil {
 		cfg.Authenticate = func(ctx context.Context, h *wire.Hello) (string, error) {
 			if err := authenticate(h.Auth); err != nil {
@@ -273,11 +288,13 @@ func (n *Node) Serve(ctx context.Context, conn transport.Conn, authenticate func
 	if err != nil {
 		return err
 	}
-	n.attach(s, authenticate != nil || n.opts.TrustPeer)
-	return nil
+	return n.attach(ctx, s, authenticate != nil || n.opts.TrustPeer, gen)
 }
 
-func (n *Node) attach(s *session.Session, trusted bool) {
+// attach makes s the node's session. gen is the facets' generation the
+// session's handshake carried; a facet added or removed since then went
+// to no session, so the current schema is sent now.
+func (n *Node) attach(ctx context.Context, s *session.Session, trusted bool, gen uint64) error {
 	n.mu.Lock()
 	n.sess = s
 	n.last = s
@@ -287,6 +304,7 @@ func (n *Node) attach(s *session.Session, trusted bool) {
 	default:
 		close(n.ready)
 	}
+	stale := n.gen != gen
 	n.mu.Unlock()
 	go func() {
 		<-s.Done()
@@ -298,6 +316,10 @@ func (n *Node) attach(s *session.Session, trusted bool) {
 		}
 		n.mu.Unlock()
 	}()
+	if stale {
+		return n.publish(ctx, s)
+	}
+	return nil
 }
 
 // DialOptions configure Dial.
