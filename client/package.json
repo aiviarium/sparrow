@@ -1,7 +1,7 @@
 {
   "name": "@aiviarium/sparrow-client",
   "version": "0.1.0",
-  "description": "Minimal, design-agnostic Sparrow Web Profile client, module verifier, offline snapshots, and empty module hull.",
+  "description": "Minimal Sparrow Web Profile client, module verifier, offline snapshots, empty module hull, and the UI contract for web modules.",
   "license": "MIT OR Apache-2.0",
   "type": "module",
   "engines": {
@@ -19,7 +19,8 @@
       "default": "./dist/ui/hub-ui.js"
     },
     "./ui/sparrow-ui.css": "./dist/ui/sparrow-ui.css",
-    "./ui/brand/*": "./dist/ui/brand/*"
+    "./ui/brand/*": "./dist/ui/brand/*",
+    "./runtime/*": "./dist/runtime/*"
   },
   "files": [
     "dist",
@@ -27,17 +28,24 @@
   ],
   "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/copy-ui-assets.mjs",
+    "build": "tsc -p tsconfig.json && node scripts/build-ui.mjs && node scripts/copy-ui-assets.mjs",
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "pretest": "npm run build",
     "test": "vitest run"
   },
   "dependencies": {
-    "@aiviarium/sparrow": "file:../ts"
+    "@aiviarium/sparrow": "file:../ts",
+    "@solidjs/web": "2.0.3",
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/solid": "0.1.0-beta.13",
+    "solid-js": "2.0.3"
   },
   "devDependencies": {
+    "@solidjs/compiler": "2.0.2",
     "@types/node": "^20.19.43",
     "@types/ws": "^8.18.2",
+    "esbuild": "0.28.2",
+    "happy-dom": "21.0.4",
     "typescript": "~5.9",
     "vitest": "^3.2.7",
     "ws": "^8.23.1"

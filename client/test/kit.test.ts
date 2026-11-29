@@ -1,0 +1,344 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { T, type Facet } from '@aiviarium/sparrow';
+import { createComponent, flush, type Component } from 'solid-js';
+import { insert, render } from '@solidjs/web';
+import type { ModuleHost } from '../src/hull.js';
+import {
+  Button,
+  Form,
+  Outlet,
+  Table,
+  decodeLocation,
+  encodeLocation,
+  fieldsFor,
+  keyedRows,
+  root,
+  shellUi,
+  uiFor,
+  validate,
+  type Ui,
+} from '../src/ui/kit/index.js';
+
+const handles: Ui[] = [];
+const cleanups: (() => void)[] = [];
+
+function shell(): Ui {
+  const h = shellUi('test-shell');
+  handles.push(h);
+  return h;
+}
+
+function moduleHost(id: string, facet: string, annotations: Record<string, unknown> = {}) {
+  const disposers: (() => void)[] = [];
+  const host = {
+    module: { id, version: '1.0.0', facet, entry: {} },
+    schema: { format: 1, name: 's', version: '1.0.0', facets: [], annotations },
+    onDispose: (cb: () => void) => {
+      disposers.push(cb);
+      return () => {};
+    },
+  } as unknown as ModuleHost;
+  const ui = uiFor(host);
+  handles.push(ui);
+  return { host, ui, dispose: () => disposers.forEach((d) => d()) };
+}
+
+function mountInto<P extends Record<string, any>>(C: Component<P>, props: P): HTMLElement {
+  const el = document.createElement('div');
+  document.body.appendChild(el);
+  const dispose = render(() => createComponent(C, props), el);
+  cleanups.push(() => {
+    dispose();
+    el.remove();
+  });
+  flush();
+  return el;
+}
+
+afterEach(() => {
+  cleanups.splice(0).forEach((c) => c());
+  handles.splice(0).forEach((h) => h.dispose());
+  root.grants.clear();
+  while (root.nav.canBack()) root.nav.back();
+  flush();
+});
+
+describe('parts', () => {
+  it('draws the default, then an override, live, and the default again after undo', () => {
+    const { ui } = moduleHost('acme.notes', 'acme.notes');
+    const Card = ui.part<{ title: string }>('acme.notes.card@1', (p) => {
+      const b = document.createElement('b');
+      b.textContent = `default ${p.title}`;
+      return b;
+    });
+    const el = mountInto(Card, { title: 'a' });
+    expect(el.textContent).toBe('default a');
+
+    const undo = shell().override<{ title: string }>('acme.notes.card@1', (p, Next) => {
+      const i = document.createElement('i');
+      i.append(`shell ${p.title} / `);
+      insert(i, () => createComponent(Next, p), null);
+      return i;
+    });
+    flush();
+    expect(el.textContent).toBe('shell a / default a');
+
+    undo();
+    flush();
+    expect(el.textContent).toBe('default a');
+  });
+
+  it('puts the shell above modules whatever the order, and the latest module above earlier ones', () => {
+    const s = shell();
+    const a = moduleHost('acme', 'acme');
+    s.override('acme.x@1', () => 'shell');
+    a.ui.part('acme.x@1', () => 'default');
+    a.ui.override('acme.x@1', () => 'module 1');
+    a.ui.override('acme.x@1', () => 'module 2');
+    expect(s.overrides().filter((l) => l.name === 'acme.x@1').map((l) => l.rank)).toEqual(['shell', 'module', 'module', 'default']);
+    const el = mountInto(a.ui.part('acme.x@1'), {});
+    expect(el.textContent).toBe('shell');
+  });
+
+  it('draws nothing for a name nobody registered, until someone does', () => {
+    const { ui } = moduleHost('acme', 'acme');
+    const Maybe = ui.part('other.widget@1');
+    const el = mountInto(Maybe, {});
+    expect(el.textContent).toBe('');
+    expect(ui.has('other.widget@1')).toBe(false);
+    const other = moduleHost('other', 'other');
+    other.ui.part('other.widget@1', () => 'here');
+    expect(ui.has('other.widget@1')).toBe(true);
+    flush();
+    expect(el.textContent).toBe('here');
+  });
+
+  it('keeps modules to their namespace unless the shell grants more', () => {
+    const { ui } = moduleHost('acme.notes', 'peer-1/acme.notes');
+    expect(() => ui.part('acme.notes.card@1', () => 'ok')).not.toThrow();
+    expect(() => ui.override('globex.card@1', () => 'no')).toThrow(/outside its namespace/);
+    expect(() => ui.override('sparrow.button@1', () => 'no')).toThrow(/outside its namespace/);
+    expect(() => ui.part('sparrow.button@1', () => 'no')).toThrow(/kit's/);
+    expect(() => ui.part('acme.notes.Card', () => 'no')).toThrow(/not a part name/);
+    shell().grant('acme.notes', ['globex.']);
+    expect(() => ui.override('globex.card@1', () => 'yes')).not.toThrow();
+  });
+
+  it('removes what a module registered when the module is disposed', () => {
+    const m = moduleHost('acme', 'acme');
+    m.ui.part('acme.y@1', () => 'y');
+    m.ui.place({ id: 'acme.home', label: 'Home', view: () => 'home' });
+    expect(root.parts.has('acme.y@1')).toBe(true);
+    expect(root.contributions.places.get('acme.home')).toBeDefined();
+    m.dispose();
+    expect(root.parts.has('acme.y@1')).toBe(false);
+    expect(root.contributions.places.get('acme.home')).toBeUndefined();
+    expect(() => m.ui.part('acme.z@1', () => 'z')).toThrow(/disposed/);
+  });
+
+  it('gives shell rank to the module web.ui.shell names', () => {
+    const { ui } = moduleHost('nocturne.shell', 'nocturne', { 'web.ui.shell': 'nocturne.shell' });
+    expect(ui.rank).toBe('shell');
+    expect(() => ui.override('sparrow.button@1', () => 'restyled')).not.toThrow();
+    expect(moduleHost('acme', 'acme').ui.rank).toBe('module');
+  });
+});
+
+describe('kit', () => {
+  it('draws the fallback, and follows a shell override of a sparrow part', () => {
+    const el = mountInto(Button, { children: 'Save', variant: 'primary' });
+    const btn = el.querySelector('button')!;
+    expect(btn.className).toContain('sp-btn--primary');
+    expect(btn.textContent).toBe('Save');
+    shell().override('sparrow.button@1', (p) => {
+      const b = document.createElement('button');
+      b.className = 'shell-btn';
+      b.textContent = String(p.children);
+      return b;
+    });
+    flush();
+    expect(el.querySelector('button')!.className).toBe('shell-btn');
+  });
+
+  it('checks a form before submitting it and hands over the values', async () => {
+    const onSubmit = vi.fn();
+    const el = mountInto(Form, {
+      fields: [
+        { key: 'title', kind: 'text', required: true },
+        { key: 'count', kind: 'number', min: 1, step: 1 },
+      ],
+      onSubmit,
+    });
+    const form = el.querySelector('form')!;
+    form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    flush();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('Required.');
+
+    const input = el.querySelector<HTMLInputElement>('input[type="text"]')!;
+    input.value = 'Hello';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    const num = el.querySelector<HTMLInputElement>('input[type="number"]')!;
+    num.value = '3';
+    num.dispatchEvent(new Event('input', { bubbles: true }));
+    flush();
+    form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    await Promise.resolve();
+    expect(onSubmit).toHaveBeenCalledWith({ title: 'Hello', count: 3 });
+  });
+
+  it('sorts a table by a column and redraws a row in place when it changes', () => {
+    const list = keyedRows((r: { id: string; n: number }) => r.id, [
+      { id: 'a', n: 2 },
+      { id: 'b', n: 1 },
+    ]);
+    const el = mountInto(Table, {
+      get rows() {
+        return list.rows();
+      },
+      key: (r: { id: string }) => r.id,
+      columns: [
+        { key: 'id', title: 'Id' },
+        { key: 'n', title: 'N', sortable: true },
+      ],
+    });
+    const ids = () => Array.from(el.querySelectorAll('tbody tr')).map((tr) => tr.querySelector('td')!.textContent);
+    expect(ids()).toEqual(['a', 'b']);
+    el.querySelector<HTMLButtonElement>('.sp-table__sort')!.click();
+    flush();
+    expect(ids()).toEqual(['b', 'a']);
+    const rowB = el.querySelector('tbody tr');
+    list.upsert({ id: 'b', n: 0 });
+    flush();
+    expect(el.querySelector('tbody tr')).toBe(rowB);
+    expect(el.querySelector('tbody tr')!.textContent).toContain('0');
+    list.remove('a');
+    flush();
+    expect(ids()).toEqual(['b']);
+  });
+
+  it('asks through the outlet and resolves with the answer', async () => {
+    const el = mountInto(Outlet, {});
+    const asked = shell().confirm({ title: 'Delete it?', confirm: 'Delete', danger: true });
+    flush();
+    const del = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Delete');
+    expect(del).toBeDefined();
+    del!.click();
+    await expect(asked).resolves.toBe(true);
+    flush();
+    expect(el.ownerDocument.body.textContent).not.toContain('Delete it?');
+  });
+
+  it('queues toasts and dismisses them', () => {
+    const el = mountInto(Outlet, {});
+    const s = shell();
+    const id = s.toast({ title: 'Saved', duration: 0 });
+    flush();
+    expect(el.textContent).toContain('Saved');
+    s.dismiss(id);
+    flush();
+    expect(el.textContent).not.toContain('Saved');
+  });
+});
+
+describe('navigation', () => {
+  it('drills in, replaces, shows a side segment, goes up and through history', () => {
+    const m = moduleHost('acme', 'acme');
+    m.ui.place({ id: 'acme.notes', label: 'Notes', view: () => 'list' });
+    m.ui.view({ id: 'acme.note.body', for: 'acme.note', label: 'Body', order: 1, render: () => 'body' });
+    m.ui.view({ id: 'acme.note.history', for: 'acme.note', label: 'History', order: 2, render: () => 'history' });
+    const nav = m.ui.nav;
+    nav.go('acme.notes');
+    nav.open({ kind: 'acme.note', id: '1', label: 'One' });
+    expect(nav.location().stack.map((s) => s.ref?.id ?? s.place)).toEqual(['acme.notes', '1']);
+    expect(nav.viewsFor(nav.current()).map((v) => v.id)).toEqual(['acme.note.body', 'acme.note.history']);
+    nav.setView('acme.note.history');
+    expect(nav.viewFor(nav.current())?.id).toBe('acme.note.history');
+    nav.open({ kind: 'acme.note', id: '2' }, { as: 'replace' });
+    expect(nav.scope().map((s) => s.place)).toEqual(['acme.notes']);
+    expect(nav.current()?.ref?.id).toBe('2');
+    nav.open({ kind: 'acme.note', id: '3' }, { as: 'side' });
+    expect(nav.side()?.ref?.id).toBe('3');
+    expect(nav.current()?.ref?.id).toBe('2');
+    nav.up();
+    expect(nav.current()?.ref).toBeUndefined();
+    nav.back();
+    expect(nav.current()?.ref?.id).toBe('2');
+    nav.forward();
+    expect(nav.current()?.ref).toBeUndefined();
+    expect(() => moduleHost('globex', 'globex').ui.place({ id: 'acme.other', label: 'x', view: () => '' })).toThrow(/outside its namespace/);
+  });
+
+  it('turns a location into a string and back', () => {
+    const loc = { stack: [{ place: 'acme.notes' }, { place: 'acme.notes', ref: { kind: 'acme.note', id: 'a/b', params: { v: '2' } }, view: 'x' }] };
+    expect(decodeLocation(encodeLocation(loc))).toEqual(loc);
+    expect(decodeLocation('%7B')).toBeUndefined();
+    expect(decodeLocation(encodeURIComponent('[{"nope":1}]'))).toBeUndefined();
+  });
+});
+
+describe('fields', () => {
+  const facet: Facet = {
+    id: 16,
+    name: 'acme.notes',
+    version: '1.0.0',
+    implements: null,
+    retired: [],
+    services: [],
+    annotations: {},
+    sigils: [
+      { id: 64, name: 'Color.red', kind: 0, annotations: { 'ui.label': 'Red', 'ui.tone': 'danger' } },
+      { id: 65, name: 'Color.blue', kind: 0, annotations: {} },
+    ],
+    types: [
+      { kind: 'enum', id: 64, name: 'Color', values: [64, 65], annotations: {} },
+      { kind: 'alias', id: 65, name: 'NoteId', target: T.uuid, annotations: {} },
+      {
+        kind: 'struct',
+        id: 66,
+        name: 'Note',
+        flags: 0,
+        annotations: {},
+        fields: [
+          { tag: 2, name: 'body', type: [2, T.string], flags: 1, annotations: { 'ui.multiline': true, 'ui.maxLength': 20000 } },
+          { tag: 0, name: 'id', type: 65, flags: 0, annotations: { 'ui.readOnly': true } },
+          { tag: 1, name: 'title', type: T.string, flags: 0, annotations: { 'ui.label': 'Name' } },
+          { tag: 3, name: 'tags', type: [0, T.string], flags: 0, annotations: {} },
+          { tag: 4, name: 'updatedAt', type: T.timestamp, flags: 0, annotations: {} },
+          { tag: 5, name: 'legacy', type: T.string, flags: 4, annotations: {} },
+          { tag: 6, name: 'color', type: [2, 64], flags: 1, annotations: {} },
+          { tag: 7, name: 'pinned', type: T.bool, flags: 0, annotations: {} },
+          { tag: 8, name: 'extra', type: [1, T.string, T.int], flags: 1, annotations: { 'ui.hidden': true } },
+          { tag: 9, name: 'size', type: T.uint, flags: 0, annotations: { 'ui.max': 10 } },
+        ],
+      },
+    ],
+  };
+
+  it('reads a struct and its ui.* annotations', () => {
+    expect(fieldsFor(facet, 'Note')).toEqual([
+      { key: 'id', kind: 'text', mono: true, required: true, readOnly: true },
+      { key: 'title', kind: 'text', required: true, title: 'Name' },
+      { key: 'body', kind: 'longtext', maxLength: 20000 },
+      { key: 'tags', kind: 'tags', required: true },
+      { key: 'updatedAt', kind: 'datetime', required: true },
+      { key: 'color', kind: 'enum', options: [{ value: 'red', label: 'Red', tone: 'danger' }, { value: 'blue' }] },
+      { key: 'pinned', kind: 'boolean' },
+      { key: 'size', kind: 'number', step: 1, min: 0, required: true, max: 10 },
+    ]);
+    expect(() => fieldsFor(facet, 'Color')).toThrow(/not a struct/);
+  });
+
+  it('validates required fields, bounds, lengths and whole numbers', () => {
+    const fields = fieldsFor(facet, 'Note');
+    expect(validate(fields, { title: '', tags: [], size: 11.5, body: 'x'.repeat(20001), pinned: false })).toEqual({
+      title: 'Required.',
+      tags: 'Required.',
+      updatedAt: 'Required.',
+      size: 'At most 10.',
+      body: 'At most 20000 characters.',
+    });
+    expect(validate([{ key: 'n', kind: 'number', step: 1 }], { n: 1.5 })).toEqual({ n: 'A whole number.' });
+  });
+});

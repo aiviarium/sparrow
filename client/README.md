@@ -7,7 +7,7 @@ Minimal, design-agnostic Web Profile client (spec section 9) built on top of `@a
 - **Offline Snapshots (`snapshot.ts`)**: Canonical CBOR snapshot encoding/verification, rollback state machine (`Snapshots`), `MemorySnapshotStore`, and `IndexedDBSnapshotStore`.
 - **Transport Selection (`transport.ts`)**: WebTransport by default with WebSocket fallback and per-origin preference caching (spec 4.8).
 - **Empty Hull & Glue (`hull.ts`)**: `createHull` / `Hull` and `ModuleHost` — connects to a Sparrow hub, verifies and topologically loads signed ESM modules (including a primary shell module and dynamically dialed-in feature modules), handles `SchemaUpdate` reconciliation (`web.apply`), `AuthStatus` / `AuthRefresh`, and exposes a framework-agnostic `shared` runtime bag and `CapabilityRegistry` without baking in UI components or CSS.
-- **Hub UI (`@aiviarium/sparrow-client/ui`, opt-in)**: Sparrow's built-in hub views (overview, nodes, secrets), sign-in flow, connect dialog and fallback workspace, with a scoped stylesheet a shell can restyle. The main entry stays free of UI and CSS; see [Hub UI](#hub-ui).
+- **Hub UI (`@aiviarium/sparrow-client/ui`, opt-in)**: Sparrow's built-in hub views (overview, nodes, secrets), sign-in flow, connect dialog and fallback workspace, with a scoped stylesheet a shell can restyle, plus the UI kit for web modules (parts, fields, places and navigation, `spec/ui.md`). The main entry stays free of UI and CSS; see [Hub UI](#hub-ui) and [UI kit](#ui-kit-for-web-modules).
 
 ```sh
 npm install
@@ -21,6 +21,31 @@ SPARROW_BROWSER=1 npm test
 # Opt-in stress suites (skipped in default CI):
 SPARROW_STRESS=1 npx vitest run test/stress.test.ts
 (cd ../go && SPARROW_STRESS=1 go test -v -run TestStress ./hub)
+```
+
+## UI kit for web modules
+
+The `ui` entry also carries the contract in `spec/ui.md`: `uiFor(host)` gives a module a handle for overridable parts
+(`sparrow.*@1` defaults such as `Table`, `Form`, `Dialog`), fields derived from facet types (`fieldsFor`), places,
+views and navigation (`ui.nav`), commands, panels, status items, toasts and confirm/prompt dialogs. Everything a
+module registers goes away when it is disposed. Components are Solid 2; `.tsx` sources are compiled by
+`scripts/build-ui.mjs` after `tsc`.
+
+Solid and ui-sdk are not bundled into the UI entry. The build writes them, split into shared chunks, to
+`dist/runtime/` along with `dist/runtime/importmap.json`; a page serving the client merges that map into its own
+(the desktop build does this). Modules import `solid-js` and `@solidjs/web` by those names or take them from
+`host.shared.solid` / `host.shared.solidWeb` (hostApi 3.3.0).
+
+```js
+import { uiFor } from '@aiviarium/sparrow-client/ui';
+
+// A module serving facet acme.notes names everything under acme.notes.
+export default function register(host) {
+  const ui = uiFor(host);
+  ui.place({ id: 'acme.notes', label: 'Notes', icon: 'file', view: NotesTable });
+  ui.view({ id: 'acme.notes.edit', label: 'Edit', for: 'acme.note', render: (p) => <NoteForm id={p.target.id} /> });
+  ui.part('acme.notes.card@1', NoteCard); // a part other modules or the shell can override
+}
 ```
 
 ## Hub UI

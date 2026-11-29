@@ -1,0 +1,224 @@
+# Sparrow UI (host API, sparrow.ui v1)
+
+> Companion to the core specification (`core.md`, section 9.4). It defines the part of the browser client's host API that web modules draw their UI through. Snapshot of the draft specification. The live document is the source of truth.
+
+A web module runs on the client and draws its own UI with Solid. It does not know which shell it runs in: the client's built-in fallback, a design system such as nocturne, or a product's own shell. This document gives modules a small set of named, overridable building blocks (**parts**) and a shell-neutral model of **places, views and navigation**, so a module looks right in any shell, and a shell can restyle or replace anything a module draws.
+
+Only two things here reach the wire: the `ui.*` schema annotations (section 4.3) and the top-level annotation `web.ui.shell` (section 6). Everything else is the client's host API: it is versioned with `hostApi` (core section 9.4), and adding this contract is a minor version.
+
+## 1. Runtime
+
+- The client ships Solid 2 (`solid-js`, `@solidjs/web`) and ui-sdk (`@ui-sdk/core`, `@ui-sdk/solid`). It serves them under their package names through the page's import map, and as `host.shared.solid` and `host.shared.solidWeb`. Modules MUST NOT bundle their own copies (core section 9.4).
+- Modules compile their JSX with Solid's compiler for `@solidjs/web` and import Solid by its bare package names.
+- ui-sdk is not part of this contract yet: modules may use it, but a later client may move it to another major version without a `hostApi` major. Parts (section 2) are the stable surface.
+- The contract is the client package's `ui` entry (`@aiviarium/sparrow-client/ui`). A module gets its handle with `uiFor(host)`, which ties everything it registers to `host.onDispose`.
+
+## 2. Parts
+
+A part is a named Solid component with an inline default. Whoever draws it names it; whoever owns the screen may replace it.
+
+```tsx
+const NoteCard = ui.part<NoteCardProps>("acme.notes.card@1", (p) => <div class="sp-card">{p.note.title}</div>);
+<NoteCard note={n} onOpen={() => open(n.id)} />
+
+const undo = ui.override<NoteCardProps>("acme.notes.card@1", (p, Next) =>
+  p.note.pinned ? <PinnedTile note={p.note} /> : <Next {...p} />);
+```
+
+### 2.1 Names
+
+- A part name is `<namespace>.<local>@<major>`: the namespace and local name follow the facet name grammar `[a-z0-9-]+(\.[a-z0-9-]+)*` and `major` is a decimal integer from 1 without leading zeros, for example `acme.notes.card@1`.
+- The major is the major version of the part's props. A change that is not backwards compatible for callers or for overrides makes a new name, `@2`. The old name keeps working for as long as its owner draws it.
+- `sparrow.*` names are this document's (section 3). Nobody else may define them.
+
+### 2.2 Layers
+
+Each name has a stack of **layers**, of three ranks: **default**, **module** override and **shell** override.
+
+- `ui.part(name, Default)` adds a default layer and returns the part's component. `ui.part(name)` returns the component without adding a layer: it draws whatever is registered under the name, and nothing while nothing is. A module draws another module's part this way, the "use it if it is there" case.
+- `ui.override(name, Impl)` adds a module or shell layer, as the caller's rank (section 2.3) says, and returns a function that removes it.
+- **Resolution:** the highest rank wins, and within a rank the latest added. `Impl` is called as `Impl(props, Next)`, where `Next` is a component that draws the next layer down with whatever props it is given, and nothing below the last layer. An override can therefore wrap, delegate or replace the part, case by case.
+- Resolution is live. When a layer is added or removed, every mounted instance of the part redraws with the new top layer.
+- Layers a module added are removed when the module is disposed.
+- `ui.has(name)` reports whether any layer is registered. `ui.overrides()` lists all layers, with name, rank and owner, for debugging.
+
+### 2.3 Ownership
+
+- A module's **namespace** is the name of the facet that ships it, without the `<peer-id>/` prefix a hub may add (core section 10.8). A module may add defaults and module overrides only to names in its namespace: names that start with the namespace followed by a dot.
+- The **shell** may override any name. The shell is the client's own code, and the module whose id the top-level annotation `web.ui.shell` names (section 6).
+- The shell may **grant** a module more namespaces, as name prefixes (`acme.` covers every name that starts with `acme.`), or every name (`*`). A granted module still adds module-rank layers, so the shell's own layers stay on top.
+- A call outside these rules fails with an error and changes nothing.
+
+## 3. The kit
+
+The kit is the set of `sparrow.*@1` parts. The client registers a default for every one of them (its fallback), so every name in the list always draws. A shell restyles the client by overriding them. Props marked `?` are optional; `children` is any Solid content.
+
+**Shared types**
+
+```ts
+type Tone = "neutral" | "info" | "ok" | "warn" | "danger"
+type MenuItem = { label: string; icon?: string; danger?: boolean; disabled?: boolean; run: () => void }
+```
+
+| Part | Props |
+|---|---|
+| `sparrow.icon@1` | `name`, `size?: "sm" \| "md"`. Names from the Lucide set; a name the shell does not know draws nothing. |
+| `sparrow.button@1` | `children?`, `icon?`, `variant?: "default" \| "primary" \| "danger" \| "ghost"`, `size?: "sm" \| "md"`, `busy?`, `disabled?`, `type?: "button" \| "submit"`, `title?`, `onClick?` |
+| `sparrow.icon-button@1` | `icon`, `label` (its accessible name), `variant?`, `size?`, `busy?`, `disabled?`, `onClick?` |
+| `sparrow.menu@1` | `items: MenuItem[]`, `label?` (the trigger's accessible name), `icon?` (the trigger's icon, default a "more" icon) |
+| `sparrow.badge@1` | `children`, `tone?` |
+| `sparrow.state@1` | `tone`, `children` (a short status: a dot and a word) |
+| `sparrow.callout@1` | `tone?`, `title?`, `children`, `actions?` |
+| `sparrow.empty@1` | `title`, `children?`, `icon?`, `actions?` |
+| `sparrow.stat@1` | `label`, `value`, `hint?`, `tone?` |
+| `sparrow.props@1` | `items: { label, value, mono? }[]` (a definition list) |
+| `sparrow.rows@1` | `items: { id, label, sub?, icon?, tone?, end?, onOpen?, menu?: MenuItem[] }[]`, `empty?` |
+| `sparrow.table@1` | section 3.1 |
+| `sparrow.value@1` | `spec: FieldSpec`, `value` (one value, read-only, as the field kind shows it) |
+| `sparrow.field@1` | `label`, `help?`, `error?`, `required?`, `for?` (control id), `children` (the control) |
+| `sparrow.field.<kind>@1` | section 4.2 |
+| `sparrow.form@1` | section 4.4 |
+| `sparrow.dialog@1` | `open`, `onClose`, `title`, `description?`, `size?: "sm" \| "md" \| "lg"`, `footer?`, `children` |
+| `sparrow.confirm@1` | `title`, `body?`, `confirm?` (button label), `danger?`, `onResult(ok: boolean)` |
+| `sparrow.prompt@1` | `title`, `body?`, `field: FieldSpec`, `value?`, `confirm?`, `onResult(value \| undefined)` |
+| `sparrow.toasts@1` | `items: Toast[]`, `dismiss(id)`; draws the queue of section 3.2 |
+
+### 3.1 Table
+
+```ts
+type Column<R> = { key: string; title: string; spec?: FieldSpec; value?: (row: R) => unknown;
+                   render?: (row: R) => JSX.Element; sortable?: boolean; align?: "start" | "end"; width?: string }
+```
+
+Props: `rows: R[]`, `key: (row) => string`, `columns: Column<R>[]`, `onOpen?(row)`, `menu?(row): MenuItem[]`, `selected?: string[]`, `onSelect?(keys: string[])`, `sort?: { key, dir: "asc" | "desc" }`, `onSort?(sort)`, `empty?`.
+
+- A cell draws `render(row)` if given, else `value(row)` (default `row[key]`) through `sparrow.value@1` when the column has a `spec`, else as text.
+- Rows are keyed: an update to a row with the same key redraws that row in place. Sorting is client-side when `onSort` is absent.
+- `keyedRows(key)` gives a reactive list with `upsert(row)`, `remove(key)` and `reset(rows)`, for tables fed by a stream.
+
+### 3.2 Toasts, confirm and prompt
+
+`ui.toast({ title, description?, tone?, duration?, action?: { label, run } })` queues a toast and returns its id; `ui.dismiss(id)` removes it. A toast with an action stays for at least 8 seconds, so an undo can be reached. `ui.confirm(opts): Promise<boolean>` and `ui.prompt(opts): Promise<value | undefined>` draw `sparrow.confirm@1` and `sparrow.prompt@1` in the client's overlay outlet. Whatever owns the screen mounts that outlet once (`<Outlet />`).
+
+## 4. Fields
+
+### 4.1 FieldSpec
+
+A **FieldSpec** describes one value for display and editing:
+
+```ts
+type FieldSpec = {
+  key: string; kind: string; title?: string; help?: string; placeholder?: string;
+  required?: boolean; readOnly?: boolean; min?: number; max?: number; step?: number; maxLength?: number;
+  unit?: string; mono?: boolean; format?: string;
+  options?: { value: string; label?: string; tone?: Tone }[]; segmented?: boolean; slider?: boolean;
+  stored?: boolean   // a secret that is already set: its control shows that instead of a value
+}
+```
+
+### 4.2 Kinds
+
+Each kind is a part `sparrow.field.<kind>@1` with props `{ id, spec, value, onChange(value), invalid? }`. The fallback draws these kinds:
+
+| Kind | Value | Control |
+|---|---|---|
+| `text` | string | one line; `mono` uses a monospace font |
+| `longtext` | string | several lines |
+| `number` | number | number input; `slider` draws a range between `min` and `max` |
+| `boolean` | boolean | a switch |
+| `enum` | string | a select; `segmented` draws a segmented control |
+| `secret` | string | a password input; `stored` shows that a value is set |
+| `date` | string `YYYY-MM-DD` | date input |
+| `datetime` | Date | local date and time input |
+| `tags` | string[] | text split at commas |
+| `json` | any | JSON text, checked as it is typed |
+
+A kind that has no part draws as `json`, or as `text` when the value is a string. A shell may add kinds by overriding `sparrow.field.<kind>@1` for new kinds; `currency`, `ref`, `bytes`, `richtext` and `vector` are reserved for later versions of this document.
+
+### 4.3 From the schema
+
+`fieldsFor(facet, type)` turns a struct type into FieldSpecs, one per field that is not removed, in tag order; a field marked deprecated is read-only. A field annotated `ui.hidden` is left out.
+
+| Schema type | Kind |
+|---|---|
+| `bool` | `boolean` |
+| `int`, `uint` | `number`, `step` 1 |
+| `float32`, `float64` | `number` |
+| `string` | `text` (`longtext` with `ui.multiline`, `secret` with `ui.secret`) |
+| `timestamp` | `datetime` |
+| `uuid` | `text`, `mono` |
+| enum | `enum`, its values as options |
+| `[0, string]` | `tags` |
+| anything else | `json` |
+
+An optional field (`[2, T]` or the optional flag) is not required; every other field is, except a `bool`. The values a form produces are the codec's JS representation (`ts/src/value.ts`), so `Codec.encode` takes them as they are.
+
+These field annotations refine the result; a value of the wrong type is ignored:
+
+| Annotation | Value | Sets |
+|---|---|---|
+| `ui.label` | text | `title` (default: the field name, split into words) |
+| `ui.help` | text | `help` |
+| `ui.placeholder` | text | `placeholder` |
+| `ui.kind` | text | `kind`, overriding the table above |
+| `ui.multiline` | bool | `kind: "longtext"` |
+| `ui.secret` | bool | `kind: "secret"` |
+| `ui.maxLength` | uint | `maxLength` |
+| `ui.min`, `ui.max`, `ui.step` | number | `min`, `max`, `step` |
+| `ui.unit` | text | `unit` |
+| `ui.mono` | bool | `mono` |
+| `ui.format` | text | `format` |
+| `ui.readOnly` | bool | `readOnly` |
+| `ui.hidden` | bool | leaves the field out |
+
+On an enum value's sigil, `ui.label` sets the option's label and `ui.tone` its tone. On a type, service or method, `ui.label` and `ui.icon` name it for display.
+
+### 4.4 Form
+
+`sparrow.form@1` takes `fields: FieldSpec[]`, `value?`, `onSubmit(value): void | Promise<void>`, `submit?` (button label), `problems?: Record<key, string>` and `onChange?(value)`.
+
+- It draws each field through `sparrow.field@1` around `sparrow.field.<kind>@1`.
+- Before `onSubmit`, it checks each field with `validate(fields, value)`: `required`, `min`/`max`, `maxLength` and JSON syntax. It shows each problem under its field, and does not submit while there are any.
+- While `onSubmit` runs, the submit button is busy. When it throws, the error's message is shown above the button, and `problems` passed in are shown per field.
+
+## 5. Places, views and navigation
+
+The contract describes **where the user is and what can be shown**, never how it looks. Breadcrumbs, lenses, tabs, panels and URLs are each shell's choice.
+
+### 5.1 Refs and locations
+
+- A **ref** points at a thing: `{ kind, id, label?, params? }`. `kind` is a part-style dotted name in its module's namespace, such as `acme.notes.note`. `params` is a flat map of strings. Refs MUST stay serializable, so a shell can keep them across reloads or put them in a URL.
+- A **location** is a stack of **segments** `{ place, ref?, view? }`. The first segment is a place's root. Drilling into something pushes a segment; the segments before the last are its **scope**.
+- Besides the stack there is at most one **side** segment, a thing shown next to the current one, such as an inspector.
+
+### 5.2 Contributions
+
+Modules register these. Every call returns a disposer, and all are disposed with the module. Ids are in the module's namespace (section 2.3).
+
+- **place:** `{ id, label, icon?, group?, order?, view: Component, count?: () => number | undefined, records?: () => Record[] }`. `view` draws the place's root. A record is `{ id, label, icon?, tone?, meta?, ref, menu?: MenuItem[] }`, an item the shell may list under the place and that opens its `ref`.
+- **view:** `{ id, for, label, icon?, order?, render: Component<{ target }> }` draws refs of kind `for`; `target` is the ref. A kind may have several views from several modules: nocturne shows them as lenses, other shells as tabs, a small shell only the first by `order`.
+- **panel:** `{ id, label, icon?, side?: "right" | "bottom", render: Component }`, opened and closed through navigation.
+- **command:** `{ id, label, icon?, group?, shortcut?, run(), when?: () => boolean }`, actions a shell offers in a palette or a menu.
+- **status item:** `{ id, align?: "start" | "end", order?, render: Component }`, drawn in a status bar or wherever the shell shows status.
+- **widget:** `{ id, label, icon?, forms: ("card" | "line" | "chip" | "tile" | "row")[], render: Component<{ form }> }`, a small summary for dashboards. The shell picks one of the forms.
+
+### 5.3 Moves
+
+`nav` is the same for every module:
+
+- `nav.go(place)` starts a new location at a place's root.
+- `nav.open(ref, { view?, place?, as? })` shows a ref. `as` is `"push"` (default: drill in), `"replace"` (swap the last segment) or `"side"` (show it as the side segment). `place` defaults to the current place.
+- `nav.up()` drops the last segment; `nav.back()` and `nav.forward()` move through the history of locations; `nav.closeSide()`.
+- `nav.openPanel(id)`, `nav.closePanel()`.
+- Reactive reads: `nav.location()`, `nav.current()`, `nav.scope()`, `nav.side()`, `nav.panel()`, and `nav.viewsFor(segment)`, the views that can draw a segment in their order.
+- `encodeLocation` and `decodeLocation` turn a location into a string and back, for a shell that wants URLs.
+
+Modules move only through `nav`. They never read or write the page URL or history, and never choose how a move is shown.
+
+## 6. Choosing the shell
+
+The top-level schema annotation `web.ui.shell` (core section 9.4) names the module, by `id`, that has shell rank in section 2.3. It is a top-level annotation because client-wide settings come from the hub, never from a facet. Without it, only the client's own code has shell rank. A shell module typically mounts into the element its host offers it and mounts the overlay outlet there.
+
+## 7. Server-driven UI (reserved)
+
+A later version will let a server describe UI as data: a tree of nodes `{ part, props, children }` that a client-side module renders through the parts of section 2, limited to `sparrow.*` and the parts of the facet that sent it. Nothing in this version defines that format.

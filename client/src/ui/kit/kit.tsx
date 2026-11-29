@@ -1,0 +1,766 @@
+/// <reference lib="dom" />
+// The fallback: a default for every sparrow.*@1 part (spec/ui.md section 3), on the sp-* stylesheet.
+
+import { For, Show, createComponent, createMemo, createSignal, createUniqueId, untrack, type Component } from 'solid-js';
+import { Dynamic, type JSX } from '@solidjs/web';
+import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/solid/dialog';
+import { MenuContent, MenuItem as MenuEntry, Menu as MenuRoot, MenuTrigger } from '@ui-sdk/solid/menu';
+import { ICONS } from '../common.js';
+import { FIELD_KINDS, JsonText, titleOf, validate, type FieldSpec } from './fields.js';
+import type { Tone } from './nav.js';
+import { cell } from './cell.js';
+import { PART_NAME } from './parts.js';
+import { root } from './root.js';
+import type { ControlProps, KitParts, Sort, Toast } from './types.js';
+
+function def<N extends keyof KitParts>(name: N, impl: Component<KitParts[N]>): Component<KitParts[N]> {
+  root.parts.add<KitParts[N]>(name, 'default', 'sparrow', (p) => createComponent(impl, p));
+  return root.parts.component<KitParts[N]>(name);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Icons and buttons
+// ---------------------------------------------------------------------------------------------------------------
+
+const MORE_ICONS: Record<string, string> = {
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  'chevron-right': '<path d="m9 18 6-6-6-6"/>',
+  'arrow-up': '<path d="M12 19V5M5 12l7-7 7 7"/>',
+  'arrow-down': '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  circle: '<circle cx="12" cy="12" r="9"/>',
+};
+
+// Lucide names for the marks the hub UI already draws.
+const ALIASES: Record<string, string> = {
+  'log-out': 'logout',
+  'layout-dashboard': 'overview',
+  network: 'nodes',
+  house: 'home',
+  'chevrons-up-down': 'chevrons',
+  'circle-alert': 'alert',
+  'shield-check': 'shield',
+  'trash-2': 'trash',
+  'external-link': 'external',
+  'arrow-left': 'back',
+  'sliders-horizontal': 'sliders',
+  'refresh-cw': 'refresh',
+  ellipsis: 'more',
+};
+
+const iconPaths = (name: string): string => {
+  const n = ALIASES[name] ?? name;
+  return ICONS[n] ?? MORE_ICONS[n] ?? '';
+};
+
+export const Icon = def('sparrow.icon@1', (p) => (
+  <svg class={['sp-icon', { 'sp-icon--sm': p.size === 'sm' }]} viewBox="0 0 24 24" aria-hidden="true" innerHTML={iconPaths(p.name)} />
+));
+
+const variantClass = (v: string | undefined) => ({
+  'sp-btn--primary': v === 'primary',
+  'sp-btn--danger': v === 'danger',
+  'sp-btn--ghost': v === 'ghost',
+});
+
+export const Button = def('sparrow.button@1', (p) => (
+  <button
+    type={p.type ?? 'button'}
+    class={['sp-btn', variantClass(p.variant), { 'sp-btn--sm': p.size === 'sm' }]}
+    disabled={p.disabled || p.busy}
+    aria-busy={p.busy ? 'true' : undefined}
+    title={p.title}
+    onClick={(ev) => p.onClick?.(ev)}
+  >
+    <Show when={p.busy} fallback={<Show when={p.icon}>{(n) => <Icon name={n()} size="sm" />}</Show>}>
+      <span class="sp-spinner sp-spinner--sm" />
+    </Show>
+    {p.children}
+  </button>
+));
+
+export const IconButton = def('sparrow.icon-button@1', (p) => (
+  <button
+    type="button"
+    class={['sp-icon-btn', { 'sp-icon-btn--danger': p.variant === 'danger', 'sp-icon-btn--sm': p.size === 'sm' }]}
+    aria-label={p.label}
+    title={p.label}
+    disabled={p.disabled || p.busy}
+    onClick={(ev) => p.onClick?.(ev)}
+  >
+    <Show when={p.busy} fallback={<Icon name={p.icon} size={p.size} />}>
+      <span class="sp-spinner sp-spinner--sm" />
+    </Show>
+  </button>
+));
+
+export const Menu = def('sparrow.menu@1', (p) => (
+  // The item runs once the menu has closed, so a dialog it opens does not appear under the closing menu.
+  <MenuRoot onAction={(value: string) => setTimeout(() => p.items[Number(value)]?.run(), 0)}>
+    <MenuTrigger
+      render={(t: Record<string, unknown>) => (
+        <button {...t} type="button" class="sp-icon-btn" aria-label={p.label ?? 'More actions'} title={p.label ?? 'More actions'}>
+          <Icon name={p.icon ?? 'more'} />
+        </button>
+      )}
+    />
+    <MenuContent class="sp-ui sp-menu" sideOffset={4} aria-label={p.label ?? 'Actions'}>
+      <For each={p.items}>
+        {(item, i) => (
+          <MenuEntry
+            value={String(i())}
+            label={item.label}
+            disabled={item.disabled}
+            destructive={item.danger}
+            class={['sp-menu__item', { 'sp-menu__item--danger': item.danger }]}
+          >
+            <Show when={item.icon}>{(n) => <Icon name={n()} size="sm" />}</Show>
+            <span>{item.label}</span>
+          </MenuEntry>
+        )}
+      </For>
+    </MenuContent>
+  </MenuRoot>
+));
+
+// ---------------------------------------------------------------------------------------------------------------
+// Status and data
+// ---------------------------------------------------------------------------------------------------------------
+
+const BADGE: Record<Tone, string> = { neutral: '', info: 'sp-badge--accent', ok: 'sp-badge--ok', warn: 'sp-badge--warn', danger: 'sp-badge--danger' };
+const DOT: Record<Tone, string> = { neutral: 'sp-dot--idle', info: 'sp-dot--live', ok: 'sp-dot--ok', warn: 'sp-dot--warn', danger: 'sp-dot--error' };
+const NOTE: Record<Tone, string> = { neutral: '', info: '', ok: 'sp-note--ok', warn: 'sp-note--warn', danger: 'sp-note--danger' };
+const NOTE_ICON: Record<Tone, string> = { neutral: 'info', info: 'info', ok: 'check', warn: 'alert', danger: 'alert' };
+
+export const Badge = def('sparrow.badge@1', (p) => <span class={['sp-badge', BADGE[p.tone ?? 'neutral']]}>{p.children}</span>);
+
+export const State = def('sparrow.state@1', (p) => (
+  <span class="sp-state">
+    <span class={['sp-dot', DOT[p.tone]]} />
+    {p.children}
+  </span>
+));
+
+export const Callout = def('sparrow.callout@1', (p) => (
+  <div class={['sp-note', NOTE[p.tone ?? 'info']]} role={p.tone === 'danger' ? 'alert' : undefined}>
+    <Icon name={NOTE_ICON[p.tone ?? 'info']} />
+    <div class="sp-note__body">
+      <Show when={p.title}>
+        <strong class="sp-note__title">{p.title}</strong>
+      </Show>
+      {p.children}
+    </div>
+    <Show when={p.actions}>
+      <div class="sp-note__actions">{p.actions}</div>
+    </Show>
+  </div>
+));
+
+export const Empty = def('sparrow.empty@1', (p) => (
+  <div class="sp-empty">
+    <Show when={p.icon}>{(n) => <Icon name={n()} />}</Show>
+    <div class="sp-empty__title">{p.title}</div>
+    <Show when={p.children}>
+      <div class="sp-empty__text">{p.children}</div>
+    </Show>
+    <Show when={p.actions}>
+      <div class="sp-empty__actions">{p.actions}</div>
+    </Show>
+  </div>
+));
+
+export const Stat = def('sparrow.stat@1', (p) => (
+  <div class={['sp-stat', p.tone ? `sp-stat--${p.tone}` : '']}>
+    <div class="sp-stat__label">{p.label}</div>
+    <div class="sp-stat__value">{p.value}</div>
+    <Show when={p.hint}>
+      <div class="sp-stat__hint">{p.hint}</div>
+    </Show>
+  </div>
+));
+
+export const Props = def('sparrow.props@1', (p) => (
+  <dl class="sp-props">
+    <For each={p.items}>
+      {(item) => (
+        <>
+          <dt>{item.label}</dt>
+          <dd class={{ 'sp-props__plain': !item.mono }}>{item.value}</dd>
+        </>
+      )}
+    </For>
+  </dl>
+));
+
+export const Rows = def('sparrow.rows@1', (p) => (
+  <Show when={p.items.length > 0} fallback={p.empty}>
+    <div class="sp-list" role="list">
+      <For each={p.items}>
+        {(item) => (
+          <div class={['sp-list__row', { 'sp-list__row--open': !!item.onOpen }]} role="listitem" onClick={() => item.onOpen?.()}>
+            <Show when={item.icon}>{(n) => <Icon name={n()} />}</Show>
+            <Show when={item.tone}>{(t) => <span class={['sp-dot', DOT[t()]]} />}</Show>
+            <div class="sp-list__text">
+              <Show when={item.onOpen} fallback={<div class="sp-list__name">{item.label}</div>}>
+                <button type="button" class="sp-list__name sp-list__open" onClick={(ev) => { ev.stopPropagation(); item.onOpen?.(); }}>
+                  {item.label}
+                </button>
+              </Show>
+              <Show when={item.sub}>
+                <div class="sp-list__sub">{item.sub}</div>
+              </Show>
+            </div>
+            <Show when={item.end || item.menu?.length}>
+              <div class="sp-list__actions" onClick={(ev) => ev.stopPropagation()}>
+                {item.end}
+                <Show when={item.menu?.length}>
+                  <Menu items={item.menu!} label={`Actions for ${typeof item.label === 'string' ? item.label : item.id}`} />
+                </Show>
+              </div>
+            </Show>
+          </div>
+        )}
+      </For>
+    </div>
+  </Show>
+));
+
+const compare = (a: unknown, b: unknown): number => {
+  if (a === b) return 0;
+  if (a === undefined || a === null) return 1;
+  if (b === undefined || b === null) return -1;
+  if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime();
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b);
+  return String(a).localeCompare(String(b), undefined, { numeric: true });
+};
+
+export const Table = def('sparrow.table@1', (p) => {
+  const [ownSort, setOwnSort] = createSignal<Sort | undefined>(undefined);
+  const sort = () => p.sort ?? ownSort();
+  const cellOf = (col: (typeof p.columns)[number], row: any): unknown => (col.value ? col.value(row) : row?.[col.key]);
+  const rows = createMemo(() => {
+    const s = sort();
+    if (!s || p.onSort) return p.rows;
+    const col = p.columns.find((c) => c.key === s.key);
+    if (!col) return p.rows;
+    const out = [...p.rows].sort((a, b) => compare(cellOf(col, a), cellOf(col, b)));
+    return s.dir === 'desc' ? out.reverse() : out;
+  });
+  const selected = createMemo(() => new Set(p.selected ?? []));
+  const toggle = (k: string) => {
+    const next = new Set(selected());
+    if (next.has(k)) next.delete(k);
+    else next.add(k);
+    p.onSelect?.([...next]);
+  };
+  const allOn = () => p.rows.length > 0 && p.rows.every((r) => selected().has(p.key(r)));
+  const sortBy = (key: string) => {
+    const s = sort();
+    const next: Sort = { key, dir: s?.key === key && s.dir === 'asc' ? 'desc' : 'asc' };
+    if (p.onSort) p.onSort(next);
+    else setOwnSort(next);
+  };
+  return (
+    <Show when={p.rows.length > 0} fallback={p.empty}>
+      <table class="sp-table">
+        <thead>
+          <tr>
+            <Show when={p.onSelect}>
+              <th class="sp-table__check">
+                <label class="sp-check">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all"
+                    checked={allOn()}
+                    onChange={() => p.onSelect?.(allOn() ? [] : p.rows.map((r) => p.key(r)))}
+                  />
+                </label>
+              </th>
+            </Show>
+            <For each={p.columns}>
+              {(col) => (
+                <th
+                  style={col.width ? { width: col.width } : undefined}
+                  class={{ 'sp-table__end': col.align === 'end' }}
+                  aria-sort={sort()?.key === col.key ? (sort()!.dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                >
+                  <Show when={col.sortable} fallback={col.title}>
+                    <button type="button" class="sp-table__sort" onClick={() => sortBy(col.key)}>
+                      {col.title}
+                      <Show when={sort()?.key === col.key}>
+                        <Icon name={sort()!.dir === 'asc' ? 'arrow-up' : 'arrow-down'} size="sm" />
+                      </Show>
+                    </button>
+                  </Show>
+                </th>
+              )}
+            </For>
+            <Show when={p.menu}>
+              <th class="sp-actions" aria-label="Actions" />
+            </Show>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={rows()} keyed={(r: any) => p.key(r)}>
+            {(row) => (
+              <tr
+                class={{ 'sp-table__row--open': !!p.onOpen, 'sp-table__row--selected': selected().has(p.key(row())) }}
+                onClick={() => p.onOpen?.(row())}
+              >
+                <Show when={p.onSelect}>
+                  <td class="sp-table__check" onClick={(ev) => ev.stopPropagation()}>
+                    <label class="sp-check">
+                      <input type="checkbox" aria-label="Select row" checked={selected().has(p.key(row()))} onChange={() => toggle(p.key(row()))} />
+                    </label>
+                  </td>
+                </Show>
+                <For each={p.columns}>
+                  {(col) => (
+                    <td class={{ 'sp-table__end': col.align === 'end' }}>
+                      <Show when={col.render} fallback={<Show when={col.spec} fallback={textOf(cellOf(col, row()))}>{(spec) => <Value spec={spec()} value={cellOf(col, row())} />}</Show>}>
+                        {(render) => render()(row())}
+                      </Show>
+                    </td>
+                  )}
+                </For>
+                <Show when={p.menu}>
+                  {(menu) => (
+                    <td class="sp-actions" onClick={(ev) => ev.stopPropagation()}>
+                      <Menu items={menu()(row())} label="Row actions" />
+                    </td>
+                  )}
+                </Show>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+    </Show>
+  );
+});
+
+function textOf(v: unknown): string {
+  if (v === undefined || v === null) return '';
+  if (v instanceof Date) return v.toLocaleString();
+  if (typeof v === 'object') return json(v);
+  return String(v);
+}
+
+function json(v: unknown, space?: number): string {
+  try {
+    return JSON.stringify(v, (_k, x: unknown) => (typeof x === 'bigint' ? x.toString() : x instanceof Uint8Array ? `0x${[...x].map((b) => b.toString(16).padStart(2, '0')).join('')}` : x), space) ?? '';
+  } catch {
+    return String(v);
+  }
+}
+
+export const Value = def('sparrow.value@1', (p) => {
+  const shown = () => {
+    const v = p.value;
+    const s = p.spec;
+    if (v === undefined || v === null || v === '') return <span class="sp-faint">—</span>;
+    switch (s.kind) {
+      case 'boolean':
+        return v ? 'Yes' : 'No';
+      case 'secret':
+        return '••••••';
+      case 'enum': {
+        const o = s.options?.find((x) => x.value === v);
+        return o?.tone ? <Badge tone={o.tone}>{o.label ?? o.value}</Badge> : (o?.label ?? String(v));
+      }
+      case 'number':
+        return typeof v === 'number' ? `${v.toLocaleString()}${s.unit ? ` ${s.unit}` : ''}` : String(v);
+      case 'datetime':
+        return v instanceof Date ? v.toLocaleString() : String(v);
+      case 'tags':
+        return Array.isArray(v) ? (
+          <span class="sp-chips">
+            <For each={v}>{(t) => <span class="sp-tag">{String(t)}</span>}</For>
+          </span>
+        ) : String(v);
+      case 'json':
+        return <code class="sp-mono">{json(v)}</code>;
+      default:
+        return typeof v === 'string' ? v : textOf(v);
+    }
+  };
+  return <span class={{ 'sp-mono': !!p.spec.mono }}>{shown()}</span>;
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Fields and forms
+// ---------------------------------------------------------------------------------------------------------------
+
+export const Field = def('sparrow.field@1', (p) => (
+  <div class={['sp-field', { 'sp-field--error': !!p.error }]}>
+    <label class="sp-field__label" for={p.for}>
+      {p.label}
+      <Show when={p.required}>
+        <span class="sp-field__required" aria-hidden="true">
+          {' *'}
+        </span>
+      </Show>
+    </label>
+    {p.children}
+    <Show when={p.error}>
+      <div class="sp-field__error" role="alert">
+        {p.error}
+      </div>
+    </Show>
+    <Show when={p.help && !p.error}>
+      <div class="sp-field__help">{p.help}</div>
+    </Show>
+  </div>
+));
+
+const inputClass = (p: ControlProps, extra?: Record<string, boolean>) => ['sp-input', { 'sp-input--error': !!p.invalid, 'sp-mono': !!p.spec.mono, ...extra }];
+
+const textControl = (type: string) => (p: ControlProps<string>) => (
+  <input
+    id={p.id}
+    type={type}
+    class={inputClass(p)}
+    value={p.value ?? ''}
+    placeholder={p.spec.placeholder ?? (p.spec.stored ? 'Stored; type to replace' : '')}
+    readonly={p.spec.readOnly}
+    maxlength={p.spec.maxLength}
+    aria-invalid={p.invalid ? 'true' : undefined}
+    autocomplete={type === 'password' ? 'new-password' : 'off'}
+    onInput={(ev) => p.onChange(ev.currentTarget.value)}
+  />
+);
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const localDateTime = (d: Date | undefined) =>
+  d && !Number.isNaN(d.getTime()) ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` : '';
+
+const CONTROLS = {
+  text: textControl('text'),
+  secret: textControl('password'),
+  longtext: (p: ControlProps<string>) => (
+    <textarea
+      id={p.id}
+      class={inputClass(p, { 'sp-input--area': true })}
+      value={p.value ?? ''}
+      placeholder={p.spec.placeholder}
+      readonly={p.spec.readOnly}
+      maxlength={p.spec.maxLength}
+      rows={4}
+      aria-invalid={p.invalid ? 'true' : undefined}
+      onInput={(ev) => p.onChange(ev.currentTarget.value)}
+    />
+  ),
+  number: (p: ControlProps<number | undefined>) => (
+    <div class="sp-input-row">
+      <input
+        id={p.id}
+        type={p.spec.slider ? 'range' : 'number'}
+        class={p.spec.slider ? 'sp-range' : inputClass(p)}
+        value={p.value ?? ''}
+        min={p.spec.min}
+        max={p.spec.max}
+        step={p.spec.step ?? 'any'}
+        placeholder={p.spec.placeholder}
+        readonly={p.spec.readOnly}
+        aria-invalid={p.invalid ? 'true' : undefined}
+        onInput={(ev) => {
+          const raw = ev.currentTarget.value;
+          p.onChange(raw === '' ? undefined : Number(raw));
+        }}
+      />
+      <Show when={p.spec.slider || p.spec.unit}>
+        <span class="sp-muted">
+          {p.spec.slider ? (p.value ?? '') : ''}
+          {p.spec.unit ? ` ${p.spec.unit}` : ''}
+        </span>
+      </Show>
+    </div>
+  ),
+  boolean: (p: ControlProps<boolean>) => (
+    <label class="sp-check">
+      <input
+        id={p.id}
+        type="checkbox"
+        role="switch"
+        checked={!!p.value}
+        disabled={p.spec.readOnly}
+        onChange={(ev) => p.onChange(ev.currentTarget.checked)}
+      />
+      <span>{p.value ? 'On' : 'Off'}</span>
+    </label>
+  ),
+  enum: (p: ControlProps<string>) => (
+    <Show
+      when={p.spec.segmented}
+      fallback={
+        <select id={p.id} class={inputClass(p)} disabled={p.spec.readOnly} aria-invalid={p.invalid ? 'true' : undefined} onChange={(ev) => p.onChange(ev.currentTarget.value)}>
+          <Show when={!p.spec.required || !p.value}>
+            <option value="" selected={!p.value}>
+              {p.spec.placeholder ?? ''}
+            </option>
+          </Show>
+          <For each={p.spec.options ?? []}>
+            {(o) => (
+              <option value={o.value} selected={o.value === p.value}>
+                {o.label ?? o.value}
+              </option>
+            )}
+          </For>
+        </select>
+      }
+    >
+      <div class="sp-seg" role="radiogroup" id={p.id}>
+        <For each={p.spec.options ?? []}>
+          {(o) => (
+            <button
+              type="button"
+              class="sp-seg__item"
+              role="radio"
+              aria-checked={o.value === p.value ? 'true' : 'false'}
+              aria-selected={o.value === p.value ? 'true' : 'false'}
+              disabled={p.spec.readOnly}
+              onClick={() => p.onChange(o.value)}
+            >
+              {o.label ?? o.value}
+            </button>
+          )}
+        </For>
+      </div>
+    </Show>
+  ),
+  date: (p: ControlProps<string>) => (
+    <input id={p.id} type="date" class={inputClass(p)} value={p.value ?? ''} min={p.spec.format} readonly={p.spec.readOnly} onInput={(ev) => p.onChange(ev.currentTarget.value)} />
+  ),
+  datetime: (p: ControlProps<Date | undefined>) => (
+    <input
+      id={p.id}
+      type="datetime-local"
+      class={inputClass(p)}
+      value={localDateTime(p.value)}
+      readonly={p.spec.readOnly}
+      aria-invalid={p.invalid ? 'true' : undefined}
+      onInput={(ev) => {
+        const raw = ev.currentTarget.value;
+        p.onChange(raw ? new Date(raw) : undefined);
+      }}
+    />
+  ),
+  tags: (p: ControlProps<string[]>) => {
+    const [draft, setDraft] = createSignal<string | undefined>(undefined);
+    return (
+      <input
+        id={p.id}
+        type="text"
+        class={inputClass(p)}
+        value={draft() ?? (p.value ?? []).join(', ')}
+        placeholder={p.spec.placeholder ?? 'Comma-separated'}
+        readonly={p.spec.readOnly}
+        onInput={(ev) => {
+          const raw = ev.currentTarget.value;
+          setDraft(raw);
+          p.onChange(raw.split(',').map((t) => t.trim()).filter(Boolean));
+        }}
+        onBlur={() => setDraft(undefined)}
+      />
+    );
+  },
+  json: (p: ControlProps<unknown>) => {
+    const [draft, setDraft] = createSignal<string | undefined>(undefined);
+    const shown = () => draft() ?? (p.value instanceof JsonText ? p.value.text : p.value === undefined ? '' : json(p.value, 2));
+    return (
+      <textarea
+        id={p.id}
+        class={inputClass(p, { 'sp-input--area': true, 'sp-mono': true })}
+        value={shown()}
+        readonly={p.spec.readOnly}
+        rows={5}
+        spellcheck={false}
+        aria-invalid={p.invalid ? 'true' : undefined}
+        onInput={(ev) => {
+          const raw = ev.currentTarget.value;
+          setDraft(raw);
+          if (raw.trim() === '') return p.onChange(undefined);
+          try {
+            p.onChange(JSON.parse(raw));
+          } catch (e) {
+            p.onChange(new JsonText(raw, `Not valid JSON: ${e instanceof Error ? e.message : String(e)}`));
+          }
+        }}
+      />
+    );
+  },
+} satisfies Record<(typeof FIELD_KINDS)[number], Component<any>>;
+
+/** The controls as parts, by kind. */
+export const Controls: Record<string, Component<ControlProps>> = Object.fromEntries(
+  FIELD_KINDS.map((k) => [k, def(`sparrow.field.${k}@1` as keyof KitParts, CONTROLS[k] as Component<any>)]),
+);
+
+/** The control for a spec's kind; a kind no part is registered for draws as json, or text for a string. */
+export function Control(p: ControlProps): JSX.Element {
+  const part = createMemo(() => {
+    const name = `sparrow.field.${p.spec.kind}@1`;
+    if (PART_NAME.test(name) && root.parts.has(name)) return root.parts.component<ControlProps>(name);
+    return typeof p.value === 'string' ? Controls.text! : Controls.json!;
+  });
+  return <Dynamic component={part()} {...p} />;
+}
+
+export const Form = def('sparrow.form@1', (p) => {
+  // Cells, not signals: two changes in one tick (a control setting two fields) must both land.
+  const values = cell<Record<string, unknown>>(untrack(() => ({ ...(p.value ?? {}) })));
+  const value = () => values.get();
+  const shownCell = cell<Record<string, string>>({});
+  const shown = () => shownCell.get();
+  const [error, setError] = createSignal<string>('');
+  const [busy, setBusy] = createSignal(false);
+  const base = createUniqueId();
+  const problems = () => ({ ...(p.problems ?? {}), ...shown() });
+  const change = (key: string, v: unknown) => {
+    const next = { ...values.peek(), [key]: v };
+    values.set(next);
+    const { [key]: gone, ...rest } = shownCell.peek();
+    if (gone) shownCell.set(rest);
+    p.onChange?.(next);
+  };
+  const submit = async (ev: SubmitEvent) => {
+    ev.preventDefault();
+    if (busy()) return;
+    const v = values.peek();
+    const found = validate(p.fields, v);
+    shownCell.set(found);
+    if (Object.keys(found).length > 0) return;
+    setError('');
+    setBusy(true);
+    try {
+      await p.onSubmit(v);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form class="sp-form" novalidate onSubmit={(ev) => void submit(ev)}>
+      <For each={p.fields}>
+        {(f: FieldSpec) => (
+          <Field label={titleOf(f)} help={f.help} error={problems()[f.key]} required={f.required} for={`${base}-${f.key}`}>
+            <Control id={`${base}-${f.key}`} spec={f} value={value()[f.key]} invalid={!!problems()[f.key]} onChange={(v) => change(f.key, v)} />
+          </Field>
+        )}
+      </For>
+      <Show when={error()}>
+        <Callout tone="danger">{error()}</Callout>
+      </Show>
+      <div class="sp-form__actions">
+        <Button type="submit" variant="primary" busy={busy()}>
+          {p.submit ?? 'Save'}
+        </Button>
+      </div>
+    </form>
+  );
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Dialogs and toasts
+// ---------------------------------------------------------------------------------------------------------------
+
+export const Dialog = def('sparrow.dialog@1', (p) => (
+  <DialogRoot open={p.open} onOpenChange={(next: boolean) => { if (!next) p.onClose(); }}>
+    <DialogBackdrop class="sp-ui sp-scrim sp-scrim--center" />
+    <DialogContent class={['sp-ui sp-dialog', `sp-dialog--${p.size ?? 'md'}`]}>
+      <div class="sp-dialog__head">
+        <div class="sp-dialog__titles">
+          <DialogTitle class="sp-dialog__title">{p.title}</DialogTitle>
+          <Show when={p.description}>
+            <DialogDescription class="sp-dialog__sub">{p.description}</DialogDescription>
+          </Show>
+        </div>
+        <IconButton icon="x" label="Close" onClick={() => p.onClose()} />
+      </div>
+      <Show when={p.children}>
+        <div class="sp-dialog__body">{p.children}</div>
+      </Show>
+      <Show when={p.footer}>
+        <div class="sp-dialog__foot">{p.footer}</div>
+      </Show>
+    </DialogContent>
+  </DialogRoot>
+));
+
+export const Confirm = def('sparrow.confirm@1', (p) => (
+  <Dialog
+    open
+    size="sm"
+    title={p.title}
+    onClose={() => p.onResult(false)}
+    footer={
+      <>
+        <Button onClick={() => p.onResult(false)}>Cancel</Button>
+        <Button variant={p.danger ? 'danger' : 'primary'} onClick={() => p.onResult(true)}>
+          {p.confirm ?? 'OK'}
+        </Button>
+      </>
+    }
+  >
+    {p.body ? <p class="sp-muted">{p.body}</p> : undefined}
+  </Dialog>
+));
+
+export const Prompt = def('sparrow.prompt@1', (p) => (
+  <Dialog open size="sm" title={p.title} description={p.body} onClose={() => p.onResult(undefined)}>
+    <Form
+      fields={[{ ...p.field, required: p.field.required ?? true }]}
+      value={{ [p.field.key]: untrack(() => p.value) }}
+      submit={p.confirm ?? 'OK'}
+      onSubmit={(v) => p.onResult(v[p.field.key])}
+    />
+  </Dialog>
+));
+
+export const Toasts = def('sparrow.toasts@1', (p) => (
+  <div class="sp-ui sp-toasts" role="region" aria-label="Notifications">
+    <For each={p.items}>
+      {(t: Toast) => (
+        <div class={['sp-toast', `sp-toast--${t.tone ?? 'neutral'}`]} role={t.tone === 'danger' ? 'alert' : 'status'}>
+          <span class={['sp-dot', DOT[t.tone ?? 'neutral']]} />
+          <div class="sp-toast__text">
+            <div class="sp-toast__title">{t.title}</div>
+            <Show when={t.description}>
+              <div class="sp-toast__desc">{t.description}</div>
+            </Show>
+          </div>
+          <Show when={t.action}>
+            {(a) => (
+              <Button size="sm" variant="ghost" onClick={() => { a().run(); p.dismiss(t.id); }}>
+                {a().label}
+              </Button>
+            )}
+          </Show>
+          <IconButton icon="x" label="Dismiss" size="sm" onClick={() => p.dismiss(t.id)} />
+        </div>
+      )}
+    </For>
+  </div>
+));
+
+/** Draws the queued toasts and the open confirm and prompt dialogs. Mount it once, where the shell draws. */
+export function Outlet(): JSX.Element {
+  const o = root.overlays;
+  return (
+    <>
+      <Toasts items={o.toasts.get()} dismiss={(id) => o.dismiss(id)} />
+      <For each={o.modals.get()}>
+        {(m) =>
+          m.kind === 'confirm' ? (
+            <Confirm {...(m.options as KitParts['sparrow.confirm@1'])} onResult={(ok) => m.resolve(ok)} />
+          ) : (
+            <Prompt {...(m.options as KitParts['sparrow.prompt@1'])} onResult={(v) => m.resolve(v)} />
+          )
+        }
+      </For>
+    </>
+  );
+}

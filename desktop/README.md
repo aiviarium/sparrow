@@ -100,7 +100,9 @@ before anything else loads; if a shell hangs the page so that no key reaches it,
 The built-in UI is `@aiviarium/sparrow-client/ui` (see the client README); `npm run build` in `client/` and
 `node frontend/build.mjs` stage it under `frontend/dist/vendor/`. The desktop passes it to shell modules as
 `host.shared.desktop.ui`, bound to the desktop's own context, which includes saved hubs, federated peers and switching
-through the Go side:
+through the Go side. The build also merges `client/dist/runtime/importmap.json` into the page's import map, so
+modules can import `solid-js`, `@solidjs/web` and `@ui-sdk/*` and use the UI kit (`spec/ui.md`); the page offers
+hostApi 3.3.0.
 
 ```js
 export default function register(host) {

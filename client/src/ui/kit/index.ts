@@ -1,0 +1,87 @@
+// The UI contract for web modules (spec/ui.md), exported from @aiviarium/sparrow-client/ui.
+
+import type { ModuleHost } from '../../hull.js';
+import { cell } from './cell.js';
+import * as kit from './kit.js';
+import { UiHandle, root } from './root.js';
+
+export * from './kit.js';
+export { PlaceArea, PlaceList, ensureOutlet, mount } from './area.js';
+export { FIELD_KINDS, JsonText, fieldsFor, titleOf, validate, type FieldKind, type FieldOption, type FieldSpec } from './fields.js';
+export {
+  Collection,
+  Contributions,
+  Nav,
+  decodeLocation,
+  encodeLocation,
+  type Command,
+  type Location,
+  type MenuItem,
+  type OpenOptions,
+  type Panel,
+  type Place,
+  type PlaceRecord,
+  type Ref,
+  type ResolvedView,
+  type Segment,
+  type StatusItem,
+  type Tone,
+  type View,
+  type Widget,
+  type WidgetForm,
+} from './nav.js';
+export { PART_NAME, PartRegistry, type LayerInfo, type PartImpl, type Rank } from './parts.js';
+export { UiHandle, UiRoot, root, type HandleOptions } from './root.js';
+export type * from './types.js';
+
+/** A handle with the kit's components on it, so a module can write ui.Button as well as importing Button. */
+export type Ui = UiHandle & typeof kit;
+
+const KIT = Object.fromEntries(Object.entries(kit).filter(([k]) => /^[A-Z]/.test(k)));
+const withKit = (h: UiHandle): Ui => Object.assign(h, KIT) as unknown as Ui;
+
+const byHost = new WeakMap<ModuleHost, Ui>();
+
+/** The facet name a module may name parts and contributions under: its facet, without a hub's peer prefix. */
+export const namespaceOf = (facet: string): string => facet.replace(/^[^/]*\//, '');
+
+/**
+ * The UI handle for a module (spec/ui.md 1). Everything it registers is removed when the module is disposed. It
+ * has shell rank when the schema's top-level `web.ui.shell` names the module (section 6).
+ */
+export function uiFor(host: ModuleHost): Ui {
+  const known = byHost.get(host);
+  if (known) return known;
+  const shell = host.schema.annotations['web.ui.shell'];
+  const id = host.module.id;
+  const isShell = typeof shell === 'string' && (shell === id || shell === namespaceOf(id));
+  const h = withKit(new UiHandle(root, { owner: id, namespace: namespaceOf(host.module.facet), shell: isShell }));
+  host.onDispose(() => h.dispose());
+  byHost.set(host, h);
+  return h;
+}
+
+/** A handle with shell rank for the client's own code, such as the hub workspace or a desktop shell. */
+export function shellUi(owner = 'shell'): Ui {
+  return withKit(new UiHandle(root, { owner, shell: true }));
+}
+
+/** A reactive list keyed by `key`, for a table fed by a stream (spec/ui.md 3.1). */
+export function keyedRows<R>(key: (row: R) => string, initial: readonly R[] = []) {
+  const rows = cell<readonly R[]>(initial);
+  return {
+    rows: () => rows.get(),
+    upsert(row: R): void {
+      const k = key(row);
+      const cur = rows.peek();
+      const i = cur.findIndex((r) => key(r) === k);
+      rows.set(i < 0 ? [...cur, row] : cur.map((r, j) => (j === i ? row : r)));
+    },
+    remove(k: string): void {
+      rows.set(rows.peek().filter((r) => key(r) !== k));
+    },
+    reset(next: readonly R[]): void {
+      rows.set(next);
+    },
+  };
+}
