@@ -377,7 +377,7 @@
 :where(.sp-ui) :where(.sp-options__list) { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 :where(.sp-ui) :where(.sp-option) { border: 1px solid var(--sp-line); border-radius: var(--sp-radius-lg); background: var(--sp-surface); transition: border-color 120ms, background-color 120ms; }
 :where(.sp-ui) :where(.sp-option:hover) { border-color: var(--sp-line-strong); }
-:where(.sp-ui) :where(.sp-option--on) { border-color: color-mix(in srgb, var(--sp-accent) 55%, transparent); background: linear-gradient(var(--sp-accent-soft), transparent 64px), var(--sp-surface); }
+:where(.sp-ui) :where(.sp-option--on) { border-color: color-mix(in srgb, var(--sp-accent) 40%, var(--sp-line)); }
 :where(.sp-ui) :where(.sp-option__head) { display: flex; align-items: flex-start; gap: 14px; padding: 12px 14px; }
 :where(.sp-ui) :where(.sp-option__head > .sp-check) { flex: none; padding-top: 2px; }
 :where(.sp-ui) :where(.sp-option__text) { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
