@@ -904,13 +904,13 @@ function FlowFrame(p: FlowProps): JSX.Element {
             <p class="sp-flow__text">{p.description}</p>
           </Show>
           {p.children}
+          <Show when={p.footer}>
+            <div class="sp-flow__foot">
+              <div class="sp-flow__foot-inner">{p.footer}</div>
+            </div>
+          </Show>
         </div>
       </div>
-      <Show when={p.footer}>
-        <div class="sp-flow__foot">
-          <div class={['sp-flow__foot-inner', `sp-flow__card--${p.size ?? 'md'}`]}>{p.footer}</div>
-        </div>
-      </Show>
     </div>
   );
 }
