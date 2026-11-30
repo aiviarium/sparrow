@@ -34,7 +34,9 @@
     "gen:icons": "node scripts/gen-icons.mjs",
     "lint:tokens": "node scripts/lint-tokens.mjs src",
     "pretest": "npm run build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen:props": "node scripts/gen-props.mjs",
+    "playground": "node scripts/playground.mjs"
   },
   "dependencies": {
     "@aiviarium/sparrow": "file:../ts",

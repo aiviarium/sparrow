@@ -290,3 +290,7 @@ A window up to 720px wide, or a touch screen in landscape under 500px tall, is l
 - **Overlays** (dialogs, menus, selects) present as bottom sheets on a phone.
 - **The immersive shell** is the shell on a phone, whatever was chosen before: one bar at the top with a back button in place of the crumbs, and a bar at the bottom with home, search and the hub's own screens (at most three). A swipe from the left edge goes back, and a long press opens what a right click would.
 - Nothing is revealed by hover alone on a touch screen.
+
+### 8.2 The playground
+
+The web client serves a playground at `/playground/` (and `npm run playground` in `client/` serves it alone): a page for every `sparrow.*@1` part with its props, both themes, token overrides, a phone-width frame, and both shells on an in-memory hub. A module adds pages of its own by registering parts named `<namespace>.playground.<page>@<major>`; the playground lists them under Modules and draws each with no props.

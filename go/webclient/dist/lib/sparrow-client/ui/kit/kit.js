@@ -921,7 +921,9 @@ export const Table = def("sparrow.table@1", (p) => {
 										})
 									});
 								},
-								children: (render) => render()(row())
+								children: (render) => _$memo(() => {
+									return render()(row());
+								})
 							}));
 							_$effect(() => !!(col.align === "end"), (_v$) => {
 								_el$74.classList.toggle("sp-table__end", _v$);

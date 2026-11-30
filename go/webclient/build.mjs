@@ -60,4 +60,9 @@ for (const [spec, rel] of Object.entries(runtimeMap)) imports[spec] = `/lib/spar
 const indent = m[1].slice(m[1].lastIndexOf('\n') + 1);
 const body = JSON.stringify({ imports }, null, 2).split('\n').join(`\n${indent}`);
 writeFileSync(indexPath, html.replace(re, `$1${body}$3`));
+
+// The UI playground at /playground, with the same import map as the page.
+const playground = readFileSync(join(clientDist, 'ui', 'playground', 'index.html'), 'utf8');
+mkdirSync(join(here, 'dist', 'playground'), { recursive: true });
+writeFileSync(join(here, 'dist', 'playground', 'index.html'), playground.replace(re, `$1${JSON.stringify({ imports }, null, 2).split('\n').join('\n    ')}$3`));
 console.log('Bundled @aiviarium/sparrow and @aiviarium/sparrow-client into go/webclient/dist/lib/');
