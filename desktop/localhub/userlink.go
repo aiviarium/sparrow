@@ -86,6 +86,7 @@ type UserLink struct {
 
 	mu       sync.Mutex
 	state    string
+	endpoint string // the remote hub's endpoint the session uses, while connected
 	token    string
 	up       *session.Session
 	down     *session.Session
@@ -161,6 +162,21 @@ func (l *UserLink) Pin() []byte { return append([]byte(nil), l.pin...) }
 // Credential is the link credential the local hub must present.
 func (l *UserLink) Credential() string { return l.cred }
 
+// Transport is how the link reaches the remote hub while connected: "WebTransport" or "WebSocket", else "". The local
+// hub always reaches the link itself over its loopback WebSocket.
+func (l *UserLink) Transport() string {
+	l.mu.Lock()
+	ep := l.endpoint
+	l.mu.Unlock()
+	switch {
+	case strings.HasPrefix(ep, "https://"):
+		return "WebTransport"
+	case strings.HasPrefix(ep, "wss://"), strings.HasPrefix(ep, "ws://"):
+		return "WebSocket"
+	}
+	return ""
+}
+
 // State is the current state (UserLink* constants).
 func (l *UserLink) State() string {
 	l.mu.Lock()
@@ -214,6 +230,8 @@ func (l *UserLink) setState(s string, err error) {
 	if changed {
 		if err != nil {
 			l.log.Info("user link", "id", l.cfg.ID, "state", s, "err", err)
+		} else if t := l.Transport(); t != "" {
+			l.log.Info("user link", "id", l.cfg.ID, "state", s, "over", t)
 		} else {
 			l.log.Info("user link", "id", l.cfg.ID, "state", s)
 		}
@@ -332,6 +350,7 @@ func (l *UserLink) connectUp(force bool) (connected bool, err error) {
 	}
 	l.mu.Lock()
 	l.up = sess
+	l.endpoint = c.Endpoint
 	l.mu.Unlock()
 	if st := sess.PeerSchema(); st != nil {
 		l.publish(st.Schema())
@@ -346,6 +365,7 @@ func (l *UserLink) connectUp(force bool) (connected bool, err error) {
 	l.mu.Lock()
 	if l.up == sess {
 		l.up = nil
+		l.endpoint = ""
 	}
 	l.mu.Unlock()
 	return true, upEnd(sess)

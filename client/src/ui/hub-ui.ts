@@ -90,6 +90,10 @@ export interface SavedHub {
   peer?: { url?: string };
   /** false when the hub is saved without a sign-in (after signing out); picking it then asks to sign in. */
   signedIn?: boolean;
+  /** A user link's node ID on this computer's hub. */
+  linkId?: string;
+  /** A running user link's state: connecting, connected, offline or signed-out, with how it reaches the hub. */
+  link?: { state: string; transport?: string; error?: string };
 }
 
 export interface PeerHub {
@@ -351,13 +355,19 @@ export async function renderNodes(el: HTMLElement, ctx: HubContext): Promise<voi
   const peersHere = !!conn && !ctx.hub?.remote;
   if (snapshot && sess) {
     const snap = snapshot;
+    // A linked hub is a node of this hub too, but one the app runs: it is managed under Linked hubs, not edited here.
+    const linked = new Set<string>(peersHere ? [
+      ...conn!.profiles.filter((p) => p.kind === 'user-link' && p.linkId).map((p) => p.linkId!),
+      ...(conn!.peers ?? []).map((p) => p.id),
+    ] : []);
+    const shown = Object.keys(snap.config.nodes ?? {}).filter((id) => !linked.has(id)).length;
     el.innerHTML = `<div class="sp-view-stack">
       ${peersHere ? '<div data-peers></div>' : ''}
-      ${section('Nodes', Object.keys(snap.config.nodes ?? {}).length, `<button type="button" class="sp-btn sp-btn--sm" data-act="add-node" ${snap.state === 'pending' ? 'disabled' : ''}>${icon('plus', 'sp-icon--sm')}Add node</button>`, '<div data-nodes></div>')}
+      ${section('Nodes', shown, `<button type="button" class="sp-btn sp-btn--sm" data-act="add-node" ${snap.state === 'pending' ? 'disabled' : ''}>${icon('plus', 'sp-icon--sm')}Add node</button>`, '<div data-nodes></div>')}
     </div>`;
     const redraw = () => renderNodes(el, ctx);
     q(el, '[data-act="add-node"]')!.addEventListener('click', async () => { if (await editNode(sess, snap)) await redraw(); });
-    await renderAdminNodes(q(el, '[data-nodes]')!, sess, snap, redraw);
+    await renderAdminNodes(q(el, '[data-nodes]')!, sess, snap, redraw, linked);
     if (peersHere) renderLinkedHubs(q(el, '[data-peers]')!, ctx, redraw);
     return;
   }
@@ -375,6 +385,22 @@ export async function renderNodes(el: HTMLElement, ctx: HubContext): Promise<voi
  * The hubs linked into this computer's hub, to manage: those linked as the signed-in person (user links) and those
  * linked with a peer invite. Linking one opens the sign-in flow on the "through this computer" route.
  */
+/** A user link's state, in words: how it reaches the hub when connected, the reason when it is not. */
+export function linkState(p: SavedHub): string {
+  const dot = (tone: string, text: string, title = '') =>
+    `<span class="sp-state" ${title ? `title="${esc(title)}"` : ''}><span class="sp-dot sp-dot--${tone}"></span>${esc(text)}</span>`;
+  if (p.signedIn === false || p.link?.state === 'signed-out') return dot('warn', 'signed out', p.link?.error);
+  switch (p.link?.state) {
+    case 'connected':
+      return dot('ok', p.link.transport ? `linked over ${p.link.transport}` : 'linked');
+    case 'connecting':
+      return dot('idle', 'connecting');
+    case 'offline':
+      return dot('danger', 'cannot reach it', p.link.error);
+  }
+  return dot('idle', 'not running');
+}
+
 function renderLinkedHubs(el: HTMLElement, ctx: HubContext, redraw: () => unknown): void {
   const conn = ctx.connections!;
   const links = conn.profiles.filter((p) => p.kind === 'user-link');
@@ -385,7 +411,7 @@ function renderLinkedHubs(el: HTMLElement, ctx: HubContext, redraw: () => unknow
       row(`<td><b>${esc(p.name || p.baseUrl || p.id)}</b></td>
         <td class="sp-mono sp-muted">${esc(p.baseUrl ?? '')}</td>
         <td class="sp-muted">As you</td>
-        <td><span class="sp-state"><span class="sp-dot ${p.signedIn === false ? 'sp-dot--warn' : 'sp-dot--ok'}"></span>${p.signedIn === false ? 'signed out' : 'linked'}</span></td>
+        <td>${linkState(p)}</td>
         <td class="sp-actions">
           ${p.signedIn === false
             ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-signin="${esc(p.id)}">${icon('link', 'sp-icon--sm')}Sign in</button>`

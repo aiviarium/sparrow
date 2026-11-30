@@ -145,6 +145,9 @@
       const isRemote = () => Boolean(activeCfg?.remote?.baseUrl) && !recovery();
 
       // Switching hubs: save through the Go side, then reconnect with the config it returns.
+      // The user links' states by profile, from App().UserLinkStates at boot and the sparrow:userlink events after.
+      const linkStates = {};
+
       // A hub names itself through a web module's sparrow.hub.name capability, or Welcome.props.name.
       const hubName = () => {
         const v = activeHull?.capabilities?.get('sparrow.hub.name') ?? activeHull?.props?.name;
@@ -153,7 +156,7 @@
 
       const connections = {
         get profiles() {
-          return (activeCfg?.savedProfiles || []).map((p) => ({ ...p, signedIn: p.kind === 'peer' || Boolean(p.token) }));
+          return (activeCfg?.savedProfiles || []).map((p) => ({ ...p, signedIn: p.kind === 'peer' || Boolean(p.token), link: linkStates[p.id] }));
         },
         get activeProfileId() { return activeCfg?.activeProfileId; },
         get peers() { return activeCfg?.peers || []; },
@@ -390,7 +393,12 @@
       // A hub reached through this computer reports its link state. When its sign-in ends and cannot be renewed,
       // ask to sign in again and keep it going through this computer.
       let askedFor = '';
+      App().UserLinkStates?.().then((list) => {
+        for (const ev of list || []) linkStates[ev.profileId] = ev;
+        workspace?.refresh({ data: true });
+      }).catch(() => {});
       App().on('sparrow:userlink', (ev) => {
+        linkStates[ev.profileId] = ev;
         if (ev.state === 'signed-out' && !recovery() && askedFor !== ev.profileId) {
           askedFor = ev.profileId;
           ui.openSignIn(context, { hub: { url: ev.baseUrl, name: ev.name }, reason: 'expired', route: 'local' });

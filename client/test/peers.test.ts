@@ -65,3 +65,13 @@ describe('hubProfiles', () => {
     expect(list.map((p) => p.id)).toEqual(['a']);
   });
 });
+
+describe('linkState', () => {
+  it('says how a connected link reaches its hub, and why one is offline', async () => {
+    const { linkState } = await import('../src/ui/hub-ui');
+    const base = { id: 'u', name: 'cloud', kind: 'user-link', signedIn: true };
+    expect(linkState({ ...base, link: { state: 'connected', transport: 'WebTransport' } })).toContain('linked over WebTransport');
+    expect(linkState({ ...base, link: { state: 'offline', error: 'HTTP 405' } })).toContain('title="HTTP 405"');
+    expect(linkState({ ...base, signedIn: false })).toContain('signed out');
+  });
+});
