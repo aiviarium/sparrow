@@ -164,6 +164,20 @@ describe('kit', () => {
     expect(el.querySelector('button')!.className).toBe('shell-btn');
   });
 
+  it('names each part and its state in data attributes, for a theme to style', () => {
+    const el = mountInto(Button, { children: 'Save', variant: 'danger', size: 'sm', busy: true });
+    const btn = el.querySelector('[data-part="button"]')!;
+    expect(btn.getAttribute('data-variant')).toBe('danger');
+    expect(btn.getAttribute('data-size')).toBe('sm');
+    expect(btn.hasAttribute('data-busy')).toBe(true);
+    expect(btn.getAttribute('style')).toBeNull();
+
+    const rows = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+    const table = mountInto(Table, { rows, key: (r: { id: string }) => r.id, columns: [{ key: 'name', title: 'Name' }], selected: ['b'], onSelect: () => {} });
+    expect(table.querySelector('[data-part="table"]')).not.toBeNull();
+    expect([...table.querySelectorAll('tr[data-selected]')].map((tr) => tr.getAttribute('data-key'))).toEqual(['b']);
+  });
+
   it('draws a flow over the window, with its steps, back and Esc to leave', () => {
     const onClose = vi.fn();
     const onBack = vi.fn();
