@@ -170,6 +170,35 @@ export interface DialogProps {
   children?: JSX.Element;
 }
 
+export interface FlowStep {
+  id: string;
+  label: string;
+}
+
+/** A full-window flow of steps, such as making something: its own screen until it is done or left. */
+export interface FlowProps {
+  open: boolean;
+  /** Leaves the flow: the close button and Esc. */
+  onClose: () => void;
+  /** The flow's name, in its bar. */
+  title: JSX.Element;
+  /** The steps, for the progress line; `step` is the current one's id. */
+  steps?: FlowStep[];
+  step?: string;
+  /** This step's heading and text, above its content. */
+  heading?: JSX.Element;
+  description?: JSX.Element;
+  /** Goes a step back; without it there is no Back button. */
+  onBack?: () => void;
+  /** The close button's label, default Cancel (Close once the work is done, say). */
+  closeLabel?: string;
+  /** The step's buttons, under it. */
+  footer?: JSX.Element;
+  /** How wide the step's column is: sm 400px, md 640px (default), lg 880px. */
+  size?: 'sm' | 'md' | 'lg';
+  children?: JSX.Element;
+}
+
 export interface ConfirmRequest {
   title: string;
   body?: string;
@@ -229,6 +258,7 @@ export interface KitParts {
   'sparrow.field@1': FieldProps;
   'sparrow.form@1': FormProps;
   'sparrow.dialog@1': DialogProps;
+  'sparrow.flow@1': FlowProps;
   'sparrow.confirm@1': ConfirmProps;
   'sparrow.prompt@1': PromptProps;
   'sparrow.toasts@1': ToastsProps;

@@ -2,7 +2,7 @@
 // The fallback: a default for every sparrow.*@1 part (spec/ui.md section 3), on the sp-* stylesheet.
 
 import { For, Show, createComponent, createMemo, createSignal, createUniqueId, untrack, type Component } from 'solid-js';
-import { Dynamic, type JSX } from '@solidjs/web';
+import { Dynamic, Portal, type JSX } from '@solidjs/web';
 import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/solid/dialog';
 import { SelectContent, SelectItem, SelectItemIndicator, Select as SelectRoot, SelectTrigger, SelectValue } from '@ui-sdk/solid/select';
 import { MenuContent, MenuItem as MenuEntry, Menu as MenuRoot, MenuTrigger } from '@ui-sdk/solid/menu';
@@ -12,7 +12,7 @@ import type { Tone } from './nav.js';
 import { cell } from './cell.js';
 import { PART_NAME } from './parts.js';
 import { root } from './root.js';
-import type { ControlProps, KitParts, Sort, Toast } from './types.js';
+import type { ControlProps, FlowProps, KitParts, Sort, Toast } from './types.js';
 
 function def<N extends keyof KitParts>(name: N, impl: Component<KitParts[N]>): Component<KitParts[N]> {
   root.parts.add<KitParts[N]>(name, 'default', 'sparrow', (p) => createComponent(impl, p));
@@ -800,6 +800,85 @@ export const Dialog = def('sparrow.dialog@1', (p) => (
       </Show>
     </DialogContent>
   </DialogRoot>
+));
+
+// A flow owns the window while it is open, as the sign-in does. Esc leaves it, unless something inside it (a select's
+// list, say) took the key first.
+function FlowFrame(p: FlowProps): JSX.Element {
+  const at = createMemo(() => (p.steps ?? []).findIndex((s) => s.id === p.step));
+  const titleId = createUniqueId();
+  return (
+    <div
+      class="sp-ui sp-immersive sp-flow"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      tabindex="-1"
+      ref={(el: HTMLElement) => queueMicrotask(() => { if (!el.contains(document.activeElement)) el.focus(); })}
+      onKeyDown={(ev: KeyboardEvent) => {
+        if (ev.key !== 'Escape' || ev.defaultPrevented) return;
+        ev.preventDefault();
+        p.onClose();
+      }}
+    >
+      <div class="sp-flow__bar">
+        <div class="sp-flow__start">
+          <Show when={p.onBack}>
+            <Button variant="ghost" icon="back" onClick={() => p.onBack?.()}>
+              Back
+            </Button>
+          </Show>
+        </div>
+        <div class="sp-flow__name" id={titleId}>
+          {p.title}
+        </div>
+        <div class="sp-flow__end">
+          <Button variant="ghost" onClick={() => p.onClose()}>
+            {p.closeLabel ?? 'Cancel'}
+          </Button>
+        </div>
+      </div>
+      <Show when={p.steps?.length}>
+        <ol class="sp-flow__steps" aria-label="Steps">
+          <For each={p.steps}>
+            {(s, i) => (
+              <li
+                class={['sp-flow__step', i() < at() && 'sp-flow__step--done', i() === at() && 'sp-flow__step--here']}
+                aria-current={i() === at() ? 'step' : undefined}
+              >
+                <span class="sp-flow__num">{i() < at() ? <Icon name="check" size="sm" /> : i() + 1}</span>
+                <span class="sp-flow__label">{s.label}</span>
+              </li>
+            )}
+          </For>
+        </ol>
+      </Show>
+      <div class="sp-flow__stage">
+        <div class={['sp-flow__card', `sp-flow__card--${p.size ?? 'md'}`]}>
+          <Show when={p.heading}>
+            <h1 class="sp-flow__heading">{p.heading}</h1>
+          </Show>
+          <Show when={p.description}>
+            <p class="sp-flow__text">{p.description}</p>
+          </Show>
+          {p.children}
+        </div>
+      </div>
+      <Show when={p.footer}>
+        <div class="sp-flow__foot">
+          <div class={['sp-flow__foot-inner', `sp-flow__card--${p.size ?? 'md'}`]}>{p.footer}</div>
+        </div>
+      </Show>
+    </div>
+  );
+}
+
+export const Flow = def('sparrow.flow@1', (p) => (
+  <Show when={p.open}>
+    <Portal>
+      <FlowFrame {...p} />
+    </Portal>
+  </Show>
 ));
 
 export const Confirm = def('sparrow.confirm@1', (p) => (

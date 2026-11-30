@@ -79,6 +79,7 @@ type MenuItem = { label: string; icon?: string; danger?: boolean; disabled?: boo
 | `sparrow.field.<kind>@1` | section 4.2 |
 | `sparrow.form@1` | section 4.4 |
 | `sparrow.dialog@1` | `open`, `onClose`, `title`, `description?`, `size?: "sm" \| "md" \| "lg"`, `footer?`, `children` |
+| `sparrow.flow@1` | `open`, `onClose`, `title`, `steps?: { id, label }[]`, `step?`, `heading?`, `description?`, `onBack?`, `closeLabel?`, `footer?`, `size?: "sm" \| "md" \| "lg"`, `children`; section 3.3 |
 | `sparrow.confirm@1` | `title`, `body?`, `confirm?` (button label), `danger?`, `onResult(ok: boolean)` |
 | `sparrow.prompt@1` | `title`, `body?`, `field: FieldSpec`, `value?`, `confirm?`, `onResult(value \| undefined)` |
 | `sparrow.toasts@1` | `items: Toast[]`, `dismiss(id)`; draws the queue of section 3.2 |
@@ -101,6 +102,10 @@ Props: `rows: R[]`, `key: (row) => string`, `columns: Column<R>[]`, `onOpen?(row
 ### 3.2 Toasts, confirm and prompt
 
 `ui.toast({ title, description?, tone?, duration?, action?: { label, run } })` queues a toast and returns its id; `ui.dismiss(id)` removes it. A toast with an action stays for at least 8 seconds, so an undo can be reached. `ui.confirm(opts): Promise<boolean>` and `ui.prompt(opts): Promise<value | undefined>` draw `sparrow.confirm@1` and `sparrow.prompt@1` in the client's overlay outlet. Whatever owns the screen mounts that outlet once (`<Outlet />`).
+
+### 3.3 Flows
+
+A **flow** is a task done in steps that takes the whole window while it lasts, the way the hub's sign-in does: making something, connecting something. `sparrow.flow@1` draws the frame: the flow's `title` in a bar with Back (when `onBack` is given) and a close button (`closeLabel`, default Cancel), the `steps` with the current `step` marked, and one centred column with the step's `heading`, `description`, content and `footer` buttons. Esc leaves it through `onClose`, unless something inside the flow handled the key. The module keeps the state and decides what each step shows; a shell that wants flows elsewhere, such as in a side sheet, overrides the part.
 
 ## 4. Fields
 

@@ -6,6 +6,7 @@ import { insert, render } from '@solidjs/web';
 import type { ModuleHost } from '../src/hull.js';
 import {
   Button,
+  Flow,
   Form,
   Outlet,
   Table,
@@ -160,6 +161,56 @@ describe('kit', () => {
     });
     flush();
     expect(el.querySelector('button')!.className).toBe('shell-btn');
+  });
+
+  it('draws a flow over the window, with its steps, back and Esc to leave', () => {
+    const onClose = vi.fn();
+    const onBack = vi.fn();
+    mountInto(Flow, {
+      open: true,
+      title: 'Make a machine',
+      heading: 'Name it',
+      steps: [
+        { id: 'kind', label: 'Kind' },
+        { id: 'name', label: 'Name' },
+        { id: 'review', label: 'Review' },
+      ],
+      step: 'name',
+      onBack,
+      onClose,
+      children: 'the step',
+    });
+    const flow = document.body.querySelector<HTMLElement>('.sp-flow')!;
+    expect(flow.getAttribute('role')).toBe('dialog');
+    expect(flow.textContent).toContain('Make a machine');
+    expect(flow.textContent).toContain('the step');
+    const steps = Array.from(flow.querySelectorAll('.sp-flow__step'));
+    expect(steps.map((s) => s.className.includes('sp-flow__step--done'))).toEqual([true, false, false]);
+    expect(steps[1]!.getAttribute('aria-current')).toBe('step');
+    const btn = (label: string) => Array.from(flow.querySelectorAll('button')).find((b) => b.textContent?.includes(label))!;
+    btn('Back').click();
+    expect(onBack).toHaveBeenCalledTimes(1);
+    btn('Cancel').click();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    // A key something inside took is left to it.
+    const taken = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    taken.preventDefault();
+    flow.dispatchEvent(taken);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    flow.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets a shell draw flows its own way', () => {
+    shell().override('sparrow.flow@1', (p) => {
+      const d = document.createElement('section');
+      d.className = 'shell-flow';
+      d.textContent = String(p.title);
+      return d;
+    });
+    const el = mountInto(Flow, { open: true, title: 'Connect', onClose: () => {} });
+    expect(el.querySelector('.shell-flow')?.textContent).toBe('Connect');
+    expect(document.body.querySelector('.sp-flow')).toBeNull();
   });
 
   it('checks a form before submitting it and hands over the values', async () => {
