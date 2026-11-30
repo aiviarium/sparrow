@@ -77,7 +77,7 @@ export function SegmentView(props) {
 		};
 		return last;
 	});
-	return _$createComponent(Show, {
+	return [_$createComponent(Show, {
 		get when() {
 			return shown();
 		},
@@ -99,6 +99,23 @@ export function SegmentView(props) {
 			get what() {
 				return s.view.label;
 			}
+		})
+	}), _$createComponent(PlaceLayer, { get seg() {
+		return props.seg;
+	} })];
+}
+/** A place's layer (Place.layer) while one of its segments without a ref is shown. */
+export function PlaceLayer(props) {
+	const layer = createMemo(() => props.seg && !props.seg.ref ? c.places.get(props.seg.place)?.layer : undefined);
+	return _$createComponent(Show, {
+		get when() {
+			return layer();
+		},
+		keyed: true,
+		children: (l) => _$createComponent(Guarded, {
+			component: l,
+			props: {},
+			what: "the place's dialogs"
 		})
 	});
 }

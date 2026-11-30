@@ -50,6 +50,10 @@ export interface Place {
   view: Component;
   count?: () => number | undefined;
   records?: () => PlaceRecord[];
+  /** What can be done at the place itself (add one, roll out), for renderers that draw records without the view. */
+  actions?: () => MenuItem[];
+  /** Drawn while the place is shown, by any renderer: where the dialogs its actions and records' menus open live. */
+  layer?: Component;
 }
 
 export interface View {

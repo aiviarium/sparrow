@@ -44,8 +44,21 @@ export function SegmentView(props: { seg: Segment | undefined }): JSX.Element {
     return last;
   });
   return (
-    <Show when={shown()} keyed fallback={<Empty icon="file" title="Nothing can show this">No view is registered for it.</Empty>}>
-      {(s) => <Guarded component={s.view.render} props={{ target: s.target }} what={s.view.label} />}
+    <>
+      <Show when={shown()} keyed fallback={<Empty icon="file" title="Nothing can show this">No view is registered for it.</Empty>}>
+        {(s) => <Guarded component={s.view.render} props={{ target: s.target }} what={s.view.label} />}
+      </Show>
+      <PlaceLayer seg={props.seg} />
+    </>
+  );
+}
+
+/** A place's layer (Place.layer) while one of its segments without a ref is shown. */
+export function PlaceLayer(props: { seg: Segment | undefined }): JSX.Element {
+  const layer = createMemo(() => (props.seg && !props.seg.ref ? c.places.get(props.seg.place)?.layer : undefined));
+  return (
+    <Show when={layer()} keyed>
+      {(l) => <Guarded component={l} props={{}} what="the place's dialogs" />}
     </Show>
   );
 }
