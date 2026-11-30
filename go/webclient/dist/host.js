@@ -6,7 +6,8 @@
 // redirecting back to this page).
 import { createOidcClient, discoverHubAuth, formatConnectURI, parseConnectURI } from '@aiviarium/sparrow-client';
 
-{
+// A page that already has a host (a development server's stub, say) keeps it.
+if (!window.sparrowHost) {
   const origin = window.location.origin;
   const host = window.location.host;
   const KEY = 'sparrow.web.signin';
