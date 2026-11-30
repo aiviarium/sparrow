@@ -333,3 +333,57 @@ func TestUserLinkRefreshesTicketBeforeExpiry(t *testing.T) {
 		t.Fatalf("token asked %d times; expected a refresh", tokens.Load())
 	}
 }
+
+// Signing out and in again links the same hub again: the old credential is gone once the config no longer names
+// it, and a new link stores its own.
+func TestUserLinkCanBeAddedAgain(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	remote := startRemoteHub(t, ctx, time.Hour)
+	defer remote.close()
+
+	inst, err := Start(ctx, Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer inst.Close()
+	add := func() {
+		t.Helper()
+		if _, err := inst.AddUserLink(ctx, UserLinkConfig{
+			ID:      "acme",
+			BaseURL: remote.httpBase,
+			Token:   func(context.Context, bool) (string, error) { return remote.userTok, nil },
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	secrets := func() []string {
+		t.Helper()
+		names, err := inst.adminCli.ListSecrets(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, n := range names {
+			if strings.HasPrefix(n, "user-link-acme") {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+	add()
+	add() // signed in again without signing out
+	if s := secrets(); len(s) != 1 {
+		t.Fatalf("secrets after linking twice: %v", s)
+	}
+	if err := inst.RemoveUserLink(ctx, "acme"); err != nil {
+		t.Fatal(err)
+	}
+	if s := secrets(); len(s) != 0 {
+		t.Fatalf("secrets after signing out: %v", s)
+	}
+	add()
+	if s := secrets(); len(s) != 1 {
+		t.Fatalf("secrets after linking again: %v", s)
+	}
+}
