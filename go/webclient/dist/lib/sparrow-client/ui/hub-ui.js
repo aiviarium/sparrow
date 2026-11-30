@@ -143,6 +143,7 @@ export async function renderOverview(el, ctx) {
       ${prop('Hub', remote ? ctx.hub?.url : ctx.local ? 'Local embedded hub' : ctx.hub?.url)}
       ${prop('Endpoint', ctx.endpoint || ctx.hub?.url)}
       ${prop('Principal', ctx.hub?.principal)}
+      ${prop('Name', ctx.hub?.user?.name)}
       ${prop('Local WebTransport', ctx.local?.webtransport)}
       ${prop('Local WebSocket', ctx.local?.websocket)}
       ${prop('desktop.info()', desktopInfo)}
@@ -797,7 +798,7 @@ export function mountWorkspace(el, ctx, opts = {}) {
         if (put(side, `
       <button type="button" class="sp-hub" ${conn ? 'data-switch' : 'disabled'} title="${esc(ctx.hub?.url)}">
         <span class="sp-hub__mark"><img src="${BRAND.icon}" alt="" /><span class="sp-dot" data-live="dot"></span></span>
-        <span class="sp-hub__text"><span class="sp-hub__name">${esc(ctx.hub?.name)}</span><span class="sp-hub__sub"><span data-live="transport"></span> · ${esc(ctx.hub?.principal)}</span></span>
+        <span class="sp-hub__text"><span class="sp-hub__name">${esc(ctx.hub?.name)}</span><span class="sp-hub__sub"><span data-live="transport"></span> · ${esc(ctx.hub?.user?.name ?? ctx.hub?.principal)}</span></span>
         ${conn ? icon('chevrons', 'sp-icon--sm sp-hub__chev') : ''}
       </button>
       <nav class="sp-nav" aria-label="Views">${Object.keys(VIEWS).map(navItem).join('')}</nav>`)) {

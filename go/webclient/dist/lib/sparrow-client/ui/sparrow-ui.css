@@ -602,6 +602,9 @@
 :where(.sp-ui) :where(.sp-imm-hero__mark) { width: 52px; height: 52px; margin-bottom: 10px; }
 :where(.sp-ui) :where(.sp-imm-hero) h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.01em; }
 :where(.sp-ui) :where(.sp-imm-hero) p { display: flex; align-items: center; gap: 8px; color: var(--sp-text-3); }
+:where(.sp-ui) :where(.sp-imm-who) { display: inline-flex; align-items: center; gap: 6px; color: var(--sp-text-2); }
+:where(.sp-ui) :where(.sp-avatar) { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; overflow: hidden; flex: none; background: var(--sp-surface-2, var(--sp-surface)); box-shadow: 0 0 0 1px var(--sp-line); color: var(--sp-text-2); font-size: 10px; font-weight: 600; text-transform: uppercase; }
+:where(.sp-ui) :where(.sp-avatar) img { width: 100%; height: 100%; object-fit: cover; }
 :where(.sp-ui) :where(.sp-imm-omni) { position: relative; width: min(620px, 100%); }
 :where(.sp-ui) :where(.sp-imm-omni__box) { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px 0 14px; border-radius: var(--sp-radius-lg); background: var(--sp-surface); box-shadow: 0 0 0 1px var(--sp-line-strong), 0 12px 32px rgba(0, 0, 0, 0.35); color: var(--sp-text-3); cursor: text; }
 :where(.sp-ui) :where(.sp-imm-omni__box:focus-within) { box-shadow: var(--sp-focus), 0 12px 32px rgba(0, 0, 0, 0.35); }

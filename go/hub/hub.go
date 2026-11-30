@@ -484,6 +484,13 @@ func (h *Hub) ServeConn(ctx context.Context, conn transport.Conn) {
 			v.smu.Unlock()
 			return a.Principal, nil
 		},
+		PropsFor: func(principal string) wire.TextMap {
+			if v.node != nil {
+				return nil
+			}
+			// A person learns who the hub took them to be (spec/ui.md 5.7).
+			return wire.TextMap{"principal": cbor.AppendText(nil, principal)}
+		},
 		ClientSchemaLimit: func(principal string) int {
 			if v.node != nil {
 				return -1 // no 64 KiB limit between a hub and its nodes (10.2)

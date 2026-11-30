@@ -637,7 +637,19 @@ func (s *Session) serverHandshake(ctx context.Context) error {
 	offer := s.makeOffer(local, hash, h.KnownSchema)
 	sid := make([]byte, 16)
 	_, _ = rand.Read(sid)
-	w := &wire.Welcome{Version: ProtocolVersion, Caps: s.cfg.Caps, SessionID: sid, Props: s.cfg.Props,
+	props := s.cfg.Props
+	if s.cfg.PropsFor != nil {
+		if extra := s.cfg.PropsFor(principal); len(extra) > 0 {
+			props = make(wire.TextMap, len(s.cfg.Props)+len(extra))
+			for k, v := range s.cfg.Props {
+				props[k] = v
+			}
+			for k, v := range extra {
+				props[k] = v
+			}
+		}
+	}
+	w := &wire.Welcome{Version: ProtocolVersion, Caps: s.cfg.Caps, SessionID: sid, Props: props,
 		ServerSchema: offer, Params: s.cfg.Params}
 
 	s.procMu.Lock()

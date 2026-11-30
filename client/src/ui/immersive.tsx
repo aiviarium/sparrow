@@ -85,6 +85,14 @@ function Mark(props: { icon?: string; label: string; tone?: Tone }): JSX.Element
   );
 }
 
+// Up to two letters of a name, for an avatar without a picture.
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => [...w][0])
+    .join('');
 const dotClass = (tone?: Tone | string) => `sp-imm-dot${tone && tone !== 'neutral' ? ` sp-imm-dot--${tone}` : ''}`;
 const statusTone = (s: string): Tone => (s === 'connected' ? 'ok' : s === 'connecting' || s === 'reconnecting' ? 'warn' : 'danger');
 
@@ -664,7 +672,16 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             {live().transport}
             <Show when={hub()?.principal}>
               <span class="sp-faint">·</span>
-              {hub()!.principal}
+              <span class="sp-imm-who" title={hub()!.principal}>
+                <Show when={hub()?.user?.name || hub()?.user?.avatar}>
+                  <span class="sp-avatar" aria-hidden="true">
+                    <Show when={hub()?.user?.avatar} fallback={initials(hub()?.user?.name ?? '')}>
+                      <img src={hub()!.user!.avatar} alt="" />
+                    </Show>
+                  </span>
+                </Show>
+                {hub()?.user?.name ?? hub()!.principal}
+              </span>
             </Show>
           </p>
         </div>
