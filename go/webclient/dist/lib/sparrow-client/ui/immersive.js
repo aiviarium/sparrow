@@ -42,7 +42,7 @@ var _tmpl$30 = /* @__PURE__ */ _$template(`<div class=sp-imm-sheet><div class=sp
 var _tmpl$31 = /* @__PURE__ */ _$template(`<div class=sp-imm-row><button type=button class=sp-imm-row__main data-nav><span class=sp-imm-row__text><b></b></span><!>`);
 var _tmpl$32 = /* @__PURE__ */ _$template(`<span>`);
 var _tmpl$33 = /* @__PURE__ */ _$template(`<div class=sp-imm-row__acts>`);
-var _tmpl$34 = /* @__PURE__ */ _$template(`<div class=sp-imm-more><button type=button class=sp-imm-tab data-nav aria-label=Actions aria-haspopup=menu>`);
+var _tmpl$34 = /* @__PURE__ */ _$template(`<div class=sp-imm-actions><button type=button class=sp-imm-tab data-nav aria-label=Actions aria-haspopup=menu>`);
 var _tmpl$35 = /* @__PURE__ */ _$template(`<div class=sp-imm-pop role=menu aria-label=Actions>`);
 var _tmpl$36 = /* @__PURE__ */ _$template(`<button type=button role=menuitem class=sp-imm-pop__item><span>`);
 var _tmpl$37 = /* @__PURE__ */ _$template(`<div class=sp-imm-pop__sep role=separator>`);
@@ -1348,14 +1348,8 @@ export function Immersive(props) {
 				})() : void 0;
 			};
 		})(), null);
-		_$effect(() => {
-			return {
-				e: open() ? undefined : "Actions",
-				t: open() ? "true" : "false"
-			};
-		}, ({ e, t }, _p$) => {
-			e !== _p$?.e && _$setAttribute(_el$110, "data-tip", e);
-			t !== _p$?.t && _$setAttribute(_el$110, "aria-expanded", t);
+		_$effect(() => open() ? "true" : "false", (_v$) => {
+			_$setAttribute(_el$110, "aria-expanded", _v$);
 		});
 		return _el$109;
 	}

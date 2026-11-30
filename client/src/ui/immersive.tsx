@@ -856,7 +856,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     };
     return (
       <div
-        class="sp-imm-more"
+        class="sp-imm-actions"
         ref={wrap}
         onKeyDown={onKey}
         onFocusOut={(e) => {
@@ -869,7 +869,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           class="sp-imm-tab"
           data-nav
           aria-label="Actions"
-          data-tip={open() ? undefined : 'Actions'}
           aria-haspopup="menu"
           aria-expanded={open() ? 'true' : 'false'}
           onClick={() => (open() ? close(false) : show())}
