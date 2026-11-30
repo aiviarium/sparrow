@@ -42,9 +42,9 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		panic(err)
 	}
-	echoBin = filepath.Join(dir, "echo-node")
-	if out, err := exec.Command("go", "build", "-o", echoBin, "../examples/echo-node").CombinedOutput(); err != nil {
-		fmt.Fprintf(os.Stderr, "build echo-node: %v\n%s", err, out)
+	echoBin = filepath.Join(dir, "sparrow")
+	if out, err := exec.Command("go", "build", "-o", echoBin, "../cmd/sparrow").CombinedOutput(); err != nil {
+		fmt.Fprintf(os.Stderr, "build sparrow: %v\n%s", err, out)
 		os.Exit(1)
 	}
 	code := m.Run()
@@ -315,7 +315,7 @@ func (f *fixture) secret(name, value string) {
 	}
 }
 
-// echoNode is an examples/echo-node process: it dials in (echo) or waits
+// echoNode is an sparrow echo process: it dials in (echo) or waits
 // to be dialed (dialedEcho). The hub never starts it.
 type echoNode struct {
 	id, cred string
@@ -379,7 +379,7 @@ func (f *fixture) runEcho(e *echoNode) {
 		url = f.wsURL
 	}
 	args := append(append([]string{"-id", e.id, "-hub", url, "-credential", e.cred}, echoTimingArgs...), e.args...)
-	e.p = testutil.StartProc(f.t, "echo-node "+e.id, echoBin, args...)
+	e.p = testutil.StartProc(f.t, "echo-node "+e.id, echoBin, append([]string{"echo"}, args...)...)
 }
 
 // restartEcho stops (or with crash, kills) an echo process and starts it
@@ -410,7 +410,7 @@ func (f *fixture) stopEcho(id string, crash bool) {
 	e.p = nil
 }
 
-// dialedEcho starts examples/echo-node as a separate process listening
+// dialedEcho starts sparrow echo as a separate process listening
 // for WebTransport (-listen), and returns the configuration of a node the
 // hub dials at its URL and SPKI pin, presenting the secret "<id>-link".
 func (f *fixture) dialedEcho(id string, extra ...string) *admin.NodeConfig {
@@ -429,7 +429,7 @@ func (f *fixture) listenEcho(e *echoNode, addr string) {
 	var line string
 	// A restart on the same port may find it still in use for a moment.
 	for i := 0; ; i++ {
-		e.p = testutil.StartProc(f.t, "echo-node "+e.id, echoBin, args...)
+		e.p = testutil.StartProc(f.t, "echo-node "+e.id, echoBin, append([]string{"echo"}, args...)...)
 		var err error
 		if line, err = e.p.Line(15 * time.Second); err == nil {
 			break

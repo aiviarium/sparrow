@@ -1,6 +1,6 @@
 // Real headless Chromium browser stress test (set SPARROW_STRESS=1 to run).
 // Not run in default CI (`npm test`). Exercises real browser WebTransport and
-// WebSocket fallback through sparrow-hub to a dialed-in echo-node under heavy
+// WebSocket fallback through sparrow hub to a dialed-in sparrow echo under heavy
 // file transfers and concurrency:
 //   - 32 MiB file upload + 32 MiB file download while firing 50 concurrent UI RPCs
 //   - 8 concurrent 4 MiB downloads + 20 concurrent RPCs (leased-stream pooling)
@@ -178,12 +178,10 @@ describe.skipIf(!runStress)('real Chromium browser stress test (file transfers +
     mkdirSync(modsDir, { recursive: true });
     mkdirSync(profileDir, { recursive: true });
 
-    const hubBin = join(binDir, 'sparrow-hub');
-    const adminBin = join(binDir, 'sparrow-admin');
-    const echoBin = join(binDir, 'echo-node');
-    execFileSync('go', ['build', '-o', hubBin, './cmd/sparrow-hub'], { cwd: GO_DIR, stdio: 'pipe' });
-    execFileSync('go', ['build', '-o', adminBin, './cmd/sparrow-admin'], { cwd: GO_DIR, stdio: 'pipe' });
-    execFileSync('go', ['build', '-o', echoBin, './examples/echo-node'], { cwd: GO_DIR, stdio: 'pipe' });
+    const hubBin = join(binDir, 'sparrow');
+    const adminBin = join(binDir, 'sparrow');
+    const echoBin = join(binDir, 'sparrow');
+    execFileSync('go', ['build', '-o', hubBin, './cmd/sparrow'], { cwd: GO_DIR, stdio: 'pipe' });
 
     const root = keyPairFromSeed(0x31);
     const stressMod = buildSignedModule(
@@ -269,13 +267,13 @@ window.__ready = true;
     const cfgPath = join(tmp, 'hub.json');
     writeFileSync(cfgPath, JSON.stringify(hubCfg, null, 2));
 
-    hubProc = spawn(hubBin, ['-config', cfgPath, '-addr-file', addrFile], { stdio: 'ignore' });
+    hubProc = spawn(hubBin, ['hub', '-config', cfgPath, '-addr-file', addrFile], { stdio: 'ignore' });
     await eventually(() => existsSync(addrFile), 'hub addr file', 15_000);
     const addrs = JSON.parse(readFileSync(addrFile, 'utf8')) as { websocket: string; webtransport: string; web: string; pin: string };
     hubHttpUrl = addrs.web;
 
     const runAdmin = (args: string[]) =>
-      execFileSync(adminBin, ['-url', addrs.websocket, '-token', 'admin-tok', ...args], { encoding: 'utf8' });
+      execFileSync(adminBin, ['admin', '-url', addrs.websocket, '-token', 'admin-tok', ...args], { encoding: 'utf8' });
     runAdmin(['set-secret', 'files-sec', 'files-cred']);
     const docPath = join(tmp, 'doc.json');
     writeFileSync(
@@ -289,7 +287,7 @@ window.__ready = true;
 
     filesProc = spawn(
       echoBin,
-      ['-id', 'files', '-hub', addrs.websocket, '-credential', 'files-cred', '-web-modules', join(tmp, 'files-mods.cbor'), '-backoff', '50ms'],
+      ['echo', '-id', 'files', '-hub', addrs.websocket, '-credential', 'files-cred', '-web-modules', join(tmp, 'files-mods.cbor'), '-backoff', '50ms'],
       { stdio: ['ignore', 'ignore', 'pipe'] },
     );
     let filesErr = '';
@@ -311,7 +309,7 @@ window.__ready = true;
       }
       await new Promise((r) => setTimeout(r, 100));
     }
-    if (!hasFiles) throw new Error(`files facet not present (echo-node stderr: ${filesErr})`);
+    if (!hasFiles) throw new Error(`files facet not present (sparrow echo stderr: ${filesErr})`);
   }, 60_000);
 
   afterAll(async () => {

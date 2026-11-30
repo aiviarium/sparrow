@@ -1,0 +1,56 @@
+// The UI contract for web modules (spec/ui.md), exported from @aiviarium/sparrow-client/ui.
+import { cell } from './cell.js';
+import * as kit from './kit.js';
+import { UiHandle, root } from './root.js';
+export * from './kit.js';
+export { PlaceArea, PlaceList, ensureOutlet, mount } from './area.js';
+export { FIELD_KINDS, JsonText, fieldsFor, titleOf, validate } from './fields.js';
+export { Collection, Contributions, Nav, decodeLocation, encodeLocation, } from './nav.js';
+export { createSteps } from './steps.js';
+export { PART_NAME, PartRegistry } from './parts.js';
+export { UiHandle, UiRoot, root } from './root.js';
+const KIT = Object.fromEntries(Object.entries(kit).filter(([k]) => /^[A-Z]/.test(k)));
+const withKit = (h) => Object.assign(h, KIT);
+const byHost = new WeakMap();
+/** The facet name a module may name parts and contributions under: its facet, without a hub's peer prefix. */
+export const namespaceOf = (facet) => facet.replace(/^[^/]*\//, '');
+/**
+ * The UI handle for a module (spec/ui.md 1). Everything it registers is removed when the module is disposed. It
+ * has shell rank when the schema's top-level `web.ui.shell` names the module (section 6).
+ */
+export function uiFor(host) {
+    const known = byHost.get(host);
+    if (known)
+        return known;
+    const shell = host.schema.annotations['web.ui.shell'];
+    const id = host.module.id;
+    const isShell = typeof shell === 'string' && (shell === id || shell === namespaceOf(id));
+    const h = withKit(new UiHandle(root, { owner: id, namespace: namespaceOf(host.module.facet), shell: isShell }));
+    host.onDispose(() => h.dispose());
+    byHost.set(host, h);
+    return h;
+}
+/** A handle with shell rank for the client's own code, such as the hub workspace or a desktop shell. */
+export function shellUi(owner = 'shell') {
+    return withKit(new UiHandle(root, { owner, shell: true }));
+}
+/** A reactive list keyed by `key`, for a table fed by a stream (spec/ui.md 3.1). */
+export function keyedRows(key, initial = []) {
+    const rows = cell(initial);
+    return {
+        rows: () => rows.get(),
+        upsert(row) {
+            const k = key(row);
+            const cur = rows.peek();
+            const i = cur.findIndex((r) => key(r) === k);
+            rows.set(i < 0 ? [...cur, row] : cur.map((r, j) => (j === i ? row : r)));
+        },
+        remove(k) {
+            rows.set(rows.peek().filter((r) => key(r) !== k));
+        },
+        reset(next) {
+            rows.set(next);
+        },
+    };
+}
+//# sourceMappingURL=index.js.map

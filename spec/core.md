@@ -855,7 +855,7 @@ Because a node's own principal is always checked, a node can never do more than 
 
 When a decision changes, the hub sends `SchemaUpdate` deltas to the sessions affected and ends calls that are no longer allowed: `Error(permission_denied)` toward the caller and `Cancel(permission_denied)` toward the node.
 
-Principals are strings of the form `kind:id`, where `kind` is `user`, `group`, `node` or `key` (a program that signed in with a key, named by the key's fingerprint), and `id` uses ASCII letters, digits and `.`, `_`, `-`, `@`. A peer principal is `peer:<hub-id>/` followed by a non-peer principal, where `<hub-id>` follows the node-ID grammar. How the hub stores grants and evaluates the two decisions is its own design; a common choice is grants of `view`, `use` and `manage` on facets. Methods may carry the hint annotation `"sparrow.level"` (`"use"` or `"manage"`) to help such a policy.
+Principals are strings of the form `kind:id`, where `kind` is `user`, `group`, `node`, `key` (a program that signed in with a key, named by the key's fingerprint) or `anon` (a caller without a credential, where the hub accepts them), and `id` uses ASCII letters, digits and `.`, `_`, `-`, `@`. A peer principal is `peer:<hub-id>/` followed by a non-peer principal, where `<hub-id>` follows the node-ID grammar. How the hub stores grants and evaluates the two decisions is its own design; a common choice is grants of `view`, `use` and `manage` on facets. Methods may carry the hint annotation `"sparrow.level"` (`"use"` or `"manage"`) to help such a policy.
 
 ### 10.5 Forwarding
 

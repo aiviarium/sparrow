@@ -100,6 +100,9 @@ type Options struct {
 	// A bootstrap administrator may be a key principal with no Token.
 	Keys         bool
 	KeyAudiences []string
+	// Anonymous accepts sessions without a credential as the principal
+	// AnonymousPrincipal. Grants to "*" then include them.
+	Anonymous bool
 	// Enroll publishes sparrow.hub.enroll, through which a program signed
 	// in with a key asks to become a node.
 	Enroll *EnrollOptions
@@ -173,6 +176,10 @@ type Options struct {
 	// uses quic-go's defaults.
 	DialQUICConfig *quic.Config
 }
+
+// AnonymousPrincipal is the principal of a session without a credential
+// (Options.Anonymous) and of anonymous HTTP gateway calls.
+const AnonymousPrincipal = "anon:public"
 
 // Hub is a running hub.
 type Hub struct {
@@ -653,6 +660,9 @@ func (h *Hub) EndLoginSession(sid string) int {
 
 // authenticate maps Hello.auth to a client actor or a dial-in node.
 func (h *Hub) authenticate(ctx context.Context, hello *wire.Hello) (Actor, *node, []byte, error) {
+	if hello.Auth == nil && h.o.Anonymous {
+		return Actor{Principal: AnonymousPrincipal}, nil, nil, nil
+	}
 	if hello.Auth == nil {
 		if h.o.Authenticate != nil {
 			return h.customAuth(ctx, hello)

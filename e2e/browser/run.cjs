@@ -1,4 +1,4 @@
-// Runs client.html in headless Chromium against a running sparrow-hub
+// Runs client.html in headless Chromium against a running sparrow hub
 // with the Web Profile on, and prints the result as JSON on stdout.
 //
 //   node run.cjs <web base, e.g. https://127.0.0.1:4434> <bearer token>
