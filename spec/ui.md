@@ -53,6 +53,8 @@ Each name has a stack of **layers**, of three ranks: **default**, **module** ove
 
 The kit is the set of `sparrow.*@1` parts. The client registers a default for every one of them (its fallback), so every name in the list always draws. A shell restyles the client by overriding them. Props marked `?` are optional; `children` is any Solid content.
 
+The client's defaults mark their root element with `data-part`, the part's local name (`button`, `table`, `dialog`), and carry their state in attributes: `data-variant`, `data-size` and `data-tone` from the props, and `data-busy`, `data-selected`, `data-invalid` and the like while they hold, beside ui-sdk's own `data-slot` and state attributes. A theme styles a part through these and the tokens of section 8 instead of overriding it. Neither the attributes nor the classes are part of this contract; a shell that overrides a part draws what it likes.
+
 **Shared types**
 
 ```ts
@@ -266,3 +268,17 @@ The top-level schema annotation `web.ui.shell` (core section 9.4) names the modu
 ## 7. Server-driven UI (reserved)
 
 A later version will let a server describe UI as data: a tree of nodes `{ part, props, children }` that a client-side module renders through the parts of section 2, limited to `sparrow.*` and the parts of the facet that sent it. Nothing in this version defines that format.
+
+## 8. Tokens and themes
+
+The client's stylesheet (`sparrow-ui.css`, with `tokens.css`) draws every default from CSS custom properties, the **tokens**, so a hub, shell or app can restyle the defaults without overriding parts. Like the classes, they belong to the client's fallback, not to this contract.
+
+- **Layers.** The stylesheet declares the cascade layers `ui-sdk, reset, tokens, components, app, theme, user`, in that order, and keeps its own rules in `reset`, `tokens` and `components`. Rules a shell or app puts in a later layer, or leaves unlayered, win over the defaults whatever their specificity.
+- **Themes** are token sets, chosen with `data-theme="dark"` or `data-theme="light"` on any element; the nearest one wins. Dark is the default.
+- **Tokens** a theme or app may set, on `.sp-ui` or any element around it:
+  - surfaces, lines and text: `--sp-bg`, `--sp-surface`, `--sp-raised`, `--sp-field`, `--sp-hover`, `--sp-active`, `--sp-line`, `--sp-line-strong`, `--sp-text` to `--sp-text-4`;
+  - tones: `--sp-ok`, `--sp-warn`, `--sp-danger`, `--sp-info`;
+  - the accent: `--sp-accent`, with `--sp-on-accent` for what is drawn on it. Its family (`--sp-accent-text`, `--sp-accent-soft`, `--sp-focus`) is worked out again on every `.sp-ui` element, so an accent set on any element reaches it;
+  - radius: `--sp-radius-xs` to `--sp-radius-2xl`, `--sp-radius` and `--sp-radius-full`;
+  - density: `--sp-control-sm`, `--sp-control`, `--sp-control-lg`, `--sp-input`, `--sp-row-sm`, `--sp-row`, `--sp-row-lg`;
+  - type: `--sp-font`, `--sp-mono` and the sizes `--sp-fs-micro` to `--sp-fs-display`.
