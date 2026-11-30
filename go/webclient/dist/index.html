@@ -216,7 +216,7 @@
           const remote = isRemote();
           return {
             remote,
-            name: remote ? (activeCfg.remote.name || hostOf(activeCfg.remote.baseUrl)) : recovery() ? 'Local hub · recovery' : 'Local hub',
+            name: remote ? (activeCfg.remote.name || hostOf(activeCfg.remote.baseUrl)) : recovery() ? 'Hub · recovery' : 'Hub',
             url: remote ? activeCfg.remote.baseUrl : activeCfg?.local?.baseUrl,
             principal: remote ? (activeCfg.remote.auth || 'remote') : (activeCfg?.local?.principal || 'user:local'),
           };
@@ -428,8 +428,10 @@
         // Opened through a sparrow:// link.
         const link = await App().PendingConnectURI?.();
         if (link) { ui.openSignIn(context, { link }); return; }
-        // Otherwise start on the sign-in screen unless a remote hub is connected; closing it stays on this computer.
-        if (!isRemote() || startError) ui.openSignIn(context);
+        // Otherwise start on the sign-in screen unless a hub is connected, directly or linked into this computer's
+        // hub; closing it stays on this computer.
+        const linked = (activeCfg?.peers || []).length > 0 || (activeCfg?.savedProfiles || []).some((p) => p.kind === 'user-link');
+        if (startError || (!isRemote() && !linked)) ui.openSignIn(context);
       }
 
       boot().catch((err) => {

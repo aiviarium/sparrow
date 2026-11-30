@@ -343,6 +343,13 @@ let openDialog = null;
  * Opens the connect dialog: paste a sparrow:// string, enter a hub by hand, or pick a saved hub.
  * Needs ctx.connections. Returns a function that closes it.
  */
+/**
+ * The saved hubs to offer as hubs of their own. A hub linked through this computer is not one: its facets are part
+ * of this computer's hub, and Nodes & peers lists it.
+ */
+export function hubProfiles(profiles) {
+    return (profiles ?? []).filter((p) => p.kind !== 'user-link');
+}
 /** How a saved hub is reached, in words. */
 export function kindLabel(kind) {
     if (kind === 'direct')
@@ -475,7 +482,7 @@ export function openConnectDialog(ctx, opts = {}) {
     const field = (label, input, help = '') => `<label class="sp-field"><span class="sp-field__label">${label}</span>${input}${help ? `<span class="sp-field__help">${help}</span>` : ''}</label>`;
     const val = (form, name) => form.elements.namedItem(name).value;
     function render() {
-        const profiles = conn.profiles ?? [];
+        const profiles = hubProfiles(conn.profiles);
         const tabBtn = (id, label, count) => `<button type="button" class="sp-tab" role="tab" data-tab="${id}" aria-selected="${tab === id}">${label}${count != null ? ` <span class="sp-count">${count}</span>` : ''}</button>`;
         scrim.innerHTML = `
       <div class="sp-dialog" role="dialog" aria-modal="true" aria-labelledby="sp-dialog-title">
@@ -633,7 +640,7 @@ export function openConnectDialog(ctx, opts = {}) {
     }
     function renderSaved(body, foot) {
         const onRemote = Boolean(ctx.hub?.remote);
-        const profiles = conn.profiles ?? [];
+        const profiles = hubProfiles(conn.profiles);
         const row = (p) => {
             const current = onRemote && p.id === conn.activeProfileId;
             return `<div class="sp-list__row">
@@ -648,7 +655,7 @@ export function openConnectDialog(ctx, opts = {}) {
         const local = ctx.local
             ? `<div class="sp-list__row">
           <span class="sp-dot ${onRemote ? 'sp-dot--idle' : 'sp-dot--live'}"></span>
-          <div class="sp-list__text"><span class="sp-list__name">Local hub <span class="sp-badge">embedded</span></span><span class="sp-list__sub">${esc(ctx.local.baseUrl ?? '')}</span></div>
+          <div class="sp-list__text"><span class="sp-list__name">Hub <span class="sp-badge">embedded</span></span><span class="sp-list__sub">${esc(ctx.local.baseUrl ?? '')}</span></div>
           <div class="sp-list__actions">${onRemote ? '<button type="button" class="sp-btn sp-btn--sm" data-local>Connect</button>' : '<span class="sp-badge sp-badge--accent">connected</span>'}</div>
         </div>`
             : '';
@@ -754,9 +761,9 @@ export function mountWorkspace(el, ctx, opts = {}) {
       <nav class="sp-nav" aria-label="Hubs">
         <div class="sp-nav__label">Hubs</div>
         ${ctx.local ? `<button type="button" class="sp-nav__item" data-local ${remote ? '' : 'aria-current="page"'}>
-          <span class="sp-dot sp-dot--idle" ${remote ? '' : 'data-live="dot"'}></span><span class="sp-nav__text">Local hub</span><span class="sp-nav__meta">embedded</span>
+          <span class="sp-dot sp-dot--idle" ${remote ? '' : 'data-live="dot"'}></span><span class="sp-nav__text">Hub</span><span class="sp-nav__meta">embedded</span>
         </button>` : ''}
-        ${(conn.profiles ?? []).map((p) => {
+        ${hubProfiles(conn.profiles).map((p) => {
             const current = p.id === conn.activeProfileId && (remote || p.kind !== 'direct');
             return `<div class="sp-nav__row">
             <button type="button" class="sp-nav__item" data-profile="${esc(p.id)}" title="${esc(p.baseUrl ?? p.peer?.url ?? '')}" ${current ? 'aria-current="page"' : ''}>
