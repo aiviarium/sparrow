@@ -97,6 +97,16 @@ The controls below are controlled: they show `value` and call `onChange` with th
 | `sparrow.filter-bar@1` | `filters: { key, label, options: Choice[], single? }[]`, `value: Record<key, string[]>`, `onChange(value)`, `search?: { value, onChange, placeholder? }`, `end?`. Each filter opens a popover of checkboxes; each value that is on shows as a removable chip, with "Clear all". |
 | `sparrow.selection-bar@1` | `count`, `actions: MenuItem[]` (destructive last), `onClear`, `noun?(count)` (for "3 machines selected"). Shown while `count` is above 0, as a toolbar the arrow keys move through. |
 | `sparrow.tree@1` | `items: TreeNode[]` (`{ id, label, icon?, meta?, tone?, children?, disabled? }`; `children: []` is a branch that loads), `label`, `selected?`, `onSelect?(id \| null)`, `onOpen?(id)` (Enter or a double click), `expanded?`, `onExpandedChange?`, `current?`, `onLoad?(id): Promise<TreeNode[]>`, `menu?(node): MenuItem[]` |
+| `sparrow.code-block@1` | `code`, `language?` (ts, js, rust, py, sh, go, json, css, yaml, toml; anything else is plain), `title?`, `startLine?`, `lineNumbers?` (default true), `currentLine?`, `errors?: { line, from, to, message? }[]` (a wavy underline, the message under the line), `copy?` (default true), `actions?`, `bare?`, `wrap?`, `maxHeight?` |
+| `sparrow.log-viewer@1` | `entries: { id?, text, at?, level?: "debug" \| "info" \| "warn" \| "error" }[]` (oldest first), `title?`, `label?`, `follow?` (default true: keeps the newest line in view while the reader is at the bottom, with a button back to it), `wrap?` (where the wrap switch starts), `timestamps?`, `copy?`, `actions?`, `empty?`, `height?`, `bare?`. A log that does not wrap draws only the lines in view. |
+| `sparrow.json-view@1` | `value`, `label?`, `open?` (levels open at first, default 1), `copy?`. A tree: arrow keys move and open, values coloured by type, branches summarised as `{n}` or `[n]`. |
+| `sparrow.copy-block@1` | `text`, `label?`, `secret?` (dots until shown, hidden again after a minute), `multiline?` |
+| `sparrow.widget@1` | `title?`, `figure?` (a large reading in the widget's hue), `value?`, `unit?`, `hue?: "accent" \| "ok" \| "warn" \| "danger" \| "info"`, `size?: "row" \| "sm" \| "md" \| "lg"`, `axis?: string[]`, `caption?`, `foot?` (at `lg`), `label?`, `onOpen?`, `children` (the live part). Exported as `WidgetCard`, since `Widget` is the contribution type of section 5.2; a widget contribution can draw one. |
+| `sparrow.sparkline@1` | `values: number[]`, `label`, `variant?: "bars" \| "wave"` |
+| `sparrow.gauge@1` | `value` (0 to 100), `label`, `display?` |
+| `sparrow.ring@1` | `value` (0 to 100), `label`, `size?: "sm" \| "md"` |
+| `sparrow.uptime@1` | `days: ("up" \| "down" \| "none")[]`, `label` |
+| `sparrow.meters@1` | `items: { label, value, display?, hue? }[]`, `label`. Each row is a meter; rows without a hue take the label hues in turn. |
 | `sparrow.value@1` | `spec: FieldSpec`, `value` (one value, read-only, as the field kind shows it) |
 | `sparrow.text-field@1` | `value: string`, `onChange`, `label?`, `type?: "text" \| "email" \| "url" \| "tel"`, `mono?`, `maxLength?`, `icon?`, `suffix?` (a unit after the text), `clearable?`, `autoComplete?` |
 | `sparrow.search-field@1` | `value`, `onChange`, `label?` (default "Search"), `shortcut?` (shown while empty), `onSubmit?(value)` on Enter |
@@ -328,6 +338,7 @@ The client's stylesheet (`sparrow-ui.css`, with `tokens.css`) draws every defaul
   - radius: `--sp-radius-xs` to `--sp-radius-2xl`, `--sp-radius` and `--sp-radius-full`;
   - density: `--sp-control-sm`, `--sp-control`, `--sp-control-lg`, `--sp-input`, `--sp-row-sm`, `--sp-row`, `--sp-row-lg`;
   - type: `--sp-font`, `--sp-mono` and the sizes `--sp-fs-micro` to `--sp-fs-display`.
+  - code: `--sp-syn-k` (keywords), `-s` (strings), `-f` (functions), `-t` (types), `-n` (numbers), `-c` (comments) and `-p` (punctuation), each readable on `--sp-bg`, `--sp-surface` and `--sp-field`.
 
 ### 8.1 Phones
 

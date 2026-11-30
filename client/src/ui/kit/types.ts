@@ -696,8 +696,192 @@ export interface TreeProps {
   menu?: (node: TreeNode) => MenuItem[];
 }
 
+// ---------- text and code (kit/text.tsx) ----------
+
+export interface CodeError {
+  /** The line, by its shown number. */
+  line: number;
+  /** Columns, from 0: where the underline starts and the one after it ends. */
+  from: number;
+  to: number;
+  /** What is wrong, shown under the line. */
+  message?: string;
+}
+
+export interface CodeBlockProps {
+  code: string;
+  /** For the colours: ts, js, tsx, rust, py, sh, go, json, css, yaml, toml. Anything else is plain. */
+  language?: string;
+  /** In the bar: a file name. Default: the language. */
+  title?: string;
+  /** The first line's number. Default 1. */
+  startLine?: number;
+  /** Default true. */
+  lineNumbers?: boolean;
+  /** A line to mark, by its shown number. */
+  currentLine?: number;
+  /** Problems, drawn as a wavy underline with the message under the line. */
+  errors?: CodeError[];
+  /** A copy button in the bar. Default true. */
+  copy?: boolean;
+  /** More buttons in the bar. */
+  actions?: JSX.Element;
+  /** No bar: the code alone. */
+  bare?: boolean;
+  /** Wrap long lines instead of scrolling sideways. */
+  wrap?: boolean;
+  /** Past this height the code scrolls. */
+  maxHeight?: string;
+}
+
+export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+
+export interface LogEntry {
+  /** Keeps a line's node when lines are added: a sequence number. */
+  id?: string | number;
+  text: string;
+  /** When it was logged: an ISO time, milliseconds or a Date. Shown as the reader's time of day. */
+  at?: string | number | Date;
+  /** Default info. */
+  level?: LogLevel;
+}
+
+export interface LogViewerProps {
+  /** Oldest first. */
+  entries: readonly LogEntry[];
+  /** In the head. Default "Output". */
+  title?: JSX.Element;
+  /** Names the log. Default "Log". */
+  label?: string;
+  /** Keep the newest line in view while the reader is at the bottom. Default true. */
+  follow?: boolean;
+  /** Wrap long lines. The reader can switch it; this sets where it starts. */
+  wrap?: boolean;
+  /** Show each line's time. */
+  timestamps?: boolean;
+  /** A copy button for the whole log. Default true. */
+  copy?: boolean;
+  /** More buttons in the head. */
+  actions?: JSX.Element;
+  /** Shown while there are no lines. Default "No output yet." */
+  empty?: JSX.Element;
+  /** The scrolling box's height. Default 320px. */
+  height?: string;
+  /** No head and no edge. */
+  bare?: boolean;
+}
+
+export interface JsonViewProps {
+  value: unknown;
+  /** Names the tree. Default "JSON". */
+  label?: string;
+  /** How many levels start open. Default 1. */
+  open?: number;
+  /** A copy button for the whole value. Default true. */
+  copy?: boolean;
+}
+
+export interface CopyBlockProps {
+  /** The text to show and copy: a command, a token, an address. */
+  text: string;
+  /** Names it, above the box. */
+  label?: string;
+  /** Hidden behind dots until shown. */
+  secret?: boolean;
+  /** Keep line breaks and let it grow, for a script. */
+  multiline?: boolean;
+}
+
+// ---------- widgets (kit/widgets.tsx) ----------
+
+/** A widget's one colour: the accent or a tone. Only its moving part takes it. */
+export type WidgetHue = 'accent' | 'ok' | 'warn' | 'danger' | 'info';
+
+export interface WidgetProps {
+  /** What it shows: "CPU", "Deploy". A word or two. */
+  title?: JSX.Element;
+  /** A large figure in the widget's hue, for a reading: 48 with unit "req/s". */
+  figure?: JSX.Element;
+  /** At the end of the head: a value, an ETA, a state. */
+  value?: JSX.Element;
+  /** After the figure, or after the value when there is no figure. */
+  unit?: JSX.Element;
+  /** Default accent. */
+  hue?: WidgetHue;
+  /** row: one line; sm: the head and a slim live part; md (default); lg: a larger figure and the detail. */
+  size?: 'row' | 'sm' | 'md' | 'lg';
+  /** Labels spread under the live part, like an axis: ["-1h", "now"]. */
+  axis?: string[];
+  /** One line of context under it. */
+  caption?: JSX.Element;
+  /** Detail at the bottom, at lg. */
+  foot?: JSX.Element;
+  /** Names the widget when the title is not text or there is none. */
+  label?: string;
+  /** Makes the whole widget a button. */
+  onOpen?: () => void;
+  /** The live part: a sparkline, a gauge, a ring, meters, an uptime strip, a progress bar. */
+  children?: JSX.Element;
+}
+
+export interface SparklineProps {
+  /** Recent values, oldest first, scaled to the largest. */
+  values: number[];
+  /** Names it, with what it shows: "Requests, last hour". */
+  label: string;
+  /** bars (default) rise from the bottom; wave is centred, for a rate or a level. */
+  variant?: 'bars' | 'wave';
+}
+
+export interface GaugeProps {
+  /** 0 to 100. */
+  value: number;
+  label: string;
+  /** Under the arc. Default the percentage. */
+  display?: string;
+}
+
+export interface RingProps {
+  /** 0 to 100. */
+  value: number;
+  label: string;
+  /** sm 20px (default), for a row widget; md 36px, with the value inside. */
+  size?: 'sm' | 'md';
+}
+
+export interface UptimeProps {
+  /** One cell per period, oldest first: up takes the hue, down is danger, none is empty. */
+  days: ('up' | 'down' | 'none')[];
+  label: string;
+}
+
+export interface Meter {
+  label: string;
+  /** 0 to 100. */
+  value: number;
+  /** At the end of the row: "64%", "11.2 GB". Default the percentage. */
+  display?: string;
+  /** The bar's colour. Default: the next label hue, so each row differs. */
+  hue?: Hue | 'accent';
+}
+
+export interface MetersProps {
+  items: Meter[];
+  label: string;
+}
+
 /** Every sparrow.*@1 part and its props, for typed part() and override() calls. */
 export interface KitParts {
+  'sparrow.code-block@1': CodeBlockProps;
+  'sparrow.log-viewer@1': LogViewerProps;
+  'sparrow.json-view@1': JsonViewProps;
+  'sparrow.copy-block@1': CopyBlockProps;
+  'sparrow.widget@1': WidgetProps;
+  'sparrow.sparkline@1': SparklineProps;
+  'sparrow.gauge@1': GaugeProps;
+  'sparrow.ring@1': RingProps;
+  'sparrow.uptime@1': UptimeProps;
+  'sparrow.meters@1': MetersProps;
   'sparrow.list-row@1': ListRowProps;
   'sparrow.filter-bar@1': FilterBarProps;
   'sparrow.selection-bar@1': SelectionBarProps;

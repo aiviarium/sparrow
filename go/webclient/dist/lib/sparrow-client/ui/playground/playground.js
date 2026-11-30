@@ -133,6 +133,8 @@ const GROUPS = [
 	"Controls",
 	"Fields",
 	"Data",
+	"Text",
+	"Widgets",
 	"Overlays"
 ];
 const partHref = (name) => `#/part/${encodeURIComponent(name)}`;

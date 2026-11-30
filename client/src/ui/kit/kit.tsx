@@ -178,11 +178,12 @@ export const Stat = def('sparrow.stat@1', (p) => (
 export function textOf(v: unknown): string {
   if (v === undefined || v === null) return '';
   if (v instanceof Date) return v.toLocaleString();
-  if (typeof v === 'object') return json(v);
+  if (typeof v === 'object') return toJson(v);
   return String(v);
 }
 
-function json(v: unknown, space?: number): string {
+/** JSON text for any value: bigints as decimal text, bytes as 0x hex, and String(v) when it cannot be encoded. */
+export function toJson(v: unknown, space?: number): string {
   try {
     return JSON.stringify(v, (_k, x: unknown) => (typeof x === 'bigint' ? x.toString() : x instanceof Uint8Array ? `0x${[...x].map((b) => b.toString(16).padStart(2, '0')).join('')}` : x), space) ?? '';
   } catch {
@@ -217,7 +218,7 @@ export const Value = def('sparrow.value@1', (p) => {
           </span>
         ) : String(v);
       case 'json':
-        return <code class="sp-mono">{json(v)}</code>;
+        return <code class="sp-mono">{toJson(v)}</code>;
       default:
         return typeof v === 'string' ? v : textOf(v);
     }
@@ -456,7 +457,7 @@ const CONTROLS = {
   ),
   json: (p: ControlProps<unknown>) => {
     const [draft, setDraft] = createSignal<string | undefined>(undefined);
-    const shown = () => draft() ?? (p.value instanceof JsonText ? p.value.text : p.value === undefined ? '' : json(p.value, 2));
+    const shown = () => draft() ?? (p.value instanceof JsonText ? p.value.text : p.value === undefined ? '' : toJson(p.value, 2));
     return (
       <TextArea
         id={p.id}
