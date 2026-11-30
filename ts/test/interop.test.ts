@@ -12,7 +12,7 @@
 //
 // Set SPARROW_SKIP_GO=1 to skip when Go is not installed.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +21,7 @@ import * as lib from '../src/index.js';
 import { Session, Status } from '../src/index.js';
 import { spawn } from '../src/transport/pipe.js';
 import { facets, serverHandlers } from './fixture/interop.mjs';
-import { Writer, decode, encode, toHex } from '../src/cbor.js';
+import { Writer, canonical, decode, encode, fromHex, toHex } from '../src/cbor.js';
 import { decodeMessage, encodeMessage } from '../src/wire.js';
 import { T, canonicalSchema, decodeSchema, encodeSchema, validateSchema } from '../src/schema.js';
 import { Codec } from '../src/value.js';
@@ -37,6 +37,16 @@ beforeAll(() => {
   bin = join(mkdtempSync(join(tmpdir(), 'sparrow-interop-')), 'sparrow-interop');
   execFileSync('go', ['build', '-o', bin, './cmd/sparrow-interop'], { cwd: goDir, stdio: 'inherit' });
 }, 300_000);
+
+/** Both re-encoded a message, and the two differ only in the order of map keys. */
+function sameButMapOrder(go: string, ts: string): boolean {
+  if (!go.startsWith('ok ') || !ts.startsWith('ok ')) return false;
+  try {
+    return toHex(canonical(fromHex(go.slice(3)))) === toHex(canonical(fromHex(ts.slice(3))));
+  } catch {
+    return false;
+  }
+}
 
 describe.skipIf(skip)('interop with Go over the pipe binding', () => {
   it('TS client -> Go server (session.NewServer, the TS client is the started process)', () => {
@@ -78,6 +88,19 @@ describe.skipIf(skip)('interop with Go over the pipe binding', () => {
     expect(stderr).toContain('[go client] passed 17 checks');
     expect(code).toBe(0);
     expect((await srv.closed).code).toBe(Status.going_away);
+  });
+
+  it('a Hello whose extension params hold an unsorted map: Go relays it as it came, TS sorts it, and both are the same message', () => {
+    // From the differential below (CI job 142239143968): a mutation left web.modules with a key out of order.
+    const hex = readFileSync(new URL('./fixture/unsorted-params.hex', import.meta.url), 'utf8').trim();
+    const res = spawnSync(bin, ['decode'], { input: `message ${hex}\n`, encoding: 'utf8', timeout: 60_000 });
+    expect(res.status, res.stderr).toBe(0);
+    const go = res.stdout.trim();
+    const ts = `ok ${toHex(encodeMessage(decodeMessage(fromHex(hex))))}`;
+    expect(go).toBe(`ok ${hex}`);
+    expect(ts).not.toBe(go);
+    expect(ts.slice(3)).toBe(toHex(canonical(fromHex(hex))));
+    expect(sameButMapOrder(go, ts)).toBe(true);
   });
 
   it('differential: Go and TS accept and reject the same inputs and agree on their re-encoding', () => {
@@ -124,9 +147,12 @@ describe.skipIf(skip)('interop with Go over the pipe binding', () => {
     const got = res.stdout.trimEnd().split('\n');
     expect(got.length).toBe(lines.length);
     const diffs: string[] = [];
-    // The known difference: a time outside Date's range (±8.64e15 ms), which Go keeps and TS refuses.
+    // The known differences: a time outside Date's range (±8.64e15 ms), which Go keeps and TS refuses, and the
+    // order of map keys in a message, which need not be sorted (3.1).
     const outOfDate = (g: string) => g.startsWith('ok ') && Math.abs(Number(g.slice(3))) > 8.64e15;
-    const known = (i: number) => want[i] === 'err' && lines[i].startsWith('timestamp') && outOfDate(got[i]);
+    const known = (i: number) =>
+      (want[i] === 'err' && lines[i].startsWith('timestamp') && outOfDate(got[i])) ||
+      (lines[i].startsWith('message') && sameButMapOrder(got[i], want[i]));
     for (let i = 0; i < lines.length; i++) if (got[i] !== want[i] && !known(i)) diffs.push(`${lines[i]}\n  go: ${got[i]}\n  ts: ${want[i]}`);
     expect(diffs.slice(0, 10).join('\n')).toBe('');
   });
