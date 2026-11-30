@@ -50,7 +50,7 @@ test('menus and dialogs are bottom sheets on a phone', async ({ page }, info) =>
 test('fields use 16px text on a phone, so Safari does not zoom', async ({ page }, info) => {
   test.skip(!isPhone(info.project.name), 'phones only');
   await open(page, '#/part/sparrow.field.text%401');
-  const size = await page.locator('[data-page] input.sp-input').first().evaluate((el) => getComputedStyle(el).fontSize);
+  const size = await page.locator('[data-page] [data-part="text-field"] input').first().evaluate((el) => getComputedStyle(el).fontSize);
   expect(parseFloat(size)).toBeGreaterThanOrEqual(16);
 });
 
@@ -78,7 +78,7 @@ test('the immersive shell on a phone: bottom bar, back button, and room for cont
 test('the theme and the accent change the parts', async ({ page }, info) => {
   test.skip(isPhone(info.project.name), 'the settings bar is the same on a phone');
   await open(page, '#/part/sparrow.button%401');
-  await page.getByRole('button', { name: 'Light', exact: true }).click();
+  await page.getByRole('radio', { name: 'Light', exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe('light');
   await page.locator('input[type="color"]').fill('#3366ff');
   // toHaveCSS waits out the button's colour transition.
@@ -90,4 +90,31 @@ test('both shells run on the fake hub', async ({ page }) => {
   await expect(page.locator('.pg-shell .sp-nav__text', { hasText: 'Machines' }).first()).toBeAttached();
   await open(page, '#/shell/immersive');
   await expect(page.locator('.sp-imm-tile', { hasText: 'Projects' })).toBeVisible();
+});
+
+test('a tag typed and entered becomes a chip, and its list is a sheet on a phone', async ({ page }, info) => {
+  await open(page, '#/part/sparrow.tag-input%401');
+  const field = page.getByRole('combobox', { name: 'Labels' });
+  await field.click();
+  await page.keyboard.type('edge');
+  const list = page.locator('[data-slot="combobox-content"][data-open]');
+  await expect(list).toBeVisible();
+  if (isPhone(info.project.name)) await expect(list).toHaveAttribute('data-presentation', 'sheet');
+  else await expect(list).not.toHaveAttribute('data-presentation', 'sheet');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-page="sparrow.tag-input@1"] .sp-chip', { hasText: 'edge' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove edge' })).toBeAttached();
+});
+
+test('switches and the calendar grow on a phone', async ({ page }, info) => {
+  await open(page, '#/part/sparrow.switch%401');
+  const sw = (await page.getByRole('switch', { name: 'Start with the host' }).boundingBox())!;
+  expect(Math.round(sw.width)).toBe(isPhone(info.project.name) ? 44 : 28);
+
+  await open(page, '#/part/sparrow.date-picker%401');
+  await page.getByRole('button', { name: 'Choose a date' }).click();
+  const calendar = page.locator('.sp-calendar');
+  await expect(calendar).toBeVisible();
+  if (isPhone(info.project.name)) await expect(calendar).toHaveAttribute('data-presentation', 'sheet');
+  else await expect(calendar).not.toHaveAttribute('data-presentation', 'sheet');
 });

@@ -61,7 +61,10 @@ The client's defaults mark their root element with `data-part`, the part's local
 type Tone = "neutral" | "info" | "ok" | "warn" | "danger"
 type MenuItem = { label: string; icon?: string; danger?: boolean; disabled?: boolean; run: () => void }
 type Hue = "sky" | "teal" | "mint" | "amber" | "ember" | "rose" | "orchid"  // tells things apart, means nothing
+type Choice = { value: string; label?: string; icon?: string; help?: string; disabled?: boolean }
 ```
+
+The controls below are controlled: they show `value` and call `onChange` with the new one. Each takes `id?`, `disabled?` and, where it applies, `readOnly?`, `invalid?` and `placeholder?`. `label` names a control that has no visible label; inside `sparrow.field@1` the field's label names it, through `for` for a control that is one element and through `labelledBy` (the label's id, `<for>-label`) for a group.
 
 | Part | Props |
 |---|---|
@@ -91,6 +94,22 @@ type Hue = "sky" | "teal" | "mint" | "amber" | "ember" | "rose" | "orchid"  // t
 | `sparrow.rows@1` | `items: { id, label, sub?, icon?, tone?, end?, onOpen?, menu?: MenuItem[] }[]`, `empty?` |
 | `sparrow.table@1` | section 3.1 |
 | `sparrow.value@1` | `spec: FieldSpec`, `value` (one value, read-only, as the field kind shows it) |
+| `sparrow.text-field@1` | `value: string`, `onChange`, `label?`, `type?: "text" \| "email" \| "url" \| "tel"`, `mono?`, `maxLength?`, `icon?`, `suffix?` (a unit after the text), `clearable?`, `autoComplete?` |
+| `sparrow.search-field@1` | `value`, `onChange`, `label?` (default "Search"), `shortcut?` (shown while empty), `onSubmit?(value)` on Enter |
+| `sparrow.text-area@1` | `value`, `onChange`, `label?`, `rows?`, `autoResize?`, `mono?`, `maxLength?`, `onSubmit?(value)` on mod+Enter |
+| `sparrow.number-field@1` | `value: number \| undefined` (empty is undefined), `onChange`, `label?`, `min?`, `max?`, `step?`, `unit?`, `stepper?` (minus and plus buttons) |
+| `sparrow.password-input@1` | `value`, `onChange`, `label?`, `newPassword?` (for password managers). A button shows and hides it. |
+| `sparrow.switch@1` | `checked`, `onChange(checked)`, `label?` (text after it, the same in both states), `disabled?`, `readOnly?`. For a setting that applies at once. |
+| `sparrow.checkbox@1` | `checked: boolean \| "mixed"`, `onChange(checked)`, `label?`, `ariaLabel?` (when nothing visible names it), `disabled?` |
+| `sparrow.radio-group@1` | `value`, `options: Choice[]`, `onChange`, `label?` or `labelledBy?`, `orientation?: "vertical" \| "horizontal"` |
+| `sparrow.segmented@1` | `value`, `options: Choice[]`, `onChange`, `label?` or `labelledBy?`, `size?: "sm" \| "md"`, `fill?` (shares its row's width) |
+| `sparrow.slider@1` | `value: number`, `onChange`, `min?`, `max?`, `step?`, `label?` or `labelledBy?`, `unit?`, `showValue?` (default true) |
+| `sparrow.select@1` | `value: string` ("" for none), `options: Choice[]`, `onChange`, `label?` or `labelledBy?`, `noneLabel?` (a first choice that sets it back to none). A sheet on a phone. |
+| `sparrow.combobox@1` | `value: string`, `options: Choice[]`, `onChange`, `label?`, `allowCustom?` (text that matches no choice can be the value), `empty?` (shown when nothing matches) |
+| `sparrow.tag-input@1` | `value: string[]`, `onChange`, `label?`, `suggestions?: string[]`, `create?` (default true: typed text becomes a tag), `max?`. Tags are chips with remove buttons named after them. |
+| `sparrow.date-picker@1` | `value: string \| null` (an ISO day, `"2026-10-16"`), `onChange`, `label?`, `min?`, `max?`. Typed in the reader's language or picked from a calendar. |
+| `sparrow.time-input@1` | `value: string \| null` (24-hour, `"14:30"`), `onChange`, `label?` or `labelledBy?`, `seconds?`. Shown on the reader's clock. |
+| `sparrow.inline-field@1` | `value`, `onCommit(value)` (on Enter or leaving it, when changed; Escape puts the value back), `label` (its accessible name), `placeholder?`, `variant?: "title" \| "text" \| "mono"`, `readOnly?` |
 | `sparrow.field@1` | `label`, `help?`, `error?`, `required?`, `for?` (control id), `children` (the control) |
 | `sparrow.field.<kind>@1` | section 4.2 |
 | `sparrow.form@1` | section 4.4 |
@@ -147,14 +166,14 @@ Each kind is a part `sparrow.field.<kind>@1` with props `{ id, spec, value, onCh
 |---|---|---|
 | `text` | string | one line; `mono` uses a monospace font |
 | `longtext` | string | several lines |
-| `number` | number | number input; `slider` draws a range between `min` and `max` |
+| `number` | number | a number field; `slider` draws a slider between `min` and `max` |
 | `bytes` | number of bytes | a number typed in MiB, GiB or TiB, with the unit beside it |
 | `boolean` | boolean | a switch |
 | `enum` | string | a select drawn by the kit, with "None" (or the `placeholder`) first unless `required`; `segmented` draws a segmented control |
 | `secret` | string | a password input; `stored` shows that a value is set |
-| `date` | string `YYYY-MM-DD` | date input |
-| `datetime` | Date | local date and time input |
-| `tags` | string[] | text split at commas |
+| `date` | string `YYYY-MM-DD` | a date picker |
+| `datetime` | Date | a date picker and a time input, in local time |
+| `tags` | string[] | a tag input; `options` are offered as suggestions |
 | `json` | any | JSON text, checked as it is typed |
 
 A kind that has no part draws as `json`, or as `text` when the value is a string. A shell may add kinds by overriding `sparrow.field.<kind>@1` for new kinds; `currency`, `ref`, `richtext` and `vector` are reserved for later versions of this document.

@@ -2,9 +2,11 @@
 import { cell } from './cell.js';
 import * as kit from './kit.js';
 import * as primitives from './primitives.js';
+import * as controls from './controls.js';
 import { UiHandle, root } from './root.js';
 export * from './kit.js';
 export * from './primitives.js';
+export * from './controls.js';
 export { PlaceArea, PlaceList, RailButton, ViewRail, ensureOutlet, mount } from './area.js';
 export { FIELD_KINDS, JsonText, fieldsFor, titleOf, validate } from './fields.js';
 export { Collection, Contributions, Nav, decodeLocation, encodeLocation, } from './nav.js';
@@ -13,7 +15,7 @@ export { PHONE_BOUNDS, PHONE_QUERY, PHONE_SCALE, TOUCH_QUERY, forcePhone, keyboa
 export { EDGE_WIDTH, LOCK_DISTANCE, LONG_PRESS_MS, edgeFollow, edgeSwipe, lockDirection, longPress, rowSwipe, swipeBack } from './gestures.js';
 export { PART_NAME, PartRegistry } from './parts.js';
 export { UiHandle, UiRoot, root } from './root.js';
-const KIT = Object.fromEntries([...Object.entries(kit), ...Object.entries(primitives)].filter(([k]) => /^[A-Z]/.test(k)));
+const KIT = Object.fromEntries([...Object.entries(kit), ...Object.entries(primitives), ...Object.entries(controls)].filter(([k]) => /^[A-Z]/.test(k)));
 const withKit = (h) => Object.assign(h, KIT);
 const byHost = new WeakMap();
 /** The facet name a module may name parts and contributions under: its facet, without a hub's peer prefix. */

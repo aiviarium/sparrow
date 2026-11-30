@@ -10,8 +10,6 @@ import { readShallow as _$readShallow } from "@solidjs/web";
 import { className as _$className } from "@solidjs/web";
 import { effect as _$effect } from "@solidjs/web";
 import { setAttribute as _$setAttribute } from "@solidjs/web";
-import { setProperty as _$setProperty } from "@solidjs/web";
-import { heldRead as _$heldRead } from "@solidjs/web";
 import { delegateEvents as _$delegateEvents } from "@solidjs/web";
 var _tmpl$ = /* @__PURE__ */ _$template(`<svg class=sp-icon data-part=icon viewBox="0 0 24 24"aria-hidden=true>`);
 var _tmpl$2 = /* @__PURE__ */ _$template(`<button data-part=button><!><!>`);
@@ -39,13 +37,13 @@ var _tmpl$23 = /* @__PURE__ */ _$template(`<div class=sp-list__sub>`);
 var _tmpl$24 = /* @__PURE__ */ _$template(`<div class=sp-list__actions><!><!>`);
 var _tmpl$25 = /* @__PURE__ */ _$template(`<table class=sp-table data-part=table><thead><tr><!><!><!><!></tr></thead><tbody>`);
 var _tmpl$26 = /* @__PURE__ */ _$template(`<th class=sp-table__drag aria-label=Order>`);
-var _tmpl$27 = /* @__PURE__ */ _$template(`<th class=sp-table__check><label class=sp-check><input type=checkbox aria-label="Select all">`);
+var _tmpl$27 = /* @__PURE__ */ _$template(`<th class=sp-table__check>`);
 var _tmpl$28 = /* @__PURE__ */ _$template(`<th>`);
 var _tmpl$29 = /* @__PURE__ */ _$template(`<button type=button class=sp-table__sort><!><!>`);
 var _tmpl$30 = /* @__PURE__ */ _$template(`<th class=sp-actions aria-label=Actions>`);
 var _tmpl$31 = /* @__PURE__ */ _$template(`<tr><!><!><!><!>`);
 var _tmpl$32 = /* @__PURE__ */ _$template(`<td class=sp-table__drag><button type=button class=sp-table__grip draggable=true aria-label="Move row (arrow keys)"title="Drag to reorder">`);
-var _tmpl$33 = /* @__PURE__ */ _$template(`<td class=sp-table__check><label class=sp-check><input type=checkbox aria-label="Select row">`);
+var _tmpl$33 = /* @__PURE__ */ _$template(`<td class=sp-table__check>`);
 var _tmpl$34 = /* @__PURE__ */ _$template(`<td>`);
 var _tmpl$35 = /* @__PURE__ */ _$template(`<td class=sp-actions>`);
 var _tmpl$36 = /* @__PURE__ */ _$template(`<span class=sp-faint>—`);
@@ -58,40 +56,28 @@ var _tmpl$42 = /* @__PURE__ */ _$template(`<div class=sp-field__error role=alert
 var _tmpl$43 = /* @__PURE__ */ _$template(`<div class=sp-field__help>`);
 var _tmpl$44 = /* @__PURE__ */ _$template(`<div class="sp-field sp-field--inline"data-part=field data-inline><div class=sp-field__control></div><div class=sp-field__text><!><!>`);
 var _tmpl$45 = /* @__PURE__ */ _$template(`<div class=sp-field data-part=field><!><!><!>`);
-var _tmpl$46 = /* @__PURE__ */ _$template(`<input>`);
-var _tmpl$47 = /* @__PURE__ */ _$template(`<textarea rows=4>`);
-var _tmpl$48 = /* @__PURE__ */ _$template(`<div class=sp-input-row><input>`);
-var _tmpl$49 = /* @__PURE__ */ _$template(`<span><!><!>`);
-var _tmpl$50 = /* @__PURE__ */ _$template(`<div class=sp-input-row><input type=number min=0 step=any><div class=sp-seg role=radiogroup aria-label=Unit>`);
-var _tmpl$51 = /* @__PURE__ */ _$template(`<button type=button class=sp-seg__item role=radio>`);
-var _tmpl$52 = /* @__PURE__ */ _$template(`<label class=sp-check><input type=checkbox role=switch><span>`);
-var _tmpl$53 = /* @__PURE__ */ _$template(`<div class=sp-seg role=radiogroup>`);
-var _tmpl$54 = /* @__PURE__ */ _$template(`<input type=date>`);
-var _tmpl$55 = /* @__PURE__ */ _$template(`<input type=datetime-local>`);
-var _tmpl$56 = /* @__PURE__ */ _$template(`<input type=text>`);
-var _tmpl$57 = /* @__PURE__ */ _$template(`<textarea rows=5>`);
-var _tmpl$58 = /* @__PURE__ */ _$template(`<form class=sp-form data-part=form novalidate><!><div class=sp-form__actions>`);
-var _tmpl$59 = /* @__PURE__ */ _$template(`<div class=sp-switches>`);
-var _tmpl$60 = /* @__PURE__ */ _$template(`<div class=sp-dialog__head><div class=sp-dialog__titles><!><!>`);
-var _tmpl$61 = /* @__PURE__ */ _$template(`<div class=sp-dialog__body>`);
-var _tmpl$62 = /* @__PURE__ */ _$template(`<div class=sp-dialog__foot>`);
-var _tmpl$63 = /* @__PURE__ */ _$template(`<div class="sp-ui sp-immersive sp-flow"data-part=flow role=dialog aria-modal=true tabindex=-1><div class=sp-flow__bar><div class=sp-flow__start></div><div class=sp-flow__name></div><div class=sp-flow__end></div></div><div><div><!><!><!><!>`);
-var _tmpl$64 = /* @__PURE__ */ _$template(`<ol class=sp-flow__steps aria-label=Steps>`);
-var _tmpl$65 = /* @__PURE__ */ _$template(`<li><span class=sp-flow__num></span><span class=sp-flow__label>`);
-var _tmpl$66 = /* @__PURE__ */ _$template(`<h1 class=sp-flow__heading>`);
-var _tmpl$67 = /* @__PURE__ */ _$template(`<p class=sp-flow__text>`);
-var _tmpl$68 = /* @__PURE__ */ _$template(`<div class=sp-flow__foot><div class=sp-flow__foot-inner><!><!>`);
-var _tmpl$69 = /* @__PURE__ */ _$template(`<span class=sp-flow__back>`);
-var _tmpl$70 = /* @__PURE__ */ _$template(`<p class=sp-muted>`);
-var _tmpl$71 = /* @__PURE__ */ _$template(`<div class="sp-ui sp-toasts"data-part=toasts role=region aria-label=Notifications>`);
-var _tmpl$72 = /* @__PURE__ */ _$template(`<div data-part=toast><span></span><div class=sp-toast__text><div class=sp-toast__title></div></div><!><!>`);
-var _tmpl$73 = /* @__PURE__ */ _$template(`<div class=sp-toast__desc>`);
+var _tmpl$46 = /* @__PURE__ */ _$template(`<div class=sp-input-row><!><!>`);
+var _tmpl$47 = /* @__PURE__ */ _$template(`<form class=sp-form data-part=form novalidate><!><div class=sp-form__actions>`);
+var _tmpl$48 = /* @__PURE__ */ _$template(`<div class=sp-switches>`);
+var _tmpl$49 = /* @__PURE__ */ _$template(`<div class=sp-dialog__head><div class=sp-dialog__titles><!><!>`);
+var _tmpl$50 = /* @__PURE__ */ _$template(`<div class=sp-dialog__body>`);
+var _tmpl$51 = /* @__PURE__ */ _$template(`<div class=sp-dialog__foot>`);
+var _tmpl$52 = /* @__PURE__ */ _$template(`<div class="sp-ui sp-immersive sp-flow"data-part=flow role=dialog aria-modal=true tabindex=-1><div class=sp-flow__bar><div class=sp-flow__start></div><div class=sp-flow__name></div><div class=sp-flow__end></div></div><div><div><!><!><!><!>`);
+var _tmpl$53 = /* @__PURE__ */ _$template(`<ol class=sp-flow__steps aria-label=Steps>`);
+var _tmpl$54 = /* @__PURE__ */ _$template(`<li><span class=sp-flow__num></span><span class=sp-flow__label>`);
+var _tmpl$55 = /* @__PURE__ */ _$template(`<h1 class=sp-flow__heading>`);
+var _tmpl$56 = /* @__PURE__ */ _$template(`<p class=sp-flow__text>`);
+var _tmpl$57 = /* @__PURE__ */ _$template(`<div class=sp-flow__foot><div class=sp-flow__foot-inner><!><!>`);
+var _tmpl$58 = /* @__PURE__ */ _$template(`<span class=sp-flow__back>`);
+var _tmpl$59 = /* @__PURE__ */ _$template(`<p class=sp-muted>`);
+var _tmpl$60 = /* @__PURE__ */ _$template(`<div class="sp-ui sp-toasts"data-part=toasts role=region aria-label=Notifications>`);
+var _tmpl$61 = /* @__PURE__ */ _$template(`<div data-part=toast><span></span><div class=sp-toast__text><div class=sp-toast__title></div></div><!><!>`);
+var _tmpl$62 = /* @__PURE__ */ _$template(`<div class=sp-toast__desc>`);
 /// <reference lib="dom" />
 // The fallback: a default for every sparrow.*@1 part (spec/ui.md section 3), on the sp-* stylesheet.
 import { For, Show, createMemo, createSignal, createUniqueId, untrack } from "solid-js";
 import { Dynamic, Portal } from "@solidjs/web";
 import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/solid/dialog";
-import { SelectContent, SelectItem, SelectItemIndicator, Select as SelectRoot, SelectTrigger, SelectValue } from "@ui-sdk/solid/select";
 import { MenuContent, MenuItem as MenuEntry, Menu as MenuRoot, MenuTrigger } from "@ui-sdk/solid/menu";
 import { ICONS } from "../common.js";
 import { FIELD_KINDS, JsonText, titleOf, validate } from "./fields.js";
@@ -101,6 +87,7 @@ import { sheetOr } from "./phone.js";
 import { root } from "./root.js";
 import { def } from "./def.js";
 import { Tooltip } from "./primitives.js";
+import { Checkbox, DatePicker, NumberField, PasswordInput, Segmented, Select, Slider, Switch, TagInput, TextArea, TextField, TimeInput } from "./controls.js";
 // ---------------------------------------------------------------------------------------------------------------
 // Icons and buttons
 // ---------------------------------------------------------------------------------------------------------------
@@ -755,12 +742,15 @@ export const Table = def("sparrow.table@1", (p) => {
 				return () => {
 					return _c$13() ? (() => {
 						var _el$56 = _tmpl$27();
-						var _el$57 = _el$56.firstChild;
-						var _el$58 = _el$57.firstChild;
-						_el$58.addEventListener("change", () => p.onSelect?.(allOn() ? [] : p.rows.map((r) => p.key(r))));
-						_$effect(() => allOn(), (_v$) => {
-							_el$58.checked = _v$;
-						});
+						_$insert(_el$56, _$createComponent(Checkbox, {
+							ariaLabel: "Select all",
+							get checked() {
+								return _$memo(() => {
+									return !!allOn();
+								})() ? true : selected().size ? "mixed" : false;
+							},
+							onChange: () => p.onSelect?.(allOn() ? [] : p.rows.map((r) => p.key(r)))
+						}));
 						return _el$56;
 					})() : void 0;
 				};
@@ -770,21 +760,21 @@ export const Table = def("sparrow.table@1", (p) => {
 					return p.columns;
 				},
 				children: (col) => (() => {
-					var _el$59 = _tmpl$28();
-					_$insert(_el$59, (() => {
+					var _el$57 = _tmpl$28();
+					_$insert(_el$57, (() => {
 						var _c$15 = _$memo(() => {
 							return !!col.sortable;
 						});
 						return () => {
 							return _c$15() ? (() => {
-								var _el$60 = _tmpl$29();
-								var _el$61 = _el$60.firstChild;
-								var _el$62 = _el$61.nextSibling;
-								_el$60._$$click = () => sortBy(col.key);
-								_$insert(_el$60, () => {
+								var _el$58 = _tmpl$29();
+								var _el$59 = _el$58.firstChild;
+								var _el$60 = _el$59.nextSibling;
+								_el$58._$$click = () => sortBy(col.key);
+								_$insert(_el$58, () => {
 									return col.title;
-								}, _el$61);
-								_$insert(_el$60, (() => {
+								}, _el$59);
+								_$insert(_el$58, (() => {
 									var _c$16 = _$memo(() => {
 										return sort()?.key === col.key;
 									});
@@ -796,8 +786,8 @@ export const Table = def("sparrow.table@1", (p) => {
 											size: "sm"
 										}) : void 0;
 									};
-								})(), _el$62);
-								return _el$60;
+								})(), _el$60);
+								return _el$58;
 							})() : col.title;
 						};
 					})());
@@ -808,11 +798,11 @@ export const Table = def("sparrow.table@1", (p) => {
 							a: sort()?.key === col.key ? sort().dir === "asc" ? "ascending" : "descending" : undefined
 						};
 					}, ({ e, t, a }, _p$) => {
-						_$style(_el$59, e, _p$?.e);
-						t !== _p$?.t && _el$59.classList.toggle("sp-table__end", t);
-						a !== _p$?.a && _$setAttribute(_el$59, "aria-sort", a);
+						_$style(_el$57, e, _p$?.e);
+						t !== _p$?.t && _el$57.classList.toggle("sp-table__end", t);
+						a !== _p$?.a && _$setAttribute(_el$57, "aria-sort", a);
 					});
-					return _el$59;
+					return _el$57;
 				})()
 			}), _el$52);
 			_$insert(_el$49, (() => {
@@ -833,19 +823,19 @@ export const Table = def("sparrow.table@1", (p) => {
 				},
 				keyed: (r) => p.key(r),
 				children: (row) => (() => {
-					var _el$64 = _tmpl$31();
-					var _el$65 = _el$64.firstChild;
+					var _el$62 = _tmpl$31();
+					var _el$63 = _el$62.firstChild;
+					var _el$64 = _el$63.nextSibling;
+					var _el$65 = _el$64.nextSibling;
 					var _el$66 = _el$65.nextSibling;
-					var _el$67 = _el$66.nextSibling;
-					var _el$68 = _el$67.nextSibling;
-					_el$64.addEventListener("drop", (ev) => {
+					_el$62.addEventListener("drop", (ev) => {
 						ev.preventDefault();
 						const from = dragging.peek();
 						const at = dropAt.peek();
 						endDrag();
 						if (from && at) moveTo(from, at.key, at.after);
 					});
-					_el$64.addEventListener("dragover", (ev) => {
+					_el$62.addEventListener("dragover", (ev) => {
 						const from = dragging.peek();
 						if (!from) return;
 						ev.preventDefault();
@@ -857,18 +847,18 @@ export const Table = def("sparrow.table@1", (p) => {
 						const cur = dropAt.peek();
 						if (cur?.key !== at.key || cur.after !== at.after) dropAt.set(at);
 					});
-					_el$64._$$click = () => p.onOpen?.(row());
-					_$insert(_el$64, (() => {
+					_el$62._$$click = () => p.onOpen?.(row());
+					_$insert(_el$62, (() => {
 						var _c$17 = _$memo(() => {
 							return !!reorderable();
 						});
 						return () => {
 							return _c$17() ? (() => {
-								var _el$69 = _tmpl$32();
-								var _el$70 = _el$69.firstChild;
-								_el$69._$$click = (ev) => ev.stopPropagation();
-								_el$70.addEventListener("dragend", endDrag);
-								_el$70.addEventListener("dragstart", (ev) => {
+								var _el$67 = _tmpl$32();
+								var _el$68 = _el$67.firstChild;
+								_el$67._$$click = (ev) => ev.stopPropagation();
+								_el$68.addEventListener("dragend", endDrag);
+								_el$68.addEventListener("dragstart", (ev) => {
 									dragging.set(p.key(row()));
 									if (ev.dataTransfer) {
 										ev.dataTransfer.effectAllowed = "move";
@@ -877,40 +867,41 @@ export const Table = def("sparrow.table@1", (p) => {
 										if (tr) ev.dataTransfer.setDragImage(tr, 16, 16);
 									}
 								});
-								_el$70._$$keydown = (ev) => onHandleKey(ev, p.key(row()));
-								_$insert(_el$70, _$createComponent(Icon, {
+								_el$68._$$keydown = (ev) => onHandleKey(ev, p.key(row()));
+								_$insert(_el$68, _$createComponent(Icon, {
 									name: "grip",
 									size: "sm"
 								}));
-								return _el$69;
+								return _el$67;
 							})() : void 0;
 						};
-					})(), _el$65);
-					_$insert(_el$64, (() => {
+					})(), _el$63);
+					_$insert(_el$62, (() => {
 						var _c$18 = _$memo(() => {
 							return !!p.onSelect;
 						});
 						return () => {
 							return _c$18() ? (() => {
-								var _el$71 = _tmpl$33();
-								var _el$72 = _el$71.firstChild;
-								var _el$73 = _el$72.firstChild;
-								_el$71._$$click = (ev) => ev.stopPropagation();
-								_el$73.addEventListener("change", () => toggle(p.key(row())));
-								_$effect(() => selected().has(p.key(row())), (_v$) => {
-									_el$73.checked = _v$;
-								});
-								return _el$71;
+								var _el$69 = _tmpl$33();
+								_el$69._$$click = (ev) => ev.stopPropagation();
+								_$insert(_el$69, _$createComponent(Checkbox, {
+									ariaLabel: "Select row",
+									get checked() {
+										return selected().has(p.key(row()));
+									},
+									onChange: () => toggle(p.key(row()))
+								}));
+								return _el$69;
 							})() : void 0;
 						};
-					})(), _el$66);
-					_$insert(_el$64, _$createComponent(For, {
+					})(), _el$64);
+					_$insert(_el$62, _$createComponent(For, {
 						get each() {
 							return p.columns;
 						},
 						children: (col) => (() => {
-							var _el$74 = _tmpl$34();
-							_$insert(_el$74, _$createComponent(Show, {
+							var _el$70 = _tmpl$34();
+							_$insert(_el$70, _$createComponent(Show, {
 								get when() {
 									return col.render;
 								},
@@ -937,27 +928,27 @@ export const Table = def("sparrow.table@1", (p) => {
 								})
 							}));
 							_$effect(() => !!(col.align === "end"), (_v$) => {
-								_el$74.classList.toggle("sp-table__end", _v$);
+								_el$70.classList.toggle("sp-table__end", _v$);
 							});
-							return _el$74;
+							return _el$70;
 						})()
-					}), _el$67);
-					_$insert(_el$64, _$createComponent(Show, {
+					}), _el$65);
+					_$insert(_el$62, _$createComponent(Show, {
 						get when() {
 							return p.menu;
 						},
 						children: (menu) => (() => {
-							var _el$75 = _tmpl$35();
-							_el$75._$$click = (ev) => ev.stopPropagation();
-							_$insert(_el$75, _$createComponent(Menu, {
+							var _el$71 = _tmpl$35();
+							_el$71._$$click = (ev) => ev.stopPropagation();
+							_$insert(_el$71, _$createComponent(Menu, {
 								get items() {
 									return menu()(row());
 								},
 								label: "Row actions"
 							}));
-							return _el$75;
+							return _el$71;
 						})()
-					}), _el$68);
+					}), _el$66);
 					_$effect(() => {
 						return {
 							e: p.key(row()),
@@ -970,16 +961,16 @@ export const Table = def("sparrow.table@1", (p) => {
 							h: !!(dropAt.get()?.key === p.key(row()) && dropAt.get().after)
 						};
 					}, ({ e, t, a, o, i, n, s, h }, _p$) => {
-						e !== _p$?.e && _$setAttribute(_el$64, "data-key", e);
-						t !== _p$?.t && _$setAttribute(_el$64, "data-selected", t);
-						a !== _p$?.a && _$setAttribute(_el$64, "data-dragging", a);
-						o !== _p$?.o && _el$64.classList.toggle("sp-table__row--open", o);
-						i !== _p$?.i && _el$64.classList.toggle("sp-table__row--selected", i);
-						n !== _p$?.n && _el$64.classList.toggle("sp-table__row--dragging", n);
-						s !== _p$?.s && _el$64.classList.toggle("sp-table__row--drop-before", s);
-						h !== _p$?.h && _el$64.classList.toggle("sp-table__row--drop-after", h);
+						e !== _p$?.e && _$setAttribute(_el$62, "data-key", e);
+						t !== _p$?.t && _$setAttribute(_el$62, "data-selected", t);
+						a !== _p$?.a && _$setAttribute(_el$62, "data-dragging", a);
+						o !== _p$?.o && _el$62.classList.toggle("sp-table__row--open", o);
+						i !== _p$?.i && _el$62.classList.toggle("sp-table__row--selected", i);
+						n !== _p$?.n && _el$62.classList.toggle("sp-table__row--dragging", n);
+						s !== _p$?.s && _el$62.classList.toggle("sp-table__row--drop-before", s);
+						h !== _p$?.h && _el$62.classList.toggle("sp-table__row--drop-after", h);
 					});
-					return _el$64;
+					return _el$62;
 				})()
 			}));
 			return _el$47;
@@ -1022,124 +1013,130 @@ export const Value = def("sparrow.value@1", (p) => {
 			case "bytes": return typeof v === "number" ? bytesText(v) : String(v);
 			case "datetime": return v instanceof Date ? v.toLocaleString() : String(v);
 			case "tags": return Array.isArray(v) ? (() => {
-				var _el$77 = _tmpl$37();
-				_$insert(_el$77, _$createComponent(For, {
+				var _el$73 = _tmpl$37();
+				_$insert(_el$73, _$createComponent(For, {
 					each: v,
 					children: (t) => (() => {
-						var _el$78 = _tmpl$38();
-						_$insert(_el$78, () => {
+						var _el$74 = _tmpl$38();
+						_$insert(_el$74, () => {
 							return String(t);
 						});
-						return _el$78;
+						return _el$74;
 					})()
 				}));
-				return _el$77;
+				return _el$73;
 			})() : String(v);
 			case "json":
-				var _el$79 = _tmpl$39();
-				_$insert(_el$79, () => {
+				var _el$75 = _tmpl$39();
+				_$insert(_el$75, () => {
 					return json(v);
 				});
-				return _el$79;
+				return _el$75;
 			default: return typeof v === "string" ? v : textOf(v);
 		}
 	};
-	var _el$80 = _tmpl$5();
-	_$insert(_el$80, shown);
+	var _el$76 = _tmpl$5();
+	_$insert(_el$76, shown);
 	_$effect(() => !!p.spec.mono, (_v$) => {
-		_el$80.classList.toggle("sp-mono", _v$);
+		_el$76.classList.toggle("sp-mono", _v$);
 	});
-	return _el$80;
+	return _el$76;
 });
 // ---------------------------------------------------------------------------------------------------------------
 // Fields and forms
 // ---------------------------------------------------------------------------------------------------------------
 export const Field = def("sparrow.field@1", (p) => {
 	const label = () => (() => {
-		var _el$81 = _tmpl$40();
-		var _el$82 = _el$81.firstChild;
-		var _el$83 = _el$82.nextSibling;
-		_$insert(_el$81, () => {
+		var _el$77 = _tmpl$40();
+		var _el$78 = _el$77.firstChild;
+		var _el$79 = _el$78.nextSibling;
+		_$insert(_el$77, () => {
 			return p.label;
-		}, _el$82);
-		_$insert(_el$81, (() => {
+		}, _el$78);
+		_$insert(_el$77, (() => {
 			var _c$19 = _$memo(() => {
 				return !!p.required;
 			});
 			return () => {
 				return _c$19() ? _tmpl$41() : void 0;
 			};
-		})(), _el$83);
-		_$effect(() => p.for, (_v$) => {
-			_$setAttribute(_el$81, "for", _v$);
+		})(), _el$79);
+		_$effect(() => {
+			return {
+				e: p.for,
+				t: p.for ? labelIdOf(p.for) : undefined
+			};
+		}, ({ e, t }, _p$) => {
+			e !== _p$?.e && _$setAttribute(_el$77, "for", e);
+			t !== _p$?.t && _$setAttribute(_el$77, "id", t);
 		});
-		return _el$81;
+		return _el$77;
 	})();
 	const notes = () => [_$memo(() => {
 		return _$memo(() => {
 			return !!p.error;
 		})() ? (() => {
-			var _el$85 = _tmpl$42();
-			_$insert(_el$85, () => {
+			var _el$81 = _tmpl$42();
+			_$insert(_el$81, () => {
 				return p.error;
 			});
-			return _el$85;
+			return _el$81;
 		})() : void 0;
 	}), _$memo(() => {
 		return _$memo(() => {
 			return !!(p.help && !p.error);
 		})() ? (() => {
-			var _el$86 = _tmpl$43();
-			_$insert(_el$86, () => {
+			var _el$82 = _tmpl$43();
+			_$insert(_el$82, () => {
 				return p.help;
 			});
-			return _el$86;
+			return _el$82;
 		})() : void 0;
 	})];
 	return _$memo(() => {
 		return _$memo(() => {
 			return !!p.inline;
 		})() ? (() => {
-			var _el$87 = _tmpl$44();
-			var _el$88 = _el$87.firstChild;
-			var _el$89 = _el$88.nextSibling;
-			var _el$90 = _el$89.firstChild;
+			var _el$83 = _tmpl$44();
+			var _el$84 = _el$83.firstChild;
+			var _el$85 = _el$84.nextSibling;
+			var _el$86 = _el$85.firstChild;
+			var _el$87 = _el$86.nextSibling;
+			_$insert(_el$84, () => {
+				return p.children;
+			});
+			_$insert(_el$85, label, _el$86);
+			_$insert(_el$85, notes, _el$87);
+			_$effect(() => {
+				return {
+					e: !!p.error,
+					t: p.error ? "" : undefined
+				};
+			}, ({ e, t }, _p$) => {
+				e !== _p$?.e && _el$83.classList.toggle("sp-field--error", e);
+				t !== _p$?.t && _$setAttribute(_el$83, "data-invalid", t);
+			});
+			return _el$83;
+		})() : (() => {
+			var _el$88 = _tmpl$45();
+			var _el$89 = _el$88.firstChild;
+			var _el$90 = _el$89.nextSibling;
 			var _el$91 = _el$90.nextSibling;
+			_$insert(_el$88, label, _el$89);
 			_$insert(_el$88, () => {
 				return p.children;
-			});
-			_$insert(_el$89, label, _el$90);
-			_$insert(_el$89, notes, _el$91);
+			}, _el$90);
+			_$insert(_el$88, notes, _el$91);
 			_$effect(() => {
 				return {
 					e: !!p.error,
 					t: p.error ? "" : undefined
 				};
 			}, ({ e, t }, _p$) => {
-				e !== _p$?.e && _el$87.classList.toggle("sp-field--error", e);
-				t !== _p$?.t && _$setAttribute(_el$87, "data-invalid", t);
+				e !== _p$?.e && _el$88.classList.toggle("sp-field--error", e);
+				t !== _p$?.t && _$setAttribute(_el$88, "data-invalid", t);
 			});
-			return _el$87;
-		})() : (() => {
-			var _el$92 = _tmpl$45();
-			var _el$93 = _el$92.firstChild;
-			var _el$94 = _el$93.nextSibling;
-			var _el$95 = _el$94.nextSibling;
-			_$insert(_el$92, label, _el$93);
-			_$insert(_el$92, () => {
-				return p.children;
-			}, _el$94);
-			_$insert(_el$92, notes, _el$95);
-			_$effect(() => {
-				return {
-					e: !!p.error,
-					t: p.error ? "" : undefined
-				};
-			}, ({ e, t }, _p$) => {
-				e !== _p$?.e && _el$92.classList.toggle("sp-field--error", e);
-				t !== _p$?.t && _$setAttribute(_el$92, "data-invalid", t);
-			});
-			return _el$92;
+			return _el$88;
 		})();
 	});
 });
@@ -1157,50 +1154,11 @@ export function fieldRuns(fields) {
 	}
 	return runs;
 }
-const inputClass = (p, extra) => ["sp-input", {
-	"sp-input--error": !!p.invalid,
-	"sp-mono": !!p.spec.mono,
-	...extra
-}];
-const textControl = (type) => (p) => (() => {
-	var _el$96 = _tmpl$46();
-	_el$96._$$input = (ev) => p.onChange(ev.currentTarget.value);
-	_$setAttribute(_el$96, "type", type);
-	_$setAttribute(_el$96, "autocomplete", type === "password" ? "new-password" : "off");
-	_$effect(() => {
-		return {
-			e: p.id,
-			t: _$readShallow(inputClass(p)),
-			a: p.value ?? "",
-			o: p.spec.placeholder ?? (p.spec.stored ? "Stored; type to replace" : ""),
-			i: p.spec.readOnly,
-			n: p.spec.maxLength,
-			s: p.invalid ? "true" : undefined,
-			h: _$heldRead()
-		};
-	}, ({ e, t, a, o, i, n, s, h }, _p$) => {
-		e !== _p$?.e && _$setAttribute(_el$96, "id", e);
-		_$className(_el$96, t, _p$?.t);
-		(a !== _p$?.a || !h) && _$setProperty(_el$96, "value", a);
-		o !== _p$?.o && _$setAttribute(_el$96, "placeholder", o);
-		i !== _p$?.i && _$setAttribute(_el$96, "readonly", i);
-		n !== _p$?.n && _$setAttribute(_el$96, "maxlength", n);
-		s !== _p$?.s && _$setAttribute(_el$96, "aria-invalid", s);
-	});
-	return _el$96;
-})();
+/** The id of a Field's label, for controls that are named by it rather than by a `for` (groups of parts). */
+export const labelIdOf = (controlId) => `${controlId}-label`;
 const pad = (n) => String(n).padStart(2, "0");
-const localDateTime = (d) => d && !Number.isNaN(d.getTime()) ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` : "";
-/** How far along its track a slider's value sits, as a percentage for the filled part. */
-const fillOf = (v, min = 0, max = 100) => `${max > min ? Math.min(100, Math.max(0, ((v ?? min) - min) / (max - min) * 100)) : 0}%`;
-/** An enum's choices for the select; one that is not required can be set back to nothing. */
-const enumItems = (spec) => [...spec.required ? [] : [{
-	value: "",
-	label: spec.placeholder ?? "None"
-}], ...(spec.options ?? []).map((o) => ({
-	value: o.value,
-	label: o.label ?? o.value
-}))];
+const dayOf = (d) => d && !Number.isNaN(d.getTime()) ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : null;
+const timeOf = (d) => d && !Number.isNaN(d.getTime()) ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : null;
 /** The units a bytes field is typed in. */
 const BYTE_UNITS = [
 	["MiB", 2 ** 20],
@@ -1219,394 +1177,374 @@ export function bytesText(v) {
 	const i = Math.max(0, BYTE_UNITS.findLastIndex(([, m]) => v >= m));
 	return `${+(v / BYTE_UNITS[i][1]).toFixed(2)} ${BYTE_UNITS[i][0]}`;
 }
+const choicesOf = (spec) => (spec.options ?? []).map((o) => ({
+	value: o.value,
+	label: o.label
+}));
+/** The field kinds, each drawn with one of the controls (controls.tsx). */
 const CONTROLS = {
-	text: textControl("text"),
-	secret: textControl("password"),
-	longtext: (p) => (() => {
-		var _el$97 = _tmpl$47();
-		_el$97._$$input = (ev) => p.onChange(ev.currentTarget.value);
-		_$effect(() => {
-			return {
-				e: p.id,
-				t: _$readShallow(inputClass(p, { "sp-input--area": true })),
-				a: p.value ?? "",
-				o: p.spec.placeholder,
-				i: p.spec.readOnly,
-				n: p.spec.maxLength,
-				s: p.invalid ? "true" : undefined,
-				h: _$heldRead()
-			};
-		}, ({ e, t, a, o, i, n, s, h }, _p$) => {
-			e !== _p$?.e && _$setAttribute(_el$97, "id", e);
-			_$className(_el$97, t, _p$?.t);
-			(a !== _p$?.a || !h) && (_el$97.value = a ?? "");
-			o !== _p$?.o && _$setAttribute(_el$97, "placeholder", o);
-			i !== _p$?.i && _$setAttribute(_el$97, "readonly", i);
-			n !== _p$?.n && _$setAttribute(_el$97, "maxlength", n);
-			s !== _p$?.s && _$setAttribute(_el$97, "aria-invalid", s);
-		});
-		return _el$97;
-	})(),
-	number: (p) => (() => {
-		var _el$98 = _tmpl$48();
-		var _el$99 = _el$98.firstChild;
-		_el$99._$$input = (ev) => {
-			const raw = ev.currentTarget.value;
-			p.onChange(raw === "" ? undefined : Number(raw));
-		};
-		_$insert(_el$98, (() => {
-			var _c$20 = _$memo(() => {
-				return !!(p.spec.slider || p.spec.unit);
-			});
-			return () => {
-				return _c$20() ? (() => {
-					var _el$100 = _tmpl$49();
-					var _el$101 = _el$100.firstChild;
-					var _el$102 = _el$101.nextSibling;
-					_$insert(_el$100, (() => {
-						var _c$21 = _$memo(() => {
-							return !!p.spec.slider;
-						});
-						return () => {
-							return _c$21() ? p.value ?? "" : "";
-						};
-					})(), _el$101);
-					_$insert(_el$100, (() => {
-						var _c$22 = _$memo(() => {
-							return !!p.spec.unit;
-						});
-						return () => {
-							return _c$22() ? ` ${p.spec.unit}` : "";
-						};
-					})(), _el$102);
-					_$effect(() => _$readShallow(p.spec.slider ? "sp-range__value" : "sp-muted"), (_v$, _$p) => {
-						_$className(_el$100, _v$, _$p);
-					});
-					return _el$100;
-				})() : void 0;
-			};
-		})(), null);
-		_$effect(() => {
-			return {
-				e: p.id,
-				t: p.spec.slider ? "range" : "number",
-				a: _$readShallow(p.spec.slider ? "sp-range" : inputClass(p)),
-				o: p.value ?? "",
-				i: p.spec.min,
-				n: p.spec.max,
-				s: p.spec.step ?? "any",
-				h: p.spec.placeholder,
-				r: p.spec.readOnly,
-				d: p.spec.slider && p.spec.readOnly,
-				l: _$readShallow(p.spec.slider ? { "--sp-fill": fillOf(p.value, p.spec.min, p.spec.max) } : undefined),
-				u: p.invalid ? "true" : undefined,
-				c: _$heldRead()
-			};
-		}, ({ e, t, a, o, i, n, s, h, r, d, l, u, c }, _p$) => {
-			e !== _p$?.e && _$setAttribute(_el$99, "id", e);
-			t !== _p$?.t && _$setAttribute(_el$99, "type", t);
-			_$className(_el$99, a, _p$?.a);
-			(o !== _p$?.o || !c) && _$setProperty(_el$99, "value", o);
-			i !== _p$?.i && _$setAttribute(_el$99, "min", i);
-			n !== _p$?.n && _$setAttribute(_el$99, "max", n);
-			s !== _p$?.s && _$setAttribute(_el$99, "step", s);
-			h !== _p$?.h && _$setAttribute(_el$99, "placeholder", h);
-			r !== _p$?.r && _$setAttribute(_el$99, "readonly", r);
-			d !== _p$?.d && _$setAttribute(_el$99, "disabled", d);
-			_$style(_el$99, l, _p$?.l);
-			u !== _p$?.u && _$setAttribute(_el$99, "aria-invalid", u);
-		});
-		return _el$98;
-	})(),
-	bytes: (p) => {
-		// The number is typed in the unit shown; switching the unit keeps the number and changes the size.
-		const [unit, setUnit] = createSignal(untrack(() => unitOf(p.value)));
-		const shown = () => p.value === undefined ? "" : String(+(p.value / BYTE_UNITS[unit()][1]).toFixed(3));
-		const set = (raw, i = unit()) => p.onChange(raw === "" ? undefined : Math.round(Number(raw) * BYTE_UNITS[i][1]));
-		var _el$103 = _tmpl$50();
-		var _el$104 = _el$103.firstChild;
-		var _el$105 = _el$104.nextSibling;
-		_el$104._$$input = (ev) => set(ev.currentTarget.value);
-		_$insert(_el$105, _$createComponent(For, {
-			each: BYTE_UNITS,
-			children: ([u], i) => (() => {
-				var _el$106 = _tmpl$51();
-				_el$106._$$click = () => {
-					const n = shown();
-					setUnit(i());
-					if (n !== "") set(n, i());
-				};
-				_$insert(_el$106, u);
-				_$effect(() => {
-					return {
-						e: i() === unit() ? "true" : "false",
-						t: p.spec.readOnly
-					};
-				}, ({ e, t }, _p$) => {
-					e !== _p$?.e && _$setAttribute(_el$106, "aria-checked", e);
-					t !== _p$?.t && _$setAttribute(_el$106, "disabled", t);
-				});
-				return _el$106;
-			})()
-		}));
-		_$effect(() => {
-			return {
-				e: p.id,
-				t: _$readShallow(inputClass(p)),
-				a: shown(),
-				o: p.spec.placeholder,
-				i: p.spec.readOnly,
-				n: p.invalid ? "true" : undefined,
-				s: _$heldRead()
-			};
-		}, ({ e, t, a, o, i, n, s }, _p$) => {
-			e !== _p$?.e && _$setAttribute(_el$104, "id", e);
-			_$className(_el$104, t, _p$?.t);
-			(a !== _p$?.a || !s) && (_el$104.value = a ?? "");
-			o !== _p$?.o && _$setAttribute(_el$104, "placeholder", o);
-			i !== _p$?.i && _$setAttribute(_el$104, "readonly", i);
-			n !== _p$?.n && _$setAttribute(_el$104, "aria-invalid", n);
-		});
-		return _el$103;
-	},
-	boolean: (p) => (() => {
-		var _el$107 = _tmpl$52();
-		var _el$108 = _el$107.firstChild;
-		var _el$109 = _el$108.nextSibling;
-		_el$108.addEventListener("change", (ev) => p.onChange(ev.currentTarget.checked));
-		_$insert(_el$109, () => {
-			return p.value ? "On" : "Off";
-		});
-		_$effect(() => {
-			return {
-				e: p.id,
-				t: !!p.value,
-				a: p.spec.readOnly,
-				o: _$heldRead()
-			};
-		}, ({ e, t, a, o }, _p$) => {
-			e !== _p$?.e && _$setAttribute(_el$108, "id", e);
-			(t !== _p$?.t || !o) && (_el$108.checked = t);
-			a !== _p$?.a && _$setAttribute(_el$108, "disabled", a);
-		});
-		return _el$107;
-	})(),
-	enum: (p) => _$memo(() => {
+	text: (p) => _$createComponent(TextField, {
+		get id() {
+			return p.id;
+		},
+		get value() {
+			return p.value ?? "";
+		},
+		get onChange() {
+			return p.onChange;
+		},
+		get placeholder() {
+			return p.spec.placeholder;
+		},
+		get mono() {
+			return p.spec.mono;
+		},
+		get maxLength() {
+			return p.spec.maxLength;
+		},
+		get suffix() {
+			return p.spec.unit;
+		},
+		get readOnly() {
+			return p.spec.readOnly;
+		},
+		get invalid() {
+			return p.invalid;
+		}
+	}),
+	secret: (p) => _$createComponent(PasswordInput, {
+		get id() {
+			return p.id;
+		},
+		get value() {
+			return p.value ?? "";
+		},
+		get onChange() {
+			return p.onChange;
+		},
+		newPassword: true,
+		get placeholder() {
+			return p.spec.placeholder ?? (p.spec.stored ? "Stored; type to replace" : "");
+		},
+		get readOnly() {
+			return p.spec.readOnly;
+		},
+		get invalid() {
+			return p.invalid;
+		}
+	}),
+	longtext: (p) => _$createComponent(TextArea, {
+		get id() {
+			return p.id;
+		},
+		get value() {
+			return p.value ?? "";
+		},
+		get onChange() {
+			return p.onChange;
+		},
+		get placeholder() {
+			return p.spec.placeholder;
+		},
+		get maxLength() {
+			return p.spec.maxLength;
+		},
+		get mono() {
+			return p.spec.mono;
+		},
+		get readOnly() {
+			return p.spec.readOnly;
+		},
+		get invalid() {
+			return p.invalid;
+		}
+	}),
+	number: (p) => _$memo(() => {
 		return _$memo(() => {
-			return !!p.spec.segmented;
-		})() ? (() => {
-			var _el$110 = _tmpl$53();
-			_$insert(_el$110, _$createComponent(For, {
-				get each() {
-					return p.spec.options ?? [];
-				},
-				children: (o) => (() => {
-					var _el$111 = _tmpl$51();
-					_el$111._$$click = () => p.onChange(o.value);
-					_$insert(_el$111, () => {
-						return o.label ?? o.value;
-					});
-					_$effect(() => {
-						return {
-							e: o.value === p.value ? "true" : "false",
-							t: o.value === p.value ? "true" : "false",
-							a: p.spec.readOnly
-						};
-					}, ({ e, t, a }, _p$) => {
-						e !== _p$?.e && _$setAttribute(_el$111, "aria-checked", e);
-						t !== _p$?.t && _$setAttribute(_el$111, "aria-selected", t);
-						a !== _p$?.a && _$setAttribute(_el$111, "disabled", a);
-					});
-					return _el$111;
-				})()
-			}));
-			_$effect(() => p.id, (_v$) => {
-				_$setAttribute(_el$110, "id", _v$);
-			});
-			return _el$110;
-		})() : _$createComponent(SelectRoot, {
-			get items() {
-				return enumItems(p.spec);
+			return !!p.spec.slider;
+		})() ? _$createComponent(Slider, {
+			get id() {
+				return p.id;
 			},
-			get presentation() {
-				return sheetOr("popover");
+			get labelledBy() {
+				return labelIdOf(p.id);
 			},
 			get value() {
-				return p.value || "";
+				return p.value;
+			},
+			get onChange() {
+				return p.onChange;
+			},
+			get min() {
+				return p.spec.min;
+			},
+			get max() {
+				return p.spec.max;
+			},
+			get step() {
+				return p.spec.step;
+			},
+			get unit() {
+				return p.spec.unit;
+			},
+			get readOnly() {
+				return p.spec.readOnly;
+			}
+		}) : _$createComponent(NumberField, {
+			get id() {
+				return p.id;
+			},
+			get value() {
+				return p.value;
+			},
+			get onChange() {
+				return p.onChange;
+			},
+			get min() {
+				return p.spec.min;
+			},
+			get max() {
+				return p.spec.max;
+			},
+			get step() {
+				return p.spec.step;
+			},
+			get unit() {
+				return p.spec.unit;
 			},
 			get placeholder() {
-				return p.spec.placeholder ?? "Choose…";
+				return p.spec.placeholder;
 			},
-			get disabled() {
+			get readOnly() {
 				return p.spec.readOnly;
 			},
-			onValueChange: (v) => p.onChange(v ?? ""),
-			get children() {
-				return [_$createComponent(SelectTrigger, {
-					get id() {
-						return p.id;
-					},
-					get "class"() {
-						return [inputClass(p), "sp-select"];
-					},
-					get "aria-invalid"() {
-						return p.invalid ? "true" : undefined;
-					},
-					get children() {
-						return [_$createComponent(SelectValue, { class: "sp-select__value" }), _$createComponent(Icon, {
-							name: "chevron-down",
-							size: "sm"
-						})];
-					}
-				}), _$createComponent(SelectContent, {
-					class: "sp-ui sp-menu sp-select__list",
-					sideOffset: 4,
-					get children() {
-						return _$createComponent(For, {
-							get each() {
-								return enumItems(p.spec);
-							},
-							children: (o) => _$createComponent(SelectItem, {
-								get value() {
-									return o.value;
-								},
-								get label() {
-									return o.label;
-								},
-								class: "sp-menu__item sp-select__item",
-								get children() {
-									return [(() => {
-										var _el$112 = _tmpl$5();
-										_$insert(_el$112, () => {
-											return o.label;
-										});
-										_$effect(() => !!(o.value === ""), (_v$) => {
-											_el$112.classList.toggle("sp-muted", _v$);
-										});
-										return _el$112;
-									})(), _$createComponent(SelectItemIndicator, {
-										class: "sp-select__check",
-										get children() {
-											return _$createComponent(Icon, {
-												name: "check",
-												size: "sm"
-											});
-										}
-									})];
-								}
-							})
-						});
-					}
-				})];
+			get invalid() {
+				return p.invalid;
 			}
 		});
 	}),
-	date: (p) => (() => {
-		var _el$113 = _tmpl$54();
-		_el$113._$$input = (ev) => p.onChange(ev.currentTarget.value);
-		_$effect(() => {
-			return {
-				e: p.id,
-				t: _$readShallow(inputClass(p)),
-				a: p.value ?? "",
-				o: p.spec.format,
-				i: p.spec.readOnly,
-				n: _$heldRead()
-			};
-		}, ({ e, t, a, o, i, n }, _p$) => {
-			e !== _p$?.e && _$setAttribute(_el$113, "id", e);
-			_$className(_el$113, t, _p$?.t);
-			(a !== _p$?.a || !n) && (_el$113.value = a ?? "");
-			o !== _p$?.o && _$setAttribute(_el$113, "min", o);
-			i !== _p$?.i && _$setAttribute(_el$113, "readonly", i);
-		});
-		return _el$113;
-	})(),
-	datetime: (p) => (() => {
-		var _el$114 = _tmpl$55();
-		_el$114._$$input = (ev) => {
-			const raw = ev.currentTarget.value;
-			p.onChange(raw ? new Date(raw) : undefined);
-		};
-		_$effect(() => {
-			return {
-				e: p.id,
-				t: _$readShallow(inputClass(p)),
-				a: localDateTime(p.value),
-				o: p.spec.readOnly,
-				i: p.invalid ? "true" : undefined,
-				n: _$heldRead()
-			};
-		}, ({ e, t, a, o, i, n }, _p$) => {
-			e !== _p$?.e && _$setAttribute(_el$114, "id", e);
-			_$className(_el$114, t, _p$?.t);
-			(a !== _p$?.a || !n) && (_el$114.value = a ?? "");
-			o !== _p$?.o && _$setAttribute(_el$114, "readonly", o);
-			i !== _p$?.i && _$setAttribute(_el$114, "aria-invalid", i);
-		});
-		return _el$114;
-	})(),
-	tags: (p) => {
-		const [draft, setDraft] = createSignal(undefined);
-		var _el$115 = _tmpl$56();
-		_el$115.addEventListener("blur", () => setDraft(undefined));
-		_el$115._$$input = (ev) => {
-			const raw = ev.currentTarget.value;
-			setDraft(raw);
-			p.onChange(raw.split(",").map((t) => t.trim()).filter(Boolean));
-		};
-		_$effect(() => {
-			return {
-				e: p.id,
-				t: _$readShallow(inputClass(p)),
-				a: draft() ?? (p.value ?? []).join(", "),
-				o: p.spec.placeholder ?? "Comma-separated",
-				i: p.spec.readOnly,
-				n: _$heldRead()
-			};
-		}, ({ e, t, a, o, i, n }, _p$) => {
-			e !== _p$?.e && _$setAttribute(_el$115, "id", e);
-			_$className(_el$115, t, _p$?.t);
-			(a !== _p$?.a || !n) && (_el$115.value = a ?? "");
-			o !== _p$?.o && _$setAttribute(_el$115, "placeholder", o);
-			i !== _p$?.i && _$setAttribute(_el$115, "readonly", i);
-		});
-		return _el$115;
+	bytes: (p) => {
+		// The number is typed in the unit shown; switching the unit keeps the number and changes the size.
+		const [unit, setUnit] = createSignal(untrack(() => unitOf(p.value)));
+		const shown = () => p.value === undefined ? undefined : +(p.value / BYTE_UNITS[unit()][1]).toFixed(3);
+		const set = (n, i = unit()) => p.onChange(n === undefined ? undefined : Math.round(n * BYTE_UNITS[i][1]));
+		var _el$92 = _tmpl$46();
+		var _el$93 = _el$92.firstChild;
+		var _el$94 = _el$93.nextSibling;
+		_$insert(_el$92, _$createComponent(NumberField, {
+			get id() {
+				return p.id;
+			},
+			get value() {
+				return shown();
+			},
+			onChange: (n) => set(n),
+			min: 0,
+			get placeholder() {
+				return p.spec.placeholder;
+			},
+			get readOnly() {
+				return p.spec.readOnly;
+			},
+			get invalid() {
+				return p.invalid;
+			}
+		}), _el$93);
+		_$insert(_el$92, _$createComponent(Segmented, {
+			label: "Unit",
+			size: "sm",
+			get value() {
+				return BYTE_UNITS[unit()][0];
+			},
+			get options() {
+				return BYTE_UNITS.map(([u]) => ({ value: u }));
+			},
+			get readOnly() {
+				return p.spec.readOnly;
+			},
+			onChange: (u) => {
+				const i = BYTE_UNITS.findIndex(([name]) => name === u);
+				const n = shown();
+				setUnit(i);
+				if (n !== undefined) set(n, i);
+			}
+		}), _el$94);
+		return _el$92;
 	},
+	boolean: (p) => _$createComponent(Switch, {
+		get id() {
+			return p.id;
+		},
+		get checked() {
+			return !!p.value;
+		},
+		get onChange() {
+			return p.onChange;
+		},
+		get readOnly() {
+			return p.spec.readOnly;
+		}
+	}),
+	enum: (p) => _$memo(() => {
+		return _$memo(() => {
+			return !!p.spec.segmented;
+		})() ? _$createComponent(Segmented, {
+			get id() {
+				return p.id;
+			},
+			get labelledBy() {
+				return labelIdOf(p.id);
+			},
+			get value() {
+				return p.value;
+			},
+			get onChange() {
+				return p.onChange;
+			},
+			get options() {
+				return choicesOf(p.spec);
+			},
+			get readOnly() {
+				return p.spec.readOnly;
+			}
+		}) : _$createComponent(Select, {
+			get labelledBy() {
+				return labelIdOf(p.id);
+			},
+			get value() {
+				return p.value ?? "";
+			},
+			get onChange() {
+				return p.onChange;
+			},
+			get options() {
+				return choicesOf(p.spec);
+			},
+			get noneLabel() {
+				return _$memo(() => {
+					return !!p.spec.required;
+				})() ? undefined : p.spec.placeholder ?? "None";
+			},
+			get placeholder() {
+				return p.spec.placeholder;
+			},
+			get readOnly() {
+				return p.spec.readOnly;
+			},
+			get invalid() {
+				return p.invalid;
+			}
+		});
+	}),
+	date: (p) => _$createComponent(DatePicker, {
+		get id() {
+			return p.id;
+		},
+		get value() {
+			return p.value || null;
+		},
+		onChange: (v) => p.onChange(v ?? ""),
+		get placeholder() {
+			return p.spec.placeholder;
+		},
+		get readOnly() {
+			return p.spec.readOnly;
+		},
+		get invalid() {
+			return p.invalid;
+		}
+	}),
+	datetime: (p) => {
+		// The time is kept while there is no day yet, so picking the day afterwards uses it.
+		const [time, setTime] = createSignal(untrack(() => timeOf(p.value)));
+		const join = (day, t) => p.onChange(day ? new Date(`${day}T${t ?? "00:00"}`) : undefined);
+		var _el$95 = _tmpl$46();
+		var _el$96 = _el$95.firstChild;
+		var _el$97 = _el$96.nextSibling;
+		_$insert(_el$95, _$createComponent(DatePicker, {
+			get id() {
+				return p.id;
+			},
+			get value() {
+				return dayOf(p.value);
+			},
+			onChange: (day) => join(day, time() ?? timeOf(p.value)),
+			get readOnly() {
+				return p.spec.readOnly;
+			},
+			get invalid() {
+				return p.invalid;
+			}
+		}), _el$96);
+		_$insert(_el$95, _$createComponent(TimeInput, {
+			label: "Time",
+			get value() {
+				return timeOf(p.value) ?? time();
+			},
+			onChange: (t) => {
+				setTime(t);
+				if (dayOf(p.value)) join(dayOf(p.value), t);
+			},
+			get readOnly() {
+				return p.spec.readOnly;
+			},
+			get invalid() {
+				return p.invalid;
+			}
+		}), _el$97);
+		return _el$95;
+	},
+	tags: (p) => _$createComponent(TagInput, {
+		get id() {
+			return p.id;
+		},
+		get value() {
+			return p.value ?? [];
+		},
+		get onChange() {
+			return p.onChange;
+		},
+		get suggestions() {
+			return p.spec.options?.map((o) => o.value);
+		},
+		get placeholder() {
+			return p.spec.placeholder;
+		},
+		get readOnly() {
+			return p.spec.readOnly;
+		},
+		get invalid() {
+			return p.invalid;
+		}
+	}),
 	json: (p) => {
 		const [draft, setDraft] = createSignal(undefined);
 		const shown = () => draft() ?? (p.value instanceof JsonText ? p.value.text : p.value === undefined ? "" : json(p.value, 2));
-		var _el$116 = _tmpl$57();
-		_el$116._$$input = (ev) => {
-			const raw = ev.currentTarget.value;
-			setDraft(raw);
-			if (raw.trim() === "") return p.onChange(undefined);
-			try {
-				p.onChange(JSON.parse(raw));
-			} catch (e) {
-				p.onChange(new JsonText(raw, `Not valid JSON: ${e instanceof Error ? e.message : String(e)}`));
+		return _$createComponent(TextArea, {
+			get id() {
+				return p.id;
+			},
+			get value() {
+				return shown();
+			},
+			rows: 5,
+			mono: true,
+			get readOnly() {
+				return p.spec.readOnly;
+			},
+			get invalid() {
+				return p.invalid;
+			},
+			onChange: (raw) => {
+				setDraft(raw);
+				if (raw.trim() === "") return p.onChange(undefined);
+				try {
+					p.onChange(JSON.parse(raw));
+				} catch (e) {
+					p.onChange(new JsonText(raw, `Not valid JSON: ${e instanceof Error ? e.message : String(e)}`));
+				}
 			}
-		};
-		_$effect(() => {
-			return {
-				e: p.id,
-				t: _$readShallow(inputClass(p, {
-					"sp-input--area": true,
-					"sp-mono": true
-				})),
-				a: shown(),
-				o: p.spec.readOnly,
-				i: p.invalid ? "true" : undefined,
-				n: _$heldRead()
-			};
-		}, ({ e, t, a, o, i, n }, _p$) => {
-			e !== _p$?.e && _$setAttribute(_el$116, "id", e);
-			_$className(_el$116, t, _p$?.t);
-			(a !== _p$?.a || !n) && (_el$116.value = a ?? "");
-			o !== _p$?.o && _$setAttribute(_el$116, "readonly", o);
-			i !== _p$?.i && _$setAttribute(_el$116, "aria-invalid", i);
 		});
-		return _el$116;
 	}
 };
 /** The controls as parts, by kind. */
@@ -1662,11 +1600,11 @@ export const Form = def("sparrow.form@1", (p) => {
 			setBusy(false);
 		}
 	};
-	var _el$117 = _tmpl$58();
-	var _el$118 = _el$117.firstChild;
-	var _el$119 = _el$118.nextSibling;
-	_el$117.addEventListener("submit", (ev) => void submit(ev));
-	_$insert(_el$117, _$createComponent(For, {
+	var _el$98 = _tmpl$47();
+	var _el$99 = _el$98.firstChild;
+	var _el$100 = _el$99.nextSibling;
+	_el$98.addEventListener("submit", (ev) => void submit(ev));
+	_$insert(_el$98, _$createComponent(For, {
 		get each() {
 			return fieldRuns(p.fields);
 		},
@@ -1712,26 +1650,26 @@ export const Form = def("sparrow.form@1", (p) => {
 				})
 			});
 			return run.switches ? (() => {
-				var _el$120 = _tmpl$59();
-				_$insert(_el$120, fields);
-				return _el$120;
+				var _el$101 = _tmpl$48();
+				_$insert(_el$101, fields);
+				return _el$101;
 			})() : fields();
 		}
-	}), _el$118);
-	_$insert(_el$117, (() => {
-		var _c$23 = _$memo(() => {
+	}), _el$99);
+	_$insert(_el$98, (() => {
+		var _c$20 = _$memo(() => {
 			return !!error();
 		});
 		return () => {
-			return _c$23() ? _$createComponent(Callout, {
+			return _c$20() ? _$createComponent(Callout, {
 				tone: "danger",
 				get children() {
 					return error();
 				}
 			}) : void 0;
 		};
-	})(), _el$119);
-	_$insert(_el$119, _$createComponent(Button, {
+	})(), _el$100);
+	_$insert(_el$100, _$createComponent(Button, {
 		type: "submit",
 		variant: "primary",
 		get busy() {
@@ -1742,9 +1680,9 @@ export const Form = def("sparrow.form@1", (p) => {
 		}
 	}));
 	_$effect(() => busy() ? "" : undefined, (_v$) => {
-		_$setAttribute(_el$117, "data-busy", _v$);
+		_$setAttribute(_el$98, "data-busy", _v$);
 	});
-	return _el$117;
+	return _el$98;
 });
 // ---------------------------------------------------------------------------------------------------------------
 // Dialogs and toasts
@@ -1771,46 +1709,46 @@ export const Dialog = def("sparrow.dialog@1", (p) => _$createComponent(DialogRoo
 			get children() {
 				return [
 					(() => {
-						var _el$121 = _tmpl$60();
-						var _el$122 = _el$121.firstChild;
-						var _el$123 = _el$122.firstChild;
-						var _el$124 = _el$123.nextSibling;
-						_$insert(_el$122, _$createComponent(DialogTitle, {
+						var _el$102 = _tmpl$49();
+						var _el$103 = _el$102.firstChild;
+						var _el$104 = _el$103.firstChild;
+						var _el$105 = _el$104.nextSibling;
+						_$insert(_el$103, _$createComponent(DialogTitle, {
 							class: "sp-dialog__title",
 							get children() {
 								return p.title;
 							}
-						}), _el$123);
-						_$insert(_el$122, (() => {
-							var _c$24 = _$memo(() => {
+						}), _el$104);
+						_$insert(_el$103, (() => {
+							var _c$21 = _$memo(() => {
 								return !!p.description;
 							});
 							return () => {
-								return _c$24() ? _$createComponent(DialogDescription, {
+								return _c$21() ? _$createComponent(DialogDescription, {
 									class: "sp-dialog__sub",
 									get children() {
 										return p.description;
 									}
 								}) : void 0;
 							};
-						})(), _el$124);
-						_$insert(_el$121, _$createComponent(IconButton, {
+						})(), _el$105);
+						_$insert(_el$102, _$createComponent(IconButton, {
 							icon: "x",
 							label: "Close",
 							onClick: () => p.onClose()
 						}), null);
-						return _el$121;
+						return _el$102;
 					})(),
 					_$createComponent(Show, {
 						get when() {
 							return p.children;
 						},
 						get children() {
-							var _el$125 = _tmpl$61();
-							_$insert(_el$125, () => {
+							var _el$106 = _tmpl$50();
+							_$insert(_el$106, () => {
 								return p.children;
 							});
-							return _el$125;
+							return _el$106;
 						}
 					}),
 					_$createComponent(Show, {
@@ -1818,11 +1756,11 @@ export const Dialog = def("sparrow.dialog@1", (p) => _$createComponent(DialogRoo
 							return p.footer;
 						},
 						get children() {
-							var _el$126 = _tmpl$62();
-							_$insert(_el$126, () => {
+							var _el$107 = _tmpl$51();
+							_$insert(_el$107, () => {
 								return p.footer;
 							});
-							return _el$126;
+							return _el$107;
 						}
 					})
 				];
@@ -1835,66 +1773,66 @@ export const Dialog = def("sparrow.dialog@1", (p) => _$createComponent(DialogRoo
 function FlowFrame(p) {
 	const at = createMemo(() => (p.steps ?? []).findIndex((s) => s.id === p.step));
 	const titleId = createUniqueId();
-	var _el$127 = _tmpl$63();
-	var _el$128 = _el$127.firstChild;
-	var _el$129 = _el$128.firstChild;
-	var _el$130 = _el$129.nextSibling;
-	var _el$131 = _el$130.nextSibling;
-	var _el$132 = _el$128.nextSibling;
-	var _el$133 = _el$132.firstChild;
-	var _el$134 = _el$133.firstChild;
-	var _el$135 = _el$134.nextSibling;
-	var _el$136 = _el$135.nextSibling;
-	var _el$137 = _el$136.nextSibling;
-	_el$127._$$keydown = (ev) => {
+	var _el$108 = _tmpl$52();
+	var _el$109 = _el$108.firstChild;
+	var _el$110 = _el$109.firstChild;
+	var _el$111 = _el$110.nextSibling;
+	var _el$112 = _el$111.nextSibling;
+	var _el$113 = _el$109.nextSibling;
+	var _el$114 = _el$113.firstChild;
+	var _el$115 = _el$114.firstChild;
+	var _el$116 = _el$115.nextSibling;
+	var _el$117 = _el$116.nextSibling;
+	var _el$118 = _el$117.nextSibling;
+	_el$108._$$keydown = (ev) => {
 		if (ev.key !== "Escape" || ev.defaultPrevented) return;
 		ev.preventDefault();
 		p.onClose();
 	};
-	_$setAttribute(_el$127, "aria-labelledby", titleId);
+	_$setAttribute(_el$108, "aria-labelledby", titleId);
 	_$ref(() => {
 		return (el) => queueMicrotask(() => {
 			if (!el.contains(document.activeElement)) el.focus();
 		});
-	}, _el$127);
-	_$setAttribute(_el$130, "id", titleId);
-	_$insert(_el$130, () => {
+	}, _el$108);
+	_$setAttribute(_el$111, "id", titleId);
+	_$insert(_el$111, () => {
 		return p.title;
 	});
-	_$insert(_el$131, _$createComponent(Button, {
+	_$insert(_el$112, _$createComponent(Button, {
 		variant: "ghost",
 		onClick: () => p.onClose(),
 		get children() {
 			return p.closeLabel ?? "Cancel";
 		}
 	}));
-	_$insert(_el$127, (() => {
-		var _c$25 = _$memo(() => {
+	_$insert(_el$108, (() => {
+		var _c$22 = _$memo(() => {
 			return !!p.steps?.length;
 		});
 		return () => {
-			return _c$25() ? (() => {
-				var _el$138 = _tmpl$64();
-				_$insert(_el$138, _$createComponent(For, {
+			return _c$22() ? (() => {
+				var _el$119 = _tmpl$53();
+				_$insert(_el$119, _$createComponent(For, {
 					get each() {
 						return p.steps;
 					},
 					children: (s, i) => (() => {
-						var _el$139 = _tmpl$65();
-						var _el$140 = _el$139.firstChild;
-						var _el$141 = _el$140.nextSibling;
-						_$insert(_el$140, (() => {
-							var _c$29 = _$memo(() => {
+						var _el$120 = _tmpl$54();
+						var _el$121 = _el$120.firstChild;
+						var _el$122 = _el$121.nextSibling;
+						_$insert(_el$121, (() => {
+							var _c$26 = _$memo(() => {
 								return i() < at();
 							});
 							return () => {
-								return _c$29() ? _$createComponent(Icon, {
+								return _c$26() ? _$createComponent(Icon, {
 									name: "check",
 									size: "sm"
 								}) : i() + 1;
 							};
 						})());
-						_$insert(_el$141, () => {
+						_$insert(_el$122, () => {
 							return s.label;
 						});
 						_$effect(() => {
@@ -1907,80 +1845,80 @@ function FlowFrame(p) {
 								t: i() === at() ? "step" : undefined
 							};
 						}, ({ e, t }, _p$) => {
-							_$className(_el$139, e, _p$?.e);
-							t !== _p$?.t && _$setAttribute(_el$139, "aria-current", t);
+							_$className(_el$120, e, _p$?.e);
+							t !== _p$?.t && _$setAttribute(_el$120, "aria-current", t);
 						});
-						return _el$139;
+						return _el$120;
 					})()
 				}));
-				return _el$138;
+				return _el$119;
 			})() : void 0;
 		};
-	})(), _el$132);
-	_$insert(_el$133, (() => {
-		var _c$26 = _$memo(() => {
+	})(), _el$113);
+	_$insert(_el$114, (() => {
+		var _c$23 = _$memo(() => {
 			return !!p.heading;
 		});
 		return () => {
-			return _c$26() ? (() => {
-				var _el$142 = _tmpl$66();
-				_$insert(_el$142, () => {
+			return _c$23() ? (() => {
+				var _el$123 = _tmpl$55();
+				_$insert(_el$123, () => {
 					return p.heading;
 				});
-				return _el$142;
+				return _el$123;
 			})() : void 0;
 		};
-	})(), _el$134);
-	_$insert(_el$133, (() => {
-		var _c$27 = _$memo(() => {
+	})(), _el$115);
+	_$insert(_el$114, (() => {
+		var _c$24 = _$memo(() => {
 			return !!p.description;
 		});
 		return () => {
-			return _c$27() ? (() => {
-				var _el$143 = _tmpl$67();
-				_$insert(_el$143, () => {
+			return _c$24() ? (() => {
+				var _el$124 = _tmpl$56();
+				_$insert(_el$124, () => {
 					return p.description;
 				});
-				return _el$143;
+				return _el$124;
 			})() : void 0;
 		};
-	})(), _el$135);
-	_$insert(_el$133, () => {
+	})(), _el$116);
+	_$insert(_el$114, () => {
 		return p.children;
-	}, _el$136);
-	_$insert(_el$133, (() => {
-		var _c$28 = _$memo(() => {
+	}, _el$117);
+	_$insert(_el$114, (() => {
+		var _c$25 = _$memo(() => {
 			return !!(p.footer || p.onBack);
 		});
 		return () => {
-			return _c$28() ? (() => {
-				var _el$144 = _tmpl$68();
-				var _el$145 = _el$144.firstChild;
-				var _el$146 = _el$145.firstChild;
-				var _el$147 = _el$146.nextSibling;
-				_$insert(_el$145, (() => {
-					var _c$30 = _$memo(() => {
+			return _c$25() ? (() => {
+				var _el$125 = _tmpl$57();
+				var _el$126 = _el$125.firstChild;
+				var _el$127 = _el$126.firstChild;
+				var _el$128 = _el$127.nextSibling;
+				_$insert(_el$126, (() => {
+					var _c$27 = _$memo(() => {
 						return !!p.onBack;
 					});
 					return () => {
-						return _c$30() ? (() => {
-							var _el$148 = _tmpl$69();
-							_$insert(_el$148, _$createComponent(Button, {
+						return _c$27() ? (() => {
+							var _el$129 = _tmpl$58();
+							_$insert(_el$129, _$createComponent(Button, {
 								icon: "back",
 								onClick: () => p.onBack?.(),
 								children: "Back"
 							}));
-							return _el$148;
+							return _el$129;
 						})() : void 0;
 					};
-				})(), _el$146);
-				_$insert(_el$145, () => {
+				})(), _el$127);
+				_$insert(_el$126, () => {
 					return p.footer;
-				}, _el$147);
-				return _el$144;
+				}, _el$128);
+				return _el$125;
 			})() : void 0;
 		};
-	})(), _el$137);
+	})(), _el$118);
 	_$effect(() => {
 		return {
 			e: p.size ?? "md",
@@ -1988,11 +1926,11 @@ function FlowFrame(p) {
 			a: ["sp-flow__card", `sp-flow__card--${p.size ?? "md"}`]
 		};
 	}, ({ e, t, a }, _p$) => {
-		e !== _p$?.e && _$setAttribute(_el$127, "data-size", e);
-		_$className(_el$132, t, _p$?.t);
-		_$className(_el$133, a, _p$?.a);
+		e !== _p$?.e && _$setAttribute(_el$108, "data-size", e);
+		_$className(_el$113, t, _p$?.t);
+		_$className(_el$114, a, _p$?.a);
 	});
-	return _el$127;
+	return _el$108;
 }
 export const Flow = def("sparrow.flow@1", (p) => _$memo(() => {
 	return _$memo(() => {
@@ -2026,11 +1964,11 @@ export const Confirm = def("sparrow.confirm@1", (p) => _$createComponent(Dialog,
 		return _$memo(() => {
 			return !!p.body;
 		})() ? (() => {
-			var _el$149 = _tmpl$70();
-			_$insert(_el$149, () => {
+			var _el$130 = _tmpl$59();
+			_$insert(_el$130, () => {
 				return p.body;
 			});
-			return _el$149;
+			return _el$130;
 		})() : undefined;
 	}
 }));
@@ -2063,36 +2001,36 @@ export const Prompt = def("sparrow.prompt@1", (p) => _$createComponent(Dialog, {
 	}
 }));
 export const Toasts = def("sparrow.toasts@1", (p) => (() => {
-	var _el$150 = _tmpl$71();
-	_$insert(_el$150, _$createComponent(For, {
+	var _el$131 = _tmpl$60();
+	_$insert(_el$131, _$createComponent(For, {
 		get each() {
 			return p.items;
 		},
 		children: (t) => (() => {
-			var _el$151 = _tmpl$72();
-			var _el$152 = _el$151.firstChild;
-			var _el$153 = _el$152.nextSibling;
-			var _el$154 = _el$153.firstChild;
-			var _el$155 = _el$153.nextSibling;
-			var _el$156 = _el$155.nextSibling;
-			_$insert(_el$154, () => {
+			var _el$132 = _tmpl$61();
+			var _el$133 = _el$132.firstChild;
+			var _el$134 = _el$133.nextSibling;
+			var _el$135 = _el$134.firstChild;
+			var _el$136 = _el$134.nextSibling;
+			var _el$137 = _el$136.nextSibling;
+			_$insert(_el$135, () => {
 				return t.title;
 			});
-			_$insert(_el$153, (() => {
-				var _c$31 = _$memo(() => {
+			_$insert(_el$134, (() => {
+				var _c$28 = _$memo(() => {
 					return !!t.description;
 				});
 				return () => {
-					return _c$31() ? (() => {
-						var _el$157 = _tmpl$73();
-						_$insert(_el$157, () => {
+					return _c$28() ? (() => {
+						var _el$138 = _tmpl$62();
+						_$insert(_el$138, () => {
 							return t.description;
 						});
-						return _el$157;
+						return _el$138;
 					})() : void 0;
 				};
 			})(), null);
-			_$insert(_el$151, _$createComponent(Show, {
+			_$insert(_el$132, _$createComponent(Show, {
 				get when() {
 					return t.action;
 				},
@@ -2107,13 +2045,13 @@ export const Toasts = def("sparrow.toasts@1", (p) => (() => {
 						return a().label;
 					}
 				})
-			}), _el$155);
-			_$insert(_el$151, _$createComponent(IconButton, {
+			}), _el$136);
+			_$insert(_el$132, _$createComponent(IconButton, {
 				icon: "x",
 				label: "Dismiss",
 				size: "sm",
 				onClick: () => p.dismiss(t.id)
-			}), _el$156);
+			}), _el$137);
 			_$effect(() => {
 				return {
 					e: ["sp-toast", `sp-toast--${t.tone ?? "neutral"}`],
@@ -2122,15 +2060,15 @@ export const Toasts = def("sparrow.toasts@1", (p) => (() => {
 					o: _$readShallow(["sp-dot", DOT[t.tone ?? "neutral"]])
 				};
 			}, ({ e, t, a, o }, _p$) => {
-				_$className(_el$151, e, _p$?.e);
-				t !== _p$?.t && _$setAttribute(_el$151, "data-tone", t);
-				a !== _p$?.a && _$setAttribute(_el$151, "role", a);
-				_$className(_el$152, o, _p$?.o);
+				_$className(_el$132, e, _p$?.e);
+				t !== _p$?.t && _$setAttribute(_el$132, "data-tone", t);
+				a !== _p$?.a && _$setAttribute(_el$132, "role", a);
+				_$className(_el$133, o, _p$?.o);
 			});
-			return _el$151;
+			return _el$132;
 		})()
 	}));
-	return _el$150;
+	return _el$131;
 })());
 /** Draws the queued toasts and the open confirm and prompt dialogs. Mount it once, where the shell draws. */
 export function Outlet() {
@@ -2151,8 +2089,4 @@ export function Outlet() {
 		}, { onResult: (v) => m.resolve(v) }))
 	})];
 }
-_$delegateEvents([
-	"click",
-	"keydown",
-	"input"
-]);
+_$delegateEvents(["click", "keydown"]);

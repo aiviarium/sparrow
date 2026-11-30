@@ -6,6 +6,22 @@
 import { For, Show, createSignal } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import {
+  Checkbox,
+  Combobox,
+  DatePicker,
+  InlineField,
+  NumberField,
+  PasswordInput,
+  RadioGroup,
+  SearchField,
+  Segmented,
+  Select,
+  Slider,
+  Switch,
+  TagInput,
+  TextArea,
+  TextField,
+  TimeInput,
   Avatar,
   AvatarStack,
   Badge,
@@ -57,7 +73,7 @@ export interface Demo {
 }
 
 export interface Page {
-  group: 'Basics' | 'Data' | 'Fields' | 'Overlays';
+  group: 'Basics' | 'Controls' | 'Data' | 'Fields' | 'Overlays';
   /** What the part is for, in a sentence. */
   about: string;
   demos: Demo[];
@@ -408,7 +424,7 @@ export const PAGES: Record<keyof KitParts, Page> = {
         title: 'Inline, for a switch',
         render: () => (
           <Field label="Start with the host" for="pg-f3" inline>
-            <input id="pg-f3" type="checkbox" class="sp-check" checked />
+            <Switch id="pg-f3" checked onChange={() => {}} />
           </Field>
         ),
       },
@@ -674,6 +690,357 @@ export const PAGES: Record<keyof KitParts, Page> = {
             <Progress value={null} label="Waiting for the nest" />
           </div>
         ),
+      },
+    ],
+  },
+  'sparrow.text-field@1': {
+    group: 'Controls',
+    about: 'One line of text, with an icon, a unit or a clear button beside it if it needs one.',
+    demos: [
+      {
+        title: 'Plain, with a unit, clearable',
+        note: 'The clear button shows while there is text, and puts focus back in the field.',
+        render: () => {
+          const [name, setName] = createSignal('build-01');
+          const [quota, setQuota] = createSignal('20');
+          const [path, setPath] = createSignal('/var/lib/sparrow');
+          return (
+            <div class="pg-stack">
+              <Field label="Name" for="pg-tf1"><TextField id="pg-tf1" value={name()} onChange={setName} clearable /></Field>
+              <Field label="Quota" for="pg-tf2"><TextField id="pg-tf2" value={quota()} onChange={setQuota} suffix="GiB" /></Field>
+              <Field label="Data path" for="pg-tf3"><TextField id="pg-tf3" value={path()} onChange={setPath} icon="folder" mono /></Field>
+              <code class="pg-out">{JSON.stringify({ name: name(), quota: quota(), path: path() })}</code>
+            </div>
+          );
+        },
+      },
+      {
+        title: 'Invalid, read-only, disabled',
+        render: () => (
+          <div class="pg-stack">
+            <Field label="Address" for="pg-tf4" error="That is not an address."><TextField id="pg-tf4" value="hub..example" onChange={() => {}} invalid /></Field>
+            <Field label="Id" for="pg-tf5"><TextField id="pg-tf5" value="m-3f9a7c0e" onChange={() => {}} readOnly mono /></Field>
+            <Field label="Region" for="pg-tf6"><TextField id="pg-tf6" value="eu-west" onChange={() => {}} disabled /></Field>
+          </div>
+        ),
+      },
+    ],
+  },
+  'sparrow.search-field@1': {
+    group: 'Controls',
+    about: 'A search box: an icon, a shortcut hint while it is empty, and a clear button.',
+    demos: [
+      {
+        title: 'With a shortcut',
+        note: 'Type, then press Enter: onSubmit gets the text. Escape does not clear it; the clear button does.',
+        render: () => {
+          const [q, setQ] = createSignal('');
+          const [sent, setSent] = createSignal('');
+          return (
+            <div class="pg-stack">
+              <SearchField value={q()} onChange={setQ} placeholder="Search machines" shortcut="mod+k" onSubmit={setSent} />
+              <code class="pg-out">{JSON.stringify({ query: q(), submitted: sent() })}</code>
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.text-area@1': {
+    group: 'Controls',
+    about: 'Several lines of text. It can grow with what is typed, and mod+Enter can submit it.',
+    demos: [
+      {
+        title: 'Growing, with mod+Enter',
+        note: 'Press Ctrl+Enter (⌘Enter on a Mac) to submit; Enter is a new line.',
+        render: () => {
+          const [v, setV] = createSignal('Nightly builds for the web team.');
+          const [sent, setSent] = createSignal('');
+          return (
+            <div class="pg-stack">
+              <Field label="Notes" for="pg-ta1"><TextArea id="pg-ta1" value={v()} onChange={setV} rows={2} autoResize onSubmit={setSent} /></Field>
+              <code class="pg-out">{JSON.stringify({ submitted: sent() })}</code>
+            </div>
+          );
+        },
+      },
+      { title: 'Mono and read-only', render: () => <TextArea label="Config" value={'listen: 0.0.0.0:7910\nlog: info'} onChange={() => {}} mono readOnly rows={2} /> },
+    ],
+  },
+  'sparrow.number-field@1': {
+    group: 'Controls',
+    about: 'A number, typed or stepped. Empty is undefined. Typing out of range is clamped when you leave the field.',
+    demos: [
+      {
+        title: 'Plain, with a unit, with steppers',
+        note: 'ArrowUp and ArrowDown step it; Shift steps by ten; hold a stepper to repeat.',
+        render: () => {
+          const [cpu, setCpu] = createSignal<number | undefined>(2);
+          const [mem, setMem] = createSignal<number | undefined>(4096);
+          const [n, setN] = createSignal<number | undefined>(3);
+          return (
+            <div class="pg-stack">
+              <Field label="vCPUs" for="pg-nf1"><NumberField id="pg-nf1" value={cpu()} onChange={setCpu} min={1} max={64} /></Field>
+              <Field label="Memory" for="pg-nf2"><NumberField id="pg-nf2" value={mem()} onChange={setMem} min={256} step={256} unit="MiB" /></Field>
+              <Field label="Replicas" for="pg-nf3"><NumberField id="pg-nf3" value={n()} onChange={setN} min={0} max={9} stepper /></Field>
+              <code class="pg-out">{JSON.stringify({ cpu: cpu(), mem: mem(), replicas: n() })}</code>
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.password-input@1': {
+    group: 'Controls',
+    about: 'A password or a secret, with a button that shows and hides it. Password managers are told which kind.',
+    demos: [
+      {
+        title: 'New password',
+        render: () => {
+          const [v, setV] = createSignal('');
+          return (
+            <Field label="Token" for="pg-pw1" help="Stored on the hub, never shown again.">
+              <PasswordInput id="pg-pw1" value={v()} onChange={setV} newPassword placeholder="Paste the token" />
+            </Field>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.switch@1': {
+    group: 'Controls',
+    about: 'A setting that takes effect at once. The label says what it is and stays the same either way.',
+    demos: [
+      {
+        title: 'With a label, in a field, disabled',
+        note: 'Space toggles it; Enter does not.',
+        render: () => {
+          const [on, setOn] = createSignal(true);
+          const [auto, setAuto] = createSignal(false);
+          return (
+            <div class="pg-stack">
+              <Switch checked={on()} onChange={setOn} label="Start with the host" />
+              <Field label="Update on its own" for="pg-sw2" help="Restarts when a new image is out." inline>
+                <Switch id="pg-sw2" checked={auto()} onChange={setAuto} />
+              </Field>
+              <Switch checked={false} onChange={() => {}} label="Locked by policy" disabled />
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.checkbox@1': {
+    group: 'Controls',
+    about: 'A yes or no that is applied later, with a form or a button; or one of a set. It can be half checked.',
+    demos: [
+      {
+        title: 'A set with a parent',
+        note: 'The parent is half checked while some of the set are.',
+        render: () => {
+          const all = ['Hosts', 'Machines', 'Services'];
+          const [on, setOn] = createSignal(['Hosts']);
+          const toggle = (x: string, yes: boolean) => setOn(yes ? [...on(), x] : on().filter((y) => y !== x));
+          return (
+            <div class="pg-stack">
+              <Checkbox checked={on().length === all.length ? true : on().length ? 'mixed' : false} onChange={(yes) => setOn(yes ? all : [])} label="Everything" />
+              <div class="pg-stack" style={{ 'padding-left': '24px' }}>
+                <For each={all}>{(x) => <Checkbox checked={on().includes(x)} onChange={(yes) => toggle(x, yes)} label={x} />}</For>
+              </div>
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.radio-group@1': {
+    group: 'Controls',
+    about: 'One of a few choices, all in view, each with a line of help if it needs one.',
+    demos: [
+      {
+        title: 'With help, and in a row',
+        note: 'Tab enters on the chosen one; arrow keys move and choose.',
+        render: () => {
+          const [mode, setMode] = createSignal('dial');
+          const [size, setSize] = createSignal('m');
+          return (
+            <div class="pg-stack">
+              <RadioGroup
+                label="How it connects"
+                value={mode()}
+                onChange={setMode}
+                options={[
+                  { value: 'credential', label: 'The node connects here', help: 'Give it a credential; it dials the hub.' },
+                  { value: 'dial', label: 'This hub connects to the node', help: 'The node must be reachable from here.' },
+                  { value: 'off', label: 'Not yet', disabled: true },
+                ]}
+              />
+              <RadioGroup label="Size" orientation="horizontal" value={size()} onChange={setSize} options={[{ value: 's', label: 'Small' }, { value: 'm', label: 'Medium' }, { value: 'l', label: 'Large' }]} />
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.segmented@1': {
+    group: 'Controls',
+    about: 'A choice between a few views or modes, as a row of buttons. One tab stop; arrows move and choose.',
+    demos: [
+      {
+        title: 'Sizes, icons, filling the row',
+        render: () => {
+          const [view, setView] = createSignal('list');
+          const [theme, setTheme] = createSignal('dark');
+          return (
+            <div class="pg-stack">
+              <Segmented label="View" value={view()} onChange={setView} options={[{ value: 'list', label: 'List', icon: 'list' }, { value: 'grid', label: 'Grid', icon: 'apps' }, { value: 'tree', label: 'Tree', icon: 'folder' }]} />
+              <Segmented label="Theme" size="sm" value={theme()} onChange={setTheme} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }, { value: 'system', label: 'System', disabled: true }]} />
+              <Segmented label="Browser" fill value="system" onChange={() => {}} options={[{ value: 'system', label: 'In my browser' }, { value: 'local', label: 'In this window' }]} />
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.slider@1': {
+    group: 'Controls',
+    about: 'A number along a scale, dragged or stepped with the arrow keys.',
+    demos: [
+      {
+        title: 'With a unit and a step',
+        note: 'Page Up and Page Down move ten steps; Home and End go to the ends.',
+        render: () => {
+          const [v, setV] = createSignal<number | undefined>(4);
+          return (
+            <div class="pg-stack">
+              <Field label="vCPUs" for="pg-sl1"><Slider id="pg-sl1" labelledBy="pg-sl1-label" value={v()} onChange={setV} min={1} max={16} unit="cores" /></Field>
+              <Slider label="Volume" value={30} onChange={() => {}} disabled />
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.select@1': {
+    group: 'Controls',
+    about: 'One of a list of choices in a popup; a sheet on a phone. A choice that is not required can go back to none.',
+    demos: [
+      {
+        title: 'Required and optional',
+        render: () => {
+          const [os, setOs] = createSignal('debian');
+          const [team, setTeam] = createSignal('');
+          const OSES = [{ value: 'debian', label: 'Debian 13' }, { value: 'ubuntu', label: 'Ubuntu 26.04' }, { value: 'fedora', label: 'Fedora 44' }];
+          return (
+            <div class="pg-stack">
+              <Field label="Image" for="pg-se1"><Select id="pg-se1" value={os()} onChange={setOs} options={OSES} /></Field>
+              <Field label="Team" for="pg-se2"><Select id="pg-se2" value={team()} onChange={setTeam} noneLabel="No team" placeholder="No team" options={[{ value: 'web', label: 'Web' }, { value: 'infra', label: 'Infra' }]} /></Field>
+              <code class="pg-out">{JSON.stringify({ os: os(), team: team() })}</code>
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.combobox@1': {
+    group: 'Controls',
+    about: 'A choice from a long list, found by typing. With allowCustom, text that matches nothing can be the value.',
+    demos: [
+      {
+        title: 'Strict and free',
+        note: 'Type to filter; Enter takes the highlighted choice; Escape closes the list.',
+        render: () => {
+          const ZONES = ['Europe/Amsterdam', 'Europe/Berlin', 'Europe/London', 'America/New_York', 'America/Los_Angeles', 'Asia/Tokyo', 'Australia/Sydney'].map((value) => ({ value }));
+          const [zone, setZone] = createSignal('Europe/Amsterdam');
+          const [host, setHost] = createSignal('');
+          return (
+            <div class="pg-stack">
+              <Field label="Time zone" for="pg-cb1"><Combobox id="pg-cb1" value={zone()} onChange={setZone} options={ZONES} /></Field>
+              <Field label="Host" for="pg-cb2" help="A known host, or any name."><Combobox id="pg-cb2" value={host()} onChange={setHost} options={[{ value: 'h1', label: 'build-01' }, { value: 'h2', label: 'gpu-lab' }]} allowCustom placeholder="Any host" /></Field>
+              <code class="pg-out">{JSON.stringify({ zone: zone(), host: host() })}</code>
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.tag-input@1': {
+    group: 'Controls',
+    about: 'A list of short words as chips: picked from suggestions or made from what is typed.',
+    demos: [
+      {
+        title: 'Suggestions and new tags',
+        note: 'Type and press Enter to add; Backspace in the empty input removes the last chip; each chip has a named remove button.',
+        render: () => {
+          const [tags, setTags] = createSignal(['ci', 'linux']);
+          return (
+            <div class="pg-stack">
+              <Field label="Labels" for="pg-tg1"><TagInput id="pg-tg1" value={tags()} onChange={setTags} suggestions={['ci', 'linux', 'gpu', 'nightly', 'arm64', 'web']} /></Field>
+              <Field label="Read-only" for="pg-tg2"><TagInput id="pg-tg2" value={['prod', 'eu']} onChange={() => {}} readOnly /></Field>
+              <code class="pg-out">{JSON.stringify(tags())}</code>
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.date-picker@1': {
+    group: 'Controls',
+    about: 'A day, typed in your language or picked from a calendar. The value is an ISO day such as "2026-10-16".',
+    demos: [
+      {
+        title: 'With bounds',
+        note: 'Type a date and press Enter, or open the calendar; arrow keys move by day, Page Up and Down by month.',
+        render: () => {
+          const [d, setD] = createSignal<string | null>('2026-12-31');
+          return (
+            <div class="pg-stack">
+              <Field label="Expires" for="pg-dp1"><DatePicker id="pg-dp1" value={d()} onChange={setD} min="2026-01-01" max="2027-12-31" /></Field>
+              <code class="pg-out">{JSON.stringify(d())}</code>
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.time-input@1': {
+    group: 'Controls',
+    about: 'A time of day, typed a part at a time, on the clock your language uses. The value is 24-hour, such as "14:30".',
+    demos: [
+      {
+        title: 'Minutes and seconds',
+        note: 'Click the hour and type; ArrowUp and ArrowDown step a part.',
+        render: () => {
+          const [t, setT] = createSignal<string | null>('03:00');
+          return (
+            <div class="pg-stack">
+              <Field label="Backups at" for="pg-ti1"><TimeInput id="pg-ti1" labelledBy="pg-ti1-label" value={t()} onChange={setT} /></Field>
+              <TimeInput label="Precise" value="14:30:15" onChange={() => {}} seconds />
+              <code class="pg-out">{JSON.stringify(t())}</code>
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.inline-field@1': {
+    group: 'Controls',
+    about: 'Text edited where it is shown: a title, a name in a row. Enter or leaving saves; Escape puts it back.',
+    demos: [
+      {
+        title: 'Title, text and mono',
+        render: () => {
+          const [title, setTitle] = createSignal('Website redesign');
+          const [owner, setOwner] = createSignal('ada');
+          return (
+            <div class="pg-stack" style={{ 'max-width': '360px' }}>
+              <InlineField label="Title" variant="title" value={title()} onCommit={setTitle} />
+              <InlineField label="Owner" value={owner()} onCommit={setOwner} placeholder="Nobody" />
+              <InlineField label="Id" variant="mono" value="sp-3f9a7c0e" onCommit={() => {}} readOnly />
+              <code class="pg-out">{JSON.stringify({ title: title(), owner: owner() })}</code>
+            </div>
+          );
+        },
       },
     ],
   },

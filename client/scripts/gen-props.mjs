@@ -30,7 +30,16 @@ export function readProps(text = readFileSync(TYPES, 'utf8')) {
     // A type parameter (ControlProps<V>) reads as the argument the part gives it.
     const params = new Map((i.typeParameters ?? []).map((p, k) => [p.name.text, args[k] ?? p.default?.getText(sf) ?? 'unknown']));
     const subst = (t) => t.replace(/\b[A-Z]\b/g, (m) => params.get(m) ?? m);
-    const inherited = (i.heritageClauses ?? []).flatMap((h) => h.types.map((t) => membersOf(t.expression.getText(sf))).flat());
+    // A base (TextControl<string>) gets its arguments, and Omit<Base, 'a' | 'b'> drops those names.
+    const base = (expr, typeArgs) => {
+      const name = expr.getText(sf);
+      if (name === 'Omit' && typeArgs?.length === 2 && ts.isTypeReferenceNode(typeArgs[0])) {
+        const dropped = new Set([...typeArgs[1].getText(sf).matchAll(/'([^']+)'/g)].map((x) => x[1]));
+        return base(typeArgs[0].typeName, typeArgs[0].typeArguments).filter((p) => !dropped.has(p.name));
+      }
+      return membersOf(name, (typeArgs ?? []).map((a) => subst(a.getText(sf))));
+    };
+    const inherited = (i.heritageClauses ?? []).flatMap((h) => h.types.map((t) => base(t.expression, t.typeArguments)).flat());
     const own = i.members.filter(ts.isPropertySignature).map((m) => ({
       name: m.name.getText(sf),
       type: subst(m.type ? m.type.getText(sf).replace(/\s+/g, ' ') : 'unknown'),

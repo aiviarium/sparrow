@@ -25,7 +25,7 @@ var _tmpl$13 = /* @__PURE__ */ _$template(`<section class=pg-demo><h2>Modules</h
 var _tmpl$14 = /* @__PURE__ */ _$template(`<a class=pg-tile><b>`);
 var _tmpl$15 = /* @__PURE__ */ _$template(`<div class=pg-shell><div class=pg-shell__in>`);
 var _tmpl$16 = /* @__PURE__ */ _$template(`<div class="pg pg--frame">`);
-var _tmpl$17 = /* @__PURE__ */ _$template(`<div class=pg><nav class=pg-nav aria-label=Parts><a class=pg-nav__brand href=#/>Playground</a><input class="sp-input pg-nav__filter"type=search placeholder="Filter parts"aria-label="Filter parts"><div class=pg-nav__group>In context</div><a class=pg-nav__item href=#/shell/immersive>Immersive shell</a><a class=pg-nav__item href=#/shell/console>Console</a><!><!></nav><div class=pg-main><header class=pg-bar><div class=sp-seg role=group aria-label=Theme><button type=button class=sp-seg__item>Dark</button><button type=button class=sp-seg__item>Light</button></div><label class=pg-knob>Accent<input type=color></label><label class=pg-knob>Radius<input type=range min=0 max=2 step=0.25></label><label class=pg-knob>Density<input type=range min=0.75 max=1.5 step=0.125></label><button type=button class="sp-btn sp-btn--ghost sp-btn--sm">Reset</button><span class=pg-bar__gap></span><button type=button class="sp-btn sp-btn--sm">Phone frame</button></header><div class=pg-body><main class=pg-stage>`);
+var _tmpl$17 = /* @__PURE__ */ _$template(`<div class=pg><nav class=pg-nav aria-label=Parts><a class=pg-nav__brand href=#/>Playground</a><input class="sp-input pg-nav__filter"type=search placeholder="Filter parts"aria-label="Filter parts"><div class=pg-nav__group>In context</div><a class=pg-nav__item href=#/shell/immersive>Immersive shell</a><a class=pg-nav__item href=#/shell/console>Console</a><!><!></nav><div class=pg-main><header class=pg-bar><label class=pg-knob>Accent<input type=color></label><label class=pg-knob>Radius<input type=range min=0 max=2 step=0.25></label><label class=pg-knob>Density<input type=range min=0.75 max=1.5 step=0.125></label><button type=button class="sp-btn sp-btn--ghost sp-btn--sm">Reset</button><span class=pg-bar__gap></span><button type=button class="sp-btn sp-btn--sm">Phone frame</button></header><div class=pg-body><main class=pg-stage>`);
 var _tmpl$18 = /* @__PURE__ */ _$template(`<div class=pg-nav__group>`);
 var _tmpl$19 = /* @__PURE__ */ _$template(`<a class=pg-nav__item>`);
 var _tmpl$20 = /* @__PURE__ */ _$template(`<div class=pg-nav__group>Modules`);
@@ -39,7 +39,7 @@ var _tmpl$21 = /* @__PURE__ */ _$template(`<div class=pg-phone><iframe class=pg-
 // pages of its own by registering parts named <namespace>.playground.<page>@<major>; they are listed under Modules.
 import { For, Show, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import { Dynamic } from "@solidjs/web";
-import { ensureOutlet, forcePhone, mount, root, watchPhone, Icon, Table } from "../kit/index.js";
+import { ensureOutlet, forcePhone, mount, root, watchPhone, Icon, Segmented, Table } from "../kit/index.js";
 import { ensureStyles } from "../common.js";
 import { mountShell } from "../hub-ui.js";
 import { FAKE_CONTEXT, registerFakeHub } from "./fake-hub.js";
@@ -109,8 +109,9 @@ export function parseRoute(hash) {
 }
 const GROUPS = [
 	"Basics",
-	"Data",
+	"Controls",
 	"Fields",
+	"Data",
 	"Overlays"
 ];
 const partHref = (name) => `#/part/${encodeURIComponent(name)}`;
@@ -417,14 +418,11 @@ function Playground(p) {
 	var _el$67 = _el$66.firstChild;
 	var _el$68 = _el$67.nextSibling;
 	var _el$69 = _el$66.nextSibling;
-	var _el$70 = _el$69.firstChild;
+	var _el$70 = _el$69.nextSibling;
 	var _el$71 = _el$70.nextSibling;
-	var _el$72 = _el$69.nextSibling;
-	var _el$73 = _el$72.nextSibling;
-	var _el$74 = _el$73.nextSibling;
-	var _el$75 = _el$74.firstChild;
-	var _el$76 = _el$59.nextSibling;
-	var _el$77 = _el$76.firstChild;
+	var _el$72 = _el$71.firstChild;
+	var _el$73 = _el$59.nextSibling;
+	var _el$74 = _el$73.firstChild;
 	var _o$3 = _$getOwner();
 	_$claimElement(_el$50);
 	_$insert(_el$50, _$createComponent(Icon, { name: "apps" }), _el$51);
@@ -432,17 +430,17 @@ function Playground(p) {
 	_$insert(_el$49, _$createComponent(For, {
 		each: GROUPS,
 		children: (g) => [(() => {
-			var _el$78 = _tmpl$18();
-			_$insert(_el$78, g);
-			return _el$78;
+			var _el$75 = _tmpl$18();
+			_$insert(_el$75, g);
+			return _el$75;
 		})(), _$createComponent(For, {
 			get each() {
 				return Object.entries(PAGES).filter(([name, pg]) => pg.group === g && matches(name));
 			},
 			children: ([name]) => (() => {
-				var _el$79 = _tmpl$19();
+				var _el$76 = _tmpl$19();
 				var _o$4 = _$getOwner();
-				_$insert(_el$79, () => {
+				_$insert(_el$76, () => {
 					return shortName(name);
 				});
 				_$effect(() => {
@@ -451,11 +449,11 @@ function Playground(p) {
 						t: current(partHref(name)) ? "page" : undefined
 					};
 				}, ({ e, t }, _p$) => {
-					e !== _p$?.e && _$setAttribute(_el$79, "href", e);
-					t !== _p$?.t && _$setAttribute(_el$79, "aria-current", t);
-					_$claimElement(_el$79, _o$4);
+					e !== _p$?.e && _$setAttribute(_el$76, "href", e);
+					t !== _p$?.t && _$setAttribute(_el$76, "aria-current", t);
+					_$claimElement(_el$76, _o$4);
 				});
-				return _el$79;
+				return _el$76;
 			})()
 		})]
 	}), _el$56);
@@ -469,9 +467,9 @@ function Playground(p) {
 					return modulePages().filter(matches);
 				},
 				children: (name) => (() => {
-					var _el$81 = _tmpl$19();
+					var _el$78 = _tmpl$19();
 					var _o$5 = _$getOwner();
-					_$insert(_el$81, () => {
+					_$insert(_el$78, () => {
 						return name.replace(/@\d+$/, "");
 					});
 					_$effect(() => {
@@ -480,47 +478,60 @@ function Playground(p) {
 							t: current(partHref(name)) ? "page" : undefined
 						};
 					}, ({ e, t }, _p$) => {
-						e !== _p$?.e && _$setAttribute(_el$81, "href", e);
-						t !== _p$?.t && _$setAttribute(_el$81, "aria-current", t);
-						_$claimElement(_el$81, _o$5);
+						e !== _p$?.e && _$setAttribute(_el$78, "href", e);
+						t !== _p$?.t && _$setAttribute(_el$78, "aria-current", t);
+						_$claimElement(_el$78, _o$5);
 					});
-					return _el$81;
+					return _el$78;
 				})()
 			})] : void 0;
 		};
 	})(), _el$57);
-	_el$61._$$click = () => update({ theme: "dark" });
-	_el$62._$$click = () => update({ theme: "light" });
-	_el$65._$$input = (e) => update({ accent: e.currentTarget.value });
-	_el$68._$$input = (e) => update({ radius: Number(e.currentTarget.value) });
-	_el$71._$$input = (e) => update({ density: Number(e.currentTarget.value) });
-	_el$72._$$click = () => update({
+	_$insert(_el$59, _$createComponent(Segmented, {
+		label: "Theme",
+		size: "sm",
+		get value() {
+			return settings().theme;
+		},
+		onChange: (theme) => update({ theme }),
+		options: [{
+			value: "dark",
+			label: "Dark"
+		}, {
+			value: "light",
+			label: "Light"
+		}]
+	}), _el$60);
+	_el$62._$$input = (e) => update({ accent: e.currentTarget.value });
+	_el$65._$$input = (e) => update({ radius: Number(e.currentTarget.value) });
+	_el$68._$$input = (e) => update({ density: Number(e.currentTarget.value) });
+	_el$69._$$click = () => update({
 		...DEFAULTS,
 		theme: settings().theme
 	});
-	_el$74._$$click = () => setPhoneFrame(!phoneFrame());
-	_$insert(_el$74, _$createComponent(Icon, {
+	_el$71._$$click = () => setPhoneFrame(!phoneFrame());
+	_$insert(_el$71, _$createComponent(Icon, {
 		name: "monitor",
 		size: "sm"
-	}), _el$75);
-	_$insert(_el$77, content);
-	_$insert(_el$76, (() => {
+	}), _el$72);
+	_$insert(_el$74, content);
+	_$insert(_el$73, (() => {
 		var _c$4 = _$memo(() => {
 			return !!phoneFrame();
 		});
 		return () => {
 			return _c$4() ? (() => {
-				var _el$82 = _tmpl$21();
-				var _el$83 = _el$82.firstChild;
-				_el$83.addEventListener("load", send);
+				var _el$79 = _tmpl$21();
+				var _el$80 = _el$79.firstChild;
+				_el$80.addEventListener("load", send);
 				var _ref$2 = frame;
 				typeof _ref$2 === "function" || Array.isArray(_ref$2) ? _$ref(() => {
 					return _ref$2;
-				}, _el$83) : frame = _el$83;
+				}, _el$80) : frame = _el$80;
 				_$effect(() => `${location.pathname}?frame${location.hash}`, (_v$) => {
-					_$setAttribute(_el$83, "src", _v$);
+					_$setAttribute(_el$80, "src", _v$);
 				});
-				return _el$82;
+				return _el$79;
 			})() : void 0;
 		};
 	})(), null);
@@ -529,26 +540,22 @@ function Playground(p) {
 			e: filter(),
 			t: current("#/shell/immersive") ? "page" : undefined,
 			a: current("#/shell/console") ? "page" : undefined,
-			o: settings().theme === "dark" ? "true" : "false",
-			i: settings().theme === "light" ? "true" : "false",
-			n: accentValue(),
-			s: settings().radius,
-			h: settings().density,
-			r: phoneFrame() ? "true" : "false",
-			d: !!(route().kind === "shell"),
-			l: _$heldRead()
+			o: accentValue(),
+			i: settings().radius,
+			n: settings().density,
+			s: phoneFrame() ? "true" : "false",
+			h: !!(route().kind === "shell"),
+			r: _$heldRead()
 		};
-	}, ({ e, t, a, o, i, n, s, h, r, d, l }, _p$) => {
-		(e !== _p$?.e || !l) && (_el$52.value = e ?? "");
+	}, ({ e, t, a, o, i, n, s, h, r }, _p$) => {
+		(e !== _p$?.e || !r) && (_el$52.value = e ?? "");
 		t !== _p$?.t && _$setAttribute(_el$54, "aria-current", t);
 		a !== _p$?.a && _$setAttribute(_el$55, "aria-current", a);
-		o !== _p$?.o && _$setAttribute(_el$61, "aria-pressed", o);
-		i !== _p$?.i && _$setAttribute(_el$62, "aria-pressed", i);
-		(n !== _p$?.n || !l) && (_el$65.value = n ?? "");
-		(s !== _p$?.s || !l) && (_el$68.value = s ?? "");
-		(h !== _p$?.h || !l) && (_el$71.value = h ?? "");
-		r !== _p$?.r && _$setAttribute(_el$74, "aria-pressed", r);
-		d !== _p$?.d && _el$77.classList.toggle("pg-stage--shell", d);
+		(o !== _p$?.o || !r) && (_el$62.value = o ?? "");
+		(i !== _p$?.i || !r) && (_el$65.value = i ?? "");
+		(n !== _p$?.n || !r) && (_el$68.value = n ?? "");
+		s !== _p$?.s && _$setAttribute(_el$71, "aria-pressed", s);
+		h !== _p$?.h && _el$74.classList.toggle("pg-stage--shell", h);
 		_$claimElement(_el$54, _o$3);
 		_$claimElement(_el$55, _o$3);
 	});
