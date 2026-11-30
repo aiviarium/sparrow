@@ -132,15 +132,16 @@ Each kind is a part `sparrow.field.<kind>@1` with props `{ id, spec, value, onCh
 | `text` | string | one line; `mono` uses a monospace font |
 | `longtext` | string | several lines |
 | `number` | number | number input; `slider` draws a range between `min` and `max` |
+| `bytes` | number of bytes | a number typed in MiB, GiB or TiB, with the unit beside it |
 | `boolean` | boolean | a switch |
-| `enum` | string | a select drawn by the kit, with "None" first unless `required`; `segmented` draws a segmented control |
+| `enum` | string | a select drawn by the kit, with "None" (or the `placeholder`) first unless `required`; `segmented` draws a segmented control |
 | `secret` | string | a password input; `stored` shows that a value is set |
 | `date` | string `YYYY-MM-DD` | date input |
 | `datetime` | Date | local date and time input |
 | `tags` | string[] | text split at commas |
 | `json` | any | JSON text, checked as it is typed |
 
-A kind that has no part draws as `json`, or as `text` when the value is a string. A shell may add kinds by overriding `sparrow.field.<kind>@1` for new kinds; `currency`, `ref`, `bytes`, `richtext` and `vector` are reserved for later versions of this document.
+A kind that has no part draws as `json`, or as `text` when the value is a string. A shell may add kinds by overriding `sparrow.field.<kind>@1` for new kinds; `currency`, `ref`, `richtext` and `vector` are reserved for later versions of this document.
 
 ### 4.3 From the schema
 

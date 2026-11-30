@@ -1,7 +1,7 @@
 // FieldSpecs, their validation, and FieldSpecs from a facet's struct types (spec/ui.md section 4).
 import { schema, T } from '@aiviarium/sparrow';
 /** The kinds the fallback draws (spec/ui.md 4.2). Shells may add more. */
-export const FIELD_KINDS = ['text', 'longtext', 'number', 'boolean', 'enum', 'secret', 'date', 'datetime', 'tags', 'json'];
+export const FIELD_KINDS = ['text', 'longtext', 'number', 'bytes', 'boolean', 'enum', 'secret', 'date', 'datetime', 'tags', 'json'];
 /** "createdAt" → "Created at". */
 export function titleOf(spec) {
     if (spec.title)

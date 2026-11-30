@@ -275,6 +275,7 @@ export interface KitParts {
   'sparrow.field.secret@1': ControlProps<string>;
   'sparrow.field.date@1': ControlProps<string>;
   'sparrow.field.datetime@1': ControlProps<Date | undefined>;
+  'sparrow.field.bytes@1': ControlProps<number | undefined>;
   'sparrow.field.tags@1': ControlProps<string[]>;
   'sparrow.field.json@1': ControlProps<unknown>;
 }

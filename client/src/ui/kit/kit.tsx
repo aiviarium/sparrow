@@ -462,6 +462,8 @@ export const Value = def('sparrow.value@1', (p) => {
       }
       case 'number':
         return typeof v === 'number' ? `${v.toLocaleString()}${s.unit ? ` ${s.unit}` : ''}` : String(v);
+      case 'bytes':
+        return typeof v === 'number' ? bytesText(v) : String(v);
       case 'datetime':
         return v instanceof Date ? v.toLocaleString() : String(v);
       case 'tags':
@@ -567,9 +569,30 @@ const fillOf = (v: number | undefined, min = 0, max = 100): string =>
 
 /** An enum's choices for the select; one that is not required can be set back to nothing. */
 const enumItems = (spec: FieldSpec): { value: string; label: string }[] => [
-  ...(spec.required ? [] : [{ value: '', label: 'None' }]),
+  ...(spec.required ? [] : [{ value: '', label: spec.placeholder ?? 'None' }]),
   ...(spec.options ?? []).map((o) => ({ value: o.value, label: o.label ?? o.value })),
 ];
+
+/** The units a bytes field is typed in. */
+const BYTE_UNITS = [
+  ['MiB', 2 ** 20],
+  ['GiB', 2 ** 30],
+  ['TiB', 2 ** 40],
+] as const;
+
+/** The unit a size reads best in: the largest it is a whole number of, GiB for nothing yet. */
+const unitOf = (v: number | undefined): number => {
+  if (!v) return 1;
+  for (let i = BYTE_UNITS.length - 1; i >= 0; i--) if (v % BYTE_UNITS[i]![1] === 0) return i;
+  return 0;
+};
+
+/** 4294967296 → "4 GiB". */
+export function bytesText(v: number): string {
+  if (v < 2 ** 20) return `${v.toLocaleString()} B`;
+  const i = Math.max(0, BYTE_UNITS.findLastIndex(([, m]) => v >= m));
+  return `${+(v / BYTE_UNITS[i]![1]).toFixed(2)} ${BYTE_UNITS[i]![0]}`;
+}
 
 const CONTROLS = {
   text: textControl('text'),
@@ -615,6 +638,48 @@ const CONTROLS = {
       </Show>
     </div>
   ),
+  bytes: (p: ControlProps<number | undefined>) => {
+    // The number is typed in the unit shown; switching the unit keeps the number and changes the size.
+    const [unit, setUnit] = createSignal(untrack(() => unitOf(p.value)));
+    const shown = () => (p.value === undefined ? '' : String(+(p.value / BYTE_UNITS[unit()]![1]).toFixed(3)));
+    const set = (raw: string, i = unit()) => p.onChange(raw === '' ? undefined : Math.round(Number(raw) * BYTE_UNITS[i]![1]));
+    return (
+      <div class="sp-input-row">
+        <input
+          id={p.id}
+          type="number"
+          class={inputClass(p)}
+          value={shown()}
+          min={0}
+          step="any"
+          placeholder={p.spec.placeholder}
+          readonly={p.spec.readOnly}
+          aria-invalid={p.invalid ? 'true' : undefined}
+          onInput={(ev) => set(ev.currentTarget.value)}
+        />
+        <div class="sp-seg" role="radiogroup" aria-label="Unit">
+          <For each={BYTE_UNITS}>
+            {([u], i) => (
+              <button
+                type="button"
+                class="sp-seg__item"
+                role="radio"
+                aria-checked={i() === unit() ? 'true' : 'false'}
+                disabled={p.spec.readOnly}
+                onClick={() => {
+                  const n = shown();
+                  setUnit(i());
+                  if (n !== '') set(n, i());
+                }}
+              >
+                {u}
+              </button>
+            )}
+          </For>
+        </div>
+      </div>
+    );
+  },
   boolean: (p: ControlProps<boolean>) => (
     <label class="sp-check">
       <input
