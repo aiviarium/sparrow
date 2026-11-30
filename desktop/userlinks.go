@@ -20,7 +20,31 @@ type UserLinkEvent struct {
 	Name      string `json:"name"`
 	BaseURL   string `json:"baseUrl"`
 	State     string `json:"state"`
+	// Transport is how the link reaches the hub while connected: "WebTransport" or "WebSocket".
+	Transport string `json:"transport,omitempty"`
 	Error     string `json:"error,omitempty"`
+}
+
+// UserLinkStates are the running user links' states, for a window that opens after they started.
+func (a *App) UserLinkStates() []UserLinkEvent {
+	a.mu.Lock()
+	h := a.hub
+	profs := append([]SavedProfile(nil), a.cfg.SavedProfiles...)
+	a.mu.Unlock()
+	out := []UserLinkEvent{}
+	if h == nil {
+		return out
+	}
+	for _, p := range profs {
+		if p.Kind != "user-link" {
+			continue
+		}
+		if l := h.UserLink(p.LinkID); l != nil {
+			out = append(out, UserLinkEvent{ProfileID: p.ID, LinkID: p.LinkID, Name: p.Name, BaseURL: p.BaseURL,
+				State: l.State(), Transport: l.Transport()})
+		}
+	}
+	return out
 }
 
 // AddUserLink brings a hub in through this computer's hub as the signed-in user, without a link credential on
@@ -172,6 +196,9 @@ func (a *App) startUserLink(p SavedProfile) error {
 		Token:   func(ctx context.Context, force bool) (string, error) { return a.profileToken(ctx, profID, force) },
 		OnState: func(state string, err error) {
 			ev := UserLinkEvent{ProfileID: profID, LinkID: p.LinkID, Name: p.Name, BaseURL: p.BaseURL, State: state}
+			if l := h.UserLink(p.LinkID); l != nil {
+				ev.Transport = l.Transport()
+			}
 			if err != nil {
 				ev.Error = err.Error()
 			}

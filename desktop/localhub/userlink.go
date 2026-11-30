@@ -86,6 +86,7 @@ type UserLink struct {
 
 	mu       sync.Mutex
 	state    string
+	endpoint string // the remote hub's endpoint the session uses, while connected
 	token    string
 	up       *session.Session
 	down     *session.Session
@@ -161,6 +162,21 @@ func (l *UserLink) Pin() []byte { return append([]byte(nil), l.pin...) }
 // Credential is the link credential the local hub must present.
 func (l *UserLink) Credential() string { return l.cred }
 
+// Transport is how the link reaches the remote hub while connected: "WebTransport" or "WebSocket", else "". The local
+// hub always reaches the link itself over its loopback WebSocket.
+func (l *UserLink) Transport() string {
+	l.mu.Lock()
+	ep := l.endpoint
+	l.mu.Unlock()
+	switch {
+	case strings.HasPrefix(ep, "https://"):
+		return "WebTransport"
+	case strings.HasPrefix(ep, "wss://"), strings.HasPrefix(ep, "ws://"):
+		return "WebSocket"
+	}
+	return ""
+}
+
 // State is the current state (UserLink* constants).
 func (l *UserLink) State() string {
 	l.mu.Lock()
@@ -214,6 +230,8 @@ func (l *UserLink) setState(s string, err error) {
 	if changed {
 		if err != nil {
 			l.log.Info("user link", "id", l.cfg.ID, "state", s, "err", err)
+		} else if t := l.Transport(); t != "" {
+			l.log.Info("user link", "id", l.cfg.ID, "state", s, "over", t)
 		} else {
 			l.log.Info("user link", "id", l.cfg.ID, "state", s)
 		}
@@ -332,6 +350,7 @@ func (l *UserLink) connectUp(force bool) (connected bool, err error) {
 	}
 	l.mu.Lock()
 	l.up = sess
+	l.endpoint = c.Endpoint
 	l.mu.Unlock()
 	if st := sess.PeerSchema(); st != nil {
 		l.publish(st.Schema())
@@ -346,6 +365,7 @@ func (l *UserLink) connectUp(force bool) (connected bool, err error) {
 	l.mu.Lock()
 	if l.up == sess {
 		l.up = nil
+		l.endpoint = ""
 	}
 	l.mu.Unlock()
 	return true, upEnd(sess)
@@ -523,7 +543,9 @@ func (i *Instance) AddUserLink(ctx context.Context, cfg UserLinkConfig) (*UserLi
 	if err != nil {
 		return nil, err
 	}
-	secName := "user-link-" + cfg.ID
+	// Secrets are written once: each link stores its credential under a name of its own, and the ones before it
+	// are dropped once the config no longer names them.
+	secName := fmt.Sprintf("%s.%d", userLinkSecret(cfg.ID), time.Now().UnixNano())
 	peerFlag := true
 	i.mu.Lock()
 	defer i.mu.Unlock()
@@ -540,9 +562,11 @@ func (i *Instance) AddUserLink(ctx context.Context, cfg UserLinkConfig) (*UserLi
 	if err := i.commitLocked(ctx); err != nil {
 		delete(i.doc.Nodes, cfg.ID)
 		i.modStore.removePeer(cfg.ID)
+		_ = i.adminCli.DeleteSecret(ctx, secName)
 		l.Close()
 		return nil, err
 	}
+	i.dropUserLinkSecrets(ctx, cfg.ID)
 	if i.userLinks == nil {
 		i.userLinks = map[string]*UserLink{}
 	}
@@ -553,6 +577,33 @@ func (i *Instance) AddUserLink(ctx context.Context, cfg UserLinkConfig) (*UserLi
 	return l, nil
 }
 
+// userLinkSecret is the name a user link's credential secrets start with.
+func userLinkSecret(id string) string { return "user-link-" + id }
+
+// dropUserLinkSecrets deletes the secrets of a user link that the config no longer names; the hub refuses to
+// delete one that is still referenced, so the link's current one stays.
+func (i *Instance) dropUserLinkSecrets(ctx context.Context, id string) {
+	names, err := i.adminCli.ListSecrets(ctx)
+	if err != nil {
+		return
+	}
+	base := userLinkSecret(id)
+	for _, n := range names {
+		if n == base || (strings.HasPrefix(n, base+".") && isDigits(n[len(base)+1:])) {
+			_ = i.adminCli.DeleteSecret(ctx, n)
+		}
+	}
+}
+
+func isDigits(s string) bool {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return s != ""
+}
+
 // RemoveUserLink stops a user link and removes it from the local hub.
 func (i *Instance) RemoveUserLink(ctx context.Context, id string) error {
 	i.mu.Lock()
@@ -560,8 +611,11 @@ func (i *Instance) RemoveUserLink(ctx context.Context, id string) error {
 	delete(i.userLinks, id)
 	delete(i.doc.Nodes, id)
 	i.modStore.removePeer(id)
-	_ = i.adminCli.DeleteSecret(ctx, "user-link-"+id)
 	err := i.commitLocked(ctx)
+	if err == nil {
+		// Only now that the config no longer names it: the hub keeps a secret that is still referenced.
+		i.dropUserLinkSecrets(ctx, id)
+	}
 	i.mu.Unlock()
 	if l != nil {
 		l.Close()

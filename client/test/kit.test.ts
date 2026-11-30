@@ -256,7 +256,7 @@ describe('kit', () => {
     expect(el.querySelector('[role="radio"][aria-checked="true"]')!.textContent).toBe('GiB');
     num.value = '512';
     num.dispatchEvent(new Event('input', { bubbles: true }));
-    [...el.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((b) => b.textContent === 'MiB')!.click();
+    Array.from(el.querySelectorAll<HTMLButtonElement>('[role="radio"]')).find((b) => b.textContent === 'MiB')!.click();
     flush();
     el.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
     await Promise.resolve();

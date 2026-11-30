@@ -190,43 +190,119 @@ export async function renderNodes(el, ctx) {
             loadErr = errText(e);
         }
     }
+    // On this computer's hub, the hubs linked into it come first: linking one is what people come here for.
+    const peersHere = !!conn && !ctx.hub?.remote;
     if (snapshot && sess) {
         const snap = snapshot;
+        // A linked hub is a node of this hub too, but one the app runs: it is managed under Linked hubs, not edited here.
+        const linked = new Set(peersHere ? [
+            ...conn.profiles.filter((p) => p.kind === 'user-link' && p.linkId).map((p) => p.linkId),
+            ...(conn.peers ?? []).map((p) => p.id),
+        ] : []);
+        const shown = Object.keys(snap.config.nodes ?? {}).filter((id) => !linked.has(id)).length;
         el.innerHTML = `<div class="sp-view-stack">
-      ${section('Nodes', Object.keys(snap.config.nodes ?? {}).length, `<button type="button" class="sp-btn sp-btn--sm" data-act="add-node" ${snap.state === 'pending' ? 'disabled' : ''}>${icon('plus', 'sp-icon--sm')}Add node</button>`, '<div data-nodes></div>')}
+      ${peersHere ? '<div data-peers></div>' : ''}
+      ${section('Nodes', shown, `<button type="button" class="sp-btn sp-btn--sm" data-act="add-node" ${snap.state === 'pending' ? 'disabled' : ''}>${icon('plus', 'sp-icon--sm')}Add node</button>`, '<div data-nodes></div>')}
     </div>`;
         const redraw = () => renderNodes(el, ctx);
         q(el, '[data-act="add-node"]').addEventListener('click', async () => { if (await editNode(sess, snap))
             await redraw(); });
-        await renderAdminNodes(q(el, '[data-nodes]'), sess, snap, redraw);
+        await renderAdminNodes(q(el, '[data-nodes]'), sess, snap, redraw, linked);
+        if (peersHere)
+            renderLinkedHubs(q(el, '[data-peers]'), ctx, redraw);
         return;
     }
-    let body;
-    if (loadErr) {
-        body = `<div class="sp-pad">${note('danger', loadErr)}</div>`;
+    if (peersHere) {
+        el.innerHTML = `<div class="sp-view-stack">${loadErr ? note('danger', loadErr) : ''}<div data-peers></div></div>`;
+        renderLinkedHubs(q(el, '[data-peers]'), ctx, () => renderNodes(el, ctx));
+        return;
     }
-    else if (conn) {
-        const peers = conn.peers ?? [];
-        body = peers.length
-            ? `<table class="sp-table"><thead><tr><th>ID</th><th>Endpoint</th><th>State</th><th></th></tr></thead><tbody>${peers.map((p) => `<tr>
-          <td class="sp-mono">${esc(p.id)}</td>
-          <td class="sp-mono sp-muted">${esc(p.url)}</td>
-          <td><span class="sp-state"><span class="sp-dot sp-dot--ok"></span>federated</span></td>
-          <td class="sp-actions"><button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-remove="${esc(p.id)}">${icon('trash', 'sp-icon--sm')}Remove</button></td>
-        </tr>`).join('')}</tbody></table>`
-            : empty('No peer hubs', 'Federate another hub into the local one to use its facets here. Its traffic runs over WebTransport.');
+    const body = loadErr ? `<div class="sp-pad">${note('danger', loadErr)}</div>` : empty('No access', 'Your account cannot manage this hub.');
+    el.innerHTML = `<div class="sp-view-stack">${section('Nodes', null, '', body)}</div>`;
+}
+/**
+ * The hubs linked into this computer's hub, to manage: those linked as the signed-in person (user links) and those
+ * linked with a peer invite. Linking one opens the sign-in flow on the "through this computer" route.
+ */
+/** A user link's state, in words: how it reaches the hub when connected, the reason when it is not. */
+export function linkState(p) {
+    const dot = (tone, text, title = '') => `<span class="sp-state" ${title ? `title="${esc(title)}"` : ''}><span class="sp-dot sp-dot--${tone}"></span>${esc(text)}</span>`;
+    if (p.signedIn === false || p.link?.state === 'signed-out')
+        return dot('warn', 'signed out', p.link?.error);
+    switch (p.link?.state) {
+        case 'connected':
+            return dot('ok', p.link.transport ? `linked over ${p.link.transport}` : 'linked');
+        case 'connecting':
+            return dot('idle', 'connecting');
+        case 'offline':
+            return dot('danger', 'cannot reach it', p.link.error);
     }
-    else {
-        body = empty('No access', 'Your account cannot manage this hub.');
-    }
-    const end = conn?.addPeer ? `<button type="button" class="sp-btn sp-btn--sm" data-act="add-peer">${icon('plus', 'sp-icon--sm')}Add peer hub</button>` : '';
-    el.innerHTML = `<div class="sp-view-stack">
-    ${section('Federated peers', null, end, body)}
-  </div>`;
-    q(el, '[data-act="add-peer"]')?.addEventListener('click', () => { openConnectDialog(ctx, { tab: 'manual', kind: 'peer' }); });
-    qa(el, '[data-remove]').forEach((btn) => {
-        btn.addEventListener('click', () => void conn.removePeer(btn.dataset.remove));
+    return dot('idle', 'not running');
+}
+function renderLinkedHubs(el, ctx, redraw) {
+    const conn = ctx.connections;
+    const links = conn.profiles.filter((p) => p.kind === 'user-link');
+    const peers = conn.peers ?? [];
+    const row = (cells) => `<tr>${cells}</tr>`;
+    const rows = [
+        ...links.map((p) => row(`<td><b>${esc(p.name || p.baseUrl || p.id)}</b></td>
+        <td class="sp-mono sp-muted">${esc(p.baseUrl ?? '')}</td>
+        <td class="sp-muted">As you</td>
+        <td>${linkState(p)}</td>
+        <td class="sp-actions">
+          ${p.signedIn === false
+            ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-signin="${esc(p.id)}">${icon('link', 'sp-icon--sm')}Sign in</button>`
+            : conn.signOut ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-signout="${esc(p.id)}">${icon('logout', 'sp-icon--sm')}Sign out</button>` : ''}
+          <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-forget="${esc(p.id)}">${icon('trash', 'sp-icon--sm')}Remove</button>
+        </td>`)),
+        ...peers.map((p) => row(`<td><b>${esc(p.id)}</b></td>
+        <td class="sp-mono sp-muted">${esc(p.url)}</td>
+        <td class="sp-muted">Peer invite</td>
+        <td><span class="sp-state"><span class="sp-dot sp-dot--ok"></span>linked</span></td>
+        <td class="sp-actions"><button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-unpeer="${esc(p.id)}">${icon('trash', 'sp-icon--sm')}Remove</button></td>`)),
+    ];
+    const body = rows.length
+        ? `<table class="sp-table"><thead><tr><th>Hub</th><th>Address</th><th>Linked</th><th>State</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`
+        : empty('No linked hubs', 'Link a hub to use its apps from this computer, next to the ones here. You sign in to it as yourself.');
+    const end = `${conn.addPeer ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-act="add-peer">With a peer invite</button>` : ''}
+    <button type="button" class="sp-btn sp-btn--primary sp-btn--sm" data-act="link">${icon('plus', 'sp-icon--sm')}Link a hub</button>`;
+    el.innerHTML = section('Linked hubs', rows.length, end, body);
+    const act = async (f) => {
+        try {
+            await f();
+        }
+        catch (e) {
+            el.insertAdjacentHTML('afterbegin', note('danger', esc(errText(e))));
+            return;
+        }
+        await redraw();
+    };
+    q(el, '[data-act="link"]').addEventListener('click', () => openSignIn(ctx, { route: 'local' }));
+    q(el, '[data-act="add-peer"]')?.addEventListener('click', () => openConnectDialog(ctx, { tab: 'manual', kind: 'peer' }));
+    qa(el, '[data-signin]').forEach((b) => {
+        const p = links.find((x) => x.id === b.dataset.signin);
+        b.addEventListener('click', () => p?.baseUrl && openSignIn(ctx, { hub: { url: p.baseUrl, name: p.name }, route: 'local' }));
     });
+    qa(el, '[data-signout]').forEach((b) => b.addEventListener('click', () => void act(() => conn.signOut(b.dataset.signout))));
+    qa(el, '[data-forget]').forEach((b) => {
+        const p = links.find((x) => x.id === b.dataset.forget);
+        b.addEventListener('click', () => p && void act(async () => {
+            const ok = await confirmDialog({
+                title: `Remove ${p.name || p.baseUrl}?`,
+                text: 'Its apps leave this computer and you are signed out of it. Link it again to bring them back.',
+                confirm: 'Remove',
+                danger: true,
+            });
+            if (ok)
+                await conn.deleteProfile(p.id);
+        }));
+    });
+    qa(el, '[data-unpeer]').forEach((b) => b.addEventListener('click', () => void act(async () => {
+        const id = b.dataset.unpeer;
+        const ok = await confirmDialog({ title: `Remove ${id}?`, text: 'The link ends and its apps leave this computer. You need its invite to add it again.', confirm: 'Remove', danger: true });
+        if (ok)
+            await conn.removePeer(id);
+    })));
 }
 /** The secrets stored on the hub, from sparrow.hub.admin. Values are write-only. */
 export async function renderSecrets(el, ctx) {
@@ -288,6 +364,13 @@ let openDialog = null;
  * Opens the connect dialog: paste a sparrow:// string, enter a hub by hand, or pick a saved hub.
  * Needs ctx.connections. Returns a function that closes it.
  */
+/**
+ * The saved hubs to offer as hubs of their own. A hub linked through this computer is not one: its facets are part
+ * of this computer's hub, and Nodes & peers lists it.
+ */
+export function hubProfiles(profiles) {
+    return (profiles ?? []).filter((p) => p.kind !== 'user-link');
+}
 /** How a saved hub is reached, in words. */
 export function kindLabel(kind) {
     if (kind === 'direct')
@@ -420,7 +503,7 @@ export function openConnectDialog(ctx, opts = {}) {
     const field = (label, input, help = '') => `<label class="sp-field"><span class="sp-field__label">${label}</span>${input}${help ? `<span class="sp-field__help">${help}</span>` : ''}</label>`;
     const val = (form, name) => form.elements.namedItem(name).value;
     function render() {
-        const profiles = conn.profiles ?? [];
+        const profiles = hubProfiles(conn.profiles);
         const tabBtn = (id, label, count) => `<button type="button" class="sp-tab" role="tab" data-tab="${id}" aria-selected="${tab === id}">${label}${count != null ? ` <span class="sp-count">${count}</span>` : ''}</button>`;
         scrim.innerHTML = `
       <div class="sp-dialog" role="dialog" aria-modal="true" aria-labelledby="sp-dialog-title">
@@ -578,7 +661,7 @@ export function openConnectDialog(ctx, opts = {}) {
     }
     function renderSaved(body, foot) {
         const onRemote = Boolean(ctx.hub?.remote);
-        const profiles = conn.profiles ?? [];
+        const profiles = hubProfiles(conn.profiles);
         const row = (p) => {
             const current = onRemote && p.id === conn.activeProfileId;
             return `<div class="sp-list__row">
@@ -593,7 +676,7 @@ export function openConnectDialog(ctx, opts = {}) {
         const local = ctx.local
             ? `<div class="sp-list__row">
           <span class="sp-dot ${onRemote ? 'sp-dot--idle' : 'sp-dot--live'}"></span>
-          <div class="sp-list__text"><span class="sp-list__name">Local hub <span class="sp-badge">embedded</span></span><span class="sp-list__sub">${esc(ctx.local.baseUrl ?? '')}</span></div>
+          <div class="sp-list__text"><span class="sp-list__name">This computer <span class="sp-badge">embedded</span></span><span class="sp-list__sub">${esc(ctx.local.baseUrl ?? '')}</span></div>
           <div class="sp-list__actions">${onRemote ? '<button type="button" class="sp-btn sp-btn--sm" data-local>Connect</button>' : '<span class="sp-badge sp-badge--accent">connected</span>'}</div>
         </div>`
             : '';
@@ -699,9 +782,9 @@ export function mountWorkspace(el, ctx, opts = {}) {
       <nav class="sp-nav" aria-label="Hubs">
         <div class="sp-nav__label">Hubs</div>
         ${ctx.local ? `<button type="button" class="sp-nav__item" data-local ${remote ? '' : 'aria-current="page"'}>
-          <span class="sp-dot sp-dot--idle" ${remote ? '' : 'data-live="dot"'}></span><span class="sp-nav__text">Local hub</span><span class="sp-nav__meta">embedded</span>
+          <span class="sp-dot sp-dot--idle" ${remote ? '' : 'data-live="dot"'}></span><span class="sp-nav__text">This computer</span><span class="sp-nav__meta">embedded</span>
         </button>` : ''}
-        ${(conn.profiles ?? []).map((p) => {
+        ${hubProfiles(conn.profiles).map((p) => {
             const current = p.id === conn.activeProfileId && (remote || p.kind !== 'direct');
             return `<div class="sp-nav__row">
             <button type="button" class="sp-nav__item" data-profile="${esc(p.id)}" title="${esc(p.baseUrl ?? p.peer?.url ?? '')}" ${current ? 'aria-current="page"' : ''}>

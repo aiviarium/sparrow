@@ -62,37 +62,69 @@ func (c *Client) do(ctx context.Context, method, ref string, body any) ([]byte, 
 	if err != nil {
 		return nil, nil, err
 	}
-	var rd io.Reader
+	var payload []byte
 	if body != nil {
-		b, err := json.Marshal(body)
+		if payload, err = json.Marshal(body); err != nil {
+			return nil, nil, err
+		}
+	}
+	hc := c.http()
+	if method != http.MethodGet {
+		// net/http turns a POST into a GET on a 301 or 302, which a hub answers with 405. A front that sends
+		// the hub's origin elsewhere (another port, say) is followed by hand instead, with the same method and
+		// body, as long as it stays on the same host and does not leave HTTPS.
+		cp := *hc
+		cp.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		hc = &cp
+	}
+	for hops := 0; ; hops++ {
+		var rd io.Reader
+		if payload != nil {
+			rd = bytes.NewReader(payload)
+		}
+		req, err := http.NewRequestWithContext(ctx, method, u, rd)
 		if err != nil {
 			return nil, nil, err
 		}
-		rd = bytes.NewReader(b)
+		if payload != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		if c.Authorize != nil {
+			c.Authorize(req)
+		}
+		resp, err := hc.Do(req)
+		if err != nil {
+			return nil, nil, err
+		}
+		b, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
+		resp.Body.Close()
+		if err != nil {
+			return nil, nil, err
+		}
+		if next := redirectTarget(req, resp); next != "" && method != http.MethodGet && hops < 5 {
+			u = next
+			continue
+		}
+		if resp.StatusCode/100 != 2 {
+			return nil, resp.Header, &HTTPError{Status: resp.StatusCode, Body: string(b)}
+		}
+		return b, resp.Header, nil
 	}
-	req, err := http.NewRequestWithContext(ctx, method, u, rd)
-	if err != nil {
-		return nil, nil, err
+}
+
+// redirectTarget is where a redirect answer points, when it may be followed with the request's method, body and
+// credentials: the same host name (any port), and no step down from HTTPS.
+func redirectTarget(req *http.Request, resp *http.Response) string {
+	switch resp.StatusCode {
+	case http.StatusMovedPermanently, http.StatusFound, http.StatusTemporaryRedirect, http.StatusPermanentRedirect:
+	default:
+		return ""
 	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+	loc, err := req.URL.Parse(resp.Header.Get("Location"))
+	if err != nil || loc.Hostname() != req.URL.Hostname() || (req.URL.Scheme == "https" && loc.Scheme != "https") {
+		return ""
 	}
-	if c.Authorize != nil {
-		c.Authorize(req)
-	}
-	resp, err := c.http().Do(req)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer resp.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
-	if err != nil {
-		return nil, nil, err
-	}
-	if resp.StatusCode/100 != 2 {
-		return nil, resp.Header, &HTTPError{Status: resp.StatusCode, Body: string(b)}
-	}
-	return b, resp.Header, nil
+	return loc.String()
 }
 
 // Connect posts a connect request (9.1).

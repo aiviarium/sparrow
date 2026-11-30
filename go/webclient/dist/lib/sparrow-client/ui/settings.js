@@ -293,8 +293,9 @@ export async function editNode(sess, snap, id) {
 // Thrown when a dialog was closed: nothing to show, nothing to redraw.
 const CLOSED = Symbol('closed');
 /** Nodes table rows and their actions; used by the Nodes view. */
-export async function renderAdminNodes(el, sess, snap, redraw) {
-    const entries = Object.entries(snap.config.nodes ?? {}).sort(([a], [b]) => a.localeCompare(b));
+export async function renderAdminNodes(el, sess, snap, redraw, hidden) {
+    // hidden are nodes managed elsewhere, such as the hubs linked into this computer's hub.
+    const entries = Object.entries(snap.config.nodes ?? {}).filter(([id]) => !hidden?.has(id)).sort(([a], [b]) => a.localeCompare(b));
     const pending = snap.state === 'pending';
     el.innerHTML = `
     ${pending ? `<div class="sp-pad">${note('info', 'A change to this hub is waiting to be confirmed. Editing is possible again once it is confirmed or undone.')}</div>` : ''}

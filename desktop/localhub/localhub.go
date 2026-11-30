@@ -619,8 +619,11 @@ func (i *Instance) commitLocked(ctx context.Context) error {
 	return nil
 }
 
+// grantsLocked are the local hub's grants. The person at this computer manages everything on it: methods a facet
+// marks "manage" must work through it, and a hub linked in still checks the person's own rights at its end. Programs
+// that call in only use.
 func (i *Instance) grantsLocked() []hub.Grant {
-	gs := []hub.Grant{{Principal: i.Info.Principal, Facet: "*", Level: hub.LevelUse}}
+	gs := []hub.Grant{{Principal: i.Info.Principal, Facet: "*", Level: hub.LevelManage}}
 	for _, c := range i.callers {
 		gs = append(gs, hub.Grant{Principal: "node:" + c, Facet: "*", Level: hub.LevelUse})
 	}

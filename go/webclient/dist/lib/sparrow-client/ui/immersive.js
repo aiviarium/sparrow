@@ -66,6 +66,7 @@ import { BRAND, ICONS, errText } from "./common.js";
 import { Guarded, PlaceLayer, SegmentView } from "./kit/area.js";
 import { root } from "./kit/root.js";
 import { openSignIn } from "./sign-in.js";
+import { hubProfiles } from "./hub-ui.js";
 const nav = root.nav;
 const c = root.contributions;
 const RECENT_KEY = "sparrow.ui.recent";
@@ -330,7 +331,7 @@ export function Immersive(props) {
 				run: () => cmd.run()
 			});
 		}
-		for (const p of ctx.connections?.profiles ?? []) {
+		for (const p of hubProfiles(ctx.connections?.profiles)) {
 			if (has(p.name) || has(p.baseUrl)) out.push({
 				group: "Hubs",
 				label: p.name,
@@ -997,7 +998,7 @@ export function Immersive(props) {
 							})(), _el$65);
 							_$insert(_el$64, _$createComponent(For, {
 								get each() {
-									return cn().profiles ?? [];
+									return hubProfiles(cn().profiles);
 								},
 								children: (p) => {
 									const current = () => remote() && p.id === cn().activeProfileId;

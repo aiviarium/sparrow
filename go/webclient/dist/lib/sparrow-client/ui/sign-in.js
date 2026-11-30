@@ -3,7 +3,7 @@
 // thing at a time (an invite link or address, then the sign-in), says what is happening while it waits, and turns
 // errors into what to do next. The technical connect dialog stays one click away under "Advanced setup".
 import { BRAND, ensureStyles, errText, esc, icon, q, qa } from './common.js';
-import { forgetHub, openConnectDialog } from './hub-ui.js';
+import { forgetHub, hubProfiles, openConnectDialog } from './hub-ui.js';
 const hostOf = (url) => {
     try {
         return new URL(url).host;
@@ -282,7 +282,7 @@ export function openSignIn(ctx, opts = {}) {
         let footHtml = '';
         switch (s.kind) {
             case 'address': {
-                const recent = conn.profiles ?? [];
+                const recent = hubProfiles(conn.profiles);
                 html = `
           <img class="sp-immersive__mark" src="${BRAND.icon}" alt="" />
           <h1 class="sp-immersive__title" id="sp-immersive-title">Connect to your workspace</h1>

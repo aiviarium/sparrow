@@ -5,7 +5,7 @@
 
 import { BRAND, ensureStyles, errText, esc, icon, q, qa } from './common.js';
 import type { HubContext, PeerHub, SavedHub } from './hub-ui.js';
-import { forgetHub, openConnectDialog } from './hub-ui.js';
+import { forgetHub, hubProfiles, openConnectDialog } from './hub-ui.js';
 
 export interface SignInOptions {
   /** Start from this invite link or address instead of asking for one. */
@@ -288,7 +288,7 @@ export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => voi
     let footHtml = '';
     switch (s.kind) {
       case 'address': {
-        const recent = conn!.profiles ?? [];
+        const recent = hubProfiles(conn!.profiles);
         html = `
           <img class="sp-immersive__mark" src="${BRAND.icon}" alt="" />
           <h1 class="sp-immersive__title" id="sp-immersive-title">Connect to your workspace</h1>

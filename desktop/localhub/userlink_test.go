@@ -119,7 +119,7 @@ func startRemoteHub(t *testing.T, ctx context.Context, sessionLifetime time.Dura
 	doc := &admin.Config{
 		Nodes: map[string]*admin.NodeConfig{"echo": {Link: admin.DialIn("echo-cred")}},
 		Extensions: map[string][]byte{
-			hub.PolicyExtension: hub.EncodeGrants([]hub.Grant{{Principal: "user:alice", Facet: "*", Level: hub.LevelUse}}),
+			hub.PolicyExtension: hub.EncodeGrants([]hub.Grant{{Principal: "user:alice", Facet: "*", Level: hub.LevelManage}}),
 		},
 	}
 	if _, err := adminCli.Commit(ctx, 0, doc, 0); err != nil {
@@ -131,6 +131,10 @@ func startRemoteHub(t *testing.T, ctx context.Context, sessionLifetime time.Dura
 		p, _ := c.Principal()
 		return p + ":" + in.(string), nil
 	})
+	fb.Service("Echo").Method("guarded", nd.String, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) {
+		in, _ := c.Input()
+		return "managed:" + in.(string), nil
+	}, nd.Annotate(adminiface.LevelAnnotation, cbor.AppendText(nil, "manage")))
 	echo := nd.New(nd.Options{ID: "echo", Auth: &wire.Auth{Scheme: "link", Credentials: cbor.AppendText(nil, "echo-secret")}})
 	if _, err := echo.Add(ctx, fb.MustBuild()); err != nil {
 		t.Fatal(err)
@@ -200,6 +204,11 @@ func TestUserLinkCallsRemoteAsTheUser(t *testing.T) {
 	// The remote hub saw the user, not a peer.
 	if res != "user:alice:hi" {
 		t.Fatalf("acme/echo.ping = %v", res)
+	}
+	// A method the facet marks "manage" goes through too: the person at this computer manages its hub, and the
+	// remote hub checks the user's own rights.
+	if res, err := cli.Call(ctx, "acme/echo", "guarded", "x"); err != nil || res != "managed:x" {
+		t.Fatalf("acme/echo.guarded = %v, %v", res, err)
 	}
 	if link.State() != UserLinkConnected {
 		t.Fatalf("state %q", link.State())
@@ -331,5 +340,59 @@ func TestUserLinkRefreshesTicketBeforeExpiry(t *testing.T) {
 	}
 	if tokens.Load() < 2 {
 		t.Fatalf("token asked %d times; expected a refresh", tokens.Load())
+	}
+}
+
+// Signing out and in again links the same hub again: the old credential is gone once the config no longer names
+// it, and a new link stores its own.
+func TestUserLinkCanBeAddedAgain(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	remote := startRemoteHub(t, ctx, time.Hour)
+	defer remote.close()
+
+	inst, err := Start(ctx, Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer inst.Close()
+	add := func() {
+		t.Helper()
+		if _, err := inst.AddUserLink(ctx, UserLinkConfig{
+			ID:      "acme",
+			BaseURL: remote.httpBase,
+			Token:   func(context.Context, bool) (string, error) { return remote.userTok, nil },
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	secrets := func() []string {
+		t.Helper()
+		names, err := inst.adminCli.ListSecrets(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, n := range names {
+			if strings.HasPrefix(n, "user-link-acme") {
+				out = append(out, n)
+			}
+		}
+		return out
+	}
+	add()
+	add() // signed in again without signing out
+	if s := secrets(); len(s) != 1 {
+		t.Fatalf("secrets after linking twice: %v", s)
+	}
+	if err := inst.RemoveUserLink(ctx, "acme"); err != nil {
+		t.Fatal(err)
+	}
+	if s := secrets(); len(s) != 0 {
+		t.Fatalf("secrets after signing out: %v", s)
+	}
+	add()
+	if s := secrets(); len(s) != 1 {
+		t.Fatalf("secrets after linking again: %v", s)
 	}
 }
