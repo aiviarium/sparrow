@@ -282,3 +282,11 @@ The client's stylesheet (`sparrow-ui.css`, with `tokens.css`) draws every defaul
   - radius: `--sp-radius-xs` to `--sp-radius-2xl`, `--sp-radius` and `--sp-radius-full`;
   - density: `--sp-control-sm`, `--sp-control`, `--sp-control-lg`, `--sp-input`, `--sp-row-sm`, `--sp-row`, `--sp-row-lg`;
   - type: `--sp-font`, `--sp-mono` and the sizes `--sp-fs-micro` to `--sp-fs-display`.
+
+### 8.1 Phones
+
+A window up to 720px wide, or a touch screen in landscape under 500px tall, is laid out as a **phone**. The client sets `data-phone` on the document element while it is one, and the density and type tokens take the phone's values (`--sp-phone-*`: taller rows, 15px body text, 16px in fields, hit areas of at least 44px). Safe areas come from `--sp-safe-top`, `--sp-safe-bottom`, `--sp-safe-left` and `--sp-safe-right`.
+
+- **Overlays** (dialogs, menus, selects) present as bottom sheets on a phone.
+- **The immersive shell** is the shell on a phone, whatever was chosen before: one bar at the top with a back button in place of the crumbs, and a bar at the bottom with home, search and the hub's own screens (at most three). A swipe from the left edge goes back, and a long press opens what a right click would.
+- Nothing is revealed by hover alone on a touch screen.

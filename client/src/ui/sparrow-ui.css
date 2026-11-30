@@ -553,11 +553,14 @@
 :where(.sp-ui.sp-imm-root) { height: 100%; }
 :where(.sp-ui) :where(.sp-imm) { position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--sp-bg); isolation: isolate; }
 :where(.sp-ui) :where(.sp-imm__glow) { position: absolute; inset: -30% 10% auto; height: 70%; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--sp-accent) 7%, transparent), transparent 65%); }
-:where(.sp-ui) :where(.sp-imm__top) { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 56px; padding: 0 20px; flex: none; }
-:where(.sp-ui) :where(.sp-imm__title) { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; max-width: 40%; line-height: 1.25; text-align: center; pointer-events: none; }
+/* Three columns: the start corner, the title and the end corner. The corners share what the title leaves, so the
+   title stays centred and a long trail is cut short rather than running under it. */
+:where(.sp-ui) :where(.sp-imm__top) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; height: 56px; padding: 0 20px; flex: none; }
+:where(.sp-ui) :where(.sp-imm__title) { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; max-width: min(40vw, 420px); min-width: 0; line-height: 1.25; text-align: center; pointer-events: none; }
 :where(.sp-ui) :where(.sp-imm__title) b { max-width: 100%; overflow: hidden; color: var(--sp-text); font-size: var(--sp-fs-large); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 :where(.sp-ui) :where(.sp-imm__title) span { max-width: 100%; overflow: hidden; color: var(--sp-text-3); font-size: var(--sp-fs-label); white-space: nowrap; text-overflow: ellipsis; }
-:where(.sp-ui) :where(.sp-imm__corner) { display: flex; align-items: center; gap: 6px; min-width: 0; }
+:where(.sp-ui) :where(.sp-imm__corner) { grid-column: 1; grid-row: 1; justify-self: start; display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+:where(.sp-ui) :where(.sp-imm__corner--end) { grid-column: 3; justify-self: end; }
 :where(.sp-ui) :where(.sp-imm__logo) { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--sp-radius-md); background: transparent; cursor: pointer; }
 :where(.sp-ui) :where(.sp-imm__logo:hover) { background: var(--sp-hover); }
 :where(.sp-ui) :where(.sp-imm__logo) > img { width: 22px; height: 22px; }
@@ -713,5 +716,81 @@
   :where(.sp-ui) :where(.sp-imm-tile, .sp-imm-row, .sp-imm-tab, .sp-imm-keys) { transition: none; animation: none; }
   .sp-tabbed { transition: none; }
   :where(.sp-ui.sp-tabout) { animation: none; }
+}
+}
+
+/* ---------- Phones (kit/phone.ts sets :root[data-phone]) ----------
+   Every part takes the phone scale from the tokens by itself. These rules add what a phone needs on top: hit areas
+   of at least 44px around compact controls, 16px text in fields (Safari zooms into smaller), nothing that only hover
+   reveals, overlays as bottom sheets (ui-sdk's presentation="sheet"), and the immersive shell's phone layout. */
+@layer components {
+:root[data-phone] :where(.sp-ui) :where(.sp-btn, .sp-icon-btn, .sp-imm-act, .sp-tab, .sp-seg__item, .sp-imm__back, .sp-imm__logo, .sp-check) { position: relative; }
+:root[data-phone] :where(.sp-ui) :where(.sp-btn, .sp-icon-btn, .sp-imm-act, .sp-tab, .sp-seg__item, .sp-imm__back, .sp-imm__logo, .sp-check)::after { content: ""; position: absolute; inset: min(0px, calc(50% - var(--sp-phone-hit) / 2)); }
+:root[data-phone] :where(.sp-ui) :where(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select, [contenteditable="true"]) { font-size: var(--sp-phone-fs-input); }
+:root[data-phone] :where(.sp-ui) :where(button, a, .sp-imm-row, .sp-imm-tabbar) { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; touch-action: manipulation; }
+/* Narrow screens: section actions wrap under the title, and a table scrolls sideways in its box instead of
+   squeezing its columns to a letter each. */
+:root[data-phone] :where(.sp-ui) :where(.sp-section__head) { flex-wrap: wrap; }
+:root[data-phone] :where(.sp-ui) :where(.sp-imm-tabs) { scrollbar-width: none; }
+:root[data-phone] :where(.sp-ui) :where(.sp-section__end) { flex-wrap: wrap; }
+:root[data-phone] :where(.sp-ui) :where(:has(> .sp-table)) { overflow-x: auto; }
+:root[data-phone] :where(.sp-ui) :where(.sp-table td) { min-width: 96px; overflow-wrap: normal; word-break: normal; }
+:root[data-phone] :where(.sp-ui) :where(.sp-table td:empty, .sp-table .sp-actions, .sp-table__check, .sp-table__drag) { min-width: 0; }
+/* Nothing waits for hover: row actions show, and tooltips drawn on hover stay off. */
+:root[data-phone] :where(.sp-ui) :where(.sp-immersive__forget, .sp-nav__action) { opacity: 1; }
+:root[data-phone] :where(.sp-ui) :where(.sp-imm-tab[data-tip])::after { content: none; }
+
+/* Bottom sheets: dialogs, menus and selects present as sheets on a phone. ui-sdk moves them; these give the look. */
+/* ui-sdk places and moves a sheet itself (top, left, right, translate), so these leave its position alone. */
+:where(.sp-ui.sp-dialog, .sp-ui.sp-menu)[data-presentation="sheet"] { --sheet-backdrop: var(--sp-scrim); width: auto; min-width: 0; max-width: none; max-height: calc(var(--visual-viewport-height, 100dvh) - var(--sp-safe-top) - 24px); margin: 0; padding: 0 0 var(--sp-safe-bottom); border-radius: var(--sp-radius-2xl) var(--sp-radius-2xl) 0 0; background: var(--sp-raised); box-shadow: var(--sp-shadow); }
+:where(.sp-ui.sp-dialog, .sp-ui.sp-menu)[data-presentation="sheet"]::before { content: ""; display: block; flex: none; width: 36px; height: 5px; margin: 8px auto 4px; border-radius: var(--sp-radius-full); background: var(--sp-line-strong); }
+:where(.sp-ui.sp-menu)[data-presentation="sheet"] { padding: 0 8px calc(8px + var(--sp-safe-bottom)); overflow: auto; }
+:where(.sp-ui.sp-menu)[data-presentation="sheet"] :where(.sp-menu__item) { height: var(--sp-phone-row); padding: 0 12px; border-radius: var(--sp-radius-md); font-size: var(--sp-phone-fs-body); }
+:where(.sp-ui.sp-dialog)[data-presentation="sheet"] :where(.sp-dialog__foot) { padding-bottom: 16px; }
+:where(.sp-ui.sp-dialog)[data-presentation="sheet"] :where(.sp-dialog__foot > .sp-btn) { flex: 1; height: var(--sp-control-lg); }
+
+/* The record actions menu of the immersive shell: a sheet at the bottom on a phone. */
+:root[data-phone] :where(.sp-ui) :where(.sp-imm-pop) { inset: auto 0 0 !important; min-width: 0; padding: 8px 8px calc(8px + var(--sp-safe-bottom)); border-radius: var(--sp-radius-2xl) var(--sp-radius-2xl) 0 0; }
+:root[data-phone] :where(.sp-ui) :where(.sp-imm-ctx) { background: var(--sp-scrim); }
+:root[data-phone] :where(.sp-ui) :where(.sp-imm-pop__item) { min-height: var(--sp-phone-row); font-size: var(--sp-phone-fs-body); }
+
+/* ---------- The phone shell: the immersive shell at phone width ----------
+   One bar at the top with the way back and the screen's title, the stage, and a bar at the bottom with home, search
+   and the hub's own screens. A swipe from the left edge goes back. */
+:where(.sp-ui) :where(.sp-imm__back) { display: grid; place-items: center; width: var(--sp-phone-control); height: var(--sp-phone-control); margin-left: -6px; padding: 0; border: 0; border-radius: var(--sp-radius-md); background: transparent; color: var(--sp-text); cursor: pointer; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__top) { height: calc(var(--sp-phone-bar) + var(--sp-safe-top)); padding: var(--sp-safe-top) calc(var(--sp-phone-gutter) + var(--sp-safe-right)) 0 calc(var(--sp-phone-gutter) + var(--sp-safe-left)); }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__crumbs) { display: none; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__back + .sp-imm__logo) { display: none; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__title) { max-width: 60vw; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__title) b { font-size: var(--sp-phone-fs-bar-title); }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__title) span { font-size: var(--sp-phone-fs-caption); }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__stage) { padding: 8px calc(var(--sp-phone-gutter) + var(--sp-safe-right)) 24px calc(var(--sp-phone-gutter) + var(--sp-safe-left)); scrollbar-gutter: auto; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__stage--fill) { padding: 0; }
+:where(.sp-ui) :where(.sp-imm__stage--swiping) > .sp-imm__in { transform: translateX(var(--imm-swipe, 0px)); }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-home) { gap: 22px; padding-top: 2vh; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-hero__mark) { width: 40px; height: 40px; margin-bottom: 4px; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-hero) h1 { font-size: var(--sp-phone-fs-large-title); line-height: 32px; font-weight: 700; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-hero) p { flex-wrap: wrap; justify-content: center; font-size: var(--sp-phone-fs-secondary); }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-tiles) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; gap: 4px; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-tile) { width: auto; min-width: 0; padding: 10px 2px 8px; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-tile) > .sp-imm-mark { width: 48px; height: 48px; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-tile__label) { font-size: var(--sp-phone-fs-secondary); }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-tile__sub) { display: none; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-omni__box) { height: var(--sp-input-lg); }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-col) { padding-top: 0; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-place) { flex-wrap: wrap; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-place) h2 { font-size: var(--sp-phone-fs-large-title); line-height: 32px; font-weight: 700; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-place__actions) { width: 100%; margin-left: 0; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-row__main) { min-height: var(--sp-phone-row-2); }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-sheet__head) h2 { font-size: var(--sp-phone-fs-large-title); font-weight: 700; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-view) { padding: 12px var(--sp-phone-gutter) 24px; }
+
+:where(.sp-ui) :where(.sp-imm-tabbar) { display: flex; flex: none; height: calc(var(--sp-phone-tabbar) + var(--sp-safe-bottom)); padding: 0 var(--sp-safe-right) var(--sp-safe-bottom) var(--sp-safe-left); border-top: 1px solid var(--sp-line); background: var(--sp-bg); }
+:where(.sp-ui) :where(.sp-imm-tabbar__item) { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; padding: 0 2px; border: 0; background: transparent; color: var(--sp-text-3); cursor: pointer; }
+:where(.sp-ui) :where(.sp-imm-tabbar__item) > span { max-width: 100%; overflow: hidden; font-size: var(--sp-phone-fs-tab); font-weight: 500; line-height: 12px; text-overflow: ellipsis; white-space: nowrap; }
+:where(.sp-ui) :where(.sp-imm-tabbar__item[aria-current="page"]) { color: var(--sp-text); }
+:where(.sp-ui) :where(.sp-imm-tabbar__item:focus-visible) { box-shadow: inset 0 0 0 2px var(--sp-accent-text); }
+@media (max-height: 500px) {
+  :where(.sp-ui) :where(.sp-imm-tabbar__item) { flex-direction: row; gap: 6px; }
 }
 }

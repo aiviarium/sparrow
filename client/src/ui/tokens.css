@@ -70,7 +70,7 @@
   --sp-shadow-drop: rgba(12, 12, 12, 0.12);
   --sp-shadow-soft-drop: rgba(12, 12, 12, 0.08);
   --sp-selection: rgba(23, 23, 23, 0.16);
-  --sp-accent-ink: 45%;
+  --sp-accent-ink: 60%;
   --sp-scheme: light;
 }
 
@@ -135,4 +135,51 @@
   --sp-shadow: 0 0 0 1px var(--sp-line-faint), 0 12px 32px var(--sp-shadow-drop);
   --sp-shadow-soft: 0 12px 32px var(--sp-shadow-soft-drop);
   --sp-selection-text: var(--sp-text);
+}
+
+/* ---------- The phone scale ----------
+   The same numbers are PHONE_SCALE in kit/phone.ts; change both together. kit/phone.ts sets data-phone on the
+   document element while the window is a phone, and the density and type tokens take the phone's values: a phone is
+   read at arm's length and tapped, so rows are taller and body text is 15px. Safe areas come from here only, so a
+   preview can set them to a device's values. */
+:root {
+  --sp-phone-bar: 44px;
+  --sp-phone-tabbar: 50px;
+  --sp-phone-hit: 44px;
+  --sp-phone-control: 32px;
+  --sp-phone-row: 44px;
+  --sp-phone-row-2: 58px;
+  --sp-phone-gutter: 16px;
+  --sp-phone-fs-large-title: 26px;
+  --sp-phone-fs-bar-title: 15px;
+  --sp-phone-fs-body: 15px;
+  --sp-phone-fs-secondary: 13px;
+  --sp-phone-fs-caption: 11px;
+  --sp-phone-fs-tab: 10px;
+  --sp-phone-fs-input: 16px;
+  --sp-safe-top: env(safe-area-inset-top, 0px);
+  --sp-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --sp-safe-left: env(safe-area-inset-left, 0px);
+  --sp-safe-right: env(safe-area-inset-right, 0px);
+}
+:root[data-phone] {
+  --sp-control-sm: 28px;
+  --sp-control: var(--sp-phone-control);
+  --sp-control-lg: 46px;
+  --sp-input: 40px;
+  --sp-input-lg: 46px;
+  --sp-row-sm: 36px;
+  --sp-row: var(--sp-phone-row);
+  --sp-row-lg: 48px;
+  --sp-fs-meta: 12px;
+  --sp-fs-label: 13px;
+  --sp-fs-small: 14px;
+  --sp-fs-body: var(--sp-phone-fs-body);
+  --sp-fs-item: var(--sp-phone-fs-body);
+  --sp-fs-large: 16px;
+  --sp-fs-heading: 17px;
+  --sp-lh-body: 22px;
+}
+@media (max-height: 500px) {
+  :root[data-phone] { --sp-phone-bar: 36px; --sp-phone-tabbar: 36px; }
 }

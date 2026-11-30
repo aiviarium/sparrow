@@ -98,6 +98,7 @@ import { ICONS } from "../common.js";
 import { FIELD_KINDS, JsonText, titleOf, validate } from "./fields.js";
 import { cell } from "./cell.js";
 import { PART_NAME } from "./parts.js";
+import { sheetOr } from "./phone.js";
 import { root } from "./root.js";
 function def(name, impl) {
 	root.parts.add(name, "default", "sparrow", (p) => createComponent(impl, p));
@@ -225,6 +226,9 @@ export const Menu = def("sparrow.menu@1", (p) => _$createComponent(
 	MenuRoot,
 	// The item runs once the menu has closed, so a dialog it opens does not appear under the closing menu.
 	{
+		get presentation() {
+			return sheetOr("popover");
+		},
 		onAction: (value) => setTimeout(() => p.items[Number(value)]?.run(), 0),
 		get children() {
 			return [_$createComponent(MenuTrigger, { render: (t) => (() => {
@@ -1411,6 +1415,9 @@ const CONTROLS = {
 			get items() {
 				return enumItems(p.spec);
 			},
+			get presentation() {
+				return sheetOr("popover");
+			},
 			get value() {
 				return p.value || "";
 			},
@@ -1732,6 +1739,9 @@ export const Form = def("sparrow.form@1", (p) => {
 export const Dialog = def("sparrow.dialog@1", (p) => _$createComponent(DialogRoot, {
 	get open() {
 		return p.open;
+	},
+	get presentation() {
+		return sheetOr("dialog");
 	},
 	onOpenChange: (next) => {
 		if (!next) p.onClose();

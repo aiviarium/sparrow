@@ -11,6 +11,7 @@ import { FIELD_KINDS, JsonText, titleOf, validate, type FieldSpec } from './fiel
 import type { Tone } from './nav.js';
 import { cell } from './cell.js';
 import { PART_NAME } from './parts.js';
+import { sheetOr } from './phone.js';
 import { root } from './root.js';
 import type { ControlProps, FlowProps, KitParts, Sort, Toast } from './types.js';
 
@@ -76,7 +77,7 @@ export const IconButton = def('sparrow.icon-button@1', (p) => (
 
 export const Menu = def('sparrow.menu@1', (p) => (
   // The item runs once the menu has closed, so a dialog it opens does not appear under the closing menu.
-  <MenuRoot onAction={(value: string) => setTimeout(() => p.items[Number(value)]?.run(), 0)}>
+  <MenuRoot presentation={sheetOr('popover')} onAction={(value: string) => setTimeout(() => p.items[Number(value)]?.run(), 0)}>
     <MenuTrigger
       render={(t: Record<string, unknown>) => (
         <button {...t} type="button" class="sp-icon-btn" data-part="menu" aria-label={p.label ?? 'More actions'} title={p.label ?? 'More actions'}>
@@ -677,6 +678,7 @@ const CONTROLS = {
       fallback={
         <SelectRoot
           items={enumItems(p.spec)}
+          presentation={sheetOr('popover')}
           value={p.value || ''}
           placeholder={p.spec.placeholder ?? 'Choose…'}
           disabled={p.spec.readOnly}
@@ -865,7 +867,7 @@ export const Form = def('sparrow.form@1', (p) => {
 // ---------------------------------------------------------------------------------------------------------------
 
 export const Dialog = def('sparrow.dialog@1', (p) => (
-  <DialogRoot open={p.open} onOpenChange={(next: boolean) => { if (!next) p.onClose(); }}>
+  <DialogRoot open={p.open} presentation={sheetOr('dialog')} onOpenChange={(next: boolean) => { if (!next) p.onClose(); }}>
     <DialogBackdrop class="sp-ui sp-scrim sp-scrim--center" />
     <DialogContent class={['sp-ui sp-dialog', `sp-dialog--${p.size ?? 'md'}`]} data-part="dialog" data-size={p.size ?? 'md'}>
       <div class="sp-dialog__head">
