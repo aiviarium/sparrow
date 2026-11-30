@@ -139,6 +139,12 @@ func (h *Hub) hubFacetsLocked() []listedFacet {
 		af := adminiface.Facet(h.adminID)
 		_ = af.Seal()
 		h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: h.adminID, Name: af.Name, Def: af}, def: af, verified: true})
+		if h.enr != nil {
+			ef := h.enr.def.Clone()
+			ef.ID = h.enrollID
+			_ = ef.Seal()
+			h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: h.enrollID, Name: ef.Name, Def: ef}, def: ef, verified: true})
+		}
 	}
 	return h.ownFacets
 }

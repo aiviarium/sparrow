@@ -27,6 +27,7 @@ import (
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/keyauth"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
@@ -93,6 +94,15 @@ type Options struct {
 	Bootstrap []Credential
 	// Tokens are further bearer credentials for clients.
 	Tokens []Credential
+	// Keys accepts the "key" scheme (package keyauth): a program signs in
+	// as key:<fingerprint>. Audiences are the hub's identities a credential
+	// may name, such as "https://hub.example.com:7443"; empty accepts any.
+	// A bootstrap administrator may be a key principal with no Token.
+	Keys         bool
+	KeyAudiences []string
+	// Enroll publishes sparrow.hub.enroll, through which a program signed
+	// in with a key asks to become a node.
+	Enroll *EnrollOptions
 	// Authenticate, if set, handles every Hello (and AuthRefresh) whose
 	// scheme is not "link" and not a static token, for example a Web
 	// Profile ticket. An Actor with Expires set ends the session at that
@@ -185,6 +195,10 @@ type Hub struct {
 	calls      map[*activeCall]struct{}
 	contexts   map[string]*callContext
 	adminID    uint64
+	enrollID   uint64
+	enr        *enroller
+	enrH       session.Handler
+	replays    keyauth.Replays
 	rejections int
 	dropped    int // notifications to offline nodes (10.7)
 	closed     bool
@@ -216,7 +230,7 @@ func New(o Options) (*Hub, error) {
 		return nil, errors.New("hub: at least one bootstrap administrator is required")
 	}
 	for _, b := range o.Bootstrap {
-		if !names.IsPrincipal(b.Principal) || b.Token == "" {
+		if !names.IsPrincipal(b.Principal) || (b.Token == "" && (!o.Keys || keyauth.FingerprintOf(b.Principal) == "")) {
 			return nil, fmt.Errorf("hub: bad bootstrap administrator %q", b.Principal)
 		}
 	}
@@ -285,6 +299,9 @@ func New(o Options) (*Hub, error) {
 		tab.fix(ak, o.AdminFacetID)
 	}
 	h.adminID = tab.allocate(ak)
+	if o.Enroll != nil {
+		h.enrollID = tab.allocate(facetKey{node: "", name: EnrollFacetName, major: schema.Major(EnrollVersion)})
+	}
 	ai := adminiface.Interface()
 	ah, _ := ai.Hash()
 	h.ifaces[string(ah)] = ai
@@ -297,6 +314,12 @@ func New(o Options) (*Hub, error) {
 		return nil, err
 	}
 	h.admH = h.adm.Handler()
+	if o.Enroll != nil {
+		if h.enr, err = newEnroller(h, *o.Enroll); err != nil {
+			return nil, err
+		}
+		h.enrH = h.enr.handler()
+	}
 	h.adm.Start(h)
 	return h, nil
 }
@@ -644,12 +667,24 @@ func (h *Hub) authenticate(ctx context.Context, hello *wire.Hello) (Actor, *node
 		}
 		n, err := h.nodeForCredential(cred)
 		return Actor{}, n, cred, err
+	case keyauth.Scheme:
+		if h.o.Keys {
+			now := h.clock.Now()
+			c, err := keyauth.Verify(hello.Auth, h.o.KeyAudiences, now)
+			if err != nil {
+				return Actor{}, nil, nil, &session.Error{Code: status.Unauthenticated, Message: err.Error()}
+			}
+			if !h.replays.Use(c, now) {
+				return Actor{}, nil, nil, &session.Error{Code: status.Unauthenticated, Message: "this key credential was already used; sign a new one"}
+			}
+			return Actor{Principal: keyauth.Principal(c.Fingerprint)}, nil, nil, nil
+		}
 	case "bearer":
 		tok, ok := credentialBytes(hello.Auth.Credentials)
 		if ok {
 			for _, list := range [][]Credential{h.o.Bootstrap, h.o.Tokens} {
 				for _, c := range list {
-					if subtle.ConstantTimeCompare([]byte(c.Token), tok) == 1 {
+					if c.Token != "" && subtle.ConstantTimeCompare([]byte(c.Token), tok) == 1 {
 						return Actor{Principal: c.Principal, Groups: c.Groups}, nil, nil, nil
 					}
 				}

@@ -81,10 +81,10 @@ func IsASCII(s string) bool {
 }
 
 // Principal kinds (10.4).
-var principalKinds = map[string]bool{"user": true, "group": true, "node": true}
+var principalKinds = map[string]bool{"user": true, "group": true, "node": true, "key": true}
 
 // IsPrincipal reports whether s is a valid principal: "kind:id" with kind
-// user, group or node and id of ASCII letters, digits and . _ - @; or a
+// user, group, node or key and id of ASCII letters, digits and . _ - @; or a
 // peer principal "peer:<hub-id>/" followed by a non-peer principal.
 func IsPrincipal(s string) bool {
 	if rest, ok := strings.CutPrefix(s, "peer:"); ok {

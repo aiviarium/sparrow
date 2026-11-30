@@ -333,3 +333,18 @@ func MethodByName(f *schema.Facet, name string) (*schema.Method, error) {
 }
 
 var errNotConnected = errors.New("node: not connected")
+
+// Handler routes calls to the facet's methods by method ID, for serving the
+// facet outside a Node, such as among a hub's own facets.
+func (f *Facet) Handler() session.Handler { return methodRouter(f.handlers) }
+
+type methodRouter map[uint64]session.Handler
+
+func (r methodRouter) ServeCall(ctx context.Context, c *session.ServerCall) {
+	h := r[c.MethodID()]
+	if h == nil {
+		_ = c.Fail(&session.Error{Code: status.Unimplemented, Message: fmt.Sprintf("no method %d", c.MethodID())})
+		return
+	}
+	h.ServeCall(ctx, c)
+}

@@ -57,6 +57,14 @@ The built-in policy reads grants from the document's `extensions` under the key 
 
 *(implementation)* Further hub-specific extensions: the document extension `ref.interfaces` (a CBOR list of encoded interface documents) adds interfaces the hub verifies `implements` claims against; `sparrow.hub.admin` is built in. A claim naming an interface the hub holds no document for is refused with `schema_mismatch`, like an incompatible update (10.3). With the Web Profile on, the document extension `ref.web` holds the top-level `web.*` annotations (section 5). Every other extension key, of the document or of a node, is a validation problem.
 
+## 4b. Key sign-in and enrollment *(implementation)*
+
+A program may sign in with an Ed25519 key (`hub.Options.Keys`, package `keyauth`): `Hello.auth` is `["key", [public key, signed at, audience, nonce, signature]]`, the signature covering `"sparrow-key-v1" 0x00 audience 0x00 signed-at (8 bytes, big endian) nonce public key`. The audience is the hub's origin as the client dialed it (`https://host:port`; `wss://` counts as `https://`), checked against `hub.Options.KeyAudiences` when set. The hub accepts a credential within 2 minutes of its clock and once. The session's principal is `key:<fingerprint>`, the SHA-256 of the public key in hex; grants may name it, and a bootstrap administrator may be a key principal with no token.
+
+With `hub.Options.Enroll` the hub lists its own facet `sparrow.hub.enroll` 1.0.0. A key principal always sees it and may call `Enroll.request(nodeId, facets?, token?, description?)`, a stream of `[state, nodeId, credential?, reason?]` updates: `pending` while an administrator decides, then `approved` with the node's link credential or `rejected` with a reason. A known key is approved at once with the same credential; an enrollment token (`Enroll.mintToken`: a node ID prefix, optional facet patterns, a number of uses and a lifetime) approves at once. `list`, `adopt`, `reject` and `mintToken` are `manage` methods; bootstrap administrators may call all of them. Adopting stores a random credential as the hub secret `enr-<first 32 hex of the fingerprint>` and adds the node as a dial-in node with that credential to the hub's document, or hands it to `EnrollOptions.Adopt` when a controller owns the document. Waiting requests, decisions and token hashes are kept in `enroll.json` in the store.
+
+Clients reach this through `client.Join`, configured by a link `sparrow://node?url=<endpoint>&id=<node id>[&enroll=<token>][&ws=<websocket endpoint>][&pin=<certificate hash>]`; it keeps the key and the credential in files of the program's own.
+
 ## 4a. Hub behaviour *(implementation)*
 
 - **Facet IDs:** `sparrow.hub.admin` takes the first free ID of a fresh hub (16), `sparrow.web` is facet 1; node facets get the next free IDs. A removed node's IDs are retired; a disabled node keeps them and is hidden.
