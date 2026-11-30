@@ -907,6 +907,7 @@ export function mountShell(el, ctx, opts = {}) {
     const start = () => {
         el.innerHTML = '';
         el.className = '';
+        uiRoot.renderer.set(mode);
         ws = mode === 'immersive' ? mountImmersive(el, ctx, { onConsole: () => setMode('console') }) : mountWorkspace(el, ctx, { onImmersive: () => setMode('immersive') });
     };
     const setMode = (m) => {

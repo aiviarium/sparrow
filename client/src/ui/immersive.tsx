@@ -222,10 +222,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     const r = seg()?.ref;
     return r ? records().find((x) => x.ref.kind === r.kind && x.ref.id === r.id) : undefined;
   });
-  const siblings = createMemo(() => {
-    const r = seg()?.ref;
-    return r ? records().filter((x) => x.ref.kind === r.kind) : [];
-  });
 
   /** One step up the depth: lens to card, card to place, place to home. */
   const up = (): boolean => {
@@ -255,15 +251,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       return true;
     }
     return false;
-  };
-
-  const sibling = (d: number) => {
-    const list = siblings();
-    const r = seg()?.ref;
-    if (!r || list.length < 2) return;
-    const i = list.findIndex((x) => x.ref.id === r.id);
-    const next = list[(i + d + list.length) % list.length]!;
-    nav.open(next.ref, { place: seg()!.place, as: 'replace' });
   };
 
   // ---------- omnibar ----------
@@ -383,11 +370,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       return;
     }
     const s = seg();
-    if (onThing() && (e.key === '[' || e.key === ']' || e.key === 'PageUp' || e.key === 'PageDown')) {
-      e.preventDefault();
-      sibling(e.key === '[' || e.key === 'PageUp' ? -1 : 1);
-      return;
-    }
     if (e.key.startsWith('Arrow')) {
       if (spatial(rootEl, e.key as 'ArrowUp')) e.preventDefault();
       return;
@@ -435,7 +417,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   const keyList = createMemo(() => {
     const s = seg();
     const out: string[][] = [['Ctrl K', 'Search'], ['Arrows', 'Move'], ['Enter', 'Open'], ['Esc', 'Up']];
-    if (s?.ref) out.push(['1–9', 'A view'], ['[  ]', 'Previous, next']);
+    if (s?.ref) out.push(['1–9', 'A view']);
     else if (s) out.push(['D', 'Everything in the place']);
     out.push(['Ctrl B', 'Console']);
     if (props.app) out.push(['Ctrl .', `Back to ${props.app.name}`]);
@@ -835,7 +817,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   /** A thing: who it is, its views and its actions down a rail, and the chosen view filling the rest. */
   function Thing(): JSX.Element {
     const ref = () => seg()!.ref!;
-    const pos = () => siblings().findIndex((x) => x.ref.id === ref().id);
     const view = () => views().find((x) => x.id === lens()) ?? views()[0];
     const target = () => ({ ...seg()!, view: view()?.id }).ref;
     const menu = () => record()?.menu ?? [];
@@ -843,17 +824,9 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     onSettled(() => {
       if (!rootEl.contains(document.activeElement) || document.activeElement === document.body) rail.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
     });
-    const onRailKey = (e: KeyboardEvent) => {
-      // Left and right on the rail page through the place's other things.
-      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && siblings().length > 1) {
-        e.preventDefault();
-        e.stopPropagation();
-        sibling(e.key === 'ArrowLeft' ? -1 : 1);
-      }
-    };
     return (
       <div class="sp-imm-thing">
-        <div class="sp-imm-rail" ref={rail} onKeyDown={onRailKey}>
+        <div class="sp-imm-rail" ref={rail}>
           <div class="sp-imm-rail__who">
             <span class="sp-imm-rail__kind">
               <Ic name={record()?.icon ?? place()?.icon} />
@@ -866,17 +839,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
               </Show>
               {record()?.meta ?? ref().kind}
             </span>
-            <Show when={siblings().length > 1}>
-              <span class="sp-imm-rail__sibs">
-                <button type="button" aria-label="Previous" title="Previous ([)" onClick={() => sibling(-1)}>
-                  <Ic name="chevron-left" />
-                </button>
-                {pos() + 1} of {siblings().length}
-                <button type="button" aria-label="Next" title="Next (])" onClick={() => sibling(1)}>
-                  <Ic name="chevron-right" />
-                </button>
-              </span>
-            </Show>
           </div>
           <For each={views()}>
             {(v, i) => (
