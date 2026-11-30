@@ -19,7 +19,7 @@ export { BRAND, STYLESHEET, ensureStyles, esc, icon } from './common.js';
 // The UI contract for web modules (spec/ui.md): parts, the kit, fields, places and navigation.
 export * from './kit/index.js';
 export { openSignIn, friendlyError } from './sign-in.js';
-export { renderAccess, renderAppSettings, editNode, commitConfig, formDialog, readGrants, withGrants, ConfigProblems, } from './settings.js';
+export { renderAccess, renderAppSettings, appSettings, editNode, commitConfig, formDialog, readGrants, withGrants, ConfigProblems, } from './settings.js';
 import { mountPerf } from './perf.js';
 import { openSignIn } from './sign-in.js';
 function empty(title, text) {

@@ -25,6 +25,7 @@ export { openSignIn, friendlyError, type SignInOptions } from './sign-in.js';
 export {
   renderAccess,
   renderAppSettings,
+  appSettings,
   editNode,
   commitConfig,
   formDialog,
@@ -37,6 +38,8 @@ export {
   type AdminSnapshot,
   type Grant,
   type Problem,
+  type AppSetting,
+  type AppSettings,
 } from './settings.js';
 import { mountPerf } from './perf.js';
 import { openSignIn } from './sign-in.js';
@@ -80,6 +83,8 @@ export interface HubContext {
   readonly modules?: { loaded: ReadonlyArray<LoadedModuleInfo>; errors: ReadonlyArray<ModuleRejection> };
   /** Saved hubs and how to switch them. Without it the connect dialog and the hub list are not offered. */
   readonly connections?: Connections;
+  /** Opens the hub's own settings view, where a hub's web module shows this app's settings too. */
+  readonly appSettingsView?: () => void;
 }
 
 export interface SavedHub {

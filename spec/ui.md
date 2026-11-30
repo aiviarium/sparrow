@@ -233,6 +233,16 @@ A shell shows the hub by name. Without one it says "Sparrow" (or, for a saved re
 
 The shell trims the name and shows at most 64 characters of it.
 
+### 5.5 The app's settings
+
+A client with settings of its own (the desktop app's sign-in, trusted publishers, display) offers them to modules as the capability `sparrow.app.settings`, so a hub with a settings view of its own can show them there, as a level next to the hub's:
+
+- `list()` gives each setting as `{key, title, description?, category, kind, options?, value, placeholder?, restart?}`. `kind` is `boolean`, `enum` (with `options` of `{value, label}`), `integer` or `text`; `restart` says the change takes effect after the client restarts.
+- `set(key, value)` stores one, and rejects with what is wrong with the value.
+- `onChange(cb)` calls back after a change and gives a disposer; `file`, when present, is where the client keeps them.
+
+These values stay on the device: a module shows and sets them, and never sends them to the hub. A module that shows them provides `sparrow.app.settings.view`, a function that opens its settings view at that level, and the client's own settings page then points there.
+
 ## 6. Choosing the shell
 
 The top-level schema annotation `web.ui.shell` (core section 9.4) names the module, by `id`, that has shell rank in section 2.3. It is a top-level annotation because client-wide settings come from the hub, never from a facet. Without it, only the client's own code has shell rank. A shell module typically mounts into the element its host offers it and mounts the overlay outlet there.
