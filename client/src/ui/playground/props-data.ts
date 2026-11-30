@@ -14,6 +14,366 @@ export interface PartDoc {
 }
 
 export const PART_PROPS: Record<string, PartDoc> = {
+  "sparrow.tooltip@1": {
+    "type": "TooltipProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "content",
+        "type": "JSX.Element",
+        "optional": false,
+        "doc": "The hint: plain text, since a tooltip can't be focused."
+      },
+      {
+        "name": "children",
+        "type": "(trigger: Record<string, unknown>) => JSX.Element",
+        "optional": false,
+        "doc": "The trigger, drawn with the props it needs spread onto its element."
+      },
+      {
+        "name": "shortcut",
+        "type": "string",
+        "optional": true,
+        "doc": "A shortcut such as \"mod+k\", shown after the hint and set as the trigger's aria-keyshortcuts."
+      },
+      {
+        "name": "side",
+        "type": "'top' | 'right' | 'bottom' | 'left'",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "type",
+        "type": "'label' | 'description'",
+        "optional": true,
+        "doc": "\"label\" when the hint is the trigger's name (an icon button), else it describes the trigger."
+      }
+    ]
+  },
+  "sparrow.info-tip@1": {
+    "type": "InfoTipProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "children",
+        "type": "JSX.Element",
+        "optional": false,
+        "doc": "What the tip says."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": true,
+        "doc": "The button's name. Default \"More information\"."
+      }
+    ]
+  },
+  "sparrow.avatar@1": {
+    "type": "AvatarProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "name",
+        "type": "string",
+        "optional": false,
+        "doc": "Whose it is: the initials and the accessible name."
+      },
+      {
+        "name": "src",
+        "type": "string",
+        "optional": true,
+        "doc": "A picture; the initials show until it loads, and if it fails."
+      },
+      {
+        "name": "size",
+        "type": "'xs' | 'sm' | 'md' | 'lg'",
+        "optional": true,
+        "doc": "16, 20, 28 (default) or 36px."
+      },
+      {
+        "name": "kind",
+        "type": "'person' | 'thing'",
+        "optional": true,
+        "doc": "A circle for a person (default), a rounded square for anything else: an agent, a service."
+      },
+      {
+        "name": "hue",
+        "type": "Hue",
+        "optional": true,
+        "doc": "The colour of the initials; by default one picked from the name."
+      },
+      {
+        "name": "decorative",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Leaves the avatar out of the accessibility tree, when a name next to it says who it is."
+      }
+    ]
+  },
+  "sparrow.avatar-stack@1": {
+    "type": "AvatarStackProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "people",
+        "type": "{ name: string; src?: string }[]",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "max",
+        "type": "number",
+        "optional": true,
+        "doc": "How many to show before a +N. Default 4."
+      },
+      {
+        "name": "size",
+        "type": "'xs' | 'sm' | 'md'",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.identicon@1": {
+    "type": "IdenticonProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "seed",
+        "type": "string",
+        "optional": false,
+        "doc": "What the image is drawn from: the same seed always draws the same image."
+      },
+      {
+        "name": "size",
+        "type": "'sm' | 'md'",
+        "optional": true,
+        "doc": "16px (default) or 24px."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": true,
+        "doc": "Names the image; without it the image is decorative."
+      }
+    ]
+  },
+  "sparrow.count@1": {
+    "type": "CountProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "value",
+        "type": "number",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "max",
+        "type": "number",
+        "optional": true,
+        "doc": "Above this it shows max+. Default 99."
+      },
+      {
+        "name": "tone",
+        "type": "Tone",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.chip@1": {
+    "type": "ChipProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "children",
+        "type": "JSX.Element",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "icon",
+        "type": "string",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "hue",
+        "type": "Hue",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "onRemove",
+        "type": "() => void",
+        "optional": true,
+        "doc": "Draws a remove button; the chip's text names it (\"Remove ci\")."
+      },
+      {
+        "name": "disabled",
+        "type": "boolean",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.status-dot@1": {
+    "type": "StatusDotProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "tone",
+        "type": "Tone",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": true,
+        "doc": "Names the dot when no text next to it says the status."
+      },
+      {
+        "name": "pulse",
+        "type": "boolean",
+        "optional": true,
+        "doc": "A soft pulse, for something live or under way."
+      }
+    ]
+  },
+  "sparrow.kbd@1": {
+    "type": "KbdProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "keys",
+        "type": "string",
+        "optional": true,
+        "doc": "A shortcut such as \"mod+k\" or \"shift+?\", drawn for this platform (⌘K on a Mac, Ctrl+K elsewhere)."
+      },
+      {
+        "name": "children",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "Text drawn as it is, instead of `keys`."
+      }
+    ]
+  },
+  "sparrow.truncate@1": {
+    "type": "TruncateProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "text",
+        "type": "string",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "middle",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Keep the end too: \"sha256:3f9a…c1d2\" for ids and paths."
+      },
+      {
+        "name": "lines",
+        "type": "number",
+        "optional": true,
+        "doc": "Lines before the ellipsis, for text that wraps. Default 1."
+      },
+      {
+        "name": "mono",
+        "type": "boolean",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.skeleton@1": {
+    "type": "SkeletonProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "shape",
+        "type": "'text' | 'block' | 'circle'",
+        "optional": true,
+        "doc": "A line of text (default), a block, or a circle."
+      },
+      {
+        "name": "lines",
+        "type": "number",
+        "optional": true,
+        "doc": "Lines of text to draw. Default 1."
+      },
+      {
+        "name": "width",
+        "type": "string",
+        "optional": true,
+        "doc": "A CSS length, for a block or a circle."
+      },
+      {
+        "name": "height",
+        "type": "string",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.spinner@1": {
+    "type": "SpinnerProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "size",
+        "type": "'sm' | 'md' | 'lg'",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": true,
+        "doc": "What is under way, read out. Default \"Loading\"."
+      }
+    ]
+  },
+  "sparrow.progress@1": {
+    "type": "ProgressProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "value",
+        "type": "number | null",
+        "optional": false,
+        "doc": "How far; null while it is under way but how far is unknown."
+      },
+      {
+        "name": "max",
+        "type": "number",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "label",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "showValue",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Shows the value as a percentage next to the label."
+      },
+      {
+        "name": "tone",
+        "type": "Tone",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
   "sparrow.icon@1": {
     "type": "IconProps",
     "doc": "",
@@ -131,6 +491,12 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "type": "boolean",
         "optional": true,
         "doc": ""
+      },
+      {
+        "name": "shortcut",
+        "type": "string",
+        "optional": true,
+        "doc": "A shortcut such as \"mod+r\", shown in the tooltip; it does not bind the keys."
       },
       {
         "name": "onClick",

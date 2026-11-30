@@ -3,11 +3,24 @@
 // The props table under each page comes from kit/types.ts (props-data.ts). test/playground.test.ts fails while a
 // registered part has no page here.
 
-import { Show, createSignal } from 'solid-js';
+import { For, Show, createSignal } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import {
+  Avatar,
+  AvatarStack,
   Badge,
   Button,
+  Chip,
+  Count,
+  Identicon,
+  InfoTip,
+  Kbd,
+  Progress,
+  Skeleton,
+  Spinner,
+  StatusDot,
+  Tooltip,
+  Truncate,
   Callout,
   Confirm,
   Controls,
@@ -61,6 +74,7 @@ const MENU: MenuItem[] = [
 ];
 
 const row = (...children: JSX.Element[]) => <div class="pg-row">{children}</div>;
+const hueOfTag = (t: string) => (['sky', 'teal', 'mint', 'amber'] as const)[t.length % 4];
 
 interface Machine {
   id: string;
@@ -547,6 +561,119 @@ export const PAGES: Record<keyof KitParts, Page> = {
             </div>
           );
         },
+      },
+    ],
+  },
+  'sparrow.tooltip@1': {
+    group: 'Basics',
+    about: 'A short hint on hover or focus. Plain text only: it cannot be focused. Icon buttons get one from their label.',
+    demos: [
+      {
+        title: 'On any trigger',
+        note: 'Rest the pointer or tab to a button. On a touch screen tooltips stay away; the label is still the name.',
+        render: () =>
+          row(
+            <Tooltip content="Saves without closing">{(t) => <button {...t} type="button" class="sp-btn">Save</button>}</Tooltip>,
+            <Tooltip content="Search" shortcut="mod+k" type="label">{(t) => <button {...t} type="button" class="sp-icon-btn" aria-label="Search"><Icon name="search" /></button>}</Tooltip>,
+            <IconButton icon="refresh" label="Refresh" shortcut="mod+r" />,
+          ),
+      },
+    ],
+  },
+  'sparrow.info-tip@1': {
+    group: 'Basics',
+    about: 'An info button whose tip opens on hover, focus or a press, so a touch screen can read it too.',
+    demos: [{ title: 'Next to a label', render: () => row(<span>Retention</span>, <InfoTip>Events older than this are deleted at midnight, hub time.</InfoTip>) }],
+  },
+  'sparrow.avatar@1': {
+    group: 'Basics',
+    about: 'A person or a thing: a picture, or initials in a colour picked from the name.',
+    demos: [
+      { title: 'Sizes', render: () => row(...(['xs', 'sm', 'md', 'lg'] as const).map((s) => <Avatar name="Ada Lovelace" size={s} />)) },
+      { title: 'Names pick the colour', render: () => row(...['Ada Lovelace', 'Grace Hopper', 'Alan Turing', 'Katherine Johnson', 'Linus', 'build-bot'].map((n) => <Avatar name={n} />), <Avatar name="Deploy agent" kind="thing" />) },
+      { title: 'A picture that fails', note: 'The initials stay when the image does not load.', render: () => row(<Avatar name="Grace Hopper" src="/nowhere.png" size="lg" />) },
+    ],
+  },
+  'sparrow.avatar-stack@1': {
+    group: 'Basics',
+    about: 'A few people, overlapping, then +N.',
+    demos: [{ title: 'Over the limit', render: () => row(<AvatarStack people={['Ada Lovelace', 'Grace Hopper', 'Alan Turing', 'Katherine Johnson', 'Linus Torvalds', 'Barbara Liskov'].map((name) => ({ name }))} />, <AvatarStack size="md" people={[{ name: 'Ada Lovelace' }, { name: 'Grace Hopper' }]} />) }],
+  },
+  'sparrow.identicon@1': {
+    group: 'Basics',
+    about: 'A small image unique to an id, for things with no picture or icon of their own.',
+    demos: [{ title: 'Seeds', render: () => row(...['m1', 'm2', 'db-primary', 'staging-web', 'gpu-lab', 'build-01'].map((s) => <Identicon seed={s} size="md" />), <Identicon seed="m1" />) }],
+  },
+  'sparrow.count@1': {
+    group: 'Basics',
+    about: 'A number in a pill: unread, failing, waiting.',
+    demos: [{ title: 'Tones and the cap', render: () => row(<Count value={3} />, <Count value={12} tone="info" />, <Count value={2} tone="danger" />, <Count value={140} />, <Count value={7} tone="ok" />) }],
+  },
+  'sparrow.chip@1': {
+    group: 'Basics',
+    about: 'A tag or a choice, with a hue and a remove button if it can go.',
+    demos: [
+      {
+        title: 'Removable',
+        note: 'Each remove button is named after its chip (Remove linux).',
+        render: () => {
+          const [tags, setTags] = createSignal(['ci', 'linux', 'gpu', 'nightly']);
+          return row(...[<For each={tags()}>{(t) => <Chip hue={hueOfTag(t)} onRemove={() => setTags(tags().filter((x) => x !== t))}>{t}</Chip>}</For>]);
+        },
+      },
+      { title: 'Plain and with an icon', render: () => row(<Chip>draft</Chip>, <Chip icon="folder">Website</Chip>, <Chip hue="orchid" disabled>locked</Chip>) },
+    ],
+  },
+  'sparrow.status-dot@1': {
+    group: 'Basics',
+    about: 'A dot for a status, with a name when no text says it. State is the dot with its text.',
+    demos: [{ title: 'Tones', render: () => row(...TONES.map((t) => <StatusDot tone={t} label={t} />), <StatusDot tone="info" pulse label="live" />) }],
+  },
+  'sparrow.kbd@1': {
+    group: 'Basics',
+    about: 'A key or a shortcut, drawn for this platform: ⌘K on a Mac, Ctrl+K elsewhere.',
+    demos: [{ title: 'Shortcuts', render: () => row(<Kbd keys="mod+k" />, <Kbd keys="shift+?" />, <Kbd keys="mod+shift+p" />, <Kbd>Esc</Kbd>) }],
+  },
+  'sparrow.truncate@1': {
+    group: 'Basics',
+    about: 'Text cut to fit with an ellipsis, the whole of it in the title. Middle truncation keeps the end of ids.',
+    demos: [
+      {
+        title: 'End, middle and lines',
+        render: () => (
+          <div class="pg-stack" style={{ 'max-width': '280px' }}>
+            <Truncate text="A very long machine name that does not fit in a narrow column" />
+            <Truncate text="sha256:3f9a7c0e5b1d2a4c6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a4b6c8d0e2f4a6c1d2" middle mono />
+            <Truncate lines={2} text="Wrapped text cut after two lines keeps a paragraph to a fixed height in a card or a row, and the rest is in the title." />
+          </div>
+        ),
+      },
+    ],
+  },
+  'sparrow.skeleton@1': {
+    group: 'Basics',
+    about: 'The shape of what is loading, so the page does not jump when it arrives.',
+    demos: [{ title: 'Shapes', render: () => <div class="pg-row" style={{ 'align-items': 'flex-start' }}><Skeleton shape="circle" width="36px" /><div style={{ flex: '1' }}><Skeleton lines={3} /></div><Skeleton shape="block" width="120px" height="64px" /></div> }],
+  },
+  'sparrow.spinner@1': {
+    group: 'Basics',
+    about: 'Something is under way and how long is unknown. Read out by its label.',
+    demos: [{ title: 'Sizes', render: () => row(<Spinner size="sm" />, <Spinner />, <Spinner size="lg" label="Connecting" />) }],
+  },
+  'sparrow.progress@1': {
+    group: 'Basics',
+    about: 'How far something has got, or a moving bar while that is unknown.',
+    demos: [
+      {
+        title: 'Known and unknown',
+        render: () => (
+          <div class="pg-stack">
+            <Progress value={42} label="Uploading image" showValue />
+            <Progress value={100} label="Done" tone="ok" showValue />
+            <Progress value={88} label="Disk" tone="warn" showValue />
+            <Progress value={null} label="Waiting for the nest" />
+          </div>
+        ),
       },
     ],
   },

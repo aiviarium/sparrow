@@ -14,11 +14,8 @@ import { PART_NAME } from './parts.js';
 import { sheetOr } from './phone.js';
 import { root } from './root.js';
 import type { ControlProps, FlowProps, KitParts, Sort, Toast } from './types.js';
-
-function def<N extends keyof KitParts>(name: N, impl: Component<KitParts[N]>): Component<KitParts[N]> {
-  root.parts.add<KitParts[N]>(name, 'default', 'sparrow', (p) => createComponent(impl, p));
-  return root.parts.component<KitParts[N]>(name);
-}
+import { def } from './def.js';
+import { Tooltip } from './primitives.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Icons and buttons
@@ -88,23 +85,28 @@ export const Button = def('sparrow.button@1', (p) => (
   </button>
 ));
 
+// The label is the button's name and its tooltip, so an icon is never left unexplained to a mouse.
 export const IconButton = def('sparrow.icon-button@1', (p) => (
-  <button
-    type="button"
-    class={['sp-icon-btn', { 'sp-icon-btn--danger': p.variant === 'danger', 'sp-icon-btn--sm': p.size === 'sm' }]}
-    data-part="icon-button"
-    data-variant={p.variant ?? 'default'}
-    data-size={p.size ?? 'md'}
-    data-busy={p.busy ? '' : undefined}
-    aria-label={p.label}
-    title={p.label}
-    disabled={p.disabled || p.busy}
-    onClick={(ev) => p.onClick?.(ev)}
-  >
-    <Show when={p.busy} fallback={<Icon name={p.icon} size={p.size} />}>
-      <span class="sp-spinner sp-spinner--sm" />
-    </Show>
-  </button>
+  <Tooltip content={p.label} type="label" shortcut={p.shortcut}>
+    {(t) => (
+      <button
+        {...t}
+        type="button"
+        class={['sp-icon-btn', { 'sp-icon-btn--danger': p.variant === 'danger', 'sp-icon-btn--sm': p.size === 'sm' }]}
+        data-part="icon-button"
+        data-variant={p.variant ?? 'default'}
+        data-size={p.size ?? 'md'}
+        data-busy={p.busy ? '' : undefined}
+        aria-label={p.label}
+        disabled={p.disabled || p.busy}
+        onClick={(ev) => p.onClick?.(ev)}
+      >
+        <Show when={p.busy} fallback={<Icon name={p.icon} size={p.size} />}>
+          <span class="sp-spinner sp-spinner--sm" />
+        </Show>
+      </button>
+    )}
+  </Tooltip>
 ));
 
 export const Menu = def('sparrow.menu@1', (p) => (

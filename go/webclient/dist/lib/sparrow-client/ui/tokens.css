@@ -40,6 +40,14 @@
   --sp-selection: rgba(255, 255, 255, 0.18);
   /* How much black goes into the accent where it is text, an edge or a ring: none on dark. */
   --sp-accent-ink: 0%;
+  /* Label hues, for things told apart by colour alone: avatars, identicons, chips. Not tones: they mean nothing. */
+  --sp-hue-sky: #6cb6ff;
+  --sp-hue-teal: #3cc9c0;
+  --sp-hue-mint: #7fd88f;
+  --sp-hue-amber: #f2b33d;
+  --sp-hue-ember: #ff8a5c;
+  --sp-hue-rose: #ff7aa8;
+  --sp-hue-orchid: #c49bff;
   --sp-scheme: dark;
 }
 
@@ -71,6 +79,13 @@
   --sp-shadow-soft-drop: rgba(12, 12, 12, 0.08);
   --sp-selection: rgba(23, 23, 23, 0.16);
   --sp-accent-ink: 45%;
+  --sp-hue-sky: #1f6fc4;
+  --sp-hue-teal: #0f827b;
+  --sp-hue-mint: #2b8a3e;
+  --sp-hue-amber: #9a6200;
+  --sp-hue-ember: #c24e1c;
+  --sp-hue-rose: #c22d68;
+  --sp-hue-orchid: #7c4dcc;
   --sp-scheme: light;
 }
 

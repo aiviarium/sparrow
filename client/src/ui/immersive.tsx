@@ -11,6 +11,7 @@ import { Guarded, PlaceLayer, SegmentView } from './kit/area.js';
 import type { HubScreenId, MenuItem, Place, PlaceRecord, Ref, Segment, Tone } from './kit/nav.js';
 import { root } from './kit/root.js';
 import { phone } from './kit/phone.js';
+import { Avatar, Kbd } from './kit/primitives.js';
 import { edgeSwipe, longPress } from './kit/gestures.js';
 import { openSignIn } from './sign-in.js';
 import type { HubContext, SavedHub } from './hub-ui.js';
@@ -87,20 +88,9 @@ function Mark(props: { icon?: string; label: string; tone?: Tone }): JSX.Element
   );
 }
 
-// Up to two letters of a name, for an avatar without a picture.
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => [...w][0])
-    .join('');
 const dotClass = (tone?: Tone | string) => `sp-imm-dot${tone && tone !== 'neutral' ? ` sp-imm-dot--${tone}` : ''}`;
 const statusTone = (s: string): Tone => (s === 'connected' ? 'ok' : s === 'connecting' || s === 'reconnecting' ? 'warn' : 'danger');
 
-function Kbd(props: { children: JSX.Element }): JSX.Element {
-  return <span class="sp-kbd">{props.children}</span>;
-}
 
 /** Moves focus to the nearest [data-nav] element in a direction, by the centres of their boxes. */
 function spatial(scope: HTMLElement, dir: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'): boolean {
@@ -732,11 +722,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
               <span class="sp-faint">·</span>
               <span class="sp-imm-who" title={hub()!.principal}>
                 <Show when={hub()?.user?.name || hub()?.user?.avatar}>
-                  <span class="sp-avatar" aria-hidden="true">
-                    <Show when={hub()?.user?.avatar} fallback={initials(hub()?.user?.name ?? '')}>
-                      <img src={hub()!.user!.avatar} alt="" />
-                    </Show>
-                  </span>
+                  <Avatar name={hub()?.user?.name ?? hub()?.principal ?? ""} src={hub()?.user?.avatar} size="sm" decorative />
                 </Show>
                 {hub()?.user?.name ?? hub()!.principal}
               </span>
@@ -761,7 +747,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
               onKeyDown={onOmniKey}
             />
             <Show when={!onPhone()}>
-              <Kbd>Ctrl K</Kbd>
+              <Kbd keys="mod+k" />
             </Show>
           </label>
           <Show when={query().trim()}>

@@ -2,6 +2,7 @@ import { template as _$template } from "@solidjs/web";
 import { insert as _$insert } from "@solidjs/web";
 import { memo as _$memo } from "@solidjs/web";
 import { createComponent as _$createComponent } from "@solidjs/web";
+import { spread as _$spread } from "@solidjs/web";
 import { setAttribute as _$setAttribute } from "@solidjs/web";
 var _tmpl$ = /* @__PURE__ */ _$template(`<div class=pg-row>`);
 var _tmpl$2 = /* @__PURE__ */ _$template(`<div class=pg-stack><code class=pg-out>`);
@@ -15,12 +16,17 @@ var _tmpl$9 = /* @__PURE__ */ _$template(`<input id=pg-f3 type=checkbox class=sp
 var _tmpl$10 = /* @__PURE__ */ _$template(`<code class=pg-out>`);
 var _tmpl$11 = /* @__PURE__ */ _$template(`<input class=sp-input value=build-01>`);
 var _tmpl$12 = /* @__PURE__ */ _$template(`<div class=pg-toasts>`);
+var _tmpl$13 = /* @__PURE__ */ _$template(`<button>Save`);
+var _tmpl$14 = /* @__PURE__ */ _$template(`<button>`);
+var _tmpl$15 = /* @__PURE__ */ _$template(`<span>Retention`);
+var _tmpl$16 = /* @__PURE__ */ _$template(`<div class=pg-stack style=max-width:280px><!><!><!>`);
+var _tmpl$17 = /* @__PURE__ */ _$template(`<div class=pg-row style=align-items:flex-start><div style=flex:1></div><!>`);
 /// <reference lib="dom" />
 // A page for every sparrow.*@1 part: its states and sizes, controlled and uncontrolled use, and what its keys do.
 // The props table under each page comes from kit/types.ts (props-data.ts). test/playground.test.ts fails while a
 // registered part has no page here.
-import { Show, createSignal } from "solid-js";
-import { Badge, Button, Callout, Confirm, Controls, Dialog, Empty, Field, Flow, Form, Icon, IconButton, Menu, Prompt, Props, Rows, Stat, State, Table, Toasts, Value, shellUi } from "../kit/index.js";
+import { For, Show, createSignal } from "solid-js";
+import { Avatar, AvatarStack, Badge, Button, Chip, Count, Identicon, InfoTip, Kbd, Progress, Skeleton, Spinner, StatusDot, Tooltip, Truncate, Callout, Confirm, Controls, Dialog, Empty, Field, Flow, Form, Icon, IconButton, Menu, Prompt, Props, Rows, Stat, State, Table, Toasts, Value, shellUi } from "../kit/index.js";
 const ui = shellUi("playground");
 const TONES = [
 	"neutral",
@@ -58,6 +64,12 @@ const row = (...children) => (() => {
 	_$insert(_el$, children);
 	return _el$;
 })();
+const hueOfTag = (t) => [
+	"sky",
+	"teal",
+	"mint",
+	"amber"
+][t.length % 4];
 export const MACHINES = [
 	{
 		id: "m1",
@@ -1052,6 +1064,302 @@ export const PAGES = {
 				}));
 				return _el$30;
 			}
+		}]
+	},
+	"sparrow.tooltip@1": {
+		group: "Basics",
+		about: "A short hint on hover or focus. Plain text only: it cannot be focused. Icon buttons get one from their label.",
+		demos: [{
+			title: "On any trigger",
+			note: "Rest the pointer or tab to a button. On a touch screen tooltips stay away; the label is still the name.",
+			render: () => row(_$createComponent(Tooltip, {
+				content: "Saves without closing",
+				children: (t) => (() => {
+					var _el$31 = _tmpl$13();
+					_$spread(_el$31, [t, {
+						type: "button",
+						class: "sp-btn"
+					}], true);
+					return _el$31;
+				})()
+			}), _$createComponent(Tooltip, {
+				content: "Search",
+				shortcut: "mod+k",
+				type: "label",
+				children: (t) => (() => {
+					var _el$32 = _tmpl$14();
+					_$spread(_el$32, [t, {
+						type: "button",
+						class: "sp-icon-btn",
+						"aria-label": "Search"
+					}], true);
+					_$insert(_el$32, _$createComponent(Icon, { name: "search" }));
+					return _el$32;
+				})()
+			}), _$createComponent(IconButton, {
+				icon: "refresh",
+				label: "Refresh",
+				shortcut: "mod+r"
+			}))
+		}]
+	},
+	"sparrow.info-tip@1": {
+		group: "Basics",
+		about: "An info button whose tip opens on hover, focus or a press, so a touch screen can read it too.",
+		demos: [{
+			title: "Next to a label",
+			render: () => row(_tmpl$15(), _$createComponent(InfoTip, { children: "Events older than this are deleted at midnight, hub time." }))
+		}]
+	},
+	"sparrow.avatar@1": {
+		group: "Basics",
+		about: "A person or a thing: a picture, or initials in a colour picked from the name.",
+		demos: [
+			{
+				title: "Sizes",
+				render: () => row(...[
+					"xs",
+					"sm",
+					"md",
+					"lg"
+				].map((s) => _$createComponent(Avatar, {
+					name: "Ada Lovelace",
+					size: s
+				})))
+			},
+			{
+				title: "Names pick the colour",
+				render: () => row(...[
+					"Ada Lovelace",
+					"Grace Hopper",
+					"Alan Turing",
+					"Katherine Johnson",
+					"Linus",
+					"build-bot"
+				].map((n) => _$createComponent(Avatar, { name: n })), _$createComponent(Avatar, {
+					name: "Deploy agent",
+					kind: "thing"
+				}))
+			},
+			{
+				title: "A picture that fails",
+				note: "The initials stay when the image does not load.",
+				render: () => row(_$createComponent(Avatar, {
+					name: "Grace Hopper",
+					src: "/nowhere.png",
+					size: "lg"
+				}))
+			}
+		]
+	},
+	"sparrow.avatar-stack@1": {
+		group: "Basics",
+		about: "A few people, overlapping, then +N.",
+		demos: [{
+			title: "Over the limit",
+			render: () => row(_$createComponent(AvatarStack, { get people() {
+				return [
+					"Ada Lovelace",
+					"Grace Hopper",
+					"Alan Turing",
+					"Katherine Johnson",
+					"Linus Torvalds",
+					"Barbara Liskov"
+				].map((name) => ({ name }));
+			} }), _$createComponent(AvatarStack, {
+				size: "md",
+				people: [{ name: "Ada Lovelace" }, { name: "Grace Hopper" }]
+			}))
+		}]
+	},
+	"sparrow.identicon@1": {
+		group: "Basics",
+		about: "A small image unique to an id, for things with no picture or icon of their own.",
+		demos: [{
+			title: "Seeds",
+			render: () => row(...[
+				"m1",
+				"m2",
+				"db-primary",
+				"staging-web",
+				"gpu-lab",
+				"build-01"
+			].map((s) => _$createComponent(Identicon, {
+				seed: s,
+				size: "md"
+			})), _$createComponent(Identicon, { seed: "m1" }))
+		}]
+	},
+	"sparrow.count@1": {
+		group: "Basics",
+		about: "A number in a pill: unread, failing, waiting.",
+		demos: [{
+			title: "Tones and the cap",
+			render: () => row(_$createComponent(Count, { value: 3 }), _$createComponent(Count, {
+				value: 12,
+				tone: "info"
+			}), _$createComponent(Count, {
+				value: 2,
+				tone: "danger"
+			}), _$createComponent(Count, { value: 140 }), _$createComponent(Count, {
+				value: 7,
+				tone: "ok"
+			}))
+		}]
+	},
+	"sparrow.chip@1": {
+		group: "Basics",
+		about: "A tag or a choice, with a hue and a remove button if it can go.",
+		demos: [{
+			title: "Removable",
+			note: "Each remove button is named after its chip (Remove linux).",
+			render: () => {
+				const [tags, setTags] = createSignal([
+					"ci",
+					"linux",
+					"gpu",
+					"nightly"
+				]);
+				return row(...[_$createComponent(For, {
+					get each() {
+						return tags();
+					},
+					children: (t) => _$createComponent(Chip, {
+						get hue() {
+							return hueOfTag(t);
+						},
+						onRemove: () => setTags(tags().filter((x) => x !== t)),
+						children: t
+					})
+				})]);
+			}
+		}, {
+			title: "Plain and with an icon",
+			render: () => row(_$createComponent(Chip, { children: "draft" }), _$createComponent(Chip, {
+				icon: "folder",
+				children: "Website"
+			}), _$createComponent(Chip, {
+				hue: "orchid",
+				disabled: true,
+				children: "locked"
+			}))
+		}]
+	},
+	"sparrow.status-dot@1": {
+		group: "Basics",
+		about: "A dot for a status, with a name when no text says it. State is the dot with its text.",
+		demos: [{
+			title: "Tones",
+			render: () => row(...TONES.map((t) => _$createComponent(StatusDot, {
+				tone: t,
+				label: t
+			})), _$createComponent(StatusDot, {
+				tone: "info",
+				pulse: true,
+				label: "live"
+			}))
+		}]
+	},
+	"sparrow.kbd@1": {
+		group: "Basics",
+		about: "A key or a shortcut, drawn for this platform: ⌘K on a Mac, Ctrl+K elsewhere.",
+		demos: [{
+			title: "Shortcuts",
+			render: () => row(_$createComponent(Kbd, { keys: "mod+k" }), _$createComponent(Kbd, { keys: "shift+?" }), _$createComponent(Kbd, { keys: "mod+shift+p" }), _$createComponent(Kbd, { children: "Esc" }))
+		}]
+	},
+	"sparrow.truncate@1": {
+		group: "Basics",
+		about: "Text cut to fit with an ellipsis, the whole of it in the title. Middle truncation keeps the end of ids.",
+		demos: [{
+			title: "End, middle and lines",
+			render: () => (() => {
+				var _el$34 = _tmpl$16();
+				var _el$35 = _el$34.firstChild;
+				var _el$36 = _el$35.nextSibling;
+				var _el$37 = _el$36.nextSibling;
+				_$insert(_el$34, _$createComponent(Truncate, { text: "A very long machine name that does not fit in a narrow column" }), _el$35);
+				_$insert(_el$34, _$createComponent(Truncate, {
+					text: "sha256:3f9a7c0e5b1d2a4c6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a4b6c8d0e2f4a6c1d2",
+					middle: true,
+					mono: true
+				}), _el$36);
+				_$insert(_el$34, _$createComponent(Truncate, {
+					lines: 2,
+					text: "Wrapped text cut after two lines keeps a paragraph to a fixed height in a card or a row, and the rest is in the title."
+				}), _el$37);
+				return _el$34;
+			})()
+		}]
+	},
+	"sparrow.skeleton@1": {
+		group: "Basics",
+		about: "The shape of what is loading, so the page does not jump when it arrives.",
+		demos: [{
+			title: "Shapes",
+			render: () => (() => {
+				var _el$38 = _tmpl$17();
+				var _el$39 = _el$38.firstChild;
+				var _el$40 = _el$39.nextSibling;
+				_$insert(_el$38, _$createComponent(Skeleton, {
+					shape: "circle",
+					width: "36px"
+				}), _el$39);
+				_$insert(_el$39, _$createComponent(Skeleton, { lines: 3 }));
+				_$insert(_el$38, _$createComponent(Skeleton, {
+					shape: "block",
+					width: "120px",
+					height: "64px"
+				}), _el$40);
+				return _el$38;
+			})()
+		}]
+	},
+	"sparrow.spinner@1": {
+		group: "Basics",
+		about: "Something is under way and how long is unknown. Read out by its label.",
+		demos: [{
+			title: "Sizes",
+			render: () => row(_$createComponent(Spinner, { size: "sm" }), _$createComponent(Spinner, {}), _$createComponent(Spinner, {
+				size: "lg",
+				label: "Connecting"
+			}))
+		}]
+	},
+	"sparrow.progress@1": {
+		group: "Basics",
+		about: "How far something has got, or a moving bar while that is unknown.",
+		demos: [{
+			title: "Known and unknown",
+			render: () => (() => {
+				var _el$41 = _tmpl$4();
+				var _el$42 = _el$41.firstChild;
+				var _el$43 = _el$42.nextSibling;
+				var _el$44 = _el$43.nextSibling;
+				var _el$45 = _el$44.nextSibling;
+				_$insert(_el$41, _$createComponent(Progress, {
+					value: 42,
+					label: "Uploading image",
+					showValue: true
+				}), _el$42);
+				_$insert(_el$41, _$createComponent(Progress, {
+					value: 100,
+					label: "Done",
+					tone: "ok",
+					showValue: true
+				}), _el$43);
+				_$insert(_el$41, _$createComponent(Progress, {
+					value: 88,
+					label: "Disk",
+					tone: "warn",
+					showValue: true
+				}), _el$44);
+				_$insert(_el$41, _$createComponent(Progress, {
+					value: null,
+					label: "Waiting for the nest"
+				}), _el$45);
+				return _el$41;
+			})()
 		}]
 	},
 	"sparrow.field.text@1": controlPage("text"),

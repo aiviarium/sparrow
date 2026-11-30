@@ -31,6 +31,8 @@ export interface IconButtonProps {
   size?: Size;
   busy?: boolean;
   disabled?: boolean;
+  /** A shortcut such as "mod+r", shown in the tooltip; it does not bind the keys. */
+  shortcut?: string;
   onClick?: (ev: MouseEvent) => void;
 }
 
@@ -245,8 +247,142 @@ export interface ToastsProps {
   dismiss: (id: number) => void;
 }
 
+// ---------- primitives (kit/primitives.tsx) ----------
+
+/** A colour that tells things apart and means nothing: the --sp-hue-* tokens. */
+export type Hue = 'sky' | 'teal' | 'mint' | 'amber' | 'ember' | 'rose' | 'orchid';
+
+export interface TooltipProps {
+  /** The hint: plain text, since a tooltip can't be focused. */
+  content: JSX.Element;
+  /** The trigger, drawn with the props it needs spread onto its element. */
+  children: (trigger: Record<string, unknown>) => JSX.Element;
+  /** A shortcut such as "mod+k", shown after the hint and set as the trigger's aria-keyshortcuts. */
+  shortcut?: string;
+  side?: 'top' | 'right' | 'bottom' | 'left';
+  /** "label" when the hint is the trigger's name (an icon button), else it describes the trigger. */
+  type?: 'label' | 'description';
+}
+
+export interface InfoTipProps {
+  /** What the tip says. */
+  children: JSX.Element;
+  /** The button's name. Default "More information". */
+  label?: string;
+}
+
+export interface AvatarProps {
+  /** Whose it is: the initials and the accessible name. */
+  name: string;
+  /** A picture; the initials show until it loads, and if it fails. */
+  src?: string;
+  /** 16, 20, 28 (default) or 36px. */
+  size?: 'xs' | 'sm' | 'md' | 'lg';
+  /** A circle for a person (default), a rounded square for anything else: an agent, a service. */
+  kind?: 'person' | 'thing';
+  /** The colour of the initials; by default one picked from the name. */
+  hue?: Hue;
+  /** Leaves the avatar out of the accessibility tree, when a name next to it says who it is. */
+  decorative?: boolean;
+}
+
+export interface AvatarStackProps {
+  people: { name: string; src?: string }[];
+  /** How many to show before a +N. Default 4. */
+  max?: number;
+  size?: 'xs' | 'sm' | 'md';
+}
+
+export interface IdenticonProps {
+  /** What the image is drawn from: the same seed always draws the same image. */
+  seed: string;
+  /** 16px (default) or 24px. */
+  size?: 'sm' | 'md';
+  /** Names the image; without it the image is decorative. */
+  label?: string;
+}
+
+export interface CountProps {
+  value: number;
+  /** Above this it shows max+. Default 99. */
+  max?: number;
+  tone?: Tone;
+}
+
+export interface ChipProps {
+  children: JSX.Element;
+  icon?: string;
+  hue?: Hue;
+  /** Draws a remove button; the chip's text names it ("Remove ci"). */
+  onRemove?: () => void;
+  disabled?: boolean;
+}
+
+export interface StatusDotProps {
+  tone: Tone;
+  /** Names the dot when no text next to it says the status. */
+  label?: string;
+  /** A soft pulse, for something live or under way. */
+  pulse?: boolean;
+}
+
+export interface KbdProps {
+  /** A shortcut such as "mod+k" or "shift+?", drawn for this platform (⌘K on a Mac, Ctrl+K elsewhere). */
+  keys?: string;
+  /** Text drawn as it is, instead of `keys`. */
+  children?: JSX.Element;
+}
+
+export interface TruncateProps {
+  text: string;
+  /** Keep the end too: "sha256:3f9a…c1d2" for ids and paths. */
+  middle?: boolean;
+  /** Lines before the ellipsis, for text that wraps. Default 1. */
+  lines?: number;
+  mono?: boolean;
+}
+
+export interface SkeletonProps {
+  /** A line of text (default), a block, or a circle. */
+  shape?: 'text' | 'block' | 'circle';
+  /** Lines of text to draw. Default 1. */
+  lines?: number;
+  /** A CSS length, for a block or a circle. */
+  width?: string;
+  height?: string;
+}
+
+export interface SpinnerProps {
+  size?: 'sm' | 'md' | 'lg';
+  /** What is under way, read out. Default "Loading". */
+  label?: string;
+}
+
+export interface ProgressProps {
+  /** How far; null while it is under way but how far is unknown. */
+  value: number | null;
+  max?: number;
+  label?: JSX.Element;
+  /** Shows the value as a percentage next to the label. */
+  showValue?: boolean;
+  tone?: Tone;
+}
+
 /** Every sparrow.*@1 part and its props, for typed part() and override() calls. */
 export interface KitParts {
+  'sparrow.tooltip@1': TooltipProps;
+  'sparrow.info-tip@1': InfoTipProps;
+  'sparrow.avatar@1': AvatarProps;
+  'sparrow.avatar-stack@1': AvatarStackProps;
+  'sparrow.identicon@1': IdenticonProps;
+  'sparrow.count@1': CountProps;
+  'sparrow.chip@1': ChipProps;
+  'sparrow.status-dot@1': StatusDotProps;
+  'sparrow.kbd@1': KbdProps;
+  'sparrow.truncate@1': TruncateProps;
+  'sparrow.skeleton@1': SkeletonProps;
+  'sparrow.spinner@1': SpinnerProps;
+  'sparrow.progress@1': ProgressProps;
   'sparrow.icon@1': IconProps;
   'sparrow.button@1': ButtonProps;
   'sparrow.icon-button@1': IconButtonProps;
