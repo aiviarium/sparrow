@@ -48,6 +48,14 @@
   --sp-hue-ember: #ff8a5c;
   --sp-hue-rose: #ff7aa8;
   --sp-hue-orchid: #c49bff;
+  /* Code colours (CodeBlock, JsonView): keyword, string, function, type, number, comment, punctuation. */
+  --sp-syn-k: #a5a5ff;
+  --sp-syn-s: #7ee2b0;
+  --sp-syn-f: #7dbbff;
+  --sp-syn-t: #e9a2f5;
+  --sp-syn-n: #f2c46d;
+  --sp-syn-c: #8a8a8a;
+  --sp-syn-p: #a3a3a3;
   --sp-scheme: dark;
 }
 
@@ -86,6 +94,13 @@
   --sp-hue-ember: #c24e1c;
   --sp-hue-rose: #c22d68;
   --sp-hue-orchid: #7c4dcc;
+  --sp-syn-k: #4a4ac8;
+  --sp-syn-s: #0f7a50;
+  --sp-syn-f: #1c68c4;
+  --sp-syn-t: #9d2bb0;
+  --sp-syn-n: #8f5a00;
+  --sp-syn-c: #6b6b6b;
+  --sp-syn-p: #555555;
   --sp-scheme: light;
 }
 

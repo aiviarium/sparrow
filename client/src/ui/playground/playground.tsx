@@ -80,7 +80,7 @@ export function resolvePart(name: string): string | undefined {
   return known(full) ? full : undefined;
 }
 
-const GROUPS: Page['group'][] = ['Basics', 'Controls', 'Fields', 'Data', 'Overlays'];
+const GROUPS: Page['group'][] = ['Basics', 'Controls', 'Fields', 'Data', 'Text', 'Widgets', 'Overlays'];
 const partHref = (name: string) => `#/part/${encodeURIComponent(name)}`;
 const shortName = (name: string) => name.replace(/^sparrow\./, '').replace(/@\d+$/, '');
 

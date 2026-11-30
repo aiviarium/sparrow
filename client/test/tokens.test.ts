@@ -110,6 +110,27 @@ describe('tokens', () => {
     }
   });
 
+  it('keeps code colours readable on every background code sits on, in both themes', () => {
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const lum = (c: number[]) => {
+      const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const contrast = (a: string, b: string) => {
+      const [lo, hi] = [lum(rgb(a)), lum(rgb(b))].sort((x, y) => x - y);
+      return (hi! + 0.05) / (lo! + 0.05);
+    };
+    for (const [name, theme] of [['dark', block(':root, [data-theme="dark"]')], ['light', block('[data-theme="light"]')]] as const) {
+      for (const k of ['k', 's', 'f', 't', 'n', 'c', 'p']) {
+        const fg = theme.get(`--sp-syn-${k}`);
+        expect(fg, `--sp-syn-${k} in ${name}`).toMatch(/^#[0-9a-f]{6}$/);
+        for (const bg of ['--sp-bg', '--sp-surface', '--sp-field']) {
+          expect(contrast(fg!, theme.get(bg)!), `--sp-syn-${k} on ${name} ${bg}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
   it('works out the accent family on every part root, from whatever accent is in effect there', () => {
     const derived = block(':where(.sp-ui), [data-theme]');
     expect(derived.get('--sp-focus')).toContain('var(--sp-accent-text)');

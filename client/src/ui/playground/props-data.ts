@@ -14,6 +14,402 @@ export interface PartDoc {
 }
 
 export const PART_PROPS: Record<string, PartDoc> = {
+  "sparrow.code-block@1": {
+    "type": "CodeBlockProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "code",
+        "type": "string",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "language",
+        "type": "string",
+        "optional": true,
+        "doc": "For the colours: ts, js, tsx, rust, py, sh, go, json, css, yaml, toml. Anything else is plain."
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "optional": true,
+        "doc": "In the bar: a file name. Default: the language."
+      },
+      {
+        "name": "startLine",
+        "type": "number",
+        "optional": true,
+        "doc": "The first line's number. Default 1."
+      },
+      {
+        "name": "lineNumbers",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Default true."
+      },
+      {
+        "name": "currentLine",
+        "type": "number",
+        "optional": true,
+        "doc": "A line to mark, by its shown number."
+      },
+      {
+        "name": "errors",
+        "type": "CodeError[]",
+        "optional": true,
+        "doc": "Problems, drawn as a wavy underline with the message under the line."
+      },
+      {
+        "name": "copy",
+        "type": "boolean",
+        "optional": true,
+        "doc": "A copy button in the bar. Default true."
+      },
+      {
+        "name": "actions",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "More buttons in the bar."
+      },
+      {
+        "name": "bare",
+        "type": "boolean",
+        "optional": true,
+        "doc": "No bar: the code alone."
+      },
+      {
+        "name": "wrap",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Wrap long lines instead of scrolling sideways."
+      },
+      {
+        "name": "maxHeight",
+        "type": "string",
+        "optional": true,
+        "doc": "Past this height the code scrolls."
+      }
+    ]
+  },
+  "sparrow.log-viewer@1": {
+    "type": "LogViewerProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "entries",
+        "type": "readonly LogEntry[]",
+        "optional": false,
+        "doc": "Oldest first."
+      },
+      {
+        "name": "title",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "In the head. Default \"Output\"."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": true,
+        "doc": "Names the log. Default \"Log\"."
+      },
+      {
+        "name": "follow",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Keep the newest line in view while the reader is at the bottom. Default true."
+      },
+      {
+        "name": "wrap",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Wrap long lines. The reader can switch it; this sets where it starts."
+      },
+      {
+        "name": "timestamps",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Show each line's time."
+      },
+      {
+        "name": "copy",
+        "type": "boolean",
+        "optional": true,
+        "doc": "A copy button for the whole log. Default true."
+      },
+      {
+        "name": "actions",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "More buttons in the head."
+      },
+      {
+        "name": "empty",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "Shown while there are no lines. Default \"No output yet.\""
+      },
+      {
+        "name": "height",
+        "type": "string",
+        "optional": true,
+        "doc": "The scrolling box's height. Default 320px."
+      },
+      {
+        "name": "bare",
+        "type": "boolean",
+        "optional": true,
+        "doc": "No head and no edge."
+      }
+    ]
+  },
+  "sparrow.json-view@1": {
+    "type": "JsonViewProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "value",
+        "type": "unknown",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": true,
+        "doc": "Names the tree. Default \"JSON\"."
+      },
+      {
+        "name": "open",
+        "type": "number",
+        "optional": true,
+        "doc": "How many levels start open. Default 1."
+      },
+      {
+        "name": "copy",
+        "type": "boolean",
+        "optional": true,
+        "doc": "A copy button for the whole value. Default true."
+      }
+    ]
+  },
+  "sparrow.copy-block@1": {
+    "type": "CopyBlockProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "text",
+        "type": "string",
+        "optional": false,
+        "doc": "The text to show and copy: a command, a token, an address."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": true,
+        "doc": "Names it, above the box."
+      },
+      {
+        "name": "secret",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Hidden behind dots until shown."
+      },
+      {
+        "name": "multiline",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Keep line breaks and let it grow, for a script."
+      }
+    ]
+  },
+  "sparrow.widget@1": {
+    "type": "WidgetProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "title",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "What it shows: \"CPU\", \"Deploy\". A word or two."
+      },
+      {
+        "name": "figure",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "A large figure in the widget's hue, for a reading: 48 with unit \"req/s\"."
+      },
+      {
+        "name": "value",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "At the end of the head: a value, an ETA, a state."
+      },
+      {
+        "name": "unit",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "After the figure, or after the value when there is no figure."
+      },
+      {
+        "name": "hue",
+        "type": "WidgetHue",
+        "optional": true,
+        "doc": "Default accent."
+      },
+      {
+        "name": "size",
+        "type": "'row' | 'sm' | 'md' | 'lg'",
+        "optional": true,
+        "doc": "row: one line; sm: the head and a slim live part; md (default); lg: a larger figure and the detail."
+      },
+      {
+        "name": "axis",
+        "type": "string[]",
+        "optional": true,
+        "doc": "Labels spread under the live part, like an axis: [\"-1h\", \"now\"]."
+      },
+      {
+        "name": "caption",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "One line of context under it."
+      },
+      {
+        "name": "foot",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "Detail at the bottom, at lg."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": true,
+        "doc": "Names the widget when the title is not text or there is none."
+      },
+      {
+        "name": "onOpen",
+        "type": "() => void",
+        "optional": true,
+        "doc": "Makes the whole widget a button."
+      },
+      {
+        "name": "children",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "The live part: a sparkline, a gauge, a ring, meters, an uptime strip, a progress bar."
+      }
+    ]
+  },
+  "sparrow.sparkline@1": {
+    "type": "SparklineProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "values",
+        "type": "number[]",
+        "optional": false,
+        "doc": "Recent values, oldest first, scaled to the largest."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "doc": "Names it, with what it shows: \"Requests, last hour\"."
+      },
+      {
+        "name": "variant",
+        "type": "'bars' | 'wave'",
+        "optional": true,
+        "doc": "bars (default) rise from the bottom; wave is centred, for a rate or a level."
+      }
+    ]
+  },
+  "sparrow.gauge@1": {
+    "type": "GaugeProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "value",
+        "type": "number",
+        "optional": false,
+        "doc": "0 to 100."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "display",
+        "type": "string",
+        "optional": true,
+        "doc": "Under the arc. Default the percentage."
+      }
+    ]
+  },
+  "sparrow.ring@1": {
+    "type": "RingProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "value",
+        "type": "number",
+        "optional": false,
+        "doc": "0 to 100."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "size",
+        "type": "'sm' | 'md'",
+        "optional": true,
+        "doc": "sm 20px (default), for a row widget; md 36px, with the value inside."
+      }
+    ]
+  },
+  "sparrow.uptime@1": {
+    "type": "UptimeProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "days",
+        "type": "('up' | 'down' | 'none')[]",
+        "optional": false,
+        "doc": "One cell per period, oldest first: up takes the hue, down is danger, none is empty."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.meters@1": {
+    "type": "MetersProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "items",
+        "type": "Meter[]",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "doc": ""
+      }
+    ]
+  },
   "sparrow.list-row@1": {
     "type": "ListRowProps",
     "doc": "",

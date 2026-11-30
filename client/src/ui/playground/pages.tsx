@@ -3,7 +3,7 @@
 // The props table under each page comes from kit/types.ts (props-data.ts). test/playground.test.ts fails while a
 // registered part has no page here.
 
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createSignal, onCleanup } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import {
   Checkbox,
@@ -55,6 +55,17 @@ import {
   FilterBar,
   SelectionBar,
   Tree,
+  CodeBlock,
+  LogViewer,
+  JsonView,
+  CopyBlock,
+  WidgetCard,
+  Sparkline,
+  Gauge,
+  Ring,
+  Uptime,
+  Meters,
+  type LogEntry,
   Stat,
   State,
   Table,
@@ -80,7 +91,7 @@ export interface Demo {
 }
 
 export interface Page {
-  group: 'Basics' | 'Controls' | 'Data' | 'Fields' | 'Overlays';
+  group: 'Basics' | 'Controls' | 'Data' | 'Text' | 'Widgets' | 'Fields' | 'Overlays';
   /** What the part is for, in a sentence. */
   about: string;
   demos: Demo[];
@@ -123,6 +134,38 @@ const manyMachines = (n: number): Machine[] =>
     const base = MACHINES[i % MACHINES.length]!;
     return { ...base, id: `x${i}`, name: `${base.name}-${String(i).padStart(4, '0')}`, cpu: 1 + ((i * 7) % 16) };
   });
+
+const SAMPLE_CODE = `// Start a machine and wait until it answers.
+import { connect } from '@aiviarium/sparrow';
+
+export async function start(name: string, cores = 4): Promise<Machine> {
+  const hub = await connect('wss://hub.example.org');
+  const m = await hub.machines.create({ name, cores, image: "debian/13" });
+  await m.ready(30_000); /* thirty seconds */
+  return m;
+}
+`;
+
+const LOG_LINES: LogEntry[] = [
+  { id: 1, at: '2026-12-01T09:14:02Z', text: 'pulling debian/13' },
+  { id: 2, at: '2026-12-01T09:14:05Z', text: 'image verified: sha256:7f3a9c21e0b4' },
+  { id: 3, at: '2026-12-01T09:14:06Z', level: 'debug', text: 'mounting /var/lib/sparrow (ext4, 40 GiB)' },
+  { id: 4, at: '2026-12-01T09:14:09Z', level: 'warn', text: 'clock skew of 1.2s against the hub' },
+  { id: 5, at: '2026-12-01T09:14:11Z', text: 'network up on mesh0 (10.0.4.12)' },
+  { id: 6, at: '2026-12-01T09:14:12Z', level: 'error', text: 'health check failed: connection refused on :8080' },
+  { id: 7, at: '2026-12-01T09:14:15Z', text: 'retrying health check in 5s' },
+];
+
+const SAMPLE_JSON = {
+  name: 'build-01',
+  cores: 4,
+  running: true,
+  owner: null,
+  tags: ['ci', 'linux'],
+  network: { address: '10.0.4.12', mesh: 'mesh0', ports: [{ port: 8080, proto: 'tcp' }] },
+};
+
+const SPARK = [3, 5, 4, 8, 6, 9, 7, 12, 10, 8, 11, 14, 9, 13, 15, 12, 10, 16, 14, 18];
 
 const TREE: TreeNode[] = [
   {
@@ -606,6 +649,159 @@ export const PAGES: Record<keyof KitParts, Page> = {
             </div>
           );
         },
+      },
+    ],
+  },
+  'sparrow.code-block@1': {
+    group: 'Text',
+    about: 'Code with line numbers and colours, a bar with its name and a copy button, and problems marked in it.',
+    demos: [
+      { title: 'TypeScript', render: () => <CodeBlock code={SAMPLE_CODE} language="ts" title="start.ts" currentLine={7} /> },
+      {
+        title: 'Problems',
+        note: 'A problem is a wavy underline, with its message under the line.',
+        render: () => <CodeBlock code={'{\n  "name": "build-01",\n  "cores": "four"\n}'} language="json" errors={[{ line: 3, from: 11, to: 17, message: 'cores must be a number' }]} />,
+      },
+      { title: 'Bare and wrapped', render: () => <CodeBlock code="sparrow machine create build-01 --cores 4 --image debian/13 --network mesh0 --autostart" language="sh" bare wrap lineNumbers={false} /> },
+    ],
+  },
+  'sparrow.log-viewer@1': {
+    group: 'Text',
+    about: 'Lines of a stream as they come, kept at the newest while the reader is at the bottom, with levels and times.',
+    demos: [
+      {
+        title: 'Live',
+        note: 'A line arrives every half second. Scroll up and it stops following; Latest jumps back.',
+        render: () => {
+          const [lines, setLines] = createSignal<LogEntry[]>(LOG_LINES);
+          const timer = setInterval(() => {
+            setLines((l) => (l.length > 4000 ? l : [...l, { id: l.length + 1, at: Date.now(), text: `tick ${l.length + 1}: ${Math.round(Math.random() * 900 + 100)} req/s` }]));
+          }, 500);
+          onCleanup(() => clearInterval(timer));
+          return <LogViewer title="build-01" entries={lines()} timestamps height="260px" />;
+        },
+      },
+      { title: 'Empty', render: () => <LogViewer entries={[]} height="120px" /> },
+    ],
+  },
+  'sparrow.json-view@1': {
+    group: 'Text',
+    about: 'A value as a tree to open, coloured by type: arrow keys move and open, and the whole value copies.',
+    demos: [{ title: 'Object', render: () => <JsonView value={SAMPLE_JSON} open={2} /> }],
+  },
+  'sparrow.copy-block@1': {
+    group: 'Text',
+    about: 'Text to copy as it is: a command, an address, a token, hidden until shown when it is a secret.',
+    demos: [
+      {
+        title: 'Kinds',
+        render: () => (
+          <div class="pg-stack">
+            <CopyBlock label="Join command" text="sparrow join wss://hub.example.org --token 7f3a9c21" />
+            <CopyBlock label="API token" text="spk_live_7f3a9c21e0b44d1c9a" secret />
+            <CopyBlock label="Install script" text={'curl -fsSL https://get.example.org | sh\nsparrow login'} multiline />
+          </div>
+        ),
+      },
+    ],
+  },
+  'sparrow.widget@1': {
+    group: 'Widgets',
+    about: 'A small card with one live reading: a title or figure, a value, and a live part under them.',
+    demos: [
+      {
+        title: 'Sizes',
+        render: () => (
+          <div class="pg-tiles">
+            <WidgetCard title="Requests" value="1.2k/s" axis={['-1h', 'now']}>
+              <Sparkline values={SPARK} label="Requests, last hour" />
+            </WidgetCard>
+            <WidgetCard figure="48" unit="req/s" title="Throughput" size="lg" caption="Peak 61 at 09:12">
+              <Sparkline values={SPARK} label="Throughput" variant="wave" />
+            </WidgetCard>
+            <WidgetCard title="Disk" value="72%" size="sm" hue="warn">
+              <Meters label="Disk" items={[{ label: 'Used', value: 72, hue: 'amber' }]} />
+            </WidgetCard>
+            <WidgetCard title="Context" value="64%" size="row" onOpen={say('Open context')}>
+              <Ring value={64} label="Context used" />
+            </WidgetCard>
+          </div>
+        ),
+      },
+    ],
+  },
+  'sparrow.sparkline@1': {
+    group: 'Widgets',
+    about: 'Thin bars of recent values in the widget\'s colour, scaled to the largest.',
+    demos: [
+      {
+        title: 'Bars and wave',
+        render: () => (
+          <div class="pg-tiles">
+            <WidgetCard title="Bars"><Sparkline values={SPARK} label="Bars" /></WidgetCard>
+            <WidgetCard title="Wave" hue="info"><Sparkline values={SPARK} label="Wave" variant="wave" /></WidgetCard>
+          </div>
+        ),
+      },
+    ],
+  },
+  'sparrow.gauge@1': {
+    group: 'Widgets',
+    about: 'A shallow arc for a reading out of 100, with the value under it.',
+    demos: [
+      {
+        title: 'Gauges',
+        render: () => (
+          <div class="pg-tiles">
+            <WidgetCard title="CPU"><Gauge value={38} label="CPU" /></WidgetCard>
+            <WidgetCard title="Memory" hue="danger"><Gauge value={91} label="Memory" display="29 GiB" /></WidgetCard>
+          </div>
+        ),
+      },
+    ],
+  },
+  'sparrow.ring@1': {
+    group: 'Widgets',
+    about: 'A small ring of progress, for the start of a row widget: a quota, time left.',
+    demos: [
+      {
+        title: 'Sizes',
+        render: () => row(<Ring value={25} label="Quota" />, <Ring value={64} label="Context" size="md" />, <WidgetCard title="Backups" value="3 of 4" size="row" hue="ok"><Ring value={75} label="Backups done" /></WidgetCard>),
+      },
+    ],
+  },
+  'sparrow.uptime@1': {
+    group: 'Widgets',
+    about: 'A strip of periods, up in the widget\'s colour and down in danger.',
+    demos: [
+      {
+        title: 'Thirty days',
+        render: () => (
+          <WidgetCard title="Uptime" value="99.2%" hue="ok" axis={['30d', 'today']}>
+            <Uptime label="Uptime, last 30 days: 2 days down" days={Array.from({ length: 30 }, (_, i) => (i === 11 || i === 23 ? 'down' : i < 2 ? 'none' : 'up'))} />
+          </WidgetCard>
+        ),
+      },
+    ],
+  },
+  'sparrow.meters@1': {
+    group: 'Widgets',
+    about: 'Rows of a label, a thin bar in its own colour and a reading: CPU, memory and disk.',
+    demos: [
+      {
+        title: 'Host',
+        render: () => (
+          <WidgetCard title="build-01" value="4 cores">
+            <Meters
+              label="build-01"
+              items={[
+                { label: 'CPU', value: 38 },
+                { label: 'Memory', value: 64, display: '5.1 GiB' },
+                { label: 'Disk', value: 72, display: '29 GiB' },
+              ]}
+            />
+          </WidgetCard>
+        ),
       },
     ],
   },

@@ -481,10 +481,11 @@ export const Stat = def("sparrow.stat@1", (p) => (() => {
 export function textOf(v) {
 	if (v === undefined || v === null) return "";
 	if (v instanceof Date) return v.toLocaleString();
-	if (typeof v === "object") return json(v);
+	if (typeof v === "object") return toJson(v);
 	return String(v);
 }
-function json(v, space) {
+/** JSON text for any value: bigints as decimal text, bytes as 0x hex, and String(v) when it cannot be encoded. */
+export function toJson(v, space) {
 	try {
 		return JSON.stringify(v, (_k, x) => typeof x === "bigint" ? x.toString() : x instanceof Uint8Array ? `0x${[...x].map((b) => b.toString(16).padStart(2, "0")).join("")}` : x, space) ?? "";
 	} catch {
@@ -530,7 +531,7 @@ export const Value = def("sparrow.value@1", (p) => {
 			case "json":
 				var _el$33 = _tmpl$19();
 				_$insert(_el$33, () => {
-					return json(v);
+					return toJson(v);
 				});
 				return _el$33;
 			default: return typeof v === "string" ? v : textOf(v);
@@ -1020,7 +1021,7 @@ const CONTROLS = {
 	}),
 	json: (p) => {
 		const [draft, setDraft] = createSignal(undefined);
-		const shown = () => draft() ?? (p.value instanceof JsonText ? p.value.text : p.value === undefined ? "" : json(p.value, 2));
+		const shown = () => draft() ?? (p.value instanceof JsonText ? p.value.text : p.value === undefined ? "" : toJson(p.value, 2));
 		return _$createComponent(TextArea, {
 			get id() {
 				return p.id;
