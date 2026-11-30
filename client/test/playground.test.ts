@@ -7,7 +7,7 @@ import { render as renderProps, OUT } from '../scripts/gen-props.mjs';
 import { forcePhone, root } from '../src/ui/kit/index.js';
 import { mountShell } from '../src/ui/hub-ui.js';
 import { FAKE_CONTEXT } from '../src/ui/playground/fake-hub.js';
-import { DEFAULTS, MODULE_PAGE, PAGES, applySettings, mountPlayground, parseRoute } from '../src/ui/playground/playground.js';
+import { DEFAULTS, MODULE_PAGE, PAGES, applySettings, mountPlayground, parseRoute, resolvePart } from '../src/ui/playground/playground.js';
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -44,6 +44,27 @@ describe('playground', () => {
     expect(document.documentElement.style.getPropertyValue('--sp-accent')).toBe('rgb(1, 2, 3)');
     applySettings(DEFAULTS);
     expect(document.documentElement.style.getPropertyValue('--sp-accent')).toBe('');
+  });
+
+  it('takes short part names, and shows a page for one that does not exist', () => {
+    expect(resolvePart('sparrow.button@1')).toBe('sparrow.button@1');
+    expect(resolvePart('button')).toBe('sparrow.button@1');
+    expect(resolvePart('button@1')).toBe('sparrow.button@1');
+    expect(resolvePart('field.boolean')).toBe('sparrow.field.boolean@1');
+    expect(resolvePart('nope')).toBeUndefined();
+    const el = document.createElement('div');
+    document.body.append(el);
+    cleanups.push(mountPlayground(el));
+    for (const bad of ['nope', 'field.nope', 'not a name', '%E0%A4%A']) {
+      location.hash = `#/part/${bad}`;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      flush();
+      expect(el.querySelector('[data-page="not-found"]'), bad).not.toBeNull();
+    }
+    location.hash = '#/part/button';
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    flush();
+    expect(el.querySelector('[data-page="sparrow.button@1"]')).not.toBeNull();
   });
 
   it('draws every part page without throwing', () => {

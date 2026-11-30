@@ -57,9 +57,27 @@ type Route = { kind: 'index' } | { kind: 'part'; name: string } | { kind: 'shell
 
 export function parseRoute(hash: string): Route {
   const h = hash.replace(/^#\/?/, '');
-  if (h.startsWith('part/')) return { kind: 'part', name: decodeURIComponent(h.slice(5)) };
+  if (h.startsWith('part/')) {
+    let name = h.slice(5);
+    try {
+      name = decodeURIComponent(name);
+    } catch {}
+    return { kind: 'part', name };
+  }
   if (h === 'shell/immersive' || h === 'shell/console') return { kind: 'shell', mode: h.slice(6) as ShellMode };
   return { kind: 'index' };
+}
+
+/**
+ * The part a page address names: a full part name, or a short one (`switch`, `field.boolean`, `switch@1`) for a
+ * sparrow part. Undefined when nothing is registered under it.
+ */
+export function resolvePart(name: string): string | undefined {
+  const known = (n: string) => n in PAGES || root.parts.has(n);
+  if (known(name)) return name;
+  const short = name.replace(/^sparrow\./, '');
+  const full = `sparrow.${/@[0-9]+$/.test(short) ? short : `${short}@1`}`;
+  return known(full) ? full : undefined;
 }
 
 const GROUPS: Page['group'][] = ['Basics', 'Controls', 'Fields', 'Data', 'Overlays'];
@@ -78,6 +96,34 @@ function PropsTable(p: { props: PropDoc[] }): JSX.Element {
       ]}
       empty={<p class="pg-muted">No props.</p>}
     />
+  );
+}
+
+function NotFound(p: { name: string }): JSX.Element {
+  const near = () => {
+    const q = p.name.toLowerCase().replace(/^sparrow\./, '').replace(/@.*$/, '');
+    const names = Object.keys(PAGES);
+    const hits = names.filter((n) => q && n.includes(q));
+    const head = q.split('.')[0]!;
+    return (hits.length ? hits : names.filter((n) => head && n.includes(head))).slice(0, 8);
+  };
+  return (
+    <article class="pg-page" data-page="not-found">
+      <header class="pg-page__head">
+        <h1>No such part</h1>
+        <code class="pg-code">{p.name}</code>
+      </header>
+      <p class="pg-lead">Nothing is registered under that name. Part pages are at <code class="pg-code">#/part/sparrow.&lt;name&gt;@1</code>, or just <code class="pg-code">#/part/&lt;name&gt;</code>.</p>
+      <Show when={near().length}>
+        <p class="pg-muted">Did you mean:</p>
+        <ul class="pg-near">
+          <For each={near()}>{(n) => <li><a href={partHref(n)}>{n}</a></li>}</For>
+        </ul>
+      </Show>
+      <p>
+        <a class="sp-btn" href="#/">All parts</a>
+      </p>
+    </article>
   );
 }
 
@@ -230,7 +276,10 @@ function Playground(p: { frame: boolean }): JSX.Element {
   const content = () => {
     const r = route();
     if (r.kind === 'shell') return <ShellStage mode={r.mode} />;
-    if (r.kind === 'part') return <PartPage name={r.name} />;
+    if (r.kind === 'part') {
+      const name = resolvePart(r.name);
+      return name ? <PartPage name={name} /> : <NotFound name={r.name} />;
+    }
     return <Index modulePages={modulePages()} />;
   };
 
