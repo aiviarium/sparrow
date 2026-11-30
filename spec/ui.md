@@ -90,9 +90,13 @@ The controls below are controlled: they show `value` and call `onChange` with th
 | `sparrow.callout@1` | `tone?`, `title?`, `children`, `actions?` |
 | `sparrow.empty@1` | `title`, `children?`, `icon?`, `actions?` |
 | `sparrow.stat@1` | `label`, `value`, `hint?`, `tone?` |
-| `sparrow.props@1` | `items: { label, value, mono? }[]` (a definition list) |
-| `sparrow.rows@1` | `items: { id, label, sub?, icon?, tone?, end?, onOpen?, menu?: MenuItem[] }[]`, `empty?` |
+| `sparrow.props@1` | `items: { label, value, mono?, copy?, help? }[]` (a definition list; `copy` is text a button puts on the clipboard), `label?`, `stacked?` (each label over its value, as on a phone) |
+| `sparrow.rows@1` | `items: RowItem[]`, `empty?`, `label?`, `selected?: string[]`, `onSelect?(ids)` (a checkbox per row). Consecutive items with the same `group` are drawn under a heading. |
+| `sparrow.list-row@1` | `RowItem` (`id`, `label`, `sub?`, `icon?`, `avatar?: { name, src? }`, `tone?`, `end?`, `onOpen?`, `menu?: MenuItem[]`, `group?`, `disabled?`), `selectable?`, `selected?`, `onSelectChange?(on)`. One row of `sparrow.rows@1`. |
 | `sparrow.table@1` | section 3.1 |
+| `sparrow.filter-bar@1` | `filters: { key, label, options: Choice[], single? }[]`, `value: Record<key, string[]>`, `onChange(value)`, `search?: { value, onChange, placeholder? }`, `end?`. Each filter opens a popover of checkboxes; each value that is on shows as a removable chip, with "Clear all". |
+| `sparrow.selection-bar@1` | `count`, `actions: MenuItem[]` (destructive last), `onClear`, `noun?(count)` (for "3 machines selected"). Shown while `count` is above 0, as a toolbar the arrow keys move through. |
+| `sparrow.tree@1` | `items: TreeNode[]` (`{ id, label, icon?, meta?, tone?, children?, disabled? }`; `children: []` is a branch that loads), `label`, `selected?`, `onSelect?(id \| null)`, `onOpen?(id)` (Enter or a double click), `expanded?`, `onExpandedChange?`, `current?`, `onLoad?(id): Promise<TreeNode[]>`, `menu?(node): MenuItem[]` |
 | `sparrow.value@1` | `spec: FieldSpec`, `value` (one value, read-only, as the field kind shows it) |
 | `sparrow.text-field@1` | `value: string`, `onChange`, `label?`, `type?: "text" \| "email" \| "url" \| "tel"`, `mono?`, `maxLength?`, `icon?`, `suffix?` (a unit after the text), `clearable?`, `autoComplete?` |
 | `sparrow.search-field@1` | `value`, `onChange`, `label?` (default "Search"), `shortcut?` (shown while empty), `onSubmit?(value)` on Enter |
@@ -130,12 +134,17 @@ type Column<R> = { key: string; title: string; spec?: FieldSpec; value?: (row: R
                    render?: (row: R) => JSX.Element; sortable?: boolean; align?: "start" | "end"; width?: string }
 ```
 
-Props: `rows: R[]`, `key: (row) => string`, `columns: Column<R>[]`, `onOpen?(row)`, `menu?(row): MenuItem[]`, `selected?: string[]`, `onSelect?(keys: string[])`, `sort?: { key, dir: "asc" | "desc" }`, `onSort?(sort | undefined)`, `onReorder?(keys: string[])`, `empty?`.
+Props: `rows: R[]`, `key: (row) => string`, `columns: Column<R>[]`, `onOpen?(row)`, `menu?(row): MenuItem[]`, `selected?: string[]`, `onSelect?(keys: string[])`, `sort?: { key, dir: "asc" | "desc" }`, `onSort?(sort | undefined)`, `onReorder?(keys: string[])`, `empty?`, `label?`, `search?: { value, onChange, placeholder? }`, `tools?` (beside the search: filters, buttons), `note?`, `group?(row): string`, `dim?(row): boolean`, `head?` (false hides the column titles), `virtual?`, `height?`, `phone?: "list" | "table"`.
 
 - A cell draws `render(row)` if given, else `value(row)` (default `row[key]`) through `sparrow.value@1` when the column has a `spec`, else as text.
 - Rows are keyed: an update to a row with the same key redraws that row in place. Sorting is client-side when `onSort` is absent.
 - Pressing a sortable column cycles ascending, descending and unsorted; unsorted passes `undefined` to `onSort`.
 - With `onReorder`, each row has a handle while no sort is active: dragging it, or the arrow keys while it has focus, moves the row, and `onReorder` gets every key in the new order. The table does not reorder on its own; the module applies the order to `rows`.
+- With `label`, `search`, `tools` or `note` the table has a head: the search, then the tools, then the note, and the table names itself after `label`. The search only reports what is typed; the module filters `rows`.
+- `group(row)` puts a heading row before each run of rows with the same group, in the rows' order; reordering is off while it is set. `dim(row)` greys a row out.
+- The row menu also opens on a right-click, Shift+F10 or the menu key on a row, by the pointer.
+- Past 200 rows (or with `virtual`), the table scrolls in a box of `height` (default 480px) with its column titles held at the top, and draws only the rows in view. Rows are taken to be one height.
+- On a phone the table is drawn as a list: the first column is each row's title, the rest go under it, an end-aligned last column sits at the end, then the menu. `phone: "table"` keeps the table, scrolling sideways.
 - `keyedRows(key)` gives a reactive list with `upsert(row)`, `remove(key)` and `reset(rows)`, for tables fed by a stream.
 
 ### 3.2 Toasts, confirm and prompt

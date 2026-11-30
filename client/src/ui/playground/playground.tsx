@@ -90,7 +90,7 @@ function PropsTable(p: { props: PropDoc[] }): JSX.Element {
       rows={p.props}
       key={(r: PropDoc) => r.name}
       columns={[
-        { key: 'name', title: 'Prop', render: (r: PropDoc) => <code class="pg-code">{r.name}{r.optional ? '?' : ''}</code> },
+        { key: 'name', title: 'Prop', render: (r: PropDoc) => <code class="pg-code pg-code--name">{r.name}{r.optional ? '?' : ''}</code> },
         { key: 'type', title: 'Type', render: (r: PropDoc) => <code class="pg-code pg-code--type">{r.type}</code> },
         { key: 'doc', title: 'About', render: (r: PropDoc) => r.doc },
       ]}

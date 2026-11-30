@@ -77,10 +77,18 @@ export interface PropsItem {
   label: JSX.Element;
   value: JSX.Element;
   mono?: boolean;
+  /** Text a copy button beside the value puts on the clipboard. */
+  copy?: string;
+  /** A line under the value. */
+  help?: JSX.Element;
 }
 
 export interface PropsProps {
   items: PropsItem[];
+  /** Names the list, for a screen reader. */
+  label?: string;
+  /** Labels above values, at any width. A phone always stacks them. */
+  stacked?: boolean;
 }
 
 export interface RowItem {
@@ -88,15 +96,32 @@ export interface RowItem {
   label: JSX.Element;
   sub?: JSX.Element;
   icon?: string;
+  /** A person or thing with a picture or initials, in place of the icon. */
+  avatar?: { name: string; src?: string };
   tone?: Tone;
   end?: JSX.Element;
   onOpen?: () => void;
   menu?: MenuItem[];
+  /** A heading drawn before the first row of each run of rows with the same group. */
+  group?: string;
+  disabled?: boolean;
 }
 
 export interface RowsProps {
   items: RowItem[];
   empty?: JSX.Element;
+  /** Names the list. */
+  label?: string;
+  /** Ids of the selected rows; with onSelect, each row gets a checkbox. */
+  selected?: string[];
+  onSelect?: (ids: string[]) => void;
+}
+
+export interface ListRowProps extends RowItem {
+  /** Draws a checkbox before the row. */
+  selectable?: boolean;
+  selected?: boolean;
+  onSelectChange?: (on: boolean) => void;
 }
 
 export interface Column<R> {
@@ -129,6 +154,26 @@ export interface TableProps<R = any> {
   /** Rows can be dragged (or moved with the arrow keys on their handle) into a new order, while no sort is active. */
   onReorder?: (keys: string[]) => void;
   empty?: JSX.Element;
+  /** Names the table. With search, tools or a note it also gets a head of its own. */
+  label?: string;
+  /** A search box in the table's head. The caller filters the rows. */
+  search?: { value: string; onChange: (value: string) => void; placeholder?: string };
+  /** Filters and pickers at the end of the head: a FilterBar's chips, a select. */
+  tools?: JSX.Element;
+  /** A line under the head, such as what the filters mean. */
+  note?: JSX.Element;
+  /** A heading row before each run of rows with the same group, in the rows' order. */
+  group?: (row: R) => string;
+  /** Rows drawn faded: stopped, archived. */
+  dim?: (row: R) => boolean;
+  /** Leave out the row of column titles, for a table of one column. */
+  head?: boolean;
+  /** Draws only the rows in view, in a box `height` tall. On by itself past 200 rows. */
+  virtual?: boolean;
+  /** The scrolling box's height for a virtual table. Default 480px. */
+  height?: string;
+  /** How a phone shows it: as a list (default), the first column the title and the rest under it, or as the table. */
+  phone?: 'list' | 'table';
 }
 
 export interface ValueProps {
@@ -589,8 +634,74 @@ export interface SheetProps {
   footer?: JSX.Element;
 }
 
+// ---------- data (kit/data.tsx) ----------
+
+export interface FilterDef {
+  key: string;
+  label: string;
+  options: Choice[];
+  /** One choice at a time. Default: any number. */
+  single?: boolean;
+}
+
+export interface FilterBarProps {
+  filters: FilterDef[];
+  /** The chosen values, by filter key. A filter with none chosen is off. */
+  value: Record<string, string[]>;
+  onChange: (value: Record<string, string[]>) => void;
+  /** A search box first in the bar. */
+  search?: { value: string; onChange: (value: string) => void; placeholder?: string };
+  /** At the end of the bar: a sort or a view switch. */
+  end?: JSX.Element;
+}
+
+export interface SelectionBarProps {
+  /** How many are selected; the bar shows while it is more than 0. */
+  count: number;
+  /** What can be done to them. Destructive ones last. */
+  actions: MenuItem[];
+  onClear: () => void;
+  /** What a selected thing is called, for "3 machines selected". Default "selected". */
+  noun?: (count: number) => string;
+}
+
+export interface TreeNode {
+  id: string;
+  label: string;
+  icon?: string;
+  /** Text at the end of the row: a count, a size. */
+  meta?: string;
+  tone?: Tone;
+  /** Its children; an empty array is a branch whose children load with onLoad. */
+  children?: TreeNode[];
+  disabled?: boolean;
+}
+
+export interface TreeProps {
+  items: TreeNode[];
+  /** Names the tree. */
+  label: string;
+  /** The selected node's id. */
+  selected?: string | null;
+  onSelect?: (id: string | null) => void;
+  /** Runs on Enter or a press on a node, apart from selecting it: open a file. */
+  onOpen?: (id: string) => void;
+  expanded?: string[];
+  onExpandedChange?: (ids: string[]) => void;
+  /** The node for the current page: it is marked, and its parents open. */
+  current?: string;
+  /** Loads a branch's children the first time it opens. */
+  onLoad?: (id: string) => Promise<unknown>;
+  /** Actions for a node, on right-click, a long press or Shift+F10. */
+  menu?: (node: TreeNode) => MenuItem[];
+}
+
 /** Every sparrow.*@1 part and its props, for typed part() and override() calls. */
 export interface KitParts {
+  'sparrow.list-row@1': ListRowProps;
+  'sparrow.filter-bar@1': FilterBarProps;
+  'sparrow.selection-bar@1': SelectionBarProps;
+  'sparrow.tree@1': TreeProps;
   'sparrow.popover@1': PopoverProps;
   'sparrow.hover-card@1': HoverCardProps;
   'sparrow.context-menu@1': ContextMenuProps;
