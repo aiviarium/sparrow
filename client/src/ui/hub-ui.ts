@@ -41,7 +41,7 @@ import { openSignIn } from './sign-in.js';
 
 /** The part of a Sparrow session the views use. */
 export interface HubSession {
-  readonly peerSchema?: { facets: ReadonlyArray<HubFacet> } | undefined;
+  readonly peerSchema?: { facets: ReadonlyArray<HubFacet>; annotations?: Record<string, unknown> } | undefined;
   peerFacet(facet: string | number): unknown;
   call(facet: string | number, method: string | number, input?: unknown): Promise<unknown>;
 }
@@ -236,6 +236,16 @@ export async function renderOverview(el: HTMLElement, ctx: HubContext): Promise<
     }
   }
   const facets = sess?.peerSchema?.facets ?? [];
+  // sparrow.interfaces: interface hash -> [name, version], so an implements claim reads as what it is.
+  const ifaceNames = new Map<string, string>();
+  const named = sess?.peerSchema?.annotations?.['sparrow.interfaces'];
+  if (named instanceof Map) {
+    for (const [k, v] of named) {
+      if (k instanceof Uint8Array && Array.isArray(v) && typeof v[0] === 'string') {
+        ifaceNames.set(cbor.toHex(k), typeof v[1] === 'string' && v[1] ? `${v[0]}@${v[1]}` : v[0]);
+      }
+    }
+  }
   const loaded = ctx.modules?.loaded ?? [];
   const rejected = ctx.modules?.errors ?? [];
   const conn = ctx.connections;
@@ -256,7 +266,7 @@ export async function renderOverview(el: HTMLElement, ctx: HubContext): Promise<
     return `<tr>
       <td class="sp-mono">${esc(f.name)}</td>
       <td class="sp-mono sp-muted">${esc(f.version ?? '')}</td>
-      <td>${impl ? `<span class="sp-tag" title="${esc(impl)}">${esc(impl.slice(0, 16))}</span>` : '<span class="sp-faint">–</span>'}</td>
+      <td>${impl ? `<span class="sp-tag${ifaceNames.has(impl) ? '' : ' sp-mono'}" title="${esc(impl)}">${esc(ifaceNames.get(impl) ?? impl.slice(0, 16))}</span>` : '<span class="sp-faint">–</span>'}</td>
       <td><div class="sp-chips">${anns || '<span class="sp-faint">–</span>'}</div></td>
     </tr>`;
   }).join('');

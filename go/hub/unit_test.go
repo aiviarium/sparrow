@@ -243,6 +243,15 @@ func TestComposition(t *testing.T) {
 	if v, _ := m.(cbor.Map).Get(rh); v != alice.Facets[2].ID {
 		t.Fatalf("defaults %v, want facet %d (charts.svg)", m, alice.Facets[2].ID)
 	}
+	// sparrow.interfaces names the interface the visible facets implement.
+	names, err := cbor.Decode(alice.Annotations[InterfacesAnnotation], cbor.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry, _ := names.(cbor.Map).Get(rh)
+	if l, ok := entry.([]any); !ok || len(l) != 2 || l[0] != r.Name || l[1] != r.Version {
+		t.Fatalf("interfaces %v, want [%s %s]", names, r.Name, r.Version)
+	}
 	// A node's own facets are left out; it sees the rest that is visible
 	// to node:acme.
 	acme := h.viewFor(&viewer{h: h, kind: viewNode, node: h.nodes["acme"]})
@@ -262,6 +271,9 @@ func TestComposition(t *testing.T) {
 	}
 	if _, ok := bob.Annotations[DefaultsAnnotation]; ok {
 		t.Fatal("defaults without a visible implementation")
+	}
+	if _, ok := bob.Annotations[InterfacesAnnotation]; ok {
+		t.Fatal("an interface named without a visible implementation")
 	}
 	// Without the preferred facet, the lowest ID wins.
 	cfg2 := cfg.Clone()

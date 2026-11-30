@@ -304,6 +304,9 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 	if d := h.defaultsLocked(fs); d != nil {
 		sc.Annotations[DefaultsAnnotation] = d
 	}
+	if n := h.interfaceNamesLocked(fs); n != nil {
+		sc.Annotations[InterfacesAnnotation] = n
+	}
 	if h.o.Web && h.cfg != nil {
 		if v, ok := h.cfg.Extensions[WebExtension]; ok {
 			if anns, err := web.ParseTopLevel(v, h.o.WebRoots); err == nil {
@@ -412,6 +415,48 @@ func (h *Hub) defaultsLocked(fs []listedFacet) cbor.Raw {
 		}
 		b = cbor.AppendBytes(b, k)
 		b = cbor.AppendUint(b, choice)
+	}
+	return b
+}
+
+// InterfacesAnnotation is the top-level schema annotation naming the
+// interfaces the session's facets implement (10.3), so a client can show
+// "name@version" for a facet's implements hash.
+const InterfacesAnnotation = "sparrow.interfaces"
+
+// interfaceNamesLocked builds sparrow.interfaces: for every interface a
+// visible facet claims and the hub holds a document for, its hash mapped to
+// [name, version]. Only interfaces the session can already see are named.
+func (h *Hub) interfaceNamesLocked(fs []listedFacet) cbor.Raw {
+	seen := map[string]bool{}
+	var keys [][]byte
+	for _, f := range fs {
+		k := f.def.Implements
+		if k == nil || seen[string(k)] {
+			continue
+		}
+		if _, ok := h.ifaces[string(k)]; !ok {
+			continue
+		}
+		seen[string(k)] = true
+		keys = append(keys, k)
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		if len(keys[i]) != len(keys[j]) {
+			return len(keys[i]) < len(keys[j])
+		}
+		return bytes.Compare(keys[i], keys[j]) < 0
+	})
+	b := cbor.AppendMapHead(nil, len(keys))
+	for _, k := range keys {
+		i := h.ifaces[string(k)]
+		b = cbor.AppendBytes(b, k)
+		b = cbor.AppendArrayHead(b, 2)
+		b = cbor.AppendText(b, i.Name)
+		b = cbor.AppendText(b, i.Version)
 	}
 	return b
 }
