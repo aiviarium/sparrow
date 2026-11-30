@@ -704,10 +704,10 @@ export function openConnectDialog(ctx, opts = {}) {
     return close;
 }
 const VIEWS = {
-    overview: { title: 'Overview', icon: 'overview', sub: 'Status, facets and apps', render: renderOverview },
-    nodes: { title: 'Nodes & peers', icon: 'nodes', sub: 'What is attached', render: renderNodes },
-    secrets: { title: 'Access & secrets', icon: 'key', sub: 'Who may do what', render: renderAccess, admin: true },
-    settings: { title: 'Settings', icon: 'sliders', sub: 'This app', render: renderAppSettings, app: true },
+    overview: { title: 'Overview', icon: 'overview', sub: 'Status, facets and apps', tab: 'Hub', render: renderOverview },
+    nodes: { title: 'Nodes & peers', icon: 'nodes', sub: 'What is attached', tab: 'Nodes & peers', render: renderNodes },
+    secrets: { title: 'Access & secrets', icon: 'key', sub: 'Who may do what', tab: 'Hub access', render: renderAccess, admin: true },
+    settings: { title: 'Settings', icon: 'sliders', sub: 'This app', tab: 'This app', render: renderAppSettings, app: true },
 };
 /** The hub views the person may open: access only for an admin, settings only where the host can change them. */
 function viewsFor(ctx, admin) {

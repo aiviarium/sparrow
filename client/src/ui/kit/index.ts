@@ -20,6 +20,7 @@ export {
   type OpenOptions,
   type Panel,
   type Place,
+  type HubScreenId,
   type PlaceRecord,
   type Ref,
   type ResolvedView,

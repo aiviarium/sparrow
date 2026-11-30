@@ -8,7 +8,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled
 import { type JSX } from '@solidjs/web';
 import { BRAND, ICONS, errText } from './common.js';
 import { Guarded, PlaceLayer, SegmentView } from './kit/area.js';
-import type { MenuItem, PlaceRecord, Ref, Segment, Tone } from './kit/nav.js';
+import type { HubScreenId, MenuItem, Place, PlaceRecord, Ref, Segment, Tone } from './kit/nav.js';
 import { root } from './kit/root.js';
 import { openSignIn } from './sign-in.js';
 import type { HubContext, SavedHub } from './hub-ui.js';
@@ -23,6 +23,8 @@ export interface HubScreen {
   title: string;
   icon: string;
   sub: string;
+  /** Its name among the tabs of the places that extend it. */
+  tab?: string;
   render: (el: HTMLElement, ctx: HubContext) => Promise<void>;
 }
 
@@ -210,6 +212,27 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     setQuery('');
     const s = props.screens().find((x) => x.id === id);
     if (s) remember({ key: `h:${id}`, label: s.title, icon: s.icon, place: `hub:${id}` });
+  };
+
+  // Places that extend one of Sparrow's own screens (spec/ui.md 5.6) are tabs of it, not apps of their own.
+  const screenKey = (id: string): HubScreenId => (id === 'secrets' ? 'access' : (id as HubScreenId));
+  type Member = { kind: 'hub'; id: string; label: string } | { kind: 'place'; id: string; label: string };
+  /** A screen of Sparrow's and the places that extend it, in the order their tabs show. */
+  const family = (key: HubScreenId): Member[] => {
+    const h = props.screens().find((x) => screenKey(x.id) === key);
+    const ext = c.places
+      .list()
+      .filter((p) => p.extends === key)
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const before = ext.filter((p) => (p.order ?? 0) < 0).map((p): Member => ({ kind: 'place', id: p.id, label: p.label }));
+    const after = ext.filter((p) => (p.order ?? 0) >= 0).map((p): Member => ({ kind: 'place', id: p.id, label: p.label }));
+    return [...before, ...(h ? [{ kind: 'hub' as const, id: h.id, label: h.tab ?? h.title }] : []), ...after];
+  };
+  const openMember = (m: Member) => (m.kind === 'hub' ? openHub(m.id) : goPlace(m.id));
+  /** Opens a screen of Sparrow's at its first tab. */
+  const openScreen = (key: HubScreenId) => {
+    const first = family(key)[0];
+    if (first) openMember(first);
   };
 
   const seg = () => (screen().kind === 'nav' ? nav.current() : undefined);
@@ -467,6 +490,10 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     if (sc.kind === 'hub') out.push({ label: props.screens().find((x) => x.id === sc.id)?.title ?? sc.id });
     if (sc.kind === 'nav') {
       const stack = nav.location().stack;
+      const ext = stack[0] ? c.places.get(stack[0].place)?.extends : undefined;
+      const h = ext ? props.screens().find((x) => screenKey(x.id) === ext) : undefined;
+      const own = stack[0] ? c.places.get(stack[0].place)?.label : undefined;
+      if (ext && (h?.title ?? ext) !== own) out.push({ label: h?.title ?? ext, run: () => openScreen(ext) });
       stack.forEach((s, i) => {
         const label = s.ref ? s.ref.label ?? s.ref.id : c.places.get(s.place)?.label ?? s.place;
         out.push({ label, run: i === stack.length - 1 ? undefined : () => nav.upTo(i) });
@@ -604,7 +631,25 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   // ---------- screens ----------
 
   function Home(): JSX.Element {
-    const apps = () => c.places.list();
+    const apps = () => c.places.list().filter((p) => !p.extends && p.section !== 'manage');
+    // The hub's own screens, then the places listed with them, and a place extending a screen this shell does not
+    // offer (settings in a browser) in its stead.
+    const manage = () => {
+      const keys = new Set(props.screens().map((h) => screenKey(h.id)));
+      const places = c.places.list();
+      const orphans = new Map<string, Place>();
+      for (const p of places) if (p.extends && !keys.has(p.extends) && !orphans.has(p.extends)) orphans.set(p.extends, p);
+      return [
+        ...props.screens().map((h) => ({ id: h.id, title: h.title, sub: h.sub, icon: h.icon, run: () => openScreen(screenKey(h.id)) })),
+        ...[...orphans.values(), ...places.filter((p) => p.section === 'manage' && !p.extends)].map((p) => ({
+          id: p.id,
+          title: p.label,
+          sub: p.count?.() !== undefined ? `${p.count!()} ${p.count!() === 1 ? 'item' : 'items'}` : '',
+          icon: p.icon ?? 'grid',
+          run: () => goPlace(p.id),
+        })),
+      ];
+    };
     const conn = () => live().connections;
     const remote = () => !!hub()?.remote;
     return (
@@ -698,9 +743,9 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           <section class="sp-imm-shelf">
             <h2>Manage</h2>
             <div class="sp-imm-tiles sp-imm-tiles--small">
-              <For each={props.screens()}>
+              <For each={manage()}>
                 {(h) => (
-                  <button type="button" class="sp-imm-tile sp-imm-tile--small" data-nav onClick={() => openHub(h.id)}>
+                  <button type="button" class="sp-imm-tile sp-imm-tile--small" data-nav onClick={h.run}>
                     <Mark icon={h.icon} label={h.title} />
                     <span class="sp-imm-tile__label">{h.title}</span>
                     <span class="sp-imm-tile__sub">{h.sub}</span>
@@ -782,6 +827,24 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     );
   }
 
+  /** The tabs of a screen of Sparrow's and the places that extend it, when there is more than one. */
+  function FamilyTabs(p: { of?: HubScreenId; current: string }): JSX.Element {
+    const members = () => (p.of ? family(p.of) : []);
+    return (
+      <Show when={members().length > 1}>
+        <div class="sp-tabs" role="tablist" style={{ 'margin-bottom': '12px', 'overflow-x': 'auto' }}>
+          <For each={members()}>
+            {(m) => (
+              <button type="button" class="sp-tab" role="tab" data-nav aria-selected={m.id === p.current ? 'true' : 'false'} onClick={() => m.id !== p.current && openMember(m)}>
+                {m.label}
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+    );
+  }
+
   /** A hub screen, drawn by the console's renderer into a wide sheet. */
   function HubSheet(p: { id: string }): JSX.Element {
     const s = () => props.screens().find((x) => x.id === p.id);
@@ -800,6 +863,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             <Mark icon={s()?.icon} label={s()?.title ?? ''} />
             <h2>{s()?.title}</h2>
           </div>
+          <FamilyTabs of={screenKey(p.id)} current={p.id} />
           <div class="sp-imm-surface" ref={el} />
         </div>
       </div>
@@ -836,10 +900,10 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     const p = () => place();
     const actions = () => p()?.actions?.() ?? [];
     return (
-      <div class={['sp-imm-col', { 'sp-imm-col--wide': !records().length || details() }]}>
+      <div class={['sp-imm-col', { 'sp-imm-col--wide': !records().length || details() || !!p()?.extends }]}>
         <div class="sp-imm-place">
           <Mark icon={p()?.icon} label={p()?.label ?? ''} />
-          <h2>{p()?.label}</h2>
+          <h2>{p()?.extends ? (props.screens().find((x) => screenKey(x.id) === p()?.extends)?.title ?? p()?.label) : p()?.label}</h2>
           <Show when={p()?.count?.() !== undefined}>
             <span class="sp-faint">{p()!.count!()}</span>
           </Show>
@@ -849,6 +913,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             </div>
           </Show>
         </div>
+        <FamilyTabs of={p()?.extends} current={p()?.id ?? ''} />
         <Show when={records().length && !details()}>
           <div class="sp-imm-rows">
             <For each={records()}>{(r) => <RecordRow r={r} place={seg()!.place} />}</For>
