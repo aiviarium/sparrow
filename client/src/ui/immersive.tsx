@@ -849,7 +849,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     const members = () => (p.of ? family(p.of) : []);
     return (
       <Show when={members().length > 1}>
-        <div class="sp-tabs" role="tablist" style={{ 'margin-bottom': '12px', 'overflow-x': 'auto' }}>
+        <div class="sp-tabs sp-imm-tabs" role="tablist">
           <For each={members()}>
             {(m) => (
               <button type="button" class="sp-tab" role="tab" data-nav aria-selected={m.id === p.current ? 'true' : 'false'} onClick={() => m.id !== p.current && openMember(m)}>

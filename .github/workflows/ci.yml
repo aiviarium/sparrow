@@ -141,6 +141,40 @@ jobs:
           SPARROW_BROWSER: '1'
         run: go test -count=1 -run TestBrowser -v ./cmd/sparrow
 
+  client:
+    name: client (typecheck, token lint, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            ts/package-lock.json
+            client/package-lock.json
+      - name: Build the core package the client links
+        working-directory: ts
+        run: |
+          npm ci
+          npm run build
+      - name: Install
+        working-directory: client
+        run: npm ci
+      - name: Type-check
+        working-directory: client
+        run: npx tsc --noEmit -p .
+      - name: Token lint
+        working-directory: client
+        run: npm run lint:tokens
+      - name: Test
+        working-directory: client
+        run: npm test
+
   ts:
     name: ts (Node ${{ matrix.node-version }}, typecheck, tests, Go interop)
     runs-on: ubuntu-latest

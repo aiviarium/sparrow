@@ -36,7 +36,7 @@ var _tmpl$22 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-chip
 var _tmpl$23 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-chip data-nav><span></span><!><!>`);
 var _tmpl$24 = /* @__PURE__ */ _$template(`<span class=sp-faint>signed out`);
 var _tmpl$25 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-chip data-nav><!><!>`);
-var _tmpl$26 = /* @__PURE__ */ _$template(`<div class=sp-tabs role=tablist style=margin-bottom:12px;overflow-x:auto>`);
+var _tmpl$26 = /* @__PURE__ */ _$template(`<div class="sp-tabs sp-imm-tabs"role=tablist>`);
 var _tmpl$27 = /* @__PURE__ */ _$template(`<button type=button class=sp-tab role=tab data-nav>`);
 var _tmpl$28 = /* @__PURE__ */ _$template(`<div class="sp-imm-col sp-imm-col--wide"><div class=sp-imm-sheet><div class=sp-imm-sheet__head><h2></h2></div><div class=sp-imm-surface>`);
 var _tmpl$29 = /* @__PURE__ */ _$template(`<button type=button data-nav><span>`);
