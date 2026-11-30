@@ -8,7 +8,7 @@
 
 import { For, Show, createMemo, createSignal, onCleanup, onSettled } from 'solid-js';
 import { Dynamic, type JSX } from '@solidjs/web';
-import { ensureOutlet, forcePhone, mount, root, watchPhone, Icon, Table } from '../kit/index.js';
+import { ensureOutlet, forcePhone, mount, root, watchPhone, Icon, Segmented, Table } from '../kit/index.js';
 import { ensureStyles } from '../common.js';
 import { mountShell, type ShellMode } from '../hub-ui.js';
 import { FAKE_CONTEXT, registerFakeHub } from './fake-hub.js';
@@ -80,7 +80,7 @@ export function resolvePart(name: string): string | undefined {
   return known(full) ? full : undefined;
 }
 
-const GROUPS: Page['group'][] = ['Basics', 'Data', 'Fields', 'Overlays'];
+const GROUPS: Page['group'][] = ['Basics', 'Controls', 'Fields', 'Data', 'Overlays'];
 const partHref = (name: string) => `#/part/${encodeURIComponent(name)}`;
 const shortName = (name: string) => name.replace(/^sparrow\./, '').replace(/@\d+$/, '');
 
@@ -323,10 +323,13 @@ function Playground(p: { frame: boolean }): JSX.Element {
       </nav>
       <div class="pg-main">
         <header class="pg-bar">
-          <div class="sp-seg" role="group" aria-label="Theme">
-            <button type="button" class="sp-seg__item" aria-pressed={settings().theme === 'dark' ? 'true' : 'false'} onClick={() => update({ theme: 'dark' })}>Dark</button>
-            <button type="button" class="sp-seg__item" aria-pressed={settings().theme === 'light' ? 'true' : 'false'} onClick={() => update({ theme: 'light' })}>Light</button>
-          </div>
+          <Segmented
+            label="Theme"
+            size="sm"
+            value={settings().theme}
+            onChange={(theme) => update({ theme: theme as 'dark' | 'light' })}
+            options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]}
+          />
           <label class="pg-knob">
             Accent
             <input type="color" value={accentValue()} onInput={(e) => update({ accent: e.currentTarget.value })} />

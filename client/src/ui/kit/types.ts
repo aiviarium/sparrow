@@ -368,8 +368,201 @@ export interface ProgressProps {
   tone?: Tone;
 }
 
+/** One of a control's choices. */
+export interface Choice {
+  value: string;
+  /** Shown in place of the value. */
+  label?: string;
+  icon?: string;
+  /** A line under the label, in a radio group. */
+  help?: string;
+  disabled?: boolean;
+}
+
+/** What every text-like control takes. `label` names it when no visible label does (a Field's label does). */
+interface TextControl<V> {
+  id?: string;
+  value: V;
+  onChange: (value: V) => void;
+  label?: string;
+  placeholder?: string;
+  invalid?: boolean;
+  readOnly?: boolean;
+  disabled?: boolean;
+}
+
+export interface TextFieldProps extends TextControl<string> {
+  type?: 'text' | 'email' | 'url' | 'tel';
+  mono?: boolean;
+  maxLength?: number;
+  /** An icon before the text. */
+  icon?: string;
+  /** Text after the value, such as a unit. */
+  suffix?: string;
+  /** A button that empties it, shown while it has text. */
+  clearable?: boolean;
+  autoComplete?: string;
+}
+
+export interface SearchFieldProps extends Omit<TextControl<string>, 'invalid' | 'readOnly'> {
+  /** A shortcut hint shown at the end while it is empty, such as "mod+k". */
+  shortcut?: string;
+  onSubmit?: (value: string) => void;
+}
+
+export interface TextAreaProps extends TextControl<string> {
+  rows?: number;
+  /** Grows with its text, up to a limit. */
+  autoResize?: boolean;
+  mono?: boolean;
+  maxLength?: number;
+  /** Called on mod+Enter. */
+  onSubmit?: (value: string) => void;
+}
+
+export interface NumberFieldProps extends TextControl<number | undefined> {
+  min?: number;
+  max?: number;
+  step?: number;
+  unit?: string;
+  /** Minus and plus buttons on either side. */
+  stepper?: boolean;
+}
+
+export interface PasswordInputProps extends TextControl<string> {
+  /** Setting a new password rather than signing in, for password managers. */
+  newPassword?: boolean;
+}
+
+export interface SwitchProps {
+  id?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  /** Text after the switch; the same in both states. Without it, a Field's label or aria names it. */
+  label?: JSX.Element;
+  disabled?: boolean;
+  readOnly?: boolean;
+}
+
+export interface CheckboxProps {
+  id?: string;
+  checked: boolean | 'mixed';
+  onChange: (checked: boolean) => void;
+  label?: JSX.Element;
+  /** Names it when there is no visible label, as in a table's select column. */
+  ariaLabel?: string;
+  disabled?: boolean;
+}
+
+export interface RadioGroupProps {
+  id?: string;
+  value: string | undefined;
+  options: Choice[];
+  onChange: (value: string) => void;
+  /** Names the group when no visible label does. */
+  label?: string;
+  /** The id of the element that names the group, such as a Field's label. */
+  labelledBy?: string;
+  orientation?: 'vertical' | 'horizontal';
+  disabled?: boolean;
+  readOnly?: boolean;
+}
+
+export interface SegmentedProps {
+  id?: string;
+  value: string | undefined;
+  options: Choice[];
+  onChange: (value: string) => void;
+  label?: string;
+  labelledBy?: string;
+  size?: 'sm' | 'md';
+  /** Fills its row, items sharing the width. */
+  fill?: boolean;
+  disabled?: boolean;
+  readOnly?: boolean;
+}
+
+export interface SliderProps {
+  id?: string;
+  value: number | undefined;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  label?: string;
+  labelledBy?: string;
+  unit?: string;
+  /** Shows the value at the end. Default true. */
+  showValue?: boolean;
+  disabled?: boolean;
+  readOnly?: boolean;
+}
+
+export interface SelectProps extends TextControl<string> {
+  options: Choice[];
+  /** The id of the element that names it, such as a Field's label. */
+  labelledBy?: string;
+  /** A first choice that sets it back to nothing, named this. */
+  noneLabel?: string;
+}
+
+export interface ComboboxProps extends TextControl<string> {
+  options: Choice[];
+  /** Text that matches no choice can be the value. */
+  allowCustom?: boolean;
+  /** Shown when nothing matches. Default "No matches". */
+  empty?: string;
+}
+
+export interface TagInputProps extends TextControl<string[]> {
+  /** Tags offered as you type. Without any, it takes any text. */
+  suggestions?: string[];
+  /** New tags can be made from the text typed. Default true. */
+  create?: boolean;
+  max?: number;
+}
+
+export interface DatePickerProps extends TextControl<string | null> {
+  /** The earliest and latest day, as "2026-10-16". */
+  min?: string;
+  max?: string;
+}
+
+export interface TimeInputProps extends TextControl<string | null> {
+  seconds?: boolean;
+  /** The id of the element that names it, such as a Field's label: it is a group of parts, not one input. */
+  labelledBy?: string;
+}
+
+export interface InlineFieldProps {
+  value: string;
+  /** Called on Enter or leaving the field, when the text changed. Escape puts the saved value back. */
+  onCommit: (value: string) => void;
+  /** What is edited ("Title"): its accessible name. */
+  label: string;
+  placeholder?: string;
+  variant?: 'title' | 'text' | 'mono';
+  readOnly?: boolean;
+}
+
 /** Every sparrow.*@1 part and its props, for typed part() and override() calls. */
 export interface KitParts {
+  'sparrow.text-field@1': TextFieldProps;
+  'sparrow.search-field@1': SearchFieldProps;
+  'sparrow.text-area@1': TextAreaProps;
+  'sparrow.number-field@1': NumberFieldProps;
+  'sparrow.password-input@1': PasswordInputProps;
+  'sparrow.switch@1': SwitchProps;
+  'sparrow.checkbox@1': CheckboxProps;
+  'sparrow.radio-group@1': RadioGroupProps;
+  'sparrow.segmented@1': SegmentedProps;
+  'sparrow.slider@1': SliderProps;
+  'sparrow.select@1': SelectProps;
+  'sparrow.combobox@1': ComboboxProps;
+  'sparrow.tag-input@1': TagInputProps;
+  'sparrow.date-picker@1': DatePickerProps;
+  'sparrow.time-input@1': TimeInputProps;
+  'sparrow.inline-field@1': InlineFieldProps;
   'sparrow.tooltip@1': TooltipProps;
   'sparrow.info-tip@1': InfoTipProps;
   'sparrow.avatar@1': AvatarProps;

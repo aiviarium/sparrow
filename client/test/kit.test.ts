@@ -253,7 +253,7 @@ describe('kit', () => {
     const input = el.querySelector<HTMLInputElement>('input[type="text"]')!;
     input.value = 'Hello';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    const num = el.querySelector<HTMLInputElement>('input[type="number"]')!;
+    const num = el.querySelector<HTMLInputElement>('input[inputmode]')!;
     num.value = '3';
     num.dispatchEvent(new Event('input', { bubbles: true }));
     flush();
@@ -265,7 +265,7 @@ describe('kit', () => {
   it('types a bytes field in a unit and hands over the byte count', async () => {
     const onSubmit = vi.fn();
     const el = mountInto(Form, { fields: [{ key: 'memory', kind: 'bytes' }], value: { memory: 2 * 2 ** 30 }, onSubmit });
-    const num = el.querySelector<HTMLInputElement>('input[type="number"]')!;
+    const num = el.querySelector<HTMLInputElement>('input[inputmode]')!;
     expect(num.value).toBe('2');
     expect(el.querySelector('[role="radio"][aria-checked="true"]')!.textContent).toBe('GiB');
     num.value = '512';

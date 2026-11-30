@@ -4,7 +4,6 @@
 import { For, Show, createComponent, createMemo, createSignal, createUniqueId, untrack, type Component } from 'solid-js';
 import { Dynamic, Portal, type JSX } from '@solidjs/web';
 import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/solid/dialog';
-import { SelectContent, SelectItem, SelectItemIndicator, Select as SelectRoot, SelectTrigger, SelectValue } from '@ui-sdk/solid/select';
 import { MenuContent, MenuItem as MenuEntry, Menu as MenuRoot, MenuTrigger } from '@ui-sdk/solid/menu';
 import { ICONS } from '../common.js';
 import { FIELD_KINDS, JsonText, titleOf, validate, type FieldSpec } from './fields.js';
@@ -13,9 +12,10 @@ import { cell } from './cell.js';
 import { PART_NAME } from './parts.js';
 import { sheetOr } from './phone.js';
 import { root } from './root.js';
-import type { ControlProps, FlowProps, KitParts, Sort, Toast } from './types.js';
+import type { Choice, ControlProps, FlowProps, KitParts, Sort, Toast } from './types.js';
 import { def } from './def.js';
 import { Tooltip } from './primitives.js';
+import { Checkbox, DatePicker, NumberField, PasswordInput, Segmented, Select, Slider, Switch, TagInput, TextArea, TextField, TimeInput } from './controls.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Icons and buttons
@@ -291,14 +291,11 @@ export const Table = def('sparrow.table@1', (p) => {
             </Show>
             <Show when={p.onSelect}>
               <th class="sp-table__check">
-                <label class="sp-check">
-                  <input
-                    type="checkbox"
-                    aria-label="Select all"
-                    checked={allOn()}
-                    onChange={() => p.onSelect?.(allOn() ? [] : p.rows.map((r) => p.key(r)))}
-                  />
-                </label>
+                <Checkbox
+                  ariaLabel="Select all"
+                  checked={allOn() ? true : selected().size ? 'mixed' : false}
+                  onChange={() => p.onSelect?.(allOn() ? [] : p.rows.map((r) => p.key(r)))}
+                />
               </th>
             </Show>
             <For each={p.columns}>
@@ -382,9 +379,7 @@ export const Table = def('sparrow.table@1', (p) => {
                 </Show>
                 <Show when={p.onSelect}>
                   <td class="sp-table__check" onClick={(ev) => ev.stopPropagation()}>
-                    <label class="sp-check">
-                      <input type="checkbox" aria-label="Select row" checked={selected().has(p.key(row()))} onChange={() => toggle(p.key(row()))} />
-                    </label>
+                    <Checkbox ariaLabel="Select row" checked={selected().has(p.key(row()))} onChange={() => toggle(p.key(row()))} />
                   </td>
                 </Show>
                 <For each={p.columns}>
@@ -468,7 +463,7 @@ export const Value = def('sparrow.value@1', (p) => {
 
 export const Field = def('sparrow.field@1', (p) => {
   const label = () => (
-    <label class="sp-field__label" for={p.for}>
+    <label class="sp-field__label" for={p.for} id={p.for ? labelIdOf(p.for) : undefined}>
       {p.label}
       <Show when={p.required}>
         <span class="sp-field__required" aria-hidden="true">
@@ -523,36 +518,12 @@ export function fieldRuns<F extends { kind: string }>(fields: readonly F[]): { s
   return runs;
 }
 
-const inputClass = (p: ControlProps, extra?: Record<string, boolean>) => ['sp-input', { 'sp-input--error': !!p.invalid, 'sp-mono': !!p.spec.mono, ...extra }];
-
-const textControl = (type: string) => (p: ControlProps<string>) => (
-  <input
-    id={p.id}
-    type={type}
-    class={inputClass(p)}
-    value={p.value ?? ''}
-    placeholder={p.spec.placeholder ?? (p.spec.stored ? 'Stored; type to replace' : '')}
-    readonly={p.spec.readOnly}
-    maxlength={p.spec.maxLength}
-    aria-invalid={p.invalid ? 'true' : undefined}
-    autocomplete={type === 'password' ? 'new-password' : 'off'}
-    onInput={(ev) => p.onChange(ev.currentTarget.value)}
-  />
-);
+/** The id of a Field's label, for controls that are named by it rather than by a `for` (groups of parts). */
+export const labelIdOf = (controlId: string) => `${controlId}-label`;
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const localDateTime = (d: Date | undefined) =>
-  d && !Number.isNaN(d.getTime()) ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` : '';
-
-/** How far along its track a slider's value sits, as a percentage for the filled part. */
-const fillOf = (v: number | undefined, min = 0, max = 100): string =>
-  `${max > min ? Math.min(100, Math.max(0, (((v ?? min) - min) / (max - min)) * 100)) : 0}%`;
-
-/** An enum's choices for the select; one that is not required can be set back to nothing. */
-const enumItems = (spec: FieldSpec): { value: string; label: string }[] => [
-  ...(spec.required ? [] : [{ value: '', label: spec.placeholder ?? 'None' }]),
-  ...(spec.options ?? []).map((o) => ({ value: o.value, label: o.label ?? o.value })),
-];
+const dayOf = (d: Date | undefined) => (d && !Number.isNaN(d.getTime()) ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : null);
+const timeOf = (d: Date | undefined) => (d && !Number.isNaN(d.getTime()) ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : null);
 
 /** The units a bytes field is typed in. */
 const BYTE_UNITS = [
@@ -575,205 +546,158 @@ export function bytesText(v: number): string {
   return `${+(v / BYTE_UNITS[i]![1]).toFixed(2)} ${BYTE_UNITS[i]![0]}`;
 }
 
+const choicesOf = (spec: FieldSpec): Choice[] => (spec.options ?? []).map((o) => ({ value: o.value, label: o.label }));
+
+/** The field kinds, each drawn with one of the controls (controls.tsx). */
 const CONTROLS = {
-  text: textControl('text'),
-  secret: textControl('password'),
-  longtext: (p: ControlProps<string>) => (
-    <textarea
+  text: (p: ControlProps<string>) => (
+    <TextField
       id={p.id}
-      class={inputClass(p, { 'sp-input--area': true })}
       value={p.value ?? ''}
+      onChange={p.onChange}
       placeholder={p.spec.placeholder}
-      readonly={p.spec.readOnly}
-      maxlength={p.spec.maxLength}
-      rows={4}
-      aria-invalid={p.invalid ? 'true' : undefined}
-      onInput={(ev) => p.onChange(ev.currentTarget.value)}
+      mono={p.spec.mono}
+      maxLength={p.spec.maxLength}
+      suffix={p.spec.unit}
+      readOnly={p.spec.readOnly}
+      invalid={p.invalid}
     />
   ),
+  secret: (p: ControlProps<string>) => (
+    <PasswordInput
+      id={p.id}
+      value={p.value ?? ''}
+      onChange={p.onChange}
+      newPassword
+      placeholder={p.spec.placeholder ?? (p.spec.stored ? 'Stored; type to replace' : '')}
+      readOnly={p.spec.readOnly}
+      invalid={p.invalid}
+    />
+  ),
+  longtext: (p: ControlProps<string>) => (
+    <TextArea id={p.id} value={p.value ?? ''} onChange={p.onChange} placeholder={p.spec.placeholder} maxLength={p.spec.maxLength} mono={p.spec.mono} readOnly={p.spec.readOnly} invalid={p.invalid} />
+  ),
   number: (p: ControlProps<number | undefined>) => (
-    <div class="sp-input-row">
-      <input
+    <Show
+      when={p.spec.slider}
+      fallback={
+        <NumberField
+          id={p.id}
+          value={p.value}
+          onChange={p.onChange}
+          min={p.spec.min}
+          max={p.spec.max}
+          step={p.spec.step}
+          unit={p.spec.unit}
+          placeholder={p.spec.placeholder}
+          readOnly={p.spec.readOnly}
+          invalid={p.invalid}
+        />
+      }
+    >
+      <Slider
         id={p.id}
-        type={p.spec.slider ? 'range' : 'number'}
-        class={p.spec.slider ? 'sp-range' : inputClass(p)}
-        value={p.value ?? ''}
+        labelledBy={labelIdOf(p.id)}
+        value={p.value}
+        onChange={p.onChange}
         min={p.spec.min}
         max={p.spec.max}
-        step={p.spec.step ?? 'any'}
-        placeholder={p.spec.placeholder}
-        readonly={p.spec.readOnly}
-        disabled={p.spec.slider && p.spec.readOnly}
-        style={p.spec.slider ? { '--sp-fill': fillOf(p.value, p.spec.min, p.spec.max) } : undefined}
-        aria-invalid={p.invalid ? 'true' : undefined}
-        onInput={(ev) => {
-          const raw = ev.currentTarget.value;
-          p.onChange(raw === '' ? undefined : Number(raw));
-        }}
+        step={p.spec.step}
+        unit={p.spec.unit}
+        readOnly={p.spec.readOnly}
       />
-      <Show when={p.spec.slider || p.spec.unit}>
-        <span class={p.spec.slider ? 'sp-range__value' : 'sp-muted'}>
-          {p.spec.slider ? (p.value ?? '') : ''}
-          {p.spec.unit ? ` ${p.spec.unit}` : ''}
-        </span>
-      </Show>
-    </div>
+    </Show>
   ),
   bytes: (p: ControlProps<number | undefined>) => {
     // The number is typed in the unit shown; switching the unit keeps the number and changes the size.
     const [unit, setUnit] = createSignal(untrack(() => unitOf(p.value)));
-    const shown = () => (p.value === undefined ? '' : String(+(p.value / BYTE_UNITS[unit()]![1]).toFixed(3)));
-    const set = (raw: string, i = unit()) => p.onChange(raw === '' ? undefined : Math.round(Number(raw) * BYTE_UNITS[i]![1]));
+    const shown = () => (p.value === undefined ? undefined : +(p.value / BYTE_UNITS[unit()]![1]).toFixed(3));
+    const set = (n: number | undefined, i = unit()) => p.onChange(n === undefined ? undefined : Math.round(n * BYTE_UNITS[i]![1]));
     return (
       <div class="sp-input-row">
-        <input
-          id={p.id}
-          type="number"
-          class={inputClass(p)}
-          value={shown()}
-          min={0}
-          step="any"
-          placeholder={p.spec.placeholder}
-          readonly={p.spec.readOnly}
-          aria-invalid={p.invalid ? 'true' : undefined}
-          onInput={(ev) => set(ev.currentTarget.value)}
+        <NumberField id={p.id} value={shown()} onChange={(n) => set(n)} min={0} placeholder={p.spec.placeholder} readOnly={p.spec.readOnly} invalid={p.invalid} />
+        <Segmented
+          label="Unit"
+          size="sm"
+          value={BYTE_UNITS[unit()]![0]}
+          options={BYTE_UNITS.map(([u]) => ({ value: u }))}
+          readOnly={p.spec.readOnly}
+          onChange={(u) => {
+            const i = BYTE_UNITS.findIndex(([name]) => name === u);
+            const n = shown();
+            setUnit(i);
+            if (n !== undefined) set(n, i);
+          }}
         />
-        <div class="sp-seg" role="radiogroup" aria-label="Unit">
-          <For each={BYTE_UNITS}>
-            {([u], i) => (
-              <button
-                type="button"
-                class="sp-seg__item"
-                role="radio"
-                aria-checked={i() === unit() ? 'true' : 'false'}
-                disabled={p.spec.readOnly}
-                onClick={() => {
-                  const n = shown();
-                  setUnit(i());
-                  if (n !== '') set(n, i());
-                }}
-              >
-                {u}
-              </button>
-            )}
-          </For>
-        </div>
       </div>
     );
   },
-  boolean: (p: ControlProps<boolean>) => (
-    <label class="sp-check">
-      <input
-        id={p.id}
-        type="checkbox"
-        role="switch"
-        checked={!!p.value}
-        disabled={p.spec.readOnly}
-        onChange={(ev) => p.onChange(ev.currentTarget.checked)}
-      />
-      <span>{p.value ? 'On' : 'Off'}</span>
-    </label>
-  ),
+  boolean: (p: ControlProps<boolean>) => <Switch id={p.id} checked={!!p.value} onChange={p.onChange} readOnly={p.spec.readOnly} />,
   enum: (p: ControlProps<string>) => (
     <Show
       when={p.spec.segmented}
       fallback={
-        <SelectRoot
-          items={enumItems(p.spec)}
-          presentation={sheetOr('popover')}
-          value={p.value || ''}
-          placeholder={p.spec.placeholder ?? 'Choose…'}
-          disabled={p.spec.readOnly}
-          onValueChange={(v: string | null) => p.onChange(v ?? '')}
-        >
-          <SelectTrigger id={p.id} class={[inputClass(p), 'sp-select']} aria-invalid={p.invalid ? 'true' : undefined}>
-            <SelectValue class="sp-select__value" />
-            <Icon name="chevron-down" size="sm" />
-          </SelectTrigger>
-          <SelectContent class="sp-ui sp-menu sp-select__list" sideOffset={4}>
-            <For each={enumItems(p.spec)}>
-              {(o) => (
-                <SelectItem value={o.value} label={o.label} class="sp-menu__item sp-select__item">
-                  <span class={{ 'sp-muted': o.value === '' }}>{o.label}</span>
-                  <SelectItemIndicator class="sp-select__check">
-                    <Icon name="check" size="sm" />
-                  </SelectItemIndicator>
-                </SelectItem>
-              )}
-            </For>
-          </SelectContent>
-        </SelectRoot>
+        <Select
+          labelledBy={labelIdOf(p.id)}
+          value={p.value ?? ''}
+          onChange={p.onChange}
+          options={choicesOf(p.spec)}
+          noneLabel={p.spec.required ? undefined : (p.spec.placeholder ?? 'None')}
+          placeholder={p.spec.placeholder}
+          readOnly={p.spec.readOnly}
+          invalid={p.invalid}
+        />
       }
     >
-      <div class="sp-seg" role="radiogroup" id={p.id}>
-        <For each={p.spec.options ?? []}>
-          {(o) => (
-            <button
-              type="button"
-              class="sp-seg__item"
-              role="radio"
-              aria-checked={o.value === p.value ? 'true' : 'false'}
-              aria-selected={o.value === p.value ? 'true' : 'false'}
-              disabled={p.spec.readOnly}
-              onClick={() => p.onChange(o.value)}
-            >
-              {o.label ?? o.value}
-            </button>
-          )}
-        </For>
-      </div>
+      <Segmented id={p.id} labelledBy={labelIdOf(p.id)} value={p.value} onChange={p.onChange} options={choicesOf(p.spec)} readOnly={p.spec.readOnly} />
     </Show>
   ),
   date: (p: ControlProps<string>) => (
-    <input id={p.id} type="date" class={inputClass(p)} value={p.value ?? ''} min={p.spec.format} readonly={p.spec.readOnly} onInput={(ev) => p.onChange(ev.currentTarget.value)} />
+    <DatePicker id={p.id} value={p.value || null} onChange={(v) => p.onChange(v ?? '')} placeholder={p.spec.placeholder} readOnly={p.spec.readOnly} invalid={p.invalid} />
   ),
-  datetime: (p: ControlProps<Date | undefined>) => (
-    <input
-      id={p.id}
-      type="datetime-local"
-      class={inputClass(p)}
-      value={localDateTime(p.value)}
-      readonly={p.spec.readOnly}
-      aria-invalid={p.invalid ? 'true' : undefined}
-      onInput={(ev) => {
-        const raw = ev.currentTarget.value;
-        p.onChange(raw ? new Date(raw) : undefined);
-      }}
-    />
-  ),
-  tags: (p: ControlProps<string[]>) => {
-    const [draft, setDraft] = createSignal<string | undefined>(undefined);
+  datetime: (p: ControlProps<Date | undefined>) => {
+    // The time is kept while there is no day yet, so picking the day afterwards uses it.
+    const [time, setTime] = createSignal<string | null>(untrack(() => timeOf(p.value)));
+    const join = (day: string | null, t: string | null) => p.onChange(day ? new Date(`${day}T${t ?? '00:00'}`) : undefined);
     return (
-      <input
-        id={p.id}
-        type="text"
-        class={inputClass(p)}
-        value={draft() ?? (p.value ?? []).join(', ')}
-        placeholder={p.spec.placeholder ?? 'Comma-separated'}
-        readonly={p.spec.readOnly}
-        onInput={(ev) => {
-          const raw = ev.currentTarget.value;
-          setDraft(raw);
-          p.onChange(raw.split(',').map((t) => t.trim()).filter(Boolean));
-        }}
-        onBlur={() => setDraft(undefined)}
-      />
+      <div class="sp-input-row">
+        <DatePicker id={p.id} value={dayOf(p.value)} onChange={(day) => join(day, time() ?? timeOf(p.value))} readOnly={p.spec.readOnly} invalid={p.invalid} />
+        <TimeInput
+          label="Time"
+          value={timeOf(p.value) ?? time()}
+          onChange={(t) => {
+            setTime(t);
+            if (dayOf(p.value)) join(dayOf(p.value), t);
+          }}
+          readOnly={p.spec.readOnly}
+          invalid={p.invalid}
+        />
+      </div>
     );
   },
+  tags: (p: ControlProps<string[]>) => (
+    <TagInput
+      id={p.id}
+      value={p.value ?? []}
+      onChange={p.onChange}
+      suggestions={p.spec.options?.map((o) => o.value)}
+      placeholder={p.spec.placeholder}
+      readOnly={p.spec.readOnly}
+      invalid={p.invalid}
+    />
+  ),
   json: (p: ControlProps<unknown>) => {
     const [draft, setDraft] = createSignal<string | undefined>(undefined);
     const shown = () => draft() ?? (p.value instanceof JsonText ? p.value.text : p.value === undefined ? '' : json(p.value, 2));
     return (
-      <textarea
+      <TextArea
         id={p.id}
-        class={inputClass(p, { 'sp-input--area': true, 'sp-mono': true })}
         value={shown()}
-        readonly={p.spec.readOnly}
         rows={5}
-        spellcheck={false}
-        aria-invalid={p.invalid ? 'true' : undefined}
-        onInput={(ev) => {
-          const raw = ev.currentTarget.value;
+        mono
+        readOnly={p.spec.readOnly}
+        invalid={p.invalid}
+        onChange={(raw) => {
           setDraft(raw);
           if (raw.trim() === '') return p.onChange(undefined);
           try {
