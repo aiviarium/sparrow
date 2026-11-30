@@ -40,8 +40,8 @@ func TestHubServesWebClient(t *testing.T) {
 	if resp.StatusCode != 200 || !bytes.Contains(page, []byte("browser-host.js")) {
 		t.Fatalf("/: %d %.200s", resp.StatusCode, page)
 	}
-	if resp, _ := get("/vendor/sparrow-client/index.js"); resp.StatusCode != 200 {
-		t.Fatalf("vendor bundle: %d", resp.StatusCode)
+	if resp, _ := get("/lib/sparrow-client/index.js"); resp.StatusCode != 200 {
+		t.Fatalf("bundled client: %d", resp.StatusCode)
 	}
 	resp, z := get("/sparrow/webapp.zip")
 	zr, err := zip.NewReader(bytes.NewReader(z), int64(len(z)))
