@@ -203,11 +203,12 @@
 :where(.sp-ui) :where(.sp-main__head) { display: flex; align-items: center; gap: 8px; flex: none; height: 48px; padding: 0 20px; border-bottom: 1px solid var(--sp-line); }
 :where(.sp-ui) :where(.sp-main__title) { font-size: 13px; font-weight: 600; }
 :where(.sp-ui) :where(.sp-main__end) { display: flex; align-items: center; gap: 4px; margin-left: auto; }
-:where(.sp-ui) :where(.sp-main__body) { flex: 1; min-height: 0; overflow: auto; }
+:where(.sp-ui) :where(.sp-main__body) { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
 /* Scroll areas are containing blocks, so an absolutely positioned helper inside (like ui-sdk's hidden form input
    for a select) scrolls with its content instead of stretching the page. */
 :where(.sp-ui) :where(.sp-sidebar__body, .sp-main__body) { position: relative; }
-:where(.sp-ui) :where(.sp-main__inner) { max-width: 1040px; margin: 0 auto; padding: 20px 24px 32px; }
+/* One column for every view and place: the same width and padding whatever it shows, so switching moves nothing. */
+:where(.sp-ui) :where(.sp-main__inner) { box-sizing: border-box; width: 100%; max-width: 1040px; margin: 0 auto; padding: 20px 24px 32px; }
 :where(.sp-ui) :where(.sp-main .sp-card, .sp-main .sp-stat) { background: var(--sp-bg); }
 
 
@@ -465,7 +466,7 @@
 
 /* The place area: where the fallback shows a module's place, its trail and its views. */
 :where(.sp-ui) :where(.sp-area) { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
-:where(.sp-ui) :where(.sp-area__bar) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 28px; }
+:where(.sp-ui) :where(.sp-area__bar) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; }
 :where(.sp-ui) :where(.sp-area__end) { display: flex; gap: 4px; margin-left: auto; }
 :where(.sp-ui) :where(.sp-area__row) { display: flex; flex: 1; gap: 16px; min-height: 0; }
 :where(.sp-ui) :where(.sp-area__main) { flex: 1; min-width: 0; }
@@ -481,3 +482,41 @@
 :where(.sp-ui) :where(.sp-trail__here) { padding: 2px 4px; color: var(--sp-text); font-weight: 600; }
 :where(.sp-ui) :where(.sp-nav__records) { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 4px 16px; padding-left: 8px; border-left: 1px solid var(--sp-line); }
 :where(.sp-ui) :where(.sp-nav__item--record) { height: 26px; font-size: 12px; }
+
+/* A flow (sparrow.flow@1): the sign-in's full window, with a bar, the steps and one column. It sits under dialogs
+   and toasts, so a confirm it asks for shows over it. */
+:where(.sp-ui.sp-flow) { z-index: 2147482500; outline: none; scrollbar-gutter: stable; }
+:where(.sp-ui) :where(.sp-flow__bar) { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; height: 56px; padding: 0 16px; flex: none; }
+:where(.sp-ui) :where(.sp-flow__start) { justify-self: start; }
+:where(.sp-ui) :where(.sp-flow__end) { justify-self: end; }
+:where(.sp-ui) :where(.sp-flow__name) { overflow: hidden; color: var(--sp-text-2); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+:where(.sp-ui) :where(.sp-flow__steps) { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 0; padding: 4px 16px 0; list-style: none; flex: none; }
+:where(.sp-ui) :where(.sp-flow__step) { display: flex; align-items: center; gap: 8px; color: var(--sp-text-4); font-size: 12.5px; }
+:where(.sp-ui) :where(.sp-flow__num) { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--sp-line-strong); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+:where(.sp-ui) :where(.sp-flow__step--done) { color: var(--sp-text-3); }
+:where(.sp-ui) :where(.sp-flow__step--done .sp-flow__num) { background: var(--sp-accent-soft); box-shadow: none; color: var(--sp-accent); }
+:where(.sp-ui) :where(.sp-flow__step--here) { color: var(--sp-text); font-weight: 500; }
+:where(.sp-ui) :where(.sp-flow__step--here .sp-flow__num) { background: var(--sp-accent); box-shadow: none; color: var(--sp-on-accent); }
+:where(.sp-ui) :where(.sp-flow__stage) { display: flex; flex: 1; justify-content: center; padding: 32px 16px; }
+:where(.sp-ui) :where(.sp-flow__card) { display: flex; flex-direction: column; gap: 14px; width: 100%; animation: sp-rise 200ms ease-out; }
+:where(.sp-ui) :where(.sp-flow__card--sm) { max-width: 400px; }
+:where(.sp-ui) :where(.sp-flow__card--md) { max-width: 640px; }
+:where(.sp-ui) :where(.sp-flow__card--lg) { max-width: 880px; }
+:where(.sp-ui) :where(.sp-flow__heading) { margin: 0; font-size: 22px; font-weight: 600; line-height: 30px; letter-spacing: -0.01em; text-wrap: balance; }
+:where(.sp-ui) :where(.sp-flow__text) { margin: 0; color: var(--sp-text-2); font-size: 14px; line-height: 22px; text-wrap: pretty; }
+:where(.sp-ui) :where(.sp-flow__foot) { position: sticky; bottom: 0; display: flex; justify-content: center; padding: 12px 16px 20px; flex: none; background: linear-gradient(transparent, var(--sp-bg) 30%); }
+:where(.sp-ui) :where(.sp-flow__foot-inner) { display: flex; justify-content: flex-end; gap: 8px; width: 100%; }
+/* A choice in a flow: a large button with a title and a line of text. */
+:where(.sp-ui) :where(.sp-flow__choice) { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 12px 14px; border: 1px solid var(--sp-line); border-radius: 8px; background: var(--sp-surface); color: var(--sp-text); text-align: left; cursor: pointer; transition: background-color 80ms, border-color 80ms; }
+:where(.sp-ui) :where(.sp-flow__choice:hover) { border-color: var(--sp-line-strong); background: var(--sp-raised); }
+:where(.sp-ui) :where(.sp-flow__choice[aria-pressed="true"]) { border-color: var(--sp-accent); box-shadow: inset 0 0 0 1px var(--sp-accent); }
+:where(.sp-ui) :where(.sp-flow__choice:disabled) { cursor: default; opacity: 0.55; }
+:where(.sp-ui) :where(.sp-flow__choice-title) { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
+:where(.sp-ui) :where(.sp-flow__choice-text) { color: var(--sp-text-3); font-size: 12.5px; line-height: 18px; }
+@media (max-width: 560px) {
+  :where(.sp-ui) :where(.sp-flow__label) { display: none; }
+  :where(.sp-ui) :where(.sp-flow__step--here .sp-flow__label) { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.sp-ui) :where(.sp-flow__card) { animation: none; }
+}

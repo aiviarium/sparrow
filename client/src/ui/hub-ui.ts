@@ -991,6 +991,13 @@ export function mountWorkspace(el: HTMLElement, ctx: HubContext): Workspace {
       },
     );
     createEffect(
+      // A new location starts at the top, as a page does, so one scrolled down does not leave the next half shown.
+      () => uiRoot.nav.location(),
+      () => {
+        if (view === 'place') scroller.scrollTop = 0;
+      },
+    );
+    createEffect(
       // Reruns whenever navigation or the places change, so the title follows the place in view too.
       () => {
         const id = uiRoot.nav.current()?.place;

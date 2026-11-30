@@ -69,9 +69,8 @@ export function PlaceArea(): JSX.Element {
   return (
     <div class="sp-area">
       <div class="sp-area__bar">
-        <Show when={nav.canBack()}>
-          <IconButton icon="back" label="Back" size="sm" onClick={() => nav.back()} />
-        </Show>
+        {/* Always there, so the trail does not move when there is history to go back to. */}
+        <IconButton icon="back" label="Back" size="sm" disabled={!nav.canBack()} onClick={() => nav.back()} />
         <nav class="sp-trail" aria-label="Location">
           <For each={nav.location().stack}>
             {(seg, i) => (
