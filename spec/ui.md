@@ -209,8 +209,9 @@ Modules register these. Every call returns a disposer, and all are disposed with
 `nav` is the same for every module:
 
 - `nav.go(place)` starts a new location at a place's root.
-- `nav.open(ref, { view?, place?, as? })` shows a ref. `as` is `"push"` (default: drill in), `"replace"` (swap the last segment) or `"side"` (show it as the side segment). `place` defaults to the current place.
+- `nav.open(ref, { view?, place?, as? })` shows a ref. By default it drills in, except that a ref of a kind already on the stack takes that segment's place: it is a sibling (another note from a note, or from one of its comments). `as` is `"push"` (always drill in), `"replace"` (swap the last segment) or `"side"` (show it as the side segment). `place` defaults to the current place.
 - `nav.up()` drops the last segment; `nav.back()` and `nav.forward()` move through the history of locations; `nav.closeSide()`.
+- **History** keeps one entry per step down the hierarchy. A move to the location already shown adds nothing (another view of it replaces the entry). A move deeper, or to another place, adds an entry. A move to a sibling, a parent or elsewhere in the same place replaces the current entry, after dropping the entries before it that are not on the new location's own trail; a parent already in the history becomes the current entry again. So `nav.back()` leads to where the location sits in the hierarchy, not through every sibling passed on the way.
 - `nav.openPanel(id)`, `nav.closePanel()`.
 - Reactive reads: `nav.location()`, `nav.current()`, `nav.scope()`, `nav.side()`, `nav.panel()`, and `nav.viewsFor(segment)`, the views that can draw a segment in their order.
 - `encodeLocation` and `decodeLocation` turn a location into a string and back, for a shell that wants URLs.

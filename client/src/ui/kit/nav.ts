@@ -146,6 +146,17 @@ const sameRef = (a: Ref | undefined, b: Ref | undefined): boolean =>
   a === b ||
   (!!a && !!b && a.kind === b.kind && a.id === b.id && JSON.stringify(a.params ?? {}) === JSON.stringify(b.params ?? {}));
 
+const sameSeg = (a: Segment, b: Segment): boolean => a.place === b.place && sameRef(a.ref, b.ref);
+
+/** How many leading segments two stacks share, by place and ref (not view). */
+function commonPrefix(a: readonly Segment[], b: readonly Segment[]): number {
+  let n = 0;
+  while (n < a.length && n < b.length && sameSeg(a[n]!, b[n]!)) n++;
+  return n;
+}
+
+const samePath = (a: readonly Segment[], b: readonly Segment[]): boolean => a.length === b.length && commonPrefix(a, b) === a.length;
+
 /** A place's root as a view, so a shell lists one kind of thing. */
 export interface ResolvedView {
   id: string;
@@ -195,9 +206,14 @@ export class Nav {
   }
 
   go(place: string): void {
-    this.push({ stack: [{ place }] });
+    this.move({ stack: [{ place }] });
   }
 
+  /**
+   * Opens a ref in a place. By default it goes under the current segment, except that a ref of a kind already on
+   * the stack takes that segment's spot (a sibling: another host from a host, or from one of its jobs). `replace`
+   * swaps the current segment, `push` always goes under it.
+   */
   open(ref: Ref, opts: OpenOptions = {}): void {
     const place = opts.place ?? this.peekCurrent()?.place;
     if (!place) throw new Error('nav.open: no current place; pass opts.place');
@@ -209,16 +225,24 @@ export class Nav {
     const stack = this.peekLocation().stack;
     const samePlace = stack.length > 0 && stack[0]!.place === place;
     const base = samePlace ? stack : [{ place }];
+    const top = base[base.length - 1]!;
+    if (sameRef(top.ref, ref)) {
+      this.move({ stack: [...base.slice(0, -1), opts.view ? seg : { ...seg, ...(top.view ? { view: top.view } : {}) }] });
+      return;
+    }
     if (opts.as === 'replace' && base.length > 1) {
-      this.push({ stack: [...base.slice(0, -1), seg] });
+      this.move({ stack: [...base.slice(0, -1), seg] });
       return;
     }
-    const top = base[base.length - 1];
-    if (top && sameRef(top.ref, ref)) {
-      if (top.view !== seg.view) this.push({ stack: [...base.slice(0, -1), seg] });
-      return;
+    if (opts.as !== 'push') {
+      for (let i = base.length - 1; i > 0; i--) {
+        if (base[i]!.ref?.kind === ref.kind) {
+          this.move({ stack: [...base.slice(0, i), seg] });
+          return;
+        }
+      }
     }
-    this.push({ stack: [...base, seg] });
+    this.move({ stack: [...base, seg] });
   }
 
   /** Shows another view of the current segment. */
@@ -231,13 +255,13 @@ export class Nav {
 
   up(): void {
     const stack = this.peekLocation().stack;
-    if (stack.length > 1) this.push({ stack: stack.slice(0, -1) });
+    if (stack.length > 1) this.move({ stack: stack.slice(0, -1) });
   }
 
   /** Goes to a segment of the current stack, dropping the ones after it. */
   upTo(depth: number): void {
     const stack = this.peekLocation().stack;
-    if (depth >= 0 && depth < stack.length - 1) this.push({ stack: stack.slice(0, depth + 1) });
+    if (depth >= 0 && depth < stack.length - 1) this.move({ stack: stack.slice(0, depth + 1) });
   }
 
   back(): void {
@@ -262,9 +286,9 @@ export class Nav {
     this.panelId.set(undefined);
   }
 
-  /** Restores a location, as from a URL. It becomes a new history entry. */
+  /** Restores a location, as from a URL, by the same rule as any other move. */
   restore(loc: Location): void {
-    if (loc.stack.length > 0) this.push(loc);
+    if (loc.stack.length > 0) this.move(loc);
   }
 
   /** The views that can draw a segment, in order: the place's root, or the views for the ref's kind. */
@@ -295,6 +319,41 @@ export class Nav {
   private peekCurrent(): Segment | undefined {
     const s = this.peekLocation().stack;
     return s[s.length - 1];
+  }
+
+  /**
+   * The history rule. The same path adds nothing (another view of it replaces the entry). A path under the current
+   * one, or in another place, is a new entry. A sibling, a parent or any other path in the same place replaces the
+   * current entry, after first dropping the entries before it that are not on the new path's own trail, so back
+   * leads to where the new path sits in the hierarchy rather than to every sibling seen on the way.
+   */
+  private move(loc: Location): void {
+    const h = this.history.peek();
+    const cur = h.entries[h.index]?.stack;
+    const next = loc.stack;
+    if (!cur || cur.length === 0 || next.length === 0) return this.push(loc);
+    const common = commonPrefix(cur, next);
+    if (common === cur.length && common === next.length) {
+      if (cur[cur.length - 1]!.view !== next[next.length - 1]!.view) this.replaceTop(loc);
+      return;
+    }
+    if (common === 0 || common === cur.length) return this.push(loc);
+    let i = h.index;
+    while (i > 0) {
+      const prev = h.entries[i - 1]!.stack;
+      if (prev.length === 0 || prev[0]!.place !== next[0]!.place) break;
+      if (commonPrefix(prev, next) === prev.length) break;
+      i--;
+    }
+    const before = h.entries.slice(0, i);
+    const last = before[before.length - 1];
+    if (last && samePath(last.stack, next)) {
+      before[before.length - 1] = loc;
+      this.history.set({ entries: before, index: before.length - 1 });
+      return;
+    }
+    const entries = [...before, loc];
+    this.history.set({ entries, index: entries.length - 1 });
   }
 
   private push(loc: Location): void {

@@ -296,11 +296,77 @@ describe('navigation', () => {
     expect(nav.current()?.ref?.id).toBe('2');
     nav.up();
     expect(nav.current()?.ref).toBeUndefined();
-    nav.back();
-    expect(nav.current()?.ref?.id).toBe('2');
-    nav.forward();
-    expect(nav.current()?.ref).toBeUndefined();
+    expect(nav.canForward()).toBe(false);
     expect(() => moduleHost('globex', 'globex').ui.place({ id: 'acme.other', label: 'x', view: () => '' })).toThrow(/outside its namespace/);
+  });
+
+  it('keeps one history entry per step down the hierarchy', () => {
+    const m = moduleHost('acme', 'acme');
+    m.ui.place({ id: 'acme.hosts', label: 'Hosts', view: () => 'hosts' });
+    m.ui.place({ id: 'acme.jobs', label: 'Jobs', view: () => 'jobs' });
+    m.ui.view({ id: 'acme.host.main', for: 'acme.host', label: 'Host', render: () => 'host' });
+    m.ui.view({ id: 'acme.host.files', for: 'acme.host', label: 'Files', render: () => 'files' });
+    m.ui.view({ id: 'acme.job.main', for: 'acme.job', label: 'Job', render: () => 'job' });
+    const nav = m.ui.nav;
+    const path = () => nav.location().stack.map((s) => s.ref?.id ?? s.place).join('/');
+    const trail = () => {
+      const out: string[] = [];
+      const here = path();
+      while (nav.canBack()) {
+        nav.back();
+        out.push(path());
+      }
+      while (path() !== here) nav.forward();
+      // The nav is shared, so entries from earlier tests come before these.
+      return out.filter((p) => /^acme\.(hosts|jobs)/.test(p));
+    };
+    nav.go('acme.jobs');
+    nav.go('acme.hosts');
+    nav.go('acme.hosts');
+    expect(trail()).toEqual(['acme.jobs']);
+
+    nav.open({ kind: 'acme.host', id: 'a' });
+    nav.open({ kind: 'acme.host', id: 'a' });
+    expect(trail()).toEqual(['acme.hosts', 'acme.jobs']);
+
+    // Another view of the same thing replaces the entry.
+    nav.setView('acme.host.files');
+    nav.open({ kind: 'acme.host', id: 'a' }, { view: 'acme.host.main' });
+    expect(nav.current()?.view).toBe('acme.host.main');
+    expect(trail()).toEqual(['acme.hosts', 'acme.jobs']);
+
+    // A sibling takes the place of the current entry.
+    nav.open({ kind: 'acme.host', id: 'b' });
+    expect(path()).toBe('acme.hosts/b');
+    expect(trail()).toEqual(['acme.hosts', 'acme.jobs']);
+
+    // Deeper pushes; a sibling of an ancestor drops the entries below it.
+    nav.open({ kind: 'acme.job', id: 'j1' });
+    expect(path()).toBe('acme.hosts/b/j1');
+    nav.open({ kind: 'acme.job', id: 'j2' });
+    expect(trail()).toEqual(['acme.hosts/b', 'acme.hosts', 'acme.jobs']);
+    nav.open({ kind: 'acme.host', id: 'c' });
+    expect(path()).toBe('acme.hosts/c');
+    expect(trail()).toEqual(['acme.hosts', 'acme.jobs']);
+
+    // A parent goes back to its own entry rather than adding one.
+    nav.open({ kind: 'acme.job', id: 'j3' });
+    nav.upTo(0);
+    expect(path()).toBe('acme.hosts');
+    expect(trail()).toEqual(['acme.jobs']);
+
+    // Back returns to where the step came from.
+    nav.open({ kind: 'acme.host', id: 'd' });
+    nav.open({ kind: 'acme.job', id: 'j4' });
+    nav.back();
+    expect(path()).toBe('acme.hosts/d');
+    nav.back();
+    expect(path()).toBe('acme.hosts');
+
+    // An explicit push stacks a ref of the same kind.
+    nav.open({ kind: 'acme.host', id: 'd' });
+    nav.open({ kind: 'acme.host', id: 'e' }, { as: 'push' });
+    expect(path()).toBe('acme.hosts/d/e');
   });
 
   it('turns a location into a string and back', () => {
