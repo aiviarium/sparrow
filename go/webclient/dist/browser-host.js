@@ -87,7 +87,6 @@ if (!window.go?.main?.App) {
     DeleteProfile: async () => { store(null); return config(); },
     RenameProfile: async () => config(),
     UpdateSettings: async () => config(),
-    AddPeer: async () => { throw new Error('Linking hubs needs the desktop app.'); },
     AddUserLink: async () => { throw new Error('Reaching a hub through this computer needs the desktop app.'); },
     RemovePeer: async () => config(),
     EnterRecovery: () => window.location.reload(),

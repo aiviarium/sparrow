@@ -10,6 +10,7 @@
 //	sparrow rpc                           JSON-RPC over standard input and output
 //	sparrow node init | run node.json     a node made of commands, joined by enrollment
 //	sparrow web export DIR|FILE.zip       write the web client's files
+//	sparrow app install | update | open   the desktop app, from GitHub releases
 //	sparrow echo -hub URL ...             an example node
 //	sparrow version
 //
@@ -43,6 +44,7 @@ func init() {
 		{"rpc", "JSON-RPC 2.0 over standard input and output", rpcMain},
 		{"node", "run a node made of commands (node init|check|run)", nodeMain},
 		{"web", "export the web client (web export DIR|FILE.zip)", webMain},
+		{"app", "install, update or open the desktop app", appMain},
 		{"echo", "run the example echo node", echoMain},
 		{"version", "print the version", func([]string) { fmt.Println(version()) }},
 	}

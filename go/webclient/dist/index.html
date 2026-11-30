@@ -164,7 +164,6 @@
         // These reject when the hub cannot be reached or refuses us, so the sign-in flow can say so.
         // In recovery, picking a hub leaves recovery and restarts into it.
         connectRemote: async ({ name, url, token, rootKey }) => switchTo(await App().SaveRemote(name, url, token, rootKey)),
-        addPeer: async (peer, rootKey) => switchTo(await App().AddPeer(peer, rootKey)),
         addUserLink: async ({ name, url, token, rootKey }) => switchTo(await App().AddUserLink(name, url, token, rootKey)),
         removePeer: async (id) => connectHull(await App().RemovePeer(id)),
         selectProfile: async (id) => switchTo(await App().SelectProfile(id)),

@@ -68,8 +68,9 @@ import (
 //
 // For a stream input the worker gets {"id": 1, "item": ...} lines and then
 // {"id": 1, "end": true}. The node joins its hub with the link in "join"
-// (or SPARROW_NODE): enrollment with a key on first start, the stored link
-// credential afterwards (client.Join).
+// (or SPARROW_NODE), or without one the desktop app's hub on this computer
+// (client.ReadLocalHub): enrollment with a key on first start, the stored
+// link credential afterwards (client.Join).
 type nodeSpec struct {
 	ID     string      `json:"id"`
 	Join   string      `json:"join,omitempty"`
@@ -630,11 +631,19 @@ func runNode(args []string) {
 	if *join != "" {
 		linkText = *join
 	}
+	var link *client.NodeLink
 	if linkText == "" {
-		die(errors.New("the node needs a sparrow://node link: \"join\" in the spec, -join or SPARROW_NODE"))
-	}
-	link, err := client.ParseNodeLink(linkText)
-	if err != nil {
+		// The desktop app's hub on this computer.
+		lh, err := client.ReadLocalHub()
+		if err != nil {
+			die(fmt.Errorf("the node needs a sparrow://node link (\"join\" in the spec, -join or SPARROW_NODE): %w", err))
+		}
+		if spec.ID == "" {
+			die(errors.New("the spec needs an id to join the local hub"))
+		}
+		link = lh.NodeLink(spec.ID)
+		log.Info("joining the hub of this computer", "url", lh.WebSocket)
+	} else if link, err = client.ParseNodeLink(linkText); err != nil {
 		die(err)
 	}
 	if spec.ID != "" && link.ID != spec.ID {

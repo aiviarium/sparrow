@@ -368,21 +368,55 @@ func (e *enroller) facet() *nd.Facet {
 		if ttl == 0 {
 			ttl = 24 * 3600
 		}
-		raw := make([]byte, 24)
-		if _, err := rand.Read(raw); err != nil {
-			return nil, err
-		}
-		tok := "sen_" + hex.EncodeToString(raw)
-		exp := e.h.clock.Now().Add(time.Duration(ttl) * time.Second)
-		e.mu.Lock()
-		defer e.mu.Unlock()
-		e.st.Tokens[tokenHash(tok)] = &enrollToken{Prefix: prefix, Facets: strList(s[1]), Uses: int(uses), Expires: exp}
-		if err := e.saveLocked(); err != nil {
+		tok, exp, err := e.mint(prefix, strList(s[1]), int(uses), time.Duration(ttl)*time.Second)
+		if err != nil {
 			return nil, err
 		}
 		return value.Struct{0: tok, 1: uint64(exp.Unix())}, nil
 	}, manage)
 	return b.MustBuild()
+}
+
+// mint makes an enrollment token.
+func (e *enroller) mint(prefix string, facets []string, uses int, ttl time.Duration) (string, time.Time, error) {
+	raw := make([]byte, 24)
+	if _, err := rand.Read(raw); err != nil {
+		return "", time.Time{}, err
+	}
+	tok := "sen_" + hex.EncodeToString(raw)
+	exp := e.h.clock.Now().Add(ttl)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.st.Tokens[tokenHash(tok)] = &enrollToken{Prefix: prefix, Facets: facets, Uses: uses, Expires: exp}
+	return tok, exp, e.saveLocked()
+}
+
+// MintEnrollToken makes an enrollment token for node IDs starting with
+// prefix, good for uses requests within ttl (as Enroll.mintToken). It
+// fails when enrollment is off.
+func (h *Hub) MintEnrollToken(prefix string, facets []string, uses int, ttl time.Duration) (string, time.Time, error) {
+	if h.enr == nil {
+		return "", time.Time{}, errors.New("hub: enrollment is off")
+	}
+	if uses <= 0 {
+		uses = 1
+	}
+	return h.enr.mint(prefix, facets, uses, ttl)
+}
+
+// EnrolledNodes returns the nodes enrollment adopted: node ID -> the name of
+// the hub secret holding its link credential.
+func (h *Hub) EnrolledNodes() map[string]string {
+	out := map[string]string{}
+	if h.enr == nil {
+		return out
+	}
+	h.enr.mu.Lock()
+	defer h.enr.mu.Unlock()
+	for fp, id := range h.enr.st.Adopted {
+		out[id] = secretFor(fp)
+	}
+	return out
 }
 
 // request answers Enroll.request: approved at once for a known key or a

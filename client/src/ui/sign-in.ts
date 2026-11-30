@@ -162,7 +162,7 @@ export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => voi
   async function proceed(t: Target, mine: number, viaKey = false): Promise<void> {
     const direct = routes.includes('direct') && Boolean(t.url);
     // Through this computer: with the invite's link credential, or as the signed-in user.
-    const local = routes.includes('local') && (Boolean(t.peer) || (Boolean(conn!.addUserLink) && Boolean(t.url)));
+    const local = routes.includes('local') && Boolean(conn!.addUserLink) && Boolean(t.url);
     if (direct && local && opts.route === 'local') await link(t);
     else if (direct && local && opts.route === 'direct') await connect(t, mine, viaKey);
     else if (direct && local) go({ kind: 'route', target: t, viaKey });
@@ -257,15 +257,8 @@ export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => voi
     const mine = ++run;
     go({ kind: 'busy', title: `Linking ${t.name} to this computer…`, text: 'This takes a moment the first time.' });
     try {
-      if (t.peer) {
-        // The hub link authenticates with the invite's credential; a sign-in, if there was one, fetches the hub's
-        // apps for this computer's hub.
-        await conn!.addPeer({ ...t.peer, webBaseUrl: t.url, webAuthHeader: t.token ? `Bearer ${t.token}` : '' }, t.rootKey ?? '');
-        if (ctx.hub?.remote) await conn!.useLocal();
-      } else {
-        // No link credential: this computer's hub connects as the signed-in user.
-        await conn!.addUserLink!({ name: t.name, url: t.url, token: t.token ?? '', rootKey: t.rootKey ?? '' });
-      }
+      // This computer's hub connects as the signed-in user.
+      await conn!.addUserLink!({ name: t.name, url: t.url, token: t.token ?? '', rootKey: t.rootKey ?? '' });
       if (mine === run) finish(t.name);
     } catch (e) {
       if (mine === run) go({ kind: 'error', error: friendlyError(e), retry: () => void link(t), back: () => go({ kind: 'address', value: t.typed }) });
@@ -368,13 +361,13 @@ export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => voi
           <h1 class="sp-immersive__title" id="sp-immersive-title">How should Sparrow connect?</h1>
           <p class="sp-immersive__text">You can change this later by connecting again.</p>
           <div class="sp-immersive__choices" role="group" aria-label="How to connect">
-            <button type="button" class="sp-immersive__choice" data-route="direct">
-              <span class="sp-immersive__choice-title">Directly <span class="sp-badge sp-badge--accent">Recommended</span></span>
-              <span class="sp-immersive__choice-text">This window works with ${esc(s.target.name)} on its own.</span>
-            </button>
             <button type="button" class="sp-immersive__choice" data-route="local">
-              <span class="sp-immersive__choice-title">Through this computer</span>
-              <span class="sp-immersive__choice-text">Your computer’s own hub links to ${esc(s.target.name)}, so its apps sit next to your local ones and keep their last copy when you’re offline.</span>
+              <span class="sp-immersive__choice-title">Through this computer <span class="sp-badge sp-badge--accent">Recommended</span></span>
+              <span class="sp-immersive__choice-text">Your computer’s own hub links to ${esc(s.target.name)}, so its apps sit next to your local ones, local programs can use them, and they keep their last copy when you’re offline.</span>
+            </button>
+            <button type="button" class="sp-immersive__choice" data-route="direct">
+              <span class="sp-immersive__choice-title">Directly</span>
+              <span class="sp-immersive__choice-text">This window works with ${esc(s.target.name)} on its own.</span>
             </button>
           </div>`;
         footHtml = backButton();

@@ -2,7 +2,6 @@
 //
 // Supported forms:
 //   - sparrow://connect?url=<hub-http-url>[&rk=<hex-root-key>][&name=<label>][&auth=oidc|bearer][&tok=<token>]
-//   - sparrow://peer?id=<peer-id>&url=<wt-or-ws-url>&cred=<secret>[&pin=<spki-hex>][&web=<web-base-url>][&rk=<hex-root-key>]
 
 export interface DirectConnectTarget {
   kind: 'connect';
@@ -64,26 +63,7 @@ export function parseConnectURI(raw: string): ConnectTarget {
   }
 
   if (kind === 'peer') {
-    const id = (u.searchParams.get('id') ?? '').trim();
-    const peerUrl = (u.searchParams.get('url') ?? '').trim();
-    const credential = (u.searchParams.get('cred') ?? '').trim();
-    if (!id || !peerUrl || !credential) {
-      throw new Error('sparrow://peer requires id, url, and cred parameters');
-    }
-    const pin = u.searchParams.get('pin')?.trim().toLowerCase() || undefined;
-    if (pin && !HEX64.test(pin)) {
-      throw new Error(`invalid peer pin (expected 64 hex chars): ${pin}`);
-    }
-    const webBaseUrl = u.searchParams.get('web')?.trim().replace(/\/+$/, '') || undefined;
-    return {
-      kind: 'peer',
-      id,
-      url: peerUrl,
-      credential,
-      ...(pin ? { pin } : {}),
-      ...(webBaseUrl ? { webBaseUrl } : {}),
-      rootKeys,
-    };
+    throw new Error('sparrow://peer links are no longer used: open the hub by its address and choose “Through this computer”.');
   }
 
   throw new Error(`unknown sparrow:// target: ${kind}`);
