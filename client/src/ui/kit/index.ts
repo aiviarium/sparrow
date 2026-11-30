@@ -30,6 +30,7 @@ export {
   type Widget,
   type WidgetForm,
 } from './nav.js';
+export { createSteps, type Steps, type StepsOptions } from './steps.js';
 export { PART_NAME, PartRegistry, type LayerInfo, type PartImpl, type Rank } from './parts.js';
 export { UiHandle, UiRoot, root, type HandleOptions } from './root.js';
 export type * from './types.js';

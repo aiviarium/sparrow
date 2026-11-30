@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { T, type Facet } from '@aiviarium/sparrow';
-import { createComponent, flush, type Component } from 'solid-js';
+import { createComponent, createRoot, createSignal, flush, type Component } from 'solid-js';
 import { insert, render } from '@solidjs/web';
 import type { ModuleHost } from '../src/hull.js';
 import {
@@ -10,6 +10,7 @@ import {
   Form,
   Outlet,
   Table,
+  createSteps,
   decodeLocation,
   encodeLocation,
   fieldsFor,
@@ -330,6 +331,85 @@ describe('kit', () => {
     s.dismiss(id);
     flush();
     expect(el.textContent).not.toContain('Saved');
+  });
+});
+
+describe('steps', () => {
+  type S = 'how' | 'where' | 'extra' | 'review' | 'progress';
+  const make = () =>
+    createRoot((dispose) => {
+      const [extra, setExtra] = createSignal(false);
+      const s = createSteps<S>({
+        steps: () => ['how', 'where', ...(extra() ? (['extra'] as const) : []), 'review', 'progress'],
+        label: (x) => x.toUpperCase(),
+        final: ['progress'],
+      });
+      cleanups.push(dispose);
+      return { s, setExtra };
+    });
+
+  it('goes on when a check passes, back, and not back from a final step', async () => {
+    const { s, setExtra } = make();
+    expect(s.step()).toBe('how');
+    expect(s.onBack()).toBeUndefined();
+    expect(s.closeLabel()).toBe('Cancel');
+    await s.next();
+    flush();
+    expect(s.step()).toBe('where');
+    expect(await s.next(() => false)).toBe(false);
+    flush();
+    expect(s.step()).toBe('where');
+    setExtra(true);
+    flush();
+    expect(s.flowSteps().map((x) => x.label)).toEqual(['HOW', 'WHERE', 'EXTRA', 'REVIEW', 'PROGRESS']);
+    expect(await s.next(async () => true)).toBe(true);
+    flush();
+    expect(s.step()).toBe('extra');
+    s.onBack()!();
+    flush();
+    expect(s.step()).toBe('where');
+    s.go('progress');
+    flush();
+    expect(s.onBack()).toBeUndefined();
+    expect(s.closeLabel()).toBe('Close');
+    s.back();
+    flush();
+    expect(s.step()).toBe('progress');
+    s.reset();
+    flush();
+    expect(s.step()).toBe('how');
+  });
+
+  it('keeps a check that throws as the error, busy while it runs, and one at a time', async () => {
+    const { s } = make();
+    let release = () => {};
+    const slow = s.next(() => new Promise<boolean>((r) => (release = () => r(true))));
+    flush();
+    expect(s.busy()).toBe(true);
+    expect(await s.next()).toBe(false);
+    release();
+    expect(await slow).toBe(true);
+    flush();
+    expect(s.busy()).toBe(false);
+    expect(s.step()).toBe('where');
+    expect(
+      await s.next(() => {
+        throw new Error('no such host');
+      }),
+    ).toBe(false);
+    flush();
+    expect(s.error()).toBe('no such host');
+    expect(s.step()).toBe('where');
+    // A check that does not wait is decided at once, so a click right after a refused one counts.
+    let tries = 0;
+    void s.next(() => ++tries > 1);
+    void s.next(() => ++tries > 1);
+    flush();
+    expect(tries).toBe(2);
+    expect(s.step()).toBe('review');
+    expect(await s.run(async () => 7)).toBe(7);
+    flush();
+    expect(s.error()).toBeUndefined();
   });
 });
 
