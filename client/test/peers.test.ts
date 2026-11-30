@@ -54,3 +54,14 @@ describe('linked hubs', () => {
     expect(el.textContent).toContain('No access');
   });
 });
+
+describe('hubProfiles', () => {
+  it('leaves out hubs linked through this computer', async () => {
+    const { hubProfiles } = await import('../src/ui/hub-ui');
+    const list = hubProfiles([
+      { id: 'a', name: 'direct', kind: 'direct', baseUrl: 'https://a' },
+      { id: 'b', name: 'linked', kind: 'user-link', baseUrl: 'https://b' },
+    ] as never);
+    expect(list.map((p) => p.id)).toEqual(['a']);
+  });
+});

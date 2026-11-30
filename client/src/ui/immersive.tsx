@@ -12,6 +12,7 @@ import type { MenuItem, PlaceRecord, Ref, Segment, Tone } from './kit/nav.js';
 import { root } from './kit/root.js';
 import { openSignIn } from './sign-in.js';
 import type { HubContext, SavedHub } from './hub-ui.js';
+import { hubProfiles } from './hub-ui.js';
 
 const nav = root.nav;
 const c = root.contributions;
@@ -280,7 +281,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     for (const cmd of c.commands.list()) {
       if (cmd.when?.() !== false && has(cmd.label)) out.push({ group: 'Commands', label: cmd.label, sub: cmd.shortcut, icon: cmd.icon ?? 'command', run: () => cmd.run() });
     }
-    for (const p of ctx.connections?.profiles ?? []) {
+    for (const p of hubProfiles(ctx.connections?.profiles)) {
       if (has(p.name) || has(p.baseUrl)) out.push({ group: 'Hubs', label: p.name, sub: p.baseUrl, icon: 'globe', run: () => pickHub(p) });
     }
     return out.slice(0, 40);
@@ -720,7 +721,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
                       This computer
                     </button>
                   </Show>
-                  <For each={cn().profiles ?? []}>
+                  <For each={hubProfiles(cn().profiles)}>
                     {(p) => {
                       const current = () => remote() && p.id === cn().activeProfileId;
                       return (
