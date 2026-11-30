@@ -142,7 +142,7 @@ jobs:
         run: go test -count=1 -run TestBrowser -v ./cmd/sparrow
 
   client:
-    name: client (typecheck, token lint, tests)
+    name: client (typecheck, token lint, tests, browser tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -157,6 +157,7 @@ jobs:
           cache-dependency-path: |
             ts/package-lock.json
             client/package-lock.json
+            e2e/ui/package-lock.json
       - name: Build the core package the client links
         working-directory: ts
         run: |
@@ -174,6 +175,12 @@ jobs:
       - name: Test
         working-directory: client
         run: npm test
+      - name: Browser tests against the playground (desktop and phone, headless Chromium)
+        working-directory: e2e/ui
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test --project desktop --project mobile
 
   ts:
     name: ts (Node ${{ matrix.node-version }}, typecheck, tests, Go interop)

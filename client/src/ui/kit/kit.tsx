@@ -421,7 +421,7 @@ export const Table = def('sparrow.table@1', (p) => {
                   {(col) => (
                     <td class={{ 'sp-table__end': col.align === 'end' }}>
                       <Show when={col.render} fallback={<Show when={col.spec} fallback={textOf(cellOf(col, row()))}>{(spec) => <Value spec={spec()} value={cellOf(col, row())} />}</Show>}>
-                        {(render) => render()(row())}
+                        {(render) => <>{render()(row())}</>}
                       </Show>
                     </td>
                   )}

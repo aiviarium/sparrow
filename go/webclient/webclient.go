@@ -26,9 +26,10 @@ func FS() fs.FS {
 	return sub
 }
 
-// Handler serves the client: index.html at / and the files under it. The
-// bundled clients are named by version in the import map only through the
-// page, so the page itself is never cached and the rest is revalidated.
+// Handler serves the client: index.html at /, the UI playground at
+// /playground/, and the files under them. The bundled clients are named by
+// version in the import map only through the pages, so the pages themselves
+// are never cached and the rest is revalidated.
 func Handler() http.Handler {
 	fsys := FS()
 	srv := http.FileServerFS(fsys)
@@ -39,7 +40,7 @@ func Handler() http.Handler {
 			return
 		}
 		p := path.Clean("/" + r.URL.Path)
-		if p == "/" || p == "/index.html" {
+		if p == "/" || p == "/index.html" || p == "/playground" || p == "/playground/index.html" {
 			w.Header().Set("Cache-Control", "no-cache")
 		} else {
 			w.Header().Set("Cache-Control", "public, max-age=300")
