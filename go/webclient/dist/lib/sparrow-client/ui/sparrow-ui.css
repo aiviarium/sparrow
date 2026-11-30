@@ -144,6 +144,8 @@
 :where(.sp-ui) :where(.sp-table) { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 :where(.sp-ui) :where(.sp-table th) { height: 30px; padding: 0 12px; border-bottom: 1px solid var(--sp-line); background: rgba(255, 255, 255, 0.015); color: var(--sp-text-3); font-size: 11px; font-weight: 500; text-align: left; white-space: nowrap; }
 :where(.sp-ui) :where(.sp-table td) { padding: 6px 12px; border-bottom: 1px solid var(--sp-line); vertical-align: middle; }
+/* A long name breaks rather than widening the table past its container. */
+:where(.sp-ui) :where(.sp-table td) { overflow-wrap: anywhere; }
 :where(.sp-ui) :where(.sp-table tr:last-child td) { border-bottom: 0; }
 :where(.sp-ui) :where(.sp-table tbody tr:hover td) { background: var(--sp-hover); }
 :where(.sp-ui) :where(.sp-table .sp-actions) { text-align: right; white-space: nowrap; }
@@ -572,7 +574,10 @@
 :where(.sp-ui.sp-imm-root) { height: 100%; }
 :where(.sp-ui) :where(.sp-imm) { position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--sp-bg); isolation: isolate; }
 :where(.sp-ui) :where(.sp-imm__glow) { position: absolute; inset: -30% 10% auto; height: 70%; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 0%, rgba(181, 217, 76, 0.07), transparent 65%); }
-:where(.sp-ui) :where(.sp-imm__top) { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 56px; padding: 0 20px; flex: none; }
+:where(.sp-ui) :where(.sp-imm__top) { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 56px; padding: 0 20px; flex: none; }
+:where(.sp-ui) :where(.sp-imm__title) { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; max-width: 40%; line-height: 1.25; text-align: center; pointer-events: none; }
+:where(.sp-ui) :where(.sp-imm__title) b { max-width: 100%; overflow: hidden; color: var(--sp-text); font-size: 14px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+:where(.sp-ui) :where(.sp-imm__title) span { max-width: 100%; overflow: hidden; color: var(--sp-text-3); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
 :where(.sp-ui) :where(.sp-imm__corner) { display: flex; align-items: center; gap: 6px; min-width: 0; }
 :where(.sp-ui) :where(.sp-imm__logo) { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
 :where(.sp-ui) :where(.sp-imm__logo:hover) { background: var(--sp-hover); }
@@ -615,6 +620,9 @@
 /* The stage scrolls; its gutter is kept so a screen with a scrollbar and one without line up (no sideways shift). */
 :where(.sp-ui) :where(.sp-imm__stage) { position: relative; flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable both-edges; padding: 24px 24px 48px; }
 :where(.sp-ui) :where(.sp-imm__stage--fill) { overflow: hidden; scrollbar-gutter: auto; padding: 0; }
+/* Immersive scroll areas keep their scrollbar out of sight: the thumb shows while the area scrolls, or under the pointer. */
+:where(.sp-ui) :where(.sp-imm__stage, .sp-imm-view)::-webkit-scrollbar-thumb { background: transparent; }
+:where(.sp-ui) :where(.sp-imm--scrolling)::-webkit-scrollbar-thumb, :where(.sp-ui) :where(.sp-imm__stage, .sp-imm-view)::-webkit-scrollbar-thumb:hover { background: var(--sp-line-strong) padding-box; }
 :where(.sp-ui) :where(.sp-imm__in) { display: flex; flex-direction: column; align-items: center; min-height: 100%; animation: sp-fade 120ms ease-out; }
 :where(.sp-ui) :where(.sp-imm__stage--fill > .sp-imm__in) { height: 100%; }
 :where(.sp-ui) :where(.sp-imm-keys) { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(12, 12, 12, 0.72); animation: sp-fade 100ms ease-out; }
@@ -657,9 +665,6 @@
 :where(.sp-ui) :where(.sp-imm-row__text) { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 :where(.sp-ui) :where(.sp-imm-row__text) b { color: var(--sp-text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :where(.sp-ui) :where(.sp-imm-row__text) span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* Over the row's end, not beside it: hidden, the actions take no room, so every row lines up. */
-:where(.sp-ui) :where(.sp-imm-row__acts) { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); display: none; gap: 2px; padding: 2px; border-radius: 10px; background: var(--sp-surface); box-shadow: inset 0 0 0 1px var(--sp-line), 0 4px 12px rgba(0, 0, 0, 0.3); }
-:where(.sp-ui) :where(.sp-imm-row:hover .sp-imm-row__acts, .sp-imm-row:focus-within .sp-imm-row__acts) { display: flex; }
 :where(.sp-ui) :where(.sp-imm-act) { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--sp-text-2); font-size: 12.5px; white-space: nowrap; cursor: pointer; }
 :where(.sp-ui) :where(.sp-imm-act:hover) { background: var(--sp-active); color: var(--sp-text); }
 :where(.sp-ui) :where(.sp-imm-act:focus-visible) { box-shadow: var(--sp-focus); }
@@ -682,10 +687,8 @@
 :where(.sp-ui) :where(.sp-imm-tab--danger) { color: var(--sp-danger); }
 :where(.sp-ui) :where(.sp-imm-tab[disabled]) { opacity: 0.4; cursor: default; }
 :where(.sp-ui) :where(.sp-imm-tab[aria-pressed="true"]) { background: var(--sp-accent-soft); color: var(--sp-accent); }
-:where(.sp-ui) :where(.sp-imm-actions) { position: relative; order: 1; margin-top: 6px; }
-:where(.sp-ui) :where(.sp-imm-actions .sp-imm-tab[aria-expanded="true"]) { background: var(--sp-hover); color: var(--sp-text); }
-:where(.sp-ui) :where(.sp-imm-pop) { position: absolute; top: 0; right: calc(100% + 8px); z-index: 20; display: flex; flex-direction: column; min-width: 200px; padding: 6px; border-radius: 12px; background: var(--sp-raised); box-shadow: inset 0 0 0 1px var(--sp-line), var(--sp-shadow); animation: sp-fade 120ms ease-out; }
-:where(.sp-ui) :where(.sp-imm-pop--up) { top: auto; bottom: 0; }
+:where(.sp-ui) :where(.sp-imm-ctx) { position: fixed; inset: 0; z-index: 60; }
+:where(.sp-ui) :where(.sp-imm-pop) { position: fixed; display: flex; flex-direction: column; min-width: 200px; padding: 6px; border-radius: 12px; background: var(--sp-raised); box-shadow: inset 0 0 0 1px var(--sp-line), var(--sp-shadow); animation: sp-fade 120ms ease-out; }
 :where(.sp-ui) :where(.sp-imm-pop__item) { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--sp-text-2); font: inherit; font-size: 13.5px; text-align: left; white-space: nowrap; cursor: pointer; }
 :where(.sp-ui) :where(.sp-imm-pop__item:hover, .sp-imm-pop__item:focus-visible) { background: var(--sp-hover); color: var(--sp-text); outline: none; }
 :where(.sp-ui) :where(.sp-imm-pop__item .sp-icon) { width: 16px; height: 16px; flex: none; color: var(--sp-text-3); }
@@ -699,7 +702,7 @@
 :where(.sp-ui) :where(.sp-imm-view__head) { display: flex; align-items: center; gap: 10px; min-height: 28px; margin-bottom: 10px; }
 :where(.sp-ui) :where(.sp-imm-view__head) > h2 { font-size: 15px; font-weight: 600; color: var(--sp-text); }
 /* A column a view can fill: a root with flex 1 takes the height that is left, as the remote desktop does. */
-:where(.sp-ui) :where(.sp-imm-view__body) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+:where(.sp-ui) :where(.sp-imm-view__body) { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
 :where(.sp-ui) :where(.sp-imm-view__empty) { display: grid; place-items: center; flex: 1; color: var(--sp-text-3); }
 
 /* Sheets: a hub screen or a place's full view */
@@ -720,8 +723,6 @@
 @media (max-width: 720px) {
   :where(.sp-ui) :where(.sp-imm-thing) { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
   :where(.sp-ui) :where(.sp-imm-rail) { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 8px; }
-  :where(.sp-ui) :where(.sp-imm-actions) { margin: 0 0 0 6px; }
-  :where(.sp-ui) :where(.sp-imm-pop, .sp-imm-pop--up) { top: auto; right: 0; bottom: calc(100% + 8px); }
 
 }
 @media (prefers-reduced-motion: reduce) {

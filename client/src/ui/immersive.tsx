@@ -322,6 +322,37 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     queueMicrotask(() => omni?.focus());
   };
 
+  // ---------- actions menu ----------
+
+  // A record's actions open where it was right-clicked, or with the menu key or Shift F10 on it. Nothing shows
+  // them otherwise, so rows and rails stay quiet. A module's own content keeps its right-click.
+  type MenuAt = { x: number; y: number; items: MenuItem[]; back: HTMLElement | null };
+  const [menuAt, setMenuAt] = createSignal<MenuAt>();
+  const menus = new WeakMap<Element, () => MenuItem[]>();
+  const menuHost = (items: () => MenuItem[]) => (el: HTMLElement) => menus.set(el, items);
+  const menuFor = (from: Element | null): MenuItem[] => {
+    if (!from || from.closest('.sp-imm-surface')) return [];
+    for (let el: Element | null = from; el && el !== rootEl; el = el.parentElement) {
+      const f = menus.get(el);
+      if (f) return f();
+    }
+    return [];
+  };
+  const openMenu = (items: MenuItem[], x: number, y: number, back: HTMLElement | null = document.activeElement as HTMLElement | null) => {
+    setMenuAt({ x, y, items: [...items.filter((m) => !m.danger), ...items.filter((m) => m.danger)], back });
+  };
+  const closeMenu = (refocus: boolean) => {
+    const back = menuAt()?.back;
+    setMenuAt(undefined);
+    if (refocus) back?.focus();
+  };
+  const onContextMenu = (e: MouseEvent) => {
+    const items = menuFor(e.target as Element);
+    if (!items.length) return;
+    e.preventDefault();
+    openMenu(items, e.clientX, e.clientY, (e.target as Element).closest<HTMLElement>('[data-nav]'));
+  };
+
   // ---------- keys ----------
 
   const [keysShown, setKeysShown] = createSignal(false);
@@ -352,6 +383,15 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       if (e.key === 'Escape' || e.key === '?') {
         e.preventDefault();
         setKeysShown(false);
+      }
+      return;
+    }
+    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+      const items = menuFor(active);
+      if (items.length && active instanceof HTMLElement) {
+        e.preventDefault();
+        const r = active.getBoundingClientRect();
+        openMenu(items, r.left + 12, r.bottom - 4);
       }
       return;
     }
@@ -393,6 +433,26 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     }
   };
   window.addEventListener('keydown', onKey);
+  // Marks the area that scrolls for a moment, so its scrollbar shows only then.
+  const scrolling = new Map<Element, ReturnType<typeof setTimeout>>();
+  const onScroll = (e: Event) => {
+    const el = e.target;
+    if (!(el instanceof HTMLElement) || !el.matches('.sp-imm__stage, .sp-imm-view')) return;
+    el.classList.add('sp-imm--scrolling');
+    clearTimeout(scrolling.get(el));
+    scrolling.set(
+      el,
+      setTimeout(() => {
+        el.classList.remove('sp-imm--scrolling');
+        scrolling.delete(el);
+      }, 900),
+    );
+  };
+  document.addEventListener('scroll', onScroll, true);
+  onCleanup(() => {
+    document.removeEventListener('scroll', onScroll, true);
+    for (const t of scrolling.values()) clearTimeout(t);
+  });
   onCleanup(() => window.removeEventListener('keydown', onKey));
   onSettled(() => {
     if (props.app) omni?.focus();
@@ -417,6 +477,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   const keyList = createMemo(() => {
     const s = seg();
     const out: string[][] = [['Ctrl K', 'Search'], ['Arrows', 'Move'], ['Enter', 'Open'], ['Esc', 'Up']];
+    out.push(['Menu', 'Actions (or right-click)']);
     if (s?.ref) out.push(['1–9', 'A view']);
     else if (s) out.push(['D', 'Everything in the place']);
     out.push(['Ctrl B', 'Console']);
@@ -434,9 +495,15 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
 
   const hub = () => live().hub;
   const status = () => live().status;
+  // On a thing, the top bar names the view it shows, with the thing beneath, so the view gets the whole stage.
+  const titled = createMemo(() => {
+    if (screen().kind !== 'nav' || !onThing()) return undefined;
+    const v = views().find((x) => x.id === lens()) ?? views()[0];
+    return v ? { title: v.label, sub: record()?.label ?? seg()?.ref?.id } : undefined;
+  });
 
   return (
-    <div class={['sp-imm', { 'sp-imm--over': !!props.app }]} ref={rootEl}>
+    <div class={['sp-imm', { 'sp-imm--over': !!props.app }]} ref={rootEl} onContextMenu={onContextMenu}>
       <div class="sp-imm__glow" aria-hidden="true" />
       <header class="sp-imm__top">
         <div class="sp-imm__corner">
@@ -458,6 +525,16 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             </For>
           </nav>
         </div>
+        <Show when={titled()}>
+          {(t) => (
+            <div class="sp-imm__title">
+              <b>{t().title}</b>
+              <Show when={t().sub}>
+                <span>{t().sub}</span>
+              </Show>
+            </div>
+          )}
+        </Show>
         <div class="sp-imm__corner sp-imm__corner--end">
           <Show when={screen().kind !== 'home'}>
             <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => up()}>
@@ -517,6 +594,9 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           </div>
         </Show>
       </main>
+      <Show when={menuAt()} keyed>
+        {(m) => <ActionsMenu at={m} />}
+      </Show>
     </div>
   );
 
@@ -792,7 +872,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
 
   function RecordRow(p: { r: PlaceRecord; place: string }): JSX.Element {
     return (
-      <div class="sp-imm-row">
+      <div class="sp-imm-row" ref={menuHost(() => p.r.menu ?? [])}>
         <button type="button" class="sp-imm-row__main" data-nav onClick={() => openRef(p.r.ref, p.place)}>
           <Mark icon={p.r.icon} label={p.r.label} tone={p.r.tone} />
           <span class="sp-imm-row__text">
@@ -805,103 +885,72 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             <span class={dotClass(p.r.tone)} />
           </Show>
         </button>
-        <Show when={(p.r.menu ?? []).length}>
-          <div class="sp-imm-row__acts">
-            <Acts items={p.r.menu!} />
-          </div>
-        </Show>
       </div>
     );
   }
 
-  /** A record's actions behind one rail tile: a flyout opens beside it, with destructive ones set apart at the end. */
-  function ActionsTile(p: { items: MenuItem[] }): JSX.Element {
-    const [open, setOpen] = createSignal(false);
-    const [flip, setFlip] = createSignal(false);
-    let wrap!: HTMLDivElement;
-    let tile!: HTMLButtonElement;
-    const items = () => [...p.items.filter((m) => !m.danger), ...p.items.filter((m) => m.danger)];
-    const entries = () => Array.from(wrap.querySelectorAll<HTMLButtonElement>('.sp-imm-pop__item:not([disabled])'));
-    const close = (refocus: boolean) => {
-      setOpen(false);
-      if (refocus) tile.focus();
-    };
-    const show = () => {
-      setFlip(false);
-      setOpen(true);
+  /** The actions menu at a point: kept on screen, keyboard driven, destructive actions last behind a line. */
+  function ActionsMenu(p: { at: MenuAt }): JSX.Element {
+    const [pos, setPos] = createSignal({ x: p.at.x, y: p.at.y });
+    let pop!: HTMLDivElement;
+    const entries = () => Array.from(pop.querySelectorAll<HTMLButtonElement>('.sp-imm-pop__item:not([disabled])'));
+    const place = (el: HTMLDivElement) => {
+      pop = el;
       setTimeout(() => {
-        const pop = wrap.querySelector<HTMLElement>('.sp-imm-pop');
-        if (pop && pop.getBoundingClientRect().bottom > window.innerHeight - 12) setFlip(true);
+        const r = el.getBoundingClientRect();
+        const x = Math.max(8, Math.min(p.at.x, window.innerWidth - r.width - 8));
+        const y = p.at.y + r.height > window.innerHeight - 8 ? Math.max(8, p.at.y - r.height) : p.at.y;
+        setPos({ x, y });
         entries()[0]?.focus();
       }, 0);
     };
-    const onDown = (e: PointerEvent) => {
-      if (open() && !wrap.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', onDown, true);
-    onCleanup(() => document.removeEventListener('pointerdown', onDown, true));
     const onKey = (e: KeyboardEvent) => {
-      if (!open()) return;
       const list = entries();
       const at = list.indexOf(document.activeElement as HTMLButtonElement);
-      if (e.key === 'Escape' || e.key === 'Backspace') close(true);
+      if (e.key === 'Escape' || e.key === 'Tab' || e.key === 'ContextMenu') closeMenu(true);
       else if (e.key === 'ArrowDown') list[(at + 1) % list.length]?.focus();
       else if (e.key === 'ArrowUp') list[(at - 1 + list.length) % list.length]?.focus();
       else if (e.key === 'Home') list[0]?.focus();
       else if (e.key === 'End') list[list.length - 1]?.focus();
-      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Tab') close(e.key !== 'Tab');
       else return;
-      if (e.key !== 'Tab') e.preventDefault();
+      e.preventDefault();
       e.stopPropagation();
     };
     return (
       <div
-        class="sp-imm-actions"
-        ref={wrap}
-        onKeyDown={onKey}
-        onFocusOut={(e) => {
-          if (open() && !wrap.contains(e.relatedTarget as Node | null)) setOpen(false);
+        class="sp-imm-ctx"
+        onPointerDown={(e) => e.target === e.currentTarget && closeMenu(false)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu(false);
         }}
       >
-        <button
-          ref={tile}
-          type="button"
-          class="sp-imm-tab"
-          data-nav
-          aria-label="Actions"
-          aria-haspopup="menu"
-          aria-expanded={open() ? 'true' : 'false'}
-          onClick={() => (open() ? close(false) : show())}
-        >
-          <Ic name="more" />
-        </button>
-        <Show when={open()}>
-          <div class={['sp-imm-pop', { 'sp-imm-pop--up': flip() }]} role="menu" aria-label="Actions">
-            <For each={items()}>
-              {(m, i) => (
-                <>
-                  <Show when={m.danger && i() > 0 && !items()[i() - 1]!.danger}>
-                    <div class="sp-imm-pop__sep" role="separator" />
-                  </Show>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    class={['sp-imm-pop__item', { 'sp-imm-pop__item--danger': !!m.danger }]}
-                    disabled={m.disabled}
-                    onClick={() => {
-                      close(true);
-                      // Run once the flyout is gone, so a dialog the action opens takes focus from the tile.
-                      setTimeout(() => m.run(), 0);
-                    }}
-                  >
-                    <Ic name={m.icon && ICONS[m.icon] ? m.icon : 'command'} />
-                    <span>{m.label}</span>
-                  </button>
-                </>
-              )}
-            </For>
-          </div>
-        </Show>
+        <div class="sp-imm-pop" role="menu" aria-label="Actions" ref={place} style={{ left: `${pos().x}px`, top: `${pos().y}px` }} onKeyDown={onKey}>
+          <For each={p.at.items}>
+            {(m, i) => (
+              <>
+                <Show when={m.danger && i() > 0 && !p.at.items[i() - 1]!.danger}>
+                  <div class="sp-imm-pop__sep" role="separator" />
+                </Show>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class={['sp-imm-pop__item', { 'sp-imm-pop__item--danger': !!m.danger }]}
+                  disabled={m.disabled}
+                  onClick={() => {
+                    closeMenu(true);
+                    // Run once the menu is gone, so a dialog the action opens takes focus from where it was opened.
+                    setTimeout(() => m.run(), 0);
+                  }}
+                >
+                  <Ic name={m.icon && ICONS[m.icon] ? m.icon : 'command'} />
+                  <span>{m.label}</span>
+                </button>
+              </>
+            )}
+          </For>
+        </div>
       </div>
     );
   }
@@ -921,7 +970,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       if (!rootEl.contains(document.activeElement) || document.activeElement === document.body) rail.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
     });
     return (
-      <div class="sp-imm-thing">
+      <div class="sp-imm-thing" ref={menuHost(menu)}>
         <div class="sp-imm-rail" ref={rail}>
           <For each={views()}>
             {(v, i) => (
@@ -944,9 +993,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           <Show when={view()} keyed fallback={<div class="sp-imm-view__empty">Nothing more to show for this.</div>}>
             {(v) => (
               <div class={['sp-imm-view__col', { 'sp-imm-view__col--fill': !!v.fill }]}>
-                <div class="sp-imm-view__head">
-                  <h2>{v.label}</h2>
-                </div>
                 <div class="sp-imm-view__body sp-imm-surface">
                   <Guarded component={v.render} props={{ target: target()! }} what={v.label} />
                 </div>
@@ -961,9 +1007,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             root.railEnd.set(el);
           }}
         >
-          <Show when={menu().length}>
-            <ActionsTile items={menu()} />
-          </Show>
         </div>
       </div>
     );
