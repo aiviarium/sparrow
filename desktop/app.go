@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
+	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/aiviarium/sparrow/desktop/forward"
 	"github.com/aiviarium/sparrow/desktop/localhub"
@@ -131,6 +131,8 @@ type OIDCLoginResult struct {
 // App is the Wails v2 backend bound to the WebView frontend.
 type App struct {
 	ctx           context.Context
+	app           *application.App
+	window        *application.WebviewWindow
 	flags         CLIFlags
 	mu            sync.Mutex
 	cfg           DesktopConfig
@@ -175,18 +177,26 @@ func (a *App) EscapeHotkey() {
 		return
 	}
 	a.CancelOIDCLogin()
-	if a.ctx != nil {
-		wailsruntime.WindowReloadApp(a.ctx)
-	}
+	a.reloadApp()
 }
 
 func (a *App) setRecovery(on bool) {
 	a.mu.Lock()
 	a.recovery = on
 	a.mu.Unlock()
-	if a.ctx != nil {
-		wailsruntime.WindowReloadApp(a.ctx)
-	}
+	a.reloadApp()
+}
+
+// ServiceStartup starts the embedded hub when the app starts. Wails calls it with the app's context.
+func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	a.startup(ctx)
+	return nil
+}
+
+// ServiceShutdown stops the embedded hub and anything else the app started.
+func (a *App) ServiceShutdown() error {
+	a.shutdown()
+	return nil
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -246,7 +256,7 @@ func (a *App) startup(ctx context.Context) {
 	)
 }
 
-func (a *App) shutdown(ctx context.Context) {
+func (a *App) shutdown() {
 	a.mu.Lock()
 	h := a.hub
 	b := a.wtBridge
@@ -370,10 +380,8 @@ func (a *App) StartOIDCLogin(baseURL, mode, returnURL string) (*OIDCLoginResult,
 	a.mu.Unlock()
 
 	var openFn func(string)
-	if mode == "system" && a.ctx != nil {
-		openFn = func(u string) {
-			wailsruntime.BrowserOpenURL(a.ctx, u)
-		}
+	if mode == "system" && a.app != nil {
+		openFn = a.openURL
 	}
 
 	sess, err := StartOIDCLogin(a.baseCtx(), OIDCLoginOptions{
@@ -400,10 +408,10 @@ func (a *App) StartOIDCLogin(baseURL, mode, returnURL string) (*OIDCLoginResult,
 				}
 				a.mu.Unlock()
 			}
-			if mode == "local" && a.ctx != nil {
+			if mode == "local" {
 				go func() {
 					time.Sleep(50 * time.Millisecond)
-					wailsruntime.WindowReloadApp(a.ctx)
+					a.reloadApp()
 				}()
 			}
 		},
@@ -459,9 +467,7 @@ func (a *App) ReopenOIDCLogin() error {
 	if sess == nil || sess.AuthURL == "" {
 		return errors.New("no sign-in is waiting")
 	}
-	if a.ctx != nil {
-		wailsruntime.BrowserOpenURL(a.ctx, sess.AuthURL)
-	}
+	a.openURL(sess.AuthURL)
 	return nil
 }
 
@@ -472,6 +478,47 @@ func (a *App) PendingConnectURI() string {
 	uri := a.pendingConnectURI
 	a.pendingConnectURI = ""
 	return uri
+}
+
+// openLink takes a sparrow:// link the OS handed the running app: the UI shows which hub it is, as for a link the
+// app was started with.
+func (a *App) openLink(uri string) {
+	if uri == "" {
+		return
+	}
+	if _, err := ParseConnectURI(uri); err != nil {
+		a.log.Warn("ignoring invalid sparrow:// link", "uri", uri, "err", err)
+		return
+	}
+	a.mu.Lock()
+	a.pendingConnectURI = uri
+	a.mu.Unlock()
+	a.emit("sparrow:link", uri)
+	if a.window != nil {
+		a.window.Restore()
+		a.window.Focus()
+	}
+}
+
+// reloadApp loads the app's page again, also when the window shows an identity provider's page.
+func (a *App) reloadApp() {
+	if a.window != nil {
+		a.window.SetURL("/")
+	}
+}
+
+func (a *App) openURL(u string) {
+	if a.app != nil {
+		if err := a.app.Browser.OpenURL(u); err != nil {
+			a.log.Warn("could not open the browser", "url", u, "err", err)
+		}
+	}
+}
+
+func (a *App) emit(name string, data any) {
+	if a.app != nil {
+		a.app.Event.Emit(name, data)
+	}
 }
 
 // ErrSignInCancelled and ErrSignInTimedOut are what StartOIDCLogin fails with when the person cancels or does not

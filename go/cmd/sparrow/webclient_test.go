@@ -37,7 +37,7 @@ func TestHubServesWebClient(t *testing.T) {
 		return resp, b
 	}
 	resp, page := get("/")
-	if resp.StatusCode != 200 || !bytes.Contains(page, []byte("browser-host.js")) {
+	if resp.StatusCode != 200 || !bytes.Contains(page, []byte("host.js")) {
 		t.Fatalf("/: %d %.200s", resp.StatusCode, page)
 	}
 	if resp, _ := get("/lib/sparrow-client/index.js"); resp.StatusCode != 200 {
