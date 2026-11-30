@@ -113,6 +113,7 @@ type Instance struct {
 	closers   []func()
 	closed    bool
 	userLinks map[string]*UserLink
+	callers   []string // local nodes that may call the hub's facets
 }
 
 type peerWebTarget struct {
@@ -467,6 +468,22 @@ func (i *Instance) AttachLocalNode(ctx context.Context, id string, facets ...*nd
 	return n, nil
 }
 
+// AllowCalls lets a local node call the facets the local user may use,
+// at use level. Its calls are checked as its own and, when they carry
+// the context of a call the window made (core 10.6), as the window's
+// principal's as well, so it reaches no more than the window does.
+func (i *Instance) AllowCalls(ctx context.Context, id string) error {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	for _, c := range i.callers {
+		if c == id {
+			return nil
+		}
+	}
+	i.callers = append(i.callers, id)
+	return i.commitLocked(ctx)
+}
+
 // AddPeer configures 1-hop federation to a remote Sparrow hub (core 10.8).
 // Facets exported by the peer appear as "<peer.ID>/<facet>".
 func (i *Instance) AddPeer(ctx context.Context, p PeerConfig) error {
@@ -559,9 +576,7 @@ func (i *Instance) Close() {
 func (i *Instance) commitLocked(ctx context.Context) error {
 	doc := i.doc
 	doc.Extensions = map[string][]byte{
-		hub.PolicyExtension: hub.EncodeGrants([]hub.Grant{
-			{Principal: i.Info.Principal, Facet: "*", Level: hub.LevelUse},
-		}),
+		hub.PolicyExtension: hub.EncodeGrants(i.grantsLocked()),
 	}
 	gen, err := i.adminCli.Commit(ctx, i.gen, &doc, 0)
 	if err != nil {
@@ -569,6 +584,14 @@ func (i *Instance) commitLocked(ctx context.Context) error {
 	}
 	i.gen = gen
 	return nil
+}
+
+func (i *Instance) grantsLocked() []hub.Grant {
+	gs := []hub.Grant{{Principal: i.Info.Principal, Facet: "*", Level: hub.LevelUse}}
+	for _, c := range i.callers {
+		gs = append(gs, hub.Grant{Principal: "node:" + c, Facet: "*", Level: hub.LevelUse})
+	}
+	return gs
 }
 
 func ticketAuthenticator(t *web.Tickets) func(context.Context, *wire.Hello) (hub.Actor, error) {

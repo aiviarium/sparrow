@@ -17,6 +17,7 @@ import (
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"github.com/aiviarium/sparrow/desktop/forward"
 	"github.com/aiviarium/sparrow/desktop/localhub"
 	"github.com/aiviarium/sparrow/go/cbor"
 	nd "github.com/aiviarium/sparrow/go/node"
@@ -1003,10 +1004,21 @@ func (a *App) attachBuiltInDesktopNode(ctx context.Context, inst *localhub.Insta
 		})
 		return string(b), nil
 	}, nd.Idempotent())
+	// Desktop.forward: a local port joined to a byte-stream method through
+	// the hub, such as a host's port forward for an RDP client.
+	var mu sync.Mutex
+	var self *nd.Node
+	forward.Add(fb, svc, func() *nd.Node { mu.Lock(); defer mu.Unlock(); return self }, forward.SystemOpener)
 	f := fb.MustBuild()
 	f.Def.Annotations["app.locality"] = cbor.AppendText(nil, "local")
-	_, err := inst.AttachLocalNode(ctx, "desktop", f)
-	return err
+	n, err := inst.AttachLocalNode(ctx, "desktop", f)
+	if err != nil {
+		return err
+	}
+	mu.Lock()
+	self = n
+	mu.Unlock()
+	return inst.AllowCalls(ctx, "desktop")
 }
 
 func (a *App) resolveConfigPath() string {
