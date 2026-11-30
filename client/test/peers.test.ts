@@ -1,0 +1,56 @@
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from 'vitest';
+import { renderNodes, type Connections, type HubContext } from '../src/ui/hub-ui.js';
+
+function context(remote: boolean, conn: Partial<Connections>): HubContext {
+  return {
+    session: null,
+    status: 'connected',
+    transport: 'WT',
+    hub: { name: remote ? 'cloud' : 'Local hub', remote },
+    connections: { profiles: [], peers: [], removePeer: vi.fn(), deleteProfile: vi.fn(), selectProfile: vi.fn(), useLocal: vi.fn(), ...conn } as unknown as Connections,
+  };
+}
+
+describe('linked hubs', () => {
+  it('lists the hubs linked into this computer, as the person and by invite, with what can be done to each', async () => {
+    const signOut = vi.fn(async () => {});
+    const removePeer = vi.fn(async () => {});
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    await renderNodes(
+      el,
+      context(false, {
+        profiles: [
+          { id: 'u1', name: 'cloud', kind: 'user-link', baseUrl: 'https://hub.cloud.example', signedIn: true },
+          { id: 'u2', name: 'lab', kind: 'user-link', baseUrl: 'https://lab.example', signedIn: false },
+          { id: 'd1', name: 'direct', kind: 'direct', baseUrl: 'https://d.example' },
+        ],
+        peers: [{ id: 'p1', url: 'https://p1.example:4433' }],
+        signOut,
+        removePeer,
+        addPeer: vi.fn(),
+      }),
+    );
+    const text = el.textContent ?? '';
+    expect(text).toContain('Linked hubs');
+    expect(text).toContain('cloud');
+    expect(text).toContain('As you');
+    expect(text).toContain('signed out');
+    expect(text).toContain('Peer invite');
+    expect(text).not.toContain('direct');
+    expect(el.querySelector('[data-act="link"]')).not.toBeNull();
+    expect(el.querySelector('[data-act="add-peer"]')).not.toBeNull();
+    expect(el.querySelector('[data-signin="u2"]')).not.toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-signout="u1"]')!.click();
+    await vi.waitFor(() => expect(signOut).toHaveBeenCalledWith('u1'));
+    el.remove();
+  });
+
+  it('is not offered while a remote hub is in use', async () => {
+    const el = document.createElement('div');
+    await renderNodes(el, context(true, { peers: [{ id: 'p1', url: 'https://p1.example' }] }));
+    expect(el.textContent).not.toContain('Linked hubs');
+    expect(el.textContent).toContain('No access');
+  });
+});

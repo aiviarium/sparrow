@@ -190,43 +190,98 @@ export async function renderNodes(el, ctx) {
             loadErr = errText(e);
         }
     }
+    // On this computer's hub, the hubs linked into it come first: linking one is what people come here for.
+    const peersHere = !!conn && !ctx.hub?.remote;
     if (snapshot && sess) {
         const snap = snapshot;
         el.innerHTML = `<div class="sp-view-stack">
+      ${peersHere ? '<div data-peers></div>' : ''}
       ${section('Nodes', Object.keys(snap.config.nodes ?? {}).length, `<button type="button" class="sp-btn sp-btn--sm" data-act="add-node" ${snap.state === 'pending' ? 'disabled' : ''}>${icon('plus', 'sp-icon--sm')}Add node</button>`, '<div data-nodes></div>')}
     </div>`;
         const redraw = () => renderNodes(el, ctx);
         q(el, '[data-act="add-node"]').addEventListener('click', async () => { if (await editNode(sess, snap))
             await redraw(); });
         await renderAdminNodes(q(el, '[data-nodes]'), sess, snap, redraw);
+        if (peersHere)
+            renderLinkedHubs(q(el, '[data-peers]'), ctx, redraw);
         return;
     }
-    let body;
-    if (loadErr) {
-        body = `<div class="sp-pad">${note('danger', loadErr)}</div>`;
+    if (peersHere) {
+        el.innerHTML = `<div class="sp-view-stack">${loadErr ? note('danger', loadErr) : ''}<div data-peers></div></div>`;
+        renderLinkedHubs(q(el, '[data-peers]'), ctx, () => renderNodes(el, ctx));
+        return;
     }
-    else if (conn) {
-        const peers = conn.peers ?? [];
-        body = peers.length
-            ? `<table class="sp-table"><thead><tr><th>ID</th><th>Endpoint</th><th>State</th><th></th></tr></thead><tbody>${peers.map((p) => `<tr>
-          <td class="sp-mono">${esc(p.id)}</td>
-          <td class="sp-mono sp-muted">${esc(p.url)}</td>
-          <td><span class="sp-state"><span class="sp-dot sp-dot--ok"></span>federated</span></td>
-          <td class="sp-actions"><button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-remove="${esc(p.id)}">${icon('trash', 'sp-icon--sm')}Remove</button></td>
-        </tr>`).join('')}</tbody></table>`
-            : empty('No peer hubs', 'Federate another hub into the local one to use its facets here. Its traffic runs over WebTransport.');
-    }
-    else {
-        body = empty('No access', 'Your account cannot manage this hub.');
-    }
-    const end = conn?.addPeer ? `<button type="button" class="sp-btn sp-btn--sm" data-act="add-peer">${icon('plus', 'sp-icon--sm')}Add peer hub</button>` : '';
-    el.innerHTML = `<div class="sp-view-stack">
-    ${section('Federated peers', null, end, body)}
-  </div>`;
-    q(el, '[data-act="add-peer"]')?.addEventListener('click', () => { openConnectDialog(ctx, { tab: 'manual', kind: 'peer' }); });
-    qa(el, '[data-remove]').forEach((btn) => {
-        btn.addEventListener('click', () => void conn.removePeer(btn.dataset.remove));
+    const body = loadErr ? `<div class="sp-pad">${note('danger', loadErr)}</div>` : empty('No access', 'Your account cannot manage this hub.');
+    el.innerHTML = `<div class="sp-view-stack">${section('Nodes', null, '', body)}</div>`;
+}
+/**
+ * The hubs linked into this computer's hub, to manage: those linked as the signed-in person (user links) and those
+ * linked with a peer invite. Linking one opens the sign-in flow on the "through this computer" route.
+ */
+function renderLinkedHubs(el, ctx, redraw) {
+    const conn = ctx.connections;
+    const links = conn.profiles.filter((p) => p.kind === 'user-link');
+    const peers = conn.peers ?? [];
+    const row = (cells) => `<tr>${cells}</tr>`;
+    const rows = [
+        ...links.map((p) => row(`<td><b>${esc(p.name || p.baseUrl || p.id)}</b></td>
+        <td class="sp-mono sp-muted">${esc(p.baseUrl ?? '')}</td>
+        <td class="sp-muted">As you</td>
+        <td><span class="sp-state"><span class="sp-dot ${p.signedIn === false ? 'sp-dot--warn' : 'sp-dot--ok'}"></span>${p.signedIn === false ? 'signed out' : 'linked'}</span></td>
+        <td class="sp-actions">
+          ${p.signedIn === false
+            ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-signin="${esc(p.id)}">${icon('link', 'sp-icon--sm')}Sign in</button>`
+            : conn.signOut ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-signout="${esc(p.id)}">${icon('logout', 'sp-icon--sm')}Sign out</button>` : ''}
+          <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-forget="${esc(p.id)}">${icon('trash', 'sp-icon--sm')}Remove</button>
+        </td>`)),
+        ...peers.map((p) => row(`<td><b>${esc(p.id)}</b></td>
+        <td class="sp-mono sp-muted">${esc(p.url)}</td>
+        <td class="sp-muted">Peer invite</td>
+        <td><span class="sp-state"><span class="sp-dot sp-dot--ok"></span>linked</span></td>
+        <td class="sp-actions"><button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-unpeer="${esc(p.id)}">${icon('trash', 'sp-icon--sm')}Remove</button></td>`)),
+    ];
+    const body = rows.length
+        ? `<table class="sp-table"><thead><tr><th>Hub</th><th>Address</th><th>Linked</th><th>State</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`
+        : empty('No linked hubs', 'Link a hub to use its apps from this computer, next to the ones here. You sign in to it as yourself.');
+    const end = `${conn.addPeer ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-act="add-peer">With a peer invite</button>` : ''}
+    <button type="button" class="sp-btn sp-btn--primary sp-btn--sm" data-act="link">${icon('plus', 'sp-icon--sm')}Link a hub</button>`;
+    el.innerHTML = section('Linked hubs', rows.length, end, body);
+    const act = async (f) => {
+        try {
+            await f();
+        }
+        catch (e) {
+            el.insertAdjacentHTML('afterbegin', note('danger', esc(errText(e))));
+            return;
+        }
+        await redraw();
+    };
+    q(el, '[data-act="link"]').addEventListener('click', () => openSignIn(ctx, { route: 'local' }));
+    q(el, '[data-act="add-peer"]')?.addEventListener('click', () => openConnectDialog(ctx, { tab: 'manual', kind: 'peer' }));
+    qa(el, '[data-signin]').forEach((b) => {
+        const p = links.find((x) => x.id === b.dataset.signin);
+        b.addEventListener('click', () => p?.baseUrl && openSignIn(ctx, { hub: { url: p.baseUrl, name: p.name }, route: 'local' }));
     });
+    qa(el, '[data-signout]').forEach((b) => b.addEventListener('click', () => void act(() => conn.signOut(b.dataset.signout))));
+    qa(el, '[data-forget]').forEach((b) => {
+        const p = links.find((x) => x.id === b.dataset.forget);
+        b.addEventListener('click', () => p && void act(async () => {
+            const ok = await confirmDialog({
+                title: `Remove ${p.name || p.baseUrl}?`,
+                text: 'Its apps leave this computer and you are signed out of it. Link it again to bring them back.',
+                confirm: 'Remove',
+                danger: true,
+            });
+            if (ok)
+                await conn.deleteProfile(p.id);
+        }));
+    });
+    qa(el, '[data-unpeer]').forEach((b) => b.addEventListener('click', () => void act(async () => {
+        const id = b.dataset.unpeer;
+        const ok = await confirmDialog({ title: `Remove ${id}?`, text: 'The link ends and its apps leave this computer. You need its invite to add it again.', confirm: 'Remove', danger: true });
+        if (ok)
+            await conn.removePeer(id);
+    })));
 }
 /** The secrets stored on the hub, from sparrow.hub.admin. Values are write-only. */
 export async function renderSecrets(el, ctx) {
