@@ -207,12 +207,11 @@
 :where(.sp-ui) :where(.sp-main__title) { font-size: 13px; font-weight: 600; }
 :where(.sp-ui) :where(.sp-main__end) { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 :where(.sp-ui) :where(.sp-main__body) { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
-/* WebKit (Safari, WebKitGTK in the desktop app) has no scrollbar-gutter: always keep the scrollbar's room there, so a
-   view that scrolls and one that doesn't put the column in the same place. */
-@supports not (scrollbar-gutter: stable) {
-  :where(.sp-ui) :where(.sp-main__body) { overflow-y: scroll; }
-  :where(.sp-ui.sp-flow) { overflow-y: scroll; }
-}
+/* The scrollbar always keeps its room, so a view that scrolls and one that doesn't put the column in the same place.
+   scrollbar-gutter alone isn't enough: WebKitGTK parses it but still lays out its classic (styled) scrollbar only
+   when the content overflows. The track is transparent, so the reserved room doesn't show. */
+:where(.sp-ui) :where(.sp-main__body) { overflow-y: scroll; }
+:where(.sp-ui.sp-flow) { overflow-y: scroll; }
 /* Scroll areas are containing blocks, so an absolutely positioned helper inside (like ui-sdk's hidden form input
    for a select) scrolls with its content instead of stretching the page. */
 :where(.sp-ui) :where(.sp-sidebar__body, .sp-main__body) { position: relative; }
