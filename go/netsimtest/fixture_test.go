@@ -160,11 +160,17 @@ func newEnv(t *testing.T, tune func(*hub.Options)) *env {
 }
 
 // commit stores workCred as the secret "work-link" (the first time) and
-// commits a document with node "work" linked by nc; alice may use it.
+// commits a document with node "work" linked by nc; alice may use it. It
+// returns once the hub has dropped the admin session, so a test that counts
+// sessions afterwards does not count it.
 func (e *env) commit(nc *admin.NodeConfig) {
 	e.t.Helper()
 	a := e.dial("ws://"+e.tcpAddr, adminToken)
-	defer a.Close()
+	defer func() {
+		a.Close()
+		testutil.Eventually(e.t, 5*time.Second, func() bool { return len(e.h.Sessions()["user:admin"]) == 0 },
+			"the hub keeps the admin session")
+	}()
 	ac, err := admin.NewClient(a.Session(), "")
 	if err != nil {
 		e.t.Fatal(err)
