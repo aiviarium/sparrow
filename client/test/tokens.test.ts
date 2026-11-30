@@ -84,6 +84,32 @@ describe('tokens', () => {
     expect(block(':root').get('--sp-accent')).toBe('#b5d94c');
   });
 
+  it('makes accent text readable on the light theme, for the default accent and light ones a user might pick', () => {
+    // --sp-accent-text is the accent with --sp-accent-ink of black mixed in (sRGB), on the light backgrounds.
+    const light = block('[data-theme="light"]');
+    const dark = block(':root, [data-theme="dark"]');
+    expect(block(':where(.sp-ui), [data-theme]').get('--sp-accent-text')).toBe('color-mix(in srgb, var(--sp-accent), black var(--sp-accent-ink))');
+    const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const lum = (c: number[]) => {
+      const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const contrast = (a: number[], b: number[]) => {
+      const [lo, hi] = [lum(a), lum(b)].sort((x, y) => x - y);
+      return (hi! + 0.05) / (lo! + 0.05);
+    };
+    const inked = (accent: string, ink: string) => rgb(accent).map((v) => Math.round(v * (1 - parseFloat(ink) / 100)));
+    for (const accent of [block(':root').get('--sp-accent')!, '#ffd60a', '#22d3ee', '#4ade80', '#ffffff']) {
+      for (const bg of ['--sp-bg', '--sp-surface', '--sp-field']) {
+        expect(contrast(inked(accent, light.get('--sp-accent-ink')!), rgb(light.get(bg)!)), `${accent} on light ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    const def = block(':root').get('--sp-accent')!;
+    for (const bg of ['--sp-bg', '--sp-surface', '--sp-raised']) {
+      expect(contrast(inked(def, dark.get('--sp-accent-ink')!), rgb(dark.get(bg)!)), `default accent on dark ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('works out the accent family on every part root, from whatever accent is in effect there', () => {
     const derived = block(':where(.sp-ui), [data-theme]');
     expect(derived.get('--sp-focus')).toContain('var(--sp-accent-text)');
