@@ -258,6 +258,7 @@
 /* ---------- Switcher pill over a mounted shell ---------- */
 :where(.sp-ui.sp-fab) { position: fixed; right: 12px; bottom: 12px; z-index: 2147482000; display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 6px; border: 1px solid var(--sp-line-strong); border-radius: 999px; background: var(--sp-raised); color: var(--sp-text-2); font-size: 12px; font-weight: 500; cursor: pointer; opacity: 0.7; }
 :where(.sp-ui.sp-fab:hover, .sp-ui.sp-fab:focus-visible) { color: var(--sp-text); opacity: 1; }
+:where(.sp-ui.sp-fab[hidden]) { display: none; }
 :where(.sp-ui.sp-fab) > img { width: 16px; height: 16px; image-rendering: pixelated; }
 
 /* ---------- Boot ---------- */
@@ -563,4 +564,140 @@
 }
 @media (prefers-reduced-motion: reduce) {
   :where(.sp-ui) :where(.sp-flow__card) { animation: none; }
+}
+
+/* ---------- Immersive (immersive.tsx) ----------
+   Sparrow's default look: a full-screen stage with one thing on it, corners for where you are and the way out, and
+   a line of keys at the bottom. The console above is the dense fallback; both use the same --sp-* properties. */
+:where(.sp-ui.sp-imm-root) { height: 100%; }
+:where(.sp-ui) :where(.sp-imm) { position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--sp-bg); isolation: isolate; }
+:where(.sp-ui) :where(.sp-imm__glow) { position: absolute; inset: -30% 10% auto; height: 70%; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 0%, rgba(181, 217, 76, 0.07), transparent 65%); }
+:where(.sp-ui) :where(.sp-imm__top) { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 56px; padding: 0 20px; flex: none; }
+:where(.sp-ui) :where(.sp-imm__corner) { display: flex; align-items: center; gap: 6px; min-width: 0; }
+:where(.sp-ui) :where(.sp-imm__logo) { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+:where(.sp-ui) :where(.sp-imm__logo:hover) { background: var(--sp-hover); }
+:where(.sp-ui) :where(.sp-imm__logo) > img { width: 22px; height: 22px; }
+:where(.sp-ui) :where(.sp-imm__crumbs) { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--sp-text-3); white-space: nowrap; overflow: hidden; }
+:where(.sp-ui) :where(.sp-imm__crumbs) > button { padding: 2px 6px; border: 0; border-radius: 5px; background: transparent; color: var(--sp-text-3); cursor: pointer; }
+:where(.sp-ui) :where(.sp-imm__crumbs) > button:hover { background: var(--sp-hover); color: var(--sp-text); }
+:where(.sp-ui) :where(.sp-imm__crumbs) > [aria-current] { padding: 2px 6px; color: var(--sp-text); overflow: hidden; text-overflow: ellipsis; }
+:where(.sp-ui) :where(.sp-imm__crumbs .sp-icon) { width: 12px; height: 12px; color: var(--sp-text-4); }
+:where(.sp-ui) :where(.sp-imm-kbd--on) { background: rgba(0, 0, 0, 0.15); color: var(--sp-on-accent); }
+
+:where(.sp-ui) :where(.sp-imm__stage) { flex: 1; min-height: 0; overflow: auto; padding: 24px 24px 72px; }
+:where(.sp-ui) :where(.sp-imm__in) { display: flex; flex-direction: column; align-items: center; min-height: 100%; animation: sp-imm-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes sp-imm-in { from { opacity: 0; transform: translateY(6px) scale(0.99); } }
+:where(.sp-ui) :where(.sp-imm__hints) { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 16px; padding: 6px 12px; border-radius: 999px; background: rgba(17, 17, 17, 0.85); box-shadow: 0 0 0 1px var(--sp-line); color: var(--sp-text-3); font-size: 12px; white-space: nowrap; backdrop-filter: blur(8px); }
+:where(.sp-ui) :where(.sp-imm__hints) > span { display: inline-flex; align-items: center; gap: 6px; }
+
+:where(.sp-ui) :where(.sp-imm-icon--lg) { width: 20px; height: 20px; }
+:where(.sp-ui) :where(.sp-imm-mark) { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 9px; background: var(--sp-raised); box-shadow: inset 0 0 0 1px var(--sp-line); color: var(--sp-text-2); }
+:where(.sp-ui) :where(.sp-imm-mark) .sp-icon { width: 18px; height: 18px; }
+:where(.sp-ui) :where(.sp-imm-mark__letter) { font-weight: 600; font-size: 15px; color: var(--sp-text); }
+:where(.sp-ui) :where(.sp-imm-dot) { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--sp-text-4); }
+:where(.sp-ui) :where(.sp-imm-dot--ok) { background: var(--sp-ok); box-shadow: 0 0 0 3px var(--sp-ok-soft); }
+:where(.sp-ui) :where(.sp-imm-dot--warn) { background: var(--sp-warn); }
+:where(.sp-ui) :where(.sp-imm-dot--danger) { background: var(--sp-danger); }
+:where(.sp-ui) :where(.sp-imm-dot--info) { background: var(--sp-info); }
+
+/* Home */
+:where(.sp-ui) :where(.sp-imm-home) { width: min(880px, 100%); display: flex; flex-direction: column; align-items: center; gap: 28px; padding-top: 6vh; }
+:where(.sp-ui) :where(.sp-imm-hero) { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+:where(.sp-ui) :where(.sp-imm-hero__mark) { width: 52px; height: 52px; margin-bottom: 10px; }
+:where(.sp-ui) :where(.sp-imm-hero) h1 { font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.01em; }
+:where(.sp-ui) :where(.sp-imm-hero) p { display: flex; align-items: center; gap: 8px; color: var(--sp-text-3); }
+:where(.sp-ui) :where(.sp-imm-omni) { position: relative; width: min(620px, 100%); }
+:where(.sp-ui) :where(.sp-imm-omni__box) { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px 0 14px; border-radius: var(--sp-radius-lg); background: var(--sp-surface); box-shadow: 0 0 0 1px var(--sp-line-strong), 0 12px 32px rgba(0, 0, 0, 0.35); color: var(--sp-text-3); cursor: text; }
+:where(.sp-ui) :where(.sp-imm-omni__box:focus-within) { box-shadow: var(--sp-focus), 0 12px 32px rgba(0, 0, 0, 0.35); }
+:where(.sp-ui) :where(.sp-imm-omni__box) input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--sp-text); font-size: 15px; }
+:where(.sp-ui) :where(.sp-imm-omni__box) input::placeholder { color: var(--sp-text-4); }
+:where(.sp-ui) :where(.sp-imm-omni__box) input:focus-visible { box-shadow: none; }
+:where(.sp-ui) :where(.sp-imm-omni__results) { margin-top: 8px; max-height: 50vh; overflow: auto; padding: 6px; border-radius: var(--sp-radius-lg); background: var(--sp-surface); box-shadow: var(--sp-shadow); }
+:where(.sp-ui) :where(.sp-imm-omni__group) { padding: 8px 10px 4px; color: var(--sp-text-4); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+:where(.sp-ui) :where(.sp-imm-omni__item) { display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: var(--sp-radius); background: transparent; color: var(--sp-text-2); text-align: left; cursor: pointer; }
+:where(.sp-ui) :where(.sp-imm-omni__item[aria-selected="true"]) { background: var(--sp-active); color: var(--sp-text); }
+:where(.sp-ui) :where(.sp-imm-omni__label) { color: var(--sp-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(.sp-ui) :where(.sp-imm-omni__sub) { margin-left: auto; color: var(--sp-text-4); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(.sp-ui) :where(.sp-imm-omni__none) { padding: 14px 10px; color: var(--sp-text-3); }
+:where(.sp-ui) :where(.sp-imm-shelf) { width: 100%; }
+:where(.sp-ui) :where(.sp-imm-shelf) > h2 { margin: 0 0 10px 2px; color: var(--sp-text-3); font-size: 12px; font-weight: 500; }
+:where(.sp-ui) :where(.sp-imm-tiles) { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+:where(.sp-ui) :where(.sp-imm-tiles--small) { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+:where(.sp-ui) :where(.sp-imm-tile) { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; padding: 14px; border: 0; border-radius: var(--sp-radius-lg); background: var(--sp-surface); box-shadow: inset 0 0 0 1px var(--sp-line); color: var(--sp-text); text-align: left; cursor: pointer; transition: transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 120ms, box-shadow 120ms; }
+:where(.sp-ui) :where(.sp-imm-tile) > .sp-imm-mark { grid-row: span 2; }
+:where(.sp-ui) :where(.sp-imm-tile:hover, .sp-imm-tile:focus-visible) { background: var(--sp-raised); box-shadow: inset 0 0 0 1px var(--sp-line-strong); transform: translateY(-1px); }
+:where(.sp-ui) :where(.sp-imm-tile:focus-visible) { box-shadow: var(--sp-focus); transform: scale(1.02); }
+:where(.sp-ui) :where(.sp-imm-tile__label) { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(.sp-ui) :where(.sp-imm-tile__sub) { color: var(--sp-text-3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(.sp-ui) :where(.sp-imm-chips) { display: flex; flex-wrap: wrap; gap: 8px; }
+:where(.sp-ui) :where(.sp-imm-chip) { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--sp-surface); box-shadow: inset 0 0 0 1px var(--sp-line); color: var(--sp-text-2); cursor: pointer; }
+:where(.sp-ui) :where(.sp-imm-chip:hover) { background: var(--sp-raised); color: var(--sp-text); }
+:where(.sp-ui) :where(.sp-imm-chip[aria-current]) { box-shadow: inset 0 0 0 1px var(--sp-line-strong); color: var(--sp-text); }
+:where(.sp-ui) :where(.sp-imm-chip--add) { background: transparent; box-shadow: inset 0 0 0 1px var(--sp-line); border: 1px dashed transparent; color: var(--sp-text-3); }
+
+/* Columns, places and rows */
+:where(.sp-ui) :where(.sp-imm-col) { width: min(640px, 100%); display: flex; flex-direction: column; gap: 14px; padding-top: 3vh; }
+:where(.sp-ui) :where(.sp-imm-col--wide) { width: min(1040px, 100%); }
+:where(.sp-ui) :where(.sp-imm-place) { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+:where(.sp-ui) :where(.sp-imm-place) h2 { font-size: 22px; line-height: 28px; font-weight: 600; }
+:where(.sp-ui) :where(.sp-imm-rows) { display: flex; flex-direction: column; gap: 6px; }
+:where(.sp-ui) :where(.sp-imm-row) { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 14px 10px 10px; border: 0; border-radius: var(--sp-radius-lg); background: var(--sp-surface); box-shadow: inset 0 0 0 1px var(--sp-line); color: var(--sp-text-3); text-align: left; cursor: pointer; transition: background-color 100ms, transform 120ms; }
+:where(.sp-ui) :where(.sp-imm-row:hover) { background: var(--sp-raised); }
+:where(.sp-ui) :where(.sp-imm-row:focus-visible) { box-shadow: var(--sp-focus); transform: scale(1.01); }
+:where(.sp-ui) :where(.sp-imm-row__text) { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+:where(.sp-ui) :where(.sp-imm-row__text) b { color: var(--sp-text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(.sp-ui) :where(.sp-imm-row__text) span { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(.sp-ui) :where(.sp-imm-more) { display: inline-flex; align-items: center; gap: 8px; align-self: center; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--sp-text-3); cursor: pointer; }
+:where(.sp-ui) :where(.sp-imm-more:hover) { background: var(--sp-hover); color: var(--sp-text); }
+
+/* The card */
+:where(.sp-ui) :where(.sp-imm-card) { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 34px 40px 26px; border-radius: 16px; background: var(--sp-surface); box-shadow: inset 0 0 0 1px var(--sp-line), 0 24px 64px rgba(0, 0, 0, 0.45); text-align: center; }
+:where(.sp-ui) :where(.sp-imm-card__kind) { display: inline-flex; align-items: center; gap: 8px; color: var(--sp-text-3); font-size: 12px; }
+:where(.sp-ui) :where(.sp-imm-card__kind .sp-imm-mark) { width: 22px; height: 22px; border-radius: 6px; }
+:where(.sp-ui) :where(.sp-imm-card__kind .sp-imm-mark .sp-icon) { width: 13px; height: 13px; }
+:where(.sp-ui) :where(.sp-imm-card__name) { max-width: 100%; font-size: 30px; line-height: 38px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+:where(.sp-ui) :where(.sp-imm-card__state) { display: inline-flex; align-items: center; gap: 8px; color: var(--sp-text-2); }
+:where(.sp-ui) :where(.sp-imm-card__verbs) { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+:where(.sp-ui) :where(.sp-imm-verb) { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 116px; height: 92px; border: 0; border-radius: var(--sp-radius-lg); background: var(--sp-raised); box-shadow: inset 0 0 0 1px var(--sp-line); color: var(--sp-text-2); cursor: pointer; transition: transform 120ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 120ms; }
+:where(.sp-ui) :where(.sp-imm-verb:hover) { background: #1d1d1d; color: var(--sp-text); }
+:where(.sp-ui) :where(.sp-imm-verb:focus-visible) { box-shadow: var(--sp-focus); color: var(--sp-text); transform: scale(1.04); }
+:where(.sp-ui) :where(.sp-imm-verb) > .sp-kbd { position: absolute; top: 6px; right: 6px; }
+:where(.sp-ui) :where(.sp-imm-verb) > span:not(.sp-kbd) { max-width: 100px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(.sp-ui) :where(.sp-imm-card__actions) { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; }
+:where(.sp-ui) :where(.sp-imm-card__pos) { color: var(--sp-text-4); font-size: 12px; }
+:where(.sp-ui) :where(.sp-imm-card__sib) { position: absolute; top: 50%; display: grid; place-items: center; width: 36px; height: 36px; margin-top: -18px; border: 0; border-radius: 50%; background: var(--sp-raised); box-shadow: inset 0 0 0 1px var(--sp-line); color: var(--sp-text-3); cursor: pointer; }
+:where(.sp-ui) :where(.sp-imm-card__sib:hover) { color: var(--sp-text); background: #1d1d1d; }
+:where(.sp-ui) :where(.sp-imm-card__sib--l) { left: -54px; }
+:where(.sp-ui) :where(.sp-imm-card__sib--r) { right: -54px; }
+
+/* Sheets and lenses: the dense depth, where modules and hub screens draw */
+:where(.sp-ui) :where(.sp-imm-sheet) { padding: 20px 22px; border-radius: 14px; background: var(--sp-surface); box-shadow: inset 0 0 0 1px var(--sp-line); }
+:where(.sp-ui) :where(.sp-imm-sheet__head) { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+:where(.sp-ui) :where(.sp-imm-sheet__head) h2 { font-size: 18px; font-weight: 600; }
+:where(.sp-ui) :where(.sp-imm-surface) { min-width: 0; }
+:where(.sp-ui) :where(.sp-imm-lens) { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--sp-text-2); }
+:where(.sp-ui) :where(.sp-imm-lens) > b { color: var(--sp-text); font-size: 16px; font-weight: 600; }
+:where(.sp-ui) :where(.sp-imm-lens__tabs) { display: inline-flex; gap: 2px; margin-left: auto; padding: 2px; border-radius: 8px; background: var(--sp-surface); box-shadow: inset 0 0 0 1px var(--sp-line); }
+:where(.sp-ui) :where(.sp-imm-lens__tabs) > button { height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--sp-text-3); cursor: pointer; }
+:where(.sp-ui) :where(.sp-imm-lens__tabs) > button[aria-pressed="true"] { background: var(--sp-active); color: var(--sp-text); }
+
+/* Tab-out: Sparrow over an app that owns the window */
+.sp-tabbed { transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 220ms; transform: scale(0.92); filter: brightness(0.55) saturate(0.8); transform-origin: 50% 45%; border-radius: 14px; overflow: hidden; pointer-events: none; }
+:where(.sp-ui.sp-tabout) { position: fixed; inset: 0; z-index: 2147481000; background: radial-gradient(ellipse at 50% 40%, rgba(12, 12, 12, 0.35), rgba(12, 12, 12, 0.8)); animation: sp-tabout-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+:where(.sp-ui.sp-tabout--leaving) { opacity: 0; transition: opacity 150ms; }
+:where(.sp-ui.sp-tabout) > .sp-tabout__inner { height: 100%; }
+:where(.sp-ui.sp-tabout) :where(.sp-imm) { background: transparent; }
+:where(.sp-ui.sp-tabout) > .sp-tabout__back { position: fixed; right: 16px; bottom: 16px; }
+@keyframes sp-tabout-in { from { opacity: 0; } }
+
+@media (max-width: 720px) {
+  :where(.sp-ui) :where(.sp-imm__hints) { display: none; }
+  :where(.sp-ui) :where(.sp-imm-card) { padding: 26px 18px 20px; }
+  :where(.sp-ui) :where(.sp-imm-card__sib) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.sp-ui) :where(.sp-imm__in) { animation: none; }
+  :where(.sp-ui) :where(.sp-imm-tile, .sp-imm-row, .sp-imm-verb) { transition: none; transform: none; }
+  .sp-tabbed { transition: none; }
+  :where(.sp-ui.sp-tabout) { animation: none; }
 }

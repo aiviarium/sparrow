@@ -14,6 +14,7 @@ import { BRAND, ensureStyles, errText, esc, icon, note, q, qa } from './common.j
 import { renderAccess, renderAdminNodes, renderAppSettings, editNode } from './settings.js';
 import { cell } from './kit/cell.js';
 import { PlaceArea, PlaceList, ensureOutlet, mount, root as uiRoot } from './kit/index.js';
+import { Immersive } from './immersive.js';
 export { BRAND, STYLESHEET, ensureStyles, esc, icon } from './common.js';
 // The UI contract for web modules (spec/ui.md): parts, the kit, fields, places and navigation.
 export * from './kit/index.js';
@@ -218,7 +219,7 @@ export async function renderNodes(el, ctx) {
     else {
         body = empty('No access', 'Your account cannot manage this hub.');
     }
-    const end = conn ? `<button type="button" class="sp-btn sp-btn--sm" data-act="add-peer">${icon('plus', 'sp-icon--sm')}Add peer hub</button>` : '';
+    const end = conn?.addPeer ? `<button type="button" class="sp-btn sp-btn--sm" data-act="add-peer">${icon('plus', 'sp-icon--sm')}Add peer hub</button>` : '';
     el.innerHTML = `<div class="sp-view-stack">
     ${section('Federated peers', null, end, body)}
   </div>`;
@@ -524,7 +525,7 @@ export function openConnectDialog(ctx, opts = {}) {
         body.innerHTML = `
       <div class="sp-seg" role="tablist" data-kind style="align-self:flex-start">
         <button type="button" class="sp-seg__item" role="tab" data-k="direct" aria-selected="${kind === 'direct'}">Direct hub</button>
-        <button type="button" class="sp-seg__item" role="tab" data-k="peer" aria-selected="${kind === 'peer'}">Federated peer</button>
+        ${conn.addPeer ? `<button type="button" class="sp-seg__item" role="tab" data-k="peer" aria-selected="${kind === 'peer'}">Federated peer</button>` : ''}
       </div>
       <form class="sp-form" id="sp-manual-form">${kind === 'direct' ? `
         ${field('Hub URL', `<div class="sp-form__row"><input class="sp-input sp-mono" name="url" placeholder="https://hub.example.com" required value="${esc(r.baseUrl ?? '')}" spellcheck="false" /><button type="button" class="sp-btn" data-check>Check sign-in</button></div>`)}
@@ -620,16 +621,20 @@ export function openConnectDialog(ctx, opts = {}) {
     return close;
 }
 const VIEWS = {
-    overview: { title: 'Overview', icon: 'overview', render: renderOverview },
-    nodes: { title: 'Nodes & peers', icon: 'nodes', render: renderNodes },
-    secrets: { title: 'Access & secrets', icon: 'key', render: renderAccess, admin: true },
-    settings: { title: 'Settings', icon: 'sliders', render: renderAppSettings, app: true },
+    overview: { title: 'Overview', icon: 'overview', sub: 'Status, facets and apps', render: renderOverview },
+    nodes: { title: 'Nodes & peers', icon: 'nodes', sub: 'What is attached', render: renderNodes },
+    secrets: { title: 'Access & secrets', icon: 'key', sub: 'Who may do what', render: renderAccess, admin: true },
+    settings: { title: 'Settings', icon: 'sliders', sub: 'This app', render: renderAppSettings, app: true },
 };
+/** The hub views the person may open: access only for an admin, settings only where the host can change them. */
+function viewsFor(ctx, admin) {
+    return Object.keys(VIEWS).filter((id) => (!VIEWS[id].admin || admin) && (!VIEWS[id].app || !!ctx.connections?.updateSettings));
+}
 /**
  * The whole workspace: brand, hub switcher and views in a sidebar, and the current view. Places that modules
  * register (spec/ui.md 5) are listed under Apps, and the open one is drawn by PlaceArea.
  */
-export function mountWorkspace(el, ctx) {
+export function mountWorkspace(el, ctx, opts = {}) {
     ensureStyles();
     ensureOutlet();
     let view = 'overview';
@@ -746,10 +751,12 @@ export function mountWorkspace(el, ctx) {
         if (put(head, `
       <h1 class="sp-main__title">${esc(v.title)}</h1>
       <div class="sp-main__end">
+        ${opts.onImmersive ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-immersive title="Ctrl B">${icon('expand', 'sp-icon--sm')}Immersive</button>` : ''}
         <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-refresh>${icon('refresh', 'sp-icon--sm')}Refresh</button>
         ${conn ? '<button type="button" class="sp-btn sp-btn--sm" data-connect>Switch hub <span class="sp-kbd">Ctrl Shift K</span></button>' : ''}
       </div>`)) {
             q(head, '[data-refresh]').addEventListener('click', () => void refresh({ data: true }));
+            q(head, '[data-immersive]')?.addEventListener('click', () => opts.onImmersive?.());
             q(head, '[data-connect]')?.addEventListener('click', () => { openSignIn(ctx); });
         }
         const dot = `sp-dot ${dotFor(ctx.status)}`;
@@ -848,18 +855,186 @@ export function mountWorkspace(el, ctx) {
     };
 }
 /**
- * A small pill in the corner that opens the sign-in flow, for when a shell module owns the window.
- * Needs ctx.connections. Returns a function that removes it.
+ * The immersive layer (immersive.tsx) in an element: Sparrow's default look. `onConsole` swaps it for the console;
+ * `app` puts it over an app that owns the window, with a way back.
  */
-export function mountSwitcher(ctx) {
+export function mountImmersive(el, ctx, opts) {
     ensureStyles();
+    ensureOutlet();
+    el.classList.add('sp-ui', 'sp-imm-root');
+    const admin = cell(false);
+    let handle;
+    let drawnSession;
+    const screens = () => viewsFor(ctx, admin.get()).map((id) => ({ id, ...VIEWS[id] }));
+    const unmount = mount(el, () => createComponent(Immersive, { ctx, screens, onConsole: opts.onConsole, app: opts.app, handle: (h) => (handle = h) }));
+    async function refresh(o = {}) {
+        const session = ctx.session;
+        const changed = session !== drawnSession;
+        if (changed || o.data) {
+            drawnSession = session;
+            admin.set(await hasAdminAccess(session));
+        }
+        handle?.refresh(changed || !!o.data);
+    }
+    void refresh({ data: true });
+    return {
+        refresh,
+        dispose() {
+            unmount();
+            el.classList.remove('sp-imm-root');
+        },
+    };
+}
+const MODE_KEY = 'sparrow.ui.mode';
+/** The renderer used without a saved choice: immersive, except on a narrow screen, where the console fits better. */
+function defaultMode() {
+    try {
+        const saved = localStorage.getItem(MODE_KEY);
+        if (saved === 'immersive' || saved === 'console')
+            return saved;
+    }
+    catch { }
+    return typeof matchMedia === 'function' && matchMedia('(max-width: 720px)').matches ? 'console' : 'immersive';
+}
+/**
+ * The built-in UI in an element: the immersive renderer by default, or the console, the dense fallback for a screen
+ * that is not used immersively. Ctrl+B swaps them and the choice is remembered. Both draw the same places, views and
+ * hub screens.
+ */
+export function mountShell(el, ctx, opts = {}) {
+    let mode = opts.mode ?? defaultMode();
+    let ws;
+    const start = () => {
+        el.innerHTML = '';
+        el.className = '';
+        ws = mode === 'immersive' ? mountImmersive(el, ctx, { onConsole: () => setMode('console') }) : mountWorkspace(el, ctx, { onImmersive: () => setMode('immersive') });
+    };
+    const setMode = (m) => {
+        if (m === mode)
+            return;
+        mode = m;
+        try {
+            localStorage.setItem(MODE_KEY, m);
+        }
+        catch { }
+        ws.dispose();
+        start();
+    };
+    // The immersive renderer takes Ctrl+B itself; the console's comes from here.
+    const onKey = (e) => {
+        if (mode !== 'console' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'b')
+            return;
+        const a = document.activeElement;
+        if (a && a !== document.body && !el.contains(a))
+            return;
+        e.preventDefault();
+        setMode('immersive');
+    };
+    window.addEventListener('keydown', onKey);
+    start();
+    return {
+        refresh: (o) => ws.refresh(o),
+        dispose() {
+            window.removeEventListener('keydown', onKey);
+            ws.dispose();
+        },
+        mode: () => mode,
+        setMode,
+    };
+}
+/**
+ * For when a shell module owns the window: a pill in the corner, and Ctrl+. to tab out of the app into Sparrow's
+ * immersive layer over it (Esc, Ctrl+. or Back returns). Ctrl+B there shows the console. Needs ctx.connections for
+ * switching hubs. Returns a function that removes it.
+ */
+export function mountSwitcher(ctx, opts = {}) {
+    ensureStyles();
+    const name = opts.name || 'app';
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'sp-ui sp-fab';
-    btn.title = 'Switch hub (Ctrl+Shift+K)';
-    btn.innerHTML = `<img src="${BRAND.pixel}" alt="" /><span class="sp-dot ${dotFor(ctx.status)}"></span><span>${esc(ctx.transport)} · Switch hub</span>`;
-    btn.addEventListener('click', () => { openSignIn(ctx); });
+    btn.title = 'Sparrow (Ctrl+.)';
+    const drawPill = () => {
+        btn.innerHTML = `<img src="${BRAND.pixel}" alt="" /><span class="sp-dot ${dotFor(ctx.status)}"></span><span>Sparrow</span><span class="sp-kbd">Ctrl .</span>`;
+    };
+    drawPill();
     document.body.appendChild(btn);
-    return () => btn.remove();
+    let over;
+    const appEl = () => opts.app ?? document.getElementById('sparrow-root');
+    const close = () => {
+        if (!over)
+            return;
+        const o = over;
+        over = undefined;
+        clearInterval(o.timer);
+        appEl()?.classList.remove('sp-tabbed');
+        o.el.classList.add('sp-tabout--leaving');
+        setTimeout(() => {
+            o.ws.dispose();
+            o.el.remove();
+        }, 160);
+        btn.hidden = false;
+        drawPill();
+    };
+    const show = (mode) => {
+        if (over) {
+            over.ws.dispose();
+            over.el.innerHTML = '';
+        }
+        const el = over?.el ?? document.createElement('div');
+        if (!over) {
+            el.className = 'sp-ui sp-tabout';
+            document.body.appendChild(el);
+        }
+        const inner = document.createElement('div');
+        inner.className = 'sp-tabout__inner';
+        el.appendChild(inner);
+        let ws;
+        if (mode === 'immersive') {
+            ws = mountImmersive(inner, ctx, { onConsole: () => show('console'), app: { name, back: close } });
+        }
+        else {
+            ws = mountWorkspace(inner, ctx, { onImmersive: () => show('immersive') });
+            const back = document.createElement('button');
+            back.type = 'button';
+            back.className = 'sp-btn sp-btn--primary sp-tabout__back';
+            back.innerHTML = `Back to ${esc(name)} <span class="sp-kbd">Esc</span>`;
+            back.addEventListener('click', close);
+            el.appendChild(back);
+        }
+        const timer = over?.timer ?? setInterval(() => void over?.ws.refresh(), 1000);
+        over = { el, ws, timer, mode };
+    };
+    const open = () => {
+        if (over)
+            return;
+        appEl()?.classList.add('sp-tabbed');
+        btn.hidden = true;
+        show('immersive');
+    };
+    btn.addEventListener('click', open);
+    const onKey = (e) => {
+        const mod = e.ctrlKey || e.metaKey;
+        if (mod && e.key === '.') {
+            e.preventDefault();
+            if (over)
+                close();
+            else
+                open();
+        }
+        else if (over?.mode === 'console' && e.key === 'Escape' && !document.querySelector('[role="dialog"]')) {
+            close();
+        }
+        else if (over?.mode === 'console' && mod && !e.shiftKey && e.key.toLowerCase() === 'b') {
+            e.preventDefault();
+            show('immersive');
+        }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+        window.removeEventListener('keydown', onKey);
+        close();
+        btn.remove();
+    };
 }
 //# sourceMappingURL=hub-ui.js.map
