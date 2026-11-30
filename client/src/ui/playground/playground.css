@@ -65,3 +65,4 @@ html, body { height: 100%; margin: 0; background: var(--sp-bg); color-scheme: va
 :root[data-phone] .pg-page { padding: 16px 16px 48px; }
 :root[data-phone] .pg-phone { display: none; }
 }
+.pg-near { margin: 0 0 16px; padding-left: 18px; line-height: 24px; }
