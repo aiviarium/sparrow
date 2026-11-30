@@ -191,7 +191,7 @@ export async function session({ binding, url, certHash, ticket, facetName, metho
   const lane = binding === 'webtransport' ? await wtLane(url, certHash) : await wsLane(url);
   const log = [];
   try {
-    await lane.send([0, [1], {}, ['bearer', ticket], null, null, {}, false]);
+    await lane.send([0, [2], {}, ['bearer', ticket], null, null, {}, false]);
     const welcome = await lane.recv();
     if (welcome[0] !== 1) throw new Error('expected Welcome, got kind ' + welcome[0] + ': ' + JSON.stringify(welcome));
     log.push('Welcome');

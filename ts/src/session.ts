@@ -1182,6 +1182,16 @@ export class Session {
     });
   }
 
+  /**
+   * The error for a call made while the session ends: the peer's GoAway status and reason when it sent one (such as
+   * unauthenticated "the login session has ended"), else going_away.
+   */
+  private drainingError(notDispatched: boolean): SparrowError {
+    const g = this.goAwayRecv;
+    if (g) return new SparrowError(g.status, g.reason || 'the session is shutting down', undefined, { remote: true, notDispatched });
+    return new SparrowError(Status.going_away, 'the session is shutting down', undefined, { notDispatched });
+  }
+
   /** Sends a Ping; the Pong only refreshes liveness. */
   ping(): void {
     try {
@@ -2401,7 +2411,7 @@ export class Session {
         e.notDispatched = true;
         throw e;
       }
-      if (this.draining) throw new SparrowError(Status.going_away, 'the session is shutting down', undefined, { notDispatched: true });
+      if (this.draining) throw this.drainingError(true);
       if (this.outOpen < this.peerLimits.maxConcurrentCalls) break;
       await this.slotWaiter.wait();
       if (opts.signal?.aborted) throw new SparrowError(Status.cancelled, 'cancelled', undefined, { notDispatched: true });
@@ -2430,7 +2440,7 @@ export class Session {
         e.notDispatched = true;
         throw e;
       }
-      if (this.draining) throw new SparrowError(Status.going_away, 'the session is shutting down', undefined, { notDispatched: true });
+      if (this.draining) throw this.drainingError(true);
       if (opts.signal?.aborted) throw new SparrowError(Status.cancelled, 'cancelled', undefined, { notDispatched: true });
     } catch (e) {
       this.outOpen--;
@@ -2588,7 +2598,7 @@ export class Session {
   notify(facet: string | number, method: string | number, input?: unknown, opts: { metadata?: MetadataInit } = {}): void {
     const { f, m } = this.resolveMethod(facet, method);
     if (!(m.flags & 0x2)) throw new SparrowError(Status.invalid_argument, `${f.name}.${m.name} is not a notification`);
-    if (this.draining || this.isClosed) throw new SparrowError(Status.going_away, 'the session is shutting down');
+    if (this.draining || this.isClosed) throw this.drainingError(false);
     const raw = this.codecFor(f).encode(m.input, m.input === T.unit && input === undefined ? null : input);
     this.write(encodeMessage({ kind: 16, callId: 0, facetId: f.id, methodId: m.id, metadata: toMetadata(opts.metadata), input: raw }));
   }

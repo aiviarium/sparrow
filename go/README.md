@@ -3,7 +3,7 @@
 Module `github.com/aiviarium/sparrow/go`, Go 1.24, implementing the core specification
 (`../spec/core.md`) and `sparrow.hub.admin` v1 (`../spec/hub-admin.md`): the encoding, wire format,
 schema model and web-profile signing (below); the sessions, transports and the node library
-(`session/README.md`); the hub, `sparrow.hub.admin` and the `sparrow-hub` program (section "Hub"
+(`session/README.md`); the hub, `sparrow.hub.admin` and the `sparrow hub` program (section "Hub"
 below); and the Web Profile server (section "Web Profile" below).
 
 | Package | Purpose |
@@ -16,12 +16,11 @@ below); and the Web Profile server (section "Web Profile" below).
 | `websign` | Module signing (9.5): key IDs, signature inputs, certificates, revocation lists, web-module entries, the acceptance verdict, semver precedence and rollback records. |
 | `names` | Name grammars: facet names, node IDs, module ids, imported names, principals (6.1, 9.4, 10.2-10.8). |
 | `adminiface` | The `sparrow.hub.admin` v1 interface (`../spec/hub-admin.md`): `Interface()`, `Facet(id)`, `InterfaceHash()`, type, method and sigil IDs. |
-| `session`, `transport/...`, `node`, `examples/echo-node` | See `session/README.md`. The bindings are `transport/webtransport`, `transport/websocket`, `transport/pipe` (4.7: a process the program starts, or its own standard input and output; the hub does not use it) and `transport/mem` (tests). `examples/echo-node` dials in to a hub (`-hub`) or waits to be dialed (`-listen`). |
-| `admin` | `sparrow.hub.admin` v1: the document (CBOR and JSON forms), validation, revisions, confirmation and rollback, stored secrets, watch, persistence in a data directory, the facet handler and a client. Revision and node states are the sigils `RevisionState.*` and `NodeState.*`; their `String` methods, and the JSON output of `sparrow-admin`, give the value name alone (`pending`, `connected`, ...). |
+| `session`, `transport/...`, `node`, `sparrow echo` | See `session/README.md`. The bindings are `transport/webtransport`, `transport/websocket`, `transport/pipe` (4.7: a process the program starts, or its own standard input and output; the hub does not use it) and `transport/mem` (tests). `sparrow echo` dials in to a hub (`-hub`) or waits to be dialed (`-listen`). |
+| `admin` | `sparrow.hub.admin` v1: the document (CBOR and JSON forms), validation, revisions, confirmation and rollback, stored secrets, watch, persistence in a data directory, the facet handler and a client. Revision and node states are the sigils `RevisionState.*` and `NodeState.*`; their `String` methods, and the JSON output of `sparrow admin`, give the value name alone (`pending`, `connected`, ...). |
 | `hub` | The Hub Profile (core section 10): node links (nodes dial in, or the hub dials them; it never starts nodes), composition, authorization, forwarding, call contexts, offline nodes, federation. |
 | `web` | The Web Profile (core section 9): `/sparrow/connect`, tickets, schema and module resources, the `web.*` annotations, and a client that follows the browser rules (signatures, rollback, revocation, snapshots). |
-| `cmd/sparrow-hub` | The reference server program. |
-| `cmd/sparrow-admin` | A command-line controller for `sparrow.hub.admin`. |
+| `cmd/sparrow` | The `sparrow` program: `sparrow hub` (the reference server), `sparrow admin` (a controller for `sparrow.hub.admin`), `sparrow echo` (an example node) and the client commands. |
 | `cmd/sparrow-interop` | Tests only: the Go side of the TypeScript interop tests (`../ts/test/interop.test.ts`) over the pipe binding, as the started client (`client`) or the starting server (`server CMD...`). |
 | `conformance` | Tests only: checks the library against every vector in `../test-vectors`, and the messages of every behaviour scenario in `../test-vectors/scenarios`. |
 | `netsimtest`, `internal/netsim` | Tests only: the hub, clients and nodes through simulated bad networks (section "Network faults"). |
@@ -69,7 +68,7 @@ The suite runs in a few seconds (`go test ./...` about 5 s, `-race` about 15 s o
 in parallel, the protocol timers are set to milliseconds where a test only waits for something to
 happen, and a test that checks a timeout runs it on a fake clock (`internal/testutil.FakeClock`) and
 advances it, so no test sleeps for a protocol timer. `testutil.Eventually`, `Never` and `WaitFor`
-poll with a short tick; the echo-node binary is built once per package (`TestMain`). Loaded:
+poll with a short tick; the sparrow echo binary is built once per package (`TestMain`). Loaded:
 
 ```sh
 go test -race -count=5 -p 4 ./hub ./cmd/... ./session ./web ./netsimtest ./transport/...   # about 35 s
@@ -178,17 +177,17 @@ NETSIM_SEED=123 go test ./netsimtest -run TestLossyWebTransport -v
 ## Hub
 
 ```sh
-go build -o bin/ ./cmd/sparrow-hub ./cmd/sparrow-admin ./examples/echo-node
+go build -o bin/ ./cmd/sparrow
 cat > hub.json <<'JSON'
 { "webtransport": "127.0.0.1:4433", "websocket": "127.0.0.1:4434", "selfSigned": true,
   "dataDir": "./data", "bootstrap": [{"principal": "user:admin", "credential": "change-me"}],
   "tokens": [{"token": "alice", "principal": "user:alice"}] }
 JSON
-bin/sparrow-hub -config hub.json -addr-file addrs.json     # logs the certificate hash and SPKI pin
-A="bin/sparrow-admin -url https://127.0.0.1:4433/sparrow/wt -token change-me -cert-hash <hash>"
+bin/sparrow hub -config hub.json -addr-file addrs.json     # logs the certificate hash and SPKI pin
+A="bin/sparrow admin -url https://127.0.0.1:4433/sparrow/wt -token change-me -cert-hash <hash>"
 $A set-secret echo-link echo-credential                     # what the dial-in node presents
 $A set-secret notes-link hub-credential                     # what the hub presents to a dialed node
-bin/echo-node -id notes -listen 127.0.0.1:5533 -credential hub-credential -key-file notes.key &
+bin/sparrow echo -id notes -listen 127.0.0.1:5533 -credential hub-credential -key-file notes.key &
 #   prints {"webtransport":"https://127.0.0.1:5533/sparrow/node","pin":"<hex>"}
 cat > doc.json <<'JSON'
 { "nodes": {"echo":  {"link": {"credential": "echo-link"}},
@@ -196,14 +195,14 @@ cat > doc.json <<'JSON'
   "policy": [["user:alice", "echo", "use"], ["user:alice", "notes", "use"]] }
 JSON
 $A commit -confirm-within 10000 -confirm doc.json
-bin/echo-node -id echo -hub https://127.0.0.1:4433/sparrow/wt -hub-pin <pin> -credential echo-credential &
+bin/sparrow echo -id echo -hub https://127.0.0.1:4433/sparrow/wt -hub-pin <pin> -credential echo-credential &
 ```
 
 The hub never starts, installs or supervises nodes: whatever runs them (here a shell, elsewhere an
 orchestrator or a service manager) starts them and hands a dial-in node the hub's URL and its
 credential, or registers a listening node's URL and SPKI pin in the document.
 
-The static file (`cmd/sparrow-hub.Config`) holds listen addresses, TLS (or `selfSigned`), the data
+The static file (`cmd/sparrow.Config`) holds listen addresses, TLS (or `selfSigned`), the data
 directory, bootstrap administrators and optional static bearer tokens; everything else is committed
 through `sparrow.hub.admin`. `spec/reference-server.md` describes the design and the hub-specific
 choices (policy grants, extensions, crash policy, persistence files).
@@ -258,7 +257,7 @@ Choices worth knowing (details in `spec/reference-server.md`):
   500 ms doubling to 30 s); a call that starts waiting for the node makes it dial at once unless an
   attempt is under way, and then every 250 ms or sooner while calls wait.
 - With `selfSigned`, the certificate's key is kept in the data directory, so the SPKI pin that
-  dial-in nodes may check (`echo-node -hub-pin`) survives restarts.
+  dial-in nodes may check (`sparrow echo -hub-pin`) survives restarts.
 - Calls (7.1, 7.6): as callee a session stops counting and forgets a call at its own final message,
   also while the caller's half is still open; the caller counts it until it has seen that message.
 
@@ -269,8 +268,8 @@ Timers: every one is an option, with the spec's or this hub's default. `hub.Opti
 `DialLinger` (WebTransport's 2 s); the connect timeout, context grace, authentication expiry and
 confirmation deadlines run on `Options.Clock`. Sessions take theirs from `session.Config` (through
 `Options.Session`), including their own `Clock`; the node library from `node.DialOptions`
-(`Backoff`, `BackoffMax`, `AttemptTimeout`); `echo-node` from `-backoff`, `-backoff-max`,
-`-attempt-timeout`, `-shutdown-wait` and `-linger`; `sparrow-hub` from the static keys
+(`Backoff`, `BackoffMax`, `AttemptTimeout`); `sparrow echo` from `-backoff`, `-backoff-max`,
+`-attempt-timeout`, `-shutdown-wait` and `-linger`; `sparrow hub` from the static keys
 `connectTimeoutMs`, `redialBackoffMs`, `redialBackoffMaxMs`, `dialTimeoutMs` and `shutdownGraceMs`.
 
 Limitations: the hub presents only `["link", credential]` when dialing (no mutual TLS); the hub never
@@ -284,14 +283,14 @@ go test -race -count=3 ./hub ./cmd/...                 # flakiness check
 HUB_TEST_LOG=1 go test ./hub -run TestFederation -v     # with the hub's debug log
 ```
 
-`hub` runs an in-process hub behind real WebTransport and WebSocket listeners, with the echo-node
+`hub` runs an in-process hub behind real WebTransport and WebSocket listeners, with the sparrow echo
 binary run as separate processes (`internal/testutil.Proc`) that dial in over WebSocket or
 WebTransport or wait to be dialed (SPKI pins), killed, stopped and restarted while calls wait for
 them; in-process nodes that dial in or are dialed; three federated hubs; a fake clock for context
 expiry and admin deadlines; restarts on the same data directory, which the node processes find again
 by themselves; and every behaviour scenario of `../test-vectors/scenarios` through the hub to a node
-(`TestScenariosThroughHub`). `cmd/sparrow-hub` builds the binaries and drives them as an operator
-would: the hub, `sparrow-admin` and two echo-node processes (one dials in, one is dialed), SIGTERM,
+(`TestScenariosThroughHub`). `cmd/sparrow` builds the binaries and drives them as an operator
+would: the hub, `sparrow admin` and two sparrow echo processes (one dials in, one is dialed), SIGTERM,
 restart on the same ports, cached schemas.
 
 ## Web Profile
@@ -303,7 +302,7 @@ cat > hub.json <<'JSON'
   "tokens": [{"token": "alice", "principal": "user:alice"}],
   "web": {"modulesDir": "./mods", "rootKeys": ["<hex root key>"], "minHostApi": "3.0.0"} }
 JSON
-bin/sparrow-hub -config hub.json -addr-file addrs.json     # addrs.json gets "web": "https://127.0.0.1:4434"
+bin/sparrow hub -config hub.json -addr-file addrs.json     # addrs.json gets "web": "https://127.0.0.1:4434"
 curl -k -H 'Authorization: Bearer alice' -H 'Content-Type: application/json' \
      -d '{"client": {"name": "x", "hostApi": "3.2.0"}}' https://127.0.0.1:4434/sparrow/connect
 ```
@@ -314,10 +313,10 @@ curl -k -H 'Authorization: Bearer alice' -H 'Content-Type: application/json' \
 `["bearer", ticket]`. Module files live in `modulesDir` under any name and are found by content hash;
 the facets' `web.modules` entries sign them. The document extension `ref.web` (a CBOR map of `web.*`
 annotations) puts `web.keys`, `web.revoked`, `web.apply` and client configuration at the top level of
-every schema. `examples/echo-node -web-modules file.cbor` ships a list of signed entries. Details:
+every schema. `sparrow echo -web-modules file.cbor` ships a list of signed entries. Details:
 `spec/reference-server.md`, section 5.
 
 ```sh
-go test -race ./web ./cmd/sparrow-hub        # unit tests, and the binary end to end (TestWebEndToEnd)
+go test -race ./web ./cmd/sparrow        # unit tests, and the binary end to end (TestWebEndToEnd)
 e2e/browser/run.sh                           # headless Chromium: WebTransport and WebSocket (TestBrowser)
 ```

@@ -1,6 +1,6 @@
 // Real headless Chromium browser E2E test (set SPARROW_BROWSER=1 to run).
-// Exercises the full browser runtime against real sparrow-hub, sparrow-admin,
-// and echo-node processes:
+// Exercises the full browser runtime against real sparrow hub, sparrow admin,
+// and sparrow echo processes:
 //   - real window.fetch (CORS + Authorization), real WebCrypto Ed25519
 //   - real HTTP/3 WebTransport (default, with serverCertificateHashes) + leased streams
 //   - real WebSocket fallback when WebTransport is disabled
@@ -172,12 +172,10 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
     workDir = mkdtempSync(join(tmpdir(), 'sparrow-browser-e2e-'));
     const binDir = join(workDir, 'bin');
     mkdirSync(binDir, { recursive: true });
-    hubBin = join(binDir, 'sparrow-hub');
-    adminBin = join(binDir, 'sparrow-admin');
-    echoBin = join(binDir, 'echo-node');
-    execFileSync('go', ['build', '-o', hubBin, './cmd/sparrow-hub'], { cwd: GO_DIR, stdio: 'inherit' });
-    execFileSync('go', ['build', '-o', adminBin, './cmd/sparrow-admin'], { cwd: GO_DIR, stdio: 'inherit' });
-    execFileSync('go', ['build', '-o', echoBin, './examples/echo-node'], { cwd: GO_DIR, stdio: 'inherit' });
+    hubBin = join(binDir, 'sparrow');
+    adminBin = join(binDir, 'sparrow');
+    echoBin = join(binDir, 'sparrow');
+    execFileSync('go', ['build', '-o', hubBin, './cmd/sparrow'], { cwd: GO_DIR, stdio: 'inherit' });
   }, 180_000);
 
   afterAll(async () => {
@@ -266,12 +264,12 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
       }),
     );
 
-    procs.push(spawn(hubBin, ['-config', hubCfg, '-addr-file', addrFile], { stdio: 'ignore' }));
+    procs.push(spawn(hubBin, ['hub', '-config', hubCfg, '-addr-file', addrFile], { stdio: 'ignore' }));
     await eventually(() => existsSync(addrFile), 'hub addr file', 15_000);
     const addrs = JSON.parse(readFileSync(addrFile, 'utf8')) as { websocket: string; webtransport: string; web: string };
 
     const runAdmin = (args: string[]) =>
-      execFileSync(adminBin, ['-url', addrs.websocket, '-token', 'admin-secret', ...args], { encoding: 'utf8' });
+      execFileSync(adminBin, ['admin', '-url', addrs.websocket, '-token', 'admin-secret', ...args], { encoding: 'utf8' });
     runAdmin(['set-secret', 'shell-cred', 'shell-secret']);
     runAdmin(['set-secret', 'feat-cred', 'feat-secret']);
 
@@ -294,8 +292,8 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
     };
     commit(true);
 
-    procs.push(spawn(echoBin, ['-id', 'shell', '-hub', addrs.websocket, '-credential', 'shell-secret', '-web-modules', shellCbor, '-backoff', '50ms'], { stdio: 'ignore' }));
-    procs.push(spawn(echoBin, ['-id', 'feat', '-hub', addrs.websocket, '-credential', 'feat-secret', '-web-modules', featCbor, '-backoff', '50ms'], { stdio: 'ignore' }));
+    procs.push(spawn(echoBin, ['echo', '-id', 'shell', '-hub', addrs.websocket, '-credential', 'shell-secret', '-web-modules', shellCbor, '-backoff', '50ms'], { stdio: 'ignore' }));
+    procs.push(spawn(echoBin, ['echo', '-id', 'feat', '-hub', addrs.websocket, '-credential', 'feat-secret', '-web-modules', featCbor, '-backoff', '50ms'], { stdio: 'ignore' }));
 
     const html = `<!doctype html><html><head><meta charset="utf-8" />
       <script type="importmap">{"imports":{"@aiviarium/sparrow":"/ts/dist/index.js","@aiviarium/sparrow-client":"/client/dist/index.js"}}</script>

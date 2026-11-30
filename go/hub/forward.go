@@ -195,6 +195,10 @@ func (h *Hub) serveOwn(ctx context.Context, v *viewer, c *session.ServerCall, ac
 	a := &activeCall{v: v, actors: actors, facet: lf.ref.ID, method: c.Method(), in: c, ctx: cc}
 	h.track(a)
 	defer h.untrack(a)
+	if lf.ref.Name == EnrollFacetName && h.enrH != nil {
+		h.enrH.ServeCall(context.WithValue(ctx, actorsKey{}, actors), c)
+		return
+	}
 	h.admH.ServeCall(ctx, c)
 }
 

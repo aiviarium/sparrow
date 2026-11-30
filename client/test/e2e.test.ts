@@ -1,4 +1,4 @@
-// End-to-end test against real sparrow-hub, sparrow-admin, and echo-node processes:
+// End-to-end test against real sparrow hub, sparrow admin, and sparrow echo processes:
 // - Hub starts with Web Profile enabled, root keys, and two concurrent users (alice & bob).
 // - Dial-in node "shell" ships a signed primary shell module ("shell.app") providing a UI registry capability.
 // - Both alice and bob connect concurrently with Hull and boot "shell.app".
@@ -67,7 +67,7 @@ const dataUrlImporter: ModuleImporter = async (_entry: ModuleEntry, bytes: Uint8
   return (await import(url)) as { default: any };
 };
 
-describe.skipIf(skip)('E2E with sparrow-hub, sparrow-admin, and echo-node', () => {
+describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', () => {
   let workDir = '';
   let hubBin = '';
   let adminBin = '';
@@ -78,12 +78,10 @@ describe.skipIf(skip)('E2E with sparrow-hub, sparrow-admin, and echo-node', () =
     workDir = mkdtempSync(join(tmpdir(), 'sparrow-client-e2e-'));
     const binDir = join(workDir, 'bin');
     mkdirSync(binDir, { recursive: true });
-    hubBin = join(binDir, 'sparrow-hub');
-    adminBin = join(binDir, 'sparrow-admin');
-    echoBin = join(binDir, 'echo-node');
-    execFileSync('go', ['build', '-o', hubBin, './cmd/sparrow-hub'], { cwd: GO_DIR, stdio: 'inherit' });
-    execFileSync('go', ['build', '-o', adminBin, './cmd/sparrow-admin'], { cwd: GO_DIR, stdio: 'inherit' });
-    execFileSync('go', ['build', '-o', echoBin, './examples/echo-node'], { cwd: GO_DIR, stdio: 'inherit' });
+    hubBin = join(binDir, 'sparrow');
+    adminBin = join(binDir, 'sparrow');
+    echoBin = join(binDir, 'sparrow');
+    execFileSync('go', ['build', '-o', hubBin, './cmd/sparrow'], { cwd: GO_DIR, stdio: 'inherit' });
   }, 180_000);
 
   afterAll(async () => {
@@ -110,7 +108,7 @@ describe.skipIf(skip)('E2E with sparrow-hub, sparrow-admin, and echo-node', () =
   }
 
   function runAdmin(wsUrl: string, args: string[]): string {
-    return execFileSync(adminBin, ['-url', wsUrl, '-token', 'admin-secret', ...args], {
+    return execFileSync(adminBin, ['admin', '-url', wsUrl, '-token', 'admin-secret', ...args], {
       encoding: 'utf8',
     });
   }
@@ -160,7 +158,7 @@ describe.skipIf(skip)('E2E with sparrow-hub, sparrow-admin, and echo-node', () =
     const featCborPath = join(workDir, 'feat-modules.cbor');
     writeFileSync(featCborPath, cbor.encode([featMod.entry]));
 
-    // 3. Start sparrow-hub with plain HTTP/WebSocket listener and Web Profile enabled.
+    // 3. Start sparrow hub with plain HTTP/WebSocket listener and Web Profile enabled.
     const hubCfgPath = join(workDir, 'hub.json');
     const addrPath = join(workDir, 'addrs.json');
     writeFileSync(
@@ -186,7 +184,7 @@ describe.skipIf(skip)('E2E with sparrow-hub, sparrow-admin, and echo-node', () =
       }),
     );
 
-    const hubProc = spawnManaged(hubBin, ['-config', hubCfgPath, '-addr-file', addrPath]);
+    const hubProc = spawnManaged(hubBin, ['hub', '-config', hubCfgPath, '-addr-file', addrPath]);
     await eventually(() => {
       try {
         JSON.parse(readFileSync(addrPath, 'utf8'));
@@ -194,7 +192,7 @@ describe.skipIf(skip)('E2E with sparrow-hub, sparrow-admin, and echo-node', () =
       } catch {
         return false;
       }
-    }, `sparrow-hub addr file (${hubProc.stderr()})`, 15_000);
+    }, `sparrow hub addr file (${hubProc.stderr()})`, 15_000);
 
     const addrs = JSON.parse(readFileSync(addrPath, 'utf8')) as { websocket: string; web: string };
 
@@ -220,6 +218,7 @@ describe.skipIf(skip)('E2E with sparrow-hub, sparrow-admin, and echo-node', () =
 
     // Start "shell" dial-in node.
     spawnManaged(echoBin, [
+      'echo',
       '-id', 'shell',
       '-hub', addrs.websocket,
       '-credential', 'shell-secret',
@@ -279,6 +278,7 @@ describe.skipIf(skip)('E2E with sparrow-hub, sparrow-admin, and echo-node', () =
     expect(commit2.revision).toBe(2);
 
     spawnManaged(echoBin, [
+      'echo',
       '-id', 'feat',
       '-hub', addrs.websocket,
       '-credential', 'feat-secret',

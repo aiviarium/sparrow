@@ -73,7 +73,7 @@ func TestWTBridgeWebSocketToWebTransportOnlyHub(t *testing.T) {
 		Bootstrap:      []hub.Credential{{Token: adminTok, Principal: "user:admin"}},
 		Tokens:         []hub.Credential{{Token: userTok, Principal: "user:alice"}},
 		Web:            true,
-		Authenticate:   ticketAuthenticator(tickets),
+		Authenticate:   hub.TicketAuth(tickets),
 		ConnectTimeout: 5 * time.Second,
 	})
 	if err != nil {

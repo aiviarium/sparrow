@@ -1,0 +1,172 @@
+// The page's one UI root, and the handles modules and the shell use it through (spec/ui.md sections 2.3 and 6).
+import { createComponent } from 'solid-js';
+import { cell, once } from './cell.js';
+import { Contributions, Nav } from './nav.js';
+import { PartRegistry } from './parts.js';
+/** Queued toasts and the confirm and prompt dialogs waiting to be answered. The outlet draws them. */
+export class Overlays {
+    toasts = cell([]);
+    modals = cell([]);
+    next = 1;
+    timers = new Map();
+    toast(opts) {
+        const id = this.next++;
+        this.toasts.set([...this.toasts.peek(), { ...opts, id }]);
+        const ms = opts.duration === 0 ? 0 : Math.max(opts.duration ?? 5000, opts.action ? 8000 : 0);
+        if (ms > 0)
+            this.timers.set(id, setTimeout(() => this.dismiss(id), ms));
+        return id;
+    }
+    dismiss(id) {
+        clearTimeout(this.timers.get(id));
+        this.timers.delete(id);
+        this.toasts.set(this.toasts.peek().filter((t) => t.id !== id));
+    }
+    ask(kind, options) {
+        return new Promise((resolve) => {
+            const id = this.next++;
+            const done = (v) => {
+                this.modals.set(this.modals.peek().filter((m) => m.id !== id));
+                resolve(v);
+            };
+            this.modals.set([...this.modals.peek(), { id, kind, options, resolve: done }]);
+        });
+    }
+}
+export class UiRoot {
+    parts = new PartRegistry();
+    contributions = new Contributions();
+    nav = new Nav(this.contributions);
+    overlays = new Overlays();
+    /** Extra namespaces by module id, granted by the shell. */
+    grants = new Map();
+}
+/** The page's root. The client package is loaded once per page (through the import map), so this is shared. */
+export const root = new UiRoot();
+/** What a module or the shell draws and registers through (spec/ui.md). Created by uiFor() or shellUi(). */
+export class UiHandle {
+    r;
+    owner;
+    rank;
+    nav;
+    namespace;
+    disposers = new Set();
+    disposed = false;
+    constructor(r, opts) {
+        this.r = r;
+        this.owner = opts.owner;
+        this.rank = opts.shell ? 'shell' : 'module';
+        this.namespace = opts.namespace ?? '';
+        this.nav = r.nav;
+    }
+    /** Whether this handle may define or override a name or id. */
+    owns(name) {
+        if (this.rank === 'shell')
+            return true;
+        if (this.namespace && (name === this.namespace || name.startsWith(`${this.namespace}.`)))
+            return true;
+        for (const p of this.r.grants.get(this.owner) ?? [])
+            if (p === '*' || name.startsWith(p))
+                return true;
+        return false;
+    }
+    part(name, Default) {
+        if (Default) {
+            if (name.startsWith('sparrow.'))
+                throw new Error(`${this.owner}: sparrow.* parts are the kit's; override them instead`);
+            this.check(name, 'define');
+            this.keep(this.r.parts.add(name, 'default', this.owner, (props) => createComponent(Default, props)));
+        }
+        return this.r.parts.component(name);
+    }
+    override(name, impl) {
+        this.check(name, 'override');
+        return this.keep(this.r.parts.add(name, this.rank, this.owner, impl));
+    }
+    has(name) {
+        return this.r.parts.has(name);
+    }
+    overrides() {
+        return this.r.parts.list();
+    }
+    /** Shell only: lets a module define and override names under more prefixes, or "*" for every name. */
+    grant(moduleId, prefixes) {
+        if (this.rank !== 'shell')
+            throw new Error(`${this.owner}: only the shell grants namespaces`);
+        let set = this.r.grants.get(moduleId);
+        if (!set)
+            this.r.grants.set(moduleId, (set = new Set()));
+        const added = prefixes.filter((p) => !set.has(p));
+        for (const p of added)
+            set.add(p);
+        return this.keep(() => {
+            for (const p of added)
+                set.delete(p);
+        });
+    }
+    place(p) {
+        this.check(p.id, 'register a place as');
+        return this.keep(this.r.contributions.places.add(p));
+    }
+    view(v) {
+        this.check(v.id, 'register a view as');
+        return this.keep(this.r.contributions.views.add(v));
+    }
+    panel(p) {
+        this.check(p.id, 'register a panel as');
+        return this.keep(this.r.contributions.panels.add(p));
+    }
+    command(c) {
+        this.check(c.id, 'register a command as');
+        return this.keep(this.r.contributions.commands.add(c));
+    }
+    status(s) {
+        this.check(s.id, 'register a status item as');
+        return this.keep(this.r.contributions.status.add(s));
+    }
+    widget(w) {
+        this.check(w.id, 'register a widget as');
+        return this.keep(this.r.contributions.widgets.add(w));
+    }
+    /** What every module registered, for a shell to draw. */
+    get registry() {
+        return this.r.contributions;
+    }
+    toast(opts) {
+        return this.r.overlays.toast(opts);
+    }
+    dismiss(id) {
+        this.r.overlays.dismiss(id);
+    }
+    confirm(opts) {
+        return this.r.overlays.ask('confirm', opts);
+    }
+    prompt(opts) {
+        return this.r.overlays.ask('prompt', opts);
+    }
+    /** Removes everything this handle added. Runs on its module's disposal. */
+    dispose() {
+        if (this.disposed)
+            return;
+        this.disposed = true;
+        for (const d of [...this.disposers].reverse())
+            d();
+        this.disposers.clear();
+    }
+    check(name, what) {
+        if (this.disposed)
+            throw new Error(`${this.owner}: this UI handle is disposed`);
+        if (!this.owns(name)) {
+            throw new Error(`${this.owner} may not ${what} "${name}": outside its namespace "${this.namespace}"`);
+        }
+    }
+    keep(undo) {
+        const d = once(() => {
+            this.disposers.delete(d);
+            undo();
+        });
+        this.disposers.add(d);
+        return d;
+    }
+}
+//# sourceMappingURL=root.js.map

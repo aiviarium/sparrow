@@ -1,0 +1,1 @@
+import{Ia as i,Sa as c,p as u}from"./chunk-Z5WYCBZU.js";var f=new WeakMap;function a(t){let e=f.get(t);return e||f.set(t,e=i(void 0,{ownedWrite:!0})),e}function d(t,e){return()=>{let r=t();return(r&&a(r)[0]())??e??void 0}}function g(t,e){c(t,r=>{if(!r)return;let[l,o]=a(r),n=!1;return queueMicrotask(()=>{n||(n=!0,o(()=>e))}),()=>{n=!0,u(l)===e&&o(void 0)}})}export{d as a,g as b};

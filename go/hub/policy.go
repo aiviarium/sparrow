@@ -248,9 +248,19 @@ func (p *hubPolicy) fixed(a Actor, f FacetRef) (bool, bool) {
 			if p.bootstrap[a.Principal] {
 				return true, true
 			}
+		case EnrollFacetName:
+			if p.bootstrap[a.Principal] {
+				return true, true
+			}
 		}
 	}
 	return false, false
+}
+
+// enrollRequest reports whether f is sparrow.hub.enroll and a signed in
+// with a key: such a program may always see it and call request.
+func (p *hubPolicy) enrollRequest(a Actor, f FacetRef) bool {
+	return f.Node == "" && !f.Imported && f.Name == EnrollFacetName && strings.HasPrefix(a.Principal, "key:")
 }
 
 // For narrows the configured policy to a when it is an ActorPolicy.
@@ -265,12 +275,18 @@ func (p *hubPolicy) Visible(a Actor, f FacetRef) bool {
 	if v, ok := p.fixed(a, f); ok {
 		return v
 	}
+	if p.enrollRequest(a, f) {
+		return true
+	}
 	return p.inner != nil && p.inner.Visible(a, f)
 }
 
 func (p *hubPolicy) Allowed(a Actor, f FacetRef, m *schema.Method) bool {
 	if v, ok := p.fixed(a, f); ok {
 		return v
+	}
+	if p.enrollRequest(a, f) && m != nil && m.Name == "request" {
+		return true
 	}
 	return p.inner != nil && p.inner.Visible(a, f) && p.inner.Allowed(a, f, m)
 }

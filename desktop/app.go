@@ -222,6 +222,7 @@ func (a *App) startup(ctx context.Context) {
 		RootKeys:   cfg.RootKeys,
 		Peers:      cfg.Peers,
 		Logger:     a.log,
+		Publish:    true,
 	})
 	if err != nil {
 		a.log.Error("failed to start embedded local hub", "err", err)
@@ -579,6 +580,10 @@ func (a *App) SaveRemote(name, baseURL, token, rootKey string) (BootConfig, erro
 		Token:    token,
 		RootKeys: pKeys,
 	}
+	// Keep the sign-in's refresh token, so AccessToken can renew the token before the hub ends the session.
+	if toks := a.lastOIDC[baseURL]; toks != nil && toks.AccessToken == token {
+		prof.RefreshToken, prof.TokenExpiry, prof.Issuer, prof.ClientID = toks.RefreshToken, toks.ExpiresAt, toks.Issuer, toks.ClientID
+	}
 	a.cfg.SavedProfiles = upsertProfile(a.cfg.SavedProfiles, prof)
 	a.cfg.ActiveProfileID = profID
 	err := saveDesktopConfig(a.configPath, a.cfg)
@@ -599,61 +604,6 @@ func (a *App) ClearRemote() (BootConfig, error) {
 		_ = a.wtBridge.Close()
 		a.wtBridge = nil
 	}
-	err := saveDesktopConfig(a.configPath, a.cfg)
-	a.mu.Unlock()
-	if err != nil {
-		return BootConfig{}, err
-	}
-	return a.HubConfig(), nil
-}
-
-// AddPeer federates a remote Sparrow hub into the embedded local hub live at
-// runtime and persists it to the desktop config file.
-func (a *App) AddPeer(p localhub.PeerConfig, rootKey string) (BootConfig, error) {
-	p.ID = strings.TrimSpace(p.ID)
-	p.URL = strings.TrimSpace(p.URL)
-	p.Credential = strings.TrimSpace(p.Credential)
-	p.Pin = strings.ToLower(strings.TrimSpace(p.Pin))
-	p.WebBaseURL = strings.TrimRight(strings.TrimSpace(p.WebBaseURL), "/")
-	p.WebAuthHeader = strings.TrimSpace(p.WebAuthHeader)
-	rootKey = strings.ToLower(strings.TrimSpace(rootKey))
-	if rootKey != "" && !isHex64(rootKey) {
-		return BootConfig{}, errors.New("rootKey must be 64 hex characters")
-	}
-
-	a.mu.Lock()
-	h := a.hub
-	a.mu.Unlock()
-	if h == nil {
-		return BootConfig{}, errors.New("local hub is not running")
-	}
-	if err := h.AddPeer(a.baseCtx(), p); err != nil {
-		return BootConfig{}, err
-	}
-
-	a.mu.Lock()
-	a.cfg.Peers = upsertPeer(a.cfg.Peers, p)
-	if rootKey != "" {
-		a.cfg.RootKeys = appendUnique(a.cfg.RootKeys, rootKey)
-	}
-	cp := p
-	var pKeys []string
-	if rootKey != "" {
-		pKeys = []string{rootKey}
-	}
-	peerName := "Peer: " + p.ID
-	for _, sp := range a.cfg.SavedProfiles {
-		if sp.ID == "peer:"+p.ID && sp.Name != "" {
-			peerName = sp.Name
-		}
-	}
-	a.cfg.SavedProfiles = upsertProfile(a.cfg.SavedProfiles, SavedProfile{
-		ID:       "peer:" + p.ID,
-		Name:     peerName,
-		Kind:     "peer",
-		RootKeys: pKeys,
-		Peer:     &cp,
-	})
 	err := saveDesktopConfig(a.configPath, a.cfg)
 	a.mu.Unlock()
 	if err != nil {
@@ -816,8 +766,8 @@ func (a *App) SelectProfile(id string) (BootConfig, error) {
 	if err != nil {
 		return BootConfig{}, err
 	}
-	if found.Kind == "peer" && found.Peer != nil {
-		return a.AddPeer(*found.Peer, "")
+	if found.Kind == "peer" {
+		return BootConfig{}, errors.New("hubs linked by invite are no longer supported: forget this one and add the hub by its address")
 	}
 	return a.HubConfig(), nil
 }

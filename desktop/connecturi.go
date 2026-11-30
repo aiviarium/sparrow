@@ -11,7 +11,6 @@ import (
 //
 // Supported forms:
 //   - sparrow://connect?url=<hub-http-url>[&rk=<hex-root-key>][&name=<label>][&auth=oidc|bearer][&tok=<token>]
-//   - sparrow://peer?id=<peer-id>&url=<wt-or-ws-url>&cred=<secret>[&pin=<spki-hex>][&web=<web-base-url>][&rk=<hex-root-key>]
 type ConnectTarget struct {
 	Kind       string   `json:"kind"` // "connect" or "peer"
 	URL        string   `json:"url"`
@@ -41,7 +40,7 @@ func isHex64(s string) bool {
 	return true
 }
 
-// ParseConnectURI parses and validates a sparrow://connect or sparrow://peer URI.
+// ParseConnectURI parses and validates a sparrow://connect URI.
 func ParseConnectURI(raw string) (*ConnectTarget, error) {
 	trimmed := strings.TrimSpace(raw)
 	if !strings.HasPrefix(trimmed, "sparrow://") {
@@ -87,42 +86,10 @@ func ParseConnectURI(raw string) (*ConnectTarget, error) {
 			Auth:     authParam,
 			Token:    strings.TrimSpace(q.Get("tok")),
 		}
-		// Optional: the same hub as a peer of the local hub.
-		if peerURL := strings.TrimSpace(q.Get("peer")); peerURL != "" {
-			id, cred := strings.TrimSpace(q.Get("id")), strings.TrimSpace(q.Get("cred"))
-			if id == "" || cred == "" {
-				return nil, errors.New("sparrow://connect with peer also needs id and cred")
-			}
-			pin := strings.ToLower(strings.TrimSpace(q.Get("pin")))
-			if pin != "" && !isHex64(pin) {
-				return nil, fmt.Errorf("invalid peer pin (expected 64 hex chars): %s", pin)
-			}
-			t.PeerURL, t.ID, t.Credential, t.Pin = peerURL, id, cred, pin
-		}
 		return t, nil
 
 	case "peer":
-		id := strings.TrimSpace(q.Get("id"))
-		peerURL := strings.TrimSpace(q.Get("url"))
-		cred := strings.TrimSpace(q.Get("cred"))
-		if id == "" || peerURL == "" || cred == "" {
-			return nil, errors.New("sparrow://peer requires id, url, and cred parameters")
-		}
-		pin := strings.ToLower(strings.TrimSpace(q.Get("pin")))
-		if pin != "" && !isHex64(pin) {
-			return nil, fmt.Errorf("invalid peer pin (expected 64 hex chars): %s", pin)
-		}
-		webBaseURL := strings.TrimRight(strings.TrimSpace(q.Get("web")), "/")
-		return &ConnectTarget{
-			Kind:       "peer",
-			ID:         id,
-			URL:        peerURL,
-			Credential: cred,
-			Pin:        pin,
-			WebBaseURL: webBaseURL,
-			RootKeys:   rootKeys,
-		}, nil
-
+		return nil, errors.New("sparrow://peer links are no longer used: open the hub by its address and choose \"Through this computer\"")
 	default:
 		return nil, fmt.Errorf("unknown sparrow:// target: %s", kind)
 	}
@@ -162,27 +129,6 @@ func FormatConnectURI(t ConnectTarget) (string, error) {
 			q.Set("tok", tok)
 		}
 		return "sparrow://connect?" + q.Encode(), nil
-
-	case "peer":
-		id := strings.TrimSpace(t.ID)
-		peerURL := strings.TrimSpace(t.URL)
-		cred := strings.TrimSpace(t.Credential)
-		if id == "" || peerURL == "" || cred == "" {
-			return "", errors.New("sparrow://peer requires id, url, and cred")
-		}
-		q.Set("id", id)
-		q.Set("url", peerURL)
-		q.Set("cred", cred)
-		if pin := strings.ToLower(strings.TrimSpace(t.Pin)); pin != "" {
-			if !isHex64(pin) {
-				return "", fmt.Errorf("invalid peer pin (expected 64 hex chars): %s", pin)
-			}
-			q.Set("pin", pin)
-		}
-		if web := strings.TrimRight(strings.TrimSpace(t.WebBaseURL), "/"); web != "" {
-			q.Set("web", web)
-		}
-		return "sparrow://peer?" + q.Encode(), nil
 
 	default:
 		return "", fmt.Errorf("unknown sparrow:// target: %s", t.Kind)

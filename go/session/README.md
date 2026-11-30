@@ -13,7 +13,7 @@ described below.
 | `transport/mem` | In-memory binding with leased streams, for tests. |
 | `session` | One session in either role: handshake, control messages, schemas, calls, credit, leases. |
 | `node` | Facet builder, node runtime (dial, serve, reconnect, `Shutdown`), calls by name, runtime publishing. |
-| `examples/echo-node` | An example node that dials in to a hub (`-hub URL -credential ...`) or waits to be dialed (`-listen ADDR`, printing its URL and SPKI pin). |
+| `sparrow echo` | An example node that dials in to a hub (`-hub URL -credential ...`) or waits to be dialed (`-listen ADDR`, printing its URL and SPKI pin). |
 
 ## Session API
 
@@ -146,7 +146,7 @@ most its credit plus one message.
 ## Testing
 
 ```sh
-go vet ./session/... ./transport/... ./node/... ./examples/...
+go vet ./session/... ./transport/... ./node/... ./cmd/...
 go test -race ./session/... ./transport/... ./node/...
 go test -race -count=3 ./session/                     # flakiness check
 go test ./session -run '^$' -fuzz FuzzServerMessages -fuzztime 60s -fuzzminimizetime 3s

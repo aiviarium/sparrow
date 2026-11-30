@@ -67,7 +67,7 @@ func startRemoteHub(t *testing.T, ctx context.Context, sessionLifetime time.Dura
 		Store:          store,
 		Bootstrap:      []hub.Credential{{Token: "remote-admin", Principal: "user:admin"}},
 		Web:            true,
-		Authenticate:   ticketAuthenticator(tickets),
+		Authenticate:   hub.TicketAuth(tickets),
 		ConnectTimeout: 5 * time.Second,
 	})
 	if err != nil {

@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Sparrow</title>
+    <link rel="icon" type="image/svg+xml" href="/vendor/sparrow-client/ui/brand/sparrow-16.svg" />
+    <link rel="stylesheet" href="/vendor/sparrow-client/ui/sparrow-ui.css" data-sparrow-ui />
+    <!-- The only global style: the window's own background, matching the Wails window colour, until something
+         mounts. Everything else is scoped to .sp-ui, so a shell module starts from a clean page. -->
+    <style>
+      html, body { height: 100%; margin: 0; background: #0c0c0c; }
+      #sparrow-root { height: 100%; }
+      /* Neutral text selection instead of the OS accent colour; a shell can set its own. */
+      ::selection { background: rgba(255, 255, 255, 0.18); color: #ededed; }
+    </style>
+    <!-- Recovery: Ctrl+Alt+Shift+R reloads into the stock UI on the embedded hub, with no shell modules. A plain
+         script registered before anything else, so a broken shell or a failed bundle cannot take it away. -->
+    <script>
+      window.addEventListener('keydown', (ev) => {
+        if (ev.ctrlKey && ev.altKey && ev.shiftKey && ev.code === 'KeyR') {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+          window.go?.main?.App?.EnterRecovery?.();
+        }
+      }, true);
+    </script>
+    <script type="importmap">
+      {
+        "imports": {
+          "@aiviarium/sparrow": "/vendor/sparrow/index.js",
+          "@aiviarium/sparrow/websocket": "/vendor/sparrow/transport/websocket.js",
+          "@aiviarium/sparrow/webtransport": "/vendor/sparrow/transport/webtransport.js",
+          "@aiviarium/sparrow-client": "/vendor/sparrow-client/index.js",
+          "@aiviarium/sparrow-client/ui": "/vendor/sparrow-client/ui/hub-ui.js",
+          "solid-js": "/vendor/sparrow-client/runtime/solid-js.js",
+          "@solidjs/web": "/vendor/sparrow-client/runtime/solid-web.js",
+          "@ui-sdk/core": "/vendor/sparrow-client/runtime/ui-sdk/core.js",
+          "@ui-sdk/solid/accordion": "/vendor/sparrow-client/runtime/ui-sdk/solid/accordion.js",
+          "@ui-sdk/solid/alert-dialog": "/vendor/sparrow-client/runtime/ui-sdk/solid/alert-dialog.js",
+          "@ui-sdk/solid/async-options": "/vendor/sparrow-client/runtime/ui-sdk/solid/async-options.js",
+          "@ui-sdk/solid/autocomplete": "/vendor/sparrow-client/runtime/ui-sdk/solid/autocomplete.js",
+          "@ui-sdk/solid/avatar": "/vendor/sparrow-client/runtime/ui-sdk/solid/avatar.js",
+          "@ui-sdk/solid/button": "/vendor/sparrow-client/runtime/ui-sdk/solid/button.js",
+          "@ui-sdk/solid/calendar": "/vendor/sparrow-client/runtime/ui-sdk/solid/calendar.js",
+          "@ui-sdk/solid/carousel": "/vendor/sparrow-client/runtime/ui-sdk/solid/carousel.js",
+          "@ui-sdk/solid/checkbox": "/vendor/sparrow-client/runtime/ui-sdk/solid/checkbox.js",
+          "@ui-sdk/solid/collapsible": "/vendor/sparrow-client/runtime/ui-sdk/solid/collapsible.js",
+          "@ui-sdk/solid/color": "/vendor/sparrow-client/runtime/ui-sdk/solid/color.js",
+          "@ui-sdk/solid/color-picker": "/vendor/sparrow-client/runtime/ui-sdk/solid/color-picker.js",
+          "@ui-sdk/solid/combobox": "/vendor/sparrow-client/runtime/ui-sdk/solid/combobox.js",
+          "@ui-sdk/solid/command": "/vendor/sparrow-client/runtime/ui-sdk/solid/command.js",
+          "@ui-sdk/solid/date": "/vendor/sparrow-client/runtime/ui-sdk/solid/date.js",
+          "@ui-sdk/solid/date-picker": "/vendor/sparrow-client/runtime/ui-sdk/solid/date-picker.js",
+          "@ui-sdk/solid/date-input": "/vendor/sparrow-client/runtime/ui-sdk/solid/date-input.js",
+          "@ui-sdk/solid/dialog": "/vendor/sparrow-client/runtime/ui-sdk/solid/dialog.js",
+          "@ui-sdk/solid/drawer": "/vendor/sparrow-client/runtime/ui-sdk/solid/drawer.js",
+          "@ui-sdk/solid/field": "/vendor/sparrow-client/runtime/ui-sdk/solid/field.js",
+          "@ui-sdk/solid/file-input": "/vendor/sparrow-client/runtime/ui-sdk/solid/file-input.js",
+          "@ui-sdk/solid/gesture": "/vendor/sparrow-client/runtime/ui-sdk/solid/gesture.js",
+          "@ui-sdk/solid/hover-card": "/vendor/sparrow-client/runtime/ui-sdk/solid/hover-card.js",
+          "@ui-sdk/solid/image": "/vendor/sparrow-client/runtime/ui-sdk/solid/image.js",
+          "@ui-sdk/solid/image-cropper": "/vendor/sparrow-client/runtime/ui-sdk/solid/image-cropper.js",
+          "@ui-sdk/solid/input": "/vendor/sparrow-client/runtime/ui-sdk/solid/input.js",
+          "@ui-sdk/solid/label": "/vendor/sparrow-client/runtime/ui-sdk/solid/label.js",
+          "@ui-sdk/solid/listbox": "/vendor/sparrow-client/runtime/ui-sdk/solid/listbox.js",
+          "@ui-sdk/solid/menu": "/vendor/sparrow-client/runtime/ui-sdk/solid/menu.js",
+          "@ui-sdk/solid/menubar": "/vendor/sparrow-client/runtime/ui-sdk/solid/menubar.js",
+          "@ui-sdk/solid/meter": "/vendor/sparrow-client/runtime/ui-sdk/solid/meter.js",
+          "@ui-sdk/solid/navigation-menu": "/vendor/sparrow-client/runtime/ui-sdk/solid/navigation-menu.js",
+          "@ui-sdk/solid/number": "/vendor/sparrow-client/runtime/ui-sdk/solid/number.js",
+          "@ui-sdk/solid/number-input": "/vendor/sparrow-client/runtime/ui-sdk/solid/number-input.js",
+          "@ui-sdk/solid/otp-input": "/vendor/sparrow-client/runtime/ui-sdk/solid/otp-input.js",
+          "@ui-sdk/solid/overlays": "/vendor/sparrow-client/runtime/ui-sdk/solid/overlays.js",
+          "@ui-sdk/solid/pagination": "/vendor/sparrow-client/runtime/ui-sdk/solid/pagination.js",
+          "@ui-sdk/solid/password-input": "/vendor/sparrow-client/runtime/ui-sdk/solid/password-input.js",
+          "@ui-sdk/solid/popover": "/vendor/sparrow-client/runtime/ui-sdk/solid/popover.js",
+          "@ui-sdk/solid/primitive": "/vendor/sparrow-client/runtime/ui-sdk/solid/primitive.js",
+          "@ui-sdk/solid/preferences": "/vendor/sparrow-client/runtime/ui-sdk/solid/preferences.js",
+          "@ui-sdk/solid/progress": "/vendor/sparrow-client/runtime/ui-sdk/solid/progress.js",
+          "@ui-sdk/solid/radio": "/vendor/sparrow-client/runtime/ui-sdk/solid/radio.js",
+          "@ui-sdk/solid/rating": "/vendor/sparrow-client/runtime/ui-sdk/solid/rating.js",
+          "@ui-sdk/solid/resizable": "/vendor/sparrow-client/runtime/ui-sdk/solid/resizable.js",
+          "@ui-sdk/solid/scroll-area": "/vendor/sparrow-client/runtime/ui-sdk/solid/scroll-area.js",
+          "@ui-sdk/solid/segmented-control": "/vendor/sparrow-client/runtime/ui-sdk/solid/segmented-control.js",
+          "@ui-sdk/solid/select": "/vendor/sparrow-client/runtime/ui-sdk/solid/select.js",
+          "@ui-sdk/solid/separator": "/vendor/sparrow-client/runtime/ui-sdk/solid/separator.js",
+          "@ui-sdk/solid/shortcuts": "/vendor/sparrow-client/runtime/ui-sdk/solid/shortcuts.js",
+          "@ui-sdk/solid/slider": "/vendor/sparrow-client/runtime/ui-sdk/solid/slider.js",
+          "@ui-sdk/solid/switch": "/vendor/sparrow-client/runtime/ui-sdk/solid/switch.js",
+          "@ui-sdk/solid/tabs": "/vendor/sparrow-client/runtime/ui-sdk/solid/tabs.js",
+          "@ui-sdk/solid/text-match": "/vendor/sparrow-client/runtime/ui-sdk/solid/text-match.js",
+          "@ui-sdk/solid/agent": "/vendor/sparrow-client/runtime/ui-sdk/solid/agent.js",
+          "@ui-sdk/solid/observe": "/vendor/sparrow-client/runtime/ui-sdk/solid/observe.js",
+          "@ui-sdk/solid/history": "/vendor/sparrow-client/runtime/ui-sdk/solid/history.js",
+          "@ui-sdk/solid/textarea": "/vendor/sparrow-client/runtime/ui-sdk/solid/textarea.js",
+          "@ui-sdk/solid/time-input": "/vendor/sparrow-client/runtime/ui-sdk/solid/time-input.js",
+          "@ui-sdk/solid/timeline": "/vendor/sparrow-client/runtime/ui-sdk/solid/timeline.js",
+          "@ui-sdk/solid/toast": "/vendor/sparrow-client/runtime/ui-sdk/solid/toast.js",
+          "@ui-sdk/solid/toggle": "/vendor/sparrow-client/runtime/ui-sdk/solid/toggle.js",
+          "@ui-sdk/solid/token-input": "/vendor/sparrow-client/runtime/ui-sdk/solid/token-input.js",
+          "@ui-sdk/solid/toolbar": "/vendor/sparrow-client/runtime/ui-sdk/solid/toolbar.js",
+          "@ui-sdk/solid/tooltip": "/vendor/sparrow-client/runtime/ui-sdk/solid/tooltip.js",
+          "@ui-sdk/solid/tree": "/vendor/sparrow-client/runtime/ui-sdk/solid/tree.js",
+          "@ui-sdk/solid/trigger-menu": "/vendor/sparrow-client/runtime/ui-sdk/solid/trigger-menu.js",
+          "@ui-sdk/solid/waterfall": "/vendor/sparrow-client/runtime/ui-sdk/solid/waterfall.js",
+          "@ui-sdk/solid": "/vendor/sparrow-client/runtime/ui-sdk/solid/index.js"
+        }
+      }
+    </script>
+    <!-- In a plain browser, stands in for the desktop app's Go side (window.go.main.App). -->
+    <script type="module" src="/browser-host.js"></script>
+  </head>
+  <body>
+    <div id="sparrow-root">
+      <div class="sp-ui sp-boot">
+        <div class="sp-boot__inner">
+          <img class="sp-boot__mark" src="/vendor/sparrow-client/ui/brand/sparrow-icon.svg" alt="" />
+          <div class="sp-boot__text">Starting the local hub…</div>
+        </div>
+      </div>
+    </div>
+    <script type="module">
+      import { cbor } from '@aiviarium/sparrow';
+      import { IndexedDBSnapshotStore, MemorySnapshotStore, createHull } from '@aiviarium/sparrow-client';
+      import * as ui from '@aiviarium/sparrow-client/ui';
+      import * as solid from 'solid-js';
+      import * as solidWeb from '@solidjs/web';
+
+      const App = () => window.go.main.App;
+      const rootEl = document.getElementById('sparrow-root');
+
+      let activeHull = null;
+      let activeCfg = null;
+      let transport = 'OFFLINE';
+      let moduleErrors = [];
+      let lastError = '';
+      let workspace = null;
+      let removeSwitcher = null;
+
+      const hostOf = (url) => { try { return new URL(url).host; } catch { return url || ''; } };
+      const recovery = () => Boolean(activeCfg?.recovery);
+      // In recovery the window stays on the embedded hub whatever is saved.
+      const isRemote = () => Boolean(activeCfg?.remote?.baseUrl) && !recovery();
+
+      // Switching hubs: save through the Go side, then reconnect with the config it returns.
+      const connections = {
+        get profiles() {
+          return (activeCfg?.savedProfiles || []).map((p) => ({ ...p, signedIn: p.kind === 'peer' || Boolean(p.token) }));
+        },
+        get activeProfileId() { return activeCfg?.activeProfileId; },
+        get peers() { return activeCfg?.peers || []; },
+        get remote() { return activeCfg?.remote || {}; },
+        get rootKey() { return activeCfg?.rootKeys?.[0] || ''; },
+        get oidcBrowser() { return activeCfg?.oidcBrowser || 'system'; },
+        get oidcCallbackPort() { return activeCfg?.oidcCallbackPort || 0; },
+        get rootKeys() { return activeCfg?.rootKeys || []; },
+        get configPath() { return activeCfg?.configPath || ''; },
+        get routes() { return activeCfg?.routes || ['direct']; },
+        parse: (raw) => App().ParseConnectURI(raw),
+        discoverAuth: (url) => App().DiscoverAuth(url),
+        connectionString: () => App().BuildConnectURI(),
+        // These reject when the hub cannot be reached or refuses us, so the sign-in flow can say so.
+        // In recovery, picking a hub leaves recovery and restarts into it.
+        connectRemote: async ({ name, url, token, rootKey }) => switchTo(await App().SaveRemote(name, url, token, rootKey)),
+        addUserLink: async ({ name, url, token, rootKey }) => switchTo(await App().AddUserLink(name, url, token, rootKey)),
+        removePeer: async (id) => connectHull(await App().RemovePeer(id)),
+        selectProfile: async (id) => switchTo(await App().SelectProfile(id)),
+        cancelSignIn: () => App().CancelOIDCLogin(),
+        reopenSignIn: () => App().ReopenOIDCLogin(),
+        deleteProfile: async (id) => applyConfig(await App().DeleteProfile(id)),
+        renameProfile: async (id, name) => applyConfig(await App().RenameProfile(id, name)),
+        updateSettings: async (settings) => applyConfig(await App().UpdateSettings(settings)),
+        signOut: async (id) => applyConfig(await App().SignOut(id || '')),
+        useLocal: async () => recovery() ? leaveRecovery(true) : connectHull(await App().ClearRemote()),
+        async signIn(url, mode, meta) {
+          const res = await App().StartOIDCLogin(url, mode, window.location.origin + '/');
+          if (res.mode === 'local' && res.pending && res.authUrl) {
+            // In-window sign-in leaves the page; boot() finishes it when the IdP redirects back.
+            localStorage.setItem('sparrow.pendingOidc', JSON.stringify({ baseUrl: url, name: meta.name || '', rootKey: meta.rootKey || '' }));
+            window.location.href = res.authUrl;
+            return undefined;
+          }
+          return res.tokens?.accessToken;
+        },
+      };
+
+      // Reconnects only when the hub in use changed; otherwise redraws with the new saved hubs.
+      async function applyConfig(cfg) {
+        const was = activeCfg?.remote?.baseUrl || '';
+        if ((cfg.remote?.baseUrl || '') !== was) { await connectHull(cfg); return; }
+        activeCfg = cfg;
+        await workspace?.refresh({ data: true });
+      }
+
+      async function switchTo(cfg) {
+        if (recovery()) { App().LeaveRecovery(); return; }
+        const startError = await connectHull(cfg);
+        if (startError) throw startError;
+      }
+
+      async function leaveRecovery(local) {
+        if (local) await App().ClearRemote();
+        App().LeaveRecovery();
+      }
+
+      // The live HubContext the hub UI reads. Shell modules get the same object as host.shared.desktop.ui.context.
+      const context = {
+        get session() { return activeHull?.session || null; },
+        get status() { return activeHull?.state?.status || 'disconnected'; },
+        get transport() { return transport; },
+        get endpoint() { return activeHull?.state?.endpoint || ''; },
+        get error() { return lastError; },
+        get hub() {
+          const remote = isRemote();
+          return {
+            remote,
+            name: remote ? (activeCfg.remote.name || hostOf(activeCfg.remote.baseUrl)) : recovery() ? 'Local hub · recovery' : 'Local hub',
+            url: remote ? activeCfg.remote.baseUrl : activeCfg?.local?.baseUrl,
+            principal: remote ? (activeCfg.remote.auth || 'remote') : (activeCfg?.local?.principal || 'user:local'),
+          };
+        },
+        get local() { return activeCfg?.browser ? undefined : activeCfg?.local; },
+        get configPath() { return activeCfg?.configPath || '(in memory)'; },
+        get modules() { return { loaded: activeHull?.loadedModules?.() || [], errors: moduleErrors }; },
+        connections,
+      };
+
+      // The hub UI from @aiviarium/sparrow-client/ui, bound to the desktop's context, for shell modules.
+      const desktopUi = {
+        ...ui,
+        context,
+        mountWorkspace: (el, ctx = context) => ui.mountWorkspace(el, ctx),
+        renderOverview: (el, ctx = context) => ui.renderOverview(el, ctx),
+        renderNodes: (el, ctx = context) => ui.renderNodes(el, ctx),
+        renderSecrets: (el, ctx = context) => ui.renderSecrets(el, ctx),
+        openConnectDialog: (ctx = context, opts) => ui.openConnectDialog(ctx, opts),
+        openSignIn: (ctx = context, opts) => ui.openSignIn(ctx, opts),
+        signOutHub: (ctx = context, id) => ui.signOutHub(ctx, id),
+        forgetHub: (p, ctx = context) => ui.forgetHub(ctx, p),
+      };
+
+      function transportLabel(binding, bridged) {
+        if (bridged) return 'WT-Bridge';
+        if (binding === 'webtransport') return 'WT';
+        if (binding === 'websocket') return 'WS';
+        return binding ? String(binding).toUpperCase() : 'OFFLINE';
+      }
+
+      async function connectHull(cfg) {
+        activeCfg = cfg;
+        moduleErrors = [];
+        lastError = '';
+        workspace?.dispose();
+        workspace = null;
+        removeSwitcher?.();
+        removeSwitcher = null;
+
+        if (activeHull) {
+          try { await activeHull.stop(); } catch {}
+          activeHull = null;
+        }
+        rootEl.innerHTML = '';
+
+        const useRemote = isRemote();
+        let baseUrl = cfg.local.baseUrl;
+        let bridged = false;
+        if (useRemote) {
+          baseUrl = cfg.remote.baseUrl;
+          // WebKitGTK and WKWebView have no WebTransport: go through the Go bridge, which speaks it for us.
+          if (typeof window.WebTransport === 'undefined' && App()?.EnsureWTBridge) {
+            try {
+              baseUrl = await App().EnsureWTBridge(cfg.remote.baseUrl);
+              bridged = true;
+            } catch (e) {
+              console.warn('WebTransport bridge unavailable, connecting directly:', e);
+            }
+          }
+        }
+
+        const token = useRemote ? (cfg.remote.token || '') : (cfg.local.token || '');
+        const hull = createHull({
+          baseUrl,
+          hostApi: '3.3.0',
+          rootKeys: recovery() ? [] : (cfg.rootKeys || []).filter(Boolean).map((hex) => cbor.fromHex(hex)),
+          importer: recovery() ? async () => { throw new Error('recovery: shell modules are off'); } : undefined,
+          shared: {
+            mount: rootEl,
+            // The shared runtime (spec/ui.md section 1): the same modules the import map serves.
+            solid,
+            solidWeb,
+            desktop: {
+              localHub: cfg.local,
+              ui: desktopUi,
+              openConnectModal: (opts) => ui.openSignIn(context, opts),
+              disconnectRemote: () => connections.useLocal(),
+              buildConnectURI: () => App().BuildConnectURI(),
+            },
+          },
+          snapshotStore: recovery() ? new MemorySnapshotStore() : new IndexedDBSnapshotStore(useRemote ? 'sparrow-remote' : 'sparrow-local'),
+          // A direct hub's token is asked from the Go side before every ticket, which renews it before it runs
+          // out; the token from page load would make the hub end the session when it expires.
+          authorize: useRemote && App()?.AccessToken
+            ? async ({ headers }) => {
+                let t = token;
+                try { t = (await App().AccessToken(cfg.remote.baseUrl)) || token; } catch (e) { console.warn('token renewal failed:', e); }
+                if (t) headers.Authorization = 'Bearer ' + t;
+              }
+            : token ? ({ headers }) => { headers.Authorization = 'Bearer ' + token; } : undefined,
+          onModuleError: (err) => {
+            moduleErrors.push(err);
+            workspace?.refresh({ data: true });
+          },
+          onConnectionChange: (st) => {
+            transport = transportLabel(st.binding, bridged);
+            workspace?.refresh();
+          },
+          onSchemaChange: () => {
+            workspace?.refresh({ data: true });
+          },
+        });
+
+        activeHull = hull;
+        window.__sparrowHull = hull;
+
+        let startError = null;
+        try {
+          await hull.start();
+        } catch (e) {
+          startError = e;
+          lastError = String(e?.message || e);
+        }
+        transport = transportLabel(hull.state?.binding, bridged);
+
+        // A signed shell module that mounted into #sparrow-root owns the window. Otherwise show the built-in
+        // workspace, which lists the places feature modules register. Either way Ctrl+Shift+K opens the sign-in
+        // flow, so you can always switch hubs.
+        if (rootEl.childElementCount === 0) {
+          // Its own element, so #sparrow-root stays unstyled for a shell that mounts later.
+          const host = document.createElement('div');
+          host.style.height = '100%';
+          if (recovery()) {
+            const frame = document.createElement('div');
+            frame.className = 'sp-ui sp-recovery-frame';
+            frame.innerHTML = `
+              <div class="sp-recovery" role="status">
+                ${ui.icon('shield', 'sp-icon--sm')}
+                <span class="sp-recovery__text"><strong>Recovery mode.</strong> Sparrow runs its built-in screens on this computer’s hub, and no hub apps are loaded. Your saved hubs are unchanged.</span>
+                <button type="button" class="sp-btn sp-btn--sm" data-leave-local>Restart on this computer</button>
+                <button type="button" class="sp-btn sp-btn--sm sp-btn--primary" data-leave>Restart normally</button>
+              </div>`;
+            frame.querySelector('[data-leave]').addEventListener('click', () => leaveRecovery(false));
+            frame.querySelector('[data-leave-local]').addEventListener('click', () => leaveRecovery(true));
+            host.style.height = '';
+            host.style.flex = '1';
+            host.style.minHeight = '0';
+            frame.appendChild(host);
+            rootEl.appendChild(frame);
+          } else {
+            rootEl.appendChild(host);
+          }
+          workspace = ui.mountWorkspace(host, context);
+        } else {
+          removeSwitcher = ui.mountSwitcher(context);
+        }
+        return startError;
+      }
+
+      const isAuthError = (e) => e?.status === 401 || e?.status === 403;
+
+      window.addEventListener('keydown', (ev) => {
+        if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === 'k') {
+          ev.preventDefault();
+          ui.openSignIn(context);
+        }
+      });
+
+      // A hub reached through this computer reports its link state. When its sign-in ends and cannot be renewed,
+      // ask to sign in again and keep it going through this computer.
+      let askedFor = '';
+      window.runtime?.EventsOn?.('sparrow:userlink', (ev) => {
+        if (ev.state === 'signed-out' && !recovery() && askedFor !== ev.profileId) {
+          askedFor = ev.profileId;
+          ui.openSignIn(context, { hub: { url: ev.baseUrl, name: ev.name }, reason: 'expired', route: 'local' });
+        } else if (ev.state === 'connected') {
+          askedFor = '';
+        }
+        workspace?.refresh({ data: true });
+      });
+
+      async function boot() {
+        let cfg = await App().HubConfig();
+        if (!cfg?.local?.baseUrl) throw new Error('The local Sparrow hub did not start.');
+        // Finish an in-window OIDC sign-in that just redirected back to the app.
+        const pendingRaw = localStorage.getItem('sparrow.pendingOidc');
+        if (pendingRaw) {
+          localStorage.removeItem('sparrow.pendingOidc');
+          try {
+            const pending = JSON.parse(pendingRaw);
+            const toks = await App().ConsumeOIDCToken(pending.baseUrl);
+            if (toks?.accessToken) {
+              cfg = await App().SaveRemote(pending.name || '', pending.baseUrl, toks.accessToken, pending.rootKey || '');
+            }
+          } catch (e) {
+            console.warn('Finishing OIDC sign-in failed:', e);
+          }
+        }
+        const startError = await connectHull(cfg);
+        // A remote hub that no longer accepts the saved sign-in: ask to sign in again, in place.
+        if (isRemote() && isAuthError(startError)) {
+          ui.openSignIn(context, {
+            hub: { url: cfg.remote.baseUrl, name: cfg.remote.name || hostOf(cfg.remote.baseUrl), rootKey: cfg.rootKeys?.[0] || '' },
+            reason: 'expired',
+            route: 'direct',
+          });
+          return;
+        }
+        if (recovery()) return;
+        // Opened through a sparrow:// link.
+        const link = await App().PendingConnectURI?.();
+        if (link) { ui.openSignIn(context, { link }); return; }
+        // Otherwise start on the sign-in screen unless a remote hub is connected; closing it stays on this computer.
+        if (!isRemote() || startError) ui.openSignIn(context);
+      }
+
+      boot().catch((err) => {
+        console.error('Sparrow desktop boot failed:', err);
+        rootEl.innerHTML = `
+          <div class="sp-ui sp-boot">
+            <div class="sp-boot__inner">
+              <img class="sp-boot__mark" src="/vendor/sparrow-client/ui/brand/sparrow-icon.svg" alt="" style="animation:none" />
+              <div class="sp-section__title">Sparrow could not start</div>
+              <div class="sp-note sp-note--danger"><div class="sp-note__body sp-mono">${ui.esc(String(err) + (err?.stack ? '\n' + err.stack : ''))}</div></div>
+            </div>
+          </div>`;
+      });
+    </script>
+  </body>
+</html>

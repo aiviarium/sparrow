@@ -9,7 +9,6 @@ import (
 func TestConnectURIRoundTrip(t *testing.T) {
 	rk1 := strings.Repeat("ab", 32)
 	rk2 := strings.Repeat("01", 32)
-	pin := strings.Repeat("ef", 32)
 
 	direct := ConnectTarget{
 		Kind:     "connect",
@@ -31,26 +30,6 @@ func TestConnectURIRoundTrip(t *testing.T) {
 		t.Fatalf("direct round-trip mismatch:\ngot:  %+v\nwant: %+v", *got, direct)
 	}
 
-	peer := ConnectTarget{
-		Kind:       "peer",
-		ID:         "remote-eu",
-		URL:        "https://hub.example.com:4433/sparrow/wt",
-		Credential: "secret-cred",
-		Pin:        pin,
-		WebBaseURL: "https://hub.example.com",
-		RootKeys:   []string{rk1},
-	}
-	peerURI, err := FormatConnectURI(peer)
-	if err != nil {
-		t.Fatalf("FormatConnectURI(peer): %v", err)
-	}
-	gotPeer, err := ParseConnectURI(peerURI)
-	if err != nil {
-		t.Fatalf("ParseConnectURI(peer): %v", err)
-	}
-	if !reflect.DeepEqual(*gotPeer, peer) {
-		t.Fatalf("peer round-trip mismatch:\ngot:  %+v\nwant: %+v", *gotPeer, peer)
-	}
 }
 
 func TestConnectURIValidation(t *testing.T) {
@@ -88,16 +67,8 @@ func TestConnectURIValidation(t *testing.T) {
 	}
 }
 
-func TestParseConnectWithPeer(t *testing.T) {
-	pin := strings.Repeat("ab", 32)
-	got, err := ParseConnectURI("sparrow://connect?url=https%3A%2F%2Fhub.example.com&peer=https%3A%2F%2Fhub.example.com%3A4433%2Fsparrow%2Fwt&id=hub&cred=c1&pin=" + pin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Kind != "connect" || got.URL != "https://hub.example.com" || got.PeerURL != "https://hub.example.com:4433/sparrow/wt" || got.ID != "hub" || got.Credential != "c1" || got.Pin != pin {
-		t.Fatalf("got %+v", got)
-	}
-	if _, err := ParseConnectURI("sparrow://connect?url=https%3A%2F%2Fhub.example.com&peer=https%3A%2F%2Fx"); err == nil {
-		t.Fatal("peer without id and cred should fail")
+func TestPeerLinksRefused(t *testing.T) {
+	if _, err := ParseConnectURI("sparrow://peer?id=a&url=https://hub:4433/sparrow/wt&cred=s"); err == nil {
+		t.Fatal("a sparrow://peer link was accepted")
 	}
 }

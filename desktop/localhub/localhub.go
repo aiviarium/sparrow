@@ -33,10 +33,10 @@ import (
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/hub"
+	"github.com/aiviarium/sparrow/go/keyauth"
 	nd "github.com/aiviarium/sparrow/go/node"
-	"github.com/aiviarium/sparrow/go/session"
-	"github.com/aiviarium/sparrow/go/status"
 	"github.com/aiviarium/sparrow/go/transport/webtransport"
 	"github.com/aiviarium/sparrow/go/web"
 	"github.com/aiviarium/sparrow/go/websign"
@@ -80,6 +80,10 @@ type Config struct {
 	Peers []PeerConfig
 	// Logger receives hub logs (defaults to slog.Default()).
 	Logger *slog.Logger
+	// Publish writes the hub's description with an enrollment token to
+	// client.LocalHubPath while it runs, so programs on this computer can
+	// join it as nodes (sparrow node run).
+	Publish bool
 }
 
 // ClientInfo is passed to the Wails frontend so @aiviarium/sparrow-client can
@@ -302,8 +306,23 @@ func Start(ctx context.Context, cfg Config) (*Instance, error) {
 		Lifetime: 60 * time.Second,
 	}
 
+	// Programs that sign in with a key may enroll as nodes; the instance
+	// adds them to its document (it commits the whole document itself).
+	var inst *Instance
+	enroll := &hub.EnrollOptions{Adopt: func(ctx context.Context, nodeID, secretName string) error {
+		if inst == nil {
+			return errors.New("localhub: still starting")
+		}
+		inst.mu.Lock()
+		defer inst.mu.Unlock()
+		inst.doc.Nodes[nodeID] = &admin.NodeConfig{Link: admin.DialIn(secretName)}
+		return inst.commitLocked(ctx)
+	}}
 	h, err := hub.New(hub.Options{
-		Store: store,
+		Keys:         true,
+		KeyAudiences: []string{keyauth.Audience(baseURL), keyauth.Audience(wtURL)},
+		Enroll:       enroll,
+		Store:        store,
 		Bootstrap: []hub.Credential{
 			{Token: adminTok, Principal: "user:admin"},
 		},
@@ -312,7 +331,7 @@ func Start(ctx context.Context, cfg Config) (*Instance, error) {
 		},
 		Web:            true,
 		WebRoots:       rootKeys,
-		Authenticate:   ticketAuthenticator(tickets),
+		Authenticate:   hub.TicketAuth(tickets),
 		Logger:         cfg.Logger,
 		ConnectTimeout: 5 * time.Second,
 	})
@@ -389,7 +408,7 @@ func Start(ctx context.Context, cfg Config) (*Instance, error) {
 		return nil, fmt.Errorf("localhub: admin client: %w", err)
 	}
 
-	inst := &Instance{
+	inst = &Instance{
 		Hub:       h,
 		Pin:       pin,
 		adminTok:  adminTok,
@@ -414,9 +433,23 @@ func Start(ctx context.Context, cfg Config) (*Instance, error) {
 		},
 	}
 
+	for id, sec := range h.EnrolledNodes() {
+		inst.doc.Nodes[id] = &admin.NodeConfig{Link: admin.DialIn(sec)}
+	}
 	if err := inst.commitLocked(ctx); err != nil {
 		inst.Close()
 		return nil, fmt.Errorf("localhub: initial commit: %w", err)
+	}
+	if cfg.Publish {
+		tok, exp, err := h.MintEnrollToken("", nil, 10000, 30*24*time.Hour)
+		if err == nil {
+			err = client.WriteLocalHub(&client.LocalHub{Web: baseURL, WebSocket: wsURL, Enroll: tok, Expires: exp, PID: os.Getpid()})
+		}
+		if err != nil {
+			cfg.Logger.Warn("localhub: could not publish the hub for local programs", "err", err)
+		} else {
+			inst.closers = append(inst.closers, client.RemoveLocalHub)
+		}
 	}
 
 	for _, p := range cfg.Peers {
@@ -592,23 +625,6 @@ func (i *Instance) grantsLocked() []hub.Grant {
 		gs = append(gs, hub.Grant{Principal: "node:" + c, Facet: "*", Level: hub.LevelUse})
 	}
 	return gs
-}
-
-func ticketAuthenticator(t *web.Tickets) func(context.Context, *wire.Hello) (hub.Actor, error) {
-	return func(ctx context.Context, h *wire.Hello) (hub.Actor, error) {
-		if h.Auth == nil || h.Auth.Scheme != "bearer" {
-			return hub.Actor{}, &session.Error{Code: status.Unauthenticated, Message: "a ticket is presented as [\"bearer\", ticket]"}
-		}
-		tok, err := cbor.NewDecoder(h.Auth.Credentials).Text()
-		if err != nil {
-			return hub.Actor{}, &session.Error{Code: status.Unauthenticated, Message: "a ticket is a text string"}
-		}
-		c, err := t.Verify(tok)
-		if err != nil {
-			return hub.Actor{}, &session.Error{Code: status.Unauthenticated, Message: err.Error()}
-		}
-		return hub.Actor{Principal: c.Subject, Groups: c.Groups, LoginSession: c.LoginSession, Expires: c.SessionExpiresAt()}, nil
-	}
 }
 
 func pinnedTLS(pin []byte) *tls.Config {

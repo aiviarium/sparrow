@@ -138,14 +138,14 @@ func TestUserLinkProfile(t *testing.T) {
 		t.Fatal("refresh token not kept")
 	}
 
-	tok, err := a.userLinkToken(context.Background(), p.ID, false)
+	tok, err := a.profileToken(context.Background(), p.ID, false)
 	if err != nil || tok != "at" {
 		t.Fatalf("token %q %v", tok, err)
 	}
 	if _, err := a.SignOut(p.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.userLinkToken(context.Background(), p.ID, false); err == nil {
+	if _, err := a.profileToken(context.Background(), p.ID, false); err == nil {
 		t.Fatal("token after sign-out")
 	}
 }

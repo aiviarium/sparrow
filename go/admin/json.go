@@ -8,7 +8,7 @@ import (
 	"sort"
 )
 
-// The JSON form of a document, for tools and people (sparrow-admin):
+// The JSON form of a document, for tools and people (sparrow admin):
 //
 //	{
 //	  "nodes": {

@@ -215,8 +215,10 @@ func (s *Session) open(ctx context.Context, r RawRequest, o *CallOptions, def *s
 			return nil, e
 		}
 		if s.draining {
+			e := s.drainingErrorLocked()
 			s.mu.Unlock()
-			return nil, &Error{Code: status.GoingAway, Message: "the session is shutting down", NotDispatched: true}
+			e.NotDispatched = true
+			return nil, e
 		}
 		if uint64(s.outOpen) < s.peerLimits.MaxConcurrentCalls {
 			s.outOpen++
@@ -490,13 +492,30 @@ func (s *Session) Notify(ctx context.Context, facetID, methodID uint64, input an
 func (s *Session) NotifyRaw(r RawRequest) error {
 	s.mu.Lock()
 	closed, draining := s.closed, s.draining
+	var de *Error
+	if draining {
+		de = s.drainingErrorLocked()
+	}
 	s.mu.Unlock()
 	if closed {
 		return s.closedError()
 	}
 	if draining {
-		return &Error{Code: status.GoingAway, Message: "the session is shutting down"}
+		return de
 	}
 	b := (&wire.Request{CallID: wire.NotificationID, FacetID: r.FacetID, MethodID: r.MethodID, Metadata: r.Metadata, Input: r.Input}).AppendTo(nil)
 	return s.shared.write(b)
+}
+
+// drainingErrorLocked is the error for a call made while the session ends:
+// the peer's GoAway status and reason when it sent one, else going_away.
+func (s *Session) drainingErrorLocked() *Error {
+	if g := s.goAwayRecv; g != nil {
+		msg := g.Reason
+		if msg == "" {
+			msg = "the session is shutting down"
+		}
+		return &Error{Code: status.Code(g.Status), Message: msg, Remote: true}
+	}
+	return &Error{Code: status.GoingAway, Message: "the session is shutting down"}
 }

@@ -155,7 +155,7 @@ export interface Connections {
    * with a link credential.
    */
   addUserLink?(hub: { name: string; url: string; token: string; rootKey: string }): Promise<void>;
-  addPeer(peer: PeerHub, rootKey: string): Promise<void>;
+  addPeer?(peer: PeerHub, rootKey: string): Promise<void>;
   removePeer(id: string): Promise<void>;
   selectProfile(id: string): Promise<void>;
   /** Forgets a saved hub: its sign-in, its entry and, for a peer, the link. Leaves it first if it is in use. */
@@ -374,7 +374,7 @@ export async function renderNodes(el: HTMLElement, ctx: HubContext): Promise<voi
     body = empty('No access', 'Your account cannot manage this hub.');
   }
 
-  const end = conn ? `<button type="button" class="sp-btn sp-btn--sm" data-act="add-peer">${icon('plus', 'sp-icon--sm')}Add peer hub</button>` : '';
+  const end = conn?.addPeer ? `<button type="button" class="sp-btn sp-btn--sm" data-act="add-peer">${icon('plus', 'sp-icon--sm')}Add peer hub</button>` : '';
   el.innerHTML = `<div class="sp-view-stack">
     ${section('Federated peers', null, end, body)}
   </div>`;
@@ -684,7 +684,7 @@ export function openConnectDialog(ctx: HubContext, opts: ConnectDialogOptions = 
       if (!p) return;
       void go(statusEl, () => p.kind === 'connect'
         ? conn!.connectRemote({ name: p.name ?? '', url: p.url, token: token || p.token || '', rootKey: p.rootKeys?.[0] ?? '' })
-        : conn!.addPeer({ id: p.id ?? '', url: p.url, credential: p.credential ?? '', pin: p.pin ?? '', webBaseUrl: p.webBaseUrl ?? '' }, p.rootKeys?.[0] ?? ''));
+        : conn!.addPeer!({ id: p.id ?? '', url: p.url, credential: p.credential ?? '', pin: p.pin ?? '', webBaseUrl: p.webBaseUrl ?? '' }, p.rootKeys?.[0] ?? ''));
     });
   }
 
@@ -693,7 +693,7 @@ export function openConnectDialog(ctx: HubContext, opts: ConnectDialogOptions = 
     body.innerHTML = `
       <div class="sp-seg" role="tablist" data-kind style="align-self:flex-start">
         <button type="button" class="sp-seg__item" role="tab" data-k="direct" aria-selected="${kind === 'direct'}">Direct hub</button>
-        <button type="button" class="sp-seg__item" role="tab" data-k="peer" aria-selected="${kind === 'peer'}">Federated peer</button>
+        ${conn!.addPeer ? `<button type="button" class="sp-seg__item" role="tab" data-k="peer" aria-selected="${kind === 'peer'}">Federated peer</button>` : ''}
       </div>
       <form class="sp-form" id="sp-manual-form">${kind === 'direct' ? `
         ${field('Hub URL', `<div class="sp-form__row"><input class="sp-input sp-mono" name="url" placeholder="https://hub.example.com" required value="${esc(r.baseUrl ?? '')}" spellcheck="false" /><button type="button" class="sp-btn" data-check>Check sign-in</button></div>`)}
@@ -742,7 +742,7 @@ export function openConnectDialog(ctx: HubContext, opts: ConnectDialogOptions = 
       ev.preventDefault();
       void go(statusEl, () => kind === 'direct'
         ? conn!.connectRemote({ name: val(form, 'name'), url: val(form, 'url'), token: val(form, 'token'), rootKey: val(form, 'rootKey') })
-        : conn!.addPeer({ id: val(form, 'id'), url: val(form, 'url'), credential: val(form, 'credential'), pin: val(form, 'pin'), webBaseUrl: val(form, 'webBaseUrl') }, val(form, 'rootKey')));
+        : conn!.addPeer!({ id: val(form, 'id'), url: val(form, 'url'), credential: val(form, 'credential'), pin: val(form, 'pin'), webBaseUrl: val(form, 'webBaseUrl') }, val(form, 'rootKey')));
     });
   }
 

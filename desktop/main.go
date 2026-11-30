@@ -2,18 +2,15 @@ package main
 
 import (
 	"context"
-	"embed"
 	"flag"
 	"log"
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/webclient"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 )
-
-//go:embed all:frontend/dist
-var assets embed.FS
 
 func main() {
 	var flags CLIFlags
@@ -38,7 +35,7 @@ func main() {
 		Height:           800,
 		BackgroundColour: &options.RGBA{R: 12, G: 12, B: 12, A: 255}, // matches the page background, so the window opens dark
 		AssetServer: &assetserver.Options{
-			Assets: assets,
+			Assets: webclient.FS(),
 		},
 		OnStartup:  app.startup,
 		OnDomReady: func(context.Context) { installHotkey(app) },

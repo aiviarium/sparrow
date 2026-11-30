@@ -21,6 +21,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/aiviarium/sparrow/go/client"
 	"log/slog"
 	"net"
 	"net/http"
@@ -34,7 +35,6 @@ import (
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
 	"github.com/aiviarium/sparrow/go/status"
-	"github.com/aiviarium/sparrow/go/transport"
 	"github.com/aiviarium/sparrow/go/transport/websocket"
 	"github.com/aiviarium/sparrow/go/transport/webtransport"
 	"github.com/aiviarium/sparrow/go/web"
@@ -276,61 +276,58 @@ func backoffFor(attempt int) time.Duration {
 	return d
 }
 
-func (l *UserLink) webClient() *web.Client {
-	return &web.Client{Base: l.cfg.BaseURL, HTTP: l.http, Authorize: func(r *http.Request) {
-		if h := l.AuthHeader(); h != "" {
-			r.Header.Set("Authorization", h)
+// tokens is the link's token source; it remembers the token for AuthHeader.
+func (l *UserLink) tokens() client.TokenSource {
+	return client.TokenFunc(func(ctx context.Context, force bool) (string, error) {
+		tok, err := l.cfg.Token(ctx, force)
+		if err != nil {
+			return "", fmt.Errorf("%w: %v", ErrUserLinkAuth, err)
 		}
-	}}
-}
-
-func authErr(err error) error {
-	var he *web.HTTPError
-	if errors.As(err, &he) && (he.Status == http.StatusUnauthorized || he.Status == http.StatusForbidden) {
-		return fmt.Errorf("%w: %v", ErrUserLinkAuth, err)
-	}
-	return err
+		l.mu.Lock()
+		l.token = tok
+		l.mu.Unlock()
+		return tok, nil
+	})
 }
 
 // connectUp runs one session with the remote hub until it ends. connected reports whether it got that far.
+// client.Connect keeps the session's sign-in fresh, renewing the token before the hub's end.
 func (l *UserLink) connectUp(force bool) (connected bool, err error) {
 	ctx := l.ctx
-	tok, err := l.cfg.Token(ctx, force)
-	if err != nil {
-		return false, fmt.Errorf("%w: %v", ErrUserLinkAuth, err)
+	src := l.tokens()
+	if force {
+		if _, err := src.Token(ctx, true); err != nil {
+			return false, err
+		}
 	}
-	l.mu.Lock()
-	l.token = tok
-	l.mu.Unlock()
-
-	wc := l.webClient()
-	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	resp, err := wc.Connect(cctx, web.ClientInfo{Name: "sparrow-desktop-user-link", Version: "1", HostAPI: "3.2.0"}, nil)
-	cancel()
-	if err != nil {
-		return false, authErr(err)
-	}
-	conn, endpoint, err := dialEndpoints(ctx, resp)
-	if err != nil {
-		return false, err
-	}
-	sess, err := session.NewClient(ctx, conn, session.Config{
-		Auth: &wire.Auth{Scheme: "bearer", Credentials: cbor.AppendText(nil, resp.Ticket)},
-		OnPeerSchemaUpdate: func(_ context.Context, s *session.Session, u *session.PeerSchemaUpdate) error {
-			l.publish(u.New.Schema())
-			return nil
+	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	c, err := client.Connect(cctx, client.Options{
+		Base: l.cfg.BaseURL, Tokens: src, HTTP: l.http, Logger: l.log,
+		Client: web.ClientInfo{Name: "sparrow-desktop-user-link", Version: "1", HostAPI: "3.2.0"},
+		Session: session.Config{
+			OnPeerSchemaUpdate: func(_ context.Context, s *session.Session, u *session.PeerSchemaUpdate) error {
+				l.publish(u.New.Schema())
+				return nil
+			},
+		},
+		OnAuthError: func(err error) {
+			l.log.Info("user link sign-in refresh failed", "id", l.cfg.ID, "err", err)
 		},
 	})
+	cancel()
 	if err != nil {
-		_ = conn.Close(status.GoingAway, "user link closed")
+		if client.IsAuth(err) {
+			return false, fmt.Errorf("%w: %v", ErrUserLinkAuth, err)
+		}
 		return false, err
 	}
+	sess := c.Session
 	select {
 	case <-sess.Welcomed():
 	case <-sess.Done():
 		return false, upEnd(sess)
 	case <-ctx.Done():
-		sess.Close(status.GoingAway, "user link closed")
+		c.Close()
 		return false, ctx.Err()
 	}
 	l.mu.Lock()
@@ -340,11 +337,12 @@ func (l *UserLink) connectUp(force bool) (connected bool, err error) {
 		l.publish(st.Schema())
 	}
 	l.setState(UserLinkConnected, nil)
-
-	refreshCtx, stopRefresh := context.WithCancel(ctx)
-	go l.keepTicket(refreshCtx, sess, wc, endpoint, resp.SessionExpiresAt)
-	<-sess.Done()
-	stopRefresh()
+	select {
+	case <-sess.Done():
+	case <-ctx.Done():
+		c.Close()
+		<-sess.Done()
+	}
 	l.mu.Lock()
 	if l.up == sess {
 		l.up = nil
@@ -365,94 +363,6 @@ func upEnd(sess *session.Session) error {
 		return err
 	}
 	return errors.New("the hub ended the session")
-}
-
-// dialEndpoints opens the remote session: WebTransport first, WebSocket as the fallback.
-func dialEndpoints(ctx context.Context, resp *web.ConnectResponse) (transport.Conn, string, error) {
-	var firstErr error
-	if u := resp.Endpoints.WebTransport; u != "" {
-		var hashes [][]byte
-		for _, s := range resp.ServerCertificateHashes {
-			if h, err := web.DecodeHash(s); err == nil {
-				hashes = append(hashes, h)
-			}
-		}
-		dctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		c, err := webtransport.Dial(dctx, u, &webtransport.DialOptions{CertHashes: hashes})
-		cancel()
-		if err == nil {
-			return c, u, nil
-		}
-		firstErr = err
-	}
-	if u := resp.Endpoints.WebSocket; u != "" {
-		dctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		c, err := websocket.Dial(dctx, u, nil)
-		cancel()
-		if err == nil {
-			return c, u, nil
-		}
-		if firstErr == nil {
-			firstErr = err
-		}
-	}
-	if firstErr == nil {
-		firstErr = errors.New("the hub offers no endpoint")
-	}
-	return nil, "", firstErr
-}
-
-// keepTicket refreshes the session ticket before the session expires (9.2), renewing the token when the hub
-// refuses it once.
-func (l *UserLink) keepTicket(ctx context.Context, sess *session.Session, wc *web.Client, endpoint, expiresAt string) {
-	exp, err := time.Parse(time.RFC3339, expiresAt)
-	if err != nil {
-		return // the hub states no expiry
-	}
-	life := time.Until(exp)
-	for {
-		wait := life * 4 / 5
-		if wait < 5*time.Second {
-			wait = 5 * time.Second
-		}
-		t := time.NewTimer(wait)
-		select {
-		case <-ctx.Done():
-			t.Stop()
-			return
-		case <-t.C:
-		}
-		ticket, err := l.refreshTicket(ctx, wc, endpoint, false)
-		if errors.Is(err, ErrUserLinkAuth) {
-			ticket, err = l.refreshTicket(ctx, wc, endpoint, true)
-		}
-		if err != nil {
-			l.log.Info("user link ticket refresh failed", "id", l.cfg.ID, "err", err)
-			if errors.Is(err, ErrUserLinkAuth) {
-				sess.Close(status.Unauthenticated, "sign-in expired")
-				return
-			}
-			life = 30 * time.Second / 4 * 5 // try again in 30 s
-			continue
-		}
-		if err := sess.RefreshAuth(wire.Auth{Scheme: "bearer", Credentials: cbor.AppendText(nil, ticket)}); err != nil {
-			return
-		}
-	}
-}
-
-func (l *UserLink) refreshTicket(ctx context.Context, wc *web.Client, endpoint string, force bool) (string, error) {
-	tok, err := l.cfg.Token(ctx, force)
-	if err != nil {
-		return "", fmt.Errorf("%w: %v", ErrUserLinkAuth, err)
-	}
-	l.mu.Lock()
-	l.token = tok
-	l.mu.Unlock()
-	rctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	ticket, err := wc.Refresh(rctx, endpoint)
-	return ticket, authErr(err)
 }
 
 // publish offers the remote schema to the local hub: plain-named facets only (imported ones are never re-exported,

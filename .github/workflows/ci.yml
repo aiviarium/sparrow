@@ -120,7 +120,7 @@ jobs:
         working-directory: go
         env:
           SPARROW_BROWSER: '1'
-        run: go test -count=1 -run TestBrowser -v ./cmd/sparrow-hub
+        run: go test -count=1 -run TestBrowser -v ./cmd/sparrow
 
   ts:
     name: ts (Node ${{ matrix.node-version }}, typecheck, tests, Go interop)

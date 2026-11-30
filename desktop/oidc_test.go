@@ -14,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/aiviarium/sparrow/go/client"
 )
 
 func TestDesktopOIDCPKCEAndRefresh(t *testing.T) {
@@ -166,9 +168,9 @@ func TestDesktopOIDCPKCEAndRefresh(t *testing.T) {
 	}
 
 	// 3. Test refresh token flow.
-	refreshed, err := RefreshOIDCToken(ctx, srv.Client(), srv.URL, "sparrow-desktop", toks.RefreshToken)
+	refreshed, err := (&client.OIDC{Issuer: srv.URL, ClientID: "sparrow-desktop", HTTP: srv.Client()}).Refresh(ctx, &client.Tokens{RefreshToken: toks.RefreshToken})
 	if err != nil {
-		t.Fatalf("RefreshOIDCToken: %v", err)
+		t.Fatalf("refresh: %v", err)
 	}
 	if refreshed.AccessToken != "access-tok-2" || refreshed.RefreshToken != "refresh-tok-2" {
 		t.Fatalf("unexpected refreshed tokens: %+v", refreshed)

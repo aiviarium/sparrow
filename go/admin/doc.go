@@ -542,7 +542,7 @@ const (
 
 // String returns the value name alone, the sigil name without its
 // "RevisionState." prefix (core 6.5 lets bindings show it so): pending,
-// confirmed or rolledBack. The JSON output of sparrow-admin uses it.
+// confirmed or rolledBack. The JSON output of sparrow admin uses it.
 func (s RevisionState) String() string {
 	switch s {
 	case Pending:
