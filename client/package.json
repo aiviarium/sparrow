@@ -31,6 +31,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/build-ui.mjs && node scripts/copy-ui-assets.mjs",
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "gen:icons": "node scripts/gen-icons.mjs",
     "lint:tokens": "node scripts/lint-tokens.mjs src",
     "pretest": "npm run build",
     "test": "vitest run"
@@ -48,6 +49,7 @@
     "@types/ws": "^8.18.2",
     "esbuild": "0.28.2",
     "happy-dom": "21.0.4",
+    "lucide": "1.77.0",
     "typescript": "~5.9",
     "vitest": "^3.2.7",
     "ws": "^8.23.1"
