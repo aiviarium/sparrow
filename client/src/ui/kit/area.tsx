@@ -3,7 +3,7 @@
 // thing has several, the side segment and an open panel next to it, and status items under it.
 
 import { Errored, For, Show, createMemo, type Component } from 'solid-js';
-import { Dynamic, render, type JSX } from '@solidjs/web';
+import { Dynamic, Portal, render, type JSX } from '@solidjs/web';
 import { Callout, Empty, Icon, IconButton, Menu, Outlet } from './kit.js';
 import type { Ref, ResolvedView, Segment } from './nav.js';
 import { root } from './root.js';
@@ -44,8 +44,21 @@ export function SegmentView(props: { seg: Segment | undefined }): JSX.Element {
     return last;
   });
   return (
-    <Show when={shown()} keyed fallback={<Empty icon="file" title="Nothing can show this">No view is registered for it.</Empty>}>
-      {(s) => <Guarded component={s.view.render} props={{ target: s.target }} what={s.view.label} />}
+    <>
+      <Show when={shown()} keyed fallback={<Empty icon="file" title="Nothing can show this">No view is registered for it.</Empty>}>
+        {(s) => <Guarded component={s.view.render} props={{ target: s.target }} what={s.view.label} />}
+      </Show>
+      <PlaceLayer seg={props.seg} />
+    </>
+  );
+}
+
+/** A place's layer (Place.layer) while one of its segments without a ref is shown. */
+export function PlaceLayer(props: { seg: Segment | undefined }): JSX.Element {
+  const layer = createMemo(() => (props.seg && !props.seg.ref ? c.places.get(props.seg.place)?.layer : undefined));
+  return (
+    <Show when={layer()} keyed>
+      {(l) => <Guarded component={l} props={{}} what="the place's dialogs" />}
     </Show>
   );
 }
@@ -218,3 +231,33 @@ export function ensureOutlet(doc: Document = document): () => void {
   return outletDispose;
 }
 
+
+/**
+ * A view's own controls, as tiles on the immersive renderer's rail at the end of the stage, beside the thing's
+ * actions. Draws nothing where there is no such rail (the console): a view gives the console its controls itself.
+ */
+export function ViewRail(props: { children?: JSX.Element }): JSX.Element {
+  return (
+    <Show when={root.railEnd.get()} keyed>
+      {(el) => <Portal mount={el}>{props.children}</Portal>}
+    </Show>
+  );
+}
+
+/** An icon tile on a rail: the label names it on hover and focus, and to screen readers. */
+export function RailButton(props: { icon: string; label: string; onClick?: () => void; disabled?: boolean; danger?: boolean; pressed?: boolean }): JSX.Element {
+  return (
+    <button
+      type="button"
+      class={['sp-imm-tab', { 'sp-imm-tab--danger': !!props.danger }]}
+      data-nav
+      aria-label={props.label}
+      data-tip={props.label}
+      aria-pressed={props.pressed === undefined ? undefined : props.pressed ? 'true' : 'false'}
+      disabled={props.disabled}
+      onClick={() => props.onClick?.()}
+    >
+      <Icon name={props.icon} />
+    </button>
+  );
+}

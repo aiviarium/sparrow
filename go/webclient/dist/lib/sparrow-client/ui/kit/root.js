@@ -40,6 +40,10 @@ export class UiRoot {
     overlays = new Overlays();
     /** Extra namespaces by module id, granted by the shell. */
     grants = new Map();
+    /** Which renderer draws the places now: views may lay themselves out for it (spec/ui.md section 5). */
+    renderer = cell('console');
+    /** Where a view's own rail buttons go (ViewRail), while the immersive renderer shows a thing. */
+    railEnd = cell(undefined);
 }
 /** The page's root. The client package is loaded once per page (through the import map), so this is shared. */
 export const root = new UiRoot();
@@ -137,6 +141,10 @@ export class UiHandle {
     }
     dismiss(id) {
         this.r.overlays.dismiss(id);
+    }
+    /** The renderer drawing the places now, tracked: a view shows the immersive one less chrome and less detail. */
+    renderer() {
+        return this.r.renderer.get();
     }
     confirm(opts) {
         return this.r.overlays.ask('confirm', opts);

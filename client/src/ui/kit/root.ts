@@ -53,7 +53,14 @@ export class UiRoot {
   readonly overlays = new Overlays();
   /** Extra namespaces by module id, granted by the shell. */
   readonly grants = new Map<string, Set<string>>();
+  /** Which renderer draws the places now: views may lay themselves out for it (spec/ui.md section 5). */
+  readonly renderer = cell<Renderer>('console');
+  /** Where a view's own rail buttons go (ViewRail), while the immersive renderer shows a thing. */
+  readonly railEnd = cell<HTMLElement | undefined>(undefined);
 }
+
+/** The built-in renderers: the immersive full-screen one, or the dense console. */
+export type Renderer = 'immersive' | 'console';
 
 /** The page's root. The client package is loaded once per page (through the import map), so this is shared. */
 export const root = new UiRoot();
@@ -177,6 +184,11 @@ export class UiHandle {
 
   dismiss(id: number): void {
     this.r.overlays.dismiss(id);
+  }
+
+  /** The renderer drawing the places now, tracked: a view shows the immersive one less chrome and less detail. */
+  renderer(): Renderer {
+    return this.r.renderer.get();
   }
 
   confirm(opts: ConfirmRequest): Promise<boolean> {

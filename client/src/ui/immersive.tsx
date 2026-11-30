@@ -7,8 +7,8 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from 'solid-js';
 import { type JSX } from '@solidjs/web';
 import { BRAND, ICONS, errText } from './common.js';
-import { Guarded, SegmentView } from './kit/area.js';
-import type { PlaceRecord, Ref, Segment, Tone } from './kit/nav.js';
+import { Guarded, PlaceLayer, SegmentView } from './kit/area.js';
+import type { MenuItem, PlaceRecord, Ref, Segment, Tone } from './kit/nav.js';
 import { root } from './kit/root.js';
 import { openSignIn } from './sign-in.js';
 import type { HubContext, SavedHub } from './hub-ui.js';
@@ -222,10 +222,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     const r = seg()?.ref;
     return r ? records().find((x) => x.ref.kind === r.kind && x.ref.id === r.id) : undefined;
   });
-  const siblings = createMemo(() => {
-    const r = seg()?.ref;
-    return r ? records().filter((x) => x.ref.kind === r.kind) : [];
-  });
 
   /** One step up the depth: lens to card, card to place, place to home. */
   const up = (): boolean => {
@@ -239,11 +235,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       return true;
     }
     if (sc.kind === 'nav') {
-      const s = nav.current();
-      if (lens() && s?.ref) {
-        setLens(undefined);
-        return true;
-      }
       if (details()) {
         setDetails(false);
         return true;
@@ -260,15 +251,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       return true;
     }
     return false;
-  };
-
-  const sibling = (d: number) => {
-    const list = siblings();
-    const r = seg()?.ref;
-    if (!r || list.length < 2) return;
-    const i = list.findIndex((x) => x.ref.id === r.id);
-    const next = list[(i + d + list.length) % list.length]!;
-    nav.open(next.ref, { place: seg()!.place, as: 'replace' });
   };
 
   // ---------- omnibar ----------
@@ -340,7 +322,41 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     queueMicrotask(() => omni?.focus());
   };
 
+  // ---------- actions menu ----------
+
+  // A record's actions open where it was right-clicked, or with the menu key or Shift F10 on it. Nothing shows
+  // them otherwise, so rows and rails stay quiet. A module's own content keeps its right-click.
+  type MenuAt = { x: number; y: number; items: MenuItem[]; back: HTMLElement | null };
+  const [menuAt, setMenuAt] = createSignal<MenuAt>();
+  const menus = new WeakMap<Element, () => MenuItem[]>();
+  const menuHost = (items: () => MenuItem[]) => (el: HTMLElement) => menus.set(el, items);
+  const menuFor = (from: Element | null): MenuItem[] => {
+    if (!from || from.closest('.sp-imm-surface')) return [];
+    for (let el: Element | null = from; el && el !== rootEl; el = el.parentElement) {
+      const f = menus.get(el);
+      if (f) return f();
+    }
+    return [];
+  };
+  const openMenu = (items: MenuItem[], x: number, y: number, back: HTMLElement | null = document.activeElement as HTMLElement | null) => {
+    setMenuAt({ x, y, items: [...items.filter((m) => !m.danger), ...items.filter((m) => m.danger)], back });
+  };
+  const closeMenu = (refocus: boolean) => {
+    const back = menuAt()?.back;
+    setMenuAt(undefined);
+    if (refocus) back?.focus();
+  };
+  const onContextMenu = (e: MouseEvent) => {
+    const items = menuFor(e.target as Element);
+    if (!items.length) return;
+    e.preventDefault();
+    openMenu(items, e.clientX, e.clientY, (e.target as Element).closest<HTMLElement>('[data-nav]'));
+  };
+
   // ---------- keys ----------
+
+  const [keysShown, setKeysShown] = createSignal(false);
+  const onThing = () => !!seg()?.ref;
 
   const onKey = (e: KeyboardEvent) => {
     const active = document.activeElement;
@@ -363,9 +379,30 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       return;
     }
     if (typing(e.target) || mod || e.altKey) return;
+    if (keysShown()) {
+      if (e.key === 'Escape' || e.key === '?') {
+        e.preventDefault();
+        setKeysShown(false);
+      }
+      return;
+    }
+    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+      const items = menuFor(active);
+      if (items.length && active instanceof HTMLElement) {
+        e.preventDefault();
+        const r = active.getBoundingClientRect();
+        openMenu(items, r.left + 12, r.bottom - 4);
+      }
+      return;
+    }
     // Inside a module's or the hub's own content, keys are theirs.
     if (active instanceof HTMLElement && active.closest('.sp-imm-surface')) {
       if (e.key === 'Escape' && up()) e.preventDefault();
+      return;
+    }
+    if (e.key === '?') {
+      e.preventDefault();
+      setKeysShown(true);
       return;
     }
     if (e.key === 'Escape' || e.key === 'Backspace') {
@@ -373,17 +410,11 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       return;
     }
     const s = seg();
-    const onCard = !!s?.ref && !lens();
-    if (onCard && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && siblings().length > 1 && !(active instanceof HTMLElement && active.closest('.sp-imm-card__verbs'))) {
-      e.preventDefault();
-      sibling(e.key === 'ArrowLeft' ? -1 : 1);
-      return;
-    }
     if (e.key.startsWith('Arrow')) {
       if (spatial(rootEl, e.key as 'ArrowUp')) e.preventDefault();
       return;
     }
-    if (onCard && /^[1-9]$/.test(e.key)) {
+    if (onThing() && /^[1-9]$/.test(e.key)) {
       const v = views()[Number(e.key) - 1];
       if (v) {
         e.preventDefault();
@@ -391,10 +422,9 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       }
       return;
     }
-    if (s && (e.key === 'd' || e.key === 'D')) {
+    if (s && !s.ref && (e.key === 'd' || e.key === 'D')) {
       e.preventDefault();
-      if (s.ref) setLens(lens() ? undefined : views()[0]?.id);
-      else setDetails((x) => !x);
+      setDetails((x) => !x);
       return;
     }
     if (screen().kind === 'home' && e.key.length === 1 && /\S/.test(e.key)) {
@@ -403,9 +433,28 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     }
   };
   window.addEventListener('keydown', onKey);
+  // Marks the area that scrolls for a moment, so its scrollbar shows only then.
+  const scrolling = new Map<Element, ReturnType<typeof setTimeout>>();
+  const onScroll = (e: Event) => {
+    const el = e.target;
+    if (!(el instanceof HTMLElement) || !el.matches('.sp-imm__stage, .sp-imm-view')) return;
+    el.classList.add('sp-imm--scrolling');
+    clearTimeout(scrolling.get(el));
+    scrolling.set(
+      el,
+      setTimeout(() => {
+        el.classList.remove('sp-imm--scrolling');
+        scrolling.delete(el);
+      }, 900),
+    );
+  };
+  document.addEventListener('scroll', onScroll, true);
+  onCleanup(() => {
+    document.removeEventListener('scroll', onScroll, true);
+    for (const t of scrolling.values()) clearTimeout(t);
+  });
   onCleanup(() => window.removeEventListener('keydown', onKey));
   onSettled(() => {
-    if (screen().kind === 'home' && !props.app) return;
     if (props.app) omni?.focus();
   });
 
@@ -419,35 +468,42 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       const stack = nav.location().stack;
       stack.forEach((s, i) => {
         const label = s.ref ? s.ref.label ?? s.ref.id : c.places.get(s.place)?.label ?? s.place;
-        const last = i === stack.length - 1;
-        out.push({ label, run: last && !lens() ? undefined : () => (last ? setLens(undefined) : nav.upTo(i)) });
+        out.push({ label, run: i === stack.length - 1 ? undefined : () => nav.upTo(i) });
       });
-      const l = lens();
-      if (l && seg()?.ref) out.push({ label: views().find((v) => v.id === l)?.label ?? l });
     }
     return out;
   });
 
-  const hints = createMemo(() => {
-    const sc = screen();
+  const keyList = createMemo(() => {
     const s = seg();
-    if (sc.kind === 'home') return [['Ctrl K', 'Search'], ['Arrows', 'Move'], ['Enter', 'Open'], ['Ctrl B', 'Console'], ...(props.app ? [['Esc', 'Back to app']] : [])];
-    if (s?.ref && !lens()) return [['1–9', 'Views'], ...(siblings().length > 1 ? [['← →', 'Next']] : []), ['D', 'Details'], ['Esc', 'Up'], ['Ctrl B', 'Console']];
-    if (s && !s.ref) return [['Arrows', 'Move'], ['Enter', 'Open'], ['D', 'Details'], ['Esc', 'Home'], ['Ctrl B', 'Console']];
-    return [['Esc', 'Up'], ['Ctrl K', 'Search'], ['Ctrl B', 'Console']];
+    const out: string[][] = [['Ctrl K', 'Search'], ['Arrows', 'Move'], ['Enter', 'Open'], ['Esc', 'Up']];
+    out.push(['Menu', 'Actions (or right-click)']);
+    if (s?.ref) out.push(['1–9', 'A view']);
+    else if (s) out.push(['D', 'Everything in the place']);
+    out.push(['Ctrl B', 'Console']);
+    if (props.app) out.push(['Ctrl .', `Back to ${props.app.name}`]);
+    out.push(['?', 'These keys']);
+    return out;
   });
 
+  // The view a thing shows is not part of the key: switching views changes the content, not the screen.
   const stageKey = createMemo(() => {
     const sc = screen();
     const s = seg();
-    return sc.kind === 'nav' ? `n:${s?.place}:${s?.ref?.kind ?? ''}:${s?.ref?.id ?? ''}:${lens() ?? ''}:${details()}` : sc.kind === 'hub' ? `h:${sc.id}` : 'home';
+    return sc.kind === 'nav' ? `n:${s?.place}:${s?.ref?.kind ?? ''}:${s?.ref?.id ?? ''}:${details()}` : sc.kind === 'hub' ? `h:${sc.id}` : 'home';
   });
 
   const hub = () => live().hub;
   const status = () => live().status;
+  // On a thing, the top bar names the view it shows, with the thing beneath, so the view gets the whole stage.
+  const titled = createMemo(() => {
+    if (screen().kind !== 'nav' || !onThing()) return undefined;
+    const v = views().find((x) => x.id === lens()) ?? views()[0];
+    return v ? { title: v.label, sub: record()?.label ?? seg()?.ref?.id } : undefined;
+  });
 
   return (
-    <div class={['sp-imm', { 'sp-imm--over': !!props.app }]} ref={rootEl}>
+    <div class={['sp-imm', { 'sp-imm--over': !!props.app }]} ref={rootEl} onContextMenu={onContextMenu}>
       <div class="sp-imm__glow" aria-hidden="true" />
       <header class="sp-imm__top">
         <div class="sp-imm__corner">
@@ -469,6 +525,16 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             </For>
           </nav>
         </div>
+        <Show when={titled()}>
+          {(t) => (
+            <div class="sp-imm__title">
+              <b>{t().title}</b>
+              <Show when={t().sub}>
+                <span>{t().sub}</span>
+              </Show>
+            </div>
+          )}
+        </Show>
         <div class="sp-imm__corner sp-imm__corner--end">
           <Show when={screen().kind !== 'home'}>
             <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => up()}>
@@ -491,7 +557,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
         </div>
       </header>
 
-      <main class="sp-imm__stage">
+      <main class={['sp-imm__stage', { 'sp-imm__stage--fill': screen().kind === 'nav' && onThing() }]}>
         <Show when={stageKey()} keyed>
           {(_key) => (
             // Each screen starts at the top, as a new page does.
@@ -505,27 +571,32 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
               <Show when={screen().kind === 'nav' && seg()}>
                 {(s) => (
                   <Show when={s().ref} fallback={<PlaceStage />}>
-                    <Show when={lens()} fallback={<Card />}>
-                      <LensStage />
-                    </Show>
+                    <Thing />
                   </Show>
                 )}
               </Show>
             </div>
           )}
         </Show>
+        <Show when={keysShown()}>
+          <div class="sp-imm-keys" onClick={() => setKeysShown(false)}>
+            <div class="sp-imm-keys__box" role="dialog" aria-label="Keys">
+              <h3>Keys</h3>
+              <For each={keyList()}>
+                {(k) => (
+                  <>
+                    <Kbd>{k[0]}</Kbd>
+                    <span>{k[1]}</span>
+                  </>
+                )}
+              </For>
+            </div>
+          </div>
+        </Show>
       </main>
-
-      <footer class="sp-imm__hints" aria-hidden="true">
-        <For each={hints()}>
-          {(h) => (
-            <span>
-              <Kbd>{h[0]}</Kbd>
-              {h[1]}
-            </span>
-          )}
-        </For>
-      </footer>
+      <Show when={menuAt()} keyed>
+        {(m) => <ActionsMenu at={m} />}
+      </Show>
     </div>
   );
 
@@ -612,7 +683,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
                       <Mark icon={p.icon} label={p.label} />
                       <span class="sp-imm-tile__label">{p.label}</span>
                       <span class="sp-imm-tile__sub">
-                        <Show when={p.count?.() !== undefined} fallback={p.group ?? 'Open'}>
+                        <Show when={p.count?.() !== undefined}>
                           {p.count!()} {p.count!() === 1 ? 'item' : 'items'}
                         </Show>
                       </span>
@@ -685,7 +756,12 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
                       onClick={() => {
                         if (r.place.startsWith('hub:')) openHub(r.place.slice(4));
                         else if (!c.places.get(r.place)) root.overlays.toast({ title: `${r.label} is not available on this hub` });
-                        else if (r.ref) openRef(r.ref, r.place);
+                        else if (r.ref) {
+                          // A thing made again has a new id: find it by its name when the old id is gone.
+                          const recs = c.places.get(r.place)!.records?.() ?? [];
+                          const now = recs.find((x) => x.ref.kind === r.ref!.kind && x.ref.id === r.ref!.id) ?? recs.find((x) => x.ref.kind === r.ref!.kind && x.label === r.label);
+                          openRef(now?.ref ?? r.ref, r.place);
+                        }
                         else goPlace(r.place);
                       }}
                     >
@@ -698,6 +774,9 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             </section>
           </Show>
         </Show>
+        <p class="sp-imm-foot">
+          Press <Kbd>?</Kbd> for keys
+        </p>
       </div>
     );
   }
@@ -726,9 +805,35 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     );
   }
 
-  /** A place: its records as rows, or its own view when it lists none. D shows the view under the rows. */
+  /** Menu items as quiet buttons: a record's or a place's actions. */
+  function Acts(p: { items: MenuItem[]; cls?: string }): JSX.Element {
+    return (
+      <For each={p.items}>
+        {(m) => (
+          <button
+            type="button"
+            class={[p.cls ?? 'sp-imm-act', { [`${p.cls ?? 'sp-imm-act'}--danger`]: !!m.danger }]}
+            data-nav
+            disabled={m.disabled}
+            onClick={(e) => {
+              e.stopPropagation();
+              m.run();
+            }}
+          >
+            <Show when={m.icon && ICONS[m.icon]}>
+              <Ic name={m.icon} />
+            </Show>
+            <span>{m.label}</span>
+          </button>
+        )}
+      </For>
+    );
+  }
+
+  /** A place: its actions, its records as rows, or its own view when it lists none. D shows the view instead. */
   function PlaceStage(): JSX.Element {
     const p = () => place();
+    const actions = () => p()?.actions?.() ?? [];
     return (
       <div class={['sp-imm-col', { 'sp-imm-col--wide': !records().length || details() }]}>
         <div class="sp-imm-place">
@@ -736,6 +841,11 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           <h2>{p()?.label}</h2>
           <Show when={p()?.count?.() !== undefined}>
             <span class="sp-faint">{p()!.count!()}</span>
+          </Show>
+          <Show when={records().length && !details() && actions().length}>
+            <div class="sp-imm-place__actions">
+              <Acts items={actions()} cls="sp-imm-act" />
+            </div>
           </Show>
         </div>
         <Show when={records().length && !details()}>
@@ -747,6 +857,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             Everything in {p()?.label}
             <Kbd>D</Kbd>
           </button>
+          <PlaceLayer seg={seg()} />
         </Show>
         <Show when={!records().length || details()}>
           <div class="sp-imm-sheet">
@@ -761,124 +872,141 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
 
   function RecordRow(p: { r: PlaceRecord; place: string }): JSX.Element {
     return (
-      <button type="button" class="sp-imm-row" data-nav onClick={() => openRef(p.r.ref, p.place)}>
-        <Mark icon={p.r.icon} label={p.r.label} tone={p.r.tone} />
-        <span class="sp-imm-row__text">
-          <b>{p.r.label}</b>
-          <Show when={p.r.meta}>
-            <span>{p.r.meta}</span>
+      <div class="sp-imm-row" ref={menuHost(() => p.r.menu ?? [])}>
+        <button type="button" class="sp-imm-row__main" data-nav onClick={() => openRef(p.r.ref, p.place)}>
+          <Mark icon={p.r.icon} label={p.r.label} tone={p.r.tone} />
+          <span class="sp-imm-row__text">
+            <b>{p.r.label}</b>
+            <Show when={p.r.meta}>
+              <span>{p.r.meta}</span>
+            </Show>
+          </span>
+          <Show when={p.r.tone}>
+            <span class={dotClass(p.r.tone)} />
           </Show>
-        </span>
-        <Show when={p.r.tone}>
-          <span class={dotClass(p.r.tone)} />
-        </Show>
-        <Ic name="chevron-right" />
-      </button>
+        </button>
+      </div>
     );
   }
 
-  /** A thing: its name, its state, its views as numbered verbs and its siblings either side. */
-  function Card(): JSX.Element {
-    const ref = () => seg()!.ref!;
-    const pos = () => siblings().findIndex((x) => x.ref.id === ref().id);
-    let first: HTMLButtonElement | undefined;
-    onSettled(() => {
-      if (!rootEl.contains(document.activeElement) || document.activeElement === document.body) first?.focus();
-    });
+  /** The actions menu at a point: kept on screen, keyboard driven, destructive actions last behind a line. */
+  function ActionsMenu(p: { at: MenuAt }): JSX.Element {
+    const [pos, setPos] = createSignal({ x: p.at.x, y: p.at.y });
+    let pop!: HTMLDivElement;
+    const entries = () => Array.from(pop.querySelectorAll<HTMLButtonElement>('.sp-imm-pop__item:not([disabled])'));
+    const place = (el: HTMLDivElement) => {
+      pop = el;
+      setTimeout(() => {
+        const r = el.getBoundingClientRect();
+        const x = Math.max(8, Math.min(p.at.x, window.innerWidth - r.width - 8));
+        const y = p.at.y + r.height > window.innerHeight - 8 ? Math.max(8, p.at.y - r.height) : p.at.y;
+        setPos({ x, y });
+        entries()[0]?.focus();
+      }, 0);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const list = entries();
+      const at = list.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === 'Escape' || e.key === 'Tab' || e.key === 'ContextMenu') closeMenu(true);
+      else if (e.key === 'ArrowDown') list[(at + 1) % list.length]?.focus();
+      else if (e.key === 'ArrowUp') list[(at - 1 + list.length) % list.length]?.focus();
+      else if (e.key === 'Home') list[0]?.focus();
+      else if (e.key === 'End') list[list.length - 1]?.focus();
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
     return (
-      <div class="sp-imm-col">
-        <div class="sp-imm-card">
-          <Show when={siblings().length > 1}>
-            <button type="button" class="sp-imm-card__sib sp-imm-card__sib--l" aria-label="Previous" onClick={() => sibling(-1)}>
-              <Ic name="chevron-left" lg />
-            </button>
-            <button type="button" class="sp-imm-card__sib sp-imm-card__sib--r" aria-label="Next" onClick={() => sibling(1)}>
-              <Ic name="chevron-right" lg />
-            </button>
-          </Show>
-          <div class="sp-imm-card__kind">
-            <Mark icon={record()?.icon ?? place()?.icon} label={place()?.label ?? ''} />
-            {place()?.label}
-          </div>
-          <div class="sp-imm-card__name">{record()?.label ?? ref().label ?? ref().id}</div>
-          <div class="sp-imm-card__state">
-            <Show when={record()?.tone}>
-              <span class={dotClass(record()!.tone)} />
-            </Show>
-            {record()?.meta ?? ref().kind}
-          </div>
-          <div class="sp-imm-card__verbs">
-            <For each={views()}>
-              {(v, i) => (
+      <div
+        class="sp-imm-ctx"
+        onPointerDown={(e) => e.target === e.currentTarget && closeMenu(false)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu(false);
+        }}
+      >
+        <div class="sp-imm-pop" role="menu" aria-label="Actions" ref={place} style={{ left: `${pos().x}px`, top: `${pos().y}px` }} onKeyDown={onKey}>
+          <For each={p.at.items}>
+            {(m, i) => (
+              <>
+                <Show when={m.danger && i() > 0 && !p.at.items[i() - 1]!.danger}>
+                  <div class="sp-imm-pop__sep" role="separator" />
+                </Show>
                 <button
                   type="button"
-                  class="sp-imm-verb"
-                  data-nav
-                  ref={(el) => {
-                    if (i() === 0) first = el;
+                  role="menuitem"
+                  class={['sp-imm-pop__item', { 'sp-imm-pop__item--danger': !!m.danger }]}
+                  disabled={m.disabled}
+                  onClick={() => {
+                    closeMenu(true);
+                    // Run once the menu is gone, so a dialog the action opens takes focus from where it was opened.
+                    setTimeout(() => m.run(), 0);
                   }}
-                  onClick={() => setLens(v.id)}
                 >
-                  <Ic name={v.icon && ICONS[v.icon] ? v.icon : 'file'} lg />
-                  <span>{v.label}</span>
-                  <Show when={i() < 9}>
-                    <Kbd>{i() + 1}</Kbd>
-                  </Show>
+                  <Ic name={m.icon && ICONS[m.icon] ? m.icon : 'command'} />
+                  <span>{m.label}</span>
                 </button>
-              )}
-            </For>
-          </div>
-          <Show when={(record()?.menu ?? []).length}>
-            <div class="sp-imm-card__actions">
-              <For each={record()!.menu!}>
-                {(m) => (
-                  <button type="button" class={['sp-btn', 'sp-btn--sm', { 'sp-btn--danger': m.danger }]} data-nav disabled={m.disabled} onClick={() => m.run()}>
-                    <Show when={m.icon && ICONS[m.icon]}>
-                      <Ic name={m.icon} />
-                    </Show>
-                    {m.label}
-                  </button>
-                )}
-              </For>
-            </div>
-          </Show>
-          <Show when={siblings().length > 1}>
-            <div class="sp-imm-card__pos">
-              {pos() + 1} of {siblings().length}
-            </div>
-          </Show>
+              </>
+            )}
+          </For>
         </div>
       </div>
     );
   }
 
-  /** One view of a thing, full width, as a lens over the card. */
-  function LensStage(): JSX.Element {
-    const s = () => seg()!;
-    const v = () => views().find((x) => x.id === lens()) ?? views()[0];
-    const shown = (): Segment => ({ ...s(), view: v()?.id });
+  /** A thing: its views as a rail of icon tiles, and the chosen view filling the rest with its actions at the head. */
+  function Thing(): JSX.Element {
+    const ref = () => seg()!.ref!;
+    const view = () => views().find((x) => x.id === lens()) ?? views()[0];
+    const target = () => ({ ...seg()!, view: view()?.id }).ref;
+    const menu = () => record()?.menu ?? [];
+    let rail!: HTMLDivElement;
+    let endRail: HTMLDivElement | undefined;
+    onCleanup(() => {
+      if (endRail && root.railEnd.peek() === endRail) root.railEnd.set(undefined);
+    });
+    onSettled(() => {
+      if (!rootEl.contains(document.activeElement) || document.activeElement === document.body) rail.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
+    });
     return (
-      <div class="sp-imm-col sp-imm-col--wide">
-        <div class="sp-imm-lens">
-          <Ic name={v()?.icon && ICONS[v()!.icon!] ? v()!.icon : 'file'} lg />
-          <b>{v()?.label}</b>
-          <span class="sp-faint">{record()?.label ?? s().ref!.label ?? s().ref!.id}</span>
-          <span class="sp-imm-lens__tabs">
-            <For each={views()}>
-              {(x) => (
-                <button type="button" aria-pressed={x.id === v()?.id ? 'true' : 'false'} onClick={() => setLens(x.id)}>
-                  {x.label}
-                </button>
-              )}
-            </For>
-          </span>
+      <div class="sp-imm-thing" ref={menuHost(menu)}>
+        <div class="sp-imm-rail" ref={rail}>
+          <For each={views()}>
+            {(v, i) => (
+              <button
+                type="button"
+                class="sp-imm-tab"
+                data-nav
+                aria-label={v.label}
+                data-tip={i() < 9 ? `${v.label}  ${i() + 1}` : v.label}
+                aria-current={v.id === view()?.id ? 'true' : undefined}
+                onClick={() => setLens(v.id)}
+                onFocus={(e) => e.currentTarget.matches(':focus-visible') && setLens(v.id)}
+              >
+                <Ic name={v.icon && ICONS[v.icon] ? v.icon : 'file'} />
+              </button>
+            )}
+          </For>
         </div>
-        <div class="sp-imm-sheet">
-          <div class="sp-imm-surface">
-            <Show when={v()} keyed fallback={<p class="sp-muted">Nothing can show this.</p>}>
-              {(view) => <Guarded component={view.render} props={{ target: shown().ref }} what={view.label} />}
-            </Show>
-          </div>
+        <section class="sp-imm-view">
+          <Show when={view()} keyed fallback={<div class="sp-imm-view__empty">Nothing more to show for this.</div>}>
+            {(v) => (
+              <div class={['sp-imm-view__col', { 'sp-imm-view__col--fill': !!v.fill }]}>
+                <div class="sp-imm-view__body sp-imm-surface">
+                  <Guarded component={v.render} props={{ target: target()! }} what={v.label} />
+                </div>
+              </div>
+            )}
+          </Show>
+        </section>
+        <div
+          class="sp-imm-rail sp-imm-rail--end"
+          ref={(el) => {
+            endRail = el;
+            root.railEnd.set(el);
+          }}
+        >
         </div>
       </div>
     );

@@ -6,7 +6,7 @@ import * as kit from './kit.js';
 import { UiHandle, root } from './root.js';
 
 export * from './kit.js';
-export { PlaceArea, PlaceList, ensureOutlet, mount } from './area.js';
+export { PlaceArea, PlaceList, RailButton, ViewRail, ensureOutlet, mount } from './area.js';
 export { FIELD_KINDS, JsonText, fieldsFor, titleOf, validate, type FieldKind, type FieldOption, type FieldSpec } from './fields.js';
 export {
   Collection,
