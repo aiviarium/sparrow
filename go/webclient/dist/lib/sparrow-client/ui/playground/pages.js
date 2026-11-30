@@ -35,12 +35,14 @@ var _tmpl$28 = /* @__PURE__ */ _$template(`<div class=pg-stack><!><!><code class
 var _tmpl$29 = /* @__PURE__ */ _$template(`<div class=pg-stack><div class=pg-stack style=padding-left:24px>`);
 var _tmpl$30 = /* @__PURE__ */ _$template(`<div class=pg-stack><!><code class=pg-out>`);
 var _tmpl$31 = /* @__PURE__ */ _$template(`<div class=pg-stack style=max-width:360px><!><!><code class=pg-out>`);
+var _tmpl$32 = /* @__PURE__ */ _$template(`<div class=sp-card><!><!><!>`);
 /// <reference lib="dom" />
 // A page for every sparrow.*@1 part: its states and sizes, controlled and uncontrolled use, and what its keys do.
 // The props table under each page comes from kit/types.ts (props-data.ts). test/playground.test.ts fails while a
 // registered part has no page here.
 import { For, Show, createSignal, onCleanup } from "solid-js";
-import { Checkbox, Combobox, DatePicker, InlineField, NumberField, PasswordInput, RadioGroup, SearchField, Segmented, Select, Slider, Switch, TagInput, TextArea, TextField, TimeInput, Avatar, AvatarStack, Badge, Button, Chip, Count, Identicon, InfoTip, Kbd, Progress, Skeleton, Spinner, StatusDot, Tooltip, Truncate, Callout, Confirm, Controls, Dialog, Empty, Field, Flow, Form, Icon, IconButton, Menu, Prompt, Props, Rows, ListRow, FilterBar, SelectionBar, Tree, CodeBlock, LogViewer, JsonView, CopyBlock, WidgetCard, Sparkline, Gauge, Ring, Uptime, Meters, Stat, State, Table, ContextMenu, HoverCard, Popover, Sheet, Value, shellUi } from "../kit/index.js";
+import { T } from "@aiviarium/sparrow";
+import { Checkbox, Combobox, DatePicker, InlineField, NumberField, PasswordInput, RadioGroup, SearchField, Segmented, Select, Slider, Switch, TagInput, TextArea, TextField, TimeInput, Avatar, AvatarStack, Badge, Button, Chip, Count, Identicon, InfoTip, Kbd, Progress, Skeleton, Spinner, StatusDot, Tooltip, Truncate, Callout, Confirm, Controls, Dialog, Empty, Field, Flow, Form, Icon, IconButton, Menu, Prompt, Props, Rows, ListRow, FilterBar, SelectionBar, Tree, SchemaForm, RowEditor, SettingRow, CodeBlock, LogViewer, JsonView, CopyBlock, WidgetCard, Sparkline, Gauge, Ring, Uptime, Meters, Stat, State, Table, ContextMenu, HoverCard, Popover, Sheet, Value, shellUi, toJson } from "../kit/index.js";
 const ui = shellUi("playground");
 const TONES = [
 	"neutral",
@@ -220,6 +222,117 @@ const SPARK = [
 	14,
 	18
 ];
+/** A facet with one struct, annotated the way a form reads it: groups, defaults, choices, and one kit prefix. */
+const SAMPLE_FACET = {
+	id: 16,
+	name: "acme.machines",
+	version: "1.0.0",
+	implements: null,
+	retired: [],
+	services: [],
+	annotations: {},
+	sigils: [{
+		id: 64,
+		name: "Arch.amd64",
+		kind: 0,
+		annotations: { "ui.label": "x86-64" }
+	}, {
+		id: 65,
+		name: "Arch.arm64",
+		kind: 0,
+		annotations: { "ui.label": "Arm" }
+	}],
+	types: [{
+		kind: "enum",
+		id: 64,
+		name: "Arch",
+		values: [64, 65],
+		annotations: {}
+	}, {
+		kind: "struct",
+		id: 66,
+		name: "MachineSpec",
+		flags: 0,
+		annotations: {},
+		fields: [
+			{
+				tag: 0,
+				name: "name",
+				type: T.string,
+				flags: 0,
+				annotations: {
+					"ui.placeholder": "build-01",
+					"ui.help": "Lowercase letters, digits and dashes."
+				}
+			},
+			{
+				tag: 1,
+				name: "image",
+				type: T.string,
+				flags: 0,
+				annotations: {
+					"ui.choices": [
+						"debian/13",
+						"ubuntu/24.04",
+						"alpine/3.21"
+					],
+					"ui.default": "debian/13"
+				}
+			},
+			{
+				tag: 2,
+				name: "arch",
+				type: [2, 64],
+				flags: 1,
+				annotations: {}
+			},
+			{
+				tag: 3,
+				name: "cores",
+				type: T.uint,
+				flags: 0,
+				annotations: {
+					"ui.group": "Size",
+					"ui.default": 2,
+					"ui.min": 1,
+					"ui.max": 32
+				}
+			},
+			{
+				tag: 4,
+				name: "memory",
+				type: T.uint,
+				flags: 0,
+				annotations: {
+					"ui.group": "Size",
+					"ui.kind": "bytes",
+					"ui.default": 4 * 2 ** 30
+				}
+			},
+			{
+				tag: 5,
+				name: "autostart",
+				type: T.bool,
+				flags: 0,
+				annotations: {
+					"ui.group": "Size",
+					"ui.label": "Start with the host"
+				}
+			},
+			{
+				tag: 6,
+				name: "token",
+				type: [2, T.string],
+				flags: 1,
+				annotations: {
+					"rookery.ui.secret": true,
+					"rookery.ui.group": "Access",
+					"rookery.ui.help": "Read as ui.* through the prefix option."
+				}
+			}
+		]
+	}]
+};
 const TREE = [
 	{
 		id: "hosts",
@@ -356,6 +469,37 @@ export const SAMPLE_FIELDS = [
 	{
 		key: "labels",
 		kind: "json"
+	},
+	{
+		key: "description",
+		kind: "richtext"
+	},
+	{
+		key: "price",
+		kind: "currency",
+		unit: "EUR",
+		min: 0
+	},
+	{
+		key: "project",
+		kind: "ref",
+		format: "project",
+		options: [{
+			value: "p1",
+			label: "Infra"
+		}, {
+			value: "p2",
+			label: "Web"
+		}]
+	},
+	{
+		key: "seed",
+		kind: "blob",
+		maxLength: 1024 * 1024
+	},
+	{
+		key: "embedding",
+		kind: "vector"
 	}
 ];
 const SAMPLE_VALUES = {
@@ -369,7 +513,17 @@ const SAMPLE_VALUES = {
 	datetime: new Date("2026-12-01T03:00:00Z"),
 	bytes: 20 * 2 ** 30,
 	tags: ["ci", "linux"],
-	json: { team: "infra" }
+	json: { team: "infra" },
+	richtext: "Builds the web app.\n\nRuns nightly at 03:00.",
+	currency: 12.5,
+	ref: "p1",
+	blob: new TextEncoder().encode("hello, sparrow"),
+	vector: [
+		.12,
+		-.5,
+		.33,
+		1
+	]
 };
 function controlPage(kind) {
 	const spec = SAMPLE_FIELDS.find((f) => f.kind === kind);
@@ -404,7 +558,7 @@ function controlPage(kind) {
 					}
 				}), _el$3);
 				_$insert(_el$3, () => {
-					return JSON.stringify(v());
+					return toJson(v());
 				});
 				return _el$2;
 			}
@@ -3331,6 +3485,203 @@ export const PAGES = {
 			}
 		}]
 	},
+	"sparrow.schema-form@1": {
+		group: "Fields",
+		about: "A form from a struct type of a facet: fields from its ui.* annotations, under their group headings, starting at their defaults.",
+		demos: [{
+			title: "From a struct",
+			note: "The token field is annotated rookery.ui.*, read here with prefix=\"rookery.ui.\". What the form gives back is the struct's value.",
+			render: () => {
+				const [out, setOut] = createSignal();
+				var _el$145 = _tmpl$2();
+				var _el$146 = _el$145.firstChild;
+				_$insert(_el$145, _$createComponent(SchemaForm, {
+					facet: SAMPLE_FACET,
+					type: "MachineSpec",
+					prefix: "rookery.ui.",
+					submit: "Create",
+					onChange: setOut,
+					onSubmit: (v) => void ui.toast({ title: `Create ${String(v.name)}` })
+				}), _el$146);
+				_$insert(_el$146, () => {
+					return toJson(out(), 2);
+				});
+				return _el$145;
+			}
+		}]
+	},
+	"sparrow.row-editor@1": {
+		group: "Fields",
+		about: "A list of rows to edit, one control per column: environment variables, ports. Each row is a card on a phone.",
+		demos: [{
+			title: "Environment",
+			render: () => {
+				const [rows, setRows] = createSignal([{
+					name: "NODE_ENV",
+					value: "production"
+				}, {
+					name: "PORT",
+					value: "8080"
+				}]);
+				var _el$147 = _tmpl$2();
+				var _el$148 = _el$147.firstChild;
+				_$insert(_el$147, _$createComponent(RowEditor, {
+					label: "Environment variables",
+					add: "Add variable",
+					columns: [{
+						key: "name",
+						kind: "text",
+						mono: true,
+						required: true,
+						placeholder: "NAME"
+					}, {
+						key: "value",
+						kind: "text",
+						mono: true
+					}],
+					get value() {
+						return rows();
+					},
+					onChange: setRows,
+					get problems() {
+						return _$memo(() => {
+							return !!rows().some((r) => !r.name);
+						})() ? Object.fromEntries(rows().flatMap((r, i) => r.name ? [] : [[`${i}.name`, "Required."]])) : undefined;
+					}
+				}), _el$148);
+				_$insert(_el$148, () => {
+					return toJson(rows());
+				});
+				return _el$147;
+			}
+		}, {
+			title: "Ports",
+			render: () => {
+				const [rows, setRows] = createSignal([{
+					port: 443,
+					proto: "tcp",
+					bind: "public"
+				}]);
+				return _$createComponent(RowEditor, {
+					label: "Ports",
+					add: "Add port",
+					max: 4,
+					columns: [
+						{
+							key: "port",
+							kind: "number",
+							min: 1,
+							max: 65535,
+							step: 1,
+							required: true
+						},
+						{
+							key: "proto",
+							title: "Protocol",
+							kind: "enum",
+							required: true,
+							default: "tcp",
+							options: [{
+								value: "tcp",
+								label: "TCP"
+							}, {
+								value: "udp",
+								label: "UDP"
+							}]
+						},
+						{
+							key: "bind",
+							kind: "enum",
+							required: true,
+							default: "mesh",
+							options: [
+								{
+									value: "mesh",
+									label: "Mesh"
+								},
+								{
+									value: "local",
+									label: "Local"
+								},
+								{
+									value: "public",
+									label: "Public"
+								}
+							]
+						}
+					],
+					title: (r) => r.port ? `Port ${String(r.port)}` : "New port",
+					get value() {
+						return rows();
+					},
+					onChange: setRows,
+					get empty() {
+						return _$createComponent(Empty, { title: "No ports" });
+					}
+				});
+			}
+		}]
+	},
+	"sparrow.setting-row@1": {
+		group: "Fields",
+		about: "One setting: its name and what it does on the left, its control on the right. It stacks on a phone.",
+		demos: [{
+			title: "Settings",
+			render: () => {
+				const [on, setOn] = createSignal(true);
+				var _el$149 = _tmpl$32();
+				var _el$150 = _el$149.firstChild;
+				var _el$151 = _el$150.nextSibling;
+				var _el$152 = _el$151.nextSibling;
+				_$insert(_el$149, _$createComponent(SettingRow, {
+					label: "Start with the host",
+					description: "Starts the machine when its host boots.",
+					for: "pg-set-1",
+					get children() {
+						return _$createComponent(Switch, {
+							id: "pg-set-1",
+							get checked() {
+								return on();
+							},
+							onChange: setOn
+						});
+					}
+				}), _el$150);
+				_$insert(_el$149, _$createComponent(SettingRow, {
+					label: "Region",
+					description: "Where new machines go.",
+					for: "pg-set-2",
+					get children() {
+						return _$createComponent(Select, {
+							labelledBy: "pg-set-2-label",
+							value: "eu",
+							onChange: () => {},
+							options: [{
+								value: "eu",
+								label: "Europe"
+							}, {
+								value: "us",
+								label: "United States"
+							}]
+						});
+					}
+				}), _el$151);
+				_$insert(_el$149, _$createComponent(SettingRow, {
+					label: "Delete the project",
+					description: "Removes every machine in it. This cannot be undone.",
+					danger: true,
+					get children() {
+						return _$createComponent(Button, {
+							variant: "danger",
+							size: "sm",
+							children: "Delete"
+						});
+					}
+				}), _el$152);
+				return _el$149;
+			}
+		}]
+	},
 	"sparrow.field.text@1": controlPage("text"),
 	"sparrow.field.longtext@1": controlPage("longtext"),
 	"sparrow.field.number@1": controlPage("number"),
@@ -3341,5 +3692,10 @@ export const PAGES = {
 	"sparrow.field.datetime@1": controlPage("datetime"),
 	"sparrow.field.bytes@1": controlPage("bytes"),
 	"sparrow.field.tags@1": controlPage("tags"),
-	"sparrow.field.json@1": controlPage("json")
+	"sparrow.field.json@1": controlPage("json"),
+	"sparrow.field.richtext@1": controlPage("richtext"),
+	"sparrow.field.currency@1": controlPage("currency"),
+	"sparrow.field.ref@1": controlPage("ref"),
+	"sparrow.field.blob@1": controlPage("blob"),
+	"sparrow.field.vector@1": controlPage("vector")
 };

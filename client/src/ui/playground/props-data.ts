@@ -14,6 +14,180 @@ export interface PartDoc {
 }
 
 export const PART_PROPS: Record<string, PartDoc> = {
+  "sparrow.schema-form@1": {
+    "type": "SchemaFormProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "facet",
+        "type": "Facet",
+        "optional": false,
+        "doc": "The facet the type is in."
+      },
+      {
+        "name": "type",
+        "type": "string | number",
+        "optional": false,
+        "doc": "A struct type of the facet, by name or ID."
+      },
+      {
+        "name": "prefix",
+        "type": "string",
+        "optional": true,
+        "doc": "Also read annotations named `<prefix>x` as `ui.x`: \"rookery.ui.\"."
+      },
+      {
+        "name": "choices",
+        "type": "Record<string, string[]>",
+        "optional": true,
+        "doc": "Choices for fields, by key, fetched once the form is open; they make the fields enums."
+      },
+      {
+        "name": "value",
+        "type": "Record<string, unknown>",
+        "optional": true,
+        "doc": "The value to start from; each field without one starts at its ui.default."
+      },
+      {
+        "name": "onChange",
+        "type": "(value: Record<string, unknown>) => void",
+        "optional": true,
+        "doc": "Each change, as the struct's value."
+      },
+      {
+        "name": "onSubmit",
+        "type": "(value: Record<string, unknown>) => void | Promise<void>",
+        "optional": true,
+        "doc": "Without it there is no submit button. Gets the struct's value."
+      },
+      {
+        "name": "submit",
+        "type": "string",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "problems",
+        "type": "Record<string, string>",
+        "optional": true,
+        "doc": "Problems by field key, such as a check's (problemsAt turns Sparrow problems into these)."
+      },
+      {
+        "name": "actions",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.row-editor@1": {
+    "type": "RowEditorProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "columns",
+        "type": "FieldSpec[]",
+        "optional": false,
+        "doc": "One per column: what each row holds, drawn with its kind's control."
+      },
+      {
+        "name": "value",
+        "type": "Record<string, unknown>[]",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "onChange",
+        "type": "(rows: Record<string, unknown>[]) => void",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "doc": "Names the list: \"Environment variables\"."
+      },
+      {
+        "name": "add",
+        "type": "string",
+        "optional": true,
+        "doc": "The add button's text. Default \"Add\"."
+      },
+      {
+        "name": "newRow",
+        "type": "() => Record<string, unknown>",
+        "optional": true,
+        "doc": "A new row's values. Default: the columns' defaults."
+      },
+      {
+        "name": "title",
+        "type": "(row: Record<string, unknown>, index: number) => string",
+        "optional": true,
+        "doc": "A row's name, for its remove button and its card on a phone. Default: its first column, or \"Row n\"."
+      },
+      {
+        "name": "problems",
+        "type": "Record<string, string>",
+        "optional": true,
+        "doc": "Problems by \"<index>.<key>\"."
+      },
+      {
+        "name": "empty",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "Shown while there are no rows."
+      },
+      {
+        "name": "max",
+        "type": "number",
+        "optional": true,
+        "doc": "At most this many rows."
+      },
+      {
+        "name": "readOnly",
+        "type": "boolean",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.setting-row@1": {
+    "type": "SettingRowProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "label",
+        "type": "JSX.Element",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "description",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "What it does, under the label."
+      },
+      {
+        "name": "for",
+        "type": "string",
+        "optional": true,
+        "doc": "The control's id, so the label names it."
+      },
+      {
+        "name": "children",
+        "type": "JSX.Element",
+        "optional": false,
+        "doc": "The control: a switch, a select, a button."
+      },
+      {
+        "name": "danger",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Marks a setting that destroys or cannot be undone."
+      }
+    ]
+  },
   "sparrow.code-block@1": {
     "type": "CodeBlockProps",
     "doc": "",
@@ -2752,13 +2926,13 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "name": "value",
         "type": "Record<string, unknown>",
         "optional": true,
-        "doc": ""
+        "doc": "The value to start from; a field without one starts at its default."
       },
       {
         "name": "onSubmit",
         "type": "(value: Record<string, unknown>) => void | Promise<void>",
-        "optional": false,
-        "doc": ""
+        "optional": true,
+        "doc": "Without it the form has no button of its own: a page that saves more than one form saves it."
       },
       {
         "name": "submit",
@@ -2777,6 +2951,18 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "type": "(value: Record<string, unknown>) => void",
         "optional": true,
         "doc": ""
+      },
+      {
+        "name": "actions",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "More buttons beside the submit one."
+      },
+      {
+        "name": "empty",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "Shown when there are no fields. Default \"It takes nothing.\""
       }
     ]
   },
@@ -3387,6 +3573,186 @@ export const PART_PROPS: Record<string, PartDoc> = {
       {
         "name": "onChange",
         "type": "(value: unknown) => void",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "invalid",
+        "type": "boolean",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.field.richtext@1": {
+    "type": "ControlProps<string>",
+    "doc": "",
+    "props": [
+      {
+        "name": "id",
+        "type": "string",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "spec",
+        "type": "FieldSpec",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "value",
+        "type": "string",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "onChange",
+        "type": "(value: string) => void",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "invalid",
+        "type": "boolean",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.field.currency@1": {
+    "type": "ControlProps<number | undefined>",
+    "doc": "",
+    "props": [
+      {
+        "name": "id",
+        "type": "string",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "spec",
+        "type": "FieldSpec",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "value",
+        "type": "number | undefined",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "onChange",
+        "type": "(value: number | undefined) => void",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "invalid",
+        "type": "boolean",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.field.ref@1": {
+    "type": "ControlProps<string>",
+    "doc": "",
+    "props": [
+      {
+        "name": "id",
+        "type": "string",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "spec",
+        "type": "FieldSpec",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "value",
+        "type": "string",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "onChange",
+        "type": "(value: string) => void",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "invalid",
+        "type": "boolean",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.field.blob@1": {
+    "type": "ControlProps<Uint8Array | undefined>",
+    "doc": "",
+    "props": [
+      {
+        "name": "id",
+        "type": "string",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "spec",
+        "type": "FieldSpec",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "value",
+        "type": "Uint8Array | undefined",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "onChange",
+        "type": "(value: Uint8Array | undefined) => void",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "invalid",
+        "type": "boolean",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.field.vector@1": {
+    "type": "ControlProps<number[] | undefined>",
+    "doc": "",
+    "props": [
+      {
+        "name": "id",
+        "type": "string",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "spec",
+        "type": "FieldSpec",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "value",
+        "type": "number[] | undefined",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "onChange",
+        "type": "(value: number[] | undefined) => void",
         "optional": false,
         "doc": ""
       },

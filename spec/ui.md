@@ -127,6 +127,9 @@ The controls below are controlled: they show `value` and call `onChange` with th
 | `sparrow.field@1` | `label`, `help?`, `error?`, `required?`, `for?` (control id), `children` (the control) |
 | `sparrow.field.<kind>@1` | section 4.2 |
 | `sparrow.form@1` | section 4.4 |
+| `sparrow.schema-form@1` | section 4.4 |
+| `sparrow.row-editor@1` | `columns: FieldSpec[]` (each cell is its kind's control), `value: Record<key, unknown>[]`, `onChange(rows)`, `label`, `add?` (the add button's text), `newRow?()` (default: the columns' defaults), `title?(row, index)`, `problems?` (by `"<index>.<key>"`), `empty?`, `max?`, `readOnly?`. A grid under the column titles; on a phone, a card per row. |
+| `sparrow.setting-row@1` | `label`, `description?`, `for?` (the control's id), `children` (the control), `danger?`. The label and description on the left, the control on the right; stacked on a phone. |
 | `sparrow.dialog@1` | `open`, `onClose`, `title`, `description?`, `size?: "sm" \| "md" \| "lg"`, `footer?`, `children` |
 | `sparrow.flow@1` | `open`, `onClose`, `title`, `steps?: { id, label }[]`, `step?`, `heading?`, `description?`, `onBack?`, `closeLabel?`, `footer?`, `size?: "sm" \| "md" \| "lg" \| "full"`, `children`; section 3.3 |
 | `sparrow.confirm@1` | `title`, `body?`, `confirm?` (button label), `danger?`, `onResult(ok: boolean)` |
@@ -177,7 +180,9 @@ type FieldSpec = {
   required?: boolean; readOnly?: boolean; min?: number; max?: number; step?: number; maxLength?: number;
   unit?: string; mono?: boolean; format?: string;
   options?: { value: string; label?: string; tone?: Tone }[]; segmented?: boolean; slider?: boolean;
-  stored?: boolean   // a secret that is already set: its control shows that instead of a value
+  stored?: boolean;  // a secret that is already set: its control shows that instead of a value
+  group?: string;    // the heading a form draws it under
+  default?: unknown  // what a form starts it at when it has no value
 }
 ```
 
@@ -198,8 +203,13 @@ Each kind is a part `sparrow.field.<kind>@1` with props `{ id, spec, value, onCh
 | `datetime` | Date | a date picker and a time input, in local time |
 | `tags` | string[] | a tag input; `options` are offered as suggestions |
 | `json` | any | JSON text, checked as it is typed |
+| `richtext` | string | several lines that grow as they fill; plain text for now, formatting may come later |
+| `currency` | number, in the currency's major unit | a number field with `unit` (an ISO 4217 code, "EUR") beside it, `step` 0.01 unless given; shown in the reader's currency format |
+| `ref` | string, the id of a thing | a combobox of `options` that also takes any id, or a text field when there are none; `format` names the kind of thing |
+| `blob` | Uint8Array | a file picked or dropped, shown as its size and first bytes; `maxLength` is the most bytes |
+| `vector` | number[] | numbers typed with commas or spaces between them, with the count beside them; `maxLength` is the count it must have |
 
-A kind that has no part draws as `json`, or as `text` when the value is a string. A shell may add kinds by overriding `sparrow.field.<kind>@1` for new kinds; `currency`, `ref`, `richtext` and `vector` are reserved for later versions of this document.
+A kind that has no part draws as `json`, or as `text` when the value is a string. A shell may add kinds by overriding `sparrow.field.<kind>@1` for new kinds.
 
 ### 4.3 From the schema
 
@@ -213,6 +223,8 @@ A kind that has no part draws as `json`, or as `text` when the value is a string
 | `string` | `text` (`longtext` with `ui.multiline`, `secret` with `ui.secret`) |
 | `timestamp` | `datetime` |
 | `uuid` | `text`, `mono` |
+| `bytes` | `blob` |
+| `[0, float32]`, `[0, float64]` | `vector` |
 | enum | `enum`, its values as options |
 | `[0, string]` | `tags` |
 | anything else | `json` |
@@ -236,16 +248,25 @@ These field annotations refine the result; a value of the wrong type is ignored:
 | `ui.format` | text | `format` |
 | `ui.readOnly` | bool | `readOnly` |
 | `ui.hidden` | bool | leaves the field out |
+| `ui.group` | text | `group` |
+| `ui.default` | any | `default`; a secret with a default is not required |
+| `ui.choices` | list of text | `kind: "enum"`, the list as its options |
+
+`fieldsFor(facet, type, { prefix })` also reads an annotation named `<prefix>x` as `ui.x` when `ui.x` is not set, for a kit that names its annotations its own way (Rookery's `rookery.ui.`).
 
 On an enum value's sigil, `ui.label` sets the option's label and `ui.tone` its tone. On a type, service or method, `ui.label` and `ui.icon` name it for display.
 
 ### 4.4 Form
 
-`sparrow.form@1` takes `fields: FieldSpec[]`, `value?`, `onSubmit(value): void | Promise<void>`, `submit?` (button label), `problems?: Record<key, string>` and `onChange?(value)`.
+`sparrow.form@1` takes `fields: FieldSpec[]`, `value?`, `onSubmit?(value): void | Promise<void>`, `submit?` (button label), `problems?: Record<key, string>`, `onChange?(value)`, `actions?` (more buttons beside the submit one) and `empty?` (shown when there are no fields).
 
-- It draws each field through `sparrow.field@1` around `sparrow.field.<kind>@1`.
+- It draws each field through `sparrow.field@1` around `sparrow.field.<kind>@1`: ungrouped fields first, then each `group` under its heading, in the order its first field comes.
+- A field starts at `value[key]`, else at its `default`.
+- Without `onSubmit` it has no submit button, for a page that saves more than one form at once.
 - Before `onSubmit`, it checks each field with `validate(fields, value)`: `required`, `min`/`max`, `maxLength` and JSON syntax. It shows each problem under its field, and does not submit while there are any.
 - While `onSubmit` runs, the submit button is busy. When it throws, the error's message is shown above the button, and `problems` passed in are shown per field.
+
+`sparrow.schema-form@1` is a form from a struct type: `facet`, `type`, `prefix?` (as for `fieldsFor`), `choices?: Record<key, string[]>` (lists fetched once the form is open, which make those fields enums), and Form's `value?`, `onChange?`, `onSubmit?`, `submit?`, `problems?` and `actions?`. What it hands `onChange` and `onSubmit` is the struct's value (`structValue`): blank fields that are not required are left out, a blank boolean is false, and a blank required text is `""`. `problemsAt(problems, prefix)` turns Sparrow problems, whose paths name fields, into `problems` by key.
 
 ## 5. Places, views and navigation
 
