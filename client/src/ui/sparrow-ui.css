@@ -527,6 +527,8 @@
 :where(.sp-ui) :where(.sp-flow__card--sm) { max-width: 400px; }
 :where(.sp-ui) :where(.sp-flow__card--md) { max-width: 640px; }
 :where(.sp-ui) :where(.sp-flow__card--lg) { max-width: 880px; }
+:where(.sp-ui) :where(.sp-flow__stage--full) { min-height: 0; align-items: stretch; padding: 0 12px 12px; }
+:where(.sp-ui) :where(.sp-flow__card--full) { flex: 1; min-height: 0; max-width: none; }
 :where(.sp-ui) :where(.sp-flow__heading) { margin: 0; font-size: 24px; font-weight: 600; line-height: 32px; letter-spacing: -0.01em; text-align: center; text-wrap: balance; }
 :where(.sp-ui) :where(.sp-flow__text) { margin: 0 0 8px; color: var(--sp-text-2); font-size: 14px; line-height: 22px; text-align: center; text-wrap: pretty; }
 :where(.sp-ui) :where(.sp-flow__foot) { position: sticky; bottom: 0; margin-top: 10px; padding: 14px 0 20px; background: linear-gradient(transparent, var(--sp-bg) 14px); }

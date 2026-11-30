@@ -201,6 +201,13 @@ describe('kit', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('fills the window with a full flow', () => {
+    mountInto(Flow, { open: true, title: 'Desktop', size: 'full', onClose: () => {}, children: 'the screen' });
+    const flow = document.body.querySelector<HTMLElement>('.sp-flow')!;
+    expect(flow.querySelector('.sp-flow__stage--full')).not.toBeNull();
+    expect(flow.querySelector('.sp-flow__card--full')?.textContent).toContain('the screen');
+  });
+
   it('lets a shell draw flows its own way', () => {
     shell().override('sparrow.flow@1', (p) => {
       const d = document.createElement('section');

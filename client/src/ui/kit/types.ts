@@ -196,8 +196,11 @@ export interface FlowProps {
   closeLabel?: string;
   /** The step's buttons, under it. */
   footer?: JSX.Element;
-  /** How wide the step's column is: sm 400px, md 640px (default), lg 880px. */
-  size?: 'sm' | 'md' | 'lg';
+  /**
+   * How wide the step's column is: sm 400px, md 640px (default), lg 880px. full fills the window below the bar, for
+   * a flow whose content is a surface of its own, such as a remote desktop or a map.
+   */
+  size?: 'sm' | 'md' | 'lg' | 'full';
   children?: JSX.Element;
 }
 
