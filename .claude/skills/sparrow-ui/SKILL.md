@@ -1,0 +1,124 @@
+---
+name: sparrow-ui
+description: Builds and changes Sparrow's UI kit, its shells and the views web modules draw with it, in Solid 2 on ui-sdk. Covers the part registry (sparrow.*@1 parts, ui.part, ui.override, uiFor), which part to use for each thing a view shows, the nav model (places, records, views, panels, extends), tokens and the token lint, the design rules, phones, Solid 2 pitfalls (cell, the deferred flush, async memos) and testing. Use whenever a change touches client/src/ui in Sparrow, or a hub module (Rookery, Crow) draws UI through @aiviarium/sparrow-client/ui.
+---
+
+# Build UI with Sparrow's kit
+
+Sparrow's client ships a kit of named, overridable parts (`sparrow.*@1`) and a nav model. Web modules draw with the
+parts and register places, views and panels; a shell decides how all of it looks and may replace any part. The
+behaviour of overlays and controls comes from ui-sdk, which has a skill of its own (`ui-sdk`, beside this one).
+
+## Read first
+
+- `spec/ui.md` is the contract: section 2 for parts and layers, section 3 for the kit's parts and their props,
+  section 4 for fields, section 5 for places, views and navigation. Where the code and the spec differ, the spec
+  wins and the code is the bug.
+- `client/src/ui/kit/`: `parts.ts` (the registry), `kit.tsx` (the default for every part), `types.ts` (their props),
+  `nav.ts` (contributions and navigation), `fields.ts` (field kinds), `area.tsx` (the place area), `root.ts` (the
+  page's one root and the handles), `cell.ts`.
+- The shells: `client/src/ui/immersive.tsx` (Solid) and the console in `hub-ui.ts`, with `settings.ts` and
+  `sign-in.ts`. Their string templates are being ported to Solid parts; don't add new ones.
+- The styles: `client/src/ui/sparrow-ui.css`, everything under `.sp-ui` with `sp-*` classes and `--sp-*` tokens.
+- `plans/design-system.md` says where the kit is heading and where each part belongs (Sparrow, Rookery or Crow).
+- For ui-sdk, read `client/node_modules/@ui-sdk/solid/docs/llms.txt` and then only the component pages you need.
+
+## Parts
+
+- **Every widget is a part.** A new one registers in `kit.tsx` with `def('sparrow.<name>@1', impl)`, gets its props
+  type in `kit/types.ts` (added to `KitParts`), a row in `spec/ui.md` section 3, tests, and a playground page. A
+  module's own parts are `<namespace>.<name>@1`, registered with `ui.part(name, Default)`.
+- A module gets its handle with `uiFor(host)`, the client's own code with `shellUi()`. Everything a handle registers
+  is removed when it is disposed.
+- `ui.override(name, (props, Next) => ...)` replaces a part; `Next` draws the layer below. Shell rank beats module
+  rank beats the default; within a rank the latest wins. Overrides are live.
+- The props of a part are its contract. A change that breaks callers or overrides is a new major, `@2`.
+- **Use a part, don't build one.** If a part lacks something, add a prop or variant to the part, not a one-off in a
+  view or module.
+
+| A view shows | Use |
+|---|---|
+| An action | `Button`; icon only: `IconButton` (its `label` is its name and tooltip) |
+| A few actions on an item | `Menu` (the item's menu), never buttons that appear on hover |
+| A short status | `State` (a dot and a word); a count or kind: `Badge` |
+| A message about the view | `Callout` |
+| Nothing to show | `Empty`: a title, one short line at most, and the action that starts it |
+| A figure | `Stat` |
+| Facts about one thing | `Props` |
+| A list of things | `Rows`; with columns, sorting, selection or reordering: `Table` |
+| One value read-only | `Value` with the field's `FieldSpec` |
+| An input | `Field` around a field kind's control, or a whole `Form` from `fieldsFor(schema)` |
+| A short task over the view | `Dialog`; a yes or no: `ui.confirm`; one value: `ui.prompt` |
+| A task in steps that takes the window | `Flow` with `createSteps` |
+| Feedback after an action | `ui.toast` |
+
+## Places, views and navigation
+
+The contract says where the person is and what can be shown, never how it looks (spec/ui.md section 5).
+
+- A **place** is a top-level destination: `{ id, label, icon, view, records?, actions?, layer?, extends?, section? }`.
+  `records` are the things a renderer may list under it; each opens its `ref`. `actions` are what can be done at
+  the place itself. `layer` holds the dialogs its actions and menus open, since a renderer may list records
+  without drawing `view`.
+- A **view** draws refs of one kind: `{ id, for, label, icon?, order?, fill?, render }`. A kind may have several,
+  from several modules. `ui.renderer()` says which renderer draws them (`immersive` or `console`); in the immersive
+  one a view leaves out the detail the console is for. `fill` marks a view that is one big surface.
+- A **panel** is opened and closed through navigation. **Commands**, **status items** and **widgets** are the
+  other contributions.
+- `extends: 'overview' | 'nodes' | 'access' | 'settings'` makes a place a tab of one of Sparrow's own screens, and
+  `section: 'manage'` lists it with them.
+- Modules move only through `nav`: `go`, `open(ref, { view, place, as })`, `up`, `back`, `forward`, `openPanel`. They
+  never touch the page URL or history, and never choose how a move is shown.
+- Ids and part names are in the module's namespace: its facet name without a hub's peer prefix.
+
+## Design rules
+
+Sparrow keeps its own look: a flat neutral dark, with the brand's lime as the accent, used sparingly. These rules
+hold in every part and view.
+
+- **Labels hold the meaning.** Text in a view is titles, labels and values. Leave out subtitles, paragraphs above
+  lists and help text that repeats the label. An empty state has a title, its action and one short line at most.
+- **Indicators mark the unusual.** A count shows when it is above zero; a state while something is wrong or running.
+- **A view shows what the person can change.** A setting or action they can't use is hidden, not disabled.
+- **A selection is a fill.** Selected rows, current nav items, active tabs and segments take the `--sp-active`
+  fill and step up in text colour. No edge bars, underlines or weight changes, so nothing reflows.
+- **Hover lightens.** Rows, nav items and text buttons lighten; icon-only buttons show a faint `--sp-hover` fill.
+- **The accent is for a few things:** the primary action, focus rings, checked controls, the live dot and the
+  current lens in the immersive rail. Not for counts, tags, menu checks or selection.
+- **No hand-drawn icons.** Icons come from the Lucide set through `Icon` and the icon table. An icon-only control
+  is an `IconButton` with a `label`.
+- **No hand-rolled behaviour.** Any `role=` that ui-sdk ships (listbox, menu, dialog, tablist, switch, slider,
+  radiogroup, toolbar, tree, combobox) is the ui-sdk component, drawn with `sp-*` classes.
+- **Style from state.** CSS targets `data-part`, `data-slot` and state attributes (`data-open`, `aria-selected`,
+  `data-highlighted`), never inline styles for state.
+- **Content swaps don't animate.** Things that appear (menus, dialogs, toasts) may fade; under reduced motion
+  nothing moves.
+- **Phones are supported from the start.** A part works at 375px wide when it lands: 44px touch targets, nothing
+  that only hover reveals, long-press for a row's menu.
+
+## Solid 2
+
+The kit is Solid 2 with `@solidjs/web`. These break views:
+
+- **Writes show after the flush.** A signal's write is visible only after the next microtask. Code outside a
+  reactive scope that must read its own write (registries, navigation) uses a `cell` from `kit/cell.ts`, which
+  reads current at once and still tracks. Tests call `flush()` after a write before asserting.
+- `createEffect(compute, apply)` takes two functions: read in the first, write to the DOM in the second.
+- `onSettled` returns its cleanup. Don't call `onCleanup` inside it or inside a ref callback.
+- Don't destructure or spread `props`: reads stop updating. Use `omit` and `merge`.
+- Read a prop once on purpose with `untrack(() => props.x)`.
+- An async memo suspends whoever reads it; draw it inside `Loading` (and `Errored`) boundaries rather than with
+  hand-made loading flags.
+- `class` takes a string, an array or an object; `classList` is gone. ARIA booleans are the strings `"true"` and
+  `"false"`.
+- `<Show keyed>` when the child keeps running after the condition clears, as a closing popover does.
+
+## Testing
+
+- `cd client && npx tsc --noEmit -p . && npm test` (vitest with happy-dom; `npm test` builds first).
+- Kit tests live in `client/test/kit.test.ts`. Find parts by role, `data-part` and accessible name, not by class.
+  Each part gets a test that renders it and exercises its main interaction.
+- ui-sdk controls render hidden form inputs (`input[aria-hidden]`); leave them out when counting inputs.
+- After changing anything under `client/src`, rebuild the bundle the hub serves and commit it:
+  `cd client && npm run build && cd ../go/webclient && node build.mjs`.
+- Look at the change in a browser at desktop width and at 375x812 before calling it done.
