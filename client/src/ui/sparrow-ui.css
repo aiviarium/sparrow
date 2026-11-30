@@ -533,6 +533,8 @@
 :where(.sp-ui) :where(.sp-flow__foot) { position: sticky; bottom: 0; margin-top: 10px; padding: 14px 0 20px; background: linear-gradient(transparent, var(--sp-bg) 14px); }
 :where(.sp-ui) :where(.sp-flow__foot-inner) { display: flex; gap: 10px; width: 100%; }
 :where(.sp-ui) :where(.sp-flow__foot-inner > .sp-btn) { flex: 1; height: 40px; padding: 0 18px; font-size: 14px; border-radius: var(--sp-im-radius, 8px); }
+:where(.sp-ui) :where(.sp-flow__back) { display: flex; flex: none; }
+:where(.sp-ui) :where(.sp-flow__back > .sp-btn) { min-width: 120px; height: 40px; padding: 0 18px; font-size: 14px; border-radius: var(--sp-im-radius, 8px); }
 /* A choice in a flow: a large button with a title and a line of text. */
 :where(.sp-ui) :where(.sp-flow__choice) { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 12px 14px; border: 1px solid var(--sp-line); border-radius: 8px; background: var(--sp-surface); color: var(--sp-text); text-align: left; cursor: pointer; transition: background-color 80ms, border-color 80ms; }
 :where(.sp-ui) :where(.sp-flow__choice:hover) { border-color: var(--sp-line-strong); background: var(--sp-raised); }

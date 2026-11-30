@@ -864,13 +864,7 @@ function FlowFrame(p: FlowProps): JSX.Element {
       }}
     >
       <div class="sp-flow__bar">
-        <div class="sp-flow__start">
-          <Show when={p.onBack}>
-            <Button variant="ghost" icon="back" onClick={() => p.onBack?.()}>
-              Back
-            </Button>
-          </Show>
-        </div>
+        <div class="sp-flow__start" />
         <div class="sp-flow__name" id={titleId}>
           {p.title}
         </div>
@@ -904,9 +898,18 @@ function FlowFrame(p: FlowProps): JSX.Element {
             <p class="sp-flow__text">{p.description}</p>
           </Show>
           {p.children}
-          <Show when={p.footer}>
+          <Show when={p.footer || p.onBack}>
             <div class="sp-flow__foot">
-              <div class="sp-flow__foot-inner">{p.footer}</div>
+              <div class="sp-flow__foot-inner">
+                <Show when={p.onBack}>
+                  <span class="sp-flow__back">
+                    <Button icon="back" onClick={() => p.onBack?.()}>
+                      Back
+                    </Button>
+                  </span>
+                </Show>
+                {p.footer}
+              </div>
             </div>
           </Show>
         </div>
