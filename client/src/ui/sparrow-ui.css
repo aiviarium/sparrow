@@ -1251,3 +1251,48 @@
   :where(.sp-ui) :where(.sp-meters__bar) { position: absolute; inset: 0 auto 0 0; width: var(--meter-value, 0%); border-radius: inherit; background: var(--sp-part); }
   :where(.sp-ui) :where(.sp-meters__value) { font-size: var(--sp-fs-label); font-variant-numeric: tabular-nums; text-align: right; }
 }
+
+/* Forms (kit/forms.tsx and the newer field kinds): group headings, refs, blobs, the row editor and setting rows. */
+@layer components {
+  :where(.sp-ui) :where(.sp-form__group) { margin: 6px 0 -4px; padding-top: 10px; border-top: 1px solid var(--sp-line); color: var(--sp-text); font-size: var(--sp-fs-body); font-weight: 600; }
+  :where(.sp-ui) :where(.sp-form > .sp-form__group:first-child) { margin-top: 0; padding-top: 0; border-top: 0; }
+  :where(.sp-ui) :where(.sp-pre) { white-space: pre-wrap; }
+  :where(.sp-ui) :where(.sp-ref) { display: inline-flex; align-items: center; gap: 4px; }
+  :where(.sp-ui) :where(.sp-ref > .sp-icon) { color: var(--sp-text-3); }
+  :where(.sp-ui) :where(.sp-blob) { align-items: center; min-height: var(--sp-input); }
+  :where(.sp-ui) :where(.sp-blob__text) { display: flex; flex: 1; flex-direction: column; min-width: 0; font-size: var(--sp-fs-small); }
+  :where(.sp-ui) :where(.sp-blob__name) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :where(.sp-ui) :where(.sp-blob__text .sp-mono) { color: var(--sp-text-3); font-size: var(--sp-fs-caption); }
+
+  /* Row editor: a grid with one header row on a wide screen, a card per row on a phone. */
+  :where(.sp-ui) :where(.sp-row-editor) { --sp-row-editor-cols: 2; --sp-row-editor-grid: repeat(var(--sp-row-editor-cols), minmax(0, 1fr)) var(--sp-control-sm); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  :where(.sp-ui) :where(.sp-row-editor__head) { display: grid; grid-template-columns: var(--sp-row-editor-grid); gap: 8px; padding: 0 2px; color: var(--sp-text-3); font-size: var(--sp-fs-caption); font-weight: 500; }
+  :where(.sp-ui) :where(.sp-row-editor__list) { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  :where(.sp-ui) :where(.sp-row-editor__row) { display: grid; grid-template-columns: var(--sp-row-editor-grid); align-items: start; gap: 8px; }
+  :where(.sp-ui) :where(.sp-row-editor__card-head) { display: none; }
+  :where(.sp-ui) :where(.sp-row-editor__cell) { min-width: 0; }
+  :where(.sp-ui) :where(.sp-row-editor__cell .sp-field) { gap: 2px; }
+  /* The column titles name the cells on a wide screen; the labels stay for screen readers. */
+  :where(.sp-ui) :where(.sp-row-editor__cell .sp-field__label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  :where(.sp-ui) :where(.sp-row-editor__remove) { display: flex; align-items: center; height: var(--sp-input); }
+  :where(.sp-ui) :where(.sp-row-editor__empty) { padding: 4px 0; }
+  :where(.sp-ui) :where(.sp-row-editor__foot) { display: flex; }
+  :root[data-phone] :where(.sp-ui) :where(.sp-row-editor__head) { display: none; }
+  :root[data-phone] :where(.sp-ui) :where(.sp-row-editor__list) { gap: 10px; }
+  :root[data-phone] :where(.sp-ui) :where(.sp-row-editor__row) { position: relative; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-lg); background: var(--sp-surface); }
+  :root[data-phone] :where(.sp-ui) :where(.sp-row-editor__card-head) { display: flex; align-items: center; min-height: var(--sp-control); padding-right: 40px; font-size: var(--sp-fs-small); font-weight: 600; }
+  :root[data-phone] :where(.sp-ui) :where(.sp-row-editor__cell .sp-field__label) { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  :root[data-phone] :where(.sp-ui) :where(.sp-row-editor__remove) { position: absolute; top: 12px; right: 8px; height: var(--sp-control); }
+
+  /* Setting row */
+  :where(.sp-ui) :where(.sp-setting-row) { display: flex; align-items: center; gap: 16px; min-height: var(--sp-row-lg); padding: 10px 16px; border-bottom: 1px solid var(--sp-line); }
+  :where(.sp-ui) :where(.sp-setting-row:last-child) { border-bottom: 0; }
+  :where(.sp-ui) :where(.sp-setting-row__text) { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+  :where(.sp-ui) :where(.sp-setting-row__label) { color: var(--sp-text); font-size: var(--sp-fs-small); font-weight: 500; }
+  :where(.sp-ui) :where(.sp-setting-row__description) { color: var(--sp-text-3); font-size: var(--sp-fs-meta); }
+  :where(.sp-ui) :where(.sp-setting-row[data-danger] .sp-setting-row__label) { color: var(--sp-danger); }
+  :where(.sp-ui) :where(.sp-setting-row__control) { display: flex; flex: none; align-items: center; gap: 6px; max-width: 60%; }
+  :root[data-phone] :where(.sp-ui) :where(.sp-setting-row) { flex-wrap: wrap; gap: 8px 16px; padding: 12px var(--sp-phone-gutter); }
+  :root[data-phone] :where(.sp-ui) :where(.sp-setting-row__control) { max-width: 100%; }
+  :root[data-phone] :where(.sp-ui) :where(.sp-setting-row__control:not(:has(.sp-switch))) { flex-basis: 100%; }
+}

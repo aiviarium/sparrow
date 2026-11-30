@@ -1,6 +1,7 @@
 // Props of the sparrow.*@1 parts (spec/ui.md section 3).
 
 import type { JSX } from '@solidjs/web';
+import type { Facet } from '@aiviarium/sparrow';
 import type { FieldSpec } from './fields.js';
 import type { MenuItem, Tone } from './nav.js';
 
@@ -202,11 +203,17 @@ export interface ControlProps<V = any> {
 
 export interface FormProps {
   fields: FieldSpec[];
+  /** The value to start from; a field without one starts at its default. */
   value?: Record<string, unknown>;
-  onSubmit: (value: Record<string, unknown>) => void | Promise<void>;
+  /** Without it the form has no button of its own: a page that saves more than one form saves it. */
+  onSubmit?: (value: Record<string, unknown>) => void | Promise<void>;
   submit?: string;
   problems?: Record<string, string>;
   onChange?: (value: Record<string, unknown>) => void;
+  /** More buttons beside the submit one. */
+  actions?: JSX.Element;
+  /** Shown when there are no fields. Default "It takes nothing." */
+  empty?: JSX.Element;
 }
 
 export interface DialogProps {
@@ -870,8 +877,68 @@ export interface MetersProps {
   label: string;
 }
 
+// ---------- forms (kit/forms.tsx) ----------
+
+export interface SchemaFormProps {
+  /** The facet the type is in. */
+  facet: Facet;
+  /** A struct type of the facet, by name or ID. */
+  type: string | number;
+  /** Also read annotations named `<prefix>x` as `ui.x`: "rookery.ui.". */
+  prefix?: string;
+  /** Choices for fields, by key, fetched once the form is open; they make the fields enums. */
+  choices?: Record<string, string[]>;
+  /** The value to start from; each field without one starts at its ui.default. */
+  value?: Record<string, unknown>;
+  /** Each change, as the struct's value. */
+  onChange?: (value: Record<string, unknown>) => void;
+  /** Without it there is no submit button. Gets the struct's value. */
+  onSubmit?: (value: Record<string, unknown>) => void | Promise<void>;
+  submit?: string;
+  /** Problems by field key, such as a check's (problemsAt turns Sparrow problems into these). */
+  problems?: Record<string, string>;
+  actions?: JSX.Element;
+}
+
+export interface RowEditorProps {
+  /** One per column: what each row holds, drawn with its kind's control. */
+  columns: FieldSpec[];
+  value: Record<string, unknown>[];
+  onChange: (rows: Record<string, unknown>[]) => void;
+  /** Names the list: "Environment variables". */
+  label: string;
+  /** The add button's text. Default "Add". */
+  add?: string;
+  /** A new row's values. Default: the columns' defaults. */
+  newRow?: () => Record<string, unknown>;
+  /** A row's name, for its remove button and its card on a phone. Default: its first column, or "Row n". */
+  title?: (row: Record<string, unknown>, index: number) => string;
+  /** Problems by "<index>.<key>". */
+  problems?: Record<string, string>;
+  /** Shown while there are no rows. */
+  empty?: JSX.Element;
+  /** At most this many rows. */
+  max?: number;
+  readOnly?: boolean;
+}
+
+export interface SettingRowProps {
+  label: JSX.Element;
+  /** What it does, under the label. */
+  description?: JSX.Element;
+  /** The control's id, so the label names it. */
+  for?: string;
+  /** The control: a switch, a select, a button. */
+  children: JSX.Element;
+  /** Marks a setting that destroys or cannot be undone. */
+  danger?: boolean;
+}
+
 /** Every sparrow.*@1 part and its props, for typed part() and override() calls. */
 export interface KitParts {
+  'sparrow.schema-form@1': SchemaFormProps;
+  'sparrow.row-editor@1': RowEditorProps;
+  'sparrow.setting-row@1': SettingRowProps;
   'sparrow.code-block@1': CodeBlockProps;
   'sparrow.log-viewer@1': LogViewerProps;
   'sparrow.json-view@1': JsonViewProps;
@@ -950,4 +1017,9 @@ export interface KitParts {
   'sparrow.field.bytes@1': ControlProps<number | undefined>;
   'sparrow.field.tags@1': ControlProps<string[]>;
   'sparrow.field.json@1': ControlProps<unknown>;
+  'sparrow.field.richtext@1': ControlProps<string>;
+  'sparrow.field.currency@1': ControlProps<number | undefined>;
+  'sparrow.field.ref@1': ControlProps<string>;
+  'sparrow.field.blob@1': ControlProps<Uint8Array | undefined>;
+  'sparrow.field.vector@1': ControlProps<number[] | undefined>;
 }

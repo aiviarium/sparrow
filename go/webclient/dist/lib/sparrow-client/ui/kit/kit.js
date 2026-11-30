@@ -26,31 +26,40 @@ var _tmpl$13 = /* @__PURE__ */ _$template(`<div class=sp-empty__actions>`);
 var _tmpl$14 = /* @__PURE__ */ _$template(`<div data-part=stat><div class=sp-stat__label></div><div class=sp-stat__value>`);
 var _tmpl$15 = /* @__PURE__ */ _$template(`<div class=sp-stat__hint>`);
 var _tmpl$16 = /* @__PURE__ */ _$template(`<span class=sp-faint>—`);
-var _tmpl$17 = /* @__PURE__ */ _$template(`<span class=sp-chips>`);
-var _tmpl$18 = /* @__PURE__ */ _$template(`<span class=sp-tag>`);
-var _tmpl$19 = /* @__PURE__ */ _$template(`<code class=sp-mono>`);
-var _tmpl$20 = /* @__PURE__ */ _$template(`<label class=sp-field__label><!><!>`);
-var _tmpl$21 = /* @__PURE__ */ _$template(`<span class=sp-field__required aria-hidden=true> *`);
-var _tmpl$22 = /* @__PURE__ */ _$template(`<div class=sp-field__error role=alert>`);
-var _tmpl$23 = /* @__PURE__ */ _$template(`<div class=sp-field__help>`);
-var _tmpl$24 = /* @__PURE__ */ _$template(`<div class="sp-field sp-field--inline"data-part=field data-inline><div class=sp-field__control></div><div class=sp-field__text><!><!>`);
-var _tmpl$25 = /* @__PURE__ */ _$template(`<div class=sp-field data-part=field><!><!><!>`);
-var _tmpl$26 = /* @__PURE__ */ _$template(`<div class=sp-input-row><!><!>`);
-var _tmpl$27 = /* @__PURE__ */ _$template(`<form class=sp-form data-part=form novalidate><!><div class=sp-form__actions>`);
-var _tmpl$28 = /* @__PURE__ */ _$template(`<div class=sp-switches>`);
-var _tmpl$29 = /* @__PURE__ */ _$template(`<div class=sp-dialog__head><div class=sp-dialog__titles><!><!>`);
-var _tmpl$30 = /* @__PURE__ */ _$template(`<div class=sp-dialog__body>`);
-var _tmpl$31 = /* @__PURE__ */ _$template(`<div class=sp-dialog__foot>`);
-var _tmpl$32 = /* @__PURE__ */ _$template(`<div class="sp-ui sp-immersive sp-flow"data-part=flow role=dialog aria-modal=true tabindex=-1><div class=sp-flow__bar><div class=sp-flow__start></div><div class=sp-flow__name></div><div class=sp-flow__end></div></div><div><div><!><!><!><!>`);
-var _tmpl$33 = /* @__PURE__ */ _$template(`<ol class=sp-flow__steps aria-label=Steps>`);
-var _tmpl$34 = /* @__PURE__ */ _$template(`<li><span class=sp-flow__num></span><span class=sp-flow__label>`);
-var _tmpl$35 = /* @__PURE__ */ _$template(`<h1 class=sp-flow__heading>`);
-var _tmpl$36 = /* @__PURE__ */ _$template(`<p class=sp-flow__text>`);
-var _tmpl$37 = /* @__PURE__ */ _$template(`<div class=sp-flow__foot><div class=sp-flow__foot-inner><!><!>`);
-var _tmpl$38 = /* @__PURE__ */ _$template(`<span class=sp-flow__back>`);
-var _tmpl$39 = /* @__PURE__ */ _$template(`<div class=sp-dialog__head><div class=sp-dialog__titles>`);
-var _tmpl$40 = /* @__PURE__ */ _$template(`<div class=sp-dialog__foot><!><!>`);
-var _tmpl$41 = /* @__PURE__ */ _$template(`<div class=sp-toast__text><!><!>`);
+var _tmpl$17 = /* @__PURE__ */ _$template(`<span class=sp-ref><!><!>`);
+var _tmpl$18 = /* @__PURE__ */ _$template(`<span class=sp-pre>`);
+var _tmpl$19 = /* @__PURE__ */ _$template(`<span class=sp-mono>`);
+var _tmpl$20 = /* @__PURE__ */ _$template(`<span class=sp-chips>`);
+var _tmpl$21 = /* @__PURE__ */ _$template(`<span class=sp-tag>`);
+var _tmpl$22 = /* @__PURE__ */ _$template(`<code class=sp-mono>`);
+var _tmpl$23 = /* @__PURE__ */ _$template(`<label class=sp-field__label><!><!>`);
+var _tmpl$24 = /* @__PURE__ */ _$template(`<span class=sp-field__required aria-hidden=true> *`);
+var _tmpl$25 = /* @__PURE__ */ _$template(`<div class=sp-field__error role=alert>`);
+var _tmpl$26 = /* @__PURE__ */ _$template(`<div class=sp-field__help>`);
+var _tmpl$27 = /* @__PURE__ */ _$template(`<div class="sp-field sp-field--inline"data-part=field data-inline><div class=sp-field__control></div><div class=sp-field__text><!><!>`);
+var _tmpl$28 = /* @__PURE__ */ _$template(`<div class=sp-field data-part=field><!><!><!>`);
+var _tmpl$29 = /* @__PURE__ */ _$template(`<div class=sp-input-row><!><!>`);
+var _tmpl$30 = /* @__PURE__ */ _$template(`<div class="sp-input-row sp-blob"><span class=sp-blob__text>`);
+var _tmpl$31 = /* @__PURE__ */ _$template(`<span class=sp-faint>`);
+var _tmpl$32 = /* @__PURE__ */ _$template(`<span class=sp-blob__name>`);
+var _tmpl$33 = /* @__PURE__ */ _$template(`<form class=sp-form data-part=form novalidate><!><!><!><!>`);
+var _tmpl$34 = /* @__PURE__ */ _$template(`<h4 class=sp-form__group>`);
+var _tmpl$35 = /* @__PURE__ */ _$template(`<div class=sp-switches>`);
+var _tmpl$36 = /* @__PURE__ */ _$template(`<div class=sp-muted>`);
+var _tmpl$37 = /* @__PURE__ */ _$template(`<div class=sp-form__actions><!><!>`);
+var _tmpl$38 = /* @__PURE__ */ _$template(`<div class=sp-dialog__head><div class=sp-dialog__titles><!><!>`);
+var _tmpl$39 = /* @__PURE__ */ _$template(`<div class=sp-dialog__body>`);
+var _tmpl$40 = /* @__PURE__ */ _$template(`<div class=sp-dialog__foot>`);
+var _tmpl$41 = /* @__PURE__ */ _$template(`<div class="sp-ui sp-immersive sp-flow"data-part=flow role=dialog aria-modal=true tabindex=-1><div class=sp-flow__bar><div class=sp-flow__start></div><div class=sp-flow__name></div><div class=sp-flow__end></div></div><div><div><!><!><!><!>`);
+var _tmpl$42 = /* @__PURE__ */ _$template(`<ol class=sp-flow__steps aria-label=Steps>`);
+var _tmpl$43 = /* @__PURE__ */ _$template(`<li><span class=sp-flow__num></span><span class=sp-flow__label>`);
+var _tmpl$44 = /* @__PURE__ */ _$template(`<h1 class=sp-flow__heading>`);
+var _tmpl$45 = /* @__PURE__ */ _$template(`<p class=sp-flow__text>`);
+var _tmpl$46 = /* @__PURE__ */ _$template(`<div class=sp-flow__foot><div class=sp-flow__foot-inner><!><!>`);
+var _tmpl$47 = /* @__PURE__ */ _$template(`<span class=sp-flow__back>`);
+var _tmpl$48 = /* @__PURE__ */ _$template(`<div class=sp-dialog__head><div class=sp-dialog__titles>`);
+var _tmpl$49 = /* @__PURE__ */ _$template(`<div class=sp-dialog__foot><!><!>`);
+var _tmpl$50 = /* @__PURE__ */ _$template(`<div class=sp-toast__text><!><!>`);
 /// <reference lib="dom" />
 // The fallback: a default for every sparrow.*@1 part (spec/ui.md section 3), on the sp-* stylesheet.
 import { For, Show, createEffect, createMemo, onCleanup, createSignal, createUniqueId, untrack } from "solid-js";
@@ -60,14 +69,15 @@ import { MenuContent, MenuItem as MenuEntry, Menu as MenuRoot, MenuTrigger } fro
 import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@ui-sdk/solid/alert-dialog";
 import { createToaster, Toast as ToastPart, ToastAction, ToastClose, ToastDescription, ToastRegion, ToastTitle } from "@ui-sdk/solid/toast";
 import { ICONS } from "../common.js";
-import { FIELD_KINDS, JsonText, titleOf, validate } from "./fields.js";
+import { FIELD_KINDS, JsonText, grouped, startValues, titleOf, validate } from "./fields.js";
 import { cell } from "./cell.js";
 import { PART_NAME } from "./parts.js";
 import { sheetOr } from "./phone.js";
 import { root } from "./root.js";
 import { def } from "./def.js";
 import { Tooltip } from "./primitives.js";
-import { DatePicker, NumberField, PasswordInput, Segmented, Select, Slider, Switch, TagInput, TextArea, TextField, TimeInput } from "./controls.js";
+import { Combobox, DatePicker, NumberField, PasswordInput, Segmented, Select, Slider, Switch, TagInput, TextArea, TextField, TimeInput } from "./controls.js";
+import { FileInput, FileInputTrigger } from "@ui-sdk/solid/file-input";
 // ---------------------------------------------------------------------------------------------------------------
 // Icons and buttons
 // ---------------------------------------------------------------------------------------------------------------
@@ -513,132 +523,167 @@ export const Value = def("sparrow.value@1", (p) => {
 			}
 			case "number": return typeof v === "number" ? `${v.toLocaleString()}${s.unit ? ` ${s.unit}` : ""}` : String(v);
 			case "bytes": return typeof v === "number" ? bytesText(v) : String(v);
+			case "currency": return typeof v === "number" ? currencyText(v, s.unit) : String(v);
+			case "ref": {
+				const o = s.options?.find((x) => x.value === v);
+				var _el$31 = _tmpl$17();
+				var _el$32 = _el$31.firstChild;
+				var _el$33 = _el$32.nextSibling;
+				_$insert(_el$31, _$createComponent(Icon, {
+					name: "link",
+					size: "sm"
+				}), _el$32);
+				_$insert(_el$31, () => {
+					return o?.label ?? String(v);
+				}, _el$33);
+				return _el$31;
+			}
+			case "richtext":
+				var _el$34 = _tmpl$18();
+				_$insert(_el$34, () => {
+					return String(v);
+				});
+				return _el$34;
+			case "blob": return v instanceof Uint8Array ? (() => {
+				var _el$35 = _tmpl$19();
+				_$insert(_el$35, () => {
+					return blobText(v);
+				});
+				return _el$35;
+			})() : String(v);
+			case "vector": return Array.isArray(v) ? (() => {
+				var _el$36 = _tmpl$19();
+				_$insert(_el$36, () => {
+					return vectorText(v);
+				});
+				return _el$36;
+			})() : String(v);
 			case "datetime": return v instanceof Date ? v.toLocaleString() : String(v);
 			case "tags": return Array.isArray(v) ? (() => {
-				var _el$31 = _tmpl$17();
-				_$insert(_el$31, _$createComponent(For, {
+				var _el$37 = _tmpl$20();
+				_$insert(_el$37, _$createComponent(For, {
 					each: v,
 					children: (t) => (() => {
-						var _el$32 = _tmpl$18();
-						_$insert(_el$32, () => {
+						var _el$38 = _tmpl$21();
+						_$insert(_el$38, () => {
 							return String(t);
 						});
-						return _el$32;
+						return _el$38;
 					})()
 				}));
-				return _el$31;
+				return _el$37;
 			})() : String(v);
 			case "json":
-				var _el$33 = _tmpl$19();
-				_$insert(_el$33, () => {
+				var _el$39 = _tmpl$22();
+				_$insert(_el$39, () => {
 					return toJson(v);
 				});
-				return _el$33;
+				return _el$39;
 			default: return typeof v === "string" ? v : textOf(v);
 		}
 	};
-	var _el$34 = _tmpl$5();
-	_$insert(_el$34, shown);
+	var _el$40 = _tmpl$5();
+	_$insert(_el$40, shown);
 	_$effect(() => !!p.spec.mono, (_v$) => {
-		_el$34.classList.toggle("sp-mono", _v$);
+		_el$40.classList.toggle("sp-mono", _v$);
 	});
-	return _el$34;
+	return _el$40;
 });
 // ---------------------------------------------------------------------------------------------------------------
 // Fields and forms
 // ---------------------------------------------------------------------------------------------------------------
 export const Field = def("sparrow.field@1", (p) => {
 	const label = () => (() => {
-		var _el$35 = _tmpl$20();
-		var _el$36 = _el$35.firstChild;
-		var _el$37 = _el$36.nextSibling;
-		_$insert(_el$35, () => {
+		var _el$41 = _tmpl$23();
+		var _el$42 = _el$41.firstChild;
+		var _el$43 = _el$42.nextSibling;
+		_$insert(_el$41, () => {
 			return p.label;
-		}, _el$36);
-		_$insert(_el$35, (() => {
+		}, _el$42);
+		_$insert(_el$41, (() => {
 			var _c$8 = _$memo(() => {
 				return !!p.required;
 			});
 			return () => {
-				return _c$8() ? _tmpl$21() : void 0;
+				return _c$8() ? _tmpl$24() : void 0;
 			};
-		})(), _el$37);
+		})(), _el$43);
 		_$effect(() => {
 			return {
 				e: p.for,
 				t: p.for ? labelIdOf(p.for) : undefined
 			};
 		}, ({ e, t }, _p$) => {
-			e !== _p$?.e && _$setAttribute(_el$35, "for", e);
-			t !== _p$?.t && _$setAttribute(_el$35, "id", t);
+			e !== _p$?.e && _$setAttribute(_el$41, "for", e);
+			t !== _p$?.t && _$setAttribute(_el$41, "id", t);
 		});
-		return _el$35;
+		return _el$41;
 	})();
 	const notes = () => [_$memo(() => {
 		return _$memo(() => {
 			return !!p.error;
 		})() ? (() => {
-			var _el$39 = _tmpl$22();
-			_$insert(_el$39, () => {
+			var _el$45 = _tmpl$25();
+			_$insert(_el$45, () => {
 				return p.error;
 			});
-			return _el$39;
+			return _el$45;
 		})() : void 0;
 	}), _$memo(() => {
 		return _$memo(() => {
 			return !!(p.help && !p.error);
 		})() ? (() => {
-			var _el$40 = _tmpl$23();
-			_$insert(_el$40, () => {
+			var _el$46 = _tmpl$26();
+			_$insert(_el$46, () => {
 				return p.help;
 			});
-			return _el$40;
+			return _el$46;
 		})() : void 0;
 	})];
 	return _$memo(() => {
 		return _$memo(() => {
 			return !!p.inline;
 		})() ? (() => {
-			var _el$41 = _tmpl$24();
-			var _el$42 = _el$41.firstChild;
-			var _el$43 = _el$42.nextSibling;
-			var _el$44 = _el$43.firstChild;
-			var _el$45 = _el$44.nextSibling;
-			_$insert(_el$42, () => {
-				return p.children;
-			});
-			_$insert(_el$43, label, _el$44);
-			_$insert(_el$43, notes, _el$45);
-			_$effect(() => {
-				return {
-					e: !!p.error,
-					t: p.error ? "" : undefined
-				};
-			}, ({ e, t }, _p$) => {
-				e !== _p$?.e && _el$41.classList.toggle("sp-field--error", e);
-				t !== _p$?.t && _$setAttribute(_el$41, "data-invalid", t);
-			});
-			return _el$41;
-		})() : (() => {
-			var _el$46 = _tmpl$25();
-			var _el$47 = _el$46.firstChild;
-			var _el$48 = _el$47.nextSibling;
+			var _el$47 = _tmpl$27();
+			var _el$48 = _el$47.firstChild;
 			var _el$49 = _el$48.nextSibling;
-			_$insert(_el$46, label, _el$47);
-			_$insert(_el$46, () => {
+			var _el$50 = _el$49.firstChild;
+			var _el$51 = _el$50.nextSibling;
+			_$insert(_el$48, () => {
 				return p.children;
-			}, _el$48);
-			_$insert(_el$46, notes, _el$49);
+			});
+			_$insert(_el$49, label, _el$50);
+			_$insert(_el$49, notes, _el$51);
 			_$effect(() => {
 				return {
 					e: !!p.error,
 					t: p.error ? "" : undefined
 				};
 			}, ({ e, t }, _p$) => {
-				e !== _p$?.e && _el$46.classList.toggle("sp-field--error", e);
-				t !== _p$?.t && _$setAttribute(_el$46, "data-invalid", t);
+				e !== _p$?.e && _el$47.classList.toggle("sp-field--error", e);
+				t !== _p$?.t && _$setAttribute(_el$47, "data-invalid", t);
 			});
-			return _el$46;
+			return _el$47;
+		})() : (() => {
+			var _el$52 = _tmpl$28();
+			var _el$53 = _el$52.firstChild;
+			var _el$54 = _el$53.nextSibling;
+			var _el$55 = _el$54.nextSibling;
+			_$insert(_el$52, label, _el$53);
+			_$insert(_el$52, () => {
+				return p.children;
+			}, _el$54);
+			_$insert(_el$52, notes, _el$55);
+			_$effect(() => {
+				return {
+					e: !!p.error,
+					t: p.error ? "" : undefined
+				};
+			}, ({ e, t }, _p$) => {
+				e !== _p$?.e && _el$52.classList.toggle("sp-field--error", e);
+				t !== _p$?.t && _$setAttribute(_el$52, "data-invalid", t);
+			});
+			return _el$52;
 		})();
 	});
 });
@@ -678,6 +723,35 @@ export function bytesText(v) {
 	if (v < 2 ** 20) return `${v.toLocaleString()} B`;
 	const i = Math.max(0, BYTE_UNITS.findLastIndex(([, m]) => v >= m));
 	return `${+(v / BYTE_UNITS[i][1]).toFixed(2)} ${BYTE_UNITS[i][0]}`;
+}
+/** 12.5 and "EUR" → "€12.50", in the reader's language; without a currency, the number. */
+export function currencyText(v, currency) {
+	try {
+		if (currency) return new Intl.NumberFormat(undefined, {
+			style: "currency",
+			currency
+		}).format(v);
+	} catch {}
+	return `${v.toLocaleString(undefined, {
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2
+	})}${currency ? ` ${currency}` : ""}`;
+}
+/** Bytes as their size and the first few in hex: "12 B · 0x48656c6c6f…". */
+export function blobText(v) {
+	const head = [...v.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+	return `${bytesText(v.length)}${v.length ? ` · 0x${head}${v.length > 8 ? "…" : ""}` : ""}`;
+}
+/** A vector as its length and first few numbers: "[3] 0.1, 0.2, 0.3". */
+export function vectorText(v) {
+	const shown = v.slice(0, 6).map((x) => typeof x === "number" ? +x.toPrecision(4) : String(x));
+	return `[${v.length}] ${shown.join(", ")}${v.length > 6 ? ", …" : ""}`;
+}
+/** "0.1, 0.2 -3" or "[1, 2]" as numbers; undefined when any part is not one. */
+export function parseVector(raw) {
+	const parts = raw.replace(/^\s*\[|\]\s*$/g, "").split(/[\s,]+/).filter(Boolean);
+	const out = parts.map(Number);
+	return out.some((n) => !Number.isFinite(n)) ? undefined : out;
 }
 const choicesOf = (spec) => (spec.options ?? []).map((o) => ({
 	value: o.value,
@@ -830,10 +904,10 @@ const CONTROLS = {
 		const [unit, setUnit] = createSignal(untrack(() => unitOf(p.value)));
 		const shown = () => p.value === undefined ? undefined : +(p.value / BYTE_UNITS[unit()][1]).toFixed(3);
 		const set = (n, i = unit()) => p.onChange(n === undefined ? undefined : Math.round(n * BYTE_UNITS[i][1]));
-		var _el$50 = _tmpl$26();
-		var _el$51 = _el$50.firstChild;
-		var _el$52 = _el$51.nextSibling;
-		_$insert(_el$50, _$createComponent(NumberField, {
+		var _el$56 = _tmpl$29();
+		var _el$57 = _el$56.firstChild;
+		var _el$58 = _el$57.nextSibling;
+		_$insert(_el$56, _$createComponent(NumberField, {
 			get id() {
 				return p.id;
 			},
@@ -851,8 +925,8 @@ const CONTROLS = {
 			get invalid() {
 				return p.invalid;
 			}
-		}), _el$51);
-		_$insert(_el$50, _$createComponent(Segmented, {
+		}), _el$57);
+		_$insert(_el$56, _$createComponent(Segmented, {
 			label: "Unit",
 			size: "sm",
 			get value() {
@@ -870,8 +944,8 @@ const CONTROLS = {
 				setUnit(i);
 				if (n !== undefined) set(n, i);
 			}
-		}), _el$52);
-		return _el$50;
+		}), _el$58);
+		return _el$56;
 	},
 	boolean: (p) => _$createComponent(Switch, {
 		get id() {
@@ -960,10 +1034,10 @@ const CONTROLS = {
 		// The time is kept while there is no day yet, so picking the day afterwards uses it.
 		const [time, setTime] = createSignal(untrack(() => timeOf(p.value)));
 		const join = (day, t) => p.onChange(day ? new Date(`${day}T${t ?? "00:00"}`) : undefined);
-		var _el$53 = _tmpl$26();
-		var _el$54 = _el$53.firstChild;
-		var _el$55 = _el$54.nextSibling;
-		_$insert(_el$53, _$createComponent(DatePicker, {
+		var _el$59 = _tmpl$29();
+		var _el$60 = _el$59.firstChild;
+		var _el$61 = _el$60.nextSibling;
+		_$insert(_el$59, _$createComponent(DatePicker, {
 			get id() {
 				return p.id;
 			},
@@ -977,8 +1051,8 @@ const CONTROLS = {
 			get invalid() {
 				return p.invalid;
 			}
-		}), _el$54);
-		_$insert(_el$53, _$createComponent(TimeInput, {
+		}), _el$60);
+		_$insert(_el$59, _$createComponent(TimeInput, {
 			label: "Time",
 			get value() {
 				return timeOf(p.value) ?? time();
@@ -993,8 +1067,8 @@ const CONTROLS = {
 			get invalid() {
 				return p.invalid;
 			}
-		}), _el$55);
-		return _el$53;
+		}), _el$61);
+		return _el$59;
 	},
 	tags: (p) => _$createComponent(TagInput, {
 		get id() {
@@ -1019,6 +1093,228 @@ const CONTROLS = {
 			return p.invalid;
 		}
 	}),
+	richtext: (p) => _$createComponent(TextArea, {
+		get id() {
+			return p.id;
+		},
+		get value() {
+			return p.value ?? "";
+		},
+		get onChange() {
+			return p.onChange;
+		},
+		get placeholder() {
+			return p.spec.placeholder;
+		},
+		get maxLength() {
+			return p.spec.maxLength;
+		},
+		rows: 4,
+		autoResize: true,
+		get readOnly() {
+			return p.spec.readOnly;
+		},
+		get invalid() {
+			return p.invalid;
+		}
+	}),
+	currency: (p) => _$createComponent(NumberField, {
+		get id() {
+			return p.id;
+		},
+		get value() {
+			return p.value;
+		},
+		get onChange() {
+			return p.onChange;
+		},
+		get min() {
+			return p.spec.min;
+		},
+		get max() {
+			return p.spec.max;
+		},
+		get step() {
+			return p.spec.step ?? .01;
+		},
+		get unit() {
+			return p.spec.unit;
+		},
+		get placeholder() {
+			return p.spec.placeholder;
+		},
+		get readOnly() {
+			return p.spec.readOnly;
+		},
+		get invalid() {
+			return p.invalid;
+		}
+	}),
+	ref: (p) => _$memo(() => {
+		return _$memo(() => {
+			return !!p.spec.options?.length;
+		})() ? _$createComponent(Combobox, {
+			get id() {
+				return p.id;
+			},
+			get value() {
+				return p.value ?? "";
+			},
+			get onChange() {
+				return p.onChange;
+			},
+			get options() {
+				return choicesOf(p.spec);
+			},
+			allowCustom: true,
+			get placeholder() {
+				return p.spec.placeholder;
+			},
+			get readOnly() {
+				return p.spec.readOnly;
+			},
+			get invalid() {
+				return p.invalid;
+			}
+		}) : _$createComponent(TextField, {
+			get id() {
+				return p.id;
+			},
+			get value() {
+				return p.value ?? "";
+			},
+			get onChange() {
+				return p.onChange;
+			},
+			icon: "link",
+			mono: true,
+			get placeholder() {
+				return p.spec.placeholder ?? (p.spec.format ? `${p.spec.format} id` : undefined);
+			},
+			get readOnly() {
+				return p.spec.readOnly;
+			},
+			get invalid() {
+				return p.invalid;
+			}
+		});
+	}),
+	blob: (p) => {
+		const [name, setName] = createSignal("");
+		var _el$62 = _tmpl$30();
+		var _el$63 = _el$62.firstChild;
+		_$insert(_el$63, _$createComponent(Show, {
+			get when() {
+				return p.value;
+			},
+			get fallback() {
+				var _el$64 = _tmpl$31();
+				_$insert(_el$64, () => {
+					return p.spec.placeholder ?? "No file";
+				});
+				return _el$64;
+			},
+			children: (v) => [_$memo(() => {
+				return _$memo(() => {
+					return !!name();
+				})() ? (() => {
+					var _el$66 = _tmpl$32();
+					_$insert(_el$66, name);
+					return _el$66;
+				})() : void 0;
+			}), (() => {
+				var _el$65 = _tmpl$19();
+				_$insert(_el$65, () => {
+					return blobText(v());
+				});
+				return _el$65;
+			})()]
+		}));
+		_$insert(_el$62, (() => {
+			var _c$9 = _$memo(() => {
+				return !p.spec.readOnly;
+			});
+			return () => {
+				return _c$9() ? [_$createComponent(FileInput, {
+					value: [],
+					onValueChange: (files) => {
+						const file = files[0];
+						if (!file) return;
+						setName(file.name);
+						void file.arrayBuffer().then((b) => p.onChange(new Uint8Array(b)));
+					},
+					get children() {
+						return _$createComponent(FileInputTrigger, {
+							class: "sp-btn sp-btn--sm",
+							get id() {
+								return p.id;
+							},
+							get children() {
+								return [_$createComponent(Icon, {
+									name: "upload",
+									size: "sm"
+								}), _$memo(() => {
+									return p.value ? "Replace" : "Choose file";
+								})];
+							}
+						});
+					}
+				}), _$createComponent(Show, {
+					get when() {
+						return p.value;
+					},
+					get children() {
+						return _$createComponent(IconButton, {
+							icon: "x",
+							size: "sm",
+							label: "Clear",
+							onClick: () => {
+								setName("");
+								p.onChange(undefined);
+							}
+						});
+					}
+				})] : void 0;
+			};
+		})(), null);
+		_$effect(() => p.value?.length ? undefined : "", (_v$) => {
+			_$setAttribute(_el$62, "data-empty", _v$);
+		});
+		return _el$62;
+	},
+	vector: (p) => {
+		const [draft, setDraft] = createSignal(undefined);
+		const shown = () => draft() ?? (p.value instanceof JsonText ? p.value.text : Array.isArray(p.value) ? p.value.join(", ") : "");
+		return _$createComponent(TextField, {
+			get id() {
+				return p.id;
+			},
+			get value() {
+				return shown();
+			},
+			mono: true,
+			get placeholder() {
+				return p.spec.placeholder ?? "0.12, -0.5, 1.0";
+			},
+			get suffix() {
+				return _$memo(() => {
+					return !!Array.isArray(p.value);
+				})() ? `${p.value.length}` : undefined;
+			},
+			get readOnly() {
+				return p.spec.readOnly;
+			},
+			get invalid() {
+				return p.invalid;
+			},
+			onChange: (raw) => {
+				setDraft(raw);
+				if (raw.trim() === "") return p.onChange(undefined);
+				const v = parseVector(raw);
+				p.onChange(v ?? new JsonText(raw, "Numbers, separated by commas or spaces."));
+			}
+		});
+	},
 	json: (p) => {
 		const [draft, setDraft] = createSignal(undefined);
 		const shown = () => draft() ?? (p.value instanceof JsonText ? p.value.text : p.value === undefined ? "" : toJson(p.value, 2));
@@ -1064,7 +1360,7 @@ export function Control(p) {
 }
 export const Form = def("sparrow.form@1", (p) => {
 	// Cells, not signals: two changes in one tick (a control setting two fields) must both land.
-	const values = cell(untrack(() => ({ ...p.value ?? {} })));
+	const values = cell(untrack(() => startValues(p.fields, p.value)));
 	const value = () => values.get();
 	const shownCell = cell({});
 	const shown = () => shownCell.get();
@@ -1087,7 +1383,7 @@ export const Form = def("sparrow.form@1", (p) => {
 	};
 	const submit = async (ev) => {
 		ev.preventDefault();
-		if (busy()) return;
+		if (busy() || !p.onSubmit) return;
 		const v = values.peek();
 		const found = validate(p.fields, v);
 		shownCell.set(found);
@@ -1102,89 +1398,143 @@ export const Form = def("sparrow.form@1", (p) => {
 			setBusy(false);
 		}
 	};
-	var _el$56 = _tmpl$27();
-	var _el$57 = _el$56.firstChild;
-	var _el$58 = _el$57.nextSibling;
-	_el$56.addEventListener("submit", (ev) => void submit(ev));
-	_$insert(_el$56, _$createComponent(For, {
+	var _el$67 = _tmpl$33();
+	var _el$68 = _el$67.firstChild;
+	var _el$69 = _el$68.nextSibling;
+	var _el$70 = _el$69.nextSibling;
+	var _el$71 = _el$70.nextSibling;
+	_el$67.addEventListener("submit", (ev) => void submit(ev));
+	_$insert(_el$67, _$createComponent(For, {
 		get each() {
-			return fieldRuns(p.fields);
+			return grouped(p.fields);
 		},
-		children: (run) => {
-			const fields = () => _$createComponent(For, {
-				get each() {
-					return run.fields;
-				},
-				children: (f) => _$createComponent(Field, {
-					get inline() {
-						return run.switches;
+		children: (g) => [_$memo(() => {
+			return _$memo(() => {
+				return !!g.group;
+			})() ? (() => {
+				var _el$72 = _tmpl$34();
+				_$insert(_el$72, () => {
+					return g.group;
+				});
+				return _el$72;
+			})() : void 0;
+		}), _$createComponent(For, {
+			get each() {
+				return fieldRuns(g.fields);
+			},
+			children: (run) => {
+				const fields = () => _$createComponent(For, {
+					get each() {
+						return run.fields;
 					},
-					get label() {
-						return titleOf(f);
-					},
-					get help() {
-						return f.help;
-					},
-					get error() {
-						return problems()[f.key];
-					},
-					get required() {
-						return f.required;
-					},
-					get "for"() {
-						return `${base}-${f.key}`;
-					},
-					get children() {
-						return _$createComponent(Control, {
-							get id() {
-								return `${base}-${f.key}`;
-							},
-							spec: f,
-							get value() {
-								return value()[f.key];
-							},
-							get invalid() {
-								return !!problems()[f.key];
-							},
-							onChange: (v) => change(f.key, v)
-						});
-					}
-				})
-			});
-			return run.switches ? (() => {
-				var _el$59 = _tmpl$28();
-				_$insert(_el$59, fields);
-				return _el$59;
-			})() : fields();
-		}
-	}), _el$57);
-	_$insert(_el$56, (() => {
-		var _c$9 = _$memo(() => {
+					children: (f) => _$createComponent(Field, {
+						get inline() {
+							return run.switches;
+						},
+						get label() {
+							return titleOf(f);
+						},
+						get help() {
+							return f.help;
+						},
+						get error() {
+							return problems()[f.key];
+						},
+						get required() {
+							return f.required;
+						},
+						get "for"() {
+							return `${base}-${f.key}`;
+						},
+						get children() {
+							return _$createComponent(Control, {
+								get id() {
+									return `${base}-${f.key}`;
+								},
+								spec: f,
+								get value() {
+									return value()[f.key];
+								},
+								get invalid() {
+									return !!problems()[f.key];
+								},
+								onChange: (v) => change(f.key, v)
+							});
+						}
+					})
+				});
+				return run.switches ? (() => {
+					var _el$73 = _tmpl$35();
+					_$insert(_el$73, fields);
+					return _el$73;
+				})() : fields();
+			}
+		})]
+	}), _el$68);
+	_$insert(_el$67, (() => {
+		var _c$10 = _$memo(() => {
+			return p.fields.length === 0;
+		});
+		return () => {
+			return _c$10() ? (() => {
+				var _el$74 = _tmpl$36();
+				_$insert(_el$74, () => {
+					return p.empty ?? "It takes nothing.";
+				});
+				return _el$74;
+			})() : void 0;
+		};
+	})(), _el$69);
+	_$insert(_el$67, (() => {
+		var _c$11 = _$memo(() => {
 			return !!error();
 		});
 		return () => {
-			return _c$9() ? _$createComponent(Callout, {
+			return _c$11() ? _$createComponent(Callout, {
 				tone: "danger",
 				get children() {
 					return error();
 				}
 			}) : void 0;
 		};
-	})(), _el$58);
-	_$insert(_el$58, _$createComponent(Button, {
-		type: "submit",
-		variant: "primary",
-		get busy() {
-			return busy();
-		},
-		get children() {
-			return p.submit ?? "Save";
-		}
-	}));
+	})(), _el$70);
+	_$insert(_el$67, (() => {
+		var _c$12 = _$memo(() => {
+			return !!(p.onSubmit || p.actions);
+		});
+		return () => {
+			return _c$12() ? (() => {
+				var _el$75 = _tmpl$37();
+				var _el$76 = _el$75.firstChild;
+				var _el$77 = _el$76.nextSibling;
+				_$insert(_el$75, () => {
+					return p.actions;
+				}, _el$76);
+				_$insert(_el$75, (() => {
+					var _c$13 = _$memo(() => {
+						return !!p.onSubmit;
+					});
+					return () => {
+						return _c$13() ? _$createComponent(Button, {
+							type: "submit",
+							variant: "primary",
+							get busy() {
+								return busy();
+							},
+							get children() {
+								return p.submit ?? "Save";
+							}
+						}) : void 0;
+					};
+				})(), _el$77);
+				return _el$75;
+			})() : void 0;
+		};
+	})(), _el$71);
 	_$effect(() => busy() ? "" : undefined, (_v$) => {
-		_$setAttribute(_el$56, "data-busy", _v$);
+		_$setAttribute(_el$67, "data-busy", _v$);
 	});
-	return _el$56;
+	return _el$67;
 });
 // ---------------------------------------------------------------------------------------------------------------
 // Dialogs and toasts
@@ -1211,46 +1561,46 @@ export const Dialog = def("sparrow.dialog@1", (p) => _$createComponent(DialogRoo
 			get children() {
 				return [
 					(() => {
-						var _el$60 = _tmpl$29();
-						var _el$61 = _el$60.firstChild;
-						var _el$62 = _el$61.firstChild;
-						var _el$63 = _el$62.nextSibling;
-						_$insert(_el$61, _$createComponent(DialogTitle, {
+						var _el$78 = _tmpl$38();
+						var _el$79 = _el$78.firstChild;
+						var _el$80 = _el$79.firstChild;
+						var _el$81 = _el$80.nextSibling;
+						_$insert(_el$79, _$createComponent(DialogTitle, {
 							class: "sp-dialog__title",
 							get children() {
 								return p.title;
 							}
-						}), _el$62);
-						_$insert(_el$61, (() => {
-							var _c$10 = _$memo(() => {
+						}), _el$80);
+						_$insert(_el$79, (() => {
+							var _c$14 = _$memo(() => {
 								return !!p.description;
 							});
 							return () => {
-								return _c$10() ? _$createComponent(DialogDescription, {
+								return _c$14() ? _$createComponent(DialogDescription, {
 									class: "sp-dialog__sub",
 									get children() {
 										return p.description;
 									}
 								}) : void 0;
 							};
-						})(), _el$63);
-						_$insert(_el$60, _$createComponent(IconButton, {
+						})(), _el$81);
+						_$insert(_el$78, _$createComponent(IconButton, {
 							icon: "x",
 							label: "Close",
 							onClick: () => p.onClose()
 						}), null);
-						return _el$60;
+						return _el$78;
 					})(),
 					_$createComponent(Show, {
 						get when() {
 							return p.children;
 						},
 						get children() {
-							var _el$64 = _tmpl$30();
-							_$insert(_el$64, () => {
+							var _el$82 = _tmpl$39();
+							_$insert(_el$82, () => {
 								return p.children;
 							});
-							return _el$64;
+							return _el$82;
 						}
 					}),
 					_$createComponent(Show, {
@@ -1258,11 +1608,11 @@ export const Dialog = def("sparrow.dialog@1", (p) => _$createComponent(DialogRoo
 							return p.footer;
 						},
 						get children() {
-							var _el$65 = _tmpl$31();
-							_$insert(_el$65, () => {
+							var _el$83 = _tmpl$40();
+							_$insert(_el$83, () => {
 								return p.footer;
 							});
-							return _el$65;
+							return _el$83;
 						}
 					})
 				];
@@ -1275,66 +1625,66 @@ export const Dialog = def("sparrow.dialog@1", (p) => _$createComponent(DialogRoo
 function FlowFrame(p) {
 	const at = createMemo(() => (p.steps ?? []).findIndex((s) => s.id === p.step));
 	const titleId = createUniqueId();
-	var _el$66 = _tmpl$32();
-	var _el$67 = _el$66.firstChild;
-	var _el$68 = _el$67.firstChild;
-	var _el$69 = _el$68.nextSibling;
-	var _el$70 = _el$69.nextSibling;
-	var _el$71 = _el$67.nextSibling;
-	var _el$72 = _el$71.firstChild;
-	var _el$73 = _el$72.firstChild;
-	var _el$74 = _el$73.nextSibling;
-	var _el$75 = _el$74.nextSibling;
-	var _el$76 = _el$75.nextSibling;
-	_el$66._$$keydown = (ev) => {
+	var _el$84 = _tmpl$41();
+	var _el$85 = _el$84.firstChild;
+	var _el$86 = _el$85.firstChild;
+	var _el$87 = _el$86.nextSibling;
+	var _el$88 = _el$87.nextSibling;
+	var _el$89 = _el$85.nextSibling;
+	var _el$90 = _el$89.firstChild;
+	var _el$91 = _el$90.firstChild;
+	var _el$92 = _el$91.nextSibling;
+	var _el$93 = _el$92.nextSibling;
+	var _el$94 = _el$93.nextSibling;
+	_el$84._$$keydown = (ev) => {
 		if (ev.key !== "Escape" || ev.defaultPrevented) return;
 		ev.preventDefault();
 		p.onClose();
 	};
-	_$setAttribute(_el$66, "aria-labelledby", titleId);
+	_$setAttribute(_el$84, "aria-labelledby", titleId);
 	_$ref(() => {
 		return (el) => queueMicrotask(() => {
 			if (!el.contains(document.activeElement)) el.focus();
 		});
-	}, _el$66);
-	_$setAttribute(_el$69, "id", titleId);
-	_$insert(_el$69, () => {
+	}, _el$84);
+	_$setAttribute(_el$87, "id", titleId);
+	_$insert(_el$87, () => {
 		return p.title;
 	});
-	_$insert(_el$70, _$createComponent(Button, {
+	_$insert(_el$88, _$createComponent(Button, {
 		variant: "ghost",
 		onClick: () => p.onClose(),
 		get children() {
 			return p.closeLabel ?? "Cancel";
 		}
 	}));
-	_$insert(_el$66, (() => {
-		var _c$11 = _$memo(() => {
+	_$insert(_el$84, (() => {
+		var _c$15 = _$memo(() => {
 			return !!p.steps?.length;
 		});
 		return () => {
-			return _c$11() ? (() => {
-				var _el$77 = _tmpl$33();
-				_$insert(_el$77, _$createComponent(For, {
+			return _c$15() ? (() => {
+				var _el$95 = _tmpl$42();
+				_$insert(_el$95, _$createComponent(For, {
 					get each() {
 						return p.steps;
 					},
 					children: (s, i) => (() => {
-						var _el$78 = _tmpl$34();
-						var _el$79 = _el$78.firstChild;
-						var _el$80 = _el$79.nextSibling;
-						_$insert(_el$79, (() => {
-							var _c$15 = _$memo(() => {
+						var _el$96 = _tmpl$43();
+						var _el$97 = _el$96.firstChild;
+						var _el$98 = _el$97.nextSibling;
+						_$insert(_el$97, (() => {
+							var _c$19 = _$memo(() => {
 								return i() < at();
 							});
 							return () => {
-								return _c$15() ? _$createComponent(Icon, {
+								return _c$19() ? _$createComponent(Icon, {
 									name: "check",
 									size: "sm"
 								}) : i() + 1;
 							};
 						})());
-						_$insert(_el$80, () => {
+						_$insert(_el$98, () => {
 							return s.label;
 						});
 						_$effect(() => {
@@ -1347,80 +1697,80 @@ function FlowFrame(p) {
 								t: i() === at() ? "step" : undefined
 							};
 						}, ({ e, t }, _p$) => {
-							_$className(_el$78, e, _p$?.e);
-							t !== _p$?.t && _$setAttribute(_el$78, "aria-current", t);
+							_$className(_el$96, e, _p$?.e);
+							t !== _p$?.t && _$setAttribute(_el$96, "aria-current", t);
 						});
-						return _el$78;
+						return _el$96;
 					})()
 				}));
-				return _el$77;
+				return _el$95;
 			})() : void 0;
 		};
-	})(), _el$71);
-	_$insert(_el$72, (() => {
-		var _c$12 = _$memo(() => {
+	})(), _el$89);
+	_$insert(_el$90, (() => {
+		var _c$16 = _$memo(() => {
 			return !!p.heading;
 		});
 		return () => {
-			return _c$12() ? (() => {
-				var _el$81 = _tmpl$35();
-				_$insert(_el$81, () => {
+			return _c$16() ? (() => {
+				var _el$99 = _tmpl$44();
+				_$insert(_el$99, () => {
 					return p.heading;
 				});
-				return _el$81;
+				return _el$99;
 			})() : void 0;
 		};
-	})(), _el$73);
-	_$insert(_el$72, (() => {
-		var _c$13 = _$memo(() => {
+	})(), _el$91);
+	_$insert(_el$90, (() => {
+		var _c$17 = _$memo(() => {
 			return !!p.description;
 		});
 		return () => {
-			return _c$13() ? (() => {
-				var _el$82 = _tmpl$36();
-				_$insert(_el$82, () => {
+			return _c$17() ? (() => {
+				var _el$100 = _tmpl$45();
+				_$insert(_el$100, () => {
 					return p.description;
 				});
-				return _el$82;
+				return _el$100;
 			})() : void 0;
 		};
-	})(), _el$74);
-	_$insert(_el$72, () => {
+	})(), _el$92);
+	_$insert(_el$90, () => {
 		return p.children;
-	}, _el$75);
-	_$insert(_el$72, (() => {
-		var _c$14 = _$memo(() => {
+	}, _el$93);
+	_$insert(_el$90, (() => {
+		var _c$18 = _$memo(() => {
 			return !!(p.footer || p.onBack);
 		});
 		return () => {
-			return _c$14() ? (() => {
-				var _el$83 = _tmpl$37();
-				var _el$84 = _el$83.firstChild;
-				var _el$85 = _el$84.firstChild;
-				var _el$86 = _el$85.nextSibling;
-				_$insert(_el$84, (() => {
-					var _c$16 = _$memo(() => {
+			return _c$18() ? (() => {
+				var _el$101 = _tmpl$46();
+				var _el$102 = _el$101.firstChild;
+				var _el$103 = _el$102.firstChild;
+				var _el$104 = _el$103.nextSibling;
+				_$insert(_el$102, (() => {
+					var _c$20 = _$memo(() => {
 						return !!p.onBack;
 					});
 					return () => {
-						return _c$16() ? (() => {
-							var _el$87 = _tmpl$38();
-							_$insert(_el$87, _$createComponent(Button, {
+						return _c$20() ? (() => {
+							var _el$105 = _tmpl$47();
+							_$insert(_el$105, _$createComponent(Button, {
 								icon: "back",
 								onClick: () => p.onBack?.(),
 								children: "Back"
 							}));
-							return _el$87;
+							return _el$105;
 						})() : void 0;
 					};
-				})(), _el$85);
-				_$insert(_el$84, () => {
+				})(), _el$103);
+				_$insert(_el$102, () => {
 					return p.footer;
-				}, _el$86);
-				return _el$83;
+				}, _el$104);
+				return _el$101;
 			})() : void 0;
 		};
-	})(), _el$76);
+	})(), _el$94);
 	_$effect(() => {
 		return {
 			e: p.size ?? "md",
@@ -1428,11 +1778,11 @@ function FlowFrame(p) {
 			a: ["sp-flow__card", `sp-flow__card--${p.size ?? "md"}`]
 		};
 	}, ({ e, t, a }, _p$) => {
-		e !== _p$?.e && _$setAttribute(_el$66, "data-size", e);
-		_$className(_el$71, t, _p$?.t);
-		_$className(_el$72, a, _p$?.a);
+		e !== _p$?.e && _$setAttribute(_el$84, "data-size", e);
+		_$className(_el$89, t, _p$?.t);
+		_$className(_el$90, a, _p$?.a);
 	});
-	return _el$66;
+	return _el$84;
 }
 export const Flow = def("sparrow.flow@1", (p) => _$memo(() => {
 	return _$memo(() => {
@@ -1455,41 +1805,41 @@ export const Confirm = def("sparrow.confirm@1", (p) => _$createComponent(AlertDi
 			get children() {
 				return [
 					(() => {
-						var _el$88 = _tmpl$39();
-						var _el$89 = _el$88.firstChild;
-						_$insert(_el$89, _$createComponent(AlertDialogTitle, {
+						var _el$106 = _tmpl$48();
+						var _el$107 = _el$106.firstChild;
+						_$insert(_el$107, _$createComponent(AlertDialogTitle, {
 							class: "sp-dialog__title",
 							get children() {
 								return p.title;
 							}
 						}));
-						return _el$88;
+						return _el$106;
 					})(),
 					_$createComponent(Show, {
 						get when() {
 							return p.body;
 						},
 						get children() {
-							var _el$90 = _tmpl$30();
-							_$insert(_el$90, _$createComponent(AlertDialogDescription, {
+							var _el$108 = _tmpl$39();
+							_$insert(_el$108, _$createComponent(AlertDialogDescription, {
 								class: "sp-muted",
 								get children() {
 									return p.body;
 								}
 							}));
-							return _el$90;
+							return _el$108;
 						}
 					}),
 					(() => {
-						var _el$91 = _tmpl$40();
-						var _el$92 = _el$91.firstChild;
-						var _el$93 = _el$92.nextSibling;
-						_$insert(_el$91, _$createComponent(AlertDialogClose, {
+						var _el$109 = _tmpl$49();
+						var _el$110 = _el$109.firstChild;
+						var _el$111 = _el$110.nextSibling;
+						_$insert(_el$109, _$createComponent(AlertDialogClose, {
 							class: "sp-btn",
 							value: "cancel",
 							children: "Cancel"
-						}), _el$92);
-						_$insert(_el$91, _$createComponent(AlertDialogClose, {
+						}), _el$110);
+						_$insert(_el$109, _$createComponent(AlertDialogClose, {
 							get "class"() {
 								return ["sp-btn", p.danger ? "sp-btn--danger" : "sp-btn--primary"];
 							},
@@ -1497,8 +1847,8 @@ export const Confirm = def("sparrow.confirm@1", (p) => _$createComponent(AlertDi
 							get children() {
 								return p.confirm ?? "OK";
 							}
-						}), _el$93);
-						return _el$91;
+						}), _el$111);
+						return _el$109;
 					})()
 				];
 			}
@@ -1524,40 +1874,40 @@ export const Prompt = def("sparrow.prompt@1", (p) => {
 				"data-size": "sm",
 				get children() {
 					return [(() => {
-						var _el$94 = _tmpl$29();
-						var _el$95 = _el$94.firstChild;
-						var _el$96 = _el$95.firstChild;
-						var _el$97 = _el$96.nextSibling;
-						_$insert(_el$95, _$createComponent(AlertDialogTitle, {
+						var _el$112 = _tmpl$38();
+						var _el$113 = _el$112.firstChild;
+						var _el$114 = _el$113.firstChild;
+						var _el$115 = _el$114.nextSibling;
+						_$insert(_el$113, _$createComponent(AlertDialogTitle, {
 							class: "sp-dialog__title",
 							get children() {
 								return p.title;
 							}
-						}), _el$96);
-						_$insert(_el$95, (() => {
-							var _c$17 = _$memo(() => {
+						}), _el$114);
+						_$insert(_el$113, (() => {
+							var _c$21 = _$memo(() => {
 								return !!p.body;
 							});
 							return () => {
-								return _c$17() ? _$createComponent(AlertDialogDescription, {
+								return _c$21() ? _$createComponent(AlertDialogDescription, {
 									class: "sp-dialog__sub",
 									get children() {
 										return p.body;
 									}
 								}) : void 0;
 							};
-						})(), _el$97);
-						_$insert(_el$94, _$createComponent(AlertDialogClose, {
+						})(), _el$115);
+						_$insert(_el$112, _$createComponent(AlertDialogClose, {
 							class: "sp-icon-btn",
 							"aria-label": "Cancel",
 							get children() {
 								return _$createComponent(Icon, { name: "x" });
 							}
 						}), null);
-						return _el$94;
+						return _el$112;
 					})(), (() => {
-						var _el$98 = _tmpl$30();
-						_$insert(_el$98, _$createComponent(Form, {
+						var _el$116 = _tmpl$39();
+						_$insert(_el$116, _$createComponent(Form, {
 							get fields() {
 								return [{
 									...p.field,
@@ -1572,7 +1922,7 @@ export const Prompt = def("sparrow.prompt@1", (p) => {
 							},
 							onSubmit: (v) => answer(v[p.field.key])
 						}));
-						return _el$98;
+						return _el$116;
 					})()];
 				}
 			})];
@@ -1638,26 +1988,26 @@ export const Toasts = def("sparrow.toasts@1", (p) => {
 			get children() {
 				return [
 					(() => {
-						var _el$99 = _tmpl$5();
+						var _el$117 = _tmpl$5();
 						_$effect(() => _$readShallow(["sp-dot", DOT[t.data]]), (_v$, _$p) => {
-							_$className(_el$99, _v$, _$p);
+							_$className(_el$117, _v$, _$p);
 						});
-						return _el$99;
+						return _el$117;
 					})(),
 					(() => {
-						var _el$100 = _tmpl$41();
-						var _el$101 = _el$100.firstChild;
-						var _el$102 = _el$101.nextSibling;
-						_$insert(_el$100, _$createComponent(ToastTitle, { class: "sp-toast__title" }), _el$101);
-						_$insert(_el$100, (() => {
-							var _c$18 = _$memo(() => {
+						var _el$118 = _tmpl$50();
+						var _el$119 = _el$118.firstChild;
+						var _el$120 = _el$119.nextSibling;
+						_$insert(_el$118, _$createComponent(ToastTitle, { class: "sp-toast__title" }), _el$119);
+						_$insert(_el$118, (() => {
+							var _c$22 = _$memo(() => {
 								return !!t.description;
 							});
 							return () => {
-								return _c$18() ? _$createComponent(ToastDescription, { class: "sp-toast__desc" }) : void 0;
+								return _c$22() ? _$createComponent(ToastDescription, { class: "sp-toast__desc" }) : void 0;
 							};
-						})(), _el$102);
-						return _el$100;
+						})(), _el$120);
+						return _el$118;
 					})(),
 					_$createComponent(Show, {
 						get when() {

@@ -5,6 +5,7 @@
 
 import { For, Show, createSignal, onCleanup } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import { T, type Facet } from '@aiviarium/sparrow';
 import {
   Checkbox,
   Combobox,
@@ -55,6 +56,9 @@ import {
   FilterBar,
   SelectionBar,
   Tree,
+  SchemaForm,
+  RowEditor,
+  SettingRow,
   CodeBlock,
   LogViewer,
   JsonView,
@@ -75,6 +79,7 @@ import {
   Sheet,
   Value,
   shellUi,
+  toJson,
   type FieldSpec,
   type KitParts,
   type MenuItem,
@@ -167,6 +172,40 @@ const SAMPLE_JSON = {
 
 const SPARK = [3, 5, 4, 8, 6, 9, 7, 12, 10, 8, 11, 14, 9, 13, 15, 12, 10, 16, 14, 18];
 
+/** A facet with one struct, annotated the way a form reads it: groups, defaults, choices, and one kit prefix. */
+const SAMPLE_FACET: Facet = {
+  id: 16,
+  name: 'acme.machines',
+  version: '1.0.0',
+  implements: null,
+  retired: [],
+  services: [],
+  annotations: {},
+  sigils: [
+    { id: 64, name: 'Arch.amd64', kind: 0, annotations: { 'ui.label': 'x86-64' } },
+    { id: 65, name: 'Arch.arm64', kind: 0, annotations: { 'ui.label': 'Arm' } },
+  ],
+  types: [
+    { kind: 'enum', id: 64, name: 'Arch', values: [64, 65], annotations: {} },
+    {
+      kind: 'struct',
+      id: 66,
+      name: 'MachineSpec',
+      flags: 0,
+      annotations: {},
+      fields: [
+        { tag: 0, name: 'name', type: T.string, flags: 0, annotations: { 'ui.placeholder': 'build-01', 'ui.help': 'Lowercase letters, digits and dashes.' } },
+        { tag: 1, name: 'image', type: T.string, flags: 0, annotations: { 'ui.choices': ['debian/13', 'ubuntu/24.04', 'alpine/3.21'], 'ui.default': 'debian/13' } },
+        { tag: 2, name: 'arch', type: [2, 64], flags: 1, annotations: {} },
+        { tag: 3, name: 'cores', type: T.uint, flags: 0, annotations: { 'ui.group': 'Size', 'ui.default': 2, 'ui.min': 1, 'ui.max': 32 } },
+        { tag: 4, name: 'memory', type: T.uint, flags: 0, annotations: { 'ui.group': 'Size', 'ui.kind': 'bytes', 'ui.default': 4 * 2 ** 30 } },
+        { tag: 5, name: 'autostart', type: T.bool, flags: 0, annotations: { 'ui.group': 'Size', 'ui.label': 'Start with the host' } },
+        { tag: 6, name: 'token', type: [2, T.string], flags: 1, annotations: { 'rookery.ui.secret': true, 'rookery.ui.group': 'Access', 'rookery.ui.help': 'Read as ui.* through the prefix option.' } },
+      ],
+    },
+  ],
+};
+
 const TREE: TreeNode[] = [
   {
     id: 'hosts',
@@ -197,6 +236,11 @@ export const SAMPLE_FIELDS: FieldSpec[] = [
   { key: 'disk', kind: 'bytes' },
   { key: 'tags', kind: 'tags' },
   { key: 'labels', kind: 'json' },
+  { key: 'description', kind: 'richtext' },
+  { key: 'price', kind: 'currency', unit: 'EUR', min: 0 },
+  { key: 'project', kind: 'ref', format: 'project', options: [{ value: 'p1', label: 'Infra' }, { value: 'p2', label: 'Web' }] },
+  { key: 'seed', kind: 'blob', maxLength: 1024 * 1024 },
+  { key: 'embedding', kind: 'vector' },
 ];
 
 const SAMPLE_VALUES: Record<string, unknown> = {
@@ -211,6 +255,11 @@ const SAMPLE_VALUES: Record<string, unknown> = {
   bytes: 20 * 2 ** 30,
   tags: ['ci', 'linux'],
   json: { team: 'infra' },
+  richtext: 'Builds the web app.\n\nRuns nightly at 03:00.',
+  currency: 12.5,
+  ref: 'p1',
+  blob: new TextEncoder().encode('hello, sparrow'),
+  vector: [0.12, -0.5, 0.33, 1],
 };
 
 function controlPage(kind: string): Page {
@@ -230,7 +279,7 @@ function controlPage(kind: string): Page {
               <Field label={spec.title ?? spec.key} for={`pg-${kind}`} help={spec.help}>
                 <C id={`pg-${kind}`} spec={spec} value={v()} onChange={setV} />
               </Field>
-              <code class="pg-out">{JSON.stringify(v())}</code>
+              <code class="pg-out">{toJson(v())}</code>
             </div>
           );
         },
@@ -1592,6 +1641,103 @@ export const PAGES: Record<keyof KitParts, Page> = {
       },
     ],
   },
+  'sparrow.schema-form@1': {
+    group: 'Fields',
+    about: 'A form from a struct type of a facet: fields from its ui.* annotations, under their group headings, starting at their defaults.',
+    demos: [
+      {
+        title: 'From a struct',
+        note: 'The token field is annotated rookery.ui.*, read here with prefix="rookery.ui.". What the form gives back is the struct\'s value.',
+        render: () => {
+          const [out, setOut] = createSignal<unknown>();
+          return (
+            <div class="pg-stack">
+              <SchemaForm facet={SAMPLE_FACET} type="MachineSpec" prefix="rookery.ui." submit="Create" onChange={setOut} onSubmit={(v) => void ui.toast({ title: `Create ${String(v.name)}` })} />
+              <code class="pg-out">{toJson(out(), 2)}</code>
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.row-editor@1': {
+    group: 'Fields',
+    about: 'A list of rows to edit, one control per column: environment variables, ports. Each row is a card on a phone.',
+    demos: [
+      {
+        title: 'Environment',
+        render: () => {
+          const [rows, setRows] = createSignal<Record<string, unknown>[]>([
+            { name: 'NODE_ENV', value: 'production' },
+            { name: 'PORT', value: '8080' },
+          ]);
+          return (
+            <div class="pg-stack">
+              <RowEditor
+                label="Environment variables"
+                add="Add variable"
+                columns={[
+                  { key: 'name', kind: 'text', mono: true, required: true, placeholder: 'NAME' },
+                  { key: 'value', kind: 'text', mono: true },
+                ]}
+                value={rows()}
+                onChange={setRows}
+                problems={rows().some((r) => !r.name) ? Object.fromEntries(rows().flatMap((r, i) => (r.name ? [] : [[`${i}.name`, 'Required.']]))) : undefined}
+              />
+              <code class="pg-out">{toJson(rows())}</code>
+            </div>
+          );
+        },
+      },
+      {
+        title: 'Ports',
+        render: () => {
+          const [rows, setRows] = createSignal<Record<string, unknown>[]>([{ port: 443, proto: 'tcp', bind: 'public' }]);
+          return (
+            <RowEditor
+              label="Ports"
+              add="Add port"
+              max={4}
+              columns={[
+                { key: 'port', kind: 'number', min: 1, max: 65535, step: 1, required: true },
+                { key: 'proto', title: 'Protocol', kind: 'enum', required: true, default: 'tcp', options: [{ value: 'tcp', label: 'TCP' }, { value: 'udp', label: 'UDP' }] },
+                { key: 'bind', kind: 'enum', required: true, default: 'mesh', options: [{ value: 'mesh', label: 'Mesh' }, { value: 'local', label: 'Local' }, { value: 'public', label: 'Public' }] },
+              ]}
+              title={(r) => (r.port ? `Port ${String(r.port)}` : 'New port')}
+              value={rows()}
+              onChange={setRows}
+              empty={<Empty title="No ports" />}
+            />
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.setting-row@1': {
+    group: 'Fields',
+    about: 'One setting: its name and what it does on the left, its control on the right. It stacks on a phone.',
+    demos: [
+      {
+        title: 'Settings',
+        render: () => {
+          const [on, setOn] = createSignal(true);
+          return (
+            <div class="sp-card">
+              <SettingRow label="Start with the host" description="Starts the machine when its host boots." for="pg-set-1">
+                <Switch id="pg-set-1" checked={on()} onChange={setOn} />
+              </SettingRow>
+              <SettingRow label="Region" description="Where new machines go." for="pg-set-2">
+                <Select labelledBy="pg-set-2-label" value="eu" onChange={() => {}} options={[{ value: 'eu', label: 'Europe' }, { value: 'us', label: 'United States' }]} />
+              </SettingRow>
+              <SettingRow label="Delete the project" description="Removes every machine in it. This cannot be undone." danger>
+                <Button variant="danger" size="sm">Delete</Button>
+              </SettingRow>
+            </div>
+          );
+        },
+      },
+    ],
+  },
   'sparrow.field.text@1': controlPage('text'),
   'sparrow.field.longtext@1': controlPage('longtext'),
   'sparrow.field.number@1': controlPage('number'),
@@ -1603,4 +1749,9 @@ export const PAGES: Record<keyof KitParts, Page> = {
   'sparrow.field.bytes@1': controlPage('bytes'),
   'sparrow.field.tags@1': controlPage('tags'),
   'sparrow.field.json@1': controlPage('json'),
+  'sparrow.field.richtext@1': controlPage('richtext'),
+  'sparrow.field.currency@1': controlPage('currency'),
+  'sparrow.field.ref@1': controlPage('ref'),
+  'sparrow.field.blob@1': controlPage('blob'),
+  'sparrow.field.vector@1': controlPage('vector'),
 };

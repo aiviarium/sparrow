@@ -1,7 +1,7 @@
 // FieldSpecs, their validation, and FieldSpecs from a facet's struct types (spec/ui.md section 4).
 import { schema, T } from '@aiviarium/sparrow';
 /** The kinds the fallback draws (spec/ui.md 4.2). Shells may add more. */
-export const FIELD_KINDS = ['text', 'longtext', 'number', 'bytes', 'boolean', 'enum', 'secret', 'date', 'datetime', 'tags', 'json'];
+export const FIELD_KINDS = ['text', 'longtext', 'richtext', 'number', 'currency', 'bytes', 'boolean', 'enum', 'secret', 'date', 'datetime', 'tags', 'ref', 'blob', 'vector', 'json'];
 /** "createdAt" → "Created at". */
 export function titleOf(spec) {
     if (spec.title)
@@ -36,12 +36,16 @@ export function validate(fields, value) {
             out[f.key] = `At most ${f.maxLength} characters.`;
         if (v instanceof Date && Number.isNaN(v.getTime()))
             out[f.key] = 'Not a valid date and time.';
+        if (v instanceof Uint8Array && f.maxLength !== undefined && v.length > f.maxLength)
+            out[f.key] = `At most ${f.maxLength.toLocaleString()} bytes.`;
+        if (Array.isArray(v) && f.kind === 'vector' && f.maxLength !== undefined && v.length !== f.maxLength)
+            out[f.key] = `${f.maxLength} numbers.`;
         if (v instanceof JsonText)
             out[f.key] = v.error;
     }
     return out;
 }
-/** What a json control holds while its text does not parse; validate() reports it. */
+/** What a json or vector control holds while its text does not parse; validate() reports it. */
 export class JsonText {
     text;
     error;
@@ -53,20 +57,23 @@ export class JsonText {
 // ---------------------------------------------------------------------------------------------------------------
 // From the schema
 // ---------------------------------------------------------------------------------------------------------------
-const ann = (a, k) => (a ? a[k] : undefined);
+/** Reads `ui.x`, or `<prefix>x` when a prefix is given and `ui.x` is not set (a kit that names them its own way). */
+const annOf = (prefix) => (a, k) => a ? (a[k] ?? (prefix && k.startsWith('ui.') ? a[prefix + k.slice(3)] : undefined)) : undefined;
 const text = (v) => (typeof v === 'string' ? v : undefined);
 const num = (v) => typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'bigint' ? Number(v) : undefined;
 const flag = (v) => (typeof v === 'boolean' ? v : undefined);
 const TONES = ['neutral', 'info', 'ok', 'warn', 'danger'];
-function resolve(facet, t, depth = 0) {
+function resolve(facet, t, ann, depth = 0) {
     const out = (kind, spec = {}) => ({ kind, optional: false, spec });
     if (depth > 16)
         return out('json');
     if (Array.isArray(t)) {
         if (t[0] === 2)
-            return { ...resolve(facet, t[1], depth + 1), optional: true };
+            return { ...resolve(facet, t[1], ann, depth + 1), optional: true };
         if (t[0] === 0 && base(facet, t[1]) === T.string)
             return out('tags');
+        if (t[0] === 0 && (base(facet, t[1]) === T.float32 || base(facet, t[1]) === T.float64))
+            return out('vector');
         return out('json');
     }
     switch (t) {
@@ -80,6 +87,8 @@ function resolve(facet, t, depth = 0) {
             return out('number');
         case T.string:
             return out('text');
+        case T.bytes:
+            return out('blob');
         case T.timestamp:
             return out('datetime');
         case T.uuid:
@@ -87,7 +96,7 @@ function resolve(facet, t, depth = 0) {
     }
     const def = facet.types.find((d) => d.id === t);
     if (def?.kind === 'alias')
-        return resolve(facet, def.target, depth + 1);
+        return resolve(facet, def.target, ann, depth + 1);
     if (def?.kind === 'enum') {
         const prefix = `${def.name}.`;
         const options = def.values.flatMap((id) => {
@@ -125,7 +134,8 @@ function base(facet, t) {
  * FieldSpecs for a struct type of a facet, by name or ID (spec/ui.md 4.3): one per field that is not removed or
  * hidden, in tag order. Throws when the type is not a struct (or an alias of one).
  */
-export function fieldsFor(facet, type) {
+export function fieldsFor(facet, type, options = {}) {
+    const ann = annOf(options.prefix);
     let def = facet.types.find((d) => d.name === type || d.id === type);
     for (let i = 0; def?.kind === 'alias' && i < 16; i++) {
         const target = def.target;
@@ -139,7 +149,7 @@ export function fieldsFor(facet, type) {
         const a = f.annotations;
         if (schema.isRemoved(f) || flag(ann(a, 'ui.hidden')))
             continue;
-        const r = resolve(facet, f.type);
+        const r = resolve(facet, f.type, ann);
         let kind = r.kind;
         if (kind === 'text' && flag(ann(a, 'ui.multiline')))
             kind = 'longtext';
@@ -166,8 +176,88 @@ export function fieldsFor(facet, type) {
         set('unit', text(ann(a, 'ui.unit')));
         set('mono', flag(ann(a, 'ui.mono')));
         set('format', text(ann(a, 'ui.format')));
+        set('group', text(ann(a, 'ui.group')));
+        const choices = ann(a, 'ui.choices');
+        if (Array.isArray(choices) && choices.length) {
+            spec.kind = 'enum';
+            spec.options = choices.map((c) => ({ value: String(c) }));
+        }
+        const d = ann(a, 'ui.default');
+        if (d !== undefined) {
+            spec.default = d;
+            // A secret with a default needs nothing typed.
+            if (spec.kind === 'secret')
+                spec.required = false;
+        }
         out.push(spec);
     }
     return out;
+}
+// ---------------------------------------------------------------------------------------------------------------
+// Forms over fields
+// ---------------------------------------------------------------------------------------------------------------
+const blank = (v) => v === undefined || v === null || v === '';
+/** A form's starting values: each field's default under what is already set. */
+export function startValues(fields, current = {}) {
+    const out = {};
+    for (const f of fields)
+        if (f.default !== undefined)
+            out[f.key] = f.default;
+    for (const [k, v] of Object.entries(current))
+        if (v !== undefined)
+            out[k] = v;
+    return out;
+}
+/** The fields by group: ungrouped first, then each group in the order its first field comes. */
+export function grouped(fields) {
+    const out = [];
+    for (const f of fields) {
+        let g = out.find((x) => x.group === f.group);
+        if (!g) {
+            g = { group: f.group, fields: [] };
+            if (f.group === undefined)
+                out.unshift(g);
+            else
+                out.push(g);
+        }
+        g.fields.push(f);
+    }
+    return out;
+}
+/** A form's value as a struct's: blank fields that are not required left out, a blank boolean false, a blank required text "". */
+export function structValue(fields, v) {
+    const out = {};
+    for (const f of fields) {
+        const x = v[f.key];
+        if (blank(x)) {
+            if (f.kind === 'boolean')
+                out[f.key] = false;
+            else if (f.required && (f.kind === 'text' || f.kind === 'longtext' || f.kind === 'richtext'))
+                out[f.key] = '';
+            continue;
+        }
+        out[f.key] = x;
+    }
+    return out;
+}
+/** The fields with these choices, by field key, as enums: a list fetched once the form is open. */
+export function withChoices(fields, choices) {
+    return fields.map((f) => {
+        const c = choices[f.key];
+        return c?.length ? { ...f, kind: 'enum', options: c.map((value) => ({ value })) } : f;
+    });
+}
+/** Sparrow problems as a form's: by the field their path names after `prefix`, and the rest as text. */
+export function problemsAt(problems, prefix = []) {
+    const byField = {};
+    const other = [];
+    for (const p of problems) {
+        const at = prefix.every((x, i) => p.path[i] === x) ? p.path.slice(prefix.length) : undefined;
+        if (at?.[0] && byField[at[0]] === undefined)
+            byField[at[0]] = p.message;
+        else
+            other.push(p.message);
+    }
+    return { byField, other };
 }
 //# sourceMappingURL=fields.js.map

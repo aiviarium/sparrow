@@ -18,7 +18,7 @@ import {
   type ToastType,
 } from '@ui-sdk/solid/toast';
 import { ICONS } from '../common.js';
-import { FIELD_KINDS, JsonText, titleOf, validate, type FieldSpec } from './fields.js';
+import { FIELD_KINDS, JsonText, grouped, startValues, titleOf, validate, type FieldSpec } from './fields.js';
 import type { Tone } from './nav.js';
 import { cell } from './cell.js';
 import { PART_NAME } from './parts.js';
@@ -27,7 +27,8 @@ import { root } from './root.js';
 import type { Choice, ControlProps, FlowProps, KitParts, Sort, Toast, ToastOptions } from './types.js';
 import { def } from './def.js';
 import { Tooltip } from './primitives.js';
-import { Checkbox, DatePicker, NumberField, PasswordInput, Segmented, Select, Slider, Switch, TagInput, TextArea, TextField, TimeInput } from './controls.js';
+import { Checkbox, Combobox, DatePicker, NumberField, PasswordInput, Segmented, Select, Slider, Switch, TagInput, TextArea, TextField, TimeInput } from './controls.js';
+import { FileInput, FileInputTrigger } from '@ui-sdk/solid/file-input';
 
 // ---------------------------------------------------------------------------------------------------------------
 // Icons and buttons
@@ -209,6 +210,23 @@ export const Value = def('sparrow.value@1', (p) => {
         return typeof v === 'number' ? `${v.toLocaleString()}${s.unit ? ` ${s.unit}` : ''}` : String(v);
       case 'bytes':
         return typeof v === 'number' ? bytesText(v) : String(v);
+      case 'currency':
+        return typeof v === 'number' ? currencyText(v, s.unit) : String(v);
+      case 'ref': {
+        const o = s.options?.find((x) => x.value === v);
+        return (
+          <span class="sp-ref">
+            <Icon name="link" size="sm" />
+            {o?.label ?? String(v)}
+          </span>
+        );
+      }
+      case 'richtext':
+        return <span class="sp-pre">{String(v)}</span>;
+      case 'blob':
+        return v instanceof Uint8Array ? <span class="sp-mono">{blobText(v)}</span> : String(v);
+      case 'vector':
+        return Array.isArray(v) ? <span class="sp-mono">{vectorText(v)}</span> : String(v);
       case 'datetime':
         return v instanceof Date ? v.toLocaleString() : String(v);
       case 'tags':
@@ -313,6 +331,35 @@ export function bytesText(v: number): string {
   if (v < 2 ** 20) return `${v.toLocaleString()} B`;
   const i = Math.max(0, BYTE_UNITS.findLastIndex(([, m]) => v >= m));
   return `${+(v / BYTE_UNITS[i]![1]).toFixed(2)} ${BYTE_UNITS[i]![0]}`;
+}
+
+/** 12.5 and "EUR" → "€12.50", in the reader's language; without a currency, the number. */
+export function currencyText(v: number, currency?: string): string {
+  try {
+    if (currency) return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(v);
+  } catch {
+    // Not a currency code: the number and the unit.
+  }
+  return `${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ''}`;
+}
+
+/** Bytes as their size and the first few in hex: "12 B · 0x48656c6c6f…". */
+export function blobText(v: Uint8Array): string {
+  const head = [...v.slice(0, 8)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `${bytesText(v.length)}${v.length ? ` · 0x${head}${v.length > 8 ? '…' : ''}` : ''}`;
+}
+
+/** A vector as its length and first few numbers: "[3] 0.1, 0.2, 0.3". */
+export function vectorText(v: readonly unknown[]): string {
+  const shown = v.slice(0, 6).map((x) => (typeof x === 'number' ? +x.toPrecision(4) : String(x)));
+  return `[${v.length}] ${shown.join(', ')}${v.length > 6 ? ', …' : ''}`;
+}
+
+/** "0.1, 0.2 -3" or "[1, 2]" as numbers; undefined when any part is not one. */
+export function parseVector(raw: string): number[] | undefined {
+  const parts = raw.replace(/^\s*\[|\]\s*$/g, '').split(/[\s,]+/).filter(Boolean);
+  const out = parts.map(Number);
+  return out.some((n) => !Number.isFinite(n)) ? undefined : out;
 }
 
 const choicesOf = (spec: FieldSpec): Choice[] => (spec.options ?? []).map((o) => ({ value: o.value, label: o.label }));
@@ -455,6 +502,98 @@ const CONTROLS = {
       invalid={p.invalid}
     />
   ),
+  richtext: (p: ControlProps<string>) => (
+    <TextArea id={p.id} value={p.value ?? ''} onChange={p.onChange} placeholder={p.spec.placeholder} maxLength={p.spec.maxLength} rows={4} autoResize readOnly={p.spec.readOnly} invalid={p.invalid} />
+  ),
+  currency: (p: ControlProps<number | undefined>) => (
+    <NumberField
+      id={p.id}
+      value={p.value}
+      onChange={p.onChange}
+      min={p.spec.min}
+      max={p.spec.max}
+      step={p.spec.step ?? 0.01}
+      unit={p.spec.unit}
+      placeholder={p.spec.placeholder}
+      readOnly={p.spec.readOnly}
+      invalid={p.invalid}
+    />
+  ),
+  ref: (p: ControlProps<string>) => (
+    <Show
+      when={p.spec.options?.length}
+      fallback={<TextField id={p.id} value={p.value ?? ''} onChange={p.onChange} icon="link" mono placeholder={p.spec.placeholder ?? (p.spec.format ? `${p.spec.format} id` : undefined)} readOnly={p.spec.readOnly} invalid={p.invalid} />}
+    >
+      <Combobox id={p.id} value={p.value ?? ''} onChange={p.onChange} options={choicesOf(p.spec)} allowCustom placeholder={p.spec.placeholder} readOnly={p.spec.readOnly} invalid={p.invalid} />
+    </Show>
+  ),
+  blob: (p: ControlProps<Uint8Array | undefined>) => {
+    const [name, setName] = createSignal('');
+    return (
+      <div class="sp-input-row sp-blob" data-empty={p.value?.length ? undefined : ''}>
+        <span class="sp-blob__text">
+          <Show when={p.value} fallback={<span class="sp-faint">{p.spec.placeholder ?? 'No file'}</span>}>
+            {(v) => (
+              <>
+                <Show when={name()}>
+                  <span class="sp-blob__name">{name()}</span>
+                </Show>
+                <span class="sp-mono">{blobText(v())}</span>
+              </>
+            )}
+          </Show>
+        </span>
+        <Show when={!p.spec.readOnly}>
+          <FileInput
+            value={[]}
+            onValueChange={(files: File[]) => {
+              const file = files[0];
+              if (!file) return;
+              setName(file.name);
+              void file.arrayBuffer().then((b) => p.onChange(new Uint8Array(b)));
+            }}
+          >
+            <FileInputTrigger class="sp-btn sp-btn--sm" id={p.id}>
+              <Icon name="upload" size="sm" />
+              {p.value ? 'Replace' : 'Choose file'}
+            </FileInputTrigger>
+          </FileInput>
+          <Show when={p.value}>
+            <IconButton
+              icon="x"
+              size="sm"
+              label="Clear"
+              onClick={() => {
+                setName('');
+                p.onChange(undefined);
+              }}
+            />
+          </Show>
+        </Show>
+      </div>
+    );
+  },
+  vector: (p: ControlProps<number[] | JsonText | undefined>) => {
+    const [draft, setDraft] = createSignal<string | undefined>(undefined);
+    const shown = () => draft() ?? (p.value instanceof JsonText ? p.value.text : Array.isArray(p.value) ? p.value.join(', ') : '');
+    return (
+      <TextField
+        id={p.id}
+        value={shown()}
+        mono
+        placeholder={p.spec.placeholder ?? '0.12, -0.5, 1.0'}
+        suffix={Array.isArray(p.value) ? `${p.value.length}` : undefined}
+        readOnly={p.spec.readOnly}
+        invalid={p.invalid}
+        onChange={(raw) => {
+          setDraft(raw);
+          if (raw.trim() === '') return p.onChange(undefined);
+          const v = parseVector(raw);
+          p.onChange(v ?? new JsonText(raw, 'Numbers, separated by commas or spaces.'));
+        }}
+      />
+    );
+  },
   json: (p: ControlProps<unknown>) => {
     const [draft, setDraft] = createSignal<string | undefined>(undefined);
     const shown = () => draft() ?? (p.value instanceof JsonText ? p.value.text : p.value === undefined ? '' : toJson(p.value, 2));
@@ -497,7 +636,7 @@ export function Control(p: ControlProps): JSX.Element {
 
 export const Form = def('sparrow.form@1', (p) => {
   // Cells, not signals: two changes in one tick (a control setting two fields) must both land.
-  const values = cell<Record<string, unknown>>(untrack(() => ({ ...(p.value ?? {}) })));
+  const values = cell<Record<string, unknown>>(untrack(() => startValues(p.fields, p.value)));
   const value = () => values.get();
   const shownCell = cell<Record<string, string>>({});
   const shown = () => shownCell.get();
@@ -514,7 +653,7 @@ export const Form = def('sparrow.form@1', (p) => {
   };
   const submit = async (ev: SubmitEvent) => {
     ev.preventDefault();
-    if (busy()) return;
+    if (busy() || !p.onSubmit) return;
     const v = values.peek();
     const found = validate(p.fields, v);
     shownCell.set(found);
@@ -531,28 +670,45 @@ export const Form = def('sparrow.form@1', (p) => {
   };
   return (
     <form class="sp-form" data-part="form" data-busy={busy() ? '' : undefined} novalidate onSubmit={(ev) => void submit(ev)}>
-      <For each={fieldRuns(p.fields)}>
-        {(run) => {
-          const fields = () => (
-            <For each={run.fields}>
-              {(f: FieldSpec) => (
-                <Field inline={run.switches} label={titleOf(f)} help={f.help} error={problems()[f.key]} required={f.required} for={`${base}-${f.key}`}>
-                  <Control id={`${base}-${f.key}`} spec={f} value={value()[f.key]} invalid={!!problems()[f.key]} onChange={(v) => change(f.key, v)} />
-                </Field>
-              )}
+      <For each={grouped(p.fields)}>
+        {(g) => (
+          <>
+            <Show when={g.group}>
+              <h4 class="sp-form__group">{g.group}</h4>
+            </Show>
+            <For each={fieldRuns(g.fields)}>
+              {(run) => {
+                const fields = () => (
+                  <For each={run.fields}>
+                    {(f: FieldSpec) => (
+                      <Field inline={run.switches} label={titleOf(f)} help={f.help} error={problems()[f.key]} required={f.required} for={`${base}-${f.key}`}>
+                        <Control id={`${base}-${f.key}`} spec={f} value={value()[f.key]} invalid={!!problems()[f.key]} onChange={(v) => change(f.key, v)} />
+                      </Field>
+                    )}
+                  </For>
+                );
+                return run.switches ? <div class="sp-switches">{fields()}</div> : fields();
+              }}
             </For>
-          );
-          return run.switches ? <div class="sp-switches">{fields()}</div> : fields();
-        }}
+          </>
+        )}
       </For>
+      <Show when={p.fields.length === 0}>
+        <div class="sp-muted">{p.empty ?? 'It takes nothing.'}</div>
+      </Show>
       <Show when={error()}>
         <Callout tone="danger">{error()}</Callout>
       </Show>
-      <div class="sp-form__actions">
-        <Button type="submit" variant="primary" busy={busy()}>
-          {p.submit ?? 'Save'}
-        </Button>
-      </div>
+      <Show when={p.onSubmit || p.actions}>
+        <div class="sp-form__actions">
+          {p.actions}
+          <Show when={p.onSubmit}>
+            <Button type="submit" variant="primary" busy={busy()}>
+              {p.submit ?? 'Save'}
+            </Button>
+          </Show>
+        </div>
+      </Show>
     </form>
   );
 });
