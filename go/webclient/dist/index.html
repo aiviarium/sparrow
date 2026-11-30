@@ -236,7 +236,14 @@
         get configPath() { return activeCfg?.configPath || '(in memory)'; },
         get modules() { return { loaded: activeHull?.loadedModules?.() || [], errors: moduleErrors }; },
         connections,
+        // A hub's own settings view, when one of its web modules offers it (sparrow.app.settings.view).
+        get appSettingsView() {
+          const f = activeHull?.capabilities?.get('sparrow.app.settings.view');
+          return typeof f === 'function' ? f : undefined;
+        },
       };
+      // This app's settings, for a hub's settings view to show next to its own.
+      const appSettings = ui.appSettings(context);
 
       // The hub UI from @aiviarium/sparrow-client/ui, bound to the desktop's context, for shell modules.
       const desktopUi = {
@@ -335,6 +342,7 @@
         });
 
         activeHull = hull;
+        hull.capabilities.provide('sparrow.app.settings', appSettings);
         window.__sparrowHull = hull;
         hull.capabilities.on('sparrow.hub.name', () => workspace?.refresh());
 

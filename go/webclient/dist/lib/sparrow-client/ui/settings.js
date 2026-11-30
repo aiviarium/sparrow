@@ -509,6 +509,12 @@ export async function renderAppSettings(el, ctx) {
     if (!el.closest('.sp-ui'))
         el.classList.add('sp-ui');
     const conn = ctx.connections;
+    // A hub that shows this app's settings in its own settings view says so first.
+    const elsewhere = ctx.appSettingsView
+        ? `<div class="sp-note">${icon('info')}<div class="sp-note__body" style="flex:1">These settings are also in ${esc(ctx.hub?.name ?? 'the hub')}'s Settings, under This app, next to the hub's own.</div>
+        <button type="button" class="sp-btn sp-btn--sm" data-elsewhere>Open there</button></div>`
+        : '';
+    const bindElsewhere = () => q(el, '[data-elsewhere]')?.addEventListener('click', () => ctx.appSettingsView?.());
     // Display preferences are this window's, kept in localStorage and applied at once, apart from the save bar.
     const display = section('Display', null, '', `<div class="sp-pad sp-form">
       <div class="sp-field sp-field--inline">
@@ -521,8 +527,9 @@ export async function renderAppSettings(el, ctx) {
         q(el, '[data-perf-toggle]')?.addEventListener('change', (ev) => setPerfOn(ev.currentTarget.checked));
     };
     if (!conn?.updateSettings) {
-        el.innerHTML = `<div class="sp-view-stack">${display}</div>`;
+        el.innerHTML = `<div class="sp-view-stack">${elsewhere}${display}</div>`;
         bindDisplay();
+        bindElsewhere();
         return;
     }
     const keys = [...(conn.rootKeys ?? [])];
@@ -534,6 +541,7 @@ export async function renderAppSettings(el, ctx) {
       <button type="button" class="sp-icon-btn" data-del-key aria-label="Remove key" title="Remove">${icon('trash', 'sp-icon--sm')}</button>
     </div>`;
     el.innerHTML = `<div class="sp-view-stack">
+    ${elsewhere}
     ${display}
     ${section('Sign-in', null, '', `<form class="sp-pad sp-form" data-signin>
       <div class="sp-field"><span class="sp-field__label">Open sign-in pages</span>
@@ -567,6 +575,7 @@ export async function renderAppSettings(el, ctx) {
     ${conn.configPath ? `<p class="sp-muted sp-small">Settings file: <span class="sp-mono">${esc(conn.configPath)}</span></p>` : ''}
   </div>`;
     bindDisplay();
+    bindElsewhere();
     // Sign-in and publisher keys are saved together from the save bar.
     let mode = browser;
     const bar = q(el, '[data-savebar]');
@@ -651,4 +660,104 @@ export async function renderAppSettings(el, ctx) {
     }));
 }
 export { adminReadable };
+const HEX_KEY = /^[0-9a-f]{64}$/;
+export function appSettings(ctx) {
+    const subs = new Set();
+    const changed = () => subs.forEach((f) => f());
+    const conn = () => ctx.connections;
+    const stored = () => ({
+        oidcBrowser: (conn()?.oidcBrowser ?? 'system'),
+        oidcCallbackPort: conn()?.oidcCallbackPort ?? 0,
+        rootKeys: [...(conn()?.rootKeys ?? [])],
+    });
+    const update = async (patch) => {
+        const c = conn();
+        if (!c?.updateSettings)
+            throw new Error('This app keeps no settings file.');
+        await c.updateSettings({ ...stored(), ...patch });
+    };
+    return {
+        get file() {
+            return conn()?.configPath;
+        },
+        list() {
+            const out = [
+                {
+                    key: 'display.performance',
+                    title: 'Show performance',
+                    description: 'Frames per second, the longest frame, the round trip to the hub and the transport, under the Sparrow title.',
+                    category: 'Display',
+                    kind: 'boolean',
+                    value: perfOn(),
+                },
+            ];
+            if (!conn()?.updateSettings)
+                return out;
+            const s = stored();
+            out.push({
+                key: 'signIn.browser',
+                title: 'Open sign-in pages',
+                description: 'Your browser may already be signed in. In this window, press Ctrl+Alt+Shift+R to give up on a sign-in.',
+                category: 'Sign-in',
+                kind: 'enum',
+                options: [
+                    { value: 'system', label: 'In my browser' },
+                    { value: 'local', label: 'In this window' },
+                ],
+                value: s.oidcBrowser,
+            }, {
+                key: 'signIn.callbackPort',
+                title: 'Callback port',
+                description: 'Where the identity provider sends you back to. Empty uses any free port; set one only if the provider needs a fixed address.',
+                category: 'Sign-in',
+                kind: 'integer',
+                value: s.oidcCallbackPort || undefined,
+                placeholder: 'any',
+            }, {
+                key: 'publishers.keys',
+                title: 'Trusted publishers',
+                description: 'Web modules signed by these keys may run here, one 64-hex-character key per line. Without one, no hub can replace this view with its own app.',
+                category: 'Security',
+                kind: 'text',
+                value: s.rootKeys.join('\n'),
+                restart: true,
+            });
+            return out;
+        },
+        async set(key, value) {
+            switch (key) {
+                case 'display.performance':
+                    setPerfOn(Boolean(value));
+                    break;
+                case 'signIn.browser':
+                    if (value !== 'system' && value !== 'local')
+                        throw new Error('Pick the browser or this window.');
+                    await update({ oidcBrowser: value });
+                    break;
+                case 'signIn.callbackPort': {
+                    const n = value === '' || value === null || value === undefined ? 0 : Number(value);
+                    if (!Number.isInteger(n) || n < 0 || n > 65535 || (n > 0 && n < 1024))
+                        throw new Error('The callback port must be empty or between 1024 and 65535.');
+                    await update({ oidcCallbackPort: n });
+                    break;
+                }
+                case 'publishers.keys': {
+                    const keys = String(value ?? '').split(/[\s,]+/).map((k) => k.trim().toLowerCase()).filter(Boolean);
+                    const bad = keys.find((k) => !HEX_KEY.test(k));
+                    if (bad)
+                        throw new Error(`${bad.slice(0, 16)}… is not a key: a publisher key is 64 hex characters.`);
+                    await update({ rootKeys: keys });
+                    break;
+                }
+                default:
+                    throw new Error(`No app setting ${key}.`);
+            }
+            changed();
+        },
+        onChange(cb) {
+            subs.add(cb);
+            return () => subs.delete(cb);
+        },
+    };
+}
 //# sourceMappingURL=settings.js.map
