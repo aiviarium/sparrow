@@ -37,13 +37,9 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
-	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/hub"
-	"github.com/aiviarium/sparrow/go/session"
-	"github.com/aiviarium/sparrow/go/status"
 	"github.com/aiviarium/sparrow/go/transport/webtransport"
 	"github.com/aiviarium/sparrow/go/web"
-	"github.com/aiviarium/sparrow/go/wire"
 )
 
 // Config is the static configuration file.
@@ -385,7 +381,7 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			}
 			o.WebRoots = append(o.WebRoots, b)
 		}
-		o.Authenticate = ticketAuthenticator(tickets)
+		o.Authenticate = hub.TicketAuth(tickets)
 	}
 	h, err := hub.New(o)
 	if err != nil {
@@ -545,25 +541,6 @@ func newTickets(w *WebConfig, a Addrs) (*web.Tickets, error) {
 		return nil, errors.New("web.ticketLifetimeMs is at most 60000 (9.2)")
 	}
 	return &web.Tickets{Key: key, Audience: aud, Lifetime: time.Duration(w.TicketLifetimeMs) * time.Millisecond}, nil
-}
-
-// ticketAuthenticator accepts a Web Profile ticket in Hello and AuthRefresh
-// as ["bearer", ticket] (9.2), once.
-func ticketAuthenticator(t *web.Tickets) func(context.Context, *wire.Hello) (hub.Actor, error) {
-	return func(ctx context.Context, h *wire.Hello) (hub.Actor, error) {
-		if h.Auth == nil || h.Auth.Scheme != "bearer" {
-			return hub.Actor{}, &session.Error{Code: status.Unauthenticated, Message: "a ticket is presented as [\"bearer\", ticket]"}
-		}
-		tok, err := cbor.NewDecoder(h.Auth.Credentials).Text()
-		if err != nil {
-			return hub.Actor{}, &session.Error{Code: status.Unauthenticated, Message: "a ticket is a text string"}
-		}
-		c, err := t.Verify(tok)
-		if err != nil {
-			return hub.Actor{}, &session.Error{Code: status.Unauthenticated, Message: err.Error()}
-		}
-		return hub.Actor{Principal: c.Subject, Groups: c.Groups, LoginSession: c.LoginSession, Expires: c.SessionExpiresAt()}, nil
-	}
 }
 
 // originChecker allows requests without Origin, the hub's own origin, and

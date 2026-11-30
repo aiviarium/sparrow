@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/desktop/localhub"
+	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/names"
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -169,7 +170,7 @@ func (a *App) startUserLink(p SavedProfile) error {
 	_, err := h.AddUserLink(a.baseCtx(), localhub.UserLinkConfig{
 		ID:      p.LinkID,
 		BaseURL: p.BaseURL,
-		Token:   func(ctx context.Context, force bool) (string, error) { return a.userLinkToken(ctx, profID, force) },
+		Token:   func(ctx context.Context, force bool) (string, error) { return a.profileToken(ctx, profID, force) },
 		OnState: func(state string, err error) {
 			ev := UserLinkEvent{ProfileID: profID, LinkID: p.LinkID, Name: p.Name, BaseURL: p.BaseURL, State: state}
 			if err != nil {
@@ -193,9 +194,10 @@ func (a *App) stopUserLink(linkID string) {
 	}
 }
 
-// userLinkToken returns a user link's access token, renewing it with the refresh token when it is about to
-// expire or the hub refused it.
-func (a *App) userLinkToken(ctx context.Context, profID string, force bool) (string, error) {
+// profileToken returns a saved hub's access token, renewing it with the refresh token when it has less than
+// client.RenewMargin left or the hub refused it (force). A profile without a refresh token keeps its token until
+// it expires.
+func (a *App) profileToken(ctx context.Context, profID string, force bool) (string, error) {
 	a.mu.Lock()
 	var p *SavedProfile
 	for i := range a.cfg.SavedProfiles {
@@ -206,11 +208,7 @@ func (a *App) userLinkToken(ctx context.Context, profID string, force bool) (str
 	}
 	a.mu.Unlock()
 	if p == nil || p.Token == "" {
-		return "", errors.New("signed out")
-	}
-	fresh := p.TokenExpiry.IsZero() || time.Until(p.TokenExpiry) > 30*time.Second
-	if !force && fresh {
-		return p.Token, nil
+		return "", client.ErrSignedOut
 	}
 	if p.RefreshToken == "" || p.Issuer == "" || p.ClientID == "" {
 		if force {
@@ -218,23 +216,54 @@ func (a *App) userLinkToken(ctx context.Context, profID string, force bool) (str
 		}
 		return p.Token, nil // no way to renew; let the hub decide
 	}
-	toks, err := RefreshOIDCToken(ctx, nil, p.Issuer, p.ClientID, p.RefreshToken)
-	if err != nil {
-		return "", err
-	}
-	a.mu.Lock()
-	for i := range a.cfg.SavedProfiles {
-		if q := &a.cfg.SavedProfiles[i]; q.ID == profID {
-			q.Token, q.TokenExpiry = toks.AccessToken, toks.ExpiresAt
-			if toks.RefreshToken != "" {
-				q.RefreshToken = toks.RefreshToken
+	src := &client.OIDCSource{
+		OIDC: &client.OIDC{Issuer: p.Issuer, ClientID: p.ClientID},
+		Load: func() (*client.Tokens, error) {
+			exp := p.TokenExpiry
+			if exp.IsZero() {
+				exp = time.Now().Add(24 * time.Hour) // unknown: use it until the hub refuses it
 			}
+			return &client.Tokens{AccessToken: p.Token, RefreshToken: p.RefreshToken, Expiry: exp}, nil
+		},
+		Save: func(t *client.Tokens) error {
+			a.mu.Lock()
+			defer a.mu.Unlock()
+			for i := range a.cfg.SavedProfiles {
+				if q := &a.cfg.SavedProfiles[i]; q.ID == profID {
+					q.Token, q.TokenExpiry, q.RefreshToken = t.AccessToken, t.Expiry, t.RefreshToken
+					if r := a.cfg.Remote; r != nil && q.Kind == "direct" && r.BaseURL == q.BaseURL {
+						r.Token = t.AccessToken
+					}
+				}
+			}
+			if err := saveDesktopConfig(a.configPath, a.cfg); err != nil {
+				a.log.Warn("could not save renewed token", "err", err)
+			}
+			return nil
+		},
+	}
+	return src.Token(ctx, force)
+}
+
+// AccessToken returns a fresh access token for the hub the window talks to directly, renewing it first when it
+// is about to expire. The window asks for it before every ticket, so a session outlives its first token.
+func (a *App) AccessToken(baseURL string) (string, error) {
+	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	ctx, cancel := context.WithTimeout(a.baseCtx(), 30*time.Second)
+	defer cancel()
+	a.mu.Lock()
+	var id, fallback string
+	for _, p := range a.cfg.SavedProfiles {
+		if p.Kind == "direct" && p.BaseURL == baseURL {
+			id = p.ID
 		}
 	}
-	err = saveDesktopConfig(a.configPath, a.cfg)
-	a.mu.Unlock()
-	if err != nil {
-		a.log.Warn("could not save renewed token", "err", err)
+	if r := a.cfg.Remote; r != nil && r.BaseURL == baseURL {
+		fallback = r.Token
 	}
-	return toks.AccessToken, nil
+	a.mu.Unlock()
+	if id == "" {
+		return fallback, nil
+	}
+	return a.profileToken(ctx, id, false)
 }

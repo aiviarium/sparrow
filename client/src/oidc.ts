@@ -185,10 +185,10 @@ export class OidcClient {
     return this.tokens;
   }
 
-  /** Returns a valid access token, refreshing silently if within 60s of expiry. */
+  /** Returns a valid access token, refreshing silently within 3 min of expiry (the hub warns 60 s before a session's sign-in ends). */
   async getAccessToken(): Promise<string> {
     if (!this.tokens) throw new Error('oidc: not logged in');
-    if (Date.now() >= this.tokens.expiresAtMs - 60_000 && this.tokens.refreshToken) {
+    if (Date.now() >= this.tokens.expiresAtMs - 180_000 && this.tokens.refreshToken) {
       await this.refresh();
     }
     return this.tokens.accessToken;

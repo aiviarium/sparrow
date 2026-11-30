@@ -298,7 +298,15 @@
             },
           },
           snapshotStore: recovery() ? new MemorySnapshotStore() : new IndexedDBSnapshotStore(useRemote ? 'sparrow-remote' : 'sparrow-local'),
-          authorize: token ? ({ headers }) => { headers.Authorization = 'Bearer ' + token; } : undefined,
+          // A direct hub's token is asked from the Go side before every ticket, which renews it before it runs
+          // out; the token from page load would make the hub end the session when it expires.
+          authorize: useRemote && App()?.AccessToken
+            ? async ({ headers }) => {
+                let t = token;
+                try { t = (await App().AccessToken(cfg.remote.baseUrl)) || token; } catch (e) { console.warn('token renewal failed:', e); }
+                if (t) headers.Authorization = 'Bearer ' + t;
+              }
+            : token ? ({ headers }) => { headers.Authorization = 'Bearer ' + token; } : undefined,
           onModuleError: (err) => {
             moduleErrors.push(err);
             workspace?.refresh({ data: true });

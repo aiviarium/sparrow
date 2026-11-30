@@ -35,8 +35,6 @@ import (
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/hub"
 	nd "github.com/aiviarium/sparrow/go/node"
-	"github.com/aiviarium/sparrow/go/session"
-	"github.com/aiviarium/sparrow/go/status"
 	"github.com/aiviarium/sparrow/go/transport/webtransport"
 	"github.com/aiviarium/sparrow/go/web"
 	"github.com/aiviarium/sparrow/go/websign"
@@ -312,7 +310,7 @@ func Start(ctx context.Context, cfg Config) (*Instance, error) {
 		},
 		Web:            true,
 		WebRoots:       rootKeys,
-		Authenticate:   ticketAuthenticator(tickets),
+		Authenticate:   hub.TicketAuth(tickets),
 		Logger:         cfg.Logger,
 		ConnectTimeout: 5 * time.Second,
 	})
@@ -592,23 +590,6 @@ func (i *Instance) grantsLocked() []hub.Grant {
 		gs = append(gs, hub.Grant{Principal: "node:" + c, Facet: "*", Level: hub.LevelUse})
 	}
 	return gs
-}
-
-func ticketAuthenticator(t *web.Tickets) func(context.Context, *wire.Hello) (hub.Actor, error) {
-	return func(ctx context.Context, h *wire.Hello) (hub.Actor, error) {
-		if h.Auth == nil || h.Auth.Scheme != "bearer" {
-			return hub.Actor{}, &session.Error{Code: status.Unauthenticated, Message: "a ticket is presented as [\"bearer\", ticket]"}
-		}
-		tok, err := cbor.NewDecoder(h.Auth.Credentials).Text()
-		if err != nil {
-			return hub.Actor{}, &session.Error{Code: status.Unauthenticated, Message: "a ticket is a text string"}
-		}
-		c, err := t.Verify(tok)
-		if err != nil {
-			return hub.Actor{}, &session.Error{Code: status.Unauthenticated, Message: err.Error()}
-		}
-		return hub.Actor{Principal: c.Subject, Groups: c.Groups, LoginSession: c.LoginSession, Expires: c.SessionExpiresAt()}, nil
-	}
 }
 
 func pinnedTLS(pin []byte) *tls.Config {

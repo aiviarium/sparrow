@@ -579,6 +579,10 @@ func (a *App) SaveRemote(name, baseURL, token, rootKey string) (BootConfig, erro
 		Token:    token,
 		RootKeys: pKeys,
 	}
+	// Keep the sign-in's refresh token, so AccessToken can renew the token before the hub ends the session.
+	if toks := a.lastOIDC[baseURL]; toks != nil && toks.AccessToken == token {
+		prof.RefreshToken, prof.TokenExpiry, prof.Issuer, prof.ClientID = toks.RefreshToken, toks.ExpiresAt, toks.Issuer, toks.ClientID
+	}
 	a.cfg.SavedProfiles = upsertProfile(a.cfg.SavedProfiles, prof)
 	a.cfg.ActiveProfileID = profID
 	err := saveDesktopConfig(a.configPath, a.cfg)

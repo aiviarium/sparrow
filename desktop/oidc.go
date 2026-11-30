@@ -326,26 +326,6 @@ func exchangeOIDCCode(ctx context.Context, client *http.Client, tokenEndpoint, i
 	return postTokenForm(ctx, client, tokenEndpoint, issuer, clientID, form, "")
 }
 
-// RefreshOIDCToken exchanges a refresh_token for a new access token at the OIDC provider's token endpoint.
-func RefreshOIDCToken(ctx context.Context, client *http.Client, issuer, clientID, refreshToken string) (*OIDCTokens, error) {
-	if strings.TrimSpace(refreshToken) == "" {
-		return nil, errors.New("oidc: refresh token is required")
-	}
-	if client == nil {
-		client = &http.Client{Timeout: 15 * time.Second}
-	}
-	meta, err := DiscoverOIDCProvider(ctx, client, issuer)
-	if err != nil {
-		return nil, err
-	}
-	form := url.Values{
-		"grant_type":    {"refresh_token"},
-		"client_id":     {clientID},
-		"refresh_token": {refreshToken},
-	}
-	return postTokenForm(ctx, client, meta.TokenEndpoint, issuer, clientID, form, refreshToken)
-}
-
 func postTokenForm(ctx context.Context, client *http.Client, tokenEndpoint, issuer, clientID string, form url.Values, fallbackRefresh string) (*OIDCTokens, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenEndpoint, strings.NewReader(form.Encode()))
 	if err != nil {
