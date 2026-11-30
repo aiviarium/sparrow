@@ -1,6 +1,6 @@
 // Copies compiled @aiviarium/sparrow and @aiviarium/sparrow-client ESM bundles
 // into frontend/dist/vendor/ so Wails embeds the immutable empty hull cleanly.
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,6 +13,25 @@ const clientDist = join(root, 'client', 'dist');
 if (!existsSync(tsDist) || !existsSync(clientDist)) {
   console.error('Build ts/ and client/ first (npm run build in ts/ and client/).');
   process.exit(1);
+}
+
+// A bundle older than its sources would ship a stale kit, and modules built against the new one fail to load.
+const newest = (dir) => {
+  let t = 0;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    t = Math.max(t, e.isDirectory() ? newest(p) : statSync(p).mtimeMs);
+  }
+  return t;
+};
+for (const [src, dist, name] of [
+  [join(root, 'ts', 'src'), tsDist, 'ts'],
+  [join(root, 'client', 'src'), clientDist, 'client'],
+]) {
+  if (newest(src) > newest(dist)) {
+    console.error(`${name}/dist is older than ${name}/src: run npm run build in ${name}/ first.`);
+    process.exit(1);
+  }
 }
 
 mkdirSync(vendor, { recursive: true });
