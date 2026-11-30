@@ -96,6 +96,44 @@ hold in every part and view.
 - **Phones are supported from the start.** A part works at 375px wide when it lands: 44px touch targets, nothing
   that only hover reveals, long-press for a row's menu.
 
+## Tokens and the lint
+
+- Colours, radii, font sizes, control and row heights come from `client/src/ui/tokens.css` (`--sp-*`), never
+  literals. Use the semantic name (`--sp-text-3`, `--sp-radius-md`, `--sp-fs-label`, `--sp-row`), not a value
+  that happens to match.
+- Text in the accent colour is `--sp-accent-text`; `--sp-accent` is for fills. Soft tints are
+  `--sp-accent-soft` and `--sp-<tone>-soft`.
+- Themes are `data-theme="dark"` (default) and `data-theme="light"`. Check both.
+- Layers: `ui-sdk, reset, tokens, components, app, theme, user`. Kit CSS goes in `components`; shells and apps
+  restyle from `app` or later instead of fighting specificity.
+- `npm run lint:tokens` in `client/` fails on literal colours, radii, font sizes and greys. CI runs it.
+
+## Icons
+
+- Icons are Lucide, generated into `client/src/ui/icon-data.ts`. To add one, put its Lucide name in
+  `client/scripts/icons.mjs` and run `npm run gen:icons`. Don't paste SVG paths.
+- Older Sparrow names (`overview`, `nodes`, `more`, `home`, `grid`) are aliases there.
+
+## Phones
+
+- `kit/phone.ts`: `phone()` is true for windows up to 720px wide and short touch landscapes, and sets
+  `data-phone` on `<html>`. The density and type tokens switch to `--sp-phone-*` values by themselves, so most
+  parts need nothing.
+- Overlays use `sheetOr('popover' | 'dialog')` for ui-sdk's `presentation`, so they are bottom sheets on a phone.
+  ui-sdk positions sheets; style their look, never their position.
+- Touch: `kit/gestures.ts` has `longPress`, `edgeSwipe` (back) and the pure decisions `swipeBack`, `rowSwipe`,
+  `lockDirection`. Test the decisions as functions.
+- On a phone: 44px hit areas, 16px text in fields, nothing revealed only by hover, and no tables squeezed to
+  letter-wide columns (they scroll sideways).
+
+## Playground
+
+- `/playground/` on any hub or webdev, or `npm run playground` in `client/` (port 7944, rebuilds on change).
+- Every part gets a page in `client/src/ui/playground/pages.tsx`: its states, sizes and keys. The props table
+  comes from `kit/types.ts`; run `npm run gen:props` after changing it. A test fails if a part has no page.
+- A module's own pages are parts named `<namespace>.playground.<page>@<major>`.
+- Use the phone frame and both themes before calling a part done.
+
 ## Solid 2
 
 The kit is Solid 2 with `@solidjs/web`. These break views:
@@ -121,4 +159,6 @@ The kit is Solid 2 with `@solidjs/web`. These break views:
 - ui-sdk controls render hidden form inputs (`input[aria-hidden]`); leave them out when counting inputs.
 - After changing anything under `client/src`, rebuild the bundle the hub serves and commit it:
   `cd client && npm run build && cd ../go/webclient && node build.mjs`.
+- Browser tests: `cd e2e/ui && npx playwright test --project desktop --project mobile` (headless, against the
+  playground). Put caret, selection, drag and sheet behaviour there, which happy-dom can't see.
 - Look at the change in a browser at desktop width and at 375x812 before calling it done.
