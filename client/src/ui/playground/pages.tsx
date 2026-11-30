@@ -51,6 +51,10 @@ import {
   Prompt,
   Props,
   Rows,
+  ListRow,
+  FilterBar,
+  SelectionBar,
+  Tree,
   Stat,
   State,
   Table,
@@ -64,6 +68,7 @@ import {
   type KitParts,
   type MenuItem,
   type Sort,
+  type TreeNode,
   type Tone,
 } from '../kit/index.js';
 
@@ -111,6 +116,29 @@ export const MACHINES: Machine[] = [
 ];
 
 const STATE_TONE: Record<string, Tone> = { running: 'ok', stopped: 'neutral', error: 'danger' };
+
+/** Many machines, for the long table. */
+const manyMachines = (n: number): Machine[] =>
+  Array.from({ length: n }, (_, i) => {
+    const base = MACHINES[i % MACHINES.length]!;
+    return { ...base, id: `x${i}`, name: `${base.name}-${String(i).padStart(4, '0')}`, cpu: 1 + ((i * 7) % 16) };
+  });
+
+const TREE: TreeNode[] = [
+  {
+    id: 'hosts',
+    label: 'Hosts',
+    icon: 'server',
+    meta: '3',
+    children: [
+      { id: 'h1', label: 'build-01', tone: 'ok', children: [{ id: 'h1-c1', label: 'web', icon: 'box' }, { id: 'h1-c2', label: 'worker', icon: 'box' }] },
+      { id: 'h2', label: 'db-primary', tone: 'ok', children: [] },
+      { id: 'h3', label: 'gpu-lab', tone: 'danger', disabled: true },
+    ],
+  },
+  { id: 'nets', label: 'Networks', icon: 'globe', meta: '1', children: [{ id: 'n1', label: 'mesh' }] },
+  { id: 'readme', label: 'README', icon: 'file' },
+];
 
 /** One field of every kind, for the form and the control pages. */
 export const SAMPLE_FIELDS: FieldSpec[] = [
@@ -310,6 +338,42 @@ export const PAGES: Record<keyof KitParts, Page> = {
           />
         ),
       },
+      {
+        title: 'Copy, help and stacked',
+        note: 'A copy button puts the value on the clipboard; stacked puts each label over its value, as on a phone.',
+        render: () => (
+          <div class="pg-stack">
+            <Props
+              label="Machine"
+              items={[
+                { label: 'ID', value: '7f3a9c21', mono: true, copy: '7f3a9c21' },
+                { label: 'Address', value: '10.0.4.12', mono: true, copy: '10.0.4.12', help: 'On the mesh only.' },
+              ]}
+            />
+            <Props stacked items={[{ label: 'Image', value: 'debian/13' }, { label: 'Created', value: '2026-10-02' }]} />
+          </div>
+        ),
+      },
+    ],
+  },
+  'sparrow.list-row@1': {
+    group: 'Data',
+    about: 'One row of a list: an icon or avatar, a title and a sub line, something at the end and a menu. Rows draws these.',
+    demos: [
+      {
+        title: 'Kinds of row',
+        render: () => {
+          const [on, setOn] = createSignal(false);
+          return (
+            <div class="sp-list" role="list">
+              <ListRow id="a" label="build-01" sub="4 cores" icon="server" tone="ok" onOpen={say('Open build-01')} menu={MENU} />
+              <ListRow id="b" label="Ada Lovelace" sub="user:ada" avatar={{ name: 'Ada Lovelace' }} end={<State tone="ok">online</State>} />
+              <ListRow id="c" label="Selectable" sub="has a checkbox" selectable selected={on()} onSelectChange={setOn} />
+              <ListRow id="d" label="Disabled" sub="cannot be opened" icon="lock" disabled onOpen={say('never')} />
+            </div>
+          );
+        },
+      },
     ],
   },
   'sparrow.rows@1': {
@@ -333,6 +397,23 @@ export const PAGES: Record<keyof KitParts, Page> = {
             }))}
           />
         ),
+      },
+      {
+        title: 'Groups and selection',
+        render: () => {
+          const [selected, setSelected] = createSignal<string[]>([]);
+          return (
+            <div class="pg-stack">
+              <Rows
+                label="Machines"
+                selected={selected()}
+                onSelect={setSelected}
+                items={MACHINES.map((m) => ({ id: m.id, label: m.name, sub: `${m.cpu} cores`, icon: 'server', group: m.state === 'running' ? 'Running' : 'Other' }))}
+              />
+              <code class="pg-out">selected: {JSON.stringify(selected())}</code>
+            </div>
+          );
+        },
       },
       { title: 'Empty', render: () => <Rows items={[]} empty={<Empty title="Nothing here" />} /> },
     ],
@@ -384,6 +465,146 @@ export const PAGES: Record<keyof KitParts, Page> = {
           const [order, setOrder] = createSignal(MACHINES.map((m) => m.id));
           const rows = () => order().map((id) => MACHINES.find((m) => m.id === id)!);
           return <Table rows={rows()} key={(r: Machine) => r.id} columns={[{ key: 'name', title: 'Name' }, { key: 'state', title: 'State' }]} onReorder={setOrder} />;
+        },
+      },
+      {
+        title: 'Search, filters and groups',
+        note: 'With a label, search, tools or a note the table gets a head. Groups come from group(row); stopped machines are dimmed. Right-click a row for its menu.',
+        render: () => {
+          const [q, setQ] = createSignal('');
+          const [filter, setFilter] = createSignal<Record<string, string[]>>({});
+          const rows = () =>
+            MACHINES.filter((m) => m.name.includes(q()) && (!(filter().state ?? []).length || filter().state!.includes(m.state))).sort((a, b) => a.state.localeCompare(b.state));
+          return (
+            <Table
+              label="Machines"
+              rows={rows()}
+              key={(r: Machine) => r.id}
+              search={{ value: q(), onChange: setQ, placeholder: 'Search machines' }}
+              tools={
+                <FilterBar
+                  filters={[{ key: 'state', label: 'State', options: [{ value: 'running' }, { value: 'stopped' }, { value: 'error' }] }]}
+                  value={filter()}
+                  onChange={setFilter}
+                />
+              }
+              note="Sizes are what the host reports."
+              group={(r: Machine) => r.state}
+              dim={(r: Machine) => r.state === 'stopped'}
+              columns={[
+                { key: 'name', title: 'Name' },
+                { key: 'cpu', title: 'CPU', align: 'end', spec: { key: 'cpu', kind: 'number', unit: 'cores' } },
+                { key: 'memory', title: 'Memory', align: 'end', spec: { key: 'memory', kind: 'bytes' } },
+              ]}
+              menu={() => MENU}
+              empty={<Empty title="No machines match" />}
+            />
+          );
+        },
+      },
+      {
+        title: 'Five thousand rows',
+        note: 'Past 200 rows only the rows in view are drawn, in a box of its own height. Sorting still sorts them all.',
+        render: () => {
+          const rows = manyMachines(5000);
+          return (
+            <Table
+              label="Many machines"
+              rows={rows}
+              key={(r: Machine) => r.id}
+              height="320px"
+              columns={[
+                { key: 'name', title: 'Name', sortable: true },
+                { key: 'state', title: 'State' },
+                { key: 'cpu', title: 'CPU', sortable: true, align: 'end' },
+              ]}
+            />
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.filter-bar@1': {
+    group: 'Data',
+    about: 'Filters over a list: a search, a menu of choices per filter, and a chip for each choice that is on.',
+    demos: [
+      {
+        title: 'Filters',
+        render: () => {
+          const [q, setQ] = createSignal('');
+          const [value, setValue] = createSignal<Record<string, string[]>>({ state: ['running'] });
+          return (
+            <div class="pg-stack">
+              <FilterBar
+                search={{ value: q(), onChange: setQ }}
+                filters={[
+                  { key: 'state', label: 'State', options: [{ value: 'running', label: 'Running' }, { value: 'stopped', label: 'Stopped' }, { value: 'error', label: 'Error' }] },
+                  { key: 'size', label: 'Size', single: true, options: [{ value: 's', label: 'Small' }, { value: 'l', label: 'Large' }] },
+                ]}
+                value={value()}
+                onChange={setValue}
+                end={<Button size="sm">New machine</Button>}
+              />
+              <code class="pg-out">{JSON.stringify({ q: q(), ...value() })}</code>
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.selection-bar@1': {
+    group: 'Data',
+    about: 'What can be done to the selected things, shown while any are selected. Arrow keys move between its buttons.',
+    demos: [
+      {
+        title: 'With a table',
+        render: () => {
+          const [selected, setSelected] = createSignal<string[]>(['m1', 'm3']);
+          return (
+            <div class="pg-stack">
+              <SelectionBar
+                count={selected().length}
+                noun={(n) => (n === 1 ? 'machine' : 'machines')}
+                actions={[
+                  { label: 'Delete', icon: 'trash', danger: true, run: say('Delete') },
+                  { label: 'Start', icon: 'play', run: say('Start') },
+                  { label: 'Stop', icon: 'pause', run: say('Stop') },
+                ]}
+                onClear={() => setSelected([])}
+              />
+              <Table rows={MACHINES} key={(r: Machine) => r.id} columns={[{ key: 'name', title: 'Name' }, { key: 'state', title: 'State' }]} selected={selected()} onSelect={setSelected} />
+            </div>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.tree@1': {
+    group: 'Data',
+    about: 'Nested things to open: arrow keys move and open branches, typing jumps to a label, and a branch can load its children.',
+    demos: [
+      {
+        title: 'Tree',
+        note: 'db-primary loads its children when opened. Right-click or Shift+F10 opens the menu.',
+        render: () => {
+          const [selected, setSelected] = createSignal<string | null>('h1');
+          return (
+            <div class="pg-stack">
+              <Tree
+                label="Inventory"
+                items={TREE}
+                selected={selected()}
+                onSelect={setSelected}
+                onOpen={(id) => ui.toast({ title: `Open ${id}` })}
+                onLoad={async (id) => {
+                  await new Promise((r) => setTimeout(r, 400));
+                  return [{ id: `${id}-c1`, label: 'postgres', icon: 'box' }];
+                }}
+                menu={() => MENU}
+              />
+              <code class="pg-out">selected: {JSON.stringify(selected())}</code>
+            </div>
+          );
         },
       },
     ],

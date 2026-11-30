@@ -9,7 +9,7 @@ import { setAttribute as _$setAttribute } from "@solidjs/web";
 import { claimElement as _$claimElement } from "@solidjs/web";
 import { heldRead as _$heldRead } from "@solidjs/web";
 import { delegateEvents as _$delegateEvents } from "@solidjs/web";
-var _tmpl$ = /* @__PURE__ */ _$template(`<code class=pg-code><!><!>`);
+var _tmpl$ = /* @__PURE__ */ _$template(`<code class="pg-code pg-code--name"><!><!>`);
 var _tmpl$2 = /* @__PURE__ */ _$template(`<code class="pg-code pg-code--type">`);
 var _tmpl$3 = /* @__PURE__ */ _$template(`<p class=pg-muted>No props.`);
 var _tmpl$4 = /* @__PURE__ */ _$template(`<article class=pg-page data-page=not-found><header class=pg-page__head><h1>No such part</h1><code class=pg-code></code></header><p class=pg-lead>Nothing is registered under that name. Part pages are at <code class=pg-code>#/part/sparrow.&lt;name&gt;@1</code>, or just <code class=pg-code>#/part/&lt;name&gt;</code>.</p><p><a class=sp-btn href=#/>All parts`);
