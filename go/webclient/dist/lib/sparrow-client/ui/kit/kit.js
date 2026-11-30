@@ -69,16 +69,17 @@ var _tmpl$55 = /* @__PURE__ */ _$template(`<h1 class=sp-flow__heading>`);
 var _tmpl$56 = /* @__PURE__ */ _$template(`<p class=sp-flow__text>`);
 var _tmpl$57 = /* @__PURE__ */ _$template(`<div class=sp-flow__foot><div class=sp-flow__foot-inner><!><!>`);
 var _tmpl$58 = /* @__PURE__ */ _$template(`<span class=sp-flow__back>`);
-var _tmpl$59 = /* @__PURE__ */ _$template(`<p class=sp-muted>`);
-var _tmpl$60 = /* @__PURE__ */ _$template(`<div class="sp-ui sp-toasts"data-part=toasts role=region aria-label=Notifications>`);
-var _tmpl$61 = /* @__PURE__ */ _$template(`<div data-part=toast><span></span><div class=sp-toast__text><div class=sp-toast__title></div></div><!><!>`);
-var _tmpl$62 = /* @__PURE__ */ _$template(`<div class=sp-toast__desc>`);
+var _tmpl$59 = /* @__PURE__ */ _$template(`<div class=sp-dialog__head><div class=sp-dialog__titles>`);
+var _tmpl$60 = /* @__PURE__ */ _$template(`<div class=sp-dialog__foot><!><!>`);
+var _tmpl$61 = /* @__PURE__ */ _$template(`<div class=sp-toast__text><!><!>`);
 /// <reference lib="dom" />
 // The fallback: a default for every sparrow.*@1 part (spec/ui.md section 3), on the sp-* stylesheet.
-import { For, Show, createMemo, createSignal, createUniqueId, untrack } from "solid-js";
+import { For, Show, createEffect, createMemo, onCleanup, createSignal, createUniqueId, untrack } from "solid-js";
 import { Dynamic, Portal } from "@solidjs/web";
 import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/solid/dialog";
 import { MenuContent, MenuItem as MenuEntry, Menu as MenuRoot, MenuTrigger } from "@ui-sdk/solid/menu";
+import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@ui-sdk/solid/alert-dialog";
+import { createToaster, Toast as ToastPart, ToastAction, ToastClose, ToastDescription, ToastRegion, ToastTitle } from "@ui-sdk/solid/toast";
 import { ICONS } from "../common.js";
 import { FIELD_KINDS, JsonText, titleOf, validate } from "./fields.js";
 import { cell } from "./cell.js";
@@ -1939,137 +1940,247 @@ export const Flow = def("sparrow.flow@1", (p) => _$memo(() => {
 		return _$createComponent(FlowFrame, p);
 	} }) : void 0;
 }));
-export const Confirm = def("sparrow.confirm@1", (p) => _$createComponent(Dialog, {
+// An alert dialog waits for an answer: a click outside doesn't close it, and Escape or Cancel answers no.
+export const Confirm = def("sparrow.confirm@1", (p) => _$createComponent(AlertDialog, {
 	open: true,
-	size: "sm",
-	get title() {
-		return p.title;
+	onOpenChange: (open, d) => {
+		if (!open) p.onResult(d.returnValue === "confirm");
 	},
-	onClose: () => p.onResult(false),
-	get footer() {
-		return [_$createComponent(Button, {
-			onClick: () => p.onResult(false),
-			children: "Cancel"
-		}), _$createComponent(Button, {
-			get variant() {
-				return p.danger ? "danger" : "primary";
-			},
-			onClick: () => p.onResult(true),
+	get children() {
+		return [_$createComponent(AlertDialogBackdrop, { class: "sp-ui sp-scrim sp-scrim--center" }), _$createComponent(AlertDialogContent, {
+			class: "sp-ui sp-dialog sp-dialog--sm",
+			"data-part": "confirm",
+			"data-size": "sm",
 			get children() {
-				return p.confirm ?? "OK";
+				return [
+					(() => {
+						var _el$130 = _tmpl$59();
+						var _el$131 = _el$130.firstChild;
+						_$insert(_el$131, _$createComponent(AlertDialogTitle, {
+							class: "sp-dialog__title",
+							get children() {
+								return p.title;
+							}
+						}));
+						return _el$130;
+					})(),
+					_$createComponent(Show, {
+						get when() {
+							return p.body;
+						},
+						get children() {
+							var _el$132 = _tmpl$50();
+							_$insert(_el$132, _$createComponent(AlertDialogDescription, {
+								class: "sp-muted",
+								get children() {
+									return p.body;
+								}
+							}));
+							return _el$132;
+						}
+					}),
+					(() => {
+						var _el$133 = _tmpl$60();
+						var _el$134 = _el$133.firstChild;
+						var _el$135 = _el$134.nextSibling;
+						_$insert(_el$133, _$createComponent(AlertDialogClose, {
+							class: "sp-btn",
+							value: "cancel",
+							children: "Cancel"
+						}), _el$134);
+						_$insert(_el$133, _$createComponent(AlertDialogClose, {
+							get "class"() {
+								return ["sp-btn", p.danger ? "sp-btn--danger" : "sp-btn--primary"];
+							},
+							value: "confirm",
+							get children() {
+								return p.confirm ?? "OK";
+							}
+						}), _el$135);
+						return _el$133;
+					})()
+				];
 			}
 		})];
-	},
-	get children() {
-		return _$memo(() => {
-			return !!p.body;
-		})() ? (() => {
-			var _el$130 = _tmpl$59();
-			_$insert(_el$130, () => {
-				return p.body;
-			});
-			return _el$130;
-		})() : undefined;
 	}
 }));
-export const Prompt = def("sparrow.prompt@1", (p) => _$createComponent(Dialog, {
-	open: true,
-	size: "sm",
-	get title() {
-		return p.title;
-	},
-	get description() {
-		return p.body;
-	},
-	onClose: () => p.onResult(undefined),
-	get children() {
-		return _$createComponent(Form, {
-			get fields() {
-				return [{
-					...p.field,
-					required: p.field.required ?? true
-				}];
-			},
-			get value() {
-				return { [p.field.key]: untrack(() => p.value) };
-			},
-			get submit() {
-				return p.confirm ?? "OK";
-			},
-			onSubmit: (v) => p.onResult(v[p.field.key])
-		});
-	}
-}));
-export const Toasts = def("sparrow.toasts@1", (p) => (() => {
-	var _el$131 = _tmpl$60();
-	_$insert(_el$131, _$createComponent(For, {
-		get each() {
-			return p.items;
+export const Prompt = def("sparrow.prompt@1", (p) => {
+	let answered = false;
+	const answer = (v) => {
+		if (answered) return;
+		answered = true;
+		p.onResult(v);
+	};
+	return _$createComponent(AlertDialog, {
+		open: true,
+		onOpenChange: (open) => {
+			if (!open) answer(undefined);
 		},
-		children: (t) => (() => {
-			var _el$132 = _tmpl$61();
-			var _el$133 = _el$132.firstChild;
-			var _el$134 = _el$133.nextSibling;
-			var _el$135 = _el$134.firstChild;
-			var _el$136 = _el$134.nextSibling;
-			var _el$137 = _el$136.nextSibling;
-			_$insert(_el$135, () => {
-				return t.title;
-			});
-			_$insert(_el$134, (() => {
-				var _c$28 = _$memo(() => {
-					return !!t.description;
-				});
-				return () => {
-					return _c$28() ? (() => {
-						var _el$138 = _tmpl$62();
-						_$insert(_el$138, () => {
-							return t.description;
-						});
-						return _el$138;
-					})() : void 0;
-				};
-			})(), null);
-			_$insert(_el$132, _$createComponent(Show, {
-				get when() {
-					return t.action;
+		get children() {
+			return [_$createComponent(AlertDialogBackdrop, { class: "sp-ui sp-scrim sp-scrim--center" }), _$createComponent(AlertDialogContent, {
+				class: "sp-ui sp-dialog sp-dialog--sm",
+				"data-part": "prompt",
+				"data-size": "sm",
+				get children() {
+					return [(() => {
+						var _el$136 = _tmpl$49();
+						var _el$137 = _el$136.firstChild;
+						var _el$138 = _el$137.firstChild;
+						var _el$139 = _el$138.nextSibling;
+						_$insert(_el$137, _$createComponent(AlertDialogTitle, {
+							class: "sp-dialog__title",
+							get children() {
+								return p.title;
+							}
+						}), _el$138);
+						_$insert(_el$137, (() => {
+							var _c$28 = _$memo(() => {
+								return !!p.body;
+							});
+							return () => {
+								return _c$28() ? _$createComponent(AlertDialogDescription, {
+									class: "sp-dialog__sub",
+									get children() {
+										return p.body;
+									}
+								}) : void 0;
+							};
+						})(), _el$139);
+						_$insert(_el$136, _$createComponent(AlertDialogClose, {
+							class: "sp-icon-btn",
+							"aria-label": "Cancel",
+							get children() {
+								return _$createComponent(Icon, { name: "x" });
+							}
+						}), null);
+						return _el$136;
+					})(), (() => {
+						var _el$140 = _tmpl$50();
+						_$insert(_el$140, _$createComponent(Form, {
+							get fields() {
+								return [{
+									...p.field,
+									required: p.field.required ?? true
+								}];
+							},
+							get value() {
+								return { [p.field.key]: untrack(() => p.value) };
+							},
+							get submit() {
+								return p.confirm ?? "OK";
+							},
+							onSubmit: (v) => answer(v[p.field.key])
+						}));
+						return _el$140;
+					})()];
+				}
+			})];
+		}
+	});
+});
+const TOAST_TYPE = {
+	neutral: "default",
+	info: "info",
+	ok: "success",
+	warn: "warning",
+	danger: "error"
+};
+/** How long a toast shows: 5 s, at least 8 s with an action, and 0 for until it's dismissed. */
+export const toastDuration = (t) => t.duration === 0 ? Infinity : Math.max(t.duration ?? 5e3, t.action ? 8e3 : 0);
+// ui-sdk's toaster times, stacks, pauses and announces the toasts; `items` is the queue, and a toast that leaves it
+// (timed out, closed, swiped, or dismissed by code) leaves both.
+export const Toasts = def("sparrow.toasts@1", (p) => {
+	const toaster = createToaster();
+	const shown = new Set();
+	createEffect(() => [...p.items], (items) => {
+		const live = new Set(items.map((t) => t.id));
+		for (const id of [...shown]) {
+			if (live.has(id)) continue;
+			shown.delete(id);
+			toaster.dismiss(String(id));
+		}
+		for (const t of items) {
+			if (shown.has(t.id)) continue;
+			shown.add(t.id);
+			toaster({
+				id: String(t.id),
+				title: t.title,
+				description: t.description,
+				type: TOAST_TYPE[t.tone ?? "neutral"],
+				duration: toastDuration(t),
+				data: t.tone ?? "neutral",
+				action: t.action && {
+					label: t.action.label,
+					onAction: () => t.action.run()
 				},
-				children: (a) => _$createComponent(Button, {
-					size: "sm",
-					variant: "ghost",
-					onClick: () => {
-						a().run();
-						p.dismiss(t.id);
-					},
-					get children() {
-						return a().label;
-					}
-				})
-			}), _el$136);
-			_$insert(_el$132, _$createComponent(IconButton, {
-				icon: "x",
-				label: "Dismiss",
-				size: "sm",
-				onClick: () => p.dismiss(t.id)
-			}), _el$137);
-			_$effect(() => {
-				return {
-					e: ["sp-toast", `sp-toast--${t.tone ?? "neutral"}`],
-					t: t.tone ?? "neutral",
-					a: t.tone === "danger" ? "alert" : "status",
-					o: _$readShallow(["sp-dot", DOT[t.tone ?? "neutral"]])
-				};
-			}, ({ e, t, a, o }, _p$) => {
-				_$className(_el$132, e, _p$?.e);
-				t !== _p$?.t && _$setAttribute(_el$132, "data-tone", t);
-				a !== _p$?.a && _$setAttribute(_el$132, "role", a);
-				_$className(_el$133, o, _p$?.o);
+				onDismiss: () => {
+					if (!shown.delete(t.id)) return;
+					p.dismiss(t.id);
+				}
 			});
-			return _el$132;
-		})()
-	}));
-	return _el$131;
-})());
+		}
+	});
+	onCleanup(() => toaster.dismiss());
+	return _$createComponent(ToastRegion, {
+		toaster,
+		class: "sp-ui sp-toasts",
+		"data-part": "toasts",
+		"aria-label": "Notifications",
+		side: "bottom",
+		align: "end",
+		children: (t) => _$createComponent(ToastPart, {
+			class: "sp-toast",
+			"data-part": "toast",
+			get "data-tone"() {
+				return t.data;
+			},
+			get children() {
+				return [
+					(() => {
+						var _el$141 = _tmpl$5();
+						_$effect(() => _$readShallow(["sp-dot", DOT[t.data]]), (_v$, _$p) => {
+							_$className(_el$141, _v$, _$p);
+						});
+						return _el$141;
+					})(),
+					(() => {
+						var _el$142 = _tmpl$61();
+						var _el$143 = _el$142.firstChild;
+						var _el$144 = _el$143.nextSibling;
+						_$insert(_el$142, _$createComponent(ToastTitle, { class: "sp-toast__title" }), _el$143);
+						_$insert(_el$142, (() => {
+							var _c$29 = _$memo(() => {
+								return !!t.description;
+							});
+							return () => {
+								return _c$29() ? _$createComponent(ToastDescription, { class: "sp-toast__desc" }) : void 0;
+							};
+						})(), _el$144);
+						return _el$142;
+					})(),
+					_$createComponent(Show, {
+						get when() {
+							return t.action;
+						},
+						get children() {
+							return _$createComponent(ToastAction, { class: "sp-btn sp-btn--sm" });
+						}
+					}),
+					_$createComponent(ToastClose, {
+						class: "sp-icon-btn sp-icon-btn--sm",
+						"aria-label": "Dismiss",
+						get children() {
+							return _$createComponent(Icon, {
+								name: "x",
+								size: "sm"
+							});
+						}
+					})
+				];
+			}
+		})
+	});
+});
 /** Draws the queued toasts and the open confirm and prompt dialogs. Mount it once, where the shell draws. */
 export function Outlet() {
 	const o = root.overlays;

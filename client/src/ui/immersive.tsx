@@ -12,6 +12,9 @@ import type { HubScreenId, MenuItem, Place, PlaceRecord, Ref, Segment, Tone } fr
 import { root } from './kit/root.js';
 import { phone } from './kit/phone.js';
 import { Avatar, Kbd } from './kit/primitives.js';
+import { Dialog } from './kit/kit.js';
+import { PointMenu } from './kit/overlays.js';
+import { Command, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandList } from '@ui-sdk/solid/command';
 import { edgeSwipe, longPress } from './kit/gestures.js';
 import { openSignIn } from './sign-in.js';
 import type { HubContext, SavedHub } from './hub-ui.js';
@@ -154,7 +157,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   };
   const [screen, setScreen] = createSignal<Screen>(untrack(placeExists) ? { kind: 'nav' } : { kind: 'home' });
   const [query, setQuery] = createSignal('');
-  const [sel, setSel] = createSignal(0);
   const [lens, setLens] = createSignal<string | undefined>(untrack(() => nav.current()?.view));
   const [details, setDetails] = createSignal(false);
   const [recent, setRecent] = createSignal<Recent[]>(loadRecent());
@@ -323,22 +325,22 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     r.run();
   };
 
+  // Results grouped in the order they were found; each one's value is its index in results().
+  const resultGroups = createMemo(() => {
+    const out: { name: string; items: { r: Result; i: number }[] }[] = [];
+    results().forEach((r, i) => {
+      const last = out[out.length - 1];
+      if (last?.name === r.group) last.items.push({ r, i });
+      else out.push({ name: r.group, items: [{ r, i }] });
+    });
+    return out;
+  });
+
   const onOmniKey = (e: KeyboardEvent) => {
-    const n = results().length;
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      setSel((i) => Math.min(n - 1, i + 1));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setSel((i) => Math.max(0, i - 1));
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      runResult(results()[sel()]);
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      if (query()) setQuery('');
-      else omni?.blur();
-    }
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    if (query()) setQuery('');
+    else omni?.blur();
   };
 
   const focusOmni = () => {
@@ -369,12 +371,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     return [];
   };
   const openMenu = (items: MenuItem[], x: number, y: number, back: HTMLElement | null = document.activeElement as HTMLElement | null) => {
-    setMenuAt({ x, y, items: [...items.filter((m) => !m.danger), ...items.filter((m) => m.danger)], back });
-  };
-  const closeMenu = (refocus: boolean) => {
-    const back = menuAt()?.back;
-    setMenuAt(undefined);
-    if (refocus) back?.focus();
+    setMenuAt({ x, y, items, back });
   };
   const onContextMenu = (e: MouseEvent) => {
     const items = menuFor(e.target as Element);
@@ -642,21 +639,18 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             </div>
           )}
         </Show>
-        <Show when={keysShown()}>
-          <div class="sp-imm-keys" onClick={() => setKeysShown(false)}>
-            <div class="sp-imm-keys__box" role="dialog" aria-label="Keys">
-              <h3>Keys</h3>
-              <For each={keyList()}>
-                {(k) => (
-                  <>
-                    <Kbd>{k[0]}</Kbd>
-                    <span>{k[1]}</span>
-                  </>
-                )}
-              </For>
-            </div>
+        <Dialog open={keysShown()} onClose={() => setKeysShown(false)} title="Keys" size="sm">
+          <div class="sp-imm-keys">
+            <For each={keyList()}>
+              {(k) => (
+                <>
+                  <Kbd>{k[0]}</Kbd>
+                  <span>{k[1]}</span>
+                </>
+              )}
+            </For>
           </div>
-        </Show>
+        </Dialog>
       </main>
       <Show when={onPhone()}>
         <nav class="sp-imm-tabbar" aria-label="Main">
@@ -678,9 +672,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           </For>
         </nav>
       </Show>
-      <Show when={menuAt()} keyed>
-        {(m) => <ActionsMenu at={m} />}
-      </Show>
+      <PointMenu at={menuAt()} onClose={() => setMenuAt(undefined)} />
     </div>
   );
 
@@ -730,56 +722,49 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           </p>
         </div>
 
-        <div class="sp-imm-omni" role="combobox" aria-expanded={results().length > 0 ? 'true' : 'false'}>
+        <Command
+          class="sp-imm-omni"
+          query={query()}
+          onQueryChange={(q: string) => setQuery(q)}
+          filter={false}
+          autoHighlight
+          onAction={(v: string) => runResult(results()[Number(v)])}
+        >
           <label class="sp-imm-omni__box">
             <Ic name="search" />
-            <input
-              ref={(el) => (omni = el)}
-              value={query()}
+            <CommandInput
+              ref={(el: HTMLInputElement) => (omni = el)}
               placeholder={conn() ? 'Go to, search, or paste a hub address' : 'Go to or search'}
               aria-label="Search"
-              autocomplete="off"
               spellcheck={false}
-              onInput={(e) => {
-                setQuery(e.currentTarget.value);
-                setSel(0);
-              }}
               onKeyDown={onOmniKey}
             />
             <Show when={!onPhone()}>
               <Kbd keys="mod+k" />
             </Show>
           </label>
-          <Show when={query().trim()}>
-            <div class="sp-imm-omni__results" role="listbox">
-              <Show when={results().length} fallback={<div class="sp-imm-omni__none">Nothing matches “{query().trim()}”.</div>}>
-                <For each={results()}>
-                  {(r, i) => (
-                    <>
-                      <Show when={i() === 0 || results()[i() - 1]!.group !== r.group}>
-                        <div class="sp-imm-omni__group">{r.group}</div>
-                      </Show>
-                      <button
-                        type="button"
-                        role="option"
-                        class="sp-imm-omni__item"
-                        aria-selected={i() === sel() ? 'true' : 'false'}
-                        onMouseMove={() => setSel(i())}
-                        onClick={() => runResult(r)}
-                      >
-                        <Ic name={r.icon} />
-                        <span class="sp-imm-omni__label">{r.label}</span>
-                        <Show when={r.sub}>
-                          <span class="sp-imm-omni__sub">{r.sub}</span>
+          <CommandList class="sp-imm-omni__results" hidden={!query().trim()}>
+            <For each={resultGroups()}>
+              {(g) => (
+                <CommandGroup class="sp-imm-omni__section">
+                  <CommandGroupLabel class="sp-imm-omni__group">{g.name}</CommandGroupLabel>
+                  <For each={g.items}>
+                    {(x) => (
+                      <CommandItem class="sp-imm-omni__item" value={String(x.i)} label={x.r.label}>
+                        <Ic name={x.r.icon} />
+                        <span class="sp-imm-omni__label">{x.r.label}</span>
+                        <Show when={x.r.sub}>
+                          <span class="sp-imm-omni__sub">{x.r.sub}</span>
                         </Show>
-                      </button>
-                    </>
-                  )}
-                </For>
-              </Show>
-            </div>
-          </Show>
-        </div>
+                      </CommandItem>
+                    )}
+                  </For>
+                </CommandGroup>
+              )}
+            </For>
+            <CommandEmpty class="sp-imm-omni__none">Nothing matches “{query().trim()}”.</CommandEmpty>
+          </CommandList>
+        </Command>
 
         <Show when={!query().trim()}>
           <Show when={apps().length}>
@@ -1016,72 +1001,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             <span class={dotClass(p.r.tone)} />
           </Show>
         </button>
-      </div>
-    );
-  }
-
-  /** The actions menu at a point: kept on screen, keyboard driven, destructive actions last behind a line. */
-  function ActionsMenu(p: { at: MenuAt }): JSX.Element {
-    const [pos, setPos] = createSignal({ x: p.at.x, y: p.at.y });
-    let pop!: HTMLDivElement;
-    const entries = () => Array.from(pop.querySelectorAll<HTMLButtonElement>('.sp-imm-pop__item:not([disabled])'));
-    const place = (el: HTMLDivElement) => {
-      pop = el;
-      setTimeout(() => {
-        const r = el.getBoundingClientRect();
-        const x = Math.max(8, Math.min(p.at.x, window.innerWidth - r.width - 8));
-        const y = p.at.y + r.height > window.innerHeight - 8 ? Math.max(8, p.at.y - r.height) : p.at.y;
-        setPos({ x, y });
-        entries()[0]?.focus();
-      }, 0);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      const list = entries();
-      const at = list.indexOf(document.activeElement as HTMLButtonElement);
-      if (e.key === 'Escape' || e.key === 'Tab' || e.key === 'ContextMenu') closeMenu(true);
-      else if (e.key === 'ArrowDown') list[(at + 1) % list.length]?.focus();
-      else if (e.key === 'ArrowUp') list[(at - 1 + list.length) % list.length]?.focus();
-      else if (e.key === 'Home') list[0]?.focus();
-      else if (e.key === 'End') list[list.length - 1]?.focus();
-      else return;
-      e.preventDefault();
-      e.stopPropagation();
-    };
-    return (
-      <div
-        class="sp-imm-ctx"
-        onPointerDown={(e) => e.target === e.currentTarget && closeMenu(false)}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          closeMenu(false);
-        }}
-      >
-        <div class="sp-imm-pop" role="menu" aria-label="Actions" ref={place} style={{ left: `${pos().x}px`, top: `${pos().y}px` }} onKeyDown={onKey}>
-          <For each={p.at.items}>
-            {(m, i) => (
-              <>
-                <Show when={m.danger && i() > 0 && !p.at.items[i() - 1]!.danger}>
-                  <div class="sp-imm-pop__sep" role="separator" />
-                </Show>
-                <button
-                  type="button"
-                  role="menuitem"
-                  class={['sp-imm-pop__item', { 'sp-imm-pop__item--danger': !!m.danger }]}
-                  disabled={m.disabled}
-                  onClick={() => {
-                    closeMenu(true);
-                    // Run once the menu is gone, so a dialog the action opens takes focus from where it was opened.
-                    setTimeout(() => m.run(), 0);
-                  }}
-                >
-                  <Ic name={m.icon && ICONS[m.icon] ? m.icon : 'command'} />
-                  <span>{m.label}</span>
-                </button>
-              </>
-            )}
-          </For>
-        </div>
       </div>
     );
   }

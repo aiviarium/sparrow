@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { render as renderProps, OUT } from '../scripts/gen-props.mjs';
-import { root } from '../src/ui/kit/index.js';
+import { forcePhone, root } from '../src/ui/kit/index.js';
+import { mountShell } from '../src/ui/hub-ui.js';
+import { FAKE_CONTEXT } from '../src/ui/playground/fake-hub.js';
 import { DEFAULTS, MODULE_PAGE, PAGES, applySettings, mountPlayground, parseRoute } from '../src/ui/playground/playground.js';
 
 const cleanups: (() => void)[] = [];
@@ -55,5 +57,29 @@ describe('playground', () => {
       expect(el.querySelector(`[data-page="${name}"]`), name).not.toBeNull();
       expect(el.querySelectorAll('.pg-demo').length, name).toBeGreaterThan(0);
     }
+  });
+
+  it('shows a console window as the immersive shell while it is phone-sized', async () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const shell = mountShell(el, FAKE_CONTEXT, { mode: 'console' });
+    cleanups.push(() => {
+      shell.dispose();
+      forcePhone(null);
+    });
+    const settle = async () => {
+      flush();
+      await Promise.resolve();
+    };
+    forcePhone(false);
+    await settle();
+    expect(shell.mode()).toBe('console');
+    forcePhone(true);
+    await settle();
+    expect(shell.mode()).toBe('immersive');
+    expect(el.querySelector('.sp-imm')).not.toBeNull();
+    forcePhone(false);
+    await settle();
+    expect(shell.mode()).toBe('console');
   });
 });

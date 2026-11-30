@@ -5,11 +5,13 @@ import { cell } from './cell.js';
 import * as kit from './kit.js';
 import * as primitives from './primitives.js';
 import * as controls from './controls.js';
+import * as overlays from './overlays.js';
 import { UiHandle, root } from './root.js';
 
 export * from './kit.js';
 export * from './primitives.js';
 export * from './controls.js';
+export * from './overlays.js';
 export { PlaceArea, PlaceList, RailButton, ViewRail, ensureOutlet, mount } from './area.js';
 export { FIELD_KINDS, JsonText, fieldsFor, titleOf, validate, type FieldKind, type FieldOption, type FieldSpec } from './fields.js';
 export {
@@ -43,9 +45,9 @@ export { UiHandle, UiRoot, root, type HandleOptions } from './root.js';
 export type * from './types.js';
 
 /** A handle with the kit's components on it, so a module can write ui.Button as well as importing Button. */
-export type Ui = UiHandle & typeof kit & typeof primitives & typeof controls;
+export type Ui = UiHandle & typeof kit & typeof primitives & typeof controls & typeof overlays;
 
-const KIT = Object.fromEntries([...Object.entries(kit), ...Object.entries(primitives), ...Object.entries(controls)].filter(([k]) => /^[A-Z]/.test(k)));
+const KIT = Object.fromEntries([...Object.entries(kit), ...Object.entries(primitives), ...Object.entries(controls), ...Object.entries(overlays)].filter(([k]) => /^[A-Z]/.test(k)));
 const withKit = (h: UiHandle): Ui => Object.assign(h, KIT) as unknown as Ui;
 
 const byHost = new WeakMap<ModuleHost, Ui>();

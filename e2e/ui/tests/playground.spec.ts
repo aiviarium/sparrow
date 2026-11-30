@@ -85,9 +85,10 @@ test('the theme and the accent change the parts', async ({ page }, info) => {
   await expect(page.locator('[data-part="button"][data-variant="primary"]').first()).toHaveCSS('background-color', 'rgb(51, 102, 255)');
 });
 
-test('both shells run on the fake hub', async ({ page }) => {
+test('both shells run on the fake hub, and a phone gets the immersive one', async ({ page }, info) => {
   await open(page, '#/shell/console');
-  await expect(page.locator('.pg-shell .sp-nav__text', { hasText: 'Machines' }).first()).toBeAttached();
+  if (isPhone(info.project.name)) await expect(page.locator('.pg-shell .sp-imm-tile', { hasText: 'Machines' })).toBeVisible();
+  else await expect(page.locator('.pg-shell .sp-nav__text', { hasText: 'Machines' }).first()).toBeAttached();
   await open(page, '#/shell/immersive');
   await expect(page.locator('.sp-imm-tile', { hasText: 'Projects' })).toBeVisible();
 });
@@ -117,4 +118,82 @@ test('switches and the calendar grow on a phone', async ({ page }, info) => {
   await expect(calendar).toBeVisible();
   if (isPhone(info.project.name)) await expect(calendar).toHaveAttribute('data-presentation', 'sheet');
   else await expect(calendar).not.toHaveAttribute('data-presentation', 'sheet');
+});
+
+test('a toast shows in the corner, and its action closes it', async ({ page }) => {
+  await open(page, '#/part/sparrow.toasts%401');
+  await page.getByRole('button', { name: 'With an action' }).click();
+  const toast = page.locator('[data-part="toast"]', { hasText: 'Machine deleted' });
+  await expect(toast).toHaveCSS('opacity', '1');
+  const box = (await toast.boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(box.x + box.width).toBeLessThanOrEqual(vp.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(vp.height);
+  await toast.getByRole('button', { name: 'Undo' }).click();
+  await expect(toast).toHaveCount(0);
+});
+
+test('a confirm waits for an answer: a click outside does not close it', async ({ page }) => {
+  await open(page, '#/part/sparrow.confirm%401');
+  await page.getByRole('button', { name: 'Delete machine' }).click();
+  const dialog = page.getByRole('alertdialog', { name: 'Delete build-01?' });
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('[data-part="toast"]', { hasText: 'Kept' })).toBeVisible();
+});
+
+test('a context menu opens on a right-click at the pointer, destructive actions last', async ({ page }) => {
+  await open(page, '#/part/sparrow.context-menu%401');
+  await page.locator('[data-part="context-menu"]').click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Machine actions' });
+  await expect(menu).toBeVisible();
+  // ui-sdk keeps a context menu a popover by the finger, on a phone too.
+  await expect(menu).toHaveAttribute('data-presentation', 'popover');
+  await expect(menu.getByRole('menuitem')).toHaveText(['Open', 'Restart', 'Rename', 'Delete']);
+  await menu.getByRole('menuitem', { name: 'Restart' }).click();
+  await expect(page.locator('[data-part="toast"]', { hasText: 'Restarting' })).toBeVisible();
+});
+
+test('a sheet opens from the bottom and closes on Escape', async ({ page }) => {
+  await open(page, '#/part/sparrow.sheet%401');
+  await page.getByRole('button', { name: 'Show logs' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Logs' });
+  await expect(sheet).toBeVisible();
+  await page.waitForTimeout(600);
+  const box = (await sheet.boundingBox())!;
+  const vp = page.viewportSize()!;
+  expect(Math.round(box.y + box.height)).toBeGreaterThanOrEqual(vp.height - 2);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+});
+
+test('the omnibox finds a place and opens it with Enter; Escape clears it', async ({ page }) => {
+  await open(page, '#/shell/immersive');
+  const search = page.getByRole('combobox', { name: 'Search' });
+  await search.click();
+  await search.fill('Proj');
+  const list = page.locator('.sp-imm-omni__results');
+  await expect(list).toBeVisible();
+  await expect(page.locator('.sp-imm-omni__item[data-highlighted]')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(list).toBeHidden();
+  await search.fill('Machines');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.sp-imm-place h2', { hasText: 'Machines' })).toBeVisible();
+});
+
+test('a record row opens its actions menu on a right-click', async ({ page }, info) => {
+  test.skip(isPhone(info.project.name), 'a phone opens it with a long press');
+  await open(page, '#/shell/immersive');
+  await page.locator('.sp-imm-tile', { hasText: 'Machines' }).click();
+  await page.locator('.sp-imm-row').first().click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'Actions' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem').last()).toHaveText('Delete');
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
 });

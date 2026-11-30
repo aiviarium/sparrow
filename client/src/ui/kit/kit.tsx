@@ -1,10 +1,22 @@
 /// <reference lib="dom" />
 // The fallback: a default for every sparrow.*@1 part (spec/ui.md section 3), on the sp-* stylesheet.
 
-import { For, Show, createComponent, createMemo, createSignal, createUniqueId, untrack, type Component } from 'solid-js';
+import { For, Show, createComponent, createEffect, createMemo, onCleanup, createSignal, createUniqueId, untrack, type Component } from 'solid-js';
 import { Dynamic, Portal, type JSX } from '@solidjs/web';
 import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/solid/dialog';
 import { MenuContent, MenuItem as MenuEntry, Menu as MenuRoot, MenuTrigger } from '@ui-sdk/solid/menu';
+import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@ui-sdk/solid/alert-dialog';
+import {
+  createToaster,
+  Toast as ToastPart,
+  ToastAction,
+  ToastClose,
+  ToastDescription,
+  ToastRegion,
+  ToastTitle,
+  type ToastData,
+  type ToastType,
+} from '@ui-sdk/solid/toast';
 import { ICONS } from '../common.js';
 import { FIELD_KINDS, JsonText, titleOf, validate, type FieldSpec } from './fields.js';
 import type { Tone } from './nav.js';
@@ -12,7 +24,7 @@ import { cell } from './cell.js';
 import { PART_NAME } from './parts.js';
 import { sheetOr } from './phone.js';
 import { root } from './root.js';
-import type { Choice, ControlProps, FlowProps, KitParts, Sort, Toast } from './types.js';
+import type { Choice, ControlProps, FlowProps, KitParts, Sort, Toast, ToastOptions } from './types.js';
 import { def } from './def.js';
 import { Tooltip } from './primitives.js';
 import { Checkbox, DatePicker, NumberField, PasswordInput, Segmented, Select, Slider, Switch, TagInput, TextArea, TextField, TimeInput } from './controls.js';
@@ -899,61 +911,127 @@ export const Flow = def('sparrow.flow@1', (p) => (
   </Show>
 ));
 
+// An alert dialog waits for an answer: a click outside doesn't close it, and Escape or Cancel answers no.
 export const Confirm = def('sparrow.confirm@1', (p) => (
-  <Dialog
-    open
-    size="sm"
-    title={p.title}
-    onClose={() => p.onResult(false)}
-    footer={
-      <>
-        <Button onClick={() => p.onResult(false)}>Cancel</Button>
-        <Button variant={p.danger ? 'danger' : 'primary'} onClick={() => p.onResult(true)}>
+  <AlertDialog open onOpenChange={(open: boolean, d: { returnValue?: string }) => { if (!open) p.onResult(d.returnValue === 'confirm'); }}>
+    <AlertDialogBackdrop class="sp-ui sp-scrim sp-scrim--center" />
+    <AlertDialogContent class="sp-ui sp-dialog sp-dialog--sm" data-part="confirm" data-size="sm">
+      <div class="sp-dialog__head">
+        <div class="sp-dialog__titles">
+          <AlertDialogTitle class="sp-dialog__title">{p.title}</AlertDialogTitle>
+        </div>
+      </div>
+      <Show when={p.body}>
+        <div class="sp-dialog__body">
+          <AlertDialogDescription class="sp-muted">{p.body}</AlertDialogDescription>
+        </div>
+      </Show>
+      <div class="sp-dialog__foot">
+        <AlertDialogClose class="sp-btn" value="cancel">Cancel</AlertDialogClose>
+        <AlertDialogClose class={['sp-btn', p.danger ? 'sp-btn--danger' : 'sp-btn--primary']} value="confirm">
           {p.confirm ?? 'OK'}
-        </Button>
-      </>
-    }
-  >
-    {p.body ? <p class="sp-muted">{p.body}</p> : undefined}
-  </Dialog>
+        </AlertDialogClose>
+      </div>
+    </AlertDialogContent>
+  </AlertDialog>
 ));
 
-export const Prompt = def('sparrow.prompt@1', (p) => (
-  <Dialog open size="sm" title={p.title} description={p.body} onClose={() => p.onResult(undefined)}>
-    <Form
-      fields={[{ ...p.field, required: p.field.required ?? true }]}
-      value={{ [p.field.key]: untrack(() => p.value) }}
-      submit={p.confirm ?? 'OK'}
-      onSubmit={(v) => p.onResult(v[p.field.key])}
-    />
-  </Dialog>
-));
+export const Prompt = def('sparrow.prompt@1', (p) => {
+  let answered = false;
+  const answer = (v: unknown) => {
+    if (answered) return;
+    answered = true;
+    p.onResult(v);
+  };
+  return (
+    <AlertDialog open onOpenChange={(open: boolean) => { if (!open) answer(undefined); }}>
+      <AlertDialogBackdrop class="sp-ui sp-scrim sp-scrim--center" />
+      <AlertDialogContent class="sp-ui sp-dialog sp-dialog--sm" data-part="prompt" data-size="sm">
+        <div class="sp-dialog__head">
+          <div class="sp-dialog__titles">
+            <AlertDialogTitle class="sp-dialog__title">{p.title}</AlertDialogTitle>
+            <Show when={p.body}>
+              <AlertDialogDescription class="sp-dialog__sub">{p.body}</AlertDialogDescription>
+            </Show>
+          </div>
+          <AlertDialogClose class="sp-icon-btn" aria-label="Cancel">
+            <Icon name="x" />
+          </AlertDialogClose>
+        </div>
+        <div class="sp-dialog__body">
+          <Form
+            fields={[{ ...p.field, required: p.field.required ?? true }]}
+            value={{ [p.field.key]: untrack(() => p.value) }}
+            submit={p.confirm ?? 'OK'}
+            onSubmit={(v) => answer(v[p.field.key])}
+          />
+        </div>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+});
 
-export const Toasts = def('sparrow.toasts@1', (p) => (
-  <div class="sp-ui sp-toasts" data-part="toasts" role="region" aria-label="Notifications">
-    <For each={p.items}>
-      {(t: Toast) => (
-        <div class={['sp-toast', `sp-toast--${t.tone ?? 'neutral'}`]} data-part="toast" data-tone={t.tone ?? 'neutral'} role={t.tone === 'danger' ? 'alert' : 'status'}>
-          <span class={['sp-dot', DOT[t.tone ?? 'neutral']]} />
+const TOAST_TYPE: Record<Tone, ToastType> = { neutral: 'default', info: 'info', ok: 'success', warn: 'warning', danger: 'error' };
+
+/** How long a toast shows: 5 s, at least 8 s with an action, and 0 for until it's dismissed. */
+export const toastDuration = (t: ToastOptions): number => (t.duration === 0 ? Infinity : Math.max(t.duration ?? 5000, t.action ? 8000 : 0));
+
+// ui-sdk's toaster times, stacks, pauses and announces the toasts; `items` is the queue, and a toast that leaves it
+// (timed out, closed, swiped, or dismissed by code) leaves both.
+export const Toasts = def('sparrow.toasts@1', (p) => {
+  const toaster = createToaster<JSX.Element>();
+  const shown = new Set<number>();
+  createEffect(
+    () => [...p.items],
+    (items: readonly Toast[]) => {
+      const live = new Set(items.map((t) => t.id));
+      for (const id of [...shown]) {
+        if (live.has(id)) continue;
+        shown.delete(id);
+        toaster.dismiss(String(id));
+      }
+      for (const t of items) {
+        if (shown.has(t.id)) continue;
+        shown.add(t.id);
+        toaster({
+          id: String(t.id),
+          title: t.title,
+          description: t.description,
+          type: TOAST_TYPE[t.tone ?? 'neutral'],
+          duration: toastDuration(t),
+          data: t.tone ?? 'neutral',
+          action: t.action && { label: t.action.label, onAction: () => t.action!.run() },
+          onDismiss: () => {
+            if (!shown.delete(t.id)) return;
+            p.dismiss(t.id);
+          },
+        });
+      }
+    },
+  );
+  onCleanup(() => toaster.dismiss());
+  return (
+    <ToastRegion toaster={toaster} class="sp-ui sp-toasts" data-part="toasts" aria-label="Notifications" side="bottom" align="end">
+      {(t: ToastData<JSX.Element>) => (
+        <ToastPart class="sp-toast" data-part="toast" data-tone={t.data as Tone}>
+          <span class={['sp-dot', DOT[t.data as Tone]]} />
           <div class="sp-toast__text">
-            <div class="sp-toast__title">{t.title}</div>
+            <ToastTitle class="sp-toast__title" />
             <Show when={t.description}>
-              <div class="sp-toast__desc">{t.description}</div>
+              <ToastDescription class="sp-toast__desc" />
             </Show>
           </div>
           <Show when={t.action}>
-            {(a) => (
-              <Button size="sm" variant="ghost" onClick={() => { a().run(); p.dismiss(t.id); }}>
-                {a().label}
-              </Button>
-            )}
+            <ToastAction class="sp-btn sp-btn--sm" />
           </Show>
-          <IconButton icon="x" label="Dismiss" size="sm" onClick={() => p.dismiss(t.id)} />
-        </div>
+          <ToastClose class="sp-icon-btn sp-icon-btn--sm" aria-label="Dismiss">
+            <Icon name="x" size="sm" />
+          </ToastClose>
+        </ToastPart>
       )}
-    </For>
-  </div>
-));
+    </ToastRegion>
+  );
+});
 
 /** Draws the queued toasts and the open confirm and prompt dialogs. Mount it once, where the shell draws. */
 export function Outlet(): JSX.Element {

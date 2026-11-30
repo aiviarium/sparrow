@@ -18,19 +18,15 @@ export class Overlays {
   readonly toasts = cell<readonly Toast[]>([]);
   readonly modals = cell<readonly Modal[]>([]);
   private next = 1;
-  private readonly timers = new Map<number, ReturnType<typeof setTimeout>>();
 
   toast(opts: ToastOptions): number {
     const id = this.next++;
+    // The toasts part times it, and dismisses it here when it goes.
     this.toasts.set([...this.toasts.peek(), { ...opts, id }]);
-    const ms = opts.duration === 0 ? 0 : Math.max(opts.duration ?? 5000, opts.action ? 8000 : 0);
-    if (ms > 0) this.timers.set(id, setTimeout(() => this.dismiss(id), ms));
     return id;
   }
 
   dismiss(id: number): void {
-    clearTimeout(this.timers.get(id));
-    this.timers.delete(id);
     this.toasts.set(this.toasts.peek().filter((t) => t.id !== id));
   }
 

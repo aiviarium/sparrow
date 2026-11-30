@@ -8,18 +8,13 @@ export class Overlays {
     toasts = cell([]);
     modals = cell([]);
     next = 1;
-    timers = new Map();
     toast(opts) {
         const id = this.next++;
+        // The toasts part times it, and dismisses it here when it goes.
         this.toasts.set([...this.toasts.peek(), { ...opts, id }]);
-        const ms = opts.duration === 0 ? 0 : Math.max(opts.duration ?? 5000, opts.action ? 8000 : 0);
-        if (ms > 0)
-            this.timers.set(id, setTimeout(() => this.dismiss(id), ms));
         return id;
     }
     dismiss(id) {
-        clearTimeout(this.timers.get(id));
-        this.timers.delete(id);
         this.toasts.set(this.toasts.peek().filter((t) => t.id !== id));
     }
     ask(kind, options) {

@@ -1194,9 +1194,8 @@ export function mountImmersive(el: HTMLElement, ctx: HubContext, opts: { onConso
 export type ShellMode = 'immersive' | 'console';
 const MODE_KEY = 'sparrow.ui.mode';
 
-/** The renderer: the saved choice, else immersive. A phone always gets the immersive one, which is its shell. */
-function defaultMode(): ShellMode {
-  if (phone()) return 'immersive';
+/** The saved choice of renderer, else immersive. */
+function savedMode(): ShellMode {
   try {
     const saved = localStorage.getItem(MODE_KEY);
     if (saved === 'immersive' || saved === 'console') return saved;
@@ -1212,10 +1211,13 @@ export interface Shell extends Workspace {
 /**
  * The built-in UI in an element: the immersive renderer by default, or the console, the dense fallback for a screen
  * that is not used immersively. Ctrl+B swaps them and the choice is remembered. Both draw the same places, views and
- * hub screens.
+ * hub screens. A phone always gets the immersive renderer, which is its shell: a console window that is made narrower
+ * than the phone breakpoint switches to it, and back when it is widened again.
  */
 export function mountShell(el: HTMLElement, ctx: HubContext, opts: { mode?: ShellMode } = {}): Shell {
-  let mode: ShellMode = opts.mode ?? defaultMode();
+  let chosen: ShellMode = opts.mode ?? savedMode();
+  const wanted = (): ShellMode => (phone() ? 'immersive' : chosen);
+  let mode: ShellMode = wanted();
   let ws: Workspace;
   const start = () => {
     el.innerHTML = '';
@@ -1223,14 +1225,18 @@ export function mountShell(el: HTMLElement, ctx: HubContext, opts: { mode?: Shel
     uiRoot.renderer.set(mode);
     ws = mode === 'immersive' ? mountImmersive(el, ctx, { onConsole: () => setMode('console') }) : mountWorkspace(el, ctx, { onImmersive: () => setMode('immersive') });
   };
-  const setMode = (m: ShellMode) => {
+  const show = (m: ShellMode) => {
     if (m === mode) return;
     mode = m;
+    ws.dispose();
+    start();
+  };
+  const setMode = (m: ShellMode) => {
+    chosen = m;
     try {
       localStorage.setItem(MODE_KEY, m);
     } catch {}
-    ws.dispose();
-    start();
+    show(m);
   };
   // The immersive renderer takes Ctrl+B itself; the console's comes from here.
   const onKey = (e: KeyboardEvent) => {
@@ -1242,9 +1248,15 @@ export function mountShell(el: HTMLElement, ctx: HubContext, opts: { mode?: Shel
   };
   window.addEventListener('keydown', onKey);
   start();
+  const stopWatching = createRoot((dispose) => {
+    // The renderer mounts roots of its own, so it is started outside the effect's phase.
+    createEffect(wanted, (m: ShellMode) => queueMicrotask(() => show(m)));
+    return dispose;
+  });
   return {
     refresh: (o) => ws.refresh(o),
     dispose() {
+      stopWatching();
       window.removeEventListener('keydown', onKey);
       ws.dispose();
     },

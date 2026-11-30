@@ -14,6 +14,156 @@ export interface PartDoc {
 }
 
 export const PART_PROPS: Record<string, PartDoc> = {
+  "sparrow.popover@1": {
+    "type": "PopoverProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "trigger",
+        "type": "(props: Record<string, unknown>) => JSX.Element",
+        "optional": false,
+        "doc": "Draws the trigger with these props spread on it, as a tooltip's does."
+      },
+      {
+        "name": "children",
+        "type": "JSX.Element",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "title",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "Names the popover, at its top."
+      },
+      {
+        "name": "side",
+        "type": "'top' | 'right' | 'bottom' | 'left'",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "open",
+        "type": "boolean",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "onOpenChange",
+        "type": "(open: boolean) => void",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
+  "sparrow.hover-card@1": {
+    "type": "HoverCardProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "trigger",
+        "type": "(props: Record<string, unknown>) => JSX.Element",
+        "optional": false,
+        "doc": "Draws the trigger (usually a link) with these props spread on it."
+      },
+      {
+        "name": "children",
+        "type": "JSX.Element",
+        "optional": false,
+        "doc": "A preview: nothing in it can be reached only from here."
+      },
+      {
+        "name": "side",
+        "type": "'top' | 'right' | 'bottom' | 'left'",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "delay",
+        "type": "number",
+        "optional": true,
+        "doc": "Milliseconds before it opens. Default 500."
+      }
+    ]
+  },
+  "sparrow.context-menu@1": {
+    "type": "ContextMenuProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "items",
+        "type": "MenuItem[]",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "children",
+        "type": "JSX.Element",
+        "optional": false,
+        "doc": "The area a right-click, a long press, Shift+F10 or the menu key opens it on."
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": true,
+        "doc": "Names the menu. Default \"Actions\"."
+      }
+    ]
+  },
+  "sparrow.sheet@1": {
+    "type": "SheetProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "open",
+        "type": "boolean",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "onClose",
+        "type": "() => void",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "title",
+        "type": "JSX.Element",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "description",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "side",
+        "type": "'bottom' | 'start' | 'end'",
+        "optional": true,
+        "doc": "The edge it comes from. Default bottom."
+      },
+      {
+        "name": "snapPoints",
+        "type": "(number | `${number}px` | `${number}rem` | `${number}%` | 'content')[]",
+        "optional": true,
+        "doc": "Where it can rest: fractions of the screen, pixels, or \"content\". The first is where it opens."
+      },
+      {
+        "name": "children",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "footer",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": ""
+      }
+    ]
+  },
   "sparrow.text-field@1": {
     "type": "TextFieldProps",
     "doc": "",
