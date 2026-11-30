@@ -669,27 +669,21 @@
 :where(.sp-ui) :where(.sp-imm-more:hover) { background: var(--sp-hover); color: var(--sp-text); }
 
 /* A thing: a rail of its views and actions on the left, the chosen view filling the rest */
-:where(.sp-ui) :where(.sp-imm-thing) { display: grid; grid-template-columns: 200px minmax(0, 1fr); width: 100%; height: 100%; min-height: 0; }
-:where(.sp-ui) :where(.sp-imm-rail) { display: flex; flex-direction: column; gap: 1px; min-height: 0; overflow: auto; padding: 16px 10px 16px 16px; }
-:where(.sp-ui) :where(.sp-imm-rail__who) { display: flex; flex-direction: column; gap: 2px; padding: 2px 8px 14px; }
-:where(.sp-ui) :where(.sp-imm-rail__kind) { display: inline-flex; align-items: center; gap: 6px; color: var(--sp-text-4); font-size: 12px; }
-:where(.sp-ui) :where(.sp-imm-rail__kind .sp-icon) { width: 13px; height: 13px; }
-:where(.sp-ui) :where(.sp-imm-rail__name) { font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; color: var(--sp-text); }
-:where(.sp-ui) :where(.sp-imm-rail__state) { display: inline-flex; align-items: center; gap: 7px; color: var(--sp-text-3); font-size: 12.5px; }
-:where(.sp-ui) :where(.sp-imm-rail__group) { padding: 12px 8px 4px; color: var(--sp-text-4); font-size: 10.5px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
-:where(.sp-ui) :where(.sp-imm-tab) { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; flex: none; padding: 0 8px; border: 0; border-radius: 8px; font-size: 13px; background: transparent; color: var(--sp-text-3); text-align: left; cursor: pointer; transition: background-color 100ms, color 100ms; }
+:where(.sp-ui) :where(.sp-imm-thing) { display: grid; grid-template-columns: 72px minmax(0, 1fr); width: 100%; height: 100%; min-height: 0; }
+/* A column of icon tiles; each names itself on hover and focus. Not scrolled, so the names can stand out of it. */
+:where(.sp-ui) :where(.sp-imm-rail) { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; padding: 16px 0; }
+:where(.sp-ui) :where(.sp-imm-tab) { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--sp-text-3); cursor: pointer; transition: background-color 100ms, color 100ms; }
 :where(.sp-ui) :where(.sp-imm-tab:hover) { background: var(--sp-hover); color: var(--sp-text); }
 :where(.sp-ui) :where(.sp-imm-tab[aria-current="true"]) { background: var(--sp-surface); color: var(--sp-text); }
-:where(.sp-ui) :where(.sp-imm-tab[aria-current="true"])::before { content: ""; position: absolute; left: -8px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--sp-accent); }
+:where(.sp-ui) :where(.sp-imm-tab[aria-current="true"])::before { content: ""; position: absolute; left: -14px; top: 13px; bottom: 13px; width: 3px; border-radius: 2px; background: var(--sp-accent); }
+:where(.sp-ui) :where(.sp-imm-tab[data-tip]:hover, .sp-imm-tab[data-tip]:focus-visible)::after { content: attr(data-tip); position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); padding: 5px 9px; border-radius: 7px; background: var(--sp-raised); box-shadow: inset 0 0 0 1px var(--sp-line), var(--sp-shadow); color: var(--sp-text); font-size: 12.5px; white-space: pre; pointer-events: none; }
 :where(.sp-ui) :where(.sp-imm-tab:focus-visible) { box-shadow: var(--sp-focus); }
-:where(.sp-ui) :where(.sp-imm-tab .sp-icon) { width: 15px; height: 15px; flex: none; }
-:where(.sp-ui) :where(.sp-imm-tab) > span:not(.sp-kbd) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:where(.sp-ui) :where(.sp-imm-tab) > .sp-kbd { display: none; }
-:where(.sp-ui) :where(.sp-imm-rail:focus-within .sp-imm-tab > .sp-kbd, .sp-imm-tab:hover > .sp-kbd) { display: inline-flex; }
+:where(.sp-ui) :where(.sp-imm-tab .sp-icon) { width: 19px; height: 19px; }
 :where(.sp-ui) :where(.sp-imm-tab--danger) { color: var(--sp-danger); }
 :where(.sp-ui) :where(.sp-imm-tab[disabled]) { opacity: 0.4; cursor: default; }
 :where(.sp-ui) :where(.sp-imm-view) { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 16px 24px 24px 12px; }
 :where(.sp-ui) :where(.sp-imm-view__head) { display: flex; align-items: center; gap: 10px; min-height: 28px; margin-bottom: 10px; }
+:where(.sp-ui) :where(.sp-imm-view__acts) { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
 :where(.sp-ui) :where(.sp-imm-view__head) > h2 { font-size: 15px; font-weight: 600; color: var(--sp-text); }
 /* A column a view can fill: a root with flex 1 takes the height that is left, as the remote desktop does. */
 :where(.sp-ui) :where(.sp-imm-view__body) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -712,10 +706,8 @@
 
 @media (max-width: 720px) {
   :where(.sp-ui) :where(.sp-imm-thing) { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
-  :where(.sp-ui) :where(.sp-imm-rail) { flex-direction: row; flex-wrap: wrap; padding: 12px; }
-  :where(.sp-ui) :where(.sp-imm-rail__who) { width: 100%; padding-bottom: 8px; }
-  :where(.sp-ui) :where(.sp-imm-rail__group) { display: none; }
-  :where(.sp-ui) :where(.sp-imm-tab) { width: auto; }
+  :where(.sp-ui) :where(.sp-imm-rail) { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 8px; }
+  :where(.sp-ui) :where(.sp-imm-tab[aria-current="true"])::before { left: 13px; right: 13px; top: auto; bottom: -4px; width: auto; height: 3px; }
 
 }
 @media (prefers-reduced-motion: reduce) {

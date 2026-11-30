@@ -814,7 +814,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     );
   }
 
-  /** A thing: who it is, its views and its actions down a rail, and the chosen view filling the rest. */
+  /** A thing: its views as a rail of icon tiles, and the chosen view filling the rest with its actions at the head. */
   function Thing(): JSX.Element {
     const ref = () => seg()!.ref!;
     const view = () => views().find((x) => x.id === lens()) ?? views()[0];
@@ -827,41 +827,22 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     return (
       <div class="sp-imm-thing">
         <div class="sp-imm-rail" ref={rail}>
-          <div class="sp-imm-rail__who">
-            <span class="sp-imm-rail__kind">
-              <Ic name={record()?.icon ?? place()?.icon} />
-              {place()?.label}
-            </span>
-            <span class="sp-imm-rail__name">{record()?.label ?? ref().label ?? ref().id}</span>
-            <span class="sp-imm-rail__state">
-              <Show when={record()?.tone}>
-                <span class={dotClass(record()!.tone)} />
-              </Show>
-              {record()?.meta ?? ref().kind}
-            </span>
-          </div>
           <For each={views()}>
             {(v, i) => (
               <button
                 type="button"
                 class="sp-imm-tab"
                 data-nav
+                aria-label={v.label}
+                data-tip={i() < 9 ? `${v.label}  ${i() + 1}` : v.label}
                 aria-current={v.id === view()?.id ? 'true' : undefined}
                 onClick={() => setLens(v.id)}
                 onFocus={(e) => e.currentTarget.matches(':focus-visible') && setLens(v.id)}
               >
                 <Ic name={v.icon && ICONS[v.icon] ? v.icon : 'file'} />
-                <span>{v.label}</span>
-                <Show when={i() < 9}>
-                  <Kbd>{i() + 1}</Kbd>
-                </Show>
               </button>
             )}
           </For>
-          <Show when={menu().length}>
-            <div class="sp-imm-rail__group">Actions</div>
-            <Acts items={menu()} cls="sp-imm-tab" />
-          </Show>
         </div>
         <section class="sp-imm-view">
           <Show when={view()} keyed fallback={<div class="sp-imm-view__empty">Nothing more to show for this.</div>}>
@@ -869,6 +850,11 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
               <>
                 <div class="sp-imm-view__head">
                   <h2>{v.label}</h2>
+                  <Show when={menu().length}>
+                    <div class="sp-imm-view__acts">
+                      <Acts items={menu()} />
+                    </div>
+                  </Show>
                 </div>
                 <div class="sp-imm-view__body sp-imm-surface">
                   <Guarded component={v.render} props={{ target: target()! }} what={v.label} />
