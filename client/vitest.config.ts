@@ -26,7 +26,7 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ['test/**/*.test.ts'],
+    include: ['test/**/*.test.ts', 'test/**/*.test.tsx'],
     testTimeout: 30000,
     hookTimeout: 120000,
     server: { deps: { inline: [/@ui-sdk\//, /solid-js/, /@solidjs\//] } },

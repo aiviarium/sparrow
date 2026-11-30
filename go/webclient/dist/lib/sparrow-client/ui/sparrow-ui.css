@@ -461,7 +461,11 @@
 :where(.sp-ui) :where(.sp-dialog--lg) { max-width: 760px; }
 :where(.sp-ui) :where(.sp-dialog::backdrop) { background: var(--sp-scrim); }
 
-:where(.sp-ui.sp-toasts) { position: fixed; right: 16px; bottom: 16px; z-index: 2147483001; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px)); pointer-events: none; }
+:where(.sp-ui.sp-toasts) { position: fixed; inset: auto 16px 16px auto; z-index: 2147483001; width: min(360px, calc(100vw - 32px)); height: auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; }
+:where(.sp-ui.sp-toasts) > ol { display: flex; flex-direction: column-reverse; gap: 8px; margin: 0; padding: 0; list-style: none; }
+:where(.sp-ui) :where(.sp-toast) { transition: opacity 160ms ease-out, translate 160ms ease-out; user-select: none; }
+:where(.sp-ui) :where(.sp-toast[data-starting-style], .sp-toast[data-ending-style]) { opacity: 0; translate: 0 8px; }
+:where(.sp-ui) :where(.sp-toast[data-swiping]) { translate: var(--toast-swipe-x, 0px) var(--toast-swipe-y, 0px); transition: none; }
 :where(.sp-ui) :where(.sp-toast) { display: flex; align-items: center; gap: 10px; padding: 10px 8px 10px 12px; border-radius: var(--sp-radius-lg); background: var(--sp-raised); box-shadow: var(--sp-shadow); pointer-events: auto; }
 :where(.sp-ui) :where(.sp-toast__text) { flex: 1; min-width: 0; }
 :where(.sp-ui) :where(.sp-toast__title) { font-size: var(--sp-fs-small); font-weight: 600; line-height: 18px; }
@@ -582,9 +586,14 @@
 :where(.sp-ui) :where(.sp-imm-omni__results) { margin-top: 8px; max-height: 50vh; overflow: auto; padding: 6px; border-radius: var(--sp-radius-lg); background: var(--sp-surface); box-shadow: var(--sp-shadow); }
 :where(.sp-ui) :where(.sp-imm-omni__group) { padding: 8px 10px 4px; color: var(--sp-text-4); font-size: var(--sp-fs-caption); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 :where(.sp-ui) :where(.sp-imm-omni__item) { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--sp-row-lg); padding: 0 10px; border: 0; border-radius: var(--sp-radius); background: transparent; color: var(--sp-text-2); text-align: left; cursor: pointer; }
-:where(.sp-ui) :where(.sp-imm-omni__item[aria-selected="true"]) { background: var(--sp-active); color: var(--sp-text); }
+:where(.sp-ui) :where(.sp-imm-omni__item[data-highlighted]) { background: var(--sp-active); color: var(--sp-text); }
 :where(.sp-ui) :where(.sp-imm-omni__label) { color: var(--sp-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :where(.sp-ui) :where(.sp-imm-omni__sub) { margin-left: auto; color: var(--sp-text-4); font-size: var(--sp-fs-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:where(.sp-ui) :where(.sp-imm-keys) { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px 18px; color: var(--sp-text-2); }
+:where(.sp-ui) :where(.sp-imm-keys) > .sp-kbd { justify-self: end; }
+:where(.sp-ui) :where(.sp-imm-omni__results[hidden]) { display: none; }
+:where(.sp-ui) :where(.sp-imm-omni__item) { cursor: pointer; }
+:where(.sp-ui) :where(.sp-imm-omni__none:not([data-empty])) { display: none; }
 :where(.sp-ui) :where(.sp-imm-omni__none) { padding: 14px 10px; color: var(--sp-text-3); }
 :where(.sp-ui) :where(.sp-imm-tile) > .sp-imm-mark { grid-row: span 2; }
 
@@ -596,10 +605,6 @@
 :where(.sp-ui) :where(.sp-imm--scrolling)::-webkit-scrollbar-thumb, :where(.sp-ui) :where(.sp-imm__stage, .sp-imm-view)::-webkit-scrollbar-thumb:hover { background: var(--sp-line-strong) padding-box; }
 :where(.sp-ui) :where(.sp-imm__in) { display: flex; flex-direction: column; align-items: center; min-height: 100%; animation: sp-fade 120ms ease-out; }
 :where(.sp-ui) :where(.sp-imm__stage--fill > .sp-imm__in) { height: 100%; }
-:where(.sp-ui) :where(.sp-imm-keys) { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: color-mix(in srgb, var(--sp-bg) 72%, transparent); animation: sp-fade 100ms ease-out; }
-:where(.sp-ui) :where(.sp-imm-keys__box) { display: grid; grid-template-columns: auto auto; gap: 10px 18px; padding: 22px 26px; border-radius: var(--sp-radius-2xl); background: var(--sp-surface); box-shadow: inset 0 0 0 1px var(--sp-line), var(--sp-shadow); color: var(--sp-text-2); }
-:where(.sp-ui) :where(.sp-imm-keys__box) > h3 { grid-column: span 2; margin-bottom: 4px; font-size: var(--sp-fs-large); font-weight: 600; color: var(--sp-text); }
-:where(.sp-ui) :where(.sp-imm-keys__box) > .sp-kbd { justify-self: end; }
 :where(.sp-ui) :where(.sp-imm-foot) { margin-top: auto; padding-top: 28px; color: var(--sp-text-4); font-size: var(--sp-fs-label); }
 :where(.sp-ui) :where(.sp-imm-foot) .sp-kbd { margin: 0 4px; }
 
@@ -658,14 +663,6 @@
 :where(.sp-ui) :where(.sp-imm-tab--danger) { color: var(--sp-danger); }
 :where(.sp-ui) :where(.sp-imm-tab[disabled]) { opacity: 0.4; cursor: default; }
 :where(.sp-ui) :where(.sp-imm-tab[aria-pressed="true"]) { background: var(--sp-accent-soft); color: var(--sp-accent-text); }
-:where(.sp-ui) :where(.sp-imm-ctx) { position: fixed; inset: 0; z-index: 60; }
-:where(.sp-ui) :where(.sp-imm-pop) { position: fixed; display: flex; flex-direction: column; min-width: 200px; padding: 6px; border-radius: var(--sp-radius-xl); background: var(--sp-raised); box-shadow: inset 0 0 0 1px var(--sp-line), var(--sp-shadow); animation: sp-fade 120ms ease-out; }
-:where(.sp-ui) :where(.sp-imm-pop__item) { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 0; border-radius: var(--sp-radius-md); background: transparent; color: var(--sp-text-2); font: inherit; font-size: var(--sp-fs-item); text-align: left; white-space: nowrap; cursor: pointer; }
-:where(.sp-ui) :where(.sp-imm-pop__item:hover, .sp-imm-pop__item:focus-visible) { background: var(--sp-hover); color: var(--sp-text); outline: none; }
-:where(.sp-ui) :where(.sp-imm-pop__item .sp-icon) { width: 16px; height: 16px; flex: none; color: var(--sp-text-3); }
-:where(.sp-ui) :where(.sp-imm-pop__item--danger, .sp-imm-pop__item--danger .sp-icon) { color: var(--sp-danger); }
-:where(.sp-ui) :where(.sp-imm-pop__item[disabled]) { opacity: 0.4; cursor: default; }
-:where(.sp-ui) :where(.sp-imm-pop__sep) { height: 1px; margin: 5px 6px; background: var(--sp-line); }
 :where(.sp-ui) :where(.sp-imm-view) { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 16px 24px 24px; }
 /* A view keeps a centred, readable column unless it fills the stage (View.fill). */
 :where(.sp-ui) :where(.sp-imm-view__col) { display: flex; flex-direction: column; flex: 1; min-height: 0; width: min(1040px, 100%); margin: 0 auto; }
@@ -739,10 +736,6 @@
 :where(.sp-ui.sp-dialog)[data-presentation="sheet"] :where(.sp-dialog__foot) { padding-bottom: 16px; }
 :where(.sp-ui.sp-dialog)[data-presentation="sheet"] :where(.sp-dialog__foot > .sp-btn) { flex: 1; height: var(--sp-control-lg); }
 
-/* The record actions menu of the immersive shell: a sheet at the bottom on a phone. */
-:root[data-phone] :where(.sp-ui) :where(.sp-imm-pop) { inset: auto 0 0 !important; min-width: 0; padding: 8px 8px calc(8px + var(--sp-safe-bottom)); border-radius: var(--sp-radius-2xl) var(--sp-radius-2xl) 0 0; }
-:root[data-phone] :where(.sp-ui) :where(.sp-imm-ctx) { background: var(--sp-scrim); }
-:root[data-phone] :where(.sp-ui) :where(.sp-imm-pop__item) { min-height: var(--sp-phone-row); font-size: var(--sp-phone-fs-body); }
 
 /* ---------- The phone shell: the immersive shell at phone width ----------
    One bar at the top with the way back and the screen's title, the stage, and a bar at the bottom with home, search
@@ -1010,4 +1003,37 @@
 :root[data-phone] :where(.sp-ui) :where(.sp-input__btn) { width: 32px; height: 32px; }
 :root[data-phone] :where(.sp-ui) :where(.sp-switch, .sp-checkbox, .sp-radio, .sp-input__btn, .sp-slider__thumb) { position: relative; }
 :root[data-phone] :where(.sp-ui) :where(.sp-switch, .sp-checkbox, .sp-radio, .sp-input__btn, .sp-slider__thumb)::after { content: ""; position: absolute; inset: min(0px, calc(50% - var(--sp-phone-hit) / 2)); }
+}
+
+/* Overlays (kit/overlays.tsx): popovers, hover cards, context menus and sheets. On a phone a popover is a sheet. */
+@layer components {
+  :where(.sp-ui.sp-pop, .sp-ui .sp-pop):not(.sp-calendar) { z-index: 60; min-width: 200px; max-width: min(360px, calc(100vw - 16px)); margin: 0; padding: 12px; border: 0; border-radius: var(--sp-radius-lg); color: var(--sp-text); background: var(--sp-raised); box-shadow: inset 0 0 0 1px var(--sp-line), var(--sp-shadow); font-size: var(--sp-fs-small); outline: none; }
+  :where(.sp-ui.sp-pop)[data-open] { animation: sp-fade 120ms ease-out; }
+  :where(.sp-ui) :where(.sp-pop__title) { margin: 0 0 6px; color: var(--sp-text); font-size: var(--sp-fs-small); font-weight: 600; }
+  :where(.sp-ui.sp-hover-card) { max-width: 320px; }
+  :where(.sp-ui) :where(.sp-menu__sep) { height: 1px; margin: 4px 6px; background: var(--sp-line); }
+  :where(.sp-ui) :where(.sp-context) { border-radius: var(--sp-radius-md); outline: none; -webkit-touch-callout: none; }
+  :where(.sp-ui) :where(.sp-context:focus-visible) { box-shadow: var(--sp-focus); }
+  /* A context menu stays a popover on a phone (ui-sdk), so its rows grow there instead. */
+  :root[data-phone] :where(.sp-ui.sp-menu)[data-presentation="popover"] { min-width: 220px; }
+  :root[data-phone] :where(.sp-ui.sp-menu)[data-presentation="popover"] :where(.sp-menu__item) { height: var(--sp-phone-control); padding: 0 12px; font-size: var(--sp-phone-fs-body); }
+
+  /* A sheet: ui-sdk's drawer moves it, so these leave its translate alone. */
+  :where(.sp-ui.sp-sheet) { z-index: 2147483000; display: flex; flex-direction: column; box-sizing: border-box; margin: 0; padding: 0 0 var(--sp-safe-bottom); border: 0; color: var(--sp-text); background: var(--sp-raised); box-shadow: var(--sp-shadow); outline: none; }
+  :where(.sp-ui.sp-sheet)[data-side="bottom"] { max-height: calc(var(--visual-viewport-height, 100dvh) - var(--sp-safe-top) - 24px); border-radius: var(--sp-radius-2xl) var(--sp-radius-2xl) 0 0; }
+  :where(.sp-ui.sp-sheet):is([data-side="start"], [data-side="end"]) { width: min(420px, calc(100vw - 48px)); height: 100dvh; padding-top: var(--sp-safe-top); }
+  :where(.sp-ui.sp-sheet)[data-side="start"] { border-radius: 0 var(--sp-radius-2xl) var(--sp-radius-2xl) 0; }
+  :where(.sp-ui.sp-sheet)[data-side="end"] { border-radius: var(--sp-radius-2xl) 0 0 var(--sp-radius-2xl); }
+  :where(.sp-ui) :where(.sp-sheet__grip, .sp-sheet__handle) { display: block; flex: none; width: 36px; height: 5px; margin: 8px auto 4px; padding: 0; border: 0; border-radius: var(--sp-radius-full); background: var(--sp-line-strong); }
+  :where(.sp-ui) :where(.sp-sheet__handle) { position: relative; cursor: grab; touch-action: none; }
+  :where(.sp-ui) :where(.sp-sheet__handle)::after { content: ""; position: absolute; inset: -14px -20px; }
+  :where(.sp-ui) :where(.sp-sheet__handle:focus-visible) { box-shadow: var(--sp-focus); outline: none; }
+  :where(.sp-ui.sp-sheet):not([data-side="bottom"]) :where(.sp-sheet__grip) { display: none; }
+  :where(.sp-ui) :where(.sp-sheet__head) { display: flex; align-items: flex-start; gap: 12px; padding: 8px 16px 12px 20px; }
+  :where(.sp-ui) :where(.sp-sheet__head) > .sp-dialog__titles { flex: 1; min-width: 0; }
+  :where(.sp-ui) :where(.sp-sheet__body) { flex: 1; min-height: 0; overflow: auto; padding: 0 20px 16px; }
+  :where(.sp-ui) :where(.sp-sheet__foot) { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--sp-line); }
+  :root[data-phone] :where(.sp-ui) :where(.sp-sheet__foot > .sp-btn) { flex: 1; height: var(--sp-control-lg); }
+  :where(.sp-ui.sp-pop)[data-presentation="sheet"] { width: auto; min-width: 0; max-width: none; padding: 0 16px calc(16px + var(--sp-safe-bottom)); border-radius: var(--sp-radius-2xl) var(--sp-radius-2xl) 0 0; --sheet-backdrop: var(--sp-scrim); }
+  :where(.sp-ui.sp-pop)[data-presentation="sheet"]::before { content: ""; display: block; width: 36px; height: 5px; margin: 8px auto 8px; border-radius: var(--sp-radius-full); background: var(--sp-line-strong); }
 }

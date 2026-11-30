@@ -54,14 +54,16 @@ import {
   Stat,
   State,
   Table,
-  Toasts,
+  ContextMenu,
+  HoverCard,
+  Popover,
+  Sheet,
   Value,
   shellUi,
   type FieldSpec,
   type KitParts,
   type MenuItem,
   type Sort,
-  type Toast,
   type Tone,
 } from '../kit/index.js';
 
@@ -568,13 +570,142 @@ export const PAGES: Record<keyof KitParts, Page> = {
     demos: [
       { title: 'Through ui.toast()', render: () => row(...TONES.map((t) => <Button size="sm" onClick={() => ui.toast({ title: `A ${t} notice`, tone: t, description: 'It goes after five seconds.' })}>{t}</Button>), <Button size="sm" onClick={() => ui.toast({ title: 'Machine deleted', action: { label: 'Undo', run: say('Undone') } })}>With an action</Button>) },
       {
-        title: 'Drawn in place',
+        title: 'Kept until dismissed',
+        note: 'A toast stays while the pointer is on it or focus is in it. F6 moves focus to the newest one; Escape closes it. Swipe one away on a touch screen.',
+        render: () => <Button size="sm" onClick={() => ui.toast({ title: 'Upload finished', description: 'It stays until you close it.', duration: 0 })}>Keep it</Button>,
+      },
+    ],
+  },
+  'sparrow.popover@1': {
+    group: 'Overlays',
+    about: 'A small panel by its trigger, for a few controls or details that belong to it. A sheet on a phone.',
+    demos: [
+      {
+        title: 'Filter',
+        note: 'Click or press Enter on the trigger. Escape or a click outside closes it, and focus goes back to the trigger.',
         render: () => {
-          const items: Toast[] = [{ id: 1, title: 'Saved', tone: 'ok' }, { id: 2, title: 'Could not reach the nest', tone: 'danger', description: 'Retrying in 10s.' }];
+          const [mine, setMine] = createSignal(false);
+          const [state, setState] = createSignal('all');
+          return row(
+            <Popover title="Filter" trigger={(t) => <button {...t} type="button" class="sp-btn"><Icon name="filter" size="sm" />Filter</button>}>
+              <div class="pg-stack">
+                <Segmented label="State" value={state()} onChange={setState} options={[{ value: 'all', label: 'All' }, { value: 'running', label: 'Running' }, { value: 'stopped', label: 'Stopped' }]} />
+                <Switch label="Only mine" checked={mine()} onChange={setMine} />
+              </div>
+            </Popover>,
+            <code class="pg-out">{JSON.stringify({ state: state(), mine: mine() })}</code>,
+          );
+        },
+      },
+      {
+        title: 'Controlled',
+        render: () => {
+          const [open, setOpen] = createSignal(false);
+          return row(
+            <Popover open={open()} onOpenChange={setOpen} side="right" trigger={(t) => <button {...t} type="button" class="sp-btn">Details</button>}>
+              <p class="sp-muted">Build host, 8 cores, 32 GB.</p>
+            </Popover>,
+            <Button size="sm" variant="ghost" onClick={() => setOpen((o) => !o)}>{open() ? 'Close it' : 'Open it from here'}</Button>,
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.hover-card@1': {
+    group: 'Overlays',
+    about: 'A preview of what a link points to, on hover or focus. Nothing in it can be reached only from here.',
+    demos: [
+      {
+        title: 'A person',
+        note: 'Rest the pointer on the name or tab to it. On a touch screen it does not open; the link still works.',
+        render: () => (
+          <p>
+            Last change by{' '}
+            <HoverCard trigger={(t) => <a {...t} href="#/part/sparrow.hover-card%401">Ada Lovelace</a>}>
+              <div class="pg-row">
+                <Avatar name="Ada Lovelace" />
+                <div>
+                  <div><strong>Ada Lovelace</strong></div>
+                  <div class="sp-muted">Owner of 4 machines</div>
+                </div>
+              </div>
+            </HoverCard>
+            , two hours ago.
+          </p>
+        ),
+      },
+    ],
+  },
+  'sparrow.context-menu@1': {
+    group: 'Overlays',
+    about: 'Actions for an area, on right-click, a long press, Shift+F10 or the menu key. Destructive ones last, behind a line. It opens where it was asked for, on a phone too.',
+    demos: [
+      {
+        title: 'A machine',
+        note: 'Right-click the card, press and hold it on a touch screen, or focus it and press Shift+F10.',
+        render: () => {
+          const items: MenuItem[] = [
+            { label: 'Open', icon: 'external', run: say('Opened') },
+            { label: 'Restart', icon: 'refresh', run: say('Restarting') },
+            { label: 'Delete', icon: 'trash', danger: true, run: say('Deleted') },
+            { label: 'Rename', icon: 'edit', run: say('Renamed') },
+          ];
           return (
-            <div class="pg-toasts">
-              <Toasts items={items} dismiss={() => {}} />
-            </div>
+            <ContextMenu items={items} label="Machine actions">
+              <div class="pg-card">
+                <strong>build-01</strong>
+                <div class="sp-muted">Running, 8 cores</div>
+              </div>
+            </ContextMenu>
+          );
+        },
+      },
+    ],
+  },
+  'sparrow.sheet@1': {
+    group: 'Overlays',
+    about: 'A panel from an edge of the screen. From the bottom it can rest at more than one height; drag the handle or use its arrow keys.',
+    demos: [
+      {
+        title: 'From the bottom, two heights',
+        note: 'Drag the handle, or focus it and press the arrow keys. Escape, the close button or a tap on the dim area closes it.',
+        render: () => {
+          const [open, setOpen] = createSignal(false);
+          return (
+            <>
+              <Button onClick={() => setOpen(true)}>Show logs</Button>
+              <Sheet open={open()} onClose={() => setOpen(false)} title="Logs" description="build-01" snapPoints={[0.5, 1]}>
+                <pre class="pg-out">{Array.from({ length: 40 }, (_, i) => `12:${String(i).padStart(2, '0')} step ${i + 1} ok`).join('\n')}</pre>
+              </Sheet>
+            </>
+          );
+        },
+      },
+      {
+        title: 'From the side, with a footer',
+        render: () => {
+          const [open, setOpen] = createSignal(false);
+          const [name, setName] = createSignal('build-01');
+          return (
+            <>
+              <Button onClick={() => setOpen(true)}>Edit</Button>
+              <Sheet
+                open={open()}
+                onClose={() => setOpen(false)}
+                side="end"
+                title="Edit machine"
+                footer={
+                  <>
+                    <Button onClick={() => setOpen(false)}>Cancel</Button>
+                    <Button variant="primary" onClick={() => { setOpen(false); ui.toast({ title: `Saved ${name()}`, tone: 'ok' }); }}>Save</Button>
+                  </>
+                }
+              >
+                <Field label="Name" for="pg-sheet-name">
+                  <TextField id="pg-sheet-name" value={name()} onChange={setName} />
+                </Field>
+              </Sheet>
+            </>
           );
         },
       },

@@ -117,7 +117,11 @@ The controls below are controlled: they show `value` and call `onChange` with th
 | `sparrow.flow@1` | `open`, `onClose`, `title`, `steps?: { id, label }[]`, `step?`, `heading?`, `description?`, `onBack?`, `closeLabel?`, `footer?`, `size?: "sm" \| "md" \| "lg" \| "full"`, `children`; section 3.3 |
 | `sparrow.confirm@1` | `title`, `body?`, `confirm?` (button label), `danger?`, `onResult(ok: boolean)` |
 | `sparrow.prompt@1` | `title`, `body?`, `field: FieldSpec`, `value?`, `confirm?`, `onResult(value \| undefined)` |
-| `sparrow.toasts@1` | `items: Toast[]`, `dismiss(id)`; draws the queue of section 3.2 |
+| `sparrow.toasts@1` | `items: Toast[]`, `dismiss(id)`; draws the queue of section 3.2, times each toast and calls `dismiss` when it goes |
+| `sparrow.popover@1` | `trigger(props)` (draws the trigger with `props` spread on it), `children`, `title?`, `side?`, `open?`, `onOpenChange?`. A sheet on a phone. |
+| `sparrow.hover-card@1` | `trigger(props)`, `children` (a preview: nothing in it can be reached only from here), `side?`, `delay?` (ms, default 500). Not on touch screens. |
+| `sparrow.context-menu@1` | `items: MenuItem[]`, `children` (the area), `label?` (default "Actions"). Opens on right-click, a long press, Shift+F10 or the menu key, by the pointer; destructive items last, behind a line. |
+| `sparrow.sheet@1` | `open`, `onClose`, `title`, `description?`, `side?: "bottom" \| "start" \| "end"`, `snapPoints?` (fractions of the screen, `"<n>px"` or `"content"`; the first is where it opens), `children`, `footer?` |
 
 ### 3.1 Table
 
@@ -136,7 +140,7 @@ Props: `rows: R[]`, `key: (row) => string`, `columns: Column<R>[]`, `onOpen?(row
 
 ### 3.2 Toasts, confirm and prompt
 
-`ui.toast({ title, description?, tone?, duration?, action?: { label, run } })` queues a toast and returns its id; `ui.dismiss(id)` removes it. A toast with an action stays for at least 8 seconds, so an undo can be reached. `ui.confirm(opts): Promise<boolean>` and `ui.prompt(opts): Promise<value | undefined>` draw `sparrow.confirm@1` and `sparrow.prompt@1` in the client's overlay outlet. Whatever owns the screen mounts that outlet once (`<Outlet />`).
+`ui.toast({ title, description?, tone?, duration?, action?: { label, run } })` queues a toast and returns its id; `ui.dismiss(id)` removes it. A toast shows for 5 seconds, or `duration` milliseconds, and `duration: 0` keeps it until it is closed; one with an action stays for at least 8 seconds, so an undo can be reached. The time stops while the pointer is on the toasts or focus is in them, and F6 moves focus to them. A danger toast is announced at once, others at the next pause. Confirm and prompt are alert dialogs: a click outside does not close them, and Escape answers no. `ui.confirm(opts): Promise<boolean>` and `ui.prompt(opts): Promise<value | undefined>` draw `sparrow.confirm@1` and `sparrow.prompt@1` in the client's overlay outlet. Whatever owns the screen mounts that outlet once (`<Outlet />`).
 
 ### 3.3 Flows
 
@@ -320,8 +324,8 @@ The client's stylesheet (`sparrow-ui.css`, with `tokens.css`) draws every defaul
 
 A window up to 720px wide, or a touch screen in landscape under 500px tall, is laid out as a **phone**. The client sets `data-phone` on the document element while it is one, and the density and type tokens take the phone's values (`--sp-phone-*`: taller rows, 15px body text, 16px in fields, hit areas of at least 44px). Safe areas come from `--sp-safe-top`, `--sp-safe-bottom`, `--sp-safe-left` and `--sp-safe-right`.
 
-- **Overlays** (dialogs, menus, selects) present as bottom sheets on a phone.
-- **The immersive shell** is the shell on a phone, whatever was chosen before: one bar at the top with a back button in place of the crumbs, and a bar at the bottom with home, search and the hub's own screens (at most three). A swipe from the left edge goes back, and a long press opens what a right click would.
+- **Overlays** (dialogs, menus, selects, popovers, date pickers) present as bottom sheets on a phone. Context menus stay by the finger with taller rows, and confirm and prompt stay centred.
+- **The immersive shell** is the shell on a phone, whatever was chosen before, including a console window made narrower than a phone (it goes back to the console when widened): one bar at the top with a back button in place of the crumbs, and a bar at the bottom with home, search and the hub's own screens (at most three). A swipe from the left edge goes back, and a long press opens what a right click would.
 - Nothing is revealed by hover alone on a touch screen.
 
 ### 8.2 The playground

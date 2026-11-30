@@ -545,8 +545,56 @@ export interface InlineFieldProps {
   readOnly?: boolean;
 }
 
+// ---------- overlays (kit/overlays.tsx) ----------
+
+export interface PopoverProps {
+  /** Draws the trigger with these props spread on it, as a tooltip's does. */
+  trigger: (props: Record<string, unknown>) => JSX.Element;
+  children: JSX.Element;
+  /** Names the popover, at its top. */
+  title?: JSX.Element;
+  side?: 'top' | 'right' | 'bottom' | 'left';
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+export interface HoverCardProps {
+  /** Draws the trigger (usually a link) with these props spread on it. */
+  trigger: (props: Record<string, unknown>) => JSX.Element;
+  /** A preview: nothing in it can be reached only from here. */
+  children: JSX.Element;
+  side?: 'top' | 'right' | 'bottom' | 'left';
+  /** Milliseconds before it opens. Default 500. */
+  delay?: number;
+}
+
+export interface ContextMenuProps {
+  items: MenuItem[];
+  /** The area a right-click, a long press, Shift+F10 or the menu key opens it on. */
+  children: JSX.Element;
+  /** Names the menu. Default "Actions". */
+  label?: string;
+}
+
+export interface SheetProps {
+  open: boolean;
+  onClose: () => void;
+  title: JSX.Element;
+  description?: JSX.Element;
+  /** The edge it comes from. Default bottom. */
+  side?: 'bottom' | 'start' | 'end';
+  /** Where it can rest: fractions of the screen, pixels, or "content". The first is where it opens. */
+  snapPoints?: (number | `${number}px` | `${number}rem` | `${number}%` | 'content')[];
+  children?: JSX.Element;
+  footer?: JSX.Element;
+}
+
 /** Every sparrow.*@1 part and its props, for typed part() and override() calls. */
 export interface KitParts {
+  'sparrow.popover@1': PopoverProps;
+  'sparrow.hover-card@1': HoverCardProps;
+  'sparrow.context-menu@1': ContextMenuProps;
+  'sparrow.sheet@1': SheetProps;
   'sparrow.text-field@1': TextFieldProps;
   'sparrow.search-field@1': SearchFieldProps;
   'sparrow.text-area@1': TextAreaProps;

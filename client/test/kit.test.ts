@@ -351,15 +351,39 @@ describe('kit', () => {
     expect(el.ownerDocument.body.textContent).not.toContain('Delete it?');
   });
 
-  it('queues toasts and dismisses them', () => {
-    const el = mountInto(Outlet, {});
+  it('queues toasts and dismisses them', async () => {
+    mountInto(Outlet, {});
     const s = shell();
-    const id = s.toast({ title: 'Saved', duration: 0 });
+    const id = s.toast({ title: 'Saved', tone: 'ok', duration: 0 });
     flush();
-    expect(el.textContent).toContain('Saved');
+    const toast = document.querySelector('[data-part="toast"]');
+    expect(toast?.textContent).toContain('Saved');
+    expect(toast?.getAttribute('data-type')).toBe('success');
     s.dismiss(id);
     flush();
-    expect(el.textContent).not.toContain('Saved');
+    await new Promise((r) => setTimeout(r, 0));
+    flush();
+    expect(document.querySelector('[data-part="toast"]')).toBeNull();
+  });
+
+  it('takes a toast out of the queue when its close button is pressed', async () => {
+    mountInto(Outlet, {});
+    const s = shell();
+    s.toast({ title: 'Copied', duration: 0 });
+    flush();
+    document.querySelector<HTMLButtonElement>('[data-part="toast"] button[aria-label="Dismiss"]')!.click();
+    flush();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(root.overlays.toasts.peek().some((t) => t.title === 'Copied')).toBe(false);
+  });
+
+  it('answers a confirm with no on Escape', async () => {
+    mountInto(Outlet, {});
+    const asked = shell().confirm({ title: 'Stop it?' });
+    flush();
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain('Stop it?');
+    document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await expect(asked).resolves.toBe(false);
   });
 });
 
