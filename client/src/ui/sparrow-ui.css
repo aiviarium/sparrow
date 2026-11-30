@@ -375,9 +375,8 @@
 :where(.sp-ui) :where(.sp-options__bar > .sp-input) { flex: 1; min-width: 0; }
 :where(.sp-ui) :where(.sp-options__group) { margin: 10px 0 -2px; color: var(--sp-text-3); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 :where(.sp-ui) :where(.sp-options__list) { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
-:where(.sp-ui) :where(.sp-option) { border: 1px solid var(--sp-line); border-radius: var(--sp-radius-lg); background: var(--sp-surface); transition: border-color 120ms, background-color 120ms; }
+:where(.sp-ui) :where(.sp-option) { border: 1px solid var(--sp-line); border-radius: var(--sp-radius-lg); background: var(--sp-surface); background-clip: padding-box; transition: border-color 120ms, background-color 120ms; }
 :where(.sp-ui) :where(.sp-option:hover) { border-color: var(--sp-line-strong); }
-:where(.sp-ui) :where(.sp-option--on) { border-color: color-mix(in srgb, var(--sp-accent) 40%, var(--sp-line)); }
 :where(.sp-ui) :where(.sp-option__head) { display: flex; align-items: flex-start; gap: 14px; padding: 12px 14px; }
 :where(.sp-ui) :where(.sp-option__head > .sp-check) { flex: none; padding-top: 2px; }
 :where(.sp-ui) :where(.sp-option__text) { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
@@ -388,12 +387,12 @@
 :where(.sp-ui) :where(.sp-option__meta) { color: var(--sp-text-3); font-size: 12px; line-height: 16px; }
 :where(.sp-ui) :where(.sp-option__body) { display: flex; flex-direction: column; gap: 12px; margin: 0 14px; padding: 12px 0 14px; border-top: 1px solid var(--sp-line); animation: sp-rise 160ms ease-out; }
 :where(.sp-ui) :where(.sp-switches) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; }
-:where(.sp-ui) :where(.sp-field--inline) { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius, 8px); }
-:where(.sp-ui) :where(.sp-field--inline:has(input:checked)) { border-color: var(--sp-line-strong); background: var(--sp-accent-soft); }
+:where(.sp-ui) :where(.sp-field--inline) { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-lg); background-clip: padding-box; transition: border-color 120ms; }
 :where(.sp-ui) :where(.sp-field__control) { flex: none; padding-top: 1px; }
 :where(.sp-ui) :where(.sp-field__control .sp-check > span) { display: none; }
 :where(.sp-ui) :where(.sp-field__text) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 :where(.sp-ui) :where(.sp-field--inline .sp-field__label) { color: var(--sp-text); font-size: 13px; cursor: pointer; }
+:where(.sp-ui) :where(.sp-option--on, .sp-field--inline:has(input:checked)) { border-color: color-mix(in srgb, var(--sp-accent) 45%, var(--sp-surface)); }
 :where(.sp-ui) :where(.sp-problems) { margin: 6px 0 0; padding-left: 16px; white-space: normal; }
 :where(.sp-ui) :where(.sp-problems > li + li) { margin-top: 4px; }
 :where(.sp-ui) :where(.sp-savebar) { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: var(--sp-radius-lg); background: var(--sp-raised); box-shadow: var(--sp-shadow); }
@@ -533,8 +532,10 @@
 :where(.sp-ui) :where(.sp-flow__foot) { position: sticky; bottom: 0; margin-top: 10px; padding: 14px 0 20px; background: linear-gradient(transparent, var(--sp-bg) 14px); }
 :where(.sp-ui) :where(.sp-flow__foot-inner) { display: flex; gap: 10px; width: 100%; }
 :where(.sp-ui) :where(.sp-flow__foot-inner > .sp-btn) { flex: 1; height: 40px; padding: 0 18px; font-size: 14px; border-radius: var(--sp-im-radius, 8px); }
-:where(.sp-ui) :where(.sp-flow__back) { display: flex; flex: none; }
-:where(.sp-ui) :where(.sp-flow__back > .sp-btn) { min-width: 120px; height: 40px; padding: 0 18px; font-size: 14px; border-radius: var(--sp-im-radius, 8px); }
+:where(.sp-ui) :where(.sp-flow .sp-field > .sp-seg) { align-self: stretch; }
+:where(.sp-ui) :where(.sp-flow .sp-field > .sp-seg > .sp-seg__item) { flex: 1; height: 30px; }
+:where(.sp-ui) :where(.sp-flow__back) { display: flex; flex: 1; }
+:where(.sp-ui) :where(.sp-flow__back > .sp-btn) { flex: 1; height: 40px; padding: 0 18px; font-size: 14px; border-radius: var(--sp-im-radius, 8px); }
 /* A choice in a flow: a large button with a title and a line of text. */
 :where(.sp-ui) :where(.sp-flow__choice) { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 12px 14px; border: 1px solid var(--sp-line); border-radius: 8px; background: var(--sp-surface); color: var(--sp-text); text-align: left; cursor: pointer; transition: background-color 80ms, border-color 80ms; }
 :where(.sp-ui) :where(.sp-flow__choice:hover) { border-color: var(--sp-line-strong); background: var(--sp-raised); }
