@@ -895,7 +895,7 @@ function FlowFrame(p: FlowProps): JSX.Element {
           </For>
         </ol>
       </Show>
-      <div class="sp-flow__stage">
+      <div class={['sp-flow__stage', p.size === 'full' && 'sp-flow__stage--full']}>
         <div class={['sp-flow__card', `sp-flow__card--${p.size ?? 'md'}`]}>
           <Show when={p.heading}>
             <h1 class="sp-flow__heading">{p.heading}</h1>
