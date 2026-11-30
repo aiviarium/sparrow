@@ -553,11 +553,14 @@
 :where(.sp-ui.sp-imm-root) { height: 100%; }
 :where(.sp-ui) :where(.sp-imm) { position: relative; height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--sp-bg); isolation: isolate; }
 :where(.sp-ui) :where(.sp-imm__glow) { position: absolute; inset: -30% 10% auto; height: 70%; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--sp-accent) 7%, transparent), transparent 65%); }
-:where(.sp-ui) :where(.sp-imm__top) { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 56px; padding: 0 20px; flex: none; }
-:where(.sp-ui) :where(.sp-imm__title) { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; max-width: 40%; line-height: 1.25; text-align: center; pointer-events: none; }
+/* Three columns: the start corner, the title and the end corner. The corners share what the title leaves, so the
+   title stays centred and a long trail is cut short rather than running under it. */
+:where(.sp-ui) :where(.sp-imm__top) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; height: 56px; padding: 0 20px; flex: none; }
+:where(.sp-ui) :where(.sp-imm__title) { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; max-width: min(40vw, 420px); min-width: 0; line-height: 1.25; text-align: center; pointer-events: none; }
 :where(.sp-ui) :where(.sp-imm__title) b { max-width: 100%; overflow: hidden; color: var(--sp-text); font-size: var(--sp-fs-large); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 :where(.sp-ui) :where(.sp-imm__title) span { max-width: 100%; overflow: hidden; color: var(--sp-text-3); font-size: var(--sp-fs-label); white-space: nowrap; text-overflow: ellipsis; }
-:where(.sp-ui) :where(.sp-imm__corner) { display: flex; align-items: center; gap: 6px; min-width: 0; }
+:where(.sp-ui) :where(.sp-imm__corner) { grid-column: 1; grid-row: 1; justify-self: start; display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+:where(.sp-ui) :where(.sp-imm__corner--end) { grid-column: 3; justify-self: end; }
 :where(.sp-ui) :where(.sp-imm__logo) { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--sp-radius-md); background: transparent; cursor: pointer; }
 :where(.sp-ui) :where(.sp-imm__logo:hover) { background: var(--sp-hover); }
 :where(.sp-ui) :where(.sp-imm__logo) > img { width: 22px; height: 22px; }
@@ -756,7 +759,7 @@
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__top) { height: calc(var(--sp-phone-bar) + var(--sp-safe-top)); padding: var(--sp-safe-top) calc(var(--sp-phone-gutter) + var(--sp-safe-right)) 0 calc(var(--sp-phone-gutter) + var(--sp-safe-left)); }
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__crumbs) { display: none; }
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__back + .sp-imm__logo) { display: none; }
-:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__title) { top: calc(50% + var(--sp-safe-top) / 2); max-width: 60%; }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__title) { max-width: 60vw; }
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__title) b { font-size: var(--sp-phone-fs-bar-title); }
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__title) span { font-size: var(--sp-phone-fs-caption); }
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__stage) { padding: 8px calc(var(--sp-phone-gutter) + var(--sp-safe-right)) 24px calc(var(--sp-phone-gutter) + var(--sp-safe-left)); scrollbar-gutter: auto; }
