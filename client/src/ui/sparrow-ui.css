@@ -124,7 +124,7 @@
 :where(.sp-ui) :where(.sp-seg__item[aria-selected="true"]) { background: var(--sp-active); color: var(--sp-text); }
 
 :where(.sp-ui) :where(.sp-tabs) { display: flex; gap: 2px; }
-:where(.sp-ui) :where(.sp-tab) { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--sp-radius); background: transparent; color: var(--sp-text-2); font-weight: 500; cursor: pointer; }
+:where(.sp-ui) :where(.sp-tab) { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--sp-radius); background: transparent; color: var(--sp-text-2); font-weight: 500; white-space: nowrap; flex: none; cursor: pointer; }
 :where(.sp-ui) :where(.sp-tab:hover) { color: var(--sp-text); }
 :where(.sp-ui) :where(.sp-tab[aria-selected="true"]) { background: var(--sp-active); color: var(--sp-text); }
 
@@ -501,6 +501,10 @@
 :where(.sp-ui) :where(.sp-area) { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
 :where(.sp-ui) :where(.sp-area__bar) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; }
 :where(.sp-ui) :where(.sp-area__end) { display: flex; gap: 4px; margin-left: auto; }
+/* The trail and the commands share the first row. The tabs get the whole second row and scroll sideways when they
+   don't fit, so a title never wraps and the commands never drop below them. */
+:where(.sp-ui) :where(.sp-area__bar > .sp-tabs) { order: 1; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+:where(.sp-ui) :where(.sp-area__bar > .sp-tabs)::-webkit-scrollbar { display: none; }
 :where(.sp-ui) :where(.sp-area__row) { display: flex; flex: 1; gap: 16px; min-height: 0; }
 :where(.sp-ui) :where(.sp-area__main) { flex: 1; min-width: 0; }
 :where(.sp-ui) :where(.sp-area__side) { display: flex; flex: none; flex-direction: column; gap: 8px; width: min(360px, 40%); padding-left: 16px; border-left: 1px solid var(--sp-line); }
