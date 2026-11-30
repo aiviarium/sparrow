@@ -243,6 +243,16 @@ A client with settings of its own (the desktop app's sign-in, trusted publishers
 
 These values stay on the device: a module shows and sets them, and never sends them to the hub. A module that shows them provides `sparrow.app.settings.view`, a function that opens its settings view at that level, and the client's own settings page then points there.
 
+### 5.6 Extending Sparrow's own screens
+
+A shell has screens of its own: `overview` (the hub's status), `nodes` (nodes and peers), `access` (who may do what) and `settings` (the client's settings). A module adds to one of them rather than beside it, so related things stay in one place:
+
+- A place with `extends` set to one of these ids is not listed with the apps. The screen shows a row of tabs: its own content and each place that extends it, by `order`. A place with an `order` below 0 comes before the screen's own content, and the screen then opens on it. A place keeps its id, records, views and layer, and navigation to it works as for any place; the shell shows the screen's name above it.
+- A place with `section: "manage"` is listed with the shell's screens instead of with the apps.
+- When the shell does not offer the screen a place extends (a browser has no client settings), the place is listed with the screens in its stead.
+
+A renderer that draws places in a flat list (the console) may ignore both fields.
+
 ## 6. Choosing the shell
 
 The top-level schema annotation `web.ui.shell` (core section 9.4) names the module, by `id`, that has shell rank in section 2.3. It is a top-level annotation because client-wide settings come from the hub, never from a facet. Without it, only the client's own code has shell rank. A shell module typically mounts into the element its host offers it and mounts the overlay outlet there.

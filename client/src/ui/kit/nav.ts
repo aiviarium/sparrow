@@ -54,7 +54,17 @@ export interface Place {
   actions?: () => MenuItem[];
   /** Drawn while the place is shown, by any renderer: where the dialogs its actions and records' menus open live. */
   layer?: Component;
+  /**
+   * A screen of Sparrow's own the place belongs to (spec/ui.md 5.6): a shell shows it as a tab of that screen rather
+   * than as an app of its own. `order` below 0 puts it before the screen's own content, which then opens first.
+   */
+  extends?: HubScreenId;
+  /** Where a shell lists the place: with the apps (the default) or with the hub's own screens. */
+  section?: 'apps' | 'manage';
 }
+
+/** Sparrow's own screens, which a place may extend. */
+export type HubScreenId = 'overview' | 'nodes' | 'access' | 'settings';
 
 export interface View {
   id: string;
