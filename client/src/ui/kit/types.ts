@@ -140,6 +140,8 @@ export interface FieldProps {
   error?: JSX.Element;
   required?: boolean;
   for?: string;
+  /** The control sits before its label, on one row, as for a switch. */
+  inline?: boolean;
   children: JSX.Element;
 }
 

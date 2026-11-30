@@ -483,8 +483,8 @@ export const Value = def('sparrow.value@1', (p) => {
 // Fields and forms
 // ---------------------------------------------------------------------------------------------------------------
 
-export const Field = def('sparrow.field@1', (p) => (
-  <div class={['sp-field', { 'sp-field--error': !!p.error }]}>
+export const Field = def('sparrow.field@1', (p) => {
+  const label = () => (
     <label class="sp-field__label" for={p.for}>
       {p.label}
       <Show when={p.required}>
@@ -493,17 +493,52 @@ export const Field = def('sparrow.field@1', (p) => (
         </span>
       </Show>
     </label>
-    {p.children}
-    <Show when={p.error}>
-      <div class="sp-field__error" role="alert">
-        {p.error}
+  );
+  const notes = () => (
+    <>
+      <Show when={p.error}>
+        <div class="sp-field__error" role="alert">
+          {p.error}
+        </div>
+      </Show>
+      <Show when={p.help && !p.error}>
+        <div class="sp-field__help">{p.help}</div>
+      </Show>
+    </>
+  );
+  return (
+    <Show
+      when={p.inline}
+      fallback={
+        <div class={['sp-field', { 'sp-field--error': !!p.error }]}>
+          {label()}
+          {p.children}
+          {notes()}
+        </div>
+      }
+    >
+      <div class={['sp-field sp-field--inline', { 'sp-field--error': !!p.error }]}>
+        <div class="sp-field__control">{p.children}</div>
+        <div class="sp-field__text">
+          {label()}
+          {notes()}
+        </div>
       </div>
     </Show>
-    <Show when={p.help && !p.error}>
-      <div class="sp-field__help">{p.help}</div>
-    </Show>
-  </div>
-));
+  );
+});
+
+/** Fields in runs: consecutive switches together, so a form can lay them out as a grid. */
+export function fieldRuns<F extends { kind: string }>(fields: readonly F[]): { switches: boolean; fields: F[] }[] {
+  const runs: { switches: boolean; fields: F[] }[] = [];
+  for (const f of fields) {
+    const sw = f.kind === 'boolean';
+    const last = runs.at(-1);
+    if (last && last.switches === sw) last.fields.push(f);
+    else runs.push({ switches: sw, fields: [f] });
+  }
+  return runs;
+}
 
 const inputClass = (p: ControlProps, extra?: Record<string, boolean>) => ['sp-input', { 'sp-input--error': !!p.invalid, 'sp-mono': !!p.spec.mono, ...extra }];
 
@@ -756,12 +791,19 @@ export const Form = def('sparrow.form@1', (p) => {
   };
   return (
     <form class="sp-form" novalidate onSubmit={(ev) => void submit(ev)}>
-      <For each={p.fields}>
-        {(f: FieldSpec) => (
-          <Field label={titleOf(f)} help={f.help} error={problems()[f.key]} required={f.required} for={`${base}-${f.key}`}>
-            <Control id={`${base}-${f.key}`} spec={f} value={value()[f.key]} invalid={!!problems()[f.key]} onChange={(v) => change(f.key, v)} />
-          </Field>
-        )}
+      <For each={fieldRuns(p.fields)}>
+        {(run) => {
+          const fields = () => (
+            <For each={run.fields}>
+              {(f: FieldSpec) => (
+                <Field inline={run.switches} label={titleOf(f)} help={f.help} error={problems()[f.key]} required={f.required} for={`${base}-${f.key}`}>
+                  <Control id={`${base}-${f.key}`} spec={f} value={value()[f.key]} invalid={!!problems()[f.key]} onChange={(v) => change(f.key, v)} />
+                </Field>
+              )}
+            </For>
+          );
+          return run.switches ? <div class="sp-switches">{fields()}</div> : fields();
+        }}
       </For>
       <Show when={error()}>
         <Callout tone="danger">{error()}</Callout>

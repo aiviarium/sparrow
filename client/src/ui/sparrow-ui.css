@@ -368,6 +368,15 @@
 :where(.sp-ui) :where(.sp-check > input:hover) { border-color: var(--sp-text-3); }
 :where(.sp-ui) :where(.sp-check > input:checked) { border-color: var(--sp-accent); background-color: var(--sp-accent); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.6 3.6' fill='none' stroke='%2318181b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 :where(.sp-ui) :where(.sp-check > input:focus-visible) { outline: none; box-shadow: var(--sp-focus); }
+:where(.sp-ui) :where(.sp-check > input[role='switch']) { width: 28px; height: 16px; border-radius: 999px; background: var(--sp-field) radial-gradient(circle, var(--sp-text-3) 5px, transparent 5.5px) left 1px center / 12px 12px no-repeat; transition: background-color 100ms, background-position 100ms, border-color 100ms; }
+:where(.sp-ui) :where(.sp-check > input[role='switch']:checked) { border-color: var(--sp-accent); background-color: var(--sp-accent); background-image: radial-gradient(circle, #18181b 5px, transparent 5.5px); background-position: right 1px center; }
+:where(.sp-ui) :where(.sp-switches) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 8px; }
+:where(.sp-ui) :where(.sp-field--inline) { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius, 8px); }
+:where(.sp-ui) :where(.sp-field--inline:has(input:checked)) { border-color: var(--sp-line-strong); background: var(--sp-accent-soft); }
+:where(.sp-ui) :where(.sp-field__control) { flex: none; padding-top: 1px; }
+:where(.sp-ui) :where(.sp-field__control .sp-check > span) { display: none; }
+:where(.sp-ui) :where(.sp-field__text) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+:where(.sp-ui) :where(.sp-field--inline .sp-field__label) { color: var(--sp-text); font-size: 13px; cursor: pointer; }
 :where(.sp-ui) :where(.sp-problems) { margin: 6px 0 0; padding-left: 16px; white-space: normal; }
 :where(.sp-ui) :where(.sp-problems > li + li) { margin-top: 4px; }
 :where(.sp-ui) :where(.sp-savebar) { position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: var(--sp-radius-lg); background: var(--sp-raised); box-shadow: var(--sp-shadow); }
