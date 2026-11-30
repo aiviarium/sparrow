@@ -33,7 +33,7 @@ function labelOf(seg) {
 	return seg.ref.label ?? seg.ref.id;
 }
 /** Draws something a module registered, so that its failure stays inside its own box. */
-function Guarded(props) {
+export function Guarded(props) {
 	return _$createComponent(Errored, {
 		fallback: (err, reset) => _$createComponent(Callout, {
 			tone: "danger",
@@ -61,7 +61,7 @@ function Guarded(props) {
 		}
 	});
 }
-function SegmentView(props) {
+export function SegmentView(props) {
 	// The view and its target change together: a view is remounted for a new target instead of seeing it change, so
 	// a record's view never runs against another place's segment (or none) while the area switches.
 	let last;

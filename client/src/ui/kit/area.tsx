@@ -17,7 +17,7 @@ function labelOf(seg: Segment): string {
 }
 
 /** Draws something a module registered, so that its failure stays inside its own box. */
-function Guarded<P extends Record<string, any>>(props: { component: Component<P>; props: P; what: string }): JSX.Element {
+export function Guarded<P extends Record<string, any>>(props: { component: Component<P>; props: P; what: string }): JSX.Element {
   return (
     <Errored
       fallback={(err, reset) => (
@@ -31,7 +31,7 @@ function Guarded<P extends Record<string, any>>(props: { component: Component<P>
   );
 }
 
-function SegmentView(props: { seg: Segment | undefined }): JSX.Element {
+export function SegmentView(props: { seg: Segment | undefined }): JSX.Element {
   // The view and its target change together: a view is remounted for a new target instead of seeing it change, so
   // a record's view never runs against another place's segment (or none) while the area switches.
   let last: { key: string; view: ResolvedView; target: Ref | undefined } | undefined;

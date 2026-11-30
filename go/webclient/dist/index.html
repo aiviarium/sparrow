@@ -231,7 +231,9 @@
       const desktopUi = {
         ...ui,
         context,
-        mountWorkspace: (el, ctx = context) => ui.mountWorkspace(el, ctx),
+        mountWorkspace: (el, ctx = context, opts) => ui.mountWorkspace(el, ctx, opts),
+        mountShell: (el, ctx = context, opts) => ui.mountShell(el, ctx, opts),
+        mountImmersive: (el, ctx = context, opts) => ui.mountImmersive(el, ctx, opts),
         renderOverview: (el, ctx = context) => ui.renderOverview(el, ctx),
         renderNodes: (el, ctx = context) => ui.renderNodes(el, ctx),
         renderSecrets: (el, ctx = context) => ui.renderSecrets(el, ctx),
@@ -334,7 +336,7 @@
         transport = transportLabel(hull.state?.binding, bridged);
 
         // A signed shell module that mounted into #sparrow-root owns the window. Otherwise show the built-in
-        // workspace, which lists the places feature modules register. Either way Ctrl+Shift+K opens the sign-in
+        // UI (immersive, or the console with Ctrl+B), which shows the places feature modules register. Either way Ctrl+Shift+K opens the sign-in
         // flow, so you can always switch hubs.
         if (rootEl.childElementCount === 0) {
           // Its own element, so #sparrow-root stays unstyled for a shell that mounts later.
@@ -360,9 +362,9 @@
           } else {
             rootEl.appendChild(host);
           }
-          workspace = ui.mountWorkspace(host, context);
+          workspace = ui.mountShell(host, context);
         } else {
-          removeSwitcher = ui.mountSwitcher(context);
+          removeSwitcher = ui.mountSwitcher(context, { app: rootEl });
         }
         return startError;
       }

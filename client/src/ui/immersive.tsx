@@ -1,0 +1,886 @@
+/// <reference lib="dom" />
+// The immersive renderer: Sparrow's default look, a quiet full-screen home layer in the manner of a TV's. One stage
+// shows one thing at a time and depth replaces navigation: home, a place, a thing's card, then a lens or the dense
+// sheet. It draws the same places, views and commands as the console (spec/ui.md section 5), which stays the
+// fallback for screens that are not used this way; Ctrl+B swaps between the two.
+
+import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from 'solid-js';
+import { type JSX } from '@solidjs/web';
+import { BRAND, ICONS, errText } from './common.js';
+import { Guarded, SegmentView } from './kit/area.js';
+import type { PlaceRecord, Ref, Segment, Tone } from './kit/nav.js';
+import { root } from './kit/root.js';
+import { openSignIn } from './sign-in.js';
+import type { HubContext, SavedHub } from './hub-ui.js';
+
+const nav = root.nav;
+const c = root.contributions;
+
+/** A screen of the hub itself (overview, nodes, access, settings), drawn by the console's renderers. */
+export interface HubScreen {
+  id: string;
+  title: string;
+  icon: string;
+  sub: string;
+  render: (el: HTMLElement, ctx: HubContext) => Promise<void>;
+}
+
+export interface ImmersiveOptions {
+  ctx: HubContext;
+  /** The hub's own screens the person may open. */
+  screens: () => HubScreen[];
+  /** Ctrl+B and the Console button. */
+  onConsole: () => void;
+  /** Set when the immersive layer is shown over an app (tab-out): a way back to it. */
+  app?: { name: string; back: () => void };
+}
+
+export interface ImmersiveHandle {
+  /** The context changed: status redraws, and the open hub screen too when `data` is set. */
+  refresh(data: boolean): void;
+}
+
+type Screen = { kind: 'home' } | { kind: 'hub'; id: string } | { kind: 'nav' };
+
+interface Recent {
+  key: string;
+  label: string;
+  icon?: string;
+  place: string;
+  ref?: Ref;
+}
+
+const RECENT_KEY = 'sparrow.ui.recent';
+const loadRecent = (): Recent[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(v) ? v.slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+};
+
+function Ic(props: { name?: string; lg?: boolean }): JSX.Element {
+  return (
+    <svg
+      class={['sp-icon', { 'sp-imm-icon--lg': props.lg }]}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      innerHTML={ICONS[props.name ?? ''] ?? ICONS.circle ?? '<circle cx="12" cy="12" r="9"/>'}
+    />
+  );
+}
+
+/** An icon if the name is one we draw, else the label's first letter. */
+function Mark(props: { icon?: string; label: string; tone?: Tone }): JSX.Element {
+  return (
+    <span class="sp-imm-mark" data-tone={props.tone}>
+      <Show when={props.icon && ICONS[props.icon]} fallback={<span class="sp-imm-mark__letter">{(props.label || '?').slice(0, 1).toUpperCase()}</span>}>
+        <Ic name={props.icon} />
+      </Show>
+    </span>
+  );
+}
+
+const dotClass = (tone?: Tone | string) => `sp-imm-dot${tone && tone !== 'neutral' ? ` sp-imm-dot--${tone}` : ''}`;
+const statusTone = (s: string): Tone => (s === 'connected' ? 'ok' : s === 'connecting' || s === 'reconnecting' ? 'warn' : 'danger');
+
+function Kbd(props: { children: JSX.Element }): JSX.Element {
+  return <span class="sp-kbd">{props.children}</span>;
+}
+
+/** Moves focus to the nearest [data-nav] element in a direction, by the centres of their boxes. */
+function spatial(scope: HTMLElement, dir: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'): boolean {
+  const items = Array.from(scope.querySelectorAll<HTMLElement>('[data-nav]')).filter((e) => e.offsetParent !== null && !e.hasAttribute('disabled'));
+  if (!items.length) return false;
+  const cur = document.activeElement as HTMLElement | null;
+  if (!cur || !items.includes(cur)) {
+    items[0]!.focus();
+    return true;
+  }
+  const r = cur.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  let best: HTMLElement | undefined;
+  let bestScore = Infinity;
+  for (const e of items) {
+    if (e === cur) continue;
+    const b = e.getBoundingClientRect();
+    const dx = b.left + b.width / 2 - cx;
+    const dy = b.top + b.height / 2 - cy;
+    const ok = dir === 'ArrowUp' ? dy < -4 : dir === 'ArrowDown' ? dy > 4 : dir === 'ArrowLeft' ? dx < -4 : dx > 4;
+    if (!ok) continue;
+    const along = dir === 'ArrowUp' || dir === 'ArrowDown' ? Math.abs(dy) : Math.abs(dx);
+    const across = dir === 'ArrowUp' || dir === 'ArrowDown' ? Math.abs(dx) : Math.abs(dy);
+    const score = along + across * 2;
+    if (score < bestScore) {
+      bestScore = score;
+      best = e;
+    }
+  }
+  best?.focus();
+  return !!best;
+}
+
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+const looksLikeHub = (s: string) => /^(sparrow:\/\/|https?:\/\/)/i.test(s) || /^[\w.-]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(s) || /^[\w.-]+:\d+$/.test(s);
+
+interface Result {
+  group: string;
+  label: string;
+  sub?: string;
+  icon?: string;
+  run: () => void;
+}
+
+export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandle) => void }): JSX.Element {
+  const ctx = props.ctx;
+  const [tick, setTick] = createSignal(0);
+  const [dataTick, setDataTick] = createSignal(0);
+  const live = () => (tick(), ctx);
+  props.handle({
+    refresh(data) {
+      setTick((n) => n + 1);
+      if (data) setDataTick((n) => n + 1);
+    },
+  });
+
+  const placeExists = () => {
+    const id = nav.current()?.place;
+    return !!id && !!c.places.get(id);
+  };
+  const [screen, setScreen] = createSignal<Screen>(untrack(placeExists) ? { kind: 'nav' } : { kind: 'home' });
+  const [query, setQuery] = createSignal('');
+  const [sel, setSel] = createSignal(0);
+  const [lens, setLens] = createSignal<string | undefined>(untrack(() => nav.current()?.view));
+  const [details, setDetails] = createSignal(false);
+  const [recent, setRecent] = createSignal<Recent[]>(loadRecent());
+  let rootEl!: HTMLDivElement;
+  let omni: HTMLInputElement | undefined;
+
+  const remember = (r: Recent) => {
+    const next = [r, ...recent().filter((x) => x.key !== r.key)].slice(0, 8);
+    setRecent(next);
+    try {
+      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    } catch {}
+  };
+
+  // Navigation that modules start (nav.go, nav.open) brings the stage to it.
+  createEffect(
+    () => {
+      const seg = nav.current();
+      return seg && c.places.get(seg.place) ? `${seg.place}\u0000${seg.ref?.kind ?? ''}\u0000${seg.ref?.id ?? ''}` : '';
+    },
+    (key) => {
+      if (!key) {
+        if (screen().kind === 'nav') setScreen({ kind: 'home' });
+        return;
+      }
+      setScreen({ kind: 'nav' });
+      setLens(nav.current()?.view);
+      setDetails(false);
+      const seg = nav.current()!;
+      const place = c.places.get(seg.place)!;
+      remember(
+        seg.ref
+          ? { key: `r:${seg.place}:${seg.ref.kind}:${seg.ref.id}`, label: seg.ref.label ?? seg.ref.id, icon: place.icon, place: seg.place, ref: seg.ref }
+          : { key: `p:${seg.place}`, label: place.label, icon: place.icon, place: seg.place },
+      );
+    },
+  );
+
+  const goHome = () => {
+    setScreen({ kind: 'home' });
+    setQuery('');
+  };
+  const goPlace = (id: string) => {
+    nav.go(id);
+    setScreen({ kind: 'nav' });
+    setLens(undefined);
+    setDetails(false);
+  };
+  const openRef = (ref: Ref, place: string) => {
+    nav.open(ref, { place });
+    setScreen({ kind: 'nav' });
+  };
+  const openHub = (id: string) => {
+    setScreen({ kind: 'hub', id });
+    setQuery('');
+    const s = props.screens().find((x) => x.id === id);
+    if (s) remember({ key: `h:${id}`, label: s.title, icon: s.icon, place: `hub:${id}` });
+  };
+
+  const seg = () => (screen().kind === 'nav' ? nav.current() : undefined);
+  const place = () => {
+    const s = seg();
+    return s ? c.places.get(s.place) : undefined;
+  };
+  const views = createMemo(() => nav.viewsFor(seg()));
+  const records = createMemo(() => place()?.records?.() ?? []);
+  const record = createMemo(() => {
+    const r = seg()?.ref;
+    return r ? records().find((x) => x.ref.kind === r.kind && x.ref.id === r.id) : undefined;
+  });
+  const siblings = createMemo(() => {
+    const r = seg()?.ref;
+    return r ? records().filter((x) => x.ref.kind === r.kind) : [];
+  });
+
+  /** One step up the depth: lens to card, card to place, place to home. */
+  const up = (): boolean => {
+    if (query()) {
+      setQuery('');
+      return true;
+    }
+    const sc = screen();
+    if (sc.kind === 'hub') {
+      goHome();
+      return true;
+    }
+    if (sc.kind === 'nav') {
+      const s = nav.current();
+      if (lens() && s?.ref) {
+        setLens(undefined);
+        return true;
+      }
+      if (details()) {
+        setDetails(false);
+        return true;
+      }
+      if (nav.location().stack.length > 1) {
+        nav.up();
+        return true;
+      }
+      goHome();
+      return true;
+    }
+    if (props.app) {
+      props.app.back();
+      return true;
+    }
+    return false;
+  };
+
+  const sibling = (d: number) => {
+    const list = siblings();
+    const r = seg()?.ref;
+    if (!r || list.length < 2) return;
+    const i = list.findIndex((x) => x.ref.id === r.id);
+    const next = list[(i + d + list.length) % list.length]!;
+    nav.open(next.ref, { place: seg()!.place, as: 'replace' });
+  };
+
+  // ---------- omnibar ----------
+
+  const results = createMemo<Result[]>(() => {
+    const raw = query().trim();
+    const s = raw.toLowerCase();
+    if (!s) return [];
+    const has = (x?: string) => !!x && x.toLowerCase().includes(s);
+    const out: Result[] = [];
+    if (looksLikeHub(raw) && ctx.connections) {
+      out.push({
+        group: 'Connect',
+        label: `Connect to ${raw}`,
+        sub: raw.startsWith('sparrow://') ? 'Invite link' : 'Hub address',
+        icon: 'link',
+        run: () => openSignIn(ctx, raw.startsWith('sparrow://') ? { link: raw } : { hub: { url: /^https?:/.test(raw) ? raw : `https://${raw}` } }),
+      });
+    }
+    for (const p of c.places.list()) if (has(p.label)) out.push({ group: 'Places', label: p.label, sub: p.group, icon: p.icon, run: () => goPlace(p.id) });
+    for (const p of c.places.list()) {
+      for (const r of p.records?.() ?? []) {
+        if (has(r.label) || has(r.meta)) out.push({ group: p.label, label: r.label, sub: r.meta, icon: r.icon ?? p.icon, run: () => openRef(r.ref, p.id) });
+      }
+    }
+    for (const h of props.screens()) if (has(h.title)) out.push({ group: 'Hub', label: h.title, sub: h.sub, icon: h.icon, run: () => openHub(h.id) });
+    for (const cmd of c.commands.list()) {
+      if (cmd.when?.() !== false && has(cmd.label)) out.push({ group: 'Commands', label: cmd.label, sub: cmd.shortcut, icon: cmd.icon ?? 'command', run: () => cmd.run() });
+    }
+    for (const p of ctx.connections?.profiles ?? []) {
+      if (has(p.name) || has(p.baseUrl)) out.push({ group: 'Hubs', label: p.name, sub: p.baseUrl, icon: 'globe', run: () => pickHub(p) });
+    }
+    return out.slice(0, 40);
+  });
+
+  const pickHub = (p: SavedHub) => {
+    const conn = ctx.connections;
+    if (!conn) return;
+    if (p.signedIn === false && p.baseUrl) openSignIn(ctx, { hub: { url: p.baseUrl, name: p.name } });
+    else void conn.selectProfile(p.id).catch((e) => root.overlays.toast({ title: `Could not switch to ${p.name}`, description: errText(e), tone: 'danger' }));
+  };
+
+  const runResult = (r: Result | undefined) => {
+    if (!r) return;
+    setQuery('');
+    r.run();
+  };
+
+  const onOmniKey = (e: KeyboardEvent) => {
+    const n = results().length;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSel((i) => Math.min(n - 1, i + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSel((i) => Math.max(0, i - 1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      runResult(results()[sel()]);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      if (query()) setQuery('');
+      else omni?.blur();
+    }
+  };
+
+  const focusOmni = () => {
+    if (screen().kind !== 'home') goHome();
+    queueMicrotask(() => omni?.focus());
+  };
+
+  // ---------- keys ----------
+
+  const onKey = (e: KeyboardEvent) => {
+    const active = document.activeElement;
+    // Only while the stage has focus: a dialog or flow that took it handles its own keys.
+    if (active && active !== document.body && !rootEl.contains(active)) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && !e.shiftKey && e.key.toLowerCase() === 'b') {
+      e.preventDefault();
+      props.onConsole();
+      return;
+    }
+    if (mod && !e.shiftKey && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      focusOmni();
+      return;
+    }
+    if (props.app && mod && e.key === '.') {
+      e.preventDefault();
+      props.app.back();
+      return;
+    }
+    if (typing(e.target) || mod || e.altKey) return;
+    // Inside a module's or the hub's own content, keys are theirs.
+    if (active instanceof HTMLElement && active.closest('.sp-imm-surface')) {
+      if (e.key === 'Escape' && up()) e.preventDefault();
+      return;
+    }
+    if (e.key === 'Escape' || e.key === 'Backspace') {
+      if (up()) e.preventDefault();
+      return;
+    }
+    const s = seg();
+    const onCard = !!s?.ref && !lens();
+    if (onCard && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && siblings().length > 1 && !(active instanceof HTMLElement && active.closest('.sp-imm-card__verbs'))) {
+      e.preventDefault();
+      sibling(e.key === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
+    if (e.key.startsWith('Arrow')) {
+      if (spatial(rootEl, e.key as 'ArrowUp')) e.preventDefault();
+      return;
+    }
+    if (onCard && /^[1-9]$/.test(e.key)) {
+      const v = views()[Number(e.key) - 1];
+      if (v) {
+        e.preventDefault();
+        setLens(v.id);
+      }
+      return;
+    }
+    if (s && (e.key === 'd' || e.key === 'D')) {
+      e.preventDefault();
+      if (s.ref) setLens(lens() ? undefined : views()[0]?.id);
+      else setDetails((x) => !x);
+      return;
+    }
+    if (screen().kind === 'home' && e.key.length === 1 && /\S/.test(e.key)) {
+      // Typing on home starts a search.
+      omni?.focus();
+    }
+  };
+  window.addEventListener('keydown', onKey);
+  onCleanup(() => window.removeEventListener('keydown', onKey));
+  onSettled(() => {
+    if (screen().kind === 'home' && !props.app) return;
+    if (props.app) omni?.focus();
+  });
+
+  // ---------- chrome ----------
+
+  const crumbs = createMemo(() => {
+    const out: { label: string; run?: () => void }[] = [];
+    const sc = screen();
+    if (sc.kind === 'hub') out.push({ label: props.screens().find((x) => x.id === sc.id)?.title ?? sc.id });
+    if (sc.kind === 'nav') {
+      const stack = nav.location().stack;
+      stack.forEach((s, i) => {
+        const label = s.ref ? s.ref.label ?? s.ref.id : c.places.get(s.place)?.label ?? s.place;
+        const last = i === stack.length - 1;
+        out.push({ label, run: last && !lens() ? undefined : () => (last ? setLens(undefined) : nav.upTo(i)) });
+      });
+      const l = lens();
+      if (l && seg()?.ref) out.push({ label: views().find((v) => v.id === l)?.label ?? l });
+    }
+    return out;
+  });
+
+  const hints = createMemo(() => {
+    const sc = screen();
+    const s = seg();
+    if (sc.kind === 'home') return [['Ctrl K', 'Search'], ['Arrows', 'Move'], ['Enter', 'Open'], ['Ctrl B', 'Console'], ...(props.app ? [['Esc', 'Back to app']] : [])];
+    if (s?.ref && !lens()) return [['1–9', 'Views'], ...(siblings().length > 1 ? [['← →', 'Next']] : []), ['D', 'Details'], ['Esc', 'Up'], ['Ctrl B', 'Console']];
+    if (s && !s.ref) return [['Arrows', 'Move'], ['Enter', 'Open'], ['D', 'Details'], ['Esc', 'Home'], ['Ctrl B', 'Console']];
+    return [['Esc', 'Up'], ['Ctrl K', 'Search'], ['Ctrl B', 'Console']];
+  });
+
+  const stageKey = createMemo(() => {
+    const sc = screen();
+    const s = seg();
+    return sc.kind === 'nav' ? `n:${s?.place}:${s?.ref?.kind ?? ''}:${s?.ref?.id ?? ''}:${lens() ?? ''}:${details()}` : sc.kind === 'hub' ? `h:${sc.id}` : 'home';
+  });
+
+  const hub = () => live().hub;
+  const status = () => live().status;
+
+  return (
+    <div class={['sp-imm', { 'sp-imm--over': !!props.app }]} ref={rootEl}>
+      <div class="sp-imm__glow" aria-hidden="true" />
+      <header class="sp-imm__top">
+        <div class="sp-imm__corner">
+          <button type="button" class="sp-imm__logo" title="Home" onClick={goHome} data-nav>
+            <img src={BRAND.icon} alt="Sparrow home" />
+          </button>
+          <nav class="sp-imm__crumbs" aria-label="Location">
+            <For each={crumbs()}>
+              {(cr) => (
+                <>
+                  <Ic name="chevron-right" />
+                  <Show when={cr.run} fallback={<span aria-current="page">{cr.label}</span>}>
+                    <button type="button" onClick={() => cr.run!()}>
+                      {cr.label}
+                    </button>
+                  </Show>
+                </>
+              )}
+            </For>
+          </nav>
+        </div>
+        <div class="sp-imm__corner sp-imm__corner--end">
+          <Show when={screen().kind !== 'home'}>
+            <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => up()}>
+              <Ic name="back" />
+              Back
+            </button>
+          </Show>
+          <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => props.onConsole()} title="Console (Ctrl B)">
+            <Ic name="sidebar" />
+            Console
+          </button>
+          <Show when={props.app}>
+            {(app) => (
+              <button type="button" class="sp-btn sp-btn--primary sp-btn--sm" onClick={() => app().back()}>
+                Back to {app().name}
+                <span class="sp-kbd sp-imm-kbd--on">Esc</span>
+              </button>
+            )}
+          </Show>
+        </div>
+      </header>
+
+      <main class="sp-imm__stage">
+        <Show when={stageKey()} keyed>
+          {(_key) => (
+            // Each screen starts at the top, as a new page does.
+            <div class="sp-imm__in" ref={(el) => queueMicrotask(() => el.parentElement?.scrollTo(0, 0))}>
+              <Show when={screen().kind === 'home'}>
+                <Home />
+              </Show>
+              <Show when={screen().kind === 'hub' ? (screen() as { id: string }).id : undefined} keyed>
+                {(id) => <HubSheet id={id} />}
+              </Show>
+              <Show when={screen().kind === 'nav' && seg()}>
+                {(s) => (
+                  <Show when={s().ref} fallback={<PlaceStage />}>
+                    <Show when={lens()} fallback={<Card />}>
+                      <LensStage />
+                    </Show>
+                  </Show>
+                )}
+              </Show>
+            </div>
+          )}
+        </Show>
+      </main>
+
+      <footer class="sp-imm__hints" aria-hidden="true">
+        <For each={hints()}>
+          {(h) => (
+            <span>
+              <Kbd>{h[0]}</Kbd>
+              {h[1]}
+            </span>
+          )}
+        </For>
+      </footer>
+    </div>
+  );
+
+  // ---------- screens ----------
+
+  function Home(): JSX.Element {
+    const apps = () => c.places.list();
+    const conn = () => live().connections;
+    const remote = () => !!hub()?.remote;
+    return (
+      <div class="sp-imm-home">
+        <div class="sp-imm-hero">
+          <img class="sp-imm-hero__mark" src={BRAND.icon} alt="" />
+          <h1>{hub()?.name ?? 'Sparrow'}</h1>
+          <p>
+            <span class={dotClass(statusTone(status()))} />
+            {status()}
+            <span class="sp-faint">·</span>
+            {live().transport}
+            <Show when={hub()?.principal}>
+              <span class="sp-faint">·</span>
+              {hub()!.principal}
+            </Show>
+          </p>
+        </div>
+
+        <div class="sp-imm-omni" role="combobox" aria-expanded={results().length > 0 ? 'true' : 'false'}>
+          <label class="sp-imm-omni__box">
+            <Ic name="search" />
+            <input
+              ref={(el) => (omni = el)}
+              value={query()}
+              placeholder={conn() ? 'Go to, search, or paste a hub address' : 'Go to or search'}
+              aria-label="Search"
+              autocomplete="off"
+              spellcheck={false}
+              onInput={(e) => {
+                setQuery(e.currentTarget.value);
+                setSel(0);
+              }}
+              onKeyDown={onOmniKey}
+            />
+            <Kbd>Ctrl K</Kbd>
+          </label>
+          <Show when={query().trim()}>
+            <div class="sp-imm-omni__results" role="listbox">
+              <Show when={results().length} fallback={<div class="sp-imm-omni__none">Nothing matches “{query().trim()}”.</div>}>
+                <For each={results()}>
+                  {(r, i) => (
+                    <>
+                      <Show when={i() === 0 || results()[i() - 1]!.group !== r.group}>
+                        <div class="sp-imm-omni__group">{r.group}</div>
+                      </Show>
+                      <button
+                        type="button"
+                        role="option"
+                        class="sp-imm-omni__item"
+                        aria-selected={i() === sel() ? 'true' : 'false'}
+                        onMouseMove={() => setSel(i())}
+                        onClick={() => runResult(r)}
+                      >
+                        <Ic name={r.icon} />
+                        <span class="sp-imm-omni__label">{r.label}</span>
+                        <Show when={r.sub}>
+                          <span class="sp-imm-omni__sub">{r.sub}</span>
+                        </Show>
+                      </button>
+                    </>
+                  )}
+                </For>
+              </Show>
+            </div>
+          </Show>
+        </div>
+
+        <Show when={!query().trim()}>
+          <Show when={apps().length}>
+            <section class="sp-imm-shelf">
+              <h2>Apps</h2>
+              <div class="sp-imm-tiles">
+                <For each={apps()}>
+                  {(p) => (
+                    <button type="button" class="sp-imm-tile" data-nav onClick={() => goPlace(p.id)}>
+                      <Mark icon={p.icon} label={p.label} />
+                      <span class="sp-imm-tile__label">{p.label}</span>
+                      <span class="sp-imm-tile__sub">
+                        <Show when={p.count?.() !== undefined} fallback={p.group ?? 'Open'}>
+                          {p.count!()} {p.count!() === 1 ? 'item' : 'items'}
+                        </Show>
+                      </span>
+                    </button>
+                  )}
+                </For>
+              </div>
+            </section>
+          </Show>
+
+          <section class="sp-imm-shelf">
+            <h2>Manage</h2>
+            <div class="sp-imm-tiles sp-imm-tiles--small">
+              <For each={props.screens()}>
+                {(h) => (
+                  <button type="button" class="sp-imm-tile sp-imm-tile--small" data-nav onClick={() => openHub(h.id)}>
+                    <Mark icon={h.icon} label={h.title} />
+                    <span class="sp-imm-tile__label">{h.title}</span>
+                    <span class="sp-imm-tile__sub">{h.sub}</span>
+                  </button>
+                )}
+              </For>
+            </div>
+          </section>
+
+          <Show when={conn()}>
+            {(cn) => (
+              <section class="sp-imm-shelf">
+                <h2>Hubs</h2>
+                <div class="sp-imm-chips">
+                  <Show when={live().local}>
+                    <button type="button" class="sp-imm-chip" data-nav aria-current={remote() ? undefined : 'true'} onClick={() => remote() && void cn().useLocal()}>
+                      <span class={dotClass(remote() ? undefined : statusTone(status()))} />
+                      This computer
+                    </button>
+                  </Show>
+                  <For each={cn().profiles ?? []}>
+                    {(p) => {
+                      const current = () => remote() && p.id === cn().activeProfileId;
+                      return (
+                        <button type="button" class="sp-imm-chip" data-nav aria-current={current() ? 'true' : undefined} title={p.baseUrl} onClick={() => !current() && pickHub(p)}>
+                          <span class={dotClass(current() ? statusTone(status()) : undefined)} />
+                          {p.name}
+                          <Show when={p.signedIn === false}>
+                            <span class="sp-faint">signed out</span>
+                          </Show>
+                        </button>
+                      );
+                    }}
+                  </For>
+                  <button type="button" class="sp-imm-chip sp-imm-chip--add" data-nav onClick={() => openSignIn(ctx)}>
+                    <Ic name="plus" />
+                    Connect a hub
+                  </button>
+                </div>
+              </section>
+            )}
+          </Show>
+
+          <Show when={recent().length}>
+            <section class="sp-imm-shelf">
+              <h2>Recent</h2>
+              <div class="sp-imm-chips">
+                <For each={recent()}>
+                  {(r) => (
+                    <button
+                      type="button"
+                      class="sp-imm-chip"
+                      data-nav
+                      onClick={() => {
+                        if (r.place.startsWith('hub:')) openHub(r.place.slice(4));
+                        else if (!c.places.get(r.place)) root.overlays.toast({ title: `${r.label} is not available on this hub` });
+                        else if (r.ref) openRef(r.ref, r.place);
+                        else goPlace(r.place);
+                      }}
+                    >
+                      <Ic name={r.icon && ICONS[r.icon] ? r.icon : r.ref ? 'file' : 'apps'} />
+                      {r.label}
+                    </button>
+                  )}
+                </For>
+              </div>
+            </section>
+          </Show>
+        </Show>
+      </div>
+    );
+  }
+
+  /** A hub screen, drawn by the console's renderer into a wide sheet. */
+  function HubSheet(p: { id: string }): JSX.Element {
+    const s = () => props.screens().find((x) => x.id === p.id);
+    let el!: HTMLDivElement;
+    createEffect(
+      () => dataTick(),
+      () => {
+        const sc = untrack(s);
+        if (sc && el) void sc.render(el, ctx).catch((e) => (el.textContent = errText(e)));
+      },
+    );
+    return (
+      <div class="sp-imm-col sp-imm-col--wide">
+        <div class="sp-imm-sheet">
+          <div class="sp-imm-sheet__head">
+            <Mark icon={s()?.icon} label={s()?.title ?? ''} />
+            <h2>{s()?.title}</h2>
+          </div>
+          <div class="sp-imm-surface" ref={el} />
+        </div>
+      </div>
+    );
+  }
+
+  /** A place: its records as rows, or its own view when it lists none. D shows the view under the rows. */
+  function PlaceStage(): JSX.Element {
+    const p = () => place();
+    return (
+      <div class={['sp-imm-col', { 'sp-imm-col--wide': !records().length || details() }]}>
+        <div class="sp-imm-place">
+          <Mark icon={p()?.icon} label={p()?.label ?? ''} />
+          <h2>{p()?.label}</h2>
+          <Show when={p()?.count?.() !== undefined}>
+            <span class="sp-faint">{p()!.count!()}</span>
+          </Show>
+        </div>
+        <Show when={records().length && !details()}>
+          <div class="sp-imm-rows">
+            <For each={records()}>{(r) => <RecordRow r={r} place={seg()!.place} />}</For>
+          </div>
+          <button type="button" class="sp-imm-more" data-nav onClick={() => setDetails(true)}>
+            <Ic name="expand" />
+            Everything in {p()?.label}
+            <Kbd>D</Kbd>
+          </button>
+        </Show>
+        <Show when={!records().length || details()}>
+          <div class="sp-imm-sheet">
+            <div class="sp-imm-surface">
+              <SegmentView seg={seg()} />
+            </div>
+          </div>
+        </Show>
+      </div>
+    );
+  }
+
+  function RecordRow(p: { r: PlaceRecord; place: string }): JSX.Element {
+    return (
+      <button type="button" class="sp-imm-row" data-nav onClick={() => openRef(p.r.ref, p.place)}>
+        <Mark icon={p.r.icon} label={p.r.label} tone={p.r.tone} />
+        <span class="sp-imm-row__text">
+          <b>{p.r.label}</b>
+          <Show when={p.r.meta}>
+            <span>{p.r.meta}</span>
+          </Show>
+        </span>
+        <Show when={p.r.tone}>
+          <span class={dotClass(p.r.tone)} />
+        </Show>
+        <Ic name="chevron-right" />
+      </button>
+    );
+  }
+
+  /** A thing: its name, its state, its views as numbered verbs and its siblings either side. */
+  function Card(): JSX.Element {
+    const ref = () => seg()!.ref!;
+    const pos = () => siblings().findIndex((x) => x.ref.id === ref().id);
+    let first: HTMLButtonElement | undefined;
+    onSettled(() => {
+      if (!rootEl.contains(document.activeElement) || document.activeElement === document.body) first?.focus();
+    });
+    return (
+      <div class="sp-imm-col">
+        <div class="sp-imm-card">
+          <Show when={siblings().length > 1}>
+            <button type="button" class="sp-imm-card__sib sp-imm-card__sib--l" aria-label="Previous" onClick={() => sibling(-1)}>
+              <Ic name="chevron-left" lg />
+            </button>
+            <button type="button" class="sp-imm-card__sib sp-imm-card__sib--r" aria-label="Next" onClick={() => sibling(1)}>
+              <Ic name="chevron-right" lg />
+            </button>
+          </Show>
+          <div class="sp-imm-card__kind">
+            <Mark icon={record()?.icon ?? place()?.icon} label={place()?.label ?? ''} />
+            {place()?.label}
+          </div>
+          <div class="sp-imm-card__name">{record()?.label ?? ref().label ?? ref().id}</div>
+          <div class="sp-imm-card__state">
+            <Show when={record()?.tone}>
+              <span class={dotClass(record()!.tone)} />
+            </Show>
+            {record()?.meta ?? ref().kind}
+          </div>
+          <div class="sp-imm-card__verbs">
+            <For each={views()}>
+              {(v, i) => (
+                <button
+                  type="button"
+                  class="sp-imm-verb"
+                  data-nav
+                  ref={(el) => {
+                    if (i() === 0) first = el;
+                  }}
+                  onClick={() => setLens(v.id)}
+                >
+                  <Ic name={v.icon && ICONS[v.icon] ? v.icon : 'file'} lg />
+                  <span>{v.label}</span>
+                  <Show when={i() < 9}>
+                    <Kbd>{i() + 1}</Kbd>
+                  </Show>
+                </button>
+              )}
+            </For>
+          </div>
+          <Show when={(record()?.menu ?? []).length}>
+            <div class="sp-imm-card__actions">
+              <For each={record()!.menu!}>
+                {(m) => (
+                  <button type="button" class={['sp-btn', 'sp-btn--sm', { 'sp-btn--danger': m.danger }]} data-nav disabled={m.disabled} onClick={() => m.run()}>
+                    <Show when={m.icon && ICONS[m.icon]}>
+                      <Ic name={m.icon} />
+                    </Show>
+                    {m.label}
+                  </button>
+                )}
+              </For>
+            </div>
+          </Show>
+          <Show when={siblings().length > 1}>
+            <div class="sp-imm-card__pos">
+              {pos() + 1} of {siblings().length}
+            </div>
+          </Show>
+        </div>
+      </div>
+    );
+  }
+
+  /** One view of a thing, full width, as a lens over the card. */
+  function LensStage(): JSX.Element {
+    const s = () => seg()!;
+    const v = () => views().find((x) => x.id === lens()) ?? views()[0];
+    const shown = (): Segment => ({ ...s(), view: v()?.id });
+    return (
+      <div class="sp-imm-col sp-imm-col--wide">
+        <div class="sp-imm-lens">
+          <Ic name={v()?.icon && ICONS[v()!.icon!] ? v()!.icon : 'file'} lg />
+          <b>{v()?.label}</b>
+          <span class="sp-faint">{record()?.label ?? s().ref!.label ?? s().ref!.id}</span>
+          <span class="sp-imm-lens__tabs">
+            <For each={views()}>
+              {(x) => (
+                <button type="button" aria-pressed={x.id === v()?.id ? 'true' : 'false'} onClick={() => setLens(x.id)}>
+                  {x.label}
+                </button>
+              )}
+            </For>
+          </span>
+        </div>
+        <div class="sp-imm-sheet">
+          <div class="sp-imm-surface">
+            <Show when={v()} keyed fallback={<p class="sp-muted">Nothing can show this.</p>}>
+              {(view) => <Guarded component={view.render} props={{ target: shown().ref }} what={view.label} />}
+            </Show>
+          </div>
+        </div>
+      </div>
+    );
+  }
+}

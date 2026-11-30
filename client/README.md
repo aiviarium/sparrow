@@ -73,8 +73,10 @@ await renderSecrets(document.querySelector('#secrets'), ctx);
 | `openConnectDialog(ctx, { tab, kind })` | The technical connect dialog: connection string, manual, saved hubs |
 | `signOutHub(ctx, id?)`, `forgetHub(ctx, hub)` | Sign out of a saved hub but keep it, or forget it after asking |
 | `confirmDialog({ title, text, confirm, danger })` | A small yes/no dialog in the same style |
-| `mountWorkspace(el, ctx)` | Sidebar and current view; returns `refresh()` |
-| `mountSwitcher(ctx)` | A corner pill that opens the sign-in flow, for when a shell owns the window |
+| `mountShell(el, ctx)` | The built-in UI: immersive by default, the console on narrow screens or after Ctrl+B (remembered); returns `refresh()`, `mode()`, `setMode()` |
+| `mountImmersive(el, ctx, { onConsole })` | The immersive renderer alone: a full-screen home with search, apps, hub screens and hubs; places as rows, things as cards with their views as numbered lenses |
+| `mountWorkspace(el, ctx)` | The console: sidebar and current view; returns `refresh()` |
+| `mountSwitcher(ctx, { app, name })` | For when a shell owns the window: a corner pill and Ctrl+. to tab out into the immersive layer over the app |
 | `hasAdminAccess(session)` | Whether the session can read the hub's admin config |
 | `STYLESHEET`, `BRAND` | URLs of the stylesheet and of Sparrow's marks |
 
