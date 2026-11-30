@@ -614,7 +614,7 @@
 
 /* The stage scrolls; its gutter is kept so a screen with a scrollbar and one without line up (no sideways shift). */
 :where(.sp-ui) :where(.sp-imm__stage) { position: relative; flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable both-edges; padding: 24px 24px 48px; }
-:where(.sp-ui) :where(.sp-imm__stage--fill) { overflow: hidden; padding: 0; }
+:where(.sp-ui) :where(.sp-imm__stage--fill) { overflow: hidden; scrollbar-gutter: auto; padding: 0; }
 :where(.sp-ui) :where(.sp-imm__in) { display: flex; flex-direction: column; align-items: center; min-height: 100%; animation: sp-fade 120ms ease-out; }
 :where(.sp-ui) :where(.sp-imm__stage--fill > .sp-imm__in) { height: 100%; }
 :where(.sp-ui) :where(.sp-imm-keys) { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(12, 12, 12, 0.72); animation: sp-fade 100ms ease-out; }
@@ -669,9 +669,10 @@
 :where(.sp-ui) :where(.sp-imm-more:hover) { background: var(--sp-hover); color: var(--sp-text); }
 
 /* A thing: a rail of its views and actions on the left, the chosen view filling the rest */
-:where(.sp-ui) :where(.sp-imm-thing) { display: grid; grid-template-columns: 72px minmax(0, 1fr); width: 100%; height: 100%; min-height: 0; }
+:where(.sp-ui) :where(.sp-imm-thing) { display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; width: 100%; height: 100%; min-height: 0; }
 /* A column of icon tiles; each names itself on hover and focus. Not scrolled, so the names can stand out of it. */
-:where(.sp-ui) :where(.sp-imm-rail) { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 0; padding: 16px 0; }
+:where(.sp-ui) :where(.sp-imm-rail) { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 4px; min-height: 0; padding: 16px 0; }
+:where(.sp-ui) :where(.sp-imm-rail--end .sp-imm-tab[data-tip]:hover, .sp-imm-rail--end .sp-imm-tab[data-tip]:focus-visible)::after { left: auto; right: calc(100% + 10px); }
 :where(.sp-ui) :where(.sp-imm-tab) { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--sp-text-3); cursor: pointer; transition: background-color 100ms, color 100ms; }
 :where(.sp-ui) :where(.sp-imm-tab:hover) { background: var(--sp-hover); color: var(--sp-text); }
 :where(.sp-ui) :where(.sp-imm-tab[aria-current="true"]) { background: var(--sp-accent-soft); color: var(--sp-accent); }
@@ -680,9 +681,12 @@
 :where(.sp-ui) :where(.sp-imm-tab .sp-icon) { width: 19px; height: 19px; }
 :where(.sp-ui) :where(.sp-imm-tab--danger) { color: var(--sp-danger); }
 :where(.sp-ui) :where(.sp-imm-tab[disabled]) { opacity: 0.4; cursor: default; }
-:where(.sp-ui) :where(.sp-imm-view) { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 16px 24px 24px 12px; }
+:where(.sp-ui) :where(.sp-imm-tab[aria-pressed="true"]) { background: var(--sp-accent-soft); color: var(--sp-accent); }
+:where(.sp-ui) :where(.sp-imm-view) { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 16px 24px 24px; }
+/* A view keeps a centred, readable column unless it fills the stage (View.fill). */
+:where(.sp-ui) :where(.sp-imm-view__col) { display: flex; flex-direction: column; flex: 1; min-height: 0; width: min(1040px, 100%); margin: 0 auto; }
+:where(.sp-ui) :where(.sp-imm-view__col--fill) { width: 100%; }
 :where(.sp-ui) :where(.sp-imm-view__head) { display: flex; align-items: center; gap: 10px; min-height: 28px; margin-bottom: 10px; }
-:where(.sp-ui) :where(.sp-imm-view__acts) { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
 :where(.sp-ui) :where(.sp-imm-view__head) > h2 { font-size: 15px; font-weight: 600; color: var(--sp-text); }
 /* A column a view can fill: a root with flex 1 takes the height that is left, as the remote desktop does. */
 :where(.sp-ui) :where(.sp-imm-view__body) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -704,7 +708,7 @@
 @keyframes sp-tabout-in { from { opacity: 0; } }
 
 @media (max-width: 720px) {
-  :where(.sp-ui) :where(.sp-imm-thing) { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  :where(.sp-ui) :where(.sp-imm-thing) { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
   :where(.sp-ui) :where(.sp-imm-rail) { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 8px; }
 
 }

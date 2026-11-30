@@ -169,7 +169,7 @@ export class Nav {
         return this.c.views
             .list()
             .filter((v) => v.for === seg.ref.kind)
-            .map((v) => ({ id: v.id, label: v.label, icon: v.icon, render: v.render }));
+            .map((v) => ({ id: v.id, label: v.label, icon: v.icon, fill: v.fill, render: v.render }));
     }
     /** The view a segment shows: the one it names, else the first. */
     viewFor(seg) {

@@ -42,6 +42,8 @@ export class UiRoot {
     grants = new Map();
     /** Which renderer draws the places now: views may lay themselves out for it (spec/ui.md section 5). */
     renderer = cell('console');
+    /** Where a view's own rail buttons go (ViewRail), while the immersive renderer shows a thing. */
+    railEnd = cell(undefined);
 }
 /** The page's root. The client package is loaded once per page (through the import map), so this is shared. */
 export const root = new UiRoot();

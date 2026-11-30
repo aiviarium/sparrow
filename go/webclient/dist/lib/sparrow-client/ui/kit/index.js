@@ -3,7 +3,7 @@ import { cell } from './cell.js';
 import * as kit from './kit.js';
 import { UiHandle, root } from './root.js';
 export * from './kit.js';
-export { PlaceArea, PlaceList, ensureOutlet, mount } from './area.js';
+export { PlaceArea, PlaceList, RailButton, ViewRail, ensureOutlet, mount } from './area.js';
 export { FIELD_KINDS, JsonText, fieldsFor, titleOf, validate } from './fields.js';
 export { Collection, Contributions, Nav, decodeLocation, encodeLocation, } from './nav.js';
 export { createSteps } from './steps.js';

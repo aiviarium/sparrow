@@ -63,6 +63,8 @@ export interface View {
   label: string;
   icon?: string;
   order?: number;
+  /** It is one big thing that takes the whole stage (a desktop, a terminal); other views keep a readable column. */
+  fill?: boolean;
   render: Component<{ target: Ref }>;
 }
 
@@ -166,6 +168,7 @@ export interface ResolvedView {
   id: string;
   label: string;
   icon?: string;
+  fill?: boolean;
   render: Component<{ target?: Ref }>;
 }
 
@@ -306,7 +309,7 @@ export class Nav {
     return this.c.views
       .list()
       .filter((v) => v.for === seg.ref!.kind)
-      .map((v) => ({ id: v.id, label: v.label, icon: v.icon, render: v.render as Component<{ target?: Ref }> }));
+      .map((v) => ({ id: v.id, label: v.label, icon: v.icon, fill: v.fill, render: v.render as Component<{ target?: Ref }> }));
   }
 
   /** The view a segment shows: the one it names, else the first. */

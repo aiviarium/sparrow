@@ -55,6 +55,8 @@ export class UiRoot {
   readonly grants = new Map<string, Set<string>>();
   /** Which renderer draws the places now: views may lay themselves out for it (spec/ui.md section 5). */
   readonly renderer = cell<Renderer>('console');
+  /** Where a view's own rail buttons go (ViewRail), while the immersive renderer shows a thing. */
+  readonly railEnd = cell<HTMLElement | undefined>(undefined);
 }
 
 /** The built-in renderers: the immersive full-screen one, or the dense console. */

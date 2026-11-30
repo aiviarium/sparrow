@@ -7,7 +7,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from 'solid-js';
 import { type JSX } from '@solidjs/web';
 import { BRAND, ICONS, errText } from './common.js';
-import { Guarded, PlaceLayer, SegmentView } from './kit/area.js';
+import { Guarded, PlaceLayer, RailButton, SegmentView } from './kit/area.js';
 import type { MenuItem, PlaceRecord, Ref, Segment, Tone } from './kit/nav.js';
 import { root } from './kit/root.js';
 import { openSignIn } from './sign-in.js';
@@ -821,6 +821,10 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     const target = () => ({ ...seg()!, view: view()?.id }).ref;
     const menu = () => record()?.menu ?? [];
     let rail!: HTMLDivElement;
+    let endRail: HTMLDivElement | undefined;
+    onCleanup(() => {
+      if (endRail && root.railEnd.peek() === endRail) root.railEnd.set(undefined);
+    });
     onSettled(() => {
       if (!rootEl.contains(document.activeElement) || document.activeElement === document.body) rail.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
     });
@@ -847,22 +851,28 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
         <section class="sp-imm-view">
           <Show when={view()} keyed fallback={<div class="sp-imm-view__empty">Nothing more to show for this.</div>}>
             {(v) => (
-              <>
+              <div class={['sp-imm-view__col', { 'sp-imm-view__col--fill': !!v.fill }]}>
                 <div class="sp-imm-view__head">
                   <h2>{v.label}</h2>
-                  <Show when={menu().length}>
-                    <div class="sp-imm-view__acts">
-                      <Acts items={menu()} />
-                    </div>
-                  </Show>
                 </div>
                 <div class="sp-imm-view__body sp-imm-surface">
                   <Guarded component={v.render} props={{ target: target()! }} what={v.label} />
                 </div>
-              </>
+              </div>
             )}
           </Show>
         </section>
+        <div
+          class="sp-imm-rail sp-imm-rail--end"
+          ref={(el) => {
+            endRail = el;
+            root.railEnd.set(el);
+          }}
+        >
+          <For each={menu()}>
+            {(m) => <RailButton icon={m.icon && ICONS[m.icon] ? m.icon : 'command'} label={m.label} danger={m.danger} disabled={m.disabled} onClick={() => m.run()} />}
+          </For>
+        </div>
       </div>
     );
   }

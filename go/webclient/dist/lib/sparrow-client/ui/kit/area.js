@@ -19,11 +19,12 @@ var _tmpl$10 = /* @__PURE__ */ _$template(`<button type=button class=sp-nav__ite
 var _tmpl$11 = /* @__PURE__ */ _$template(`<span class=sp-nav__meta>`);
 var _tmpl$12 = /* @__PURE__ */ _$template(`<div class=sp-nav__records>`);
 var _tmpl$13 = /* @__PURE__ */ _$template(`<button type=button class="sp-nav__item sp-nav__item--record"><span class=sp-nav__text>`);
+var _tmpl$14 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-tab data-nav>`);
 /// <reference lib="dom" />
 // The fallback's way of showing navigation (spec/ui.md 5): a breadcrumb from the stack, a tab per view when a
 // thing has several, the side segment and an open panel next to it, and status items under it.
 import { Errored, For, Show, createMemo } from "solid-js";
-import { Dynamic, render } from "@solidjs/web";
+import { Dynamic, Portal, render } from "@solidjs/web";
 import { Callout, Empty, Icon, IconButton, Menu, Outlet } from "./kit.js";
 import { root } from "./root.js";
 const nav = root.nav;
@@ -476,5 +477,47 @@ export function ensureOutlet(doc = document) {
 		outletDispose = undefined;
 	};
 	return outletDispose;
+}
+/**
+* A view's own controls, as tiles on the immersive renderer's rail at the end of the stage, beside the thing's
+* actions. Draws nothing where there is no such rail (the console): a view gives the console its controls itself.
+*/
+export function ViewRail(props) {
+	return _$createComponent(Show, {
+		get when() {
+			return root.railEnd.get();
+		},
+		keyed: true,
+		children: (el) => _$createComponent(Portal, {
+			mount: el,
+			get children() {
+				return props.children;
+			}
+		})
+	});
+}
+/** An icon tile on a rail: the label names it on hover and focus, and to screen readers. */
+export function RailButton(props) {
+	var _el$39 = _tmpl$14();
+	_el$39._$$click = () => props.onClick?.();
+	_$insert(_el$39, _$createComponent(Icon, { get name() {
+		return props.icon;
+	} }));
+	_$effect(() => {
+		return {
+			e: !!props.danger,
+			t: props.label,
+			a: props.label,
+			o: props.pressed === undefined ? undefined : props.pressed ? "true" : "false",
+			i: props.disabled
+		};
+	}, ({ e, t, a, o, i }, _p$) => {
+		e !== _p$?.e && _el$39.classList.toggle("sp-imm-tab--danger", e);
+		t !== _p$?.t && _$setAttribute(_el$39, "aria-label", t);
+		a !== _p$?.a && _$setAttribute(_el$39, "data-tip", a);
+		o !== _p$?.o && _$setAttribute(_el$39, "aria-pressed", o);
+		i !== _p$?.i && _$setAttribute(_el$39, "disabled", i);
+	});
+	return _el$39;
 }
 _$delegateEvents(["click"]);
