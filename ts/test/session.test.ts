@@ -28,6 +28,15 @@ async function pair(srvOpts: SessionOptions = {}, cliOpts: SessionOptions = {}) 
 }
 
 describe('session over mem', () => {
+  it('measures the round trip with a Ping and its Pong', async () => {
+    const { srv, cli } = await pair();
+    const ms = await cli.roundTrip();
+    expect(ms).toBeGreaterThanOrEqual(0);
+    expect(ms).toBeLessThan(5000);
+    await cli.close();
+    await expect(cli.roundTrip()).rejects.toThrow();
+    await srv.close();
+  });
   it('runs the interop suite (TS client -> TS server)', async () => {
     const { srv, cli } = await pair();
     const done = await runClientSuite(cli, lib);

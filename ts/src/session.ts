@@ -497,6 +497,7 @@ export class Session {
   private lastRecv: number;
   private pingSent = false;
   private pingNonce = 0;
+  private readonly rttWaits = new Map<number, (at: number) => void>();
   private idleTimer?: Timer;
   private sessionTimers = new Set<Timer>();
   private preAuth: Uint8Array[] = [];
@@ -1061,8 +1062,14 @@ export class Session {
           // closed
         }
         return;
-      case 8:
+      case 8: {
+        const w = this.rttWaits.get(m.nonce);
+        if (w) {
+          this.rttWaits.delete(m.nonce);
+          w(this.clock.now());
+        }
         return;
+      }
       case 9:
         this.onGoAway(m);
         return;
@@ -1145,6 +1152,34 @@ export class Session {
     }, tick);
     // The idle check alone never keeps a Node process alive.
     (this.idleTimer as { unref?: () => void }).unref?.();
+  }
+
+  /**
+   * Measures the round trip to the peer: sends a Ping and resolves with the milliseconds until its Pong, or
+   * rejects when no Pong comes within timeoutMs or the session closes.
+   */
+  roundTrip(timeoutMs = 5000): Promise<number> {
+    if (this.isClosed) return Promise.reject(new Error('the session is closed'));
+    const nonce = ++this.pingNonce;
+    const start = this.clock.now();
+    return new Promise<number>((resolve, reject) => {
+      const timer = this.clock.setTimeout(() => {
+        this.rttWaits.delete(nonce);
+        reject(new Error('no Pong in time'));
+      }, timeoutMs);
+      (timer as { unref?: () => void }).unref?.();
+      this.rttWaits.set(nonce, (at) => {
+        this.clock.clearTimeout(timer);
+        resolve(at - start);
+      });
+      try {
+        this.write(encodeMessage({ kind: 7, nonce }));
+      } catch (e) {
+        this.rttWaits.delete(nonce);
+        this.clock.clearTimeout(timer);
+        reject(e instanceof Error ? e : new Error(String(e)));
+      }
+    });
   }
 
   /** Sends a Ping; the Pong only refreshes liveness. */

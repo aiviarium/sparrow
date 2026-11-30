@@ -37,6 +37,7 @@ export {
   type Grant,
   type Problem,
 } from './settings.js';
+import { mountPerf } from './perf.js';
 import { openSignIn } from './sign-in.js';
 
 /** The part of a Sparrow session the views use. */
@@ -44,6 +45,8 @@ export interface HubSession {
   readonly peerSchema?: { facets: ReadonlyArray<HubFacet>; annotations?: Record<string, unknown> } | undefined;
   peerFacet(facet: string | number): unknown;
   call(facet: string | number, method: string | number, input?: unknown): Promise<unknown>;
+  /** The round trip to the hub in milliseconds, measured with a Ping (a Session has it). */
+  roundTrip?(timeoutMs?: number): Promise<number>;
 }
 
 export interface HubFacet {
@@ -834,6 +837,7 @@ export function mountWorkspace(el: HTMLElement, ctx: HubContext): Workspace {
     <div class="sp-workspace__row">
       <aside class="sp-sidebar">
         <div class="sp-sidebar__brand"><img src="${BRAND.lockup}" alt="Sparrow" /></div>
+        <div class="sp-perf" data-perf hidden></div>
         <div class="sp-sidebar__body">
           <div class="sp-side-part" data-side></div>
           <nav class="sp-nav" aria-label="Apps" data-apps hidden><div class="sp-nav__label">Apps</div><div class="sp-side-part" data-apps-list></div></nav>
@@ -853,6 +857,10 @@ export function mountWorkspace(el: HTMLElement, ctx: HubContext): Workspace {
   const head = q(el, '[data-head]')!;
   const scroller = q(el, '[data-scroll]')!;
   const viewRoot = q(el, '[data-view-root]')!;
+  const stopPerf = mountPerf(q(el, '[data-perf]')!, {
+    roundTrip: () => ctx.session?.roundTrip?.(),
+    transport: () => ctx.transport,
+  });
 
   // Writes innerHTML only when it changed, so an unchanged part keeps its focus and hover state.
   const drawn = new WeakMap<HTMLElement, string>();
@@ -1026,6 +1034,7 @@ export function mountWorkspace(el: HTMLElement, ctx: HubContext): Workspace {
   return {
     refresh,
     dispose() {
+      stopPerf();
       stopFollowing();
       unmountPlace?.();
       unmountPlace = undefined;

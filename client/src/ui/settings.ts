@@ -4,6 +4,7 @@
 
 import { cbor } from '@aiviarium/sparrow';
 import { BRAND, ensureStyles, errText, esc, icon, note, q, qa } from './common.js';
+import { perfOn, setPerfOn } from './perf.js';
 // hub-ui imports this module too; these are only used inside functions, so the cycle is harmless.
 import { confirmDialog, forgetHub, kindLabel, type HubContext, type HubSession, type SavedHub } from './hub-ui.js';
 
@@ -530,8 +531,20 @@ export async function renderAccess(el: HTMLElement, ctx: HubContext): Promise<vo
 export async function renderAppSettings(el: HTMLElement, ctx: HubContext): Promise<void> {
   if (!el.closest('.sp-ui')) el.classList.add('sp-ui');
   const conn = ctx.connections;
+  // Display preferences are this window's, kept in localStorage and applied at once, apart from the save bar.
+  const display = section('Display', null, '', `<div class="sp-pad sp-form">
+      <div class="sp-field sp-field--inline">
+        <div class="sp-field__control"><label class="sp-check"><input type="checkbox" role="switch" id="sp-perf-toggle" data-perf-toggle ${perfOn() ? 'checked' : ''} /><span>On</span></label></div>
+        <div class="sp-field__text"><label class="sp-field__label" for="sp-perf-toggle">Show performance</label>
+          <div class="sp-field__help">Frames per second, the longest frame, the round trip to the hub and the transport, under the Sparrow title.</div></div>
+      </div>
+    </div>`);
+  const bindDisplay = () => {
+    q<HTMLInputElement>(el, '[data-perf-toggle]')?.addEventListener('change', (ev) => setPerfOn((ev.currentTarget as HTMLInputElement).checked));
+  };
   if (!conn?.updateSettings) {
-    el.innerHTML = `<div class="sp-view-stack">${section('Settings', null, '', empty('Nothing to set', 'This app has no settings of its own.'))}</div>`;
+    el.innerHTML = `<div class="sp-view-stack">${display}</div>`;
+    bindDisplay();
     return;
   }
   const keys = [...(conn.rootKeys ?? [])];
@@ -545,6 +558,7 @@ export async function renderAppSettings(el: HTMLElement, ctx: HubContext): Promi
     </div>`;
 
   el.innerHTML = `<div class="sp-view-stack">
+    ${display}
     ${section('Sign-in', null, '', `<form class="sp-pad sp-form" data-signin>
       <div class="sp-field"><span class="sp-field__label">Open sign-in pages</span>
         <div class="sp-seg" role="tablist" data-browser>
@@ -579,6 +593,7 @@ export async function renderAppSettings(el: HTMLElement, ctx: HubContext): Promi
     ${conn.configPath ? `<p class="sp-muted sp-small">Settings file: <span class="sp-mono">${esc(conn.configPath)}</span></p>` : ''}
   </div>`;
 
+  bindDisplay();
   // Sign-in and publisher keys are saved together from the save bar.
   let mode = browser;
   const bar = q(el, '[data-savebar]')!;
