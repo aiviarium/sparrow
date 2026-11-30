@@ -32,6 +32,8 @@ export {
   type WidgetForm,
 } from './nav.js';
 export { createSteps, type Steps, type StepsOptions } from './steps.js';
+export { PHONE_BOUNDS, PHONE_QUERY, PHONE_SCALE, TOUCH_QUERY, forcePhone, keyboardInset, phone, sheetOr, touchScreen, trackViewport, watchPhone } from './phone.js';
+export { EDGE_WIDTH, LOCK_DISTANCE, LONG_PRESS_MS, edgeFollow, edgeSwipe, lockDirection, longPress, rowSwipe, swipeBack, type EdgeSwipeOptions, type RowSwipe } from './gestures.js';
 export { PART_NAME, PartRegistry, type LayerInfo, type PartImpl, type Rank } from './parts.js';
 export { UiHandle, UiRoot, root, type HandleOptions } from './root.js';
 export type * from './types.js';

@@ -7,6 +7,8 @@ export { PlaceArea, PlaceList, RailButton, ViewRail, ensureOutlet, mount } from 
 export { FIELD_KINDS, JsonText, fieldsFor, titleOf, validate } from './fields.js';
 export { Collection, Contributions, Nav, decodeLocation, encodeLocation, } from './nav.js';
 export { createSteps } from './steps.js';
+export { PHONE_BOUNDS, PHONE_QUERY, PHONE_SCALE, TOUCH_QUERY, forcePhone, keyboardInset, phone, sheetOr, touchScreen, trackViewport, watchPhone } from './phone.js';
+export { EDGE_WIDTH, LOCK_DISTANCE, LONG_PRESS_MS, edgeFollow, edgeSwipe, lockDirection, longPress, rowSwipe, swipeBack } from './gestures.js';
 export { PART_NAME, PartRegistry } from './parts.js';
 export { UiHandle, UiRoot, root } from './root.js';
 const KIT = Object.fromEntries(Object.entries(kit).filter(([k]) => /^[A-Z]/.test(k)));

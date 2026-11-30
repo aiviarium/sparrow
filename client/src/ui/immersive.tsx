@@ -10,6 +10,8 @@ import { BRAND, ICONS, errText } from './common.js';
 import { Guarded, PlaceLayer, SegmentView } from './kit/area.js';
 import type { HubScreenId, MenuItem, Place, PlaceRecord, Ref, Segment, Tone } from './kit/nav.js';
 import { root } from './kit/root.js';
+import { phone } from './kit/phone.js';
+import { edgeSwipe, longPress } from './kit/gestures.js';
 import { openSignIn } from './sign-in.js';
 import type { HubContext, SavedHub } from './hub-ui.js';
 import { hubProfiles } from './hub-ui.js';
@@ -361,7 +363,13 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   type MenuAt = { x: number; y: number; items: MenuItem[]; back: HTMLElement | null };
   const [menuAt, setMenuAt] = createSignal<MenuAt>();
   const menus = new WeakMap<Element, () => MenuItem[]>();
-  const menuHost = (items: () => MenuItem[]) => (el: HTMLElement) => menus.set(el, items);
+  const menuHost = (items: () => MenuItem[]) => (el: HTMLElement) => {
+    menus.set(el, items);
+    longPress(el, (at, target) => {
+      const list = menuFor(target as Element | null);
+      if (list.length) openMenu(list, at.x, at.y, (target as Element | null)?.closest<HTMLElement>('[data-nav]') ?? null);
+    });
+  };
   const menuFor = (from: Element | null): MenuItem[] => {
     if (!from || from.closest('.sp-imm-surface')) return [];
     for (let el: Element | null = from; el && el !== rootEl; el = el.parentElement) {
@@ -538,11 +546,35 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     return v ? { title: v.label, sub: record()?.label ?? seg()?.ref?.id } : undefined;
   });
 
+  const onPhone = () => phone();
+  /** Where the phone's bottom bar marks you: home, a hub screen's family, or nothing (a place of its own). */
+  const tabAt = createMemo(() => {
+    const sc = screen();
+    if (sc.kind === 'home') return 'home';
+    if (sc.kind === 'hub') return screenKey(sc.id);
+    const ext = c.places.get(nav.location().stack[0]?.place ?? '')?.extends;
+    return ext ?? '';
+  });
+  let stageEl!: HTMLElement;
+  const [swipe, setSwipe] = createSignal(0);
+  onSettled(() =>
+    edgeSwipe(stageEl, {
+      enabled: () => onPhone() && screen().kind !== 'home',
+      onProgress: setSwipe,
+      onBack: () => up(),
+    }),
+  );
+
   return (
-    <div class={['sp-imm', { 'sp-imm--over': !!props.app }]} ref={rootEl} onContextMenu={onContextMenu}>
+    <div class={['sp-imm', { 'sp-imm--over': !!props.app, 'sp-imm--phone': onPhone() }]} ref={rootEl} onContextMenu={onContextMenu}>
       <div class="sp-imm__glow" aria-hidden="true" />
       <header class="sp-imm__top">
         <div class="sp-imm__corner">
+          <Show when={onPhone() && screen().kind !== 'home'}>
+            <button type="button" class="sp-imm__back" aria-label="Back" onClick={() => up()} data-nav>
+              <Ic name="chevron-left" lg />
+            </button>
+          </Show>
           <button type="button" class="sp-imm__logo" title="Home" onClick={goHome} data-nav>
             <img src={BRAND.icon} alt="Sparrow home" />
           </button>
@@ -572,16 +604,18 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           )}
         </Show>
         <div class="sp-imm__corner sp-imm__corner--end">
-          <Show when={screen().kind !== 'home'}>
+          <Show when={screen().kind !== 'home' && !onPhone()}>
             <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => up()}>
               <Ic name="back" />
               Back
             </button>
           </Show>
-          <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => props.onConsole()} title="Console (Ctrl B)">
-            <Ic name="sidebar" />
-            Console
-          </button>
+          <Show when={!onPhone()}>
+            <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => props.onConsole()} title="Console (Ctrl B)">
+              <Ic name="sidebar" />
+              Console
+            </button>
+          </Show>
           <Show when={props.app}>
             {(app) => (
               <button type="button" class="sp-btn sp-btn--primary sp-btn--sm" onClick={() => app().back()}>
@@ -593,7 +627,11 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
         </div>
       </header>
 
-      <main class={['sp-imm__stage', { 'sp-imm__stage--fill': screen().kind === 'nav' && onThing() }]}>
+      <main
+        class={['sp-imm__stage', { 'sp-imm__stage--fill': screen().kind === 'nav' && onThing(), 'sp-imm__stage--swiping': swipe() > 0 }]}
+        ref={stageEl}
+        style={swipe() > 0 ? { '--imm-swipe': `${swipe()}px` } : undefined}
+      >
         <Show when={stageKey()} keyed>
           {(_key) => (
             // Each screen starts at the top, as a new page does.
@@ -630,6 +668,26 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           </div>
         </Show>
       </main>
+      <Show when={onPhone()}>
+        <nav class="sp-imm-tabbar" aria-label="Main">
+          <button type="button" class="sp-imm-tabbar__item" aria-current={tabAt() === 'home' && !query() ? 'page' : undefined} onClick={goHome}>
+            <Ic name="home" lg />
+            <span>Home</span>
+          </button>
+          <button type="button" class="sp-imm-tabbar__item" onClick={focusOmni}>
+            <Ic name="search" lg />
+            <span>Search</span>
+          </button>
+          <For each={props.screens().filter((h) => screenKey(h.id) === h.id).slice(0, 3)}>
+            {(h) => (
+              <button type="button" class="sp-imm-tabbar__item" aria-current={tabAt() === h.id ? 'page' : undefined} onClick={() => openScreen(screenKey(h.id))}>
+                <Ic name={h.icon} lg />
+                <span>{h.title}</span>
+              </button>
+            )}
+          </For>
+        </nav>
+      </Show>
       <Show when={menuAt()} keyed>
         {(m) => <ActionsMenu at={m} />}
       </Show>
@@ -702,7 +760,9 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
               }}
               onKeyDown={onOmniKey}
             />
-            <Kbd>Ctrl K</Kbd>
+            <Show when={!onPhone()}>
+              <Kbd>Ctrl K</Kbd>
+            </Show>
           </label>
           <Show when={query().trim()}>
             <div class="sp-imm-omni__results" role="listbox">
@@ -837,9 +897,11 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             </section>
           </Show>
         </Show>
-        <p class="sp-imm-foot">
-          Press <Kbd>?</Kbd> for keys
-        </p>
+        <Show when={!onPhone()}>
+          <p class="sp-imm-foot">
+            Press <Kbd>?</Kbd> for keys
+          </p>
+        </Show>
       </div>
     );
   }

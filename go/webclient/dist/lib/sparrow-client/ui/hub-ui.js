@@ -15,6 +15,7 @@ import { renderAccess, renderAdminNodes, renderAppSettings, editNode } from './s
 import { cell } from './kit/cell.js';
 import { PlaceArea, PlaceList, ensureOutlet, mount, root as uiRoot } from './kit/index.js';
 import { Immersive } from './immersive.js';
+import { phone } from './kit/phone.js';
 export { BRAND, STYLESHEET, ensureStyles, esc, icon } from './common.js';
 // The UI contract for web modules (spec/ui.md): parts, the kit, fields, places and navigation.
 export * from './kit/index.js';
@@ -970,15 +971,17 @@ export function mountImmersive(el, ctx, opts) {
     };
 }
 const MODE_KEY = 'sparrow.ui.mode';
-/** The renderer used without a saved choice: immersive, except on a narrow screen, where the console fits better. */
+/** The renderer: the saved choice, else immersive. A phone always gets the immersive one, which is its shell. */
 function defaultMode() {
+    if (phone())
+        return 'immersive';
     try {
         const saved = localStorage.getItem(MODE_KEY);
         if (saved === 'immersive' || saved === 'console')
             return saved;
     }
     catch { }
-    return typeof matchMedia === 'function' && matchMedia('(max-width: 720px)').matches ? 'console' : 'immersive';
+    return 'immersive';
 }
 /**
  * The built-in UI in an element: the immersive renderer by default, or the console, the dense fallback for a screen
