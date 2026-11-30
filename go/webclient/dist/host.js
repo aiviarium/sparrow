@@ -42,7 +42,7 @@ if (!window.sparrowHost) {
     };
   };
 
-  const host = {
+  const api = {
     desktop: false,
     on: () => () => {},
     HubConfig: async () => config(),
@@ -95,7 +95,7 @@ if (!window.sparrowHost) {
     EnterRecovery: () => window.location.reload(),
     LeaveRecovery: () => window.location.reload(),
   };
-  window.sparrowHost = host;
+  window.sparrowHost = api;
   const text = document.querySelector('.sp-boot__text');
   if (text) text.textContent = 'Connecting to the hub…';
 }
