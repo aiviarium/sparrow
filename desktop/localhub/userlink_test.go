@@ -119,7 +119,7 @@ func startRemoteHub(t *testing.T, ctx context.Context, sessionLifetime time.Dura
 	doc := &admin.Config{
 		Nodes: map[string]*admin.NodeConfig{"echo": {Link: admin.DialIn("echo-cred")}},
 		Extensions: map[string][]byte{
-			hub.PolicyExtension: hub.EncodeGrants([]hub.Grant{{Principal: "user:alice", Facet: "*", Level: hub.LevelUse}}),
+			hub.PolicyExtension: hub.EncodeGrants([]hub.Grant{{Principal: "user:alice", Facet: "*", Level: hub.LevelManage}}),
 		},
 	}
 	if _, err := adminCli.Commit(ctx, 0, doc, 0); err != nil {
@@ -131,6 +131,10 @@ func startRemoteHub(t *testing.T, ctx context.Context, sessionLifetime time.Dura
 		p, _ := c.Principal()
 		return p + ":" + in.(string), nil
 	})
+	fb.Service("Echo").Method("guarded", nd.String, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) {
+		in, _ := c.Input()
+		return "managed:" + in.(string), nil
+	}, nd.Annotate(adminiface.LevelAnnotation, cbor.AppendText(nil, "manage")))
 	echo := nd.New(nd.Options{ID: "echo", Auth: &wire.Auth{Scheme: "link", Credentials: cbor.AppendText(nil, "echo-secret")}})
 	if _, err := echo.Add(ctx, fb.MustBuild()); err != nil {
 		t.Fatal(err)
@@ -200,6 +204,11 @@ func TestUserLinkCallsRemoteAsTheUser(t *testing.T) {
 	// The remote hub saw the user, not a peer.
 	if res != "user:alice:hi" {
 		t.Fatalf("acme/echo.ping = %v", res)
+	}
+	// A method the facet marks "manage" goes through too: the person at this computer manages its hub, and the
+	// remote hub checks the user's own rights.
+	if res, err := cli.Call(ctx, "acme/echo", "guarded", "x"); err != nil || res != "managed:x" {
+		t.Fatalf("acme/echo.guarded = %v, %v", res, err)
 	}
 	if link.State() != UserLinkConnected {
 		t.Fatalf("state %q", link.State())
