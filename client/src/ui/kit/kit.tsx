@@ -26,7 +26,7 @@ function def<N extends keyof KitParts>(name: N, impl: Component<KitParts[N]>): C
 const iconPaths = (name: string): string => ICONS[name] ?? '';
 
 export const Icon = def('sparrow.icon@1', (p) => (
-  <svg class={['sp-icon', { 'sp-icon--sm': p.size === 'sm' }]} viewBox="0 0 24 24" aria-hidden="true" innerHTML={iconPaths(p.name)} />
+  <svg class={['sp-icon', { 'sp-icon--sm': p.size === 'sm' }]} data-part="icon" data-icon={p.name} viewBox="0 0 24 24" aria-hidden="true" innerHTML={iconPaths(p.name)} />
 ));
 
 const variantClass = (v: string | undefined) => ({
@@ -39,6 +39,10 @@ export const Button = def('sparrow.button@1', (p) => (
   <button
     type={p.type ?? 'button'}
     class={['sp-btn', variantClass(p.variant), { 'sp-btn--sm': p.size === 'sm' }]}
+    data-part="button"
+    data-variant={p.variant ?? 'default'}
+    data-size={p.size ?? 'md'}
+    data-busy={p.busy ? '' : undefined}
     disabled={p.disabled || p.busy}
     aria-busy={p.busy ? 'true' : undefined}
     title={p.title}
@@ -55,6 +59,10 @@ export const IconButton = def('sparrow.icon-button@1', (p) => (
   <button
     type="button"
     class={['sp-icon-btn', { 'sp-icon-btn--danger': p.variant === 'danger', 'sp-icon-btn--sm': p.size === 'sm' }]}
+    data-part="icon-button"
+    data-variant={p.variant ?? 'default'}
+    data-size={p.size ?? 'md'}
+    data-busy={p.busy ? '' : undefined}
     aria-label={p.label}
     title={p.label}
     disabled={p.disabled || p.busy}
@@ -71,7 +79,7 @@ export const Menu = def('sparrow.menu@1', (p) => (
   <MenuRoot onAction={(value: string) => setTimeout(() => p.items[Number(value)]?.run(), 0)}>
     <MenuTrigger
       render={(t: Record<string, unknown>) => (
-        <button {...t} type="button" class="sp-icon-btn" aria-label={p.label ?? 'More actions'} title={p.label ?? 'More actions'}>
+        <button {...t} type="button" class="sp-icon-btn" data-part="menu" aria-label={p.label ?? 'More actions'} title={p.label ?? 'More actions'}>
           <Icon name={p.icon ?? 'more'} />
         </button>
       )}
@@ -104,17 +112,17 @@ const DOT: Record<Tone, string> = { neutral: 'sp-dot--idle', info: 'sp-dot--live
 const NOTE: Record<Tone, string> = { neutral: '', info: '', ok: 'sp-note--ok', warn: 'sp-note--warn', danger: 'sp-note--danger' };
 const NOTE_ICON: Record<Tone, string> = { neutral: 'info', info: 'info', ok: 'check', warn: 'alert', danger: 'alert' };
 
-export const Badge = def('sparrow.badge@1', (p) => <span class={['sp-badge', BADGE[p.tone ?? 'neutral']]}>{p.children}</span>);
+export const Badge = def('sparrow.badge@1', (p) => <span class={['sp-badge', BADGE[p.tone ?? 'neutral']]} data-part="badge" data-tone={p.tone ?? 'neutral'}>{p.children}</span>);
 
 export const State = def('sparrow.state@1', (p) => (
-  <span class="sp-state">
+  <span class="sp-state" data-part="state" data-tone={p.tone}>
     <span class={['sp-dot', DOT[p.tone]]} />
     {p.children}
   </span>
 ));
 
 export const Callout = def('sparrow.callout@1', (p) => (
-  <div class={['sp-note', NOTE[p.tone ?? 'info']]} role={p.tone === 'danger' ? 'alert' : undefined}>
+  <div class={['sp-note', NOTE[p.tone ?? 'info']]} data-part="callout" data-tone={p.tone ?? 'info'} role={p.tone === 'danger' ? 'alert' : undefined}>
     <Icon name={NOTE_ICON[p.tone ?? 'info']} />
     <div class="sp-note__body">
       <Show when={p.title}>
@@ -129,7 +137,7 @@ export const Callout = def('sparrow.callout@1', (p) => (
 ));
 
 export const Empty = def('sparrow.empty@1', (p) => (
-  <div class="sp-empty">
+  <div class="sp-empty" data-part="empty">
     <Show when={p.icon}>{(n) => <Icon name={n()} />}</Show>
     <div class="sp-empty__title">{p.title}</div>
     <Show when={p.children}>
@@ -142,7 +150,7 @@ export const Empty = def('sparrow.empty@1', (p) => (
 ));
 
 export const Stat = def('sparrow.stat@1', (p) => (
-  <div class={['sp-stat', p.tone ? `sp-stat--${p.tone}` : '']}>
+  <div class={['sp-stat', p.tone ? `sp-stat--${p.tone}` : '']} data-part="stat" data-tone={p.tone}>
     <div class="sp-stat__label">{p.label}</div>
     <div class="sp-stat__value">{p.value}</div>
     <Show when={p.hint}>
@@ -152,7 +160,7 @@ export const Stat = def('sparrow.stat@1', (p) => (
 ));
 
 export const Props = def('sparrow.props@1', (p) => (
-  <dl class="sp-props">
+  <dl class="sp-props" data-part="props">
     <For each={p.items}>
       {(item) => (
         <>
@@ -166,7 +174,7 @@ export const Props = def('sparrow.props@1', (p) => (
 
 export const Rows = def('sparrow.rows@1', (p) => (
   <Show when={p.items.length > 0} fallback={p.empty}>
-    <div class="sp-list" role="list">
+    <div class="sp-list" data-part="rows" role="list">
       <For each={p.items}>
         {(item) => (
           <div class={['sp-list__row', { 'sp-list__row--open': !!item.onOpen }]} role="listitem" onClick={() => item.onOpen?.()}>
@@ -272,7 +280,7 @@ export const Table = def('sparrow.table@1', (p) => {
   };
   return (
     <Show when={p.rows.length > 0} fallback={p.empty}>
-      <table class="sp-table">
+      <table class="sp-table" data-part="table">
         <thead>
           <tr>
             <Show when={reorderable()}>
@@ -318,6 +326,8 @@ export const Table = def('sparrow.table@1', (p) => {
             {(row) => (
               <tr
                 data-key={p.key(row())}
+                data-selected={selected().has(p.key(row())) ? '' : undefined}
+                data-dragging={dragging.get() === p.key(row()) ? '' : undefined}
                 class={{
                   'sp-table__row--open': !!p.onOpen,
                   'sp-table__row--selected': selected().has(p.key(row())),
@@ -480,14 +490,14 @@ export const Field = def('sparrow.field@1', (p) => {
     <Show
       when={p.inline}
       fallback={
-        <div class={['sp-field', { 'sp-field--error': !!p.error }]}>
+        <div class={['sp-field', { 'sp-field--error': !!p.error }]} data-part="field" data-invalid={p.error ? '' : undefined}>
           {label()}
           {p.children}
           {notes()}
         </div>
       }
     >
-      <div class={['sp-field sp-field--inline', { 'sp-field--error': !!p.error }]}>
+      <div class={['sp-field sp-field--inline', { 'sp-field--error': !!p.error }]} data-part="field" data-inline="" data-invalid={p.error ? '' : undefined}>
         <div class="sp-field__control">{p.children}</div>
         <div class="sp-field__text">
           {label()}
@@ -823,7 +833,7 @@ export const Form = def('sparrow.form@1', (p) => {
     }
   };
   return (
-    <form class="sp-form" novalidate onSubmit={(ev) => void submit(ev)}>
+    <form class="sp-form" data-part="form" data-busy={busy() ? '' : undefined} novalidate onSubmit={(ev) => void submit(ev)}>
       <For each={fieldRuns(p.fields)}>
         {(run) => {
           const fields = () => (
@@ -857,7 +867,7 @@ export const Form = def('sparrow.form@1', (p) => {
 export const Dialog = def('sparrow.dialog@1', (p) => (
   <DialogRoot open={p.open} onOpenChange={(next: boolean) => { if (!next) p.onClose(); }}>
     <DialogBackdrop class="sp-ui sp-scrim sp-scrim--center" />
-    <DialogContent class={['sp-ui sp-dialog', `sp-dialog--${p.size ?? 'md'}`]}>
+    <DialogContent class={['sp-ui sp-dialog', `sp-dialog--${p.size ?? 'md'}`]} data-part="dialog" data-size={p.size ?? 'md'}>
       <div class="sp-dialog__head">
         <div class="sp-dialog__titles">
           <DialogTitle class="sp-dialog__title">{p.title}</DialogTitle>
@@ -885,6 +895,8 @@ function FlowFrame(p: FlowProps): JSX.Element {
   return (
     <div
       class="sp-ui sp-immersive sp-flow"
+      data-part="flow"
+      data-size={p.size ?? 'md'}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -990,10 +1002,10 @@ export const Prompt = def('sparrow.prompt@1', (p) => (
 ));
 
 export const Toasts = def('sparrow.toasts@1', (p) => (
-  <div class="sp-ui sp-toasts" role="region" aria-label="Notifications">
+  <div class="sp-ui sp-toasts" data-part="toasts" role="region" aria-label="Notifications">
     <For each={p.items}>
       {(t: Toast) => (
-        <div class={['sp-toast', `sp-toast--${t.tone ?? 'neutral'}`]} role={t.tone === 'danger' ? 'alert' : 'status'}>
+        <div class={['sp-toast', `sp-toast--${t.tone ?? 'neutral'}`]} data-part="toast" data-tone={t.tone ?? 'neutral'} role={t.tone === 'danger' ? 'alert' : 'status'}>
           <span class={['sp-dot', DOT[t.tone ?? 'neutral']]} />
           <div class="sp-toast__text">
             <div class="sp-toast__title">{t.title}</div>

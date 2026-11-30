@@ -19,6 +19,7 @@
       "default": "./dist/ui/hub-ui.js"
     },
     "./ui/sparrow-ui.css": "./dist/ui/sparrow-ui.css",
+    "./ui/tokens.css": "./dist/ui/tokens.css",
     "./ui/brand/*": "./dist/ui/brand/*",
     "./runtime/*": "./dist/runtime/*"
   },
@@ -31,6 +32,7 @@
     "build": "tsc -p tsconfig.json && node scripts/build-ui.mjs && node scripts/copy-ui-assets.mjs",
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "gen:icons": "node scripts/gen-icons.mjs",
+    "lint:tokens": "node scripts/lint-tokens.mjs src",
     "pretest": "npm run build",
     "test": "vitest run"
   },

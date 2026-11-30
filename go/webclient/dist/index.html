@@ -10,10 +10,10 @@
     <!-- The only global style: the window's own background, matching the Wails window colour, until something
          mounts. Everything else is scoped to .sp-ui, so a shell module starts from a clean page. -->
     <style>
-      html, body { height: 100%; margin: 0; background: #0c0c0c; }
+      html, body { height: 100%; margin: 0; background: var(--sp-bg, #0c0c0c); }
       #sparrow-root { height: 100%; }
       /* Neutral text selection instead of the OS accent colour; a shell can set its own. */
-      ::selection { background: rgba(255, 255, 255, 0.18); color: #ededed; }
+      ::selection { background: var(--sp-selection); color: var(--sp-text); }
     </style>
     <!-- Recovery: Ctrl+Alt+Shift+R reloads into the stock UI on the embedded hub, with no shell modules. A plain
          script registered before anything else, so a broken shell or a failed bundle cannot take it away. -->
