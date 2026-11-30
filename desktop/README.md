@@ -81,6 +81,28 @@ or refused token with the OIDC refresh token. When that is not possible it repor
 `sparrow:userlink` event) and the window asks to sign in again. Refresh tokens stay in the config file and are never
 sent to the window. Saved user links start again with the app.
 
+## Local forwards
+
+The built-in `desktop` facet has `Desktop.forward`, which lets a module reach a TCP service through the hub with a
+native program: it listens on this computer's loopback (`listen`, `127.0.0.1:0` by default) and joins each connection
+to a byte-stream method of a facet the embedded hub offers. That method takes a struct with one byte-stream field,
+which carries what the program sends, and answers a byte stream; `args` gives its other fields by name, as text. Once
+it listens it opens `openUrl`, or writes `openFile` to a private file named `openFileName` and opens that, with the
+system's handler; `{address}`, `{host}` and `{port}` are replaced in both. Its output is a stream of events
+(`listening` with the address, then `opened`, `closed` and `failed` per connection), and cancelling the call stops the
+forward.
+
+Each connection's call carries the context of the `Desktop.forward` call, so the hub checks the window's principal as
+well as `node:desktop`'s (`AllowCalls` grants that node use): the forward reaches no more than the window does. It
+needs the facet on the embedded hub, so it works for a hub reached through this computer, not directly.
+
+```js
+const call = session.open("desktop", "Desktop.forward", {
+  facet: "work/host.abc", method: "Network.connect", args: { port: "3389" },
+  openFile: "full address:s:{address}\r\nusername:s:agent\r\n", openFileName: "abc.rdp",
+})
+```
+
 ## Startup and recovery
 
 The app starts on the sign-in screen unless a saved remote hub connects. Closing it (or "Skip for now") stays on the
