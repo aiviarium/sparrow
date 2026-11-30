@@ -832,7 +832,7 @@ export function openConnectDialog(ctx: HubContext, opts: ConnectDialogOptions = 
     const local = ctx.local
       ? `<div class="sp-list__row">
           <span class="sp-dot ${onRemote ? 'sp-dot--idle' : 'sp-dot--live'}"></span>
-          <div class="sp-list__text"><span class="sp-list__name">Hub <span class="sp-badge">embedded</span></span><span class="sp-list__sub">${esc(ctx.local.baseUrl ?? '')}</span></div>
+          <div class="sp-list__text"><span class="sp-list__name">This computer <span class="sp-badge">embedded</span></span><span class="sp-list__sub">${esc(ctx.local.baseUrl ?? '')}</span></div>
           <div class="sp-list__actions">${onRemote ? '<button type="button" class="sp-btn sp-btn--sm" data-local>Connect</button>' : '<span class="sp-badge sp-badge--accent">connected</span>'}</div>
         </div>`
       : '';
@@ -962,7 +962,7 @@ export function mountWorkspace(el: HTMLElement, ctx: HubContext, opts: { onImmer
       <nav class="sp-nav" aria-label="Hubs">
         <div class="sp-nav__label">Hubs</div>
         ${ctx.local ? `<button type="button" class="sp-nav__item" data-local ${remote ? '' : 'aria-current="page"'}>
-          <span class="sp-dot sp-dot--idle" ${remote ? '' : 'data-live="dot"'}></span><span class="sp-nav__text">Hub</span><span class="sp-nav__meta">embedded</span>
+          <span class="sp-dot sp-dot--idle" ${remote ? '' : 'data-live="dot"'}></span><span class="sp-nav__text">This computer</span><span class="sp-nav__meta">embedded</span>
         </button>` : ''}
         ${hubProfiles(conn.profiles).map((p) => {
           const current = p.id === conn.activeProfileId && (remote || p.kind !== 'direct');

@@ -145,6 +145,12 @@
       const isRemote = () => Boolean(activeCfg?.remote?.baseUrl) && !recovery();
 
       // Switching hubs: save through the Go side, then reconnect with the config it returns.
+      // A hub names itself through a web module's sparrow.hub.name capability, or Welcome.props.name.
+      const hubName = () => {
+        const v = activeHull?.capabilities?.get('sparrow.hub.name') ?? activeHull?.props?.name;
+        return typeof v === 'string' ? v.trim().slice(0, 64) : '';
+      };
+
       const connections = {
         get profiles() {
           return (activeCfg?.savedProfiles || []).map((p) => ({ ...p, signedIn: p.kind === 'peer' || Boolean(p.token) }));
@@ -214,9 +220,11 @@
         get error() { return lastError; },
         get hub() {
           const remote = isRemote();
+          // The hub's own name when it gives one (spec/ui.md 1.3), else the saved hub's name, else "Sparrow".
+          const name = hubName() || (remote ? (activeCfg.remote.name || hostOf(activeCfg.remote.baseUrl)) : 'Sparrow');
           return {
             remote,
-            name: remote ? (activeCfg.remote.name || hostOf(activeCfg.remote.baseUrl)) : recovery() ? 'Hub · recovery' : 'Hub',
+            name: recovery() ? name + ' · recovery' : name,
             url: remote ? activeCfg.remote.baseUrl : activeCfg?.local?.baseUrl,
             principal: remote ? (activeCfg.remote.auth || 'remote') : (activeCfg?.local?.principal || 'user:local'),
           };
@@ -325,6 +333,7 @@
 
         activeHull = hull;
         window.__sparrowHull = hull;
+        hull.capabilities.on('sparrow.hub.name', () => workspace?.refresh());
 
         let startError = null;
         try {

@@ -224,6 +224,15 @@ Modules register these. Every call returns a disposer, and all are disposed with
 
 Modules move only through `nav`. They never read or write the page URL or history, and never choose how a move is shown.
 
+### 5.4 The hub's name
+
+A shell shows the hub by name. Without one it says "Sparrow" (or, for a saved remote hub, the name it was saved under). A hub names itself in one of two ways, the first one present winning:
+
+- a module provides the capability `sparrow.hub.name`, a string, with `host.provide("sparrow.hub.name", name)`, and withdraws it with the disposer. Only a module of one of the hub's own facets does so, never one whose facet carries a `<peer-id>/` prefix (core section 10.8): a hub linked into another one does not rename it.
+- `Welcome.props.name`, a string.
+
+The shell trims the name and shows at most 64 characters of it.
+
 ## 6. Choosing the shell
 
 The top-level schema annotation `web.ui.shell` (core section 9.4) names the module, by `id`, that has shell rank in section 2.3. It is a top-level annotation because client-wide settings come from the hub, never from a facet. Without it, only the client's own code has shell rank. A shell module typically mounts into the element its host offers it and mounts the overlay outlet there.
