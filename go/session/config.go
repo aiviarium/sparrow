@@ -112,6 +112,10 @@ type Config struct {
 	OfferLocation func(hash []byte) (location string, ok bool)
 	// Props are Welcome.props.
 	Props wire.TextMap
+	// PropsFor, if set, adds props for the verified principal: a hub tells
+	// each person who it took them to be (props.principal). Its keys
+	// replace those of Props.
+	PropsFor func(principal string) wire.TextMap
 	// MaxClientSchemaSize limits Hello.client_schema; 0 means 64 KiB and a
 	// negative value means no limit (between a hub and its nodes, 10.2).
 	MaxClientSchemaSize int

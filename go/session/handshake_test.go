@@ -256,6 +256,21 @@ func TestHandshakeRejections(t *testing.T) {
 			t.Fatal(srv.Principal())
 		}
 	})
+	t.Run("props-for", func(t *testing.T) {
+		auth := &wire.Auth{Scheme: "bearer", Credentials: cbor.AppendText(nil, "ticket")}
+		props := wire.TextMap{"name": cbor.AppendText(nil, "hub"), "principal": cbor.AppendText(nil, "stale")}
+		cli, _ := pair(t, memBinding(), Config{Auth: auth}, Config{Schema: sc, Props: props,
+			Authenticate: func(ctx context.Context, h *wire.Hello) (string, error) { return "user:bob", nil },
+			PropsFor:     func(p string) wire.TextMap { return wire.TextMap{"principal": cbor.AppendText(nil, p)} }})
+		<-cli.Welcomed()
+		got := cli.Welcome().Props
+		if string(got["principal"]) != string(cbor.AppendText(nil, "user:bob")) || string(got["name"]) != string(props["name"]) {
+			t.Fatalf("props %x", got)
+		}
+		if string(props["principal"]) != string(cbor.AppendText(nil, "stale")) {
+			t.Fatal("Config.Props changed")
+		}
+	})
 	t.Run("invalid-params", func(t *testing.T) {
 		cc, scn := mem.Pipe(mem.Options{})
 		go func() { _, _ = NewServer(context.Background(), scn, Config{Schema: sc}) }()

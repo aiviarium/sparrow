@@ -67,6 +67,14 @@ export interface ModuleRejection {
   error?: unknown;
 }
 
+/** The person signed in to the hub (spec/ui.md 5.7). */
+export interface HubUser {
+  readonly principal: string;
+  readonly name?: string;
+  readonly handle?: string;
+  readonly avatar?: string;
+}
+
 export interface HubContext {
   /** The live session, or null while offline. */
   readonly session: HubSession | null;
@@ -76,7 +84,7 @@ export interface HubContext {
   readonly endpoint?: string;
   /** The last connection error, if any. */
   readonly error?: string;
-  readonly hub?: { name: string; url?: string; principal?: string; remote: boolean };
+  readonly hub?: { name: string; url?: string; principal?: string; remote: boolean; user?: HubUser };
   /** An embedded local hub, when there is one (the desktop app). */
   readonly local?: { baseUrl?: string; webtransport?: string; websocket?: string };
   readonly configPath?: string;
@@ -309,6 +317,7 @@ export async function renderOverview(el: HTMLElement, ctx: HubContext): Promise<
       ${prop('Hub', remote ? ctx.hub?.url : ctx.local ? 'Local embedded hub' : ctx.hub?.url)}
       ${prop('Endpoint', ctx.endpoint || ctx.hub?.url)}
       ${prop('Principal', ctx.hub?.principal)}
+      ${prop('Name', ctx.hub?.user?.name)}
       ${prop('Local WebTransport', ctx.local?.webtransport)}
       ${prop('Local WebSocket', ctx.local?.websocket)}
       ${prop('desktop.info()', desktopInfo)}
@@ -1009,7 +1018,7 @@ export function mountWorkspace(el: HTMLElement, ctx: HubContext, opts: { onImmer
     if (put(side, `
       <button type="button" class="sp-hub" ${conn ? 'data-switch' : 'disabled'} title="${esc(ctx.hub?.url)}">
         <span class="sp-hub__mark"><img src="${BRAND.icon}" alt="" /><span class="sp-dot" data-live="dot"></span></span>
-        <span class="sp-hub__text"><span class="sp-hub__name">${esc(ctx.hub?.name)}</span><span class="sp-hub__sub"><span data-live="transport"></span> · ${esc(ctx.hub?.principal)}</span></span>
+        <span class="sp-hub__text"><span class="sp-hub__name">${esc(ctx.hub?.name)}</span><span class="sp-hub__sub"><span data-live="transport"></span> · ${esc(ctx.hub?.user?.name ?? ctx.hub?.principal)}</span></span>
         ${conn ? icon('chevrons', 'sp-icon--sm sp-hub__chev') : ''}
       </button>
       <nav class="sp-nav" aria-label="Views">${(Object.keys(VIEWS) as ViewId[]).map(navItem).join('')}</nav>`)) {
