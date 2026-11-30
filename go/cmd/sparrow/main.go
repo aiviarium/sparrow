@@ -4,9 +4,16 @@
 //
 //	sparrow hub -config hub.json          run a hub (serves the web client at /)
 //	sparrow admin -url URL COMMAND        drive a hub's sparrow.hub.admin
+//	sparrow login https://hub.example     sign in and keep the sign-in
+//	sparrow facets | describe FACET       what the hub offers you
+//	sparrow call FACET METHOD [JSON]      call a method, JSON in and out
+//	sparrow rpc                           JSON-RPC over standard input and output
+//	sparrow node init | run node.json     a node made of commands, joined by enrollment
 //	sparrow web export DIR|FILE.zip       write the web client's files
 //	sparrow echo -hub URL ...             an example node
 //	sparrow version
+//
+// Client commands find the hub in -hub or SPARROW_HUB.
 //
 // Run a command with -h for its flags.
 package main
@@ -28,6 +35,13 @@ func init() {
 	commands = []command{
 		{"hub", "run a hub", hubMain},
 		{"admin", "drive a hub's sparrow.hub.admin", adminMain},
+		{"login", "sign in to a hub (login [-token T|-] URL)", loginMain},
+		{"logout", "forget the sign-in for a hub", logoutMain},
+		{"facets", "list the facets the hub offers you", facetsMain},
+		{"describe", "show a facet's methods and types", describeMain},
+		{"call", "call a method (call FACET METHOD [JSON])", callMain},
+		{"rpc", "JSON-RPC 2.0 over standard input and output", rpcMain},
+		{"node", "run a node made of commands (node init|check|run)", nodeMain},
 		{"web", "export the web client (web export DIR|FILE.zip)", webMain},
 		{"echo", "run the example echo node", echoMain},
 		{"version", "print the version", func([]string) { fmt.Println(version()) }},
