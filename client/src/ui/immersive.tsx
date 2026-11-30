@@ -7,7 +7,7 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from 'solid-js';
 import { type JSX } from '@solidjs/web';
 import { BRAND, ICONS, errText } from './common.js';
-import { Guarded, PlaceLayer, RailButton, SegmentView } from './kit/area.js';
+import { Guarded, PlaceLayer, SegmentView } from './kit/area.js';
 import type { MenuItem, PlaceRecord, Ref, Segment, Tone } from './kit/nav.js';
 import { root } from './kit/root.js';
 import { openSignIn } from './sign-in.js';
@@ -814,6 +814,99 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     );
   }
 
+  /** A record's actions behind one rail tile: a flyout opens beside it, with destructive ones set apart at the end. */
+  function ActionsTile(p: { items: MenuItem[] }): JSX.Element {
+    const [open, setOpen] = createSignal(false);
+    const [flip, setFlip] = createSignal(false);
+    let wrap!: HTMLDivElement;
+    let tile!: HTMLButtonElement;
+    const items = () => [...p.items.filter((m) => !m.danger), ...p.items.filter((m) => m.danger)];
+    const entries = () => Array.from(wrap.querySelectorAll<HTMLButtonElement>('.sp-imm-pop__item:not([disabled])'));
+    const close = (refocus: boolean) => {
+      setOpen(false);
+      if (refocus) tile.focus();
+    };
+    const show = () => {
+      setFlip(false);
+      setOpen(true);
+      setTimeout(() => {
+        const pop = wrap.querySelector<HTMLElement>('.sp-imm-pop');
+        if (pop && pop.getBoundingClientRect().bottom > window.innerHeight - 12) setFlip(true);
+        entries()[0]?.focus();
+      }, 0);
+    };
+    const onDown = (e: PointerEvent) => {
+      if (open() && !wrap.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    onCleanup(() => document.removeEventListener('pointerdown', onDown, true));
+    const onKey = (e: KeyboardEvent) => {
+      if (!open()) return;
+      const list = entries();
+      const at = list.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === 'Escape' || e.key === 'Backspace') close(true);
+      else if (e.key === 'ArrowDown') list[(at + 1) % list.length]?.focus();
+      else if (e.key === 'ArrowUp') list[(at - 1 + list.length) % list.length]?.focus();
+      else if (e.key === 'Home') list[0]?.focus();
+      else if (e.key === 'End') list[list.length - 1]?.focus();
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Tab') close(e.key !== 'Tab');
+      else return;
+      if (e.key !== 'Tab') e.preventDefault();
+      e.stopPropagation();
+    };
+    return (
+      <div
+        class="sp-imm-more"
+        ref={wrap}
+        onKeyDown={onKey}
+        onFocusOut={(e) => {
+          if (open() && !wrap.contains(e.relatedTarget as Node | null)) setOpen(false);
+        }}
+      >
+        <button
+          ref={tile}
+          type="button"
+          class="sp-imm-tab"
+          data-nav
+          aria-label="Actions"
+          data-tip={open() ? undefined : 'Actions'}
+          aria-haspopup="menu"
+          aria-expanded={open() ? 'true' : 'false'}
+          onClick={() => (open() ? close(false) : show())}
+        >
+          <Ic name="more" />
+        </button>
+        <Show when={open()}>
+          <div class={['sp-imm-pop', { 'sp-imm-pop--up': flip() }]} role="menu" aria-label="Actions">
+            <For each={items()}>
+              {(m, i) => (
+                <>
+                  <Show when={m.danger && i() > 0 && !items()[i() - 1]!.danger}>
+                    <div class="sp-imm-pop__sep" role="separator" />
+                  </Show>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    class={['sp-imm-pop__item', { 'sp-imm-pop__item--danger': !!m.danger }]}
+                    disabled={m.disabled}
+                    onClick={() => {
+                      close(true);
+                      // Run once the flyout is gone, so a dialog the action opens takes focus from the tile.
+                      setTimeout(() => m.run(), 0);
+                    }}
+                  >
+                    <Ic name={m.icon && ICONS[m.icon] ? m.icon : 'command'} />
+                    <span>{m.label}</span>
+                  </button>
+                </>
+              )}
+            </For>
+          </div>
+        </Show>
+      </div>
+    );
+  }
+
   /** A thing: its views as a rail of icon tiles, and the chosen view filling the rest with its actions at the head. */
   function Thing(): JSX.Element {
     const ref = () => seg()!.ref!;
@@ -869,9 +962,9 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             root.railEnd.set(el);
           }}
         >
-          <For each={menu()}>
-            {(m) => <RailButton icon={m.icon && ICONS[m.icon] ? m.icon : 'command'} label={m.label} danger={m.danger} disabled={m.disabled} onClick={() => m.run()} />}
-          </For>
+          <Show when={menu().length}>
+            <ActionsTile items={menu()} />
+          </Show>
         </div>
       </div>
     );
