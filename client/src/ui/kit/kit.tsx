@@ -23,39 +23,7 @@ function def<N extends keyof KitParts>(name: N, impl: Component<KitParts[N]>): C
 // Icons and buttons
 // ---------------------------------------------------------------------------------------------------------------
 
-const MORE_ICONS: Record<string, string> = {
-  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
-  'chevron-right': '<path d="m9 18 6-6-6-6"/>',
-  'chevron-down': '<path d="m6 9 6 6 6-6"/>',
-  grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
-  'arrow-up': '<path d="M12 19V5M5 12l7-7 7 7"/>',
-  'arrow-down': '<path d="M12 5v14M19 12l-7 7-7-7"/>',
-  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
-  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
-  circle: '<circle cx="12" cy="12" r="9"/>',
-};
-
-// Lucide names for the marks the hub UI already draws.
-const ALIASES: Record<string, string> = {
-  'log-out': 'logout',
-  'layout-dashboard': 'overview',
-  network: 'nodes',
-  house: 'home',
-  'chevrons-up-down': 'chevrons',
-  'circle-alert': 'alert',
-  'shield-check': 'shield',
-  'trash-2': 'trash',
-  'external-link': 'external',
-  'arrow-left': 'back',
-  'sliders-horizontal': 'sliders',
-  'refresh-cw': 'refresh',
-  ellipsis: 'more',
-};
-
-const iconPaths = (name: string): string => {
-  const n = ALIASES[name] ?? name;
-  return ICONS[n] ?? MORE_ICONS[n] ?? '';
-};
+const iconPaths = (name: string): string => ICONS[name] ?? '';
 
 export const Icon = def('sparrow.icon@1', (p) => (
   <svg class={['sp-icon', { 'sp-icon--sm': p.size === 'sm' }]} data-part="icon" data-icon={p.name} viewBox="0 0 24 24" aria-hidden="true" innerHTML={iconPaths(p.name)} />
