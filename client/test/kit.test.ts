@@ -248,6 +248,21 @@ describe('kit', () => {
     expect(onSubmit).toHaveBeenCalledWith({ title: 'Hello', count: 3 });
   });
 
+  it('types a bytes field in a unit and hands over the byte count', async () => {
+    const onSubmit = vi.fn();
+    const el = mountInto(Form, { fields: [{ key: 'memory', kind: 'bytes' }], value: { memory: 2 * 2 ** 30 }, onSubmit });
+    const num = el.querySelector<HTMLInputElement>('input[type="number"]')!;
+    expect(num.value).toBe('2');
+    expect(el.querySelector('[role="radio"][aria-checked="true"]')!.textContent).toBe('GiB');
+    num.value = '512';
+    num.dispatchEvent(new Event('input', { bubbles: true }));
+    [...el.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((b) => b.textContent === 'MiB')!.click();
+    flush();
+    el.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    await Promise.resolve();
+    expect(onSubmit).toHaveBeenCalledWith({ memory: 512 * 2 ** 20 });
+  });
+
   it('sorts a table by a column and redraws a row in place when it changes', () => {
     const list = keyedRows((r: { id: string; n: number }) => r.id, [
       { id: 'a', n: 2 },

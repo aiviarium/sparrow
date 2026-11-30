@@ -4,7 +4,7 @@ import { schema, T, type Facet, type TypeRef } from '@aiviarium/sparrow';
 import type { Tone } from './nav.js';
 
 /** The kinds the fallback draws (spec/ui.md 4.2). Shells may add more. */
-export const FIELD_KINDS = ['text', 'longtext', 'number', 'boolean', 'enum', 'secret', 'date', 'datetime', 'tags', 'json'] as const;
+export const FIELD_KINDS = ['text', 'longtext', 'number', 'bytes', 'boolean', 'enum', 'secret', 'date', 'datetime', 'tags', 'json'] as const;
 export type FieldKind = (typeof FIELD_KINDS)[number];
 
 export interface FieldOption {
