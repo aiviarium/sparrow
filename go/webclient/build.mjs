@@ -1,5 +1,5 @@
 // Copies the compiled @aiviarium/sparrow and @aiviarium/sparrow-client ESM
-// bundles into dist/vendor/, without source maps and type declarations. The
+// bundles into dist/lib/, without source maps and type declarations. The
 // result is committed: package webclient embeds it for the sparrow hub (the
 // web client at /) and the desktop app (its window).
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
-const vendor = join(here, 'dist', 'vendor');
+const lib = join(here, 'dist', 'lib');
 
 const tsDist = join(root, 'ts', 'dist');
 const clientDist = join(root, 'client', 'dist');
@@ -36,11 +36,11 @@ for (const [src, dist, name] of [
   }
 }
 
-rmSync(vendor, { recursive: true, force: true });
-mkdirSync(vendor, { recursive: true });
+rmSync(lib, { recursive: true, force: true });
+mkdirSync(lib, { recursive: true });
 const shipped = (src) => !src.endsWith('.map') && !src.endsWith('.d.ts');
-cpSync(tsDist, join(vendor, 'sparrow'), { recursive: true, filter: shipped });
-cpSync(clientDist, join(vendor, 'sparrow-client'), { recursive: true, filter: shipped });
+cpSync(tsDist, join(lib, 'sparrow'), { recursive: true, filter: shipped });
+cpSync(clientDist, join(lib, 'sparrow-client'), { recursive: true, filter: shipped });
 
 // The page's import map gets the shared runtime the client built (Solid 2 and ui-sdk, spec/ui.md section 1).
 // Entries the page names itself stay; the runtime's are replaced, so a client upgrade never leaves stale ones.
@@ -54,10 +54,10 @@ if (!m) {
   process.exit(1);
 }
 const current = JSON.parse(m[2]).imports;
-const own = Object.fromEntries(Object.entries(current).filter(([, url]) => !url.startsWith('/vendor/sparrow-client/runtime/')));
+const own = Object.fromEntries(Object.entries(current).filter(([, url]) => !url.startsWith('/lib/sparrow-client/runtime/')));
 const imports = { ...own };
-for (const [spec, rel] of Object.entries(runtimeMap)) imports[spec] = `/vendor/sparrow-client/runtime/${rel.replace(/^\.\//, '')}`;
+for (const [spec, rel] of Object.entries(runtimeMap)) imports[spec] = `/lib/sparrow-client/runtime/${rel.replace(/^\.\//, '')}`;
 const indent = m[1].slice(m[1].lastIndexOf('\n') + 1);
 const body = JSON.stringify({ imports }, null, 2).split('\n').join(`\n${indent}`);
 writeFileSync(indexPath, html.replace(re, `$1${body}$3`));
-console.log('Bundled @aiviarium/sparrow and @aiviarium/sparrow-client into go/webclient/dist/vendor/');
+console.log('Bundled @aiviarium/sparrow and @aiviarium/sparrow-client into go/webclient/dist/lib/');

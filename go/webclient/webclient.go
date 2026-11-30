@@ -27,7 +27,7 @@ func FS() fs.FS {
 }
 
 // Handler serves the client: index.html at / and the files under it. The
-// vendor bundles are named by version in the import map only through the
+// bundled clients are named by version in the import map only through the
 // page, so the page itself is never cached and the rest is revalidated.
 func Handler() http.Handler {
 	fsys := FS()
