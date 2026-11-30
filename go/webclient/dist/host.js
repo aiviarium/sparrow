@@ -1,12 +1,13 @@
-// The page's host in a plain browser. In the desktop app the page talks to
-// the Go side through window.go.main.App (Wails bindings). Served by a hub
-// at /, there is no Go side: this module stands in for it, with the hub that
+// The page's host in a plain browser: window.sparrowHost. The desktop app
+// serves its own host.js, which calls its Go side through the Wails runtime.
+// Served by a hub at /, there is no Go side: this module stands in for it, with the hub that
 // served the page as the only hub, a static token or OIDC sign-in kept in
 // localStorage, and OIDC through the browser (authorization code with PKCE,
 // redirecting back to this page).
 import { createOidcClient, discoverHubAuth, formatConnectURI, parseConnectURI } from '@aiviarium/sparrow-client';
 
-if (!window.go?.main?.App) {
+// A page that already has a host (a development server's stub, say) keeps it.
+if (!window.sparrowHost) {
   const origin = window.location.origin;
   const host = window.location.host;
   const KEY = 'sparrow.web.signin';
@@ -41,7 +42,9 @@ if (!window.go?.main?.App) {
     };
   };
 
-  const App = {
+  const api = {
+    desktop: false,
+    on: () => () => {},
     HubConfig: async () => config(),
     DiscoverAuth: async () => discover(),
     ParseConnectURI: async (raw) => parseConnectURI(raw),
@@ -92,7 +95,7 @@ if (!window.go?.main?.App) {
     EnterRecovery: () => window.location.reload(),
     LeaveRecovery: () => window.location.reload(),
   };
-  window.go = { main: { App } };
+  window.sparrowHost = api;
   const text = document.querySelector('.sp-boot__text');
   if (text) text.textContent = 'Connecting to the hub…';
 }

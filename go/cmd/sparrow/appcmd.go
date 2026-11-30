@@ -24,7 +24,7 @@ import (
 // The desktop app is published as GitHub release assets, checked against
 // the release's SHA256SUMS:
 //
-//	sparrow-desktop_linux_amd64, sparrow-desktop_windows_amd64.exe,
+//	sparrow-desktop_linux_<arch>, sparrow-desktop_windows_amd64.exe,
 //	sparrow-desktop_darwin_universal.zip (Sparrow.app)
 var releasesAPIURL = "https://api.github.com/repos/aiviarium/sparrow/releases"
 

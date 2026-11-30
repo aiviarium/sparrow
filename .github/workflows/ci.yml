@@ -31,6 +31,25 @@ jobs:
       - name: go test -race
         run: go test -race -count=1 ./...
 
+  desktop:
+    name: desktop (vet, tests, Linux and Windows builds)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+      - run: go vet -tags purego ./...
+      - run: go test -tags purego -count=1 ./...
+      - run: go build -tags purego,production -o /dev/null .
+      - run: GOOS=windows go build -tags production -o /dev/null .
+
   vectors:
     name: vectors (regenerate, no drift, verify-js)
     runs-on: ubuntu-latest

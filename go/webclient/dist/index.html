@@ -22,7 +22,7 @@
         if (ev.ctrlKey && ev.altKey && ev.shiftKey && ev.code === 'KeyR') {
           ev.preventDefault();
           ev.stopImmediatePropagation();
-          window.go?.main?.App?.EnterRecovery?.();
+          window.sparrowHost?.EnterRecovery?.();
         }
       }, true);
     </script>
@@ -109,8 +109,8 @@
         }
       }
     </script>
-    <!-- In a plain browser, stands in for the desktop app's Go side (window.go.main.App). -->
-    <script type="module" src="/browser-host.js"></script>
+    <!-- window.sparrowHost: the hub serves one for plain browsers, the desktop app one that calls its Go side. -->
+    <script type="module" src="/host.js"></script>
   </head>
   <body>
     <div id="sparrow-root">
@@ -128,7 +128,7 @@
       import * as solid from 'solid-js';
       import * as solidWeb from '@solidjs/web';
 
-      const App = () => window.go.main.App;
+      const App = () => window.sparrowHost;
       const rootEl = document.getElementById('sparrow-root');
 
       let activeHull = null;
@@ -379,7 +379,7 @@
       // A hub reached through this computer reports its link state. When its sign-in ends and cannot be renewed,
       // ask to sign in again and keep it going through this computer.
       let askedFor = '';
-      window.runtime?.EventsOn?.('sparrow:userlink', (ev) => {
+      App().on('sparrow:userlink', (ev) => {
         if (ev.state === 'signed-out' && !recovery() && askedFor !== ev.profileId) {
           askedFor = ev.profileId;
           ui.openSignIn(context, { hub: { url: ev.baseUrl, name: ev.name }, reason: 'expired', route: 'local' });
@@ -387,6 +387,12 @@
           askedFor = '';
         }
         workspace?.refresh({ data: true });
+      });
+
+      // A sparrow:// link the OS handed the app while it runs.
+      App().on('sparrow:link', async () => {
+        const link = await App().PendingConnectURI();
+        if (link && !recovery()) ui.openSignIn(context, { link });
       });
 
       async function boot() {

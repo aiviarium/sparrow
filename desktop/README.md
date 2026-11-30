@@ -1,4 +1,4 @@
-# Sparrow Desktop (Wails v2 + Embedded Local Hub)
+# Sparrow Desktop (Wails v3 + Embedded Local Hub)
 
 Runs the immutable `@aiviarium/sparrow-client` empty hull inside a native Wails desktop window backed by an **in-process local Sparrow hub** (`desktop/localhub`):
 
@@ -9,7 +9,7 @@ Runs the immutable `@aiviarium/sparrow-client` empty hull inside a native Wails 
   - **Direct mode on Linux/macOS (`!window.WebTransport`):** Automatically uses the Go loopback **WTBridge** (`desktop/localhub/wtbridge.go`), relaying loopback WebSocket from the WebView to real HTTP/3 **WebTransport** against the remote hub (`WT-Bridge`).
   - **WebView2 (Windows/Chromium):** Connects natively over **WebTransport** (`WT`).
 - **OIDC PKCE (RFC 8252, S256):** Discovers hub auth via `GET /sparrow/auth` and supports both **System Browser** (`"system"`, default) and **In-App** (`"local"`) OIDC login flows, with ephemeral or fixed loopback `oidcCallbackPort` and `0600` token persistence.
-- **Connection Strings (`sparrow://`):** Accepts `sparrow://connect?...` and `sparrow://peer?...` via CLI positional argument, the OS link handler, or the sign-in flow.
+- **Connection Strings (`sparrow://`):** Accepts `sparrow://connect?...` via CLI positional argument, the OS link handler, or the sign-in flow. The app runs once: a link opened while it runs goes to the open window.
 - **Built-in hub UI:** When no signed shell module mounts into `#sparrow-root`, a fallback workspace shows the hub (overview, nodes and peers, secrets). Connecting to another hub goes through a full-window sign-in flow, with the technical connect dialog under "Advanced setup". Signing out keeps a hub in the list without its token; forgetting it removes it, unlinks a peer, and goes back to the local hub if it was in use. Both delete `oidc-tokens.json`. It is replaced as soon as a shell mounts. Shells can reuse it, see [Hub UI for shell modules](#hub-ui-for-shell-modules).
 
 ## Build & Run
@@ -23,12 +23,11 @@ node ../go/webclient/build.mjs
 # 2. Run Go unit tests (connect URIs, OIDC PKCE, localhub, WTBridge)
 go test -v ./...
 
-# 3. Build the Wails desktop binary (Linux with WebKitGTK 4.1)
-go build -tags desktop,production,webkit2_41 -o sparrow-desktop .
-
-# Or with Wails CLI (macOS / Windows / Linux):
-wails dev
-wails build
+# 3. Build the desktop binary. On Linux it needs no cgo: it loads GTK 4 and WebKitGTK 6.0 at run time.
+CGO_ENABLED=0 go build -tags purego,production -o sparrow-desktop .
+# Windows: go build -tags production -ldflags -H=windowsgui
+# macOS (cgo): go build -tags production, then bundle with darwin/Info.plist (see .github/workflows/release.yml)
+# Without the production tag the window has the web inspector.
 ```
 
 ## Connecting to a Hub

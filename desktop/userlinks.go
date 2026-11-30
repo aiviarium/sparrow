@@ -11,7 +11,6 @@ import (
 	"github.com/aiviarium/sparrow/desktop/localhub"
 	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/names"
-	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // UserLinkEvent is emitted to the window as "sparrow:userlink" when a user link changes state.
@@ -176,9 +175,7 @@ func (a *App) startUserLink(p SavedProfile) error {
 			if err != nil {
 				ev.Error = err.Error()
 			}
-			if a.ctx != nil {
-				wailsruntime.EventsEmit(a.ctx, "sparrow:userlink", ev)
-			}
+			a.emit("sparrow:userlink", ev)
 		},
 		Logger: a.log,
 	})
