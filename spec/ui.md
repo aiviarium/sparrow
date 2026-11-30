@@ -60,13 +60,27 @@ The client's defaults mark their root element with `data-part`, the part's local
 ```ts
 type Tone = "neutral" | "info" | "ok" | "warn" | "danger"
 type MenuItem = { label: string; icon?: string; danger?: boolean; disabled?: boolean; run: () => void }
+type Hue = "sky" | "teal" | "mint" | "amber" | "ember" | "rose" | "orchid"  // tells things apart, means nothing
 ```
 
 | Part | Props |
 |---|---|
 | `sparrow.icon@1` | `name`, `size?: "sm" \| "md"`. Names from the Lucide set; a name the shell does not know draws nothing. |
 | `sparrow.button@1` | `children?`, `icon?`, `variant?: "default" \| "primary" \| "danger" \| "ghost"`, `size?: "sm" \| "md"`, `busy?`, `disabled?`, `type?: "button" \| "submit"`, `title?`, `onClick?` |
-| `sparrow.icon-button@1` | `icon`, `label` (its accessible name), `variant?`, `size?`, `busy?`, `disabled?`, `onClick?` |
+| `sparrow.icon-button@1` | `icon`, `label` (its accessible name and its tooltip), `variant?`, `size?`, `busy?`, `disabled?`, `shortcut?` (shown in the tooltip), `onClick?` |
+| `sparrow.tooltip@1` | `content` (plain text), `children(triggerProps)` (draws the trigger with the props spread on it), `shortcut?`, `side?: "top" \| "right" \| "bottom" \| "left"`, `type?: "label" \| "description"`. Opens on hover and focus, never on touch. |
+| `sparrow.info-tip@1` | `children` (the tip), `label?` (the button's name, default "More information"). Opens on hover, focus or a press. |
+| `sparrow.avatar@1` | `name`, `src?`, `size?: "xs" \| "sm" \| "md" \| "lg"`, `kind?: "person" \| "thing"`, `hue?: Hue`, `decorative?`. Initials until the picture loads, and if it fails. |
+| `sparrow.avatar-stack@1` | `people: { name, src? }[]`, `max?` (default 4, then +N), `size?` |
+| `sparrow.identicon@1` | `seed`, `size?: "sm" \| "md"`, `label?` (without it, decorative). The same seed always draws the same image. |
+| `sparrow.count@1` | `value`, `max?` (default 99, then "99+"), `tone?` |
+| `sparrow.chip@1` | `children`, `icon?`, `hue?: Hue`, `onRemove?` (draws a remove button named after the chip), `disabled?` |
+| `sparrow.status-dot@1` | `tone`, `label?` (names it when no text does), `pulse?` |
+| `sparrow.kbd@1` | `keys?` (a shortcut such as `"mod+k"`, drawn for the platform), `children?` (text as it is) |
+| `sparrow.truncate@1` | `text`, `middle?` (keeps the end, for ids), `lines?`, `mono?`. The whole text is in the title. |
+| `sparrow.skeleton@1` | `shape?: "text" \| "block" \| "circle"`, `lines?`, `width?`, `height?` |
+| `sparrow.spinner@1` | `size?: "sm" \| "md" \| "lg"`, `label?` (read out, default "Loading") |
+| `sparrow.progress@1` | `value: number \| null` (null: under way, how far unknown), `max?`, `label?`, `showValue?`, `tone?` |
 | `sparrow.menu@1` | `items: MenuItem[]`, `label?` (the trigger's accessible name), `icon?` (the trigger's icon, default a "more" icon) |
 | `sparrow.badge@1` | `children`, `tone?` |
 | `sparrow.state@1` | `tone`, `children` (a short status: a dot and a word) |
@@ -277,7 +291,7 @@ The client's stylesheet (`sparrow-ui.css`, with `tokens.css`) draws every defaul
 - **Themes** are token sets, chosen with `data-theme="dark"` or `data-theme="light"` on any element; the nearest one wins. Dark is the default.
 - **Tokens** a theme or app may set, on `.sp-ui` or any element around it:
   - surfaces, lines and text: `--sp-bg`, `--sp-surface`, `--sp-raised`, `--sp-field`, `--sp-hover`, `--sp-active`, `--sp-line`, `--sp-line-strong`, `--sp-text` to `--sp-text-4`;
-  - tones: `--sp-ok`, `--sp-warn`, `--sp-danger`, `--sp-info`;
+  - tones: `--sp-ok`, `--sp-warn`, `--sp-danger`, `--sp-info`; label hues, which tell things apart and mean nothing: `--sp-hue-sky`, `-teal`, `-mint`, `-amber`, `-ember`, `-rose`, `-orchid`;
   - the accent: `--sp-accent`, with `--sp-on-accent` for what is drawn on it. Its family (`--sp-accent-text`, `--sp-accent-soft`, `--sp-focus`) is worked out again on every `.sp-ui` element, so an accent set on any element reaches it;
   - radius: `--sp-radius-xs` to `--sp-radius-2xl`, `--sp-radius` and `--sp-radius-full`;
   - density: `--sp-control-sm`, `--sp-control`, `--sp-control-lg`, `--sp-input`, `--sp-row-sm`, `--sp-row`, `--sp-row-lg`;
