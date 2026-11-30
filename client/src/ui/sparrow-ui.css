@@ -732,13 +732,14 @@
 :root[data-phone] :where(.sp-ui) :where(.sp-section__end) { flex-wrap: wrap; }
 :root[data-phone] :where(.sp-ui) :where(:has(> .sp-table)) { overflow-x: auto; }
 :root[data-phone] :where(.sp-ui) :where(.sp-table td) { min-width: 96px; overflow-wrap: normal; word-break: normal; }
-:root[data-phone] :where(.sp-ui) :where(.sp-table td:empty, .sp-table .sp-actions) { min-width: 0; }
+:root[data-phone] :where(.sp-ui) :where(.sp-table td:empty, .sp-table .sp-actions, .sp-table__check, .sp-table__drag) { min-width: 0; }
 /* Nothing waits for hover: row actions show, and tooltips drawn on hover stay off. */
 :root[data-phone] :where(.sp-ui) :where(.sp-immersive__forget, .sp-nav__action) { opacity: 1; }
 :root[data-phone] :where(.sp-ui) :where(.sp-imm-tab[data-tip])::after { content: none; }
 
 /* Bottom sheets: dialogs, menus and selects present as sheets on a phone. ui-sdk moves them; these give the look. */
-:where(.sp-ui.sp-dialog, .sp-ui.sp-menu)[data-presentation="sheet"] { --sheet-backdrop: var(--sp-scrim); position: fixed; inset: auto 0 0; width: 100%; min-width: 0; max-width: none; height: auto; max-height: calc(100% - var(--sp-safe-top) - 24px); margin: 0; padding: 0 0 var(--sp-safe-bottom); border-radius: var(--sp-radius-2xl) var(--sp-radius-2xl) 0 0; background: var(--sp-raised); }
+/* ui-sdk places and moves a sheet itself (top, left, right, translate), so these leave its position alone. */
+:where(.sp-ui.sp-dialog, .sp-ui.sp-menu)[data-presentation="sheet"] { --sheet-backdrop: var(--sp-scrim); width: auto; min-width: 0; max-width: none; max-height: calc(var(--visual-viewport-height, 100dvh) - var(--sp-safe-top) - 24px); margin: 0; padding: 0 0 var(--sp-safe-bottom); border-radius: var(--sp-radius-2xl) var(--sp-radius-2xl) 0 0; background: var(--sp-raised); box-shadow: var(--sp-shadow); }
 :where(.sp-ui.sp-dialog, .sp-ui.sp-menu)[data-presentation="sheet"]::before { content: ""; display: block; flex: none; width: 36px; height: 5px; margin: 8px auto 4px; border-radius: var(--sp-radius-full); background: var(--sp-line-strong); }
 :where(.sp-ui.sp-menu)[data-presentation="sheet"] { padding: 0 8px calc(8px + var(--sp-safe-bottom)); overflow: auto; }
 :where(.sp-ui.sp-menu)[data-presentation="sheet"] :where(.sp-menu__item) { height: var(--sp-phone-row); padding: 0 12px; border-radius: var(--sp-radius-md); font-size: var(--sp-phone-fs-body); }
