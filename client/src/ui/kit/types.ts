@@ -1,5 +1,6 @@
 // Props of the sparrow.*@1 parts (spec/ui.md section 3).
 
+import type { Appearance } from './appearance.js';
 import type { JSX } from '@solidjs/web';
 import type { Facet } from '@aiviarium/sparrow';
 import type { FieldSpec } from './fields.js';
@@ -740,6 +741,85 @@ export interface HistoryArrowsProps {
   onForward: () => void;
 }
 
+// ---------- shell parts (kit/shell.tsx) ----------
+
+export interface PaletteCommand {
+  /** Unique across the palette's sections. */
+  id: string;
+  label: string;
+  /** Quiet text after the label: where it lives, a record's kind. Matched after the label. */
+  hint?: string;
+  icon?: string;
+  /** A shortcut such as "mod+b", shown at the end. */
+  shortcut?: string;
+  /** More words the search matches. */
+  keywords?: string[];
+  run: () => void;
+}
+
+export interface PaletteSection {
+  title: string;
+  commands: PaletteCommand[];
+}
+
+export interface CommandPaletteProps {
+  open: boolean;
+  onClose: () => void;
+  /** The results for what is typed (trimmed; empty before typing), section by section. The palette ranks them. */
+  search: (text: string) => PaletteSection[];
+  /** What `>` lists. */
+  actions?: PaletteSection[];
+  /** What `:` lists: the lenses of what is open. */
+  lenses?: PaletteCommand[];
+  placeholder?: string;
+  label?: string;
+}
+
+export interface RailPanel {
+  id: string;
+  label: string;
+  icon?: string;
+  /** Where it opens: at the side (default) or under the view. */
+  at?: 'right' | 'bottom';
+  /** Shown in the tooltip, such as "alt+d". */
+  shortcut?: string;
+}
+
+export interface PanelRailProps {
+  panels: RailPanel[];
+  /** The open panel's id. */
+  open?: string;
+  /** Opens the panel, or closes it when it is the open one. */
+  onToggle: (id: string) => void;
+  label?: string;
+}
+
+/** A pane size: percent as a number, or a string in %, px or rem. */
+export type SplitSize = number | `${number}%` | `${number}px` | `${number}rem`;
+
+export interface SplitProps {
+  first: JSX.Element;
+  second: JSX.Element;
+  /** Keeps the sizes on the device under this name. */
+  id?: string;
+  orientation?: 'horizontal' | 'vertical';
+  /** The sized pane's size, min and max: percent as numbers, or strings in px, rem or %. Default 30, 15 and 70. */
+  size?: SplitSize;
+  min?: SplitSize;
+  max?: SplitSize;
+  /** Size the second pane instead of the first (a panel at the end). */
+  end?: boolean;
+  /** The sized pane folds away when dragged past its minimum, or with Enter on the handle. */
+  collapsible?: boolean;
+  /** Names the handle. Default "Resize". */
+  label?: string;
+}
+
+export interface AppearanceSettingsProps {
+  /** Default: the page's (appearance()). */
+  appearance?: Appearance;
+}
+
 // ---------- text and code (kit/text.tsx) ----------
 
 export interface CodeError {
@@ -994,6 +1074,10 @@ export interface KitParts {
   'sparrow.lens-switch@1': LensSwitchProps;
   'sparrow.nav-sidebar@1': NavSidebarProps;
   'sparrow.history-arrows@1': HistoryArrowsProps;
+  'sparrow.command-palette@1': CommandPaletteProps;
+  'sparrow.panel-rail@1': PanelRailProps;
+  'sparrow.split@1': SplitProps;
+  'sparrow.appearance-settings@1': AppearanceSettingsProps;
   'sparrow.popover@1': PopoverProps;
   'sparrow.hover-card@1': HoverCardProps;
   'sparrow.context-menu@1': ContextMenuProps;

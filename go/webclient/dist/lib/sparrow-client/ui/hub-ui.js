@@ -12,7 +12,7 @@ import { cbor } from '@aiviarium/sparrow';
 import { createComponent, createEffect, createRoot } from 'solid-js';
 import { ensureStyles, esc } from './common.js';
 import { cell } from './kit/cell.js';
-import { ensureOutlet, mount, root as uiRoot } from './kit/index.js';
+import { appearance, ensureOutlet, mount, root as uiRoot } from './kit/index.js';
 import { Immersive } from './immersive.js';
 import { NodesScreen, OverviewScreen, SecretsScreen, mountScreen } from './hub-screens.js';
 import { AccessScreen, AppSettingsScreen } from './settings-screens.js';
@@ -235,6 +235,8 @@ function savedMode() {
  * than the phone breakpoint switches to it, and back when it is widened again.
  */
 export function mountShell(el, ctx, opts = {}) {
+    // The person's theme, accent, corners and density, kept on the device (kit/appearance.ts).
+    appearance();
     let chosen = opts.mode ?? savedMode();
     const wanted = () => (phone() ? 'immersive' : chosen);
     let mode = wanted();

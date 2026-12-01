@@ -1351,3 +1351,53 @@
   :root[data-phone] :where(.sp-ui) :where(.sp-side__open) { height: var(--sp-phone-row); }
   :root[data-phone] :where(.sp-ui) :where(.sp-side__menu) { display: inline-flex; }
 }
+
+/* ---------- Shell parts (kit/shell.tsx): the command palette, the panel rail, a split, appearance ---------- */
+@layer components {
+  :where(.sp-ui.sp-palette-scrim) { position: fixed; inset: 0; z-index: 2147483000; background: var(--sp-scrim); }
+  :where(.sp-ui.sp-palette) { position: fixed; top: 12vh; left: 50%; z-index: 2147483001; display: flex; flex-direction: column; width: min(600px, calc(100vw - 32px)); max-height: 70vh; overflow: hidden; transform: translateX(-50%); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-xl); background: var(--sp-surface); box-shadow: var(--sp-shadow-drop); }
+  :where(.sp-ui) :where(.sp-palette__command) { display: flex; flex-direction: column; min-height: 0; }
+  :where(.sp-ui) :where(.sp-palette__field) { display: flex; flex: none; align-items: center; gap: 8px; height: 48px; padding: 0 14px; border-bottom: 1px solid var(--sp-line-faint); color: var(--sp-text-3); }
+  :where(.sp-ui) :where(.sp-palette__input) { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--sp-text); font: inherit; font-size: var(--sp-fs-body); }
+  :where(.sp-ui) :where(.sp-palette__field) input:focus-visible { outline: none; box-shadow: none; }
+  :where(.sp-ui) :where(.sp-palette__cancel) { border: 0; background: none; color: var(--sp-accent-text); font: inherit; cursor: pointer; }
+  :where(.sp-ui) :where(.sp-palette__list) { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; }
+  :where(.sp-ui) :where(.sp-palette__title) { padding: 8px 8px 4px; color: var(--sp-text-3); font-size: var(--sp-fs-micro); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+  :where(.sp-ui) :where(.sp-palette__item) { display: flex; align-items: center; gap: 10px; height: var(--sp-row-lg); padding: 0 8px; border-radius: var(--sp-radius); color: var(--sp-text-2); cursor: pointer; }
+  :where(.sp-ui) :where(.sp-palette__item[data-highlighted]) { background: var(--sp-active); color: var(--sp-text); }
+  :where(.sp-ui) :where(.sp-palette__label) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :where(.sp-ui) :where(.sp-palette__hint) { flex: 1; min-width: 0; overflow: hidden; color: var(--sp-text-3); font-size: var(--sp-fs-meta); text-overflow: ellipsis; white-space: nowrap; }
+  :where(.sp-ui) :where(.sp-palette__item > .sp-kbd) { margin-left: auto; }
+  :where(.sp-ui) :where(.sp-palette__empty) { padding: 24px 8px; color: var(--sp-text-3); text-align: center; }
+  :where(.sp-ui) :where(.sp-palette__foot) { display: flex; flex: none; gap: 16px; padding: 8px 14px; border-top: 1px solid var(--sp-line-faint); color: var(--sp-text-3); font-size: var(--sp-fs-meta); }
+  :where(.sp-ui.sp-palette[data-full]) { inset: 0; top: 0; width: 100%; max-height: none; height: 100dvh; padding-top: var(--sp-safe-top, 0px); transform: none; border: 0; border-radius: 0; }
+
+  :where(.sp-ui) :where(.sp-rail) { display: flex; flex: none; flex-direction: column; align-items: center; gap: 4px; width: 44px; padding: 8px 0; border-left: 1px solid var(--sp-line-faint); }
+  :where(.sp-ui) :where(.sp-rail__group) { display: flex; flex-direction: column; gap: 4px; }
+  :where(.sp-ui) :where(.sp-rail__grow) { flex: 1; }
+  :where(.sp-ui) :where(.sp-rail__btn) { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--sp-radius); background: none; color: var(--sp-text-3); cursor: pointer; }
+  :where(.sp-ui) :where(.sp-rail__btn:hover) { background: var(--sp-hover); color: var(--sp-text); }
+  :where(.sp-ui) :where(.sp-rail__btn[aria-pressed="true"]) { background: var(--sp-accent-soft); color: var(--sp-accent-text); }
+
+  :where(.sp-ui) :where(.sp-split) { display: flex; width: 100%; height: 100%; min-height: 0; }
+  :where(.sp-ui) :where(.sp-split[data-orientation="vertical"]) { flex-direction: column; }
+  :where(.sp-ui) :where(.sp-split__pane) { min-width: 0; min-height: 0; overflow: hidden; }
+  :where(.sp-ui) :where(.sp-split__handle) { position: relative; flex: none; width: 1px; background: var(--sp-line-faint); outline: 0; }
+  :where(.sp-ui) :where(.sp-split__handle)::after { content: ""; position: absolute; inset: 0 -4px; cursor: col-resize; }
+  :where(.sp-ui) :where(.sp-split__handle[data-orientation="vertical"]) { width: auto; height: 1px; }
+  :where(.sp-ui) :where(.sp-split__handle[data-orientation="vertical"])::after { inset: -4px 0; cursor: row-resize; }
+  :where(.sp-ui) :where(.sp-split__handle:hover, .sp-split__handle[data-dragging], .sp-split__handle:focus-visible) { background: var(--sp-accent); }
+
+  :where(.sp-ui) :where(.sp-appearance-pad) { padding: 14px 16px; }
+  :where(.sp-ui) :where(.sp-main__row) { display: flex; flex: 1; min-height: 0; }
+  :where(.sp-ui) :where(.sp-main__row > .sp-main__body) { flex: 1; min-width: 0; }
+  :where(.sp-ui) :where(.sp-split__pane > .sp-sidebar) { width: 100%; height: 100%; }
+  :where(.sp-ui) :where(.sp-split__pane > .sp-main) { height: 100%; }
+  :where(.sp-ui) :where(.sp-workspace__row > .sp-split > .sp-split__handle) { background: transparent; }
+  :where(.sp-ui) :where(.sp-appearance) { display: grid; gap: 14px; max-width: 420px; }
+  :where(.sp-ui) :where(.sp-appearance__accent) { display: inline-flex; align-items: center; gap: 8px; }
+  :where(.sp-ui) :where(.sp-appearance__accent input[type="color"]) { width: 36px; height: 28px; padding: 0; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-sm); background: none; cursor: pointer; }
+
+  :root[data-phone] :where(.sp-ui) :where(.sp-palette__item) { height: var(--sp-phone-row); }
+  :root[data-phone] :where(.sp-ui) :where(.sp-rail__btn) { width: var(--sp-phone-hit); height: var(--sp-phone-hit); }
+}

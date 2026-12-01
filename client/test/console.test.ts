@@ -59,6 +59,23 @@ describe('console', () => {
     expect(hubs.querySelectorAll('[aria-label^="Forget"]').length).toBe(hubProfiles(FAKE_CONTEXT.connections!.profiles).length);
   });
 
+  it('opens the palette with Ctrl+K and goes where it is told', async () => {
+    registerFakeHub();
+    const { el } = mounted();
+    await tick();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, cancelable: true }));
+    await tick();
+    const input = document.querySelector<HTMLInputElement>('.sp-palette__input')!;
+    expect(input).not.toBeNull();
+    input.value = 'nodes';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    (document.querySelector('.sp-palette__item') as HTMLElement).click();
+    await tick();
+    expect(title(el)).toBe('Nodes & peers');
+    expect(document.querySelector('.sp-palette__input')).toBeNull();
+  });
+
   it('shows the pill, and Sparrow over the app with Ctrl+.', async () => {
     const stop = mountSwitcher(FAKE_CONTEXT, { name: 'Notes' });
     cleanups.push(stop);

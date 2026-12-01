@@ -4,6 +4,7 @@
 // registered part has no page here.
 
 import { NAV_PAGES } from './nav-pages.js';
+import { SHELL_PAGES } from './shell-pages.js';
 import { For, Show, createSignal, onCleanup } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { T, type Facet } from '@aiviarium/sparrow';
@@ -1756,4 +1757,5 @@ export const PAGES: Record<keyof KitParts, Page> = {
   'sparrow.field.blob@1': controlPage('blob'),
   'sparrow.field.vector@1': controlPage('vector'),
   ...NAV_PAGES,
+  ...SHELL_PAGES,
 };
