@@ -130,10 +130,13 @@ test('Electron window loads the hub UI and calls a binding', { timeout: 120000 }
   // Single instance: a second launch with a sparrow:// link exits and hands the link to this window.
   await page.evaluate(() => { window.__links = []; window.sparrowHost.on('sparrow:link', (u) => window.__links.push(u)); });
   const link = 'sparrow://connect?url=https%3A%2F%2Fhub.example.com&name=Smoke';
-  const second = spawn(executablePath, [...args, link], { env, stdio: 'ignore' });
+  // Playwright starts the first instance with --no-sandbox on Linux; the second needs it too where the sandbox
+  // can't start (Ubuntu's AppArmor), or it dies before it can hand the link over.
+  const noSandbox = process.platform === 'linux' ? ['--no-sandbox'] : [];
+  const second = spawn(executablePath, [...noSandbox, ...args, link], { env, stdio: 'ignore' });
   const code = await new Promise((resolve) => {
     const timer = setTimeout(() => { second.kill('SIGKILL'); resolve('timeout'); }, 30000);
-    second.on('exit', (c) => { clearTimeout(timer); resolve(c); });
+    second.on('exit', (c, sig) => { clearTimeout(timer); resolve(c ?? sig); });
   });
   assert.equal(code, 0, 'second instance exits');
   await page.waitForFunction(() => window.__links.length > 0, null, { timeout: 10000, polling: 250 });
