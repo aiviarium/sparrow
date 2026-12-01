@@ -167,7 +167,7 @@ test('a confirm waits for an answer: a click outside does not close it', async (
 
 test('a context menu opens on a right-click at the pointer, destructive actions last', async ({ page }) => {
   await open(page, '#/part/sparrow.context-menu%401');
-  await page.locator('[data-part="context-menu"]').click({ button: 'right' });
+  await page.locator('[data-page="sparrow.context-menu@1"] [data-part="menu"][data-trigger="context"]').click({ button: 'right' });
   const menu = page.getByRole('menu', { name: 'Machine actions' });
   await expect(menu).toBeVisible();
   // ui-sdk keeps a context menu a popover by the finger, on a phone too.
@@ -175,6 +175,52 @@ test('a context menu opens on a right-click at the pointer, destructive actions 
   await expect(menu.getByRole('menuitem')).toHaveText(['Open', 'Restart', 'Rename', 'Delete']);
   await menu.getByRole('menuitem', { name: 'Restart' }).click();
   await expect(page.locator('[data-part="toast"]', { hasText: 'Restarting' })).toBeVisible();
+});
+
+test('a menu opens from its item on a right-click and from the keyboard, with lines between groups', async ({ page }) => {
+  await open(page, '#/part/sparrow.menu%401');
+  const row = page.locator('[data-page="sparrow.menu@1"] [data-part="menu"][data-trigger="context"]', { hasText: 'build-02' });
+  await row.click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: 'build-02 actions' });
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveAttribute('data-presentation', 'popover');
+  await expect(menu.getByRole('menuitem')).toHaveText(['Open', 'Rename', 'Disabled', 'Delete']);
+  await expect(menu.getByRole('separator')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  await row.focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Rename' }).click();
+  await expect(page.locator('[data-part="toast"]', { hasText: 'Rename' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'File actions' }).click();
+  const grouped = page.getByRole('menu', { name: 'File actions' });
+  await expect(grouped.getByRole('separator')).toHaveCount(2);
+});
+
+test('a long press opens a menu from its item on a touch screen', async ({ page }, info) => {
+  test.skip(!isPhone(info.project.name), 'touch only');
+  await open(page, '#/part/sparrow.menu%401');
+  const row = page.locator('[data-page="sparrow.menu@1"] [data-part="menu"][data-trigger="context"]', { hasText: 'build-01' });
+  await row.scrollIntoViewIfNeeded();
+  const box = (await row.boundingBox())!;
+  const point = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
+  const cdp = await page.context().newCDPSession(page);
+  const press = async (ms: number) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    await page.waitForTimeout(ms);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const menu = page.getByRole('menu', { name: 'build-01 actions' });
+  await press(60);
+  await page.waitForTimeout(300);
+  await expect(menu).toHaveCount(0);
+  await press(900);
+  await expect(menu).toBeVisible();
+  await menu.getByRole('menuitem', { name: 'Open' }).click();
+  await expect(page.locator('[data-part="toast"]', { hasText: 'Open' })).toBeVisible();
 });
 
 test('a sheet opens from the bottom and closes on Escape', async ({ page }) => {

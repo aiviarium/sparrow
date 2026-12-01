@@ -908,6 +908,84 @@ export const PART_PROPS: Record<string, PartDoc> = {
       }
     ]
   },
+  "sparrow.tabs@1": {
+    "type": "TabsProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "tabs",
+        "type": "TabItem[]",
+        "optional": false,
+        "doc": ""
+      },
+      {
+        "name": "label",
+        "type": "string",
+        "optional": false,
+        "doc": "Names the tab list."
+      },
+      {
+        "name": "value",
+        "type": "string",
+        "optional": true,
+        "doc": "The chosen tab's id. Controlled when set; a missing or disabled id shows the first enabled tab."
+      },
+      {
+        "name": "defaultValue",
+        "type": "string",
+        "optional": true,
+        "doc": "The tab chosen at first when uncontrolled. Default the first enabled one."
+      },
+      {
+        "name": "onChange",
+        "type": "(id: string) => void",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "variant",
+        "type": "'tabs' | 'segmented'",
+        "optional": true,
+        "doc": "\"tabs\" (the default) moves between sections; \"segmented\" draws a few short tabs in a track."
+      },
+      {
+        "name": "fill",
+        "type": "boolean",
+        "optional": true,
+        "doc": "The tabs share the strip's width, as a segmented strip on a phone may."
+      },
+      {
+        "name": "activation",
+        "type": "'automatic' | 'manual'",
+        "optional": true,
+        "doc": "\"manual\": arrow keys only move focus and Enter or Space chooses, for panels that take time to draw."
+      },
+      {
+        "name": "keepMounted",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Keeps every panel mounted, hidden while another tab is chosen, so local state such as a draft stays."
+      },
+      {
+        "name": "onClose",
+        "type": "(id: string) => void",
+        "optional": true,
+        "doc": "Draws a close button on each tab, and Delete on a focused tab closes it. The caller removes it from `tabs`."
+      },
+      {
+        "name": "closeLabel",
+        "type": "(tab: TabItem) => string",
+        "optional": true,
+        "doc": "Accessible name of a tab's close button. Default \"Close <label>\"."
+      },
+      {
+        "name": "end",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "Content after the strip that stays in view while the tabs scroll, such as a button that adds a tab."
+      }
+    ]
+  },
   "sparrow.command-palette@1": {
     "type": "CommandPaletteProps",
     "doc": "",
@@ -2770,19 +2848,31 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "name": "items",
         "type": "MenuItem[]",
         "optional": false,
-        "doc": ""
+        "doc": "Destructive items go last, behind a line; a line also goes where `group` changes."
       },
       {
         "name": "label",
         "type": "string",
         "optional": true,
-        "doc": ""
+        "doc": "The trigger's accessible name and the menu's."
       },
       {
         "name": "icon",
         "type": "string",
         "optional": true,
-        "doc": ""
+        "doc": "The trigger button's icon. Default \"more\"."
+      },
+      {
+        "name": "trigger",
+        "type": "'button' | 'context'",
+        "optional": true,
+        "doc": "What opens it. \"button\" (the default) draws a button. \"context\" draws no button: a right-click, a long press, Shift+F10 or the menu key on `children` opens it, by the pointer."
+      },
+      {
+        "name": "children",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "With `trigger: \"context\"`, the item or area the menu belongs to."
       }
     ]
   },

@@ -49,6 +49,9 @@ jobs:
       - run: go test -tags purego -count=1 ./...
       - run: go build -tags purego,production -o /dev/null .
       - run: GOOS=windows go build -tags production -o /dev/null .
+      - name: Electron sidecar (vet, tests)
+        working-directory: desktop-electron/sidecar
+        run: go vet ./... && go test -count=1 ./...
 
   vectors:
     name: vectors (regenerate, no drift, verify-js)
