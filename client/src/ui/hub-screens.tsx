@@ -8,7 +8,8 @@ import { For, Show, createComponent, createEffect, createSignal, onCleanup, type
 import { render, type JSX } from '@solidjs/web';
 import { errText } from './common.js';
 import { Badge, Button, Callout, Empty, Stat, State, Table, TextField, PasswordInput, root, copyText, type Column } from './kit/index.js';
-import { editNode, renderAdminNodes, type AdminSnapshot } from './settings.js';
+import type { AdminSnapshot } from './settings.js';
+import { AdminNodes, editNode } from './settings-screens.js';
 import { openSignIn } from './sign-in.js';
 import type { HubContext, SavedHub } from './hub-ui.js';
 import { annotationText, forgetHub, hasAdminAccess, openConnectDialog, signOutHub } from './hub-ui.js';
@@ -283,7 +284,6 @@ export function OverviewScreen(props: ScreenProps): JSX.Element {
 
 // ---------- nodes and linked hubs ----------
 
-let draws = 0;
 
 /** A user link's state, in words: how it reaches the hub when connected, the reason when it is not. */
 export function LinkState(p: { hub: SavedHub }): JSX.Element {
@@ -395,18 +395,6 @@ export function LinkedHubs(p: { ctx: HubContext; reload: () => void }): JSX.Elem
   );
 }
 
-/** A string-template view drawn into a div of its own, again whenever `version` changes. */
-function Drawn(p: { draw: (el: HTMLElement) => Promise<void>; version?: number }): JSX.Element {
-  let el!: HTMLDivElement;
-  createEffect(
-    () => p.version,
-    () => {
-      if (el) void p.draw(el).catch((e) => (el.textContent = errText(e)));
-    },
-  );
-  return <div ref={el} />;
-}
-
 /**
  * The hub's nodes from sparrow.hub.admin, editable: add, edit, enable, disable and remove. On this computer's hub
  * the hubs linked into it come first. Without admin access it lists only those, when the context has connections.
@@ -444,7 +432,7 @@ export function NodesScreen(props: ScreenProps): JSX.Element {
         peersHere ? [...conn!.profiles.filter((p) => p.kind === 'user-link' && p.linkId).map((p) => p.linkId!), ...(conn!.peers ?? []).map((p) => p.id)] : [],
       );
       const shown = snap ? Object.keys(snap.config.nodes ?? {}).filter((id) => !linked.has(id)).length : 0;
-      return { snap, loadErr, peersHere, linked, shown, n: ++draws };
+      return { snap, loadErr, peersHere, linked, shown };
     },
   );
   const reload = () => setBump((n) => n + 1);
@@ -466,7 +454,7 @@ export function NodesScreen(props: ScreenProps): JSX.Element {
                 </Button>
               }
             >
-              <Drawn version={d().n} draw={(el) => renderAdminNodes(el, props.ctx.session!, d().snap!, async () => void reload(), d().linked)} />
+              <AdminNodes sess={props.ctx.session!} snap={d().snap!} hidden={d().linked} reload={reload} />
             </Section>
           </Show>
           <Show when={!d().snap && !d().peersHere && !d().loadErr}>
@@ -556,26 +544,6 @@ export function SecretsScreen(props: ScreenProps): JSX.Element {
       </Section>
     </div>
   );
-}
-
-/** A screen still drawn with string templates (the settings editors, until they are ported), as a component. */
-export function drawnScreen(draw: (el: HTMLElement, ctx: HubContext) => Promise<void>): ScreenComponent {
-  return (props) => {
-    let el!: HTMLDivElement;
-    createEffect(
-      () => props.version,
-      () => {
-        if (el) void draw(el, props.ctx).then(
-          () => props.onLoad?.(),
-          (e) => {
-            el.textContent = errText(e);
-            props.onLoad?.();
-          },
-        );
-      },
-    );
-    return <div ref={el} />;
-  };
 }
 
 // ---------- mounting into an element ----------

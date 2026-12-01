@@ -5,10 +5,15 @@ import { createComponent as _$createComponent } from "@solidjs/web";
 // both shells run with no hub. Nothing leaves the page; calls to the hub's own facets fail the way an empty hub's do.
 import { createSignal } from "solid-js";
 import { Button, Callout, Empty, Props, Rows, State, Table, shellUi } from "../kit/index.js";
+import { cbor } from "@aiviarium/sparrow";
 import { MACHINES } from "./pages.js";
 const FACETS = [
 	{
 		name: "sparrow.web",
+		version: "1.0.0"
+	},
+	{
+		name: "sparrow.hub.admin",
 		version: "1.0.0"
 	},
 	{
@@ -21,13 +26,120 @@ const FACETS = [
 		version: "0.1.0"
 	}
 ];
+// An admin facet kept in memory, so the playground shows the node, access and secret editors working.
+let revision = 1;
+let config = {
+	nodes: {
+		"acme.charts": {
+			link: {
+				variant: "credential",
+				value: "charts-link"
+			},
+			peer: true
+		},
+		"lab.gpu": {
+			link: {
+				variant: "dial",
+				value: {
+					url: "https://gpu.lab.example:4450/sparrow/wt",
+					pin: new Uint8Array(32).fill(7),
+					credential: "gpu-link"
+				}
+			},
+			enabled: false
+		}
+	},
+	extensions: { "ref.policy": cbor.encode([[
+		"user:ada",
+		"*",
+		"manage"
+	], [
+		"group:ops",
+		"playground.*",
+		"use"
+	]]) }
+};
+const secrets = new Set([
+	"charts-link",
+	"gpu-link",
+	"spare-key"
+]);
+async function adminCall(method, input) {
+	switch (method) {
+		case "get": return {
+			revision,
+			config,
+			state: "active"
+		};
+		case "listSecrets": return [...secrets].sort();
+		case "setSecret": {
+			const name = input.name;
+			if (secrets.has(name)) throw Object.assign(new Error(`${name} exists`), { code: "already_exists" });
+			secrets.add(name);
+			return null;
+		}
+		case "deleteSecret":
+			secrets.delete(input);
+			return null;
+		case "validate": return [];
+		case "commit":
+			config = input.config;
+			return ++revision;
+		case "confirm": return null;
+	}
+	throw new Error(`sparrow.hub.admin.${method}: the playground hub has no such call`);
+}
 const session = {
 	peerSchema: { facets: FACETS },
 	peerFacet: (f) => FACETS.find((x) => x.name === f),
-	call: async (facet, method) => {
+	call: async (facet, method, input) => {
+		if (facet === "sparrow.hub.admin") return adminCall(String(method), input);
 		throw new Error(`${String(facet)}.${String(method)}: the playground hub has no such call`);
 	},
 	roundTrip: async () => 1
+};
+const nothing = async () => {
+	throw new Error("The playground hub cannot do that.");
+};
+/** Saved hubs and this app's settings, kept in memory. */
+const connections = {
+	profiles: [{
+		id: "cloud",
+		name: "cloud",
+		kind: "direct",
+		baseUrl: "https://hub.cloud.example"
+	}, {
+		id: "lab",
+		name: "lab",
+		kind: "user-link",
+		baseUrl: "https://lab.example",
+		signedIn: true,
+		linkId: "lab",
+		link: {
+			state: "connected",
+			transport: "WebTransport"
+		}
+	}],
+	peers: [],
+	oidcBrowser: "system",
+	oidcCallbackPort: 0,
+	rootKeys: ["3f9a0c1d2e4b5a6978c0d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6"],
+	parse: nothing,
+	discoverAuth: nothing,
+	signIn: nothing,
+	connectRemote: nothing,
+	removePeer: nothing,
+	selectProfile: nothing,
+	deleteProfile: nothing,
+	useLocal: nothing,
+	connectionString: async () => "sparrow://playground",
+	renameProfile: async (id, name) => {
+		const p = connections.profiles.find((x) => x.id === id);
+		if (p) p.name = name;
+	},
+	updateSettings: async (v) => {
+		Object.assign(connections, v);
+	}
 };
 /** The context the shells draw: connected, signed in, with one module loaded. */
 export const FAKE_CONTEXT = {
@@ -49,7 +161,8 @@ export const FAKE_CONTEXT = {
 	modules: {
 		loaded: [],
 		errors: []
-	}
+	},
+	connections
 };
 const TONE = {
 	running: "ok",

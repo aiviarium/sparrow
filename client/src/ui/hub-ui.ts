@@ -17,7 +17,8 @@ import { renderAccess, renderAdminNodes, renderAppSettings, editNode, type Admin
 import { cell } from './kit/cell.js';
 import { PlaceArea, PlaceList, ensureOutlet, mount, root as uiRoot } from './kit/index.js';
 import { Immersive, type HubScreen, type ImmersiveHandle } from './immersive.js';
-import { NodesScreen, OverviewScreen, SecretsScreen, drawnScreen, mountScreen, unmountScreen, type ScreenComponent } from './hub-screens.js';
+import { NodesScreen, OverviewScreen, SecretsScreen, mountScreen, unmountScreen, type ScreenComponent } from './hub-screens.js';
+import { AccessScreen, AppSettingsScreen } from './settings-screens.js';
 import { phone } from './kit/phone.js';
 
 export { BRAND, STYLESHEET, ensureStyles, esc, icon } from './common.js';
@@ -617,8 +618,8 @@ type ViewId = 'overview' | 'nodes' | 'secrets' | 'settings';
 const VIEWS: Record<ViewId, { title: string; icon: string; sub: string; tab: string; admin?: boolean; app?: boolean; view: ScreenComponent }> = {
   overview: { title: 'Overview', icon: 'overview', sub: 'Status, facets and apps', tab: 'Hub', view: OverviewScreen },
   nodes: { title: 'Nodes & peers', icon: 'nodes', sub: 'What is attached', tab: 'Nodes & peers', view: NodesScreen },
-  secrets: { title: 'Access & secrets', icon: 'key', sub: 'Who may do what', tab: 'Hub access', view: drawnScreen(renderAccess), admin: true },
-  settings: { title: 'Settings', icon: 'sliders', sub: 'This app', tab: 'This app', view: drawnScreen(renderAppSettings), app: true },
+  secrets: { title: 'Access & secrets', icon: 'key', sub: 'Who may do what', tab: 'Hub access', view: AccessScreen, admin: true },
+  settings: { title: 'Settings', icon: 'sliders', sub: 'This app', tab: 'This app', view: AppSettingsScreen, app: true },
 };
 
 /** The hub views the person may open: access only for an admin, settings only where the host can change them. */

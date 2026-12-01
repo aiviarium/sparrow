@@ -11,11 +11,11 @@
 import { cbor } from '@aiviarium/sparrow';
 import { createComponent, createEffect, createRoot } from 'solid-js';
 import { BRAND, ensureStyles, errText, esc, icon, note, q, qa } from './common.js';
-import { renderAccess, renderAppSettings } from './settings.js';
 import { cell } from './kit/cell.js';
 import { PlaceArea, PlaceList, ensureOutlet, mount, root as uiRoot } from './kit/index.js';
 import { Immersive } from './immersive.js';
-import { NodesScreen, OverviewScreen, SecretsScreen, drawnScreen, mountScreen, unmountScreen } from './hub-screens.js';
+import { NodesScreen, OverviewScreen, SecretsScreen, mountScreen, unmountScreen } from './hub-screens.js';
+import { AccessScreen, AppSettingsScreen } from './settings-screens.js';
 import { phone } from './kit/phone.js';
 export { BRAND, STYLESHEET, ensureStyles, esc, icon } from './common.js';
 // The UI contract for web modules (spec/ui.md): parts, the kit, fields, places and navigation.
@@ -420,8 +420,8 @@ export function openConnectDialog(ctx, opts = {}) {
 const VIEWS = {
     overview: { title: 'Overview', icon: 'overview', sub: 'Status, facets and apps', tab: 'Hub', view: OverviewScreen },
     nodes: { title: 'Nodes & peers', icon: 'nodes', sub: 'What is attached', tab: 'Nodes & peers', view: NodesScreen },
-    secrets: { title: 'Access & secrets', icon: 'key', sub: 'Who may do what', tab: 'Hub access', view: drawnScreen(renderAccess), admin: true },
-    settings: { title: 'Settings', icon: 'sliders', sub: 'This app', tab: 'This app', view: drawnScreen(renderAppSettings), app: true },
+    secrets: { title: 'Access & secrets', icon: 'key', sub: 'Who may do what', tab: 'Hub access', view: AccessScreen, admin: true },
+    settings: { title: 'Settings', icon: 'sliders', sub: 'This app', tab: 'This app', view: AppSettingsScreen, app: true },
 };
 /** The hub views the person may open: access only for an admin, settings only where the host can change them. */
 function viewsFor(ctx, admin) {
