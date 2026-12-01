@@ -18,16 +18,15 @@ Why: in daily use the Electron build holds up far better on Linux than WebKitGTK
    - Vulkan on X11
    - `disableGpuSandbox` as a setting, off by default
 2. **The local hub path:** Electron publishes `client.LocalHubPath` as the primary app. Wails publishes it only when no Electron instance does, so local programs find one hub.
-3. **Moving over:** on first start, Electron imports the Wails app's profiles, trusted keys, settings and sign-ins, after asking, and keeps them in sync until the person drops Wails. After that, neither app overwrites the other.
-4. **Links:** when installed, Electron registers `sparrow://`; Wails registers it only if Electron isn't installed.
-5. **Packaging:**
+3. **Links:** when installed, Electron registers `sparrow://`; Wails registers it only if Electron isn't installed.
+4. **Packaging:**
    - Linux: AppImage, deb and rpm
    - macOS: dmg, signed and notarized
    - Windows: NSIS installer, signed
    - auto-update through electron-updater from GitHub releases
    Signing needs the release secrets in CI; until then, builds are unsigned.
-6. **CI:** build all three, run the Go tests and the Electron smoke test on Linux, and run Wails' build and Go tests so the slim variant keeps working.
-7. **Docs:** desktop/README.md describes both, and says Electron is the default.
+5. **CI:** build all three, run the Go tests and the Electron smoke test on Linux, and run Wails' build and Go tests so the slim variant keeps working.
+6. **Docs:** desktop/README.md describes both, and says Electron is the default.
 
 ## Wails as slim
 
