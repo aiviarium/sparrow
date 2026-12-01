@@ -43,6 +43,7 @@ import {
   type ApplyMode,
   type ClientInfo,
   type FetchLike,
+  type ScopedRoots,
   type ModuleEntry,
   type ModuleRejection,
   type WebClientOptions,
@@ -177,6 +178,8 @@ export interface HullOptions {
   hostApi: string;
   client?: Omit<ClientInfo, 'hostApi'>;
   rootKeys: readonly Uint8Array[];
+  /** Keys trusted only for modules whose facet starts with a prefix: one hub's publisher, not every hub's. */
+  scopedRootKeys?: readonly ScopedRoots[];
   allowUnsigned?: boolean;
   shared?: Record<string, unknown>;
   authorize?: WebClientOptions['authorize'];
@@ -197,6 +200,8 @@ export interface HullOptions {
   onUpdateAvailable?: (info: PendingUpdateInfo) => void;
   onModulesChanged?: (modules: LoadedModuleInfo[]) => void;
   onModuleError?: (err: { id: string; version: string; reason: string; error?: unknown }) => void;
+  /** Called after every schema with the modules the loader refused (an empty list once none are). */
+  onModulesRejected?: (rejected: ModuleRejection[]) => void;
   onConnectionChange?: (state: ConnectionState) => void;
   onSchemaChange?: (schema: Schema) => void;
 }
@@ -327,6 +332,7 @@ export class Hull {
 
   private snapshots = new Snapshots();
   private loader: ModuleLoader;
+  private rejected: ModuleRejection[] = [];
   private currentSchema: Schema = { format: 2, name: '', version: '', facets: [], annotations: {} };
   private currentProps: Record<string, unknown> = {};
   private currentConfig: Record<string, unknown> = {};
@@ -367,6 +373,7 @@ export class Hull {
     this.connectTransportFn = opts.connectTransport ?? connectBrowserTransport;
     this.loader = new ModuleLoader({
       roots: opts.rootKeys,
+      scopedRoots: opts.scopedRootKeys,
       hostApi: opts.hostApi,
       state: { rollback: this.snapshots.rollback, revocation: this.snapshots.revocation },
       nowSeconds: () => Math.floor(this.nowMs() / 1000),
@@ -397,6 +404,11 @@ export class Hull {
 
   get snapshotState(): Snapshots {
     return this.snapshots;
+  }
+
+  /** The modules the last schema offered that the loader refused, with why (for example unknown_key). */
+  rejectedModules(): ModuleRejection[] {
+    return [...this.rejected];
   }
 
   loadedModules(): LoadedModuleInfo[] {
@@ -506,6 +518,7 @@ export class Hull {
     this.snapshots = Snapshots.fromStored(stored);
     this.loader = new ModuleLoader({
       roots: this.opts.rootKeys,
+      scopedRoots: this.opts.scopedRootKeys,
       hostApi: this.opts.hostApi,
       state: { rollback: this.snapshots.rollback, revocation: this.snapshots.revocation },
       nowSeconds: () => Math.floor(this.nowMs() / 1000),
@@ -735,6 +748,8 @@ export class Hull {
     const top = extractTopLevelWeb(sc);
     const { accepted, rejected } = await this.loader.accept(sc);
     this.reportRejections(rejected);
+    this.rejected = rejected;
+    this.opts.onModulesRejected?.(rejected);
 
     // Ensure files for accepted modules (eager + assets, and keep existing snapshot files).
     const files = new Map<string, Uint8Array>(this.currentFiles);

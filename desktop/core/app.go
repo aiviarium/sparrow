@@ -81,14 +81,21 @@ type RemoteConfig struct {
 
 // SavedProfile stores a reusable hub connection profile (Direct or Peer).
 type SavedProfile struct {
-	ID       string               `json:"id"`
-	Name     string               `json:"name"`
-	Kind     string               `json:"kind"` // "direct" or "peer"
-	BaseURL  string               `json:"baseUrl,omitempty"`
-	Token    string               `json:"token,omitempty"`
-	Auth     string               `json:"auth,omitempty"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Kind    string `json:"kind"` // "direct" or "peer"
+	BaseURL string `json:"baseUrl,omitempty"`
+	Token   string `json:"token,omitempty"`
+	Auth    string `json:"auth,omitempty"`
+	// RootKeys are the module keys trusted for this hub's modules only (see trust.go), after the person confirmed
+	// them when linking, from the hub's advertised publisher or a connect link's rk.
 	RootKeys []string             `json:"rootKeys,omitempty"`
 	Peer     *localhub.PeerConfig `json:"peer,omitempty"`
+	// Publisher is the name the hub gave for who signs its modules.
+	Publisher string `json:"publisher,omitempty"`
+	// PendingKeys are keys the hub advertises now that differ from the trusted ones. The old trust is dropped and
+	// the window asks the person about these.
+	PendingKeys []string `json:"pendingKeys,omitempty"`
 	// A "user-link" profile reaches the hub through this computer's hub as the signed-in user (see
 	// localhub.UserLink). LinkID is its local name; the remote facets appear as "<LinkID>/<facet>".
 	LinkID string `json:"linkId,omitempty"`
@@ -120,16 +127,18 @@ type DesktopConfig struct {
 
 // BootConfig is returned to the page via App.HubConfig().
 type BootConfig struct {
-	Local            localhub.ClientInfo   `json:"local"`
-	Remote           *RemoteConfig         `json:"remote,omitempty"`
-	Peers            []localhub.PeerConfig `json:"peers"`
-	RootKeys         []string              `json:"rootKeys"`
-	SavedProfiles    []SavedProfile        `json:"savedProfiles"`
-	ActiveProfileID  string                `json:"activeProfileId,omitempty"`
-	OIDCBrowser      string                `json:"oidcBrowser"`
-	OIDCCallbackPort int                   `json:"oidcCallbackPort,omitempty"`
-	WTBridgeURL      string                `json:"wtBridgeUrl,omitempty"`
-	ConfigPath       string                `json:"configPath"`
+	Local    localhub.ClientInfo   `json:"local"`
+	Remote   *RemoteConfig         `json:"remote,omitempty"`
+	Peers    []localhub.PeerConfig `json:"peers"`
+	RootKeys []string              `json:"rootKeys"`
+	// ScopedKeys are module keys trusted only for the modules of one hub, see trust.go.
+	ScopedKeys       []ScopedKeys   `json:"scopedKeys"`
+	SavedProfiles    []SavedProfile `json:"savedProfiles"`
+	ActiveProfileID  string         `json:"activeProfileId,omitempty"`
+	OIDCBrowser      string         `json:"oidcBrowser"`
+	OIDCCallbackPort int            `json:"oidcCallbackPort,omitempty"`
+	WTBridgeURL      string         `json:"wtBridgeUrl,omitempty"`
+	ConfigPath       string         `json:"configPath"`
 	// Routes is how this build may reach a remote hub, see ShippedRoutes.
 	Routes []string `json:"routes"`
 	// Recovery is set while the app runs the stock UI on the embedded hub.
@@ -272,6 +281,7 @@ func (a *App) startup(ctx context.Context) {
 		a.log.Warn("failed to attach built-in desktop node", "err", err)
 	}
 	a.startSavedUserLinks()
+	go a.checkPublishers(ctx)
 	a.log.Info("sparrow desktop local hub ready",
 		"web", inst.Info.BaseURL,
 		"webtransport", inst.Info.WebTransport,
@@ -340,6 +350,7 @@ func (a *App) HubConfig() BootConfig {
 		Remote:           remote,
 		Peers:            peers,
 		RootKeys:         rootKeys,
+		ScopedKeys:       a.scopedKeysLocked(),
 		SavedProfiles:    profiles,
 		ActiveProfileID:  a.cfg.ActiveProfileID,
 		OIDCBrowser:      browserMode,
@@ -614,18 +625,20 @@ func (a *App) BuildConnectURI() (string, error) {
 }
 
 // SaveRemote persists a direct remote Sparrow hub target (name, baseUrl, bearer
-// token, optional hex root key), records it in SavedProfiles, and returns the
-// updated BootConfig so the frontend can connect immediately without restarting.
+// token, and the module keys the person chose to trust for this hub), records it
+// in SavedProfiles, and returns the updated BootConfig so the frontend can connect
+// immediately without restarting. rootKey is one hex key or several separated by
+// commas; empty keeps what the hub's saved entry trusts.
 func (a *App) SaveRemote(name, baseURL, token, rootKey string) (BootConfig, error) {
 	name = strings.TrimSpace(name)
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	token = strings.TrimSpace(token)
-	rootKey = strings.ToLower(strings.TrimSpace(rootKey))
 	if baseURL == "" {
 		return BootConfig{}, errors.New("hub baseUrl is required")
 	}
-	if rootKey != "" && !isHex64(rootKey) {
-		return BootConfig{}, errors.New("rootKey must be 64 hex characters")
+	keys, err := parseKeys(rootKey)
+	if err != nil {
+		return BootConfig{}, err
 	}
 	if name == "" {
 		name = defaultProfileName(baseURL)
@@ -633,29 +646,22 @@ func (a *App) SaveRemote(name, baseURL, token, rootKey string) (BootConfig, erro
 
 	a.mu.Lock()
 	a.cfg.Remote = &RemoteConfig{Name: name, BaseURL: baseURL, Token: token}
-	if rootKey != "" {
-		a.cfg.RootKeys = appendUnique(a.cfg.RootKeys, rootKey)
-	}
 	profID := "direct:" + baseURL
-	var pKeys []string
-	if rootKey != "" {
-		pKeys = []string{rootKey}
-	}
 	prof := SavedProfile{
-		ID:       profID,
-		Name:     name,
-		Kind:     "direct",
-		BaseURL:  baseURL,
-		Token:    token,
-		RootKeys: pKeys,
+		ID:      profID,
+		Name:    name,
+		Kind:    "direct",
+		BaseURL: baseURL,
+		Token:   token,
 	}
+	a.keepTrustLocked(&prof, keys)
 	// Keep the sign-in's refresh token, so AccessToken can renew the token before the hub ends the session.
 	if toks := a.lastOIDC[baseURL]; toks != nil && toks.AccessToken == token {
 		prof.RefreshToken, prof.TokenExpiry, prof.Issuer, prof.ClientID = toks.RefreshToken, toks.ExpiresAt, toks.Issuer, toks.ClientID
 	}
 	a.cfg.SavedProfiles = upsertProfile(a.cfg.SavedProfiles, prof)
 	a.cfg.ActiveProfileID = profID
-	err := saveDesktopConfig(a.configPath, a.cfg)
+	err = saveDesktopConfig(a.configPath, a.cfg)
 	a.mu.Unlock()
 	if err != nil {
 		return BootConfig{}, err
@@ -801,9 +807,7 @@ func (a *App) SelectProfile(id string) (BootConfig, error) {
 		a.mu.Unlock()
 		return BootConfig{}, fmt.Errorf("profile %q not found", id)
 	}
-	for _, rk := range found.RootKeys {
-		a.cfg.RootKeys = appendUnique(a.cfg.RootKeys, rk)
-	}
+	// The hub's own keys stay with it (ScopedKeys); they are not added to the keys every hub's modules may use.
 	a.cfg.ActiveProfileID = found.ID
 	if found.Kind == "user-link" {
 		a.cfg.Remote = nil

@@ -231,6 +231,7 @@ export const LoaderReason = {
 };
 export class ModuleLoader {
     roots;
+    scopedRoots;
     hostApi;
     state;
     nowSeconds;
@@ -238,6 +239,7 @@ export class ModuleLoader {
     verify;
     constructor(opts) {
         this.roots = opts.roots;
+        this.scopedRoots = opts.scopedRoots ?? [];
         this.hostApi = opts.hostApi;
         this.state = opts.state ?? { rollback: new Rollback() };
         this.nowSeconds = opts.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
@@ -252,17 +254,27 @@ export class ModuleLoader {
         const top = extractTopLevelWeb(sc);
         const rev = await selectRevocation(this.roots, [this.state.revocation, top.revocation], this.verify);
         this.state.revocation = rev;
-        const verifier = new Verifier({
-            roots: this.roots,
-            certificates: top.certificates,
-            revocation: rev,
-            nowSeconds: this.nowSeconds(),
-            verify: this.verify,
-        });
+        const now = this.nowSeconds();
+        const make = (roots) => new Verifier({ roots, certificates: top.certificates, revocation: rev, nowSeconds: now, verify: this.verify });
+        const verifier = make(this.roots);
+        // A facet whose name starts with a scoped prefix also accepts that scope's keys.
+        const scoped = new Map();
+        const verifierFor = (facet) => {
+            const matched = this.scopedRoots.filter((s) => facet.startsWith(s.prefix));
+            if (matched.length === 0)
+                return verifier;
+            const key = matched.map((s) => s.prefix).join('\u0000');
+            let v = scoped.get(key);
+            if (!v) {
+                v = make([...this.roots, ...matched.flatMap((s) => s.keys)]);
+                scoped.set(key, v);
+            }
+            return v;
+        };
         const { entries, rejected } = extractSchemaModules(sc);
         const accepted = [];
         for (const e of entries) {
-            const rej = (reason) => rejected.push({ facet: e.facet, id: e.id, version: e.version, reason });
+            const rej = (reason) => rejected.push({ facet: e.facet, id: e.id, version: e.version, reason, keyId: cbor.toHex(e.record.keyId) });
             let rangeOk = false;
             try {
                 rangeOk = rangeContains(parseRange(e.hostApi), this.hostApi);
@@ -274,7 +286,7 @@ export class ModuleLoader {
                 rej(LoaderReason.hostApiMismatch);
                 continue;
             }
-            const sigReason = await verifier.verify(e.record);
+            const sigReason = await verifierFor(e.facet).verify(e.record);
             if (sigReason !== VerifyReason.ok && !this.allowUnsigned) {
                 rej(sigReason);
                 continue;

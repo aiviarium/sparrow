@@ -135,6 +135,7 @@
       let activeCfg = null;
       let transport = 'OFFLINE';
       let moduleErrors = [];
+      let trustNotice = null;
       let lastError = '';
       let workspace = null;
       let removeSwitcher = null;
@@ -193,6 +194,8 @@
         connectRemote: async ({ name, url, token, rootKey }) => switchTo(await App().SaveRemote(name, url, token, rootKey)),
         addUserLink: async ({ name, url, token, rootKey }) => switchTo(await App().AddUserLink(name, url, token, rootKey)),
         removePeer: async (id) => connectHull(await App().RemovePeer(id)),
+        // Trusting a publisher reconnects, so the window loads the modules it blocked.
+        trustHubKeys: App()?.TrustHubKeys ? async (profileId, keys, keyId) => connectHull(await App().TrustHubKeys(profileId, keys, keyId)) : undefined,
         selectProfile: async (id) => switchTo(await App().SelectProfile(id)),
         cancelSignIn: () => App().CancelOIDCLogin(),
         reopenSignIn: () => App().ReopenOIDCLogin(),
@@ -324,6 +327,8 @@
           baseUrl,
           hostApi: '3.3.0',
           rootKeys: recovery() ? [] : (cfg.rootKeys || []).filter(Boolean).map((hex) => cbor.fromHex(hex)),
+          // Keys trusted for one hub's modules only: the hub in use (prefix '') or a hub linked through this computer.
+          scopedRootKeys: recovery() ? [] : (cfg.scopedKeys || []).map((s) => ({ prefix: s.prefix, keys: s.keys.map((hex) => cbor.fromHex(hex)) })),
           importer: recovery() ? async () => { throw new Error('recovery: shell modules are off'); } : undefined,
           shared: {
             mount: rootEl,
@@ -352,6 +357,7 @@
             moduleErrors.push(err);
             workspace?.refresh({ data: true });
           },
+          onModulesRejected: () => trustNotice?.refresh(),
           onConnectionChange: (st) => {
             transport = transportLabel(st.binding, bridged);
             workspace?.refresh();
@@ -362,6 +368,8 @@
         });
 
         activeHull = hull;
+        trustNotice?.dispose();
+        trustNotice = recovery() ? null : ui.mountTrustNotice(context, () => hull.rejectedModules());
         hull.capabilities.provide('sparrow.app.settings', appSettings);
         window.__sparrowHull = hull;
         hull.capabilities.on('sparrow.hub.name', () => workspace?.refresh());
@@ -435,6 +443,12 @@
           askedFor = '';
         }
         workspace?.refresh({ data: true });
+      });
+
+      // A hub's module publisher changed: its old trust is gone and the new key waits for the person. Reconnect so
+      // the window stops trusting the old key; the notice about the blocked modules then offers the new one.
+      App().on('sparrow:trust', async () => {
+        try { await connectHull(await App().HubConfig()); } catch (e) { console.warn('reconnecting after a publisher change failed:', e); }
       });
 
       // A sparrow:// link the OS handed the app while it runs.

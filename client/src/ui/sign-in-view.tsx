@@ -170,6 +170,8 @@ function words(step: Step, opts: SignInOptions): { heading: string; text?: strin
       return expired(step.target)
         ? { heading: 'Your session has ended', text: 'Sign in again to pick up where you left off.' }
         : { heading: `Sign in to ${step.target.name}`, text: 'You’ll sign in with your organisation’s account. Your browser opens for it.' };
+    case 'trust':
+      return { heading: `Trust apps from ${step.publisher}?`, text: `${step.target.name} runs apps signed by this publisher. Sparrow trusts them for this hub only.` };
     case 'key':
       return { heading: 'Enter your access key', text: `Whoever runs ${step.target.name} can give you one.` };
     case 'waiting':
@@ -185,7 +187,7 @@ function words(step: Step, opts: SignInOptions): { heading: string; text?: strin
   }
 }
 
-const BACK: ReadonlySet<Step['kind']> = new Set(['signin', 'key', 'route', 'link']);
+const BACK: ReadonlySet<Step['kind']> = new Set(['signin', 'key', 'trust', 'route', 'link']);
 
 function SignIn(p: { ctx: HubContext; opts: SignInOptions; flow: SignInFlow; step: Step; open: boolean }): JSX.Element {
   const conn = p.ctx.connections!;
@@ -252,6 +254,27 @@ function SignIn(p: { ctx: HubContext; opts: SignInOptions; flow: SignInFlow; ste
                   </Show>
                 </div>
                 <p class="sp-immersive__fine">Signing in with {hostOf(s.issuer)}</p>
+              </Focus>
+            )}
+          </Match>
+          <Match when={p.step.kind === 'trust' && p.step} keyed>
+            {(s) => (
+              <Focus>
+                <HubTile target={s.target} />
+                <div class="sp-immersive__trust">
+                  <div class="sp-immersive__label">Publisher</div>
+                  <div class="sp-immersive__hub-name">{s.publisher}</div>
+                  <div class="sp-immersive__label">Key fingerprint</div>
+                  <code class="sp-immersive__fingerprint" data-fingerprint>{s.fingerprint}</code>
+                </div>
+                <div class="sp-immersive__actions">
+                  <Button variant="primary" icon="shield" onClick={() => p.flow.trust(s, true)}>
+                    Trust and continue
+                  </Button>
+                  <button type="button" class="sp-link" onClick={() => p.flow.trust(s, false)}>
+                    Continue without its apps
+                  </button>
+                </div>
               </Focus>
             )}
           </Match>

@@ -25,6 +25,8 @@ export { BRAND, STYLESHEET, ensureStyles, esc, icon } from './common.js';
 // The UI contract for web modules (spec/ui.md): parts, the kit, fields, places and navigation.
 export * from './kit/index.js';
 export { openSignIn, friendlyError } from './sign-in.js';
+export { mountTrustNotice, trustQuestions, trustFor, noticeText } from './trust-notice.js';
+export { keyIdOf, formatFingerprint, splitKeys } from './trust.js';
 export { renderAccess, renderAppSettings, appSettings, editNode, commitConfig, formDialog, readGrants, withGrants, ConfigProblems, } from './settings.js';
 /** An annotation value as text: CBOR bytes decoded, other values as JSON. */
 export function annotationText(v) {
