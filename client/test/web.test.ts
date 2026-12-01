@@ -216,3 +216,24 @@ describe('ModuleLoader & scoping', () => {
     expect(res.rejected.map((r) => r.reason)).toContain(LoaderReason.hostApiMismatch);
   });
 });
+
+describe('ModuleLoader scoped roots', () => {
+  it('trusts a hub\'s key for that hub\'s facets only, and names the key it refused', async () => {
+    const { priv, pub } = keyPairFromSeed(2);
+    const kid = sha256(pub).subarray(0, 16);
+    const linked = signEntry('acme.notes.ui', '1.0.0', 'export default () => {}', priv, pub);
+    const local = signEntry('acme.todo.ui', '1.0.0', 'export default () => {}', priv, pub);
+    const fb1 = new FacetBuilder('cloud/acme.notes', '1.0.0', { id: 16, annotations: { 'web.modules': [{ ...linked.unsigned, sig: [kid, linked.sig] }] } });
+    const fb2 = new FacetBuilder('acme.todo', '1.0.0', { id: 17, annotations: { 'web.modules': [{ ...local.unsigned, sig: [kid, local.sig] }] } });
+    const sc = spSchema.decodeSchema(spSchema.encodeSchema(makeSchema('app', '1.0.0', [fb1.build(), fb2.build()], {})));
+
+    const loader = new ModuleLoader({ roots: [], scopedRoots: [{ prefix: 'cloud/', keys: [pub] }], hostApi: '3.2.0' });
+    const res = await loader.accept(sc);
+    expect(res.accepted.map((m) => m.facet)).toEqual(['cloud/acme.notes']);
+    expect(res.rejected).toEqual([expect.objectContaining({ facet: 'acme.todo', reason: 'unknown_key', keyId: cbor.toHex(kid) })]);
+
+    // The hub in use (prefix '') covers every facet.
+    const all = await new ModuleLoader({ roots: [], scopedRoots: [{ prefix: '', keys: [pub] }], hostApi: '3.2.0' }).accept(sc);
+    expect(all.accepted).toHaveLength(2);
+  });
+});

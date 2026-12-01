@@ -162,6 +162,7 @@ export class Hull {
     transportPref = new Map();
     snapshots = new Snapshots();
     loader;
+    rejected = [];
     currentSchema = { format: 2, name: '', version: '', facets: [], annotations: {} };
     currentProps = {};
     currentConfig = {};
@@ -200,6 +201,7 @@ export class Hull {
         this.connectTransportFn = opts.connectTransport ?? connectBrowserTransport;
         this.loader = new ModuleLoader({
             roots: opts.rootKeys,
+            scopedRoots: opts.scopedRootKeys,
             hostApi: opts.hostApi,
             state: { rollback: this.snapshots.rollback, revocation: this.snapshots.revocation },
             nowSeconds: () => Math.floor(this.nowMs() / 1000),
@@ -224,6 +226,10 @@ export class Hull {
     }
     get snapshotState() {
         return this.snapshots;
+    }
+    /** The modules the last schema offered that the loader refused, with why (for example unknown_key). */
+    rejectedModules() {
+        return [...this.rejected];
     }
     loadedModules() {
         return this.loadOrder
@@ -328,6 +334,7 @@ export class Hull {
         this.snapshots = Snapshots.fromStored(stored);
         this.loader = new ModuleLoader({
             roots: this.opts.rootKeys,
+            scopedRoots: this.opts.scopedRootKeys,
             hostApi: this.opts.hostApi,
             state: { rollback: this.snapshots.rollback, revocation: this.snapshots.revocation },
             nowSeconds: () => Math.floor(this.nowMs() / 1000),
@@ -543,6 +550,8 @@ export class Hull {
         const top = extractTopLevelWeb(sc);
         const { accepted, rejected } = await this.loader.accept(sc);
         this.reportRejections(rejected);
+        this.rejected = rejected;
+        this.opts.onModulesRejected?.(rejected);
         // Ensure files for accepted modules (eager + assets, and keep existing snapshot files).
         const files = new Map(this.currentFiles);
         if (this.snapshots.current) {

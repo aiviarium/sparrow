@@ -7,7 +7,7 @@ const methods = [
   'AccessToken', 'AddUserLink', 'BuildConnectURI', 'CancelOIDCLogin', 'ClearRemote', 'ConsumeOIDCToken',
   'DeleteProfile', 'DiscoverAuth', 'EnsureWTBridge', 'EnterRecovery', 'HubConfig', 'LeaveRecovery',
   'ParseConnectURI', 'PendingConnectURI', 'RemovePeer', 'RenameProfile', 'ReopenOIDCLogin', 'SaveRemote',
-  'SelectProfile', 'SignOut', 'StartOIDCLogin', 'UpdateSettings', 'UserLinkState', 'UserLinkStates',
+  'SelectProfile', 'SignOut', 'StartOIDCLogin', 'TrustHubKeys', 'UpdateSettings', 'UserLinkState', 'UserLinkStates',
 ];
 
 const host = { desktop: true, on: (name, fn) => Events.On(name, (ev) => fn(ev.data)) };

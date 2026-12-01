@@ -161,6 +161,9 @@ type WebConfig struct {
 	// RootKeys (hex Ed25519 public keys) of the client build: ref.web
 	// certificates and revocation lists must be signed by one of them.
 	RootKeys []string `json:"rootKeys"`
+	// Publisher names who signs the modules, advertised with RootKeys in
+	// GET /sparrow/auth.
+	Publisher string `json:"publisher"`
 	// MinHostAPI is the lowest client hostApi served (426 below it).
 	MinHostAPI string `json:"minHostApi"`
 	// OIDC enables OpenID Connect Bearer authentication (e.g. Zitadel).
@@ -485,6 +488,9 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		if len(st.Tokens) > 0 || len(auths) == 0 {
 			auths = append(auths, st)
 			authInfo.Modes = append(authInfo.Modes, "bearer")
+		}
+		if len(c.Web.RootKeys) > 0 {
+			authInfo.Modules = &web.ModulePublisher{Publisher: c.Web.Publisher, Keys: c.Web.RootKeys}
 		}
 		so.Auth = auths
 		so.AuthInfo = authInfo

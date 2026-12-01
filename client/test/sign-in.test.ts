@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
 import type { Connections, HubContext } from '../src/ui/hub-ui.js';
 import { createSignInFlow, openSignIn, type Step } from '../src/ui/sign-in.js';
+import { formatFingerprint, keyIdOf } from '../src/ui/trust.js';
 
 function connections(over: Partial<Connections> = {}): Connections {
   return {
@@ -65,6 +66,70 @@ describe('sign-in steps', () => {
     flow.useKey(key.target, 'bad-key');
     await settle();
     expect(flow.current()).toMatchObject({ kind: 'key', error: 'That key didn’t work. Check it and try again.' });
+  });
+});
+
+describe('trust on link', () => {
+  const KEY = 'ab'.repeat(32);
+  const OTHER = 'cd'.repeat(32);
+  const publisher = (keys = [KEY]) => vi.fn(async () => ({ modes: ['bearer'], modules: { publisher: 'Acme', keys } }));
+
+  it('asks once, with the publisher and fingerprint, and links with the key', async () => {
+    const conn = connections({ discoverAuth: publisher() });
+    const steps: Step['kind'][] = [];
+    const flow = createSignInFlow(conn, { route: 'local' }, { onStep: (s) => steps.push(s.kind), onClose: () => {} });
+    flow.begin('hub.example.com');
+    await vi.waitFor(() => expect(flow.current().kind).toBe('trust'));
+    const t = flow.current() as Extract<Step, { kind: 'trust' }>;
+    expect(t.publisher).toBe('Acme');
+    expect(t.keys).toEqual([KEY]);
+    expect(t.fingerprint).toBe(formatFingerprint(await keyIdOf(KEY)));
+    expect(t.fingerprint).toMatch(/^([0-9a-f]{4} ){7}[0-9a-f]{4}$/);
+    flow.trust(t, true);
+    await settle();
+    expect(flow.current().kind).toBe('key');
+    flow.useKey((flow.current() as Extract<Step, { kind: 'key' }>).target, 'tok');
+    await settle();
+    expect(conn.addUserLink).toHaveBeenCalledWith({ name: 'hub.example.com', url: 'https://hub.example.com', token: 'tok', rootKey: KEY });
+    expect(steps.filter((k) => k === 'trust')).toHaveLength(1);
+  });
+
+  it('skips the question for a hub that already trusts the key, and goes on without the key when declined', async () => {
+    const trusted = connections({ discoverAuth: publisher(), profiles: [{ id: 'd', name: 'x', kind: 'direct', baseUrl: 'https://hub.example.com', rootKeys: [KEY] }] });
+    const flow = createSignInFlow(trusted, {}, { onStep: () => {}, onClose: () => {} });
+    flow.begin('hub.example.com');
+    await vi.waitFor(() => expect(flow.current().kind).toBe('key'));
+
+    const conn = connections({ discoverAuth: publisher() });
+    const f2 = createSignInFlow(conn, { route: 'direct' }, { onStep: () => {}, onClose: () => {} });
+    f2.begin('hub.example.com');
+    await vi.waitFor(() => expect(f2.current().kind).toBe('trust'));
+    f2.trust(f2.current() as Extract<Step, { kind: 'trust' }>, false);
+    await settle();
+    f2.useKey((f2.current() as Extract<Step, { kind: 'key' }>).target, 'tok');
+    await settle();
+    expect(conn.connectRemote).toHaveBeenCalledWith(expect.objectContaining({ rootKey: '' }));
+  });
+
+  it('pre-fills the key from a connect link and refuses one the hub does not advertise', async () => {
+    const link = (rk: string) => vi.fn(async () => ({ kind: 'connect' as const, url: 'https://hub.example.com', token: 'tok', rootKeys: [rk] }));
+    // No publisher advertised: the link's key is what the person is asked about.
+    const conn = connections({ parse: link(KEY), discoverAuth: vi.fn(async () => ({ modes: ['bearer'] })) });
+    const flow = createSignInFlow(conn, { route: 'direct' }, { onStep: () => {}, onClose: () => {} });
+    flow.begin('sparrow://connect?x');
+    await vi.waitFor(() => expect(flow.current().kind).toBe('trust'));
+    expect((flow.current() as Extract<Step, { kind: 'trust' }>).keys).toEqual([KEY]);
+    flow.trust(flow.current() as Extract<Step, { kind: 'trust' }>, true);
+    await settle();
+    expect(conn.connectRemote).toHaveBeenCalledWith(expect.objectContaining({ token: 'tok', rootKey: KEY }));
+
+    const bad = connections({ parse: link(OTHER), discoverAuth: publisher() });
+    const f2 = createSignInFlow(bad, { route: 'direct' }, { onStep: () => {}, onClose: () => {} });
+    f2.begin('sparrow://connect?x');
+    await vi.waitFor(() => expect(f2.current().kind).toBe('error'));
+    expect(f2.current()).toMatchObject({ error: { title: 'This hub’s publisher doesn’t match the invite' } });
+    expect(bad.connectRemote).not.toHaveBeenCalled();
+    expect(bad.addUserLink).not.toHaveBeenCalled();
   });
 });
 
