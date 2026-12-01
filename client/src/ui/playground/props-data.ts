@@ -3175,6 +3175,12 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "doc": "The close button's label, default Cancel (Close once the work is done, say)."
       },
       {
+        "name": "required",
+        "type": "boolean",
+        "optional": true,
+        "doc": "The person has to finish: there is no close button and Esc does nothing."
+      },
+      {
         "name": "footer",
         "type": "JSX.Element",
         "optional": true,

@@ -1637,7 +1637,7 @@ function FlowFrame(p) {
 	var _el$93 = _el$92.nextSibling;
 	var _el$94 = _el$93.nextSibling;
 	_el$84._$$keydown = (ev) => {
-		if (ev.key !== "Escape" || ev.defaultPrevented) return;
+		if (ev.key !== "Escape" || ev.defaultPrevented || p.required) return;
 		ev.preventDefault();
 		p.onClose();
 	};
@@ -1651,19 +1651,26 @@ function FlowFrame(p) {
 	_$insert(_el$87, () => {
 		return p.title;
 	});
-	_$insert(_el$88, _$createComponent(Button, {
-		variant: "ghost",
-		onClick: () => p.onClose(),
-		get children() {
-			return p.closeLabel ?? "Cancel";
-		}
-	}));
-	_$insert(_el$84, (() => {
+	_$insert(_el$88, (() => {
 		var _c$15 = _$memo(() => {
+			return !p.required;
+		});
+		return () => {
+			return _c$15() ? _$createComponent(Button, {
+				variant: "ghost",
+				onClick: () => p.onClose(),
+				get children() {
+					return p.closeLabel ?? "Cancel";
+				}
+			}) : void 0;
+		};
+	})());
+	_$insert(_el$84, (() => {
+		var _c$16 = _$memo(() => {
 			return !!p.steps?.length;
 		});
 		return () => {
-			return _c$15() ? (() => {
+			return _c$16() ? (() => {
 				var _el$95 = _tmpl$42();
 				_$insert(_el$95, _$createComponent(For, {
 					get each() {
@@ -1674,11 +1681,11 @@ function FlowFrame(p) {
 						var _el$97 = _el$96.firstChild;
 						var _el$98 = _el$97.nextSibling;
 						_$insert(_el$97, (() => {
-							var _c$19 = _$memo(() => {
+							var _c$20 = _$memo(() => {
 								return i() < at();
 							});
 							return () => {
-								return _c$19() ? _$createComponent(Icon, {
+								return _c$20() ? _$createComponent(Icon, {
 									name: "check",
 									size: "sm"
 								}) : i() + 1;
@@ -1708,11 +1715,11 @@ function FlowFrame(p) {
 		};
 	})(), _el$89);
 	_$insert(_el$90, (() => {
-		var _c$16 = _$memo(() => {
+		var _c$17 = _$memo(() => {
 			return !!p.heading;
 		});
 		return () => {
-			return _c$16() ? (() => {
+			return _c$17() ? (() => {
 				var _el$99 = _tmpl$44();
 				_$insert(_el$99, () => {
 					return p.heading;
@@ -1722,11 +1729,11 @@ function FlowFrame(p) {
 		};
 	})(), _el$91);
 	_$insert(_el$90, (() => {
-		var _c$17 = _$memo(() => {
+		var _c$18 = _$memo(() => {
 			return !!p.description;
 		});
 		return () => {
-			return _c$17() ? (() => {
+			return _c$18() ? (() => {
 				var _el$100 = _tmpl$45();
 				_$insert(_el$100, () => {
 					return p.description;
@@ -1739,21 +1746,21 @@ function FlowFrame(p) {
 		return p.children;
 	}, _el$93);
 	_$insert(_el$90, (() => {
-		var _c$18 = _$memo(() => {
+		var _c$19 = _$memo(() => {
 			return !!(p.footer || p.onBack);
 		});
 		return () => {
-			return _c$18() ? (() => {
+			return _c$19() ? (() => {
 				var _el$101 = _tmpl$46();
 				var _el$102 = _el$101.firstChild;
 				var _el$103 = _el$102.firstChild;
 				var _el$104 = _el$103.nextSibling;
 				_$insert(_el$102, (() => {
-					var _c$20 = _$memo(() => {
+					var _c$21 = _$memo(() => {
 						return !!p.onBack;
 					});
 					return () => {
-						return _c$20() ? (() => {
+						return _c$21() ? (() => {
 							var _el$105 = _tmpl$47();
 							_$insert(_el$105, _$createComponent(Button, {
 								icon: "back",
@@ -1885,11 +1892,11 @@ export const Prompt = def("sparrow.prompt@1", (p) => {
 							}
 						}), _el$114);
 						_$insert(_el$113, (() => {
-							var _c$21 = _$memo(() => {
+							var _c$22 = _$memo(() => {
 								return !!p.body;
 							});
 							return () => {
-								return _c$21() ? _$createComponent(AlertDialogDescription, {
+								return _c$22() ? _$createComponent(AlertDialogDescription, {
 									class: "sp-dialog__sub",
 									get children() {
 										return p.body;
@@ -2000,11 +2007,11 @@ export const Toasts = def("sparrow.toasts@1", (p) => {
 						var _el$120 = _el$119.nextSibling;
 						_$insert(_el$118, _$createComponent(ToastTitle, { class: "sp-toast__title" }), _el$119);
 						_$insert(_el$118, (() => {
-							var _c$22 = _$memo(() => {
+							var _c$23 = _$memo(() => {
 								return !!t.description;
 							});
 							return () => {
-								return _c$22() ? _$createComponent(ToastDescription, { class: "sp-toast__desc" }) : void 0;
+								return _c$23() ? _$createComponent(ToastDescription, { class: "sp-toast__desc" }) : void 0;
 							};
 						})(), _el$120);
 						return _el$118;

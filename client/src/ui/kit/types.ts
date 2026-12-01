@@ -248,6 +248,8 @@ export interface FlowProps {
   onBack?: () => void;
   /** The close button's label, default Cancel (Close once the work is done, say). */
   closeLabel?: string;
+  /** The person has to finish: there is no close button and Esc does nothing. */
+  required?: boolean;
   /** The step's buttons, under it. */
   footer?: JSX.Element;
   /**
