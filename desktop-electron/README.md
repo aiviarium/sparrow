@@ -18,7 +18,7 @@ cd desktop-electron && npm ci && npm start
 
 `npm start` builds the sidecar into `build/` and starts Electron from `node_modules`. `npm ci` runs Electron's
 install script, which downloads the Electron binary (approved in `package.json` under `allowScripts`). The web client
-is the committed `go/webclient/dist`; rebuild it as in `../desktop/README.md` when the client changes.
+is the committed `go/webclient/dist`, which CI rebuilds on main. To see a client change, use `npm run dev`.
 
 It can run next to the Wails app:
 
@@ -35,6 +35,18 @@ Saved hubs are not shared and nothing is imported from the Wails app: sign in ag
 
 Options: `--recovery`, `--hub=<url>`, `--token=<token>`, `--root-key=<hex>` and a `sparrow://` link, passed after
 `npm start --`. `SPARROW_ELECTRON_USER_DATA` moves the data directory.
+
+### Working on the web client
+
+```sh
+npm run dev
+```
+
+`npm run dev` runs the three packages in `packages/` in `tsc --watch`, assembles the page into `build/web` with
+`go/webclient/build.mjs --out`, and starts the app with the sidecar serving that directory (`-web-dir`) instead of
+the embedded copy. A saved change is in the window in about a second; it reloads on its own. The committed
+`go/webclient/dist` is not touched, so nothing needs rebuilding or committing until the change ships. Go changes
+still need a restart. Run `npm ci` at the repository root once.
 
 ### Other scripts
 

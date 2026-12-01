@@ -1,5 +1,5 @@
 # Targets that are not part of the normal test runs. Everything else runs
-# with the go, npm and node commands in go/README.md, ts/README.md and CI.
+# with the go, npm and node commands in go/README.md, packages/*/README.md and CI.
 
 .PHONY: bench-hub web
 
@@ -9,10 +9,9 @@
 bench-hub:
 	cd go && go test -tags hubbench -run TestHubScale -count=1 -v -timeout 10m ./hub
 
-# The web client the hub serves at / and the desktop shows: builds ts/ and
-# client/ and copies their bundles into go/webclient/dist, which is
-# committed so Go builds need no Node.
+# The web client the hub serves at / and the desktop shows: builds packages/
+# and copies their bundles into go/webclient/dist. CI does this on main and
+# commits the result, so Go builds need no Node; branches leave dist alone
+# (see go/webclient/README.md).
 web:
-	cd ts && npm run build
-	cd client && npm run build
-	node go/webclient/build.mjs
+	npm run web

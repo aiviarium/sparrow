@@ -21,7 +21,7 @@ below); and the Web Profile server (section "Web Profile" below).
 | `hub` | The Hub Profile (core section 10): node links (nodes dial in, or the hub dials them; it never starts nodes), composition, authorization, forwarding, call contexts, offline nodes, federation. |
 | `web` | The Web Profile (core section 9): `/sparrow/connect`, tickets, schema and module resources, the `web.*` annotations, and a client that follows the browser rules (signatures, rollback, revocation, snapshots). |
 | `cmd/sparrow` | The `sparrow` program: `sparrow hub` (the reference server), `sparrow admin` (a controller for `sparrow.hub.admin`), `sparrow echo` (an example node) and the client commands. |
-| `cmd/sparrow-interop` | Tests only: the Go side of the TypeScript interop tests (`../ts/test/interop.test.ts`) over the pipe binding, as the started client (`client`) or the starting server (`server CMD...`). |
+| `cmd/sparrow-interop` | Tests only: the Go side of the TypeScript interop tests (`../packages/sparrow/test/interop.test.ts`) over the pipe binding, as the started client (`client`) or the starting server (`server CMD...`). |
 | `conformance` | Tests only: checks the library against every vector in `../test-vectors`, and the messages of every behaviour scenario in `../test-vectors/scenarios`. |
 | `netsimtest`, `internal/netsim` | Tests only: the hub, clients and nodes through simulated bad networks (section "Network faults"). |
 | `internal/fuzzseed` | Fuzz corpus seeds from the test vectors. |

@@ -15,23 +15,30 @@ Dual-licensed under MIT (`LICENSE-MIT`) or Apache-2.0 (`LICENSE-APACHE`), at you
 ## Repository layout
 
 ```
-spec/core.md               Core protocol specification with the Web and Hub profiles (snapshot of the draft)
-spec/hub-admin.md          Sparrow Hub Administration: the sparrow.hub.admin v1 interface (companion, snapshot of the draft)
-spec/reference-server.md   Design note for the Go reference server (not part of the spec)
-test-vectors/              Test vectors, one JSON file per area, and their format (README.md)
-test-vectors/scenarios/    Behaviour scenarios: scripted message sequences with expected outcomes
+spec/                      The protocol: core.md (with the Web and Hub profiles), hub-admin.md, ui.md (web modules'
+                           UI contract) and reference-server.md (design note for the Go server, not part of the spec)
+test-vectors/              Test vectors, one JSON file per area, and their format (README.md); scenarios/ holds
+                           behaviour scenarios, scripted message sequences with expected outcomes
+go/                        Go reference implementation and hub, module github.com/aiviarium/sparrow/go (go/README.md);
+                           go/webclient embeds the web client, built from packages/ (go/webclient/README.md)
+packages/                  The JavaScript packages, one npm workspace (npm ci at the repository root):
+  sparrow/                   @aiviarium/sparrow: CBOR, wire format, schemas, sessions, pipe/WebSocket/memory bindings
+  client/                    @aiviarium/sparrow-client: Web Profile client, module verifier, snapshots, the hull
+  ui/                        @aiviarium/sparrow-ui: hub UI and UI kit (served to modules as @aiviarium/sparrow-client/ui)
+desktop-electron/          The desktop app (primary): Electron, with the Go side as a sidecar
+desktop/                   The slim desktop app on Wails and the system webview; desktop/core is shared with Electron
+e2e/browser/               Browser end-to-end test: a minimal page in headless Chromium (Playwright)
+e2e/ui/                    Browser tests of the UI kit and shells against the playground (Playwright)
 tools/vectorgen-go/        Go program that generates the vectors (canonical reference)
 tools/verify-js/           Independent Node.js verifier (cbor2 + node:crypto)
-go/                        Go reference implementation, module github.com/aiviarium/sparrow/go (see go/README.md)
-ts/                        TypeScript implementation, npm package @aiviarium/sparrow (see ts/README.md)
-e2e/browser/               Browser end-to-end test: a minimal page in headless Chromium (Playwright)
-.github/workflows/ci.yml   CI: Go vet/gofmt/race tests, vectors (regenerate, drift, verify-js), fuzzing, browser test, TS
+plans/                     Design plans that are not part of the spec
+.github/workflows/         ci.yml (every push), web.yml (rebuilds go/webclient/dist on main), release.yml
 ```
 
 The core specification defines the protocol. Its bindings are WebTransport (4.5), WebSocket (4.6) and
 the optional pipe binding (4.7): one ordered byte stream between peers on one machine, such as a
 child process's standard input and output, where the started process is the client. Both
-implementations have it (`go/transport/pipe`, `ts/src/transport/pipe.ts`); the hub does not use it,
+implementations have it (`go/transport/pipe`, `packages/sparrow/src/transport/pipe.ts`); the hub does not use it,
 since a hub never starts processes. The TypeScript package exists for tools that run extensions as
 child processes and speak Sparrow to them, with JavaScript extensions on a TypeScript runtime; it
 has the pipe, WebSocket and in-memory bindings, and is tested against the vectors and against Go. [`spec/hub-admin.md`](spec/hub-admin.md) is the companion
@@ -80,11 +87,14 @@ on any disagreement.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push and pull request, in five jobs: **go** (`go vet`,
+`.github/workflows/ci.yml` runs on every push and pull request, on Linux only; the macOS and Windows jobs (the
+Electron builds and the Windows desktop build) run nightly, on a manual run, and on a pull request labelled
+`platforms`. Its jobs: **go** (`go vet`,
 `gofmt -l`, `go test -race ./...` in `go/`), **vectors** (regenerate with `tools/vectorgen-go`,
 `git diff --exit-code test-vectors`, then `tools/verify-js`), **fuzz** (every Go fuzz target for
 15 s, one job per package; failing inputs are kept as an artifact), **browser** (`TestBrowser`
 in headless Chromium, installed with Playwright in that job; `SPARROW_CHROMIUM` picks another
-binary) and **ts** (Node 20 and 22: `npm ci`, type check, `npm test` with the Go interop and
-differential tests; on Node 22 also a longer fuzz and differential run). See `go/README.md` for
-running the fuzzers and the network-fault tests locally, and `ts/README.md` for the TypeScript tests.
+binary), **ts** (Node 20 and 22: `npm ci`, type check, `npm test` in `packages/sparrow` with the Go interop and
+differential tests; on Node 22 also a longer fuzz and differential run), **client** and **ui** (the other two
+packages, the UI with its browser tests), **desktop** and **electron**. See `go/README.md` for running the fuzzers
+and the network-fault tests locally, and `packages/sparrow/README.md` for the TypeScript tests.

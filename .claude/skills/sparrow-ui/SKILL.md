@@ -1,6 +1,6 @@
 ---
 name: sparrow-ui
-description: Builds and changes Sparrow's UI kit, its shells and the views web modules draw with it, in Solid 2 on ui-sdk. Covers the part registry (sparrow.*@1 parts, ui.part, ui.override, uiFor), which part to use for each thing a view shows, the nav model (places, records, views, panels, extends), tokens and the token lint, the design rules, phones, Solid 2 pitfalls (cell, the deferred flush, async memos) and testing. Use whenever a change touches client/src/ui in Sparrow, or a hub module (Rookery, Crow) draws UI through @aiviarium/sparrow-client/ui.
+description: Builds and changes Sparrow's UI kit, its shells and the views web modules draw with it, in Solid 2 on ui-sdk. Covers the part registry (sparrow.*@1 parts, ui.part, ui.override, uiFor), which part to use for each thing a view shows, the nav model (places, records, views, panels, extends), tokens and the token lint, the design rules, phones, Solid 2 pitfalls (cell, the deferred flush, async memos) and testing. Use whenever a change touches packages/ui in Sparrow, or a hub module (Rookery, Crow) draws UI through @aiviarium/sparrow-client/ui.
 ---
 
 # Build UI with Sparrow's kit
@@ -14,14 +14,14 @@ behaviour of overlays and controls comes from ui-sdk, which has a skill of its o
 - `spec/ui.md` is the contract: section 2 for parts and layers, section 3 for the kit's parts and their props,
   section 4 for fields, section 5 for places, views and navigation. Where the code and the spec differ, the spec
   wins and the code is the bug.
-- `client/src/ui/kit/`: `parts.ts` (the registry), `kit.tsx` (the default for every part), `types.ts` (their props),
+- `packages/ui/src/kit/`: `parts.ts` (the registry), `kit.tsx` (the default for every part), `types.ts` (their props),
   `nav.ts` (contributions and navigation), `fields.ts` (field kinds), `area.tsx` (the place area), `menus.tsx` (context menus), `root.ts` (the
   page's one root and the handles), `cell.ts`.
-- The shells: `client/src/ui/immersive.tsx` (Solid) and the console in `hub-ui.ts`, with `settings.ts` and
+- The shells: `packages/ui/src/immersive.tsx` (Solid) and the console in `hub-ui.ts`, with `settings.ts` and
   `sign-in.ts`. Their string templates are being ported to Solid parts; don't add new ones.
-- The styles: `client/src/ui/sparrow-ui.css`, everything under `.sp-ui` with `sp-*` classes and `--sp-*` tokens.
+- The styles: `packages/ui/src/sparrow-ui.css`, everything under `.sp-ui` with `sp-*` classes and `--sp-*` tokens.
 - `plans/design-system.md` says where the kit is heading and where each part belongs (Sparrow, Rookery or Crow).
-- For ui-sdk, read `client/node_modules/@ui-sdk/solid/docs/llms.txt` and then only the component pages you need.
+- For ui-sdk, read `node_modules/@ui-sdk/solid/docs/llms.txt` (at the repository root) and then only the component pages you need.
 
 ## Parts
 
@@ -146,7 +146,7 @@ hold in every part and view.
 
 ## Tokens and the lint
 
-- Colours, radii, font sizes, control and row heights come from `client/src/ui/tokens.css` (`--sp-*`), never
+- Colours, radii, font sizes, control and row heights come from `packages/ui/src/tokens.css` (`--sp-*`), never
   literals. Use the semantic name (`--sp-text-3`, `--sp-radius-md`, `--sp-fs-label`, `--sp-row`), not a value
   that happens to match.
 - Text in the accent colour is `--sp-accent-text`; `--sp-accent` is for fills. Soft tints are
@@ -154,12 +154,12 @@ hold in every part and view.
 - Themes are `data-theme="dark"` (default) and `data-theme="light"`. Check both.
 - Layers: `ui-sdk, reset, tokens, components, app, theme, user`. Kit CSS goes in `components`; shells and apps
   restyle from `app` or later instead of fighting specificity.
-- `npm run lint:tokens` in `client/` fails on literal colours, radii, font sizes and greys. CI runs it.
+- `npm run lint:tokens` in `packages/ui/` fails on literal colours, radii, font sizes and greys. CI runs it.
 
 ## Icons
 
-- Icons are Lucide, generated into `client/src/ui/icon-data.ts`. To add one, put its Lucide name in
-  `client/scripts/icons.mjs` and run `npm run gen:icons`. Don't paste SVG paths.
+- Icons are Lucide, generated into `packages/ui/src/icon-data.ts`. To add one, put its Lucide name in
+  `packages/ui/scripts/icons.mjs` and run `npm run gen:icons`. Don't paste SVG paths.
 - Older Sparrow names (`overview`, `nodes`, `more`, `home`, `grid`) are aliases there.
 
 ## Phones
@@ -176,8 +176,8 @@ hold in every part and view.
 
 ## Playground
 
-- `/playground/` on any hub or webdev, or `npm run playground` in `client/` (port 7944, rebuilds on change).
-- Every part gets a page in `client/src/ui/playground/pages.tsx`: its states, sizes and keys. The props table
+- `/playground/` on any hub or webdev, or `npm run playground` in `packages/ui/` (port 7944, rebuilds on change).
+- Every part gets a page in `packages/ui/src/playground/pages.tsx`: its states, sizes and keys. The props table
   comes from `kit/types.ts`; run `npm run gen:props` after changing it. A test fails if a part has no page.
 - A module's own pages are parts named `<namespace>.playground.<page>@<major>`.
 - Use the phone frame and both themes before calling a part done.
@@ -201,12 +201,12 @@ The kit is Solid 2 with `@solidjs/web`. These break views:
 
 ## Testing
 
-- `cd client && npx tsc --noEmit -p . && npm test` (vitest with happy-dom; `npm test` builds first).
-- Kit tests live in `client/test/kit.test.ts`. Find parts by role, `data-part` and accessible name, not by class.
+- `cd packages/ui && npx tsc --noEmit -p . && npm test` (vitest with happy-dom, on the sources: no build needed).
+- Kit tests live in `packages/ui/test/kit.test.ts`. Find parts by role, `data-part` and accessible name, not by class.
   Each part gets a test that renders it and exercises its main interaction.
 - ui-sdk controls render hidden form inputs (`input[aria-hidden]`); leave them out when counting inputs.
-- After changing anything under `client/src`, rebuild the bundle the hub serves and commit it:
-  `cd client && npm run build && cd ../go/webclient && node build.mjs`.
+- Don't rebuild or commit `go/webclient/dist`: CI rebuilds it on main, and a pull request that changes it fails.
+  To see a change in the desktop app, `cd desktop-electron && npm run dev` (live, reloads on save).
 - Browser tests: `cd e2e/ui && npx playwright test --project desktop --project mobile` (headless, against the
   playground). Put caret, selection, drag and sheet behaviour there, which happy-dom can't see.
 - Look at the change in a browser at desktop width and at 375x812 before calling it done.

@@ -64,9 +64,11 @@ func contentSecurityPolicy(hashes []string) string {
 	}, "; ")
 }
 
-// webHandler serves the web client with the Electron host.js, under the CSP.
-func webHandler(fsys fs.FS) http.Handler {
-	csp := contentSecurityPolicy(inlineScriptHashes(fsys, "index.html", "playground/index.html"))
+// webHandler serves the web client with the Electron host.js, under the CSP. With live set (a -web-dir in
+// development) the pages may change under it, so the inline script hashes are taken again on every request.
+func webHandler(fsys fs.FS, live bool) http.Handler {
+	pages := []string{"index.html", "playground/index.html"}
+	csp := contentSecurityPolicy(inlineScriptHashes(fsys, pages...))
 	files := http.FileServerFS(fsys)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -74,7 +76,11 @@ func webHandler(fsys fs.FS) http.Handler {
 			return
 		}
 		h := w.Header()
-		h.Set("Content-Security-Policy", csp)
+		policy := csp
+		if live {
+			policy = contentSecurityPolicy(inlineScriptHashes(fsys, pages...))
+		}
+		h.Set("Content-Security-Policy", policy)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Referrer-Policy", "no-referrer")

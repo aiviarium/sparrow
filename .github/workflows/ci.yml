@@ -3,6 +3,18 @@ name: ci
 on:
   push:
   pull_request:
+    # labeled too, so adding the platforms label runs the macOS and Windows jobs.
+    types: [opened, synchronize, reopened, labeled]
+  # Linux only by default. macOS and Windows (the Electron builds, the Windows desktop build) run nightly,
+  # on a manual run with "platforms" ticked, and on a pull request with the platforms label.
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Also run the macOS and Windows jobs
+        type: boolean
+        default: true
+  schedule:
+    - cron: '23 3 * * *'
 
 permissions:
   contents: read
@@ -16,6 +28,7 @@ jobs:
         working-directory: go
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/web-client
       - uses: actions/setup-go@v5
         with:
           go-version-file: go/go.mod
@@ -32,7 +45,7 @@ jobs:
         run: go test -race -count=1 ./...
 
   desktop:
-    name: desktop (vet, tests, Linux and Windows builds)
+    name: desktop (vet, tests, builds)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -41,6 +54,7 @@ jobs:
       CGO_ENABLED: '0'
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/web-client
       - uses: actions/setup-go@v5
         with:
           go-version-file: desktop/go.mod
@@ -48,20 +62,23 @@ jobs:
       - run: go vet -tags purego ./...
       - run: go test -tags purego -count=1 ./...
       - run: go build -tags purego,production -o /dev/null .
-      - run: GOOS=windows go build -tags production -o /dev/null .
+      - name: Windows build
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.platforms) || contains(github.event.pull_request.labels.*.name, 'platforms')
+        run: GOOS=windows go build -tags production -o /dev/null .
       - name: Electron sidecar (vet, tests)
         working-directory: desktop-electron/sidecar
         run: go vet ./... && go test -count=1 ./...
 
   # The primary desktop app. Linux runs its tests and the smoke test (the window, the sidecar, native
-  # WebTransport, single instance) and builds the packages; macOS and Windows build theirs. All unsigned.
+  # WebTransport, single instance) and builds the packages; macOS and Windows build theirs, only when the
+  # platforms run (see on:). All unsigned.
   electron:
     name: electron (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.platforms) || contains(github.event.pull_request.labels.*.name, 'platforms')) && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
     defaults:
       run:
         working-directory: desktop-electron
@@ -69,6 +86,7 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/web-client
       - uses: actions/setup-go@v5
         with:
           go-version-file: desktop-electron/sidecar/go.mod
@@ -183,6 +201,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/web-client
       - uses: actions/setup-go@v5
         with:
           go-version-file: go/go.mod
@@ -201,8 +220,27 @@ jobs:
           SPARROW_BROWSER: '1'
         run: go test -count=1 -run TestBrowser -v ./cmd/sparrow
 
-  client:
-    name: client (typecheck, token lint, tests, browser tests)
+  # go/webclient/dist is generated (go/webclient/README.md): only .github/workflows/web.yml commits it, on main.
+  dist:
+    name: dist (go/webclient/dist left alone)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The pull request does not change go/webclient/dist
+        run: |
+          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- go/webclient/dist)
+          if [ -n "$changed" ]; then
+            echo "This pull request changes go/webclient/dist, which CI rebuilds on main. Drop these changes:"
+            echo "$changed" | head -20
+            echo "(git checkout origin/${{ github.base_ref }} -- go/webclient/dist)"
+            exit 1
+          fi
+
+  packages:
+    name: packages (client and UI; typecheck, token lint, tests, browser tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -215,26 +253,22 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: |
-            ts/package-lock.json
-            client/package-lock.json
+            package-lock.json
             e2e/ui/package-lock.json
-      - name: Build the core package the client links
-        working-directory: ts
-        run: |
-          npm ci
-          npm run build
       - name: Install
-        working-directory: client
         run: npm ci
+      - name: Build
+        run: npm run build
       - name: Type-check
-        working-directory: client
-        run: npx tsc --noEmit -p .
+        run: |
+          npx tsc --noEmit -p packages/client
+          npx tsc --noEmit -p packages/ui
       - name: Token lint
-        working-directory: client
-        run: npm run lint:tokens
-      - name: Test
-        working-directory: client
-        run: npm test
+        run: npm run lint:tokens -w @aiviarium/sparrow-ui
+      - name: Test the client
+        run: npm test -w @aiviarium/sparrow-client
+      - name: Test the UI
+        run: npm test -w @aiviarium/sparrow-ui
       - name: Browser tests against the playground (desktop and phone, headless Chromium)
         working-directory: e2e/ui
         run: |
@@ -243,7 +277,7 @@ jobs:
           npx playwright test --project desktop --project mobile
 
   ts:
-    name: ts (Node ${{ matrix.node-version }}, typecheck, tests, Go interop)
+    name: sparrow (Node ${{ matrix.node-version }}, typecheck, tests, Go interop)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -251,7 +285,7 @@ jobs:
         node-version: ['20', '22']
     defaults:
       run:
-        working-directory: ts
+        working-directory: packages/sparrow
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -262,7 +296,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
-          cache-dependency-path: ts/package-lock.json
+          cache-dependency-path: package-lock.json
       - name: Install
         run: npm ci
       - name: Type-check sources and tests

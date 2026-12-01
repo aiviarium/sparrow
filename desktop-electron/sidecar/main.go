@@ -82,7 +82,7 @@ func (s electronShell) ShowWindow() { s.w.send(map[string]any{"type": "shell", "
 
 func main() {
 	var flags core.CLIFlags
-	var listen string
+	var listen, webDir string
 	flag.StringVar(&flags.ConfigPath, "config", "", "path to the config JSON (default: ~/.config/"+configDirName+"/sparrow/config.json)")
 	flag.StringVar(&flags.HubURL, "hub", "", "connect directly to a remote Sparrow hub HTTP base URL")
 	flag.StringVar(&flags.Token, "token", "", "bearer token for -hub")
@@ -90,6 +90,7 @@ func main() {
 	flag.BoolVar(&flags.Recovery, "recovery", false, "start on the embedded hub with the stock UI and no shell modules")
 	flag.BoolVar(&flags.NoPublish, "no-publish", false, "do not publish the embedded hub for local programs")
 	flag.StringVar(&listen, "listen", "127.0.0.1:0", "loopback address to serve the web client on; falls back to a free port when taken")
+	flag.StringVar(&webDir, "web-dir", "", "serve the web client from this directory instead of the embedded one (development)")
 	flag.Parse()
 	flags.ConnectURI = connectURIArg(flag.Args())
 	if flags.ConfigPath == "" {
@@ -133,7 +134,15 @@ func main() {
 	if ip := ln.Addr().(*net.TCPAddr).IP; !ip.IsLoopback() {
 		fatal("refusing to serve on non-loopback address %s", ln.Addr())
 	}
-	srv := &http.Server{Handler: webHandler(webclient.FS()), ReadHeaderTimeout: 10 * time.Second}
+	web := webclient.FS()
+	if webDir != "" {
+		if _, err := os.Stat(filepath.Join(webDir, "index.html")); err != nil {
+			fatal("-web-dir: %v", err)
+		}
+		slog.Info("sidecar: serving the web client from disk", "dir", webDir)
+		web = os.DirFS(webDir)
+	}
+	srv := &http.Server{Handler: webHandler(web, webDir != ""), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("sidecar: web server stopped", "err", err)

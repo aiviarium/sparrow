@@ -423,7 +423,7 @@ func writeOIDCCallbackPage(w http.ResponseWriter, ok bool, message, localDoneURL
 	if ok {
 		autoClose = `<script>try{window.opener&&window.opener.postMessage({type:'sparrow-oidc-done'},'*');}catch(e){} setTimeout(function(){window.close();},400);</script>`
 	}
-	// Same neutral palette as the desktop's built-in UI (go/webclient/dist/lib/sparrow-client/ui/sparrow-ui.css), with Sparrow's icon.
+	// Same neutral palette as the desktop's built-in UI (packages/ui/src/sparrow-ui.css, served as /lib/sparrow-client/ui/sparrow-ui.css), with Sparrow's icon.
 	_, _ = fmt.Fprintf(w, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="color-scheme" content="dark"><title>%s</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0c0c0c;color:#ededed;font:400 14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;}
 .card{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:420px;padding:28px 32px;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:#111;text-align:center;}
