@@ -772,6 +772,8 @@ Signing protects clients against a compromised plugin publisher, build pipeline,
 - **Stored state:** certificates are re-verified against the build-embedded root keys every time they are used, so a module that tampers with stored data cannot add trusted keys. At worst it can erase version and revocation records, which the next verified schema restores.
 - **Scope:** namespaces limit what each publisher can sign. Once loaded, all modules share one JavaScript realm, so a module can still affect others unless modules are sandboxed (section 12.3).
 - A development build MAY accept unsigned modules behind an explicit flag that a production build cannot enable.
+- **Publisher discovery:** a hub MAY say who signs its modules in its auth discovery document (`GET /sparrow/auth`, JSON), as `"modules": {"publisher": "<name to show>", "keys": ["<hex Ed25519 key>", ...]}`. This is a hint for a person deciding whether to trust the hub, not a trust anchor: whoever controls the hub controls the document.
+- **Trust per hub:** a client that lets a person add keys at runtime (a desktop app rather than a frozen build) MUST ask them, showing the publisher and the key's fingerprint (its `key_id` in hex), and MUST scope an accepted key to the modules of that hub: facets the hub serves directly, or facets under the `<node>/` prefix a linked hub's facets arrive under. A key a connect link carries (`rk`) that the hub does not advertise MUST be refused. When the hub later advertises other keys, the client MUST drop the old trust and ask again rather than accept the new keys. A key the person pastes to unblock modules MUST be checked against the `key_id` those modules name.
 
 Signed formats, which the reference test vectors also cover:
 

@@ -98,6 +98,18 @@ export interface ModuleRejection {
   id: string;
   version: string;
   reason: string;
+  /** Hex key id of the key that signed the module (9.5), when the module was read. Set for `unknown_key`. */
+  keyId?: string;
+}
+
+/**
+ * Root keys trusted only for the modules of facets whose name starts with `prefix` (`''` covers every facet),
+ * for example the modules of one linked hub, which arrive as `<peer-id>/<facet>`. The client build's root keys
+ * still count for all facets.
+ */
+export interface ScopedRoots {
+  prefix: string;
+  keys: readonly Uint8Array[];
 }
 
 function asString(v: unknown, what: string): string {
@@ -305,6 +317,8 @@ export interface LoaderState {
 
 export interface ModuleLoaderOptions {
   roots: readonly Uint8Array[];
+  /** Extra root keys per facet prefix (see ScopedRoots). */
+  scopedRoots?: readonly ScopedRoots[];
   hostApi: string;
   state?: LoaderState;
   nowSeconds?: () => number;
@@ -319,6 +333,7 @@ export const LoaderReason = {
 
 export class ModuleLoader {
   readonly roots: readonly Uint8Array[];
+  readonly scopedRoots: readonly ScopedRoots[];
   readonly hostApi: string;
   readonly state: LoaderState;
   readonly nowSeconds: () => number;
@@ -327,6 +342,7 @@ export class ModuleLoader {
 
   constructor(opts: ModuleLoaderOptions) {
     this.roots = opts.roots;
+    this.scopedRoots = opts.scopedRoots ?? [];
     this.hostApi = opts.hostApi;
     this.state = opts.state ?? { rollback: new Rollback() };
     this.nowSeconds = opts.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
@@ -343,19 +359,30 @@ export class ModuleLoader {
     const rev = await selectRevocation(this.roots, [this.state.revocation, top.revocation], this.verify);
     this.state.revocation = rev;
 
-    const verifier = new Verifier({
-      roots: this.roots,
-      certificates: top.certificates,
-      revocation: rev,
-      nowSeconds: this.nowSeconds(),
-      verify: this.verify,
-    });
+    const now = this.nowSeconds();
+    const make = (roots: readonly Uint8Array[]) =>
+      new Verifier({ roots, certificates: top.certificates, revocation: rev, nowSeconds: now, verify: this.verify });
+    const verifier = make(this.roots);
+    // A facet whose name starts with a scoped prefix also accepts that scope's keys.
+    const scoped = new Map<string, Verifier>();
+    const verifierFor = (facet: string): Verifier => {
+      const matched = this.scopedRoots.filter((s) => facet.startsWith(s.prefix));
+      if (matched.length === 0) return verifier;
+      const key = matched.map((s) => s.prefix).join('\u0000');
+      let v = scoped.get(key);
+      if (!v) {
+        v = make([...this.roots, ...matched.flatMap((s) => s.keys)]);
+        scoped.set(key, v);
+      }
+      return v;
+    };
 
     const { entries, rejected } = extractSchemaModules(sc);
     const accepted: ModuleEntry[] = [];
 
     for (const e of entries) {
-      const rej = (reason: string) => rejected.push({ facet: e.facet, id: e.id, version: e.version, reason });
+      const rej = (reason: string) =>
+        rejected.push({ facet: e.facet, id: e.id, version: e.version, reason, keyId: cbor.toHex(e.record.keyId) });
       let rangeOk = false;
       try {
         rangeOk = rangeContains(parseRange(e.hostApi), this.hostApi);
@@ -366,7 +393,7 @@ export class ModuleLoader {
         rej(LoaderReason.hostApiMismatch);
         continue;
       }
-      const sigReason = await verifier.verify(e.record);
+      const sigReason = await verifierFor(e.facet).verify(e.record);
       if (sigReason !== VerifyReason.ok && !this.allowUnsigned) {
         rej(sigReason);
         continue;

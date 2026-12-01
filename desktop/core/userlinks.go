@@ -53,12 +53,12 @@ func (a *App) UserLinkStates() []UserLinkEvent {
 func (a *App) AddUserLink(name, baseURL, token, rootKey string) (BootConfig, error) {
 	baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	token = strings.TrimSpace(token)
-	rootKey = strings.ToLower(strings.TrimSpace(rootKey))
 	if baseURL == "" {
 		return BootConfig{}, errors.New("hub baseUrl is required")
 	}
-	if rootKey != "" && !isHex64(rootKey) {
-		return BootConfig{}, errors.New("rootKey must be 64 hex characters")
+	keys, err := parseKeys(rootKey)
+	if err != nil {
+		return BootConfig{}, err
 	}
 	if strings.TrimSpace(name) == "" {
 		name = defaultProfileName(baseURL)
@@ -78,10 +78,7 @@ func (a *App) AddUserLink(name, baseURL, token, rootKey string) (BootConfig, err
 	if toks := a.lastOIDC[baseURL]; toks != nil && toks.AccessToken == token {
 		prof.RefreshToken, prof.TokenExpiry, prof.Issuer, prof.ClientID = toks.RefreshToken, toks.ExpiresAt, toks.Issuer, toks.ClientID
 	}
-	if rootKey != "" {
-		prof.RootKeys = []string{rootKey}
-		a.cfg.RootKeys = appendUnique(a.cfg.RootKeys, rootKey)
-	}
+	a.keepTrustLocked(&prof, keys)
 	a.cfg.SavedProfiles = upsertProfile(a.cfg.SavedProfiles, prof)
 	a.cfg.ActiveProfileID = profID
 	a.cfg.Remote = nil
@@ -89,7 +86,7 @@ func (a *App) AddUserLink(name, baseURL, token, rootKey string) (BootConfig, err
 		_ = a.wtBridge.Close()
 		a.wtBridge = nil
 	}
-	err := saveDesktopConfig(a.configPath, a.cfg)
+	err = saveDesktopConfig(a.configPath, a.cfg)
 	a.mu.Unlock()
 	if err != nil {
 		return BootConfig{}, err
