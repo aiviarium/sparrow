@@ -3,6 +3,7 @@
 // The props table under each page comes from kit/types.ts (props-data.ts). test/playground.test.ts fails while a
 // registered part has no page here.
 
+import { NAV_PAGES } from './nav-pages.js';
 import { For, Show, createSignal, onCleanup } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { T, type Facet } from '@aiviarium/sparrow';
@@ -96,7 +97,7 @@ export interface Demo {
 }
 
 export interface Page {
-  group: 'Basics' | 'Controls' | 'Data' | 'Text' | 'Widgets' | 'Fields' | 'Overlays';
+  group: 'Basics' | 'Controls' | 'Data' | 'Text' | 'Widgets' | 'Fields' | 'Overlays' | 'Navigation';
   /** What the part is for, in a sentence. */
   about: string;
   demos: Demo[];
@@ -1754,4 +1755,5 @@ export const PAGES: Record<keyof KitParts, Page> = {
   'sparrow.field.ref@1': controlPage('ref'),
   'sparrow.field.blob@1': controlPage('blob'),
   'sparrow.field.vector@1': controlPage('vector'),
+  ...NAV_PAGES,
 };

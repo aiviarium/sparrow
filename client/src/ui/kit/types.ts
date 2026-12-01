@@ -3,7 +3,7 @@
 import type { JSX } from '@solidjs/web';
 import type { Facet } from '@aiviarium/sparrow';
 import type { FieldSpec } from './fields.js';
-import type { MenuItem, Tone } from './nav.js';
+import type { Crumb, LensChoice, MenuItem, NavSection, Sidebar, Stepper, Stop, Tone } from './nav.js';
 
 export type Size = 'sm' | 'md';
 export type Variant = 'default' | 'primary' | 'danger' | 'ghost';
@@ -703,6 +703,41 @@ export interface TreeProps {
   menu?: (node: TreeNode) => MenuItem[];
 }
 
+// ---------- navigation (kit/navigation.tsx) ----------
+
+export interface TrailProps {
+  /** nav.trail(): the place, then each thing drilled into. */
+  crumbs: Crumb[];
+  /** nav.stepper(): previous and next over the list the current thing came from. */
+  stepper?: Stepper;
+  /** Names the trail. Default "Trail". */
+  label?: string;
+}
+
+export interface LensSwitchProps {
+  /** nav.lenses(). Hidden lenses are left out unless current; with fewer than two shown, nothing is drawn. */
+  lenses: LensChoice[];
+  label?: string;
+}
+
+export interface NavSidebarProps {
+  /** nav.sidebar(): the places, or the scope entered. */
+  sidebar: Sidebar;
+  /** The shell's own sections before the sidebar's: its screens. */
+  top?: NavSection[];
+  /** Drawn between the scope's header and the sections: a filter. */
+  header?: JSX.Element;
+  label?: string;
+}
+
+export interface HistoryArrowsProps {
+  /** nav.stops(): right-click on an arrow lists them. */
+  behind: Stop[];
+  ahead: Stop[];
+  onBack: () => void;
+  onForward: () => void;
+}
+
 // ---------- text and code (kit/text.tsx) ----------
 
 export interface CodeError {
@@ -953,6 +988,10 @@ export interface KitParts {
   'sparrow.filter-bar@1': FilterBarProps;
   'sparrow.selection-bar@1': SelectionBarProps;
   'sparrow.tree@1': TreeProps;
+  'sparrow.trail@1': TrailProps;
+  'sparrow.lens-switch@1': LensSwitchProps;
+  'sparrow.nav-sidebar@1': NavSidebarProps;
+  'sparrow.history-arrows@1': HistoryArrowsProps;
   'sparrow.popover@1': PopoverProps;
   'sparrow.hover-card@1': HoverCardProps;
   'sparrow.context-menu@1': ContextMenuProps;

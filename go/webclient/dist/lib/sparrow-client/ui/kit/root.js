@@ -28,10 +28,20 @@ export class Overlays {
         });
     }
 }
+/** localStorage, when the page may use it. */
+function localStore() {
+    try {
+        const ls = typeof localStorage === 'undefined' ? undefined : localStorage;
+        return ls && { get: (k) => ls.getItem(k), set: (k, v) => ls.setItem(k, v) };
+    }
+    catch {
+        return undefined;
+    }
+}
 export class UiRoot {
     parts = new PartRegistry();
     contributions = new Contributions();
-    nav = new Nav(this.contributions);
+    nav = new Nav(this.contributions, localStore());
     overlays = new Overlays();
     /** Extra namespaces by module id, granted by the shell. */
     grants = new Map();
@@ -110,6 +120,11 @@ export class UiHandle {
     view(v) {
         this.check(v.id, 'register a view as');
         return this.keep(this.r.contributions.views.add(v));
+    }
+    /** A lens over a kind's views (spec/ui.md 5.9). The kind may be another module's. */
+    lens(l) {
+        this.check(l.id, 'register a lens as');
+        return this.keep(this.r.contributions.lenses.add(l));
     }
     panel(p) {
         this.check(p.id, 'register a panel as');

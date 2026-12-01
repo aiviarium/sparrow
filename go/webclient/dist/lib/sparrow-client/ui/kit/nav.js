@@ -28,6 +28,7 @@ export class Contributions {
     commands = new Collection('command');
     status = new Collection('status item');
     widgets = new Collection('widget');
+    lenses = new Collection('lens');
 }
 const sameRef = (a, b) => a === b ||
     (!!a && !!b && a.kind === b.kind && a.id === b.id && JSON.stringify(a.params ?? {}) === JSON.stringify(b.params ?? {}));
@@ -43,11 +44,17 @@ const samePath = (a, b) => a.length === b.length && commonPrefix(a, b) === a.len
 /** Navigation state, shared by every module and the shell (spec/ui.md 5.3). */
 export class Nav {
     c;
+    store;
     history = cell({ entries: [], index: -1 });
     sideSeg = cell(undefined);
     panelId = cell(undefined);
-    constructor(c) {
+    panelRefs = cell([]);
+    prefs = cell({});
+    /** What each lens of a scope last showed: its view and the segments under it, by kind, ref and lens. */
+    lensMemory = new Map();
+    constructor(c, store) {
         this.c = c;
+        this.store = store;
     }
     location() {
         const h = this.history.get();
@@ -145,11 +152,251 @@ export class Nav {
     closeSide() {
         this.sideSeg.set(undefined);
     }
-    openPanel(id) {
+    /** Opens a panel, about `target` when given (spec/ui.md 5.13). */
+    openPanel(id, target) {
         this.panelId.set(id);
+        this.panelRefs.set(target ? [target] : []);
     }
     closePanel() {
         this.panelId.set(undefined);
+        this.panelRefs.set([]);
+    }
+    /** Moves the open panel on to a linked thing; panelBack returns. Not a history stop. */
+    drillPanel(ref) {
+        if (!this.panelId.peek())
+            return;
+        const refs = this.panelRefs.peek();
+        if (sameRef(refs[refs.length - 1], ref))
+            return;
+        this.panelRefs.set([...refs, ref]);
+    }
+    panelBack() {
+        const refs = this.panelRefs.peek();
+        if (refs.length > 0)
+            this.panelRefs.set(refs.slice(0, -1));
+    }
+    /** The things the open panel drilled through, the one it shows last. */
+    panelTrail() {
+        return this.panelRefs.get();
+    }
+    panelTarget() {
+        const refs = this.panelRefs.get();
+        return refs[refs.length - 1];
+    }
+    /** The panels a shell offers now: all of them but the ones the shown view covers. */
+    panelsFor() {
+        const covered = this.viewOf(this.current())?.covers ?? [];
+        return this.c.panels.list().filter((p) => !covered.includes(p.id));
+    }
+    // ---------- history stops (5.10) ----------
+    /** Up to `limit` locations behind and ahead of the current one, nearest first. */
+    stops(limit = 10) {
+        const h = this.history.get();
+        const at = (k) => {
+            const stack = h.entries[k].stack;
+            const i = stack.length - 1;
+            return { index: k, label: this.labelAt(stack, i), icon: this.iconAt(stack, i), go: () => this.jump(k) };
+        };
+        const behind = [];
+        for (let k = h.index - 1; k >= 0 && behind.length < limit; k--)
+            behind.push(at(k));
+        const ahead = [];
+        for (let k = h.index + 1; k < h.entries.length && ahead.length < limit; k++)
+            ahead.push(at(k));
+        return { behind, ahead };
+    }
+    /** Goes to a location in the history by its index. */
+    jump(index) {
+        const h = this.history.peek();
+        if (index >= 0 && index < h.entries.length && index !== h.index)
+            this.history.set({ ...h, index });
+    }
+    /** The history as a string, for a shell to keep across reloads. The last 50 locations. */
+    save() {
+        const h = this.history.peek();
+        const drop = Math.max(0, h.entries.length - 50);
+        return JSON.stringify({ entries: h.entries.slice(drop).map((l) => l.stack), index: Math.max(0, h.index - drop) });
+    }
+    /** Restores what save gave; false, and nothing changes, for anything else. */
+    load(s) {
+        try {
+            const v = JSON.parse(s);
+            if (!Array.isArray(v.entries) || typeof v.index !== 'number')
+                return false;
+            const entries = [];
+            for (const e of v.entries) {
+                const stack = parseStack(e);
+                if (!stack || stack.length === 0)
+                    return false;
+                entries.push({ stack });
+            }
+            if (entries.length === 0 || v.index < 0 || v.index >= entries.length)
+                return false;
+            this.history.set({ entries, index: Math.floor(v.index) });
+            return true;
+        }
+        catch {
+            return false;
+        }
+    }
+    // ---------- trail and stepper (5.11) ----------
+    /** The current location as crumbs: the place, then each thing drilled into. */
+    trail() {
+        const stack = this.location().stack;
+        return stack.map((_, i) => {
+            const last = i === stack.length - 1;
+            const from = this.parentOf(stack, i);
+            return {
+                depth: i,
+                label: this.labelAt(stack, i),
+                icon: this.iconAt(stack, i),
+                current: last,
+                ...(last ? {} : { go: () => this.upTo(i) }),
+                ...(from ? { noun: from.noun } : {}),
+                ...(from?.records ? { siblings: () => this.siblingRows(this.peekLocation().stack, i) } : {}),
+            };
+        });
+    }
+    /** Steps over the list the current thing was opened from. */
+    stepper() {
+        const stack = this.location().stack;
+        const i = stack.length - 1;
+        const from = this.parentOf(stack, i);
+        const records = from?.records;
+        if (!records)
+            return undefined;
+        const index = records.findIndex((r) => sameRef(r.ref, stack[i].ref));
+        if (index < 0)
+            return undefined;
+        const to = (k) => () => this.move({ stack: [...stack.slice(0, i), siblingSeg(stack[i], records[k].ref)] });
+        return {
+            noun: from.noun,
+            index,
+            count: records.length,
+            ...(index > 0 ? { prev: to(index - 1) } : {}),
+            ...(index < records.length - 1 ? { next: to(index + 1) } : {}),
+        };
+    }
+    // ---------- lenses (5.9) ----------
+    /** A kind's lenses in the person's order, hidden ones last. */
+    lensesOf(kind) {
+        const all = this.c.lenses.list().filter((l) => l.for === kind);
+        const p = this.lensPrefs(kind);
+        const rank = (l) => {
+            const i = p.order.indexOf(l.id);
+            return i < 0 ? p.order.length + all.indexOf(l) : i;
+        };
+        const hidden = (l) => (p.hidden.includes(l.id) ? 1 : 0);
+        return [...all].sort((a, b) => hidden(a) - hidden(b) || rank(a) - rank(b));
+    }
+    /** The lens a segment is seen through: the one holding its view, else the one it names, else the first shown. */
+    lensOf(seg) {
+        if (!seg?.ref)
+            return undefined;
+        const all = this.lensesOf(seg.ref.kind);
+        if (all.length === 0)
+            return undefined;
+        const named = all.find((l) => l.id === seg.lens);
+        if (named && (!seg.view || this.inLens(named, seg.view)))
+            return named;
+        if (seg.view) {
+            const holding = all.find((l) => l.views.includes(seg.view));
+            if (holding)
+                return holding;
+        }
+        return named ?? all[0];
+    }
+    /** The lenses of the thing the person is in, for a lens switch. */
+    lenses() {
+        const stack = this.location().stack;
+        const e = this.lensIndex(stack);
+        if (e < 0)
+            return [];
+        const seg = stack[e];
+        const cur = this.lensOf(seg);
+        const hidden = this.lensPrefs(seg.ref.kind).hidden;
+        let n = 0;
+        return this.lensesOf(seg.ref.kind).map((l) => {
+            const isHidden = hidden.includes(l.id);
+            const key = !isHidden && n < 9 ? ++n : undefined;
+            return {
+                id: l.id,
+                label: l.label,
+                ...(l.icon ? { icon: l.icon } : {}),
+                ...(l.hue ? { hue: l.hue } : {}),
+                hidden: isHidden,
+                current: l.id === cur?.id,
+                ...(key ? { key } : {}),
+                put: () => this.setLens(l.id),
+            };
+        });
+    }
+    /**
+     * Puts a lens on the thing the person is in. Each lens remembers the view and the drill it last showed there, and
+     * the switch replaces the current location rather than adding one, so back leaves the thing, not the lens.
+     */
+    setLens(id) {
+        const stack = this.peekLocation().stack;
+        const e = this.lensIndex(stack);
+        if (e < 0)
+            return;
+        const seg = stack[e];
+        const ref = seg.ref;
+        const lens = this.lensesOf(ref.kind).find((l) => l.id === id);
+        const cur = this.lensOf(seg);
+        if (!lens || lens.id === cur?.id)
+            return;
+        const key = (l) => `${ref.kind}\u0000${JSON.stringify([ref.id, ref.params ?? {}])}\u0000${l}`;
+        if (cur)
+            this.lensMemory.set(key(cur.id), { ...(seg.view ? { view: seg.view } : {}), tail: stack.slice(e + 1) });
+        const mem = this.lensMemory.get(key(lens.id));
+        const view = mem?.view && this.inLens(lens, mem.view) ? mem.view : lens.views[0];
+        const next = { place: seg.place, ref, lens: lens.id, ...(view ? { view } : {}) };
+        this.replaceTop({ stack: [...stack.slice(0, e), next, ...(mem?.tail ?? [])] });
+    }
+    /** ⌘1 to ⌘9: the n-th shown lens. False when there is none, so the key is left alone. */
+    putLens(n) {
+        const l = this.lenses().find((x) => x.key === n);
+        if (!l)
+            return false;
+        l.put();
+        return true;
+    }
+    lensPrefs(kind) {
+        const known = this.prefs.get()[kind];
+        if (known)
+            return known;
+        try {
+            const v = JSON.parse(this.store?.get(`sparrow.ui.lenses.${kind}`) ?? 'null');
+            const strs = (x) => (Array.isArray(x) ? x.filter((s) => typeof s === 'string') : []);
+            return { order: strs(v?.order), hidden: strs(v?.hidden) };
+        }
+        catch {
+            return { order: [], hidden: [] };
+        }
+    }
+    setLensPrefs(kind, prefs) {
+        this.prefs.set({ ...this.prefs.peek(), [kind]: prefs });
+        try {
+            this.store?.set(`sparrow.ui.lenses.${kind}`, JSON.stringify(prefs));
+        }
+        catch {
+            // A full or blocked store keeps the prefs for this page only.
+        }
+    }
+    // ---------- the sidebar (5.12) ----------
+    /** The places, or the scope the person has entered. */
+    sidebar() {
+        const stack = this.location().stack;
+        const e = this.scopeIndex(stack);
+        return e < 0 ? this.placesSidebar(stack) : this.scopeSidebar(stack, e);
+    }
+    /** The index of the deepest segment entered as a scope, or -1. */
+    scopeIndex(stack = this.location().stack) {
+        for (let i = stack.length - 1; i >= 1; i--)
+            if (this.parentOf(stack, i)?.enters)
+                return i;
+        return -1;
     }
     /** Restores a location, as from a URL, by the same rule as any other move. */
     restore(loc) {
@@ -166,15 +413,170 @@ export class Nav {
                 return [];
             return [{ id: p.id, label: p.label, icon: p.icon, render: p.view }];
         }
-        return this.c.views
-            .list()
-            .filter((v) => v.for === seg.ref.kind)
-            .map((v) => ({ id: v.id, label: v.label, icon: v.icon, fill: v.fill, render: v.render }));
+        return this.kindViews(seg).map((v) => ({ id: v.id, label: v.label, icon: v.icon, fill: v.fill, render: v.render }));
     }
     /** The view a segment shows: the one it names, else the first. */
     viewFor(seg) {
         const all = this.viewsFor(seg);
         return all.find((v) => v.id === seg?.view) ?? all[0];
+    }
+    /** The views of a ref's kind, through its lens when the kind has lenses: the lens's views, then those in no lens. */
+    kindViews(seg) {
+        const all = this.c.views.list().filter((v) => v.for === seg.ref.kind);
+        const lens = this.lensOf(seg);
+        if (!lens)
+            return all;
+        const lensed = new Set(this.lensesOf(seg.ref.kind).flatMap((l) => l.views));
+        const own = lens.views.map((id) => all.find((v) => v.id === id)).filter((v) => !!v);
+        return [...own, ...all.filter((v) => !lensed.has(v.id))];
+    }
+    /** The registered view a segment with a ref shows. */
+    viewOf(seg) {
+        if (!seg?.ref)
+            return undefined;
+        const all = this.kindViews(seg);
+        return all.find((v) => v.id === seg.view) ?? all[0];
+    }
+    /** A view is in a lens when the lens names it, or when no lens of its kind does. */
+    inLens(lens, view) {
+        return lens.views.includes(view) || !this.c.lenses.list().some((l) => l.for === lens.for && l.views.includes(view));
+    }
+    /** The list segment i was opened from: its place's records under the root, else the records of the view above. */
+    parentOf(stack, i) {
+        if (i <= 0 || i >= stack.length)
+            return undefined;
+        if (i === 1) {
+            const p = this.c.places.get(stack[0].place);
+            return p && { records: p.records?.(), noun: p.noun ?? 'item', enters: !!p.enters };
+        }
+        const above = stack[i - 1];
+        const v = this.viewOf(above);
+        return v && { records: v.records?.(above.ref), noun: v.noun ?? 'item', enters: !!v.enters };
+    }
+    recordAt(stack, i) {
+        return this.parentOf(stack, i)?.records?.find((r) => sameRef(r.ref, stack[i].ref));
+    }
+    labelAt(stack, i) {
+        const seg = stack[i];
+        if (!seg)
+            return '';
+        if (!seg.ref)
+            return this.c.places.get(seg.place)?.label ?? seg.place;
+        return seg.ref.label ?? this.recordAt(stack, i)?.label ?? seg.ref.id;
+    }
+    iconAt(stack, i) {
+        const seg = stack[i];
+        if (!seg)
+            return undefined;
+        if (!seg.ref)
+            return this.c.places.get(seg.place)?.icon;
+        return this.recordAt(stack, i)?.icon ?? (i === 1 ? this.c.places.get(seg.place)?.icon : this.viewOf(stack[i - 1])?.icon);
+    }
+    siblingRows(stack, i) {
+        const seg = stack[i];
+        if (!seg)
+            return [];
+        return (this.parentOf(stack, i)?.records ?? []).map((r) => recordRow(r, sameRef(r.ref, seg.ref), false, () => this.move({ stack: [...stack.slice(0, i), siblingSeg(seg, r.ref)] })));
+    }
+    /** The segment a lens applies to: the scope entered, else the deepest one with a ref. */
+    lensIndex(stack) {
+        const e = this.scopeIndex(stack);
+        if (e >= 0)
+            return e;
+        for (let i = stack.length - 1; i >= 0; i--)
+            if (stack[i].ref)
+                return i;
+        return -1;
+    }
+    placesSidebar(stack) {
+        const at = stack[0]?.place;
+        const groups = new Map();
+        const sections = [];
+        const tail = [];
+        for (const p of this.c.places.list()) {
+            if (p.extends)
+                continue;
+            const here = at === p.id;
+            if (p.entries) {
+                const records = p.records?.() ?? [];
+                tail.push({
+                    id: `place:${p.id}`,
+                    title: p.label,
+                    ...(p.icon ? { icon: p.icon } : {}),
+                    open: () => this.go(p.id),
+                    current: here && stack.length === 1,
+                    rows: records.map((r) => {
+                        const on = here && sameRef(stack[1]?.ref, r.ref);
+                        return recordRow(r, on && stack.length === 2, on && stack.length > 2, () => this.move({ stack: [{ place: p.id }, { place: p.id, ref: r.ref }] }));
+                    }),
+                    limit: (p.entries === true ? undefined : p.entries.limit) ?? 8,
+                });
+                continue;
+            }
+            const g = p.section === 'manage' ? '\u0000manage' : (p.group ?? '');
+            let s = groups.get(g);
+            if (!s) {
+                s = { id: g === '\u0000manage' ? 'manage' : g ? `group:${g}` : 'places', ...(g && g !== '\u0000manage' ? { title: g } : {}), rows: [] };
+                groups.set(g, s);
+                (g === '\u0000manage' ? tail : sections).push(s);
+            }
+            const count = p.count?.();
+            s.rows.push({
+                id: p.id,
+                label: p.label,
+                ...(p.icon ? { icon: p.icon } : {}),
+                ...(count ? { count } : {}),
+                current: here && stack.length === 1,
+                within: here && stack.length > 1,
+                open: () => this.go(p.id),
+            });
+        }
+        const manage = tail.findIndex((s) => s.id === 'manage');
+        if (manage >= 0)
+            tail.push(...tail.splice(manage, 1));
+        return { key: 'places', lenses: [], sections: [...sections, ...tail] };
+    }
+    scopeSidebar(stack, e) {
+        const seg = stack[e];
+        const ref = seg.ref;
+        const from = this.parentOf(stack, e);
+        const active = this.viewOf(seg)?.id;
+        const deeper = stack.length - 1 > e;
+        const rows = this.kindViews(seg).map((v) => {
+            const on = v.id === active;
+            const withView = { ...seg, view: v.id };
+            const records = v.entries ? (v.records?.(ref) ?? []) : [];
+            return {
+                id: v.id,
+                label: v.label,
+                ...(v.icon ? { icon: v.icon } : {}),
+                current: on && !deeper,
+                within: on && deeper,
+                open: () => this.move({ stack: [...stack.slice(0, e), withView] }),
+                ...(v.entries
+                    ? {
+                        entries: records.map((r) => {
+                            const hit = on && sameRef(stack[e + 1]?.ref, r.ref);
+                            return recordRow(r, hit && stack.length === e + 2, hit && stack.length > e + 2, () => this.move({ stack: [...stack.slice(0, e), withView, { place: seg.place, ref: r.ref }] }));
+                        }),
+                        limit: (v.entries === true ? undefined : v.entries.limit) ?? 8,
+                    }
+                    : {}),
+            };
+        });
+        const icon = this.iconAt(stack, e);
+        return {
+            key: stack
+                .slice(0, e + 1)
+                .map((s) => (s.ref ? `${s.ref.kind}:${s.ref.id}` : s.place))
+                .join('/'),
+            title: this.labelAt(stack, e),
+            ...(icon ? { icon } : {}),
+            up: { label: this.labelAt(stack, e - 1), go: () => this.upTo(e - 1) },
+            ...(from.records ? { switcher: { noun: from.noun, rows: this.siblingRows(stack, e) } } : {}),
+            lenses: this.lenses(),
+            sections: [{ id: 'views', rows }],
+        };
     }
     peekLocation() {
         const h = this.history.peek();
@@ -245,41 +647,113 @@ export function encodeLocation(loc) {
 /** The inverse of encodeLocation; undefined for anything that is not one. */
 export function decodeLocation(s) {
     try {
-        const v = JSON.parse(decodeURIComponent(s));
-        if (!Array.isArray(v))
-            return undefined;
-        const str = (x) => typeof x === 'string';
-        const stack = [];
-        for (const seg of v) {
-            if (!seg || typeof seg !== 'object' || !str(seg.place))
-                return undefined;
-            const out = { place: seg.place };
-            if (seg.view !== undefined) {
-                if (!str(seg.view))
-                    return undefined;
-                out.view = seg.view;
-            }
-            if (seg.ref !== undefined) {
-                const r = seg.ref;
-                if (!r || !str(r.kind) || !str(r.id))
-                    return undefined;
-                out.ref = { kind: r.kind, id: r.id };
-                if (str(r.label))
-                    out.ref.label = r.label;
-                if (r.params && typeof r.params === 'object') {
-                    const params = {};
-                    for (const [k, x] of Object.entries(r.params))
-                        if (str(x))
-                            params[k] = x;
-                    out.ref.params = params;
-                }
-            }
-            stack.push(out);
-        }
-        return { stack };
+        const stack = parseStack(JSON.parse(decodeURIComponent(s)));
+        return stack && { stack };
     }
     catch {
         return undefined;
     }
+}
+/** A stack read back from JSON, or undefined for anything that is not one. */
+function parseStack(v) {
+    if (!Array.isArray(v))
+        return undefined;
+    const str = (x) => typeof x === 'string';
+    const stack = [];
+    for (const seg of v) {
+        if (!seg || typeof seg !== 'object' || !str(seg.place))
+            return undefined;
+        const out = { place: seg.place };
+        for (const k of ['view', 'lens']) {
+            if (seg[k] === undefined)
+                continue;
+            if (!str(seg[k]))
+                return undefined;
+            out[k] = seg[k];
+        }
+        if (seg.ref !== undefined) {
+            const r = seg.ref;
+            if (!r || !str(r.kind) || !str(r.id))
+                return undefined;
+            out.ref = { kind: r.kind, id: r.id };
+            if (str(r.label))
+                out.ref.label = r.label;
+            if (r.params && typeof r.params === 'object') {
+                const params = {};
+                for (const [k, x] of Object.entries(r.params))
+                    if (str(x))
+                        params[k] = x;
+                out.ref.params = params;
+            }
+        }
+        stack.push(out);
+    }
+    return stack;
+}
+/** A sibling's segment in place of `seg`: it keeps the view and lens when it is the same kind of thing. */
+function siblingSeg(seg, ref) {
+    const same = seg.ref?.kind === ref.kind;
+    return { place: seg.place, ref, ...(same && seg.view ? { view: seg.view } : {}), ...(same && seg.lens ? { lens: seg.lens } : {}) };
+}
+function recordRow(r, current, within, open) {
+    return {
+        id: r.id,
+        label: r.label,
+        ...(r.icon ? { icon: r.icon } : {}),
+        ...(r.tone ? { tone: r.tone } : {}),
+        ...(r.meta ? { meta: r.meta } : {}),
+        ...(r.menu ? { menu: r.menu } : {}),
+        current,
+        ...(within ? { within } : {}),
+        open,
+    };
+}
+const typing = (t) => !!t && typeof t.tagName === 'string' && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+/**
+ * Binds the history and lens keys (spec/ui.md 5.10, 5.9) on a window or element: ⌘[ and ⌘] (Ctrl elsewhere),
+ * Alt+← and Alt+→ outside text, the mouse's back and forward buttons, Alt+↑ and Alt+↓ for the stepper, and ⌘1 to
+ * ⌘9 for the lenses. Returns the
+ * disposer.
+ */
+export function bindNavKeys(nav, target = window) {
+    const key = (ev) => {
+        const e = ev;
+        if (e.defaultPrevented)
+            return;
+        const mod = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
+        let done = false;
+        if (mod && e.key === '[')
+            done = (nav.back(), true);
+        else if (mod && e.key === ']')
+            done = (nav.forward(), true);
+        else if (e.altKey && !e.metaKey && !e.ctrlKey && !typing(e.target) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
+            done = (e.key === 'ArrowLeft' ? nav.back() : nav.forward(), true);
+        else if (e.altKey && !e.metaKey && !e.ctrlKey && !typing(e.target) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+            const step = nav.stepper();
+            const to = e.key === 'ArrowUp' ? step?.prev : step?.next;
+            if (to)
+                done = (to(), true);
+        }
+        else if (mod && /^[1-9]$/.test(e.key))
+            done = nav.putLens(Number(e.key));
+        if (done)
+            e.preventDefault();
+    };
+    const mouse = (ev) => {
+        const e = ev;
+        if (e.button !== 3 && e.button !== 4)
+            return;
+        e.preventDefault();
+        if (e.button === 3)
+            nav.back();
+        else
+            nav.forward();
+    };
+    target.addEventListener('keydown', key);
+    target.addEventListener('mouseup', mouse);
+    return () => {
+        target.removeEventListener('keydown', key);
+        target.removeEventListener('mouseup', mouse);
+    };
 }
 //# sourceMappingURL=nav.js.map

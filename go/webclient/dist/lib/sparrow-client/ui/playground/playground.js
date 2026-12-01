@@ -135,7 +135,8 @@ const GROUPS = [
 	"Data",
 	"Text",
 	"Widgets",
-	"Overlays"
+	"Overlays",
+	"Navigation"
 ];
 const partHref = (name) => `#/part/${encodeURIComponent(name)}`;
 const shortName = (name) => name.replace(/^sparrow\./, "").replace(/@\d+$/, "");
