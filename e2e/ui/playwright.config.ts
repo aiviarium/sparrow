@@ -11,7 +11,7 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'list',
   use: { baseURL: `http://127.0.0.1:${PORT}`, headless: true, trace: 'retain-on-failure' },
   webServer: {
-    command: `node ../../client/scripts/playground.mjs --no-watch --port ${PORT}`,
+    command: `node ../../packages/ui/scripts/playground.mjs --no-watch --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}/playground/`,
     reuseExistingServer: !process.env.CI,
   },

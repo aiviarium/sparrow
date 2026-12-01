@@ -17,6 +17,9 @@ const pkg = require('./package.json');
 const production = Boolean(pkg.sparrowProduction) || process.env.SPARROW_ELECTRON_PRODUCTION === '1';
 // Tests run the window hidden.
 const hidden = process.env.SPARROW_ELECTRON_HIDDEN === '1';
+// npm run dev: the sidecar serves the web client from this directory, and the window reloads when it changes.
+// Never in a production or packaged build.
+const webDir = !production && !app.isPackaged && process.env.SPARROW_ELECTRON_WEB_DIR ? path.resolve(process.env.SPARROW_ELECTRON_WEB_DIR) : '';
 
 // Our own data directory: never the Wails app's ~/.config/sparrow-desktop.
 app.setPath('userData', process.env.SPARROW_ELECTRON_USER_DATA || path.join(app.getPath('appData'), 'sparrow-desktop-electron'));
@@ -77,6 +80,7 @@ function sidecarArgs(argv) {
   const out = ['-config', path.join(userData, 'sparrow', 'config.json')];
   const state = readJSON(stateFile, {});
   if (Number.isInteger(state.port) && state.port > 1024) out.push('-listen', `127.0.0.1:${state.port}`);
+  if (webDir) out.push('-web-dir', webDir);
   for (const a of argv) {
     if (a === '--recovery' || a === '-recovery') out.push('-recovery');
     for (const f of ['hub', 'token', 'root-key']) {
@@ -319,5 +323,20 @@ function run() {
     session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => allowed.has(permission) && origin === appOrigin);
 
     createWindow(ready.methods);
+    if (webDir) watchWebDir();
   });
+
+  // npm run dev rewrites the directory in bursts (tsc, the Solid pass, the runtime bundle), so wait for it to settle.
+  function watchWebDir() {
+    let timer = null;
+    fs.watch(webDir, { recursive: true }, () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!win || win.isDestroyed()) return;
+        console.info('dev: web client changed, reloading the window');
+        win.webContents.reloadIgnoringCache();
+      }, 300);
+    });
+    console.info(`dev: serving the web client from ${webDir}, reloading on change`);
+  }
 }

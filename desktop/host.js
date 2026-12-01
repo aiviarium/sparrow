@@ -1,5 +1,5 @@
 // The page's host in the desktop app: window.sparrowHost calls the Go side's App service through the Wails
-// runtime. The hub's web client serves a host.js of its own for plain browsers (go/webclient/dist/host.js); both
+// runtime. The hub's web client serves a host.js of its own for plain browsers (go/webclient/page/host.js); both
 // give the page the same methods.
 import { Call, Events } from '/wails/runtime.js';
 

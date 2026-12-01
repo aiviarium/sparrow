@@ -1,5 +1,5 @@
 // Command sparrow-interop is the Go side of the interoperability tests of
-// the TypeScript implementation (../ts, test/interop.test.ts). It speaks
+// the TypeScript implementation (../packages/sparrow, test/interop.test.ts). It speaks
 // the pipe binding (core section 4.7) in either role:
 //
 //	sparrow-interop client

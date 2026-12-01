@@ -10,6 +10,7 @@
   "scripts": {
     "build:sidecar": "node scripts/build-sidecar.mjs",
     "start": "npm run build:sidecar && electron .",
+    "dev": "node scripts/dev.mjs",
     "start:prod": "npm run build:sidecar && SPARROW_ELECTRON_PRODUCTION=1 electron .",
     "test:go": "cd sidecar && go test -count=1 ./...",
     "test:unit": "node --test test/unit.test.mjs",

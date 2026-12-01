@@ -26,10 +26,9 @@ Runs the immutable `@aiviarium/sparrow-client` empty hull inside a native Wails 
 ## Build & Run
 
 ```sh
-# 1. Build JS client bundles and stage them into go/webclient/dist/lib/ (committed; package webclient)
-(cd ../ts && npm run build)
-(cd ../client && npm run build)
-node ../go/webclient/build.mjs
+# 1. Only when testing a client change here: build the packages and stage them into go/webclient/dist/lib/
+#    (CI rebuilds that directory on main; don't commit it from a branch, see go/webclient/README.md)
+(cd .. && npm ci && npm run web)
 
 # 2. Run Go unit tests (connect URIs, OIDC PKCE, localhub, WTBridge)
 go test -v ./...
@@ -147,10 +146,10 @@ before anything else loads; if a shell hangs the page so that no key reaches it,
 
 ## Hub UI for shell modules
 
-The built-in UI is `@aiviarium/sparrow-client/ui` (see the client README); `npm run build` in `client/` and
-`node ../go/webclient/build.mjs` stage it under `go/webclient/dist/lib/`. The desktop passes it to shell modules as
+The built-in UI is `@aiviarium/sparrow-client/ui` (`packages/ui`, see its README); `npm run web` at the repository
+root stages it under `go/webclient/dist/lib/`. The desktop passes it to shell modules as
 `host.shared.desktop.ui`, bound to the desktop's own context, which includes saved hubs, federated peers and switching
-through the Go side. The build also merges `client/dist/runtime/importmap.json` into the page's import map, so
+through the Go side. The build also merges `packages/ui/dist/runtime/importmap.json` into the page's import map, so
 modules can import `solid-js`, `@solidjs/web` and `@ui-sdk/*` and use the UI kit (`spec/ui.md`); the page offers
 hostApi 3.3.0.
 

@@ -311,7 +311,7 @@ A kind that has no part draws as `json`, or as `text` when the value is a string
 | `[0, string]` | `tags` |
 | anything else | `json` |
 
-An optional field (`[2, T]` or the optional flag) is not required; every other field is, except a `bool`. The values a form produces are the codec's JS representation (`ts/src/value.ts`), so `Codec.encode` takes them as they are.
+An optional field (`[2, T]` or the optional flag) is not required; every other field is, except a `bool`. The values a form produces are the codec's JS representation (`packages/sparrow/src/value.ts`), so `Codec.encode` takes them as they are.
 
 These field annotations refine the result; a value of the wrong type is ignored:
 
@@ -540,4 +540,4 @@ A window up to 720px wide, or a touch screen in landscape under 500px tall, is l
 
 ### 8.2 The playground
 
-The web client serves a playground at `/playground/` (and `npm run playground` in `client/` serves it alone): a page for every `sparrow.*@1` part with its props, both themes, token overrides, a phone-width frame, and both shells on an in-memory hub. A module adds pages of its own by registering parts named `<namespace>.playground.<page>@<major>`; the playground lists them under Modules and draws each with no props.
+The web client serves a playground at `/playground/` (and `npm run playground` in `packages/ui/` serves it alone): a page for every `sparrow.*@1` part with its props, both themes, token overrides, a phone-width frame, and both shells on an in-memory hub. A module adds pages of its own by registering parts named `<namespace>.playground.<page>@<major>`; the playground lists them under Modules and draws each with no props.
