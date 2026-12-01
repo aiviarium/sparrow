@@ -71,7 +71,7 @@ The controls below are controlled: they show `value` and call `onChange` with th
 | `sparrow.icon@1` | `name`, `size?: "sm" \| "md"`. Names from the Lucide set; a name the shell does not know draws nothing. |
 | `sparrow.button@1` | `children?`, `icon?`, `variant?: "default" \| "primary" \| "danger" \| "ghost"`, `size?: "sm" \| "md"`, `busy?`, `disabled?`, `type?: "button" \| "submit"`, `title?`, `onClick?` |
 | `sparrow.icon-button@1` | `icon`, `label` (its accessible name and its tooltip), `variant?`, `size?`, `busy?`, `disabled?`, `shortcut?` (shown in the tooltip), `onClick?` |
-| `sparrow.tooltip@1` | `content` (plain text), `children(triggerProps)` (draws the trigger with the props spread on it), `shortcut?`, `side?: "top" \| "right" \| "bottom" \| "left"`, `type?: "label" \| "description"`. Opens on hover and focus, never on touch. |
+| `sparrow.tooltip@1` | `content` (plain text), `children(triggerProps)` (draws the trigger with the props spread on it), `shortcut?`, `side?: "top" \| "right" \| "bottom" \| "left"`, `type?: "label" \| "description"`. Opens on hover and focus, never on touch: not on a phone or a touch screen, nor for a press by a finger or pen. |
 | `sparrow.info-tip@1` | `children` (the tip), `label?` (the button's name, default "More information"). Opens on hover, focus or a press. |
 | `sparrow.avatar@1` | `name`, `src?`, `size?: "xs" \| "sm" \| "md" \| "lg"`, `kind?: "person" \| "thing"`, `hue?: Hue`, `decorative?`. Initials until the picture loads, and if it fails. |
 | `sparrow.avatar-stack@1` | `people: { name, src? }[]`, `max?` (default 4, then +N), `size?` |

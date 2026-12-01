@@ -122,6 +122,16 @@ test('the immersive shell: back, the views on a rail with the rest under more, a
     await expect(page.locator('[data-part="tooltip"]', { hasText: 'Sessions' })).toBeVisible();
   }
   // One tap each.
+  if (isPhone(info.project.name)) {
+    // A phone has no hover, so a tap leaves no tooltip over the content.
+    await rail.getByRole('button', { name: 'Sessions' }).tap();
+    await expect(rail.getByRole('button', { name: 'Sessions' })).toHaveAttribute('aria-current', 'true');
+    await page.waitForTimeout(800);
+    await expect(page.locator('[data-part="tooltip"][data-open]')).toHaveCount(0);
+    await rail.getByRole('button', { name: 'Overview' }).click();
+    await page.waitForTimeout(800);
+    await expect(page.locator('[data-part="tooltip"][data-open]')).toHaveCount(0);
+  }
   await rail.getByRole('button', { name: 'Remote desktop' }).click();
   await expect(page.getByTestId('remote-desktop')).toBeVisible();
   await expect(rail.getByRole('button', { name: 'Remote desktop' })).toHaveAttribute('aria-current', 'true');
