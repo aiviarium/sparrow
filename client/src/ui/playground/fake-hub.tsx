@@ -231,5 +231,11 @@ export function registerFakeHub(): void {
     view: () => <Callout tone="info" title="A place that extends a hub screen">It shows as a tab of Settings.</Callout>,
   });
 
+  ui.panel({
+    id: 'playground.notes',
+    label: 'Notes',
+    icon: 'file',
+    render: (p) => <Callout tone="info" title="A panel">{p.target ? `About ${p.target.label ?? p.target.id}.` : 'It opens beside the view: at the side in the console, and as a sheet on a phone.'}</Callout>,
+  });
   ui.command({ id: 'playground.hello', label: 'Say hello', icon: 'zap', run: say('Hello from the playground') });
 }

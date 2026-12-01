@@ -459,6 +459,20 @@ export function registerFakeHub() {
 			children: "It shows as a tab of Settings."
 		})
 	});
+	ui.panel({
+		id: "playground.notes",
+		label: "Notes",
+		icon: "file",
+		render: (p) => _$createComponent(Callout, {
+			tone: "info",
+			title: "A panel",
+			get children() {
+				return _$memo(() => {
+					return !!p.target;
+				})() ? `About ${p.target.label ?? p.target.id}.` : "It opens beside the view: at the side in the console, and as a sheet on a phone.";
+			}
+		})
+	});
 	ui.command({
 		id: "playground.hello",
 		label: "Say hello",

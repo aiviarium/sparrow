@@ -13,7 +13,11 @@ import { root } from './kit/root.js';
 import { phone } from './kit/phone.js';
 import { Avatar, Kbd } from './kit/primitives.js';
 import { Dialog } from './kit/kit.js';
-import { PointMenu } from './kit/overlays.js';
+import { PointMenu, Sheet } from './kit/overlays.js';
+import { NavSidebar } from './kit/navigation.js';
+import { CommandPalette } from './kit/shell.js';
+import type { NavRow, NavSection, Sidebar } from './kit/nav.js';
+import { paletteActions, paletteLenses, paletteSearch, type PaletteHooks } from './palette-sources.js';
 import { Command, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandList } from '@ui-sdk/solid/command';
 import { edgeSwipe, longPress } from './kit/gestures.js';
 import { openSignIn } from './sign-in.js';
@@ -346,6 +350,11 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   };
 
   const focusOmni = () => {
+    // A phone searches in a screen of its own; the omnibar is for a keyboard.
+    if (phone()) {
+      setPalette(true);
+      return;
+    }
     if (screen().kind !== 'home') goHome();
     queueMicrotask(() => omni?.focus());
   };
@@ -385,6 +394,8 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   // ---------- keys ----------
 
   const [keysShown, setKeysShown] = createSignal(false);
+  const [palette, setPalette] = createSignal(false);
+  const [drawer, setDrawer] = createSignal(false);
   const onThing = () => !!seg()?.ref;
 
   const onKey = (e: KeyboardEvent) => {
@@ -538,6 +549,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   });
 
   const onPhone = () => phone();
+
   /** Where the phone's bottom bar marks you: home, a hub screen's family, or nothing (a place of its own). */
   const tabAt = createMemo(() => {
     const sc = screen();
@@ -545,6 +557,68 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     if (sc.kind === 'hub') return screenKey(sc.id);
     const ext = c.places.get(nav.location().stack[0]?.place ?? '')?.extends;
     return ext ?? '';
+  });
+  // ---------- phone: search, the drawer, panels, pushed screens ----------
+  const hooks: PaletteHooks = {
+    ctx,
+    screens: () => props.screens(),
+    openScreen: (id) => openScreen(screenKey(id)),
+    openPlace: (id) => goPlace(id),
+    openRecord: (ref, place) => openRef(ref, place),
+    get swap() {
+      return phone() ? undefined : { label: 'Console', icon: 'sidebar', run: () => props.onConsole() };
+    },
+  };
+  const paletteSearchFn = paletteSearch(hooks);
+
+  /** The console's sidebar as the phone's drawer: Sparrow's screens, then the places (spec/ui.md 5.12). */
+  const toNav = (r: NavRow): NavRow => ({
+    ...r,
+    open: () => {
+      r.open();
+      setScreen({ kind: 'nav' });
+    },
+  });
+  const drawerSidebar = createMemo((): Sidebar => {
+    const sb = nav.sidebar();
+    return { ...sb, sections: sb.sections.map((sec, i) => ({ ...sec, title: sec.title ?? (i === 0 && !sb.up ? 'Apps' : undefined), rows: sec.rows.map(toNav) })) };
+  });
+  const drawerTop = createMemo((): NavSection[] => [
+    {
+      id: 'sparrow',
+      rows: [
+        { id: 'home', label: 'Home', icon: 'home', current: screen().kind === 'home', open: goHome },
+        ...props.screens()
+          .filter((h) => screenKey(h.id) === h.id || !props.screens().some((x) => x !== h && screenKey(x.id) === screenKey(h.id)))
+          .map((h) => ({ id: h.id, label: h.title, icon: h.icon, current: tabAt() === screenKey(h.id), open: () => openScreen(screenKey(h.id)) })),
+      ],
+    },
+  ]);
+  const closeDrawerOnPick = (e: MouseEvent) => {
+    if ((e.target as Element).closest('.sp-side__open, .sp-side__heading-open, .sp-side__up')) setDrawer(false);
+  };
+
+  // A panel opens as a sheet: from the bottom on a phone, at the end elsewhere (spec/ui.md 5.13).
+  const panels = createMemo(() => (screen().kind === 'nav' ? nav.panelsFor() : []));
+  const openPanel = createMemo(() => {
+    const id = nav.panel();
+    return id ? c.panels.get(id) : undefined;
+  });
+  const togglePanel = (id: string) => (nav.panel() === id ? nav.closePanel() : nav.openPanel(id));
+
+  // Going deeper pushes the new screen in from the side, and going up pops it back.
+  const depth = createMemo(() => {
+    const sc = screen();
+    if (sc.kind === 'home') return 0;
+    if (sc.kind === 'hub') return 1;
+    return nav.location().stack.length + (details() ? 1 : 0);
+  });
+  let lastDepth = 0;
+  const direction = createMemo(() => {
+    const d = depth();
+    const out = d > lastDepth ? 'push' : d < lastDepth ? 'pop' : 'none';
+    lastDepth = d;
+    return out;
   });
   let stageEl!: HTMLElement;
   const [swipe, setSwipe] = createSignal(0);
@@ -561,10 +635,19 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       <div class="sp-imm__glow" aria-hidden="true" />
       <header class="sp-imm__top">
         <div class="sp-imm__corner">
-          <Show when={onPhone() && screen().kind !== 'home'}>
-            <button type="button" class="sp-imm__back" aria-label="Back" onClick={() => up()} data-nav>
-              <Ic name="chevron-left" lg />
-            </button>
+          <Show when={onPhone()}>
+            <Show
+              when={screen().kind !== 'home'}
+              fallback={
+                <button type="button" class="sp-imm__icon" aria-label="Menu" aria-expanded={drawer() ? 'true' : 'false'} onClick={() => setDrawer(true)} data-nav>
+                  <Ic name="menu" lg />
+                </button>
+              }
+            >
+              <button type="button" class="sp-imm__back" aria-label="Back" onClick={() => up()} data-nav>
+                <Ic name="chevron-left" lg />
+              </button>
+            </Show>
           </Show>
           <button type="button" class="sp-imm__logo" title="Home" onClick={goHome} data-nav>
             <img src={BRAND.icon} alt="Sparrow home" />
@@ -595,6 +678,13 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           )}
         </Show>
         <div class="sp-imm__corner sp-imm__corner--end">
+          <For each={panels()}>
+            {(pn) => (
+              <button type="button" class="sp-imm__icon sp-imm__panel" aria-label={pn.label} title={pn.label} aria-pressed={nav.panel() === pn.id ? 'true' : 'false'} onClick={() => togglePanel(pn.id)} data-nav>
+                <Ic name={pn.icon && ICONS[pn.icon] ? pn.icon : 'sidebar'} lg />
+              </button>
+            )}
+          </For>
           <Show when={screen().kind !== 'home' && !onPhone()}>
             <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => up()}>
               <Ic name="back" />
@@ -626,7 +716,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
         <Show when={stageKey()} keyed>
           {(_key) => (
             // Each screen starts at the top, as a new page does.
-            <div class="sp-imm__in" ref={(el) => queueMicrotask(() => el.parentElement?.scrollTo(0, 0))}>
+            <div class="sp-imm__in" data-dir={untrack(direction)} ref={(el) => queueMicrotask(() => el.parentElement?.scrollTo(0, 0))}>
               <Show when={screen().kind === 'home'}>
                 <Home />
               </Show>
@@ -677,6 +767,17 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
         </nav>
       </Show>
       <PointMenu at={menuAt()} onClose={() => setMenuAt(undefined)} />
+      <CommandPalette open={palette()} onClose={() => setPalette(false)} search={paletteSearchFn} actions={paletteActions(hooks)} lenses={paletteLenses()} placeholder={ctx.connections ? 'Go to, search, or paste a hub address' : 'Go to or search'} label="Search" />
+      <Sheet open={drawer()} onClose={() => setDrawer(false)} side="start" title={hub()?.name ?? 'Sparrow'}>
+        <div class="sp-imm-drawer" onClick={closeDrawerOnPick}>
+          <NavSidebar sidebar={drawerSidebar()} top={drawerTop()} label="Navigation" />
+        </div>
+      </Sheet>
+      <Sheet open={!!openPanel()} onClose={() => nav.closePanel()} side={onPhone() ? 'bottom' : 'end'} snapPoints={onPhone() ? [0.6, 1] : undefined} title={openPanel()?.label ?? ''}>
+        <Show when={openPanel()} keyed>
+          {(pn) => <Guarded component={pn.render} props={{ target: nav.panelTarget() }} what={pn.label} />}
+        </Show>
+      </Sheet>
     </div>
   );
 

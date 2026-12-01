@@ -30,13 +30,12 @@ import { Kbd } from "./kit/primitives.js";
 import { HistoryArrows, NavSidebar } from "./kit/navigation.js";
 import { CommandPalette, PanelRail, Split } from "./kit/shell.js";
 import { escLayer } from "./kit/layers.js";
-import { appearance } from "./kit/appearance.js";
+import { paletteActions, paletteLenses, paletteSearch } from "./palette-sources.js";
 import { bindNavKeys } from "./kit/nav.js";
 import { root } from "./kit/root.js";
 import { mountPerf } from "./perf.js";
 import { openSignIn } from "./sign-in.js";
 import { forgetHub, hubProfiles, kindLabel } from "./hub-ui.js";
-import { errText } from "./common.js";
 const nav = root.nav;
 const c = root.contributions;
 export const dotFor = (status) => status === "connected" ? "sp-dot--live" : status === "connecting" ? "sp-dot--warn" : "sp-dot--error";
@@ -156,117 +155,22 @@ export function Console(props) {
 	createEffect(() => inPlace() ? nav.panel() : undefined, (id) => id ? escLayer(() => nav.closePanel()) : undefined);
 	createEffect(() => inPlace() && nav.side() ? 1 : 0, (on) => on ? escLayer(() => nav.closeSide()) : undefined);
 	// ---------- the palette ----------
-	const pickHub = (h) => {
-		if (h.signedIn === false && h.baseUrl) openSignIn(ctx, { hub: {
-			url: h.baseUrl,
-			name: h.name
-		} });
-		else void ctx.connections?.selectProfile(h.id).catch((e) => root.overlays.toast({
-			title: `Could not switch to ${h.name}`,
-			description: errText(e),
-			tone: "danger"
-		}));
+	const hooks = {
+		ctx,
+		screens: () => props.screens(),
+		openScreen: (id) => show(id),
+		openPlace: (id) => (nav.go(id), show("place")),
+		openRecord: (ref, place) => (nav.open(ref, { place }), show("place")),
+		swap: props.onImmersive ? {
+			label: "Immersive view",
+			icon: "expand",
+			run: () => props.onImmersive()
+		} : undefined,
+		onRefresh: () => props.onRefresh()
 	};
-	const search = (q) => {
-		const out = [{
-			title: "Places",
-			commands: c.places.list().map((p) => ({
-				id: `p:${p.id}`,
-				label: p.label,
-				icon: p.icon,
-				hint: p.group,
-				run: () => (nav.go(p.id), show("place"))
-			}))
-		}, {
-			title: "Hub",
-			commands: props.screens().map((s) => ({
-				id: `h:${s.id}`,
-				label: s.title,
-				icon: s.icon,
-				hint: s.sub,
-				run: () => show(s.id)
-			}))
-		}];
-		if (q) {
-			for (const p of c.places.list()) {
-				const recs = p.records?.() ?? [];
-				if (recs.length) {
-					out.push({
-						title: p.label,
-						commands: recs.map((r) => ({
-							id: `r:${p.id}:${r.ref.kind}:${r.ref.id}`,
-							label: r.label,
-							hint: r.meta,
-							icon: r.icon ?? p.icon,
-							run: () => (nav.open(r.ref, { place: p.id }), show("place"))
-						}))
-					});
-				}
-			}
-			const hubs = hubProfiles(ctx.connections?.profiles);
-			if (hubs.length) out.push({
-				title: "Hubs",
-				commands: hubs.map((h) => ({
-					id: `hub:${h.id}`,
-					label: h.name,
-					hint: h.baseUrl,
-					icon: "globe",
-					run: () => pickHub(h)
-				}))
-			});
-		}
-		return out;
-	};
-	const actions = () => [{
-		title: "Commands",
-		commands: c.commands.list().filter((x) => x.when?.() !== false).map((x) => ({
-			id: `c:${x.id}`,
-			label: x.label,
-			icon: x.icon ?? "command",
-			shortcut: x.shortcut,
-			hint: x.group,
-			run: () => x.run()
-		}))
-	}, {
-		title: "Sparrow",
-		commands: [
-			...props.onImmersive ? [{
-				id: "s:immersive",
-				label: "Immersive view",
-				icon: "expand",
-				shortcut: "mod+b",
-				run: () => props.onImmersive()
-			}] : [],
-			...conn() ? [{
-				id: "s:hub",
-				label: "Switch hub",
-				icon: "globe",
-				shortcut: "mod+shift+k",
-				run: () => openSignIn(ctx)
-			}] : [],
-			{
-				id: "s:theme",
-				label: "Switch theme",
-				icon: "sun",
-				keywords: ["dark", "light"],
-				run: () => appearance().toggleTheme()
-			},
-			{
-				id: "s:refresh",
-				label: "Refresh",
-				icon: "refresh",
-				run: () => props.onRefresh()
-			}
-		]
-	}];
-	const lenses = () => nav.lenses().filter((l) => !l.hidden || l.current).map((l) => ({
-		id: `l:${l.id}`,
-		label: l.label,
-		icon: l.icon,
-		hint: l.current ? "On" : undefined,
-		shortcut: l.key ? `mod+${l.key}` : undefined,
-		run: () => l.put()
-	}));
+	const search = paletteSearch(hooks);
+	const actions = () => paletteActions(hooks);
+	const lenses = paletteLenses;
 	const panels = createMemo(() => inPlace() ? nav.panelsFor().map((x) => ({
 		id: x.id,
 		label: x.label,
