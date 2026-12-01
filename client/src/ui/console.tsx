@@ -9,11 +9,11 @@ import { BRAND } from './common.js';
 import { PlaceArea } from './kit/area.js';
 import { Button, Icon, IconButton } from './kit/kit.js';
 import { Kbd } from './kit/primitives.js';
-import { HistoryArrows, NavSidebar } from './kit/navigation.js';
+import { HistoryArrows, LensSwitch, NavSidebar, Trail } from './kit/navigation.js';
 import { CommandPalette, PanelRail, Split } from './kit/shell.js';
 import { escLayer } from './kit/layers.js';
 import { paletteActions, paletteLenses, paletteSearch, type PaletteHooks } from './palette-sources.js';
-import { bindNavKeys, keyTarget, typingIn, type HubScreenId, type NavRow, type NavSection, type Sidebar } from './kit/nav.js';
+import { bindNavKeys, keyTarget, typingIn, type Crumb, type HubScreenId, type NavRow, type NavSection, type Sidebar } from './kit/nav.js';
 import { root } from './kit/root.js';
 import { mountPerf } from './perf.js';
 import { openSignIn } from './sign-in.js';
@@ -91,11 +91,15 @@ export function Console(props: ConsoleProps): JSX.Element {
       show('place');
     },
   });
-  /** The modules' places, marked only while the console shows a place. Untitled first section: Apps. */
+  /**
+   * The modules' places, marked only while the console shows a place. Untitled first section: Apps. A scope's
+   * lenses are in the head with the trail, not in the sidebar.
+   */
   const sidebar = createMemo((): Sidebar => {
     const s = nav.sidebar();
     return {
       ...s,
+      lenses: [],
       sections: s.sections.map((sec, i) => ({
         ...sec,
         title: sec.title ?? (i === 0 && !s.up ? 'Apps' : undefined),
@@ -137,10 +141,24 @@ export function Console(props: ConsoleProps): JSX.Element {
     },
   ]);
 
+  /**
+   * Where the person is (spec/ui.md 5.11), drawn in the head for every place: the screen a place extends (5.6), then
+   * the place and each thing drilled into.
+   */
+  const crumbs = createMemo((): Crumb[] => {
+    if (!inPlace()) return [];
+    const trail = nav.trail();
+    const ext = c.places.get(nav.location().stack[0]?.place ?? '')?.extends;
+    const s = ext ? props.screens().find((x) => screenKey(x.id) === ext) : undefined;
+    if (!s || s.title === trail[0]?.label) return trail;
+    return [{ depth: -1, label: s.title, icon: s.icon, current: false, go: () => show(s.id) }, ...trail];
+  });
+  const lenses = createMemo(() => (inPlace() ? nav.lenses() : []));
+
   const title = () => {
     if (inPlace()) {
-      const id = nav.current()?.place;
-      return (id && c.places.get(id)?.label) || 'Apps';
+      const here = nav.trail().at(-1);
+      return here ? (here.view ? `${here.label}: ${here.view}` : here.label) : 'Apps';
     }
     return props.screens().find((s) => s.id === shown())?.title ?? '';
   };
@@ -196,7 +214,6 @@ export function Console(props: ConsoleProps): JSX.Element {
   };
   const search = paletteSearch(hooks);
   const actions = () => paletteActions(hooks);
-  const lenses = paletteLenses;
   const panels = createMemo(() => (inPlace() ? nav.panelsFor().map((x) => ({ id: x.id, label: x.label, icon: x.icon, at: x.side })) : []));
 
   const sidebarEl = (
@@ -229,17 +246,18 @@ export function Console(props: ConsoleProps): JSX.Element {
       <section class="sp-main">
         <header class="sp-main__head">
           <HistoryArrows behind={nav.stops().behind} ahead={nav.stops().ahead} onBack={() => nav.back()} onForward={() => nav.forward()} />
-          <h1 class="sp-main__title">{title()}</h1>
+          <Show when={inPlace()} fallback={<h1 class="sp-main__title">{title()}</h1>}>
+            <h1 class="sp-sr-only">{title()}</h1>
+            <Trail crumbs={crumbs()} stepper={nav.stepper()} label="Location" />
+            <LensSwitch lenses={lenses()} label="Lens" />
+          </Show>
           <div class="sp-main__end">
             <IconButton icon="search" size="sm" label="Search" shortcut="mod+k" onClick={() => setPalette(true)} />
+            {/* Quiet icons, so the trail and the lenses keep the room. */}
             <Show when={props.onImmersive}>
-              <Button variant="ghost" size="sm" icon="expand" title="Ctrl B" onClick={() => props.onImmersive!()}>
-                Immersive
-              </Button>
+              <IconButton icon="expand" size="sm" label="Immersive" shortcut="mod+b" onClick={() => props.onImmersive!()} />
             </Show>
-            <Button variant="ghost" size="sm" icon="refresh" onClick={() => props.onRefresh()}>
-              Refresh
-            </Button>
+            <IconButton icon="refresh" size="sm" label="Refresh" onClick={() => props.onRefresh()} />
             <Show when={conn()}>
               <Button size="sm" onClick={() => openSignIn(ctx)}>
                 Switch hub <Kbd keys="mod+shift+k" />
@@ -284,7 +302,7 @@ export function Console(props: ConsoleProps): JSX.Element {
   return (
     <div class="sp-workspace__row">
       <Split id="console" size="240px" min="200px" max="420px" label="Resize the sidebar" first={sidebarEl} second={mainEl} />
-      <CommandPalette open={palette()} onClose={() => setPalette(false)} search={search} actions={actions()} lenses={lenses()} placeholder="Go to, search, or > for commands" />
+      <CommandPalette open={palette()} onClose={() => setPalette(false)} search={search} actions={actions()} lenses={paletteLenses()} placeholder="Go to, search, or > for commands" />
     </div>
   );
 }

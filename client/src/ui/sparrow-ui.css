@@ -476,14 +476,11 @@
 :where(.sp-ui) :where(.sp-toast__title) { font-size: var(--sp-fs-small); font-weight: 600; line-height: 18px; }
 :where(.sp-ui) :where(.sp-toast__desc) { color: var(--sp-text-3); font-size: var(--sp-fs-label); line-height: 16px; }
 
-/* The place area: where the fallback shows a module's place, its trail and its views. */
+/* The place area: the current segment's view, its tabs, the side segment and panels. The shell's head has the trail. */
 :where(.sp-ui) :where(.sp-area) { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
-:where(.sp-ui) :where(.sp-area__bar) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; }
-:where(.sp-ui) :where(.sp-area__end) { display: flex; gap: 4px; margin-left: auto; }
-/* The trail and the commands share the first row. The tabs get the whole second row and scroll sideways when they
-   don't fit, so a title never wraps and the commands never drop below them. */
-:where(.sp-ui) :where(.sp-area__bar > .sp-tabs) { order: 1; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-:where(.sp-ui) :where(.sp-area__bar > .sp-tabs)::-webkit-scrollbar { display: none; }
+/* A thing's views scroll sideways when they don't fit, so a label never wraps. */
+:where(.sp-ui) :where(.sp-area__tabs) { flex: none; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+:where(.sp-ui) :where(.sp-area__tabs)::-webkit-scrollbar { display: none; }
 :where(.sp-ui) :where(.sp-area__row) { display: flex; flex: 1; gap: 16px; min-height: 0; }
 :where(.sp-ui) :where(.sp-area__main) { flex: 1; min-width: 0; }
 :where(.sp-ui) :where(.sp-area__side) { display: flex; flex: none; flex-direction: column; gap: 8px; width: min(360px, 40%); padding-left: 16px; border-left: 1px solid var(--sp-line); }
@@ -493,8 +490,6 @@
 :where(.sp-ui) :where(.sp-area__status) { display: flex; align-items: center; gap: 12px; padding-top: 8px; border-top: 1px solid var(--sp-line); color: var(--sp-text-3); font-size: var(--sp-fs-meta); }
 :where(.sp-ui) :where(.sp-area__spacer) { flex: 1; }
 :where(.sp-ui) :where(.sp-trail) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; color: var(--sp-text-3); font-size: var(--sp-fs-small); }
-:where(.sp-ui) :where(.sp-trail__step) { padding: 2px 4px; border: 0; border-radius: var(--sp-radius-xs); background: none; color: inherit; cursor: pointer; }
-:where(.sp-ui) :where(.sp-trail__step:hover) { background: var(--sp-hover); color: var(--sp-text); }
 :where(.sp-ui) :where(.sp-trail__here) { padding: 2px 4px; color: var(--sp-text); font-weight: 600; }
 :where(.sp-ui) :where(.sp-nav__records) { display: flex; flex-direction: column; gap: 1px; margin: 1px 0 4px 16px; padding-left: 8px; border-left: 1px solid var(--sp-line); }
 :where(.sp-ui) :where(.sp-nav__item--record) { height: var(--sp-row-sm); font-size: var(--sp-fs-label); }
@@ -683,6 +678,12 @@
 :where(.sp-ui) :where(.sp-imm-sheet__head) h2 { font-size: var(--sp-fs-title); font-weight: 600; }
 :where(.sp-ui) :where(.sp-imm-surface) { min-width: 0; }
 :where(.sp-ui) :where(.sp-imm-tabs) { margin-bottom: 12px; overflow-x: auto; }
+:where(.sp-ui) :where(.sp-imm-lenses) { max-width: 100%; margin-bottom: 12px; overflow-x: auto; scrollbar-width: none; }
+:where(.sp-ui) :where(.sp-imm-view > .sp-imm-lenses) { flex: none; align-self: flex-start; }
+/* On a phone the lenses take the width, each an even share, as a segmented control does there. */
+:root[data-phone] :where(.sp-ui) :where(.sp-imm-view > .sp-imm-lenses) { align-self: stretch; }
+:root[data-phone] :where(.sp-ui) :where(.sp-imm-lenses > .sp-lenses) { display: flex; }
+:root[data-phone] :where(.sp-ui) :where(.sp-imm-lenses > .sp-lenses > .sp-segmented__item) { flex: 1; min-height: 44px; }
 
 /* Tab-out: Sparrow over an app that owns the window */
 .sp-tabbed { transition: filter 140ms; filter: brightness(0.5) saturate(0.8); transform-origin: 50% 45%; border-radius: var(--sp-radius-2xl); overflow: hidden; pointer-events: none; }
@@ -1314,6 +1315,24 @@
   :where(.sp-ui) :where(.sp-trail__switch:hover, .sp-side__switch:hover, .sp-trail__switch[data-state="open"], .sp-side__switch[data-state="open"]) { background: var(--sp-hover); color: var(--sp-text); }
   :where(.sp-ui) :where(.sp-stepper) { display: inline-flex; flex: none; align-items: center; gap: 2px; margin-left: auto; color: var(--sp-text-3); font-size: var(--sp-fs-meta); font-variant-numeric: tabular-nums; }
   :where(.sp-ui) :where(.sp-stepper__pos) { padding-right: 4px; }
+  /* The view a place's root shows, after the place's name: "People / Groups". */
+  :where(.sp-ui) :where(.sp-trail__view) { display: inline-flex; align-items: center; color: var(--sp-text-2); font-weight: 400; white-space: nowrap; }
+  :where(.sp-ui) :where(.sp-trail__view)::before { content: "/"; padding: 0 6px 0 2px; color: var(--sp-text-3); opacity: 0.6; }
+  :where(.sp-ui) :where(.sp-trail__here .sp-trail__view) { color: var(--sp-text); font-weight: 600; }
+  /* In a shell's head the trail is the title: body size, and the current crumb in the text colour. */
+  :where(.sp-ui) :where(.sp-main__head > .sp-trail) { flex: 0 1 auto; min-width: 0; font-size: var(--sp-fs-body); }
+  :where(.sp-ui) :where(.sp-main__head > .sp-trail .sp-trail__here) { color: var(--sp-text); font-weight: 600; }
+  :where(.sp-ui) :where(.sp-main__head > .sp-trail .sp-trail__list) { flex: 0 1 auto; flex-wrap: nowrap; }
+  /* Short of room, the crumbs above the current one give way first. */
+  :where(.sp-ui) :where(.sp-main__head) { container: sp-head / inline-size; }
+  :where(.sp-ui) :where(.sp-main__head > .sp-trail .sp-trail__crumb) { flex-shrink: 8; min-width: 40px; overflow: hidden; }
+  :where(.sp-ui) :where(.sp-main__head > .sp-trail .sp-trail__crumb[data-current]) { flex-shrink: 1; }
+  @container sp-head (max-width: 860px) {
+    :where(.sp-ui) :where(.sp-main__head > .sp-trail .sp-stepper__pos) { display: none; }
+    :where(.sp-ui) :where(.sp-main__head > .sp-trail .sp-trail__crumb:not([data-current])) :where(.sp-trail__label, .sp-trail__view) { display: none; }
+  }
+  :where(.sp-ui) :where(.sp-main__head > .sp-trail .sp-stepper) { margin-left: 4px; }
+  :where(.sp-ui) :where(.sp-main__head > .sp-lenses) { flex: none; margin-left: 8px; }
   :where(.sp-ui) :where(.sp-pick .sp-menu__item[data-current]) { color: var(--sp-accent-text); font-weight: 600; }
   :where(.sp-ui) :where(.sp-pick .sp-menu__item > span) { flex: 1; }
 

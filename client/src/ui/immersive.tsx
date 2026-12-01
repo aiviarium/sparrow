@@ -14,7 +14,7 @@ import { phone } from './kit/phone.js';
 import { Avatar, Kbd } from './kit/primitives.js';
 import { Dialog } from './kit/kit.js';
 import { PointMenu, Sheet } from './kit/overlays.js';
-import { NavSidebar } from './kit/navigation.js';
+import { LensSwitch, NavSidebar } from './kit/navigation.js';
 import { CommandPalette } from './kit/shell.js';
 import type { NavRow, NavSection, Sidebar } from './kit/nav.js';
 import { paletteActions, paletteLenses, paletteSearch, type PaletteHooks } from './palette-sources.js';
@@ -200,6 +200,19 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       );
     },
   );
+
+  // A view chosen through nav (a lens key, the palette, a module's setView) is the one the stage shows.
+  createEffect(
+    () => nav.current()?.view,
+    (v) => {
+      if (v !== undefined) setLens(v);
+    },
+  );
+  /** Shows one of a thing's views, through nav, so the history and the trail know it. */
+  const pickView = (id: string) => {
+    setLens(id);
+    nav.setView(id);
+  };
 
   const goHome = () => {
     setScreen({ kind: 'home' });
@@ -466,7 +479,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       const v = views()[Number(e.key) - 1];
       if (v) {
         e.preventDefault();
-        setLens(v.id);
+        pickView(v.id);
       }
       return;
     }
@@ -520,10 +533,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       const h = ext ? props.screens().find((x) => screenKey(x.id) === ext) : undefined;
       const own = stack[0] ? c.places.get(stack[0].place)?.label : undefined;
       if (ext && (h?.title ?? ext) !== own) out.push({ label: h?.title ?? ext, run: () => openScreen(ext) });
-      stack.forEach((s, i) => {
-        const label = s.ref ? s.ref.label ?? s.ref.id : c.places.get(s.place)?.label ?? s.place;
-        out.push({ label, run: i === stack.length - 1 ? undefined : () => nav.upTo(i) });
-      });
+      for (const cr of nav.trail()) out.push({ label: cr.view ? `${cr.label}: ${cr.view}` : cr.label, run: cr.go });
     }
     return out;
   });
@@ -553,7 +563,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   const titled = createMemo(() => {
     if (screen().kind !== 'nav' || !onThing()) return undefined;
     const v = views().find((x) => x.id === lens()) ?? views()[0];
-    return v ? { title: v.label, sub: record()?.label ?? seg()?.ref?.id } : undefined;
+    return v ? { title: v.label, sub: record()?.label ?? seg()?.ref?.label ?? seg()?.ref?.id } : undefined;
   });
 
   const onPhone = () => phone();
@@ -1065,22 +1075,26 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   function PlaceStage(): JSX.Element {
     const p = () => place();
     const actions = () => p()?.actions?.() ?? [];
+    // A place whose root has several views shows them, with its lenses over them (spec/ui.md 5.9).
+    const lensed = () => !!p() && nav.placeViews(p()!.id).length > 0;
+    const rows = () => (lensed() ? [] : records());
     return (
-      <div class={['sp-imm-col', { 'sp-imm-col--wide': !records().length || details() || !!p()?.extends }]}>
+      <div class={['sp-imm-col', { 'sp-imm-col--wide': !rows().length || details() || !!p()?.extends }]}>
         <div class="sp-imm-place">
           <Mark icon={p()?.icon} label={p()?.label ?? ''} />
           <h2>{p()?.extends ? (props.screens().find((x) => screenKey(x.id) === p()?.extends)?.title ?? p()?.label) : p()?.label}</h2>
           <Show when={p()?.count?.() !== undefined}>
             <span class="sp-faint">{p()!.count!()}</span>
           </Show>
-          <Show when={records().length && !details() && actions().length}>
+          <Show when={rows().length && !details() && actions().length}>
             <div class="sp-imm-place__actions">
               <Acts items={actions()} cls="sp-imm-act" />
             </div>
           </Show>
         </div>
         <FamilyTabs of={p()?.extends} current={p()?.id ?? ''} />
-        <Show when={records().length && !details()}>
+        <Lenses />
+        <Show when={rows().length && !details()}>
           <div class="sp-imm-rows">
             <For each={records()}>{(r) => <RecordRow r={r} place={seg()!.place} />}</For>
           </div>
@@ -1091,7 +1105,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           </button>
           <PlaceLayer seg={seg()} />
         </Show>
-        <Show when={!records().length || details()}>
+        <Show when={!rows().length || details()}>
           <div class="sp-imm-sheet">
             <div class="sp-imm-surface">
               <SegmentView seg={seg()} />
@@ -1099,6 +1113,17 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           </div>
         </Show>
       </div>
+    );
+  }
+
+  /** The lenses of what is shown, a place's views or a thing's (spec/ui.md 5.9); nothing when there is one. */
+  function Lenses(): JSX.Element {
+    return (
+      <Show when={nav.lenses().filter((l) => !l.hidden || l.current).length > 1}>
+        <div class="sp-imm-lenses">
+          <LensSwitch lenses={nav.lenses()} label="Lens" />
+        </div>
+      </Show>
     );
   }
 
@@ -1147,8 +1172,8 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
                 aria-label={v.label}
                 data-tip={i() < 9 ? `${v.label}  ${i() + 1}` : v.label}
                 aria-current={v.id === view()?.id ? 'true' : undefined}
-                onClick={() => setLens(v.id)}
-                onFocus={(e) => e.currentTarget.matches(':focus-visible') && setLens(v.id)}
+                onClick={() => pickView(v.id)}
+                onFocus={(e) => e.currentTarget.matches(':focus-visible') && pickView(v.id)}
               >
                 <Ic name={v.icon && ICONS[v.icon] ? v.icon : 'file'} />
               </button>
@@ -1156,6 +1181,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           </For>
         </div>
         <section class="sp-imm-view">
+          <Lenses />
           <Show when={view()} keyed fallback={<div class="sp-imm-view__empty">Nothing more to show for this.</div>}>
             {(v) => (
               <div class={['sp-imm-view__col', { 'sp-imm-view__col--fill': !!v.fill }]}>

@@ -18,7 +18,7 @@ const tick = async () => {
 };
 const row = (el: ParentNode, label: string) =>
   [...el.querySelectorAll<HTMLElement>('.sp-side__label')].find((s) => s.textContent?.trim() === label)?.closest('button') ?? undefined;
-const title = (el: HTMLElement) => el.querySelector('.sp-main__title')?.textContent;
+const title = (el: HTMLElement) => el.querySelector('.sp-main__head h1')?.textContent;
 
 function mounted() {
   const el = document.createElement('div');
@@ -46,6 +46,54 @@ describe('console', () => {
     expect(title(el)).toBe(place.label);
     expect(el.querySelector('.sp-area')).not.toBeNull();
     expect(row(side, 'Nodes & peers')!.getAttribute('aria-current')).toBeNull();
+  });
+
+  it('draws the trail, the lenses and the history in its head, and no bar of its own over a place', async () => {
+    registerFakeHub();
+    const { el } = mounted();
+    await tick();
+    const side = el.querySelector('[data-part="nav-sidebar"]')!;
+    const head = el.querySelector('.sp-main__head')!;
+    const crumbs = () => Array.from(head.querySelectorAll('.sp-trail__crumb')).map((c) => c.textContent?.trim());
+    const lens = () => Array.from(head.querySelectorAll('.sp-lens')).map((l) => [l.textContent?.trim(), l.hasAttribute('data-checked')]);
+    row(side, 'Machines')!.click();
+    await tick();
+    expect(crumbs()).toEqual(['Machines']);
+    // The place's view draws no back button, trail or commands menu of its own.
+    expect(el.querySelector('.sp-area .sp-trail, .sp-area [aria-label="Back"], .sp-area [aria-label="Commands"]')).toBeNull();
+    expect(lens()).toEqual([]);
+
+    // People's root has three views, drawn as lenses; Ctrl+2 puts the second on, and it is remembered.
+    row(side, 'People')!.click();
+    await tick();
+    expect(lens()).toEqual([['People', true], ['Groups', false], ['Grants', false]]);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', ctrlKey: true, cancelable: true }));
+    await tick();
+    expect(lens()).toEqual([['People', false], ['Groups', true], ['Grants', false]]);
+    expect(crumbs()).toEqual(['PeopleGroups']);
+    expect(title(el)).toBe('People: Groups');
+
+    // A group drills in under the lens: the trail grows, back returns to Groups, forward to the group.
+    root.nav.open({ kind: 'group', id: 'ops', label: 'Operations' });
+    await tick();
+    expect(crumbs()).toEqual(['PeopleGroups', 'Operations']);
+    expect(head.querySelector('[data-part="stepper"]')?.textContent).toContain('1 of 3');
+    expect(el.querySelectorAll('.sp-area__tabs [role="tab"]').length).toBe(2);
+    (head.querySelector('[aria-label="Back"]') as HTMLButtonElement).click();
+    await tick();
+    expect(crumbs()).toEqual(['PeopleGroups']);
+    (head.querySelector('[aria-label="Forward"]') as HTMLButtonElement).click();
+    await tick();
+    expect(crumbs()).toEqual(['PeopleGroups', 'Operations']);
+
+    // Leaving and coming back opens the view last chosen.
+    row(side, 'Machines')!.click();
+    await tick();
+    row(side, 'People')!.click();
+    await tick();
+    expect(lens()).toEqual([['People', false], ['Groups', true], ['Grants', false]]);
+    root.nav.setLens('people.people');
+    await tick();
   });
 
   it('shows the hub, its status and the saved hubs', async () => {

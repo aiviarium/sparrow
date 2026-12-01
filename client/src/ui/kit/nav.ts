@@ -55,7 +55,14 @@ export interface Place {
   icon?: string;
   group?: string;
   order?: number;
-  view: Component;
+  /** Draws the place's root. A place gives `view` or `views`. */
+  view?: Component;
+  /**
+   * The screens of the place's root, when it has several (People, Groups, Grants): a shell draws them as the root's
+   * lenses, one lens each, with the trail, the history and ⌘1 to ⌘9 (spec/ui.md 5.9). The first shown opens first,
+   * then the one the person last chose.
+   */
+  views?: PlaceView[];
   count?: () => number | undefined;
   records?: () => PlaceRecord[];
   /** What can be done at the place itself (add one, roll out), for renderers that draw records without the view. */
@@ -75,6 +82,33 @@ export interface Place {
   entries?: true | Entries;
   /** Opening one of the place's records enters it as a scope: the sidebar turns to the record's views (5.8). */
   enters?: boolean;
+}
+
+/** One screen of a place's root, which a shell draws as a lens of the place (spec/ui.md 5.9). */
+export interface PlaceView {
+  /** In the module's namespace, unique among the place's views. */
+  id: string;
+  label: string;
+  icon?: string;
+  /** One of the hues: sky, teal, mint, amber, ember, rose or orchid. */
+  hue?: string;
+  /** It is one big thing that takes the whole stage. */
+  fill?: boolean;
+  /** Tracked; false leaves the view out for now (its facet is missing). */
+  when?: () => boolean;
+  render: Component;
+  /** The things the view lists, which drill in when opened. Default: the place's records. */
+  records?: () => PlaceRecord[];
+  /** What one of its records is called. Default: the place's noun. */
+  noun?: string;
+  /** Opening one of its records enters it as a scope. Default: the place's `enters`. */
+  enters?: boolean;
+}
+
+/** Where `nav.go` opens a place. */
+export interface GoOptions {
+  /** One of the place's views (Place.views). Default: the one last shown, else the first. */
+  view?: string;
 }
 
 /** Sparrow's own screens, which a place may extend. */
@@ -274,6 +308,8 @@ export interface Crumb {
   noun?: string;
   /** The things beside it, for its switcher. */
   siblings?: () => NavRow[];
+  /** The view shown at a place's root, when the place has several (Place.views): "People" then "Groups". */
+  view?: string;
 }
 
 export interface Stepper {
@@ -289,6 +325,8 @@ export interface Stepper {
 export interface Stop {
   index: number;
   label: string;
+  /** The view a place's root showed there, when the place has several. */
+  view?: string;
   icon?: string;
   go: () => void;
 }
@@ -333,6 +371,8 @@ export class Nav {
   private readonly prefs = cell<Readonly<Record<string, LensPrefs>>>({});
   /** What each lens of a scope last showed: its view and the segments under it, by kind, ref and lens. */
   private readonly lensMemory = new Map<string, { view?: string; tail: readonly Segment[] }>();
+  /** The view each place's root last showed, by place (Place.views). */
+  private readonly rootViews = cell<Readonly<Record<string, string>>>({});
 
   constructor(
     private readonly c: Contributions,
@@ -371,8 +411,16 @@ export class Nav {
     return h.index < h.entries.length - 1;
   }
 
-  go(place: string): void {
-    this.move({ stack: [{ place }] });
+  /** Starts a new location at a place's root, on `opts.view` when the place has several views. */
+  go(place: string, opts: GoOptions = {}): void {
+    const views = this.placeViews(place);
+    const view = views.find((v) => v.id === opts.view) ?? (views.length ? this.rootViewOf({ place }) : undefined);
+    this.move({ stack: [{ place, ...(view ? { view: view.id } : {}) }] });
+  }
+
+  /** A place's views that show now (Place.views without those whose `when` is false), in order. */
+  placeViews(place: string): PlaceView[] {
+    return (this.c.places.get(place)?.views ?? []).filter((v) => v.when?.() !== false);
   }
 
   /**
@@ -432,12 +480,12 @@ export class Nav {
 
   back(): void {
     const h = this.history.peek();
-    if (h.index > 0) this.history.set({ ...h, index: h.index - 1 });
+    if (h.index > 0) this.setHistory({ ...h, index: h.index - 1 });
   }
 
   forward(): void {
     const h = this.history.peek();
-    if (h.index < h.entries.length - 1) this.history.set({ ...h, index: h.index + 1 });
+    if (h.index < h.entries.length - 1) this.setHistory({ ...h, index: h.index + 1 });
   }
 
   closeSide(): void {
@@ -492,7 +540,8 @@ export class Nav {
     const at = (k: number): Stop => {
       const stack = h.entries[k]!.stack;
       const i = stack.length - 1;
-      return { index: k, label: this.labelAt(stack, i), icon: this.iconAt(stack, i), go: () => this.jump(k) };
+      const view = this.rootViewLabel(stack, i);
+      return { index: k, label: this.labelAt(stack, i), ...(view ? { view } : {}), icon: this.iconAt(stack, i), go: () => this.jump(k) };
     };
     const behind: Stop[] = [];
     for (let k = h.index - 1; k >= 0 && behind.length < limit; k--) behind.push(at(k));
@@ -504,7 +553,7 @@ export class Nav {
   /** Goes to a location in the history by its index. */
   jump(index: number): void {
     const h = this.history.peek();
-    if (index >= 0 && index < h.entries.length && index !== h.index) this.history.set({ ...h, index });
+    if (index >= 0 && index < h.entries.length && index !== h.index) this.setHistory({ ...h, index });
   }
 
   /** The history as a string, for a shell to keep across reloads. The last 50 locations. */
@@ -526,7 +575,7 @@ export class Nav {
         entries.push({ stack });
       }
       if (entries.length === 0 || v.index < 0 || v.index >= entries.length) return false;
-      this.history.set({ entries, index: Math.floor(v.index) });
+      this.setHistory({ entries, index: Math.floor(v.index) });
       return true;
     } catch {
       return false;
@@ -541,9 +590,11 @@ export class Nav {
     return stack.map((_, i) => {
       const last = i === stack.length - 1;
       const from = this.parentOf(stack, i);
+      const view = this.rootViewLabel(stack, i);
       return {
         depth: i,
         label: this.labelAt(stack, i),
+        ...(view ? { view } : {}),
         icon: this.iconAt(stack, i),
         current: last,
         ...(last ? {} : { go: () => this.upTo(i) }),
@@ -606,6 +657,19 @@ export class Nav {
     const e = this.lensIndex(stack);
     if (e < 0) return [];
     const seg = stack[e]!;
+    if (!seg.ref) {
+      const cur = this.rootViewOf(seg)?.id;
+      return this.placeViews(seg.place).map((v, i) => ({
+        id: v.id,
+        label: v.label,
+        ...(v.icon ? { icon: v.icon } : {}),
+        ...(v.hue ? { hue: v.hue } : {}),
+        hidden: false,
+        current: v.id === cur,
+        ...(i < 9 ? { key: i + 1 } : {}),
+        put: () => this.setLens(v.id),
+      }));
+    }
     const cur = this.lensOf(seg);
     const hidden = this.lensPrefs(seg.ref!.kind).hidden;
     let n = 0;
@@ -634,6 +698,17 @@ export class Nav {
     const e = this.lensIndex(stack);
     if (e < 0) return;
     const seg = stack[e]!;
+    if (!seg.ref) {
+      // A place's root: its views are its lenses, and each remembers the drill under it.
+      const view = this.placeViews(seg.place).find((v) => v.id === id);
+      const cur = this.rootViewOf(seg);
+      if (!view || view.id === cur?.id) return;
+      const key = (v: string) => `\u0000${seg.place}\u0000${v}`;
+      if (cur) this.lensMemory.set(key(cur.id), { tail: stack.slice(e + 1) });
+      const tail = this.lensMemory.get(key(view.id))?.tail ?? [];
+      this.replaceTop({ stack: [{ ...seg, view: view.id }, ...tail] });
+      return;
+    }
     const ref = seg.ref!;
     const lens = this.lensesOf(ref.kind).find((l) => l.id === id);
     const cur = this.lensOf(seg);
@@ -699,8 +774,11 @@ export class Nav {
   viewsFor(seg: Segment | undefined): ResolvedView[] {
     if (!seg) return [];
     if (!seg.ref) {
+      // A place's views are its lenses, so its root shows one view at a time.
+      const v = this.rootViewOf(seg);
+      if (v) return [{ id: v.id, label: v.label, icon: v.icon, fill: v.fill, render: v.render as Component<{ target?: Ref }> }];
       const p = this.c.places.get(seg.place);
-      if (!p) return [];
+      if (!p?.view) return [];
       return [{ id: p.id, label: p.label, icon: p.icon, render: p.view as Component<{ target?: Ref }> }];
     }
     return this.kindViews(seg).map((v) => ({ id: v.id, label: v.label, icon: v.icon, fill: v.fill, render: v.render as Component<{ target?: Ref }> }));
@@ -739,7 +817,9 @@ export class Nav {
     if (i <= 0 || i >= stack.length) return undefined;
     if (i === 1) {
       const p = this.c.places.get(stack[0]!.place);
-      return p && { records: p.records?.(), noun: p.noun ?? 'item', enters: !!p.enters };
+      if (!p) return undefined;
+      const v = this.rootViewOf(stack[0]!);
+      return { records: (v?.records ?? p.records)?.(), noun: v?.noun ?? p.noun ?? 'item', enters: !!(v?.enters ?? p.enters) };
     }
     const above = stack[i - 1]!;
     const v = this.viewOf(above);
@@ -772,12 +852,40 @@ export class Nav {
     );
   }
 
-  /** The segment a lens applies to: the scope entered, else the deepest one with a ref. */
+  /**
+   * The segment a lens applies to: the scope entered, else the deepest one that has lenses, a thing of a kind with
+   * lenses or a place's root with views.
+   */
   private lensIndex(stack: readonly Segment[]): number {
     const e = this.scopeIndex(stack);
     if (e >= 0) return e;
-    for (let i = stack.length - 1; i >= 0; i--) if (stack[i]!.ref) return i;
+    for (let i = stack.length - 1; i >= 0; i--) {
+      const s = stack[i]!;
+      if (s.ref ? this.c.lenses.list().some((l) => l.for === s.ref!.kind) : this.placeViews(s.place).length > 0) return i;
+    }
     return -1;
+  }
+
+  /** The view a place's root shows: the one it names, else the one last shown, else the first. */
+  private rootViewOf(seg: Segment): PlaceView | undefined {
+    const views = this.placeViews(seg.place);
+    if (views.length === 0) return undefined;
+    const named = views.find((v) => v.id === seg.view);
+    if (named) return named;
+    let last: string | undefined = this.rootViews.get()[seg.place];
+    try {
+      last ??= this.store?.get(`sparrow.ui.placeview.${seg.place}`) ?? undefined;
+    } catch {
+      // A blocked store remembers nothing across reloads.
+    }
+    return views.find((v) => v.id === last) ?? views[0];
+  }
+
+  /** The label of the view a place's root shows, for the trail and the history, when the place has several. */
+  private rootViewLabel(stack: readonly Segment[], i: number): string | undefined {
+    const seg = stack[i];
+    if (!seg || seg.ref || this.placeViews(seg.place).length < 2) return undefined;
+    return this.rootViewOf(seg)?.label;
   }
 
   private placesSidebar(stack: readonly Segment[]): Sidebar {
@@ -910,18 +1018,18 @@ export class Nav {
     const last = before[before.length - 1];
     if (last && samePath(last.stack, next)) {
       before[before.length - 1] = loc;
-      this.history.set({ entries: before, index: before.length - 1 });
+      this.setHistory({ entries: before, index: before.length - 1 });
       return;
     }
     const entries = [...before, loc];
-    this.history.set({ entries, index: entries.length - 1 });
+    this.setHistory({ entries, index: entries.length - 1 });
   }
 
   private push(loc: Location): void {
     const h = this.history.peek();
     // Bounded, so a long session does not keep every location it passed through.
     const entries = [...h.entries.slice(0, h.index + 1), loc].slice(-100);
-    this.history.set({ entries, index: entries.length - 1 });
+    this.setHistory({ entries, index: entries.length - 1 });
   }
 
   private replaceTop(loc: Location): void {
@@ -929,7 +1037,21 @@ export class Nav {
     if (h.index < 0) return this.push(loc);
     const entries = [...h.entries];
     entries[h.index] = loc;
-    this.history.set({ entries, index: h.index });
+    this.setHistory({ entries, index: h.index });
+  }
+
+  /** Every change of location goes through here, which remembers the view a place's root shows. */
+  private setHistory(h: { entries: readonly Location[]; index: number }): void {
+    this.history.set(h);
+    const root = h.entries[h.index]?.stack[0];
+    if (!root?.view || root.ref || this.rootViews.peek()[root.place] === root.view) return;
+    if (!this.placeViews(root.place).some((v) => v.id === root.view)) return;
+    this.rootViews.set({ ...this.rootViews.peek(), [root.place]: root.view });
+    try {
+      this.store?.set(`sparrow.ui.placeview.${root.place}`, root.view);
+    } catch {
+      // Kept for this page only.
+    }
   }
 }
 

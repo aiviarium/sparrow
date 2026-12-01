@@ -135,6 +135,18 @@ const PROJECTS = [
   { id: 'p3', name: 'Mobile app', owner: 'alan', machines: 1, updated: 'last week' },
 ];
 
+const PEOPLE = [
+  { id: 'ada', name: 'Ada Lovelace', handle: '@ada', role: 'admin' },
+  { id: 'grace', name: 'Grace Hopper', handle: '@grace', role: 'member' },
+  { id: 'alan', name: 'Alan Turing', handle: '@alan', role: 'member' },
+];
+
+const GROUPS = [
+  { id: 'ops', name: 'Operations', about: 'Runs the machines', members: ['ada', 'grace'] },
+  { id: 'dev', name: 'Developers', about: 'Builds the projects', members: ['grace', 'alan'] },
+  { id: 'guests', name: 'Guests', about: 'Can look, not touch', members: [] as string[] },
+];
+
 let registered = false;
 
 /** Registers the sample places once per page. */
@@ -168,6 +180,7 @@ export function registerFakeHub(): void {
           { key: 'memory', title: 'Memory', align: 'end', spec: { key: 'memory', kind: 'bytes' } },
         ]}
         menu={(m) => machineMenu(m.name)}
+        onOpen={(m) => ui.nav.open({ kind: 'machine', id: m.id, label: m.name })}
         empty={<Empty icon="server" title="No machines" />}
       />
     ),
@@ -214,12 +227,55 @@ export function registerFakeHub(): void {
     },
   });
 
+  // A place whose root has several views: the shell draws them as its lenses (spec/ui.md 5.9). Groups lists records
+  // that drill in, so the trail, the stepper and the history have something to walk.
+  const openGroup = (g: (typeof GROUPS)[number]) => ui.nav.open({ kind: 'group', id: g.id, label: g.name });
   ui.place({
     id: 'people',
     label: 'People',
     icon: 'users',
     order: 3,
-    view: () => <Empty icon="users" title="Nobody else yet" actions={<Button variant="primary" icon="plus" onClick={say('The playground invites nobody')}>Invite someone</Button>} />,
+    noun: 'group',
+    views: [
+      {
+        id: 'people.people',
+        label: 'People',
+        icon: 'users',
+        render: () => <Rows items={PEOPLE.map((p) => ({ id: p.id, label: p.name, sub: p.handle, icon: 'user', end: p.role }))} />,
+      },
+      {
+        id: 'people.groups',
+        label: 'Groups',
+        icon: 'shield',
+        records: () => GROUPS.map((g) => ({ id: g.id, label: g.name, icon: 'shield', meta: `${g.members.length} members`, ref: { kind: 'group', id: g.id, label: g.name } })),
+        render: () => <Rows items={GROUPS.map((g) => ({ id: g.id, label: g.name, sub: g.about, icon: 'shield', end: `${g.members.length} members`, onOpen: () => openGroup(g) }))} />,
+      },
+      {
+        id: 'people.grants',
+        label: 'Grants',
+        icon: 'key',
+        render: () => <Empty icon="key" title="No grants" actions={<Button variant="primary" icon="plus" onClick={say('The playground grants nothing')}>Grant access</Button>} />,
+      },
+    ],
+  });
+  ui.view({
+    id: 'group-members',
+    for: 'group',
+    label: 'Members',
+    icon: 'users',
+    order: 1,
+    render: (p) => {
+      const g = () => GROUPS.find((x) => x.id === p.target.id);
+      return <Rows items={(g()?.members ?? []).map((m) => ({ id: m, label: PEOPLE.find((x) => x.id === m)?.name ?? m, icon: 'user' }))} empty={<Empty title="No members" />} />;
+    },
+  });
+  ui.view({
+    id: 'group-settings',
+    for: 'group',
+    label: 'Settings',
+    icon: 'sliders',
+    order: 2,
+    render: (p) => <Props items={[{ label: 'Name', value: p.target.label ?? p.target.id }, { label: 'About', value: GROUPS.find((x) => x.id === p.target.id)?.about ?? '' }]} />,
   });
 
   ui.place({

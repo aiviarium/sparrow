@@ -115,6 +115,10 @@ export class UiHandle {
     }
     place(p) {
         this.check(p.id, 'register a place as');
+        if (!p.view && !p.views?.length)
+            throw new Error(`${this.owner}: place "${p.id}" needs a view or views`);
+        for (const v of p.views ?? [])
+            this.check(v.id, 'register a place view as');
         return this.keep(this.r.contributions.places.add(p));
     }
     view(v) {

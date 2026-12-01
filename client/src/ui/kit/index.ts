@@ -55,6 +55,8 @@ export {
   type Place,
   type HubScreenId,
   type PlaceRecord,
+  type PlaceView,
+  type GoOptions,
   type Ref,
   type ResolvedView,
   type Segment,

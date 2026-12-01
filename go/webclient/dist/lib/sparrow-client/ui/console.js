@@ -9,15 +9,17 @@ import { effect as _$effect } from "@solidjs/web";
 import { setAttribute as _$setAttribute } from "@solidjs/web";
 import { delegateEvents as _$delegateEvents } from "@solidjs/web";
 var _tmpl$ = /* @__PURE__ */ _$template(`<aside class=sp-sidebar><div class=sp-sidebar__brand><img alt=Sparrow></div><div class=sp-perf hidden></div><div class=sp-sidebar__body><!><!><!>`);
-var _tmpl$2 = /* @__PURE__ */ _$template(`<section class=sp-main><header class=sp-main__head><h1 class=sp-main__title></h1><div class=sp-main__end><!><!><!><!><!></div></header><div class=sp-main__row><div class=sp-main__body><div class=sp-main__inner>`);
+var _tmpl$2 = /* @__PURE__ */ _$template(`<section class=sp-main><header class=sp-main__head><!><div class=sp-main__end><!><!><!><!><!></div></header><div class=sp-main__row><div class=sp-main__body><div class=sp-main__inner>`);
 var _tmpl$3 = /* @__PURE__ */ _$template(`<div class=sp-workspace__row><!><!>`);
 var _tmpl$4 = /* @__PURE__ */ _$template(`<div class=sp-sidebar__foot>`);
-var _tmpl$5 = /* @__PURE__ */ _$template(`<button type=button class=sp-hub><span class=sp-hub__mark><img alt><span></span></span><span class=sp-hub__text><span class=sp-hub__name></span><span class=sp-hub__sub> · <!>`);
-var _tmpl$6 = /* @__PURE__ */ _$template(`<span class=sp-hub__chev>`);
-var _tmpl$7 = /* @__PURE__ */ _$template(`<nav class=sp-nav aria-label=Hubs><div class=sp-nav__label>Hubs</div><!><!>`);
-var _tmpl$8 = /* @__PURE__ */ _$template(`<button type=button class=sp-nav__item><span></span><span class=sp-nav__text>This computer</span><span class=sp-nav__meta>embedded`);
-var _tmpl$9 = /* @__PURE__ */ _$template(`<div class=sp-nav__row><button type=button class=sp-nav__item><span></span><span class=sp-nav__text></span><span class=sp-nav__meta></span></button><span class=sp-nav__action>`);
-var _tmpl$10 = /* @__PURE__ */ _$template(`<button type=button class="sp-ui sp-fab"title="Sparrow (Ctrl+.)"><img alt><span></span><span>Sparrow`);
+var _tmpl$5 = /* @__PURE__ */ _$template(`<h1 class=sp-sr-only>`);
+var _tmpl$6 = /* @__PURE__ */ _$template(`<h1 class=sp-main__title>`);
+var _tmpl$7 = /* @__PURE__ */ _$template(`<button type=button class=sp-hub><span class=sp-hub__mark><img alt><span></span></span><span class=sp-hub__text><span class=sp-hub__name></span><span class=sp-hub__sub> · <!>`);
+var _tmpl$8 = /* @__PURE__ */ _$template(`<span class=sp-hub__chev>`);
+var _tmpl$9 = /* @__PURE__ */ _$template(`<nav class=sp-nav aria-label=Hubs><div class=sp-nav__label>Hubs</div><!><!>`);
+var _tmpl$10 = /* @__PURE__ */ _$template(`<button type=button class=sp-nav__item><span></span><span class=sp-nav__text>This computer</span><span class=sp-nav__meta>embedded`);
+var _tmpl$11 = /* @__PURE__ */ _$template(`<div class=sp-nav__row><button type=button class=sp-nav__item><span></span><span class=sp-nav__text></span><span class=sp-nav__meta></span></button><span class=sp-nav__action>`);
+var _tmpl$12 = /* @__PURE__ */ _$template(`<button type=button class="sp-ui sp-fab"title="Sparrow (Ctrl+.)"><img alt><span></span><span>Sparrow`);
 /// <reference lib="dom" />
 // The console: the dense renderer, as a Solid component. A sidebar with the hub, Sparrow's own screens, the places
 // modules register (nav.sidebar(), spec/ui.md 5.12) and the saved hubs; a head with the history arrows and the title;
@@ -27,7 +29,7 @@ import { BRAND } from "./common.js";
 import { PlaceArea } from "./kit/area.js";
 import { Button, Icon, IconButton } from "./kit/kit.js";
 import { Kbd } from "./kit/primitives.js";
-import { HistoryArrows, NavSidebar } from "./kit/navigation.js";
+import { HistoryArrows, LensSwitch, NavSidebar, Trail } from "./kit/navigation.js";
 import { CommandPalette, PanelRail, Split } from "./kit/shell.js";
 import { escLayer } from "./kit/layers.js";
 import { paletteActions, paletteLenses, paletteSearch } from "./palette-sources.js";
@@ -81,11 +83,15 @@ export function Console(props) {
 			show("place");
 		}
 	});
-	/** The modules' places, marked only while the console shows a place. Untitled first section: Apps. */
+	/**
+	* The modules' places, marked only while the console shows a place. Untitled first section: Apps. A scope's
+	* lenses are in the head with the trail, not in the sidebar.
+	*/
 	const sidebar = createMemo(() => {
 		const s = nav.sidebar();
 		return {
 			...s,
+			lenses: [],
 			sections: s.sections.map((sec, i) => ({
 				...sec,
 				title: sec.title ?? (i === 0 && !s.up ? "Apps" : undefined),
@@ -119,10 +125,29 @@ export function Console(props) {
 			}))
 		}))
 	}]);
+	/**
+	* Where the person is (spec/ui.md 5.11), drawn in the head for every place: the screen a place extends (5.6), then
+	* the place and each thing drilled into.
+	*/
+	const crumbs = createMemo(() => {
+		if (!inPlace()) return [];
+		const trail = nav.trail();
+		const ext = c.places.get(nav.location().stack[0]?.place ?? "")?.extends;
+		const s = ext ? props.screens().find((x) => screenKey(x.id) === ext) : undefined;
+		if (!s || s.title === trail[0]?.label) return trail;
+		return [{
+			depth: -1,
+			label: s.title,
+			icon: s.icon,
+			current: false,
+			go: () => show(s.id)
+		}, ...trail];
+	});
+	const lenses = createMemo(() => inPlace() ? nav.lenses() : []);
 	const title = () => {
 		if (inPlace()) {
-			const id = nav.current()?.place;
-			return id && c.places.get(id)?.label || "Apps";
+			const here = nav.trail().at(-1);
+			return here ? here.view ? `${here.label}: ${here.view}` : here.label : "Apps";
 		}
 		return props.screens().find((s) => s.id === shown())?.title ?? "";
 	};
@@ -177,7 +202,6 @@ export function Console(props) {
 	};
 	const search = paletteSearch(hooks);
 	const actions = () => paletteActions(hooks);
-	const lenses = paletteLenses;
 	const panels = createMemo(() => inPlace() ? nav.panelsFor().map((x) => ({
 		id: x.id,
 		label: x.label,
@@ -262,7 +286,39 @@ export function Console(props) {
 		onBack: () => nav.back(),
 		onForward: () => nav.forward()
 	}), _el$11);
-	_$insert(_el$11, title);
+	_$insert(_el$10, (() => {
+		var _c$3 = _$memo(() => {
+			return !!inPlace();
+		});
+		return () => {
+			return _c$3() ? [
+				(() => {
+					var _el$25 = _tmpl$5();
+					_$insert(_el$25, title);
+					return _el$25;
+				})(),
+				_$createComponent(Trail, {
+					get crumbs() {
+						return crumbs();
+					},
+					get stepper() {
+						return nav.stepper();
+					},
+					label: "Location"
+				}),
+				_$createComponent(LensSwitch, {
+					get lenses() {
+						return lenses();
+					},
+					label: "Lens"
+				})
+			] : (() => {
+				var _el$26 = _tmpl$6();
+				_$insert(_el$26, title);
+				return _el$26;
+			})();
+		};
+	})(), _el$12);
 	_$insert(_el$12, _$createComponent(IconButton, {
 		icon: "search",
 		size: "sm",
@@ -271,33 +327,31 @@ export function Console(props) {
 		onClick: () => setPalette(true)
 	}), _el$13);
 	_$insert(_el$12, (() => {
-		var _c$3 = _$memo(() => {
+		var _c$4 = _$memo(() => {
 			return !!props.onImmersive;
 		});
 		return () => {
-			return _c$3() ? _$createComponent(Button, {
-				variant: "ghost",
-				size: "sm",
+			return _c$4() ? _$createComponent(IconButton, {
 				icon: "expand",
-				title: "Ctrl B",
-				onClick: () => props.onImmersive(),
-				children: "Immersive"
+				size: "sm",
+				label: "Immersive",
+				shortcut: "mod+b",
+				onClick: () => props.onImmersive()
 			}) : void 0;
 		};
 	})(), _el$14);
-	_$insert(_el$12, _$createComponent(Button, {
-		variant: "ghost",
-		size: "sm",
+	_$insert(_el$12, _$createComponent(IconButton, {
 		icon: "refresh",
-		onClick: () => props.onRefresh(),
-		children: "Refresh"
+		size: "sm",
+		label: "Refresh",
+		onClick: () => props.onRefresh()
 	}), _el$15);
 	_$insert(_el$12, (() => {
-		var _c$4 = _$memo(() => {
+		var _c$5 = _$memo(() => {
 			return !!conn();
 		});
 		return () => {
-			return _c$4() ? _$createComponent(Button, {
+			return _c$5() ? _$createComponent(Button, {
 				size: "sm",
 				onClick: () => openSignIn(ctx),
 				get children() {
@@ -330,11 +384,11 @@ export function Console(props) {
 		return (el) => scroller = el;
 	}, _el$19);
 	_$insert(_el$20, (() => {
-		var _c$5 = _$memo(() => {
+		var _c$6 = _$memo(() => {
 			return !!inPlace();
 		});
 		return () => {
-			return _c$5() ? _$createComponent(PlaceArea, {}) : _$createComponent(Show, {
+			return _c$6() ? _$createComponent(PlaceArea, {}) : _$createComponent(Show, {
 				get when() {
 					return screen();
 				},
@@ -380,7 +434,7 @@ export function Console(props) {
 			return actions();
 		},
 		get lenses() {
-			return lenses();
+			return paletteLenses();
 		},
 		placeholder: "Go to, search, or > for commands"
 	}), _el$23);
@@ -389,37 +443,37 @@ export function Console(props) {
 /** The hub in use, with its status: opens the sign-in flow to switch. */
 function HubButton(p) {
 	const hub = () => p.live().hub;
-	var _el$25 = _tmpl$5();
-	var _el$26 = _el$25.firstChild;
-	var _el$27 = _el$26.firstChild;
-	var _el$28 = _el$27.nextSibling;
-	var _el$29 = _el$26.nextSibling;
-	var _el$30 = _el$29.firstChild;
-	var _el$31 = _el$30.nextSibling;
+	var _el$27 = _tmpl$7();
+	var _el$28 = _el$27.firstChild;
+	var _el$29 = _el$28.firstChild;
+	var _el$30 = _el$29.nextSibling;
+	var _el$31 = _el$28.nextSibling;
 	var _el$32 = _el$31.firstChild;
 	var _el$33 = _el$32.nextSibling;
-	_el$25._$$click = () => openSignIn(p.ctx);
-	_$insert(_el$30, () => {
+	var _el$34 = _el$33.firstChild;
+	var _el$35 = _el$34.nextSibling;
+	_el$27._$$click = () => openSignIn(p.ctx);
+	_$insert(_el$32, () => {
 		return hub()?.name;
 	});
-	_$insert(_el$31, () => {
+	_$insert(_el$33, () => {
 		return p.live().transport;
-	}, _el$32);
-	_$insert(_el$31, () => {
+	}, _el$34);
+	_$insert(_el$33, () => {
 		return hub()?.user?.name ?? hub()?.principal;
-	}, _el$33);
-	_$insert(_el$25, (() => {
-		var _c$6 = _$memo(() => {
+	}, _el$35);
+	_$insert(_el$27, (() => {
+		var _c$7 = _$memo(() => {
 			return !!p.live().connections;
 		});
 		return () => {
-			return _c$6() ? (() => {
-				var _el$34 = _tmpl$6();
-				_$insert(_el$34, _$createComponent(Icon, {
+			return _c$7() ? (() => {
+				var _el$36 = _tmpl$8();
+				_$insert(_el$36, _$createComponent(Icon, {
 					name: "chevrons",
 					size: "sm"
 				}));
-				return _el$34;
+				return _el$36;
 			})() : void 0;
 		};
 	})(), null);
@@ -431,12 +485,12 @@ function HubButton(p) {
 			o: _$readShallow(["sp-dot", dotFor(p.live().status)])
 		};
 	}, ({ e, t, a, o }, _p$) => {
-		e !== _p$?.e && _$setAttribute(_el$25, "disabled", e);
-		t !== _p$?.t && _$setAttribute(_el$25, "title", t);
-		a !== _p$?.a && _$setAttribute(_el$27, "src", a);
-		_$className(_el$28, o, _p$?.o);
+		e !== _p$?.e && _$setAttribute(_el$27, "disabled", e);
+		t !== _p$?.t && _$setAttribute(_el$27, "title", t);
+		a !== _p$?.a && _$setAttribute(_el$29, "src", a);
+		_$className(_el$30, o, _p$?.o);
 	});
-	return _el$25;
+	return _el$27;
 }
 /** This computer's hub and the saved ones: pick one to switch, or forget it. */
 function Hubs(p) {
@@ -452,57 +506,57 @@ function Hubs(p) {
 		} });
 		else void conn().selectProfile(h.id);
 	};
-	var _el$35 = _tmpl$7();
-	var _el$36 = _el$35.firstChild;
-	var _el$37 = _el$36.nextSibling;
-	var _el$38 = _el$37.nextSibling;
-	_$insert(_el$35, (() => {
-		var _c$7 = _$memo(() => {
+	var _el$37 = _tmpl$9();
+	var _el$38 = _el$37.firstChild;
+	var _el$39 = _el$38.nextSibling;
+	var _el$40 = _el$39.nextSibling;
+	_$insert(_el$37, (() => {
+		var _c$8 = _$memo(() => {
 			return !!p.live().local;
 		});
 		return () => {
-			return _c$7() ? (() => {
-				var _el$39 = _tmpl$8();
-				var _el$40 = _el$39.firstChild;
-				_el$39._$$click = () => remote() && void conn().useLocal();
+			return _c$8() ? (() => {
+				var _el$41 = _tmpl$10();
+				var _el$42 = _el$41.firstChild;
+				_el$41._$$click = () => remote() && void conn().useLocal();
 				_$effect(() => {
 					return {
 						e: remote() ? undefined : "page",
 						t: _$readShallow(remote() ? "sp-dot sp-dot--idle" : dot())
 					};
 				}, ({ e, t }, _p$) => {
-					e !== _p$?.e && _$setAttribute(_el$39, "aria-current", e);
-					_$className(_el$40, t, _p$?.t);
+					e !== _p$?.e && _$setAttribute(_el$41, "aria-current", e);
+					_$className(_el$42, t, _p$?.t);
 				});
-				return _el$39;
+				return _el$41;
 			})() : void 0;
 		};
-	})(), _el$37);
-	_$insert(_el$35, _$createComponent(For, {
+	})(), _el$39);
+	_$insert(_el$37, _$createComponent(For, {
 		get each() {
 			return hubProfiles(conn().profiles);
 		},
 		children: (h) => {
 			const current = () => h.id === conn().activeProfileId && (remote() || h.kind !== "direct");
-			var _el$41 = _tmpl$9();
-			var _el$42 = _el$41.firstChild;
-			var _el$43 = _el$42.firstChild;
-			var _el$44 = _el$43.nextSibling;
-			var _el$45 = _el$44.nextSibling;
-			var _el$46 = _el$42.nextSibling;
-			_el$42._$$click = () => pick(h, current());
-			_$insert(_el$44, () => {
+			var _el$43 = _tmpl$11();
+			var _el$44 = _el$43.firstChild;
+			var _el$45 = _el$44.firstChild;
+			var _el$46 = _el$45.nextSibling;
+			var _el$47 = _el$46.nextSibling;
+			var _el$48 = _el$44.nextSibling;
+			_el$44._$$click = () => pick(h, current());
+			_$insert(_el$46, () => {
 				return h.name;
 			});
-			_$insert(_el$45, (() => {
-				var _c$8 = _$memo(() => {
+			_$insert(_el$47, (() => {
+				var _c$9 = _$memo(() => {
 					return h.signedIn === false;
 				});
 				return () => {
-					return _c$8() ? "signed out" : kindLabel(h.kind);
+					return _c$9() ? "signed out" : kindLabel(h.kind);
 				};
 			})());
-			_$insert(_el$46, _$createComponent(IconButton, {
+			_$insert(_el$48, _$createComponent(IconButton, {
 				icon: "x",
 				size: "sm",
 				get label() {
@@ -517,22 +571,22 @@ function Hubs(p) {
 					a: _$readShallow(current() ? dot() : "sp-dot sp-dot--idle")
 				};
 			}, ({ e, t, a }, _p$) => {
-				e !== _p$?.e && _$setAttribute(_el$42, "title", e);
-				t !== _p$?.t && _$setAttribute(_el$42, "aria-current", t);
-				_$className(_el$43, a, _p$?.a);
+				e !== _p$?.e && _$setAttribute(_el$44, "title", e);
+				t !== _p$?.t && _$setAttribute(_el$44, "aria-current", t);
+				_$className(_el$45, a, _p$?.a);
 			});
-			return _el$41;
+			return _el$43;
 		}
-	}), _el$38);
-	return _el$35;
+	}), _el$40);
+	return _el$37;
 }
 /** The corner pill of an app that owns the window: Sparrow, its status, and Ctrl+. to tab out. */
 export function SwitcherPill(p) {
-	var _el$47 = _tmpl$10();
-	var _el$48 = _el$47.firstChild;
-	var _el$49 = _el$48.nextSibling;
-	_el$47._$$click = () => p.onOpen();
-	_$insert(_el$47, _$createComponent(Kbd, { keys: "mod+." }), null);
+	var _el$49 = _tmpl$12();
+	var _el$50 = _el$49.firstChild;
+	var _el$51 = _el$50.nextSibling;
+	_el$49._$$click = () => p.onOpen();
+	_$insert(_el$49, _$createComponent(Kbd, { keys: "mod+." }), null);
 	_$effect(() => {
 		return {
 			e: p.hidden?.(),
@@ -540,10 +594,10 @@ export function SwitcherPill(p) {
 			a: _$readShallow(["sp-dot", dotFor(p.status())])
 		};
 	}, ({ e, t, a }, _p$) => {
-		e !== _p$?.e && _$setAttribute(_el$47, "hidden", e);
-		t !== _p$?.t && _$setAttribute(_el$48, "src", t);
-		_$className(_el$49, a, _p$?.a);
+		e !== _p$?.e && _$setAttribute(_el$49, "hidden", e);
+		t !== _p$?.t && _$setAttribute(_el$50, "src", t);
+		_$className(_el$51, a, _p$?.a);
 	});
-	return _el$47;
+	return _el$49;
 }
 _$delegateEvents(["click"]);
