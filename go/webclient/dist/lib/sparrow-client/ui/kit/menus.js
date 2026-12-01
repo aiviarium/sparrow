@@ -196,7 +196,6 @@ async function writeClipboard(text) {
 function pasteByHand() {
 	root.overlays.toast({
 		title: `Press ${mac() ? "⌘V" : "Ctrl+V"} to paste`,
-		description: "The browser did not let the page read the clipboard.",
 		tone: "info",
 		duration: 4e3
 	});

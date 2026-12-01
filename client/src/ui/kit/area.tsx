@@ -46,7 +46,7 @@ export function SegmentView(props: { seg: Segment | undefined }): JSX.Element {
   });
   return (
     <>
-      <Show when={shown()} keyed fallback={<Empty icon="file" title="Nothing can show this">No view is registered for it.</Empty>}>
+      <Show when={shown()} keyed fallback={<Empty icon="file" title="Nothing can show this" />}>
         {(s) => <Guarded component={s.view.render} props={{ target: s.target }} what={s.view.label} />}
       </Show>
       <PlaceLayer seg={props.seg} />
@@ -89,7 +89,7 @@ export function PlaceArea(): JSX.Element {
       </Show>
       <div class="sp-area__row">
         <div class="sp-area__main">
-          <Show when={cur()} fallback={<Empty title="Nothing is open">Pick a place to start.</Empty>}>
+          <Show when={cur()} fallback={<Empty title="Nothing is open" />}>
             <SegmentView seg={cur()} />
           </Show>
         </div>

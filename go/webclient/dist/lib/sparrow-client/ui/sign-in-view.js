@@ -29,7 +29,7 @@ var _tmpl$20 = /* @__PURE__ */ _$template(`<div class=sp-immersive__trust><div c
 var _tmpl$21 = /* @__PURE__ */ _$template(`<div class=sp-immersive__actions><button type=button class=sp-link>Continue without its apps`);
 var _tmpl$22 = /* @__PURE__ */ _$template(`<div class=sp-immersive__pulse><img alt>`);
 var _tmpl$23 = /* @__PURE__ */ _$template(`<div class=sp-immersive__actions><button type=button class=sp-link>Cancel`);
-var _tmpl$24 = /* @__PURE__ */ _$template(`<div class=sp-immersive__choices><button type=button class=sp-immersive__choice><span class=sp-immersive__choice-title>Through this computer </span><span class=sp-immersive__choice-text>Your computer’s own hub links to <!>, so its apps sit next to your local ones, local programs can use them, and they keep their last copy when you’re offline.</span></button><button type=button class=sp-immersive__choice><span class=sp-immersive__choice-title>Directly</span><span class=sp-immersive__choice-text>This window works with <!> on its own.`);
+var _tmpl$24 = /* @__PURE__ */ _$template(`<div class=sp-immersive__choices><button type=button class=sp-immersive__choice><span class=sp-immersive__choice-title>Through this computer </span><span class=sp-immersive__choice-text>Next to your local apps, and offline</span></button><button type=button class=sp-immersive__choice><span class=sp-immersive__choice-title>Directly</span><span class=sp-immersive__choice-text>This window only`);
 var _tmpl$25 = /* @__PURE__ */ _$template(`<div class=sp-immersive__actions>`);
 var _tmpl$26 = /* @__PURE__ */ _$template(`<div class=sp-immersive__alert>`);
 /// <reference lib="dom" />
@@ -295,41 +295,23 @@ function Key(p) {
 function words(step, opts) {
 	const expired = (t) => opts.reason === "expired" && t.url === opts.hub?.url;
 	switch (step.kind) {
-		case "address": return {
-			heading: "Connect to your workspace",
-			text: "Paste the invite link or the address you got from your team."
-		};
+		case "address": return { heading: "Connect to your workspace" };
 		case "busy": return {
 			heading: step.title,
 			text: step.text
 		};
-		case "signin": return expired(step.target) ? {
-			heading: "Your session has ended",
-			text: "Sign in again to pick up where you left off."
-		} : {
-			heading: `Sign in to ${step.target.name}`,
-			text: "You’ll sign in with your organisation’s account. Your browser opens for it."
-		};
+		case "signin": return expired(step.target) ? { heading: "Your session has ended" } : { heading: `Sign in to ${step.target.name}` };
 		case "trust": return {
 			heading: `Trust apps from ${step.publisher}?`,
-			text: `${step.target.name} runs apps signed by this publisher. Sparrow trusts them for this hub only.`
+			text: "For this hub only"
 		};
-		case "key": return {
-			heading: "Enter your access key",
-			text: `Whoever runs ${step.target.name} can give you one.`
-		};
+		case "key": return { heading: "Enter your access key" };
 		case "waiting": return {
 			heading: "Finish signing in in your browser",
-			text: `We opened a browser window for ${step.target.name}. When you’re done there, come back here. Sparrow carries on by itself.`
+			text: "Sparrow continues when you’re done"
 		};
-		case "route": return {
-			heading: "How should Sparrow connect?",
-			text: "You can change this later by connecting again."
-		};
-		case "link": return {
-			heading: "Link this hub to your computer?",
-			text: "Its apps and services become available here next to your own. You can remove it again at any time."
-		};
+		case "route": return { heading: "How should Sparrow connect?" };
+		case "link": return { heading: "Link this hub to your computer?" };
 		case "done": return {
 			heading: "You’re connected",
 			text: `${step.name} is ready.`
@@ -590,26 +572,13 @@ function SignIn(p) {
 								var _el$60 = _tmpl$24();
 								var _el$61 = _el$60.firstChild;
 								var _el$62 = _el$61.firstChild;
-								var _el$64 = _el$62.nextSibling;
-								var _el$65 = _el$64.firstChild;
-								var _el$66 = _el$65.nextSibling;
-								var _el$68 = _el$61.nextSibling;
-								var _el$69 = _el$68.firstChild;
-								var _el$70 = _el$69.nextSibling;
-								var _el$71 = _el$70.firstChild;
-								var _el$72 = _el$71.nextSibling;
+								var _el$64 = _el$61.nextSibling;
 								_el$61._$$click = () => p.flow.link(s.target);
 								_$insert(_el$62, _$createComponent(Badge, {
 									tone: "info",
 									children: "Recommended"
 								}), null);
-								_$insert(_el$64, () => {
-									return s.target.name;
-								}, _el$66);
-								_el$68._$$click = () => p.flow.connect(s.target, s.viaKey);
-								_$insert(_el$70, () => {
-									return s.target.name;
-								}, _el$72);
+								_el$64._$$click = () => p.flow.connect(s.target, s.viaKey);
 								return _el$60;
 							})()];
 						} })
@@ -625,13 +594,13 @@ function SignIn(p) {
 							return [_$createComponent(HubTile, { get target() {
 								return s.target;
 							} }), (() => {
-								var _el$74 = _tmpl$25();
-								_$insert(_el$74, _$createComponent(Button, {
+								var _el$65 = _tmpl$25();
+								_$insert(_el$65, _$createComponent(Button, {
 									variant: "primary",
 									onClick: () => p.flow.link(s.target),
 									children: "Link hub"
 								}));
-								return _el$74;
+								return _el$65;
 							})()];
 						} })
 					}),
@@ -656,18 +625,18 @@ function SignIn(p) {
 						children: (s) => _$createComponent(Focus, { get children() {
 							return [
 								(() => {
-									var _el$75 = _tmpl$26();
-									_$insert(_el$75, _$createComponent(Icon, { name: "alert" }));
-									return _el$75;
+									var _el$66 = _tmpl$26();
+									_$insert(_el$66, _$createComponent(Icon, { name: "alert" }));
+									return _el$66;
 								})(),
 								(() => {
-									var _el$76 = _tmpl$25();
-									_$insert(_el$76, _$createComponent(Button, {
+									var _el$67 = _tmpl$25();
+									_$insert(_el$67, _$createComponent(Button, {
 										variant: "primary",
 										onClick: () => s.retry(),
 										children: "Try again"
 									}));
-									return _el$76;
+									return _el$67;
 								})(),
 								_$createComponent(Details, { get error() {
 									return s.error;

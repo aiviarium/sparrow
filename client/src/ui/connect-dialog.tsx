@@ -217,7 +217,7 @@ function ConnectDialog(p: { ctx: HubContext; conn: Connections; opts: ConnectDia
   );
 
   return (
-    <Dialog open={p.open} onClose={p.onClose} title="Connect a hub" description="Paste a connection string, enter a hub’s address, or pick a saved one." size="lg" footer={footer()}>
+    <Dialog open={p.open} onClose={p.onClose} title="Connect a hub" size="lg" footer={footer()}>
       <div class="sp-form" data-connect-tab={tab()}>
         <Segmented
           value={tab()}
@@ -230,7 +230,7 @@ function ConnectDialog(p: { ctx: HubContext; conn: Connections; opts: ConnectDia
           ]}
         />
         <Show when={tab() === 'quick'}>
-          <Field label="Connection string" for="sp-connect-uri" help="A sparrow://connect string connects to a hub; a sparrow://peer string federates it into the local hub.">
+          <Field label="Connection string" for="sp-connect-uri">
             <TextArea id="sp-connect-uri" value={raw()} onChange={(v) => void onRaw(v)} rows={3} mono invalid={!!parseErr()} placeholder="sparrow://connect?url=https://hub.example.com&name=Prod&auth=oidc" />
           </Field>
           <Show when={parseErr()}>{(e) => <Callout tone="danger">{e()}</Callout>}</Show>
@@ -292,16 +292,16 @@ function ConnectDialog(p: { ctx: HubContext; conn: Connections; opts: ConnectDia
                   <Field label="Peer ID" for="sp-peer-id">
                     <TextField id="sp-peer-id" value={m().id} onChange={set('id')} mono />
                   </Field>
-                  <Field label="Endpoint" for="sp-peer-url" help="The peer’s WebTransport (https://…/sparrow/wt) or WebSocket URL.">
+                  <Field label="Endpoint" for="sp-peer-url">
                     <TextField id="sp-peer-url" value={m().url} onChange={set('url')} placeholder="https://hub.example.com:4433/sparrow/wt" mono />
                   </Field>
                   <Field label="Link credential" for="sp-peer-cred">
                     <PasswordInput id="sp-peer-cred" value={m().credential} onChange={set('credential')} />
                   </Field>
-                  <Field label="SPKI pin" for="sp-peer-pin" help="SHA-256 of the peer certificate’s public key, for self-signed hubs.">
+                  <Field label="SPKI pin" for="sp-peer-pin">
                     <TextField id="sp-peer-pin" value={m().pin} onChange={set('pin')} placeholder="Optional, 64 hex characters" mono />
                   </Field>
-                  <Field label="Web base URL" for="sp-peer-web" help="Lets the local hub proxy the peer’s web modules.">
+                  <Field label="Web base URL" for="sp-peer-web">
                     <TextField id="sp-peer-web" value={m().webBaseUrl} onChange={set('webBaseUrl')} placeholder="Optional, https://hub.example.com" mono />
                   </Field>
                   <Field label="Root key" for="sp-peer-key">
@@ -316,8 +316,8 @@ function ConnectDialog(p: { ctx: HubContext; conn: Connections; opts: ConnectDia
                   <Button onClick={() => void check()}>Check sign-in</Button>
                 </div>
               </Field>
-              <Field label="Name" for="sp-hub-name" help="Optional. Shown in the hub list.">
-                <TextField id="sp-hub-name" value={m().name} onChange={set('name')} placeholder="Production" />
+              <Field label="Name" for="sp-hub-name">
+                <TextField id="sp-hub-name" value={m().name} onChange={set('name')} placeholder="Optional" />
               </Field>
               <Show when={manualIssuer()}>
                 <Oidc
@@ -331,10 +331,10 @@ function ConnectDialog(p: { ctx: HubContext; conn: Connections; opts: ConnectDia
                   onStatus={setStatus}
                 />
               </Show>
-              <Field label="Bearer token" for="sp-hub-token" help="Leave empty when you sign in with OIDC.">
+              <Field label="Bearer token" for="sp-hub-token">
                 <PasswordInput id="sp-hub-token" value={m().token} onChange={set('token')} placeholder="Optional" />
               </Field>
-              <Field label="Root key" for="sp-hub-key" help="The Ed25519 public key that signs this hub’s web modules.">
+              <Field label="Root key" for="sp-hub-key">
                 <TextField id="sp-hub-key" value={m().rootKey} onChange={set('rootKey')} placeholder="64 hex characters" mono />
               </Field>
             </Show>
@@ -391,7 +391,7 @@ function ConnectDialog(p: { ctx: HubContext; conn: Connections; opts: ConnectDia
             ]}
           />
           <Show when={profiles().length === 0}>
-            <span class="sp-field__help">Hubs you connect to are saved here.</span>
+            <span class="sp-field__help">No saved hubs</span>
           </Show>
         </Show>
         <Note status={status()} />

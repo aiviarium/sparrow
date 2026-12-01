@@ -254,6 +254,8 @@ export const Terminal = def("sparrow.terminal@1", (p) => {
 			offs.push(() => mo.disconnect());
 			setReady(true);
 			if (untrack(() => p.autoFocus)) e.focus();
+		}, (err) => {
+			if (!disposed) setClosed(err instanceof Error ? err.message : String(err));
 		});
 		return () => {
 			disposed = true;

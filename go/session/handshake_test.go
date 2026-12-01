@@ -118,7 +118,10 @@ func TestOptimisticLimitsBelowDefaults(t *testing.T) {
 	cli, err := NewClient(context.Background(), cc, Config{KnownSchema: testSchema("server"), Optimistic: true})
 	if err == nil {
 		_, err = cli.Unary(tctx(t), tFacet, mEcho, "x", nil)
-		mustCode(t, err, status.FailedPrecondition)
+		// The server's GoAway can also reach the client before the call does.
+		if c := Code(err); c != status.FailedPrecondition && c != status.GoingAway && c != status.Unavailable {
+			t.Fatal(err)
+		}
 	} else if c := Code(err); c != status.FailedPrecondition && c != status.Unavailable {
 		// Under load the server's GoAway can close the connection before
 		// the optimistic NewClient returns.
