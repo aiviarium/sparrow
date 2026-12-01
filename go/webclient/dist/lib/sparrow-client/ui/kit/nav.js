@@ -50,6 +50,7 @@ export class Nav {
     panelId = cell(undefined);
     panelRefs = cell([]);
     prefs = cell({});
+    lists = cell({});
     /** What each lens of a scope last showed: its view and the segments under it, by kind, ref and lens. */
     lensMemory = new Map();
     /** The view each place's root last showed, by place (Place.views). */
@@ -420,6 +421,43 @@ export class Nav {
         }
         catch {
             // A full or blocked store keeps the prefs for this page only.
+        }
+    }
+    /** A list's or table's remembered sort and widths, by the id it was given (`persist`), from the same store. */
+    listPrefs(id) {
+        const known = this.lists.get()[id];
+        if (known)
+            return known;
+        try {
+            const v = JSON.parse(this.store?.get(`sparrow.ui.list.${id}`) ?? 'null');
+            const out = {};
+            const s = v?.sort;
+            if (s === null)
+                out.sort = null;
+            else if (s && typeof s.key === 'string' && (s.dir === 'asc' || s.dir === 'desc'))
+                out.sort = { key: s.key, dir: s.dir };
+            if (v?.widths && typeof v.widths === 'object') {
+                const w = {};
+                for (const [k, n] of Object.entries(v.widths))
+                    if (typeof n === 'number' && Number.isFinite(n) && n > 0)
+                        w[k] = n;
+                out.widths = w;
+            }
+            return out;
+        }
+        catch {
+            return {};
+        }
+    }
+    /** Merges `prefs` into a list's remembered ones and keeps them. */
+    setListPrefs(id, prefs) {
+        const next = { ...this.listPrefs(id), ...prefs };
+        this.lists.set({ ...this.lists.peek(), [id]: next });
+        try {
+            this.store?.set(`sparrow.ui.list.${id}`, JSON.stringify(next));
+        }
+        catch {
+            // A full or blocked store keeps them for this page only.
         }
     }
     // ---------- the sidebar (5.12) ----------
