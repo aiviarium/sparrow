@@ -80,8 +80,12 @@ same between launches when the port is free.
   (with the pinned certificate hash) and to remote hubs. The status bar shows `WT`. The Go WTBridge is still bound
   (`EnsureWTBridge`) and the page falls back to it whenever `window.WebTransport` is missing, as in WebKit.
 - **WebGPU.** `navigator.gpu` is there. On Linux the app also enables WebGPU for GPUs Chromium has not allowed yet
-  (`--enable-unsafe-webgpu`, Vulkan through `enable-features`). The setting is `"webgpu": true` in
-  `~/.config/sparrow-desktop-electron/electron-settings.json`; `SPARROW_ELECTRON_WEBGPU=0` or `1` overrides it.
+  (`--enable-unsafe-webgpu`, plus Chromium's `Vulkan` feature on X11 only, since Wayland refuses it). The setting
+  is `"webgpu": true` in `~/.config/sparrow-desktop-electron/electron-settings.json`; `SPARROW_ELECTRON_WEBGPU=0`
+  or `1` overrides it. On Wayland WebGPU still gets the hardware adapter: Dawn uses Vulkan itself, and the page is
+  composited with GL. Chromium logs "'--ozone-platform=wayland' is not compatible with Vulkan" when its GPU process
+  starts on Wayland whatever the switches are, even with WebGPU off; the message does not mean WebGPU is off.
+  `node test/gpu-check.mjs [--ozone-platform=x11]` prints the platform, the GPU status and the adapter.
 - **Context menu.** Chromium in Electron has none by default; `main.js` adds one: spelling suggestions, cut, copy,
   paste, select all, links, and Inspect in development builds.
 - **In-window sign-in** (`oidcBrowser: "local"`) opens the identity provider in a separate window without the
