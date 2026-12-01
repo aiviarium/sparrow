@@ -792,6 +792,108 @@ export const PART_PROPS = {
             }
         ]
     },
+    "sparrow.trail@1": {
+        "type": "TrailProps",
+        "doc": "",
+        "props": [
+            {
+                "name": "crumbs",
+                "type": "Crumb[]",
+                "optional": false,
+                "doc": "nav.trail(): the place, then each thing drilled into."
+            },
+            {
+                "name": "stepper",
+                "type": "Stepper",
+                "optional": true,
+                "doc": "nav.stepper(): previous and next over the list the current thing came from."
+            },
+            {
+                "name": "label",
+                "type": "string",
+                "optional": true,
+                "doc": "Names the trail. Default \"Trail\"."
+            }
+        ]
+    },
+    "sparrow.lens-switch@1": {
+        "type": "LensSwitchProps",
+        "doc": "",
+        "props": [
+            {
+                "name": "lenses",
+                "type": "LensChoice[]",
+                "optional": false,
+                "doc": "nav.lenses(). Hidden lenses are left out unless current; with fewer than two shown, nothing is drawn."
+            },
+            {
+                "name": "label",
+                "type": "string",
+                "optional": true,
+                "doc": ""
+            }
+        ]
+    },
+    "sparrow.nav-sidebar@1": {
+        "type": "NavSidebarProps",
+        "doc": "",
+        "props": [
+            {
+                "name": "sidebar",
+                "type": "Sidebar",
+                "optional": false,
+                "doc": "nav.sidebar(): the places, or the scope entered."
+            },
+            {
+                "name": "top",
+                "type": "NavSection[]",
+                "optional": true,
+                "doc": "The shell's own sections before the sidebar's: its screens."
+            },
+            {
+                "name": "header",
+                "type": "JSX.Element",
+                "optional": true,
+                "doc": "Drawn between the scope's header and the sections: a filter."
+            },
+            {
+                "name": "label",
+                "type": "string",
+                "optional": true,
+                "doc": ""
+            }
+        ]
+    },
+    "sparrow.history-arrows@1": {
+        "type": "HistoryArrowsProps",
+        "doc": "",
+        "props": [
+            {
+                "name": "behind",
+                "type": "Stop[]",
+                "optional": false,
+                "doc": "nav.stops(): right-click on an arrow lists them."
+            },
+            {
+                "name": "ahead",
+                "type": "Stop[]",
+                "optional": false,
+                "doc": ""
+            },
+            {
+                "name": "onBack",
+                "type": "() => void",
+                "optional": false,
+                "doc": ""
+            },
+            {
+                "name": "onForward",
+                "type": "() => void",
+                "optional": false,
+                "doc": ""
+            }
+        ]
+    },
     "sparrow.popover@1": {
         "type": "PopoverProps",
         "doc": "",

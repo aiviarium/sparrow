@@ -1296,3 +1296,59 @@
   :root[data-phone] :where(.sp-ui) :where(.sp-setting-row__control) { max-width: 100%; }
   :root[data-phone] :where(.sp-ui) :where(.sp-setting-row__control:not(:has(.sp-switch))) { flex-basis: 100%; }
 }
+
+/* Navigation (kit/navigation.tsx): the trail and stepper, the lens switch, the sidebar and the history arrows. */
+@layer components {
+  :where(.sp-ui) :where(.sp-trail[data-part="trail"]) { flex-wrap: nowrap; gap: 8px; }
+  :where(.sp-ui) :where(.sp-trail__back, .sp-trail__title) { display: none; }
+  :where(.sp-ui) :where(.sp-trail__list) { display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+  :where(.sp-ui) :where(.sp-trail__crumb) { display: inline-flex; align-items: center; min-width: 0; }
+  :where(.sp-ui) :where(.sp-trail__crumb + .sp-trail__crumb)::before { content: "/"; padding: 0 4px; color: var(--sp-text-3); opacity: 0.6; }
+  :where(.sp-ui) :where(.sp-trail__link, .sp-trail__here) { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 2px 4px; border: 0; border-radius: var(--sp-radius-xs); background: none; color: inherit; font: inherit; }
+  :where(.sp-ui) :where(.sp-trail__link) { cursor: pointer; }
+  :where(.sp-ui) :where(.sp-trail__link:hover) { background: var(--sp-hover); color: var(--sp-text); }
+  :where(.sp-ui) :where(.sp-trail__label) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 24ch; }
+  :where(.sp-ui) :where(.sp-trail__switch, .sp-side__switch) { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--sp-radius-xs); background: none; color: var(--sp-text-3); cursor: pointer; }
+  :where(.sp-ui) :where(.sp-trail__switch:hover, .sp-side__switch:hover, .sp-trail__switch[data-state="open"], .sp-side__switch[data-state="open"]) { background: var(--sp-hover); color: var(--sp-text); }
+  :where(.sp-ui) :where(.sp-stepper) { display: inline-flex; flex: none; align-items: center; gap: 2px; margin-left: auto; color: var(--sp-text-3); font-size: var(--sp-fs-meta); font-variant-numeric: tabular-nums; }
+  :where(.sp-ui) :where(.sp-stepper__pos) { padding-right: 4px; }
+  :where(.sp-ui) :where(.sp-pick .sp-menu__item[data-current]) { color: var(--sp-accent-text); font-weight: 600; }
+  :where(.sp-ui) :where(.sp-pick .sp-menu__item > span) { flex: 1; }
+
+  :where(.sp-ui) :where(.sp-lens[data-hue]) > .sp-icon { color: var(--hue); }
+
+  :where(.sp-ui) :where(.sp-side) { display: flex; flex-direction: column; gap: 12px; min-width: 0; font-size: var(--sp-fs-label); }
+  :where(.sp-ui) :where(.sp-side__scope) { display: flex; flex-direction: column; gap: 8px; }
+  :where(.sp-ui) :where(.sp-side__up) { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 2px 6px; border: 0; border-radius: var(--sp-radius-xs); background: none; color: var(--sp-text-3); font: inherit; cursor: pointer; }
+  :where(.sp-ui) :where(.sp-side__up:hover) { background: var(--sp-hover); color: var(--sp-text); }
+  :where(.sp-ui) :where(.sp-side__title) { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 6px; }
+  :where(.sp-ui) :where(.sp-side__name) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sp-fs-body); }
+  :where(.sp-ui) :where(.sp-side__section) { display: flex; flex-direction: column; gap: 2px; }
+  :where(.sp-ui) :where(.sp-side__heading) { margin: 0; padding: 0 6px; color: var(--sp-text-3); font-size: var(--sp-fs-meta); font-weight: 600; letter-spacing: 0.02em; }
+  :where(.sp-ui) :where(.sp-side__heading-open) { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  :where(.sp-ui) :where(.sp-side__heading-open:hover, .sp-side__heading[data-current] .sp-side__heading-open) { color: var(--sp-text); }
+  :where(.sp-ui) :where(.sp-side__rows) { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
+  :where(.sp-ui) :where(.sp-side__rows .sp-side__rows) { margin: 1px 0 4px 15px; padding-left: 6px; border-left: 1px solid var(--sp-line); }
+  :where(.sp-ui) :where(.sp-side__row) { position: relative; display: flex; align-items: center; border-radius: var(--sp-radius); color: var(--sp-text-2); }
+  :where(.sp-ui) :where(.sp-side__row:hover) { background: var(--sp-hover); color: var(--sp-text); }
+  :where(.sp-ui) :where(.sp-side__row[data-current]) { background: var(--sp-active); color: var(--sp-text); font-weight: 600; }
+  :where(.sp-ui) :where(.sp-side__row[data-within]) { color: var(--sp-text); }
+  :where(.sp-ui) :where(.sp-side__open) { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: var(--sp-row); padding: 0 6px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+  :where(.sp-ui) :where(.sp-side__rows[data-depth="1"] .sp-side__open) { height: var(--sp-row-sm); }
+  :where(.sp-ui) :where(.sp-side__icon) { position: relative; display: inline-grid; flex: none; place-items: center; }
+  :where(.sp-ui) :where(.sp-side__status) { position: absolute; right: -3px; bottom: -2px; box-shadow: 0 0 0 2px var(--sp-bg); }
+  :where(.sp-ui) :where(.sp-side__label) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :where(.sp-ui) :where(.sp-side__meta) { flex: none; color: var(--sp-text-3); font-size: var(--sp-fs-meta); font-variant-numeric: tabular-nums; }
+  :where(.sp-ui) :where(.sp-side__menu) { display: none; flex: none; }
+  :where(.sp-ui) :where(.sp-side__row:hover .sp-side__menu, .sp-side__row:focus-within .sp-side__menu, .sp-side__menu:has([data-state="open"])) { display: inline-flex; }
+  :where(.sp-ui) :where(.sp-side__more) { padding: 2px 6px 2px 30px; border: 0; background: none; color: var(--sp-text-3); font: inherit; font-size: var(--sp-fs-meta); cursor: pointer; }
+  :where(.sp-ui) :where(.sp-side__more:hover) { color: var(--sp-text); }
+
+  :where(.sp-ui) :where(.sp-history) { display: inline-flex; align-items: center; gap: 2px; }
+
+  :root[data-phone] :where(.sp-ui) :where(.sp-trail[data-part="trail"] .sp-trail__list) { display: none; }
+  :root[data-phone] :where(.sp-ui) :where(.sp-trail[data-part="trail"]) :where(.sp-trail__back) { display: inline-flex; }
+  :root[data-phone] :where(.sp-ui) :where(.sp-trail[data-part="trail"]) :where(.sp-trail__title) { display: block; flex: 1; min-width: 0; overflow: hidden; color: var(--sp-text); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  :root[data-phone] :where(.sp-ui) :where(.sp-side__open) { height: var(--sp-phone-row); }
+  :root[data-phone] :where(.sp-ui) :where(.sp-side__menu) { display: inline-flex; }
+}

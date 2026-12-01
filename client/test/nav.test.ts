@@ -1,0 +1,209 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest';
+import { Contributions, Nav, bindNavKeys, decodeLocation, encodeLocation, type PlaceRecord, type Ref } from '../src/ui/kit/index.js';
+
+const host = (id: string): Ref => ({ kind: 'acme.host', id });
+const job = (id: string): Ref => ({ kind: 'acme.job', id });
+const rec = (ref: Ref, label = ref.id): PlaceRecord => ({ id: ref.id, label, ref });
+
+/** Hosts enter as scopes with Overview, Jobs and Files views in two lenses; a host's jobs drill in under Jobs. */
+function setup(store?: Map<string, string>) {
+  const c = new Contributions();
+  const nav = new Nav(c, store && { get: (k) => store.get(k) ?? null, set: (k, v) => void store.set(k, v) });
+  c.places.add({ id: 'acme.hosts', label: 'Hosts', icon: 'server', view: () => 'hosts', enters: true, noun: 'host', records: () => ['a', 'b', 'c'].map((x) => rec(host(x), `host-${x}`)) });
+  c.places.add({ id: 'acme.keys', label: 'Keys', group: 'Access', view: () => 'keys' });
+  c.places.add({ id: 'acme.recent', label: 'Recent', view: () => 'recent', entries: { limit: 2 }, records: () => [rec(job('9'), 'Job 9')] });
+  c.places.add({ id: 'acme.audit', label: 'Audit', section: 'manage', view: () => 'audit' });
+  c.places.add({ id: 'acme.extra', label: 'Extra', extends: 'settings', view: () => 'extra' });
+  c.views.add({ id: 'acme.host.overview', for: 'acme.host', label: 'Overview', order: 1, render: () => 'o' });
+  c.views.add({
+    id: 'acme.host.jobs',
+    for: 'acme.host',
+    label: 'Jobs',
+    order: 2,
+    noun: 'job',
+    entries: true,
+    records: (t) => ['1', '2'].map((x) => rec(job(`${t.id}${x}`))),
+    covers: ['acme.activity'],
+    render: () => 'j',
+  });
+  c.views.add({ id: 'acme.host.files', for: 'acme.host', label: 'Files', order: 3, render: () => 'f' });
+  c.views.add({ id: 'acme.host.notes', for: 'acme.host', label: 'Notes', order: 4, render: () => 'n' });
+  c.views.add({ id: 'acme.job.main', for: 'acme.job', label: 'Job', render: () => 'job' });
+  c.lenses.add({ id: 'acme.run', for: 'acme.host', label: 'Run', order: 1, views: ['acme.host.overview', 'acme.host.jobs'] });
+  c.lenses.add({ id: 'acme.store', for: 'acme.host', label: 'Storage', order: 2, views: ['acme.host.files'] });
+  c.panels.add({ id: 'acme.activity', label: 'Activity', render: () => 'a' });
+  c.panels.add({ id: 'acme.details', label: 'Details', render: () => 'd' });
+  return { c, nav };
+}
+
+const ids = (nav: Nav) => nav.location().stack.map((s) => s.ref?.id ?? s.place);
+
+describe('scopes and the sidebar', () => {
+  it('lists places by group, entries as sections, and manage last', () => {
+    const { nav } = setup();
+    nav.go('acme.keys');
+    const sb = nav.sidebar();
+    expect(sb.key).toBe('places');
+    expect(sb.sections.map((s) => s.id)).toEqual(['places', 'group:Access', 'place:acme.recent', 'manage']);
+    expect(sb.sections[1]!.rows[0]).toMatchObject({ id: 'acme.keys', current: true });
+    expect(sb.sections[2]).toMatchObject({ title: 'Recent', limit: 2 });
+    sb.sections[2]!.rows[0]!.open();
+    expect(ids(nav)).toEqual(['acme.recent', '9']);
+    expect(nav.sidebar().sections[2]!.rows[0]!.current).toBe(true);
+  });
+
+  it('enters a record as a scope: up, switcher, lens views and entries', () => {
+    const { nav } = setup();
+    nav.go('acme.hosts');
+    nav.open(host('b'));
+    let sb = nav.sidebar();
+    expect(nav.scopeIndex()).toBe(1);
+    expect(sb).toMatchObject({ title: 'host-b', icon: 'server', up: { label: 'Hosts' } });
+    expect(sb.switcher!.noun).toBe('host');
+    expect(sb.switcher!.rows.map((r) => [r.id, r.current])).toEqual([['a', false], ['b', true], ['c', false]]);
+    // Run's views, then the one in no lens.
+    expect(sb.sections[0]!.rows.map((r) => r.id)).toEqual(['acme.host.overview', 'acme.host.jobs', 'acme.host.notes']);
+    expect(sb.sections[0]!.rows[0]!.current).toBe(true);
+    const jobs = sb.sections[0]!.rows[1]!;
+    expect(jobs.entries!.map((r) => r.id)).toEqual(['b1', 'b2']);
+    jobs.entries![1]!.open();
+    expect(ids(nav)).toEqual(['acme.hosts', 'b', 'b2']);
+    sb = nav.sidebar();
+    expect(sb.title).toBe('host-b');
+    expect(sb.sections[0]!.rows[1]).toMatchObject({ current: false, within: true });
+    expect(sb.sections[0]!.rows[1]!.entries![1]!.current).toBe(true);
+    sb.switcher!.rows[2]!.open();
+    expect(ids(nav)).toEqual(['acme.hosts', 'c']);
+    nav.sidebar().up!.go();
+    expect(ids(nav)).toEqual(['acme.hosts']);
+  });
+
+  it('offers the panels the shown view does not cover, and drills a panel', () => {
+    const { nav } = setup();
+    nav.go('acme.hosts');
+    nav.open(host('a'), { view: 'acme.host.jobs' });
+    expect(nav.panelsFor().map((p) => p.id)).toEqual(['acme.details']);
+    nav.openPanel('acme.details', host('a'));
+    nav.drillPanel(job('a1'));
+    nav.drillPanel(job('a1'));
+    expect(nav.panelTrail().map((r) => r.id)).toEqual(['a', 'a1']);
+    expect(nav.panelTarget()?.id).toBe('a1');
+    nav.panelBack();
+    expect(nav.panelTarget()?.id).toBe('a');
+    nav.closePanel();
+    expect(nav.panelTrail()).toEqual([]);
+    nav.drillPanel(job('x'));
+    expect(nav.panelTrail()).toEqual([]);
+  });
+});
+
+describe('lenses', () => {
+  it('switches lens without a new stop and remembers each lens view and drill', () => {
+    const { nav } = setup();
+    nav.go('acme.hosts');
+    nav.open(host('a'));
+    nav.setView('acme.host.jobs');
+    nav.open(job('a2'), { as: 'push' });
+    expect(nav.lenses().map((l) => [l.id, l.current, l.key])).toEqual([['acme.run', true, 1], ['acme.store', false, 2]]);
+    expect(nav.putLens(2)).toBe(true);
+    expect(ids(nav)).toEqual(['acme.hosts', 'a']);
+    expect(nav.current()?.view).toBe('acme.host.files');
+    expect(nav.viewsFor(nav.current()).map((v) => v.id)).toEqual(['acme.host.files', 'acme.host.notes']);
+    expect(nav.putLens(3)).toBe(false);
+    nav.setLens('acme.run');
+    expect(ids(nav)).toEqual(['acme.hosts', 'a', 'a2']);
+    expect(nav.location().stack[1]!.view).toBe('acme.host.jobs');
+    nav.back();
+    expect(ids(nav)).toEqual(['acme.hosts', 'a']);
+  });
+
+  it('follows the view: a view of another lens puts that lens on', () => {
+    const { nav } = setup();
+    nav.go('acme.hosts');
+    nav.open(host('a'));
+    nav.setView('acme.host.files');
+    expect(nav.lensOf(nav.current())?.id).toBe('acme.store');
+  });
+
+  it('orders and hides lenses by the kept prefs', () => {
+    const store = new Map<string, string>();
+    const { nav } = setup(store);
+    nav.setLensPrefs('acme.host', { order: ['acme.store', 'acme.run'], hidden: ['acme.run'] });
+    expect(JSON.parse(store.get('sparrow.ui.lenses.acme.host')!)).toEqual({ order: ['acme.store', 'acme.run'], hidden: ['acme.run'] });
+    nav.go('acme.hosts');
+    nav.open(host('a'));
+    expect(nav.lenses().map((l) => [l.id, l.hidden, l.key ?? 0])).toEqual([['acme.store', false, 1], ['acme.run', true, 0]]);
+    expect(setup(store).nav.lensPrefs('acme.host').hidden).toEqual(['acme.run']);
+  });
+});
+
+describe('trail, stepper and stops', () => {
+  it('names each crumb, switches siblings and steps', () => {
+    const { nav } = setup();
+    nav.go('acme.hosts');
+    nav.open(host('a'));
+    nav.setView('acme.host.jobs');
+    nav.open(job('a1'), { as: 'push' });
+    const t = nav.trail();
+    expect(t.map((c) => [c.label, c.current, c.noun ?? ''])).toEqual([['Hosts', false, ''], ['host-a', false, 'host'], ['a1', true, 'job']]);
+    expect(t[2]!.siblings!().map((r) => r.id)).toEqual(['a1', 'a2']);
+    const s = nav.stepper()!;
+    expect(s).toMatchObject({ noun: 'job', index: 0, count: 2 });
+    expect(s.prev).toBeUndefined();
+    s.next!();
+    expect(ids(nav)).toEqual(['acme.hosts', 'a', 'a2']);
+    nav.trail()[1]!.siblings!()[1]!.open();
+    expect(ids(nav)).toEqual(['acme.hosts', 'b']);
+    expect(nav.current()?.view).toBe('acme.host.jobs');
+    nav.trail()[0]!.go!();
+    expect(ids(nav)).toEqual(['acme.hosts']);
+    expect(nav.stepper()).toBeUndefined();
+  });
+
+  it('lists stops behind and ahead, jumps, and saves and loads the history', () => {
+    const { c, nav } = setup();
+    nav.go('acme.keys');
+    nav.go('acme.hosts');
+    nav.open(host('a'));
+    nav.setView('acme.host.files');
+    expect(nav.stops().behind.map((s) => s.label)).toEqual(['Hosts', 'Keys']);
+    nav.stops().behind[1]!.go();
+    expect(ids(nav)).toEqual(['acme.keys']);
+    expect(nav.stops().ahead.map((s) => s.label)).toEqual(['Hosts', 'host-a']);
+    const saved = nav.save();
+    const other = new Nav(c);
+    expect(other.load(saved)).toBe(true);
+    expect(ids(other)).toEqual(['acme.keys']);
+    other.forward();
+    other.forward();
+    expect(other.current()?.view).toBe('acme.host.files');
+    expect(other.load('{"entries":[],"index":0}')).toBe(false);
+    expect(other.load('nope')).toBe(false);
+  });
+
+  it('keeps the lens in an encoded location', () => {
+    const loc = { stack: [{ place: 'acme.hosts' }, { place: 'acme.hosts', ref: host('a'), lens: 'acme.store', view: 'acme.host.files' }] };
+    expect(decodeLocation(encodeLocation(loc))).toEqual(loc);
+  });
+
+  it('binds the history and lens keys', () => {
+    const { nav } = setup();
+    nav.go('acme.keys');
+    nav.go('acme.hosts');
+    nav.open(host('a'));
+    const off = bindNavKeys(nav, window);
+    const key = (init: KeyboardEventInit) => window.dispatchEvent(new KeyboardEvent('keydown', { ...init, cancelable: true }));
+    key({ key: '2', ctrlKey: true });
+    expect(nav.current()?.view).toBe('acme.host.files');
+    key({ key: '[', metaKey: true });
+    expect(ids(nav)).toEqual(['acme.hosts']);
+    key({ key: 'ArrowRight', altKey: true });
+    expect(ids(nav)).toEqual(['acme.hosts', 'a']);
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 3 }));
+    expect(ids(nav)).toEqual(['acme.hosts']);
+    off();
+    key({ key: ']', metaKey: true });
+    expect(ids(nav)).toEqual(['acme.hosts']);
+  });
+});

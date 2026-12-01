@@ -97,6 +97,10 @@ The controls below are controlled: they show `value` and call `onChange` with th
 | `sparrow.filter-bar@1` | `filters: { key, label, options: Choice[], single? }[]`, `value: Record<key, string[]>`, `onChange(value)`, `search?: { value, onChange, placeholder? }`, `end?`. Each filter opens a popover of checkboxes; each value that is on shows as a removable chip, with "Clear all". |
 | `sparrow.selection-bar@1` | `count`, `actions: MenuItem[]` (destructive last), `onClear`, `noun?(count)` (for "3 machines selected"). Shown while `count` is above 0, as a toolbar the arrow keys move through. |
 | `sparrow.tree@1` | `items: TreeNode[]` (`{ id, label, icon?, meta?, tone?, children?, disabled? }`; `children: []` is a branch that loads), `label`, `selected?`, `onSelect?(id \| null)`, `onOpen?(id)` (Enter or a double click), `expanded?`, `onExpandedChange?`, `current?`, `onLoad?(id): Promise<TreeNode[]>`, `menu?(node): MenuItem[]` |
+| `sparrow.trail@1` | `crumbs: Crumb[]` (`nav.trail()`, section 5.11), `stepper?: Stepper` (`nav.stepper()`), `label?`. A crumb with `siblings` has a switcher beside it. On a phone it collapses to back and the current title. |
+| `sparrow.lens-switch@1` | `lenses: LensChoice[]` (`nav.lenses()`, section 5.9), `label?`. Draws nothing with fewer than two shown lenses; a hidden lens shows only while it is on. |
+| `sparrow.nav-sidebar@1` | `sidebar: Sidebar` (`nav.sidebar()`, section 5.12), `top?: NavSection[]` (the shell's own sections, first), `header?` (between the scope's head and the sections), `label?`. Folded lists remember being opened. |
+| `sparrow.history-arrows@1` | `behind: Stop[]`, `ahead: Stop[]` (`nav.stops()`, section 5.10), `onBack()`, `onForward()`. Right-click on an arrow lists its stops. |
 | `sparrow.code-block@1` | `code`, `language?` (ts, js, rust, py, sh, go, json, css, yaml, toml; anything else is plain), `title?`, `startLine?`, `lineNumbers?` (default true), `currentLine?`, `errors?: { line, from, to, message? }[]` (a wavy underline, the message under the line), `copy?` (default true), `actions?`, `bare?`, `wrap?`, `maxHeight?` |
 | `sparrow.log-viewer@1` | `entries: { id?, text, at?, level?: "debug" \| "info" \| "warn" \| "error" }[]` (oldest first), `title?`, `label?`, `follow?` (default true: keeps the newest line in view while the reader is at the bottom, with a button back to it), `wrap?` (where the wrap switch starts), `timestamps?`, `copy?`, `actions?`, `empty?`, `height?`, `bare?`. A log that does not wrap draws only the lines in view. |
 | `sparrow.json-view@1` | `value`, `label?`, `open?` (levels open at first, default 1), `copy?`. A tree: arrow keys move and open, values coloured by type, branches summarised as `{n}` or `[n]`. |
@@ -282,9 +286,10 @@ The contract describes **where the user is and what can be shown**, never how it
 
 Modules register these. Every call returns a disposer, and all are disposed with the module. Ids are in the module's namespace (section 2.3).
 
-- **place:** `{ id, label, icon?, group?, order?, view: Component, count?: () => number | undefined, records?: () => Record[], actions?: () => MenuItem[], layer?: Component }`. `view` draws the place's root. A record is `{ id, label, icon?, tone?, meta?, ref, menu?: MenuItem[] }`, an item the shell may list under the place and that opens its `ref`; a renderer that lists records offers their `menu` beside them. `actions` are what can be done at the place itself (add one, roll out), for a renderer that lists the records without drawing `view`. `layer` is drawn while the place is shown, by every renderer, with or without `view`: the dialogs that `actions` and records' menus open live there, not in `view`.
-- **view:** `{ id, for, label, icon?, order?, fill?, render: Component<{ target }> }` draws refs of kind `for`; `target` is the ref. A kind may have several views from several modules: nocturne shows them as lenses, other shells as tabs, a small shell only the first by `order`. `ui.renderer()` says which built-in renderer draws them now, `immersive` or `console`, and is tracked: in the immersive one a view fills the stage it is given and leaves out the detail the console is there for, such as setup notes and secondary sections. `fill` marks a view that is one big thing taking the whole stage, a desktop or a terminal; the immersive renderer keeps every other view in a centred column of reading width.
-- **panel:** `{ id, label, icon?, side?: "right" | "bottom", render: Component }`, opened and closed through navigation.
+- **place:** `{ id, label, icon?, group?, order?, view: Component, count?: () => number | undefined, records?: () => Record[], actions?: () => MenuItem[], layer?: Component }`. `view` draws the place's root. A record is `{ id, label, icon?, tone?, meta?, ref, menu?: MenuItem[] }`, an item the shell may list under the place and that opens its `ref`; a renderer that lists records offers their `menu` beside them. `actions` are what can be done at the place itself (add one, roll out), for a renderer that lists the records without drawing `view`. `layer` is drawn while the place is shown, by every renderer, with or without `view`: the dialogs that `actions` and records' menus open live there, not in `view`. `noun?` names one record ("host" reads "Switch host"), `entries?: true | { limit? }` lists the records in the sidebar (section 5.12) and `enters?` makes each record a scope when opened (section 5.8).
+- **view:** `{ id, for, label, icon?, order?, fill?, render: Component<{ target }> }` draws refs of kind `for`; `target` is the ref. A kind may have several views from several modules: nocturne shows them as lenses, other shells as tabs, a small shell only the first by `order`. `ui.renderer()` says which built-in renderer draws them now, `immersive` or `console`, and is tracked: in the immersive one a view fills the stage it is given and leaves out the detail the console is there for, such as setup notes and secondary sections. `fill` marks a view that is one big thing taking the whole stage, a desktop or a terminal; the immersive renderer keeps every other view in a centred column of reading width. A view may list things of its own for its target with `records?(target): Record[]`, which drill in when opened, and takes `noun?`, `entries?` and `enters?` as a place does. `covers?: string[]` names the panels whose content the view already is, which a shell then does not offer beside it.
+- **panel:** `{ id, label, icon?, side?: "right" | "bottom", render: Component<{ target? }> }`, opened and closed through navigation. `target` is the ref the panel has drilled to (section 5.13).
+- **lens:** `{ id, for, label, icon?, hue?, order?, views: string[] }`, a way of looking at refs of kind `for`: some of its views, by id, under a name and a hue (section 5.9). A module may add a lens over another module's kind.
 - **command:** `{ id, label, icon?, group?, shortcut?, run(), when?: () => boolean }`, actions a shell offers in a palette or a menu.
 - **status item:** `{ id, align?: "start" | "end", order?, render: Component }`, drawn in a status bar or wherever the shell shows status.
 - **widget:** `{ id, label, icon?, forms: ("card" | "line" | "chip" | "tile" | "row")[], render: Component<{ form }> }`, a small summary for dashboards. The shell picks one of the forms.
@@ -297,8 +302,9 @@ Modules register these. Every call returns a disposer, and all are disposed with
 - `nav.open(ref, { view?, place?, as? })` shows a ref. By default it drills in, except that a ref of a kind already on the stack takes that segment's place: it is a sibling (another note from a note, or from one of its comments). `as` is `"push"` (always drill in), `"replace"` (swap the last segment) or `"side"` (show it as the side segment). `place` defaults to the current place.
 - `nav.up()` drops the last segment; `nav.back()` and `nav.forward()` move through the history of locations; `nav.closeSide()`.
 - **History** keeps one entry per step down the hierarchy. A move to the location already shown adds nothing (another view of it replaces the entry). A move deeper, or to another place, adds an entry. A move to a sibling, a parent or elsewhere in the same place replaces the current entry, after dropping the entries before it that are not on the new location's own trail; a parent already in the history becomes the current entry again. So `nav.back()` leads to where the location sits in the hierarchy, not through every sibling passed on the way.
-- `nav.openPanel(id)`, `nav.closePanel()`.
-- Reactive reads: `nav.location()`, `nav.current()`, `nav.scope()`, `nav.side()`, `nav.panel()`, and `nav.viewsFor(segment)`, the views that can draw a segment in their order.
+- `nav.openPanel(id, target?)`, `nav.closePanel()`, `nav.drillPanel(ref)` and `nav.panelBack()` (section 5.13).
+- `nav.setLens(id)` and `nav.putLens(n)` (section 5.9); `nav.jump(index)` (section 5.10).
+- Reactive reads: `nav.location()`, `nav.current()`, `nav.scope()`, `nav.side()`, `nav.panel()`, `nav.panelTrail()`, `nav.viewsFor(segment)` (the views that can draw a segment, in their order, through its lens), and the shell's models: `nav.sidebar()`, `nav.trail()`, `nav.stepper()`, `nav.lenses()`, `nav.stops()` and `nav.panelsFor()`.
 - `encodeLocation` and `decodeLocation` turn a location into a string and back, for a shell that wants URLs.
 
 Modules move only through `nav`. They never read or write the page URL or history, and never choose how a move is shown.
@@ -337,6 +343,47 @@ A renderer that draws places in a flat list (the console) may ignore both fields
 A hub tells a person who it took them to be: its `Welcome.props.principal` is the principal it authenticated, such as `user:3f2a…`. It sends this to people only, never to its nodes. A shell shows the principal, and falls back to what it knows itself (a desktop's local principal) when the hub sends none.
 
 A module of one of the hub's own facets may describe the person with the capability `sparrow.hub.user`, `{principal, name?, handle?, avatar?}`, all strings, and withdraw it with the disposer. `avatar` is an `https:`, `data:image/`, `blob:` or same-origin URL. The shell shows the name and avatar in place of the principal. It ignores a description whose `principal` differs from `Welcome.props.principal`, trims `name` and `handle` to 64 characters, and drops any other avatar URL.
+
+### 5.8 Scopes and drilling
+
+A location is a drill: each segment after the first was opened from a list, the records of the place (for the second segment) or of the view showing the segment above it. That list is the segment's **parent list**: the trail's switcher and the stepper walk it.
+
+A place or view with `enters` makes its records **scopes**. Opening one still pushes a segment, by the rule of section 5.3, but a shell then treats the thing as somewhere to be rather than something to look at: its sidebar turns to the thing (section 5.12), its views become the places listed there, and a way up leads back to the list it was entered from. Without `enters` the sidebar stays on the place, with the record marked, and the thing's views are tabs over it. Scopes nest: a host entered from Hosts can have a Jobs view whose records enter too, and the sidebar then shows the deepest scope. `nav.scopeIndex()` is the index of the deepest segment entered as a scope, or -1.
+
+Opening a sibling from the switcher or the stepper replaces the segment, keeping its view and lens when the sibling is the same kind of thing; the segments below it are dropped.
+
+### 5.9 Lenses
+
+A kind with lenses is seen through one at a time. A lens shows its own views in its order, then the kind's views that are in no lens. The segment the lens applies to is the scope entered, or else the deepest segment with a ref, and it names the lens in `lens`.
+
+- The lens of a segment is the one holding its view, else the one it names, else the first shown. So `nav.setView` to a view of another lens puts that lens on.
+- `nav.setLens(id)` puts a lens on. Each lens remembers, per thing, the view and the segments under it that it last showed, and gives them back when it is put on again; a lens never seen opens on its first view. The switch replaces the current location instead of adding one, so `nav.back()` leaves the thing rather than undoing lens switches one by one.
+- `nav.lenses()` gives the choices: `{ id, label, icon?, hue?, hidden, current, key?, put() }`. A shell binds ⌘1 to ⌘9 (Ctrl elsewhere) to the shown lenses in order, which `key` numbers; `nav.putLens(n)` does it and returns false when there is no such lens, so the key is left alone.
+- The person orders and hides a kind's lenses: `nav.lensPrefs(kind)` and `nav.setLensPrefs(kind, { order, hidden })`, kept on the device. Hidden lenses come last, without a number, and a lens switch leaves them out unless one is on.
+
+### 5.10 History stops
+
+Every location in the history (section 5.3) is a **stop**. `nav.stops(limit = 10)` gives `{ behind, ahead }`, nearest first, each `{ index, label, icon?, go() }`, for the menus of back and forward buttons, and `nav.jump(index)` goes to one. A shell binds ⌘[ and ⌘] (Ctrl elsewhere), Alt+← and Alt+→ outside text, and the mouse's back and forward buttons to `nav.back()` and `nav.forward()`; `bindNavKeys(nav, target?)` binds these, the lens keys and the stepper's, and returns the disposer. `nav.save()` gives the last 50 stops as a string and `nav.load(s)` restores them, so a shell can keep the history across reloads.
+
+### 5.11 The trail and the stepper
+
+`nav.trail()` gives the location as crumbs, `{ depth, label, icon?, current, go?, noun?, siblings? }`: the place, then each thing drilled into, labelled by the ref's `label`, else the parent list's record, else its id. `go` (unset on the current crumb) goes up to it. `siblings()` lists the crumb's parent list as rows; opening one switches to it (section 5.8).
+
+`nav.stepper()` steps over the current segment's parent list: `{ noun, index, count, prev?, next? }`, or nothing when the current thing is not in one. A shell binds Alt+↑ and Alt+↓ to `prev` and `next`.
+
+On a phone the trail collapses to a back button and the current title.
+
+### 5.12 The sidebar
+
+`nav.sidebar()` gives what a shell's sidebar shows: `{ key, title?, icon?, up?, switcher?, lenses, sections }`. `key` changes with the scope, so a shell keeps folded lists and a filter per scope. A **row** is `{ id, label, icon?, tone?, meta?, count?, current, within?, open(), menu?, entries?, limit? }`, where `within` marks a row whose own entry is shown, and a **section** is `{ id, title?, icon?, open?, current?, rows, limit? }`.
+
+- **Out of a scope** the sections list the places, apart from those that extend a screen of the shell (section 5.6): first the places without a group, then one section per `group`, titled with it; then each place with `entries` as a section of its own, headed by its name (which opens it) and listing its records; and last the places with `section: "manage"`.
+- **In a scope** `title` and `icon` name the thing, `up` leads to the list it was entered from, `switcher` lists its siblings with the parent list's `noun`, `lenses` are its lenses, and one section lists its views through the lens. A view with `entries` lists its records under its row.
+- `limit` (default 8) is how many entries show before the rest fold into "Show N more", which unfolds the list in place; the current entry always shows. A shell may add sections of its own, such as its screens, before these.
+
+### 5.13 Drill panels
+
+A panel can follow links without leaving the location: `nav.openPanel(id, target?)` opens it about a thing, `nav.drillPanel(ref)` moves it on to a linked thing, and `nav.panelBack()` returns. `nav.panelTrail()` is the things it went through and `nav.panelTarget()` the last, which the panel's `render` gets as `target`. A panel's drill is not a history stop, and closing the panel forgets it. `nav.panelsFor()` lists the panels a shell offers beside the current view: all but those the view `covers`.
 
 ## 6. Choosing the shell
 

@@ -2,7 +2,7 @@
 
 import { createComponent, type Component } from 'solid-js';
 import { cell, once } from './cell.js';
-import { Contributions, Nav, type Command, type Panel, type Place, type StatusItem, type View, type Widget } from './nav.js';
+import { Contributions, Nav, type NavStore, type Lens, type Command, type Panel, type Place, type StatusItem, type View, type Widget } from './nav.js';
 import { PartRegistry, type LayerInfo, type Props, type PartImpl, type Rank } from './parts.js';
 import type { ConfirmRequest, KitParts, PromptRequest, Toast, ToastOptions } from './types.js';
 
@@ -42,10 +42,20 @@ export class Overlays {
   }
 }
 
+/** localStorage, when the page may use it. */
+function localStore(): NavStore | undefined {
+  try {
+    const ls = typeof localStorage === 'undefined' ? undefined : localStorage;
+    return ls && { get: (k) => ls.getItem(k), set: (k, v) => ls.setItem(k, v) };
+  } catch {
+    return undefined;
+  }
+}
+
 export class UiRoot {
   readonly parts = new PartRegistry();
   readonly contributions = new Contributions();
-  readonly nav = new Nav(this.contributions);
+  readonly nav = new Nav(this.contributions, localStore());
   readonly overlays = new Overlays();
   /** Extra namespaces by module id, granted by the shell. */
   readonly grants = new Map<string, Set<string>>();
@@ -147,6 +157,12 @@ export class UiHandle {
   view(v: View): () => void {
     this.check(v.id, 'register a view as');
     return this.keep(this.r.contributions.views.add(v));
+  }
+
+  /** A lens over a kind's views (spec/ui.md 5.9). The kind may be another module's. */
+  lens(l: Lens): () => void {
+    this.check(l.id, 'register a lens as');
+    return this.keep(this.r.contributions.lenses.add(l));
   }
 
   panel(p: Panel): () => void {
