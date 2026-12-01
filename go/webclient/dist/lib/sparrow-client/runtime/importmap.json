@@ -71,6 +71,11 @@
     "@ui-sdk/solid/tree": "./ui-sdk/solid/tree.js",
     "@ui-sdk/solid/trigger-menu": "./ui-sdk/solid/trigger-menu.js",
     "@ui-sdk/solid/waterfall": "./ui-sdk/solid/waterfall.js",
-    "@ui-sdk/solid": "./ui-sdk/solid/index.js"
+    "@ui-sdk/solid": "./ui-sdk/solid/index.js",
+    "@xterm/xterm": "./xterm/xterm.js",
+    "@xterm/addon-fit": "./xterm/addon-fit.js",
+    "@xterm/addon-search": "./xterm/addon-search.js",
+    "@xterm/addon-unicode-graphemes": "./xterm/addon-unicode-graphemes.js",
+    "@xterm/addon-webgl": "./xterm/addon-webgl.js"
   }
 }

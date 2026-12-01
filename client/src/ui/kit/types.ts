@@ -1106,8 +1106,62 @@ export interface SettingRowProps {
   danger?: boolean;
 }
 
+// sparrow.terminal@1 (kit/terminal.tsx; the stream follows herdr core's attach, kit/terminal-stream.ts).
+
+/** A terminal's attach stream. The part draws what onData gives and sends the rest back. */
+export interface TerminalStream {
+  /**
+   * Bytes from the program: the first paint, then its output. Returns the unsubscribe. A provider keeps what
+   * arrives before the first subscriber and hands it to that one, and onClose reports an end that came first.
+   */
+  onData(fn: (bytes: Uint8Array) => void): () => void;
+  /** The stream ended; reason when the provider gives one. */
+  onClose?(fn: (reason?: string) => void): () => void;
+  /** The terminal's size changed elsewhere (hc's resize_notifications), for an observer or a smaller viewer. */
+  onResize?(fn: (cols: number, rows: number) => void): () => void;
+  /**
+   * Input for the program. automatic is true for replies the emulator made to the program's queries (cursor
+   * position, device attributes, colours), which hc sends as AUTOMATIC_INPUT, so they never count as typing.
+   */
+  input(bytes: Uint8Array, automatic: boolean): void;
+  /** n bytes from onData are drawn: the provider may send that much more (hc's CREDIT). */
+  credit(n: number): void;
+  /** The part fits its pane at this size. */
+  resize(cols: number, rows: number): void;
+  /** The part gained or lost focus (hc's FOCUS; the core answers a program that asked with CSI I or CSI O). */
+  focus(focused: boolean): void;
+  /** Viewer facts for the core (hc's FACTS), passed through as the provider defines them. */
+  facts?(payload: Uint8Array): void;
+  /** Watching only: the part sends no input. */
+  readonly observe?: boolean;
+}
+
+export interface TerminalProps {
+  /** The attach stream, read once when the part mounts: to change streams, draw a new part (keyed on it). */
+  stream: TerminalStream;
+  /** Names the terminal for assistive technology, such as "Shell on web-1". */
+  label: string;
+  /** The program set its title (OSC 0 or 2). */
+  onTitle?: (title: string) => void;
+  /** The program told its working directory (OSC 7), as a path. */
+  onCwd?: (cwd: string) => void;
+  /** Opens an OSC 8 or detected link. Default: a new window, which a desktop shell sends to the system browser. */
+  onLink?: (url: string) => void;
+  /** Asks before the program sets the clipboard (OSC 52). Resolves true to allow. Default: refuse. */
+  confirmClipboard?: (text: string) => Promise<boolean>;
+  /** Lines kept above the screen. Default 10000. */
+  scrollback?: number;
+  /** Font size in px. Default from --sp-term-font-size. */
+  fontSize?: number;
+  /** The phone key row (Esc, Tab, Ctrl, Alt, arrows, | ~ /). Default: on a phone. */
+  keyRow?: boolean;
+  /** Focus when it mounts. */
+  autoFocus?: boolean;
+}
+
 /** Every sparrow.*@1 part and its props, for typed part() and override() calls. */
 export interface KitParts {
+  'sparrow.terminal@1': TerminalProps;
   'sparrow.schema-form@1': SchemaFormProps;
   'sparrow.row-editor@1': RowEditorProps;
   'sparrow.setting-row@1': SettingRowProps;

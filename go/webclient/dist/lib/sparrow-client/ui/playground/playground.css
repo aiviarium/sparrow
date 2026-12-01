@@ -79,3 +79,4 @@ html, body { height: 100%; margin: 0; background: var(--sp-bg); color-scheme: va
 .pg-pane { height: 100%; padding: 12px; color: var(--sp-text-2); }
 .pg-note { margin: 0; color: var(--sp-text-3); }
 .pg-list { margin: 0; padding-left: 18px; color: var(--sp-text-2); }
+.pg-terminal { height: 280px; }

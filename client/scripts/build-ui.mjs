@@ -42,6 +42,8 @@ for (const sub of Object.keys(uiSdk.exports)) {
   entries[`ui-sdk/solid/${sub.slice(2)}`] = `@ui-sdk/solid/${sub.slice(2)}`;
 }
 entries['ui-sdk/solid/index'] = '@ui-sdk/solid';
+// sparrow.terminal@1's emulator, loaded only when a terminal mounts.
+for (const m of ['xterm', 'addon-fit', 'addon-search', 'addon-unicode-graphemes', 'addon-webgl']) entries[`xterm/${m}`] = `@xterm/${m}`;
 
 const runtime = join(dist, 'runtime');
 rmSync(runtime, { recursive: true, force: true });
