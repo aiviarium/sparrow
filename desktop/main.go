@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	_ "embed"
 	"flag"
 	"log"
@@ -8,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/aiviarium/sparrow/desktop/core"
 	"github.com/aiviarium/sparrow/go/webclient"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -18,8 +20,52 @@ import (
 //go:embed host.js
 var hostJS []byte
 
+// shippedRoutes lists how this build may reach a remote hub, see core.ShippedRoutes. A distribution narrows it with
+// -ldflags "-X main.shippedRoutes=direct".
+var shippedRoutes = "direct,local"
+
+// App is the Wails service: the shared core.App, whose exported methods the page calls as main.App.<Method>.
+type App struct {
+	*core.App
+	ctl core.Lifecycle
+}
+
+// ServiceStartup starts the embedded hub when the app starts. Wails calls it with the app's context.
+func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
+	a.ctl.Startup(ctx)
+	return nil
+}
+
+// ServiceShutdown stops the embedded hub and anything else the app started.
+func (a *App) ServiceShutdown() error {
+	a.ctl.Shutdown()
+	return nil
+}
+
+// wailsShell is core.Shell on the Wails app and its window.
+type wailsShell struct {
+	app    *application.App
+	window *application.WebviewWindow
+}
+
+func (s *wailsShell) OpenURL(u string) error     { return s.app.Browser.OpenURL(u) }
+func (s *wailsShell) Emit(name string, data any) { s.app.Event.Emit(name, data) }
+
+func (s *wailsShell) ReloadApp() {
+	if s.window != nil {
+		s.window.SetURL("/")
+	}
+}
+
+func (s *wailsShell) ShowWindow() {
+	if s.window != nil {
+		s.window.Restore()
+		s.window.Focus()
+	}
+}
+
 func main() {
-	var flags CLIFlags
+	var flags core.CLIFlags
 	flag.StringVar(&flags.ConfigPath, "config", "", "path to desktop config JSON (default: ~/.config/sparrow-desktop/config.json)")
 	flag.StringVar(&flags.HubURL, "hub", "", "connect directly to a remote Sparrow hub HTTP base URL (e.g. https://hub.example.com)")
 	flag.StringVar(&flags.Token, "token", "", "bearer token for -hub")
@@ -28,7 +74,10 @@ func main() {
 	flag.Parse()
 	flags.ConnectURI = connectURIArg(flag.Args())
 
-	a := NewApp(flags)
+	core.ShippedRoutes = shippedRoutes
+	inner := core.NewApp(flags)
+	a := &App{App: inner, ctl: core.Control(inner)}
+	shell := &wailsShell{}
 	files := application.BundledAssetFileServer(webclient.FS())
 	app := application.New(application.Options{
 		Name:        "Sparrow",
@@ -54,23 +103,24 @@ func main() {
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: "dev.aiviarium.sparrow.desktop",
 			OnSecondInstanceLaunch: func(d application.SecondInstanceData) {
-				a.openLink(connectURIArg(d.Args))
+				a.ctl.OpenLink(connectURIArg(d.Args))
 			},
 		},
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
 	})
 	app.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(e *application.ApplicationEvent) {
-		a.openLink(e.Context().URL())
+		a.ctl.OpenLink(e.Context().URL())
 	})
 
-	a.window = app.Window.NewWithOptions(application.WebviewWindowOptions{
+	shell.window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Sparrow",
 		Width:            1280,
 		Height:           800,
 		BackgroundColour: application.NewRGB(12, 12, 12), // matches the page background, so the window opens dark
 		URL:              "/",
 	})
-	a.app = app
+	shell.app = app
+	a.ctl.SetShell(shell)
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

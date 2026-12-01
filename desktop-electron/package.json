@@ -1,0 +1,65 @@
+{
+  "name": "sparrow-desktop-electron",
+  "productName": "Sparrow (Electron)",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sparrow desktop in an Electron window, with the Go side as a sidecar",
+  "main": "main.js",
+  "license": "Apache-2.0",
+  "sparrowProduction": false,
+  "scripts": {
+    "build:sidecar": "cd sidecar && go build -trimpath -o ../build/sparrow-electron-sidecar .",
+    "start": "npm run build:sidecar && electron .",
+    "start:prod": "npm run build:sidecar && SPARROW_ELECTRON_PRODUCTION=1 electron .",
+    "test:go": "cd sidecar && go test -count=1 ./...",
+    "test:smoke": "npm run build:sidecar && node --test test/smoke.test.mjs",
+    "test": "npm run test:go && npm run test:smoke",
+    "pack": "npm run build:sidecar && electron-builder --linux dir",
+    "dist": "npm run build:sidecar && electron-builder --linux AppImage"
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.65.1"
+  },
+  "build": {
+    "appId": "dev.aiviarium.sparrow.desktop.electron",
+    "productName": "Sparrow (Electron)",
+    "executableName": "sparrow-desktop-electron",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "lib/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/sparrow-electron-sidecar",
+        "to": "sparrow-electron-sidecar"
+      }
+    ],
+    "extraMetadata": {
+      "sparrowProduction": true
+    },
+    "protocols": [
+      {
+        "name": "Sparrow",
+        "schemes": [
+          "sparrow"
+        ]
+      }
+    ],
+    "linux": {
+      "category": "Network",
+      "target": [
+        "dir"
+      ]
+    }
+  },
+  "allowScripts": {
+    "electron@45.5.0": true
+  }
+}

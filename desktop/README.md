@@ -30,6 +30,9 @@ CGO_ENABLED=0 go build -tags purego,production -o sparrow-desktop .
 # Without the production tag the window has the web inspector.
 ```
 
+The Go side the window calls lives in `core/` (`core.App`, with no Wails import); `main.go` is the Wails adapter
+that binds it as `main.App`. `../desktop-electron` runs the same `core.App` behind an Electron window.
+
 ## Connecting to a Hub
 
 1. **Quick Connect (`sparrow://` URI):** Pass as a positional CLI argument, or paste into **Connect a hub** (Ctrl+Shift+K). A link given at startup opens the sign-in flow once the local hub is up. When a saved remote hub answers 401 or 403 at startup, the flow opens and asks to sign in again:

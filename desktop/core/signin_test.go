@@ -1,4 +1,4 @@
-package main
+package core
 
 import (
 	"context"
@@ -91,13 +91,13 @@ func TestForgetActiveHub(t *testing.T) {
 }
 
 func TestRoutesAndRecovery(t *testing.T) {
-	old := shippedRoutes
-	defer func() { shippedRoutes = old }()
-	shippedRoutes = "direct"
+	old := ShippedRoutes
+	defer func() { ShippedRoutes = old }()
+	ShippedRoutes = "direct"
 	if r := routes(); len(r) != 1 || r[0] != "direct" {
 		t.Fatalf("routes %v", r)
 	}
-	shippedRoutes = "bogus"
+	ShippedRoutes = "bogus"
 	if r := routes(); len(r) != 1 || r[0] != "direct" {
 		t.Fatalf("routes fallback %v", r)
 	}
