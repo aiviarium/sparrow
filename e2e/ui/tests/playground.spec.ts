@@ -88,7 +88,7 @@ test('the theme and the accent change the parts', async ({ page }, info) => {
 test('both shells run on the fake hub, and a phone gets the immersive one', async ({ page }, info) => {
   await open(page, '#/shell/console');
   if (isPhone(info.project.name)) await expect(page.locator('.pg-shell .sp-imm-tile', { hasText: 'Machines' })).toBeVisible();
-  else await expect(page.locator('.pg-shell .sp-nav__text', { hasText: 'Machines' }).first()).toBeAttached();
+  else await expect(page.locator('.pg-shell .sp-side__label', { hasText: 'Machines' }).first()).toBeAttached();
   await open(page, '#/shell/immersive');
   await expect(page.locator('.sp-imm-tile', { hasText: 'Projects' })).toBeVisible();
 });
