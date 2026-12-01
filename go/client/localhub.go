@@ -22,6 +22,8 @@ type LocalHub struct {
 	Expires time.Time `json:"expires,omitempty"`
 	// PID is the desktop app's process.
 	PID int `json:"pid,omitempty"`
+	// App names the desktop app that wrote it: "electron" (the primary app) or "wails" (the slim one).
+	App string `json:"app,omitempty"`
 }
 
 // LocalHubPath returns where the local hub's description is kept.

@@ -53,6 +53,63 @@ jobs:
         working-directory: desktop-electron/sidecar
         run: go vet ./... && go test -count=1 ./...
 
+  # The primary desktop app. Linux runs its tests and the smoke test (the window, the sidecar, native
+  # WebTransport, single instance) and builds the packages; macOS and Windows build theirs. All unsigned.
+  electron:
+    name: electron (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: desktop-electron
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop-electron/sidecar/go.mod
+          cache-dependency-path: desktop-electron/sidecar/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop-electron/package-lock.json
+      - run: npm ci
+      - name: Unit tests
+        run: npm run test:unit
+      - name: Smoke test
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb rpm
+          SPARROW_SMOKE_DISPLAY=1 xvfb-run -a npm run test:smoke
+      - name: Linux packages (AppImage, deb, rpm), and the smoke test on the packaged build
+        if: runner.os == 'Linux'
+        run: |
+          node scripts/build-sidecar.mjs linux x64
+          npx electron-builder --linux --x64 --publish never
+          SPARROW_SMOKE_DISPLAY=1 SPARROW_SMOKE_APP="$PWD/dist/linux-unpacked/sparrow-desktop-electron" xvfb-run -a node --test test/smoke.test.mjs
+      - name: macOS dmg
+        if: runner.os == 'macOS'
+        run: npm run dist:mac -- --publish never
+      - name: Windows installer (NSIS)
+        if: runner.os == 'Windows'
+        run: npm run dist:win -- --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: electron-${{ runner.os }}
+          path: |
+            desktop-electron/dist/*.AppImage
+            desktop-electron/dist/*.deb
+            desktop-electron/dist/*.rpm
+            desktop-electron/dist/*.dmg
+            desktop-electron/dist/*.exe
+          if-no-files-found: error
+          retention-days: 7
+
   vectors:
     name: vectors (regenerate, no drift, verify-js)
     runs-on: ubuntu-latest
