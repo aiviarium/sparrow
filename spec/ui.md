@@ -135,7 +135,7 @@ The controls below are controlled: they show `value` and call `onChange` with th
 | `sparrow.row-editor@1` | `columns: FieldSpec[]` (each cell is its kind's control), `value: Record<key, unknown>[]`, `onChange(rows)`, `label`, `add?` (the add button's text), `newRow?()` (default: the columns' defaults), `title?(row, index)`, `problems?` (by `"<index>.<key>"`), `empty?`, `max?`, `readOnly?`. A grid under the column titles; on a phone, a card per row. |
 | `sparrow.setting-row@1` | `label`, `description?`, `for?` (the control's id), `children` (the control), `danger?`. The label and description on the left, the control on the right; stacked on a phone. |
 | `sparrow.dialog@1` | `open`, `onClose`, `title`, `description?`, `size?: "sm" \| "md" \| "lg"`, `footer?`, `children` |
-| `sparrow.flow@1` | `open`, `onClose`, `title`, `steps?: { id, label }[]`, `step?`, `heading?`, `description?`, `onBack?`, `closeLabel?`, `footer?`, `size?: "sm" \| "md" \| "lg" \| "full"`, `children`; section 3.3 |
+| `sparrow.flow@1` | `open`, `onClose`, `title`, `steps?: { id, label }[]`, `step?`, `heading?`, `description?`, `onBack?`, `closeLabel?`, `footer?`, `size?: "sm" \| "md" \| "lg" \| "full"`, `children`; section 3.3, `required?` (no close button, and Esc does nothing) |
 | `sparrow.confirm@1` | `title`, `body?`, `confirm?` (button label), `danger?`, `onResult(ok: boolean)` |
 | `sparrow.prompt@1` | `title`, `body?`, `field: FieldSpec`, `value?`, `confirm?`, `onResult(value \| undefined)` |
 | `sparrow.toasts@1` | `items: Toast[]`, `dismiss(id)`; draws the queue of section 3.2, times each toast and calls `dismiss` when it goes |

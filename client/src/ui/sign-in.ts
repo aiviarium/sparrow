@@ -3,9 +3,9 @@
 // thing at a time (an invite link or address, then the sign-in), says what is happening while it waits, and turns
 // errors into what to do next. The technical connect dialog stays one click away under "Advanced setup".
 
-import { BRAND, ensureStyles, errText, esc, icon, q, qa } from './common.js';
-import type { HubContext, PeerHub, SavedHub } from './hub-ui.js';
-import { forgetHub, hubProfiles, openConnectDialog } from './hub-ui.js';
+import { ensureStyles, errText } from './common.js';
+import type { Connections, HubContext, PeerHub, SavedHub } from './hub-ui.js';
+import { openSignInView } from './sign-in-view.js';
 
 export interface SignInOptions {
   /** Start from this invite link or address instead of asking for one. */
@@ -20,7 +20,7 @@ export interface SignInOptions {
   route?: 'direct' | 'local';
 }
 
-type Step =
+export type Step =
   | { kind: 'address'; value?: string; error?: Friendly }
   | { kind: 'busy'; title: string; text?: string }
   | { kind: 'signin'; target: Target; issuer: string; keyAllowed: boolean }
@@ -31,7 +31,7 @@ type Step =
   | { kind: 'done'; name: string }
   | { kind: 'error'; error: Friendly; retry: () => void; back?: () => void };
 
-interface Target {
+export interface Target {
   /** The hub's web address, for connecting directly and for signing in. Empty for a link-only invite. */
   url: string;
   /** Set when this computer's hub can link to the hub (the invite carries a link credential). */
@@ -44,13 +44,13 @@ interface Target {
   typed?: string;
 }
 
-interface Friendly {
+export interface Friendly {
   title: string;
   text: string;
   detail?: string;
 }
 
-const hostOf = (url: string): string => {
+export const hostOf = (url: string): string => {
   try { return new URL(url).host; } catch { return url; }
 };
 
@@ -79,59 +79,34 @@ export function friendlyError(e: unknown): Friendly {
   return { title: 'Something went wrong', text: 'Try again. If it keeps happening, send the details below to whoever runs the hub.', detail };
 }
 
-let open: { close: () => void } | null = null;
+/** What the view does with the flow: draw a step, and leave. */
+export interface SignInHooks {
+  onStep(step: Step): void;
+  onClose(): void;
+}
 
 /**
- * Opens the sign-in flow over the whole window. Needs ctx.connections. Returns a function that closes it.
+ * The sign-in flow's steps, without any drawing: what each action does and which step comes next. The view draws
+ * the steps it is given and calls these.
  *
  * Steps: invite link or address (with recent hubs), checking the hub, sign-in (OIDC in the browser or here, or an
- * access key), waiting for the browser, connecting, done. Errors offer the next step and keep the raw message in
- * a disclosure.
+ * access key), waiting for the browser, connecting, done. Errors offer the next step and keep the raw message.
  */
-export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => void {
-  const conn = ctx.connections;
-  if (!conn) throw new Error('openSignIn needs ctx.connections');
-  open?.close();
-  ensureStyles();
-
+export function createSignInFlow(conn: Connections, opts: SignInOptions, hooks: SignInHooks) {
   let step: Step = { kind: 'address' };
   let run = 0; // bumps when the person goes back or closes, so late results of an abandoned step are dropped
   let waitingFor: Target | null = null;
 
-  const root = document.createElement('div');
-  root.className = 'sp-ui sp-immersive';
-  root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-modal', 'true');
-  root.setAttribute('aria-labelledby', 'sp-immersive-title');
-  root.innerHTML = `
-    <div class="sp-immersive__bar">
-      <img class="sp-immersive__brand" src="${BRAND.lockup}" alt="Sparrow" />
-      ${opts.required ? '' : `<button type="button" class="sp-icon-btn" data-close aria-label="Close">${icon('x')}</button>`}
-    </div>
-    <div class="sp-immersive__stage"><div class="sp-immersive__card" data-card aria-live="polite"></div></div>
-    <div class="sp-immersive__foot" data-foot></div>`;
-  const card = q(root, '[data-card]')!;
-  const foot = q(root, '[data-foot]')!;
+  const go = (next: Step) => {
+    step = next;
+    hooks.onStep(next);
+  };
 
   const close = () => {
     run++;
     if (waitingFor) void conn.cancelSignIn?.();
     waitingFor = null;
-    root.remove();
-    document.removeEventListener('keydown', onKey, true);
-    if (open?.close === close) open = null;
-  };
-  const onKey = (ev: KeyboardEvent) => {
-    if (ev.key === 'Escape' && !opts.required) { ev.stopPropagation(); close(); }
-  };
-  open = { close };
-  document.addEventListener('keydown', onKey, true);
-  q(root, '[data-close]')?.addEventListener('click', close);
-  document.body.appendChild(root);
-
-  const go = (next: Step) => {
-    step = next;
-    render();
+    hooks.onClose();
   };
 
   // ----- actions -----
@@ -143,7 +118,7 @@ export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => voi
   async function toTarget(raw: string): Promise<Target> {
     const s = raw.trim();
     if (/^sparrow:\/\//i.test(s)) {
-      const p = await conn!.parse(s);
+      const p = await conn.parse(s);
       const peerUrl = p.kind === 'peer' ? p.url : p.peerUrl;
       const url = (p.kind === 'peer' ? p.webBaseUrl : p.url) ?? '';
       const peer = peerUrl && p.id && p.credential ? { id: p.id, url: peerUrl, credential: p.credential, pin: p.pin ?? '' } : undefined;
@@ -162,7 +137,7 @@ export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => voi
   async function proceed(t: Target, mine: number, viaKey = false): Promise<void> {
     const direct = routes.includes('direct') && Boolean(t.url);
     // Through this computer: with the invite's link credential, or as the signed-in user.
-    const local = routes.includes('local') && Boolean(conn!.addUserLink) && Boolean(t.url);
+    const local = routes.includes('local') && Boolean(conn.addUserLink) && Boolean(t.url);
     if (direct && local && opts.route === 'local') await link(t);
     else if (direct && local && opts.route === 'direct') await connect(t, mine, viaKey);
     else if (direct && local) go({ kind: 'route', target: t, viaKey });
@@ -189,7 +164,7 @@ export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => voi
     if (t.token) { await proceed(t, mine); return; }
     let disc;
     try {
-      disc = await conn!.discoverAuth(t.url);
+      disc = await conn.discoverAuth(t.url);
     } catch (e) {
       if (mine === run) go({ kind: 'error', error: friendlyError(e), retry: () => void discover(t), back: () => go({ kind: 'address', value: t.typed ?? t.url }) });
       return;
@@ -206,7 +181,7 @@ export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => voi
     if (mode === 'local') go({ kind: 'busy', title: 'Opening the sign-in page…' });
     else { waitingFor = t; go({ kind: 'waiting', target: t }); }
     try {
-      const token = await conn!.signIn(t.url, mode, { name: t.name, rootKey: t.rootKey ?? '' });
+      const token = await conn.signIn(t.url, mode, { name: t.name, rootKey: t.rootKey ?? '' });
       waitingFor = null;
       if (mine !== run || !token) return; // closed, went back, or the page navigates to the in-window sign-in
       await proceed({ ...t, token }, mine);
@@ -221,7 +196,7 @@ export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => voi
   async function connect(t: Target, mine: number, viaKey = false): Promise<void> {
     go({ kind: 'busy', title: `Connecting to ${t.name}…`, text: 'This takes a moment the first time.' });
     try {
-      await conn!.connectRemote({ name: t.name, url: t.url, token: t.token ?? '', rootKey: t.rootKey ?? '' });
+      await conn.connectRemote({ name: t.name, url: t.url, token: t.token ?? '', rootKey: t.rootKey ?? '' });
       if (mine === run) finish(t.name);
     } catch (e) {
       if (mine !== run) return;
@@ -238,7 +213,7 @@ export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => voi
     if (p.signedIn === false && p.baseUrl) { await discover({ url: p.baseUrl, name, host: hostOf(p.baseUrl) }, mine); return; }
     go({ kind: 'busy', title: `Connecting to ${name}…` });
     try {
-      await conn!.selectProfile(p.id);
+      await conn.selectProfile(p.id);
       if (mine === run) finish(name);
     } catch (e) {
       if (mine !== run) return;
@@ -258,7 +233,7 @@ export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => voi
     go({ kind: 'busy', title: `Linking ${t.name} to this computer…`, text: 'This takes a moment the first time.' });
     try {
       // This computer's hub connects as the signed-in user.
-      await conn!.addUserLink!({ name: t.name, url: t.url, token: t.token ?? '', rootKey: t.rootKey ?? '' });
+      await conn.addUserLink!({ name: t.name, url: t.url, token: t.token ?? '', rootKey: t.rootKey ?? '' });
       if (mine === run) finish(t.name);
     } catch (e) {
       if (mine === run) go({ kind: 'error', error: friendlyError(e), retry: () => void link(t), back: () => go({ kind: 'address', value: t.typed }) });
@@ -271,207 +246,60 @@ export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => voi
     setTimeout(() => { if (mine === run) close(); }, 900);
   }
 
-  // ----- rendering -----
-
-  const hubTile = (t: { name: string; host: string }) => `
-    <div class="sp-immersive__hub">
-      <span class="sp-immersive__avatar" aria-hidden="true">${esc(t.name.trim().charAt(0).toUpperCase() || '?')}</span>
-      <span class="sp-immersive__hub-text"><span class="sp-immersive__hub-name">${esc(t.name)}</span>${t.host && t.host !== t.name ? `<span class="sp-immersive__hub-host">${esc(t.host)}</span>` : ''}</span>
-    </div>`;
-
-  const details = (f: Friendly) =>
-    f.detail && f.detail !== f.title ? `<details class="sp-immersive__details"><summary>Show details</summary><pre>${esc(f.detail)}</pre></details>` : '';
-
-  function render(): void {
+  /** Back from the current step: where depends on the step and on how the flow was opened. */
+  function back(): void {
     const s = step;
-    let html = '';
-    let footHtml = '';
-    switch (s.kind) {
-      case 'address': {
-        const recent = hubProfiles(conn!.profiles);
-        html = `
-          <img class="sp-immersive__mark" src="${BRAND.icon}" alt="" />
-          <h1 class="sp-immersive__title" id="sp-immersive-title">Connect to your workspace</h1>
-          <p class="sp-immersive__text">Paste the invite link or the address you got from your team.</p>
-          <form class="sp-immersive__form" data-form novalidate>
-            <input class="sp-input sp-input--lg${s.error ? ' sp-input--error' : ''}" name="link" placeholder="Invite link or address, e.g. hub.example.com" value="${esc(s.value ?? '')}" autocomplete="off" spellcheck="false" aria-label="Invite link or address" ${s.error ? 'aria-invalid="true" aria-describedby="sp-immersive-err"' : ''} />
-            ${s.error ? `<div class="sp-immersive__error" id="sp-immersive-err"><strong>${esc(s.error.title)}</strong> ${esc(s.error.text)}</div>` : ''}
-            <button type="submit" class="sp-btn sp-btn--primary sp-btn--lg">Continue</button>
-          </form>
-          ${recent.length ? `
-            <div class="sp-immersive__recent">
-              <div class="sp-immersive__label">Recent</div>
-              ${recent.map((p) => `<div class="sp-immersive__recent-row">
-                <button type="button" class="sp-immersive__recent-item" data-saved="${esc(p.id)}">
-                  <span class="sp-immersive__avatar sp-immersive__avatar--sm" aria-hidden="true">${esc((p.name || '?').charAt(0).toUpperCase())}</span>
-                  <span class="sp-immersive__hub-text"><span class="sp-immersive__hub-name">${esc(p.name)}</span><span class="sp-immersive__hub-host">${esc(hostOf(p.baseUrl ?? p.peer?.url ?? ''))}${p.signedIn === false ? ' · signed out' : ''}</span></span>
-                </button>
-                <button type="button" class="sp-icon-btn sp-immersive__forget" data-forget="${esc(p.id)}" aria-label="Forget ${esc(p.name)}" title="Forget">${icon('x', 'sp-icon--sm')}</button>
-              </div>`).join('')}
-            </div>` : ''}`;
-        footHtml = `${opts.required ? '' : '<button type="button" class="sp-link" data-skip>Skip for now</button>'}
-          <button type="button" class="sp-link" data-advanced>${icon('sliders', 'sp-icon--sm')}Advanced setup</button>`;
-        break;
-      }
-      case 'busy':
-        html = `
-          <div class="sp-spinner" role="progressbar" aria-label="${esc(s.title)}"></div>
-          <h1 class="sp-immersive__title" id="sp-immersive-title">${esc(s.title)}</h1>
-          ${s.text ? `<p class="sp-immersive__text">${esc(s.text)}</p>` : ''}`;
-        break;
-      case 'signin':
-        html = `
-          ${hubTile(s.target)}
-          <h1 class="sp-immersive__title" id="sp-immersive-title">${opts.reason === 'expired' && s.target.url === opts.hub?.url ? 'Your session has ended' : `Sign in to ${esc(s.target.name)}`}</h1>
-          <p class="sp-immersive__text">${opts.reason === 'expired' && s.target.url === opts.hub?.url ? 'Sign in again to pick up where you left off.' : 'You’ll sign in with your organisation’s account. Your browser opens for it.'}</p>
-          <div class="sp-immersive__actions">
-            <button type="button" class="sp-btn sp-btn--primary sp-btn--lg" data-system>${icon('external')}Continue in browser</button>
-            <button type="button" class="sp-link" data-local>Sign in inside Sparrow instead</button>
-            ${s.keyAllowed ? '<button type="button" class="sp-link" data-key>I have an access key</button>' : ''}
-          </div>
-          <p class="sp-immersive__fine">Signing in with ${esc(hostOf(s.issuer))}</p>`;
-        footHtml = backButton();
-        break;
-      case 'key':
-        html = `
-          ${hubTile(s.target)}
-          <h1 class="sp-immersive__title" id="sp-immersive-title">Enter your access key</h1>
-          <p class="sp-immersive__text">Whoever runs ${esc(s.target.name)} can give you one.</p>
-          <form class="sp-immersive__form" data-form novalidate>
-            <input class="sp-input sp-input--lg${s.error ? ' sp-input--error' : ''}" name="key" type="password" placeholder="Access key" autocomplete="off" aria-label="Access key" />
-            ${s.error ? `<div class="sp-immersive__error">${esc(s.error)}</div>` : ''}
-            <button type="submit" class="sp-btn sp-btn--primary sp-btn--lg">Continue</button>
-          </form>
-          <button type="button" class="sp-link" data-nokey>Continue without a key</button>`;
-        footHtml = backButton();
-        break;
-      case 'waiting':
-        html = `
-          <div class="sp-immersive__pulse"><img src="${BRAND.icon}" alt="" /></div>
-          <h1 class="sp-immersive__title" id="sp-immersive-title">Finish signing in in your browser</h1>
-          <p class="sp-immersive__text">We opened a browser window for ${esc(s.target.name)}. When you’re done there, come back here. Sparrow carries on by itself.</p>
-          <div class="sp-immersive__actions">
-            ${conn!.reopenSignIn ? `<button type="button" class="sp-btn sp-btn--lg" data-reopen>${icon('external')}Open the sign-in page again</button>` : ''}
-            <button type="button" class="sp-link" data-cancel>Cancel</button>
-          </div>`;
-        break;
-      case 'route':
-        html = `
-          ${hubTile(s.target)}
-          <h1 class="sp-immersive__title" id="sp-immersive-title">How should Sparrow connect?</h1>
-          <p class="sp-immersive__text">You can change this later by connecting again.</p>
-          <div class="sp-immersive__choices" role="group" aria-label="How to connect">
-            <button type="button" class="sp-immersive__choice" data-route="local">
-              <span class="sp-immersive__choice-title">Through this computer <span class="sp-badge sp-badge--accent">Recommended</span></span>
-              <span class="sp-immersive__choice-text">Your computer’s own hub links to ${esc(s.target.name)}, so its apps sit next to your local ones, local programs can use them, and they keep their last copy when you’re offline.</span>
-            </button>
-            <button type="button" class="sp-immersive__choice" data-route="direct">
-              <span class="sp-immersive__choice-title">Directly</span>
-              <span class="sp-immersive__choice-text">This window works with ${esc(s.target.name)} on its own.</span>
-            </button>
-          </div>`;
-        footHtml = backButton();
-        break;
-      case 'link':
-        html = `
-          ${hubTile(s.target)}
-          <h1 class="sp-immersive__title" id="sp-immersive-title">Link this hub to your computer?</h1>
-          <p class="sp-immersive__text">Its apps and services become available here next to your own. You can remove it again at any time.</p>
-          <div class="sp-immersive__actions"><button type="button" class="sp-btn sp-btn--primary sp-btn--lg" data-link>Link hub</button></div>`;
-        footHtml = backButton();
-        break;
-      case 'done':
-        html = `
-          <div class="sp-immersive__check">${icon('check')}</div>
-          <h1 class="sp-immersive__title" id="sp-immersive-title">You’re connected</h1>
-          <p class="sp-immersive__text">${esc(s.name)} is ready.</p>`;
-        break;
-      case 'error':
-        html = `
-          <div class="sp-immersive__alert">${icon('alert')}</div>
-          <h1 class="sp-immersive__title" id="sp-immersive-title">${esc(s.error.title)}</h1>
-          <p class="sp-immersive__text">${esc(s.error.text)}</p>
-          <div class="sp-immersive__actions"><button type="button" class="sp-btn sp-btn--primary sp-btn--lg" data-retry>Try again</button></div>
-          ${details(s.error)}`;
-        footHtml = s.back ? backButton() : '';
-        break;
+    run++;
+    if (waitingFor) {
+      void conn.cancelSignIn?.();
+      waitingFor = null;
     }
-    card.innerHTML = html;
-    card.dataset.step = s.kind;
-    foot.innerHTML = footHtml;
-    wire();
-    // Focus what the person does next: the field, else the main button.
-    const first = q<HTMLElement>(card, 'input') ?? q<HTMLElement>(card, '.sp-btn--primary') ?? q<HTMLElement>(card, 'button');
-    first?.focus();
+    if (s.kind === 'error' && s.back) s.back();
+    else if ((s.kind === 'key' || s.kind === 'signin') && opts.hub && !opts.link) go({ kind: 'address' });
+    else go({ kind: 'address', value: s.kind === 'signin' || s.kind === 'key' ? (s.target.typed ?? s.target.url) : undefined });
   }
 
-  function backButton(): string {
-    return `<button type="button" class="sp-link" data-back>${icon('back', 'sp-icon--sm')}Back</button>`;
+  /** Stops waiting for the browser and asks how to sign in again. */
+  function cancelWaiting(t: Target): void {
+    run++;
+    void conn.cancelSignIn?.();
+    waitingFor = null;
+    void discover(t);
   }
 
-  function wire(): void {
-    const s = step;
-    q(foot, '[data-advanced]')?.addEventListener('click', () => { close(); openConnectDialog(ctx); });
-    q(foot, '[data-skip]')?.addEventListener('click', close);
-    q(foot, '[data-back]')?.addEventListener('click', () => {
-      run++;
-      if (waitingFor) { void conn!.cancelSignIn?.(); waitingFor = null; }
-      if (s.kind === 'error' && s.back) s.back();
-      else if ((s.kind === 'key' || s.kind === 'signin') && opts.hub && !opts.link) go({ kind: 'address' });
-      else go({ kind: 'address', value: s.kind === 'signin' || s.kind === 'key' ? s.target.typed ?? s.target.url : undefined });
-    });
-
-    if (s.kind === 'address') {
-      const form = q<HTMLFormElement>(card, '[data-form]')!;
-      form.addEventListener('submit', (ev) => {
-        ev.preventDefault();
-        const v = (form.elements.namedItem('link') as HTMLInputElement).value;
-        if (v.trim()) void begin(v);
-        else (form.elements.namedItem('link') as HTMLInputElement).focus();
-      });
-      qa(card, '[data-saved]').forEach((b) => b.addEventListener('click', () => {
-        const p = (conn!.profiles ?? []).find((x) => x.id === b.dataset.saved);
-        if (p) void openSaved(p);
-      }));
-      qa(card, '[data-forget]').forEach((b) => b.addEventListener('click', async () => {
-        const p = (conn!.profiles ?? []).find((x) => x.id === b.dataset.forget);
-        if (p && await forgetHub(ctx, p) && step.kind === 'address') render();
-      }));
-    } else if (s.kind === 'signin') {
-      q(card, '[data-system]')!.addEventListener('click', () => void signIn(s.target, 'system'));
-      q(card, '[data-local]')!.addEventListener('click', () => void signIn(s.target, 'local'));
-      q(card, '[data-key]')?.addEventListener('click', () => go({ kind: 'key', target: s.target }));
-    } else if (s.kind === 'key') {
-      const form = q<HTMLFormElement>(card, '[data-form]')!;
-      form.addEventListener('submit', (ev) => {
-        ev.preventDefault();
-        const key = (form.elements.namedItem('key') as HTMLInputElement).value.trim();
-        if (!key) { go({ kind: 'key', target: s.target, error: 'Enter the key you were given.' }); return; }
-        void proceed({ ...s.target, token: key }, ++run, true);
-      });
-      q(card, '[data-nokey]')!.addEventListener('click', () => void proceed(s.target, ++run));
-    } else if (s.kind === 'waiting') {
-      q(card, '[data-reopen]')?.addEventListener('click', () => void conn!.reopenSignIn?.());
-      q(card, '[data-cancel]')!.addEventListener('click', () => {
-        run++;
-        void conn!.cancelSignIn?.();
-        waitingFor = null;
-        void discover(s.target);
-      });
-    } else if (s.kind === 'route') {
-      q(card, '[data-route="direct"]')!.addEventListener('click', () => void connect(s.target, ++run, s.viaKey));
-      q(card, '[data-route="local"]')!.addEventListener('click', () => void link(s.target));
-    } else if (s.kind === 'link') {
-      q(card, '[data-link]')!.addEventListener('click', () => void link(s.target));
-    } else if (s.kind === 'error') {
-      q(card, '[data-retry]')!.addEventListener('click', () => s.retry());
-    }
+  function useKey(t: Target, key: string): void {
+    if (!key) go({ kind: 'key', target: t, error: 'Enter the key you were given.' });
+    else void proceed({ ...t, token: key }, ++run, true);
   }
 
-  // ----- start -----
-  if (opts.hub) void discover({ url: opts.hub.url, name: opts.hub.name || hostOf(opts.hub.url), host: hostOf(opts.hub.url), rootKey: opts.hub.rootKey });
-  else if (opts.link) void begin(opts.link);
-  else render();
+  function start(): void {
+    if (opts.hub) void discover({ url: opts.hub.url, name: opts.hub.name || hostOf(opts.hub.url), host: hostOf(opts.hub.url), rootKey: opts.hub.rootKey });
+    else if (opts.link) void begin(opts.link);
+    else go({ kind: 'address' });
+  }
 
-  return close;
+  return {
+    start,
+    close,
+    back,
+    begin: (raw: string) => void begin(raw),
+    openSaved: (p: SavedHub) => void openSaved(p),
+    signIn: (t: Target, mode: 'system' | 'local') => void signIn(t, mode),
+    useKey,
+    askKey: (t: Target) => go({ kind: 'key', target: t }),
+    withoutKey: (t: Target) => void proceed(t, ++run),
+    cancelWaiting,
+    connect: (t: Target, viaKey: boolean) => void connect(t, ++run, viaKey),
+    link: (t: Target) => void link(t),
+    current: () => step,
+  };
+}
+
+export type SignInFlow = ReturnType<typeof createSignInFlow>;
+
+/** Opens the sign-in flow over the whole window (sign-in-view.tsx). Needs ctx.connections. Returns a function that closes it. */
+export function openSignIn(ctx: HubContext, opts: SignInOptions = {}): () => void {
+  if (!ctx.connections) throw new Error('openSignIn needs ctx.connections');
+  ensureStyles();
+  return openSignInView(ctx, opts);
 }

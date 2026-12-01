@@ -756,7 +756,7 @@ function FlowFrame(p: FlowProps): JSX.Element {
       tabindex="-1"
       ref={(el: HTMLElement) => queueMicrotask(() => { if (!el.contains(document.activeElement)) el.focus(); })}
       onKeyDown={(ev: KeyboardEvent) => {
-        if (ev.key !== 'Escape' || ev.defaultPrevented) return;
+        if (ev.key !== 'Escape' || ev.defaultPrevented || p.required) return;
         ev.preventDefault();
         p.onClose();
       }}
@@ -767,9 +767,11 @@ function FlowFrame(p: FlowProps): JSX.Element {
           {p.title}
         </div>
         <div class="sp-flow__end">
-          <Button variant="ghost" onClick={() => p.onClose()}>
-            {p.closeLabel ?? 'Cancel'}
-          </Button>
+          <Show when={!p.required}>
+            <Button variant="ghost" onClick={() => p.onClose()}>
+              {p.closeLabel ?? 'Cancel'}
+            </Button>
+          </Show>
         </div>
       </div>
       <Show when={p.steps?.length}>
