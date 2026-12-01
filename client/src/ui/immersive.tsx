@@ -11,7 +11,7 @@ import { Guarded, PlaceLayer, SegmentView } from './kit/area.js';
 import { bindNavKeys, keyTaken, keyTarget, type HubScreenId, type MenuItem, type Place, type PlaceRecord, type Ref, type Segment, type Tone } from './kit/nav.js';
 import { root } from './kit/root.js';
 import { phone } from './kit/phone.js';
-import { Avatar, Kbd } from './kit/primitives.js';
+import { Avatar, Kbd, Tooltip } from './kit/primitives.js';
 import { Dialog } from './kit/kit.js';
 import { Sheet } from './kit/overlays.js';
 import { bindContextMenus, itemMenu } from './kit/menus.js';
@@ -138,10 +138,10 @@ function spatial(scope: HTMLElement, dir: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' 
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
-/** What the head's title lists: a thing's views under their lenses' names and its actions, or a place's views. */
+/** A group of views in a menu: a thing's "more" lists them under their lenses' names, a place's title its views. */
 interface PickGroup {
   title?: string;
-  items: { label: string; icon?: string; current?: boolean; danger?: boolean; run: () => void }[];
+  items: { label: string; icon?: string; current?: boolean; run: () => void }[];
 }
 
 interface Result {
@@ -526,8 +526,38 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   const onPhone = () => phone();
 
   /**
-   * What the head's title opens on a thing: its views under their lenses' names (so a lens is put on by picking one
-   * of its views), then its actions; on a place root with several views, those. Nothing over the view itself.
+   * A thing's views for the rail's "more" menu: under their lenses' names, so a lens is put on by picking one of its
+   * views, then the views in no lens. Hidden lenses are left out unless one is on.
+   */
+  const viewGroups = createMemo((): PickGroup[] => {
+    if (screen().kind !== 'nav') return [];
+    const s = seg();
+    if (!s?.ref) return [];
+    const kind = s.ref.kind;
+    const lenses = nav.lensesOf(kind);
+    if (!lenses.length) return [];
+    const shown = views().find((x) => x.id === lens()) ?? views()[0];
+    const all = c.views.list().filter((x) => x.for === kind);
+    const item = (x: { id: string; label: string; icon?: string }) => ({ label: x.label, icon: x.icon, current: x.id === shown?.id, run: () => pickView(x.id) });
+    const hidden = nav.lensPrefs(kind).hidden;
+    const on = nav.lensOf(s)?.id;
+    const groups: PickGroup[] = [];
+    for (const l of lenses) {
+      if (hidden.includes(l.id) && l.id !== on) continue;
+      const items = l.views.map((id) => all.find((x) => x.id === id)).filter((x): x is (typeof all)[number] => !!x).map(item);
+      if (items.length) groups.push({ title: l.label, items });
+    }
+    const lensed = new Set(lenses.flatMap((l) => l.views));
+    const loose = all.filter((x) => !lensed.has(x.id));
+    if (loose.length) groups.push({ items: loose.map(item) });
+    return groups;
+  });
+  /** Whether some of a thing's views are off its rail (those of the lenses that are off), so the rail ends in "more". */
+  const moreViews = createMemo(() => viewGroups().reduce((n, g) => n + g.items.length, 0) > views().length);
+
+  /**
+   * The head's title: on a thing, the view shown over the thing's name (its views are on the rail); on a place root
+   * with several views, a button that opens them. Never the thing's actions: those are in its context menu.
    */
   const picker = createMemo((): { title: string; sub?: string; groups: PickGroup[] } | undefined => {
     if (screen().kind !== 'nav') return undefined;
@@ -535,26 +565,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     if (!s) return undefined;
     if (s.ref) {
       const shown = views().find((x) => x.id === lens()) ?? views()[0];
-      const kind = s.ref.kind;
-      const all = c.views.list().filter((x) => x.for === kind);
-      const item = (x: { id: string; label: string; icon?: string }) => ({ label: x.label, icon: x.icon, current: x.id === shown?.id, run: () => pickView(x.id) });
-      const lenses = nav.lensesOf(kind);
-      const hidden = nav.lensPrefs(kind).hidden;
-      const on = nav.lensOf(s)?.id;
-      const groups: PickGroup[] = [];
-      if (lenses.length) {
-        for (const l of lenses) {
-          if (hidden.includes(l.id) && l.id !== on) continue;
-          const items = l.views.map((id) => all.find((x) => x.id === id)).filter((x): x is (typeof all)[number] => !!x).map(item);
-          if (items.length) groups.push({ title: l.label, items });
-        }
-        const lensed = new Set(lenses.flatMap((l) => l.views));
-        const loose = all.filter((x) => !lensed.has(x.id));
-        if (loose.length) groups.push({ items: loose.map(item) });
-      } else if (views().length > 1) groups.push({ items: views().map(item) });
-      const acts = record()?.menu ?? [];
-      if (acts.length) groups.push({ title: 'Actions', items: [...acts.filter((a) => !a.danger), ...acts.filter((a) => a.danger)].map((a) => ({ label: a.label, icon: a.icon, danger: a.danger, run: a.run })) });
-      return { title: shown?.label ?? '', sub: record()?.label ?? s.ref.label ?? s.ref.id, groups };
+      return { title: shown?.label ?? '', sub: record()?.label ?? s.ref.label ?? s.ref.id, groups: [] };
     }
     const choices = nav.lenses().filter((l) => !l.hidden || l.current);
     if (choices.length < 2) return undefined;
@@ -1083,19 +1094,65 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   }
 
   /**
-   * A thing: the chosen view and nothing over it. Its views and actions are in the head's title; a view's own tools
-   * (a desktop's keys and clipboard) go on the rail at the end edge, which shows only when a view puts some there.
+   * A thing: its views as a rail of icon tiles at the start edge, the chosen view filling the rest, and the view's own
+   * tools (a desktop's keys and clipboard) on a rail at the end edge, which shows only when a view puts some there.
+   * The start rail holds the views of the lens that is on and ends in "more" when other lenses have views.
    */
   function Thing(): JSX.Element {
     const view = () => views().find((x) => x.id === lens()) ?? views()[0];
     const target = () => ({ ...seg()!, view: view()?.id }).ref;
     const menu = () => record()?.menu ?? [];
+    const railed = () => views().length > 1 || moreViews();
+    const tipSide = () => (onPhone() ? 'bottom' : 'right');
+    let rail: HTMLElement | undefined;
     let endRail: HTMLDivElement | undefined;
     onCleanup(() => {
       if (endRail && root.railEnd.peek() === endRail) root.railEnd.set(undefined);
     });
+    // Keys start on the view shown, so the arrows move along the rail.
+    onSettled(() => {
+      if (!rootEl.contains(document.activeElement) || document.activeElement === document.body) rail?.querySelector<HTMLElement>('[aria-current="true"]')?.focus({ preventScroll: true });
+    });
     return (
       <div class="sp-imm-thing" ref={(el) => itemMenu(menu)(el)}>
+        <Show when={railed()}>
+          <nav class="sp-imm-rail sp-imm-rail--start" aria-label="Views" ref={(el) => (rail = el)}>
+            {/* Keyed by id, so a pick keeps the tiles (and the focus on one) when the views come back as new objects. */}
+            <For each={views()} keyed={(v) => v.id}>
+              {(v, i) => (
+                <Tooltip content={v().label} type="label" side={tipSide()} shortcut={i() < 9 ? String(i() + 1) : undefined}>
+                  {(t) => (
+                    <button
+                      {...t}
+                      type="button"
+                      class="sp-imm-tab"
+                      data-nav
+                      aria-label={v().label}
+                      aria-current={v().id === view()?.id ? 'true' : undefined}
+                      onClick={() => pickView(v().id)}
+                      onFocus={(e) => e.currentTarget.matches(':focus-visible') && v().id !== view()?.id && pickView(v().id)}
+                    >
+                      <Ic name={v().icon && ICONS[v().icon!] ? v().icon : 'file'} />
+                    </button>
+                  )}
+                </Tooltip>
+              )}
+            </For>
+            <Show when={moreViews()}>
+              <Tooltip content="More views" type="label" side={tipSide()}>
+                {(t) => (
+                  <PickMenu groups={viewGroups()} label="More views" with={t}>
+                    {(m) => (
+                      <button {...m} type="button" class="sp-imm-tab sp-imm-tab--more" data-nav aria-label="More views">
+                        <Ic name="more" />
+                      </button>
+                    )}
+                  </PickMenu>
+                )}
+              </Tooltip>
+            </Show>
+          </nav>
+        </Show>
         <section class="sp-imm-view">
           <Show when={view()} keyed fallback={<div class="sp-imm-view__empty">Nothing more to show for this.</div>}>
             {(v) => (
@@ -1133,8 +1190,27 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     );
   }
 
-  /** The head's title as a button: it opens the views to pick from, under their lenses, and the thing's actions. */
+  /** The head's title as a button: it opens the place's views to pick from. */
   function Picker(p: { title: string; sub?: string; groups: PickGroup[] }): JSX.Element {
+    return (
+      <PickMenu groups={p.groups} label="Views">
+        {(t) => (
+          <button {...t} type="button" class="sp-imm__pick" data-nav aria-label={p.sub ? `${p.title}, ${p.sub}` : p.title}>
+            <span class="sp-imm__name">
+              <b>{p.title}</b>
+              <Show when={p.sub}>
+                <span>{p.sub}</span>
+              </Show>
+            </span>
+            <Ic name="chevron-down" />
+          </button>
+        )}
+      </PickMenu>
+    );
+  }
+
+  /** A menu of views in groups, the one shown checked; `children` draws its trigger, `with` adds props to it. */
+  function PickMenu(p: { groups: PickGroup[]; label: string; with?: Record<string, unknown>; children: (trigger: Record<string, unknown>) => JSX.Element }): JSX.Element {
     const indexed = () => {
       let n = 0;
       return p.groups.map((g) => ({ ...g, items: g.items.map((it) => ({ ...it, i: n++ })) }));
@@ -1142,20 +1218,8 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     const flat = () => p.groups.flatMap((g) => g.items);
     return (
       <MenuRoot presentation={sheetOr('popover')} onAction={(v: string) => setTimeout(() => flat()[Number(v)]?.run(), 0)}>
-        <MenuTrigger
-          render={(t: Record<string, unknown>) => (
-            <button {...t} type="button" class="sp-imm__pick" data-nav aria-label={p.sub ? `${p.title}, ${p.sub}` : p.title}>
-              <span class="sp-imm__name">
-                <b>{p.title}</b>
-                <Show when={p.sub}>
-                  <span>{p.sub}</span>
-                </Show>
-              </span>
-              <Ic name="chevron-down" />
-            </button>
-          )}
-        />
-        <MenuContent class="sp-ui sp-menu sp-pick" sideOffset={6} aria-label="Views">
+        <MenuTrigger {...(p.with ?? {})} render={(t: Record<string, unknown>) => p.children(t)} />
+        <MenuContent class="sp-ui sp-menu sp-pick" sideOffset={6} aria-label={p.label}>
           <For each={indexed()}>
             {(g, gi) => (
               <>
@@ -1168,7 +1232,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
                   </Show>
                   <For each={g.items}>
                     {(it) => (
-                      <MenuEntry value={String(it.i)} label={it.label} destructive={it.danger} class={['sp-menu__item', { 'sp-menu__item--danger': !!it.danger }]} data-current={it.current ? '' : undefined}>
+                      <MenuEntry value={String(it.i)} label={it.label} class="sp-menu__item" data-current={it.current ? '' : undefined}>
                         <Ic name={it.icon && ICONS[it.icon] ? it.icon : 'file'} />
                         <span>{it.label}</span>
                         <Show when={it.current}>

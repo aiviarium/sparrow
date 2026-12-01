@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
 import { forcePhone, mountShell, mountSwitcher } from '../src/ui/hub-ui.js';
 import { FAKE_CONTEXT, registerFakeHub } from '../src/ui/playground/fake-hub.js';
+import { root } from '../src/ui/kit/root.js';
 
 const cleanups: (() => void)[] = [];
 afterEach(() => {
@@ -176,6 +177,31 @@ describe('immersive keys', () => {
     await tick();
     await tick();
     expect(at()).toBe(false);
+  });
+
+  it('shows a thing’s views on a rail: one click or a number each, the rest under “more”, no actions in the title', async () => {
+    const el = await shell('immersive');
+    root.nav.open({ kind: 'host', id: 'h1', label: 'atelier' }, { place: 'hosts' });
+    await tick();
+    await tick();
+    const rail = el.querySelector('nav.sp-imm-rail--start[aria-label="Views"]')!;
+    expect(rail).not.toBeNull();
+    const tabs = () => Array.from(rail.querySelectorAll<HTMLElement>('.sp-imm-tab:not(.sp-imm-tab--more)'));
+    expect(tabs().map((t) => t.getAttribute('aria-label'))).toEqual(['Overview', 'Remote desktop', 'Sessions']);
+    expect(tabs()[0]!.getAttribute('aria-current')).toBe('true');
+    expect(rail.querySelector('.sp-imm-tab--more')?.getAttribute('aria-label')).toBe('More views');
+    // The title names the view and the thing, and opens nothing.
+    const title = () => el.querySelector('.sp-imm__title')!;
+    expect(title().querySelector('button')).toBeNull();
+    expect(title().textContent).toContain('Overview');
+    tabs()[2]!.click();
+    await tick();
+    expect(tabs()[2]!.getAttribute('aria-current')).toBe('true');
+    expect(title().textContent).toContain('Sessions');
+    press(el.querySelector<HTMLElement>('.sp-imm')!, { key: '2' });
+    await tick();
+    expect(tabs()[1]!.getAttribute('aria-current')).toBe('true');
+    expect(title().textContent).toContain('Remote desktop');
   });
 
   it('leaves Ctrl+B and Ctrl+K that a handler took, outside fields too', async () => {

@@ -63,7 +63,8 @@ spec/ui.md 3.6), never a row of buttons:
   destructive ones. It shows the primary ones (else the first safe one) as buttons, up to `max` (default 2), and the
   rest in a menu; destructive actions are always in the menu, last.
 - `label` names the menu ("atelier actions"). In a table row use `max={1}`.
-- Hand the same items to the record's `menu`, so its context menu and the immersive title's menu have them too.
+- Hand the same items to the record's `menu`, so its context menu has them too. The immersive shell's chrome holds
+  no actions: a record's actions are in the head its view draws.
 
 ## Context menus
 
@@ -107,8 +108,9 @@ The contract says where the person is and what can be shown, never how it looks 
   (spec/ui.md section 5, the opening lists).
 - Keep the chrome small. The console's head is the history, the trail, Search and Immersive; lenses are headings in
   its sidebar over their views, and a place root's views are entries under its row. The immersive head is back and
-  a title whose menu lists the views by lens and the record's actions. A view's own tools in the immersive renderer
-  go on its end rail through `ViewRail` and `RailButton`, and nothing else does.
+  the title; a thing's views are a rail of icon tiles at the start edge (the lens that is on, the rest under "more"),
+  and no actions are in the chrome. A view's own tools in the immersive renderer go on its end rail through
+  `ViewRail` and `RailButton`, and nothing else does.
 - Hubs are listed, switched, added and removed only in Settings > Hubs. Don't add hub switchers or keys elsewhere;
   link to Settings (`open('settings')` in a screen, the palette's Hubs command).
 - Ids and part names are in the module's namespace: its facet name without a hub's peer prefix.

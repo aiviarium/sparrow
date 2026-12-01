@@ -34,6 +34,7 @@ import { Progress as ProgressRoot, ProgressIndicator, ProgressLabel, ProgressTra
 import { Tooltip as TooltipRoot, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/solid/tooltip";
 import { formatShortcut } from "@ui-sdk/solid/shortcuts";
 import { def } from "./def.js";
+import { phone, touchScreen } from "./phone.js";
 import { Icon } from "./kit.js";
 export const HUES = [
 	"sky",
@@ -82,6 +83,10 @@ export function middleText(text, keep = 24) {
 	const tail = Math.floor(keep / 3);
 	return `${text.slice(0, keep - tail)}…${text.slice(-tail)}`;
 }
+/** A press by a finger or pen, which has no hover to show a tooltip by. */
+const notMouse = (ev) => typeof PointerEvent !== "undefined" && ev instanceof PointerEvent && ev.pointerType !== "" && ev.pointerType !== "mouse";
+// A tooltip needs hover: none shows on a phone or a touch screen, or for a finger, where it would stay over the
+// content after a tap. The label stays the trigger's name.
 export const Tooltip = def("sparrow.tooltip@1", (p) => _$createComponent(TooltipRoot, {
 	delay: 500,
 	closeDelay: 80,
@@ -90,6 +95,12 @@ export const Tooltip = def("sparrow.tooltip@1", (p) => _$createComponent(Tooltip
 	},
 	get type() {
 		return p.type;
+	},
+	get disabled() {
+		return phone() || touchScreen();
+	},
+	onOpenChange: (open, details) => {
+		if (open && notMouse(details.event)) details.cancel();
 	},
 	get children() {
 		return [_$createComponent(TooltipTrigger, { render: (t) => p.children(t) }), _$createComponent(TooltipContent, {

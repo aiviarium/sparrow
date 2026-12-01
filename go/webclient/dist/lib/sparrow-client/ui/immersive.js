@@ -3,6 +3,7 @@ import { insert as _$insert } from "@solidjs/web";
 import { memo as _$memo } from "@solidjs/web";
 import { createComponent as _$createComponent } from "@solidjs/web";
 import { spread as _$spread } from "@solidjs/web";
+import { mergeProps as _$mergeProps } from "@solidjs/web";
 import { ref as _$ref } from "@solidjs/web";
 import { style as _$style } from "@solidjs/web";
 import { readShallow as _$readShallow } from "@solidjs/web";
@@ -41,22 +42,24 @@ var _tmpl$27 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-more
 var _tmpl$28 = /* @__PURE__ */ _$template(`<div class=sp-imm-sheet><div class=sp-imm-surface>`);
 var _tmpl$29 = /* @__PURE__ */ _$template(`<span>`);
 var _tmpl$30 = /* @__PURE__ */ _$template(`<div class=sp-imm-thing><section class=sp-imm-view></section><div class="sp-imm-rail sp-imm-rail--end"aria-label="View tools"role=toolbar aria-orientation=vertical>`);
-var _tmpl$31 = /* @__PURE__ */ _$template(`<div class=sp-imm-view__empty>Nothing more to show for this.`);
-var _tmpl$32 = /* @__PURE__ */ _$template(`<div class=sp-imm-view__col><div class="sp-imm-view__body sp-imm-surface">`);
-var _tmpl$33 = /* @__PURE__ */ _$template(`<span class=sp-imm__name><b>`);
-var _tmpl$34 = /* @__PURE__ */ _$template(`<button><span class=sp-imm__name><b>`);
-var _tmpl$35 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm__back aria-label=Back title="Back (Esc)"data-nav>`);
-var _tmpl$36 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm__icon aria-label=Menu data-nav>`);
-var _tmpl$37 = /* @__PURE__ */ _$template(`<span class=sp-imm__logo><img alt=Sparrow>`);
-var _tmpl$38 = /* @__PURE__ */ _$template(`<nav class=sp-imm__crumbs aria-label=Location>`);
-var _tmpl$39 = /* @__PURE__ */ _$template(`<button type=button>`);
-var _tmpl$40 = /* @__PURE__ */ _$template(`<span aria-current=page>`);
-var _tmpl$41 = /* @__PURE__ */ _$template(`<div class=sp-imm__title>`);
-var _tmpl$42 = /* @__PURE__ */ _$template(`<button type=button class="sp-btn sp-btn--ghost sp-btn--sm"title="Console (Ctrl B)">Console`);
-var _tmpl$43 = /* @__PURE__ */ _$template(`<button type=button class="sp-btn sp-btn--primary sp-btn--sm">Back to <span class="sp-kbd sp-imm-kbd--on">Esc`);
-var _tmpl$44 = /* @__PURE__ */ _$template(`<div class=sp-imm__in><!><!><!>`);
-var _tmpl$45 = /* @__PURE__ */ _$template(`<nav class=sp-imm-tabbar aria-label=Main><button type=button class=sp-imm-tabbar__item><span>Home</span></button><button type=button class=sp-imm-tabbar__item><span>Search`);
-var _tmpl$46 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-tabbar__item><span>`);
+var _tmpl$31 = /* @__PURE__ */ _$template(`<nav class="sp-imm-rail sp-imm-rail--start"aria-label=Views><!><!>`);
+var _tmpl$32 = /* @__PURE__ */ _$template(`<button>`);
+var _tmpl$33 = /* @__PURE__ */ _$template(`<div class=sp-imm-view__empty>Nothing more to show for this.`);
+var _tmpl$34 = /* @__PURE__ */ _$template(`<div class=sp-imm-view__col><div class="sp-imm-view__body sp-imm-surface">`);
+var _tmpl$35 = /* @__PURE__ */ _$template(`<span class=sp-imm__name><b>`);
+var _tmpl$36 = /* @__PURE__ */ _$template(`<button><span class=sp-imm__name><b>`);
+var _tmpl$37 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm__back aria-label=Back title="Back (Esc)"data-nav>`);
+var _tmpl$38 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm__icon aria-label=Menu data-nav>`);
+var _tmpl$39 = /* @__PURE__ */ _$template(`<span class=sp-imm__logo><img alt=Sparrow>`);
+var _tmpl$40 = /* @__PURE__ */ _$template(`<nav class=sp-imm__crumbs aria-label=Location>`);
+var _tmpl$41 = /* @__PURE__ */ _$template(`<button type=button>`);
+var _tmpl$42 = /* @__PURE__ */ _$template(`<span aria-current=page>`);
+var _tmpl$43 = /* @__PURE__ */ _$template(`<div class=sp-imm__title>`);
+var _tmpl$44 = /* @__PURE__ */ _$template(`<button type=button class="sp-btn sp-btn--ghost sp-btn--sm"title="Console (Ctrl B)">Console`);
+var _tmpl$45 = /* @__PURE__ */ _$template(`<button type=button class="sp-btn sp-btn--primary sp-btn--sm">Back to <span class="sp-kbd sp-imm-kbd--on">Esc`);
+var _tmpl$46 = /* @__PURE__ */ _$template(`<div class=sp-imm__in><!><!><!>`);
+var _tmpl$47 = /* @__PURE__ */ _$template(`<nav class=sp-imm-tabbar aria-label=Main><button type=button class=sp-imm-tabbar__item><span>Home</span></button><button type=button class=sp-imm-tabbar__item><span>Search`);
+var _tmpl$48 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-tabbar__item><span>`);
 /// <reference lib="dom" />
 // The immersive renderer: Sparrow's default look, a quiet full-screen home layer in the manner of a TV's. One stage
 // shows one thing at a time and depth replaces navigation: home, a place, a thing's card, then a lens or the dense
@@ -68,7 +71,7 @@ import { Guarded, PlaceLayer, SegmentView } from "./kit/area.js";
 import { bindNavKeys, keyTaken, keyTarget } from "./kit/nav.js";
 import { root } from "./kit/root.js";
 import { phone } from "./kit/phone.js";
-import { Avatar, Kbd } from "./kit/primitives.js";
+import { Avatar, Kbd, Tooltip } from "./kit/primitives.js";
 import { Dialog } from "./kit/kit.js";
 import { Sheet } from "./kit/overlays.js";
 import { bindContextMenus, itemMenu } from "./kit/menus.js";
@@ -571,8 +574,45 @@ export function Immersive(props) {
 	const status = () => live().status;
 	const onPhone = () => phone();
 	/**
-	* What the head's title opens on a thing: its views under their lenses' names (so a lens is put on by picking one
-	* of its views), then its actions; on a place root with several views, those. Nothing over the view itself.
+	* A thing's views for the rail's "more" menu: under their lenses' names, so a lens is put on by picking one of its
+	* views, then the views in no lens. Hidden lenses are left out unless one is on.
+	*/
+	const viewGroups = createMemo(() => {
+		if (screen().kind !== "nav") return [];
+		const s = seg();
+		if (!s?.ref) return [];
+		const kind = s.ref.kind;
+		const lenses = nav.lensesOf(kind);
+		if (!lenses.length) return [];
+		const shown = views().find((x) => x.id === lens()) ?? views()[0];
+		const all = c.views.list().filter((x) => x.for === kind);
+		const item = (x) => ({
+			label: x.label,
+			icon: x.icon,
+			current: x.id === shown?.id,
+			run: () => pickView(x.id)
+		});
+		const hidden = nav.lensPrefs(kind).hidden;
+		const on = nav.lensOf(s)?.id;
+		const groups = [];
+		for (const l of lenses) {
+			if (hidden.includes(l.id) && l.id !== on) continue;
+			const items = l.views.map((id) => all.find((x) => x.id === id)).filter((x) => !!x).map(item);
+			if (items.length) groups.push({
+				title: l.label,
+				items
+			});
+		}
+		const lensed = new Set(lenses.flatMap((l) => l.views));
+		const loose = all.filter((x) => !lensed.has(x.id));
+		if (loose.length) groups.push({ items: loose.map(item) });
+		return groups;
+	});
+	/** Whether some of a thing's views are off its rail (those of the lenses that are off), so the rail ends in "more". */
+	const moreViews = createMemo(() => viewGroups().reduce((n, g) => n + g.items.length, 0) > views().length);
+	/**
+	* The head's title: on a thing, the view shown over the thing's name (its views are on the rail); on a place root
+	* with several views, a button that opens them. Never the thing's actions: those are in its context menu.
 	*/
 	const picker = createMemo(() => {
 		if (screen().kind !== "nav") return undefined;
@@ -580,45 +620,10 @@ export function Immersive(props) {
 		if (!s) return undefined;
 		if (s.ref) {
 			const shown = views().find((x) => x.id === lens()) ?? views()[0];
-			const kind = s.ref.kind;
-			const all = c.views.list().filter((x) => x.for === kind);
-			const item = (x) => ({
-				label: x.label,
-				icon: x.icon,
-				current: x.id === shown?.id,
-				run: () => pickView(x.id)
-			});
-			const lenses = nav.lensesOf(kind);
-			const hidden = nav.lensPrefs(kind).hidden;
-			const on = nav.lensOf(s)?.id;
-			const groups = [];
-			if (lenses.length) {
-				for (const l of lenses) {
-					if (hidden.includes(l.id) && l.id !== on) continue;
-					const items = l.views.map((id) => all.find((x) => x.id === id)).filter((x) => !!x).map(item);
-					if (items.length) groups.push({
-						title: l.label,
-						items
-					});
-				}
-				const lensed = new Set(lenses.flatMap((l) => l.views));
-				const loose = all.filter((x) => !lensed.has(x.id));
-				if (loose.length) groups.push({ items: loose.map(item) });
-			} else if (views().length > 1) groups.push({ items: views().map(item) });
-			const acts = record()?.menu ?? [];
-			if (acts.length) groups.push({
-				title: "Actions",
-				items: [...acts.filter((a) => !a.danger), ...acts.filter((a) => a.danger)].map((a) => ({
-					label: a.label,
-					icon: a.icon,
-					danger: a.danger,
-					run: a.run
-				}))
-			});
 			return {
 				title: shown?.label ?? "",
 				sub: record()?.label ?? s.ref.label ?? s.ref.id,
-				groups
+				groups: []
 			};
 		}
 		const choices = nav.lenses().filter((l) => !l.hidden || l.current);
@@ -750,28 +755,28 @@ export function Immersive(props) {
 		});
 		return () => {
 			return _c$2() ? (() => {
-				var _el$103 = _tmpl$35();
-				_el$103._$$click = () => up();
-				_$insert(_el$103, _$createComponent(Ic, {
+				var _el$108 = _tmpl$37();
+				_el$108._$$click = () => up();
+				_$insert(_el$108, _$createComponent(Ic, {
 					name: "chevron-left",
 					lg: true
 				}));
-				return _el$103;
+				return _el$108;
 			})() : _$createComponent(Show, {
 				get when() {
 					return onPhone();
 				},
 				get children() {
-					var _el$104 = _tmpl$36();
-					_el$104._$$click = () => setDrawer(true);
-					_$insert(_el$104, _$createComponent(Ic, {
+					var _el$109 = _tmpl$38();
+					_el$109._$$click = () => setDrawer(true);
+					_$insert(_el$109, _$createComponent(Ic, {
 						name: "menu",
 						lg: true
 					}));
 					_$effect(() => drawer() ? "true" : "false", (_v$) => {
-						_$setAttribute(_el$104, "aria-expanded", _v$);
+						_$setAttribute(_el$109, "aria-expanded", _v$);
 					});
-					return _el$104;
+					return _el$109;
 				}
 			});
 		};
@@ -782,12 +787,12 @@ export function Immersive(props) {
 		});
 		return () => {
 			return _c$3() ? (() => {
-				var _el$105 = _tmpl$37();
-				var _el$106 = _el$105.firstChild;
+				var _el$110 = _tmpl$39();
+				var _el$111 = _el$110.firstChild;
 				_$effect(() => BRAND.icon, (_v$) => {
-					_$setAttribute(_el$106, "src", _v$);
+					_$setAttribute(_el$111, "src", _v$);
 				});
-				return _el$105;
+				return _el$110;
 			})() : void 0;
 		};
 	})(), _el$9);
@@ -797,8 +802,8 @@ export function Immersive(props) {
 		});
 		return () => {
 			return _c$4() ? (() => {
-				var _el$107 = _tmpl$38();
-				_$insert(_el$107, _$createComponent(For, {
+				var _el$112 = _tmpl$40();
+				_$insert(_el$112, _$createComponent(For, {
 					get each() {
 						return crumbs();
 					},
@@ -810,22 +815,22 @@ export function Immersive(props) {
 						return _$memo(() => {
 							return !!cr.run;
 						})() ? (() => {
-							var _el$108 = _tmpl$39();
-							_el$108._$$click = () => cr.run();
-							_$insert(_el$108, () => {
+							var _el$113 = _tmpl$41();
+							_el$113._$$click = () => cr.run();
+							_$insert(_el$113, () => {
 								return cr.label;
 							});
-							return _el$108;
+							return _el$113;
 						})() : (() => {
-							var _el$109 = _tmpl$40();
-							_$insert(_el$109, () => {
+							var _el$114 = _tmpl$42();
+							_$insert(_el$114, () => {
 								return cr.label;
 							});
-							return _el$109;
+							return _el$114;
 						})();
 					})]
 				}));
-				return _el$107;
+				return _el$112;
 			})() : void 0;
 		};
 	})(), _el$10);
@@ -835,13 +840,13 @@ export function Immersive(props) {
 		});
 		return () => {
 			return _c$5() ? (() => {
-				var _el$110 = _tmpl$41();
-				_$insert(_el$110, (() => {
-					var _c$21 = _$memo(() => {
+				var _el$115 = _tmpl$43();
+				_$insert(_el$115, (() => {
+					var _c$23 = _$memo(() => {
 						return !!picker().groups.length;
 					});
 					return () => {
-						return _c$21() ? _$createComponent(Picker, {
+						return _c$23() ? _$createComponent(Picker, {
 							get title() {
 								return picker().title;
 							},
@@ -861,7 +866,7 @@ export function Immersive(props) {
 						});
 					};
 				})());
-				return _el$110;
+				return _el$115;
 			})() : void 0;
 		};
 	})(), _el$11);
@@ -871,11 +876,11 @@ export function Immersive(props) {
 		});
 		return () => {
 			return _c$6() ? (() => {
-				var _el$111 = _tmpl$42();
-				var _el$112 = _el$111.firstChild;
-				_el$111._$$click = () => props.onConsole();
-				_$insert(_el$111, _$createComponent(Ic, { name: "sidebar" }), _el$112);
-				return _el$111;
+				var _el$116 = _tmpl$44();
+				var _el$117 = _el$116.firstChild;
+				_el$116._$$click = () => props.onConsole();
+				_$insert(_el$116, _$createComponent(Ic, { name: "sidebar" }), _el$117);
+				return _el$116;
 			})() : void 0;
 		};
 	})(), _el$12);
@@ -884,14 +889,14 @@ export function Immersive(props) {
 			return props.app;
 		},
 		children: (app) => (() => {
-			var _el$113 = _tmpl$43();
-			var _el$114 = _el$113.firstChild;
-			var _el$115 = _el$114.nextSibling;
-			_el$113._$$click = () => app().back();
-			_$insert(_el$113, () => {
+			var _el$118 = _tmpl$45();
+			var _el$119 = _el$118.firstChild;
+			var _el$120 = _el$119.nextSibling;
+			_el$118._$$click = () => app().back();
+			_$insert(_el$118, () => {
 				return app().name;
-			}, _el$115);
-			return _el$113;
+			}, _el$120);
+			return _el$118;
 		})()
 	}), _el$13);
 	var _ref$2 = stageEl;
@@ -905,22 +910,22 @@ export function Immersive(props) {
 		keyed: true,
 		children: (_key) => (() => {
 			// Each screen starts at the top, as a new page does.
-			var _el$116 = _tmpl$44();
-			var _el$117 = _el$116.firstChild;
-			var _el$118 = _el$117.nextSibling;
-			var _el$119 = _el$118.nextSibling;
+			var _el$121 = _tmpl$46();
+			var _el$122 = _el$121.firstChild;
+			var _el$123 = _el$122.nextSibling;
+			var _el$124 = _el$123.nextSibling;
 			_$ref(() => {
 				return (el) => queueMicrotask(() => el.parentElement?.scrollTo(0, 0));
-			}, _el$116);
-			_$insert(_el$116, (() => {
-				var _c$22 = _$memo(() => {
+			}, _el$121);
+			_$insert(_el$121, (() => {
+				var _c$24 = _$memo(() => {
 					return screen().kind === "home";
 				});
 				return () => {
-					return _c$22() ? _$createComponent(Home, {}) : void 0;
+					return _c$24() ? _$createComponent(Home, {}) : void 0;
 				};
-			})(), _el$117);
-			_$insert(_el$116, _$createComponent(Show, {
+			})(), _el$122);
+			_$insert(_el$121, _$createComponent(Show, {
 				get when() {
 					return _$memo(() => {
 						return screen().kind === "hub";
@@ -928,8 +933,8 @@ export function Immersive(props) {
 				},
 				keyed: true,
 				children: (id) => _$createComponent(HubSheet, { id })
-			}), _el$118);
-			_$insert(_el$116, _$createComponent(Show, {
+			}), _el$123);
+			_$insert(_el$121, _$createComponent(Show, {
 				get when() {
 					return _$memo(() => {
 						return screen().kind === "nav";
@@ -940,11 +945,11 @@ export function Immersive(props) {
 						return !!s().ref;
 					})() ? _$createComponent(Thing, {}) : _$createComponent(PlaceStage, {});
 				})
-			}), _el$119);
+			}), _el$124);
 			_$effect(() => untrack(direction), (_v$) => {
-				_$setAttribute(_el$116, "data-dir", _v$);
+				_$setAttribute(_el$121, "data-dir", _v$);
 			});
-			return _el$116;
+			return _el$121;
 		})()
 	}), _el$15);
 	_$insert(_el$14, _$createComponent(Dialog, {
@@ -963,11 +968,11 @@ export function Immersive(props) {
 				children: (k) => [_$createComponent(Kbd, { get children() {
 					return k[0];
 				} }), (() => {
-					var _el$120 = _tmpl$29();
-					_$insert(_el$120, () => {
+					var _el$125 = _tmpl$29();
+					_$insert(_el$125, () => {
 						return k[1];
 					});
-					return _el$120;
+					return _el$125;
 				})()]
 			}));
 			return _el$16;
@@ -979,48 +984,48 @@ export function Immersive(props) {
 		});
 		return () => {
 			return _c$7() ? (() => {
-				var _el$121 = _tmpl$45();
-				var _el$122 = _el$121.firstChild;
-				var _el$123 = _el$122.firstChild;
-				var _el$124 = _el$122.nextSibling;
-				var _el$125 = _el$124.firstChild;
-				_el$122._$$click = goHome;
-				_$insert(_el$122, _$createComponent(Ic, {
+				var _el$126 = _tmpl$47();
+				var _el$127 = _el$126.firstChild;
+				var _el$128 = _el$127.firstChild;
+				var _el$129 = _el$127.nextSibling;
+				var _el$130 = _el$129.firstChild;
+				_el$127._$$click = goHome;
+				_$insert(_el$127, _$createComponent(Ic, {
 					name: "home",
 					lg: true
-				}), _el$123);
-				_el$124._$$click = focusOmni;
-				_$insert(_el$124, _$createComponent(Ic, {
+				}), _el$128);
+				_el$129._$$click = focusOmni;
+				_$insert(_el$129, _$createComponent(Ic, {
 					name: "search",
 					lg: true
-				}), _el$125);
-				_$insert(_el$121, _$createComponent(For, {
+				}), _el$130);
+				_$insert(_el$126, _$createComponent(For, {
 					get each() {
 						return props.screens().filter((h) => screenKey(h.id) === h.id).slice(0, 3);
 					},
 					children: (h) => (() => {
-						var _el$126 = _tmpl$46();
-						var _el$127 = _el$126.firstChild;
-						_el$126._$$click = () => openScreen(screenKey(h.id));
-						_$insert(_el$126, _$createComponent(Ic, {
+						var _el$131 = _tmpl$48();
+						var _el$132 = _el$131.firstChild;
+						_el$131._$$click = () => openScreen(screenKey(h.id));
+						_$insert(_el$131, _$createComponent(Ic, {
 							get name() {
 								return h.icon;
 							},
 							lg: true
-						}), _el$127);
-						_$insert(_el$127, () => {
+						}), _el$132);
+						_$insert(_el$132, () => {
 							return h.title;
 						});
 						_$effect(() => tabAt() === h.id ? "page" : undefined, (_v$) => {
-							_$setAttribute(_el$126, "aria-current", _v$);
+							_$setAttribute(_el$131, "aria-current", _v$);
 						});
-						return _el$126;
+						return _el$131;
 					})()
 				}), null);
 				_$effect(() => tabAt() === "home" && !query() ? "page" : undefined, (_v$) => {
-					_$setAttribute(_el$122, "aria-current", _v$);
+					_$setAttribute(_el$127, "aria-current", _v$);
 				});
-				return _el$121;
+				return _el$126;
 			})() : void 0;
 		};
 	})(), _el$18);
@@ -1718,8 +1723,9 @@ export function Immersive(props) {
 		});
 	}
 	/**
-	* A thing: the chosen view and nothing over it. Its views and actions are in the head's title; a view's own tools
-	* (a desktop's keys and clipboard) go on the rail at the end edge, which shows only when a view puts some there.
+	* A thing: its views as a rail of icon tiles at the start edge, the chosen view filling the rest, and the view's own
+	* tools (a desktop's keys and clipboard) on a rail at the end edge, which shows only when a view puts some there.
+	* The start rail holds the views of the lens that is on and ends in "more" when other lenses have views.
 	*/
 	function Thing() {
 		const view = () => views().find((x) => x.id === lens()) ?? views()[0];
@@ -1728,9 +1734,16 @@ export function Immersive(props) {
 			view: view()?.id
 		}).ref;
 		const menu = () => record()?.menu ?? [];
+		const railed = () => views().length > 1 || moreViews();
+		const tipSide = () => onPhone() ? "bottom" : "right";
+		let rail;
 		let endRail;
 		onCleanup(() => {
 			if (endRail && root.railEnd.peek() === endRail) root.railEnd.set(undefined);
+		});
+		// Keys start on the view shown, so the arrows move along the rail.
+		onSettled(() => {
+			if (!rootEl.contains(document.activeElement) || document.activeElement === document.body) rail?.querySelector("[aria-current=\"true\"]")?.focus({ preventScroll: true });
 		});
 		var _el$89 = _tmpl$30();
 		var _el$90 = _el$89.firstChild;
@@ -1738,18 +1751,108 @@ export function Immersive(props) {
 		_$ref(() => {
 			return (el) => itemMenu(menu)(el);
 		}, _el$89);
+		_$insert(_el$89, (() => {
+			var _c$19 = _$memo(() => {
+				return !!railed();
+			});
+			return () => {
+				return _c$19() ? (() => {
+					var _el$92 = _tmpl$31();
+					var _el$93 = _el$92.firstChild;
+					var _el$94 = _el$93.nextSibling;
+					_$ref(() => {
+						return (el) => rail = el;
+					}, _el$92);
+					_$insert(_el$92, _$createComponent(For, {
+						get each() {
+							return views();
+						},
+						keyed: (v) => v.id,
+						children: (v, i) => _$createComponent(Tooltip, {
+							get content() {
+								return v().label;
+							},
+							type: "label",
+							get side() {
+								return tipSide();
+							},
+							get shortcut() {
+								return _$memo(() => {
+									return i() < 9;
+								})() ? String(i() + 1) : undefined;
+							},
+							children: (t) => (() => {
+								var _el$95 = _tmpl$32();
+								_$spread(_el$95, [t, {
+									type: "button",
+									class: "sp-imm-tab",
+									"data-nav": true,
+									get "aria-label"() {
+										return v().label;
+									},
+									get "aria-current"() {
+										return v().id === view()?.id ? "true" : undefined;
+									},
+									onClick: () => pickView(v().id),
+									onFocus: (e) => e.currentTarget.matches(":focus-visible") && v().id !== view()?.id && pickView(v().id)
+								}], true);
+								_$insert(_el$95, _$createComponent(Ic, { get name() {
+									return _$memo(() => {
+										return !!(v().icon && ICONS[v().icon]);
+									})() ? v().icon : "file";
+								} }));
+								return _el$95;
+							})()
+						})
+					}), _el$93);
+					_$insert(_el$92, (() => {
+						var _c$20 = _$memo(() => {
+							return !!moreViews();
+						});
+						return () => {
+							return _c$20() ? _$createComponent(Tooltip, {
+								content: "More views",
+								type: "label",
+								get side() {
+									return tipSide();
+								},
+								children: (t) => _$createComponent(PickMenu, {
+									get groups() {
+										return viewGroups();
+									},
+									label: "More views",
+									with: t,
+									children: (m) => (() => {
+										var _el$96 = _tmpl$32();
+										_$spread(_el$96, [m, {
+											type: "button",
+											class: "sp-imm-tab sp-imm-tab--more",
+											"data-nav": true,
+											"aria-label": "More views"
+										}], true);
+										_$insert(_el$96, _$createComponent(Ic, { name: "more" }));
+										return _el$96;
+									})()
+								})
+							}) : void 0;
+						};
+					})(), _el$94);
+					return _el$92;
+				})() : void 0;
+			};
+		})(), _el$90);
 		_$insert(_el$90, _$createComponent(Show, {
 			get when() {
 				return view();
 			},
 			keyed: true,
 			get fallback() {
-				return _tmpl$31();
+				return _tmpl$33();
 			},
 			children: (v) => (() => {
-				var _el$93 = _tmpl$32();
-				var _el$94 = _el$93.firstChild;
-				_$insert(_el$94, _$createComponent(Guarded, {
+				var _el$98 = _tmpl$34();
+				var _el$99 = _el$98.firstChild;
+				_$insert(_el$99, _$createComponent(Guarded, {
 					get component() {
 						return v.render;
 					},
@@ -1761,9 +1864,9 @@ export function Immersive(props) {
 					}
 				}));
 				_$effect(() => !!v.fill, (_v$) => {
-					_el$93.classList.toggle("sp-imm-view__col--fill", _v$);
+					_el$98.classList.toggle("sp-imm-view__col--fill", _v$);
 				});
-				return _el$93;
+				return _el$98;
 			})()
 		}));
 		_$ref(() => {
@@ -1776,29 +1879,70 @@ export function Immersive(props) {
 	}
 	/** The head's title as text, when there is nothing to pick. */
 	function TitleText(p) {
-		var _el$95 = _tmpl$33();
-		var _el$96 = _el$95.firstChild;
-		_$insert(_el$96, () => {
+		var _el$100 = _tmpl$35();
+		var _el$101 = _el$100.firstChild;
+		_$insert(_el$101, () => {
 			return p.title;
 		});
-		_$insert(_el$95, (() => {
-			var _c$19 = _$memo(() => {
+		_$insert(_el$100, (() => {
+			var _c$21 = _$memo(() => {
 				return !!p.sub;
 			});
 			return () => {
-				return _c$19() ? (() => {
-					var _el$97 = _tmpl$29();
-					_$insert(_el$97, () => {
+				return _c$21() ? (() => {
+					var _el$102 = _tmpl$29();
+					_$insert(_el$102, () => {
 						return p.sub;
 					});
-					return _el$97;
+					return _el$102;
 				})() : void 0;
 			};
 		})(), null);
-		return _el$95;
+		return _el$100;
 	}
-	/** The head's title as a button: it opens the views to pick from, under their lenses, and the thing's actions. */
+	/** The head's title as a button: it opens the place's views to pick from. */
 	function Picker(p) {
+		return _$createComponent(PickMenu, {
+			get groups() {
+				return p.groups;
+			},
+			label: "Views",
+			children: (t) => (() => {
+				var _el$103 = _tmpl$36();
+				var _el$104 = _el$103.firstChild;
+				var _el$105 = _el$104.firstChild;
+				_$spread(_el$103, [t, {
+					type: "button",
+					class: "sp-imm__pick",
+					"data-nav": true,
+					get "aria-label"() {
+						return p.sub ? `${p.title}, ${p.sub}` : p.title;
+					}
+				}], true);
+				_$insert(_el$105, () => {
+					return p.title;
+				});
+				_$insert(_el$104, (() => {
+					var _c$22 = _$memo(() => {
+						return !!p.sub;
+					});
+					return () => {
+						return _c$22() ? (() => {
+							var _el$106 = _tmpl$29();
+							_$insert(_el$106, () => {
+								return p.sub;
+							});
+							return _el$106;
+						})() : void 0;
+					};
+				})(), null);
+				_$insert(_el$103, _$createComponent(Ic, { name: "chevron-down" }), null);
+				return _el$103;
+			})()
+		});
+	}
+	/** A menu of views in groups, the one shown checked; `children` draws its trigger, `with` adds props to it. */
+	function PickMenu(p) {
 		const indexed = () => {
 			let n = 0;
 			return p.groups.map((g) => ({
@@ -1816,41 +1960,14 @@ export function Immersive(props) {
 			},
 			onAction: (v) => setTimeout(() => flat()[Number(v)]?.run(), 0),
 			get children() {
-				return [_$createComponent(MenuTrigger, { render: (t) => (() => {
-					var _el$98 = _tmpl$34();
-					var _el$99 = _el$98.firstChild;
-					var _el$100 = _el$99.firstChild;
-					_$spread(_el$98, [t, {
-						type: "button",
-						class: "sp-imm__pick",
-						"data-nav": true,
-						get "aria-label"() {
-							return p.sub ? `${p.title}, ${p.sub}` : p.title;
-						}
-					}], true);
-					_$insert(_el$100, () => {
-						return p.title;
-					});
-					_$insert(_el$99, (() => {
-						var _c$20 = _$memo(() => {
-							return !!p.sub;
-						});
-						return () => {
-							return _c$20() ? (() => {
-								var _el$101 = _tmpl$29();
-								_$insert(_el$101, () => {
-									return p.sub;
-								});
-								return _el$101;
-							})() : void 0;
-						};
-					})(), null);
-					_$insert(_el$98, _$createComponent(Ic, { name: "chevron-down" }), null);
-					return _el$98;
-				})() }), _$createComponent(MenuContent, {
+				return [_$createComponent(MenuTrigger, _$mergeProps(() => {
+					return p.with ?? {};
+				}, { render: (t) => p.children(t) })), _$createComponent(MenuContent, {
 					class: "sp-ui sp-menu sp-pick",
 					sideOffset: 6,
-					"aria-label": "Views",
+					get "aria-label"() {
+						return p.label;
+					},
 					get children() {
 						return _$createComponent(For, {
 							get each() {
@@ -1886,12 +2003,7 @@ export function Immersive(props) {
 											get label() {
 												return it.label;
 											},
-											get destructive() {
-												return it.danger;
-											},
-											get "class"() {
-												return ["sp-menu__item", { "sp-menu__item--danger": !!it.danger }];
-											},
+											class: "sp-menu__item",
 											get "data-current"() {
 												return it.current ? "" : undefined;
 											},
@@ -1903,11 +2015,11 @@ export function Immersive(props) {
 														})() ? it.icon : "file";
 													} }),
 													(() => {
-														var _el$102 = _tmpl$29();
-														_$insert(_el$102, () => {
+														var _el$107 = _tmpl$29();
+														_$insert(_el$107, () => {
 															return it.label;
 														});
-														return _el$102;
+														return _el$107;
 													})(),
 													_$createComponent(Show, {
 														get when() {

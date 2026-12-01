@@ -92,32 +92,81 @@ test('the console sidebar heads a scope’s views with their lenses, and a panel
   await expect(shell.locator('.sp-area__side')).toHaveCount(0);
 });
 
-test('the immersive shell: back, a title that lists the views by lens and the actions, a rail only for view tools', async ({ page }, info) => {
+test('the immersive shell: back, the views on a rail with the rest under more, actions only in the record head', async ({ page }, info) => {
   await open(page, '#/shell/immersive');
   const top = page.locator('.pg-shell .sp-imm__top');
   await page.locator('.sp-imm-tile', { hasText: 'Hosts' }).click();
   await page.getByText('atelier', { exact: true }).click();
   await expect(top.locator('.sp-imm__back')).toBeVisible();
-  // No lens strip, panel buttons or second way out.
+  // No lens strip, panel buttons or second way out, and the title opens nothing.
   await expect(page.locator('[data-part="lens-switch"]')).toHaveCount(0);
   await expect(top.getByRole('button', { name: 'Notes' })).toHaveCount(0);
   await expect(top.getByRole('button', { name: 'Console' })).toHaveCount(0);
+  await expect(top.locator('.sp-imm__pick')).toHaveCount(0);
+  await expect(top.locator('.sp-imm__title')).toContainText('Overview');
   await expect(page.locator('.sp-imm-rail--end')).toBeHidden();
+  // The record's actions are in its head, not in the shell's chrome.
+  await expect(page.locator('.sp-imm-view [data-part="actions"]')).toBeVisible();
 
-  await top.locator('.sp-imm__pick').click();
+  const rail = page.getByRole('navigation', { name: 'Views' });
+  const tabs = rail.locator('.sp-imm-tab:not(.sp-imm-tab--more)');
+  await expect(tabs).toHaveCount(3);
+  await expect(rail.getByRole('button', { name: 'Overview' })).toHaveAttribute('aria-current', 'true');
+  for (const t of await tabs.all()) {
+    const box = (await t.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(43.5);
+    expect(box.height).toBeGreaterThanOrEqual(43.5);
+  }
+  if (!isPhone(info.project.name)) {
+    await rail.getByRole('button', { name: 'Sessions' }).hover();
+    await expect(page.locator('[data-part="tooltip"]', { hasText: 'Sessions' })).toBeVisible();
+  }
+  // One tap each.
+  if (isPhone(info.project.name)) {
+    // A phone has no hover, so a tap leaves no tooltip over the content.
+    await rail.getByRole('button', { name: 'Sessions' }).tap();
+    await expect(rail.getByRole('button', { name: 'Sessions' })).toHaveAttribute('aria-current', 'true');
+    await page.waitForTimeout(800);
+    await expect(page.locator('[data-part="tooltip"][data-open]')).toHaveCount(0);
+    await rail.getByRole('button', { name: 'Overview' }).click();
+    await page.waitForTimeout(800);
+    await expect(page.locator('[data-part="tooltip"][data-open]')).toHaveCount(0);
+  }
+  await rail.getByRole('button', { name: 'Remote desktop' }).click();
+  await expect(page.getByTestId('remote-desktop')).toBeVisible();
+  await expect(rail.getByRole('button', { name: 'Remote desktop' })).toHaveAttribute('aria-current', 'true');
+  await expect(top.locator('.sp-imm__title')).toContainText('Remote desktop');
+  const tools = page.locator('.sp-imm-rail--end');
+  await expect(tools).toBeVisible();
+  await expect(tools.getByRole('button')).toHaveCount(2);
+
+  // The other lenses' views are under more, by lens, with no actions.
+  await rail.getByRole('button', { name: 'More views' }).click();
   const menu = page.locator('.sp-pick');
-  await expect(menu.locator('.sp-menu__label')).toHaveText(['Use', 'Run', 'Set up', 'Actions']);
-  await expect(menu.locator('.sp-menu__item').last()).toContainText('Remove');
+  await expect(menu.locator('.sp-menu__label')).toHaveText(['Use', 'Run', 'Set up']);
+  await expect(menu.locator('.sp-menu__item', { hasText: 'Remove' })).toHaveCount(0);
   // On a phone the menu is a sheet: wait for it to slide in.
   await expect(menu.locator('.sp-menu__item').last()).toBeInViewport({ ratio: 1 });
-  await menu.locator('.sp-menu__item', { hasText: 'Desktop' }).click();
-  await expect(page.getByTestId('remote-desktop')).toBeVisible();
-  const rail = page.locator('.sp-imm-rail--end');
-  await expect(rail).toBeVisible();
-  await expect(rail.getByRole('button')).toHaveCount(2);
+  await menu.locator('.sp-menu__item', { hasText: 'Logs' }).click();
+  await expect(page.getByText('No logs yet')).toBeVisible();
+  await expect(rail.getByRole('button', { name: 'Logs' })).toHaveAttribute('aria-current', 'true');
 
   await top.locator('.sp-imm__back').click();
   await expect(page.getByText('basement-nas')).toBeVisible();
+});
+
+test('the immersive rail follows the keys: arrows move along it and pick, a number picks', async ({ page }, info) => {
+  test.skip(isPhone(info.project.name), 'keys are for desktops');
+  await open(page, '#/shell/immersive');
+  await page.locator('.sp-imm-tile', { hasText: 'Hosts' }).click();
+  await page.getByText('atelier', { exact: true }).click();
+  const rail = page.getByRole('navigation', { name: 'Views' });
+  await rail.getByRole('button', { name: 'Overview' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(rail.getByRole('button', { name: 'Remote desktop' })).toBeFocused();
+  await expect(rail.getByRole('button', { name: 'Remote desktop' })).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('3');
+  await expect(rail.getByRole('button', { name: 'Sessions' })).toHaveAttribute('aria-current', 'true');
 });
 
 test('on a phone the title lists a root’s views, and a drill goes back with the back button', async ({ page }, info) => {
