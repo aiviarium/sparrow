@@ -172,7 +172,7 @@ test('a context menu opens on a right-click at the pointer, destructive actions 
   await expect(menu).toBeVisible();
   // ui-sdk keeps a context menu a popover by the finger, on a phone too.
   await expect(menu).toHaveAttribute('data-presentation', 'popover');
-  await expect(menu.getByRole('menuitem')).toHaveText(['Open', 'Restart', 'Rename', 'Delete']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Open', 'Restart', 'Copy name', 'Delete']);
   await menu.getByRole('menuitem', { name: 'Restart' }).click();
   await expect(page.locator('[data-part="toast"]', { hasText: 'Restarting' })).toBeVisible();
 });
@@ -257,7 +257,7 @@ test('a record row opens its actions menu on a right-click', async ({ page }, in
   await open(page, '#/shell/immersive');
   await page.locator('.sp-imm-tile', { hasText: 'Machines' }).click();
   await page.locator('.sp-imm-row').first().click({ button: 'right' });
-  const menu = page.getByRole('menu', { name: 'Actions' });
+  const menu = page.getByRole('menu', { name: /actions$/ });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('menuitem').last()).toHaveText('Delete');
   await page.keyboard.press('Escape');

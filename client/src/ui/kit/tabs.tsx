@@ -8,6 +8,7 @@ import type { JSX } from '@solidjs/web';
 import { TabsList, TabsPanel, Tabs as TabsRoot, TabsTab } from '@ui-sdk/solid/tabs';
 import { def } from './def.js';
 import { Icon, Menu } from './kit.js';
+import { itemMenu } from './menus.js';
 import { Count } from './primitives.js';
 import type { MenuItem } from './nav.js';
 import type { TabItem } from './types.js';
@@ -41,6 +42,17 @@ export const Tabs = def('sparrow.tabs@1', (p) => {
   };
   const panels = () => p.tabs.some((t) => t.render);
   const label = (t: TabItem) => p.closeLabel?.(t) ?? `Close ${t.label}`;
+  // A tab's context menu: the caller's actions for it, then Close and Close others when tabs close.
+  const tabMenu = (t: TabItem): MenuItem[] => {
+    const own = p.menu?.(t) ?? [];
+    if (!p.onClose) return own;
+    const others = p.tabs.filter((o) => o.id !== t.id);
+    return [
+      ...own,
+      { label: 'Close', group: '\u0000close', run: () => p.onClose?.(t.id) },
+      ...(others.length ? [{ label: 'Close others', group: '\u0000close', run: () => others.forEach((o) => p.onClose?.(o.id)) }] : []),
+    ];
+  };
 
   // Overflow: which tabs are out of view, measured from their boxes whenever the strip scrolls or changes size.
   const [out, setOut] = createSignal<string[]>([], { equals: (a, b) => a.join('\u0000') === b.join('\u0000') });
@@ -120,7 +132,7 @@ export const Tabs = def('sparrow.tabs@1', (p) => {
             <Show
               when={p.onClose}
               fallback={
-                <TabsTab value={t.id} disabled={t.disabled} class="sp-tabset__tab" data-tab={t.id}>
+                <TabsTab value={t.id} disabled={t.disabled} class="sp-tabset__tab" data-tab={t.id} ref={itemMenu(() => tabMenu(t), { label: `${t.label} actions` })}>
                   {content(t)}
                 </TabsTab>
               }
@@ -128,6 +140,7 @@ export const Tabs = def('sparrow.tabs@1', (p) => {
               <span
                 class="sp-tabset__item"
                 data-tab={t.id}
+                ref={itemMenu(() => tabMenu(t), { label: `${t.label} actions` })}
                 data-selected={current() === t.id ? '' : undefined}
                 onKeyDown={(ev: KeyboardEvent) => {
                   if (ev.key !== 'Delete' || ev.altKey || ev.ctrlKey || ev.metaKey) return;

@@ -4,6 +4,7 @@ import { memo as _$memo } from "@solidjs/web";
 import { createComponent as _$createComponent } from "@solidjs/web";
 import { spread as _$spread } from "@solidjs/web";
 import { mergeProps as _$mergeProps } from "@solidjs/web";
+import { applyRef as _$applyRef } from "@solidjs/web";
 import { ref as _$ref } from "@solidjs/web";
 import { style as _$style } from "@solidjs/web";
 import { setStyleProperty as _$setStyleProperty } from "@solidjs/web";
@@ -63,14 +64,15 @@ var _tmpl$47 = /* @__PURE__ */ _$template(`<span class=sp-tree__spacer>`);
 // Data (spec/ui.md section 3): the table, lists of rows, property lists, the filter and selection bars and the tree.
 // The table is the one table of the kit: sorting, selection, reordering, a head with search and filters, group
 // rows, a row menu, virtual rows for long tables, and a list layout on a phone.
-import { For, Show, createMemo, createSignal } from "solid-js";
+import { For, Show, createMemo } from "solid-js";
 import { Toolbar, ToolbarButton } from "@ui-sdk/solid/toolbar";
 import { Tree as TreeRoot, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from "@ui-sdk/solid/tree";
 import { cell } from "./cell.js";
 import { Checkbox, SearchField } from "./controls.js";
 import { def } from "./def.js";
 import { Button, DOT, Icon, IconButton, Menu, Value, ordered, textOf } from "./kit.js";
-import { PointMenu, Popover } from "./overlays.js";
+import { itemMenu } from "./menus.js";
+import { Popover } from "./overlays.js";
 import { phone } from "./phone.js";
 import { Avatar, Count } from "./primitives.js";
 import { root } from "./root.js";
@@ -195,17 +197,6 @@ export const Table = def("sparrow.table@1", (p) => {
 		moveTo(key, ks[j], ev.key === "ArrowDown");
 		// The row's node moves, which can drop focus; put it back on the handle once it has.
 		setTimeout(() => body?.querySelector(`tr[data-key="${CSS.escape(key)}"] .sp-table__grip`)?.focus(), 0);
-	};
-	// The row menu also opens on a right-click, a long press or Shift+F10 on the row.
-	const [menuAt, setMenuAt] = createSignal();
-	const openMenuAt = (row, x, y, back) => {
-		const list = p.menu?.(row) ?? [];
-		if (list.length) setMenuAt({
-			x,
-			y,
-			items: list,
-			back
-		});
 	};
 	const virtual = () => p.virtual ?? p.rows.length > VIRTUAL_FROM;
 	const win = windowed(() => items().length, { on: virtual });
@@ -366,18 +357,11 @@ export const Table = def("sparrow.table@1", (p) => {
 			const cur = dropAt.peek();
 			if (cur?.key !== at.key || cur.after !== at.after) dropAt.set(at);
 		});
-		_el$14._$$keydown = (ev) => {
-			if (!p.menu || !(ev.key === "ContextMenu" || ev.shiftKey && ev.key === "F10")) return;
-			ev.preventDefault();
-			const box = ev.target.getBoundingClientRect();
-			openMenuAt(row(), box.left + 12, box.bottom - 4, ev.target);
-		};
-		_el$14._$$contextmenu = (ev) => {
-			if (!p.menu || ev.target.closest("input, textarea, [contenteditable]")) return;
-			ev.preventDefault();
-			openMenuAt(row(), ev.clientX, ev.clientY, ev.currentTarget.querySelector(".sp-actions button"));
-		};
 		_el$14._$$click = () => p.onOpen?.(row());
+		var _ref$ = itemMenu(() => p.menu?.(row()) ?? [], { label: "Row actions" });
+		(typeof _ref$ === "function" || Array.isArray(_ref$)) && _$ref(() => {
+			return _ref$;
+		}, _el$14);
 		_$insert(_el$14, (() => {
 			var _c$6 = _$memo(() => {
 				return !!reorderable();
@@ -488,9 +472,9 @@ export const Table = def("sparrow.table@1", (p) => {
 		var _el$27 = _el$26.nextSibling;
 		var _el$28 = _el$27.nextSibling;
 		_$insert(_el$24, head, _el$25);
-		var _ref$ = body;
-		typeof _ref$ === "function" || Array.isArray(_ref$) ? _$ref(() => {
-			return _ref$;
+		var _ref$2 = body;
+		typeof _ref$2 === "function" || Array.isArray(_ref$2) ? _$ref(() => {
+			return _ref$2;
 		}, _el$25) : body = _el$25;
 		_$insert(_el$25, (() => {
 			var _c$8 = _$memo(() => {
@@ -608,6 +592,10 @@ export const Table = def("sparrow.table@1", (p) => {
 					var _el$42 = _el$41.firstChild;
 					var _el$43 = _el$41.nextSibling;
 					_el$40._$$click = () => p.onOpen?.(it().row);
+					var _ref$3 = itemMenu(() => p.menu?.(it().row) ?? [], { label: "Row actions" });
+					(typeof _ref$3 === "function" || Array.isArray(_ref$3)) && _$ref(() => {
+						return _ref$3;
+					}, _el$40);
 					_$insert(_el$40, (() => {
 						var _c$12 = _$memo(() => {
 							return !!p.onSelect;
@@ -786,7 +774,7 @@ export const Table = def("sparrow.table@1", (p) => {
 			}
 		});
 	});
-	return [_$memo(() => {
+	return _$memo(() => {
 		return _$memo(() => {
 			return !!chrome();
 		})() ? (() => {
@@ -849,13 +837,7 @@ export const Table = def("sparrow.table@1", (p) => {
 			});
 			return _el$54;
 		})() : body_();
-	}), _$createComponent(PointMenu, {
-		get at() {
-			return menuAt();
-		},
-		onClose: () => setMenuAt(undefined),
-		label: "Row actions"
-	})];
+	});
 });
 /** The kit's table under the name other kits give it. */
 export const DataTable = Table;
@@ -870,6 +852,10 @@ export const ListRow = def("sparrow.list-row@1", (p) => {
 	var _el$67 = _el$66.nextSibling;
 	var _el$68 = _el$65.nextSibling;
 	_el$62._$$click = () => !p.disabled && p.onOpen?.();
+	var _ref$4 = itemMenu(() => p.disabled ? [] : p.menu ?? [], { label: `Actions for ${name()}` });
+	(typeof _ref$4 === "function" || Array.isArray(_ref$4)) && _$ref(() => {
+		return _ref$4;
+	}, _el$62);
 	_$insert(_el$62, (() => {
 		var _c$19 = _$memo(() => {
 			return !!p.selectable;
@@ -1379,23 +1365,17 @@ export const SelectionBar = def("sparrow.selection-bar@1", (p) => _$memo(() => {
 }));
 // ---------- tree ----------
 export const Tree = def("sparrow.tree@1", (p) => {
-	const [menuAt, setMenuAt] = createSignal();
 	const byId = createMemo(() => {
 		const m = new Map();
 		const walk = (ns) => ns.forEach((n) => (m.set(n.id, n), n.children && walk(n.children)));
 		walk(p.items);
 		return m;
 	});
-	const openMenu = (ev, el) => {
-		const id = el.closest("[data-slot=\"tree-item\"]")?.dataset.value;
+	// A node's actions are the tree's context menu where the node is (spec/ui.md 3.4).
+	const nodeMenu = (target) => {
+		const id = target.closest("[data-slot=\"tree-item\"]")?.dataset.value;
 		const node = id ? byId().get(id) : undefined;
-		const items = node && p.menu ? p.menu(node) : [];
-		if (items.length) setMenuAt({
-			x: ev.clientX,
-			y: ev.clientY,
-			items,
-			back: el.closest("[data-slot=\"tree-item\"]")
-		});
+		return node && p.menu ? p.menu(node) : [];
 	};
 	function Nodes(q) {
 		return _$createComponent(For, {
@@ -1515,63 +1495,45 @@ export const Tree = def("sparrow.tree@1", (p) => {
 		}));
 		return conv(p.items);
 	});
-	return [_$createComponent(TreeRoot, {
-		class: "sp-tree",
-		"data-part": "tree",
-		get "aria-label"() {
-			return p.label;
-		},
-		get items() {
-			return data();
-		},
-		get value() {
-			return _$memo(() => {
-				return p.selected === undefined;
-			})() ? undefined : p.selected;
-		},
-		onValueChange: (v) => p.onSelect?.(v),
-		get expanded() {
-			return p.expanded;
-		},
-		onExpandedChange: (ids) => p.onExpandedChange?.(ids),
-		get current() {
-			return p.current;
-		},
-		get onAction() {
-			return p.onOpen ? (id) => p.onOpen(id) : undefined;
-		},
-		get loadChildren() {
-			return p.onLoad ? (id) => p.onLoad(id) : undefined;
-		},
-		onContextMenu: (ev) => {
-			if (!p.menu) return;
-			ev.preventDefault();
-			openMenu(ev, ev.target);
-		},
-		onKeyDown: (ev) => {
-			if (!p.menu || !(ev.key === "ContextMenu" || ev.shiftKey && ev.key === "F10")) return;
-			ev.preventDefault();
-			const el = ev.target;
-			const box = el.getBoundingClientRect();
-			openMenu({
-				clientX: box.left + 24,
-				clientY: box.top + 24
-			}, el);
-		},
-		get children() {
-			return _$createComponent(Nodes, { get nodes() {
-				return p.items;
-			} });
-		}
-	}), _$createComponent(PointMenu, {
-		get at() {
-			return menuAt();
-		},
-		onClose: () => setMenuAt(undefined)
-	})];
+	return (() => {
+		var _ref$5 = itemMenu(nodeMenu);
+		return _$createComponent(TreeRoot, {
+			class: "sp-tree",
+			"data-part": "tree",
+			get "aria-label"() {
+				return p.label;
+			},
+			get items() {
+				return data();
+			},
+			get value() {
+				return _$memo(() => {
+					return p.selected === undefined;
+				})() ? undefined : p.selected;
+			},
+			onValueChange: (v) => p.onSelect?.(v),
+			get expanded() {
+				return p.expanded;
+			},
+			onExpandedChange: (ids) => p.onExpandedChange?.(ids),
+			get current() {
+				return p.current;
+			},
+			get onAction() {
+				return p.onOpen ? (id) => p.onOpen(id) : undefined;
+			},
+			get loadChildren() {
+				return p.onLoad ? (id) => p.onLoad(id) : undefined;
+			},
+			ref(r$) {
+				(typeof _ref$5 === "function" || Array.isArray(_ref$5)) && _$applyRef(_ref$5, r$);
+			},
+			get children() {
+				return _$createComponent(Nodes, { get nodes() {
+					return p.items;
+				} });
+			}
+		});
+	})();
 });
-_$delegateEvents([
-	"click",
-	"contextmenu",
-	"keydown"
-]);
+_$delegateEvents(["click", "keydown"]);

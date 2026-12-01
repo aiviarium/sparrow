@@ -9,6 +9,7 @@ import { MenuContent, MenuItem as MenuEntry, Menu as MenuRoot, MenuTrigger } fro
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/solid/segmented-control';
 import { def } from './def.js';
 import { Icon, IconButton, Menu } from './kit.js';
+import { itemMenu } from './menus.js';
 import { PointMenu } from './overlays.js';
 import { Count } from './primitives.js';
 import { sheetOr } from './phone.js';
@@ -189,7 +190,12 @@ export const NavSidebar = def('sparrow.nav-sidebar@1', (p) => {
     const row = () => r.row;
     return (
       <li class="sp-side__item">
-        <div class="sp-side__row" data-current={row().current ? '' : undefined} data-within={row().within ? '' : undefined}>
+        <div
+          class="sp-side__row"
+          data-current={row().current ? '' : undefined}
+          data-within={row().within ? '' : undefined}
+          ref={itemMenu(() => row().menu ?? [], { label: `${row().label} actions` })}
+        >
           <button type="button" class="sp-side__open" aria-current={row().current ? 'page' : undefined} onClick={() => row().open()}>
             <Show when={row().icon} fallback={<span class={['sp-dot', DOT[row().tone ?? ''] ?? 'sp-dot--idle']} />}>
               {(n) => (

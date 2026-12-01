@@ -2,6 +2,8 @@ import { template as _$template } from "@solidjs/web";
 import { insert as _$insert } from "@solidjs/web";
 import { memo as _$memo } from "@solidjs/web";
 import { createComponent as _$createComponent } from "@solidjs/web";
+import { applyRef as _$applyRef } from "@solidjs/web";
+import { ref as _$ref } from "@solidjs/web";
 import { effect as _$effect } from "@solidjs/web";
 import { setAttribute as _$setAttribute } from "@solidjs/web";
 import { delegateEvents as _$delegateEvents } from "@solidjs/web";
@@ -20,6 +22,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, untrack }
 import { TabsList, TabsPanel, Tabs as TabsRoot, TabsTab } from "@ui-sdk/solid/tabs";
 import { def } from "./def.js";
 import { Icon, Menu } from "./kit.js";
+import { itemMenu } from "./menus.js";
 import { Count } from "./primitives.js";
 /** The tab that shows: `value` when it is there and enabled, else the first enabled tab. */
 export function shownTab(tabs, value) {
@@ -45,6 +48,25 @@ export const Tabs = def("sparrow.tabs@1", (p) => {
 	};
 	const panels = () => p.tabs.some((t) => t.render);
 	const label = (t) => p.closeLabel?.(t) ?? `Close ${t.label}`;
+	// A tab's context menu: the caller's actions for it, then Close and Close others when tabs close.
+	const tabMenu = (t) => {
+		const own = p.menu?.(t) ?? [];
+		if (!p.onClose) return own;
+		const others = p.tabs.filter((o) => o.id !== t.id);
+		return [
+			...own,
+			{
+				label: "Close",
+				group: "\0close",
+				run: () => p.onClose?.(t.id)
+			},
+			...others.length ? [{
+				label: "Close others",
+				group: "\0close",
+				run: () => others.forEach((o) => p.onClose?.(o.id))
+			}] : []
+		];
+	};
 	// Overflow: which tabs are out of view, measured from their boxes whenever the strip scrolls or changes size.
 	const [out, setOut] = createSignal([], { equals: (a, b) => a.join("\0") === b.join("\0") });
 	const [overflow, setOverflow] = createSignal(false);
@@ -171,6 +193,10 @@ export const Tabs = def("sparrow.tabs@1", (p) => {
 								ev.preventDefault();
 								p.onClose?.(t.id);
 							};
+							var _ref$ = itemMenu(() => tabMenu(t), { label: `${t.label} actions` });
+							(typeof _ref$ === "function" || Array.isArray(_ref$)) && _$ref(() => {
+								return _ref$;
+							}, _el$6);
 							_$insert(_el$6, _$createComponent(TabsTab, {
 								get value() {
 									return t.id;
@@ -202,21 +228,27 @@ export const Tabs = def("sparrow.tabs@1", (p) => {
 								o !== _p$?.o && _$setAttribute(_el$7, "title", o);
 							});
 							return _el$6;
-						})() : _$createComponent(TabsTab, {
-							get value() {
-								return t.id;
-							},
-							get disabled() {
-								return t.disabled;
-							},
-							class: "sp-tabset__tab",
-							get "data-tab"() {
-								return t.id;
-							},
-							get children() {
-								return content(t);
-							}
-						});
+						})() : (() => {
+							var _ref$2 = itemMenu(() => tabMenu(t), { label: `${t.label} actions` });
+							return _$createComponent(TabsTab, {
+								get value() {
+									return t.id;
+								},
+								get disabled() {
+									return t.disabled;
+								},
+								class: "sp-tabset__tab",
+								get "data-tab"() {
+									return t.id;
+								},
+								ref(r$) {
+									(typeof _ref$2 === "function" || Array.isArray(_ref$2)) && _$applyRef(_ref$2, r$);
+								},
+								get children() {
+									return content(t);
+								}
+							});
+						})();
 					})
 				});
 			}

@@ -44,7 +44,7 @@ var _tmpl$25 = /* @__PURE__ */ _$template(`<div class=pg-phone><iframe class=pg-
 import { applyAppearance } from "../kit/appearance.js";
 import { For, Show, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import { Dynamic } from "@solidjs/web";
-import { ensureOutlet, forcePhone, mount, root, watchPhone, Icon, Segmented, Slider, Table } from "../kit/index.js";
+import { bindContextMenus, ensureOutlet, forcePhone, mount, root, watchPhone, Icon, Segmented, Slider, Table } from "../kit/index.js";
 import { ensureStyles } from "../common.js";
 import { mountShell } from "../hub-ui.js";
 import { FAKE_CONTEXT, registerFakeHub } from "./fake-hub.js";
@@ -619,6 +619,12 @@ export function mountPlayground(el) {
 	const frame = new URLSearchParams(location.search).has("frame");
 	if (frame) forcePhone(true);
 	watchPhone();
-	return mount(el, () => _$createComponent(Playground, { frame }));
+	// The playground is a shell: the browser's own context menu never shows, as in the console (spec/ui.md 3.4).
+	const unbind = bindContextMenus();
+	const unmount = mount(el, () => _$createComponent(Playground, { frame }));
+	return () => {
+		unmount();
+		unbind();
+	};
 }
 _$delegateEvents(["input", "click"]);

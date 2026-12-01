@@ -965,6 +965,12 @@ export const PART_PROPS = {
                 "doc": "Accessible name of a tab's close button. Default \"Close <label>\"."
             },
             {
+                "name": "menu",
+                "type": "(tab: TabItem) => MenuItem[]",
+                "optional": true,
+                "doc": "A tab's actions, in its context menu (a right-click, a long press, Shift+F10 or the menu key on it). With `onClose` the menu ends with Close and Close others."
+            },
+            {
                 "name": "end",
                 "type": "JSX.Element",
                 "optional": true,

@@ -5,6 +5,7 @@
 
 import { NAV_PAGES } from './nav-pages.js';
 import { TABS_PAGES } from './tabs-pages.js';
+import { MENU_PAGES } from './menu-pages.js';
 import { SHELL_PAGES } from './shell-pages.js';
 import { For, Show, createSignal, onCleanup } from 'solid-js';
 import type { JSX } from '@solidjs/web';
@@ -76,7 +77,6 @@ import {
   Stat,
   State,
   Table,
-  ContextMenu,
   HoverCard,
   Popover,
   Sheet,
@@ -1138,32 +1138,7 @@ export const PAGES: Record<keyof KitParts, Page> = {
       },
     ],
   },
-  'sparrow.context-menu@1': {
-    group: 'Overlays',
-    about: 'Actions for an area, on right-click, a long press, Shift+F10 or the menu key: sparrow.menu@1 with trigger="context", under its own name. Destructive ones last, behind a line. It opens where it was asked for, on a phone too.',
-    demos: [
-      {
-        title: 'A machine',
-        note: 'Right-click the card, press and hold it on a touch screen, or focus it and press Shift+F10.',
-        render: () => {
-          const items: MenuItem[] = [
-            { label: 'Open', icon: 'external', run: say('Opened') },
-            { label: 'Restart', icon: 'refresh', run: say('Restarting') },
-            { label: 'Delete', icon: 'trash', danger: true, run: say('Deleted') },
-            { label: 'Rename', icon: 'edit', run: say('Renamed') },
-          ];
-          return (
-            <ContextMenu items={items} label="Machine actions">
-              <div class="pg-card">
-                <strong>build-01</strong>
-                <div class="sp-muted">Running, 8 cores</div>
-              </div>
-            </ContextMenu>
-          );
-        },
-      },
-    ],
-  },
+  ...MENU_PAGES,
   'sparrow.sheet@1': {
     group: 'Overlays',
     about: 'A panel from an edge of the screen. From the bottom it can rest at more than one height; drag the handle or use its arrow keys.',

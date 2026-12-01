@@ -32,6 +32,7 @@ import { Kbd } from "./kit/primitives.js";
 import { HistoryArrows, LensSwitch, NavSidebar, Trail } from "./kit/navigation.js";
 import { CommandPalette, PanelRail, Split } from "./kit/shell.js";
 import { escLayer } from "./kit/layers.js";
+import { bindContextMenus, itemMenu } from "./kit/menus.js";
 import { paletteActions, paletteLenses, paletteSearch } from "./palette-sources.js";
 import { bindNavKeys, keyTarget, typingIn } from "./kit/nav.js";
 import { root } from "./kit/root.js";
@@ -169,6 +170,8 @@ export function Console(props) {
 	// leaves a dialog's own Escape alone.
 	const [palette, setPalette] = createSignal(false);
 	onCleanup(bindNavKeys(nav));
+	// Right-click and long press open the kit's menus, never the browser's (spec/ui.md 3.4).
+	onCleanup(bindContextMenus());
 	const onKey = (e) => {
 		const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
 		if (!mod || e.defaultPrevented || e.isComposing) return;
@@ -544,6 +547,17 @@ function Hubs(p) {
 			var _el$46 = _el$45.nextSibling;
 			var _el$47 = _el$46.nextSibling;
 			var _el$48 = _el$44.nextSibling;
+			var _ref$ = itemMenu(() => [...current() ? [] : [{
+				label: h.signedIn === false ? "Sign in" : "Switch to it",
+				run: () => pick(h, false)
+			}], {
+				label: "Forget",
+				danger: true,
+				run: () => void forgetHub(p.ctx, h)
+			}], { label: `${h.name} actions` });
+			(typeof _ref$ === "function" || Array.isArray(_ref$)) && _$ref(() => {
+				return _ref$;
+			}, _el$43);
 			_el$44._$$click = () => pick(h, current());
 			_$insert(_el$46, () => {
 				return h.name;

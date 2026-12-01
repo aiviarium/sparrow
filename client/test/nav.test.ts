@@ -53,6 +53,20 @@ describe('scopes and the sidebar', () => {
     expect(nav.sidebar().sections[2]!.rows[0]!.current).toBe(true);
   });
 
+  it('gives a place row its actions as its menu, going to the place first from elsewhere', async () => {
+    const { c, nav } = setup();
+    const ran: string[] = [];
+    c.places.add({ id: 'acme.builds', label: 'Builds', view: () => 'builds', actions: () => [{ label: 'New build', run: () => ran.push(nav.location().stack[0]!.place) }] });
+    nav.go('acme.keys');
+    const row = () => nav.sidebar().sections[0]!.rows.find((r) => r.id === 'acme.builds')!;
+    expect(row().menu!.map((m) => m.label)).toEqual(['New build']);
+    expect(nav.sidebar().sections[1]!.rows[0]!.menu).toBeUndefined();
+    row().menu![0]!.run();
+    expect(ids(nav)).toEqual(['acme.builds']);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(ran).toEqual(['acme.builds']);
+  });
+
   it('enters a record as a scope: up, switcher, lens views and entries', () => {
     const { nav } = setup();
     nav.go('acme.hosts');

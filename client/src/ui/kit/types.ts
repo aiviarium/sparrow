@@ -787,6 +787,11 @@ export interface TabsProps {
   onClose?: (id: string) => void;
   /** Accessible name of a tab's close button. Default "Close <label>". */
   closeLabel?: (tab: TabItem) => string;
+  /**
+   * A tab's actions, in its context menu (a right-click, a long press, Shift+F10 or the menu key on it). With
+   * `onClose` the menu ends with Close and Close others.
+   */
+  menu?: (tab: TabItem) => MenuItem[];
   /** Content after the strip that stays in view while the tabs scroll, such as a button that adds a tab. */
   end?: JSX.Element;
 }

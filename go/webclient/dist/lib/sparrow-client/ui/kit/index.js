@@ -10,6 +10,7 @@ import * as widgets from './widgets.js';
 import * as forms from './forms.js';
 import * as navigation from './navigation.js';
 import * as tabs from './tabs.js';
+import * as menus from './menus.js';
 import * as shell from './shell.js';
 import { UiHandle, root } from './root.js';
 export * from './kit.js';
@@ -22,6 +23,7 @@ export * from './widgets.js';
 export * from './forms.js';
 export * from './navigation.js';
 export * from './tabs.js';
+export * from './menus.js';
 export * from './shell.js';
 export { escLayer, closeTopLayer, openLayers } from './layers.js';
 export { APPEARANCE_DEFAULTS, appearance, applyAppearance, createAppearance, resolveTheme } from './appearance.js';
@@ -34,7 +36,7 @@ export { PHONE_BOUNDS, PHONE_QUERY, PHONE_SCALE, TOUCH_QUERY, forcePhone, keyboa
 export { EDGE_WIDTH, LOCK_DISTANCE, LONG_PRESS_MS, edgeFollow, edgeSwipe, lockDirection, longPress, rowSwipe, swipeBack } from './gestures.js';
 export { PART_NAME, PartRegistry } from './parts.js';
 export { UiHandle, UiRoot, root } from './root.js';
-const KIT = Object.fromEntries([...Object.entries(kit), ...Object.entries(primitives), ...Object.entries(controls), ...Object.entries(overlays), ...Object.entries(data), ...Object.entries(text), ...Object.entries(widgets), ...Object.entries(forms), ...Object.entries(navigation), ...Object.entries(tabs), ...Object.entries(shell)].filter(([k]) => /^[A-Z]/.test(k)));
+const KIT = Object.fromEntries([...Object.entries(kit), ...Object.entries(primitives), ...Object.entries(controls), ...Object.entries(overlays), ...Object.entries(data), ...Object.entries(text), ...Object.entries(widgets), ...Object.entries(forms), ...Object.entries(navigation), ...Object.entries(tabs), ...Object.entries(menus), ...Object.entries(shell)].filter(([k]) => /^[A-Z]/.test(k)));
 const withKit = (h) => Object.assign(h, KIT);
 const byHost = new WeakMap();
 /** The facet name a module may name parts and contributions under: its facet, without a hub's peer prefix. */

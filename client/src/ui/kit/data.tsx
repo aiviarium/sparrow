@@ -3,7 +3,7 @@
 // The table is the one table of the kit: sorting, selection, reordering, a head with search and filters, group
 // rows, a row menu, virtual rows for long tables, and a list layout on a phone.
 
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createMemo } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { Toolbar, ToolbarButton } from '@ui-sdk/solid/toolbar';
 import { Tree as TreeRoot, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel } from '@ui-sdk/solid/tree';
@@ -12,7 +12,8 @@ import { Checkbox, SearchField } from './controls.js';
 import { def } from './def.js';
 import { Button, DOT, Icon, IconButton, Menu, Value, ordered, textOf } from './kit.js';
 import type { MenuItem } from './nav.js';
-import { PointMenu, Popover } from './overlays.js';
+import { itemMenu } from './menus.js';
+import { Popover } from './overlays.js';
 import { phone } from './phone.js';
 import { Avatar, Count } from './primitives.js';
 import { root } from './root.js';
@@ -67,8 +68,6 @@ export async function copyText(text: string, what = 'Copied'): Promise<void> {
 export const VIRTUAL_FROM = 200;
 
 type Item<R> = { group: string; row?: undefined } | { group?: undefined; row: R };
-
-type MenuAt = { x: number; y: number; items: MenuItem[]; back?: HTMLElement | null };
 
 // ---------- table ----------
 
@@ -133,13 +132,6 @@ export const Table = def('sparrow.table@1', (p) => {
     moveTo(key, ks[j]!, ev.key === 'ArrowDown');
     // The row's node moves, which can drop focus; put it back on the handle once it has.
     setTimeout(() => body?.querySelector<HTMLElement>(`tr[data-key="${CSS.escape(key)}"] .sp-table__grip`)?.focus(), 0);
-  };
-
-  // The row menu also opens on a right-click, a long press or Shift+F10 on the row.
-  const [menuAt, setMenuAt] = createSignal<MenuAt>();
-  const openMenuAt = (row: any, x: number, y: number, back: HTMLElement | null) => {
-    const list = p.menu?.(row) ?? [];
-    if (list.length) setMenuAt({ x, y, items: list, back });
   };
 
   const virtual = () => p.virtual ?? p.rows.length > VIRTUAL_FROM;
@@ -210,17 +202,7 @@ export const Table = def('sparrow.table@1', (p) => {
           'sp-table__row--drop-after': dropAt.get()?.key === key() && dropAt.get()!.after,
         }}
         onClick={() => p.onOpen?.(row())}
-        onContextMenu={(ev) => {
-          if (!p.menu || (ev.target as Element).closest('input, textarea, [contenteditable]')) return;
-          ev.preventDefault();
-          openMenuAt(row(), ev.clientX, ev.clientY, ev.currentTarget.querySelector<HTMLElement>('.sp-actions button'));
-        }}
-        onKeyDown={(ev) => {
-          if (!p.menu || !(ev.key === 'ContextMenu' || (ev.shiftKey && ev.key === 'F10'))) return;
-          ev.preventDefault();
-          const box = (ev.target as HTMLElement).getBoundingClientRect();
-          openMenuAt(row(), box.left + 12, box.bottom - 4, ev.target as HTMLElement);
-        }}
+        ref={itemMenu(() => p.menu?.(row()) ?? [], { label: 'Row actions' })}
         onDragOver={(ev) => {
           const from = dragging.peek();
           if (!from) return;
@@ -324,6 +306,7 @@ export const Table = def('sparrow.table@1', (p) => {
                 data-key={p.key(it().row)}
                 data-selected={selected().has(p.key(it().row)) ? '' : undefined}
                 data-dim={p.dim?.(it().row) ? '' : undefined}
+                ref={itemMenu(() => p.menu?.(it().row) ?? [], { label: 'Row actions' })}
                 onClick={() => p.onOpen?.(it().row)}
               >
                 <Show when={p.onSelect}>
@@ -393,7 +376,6 @@ export const Table = def('sparrow.table@1', (p) => {
           {body_()}
         </section>
       </Show>
-      <PointMenu at={menuAt()} onClose={() => setMenuAt(undefined)} label="Row actions" />
     </>
   );
 });
@@ -412,6 +394,7 @@ export const ListRow = def('sparrow.list-row@1', (p) => {
       role="listitem"
       data-selected={p.selected ? '' : undefined}
       data-disabled={p.disabled ? '' : undefined}
+      ref={itemMenu(() => (p.disabled ? [] : (p.menu ?? [])), { label: `Actions for ${name()}` })}
       onClick={() => !p.disabled && p.onOpen?.()}
     >
       <Show when={p.selectable}>
@@ -610,18 +593,17 @@ export const SelectionBar = def('sparrow.selection-bar@1', (p) => (
 // ---------- tree ----------
 
 export const Tree = def('sparrow.tree@1', (p) => {
-  const [menuAt, setMenuAt] = createSignal<MenuAt>();
   const byId = createMemo(() => {
     const m = new Map<string, TreeNode>();
     const walk = (ns: TreeNode[]) => ns.forEach((n) => (m.set(n.id, n), n.children && walk(n.children)));
     walk(p.items);
     return m;
   });
-  const openMenu = (ev: { clientX: number; clientY: number }, el: HTMLElement) => {
-    const id = el.closest<HTMLElement>('[data-slot="tree-item"]')?.dataset.value;
+  // A node's actions are the tree's context menu where the node is (spec/ui.md 3.4).
+  const nodeMenu = (target: Element): MenuItem[] => {
+    const id = target.closest<HTMLElement>('[data-slot="tree-item"]')?.dataset.value;
     const node = id ? byId().get(id) : undefined;
-    const items = node && p.menu ? p.menu(node) : [];
-    if (items.length) setMenuAt({ x: ev.clientX, y: ev.clientY, items, back: el.closest<HTMLElement>('[data-slot="tree-item"]') });
+    return node && p.menu ? p.menu(node) : [];
   };
   function Nodes(q: { nodes: TreeNode[] }): JSX.Element {
     return (
@@ -670,22 +652,10 @@ export const Tree = def('sparrow.tree@1', (p) => {
         current={p.current}
         onAction={p.onOpen ? (id: string) => p.onOpen!(id) : undefined}
         loadChildren={p.onLoad ? (id: string) => p.onLoad!(id) : undefined}
-        onContextMenu={(ev: MouseEvent) => {
-          if (!p.menu) return;
-          ev.preventDefault();
-          openMenu(ev, ev.target as HTMLElement);
-        }}
-        onKeyDown={(ev: KeyboardEvent) => {
-          if (!p.menu || !(ev.key === 'ContextMenu' || (ev.shiftKey && ev.key === 'F10'))) return;
-          ev.preventDefault();
-          const el = ev.target as HTMLElement;
-          const box = el.getBoundingClientRect();
-          openMenu({ clientX: box.left + 24, clientY: box.top + 24 }, el);
-        }}
+        ref={itemMenu(nodeMenu)}
       >
         <Nodes nodes={p.items} />
       </TreeRoot>
-      <PointMenu at={menuAt()} onClose={() => setMenuAt(undefined)} />
     </>
   );
 });

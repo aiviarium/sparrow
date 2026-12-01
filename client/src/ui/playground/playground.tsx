@@ -9,7 +9,7 @@
 import { applyAppearance } from '../kit/appearance.js';
 import { For, Show, createMemo, createSignal, onCleanup, onSettled } from 'solid-js';
 import { Dynamic, type JSX } from '@solidjs/web';
-import { ensureOutlet, forcePhone, mount, root, watchPhone, Icon, Segmented, Slider, Table } from '../kit/index.js';
+import { bindContextMenus, ensureOutlet, forcePhone, mount, root, watchPhone, Icon, Segmented, Slider, Table } from '../kit/index.js';
 import { ensureStyles } from '../common.js';
 import { mountShell, type ShellMode } from '../hub-ui.js';
 import { FAKE_CONTEXT, registerFakeHub } from './fake-hub.js';
@@ -354,5 +354,11 @@ export function mountPlayground(el: HTMLElement): () => void {
   const frame = new URLSearchParams(location.search).has('frame');
   if (frame) forcePhone(true);
   watchPhone();
-  return mount(el, () => <Playground frame={frame} />);
+  // The playground is a shell: the browser's own context menu never shows, as in the console (spec/ui.md 3.4).
+  const unbind = bindContextMenus();
+  const unmount = mount(el, () => <Playground frame={frame} />);
+  return () => {
+    unmount();
+    unbind();
+  };
 }

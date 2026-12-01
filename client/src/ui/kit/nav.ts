@@ -930,11 +930,28 @@ export class Nav {
         current: here && stack.length === 1,
         within: here && stack.length > 1,
         open: () => this.go(p.id),
+        ...(p.actions ? { menu: this.placeActions(p, here) } : {}),
       });
     }
     const manage = tail.findIndex((s) => s.id === 'manage');
     if (manage >= 0) tail.push(...tail.splice(manage, 1));
     return { key: 'places', lenses: [], sections: [...sections, ...tail] };
+  }
+
+  /**
+   * A place's actions as its sidebar row's menu. The dialogs they open live in the place's `layer`, which is drawn
+   * only while the place is shown, so an action chosen from elsewhere first goes to the place.
+   */
+  private placeActions(p: Place, here: boolean): MenuItem[] {
+    const list = p.actions?.() ?? [];
+    if (here) return list;
+    return list.map((a) => ({
+      ...a,
+      run: () => {
+        this.go(p.id);
+        setTimeout(() => a.run(), 0);
+      },
+    }));
   }
 
   private scopeSidebar(stack: readonly Segment[], e: number): Sidebar {
