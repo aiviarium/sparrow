@@ -13,6 +13,7 @@ import { createComponent, createEffect, createRoot } from 'solid-js';
 import { ensureStyles, esc } from './common.js';
 import { cell } from './kit/cell.js';
 import { appearance, ensureOutlet, mount, root as uiRoot } from './kit/index.js';
+import { keyTarget, typingIn } from './kit/nav.js';
 import { Immersive } from './immersive.js';
 import { NodesScreen, OverviewScreen, SecretsScreen, mountScreen } from './hub-screens.js';
 import { AccessScreen, AppSettingsScreen } from './settings-screens.js';
@@ -266,6 +267,9 @@ export function mountShell(el, ctx, opts = {}) {
     const onKey = (e) => {
         if (mode !== 'console' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'b')
             return;
+        // Ctrl+B in a text field or editable is the field's (bold), as is a key an editor took (spec/ui.md 5.14).
+        if (e.defaultPrevented || typingIn(keyTarget(e)))
+            return;
         const a = document.activeElement;
         if (a && a !== document.body && !el.contains(a))
             return;
@@ -352,6 +356,8 @@ export function mountSwitcher(ctx, opts = {}) {
         show('immersive');
     };
     const onKey = (e) => {
+        if (e.defaultPrevented)
+            return;
         const mod = e.ctrlKey || e.metaKey;
         if (mod && e.key === '.') {
             e.preventDefault();
@@ -363,7 +369,7 @@ export function mountSwitcher(ctx, opts = {}) {
         else if (over?.mode === 'console' && e.key === 'Escape' && !document.querySelector('[role="dialog"]')) {
             close();
         }
-        else if (over?.mode === 'console' && mod && !e.shiftKey && e.key.toLowerCase() === 'b') {
+        else if (over?.mode === 'console' && mod && !e.shiftKey && e.key.toLowerCase() === 'b' && !typingIn(keyTarget(e))) {
             e.preventDefault();
             show('immersive');
         }

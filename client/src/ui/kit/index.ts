@@ -33,6 +33,7 @@ export {
   Contributions,
   Nav,
   bindNavKeys,
+  typingIn,
   decodeLocation,
   encodeLocation,
   type Command,

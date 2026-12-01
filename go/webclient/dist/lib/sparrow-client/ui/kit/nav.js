@@ -708,27 +708,42 @@ function recordRow(r, current, within, open) {
         open,
     };
 }
-const typing = (t) => !!t && typeof t.tagName === 'string' && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+const NOT_TEXT = /^(checkbox|radio|range|color|file|button|submit|reset|image|hidden)$/;
+/**
+ * Whether a key event's target is a text field, a select or an editable (spec/ui.md 5.14). There a shell takes only
+ * the keys a field does not use, and leaves the rest (Ctrl+K, Ctrl+B, Ctrl+1, Ctrl+[ and the like) to the field.
+ */
+export function typingIn(t) {
+    const el = t;
+    if (!el || typeof el.tagName !== 'string')
+        return false;
+    if (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT')
+        return true;
+    return el.tagName === 'INPUT' && !NOT_TEXT.test(el.type);
+}
+/** The element a key event started on, inside a shadow root too. */
+export const keyTarget = (e) => e.composedPath?.()[0] ?? e.target;
 /**
  * Binds the history and lens keys (spec/ui.md 5.10, 5.9) on a window or element: ⌘[ and ⌘] (Ctrl elsewhere),
- * Alt+← and Alt+→ outside text, the mouse's back and forward buttons, Alt+↑ and Alt+↓ for the stepper, and ⌘1 to
- * ⌘9 for the lenses. Returns the
- * disposer.
+ * Alt+← and Alt+→, the mouse's back and forward buttons, Alt+↑ and Alt+↓ for the stepper, and ⌘1 to ⌘9 for the
+ * lenses. It listens in the bubble phase and leaves alone a key that something else took (defaultPrevented) and any
+ * key typed into a text field or editable (spec/ui.md 5.14). Returns the disposer.
  */
 export function bindNavKeys(nav, target = window) {
     const key = (ev) => {
         const e = ev;
-        if (e.defaultPrevented)
+        if (e.defaultPrevented || e.isComposing || typingIn(keyTarget(e)))
             return;
         const mod = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
+        const alt = e.altKey && !e.metaKey && !e.ctrlKey;
         let done = false;
         if (mod && e.key === '[')
             done = (nav.back(), true);
         else if (mod && e.key === ']')
             done = (nav.forward(), true);
-        else if (e.altKey && !e.metaKey && !e.ctrlKey && !typing(e.target) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
+        else if (alt && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
             done = (e.key === 'ArrowLeft' ? nav.back() : nav.forward(), true);
-        else if (e.altKey && !e.metaKey && !e.ctrlKey && !typing(e.target) && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        else if (alt && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
             const step = nav.stepper();
             const to = e.key === 'ArrowUp' ? step?.prev : step?.next;
             if (to)

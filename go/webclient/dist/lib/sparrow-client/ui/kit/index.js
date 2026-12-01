@@ -25,7 +25,7 @@ export { escLayer, closeTopLayer, openLayers } from './layers.js';
 export { APPEARANCE_DEFAULTS, appearance, applyAppearance, createAppearance, resolveTheme } from './appearance.js';
 export { PlaceArea, PlaceList, RailButton, ViewRail, ensureOutlet, mount } from './area.js';
 export { FIELD_KINDS, JsonText, fieldsFor, grouped, problemsAt, startValues, structValue, titleOf, validate, withChoices } from './fields.js';
-export { Collection, Contributions, Nav, bindNavKeys, decodeLocation, encodeLocation, } from './nav.js';
+export { Collection, Contributions, Nav, bindNavKeys, typingIn, decodeLocation, encodeLocation, } from './nav.js';
 export { createSteps } from './steps.js';
 export { highlight, knownLanguage } from './highlight.js';
 export { PHONE_BOUNDS, PHONE_QUERY, PHONE_SCALE, TOUCH_QUERY, forcePhone, keyboardInset, phone, sheetOr, touchScreen, trackViewport, watchPhone } from './phone.js';
