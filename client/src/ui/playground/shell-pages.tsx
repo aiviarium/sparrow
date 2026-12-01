@@ -35,7 +35,7 @@ export const SHELL_PAGES: Record<'sparrow.command-palette@1' | 'sparrow.panel-ra
     demos: [
       {
         title: 'Palette',
-        note: 'Ctrl+K (⌘K on a Mac) opens it in the console. Type “db”, or “>” for actions. On a phone it fills the screen.',
+        note: 'Ctrl+K (⌘K on a Mac) opens it in the console, and Ctrl+Shift+P opens it from anywhere, a text field too. Type “db”, or “>” for actions. On a phone it fills the screen.',
         render: () => {
           const [open, setOpen] = createSignal(false);
           return (

@@ -69,7 +69,7 @@ var _tmpl$51 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-tabb
 import { For, Show, createComponent, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from "solid-js";
 import { BRAND, ICONS, errText } from "./common.js";
 import { Guarded, PlaceLayer, SegmentView } from "./kit/area.js";
-import { bindNavKeys } from "./kit/nav.js";
+import { bindNavKeys, keyTarget } from "./kit/nav.js";
 import { root } from "./kit/root.js";
 import { phone } from "./kit/phone.js";
 import { Avatar, Kbd } from "./kit/primitives.js";
@@ -473,13 +473,21 @@ export function Immersive(props) {
 		const active = document.activeElement;
 		// Only while the stage has focus: a dialog or flow that took it handles its own keys.
 		if (active && active !== document.body && !rootEl.contains(active)) return;
+		// A key a module's editor or a field took is theirs, and so are Ctrl+B and Ctrl+K in a text field (5.14).
+		if (e.defaultPrevented || e.isComposing) return;
 		const mod = e.ctrlKey || e.metaKey;
-		if (mod && !e.shiftKey && e.key.toLowerCase() === "b") {
+		const inText = typing(keyTarget(e));
+		if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === "p") {
+			e.preventDefault();
+			setPalette(true);
+			return;
+		}
+		if (mod && !e.shiftKey && !inText && e.key.toLowerCase() === "b") {
 			e.preventDefault();
 			props.onConsole();
 			return;
 		}
-		if (mod && !e.shiftKey && e.key.toLowerCase() === "k") {
+		if (mod && !e.shiftKey && !inText && e.key.toLowerCase() === "k") {
 			e.preventDefault();
 			focusOmni();
 			return;
@@ -489,7 +497,7 @@ export function Immersive(props) {
 			props.app.back();
 			return;
 		}
-		if (typing(e.target) || mod || e.altKey) return;
+		if (inText || mod || e.altKey) return;
 		if (keysShown()) {
 			if (e.key === "Escape" || e.key === "?") {
 				e.preventDefault();
