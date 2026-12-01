@@ -3,7 +3,7 @@
 // took a key keeps it, and Ctrl+Shift+P opens the palette from anywhere.
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from 'solid-js';
-import { forcePhone, mountShell } from '../src/ui/hub-ui.js';
+import { forcePhone, mountShell, mountSwitcher } from '../src/ui/hub-ui.js';
 import { FAKE_CONTEXT, registerFakeHub } from '../src/ui/playground/fake-hub.js';
 
 const cleanups: (() => void)[] = [];
@@ -48,6 +48,19 @@ function press(el: HTMLElement, init: KeyboardEventInit): KeyboardEvent {
 }
 
 const palette = () => document.querySelector('.sp-palette__input');
+
+/** An open menu, the way ui-sdk draws one over the page, and the item focus would be on. */
+function openMenuEl(): { menu: HTMLElement; item: HTMLElement } {
+  const menu = document.createElement('div');
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('data-open', '');
+  const item = document.createElement('div');
+  item.setAttribute('role', 'menuitem');
+  item.tabIndex = -1;
+  menu.append(item);
+  document.body.append(menu);
+  return { menu, item };
+}
 
 describe('console keys', () => {
   it('leaves Ctrl+K and Ctrl+Shift+K in an editor or a text field to it', async () => {
@@ -107,7 +120,78 @@ describe('console keys', () => {
   });
 });
 
+describe('keys a menu or dialog has', () => {
+  it('leaves Ctrl+B in the console to an open menu, from inside it or not', async () => {
+    const el = await shell('console');
+    const { menu, item } = openMenuEl();
+    expect(press(item, { key: 'b', ctrlKey: true }).defaultPrevented).toBe(false);
+    item.blur();
+    expect(press(document.body, { key: 'b', ctrlKey: true }).defaultPrevented).toBe(false);
+    await tick();
+    await tick();
+    expect(el.querySelector('.sp-imm')).toBeNull();
+    menu.remove();
+    expect(press(document.body, { key: 'b', ctrlKey: true }).defaultPrevented).toBe(true);
+  });
+
+  it('leaves Ctrl+K and Ctrl+[ to a modal dialog', async () => {
+    const el = await shell('console');
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    const btn = document.createElement('button');
+    dialog.append(btn);
+    el.append(dialog);
+    expect(press(btn, { key: 'k', ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(press(btn, { key: '[', ctrlKey: true }).defaultPrevented).toBe(false);
+    await tick();
+    expect(palette()).toBeNull();
+  });
+});
+
 describe('immersive keys', () => {
+  it('does not go back on an Escape that a menu took, though focus is back in the view', async () => {
+    const el = await shell('immersive');
+    const tile = el.querySelector<HTMLElement>('.sp-imm-tile')!;
+    tile.click();
+    await tick();
+    await tick();
+    const row = el.querySelector<HTMLElement>('.sp-imm-row');
+    expect(row).not.toBeNull();
+    const at = () => el.querySelector('.sp-imm-row') !== null;
+    // ui-sdk's menu marks Escape handled before the shell sees it, and has put focus back on the row already.
+    row!.tabIndex = 0;
+    row!.addEventListener('keydown', (e) => e.key === 'Escape' && e.preventDefault(), { once: true });
+    press(row!, { key: 'Escape' });
+    await tick();
+    expect(at()).toBe(true);
+    // A menu still open (focus left in the view) keeps Escape too.
+    const { menu } = openMenuEl();
+    press(row!, { key: 'Escape' });
+    await tick();
+    expect(at()).toBe(true);
+    menu.remove();
+    // With nothing over it, Escape goes up.
+    press(row!, { key: 'Escape' });
+    await tick();
+    await tick();
+    expect(at()).toBe(false);
+  });
+
+  it('leaves Ctrl+B and Ctrl+K that a handler took, outside fields too', async () => {
+    const el = await shell('immersive');
+    const view = document.createElement('div');
+    view.tabIndex = 0;
+    view.addEventListener('keydown', (e) => e.preventDefault());
+    el.querySelector('.sp-imm')!.append(view);
+    press(view, { key: 'b', ctrlKey: true });
+    press(view, { key: 'k', ctrlKey: true });
+    await tick();
+    await tick();
+    expect(el.querySelector('.sp-imm')).not.toBeNull();
+    expect(document.activeElement).toBe(view);
+  });
+
   it('leaves Ctrl+B and Ctrl+K in an editor to it', async () => {
     const el = await shell('immersive');
     const { editor } = fields(el.querySelector('.sp-imm')!);
@@ -124,5 +208,61 @@ describe('immersive keys', () => {
     expect(press(input, { key: 'P', ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(true);
     await tick();
     expect(palette()).not.toBeNull();
+  });
+});
+
+describe('the app switcher (Ctrl+.)', () => {
+  async function switcher() {
+    registerFakeHub();
+    forcePhone(false);
+    const app = document.createElement('div');
+    document.body.append(app);
+    const off = mountSwitcher(FAKE_CONTEXT, { app, name: 'Rookery' });
+    cleanups.push(off);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '.', ctrlKey: true, cancelable: true }));
+    await tick();
+    const over = () => document.querySelector('.sp-tabout:not(.sp-tabout--leaving)');
+    expect(over()?.querySelector('.sp-imm')).not.toBeNull();
+    // Ctrl+B there shows the console.
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', ctrlKey: true, cancelable: true }));
+    await tick();
+    await tick();
+    expect(over()?.querySelector('.sp-imm')).toBeNull();
+    return over;
+  }
+
+  it('keeps the console open on Escape in a text field or an editor, and on Ctrl+B in one', async () => {
+    const over = await switcher();
+    const { editor, input } = fields(over()!.querySelector('.sp-main__inner')!);
+    for (const target of [editor, input]) {
+      press(target, { key: 'Escape' });
+      press(target, { key: 'b', ctrlKey: true });
+      await tick();
+      await tick();
+      expect(over()).not.toBeNull();
+      expect(over()!.querySelector('.sp-imm')).toBeNull();
+    }
+  });
+
+  it('keeps the console open on an Escape a menu or editor took, or while a menu is open', async () => {
+    const over = await switcher();
+    const view = document.createElement('div');
+    view.tabIndex = 0;
+    over()!.querySelector('.sp-main__inner')!.append(view);
+    view.addEventListener('keydown', (e) => e.preventDefault(), { once: true });
+    press(view, { key: 'Escape' });
+    await tick();
+    expect(over()).not.toBeNull();
+    const { menu } = openMenuEl();
+    press(view, { key: 'Escape' });
+    press(view, { key: 'b', ctrlKey: true });
+    await tick();
+    await tick();
+    expect(over()).not.toBeNull();
+    expect(over()!.querySelector('.sp-imm')).toBeNull();
+    menu.remove();
+    press(view, { key: 'Escape' });
+    await tick();
+    expect(over()).toBeNull();
   });
 });

@@ -11,6 +11,7 @@ import { cell } from './cell.js';
 import { MenuEntries, ordered, runLater } from './kit.js';
 import type { MenuItem } from './nav.js';
 import { LONG_PRESS_MS } from './gestures.js';
+import { holdEscape } from './overlays.js';
 import { root } from './root.js';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -35,7 +36,7 @@ function MenuHost(): JSX.Element {
       onOpenChange={(open: boolean) => opened.set(open)}
       onAction={runLater(items)}
     >
-      <MenuContent class="sp-ui sp-menu" data-part="context-menu" aria-label={shown.get().label} collisionPadding={8} finalFocus={() => back}>
+      <MenuContent class="sp-ui sp-menu" data-part="context-menu" aria-label={shown.get().label} collisionPadding={8} finalFocus={() => back} ref={holdEscape(() => void ctl.close({ reason: 'escape-key' }))}>
         <MenuEntries items={items()} />
       </MenuContent>
     </MenuRoot>

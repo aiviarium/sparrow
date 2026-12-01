@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { Contributions, Nav, bindNavKeys, typingIn, decodeLocation, encodeLocation, type PlaceRecord, type Ref } from '../src/ui/kit/index.js';
+import { Contributions, Nav, bindNavKeys, keyTaken, typingIn, decodeLocation, encodeLocation, type PlaceRecord, type Ref } from '../src/ui/kit/index.js';
 
 const host = (id: string): Ref => ({ kind: 'acme.host', id });
 const job = (id: string): Ref => ({ kind: 'acme.job', id });
@@ -267,6 +267,45 @@ describe('trail, stepper and stops', () => {
     document.body.innerHTML = '';
   });
 
+  it('leaves keys inside a menu or dialog, and any key while a menu is open', () => {
+    const { nav } = setup();
+    nav.go('acme.keys');
+    nav.go('acme.hosts');
+    nav.open(host('a'));
+    const off = bindNavKeys(nav, window);
+    const send = (el: Element, init: KeyboardEventInit) => {
+      const ev = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+      el.dispatchEvent(ev);
+      return ev;
+    };
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    const item = document.createElement('div');
+    menu.append(item);
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const inDialog = document.createElement('button');
+    dialog.append(inDialog);
+    document.body.append(menu, dialog);
+    for (const el of [item, inDialog]) {
+      expect(send(el, { key: '[', ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(send(el, { key: '2', ctrlKey: true }).defaultPrevented).toBe(false);
+    }
+    expect(ids(nav)).toEqual(['acme.hosts', 'a']);
+    // A menu open over the page holds the keys wherever focus is.
+    menu.setAttribute('data-open', '');
+    expect(keyTaken(new KeyboardEvent('keydown', { key: '[' }))).toBe(true);
+    send(document.body, { key: '[', ctrlKey: true });
+    expect(ids(nav)).toEqual(['acme.hosts', 'a']);
+    menu.remove();
+    dialog.remove();
+    expect(keyTaken(new KeyboardEvent('keydown', { key: '[' }))).toBe(false);
+    send(document.body, { key: '[', ctrlKey: true });
+    expect(ids(nav)).toEqual(['acme.hosts']);
+    off();
+    document.body.innerHTML = '';
+  });
+
   it('tells text fields and editables from other targets', () => {
     const make = (tag: string, attrs: Record<string, string> = {}) => {
       const el = document.createElement(tag);
@@ -317,6 +356,29 @@ describe('place-root lenses', () => {
     expect(nav.putLens(4)).toBe(false);
     expect(nav.putLens(2)).toBe(true);
     expect(nav.viewFor(nav.current())?.id).toBe('acme.activity.audit');
+  });
+
+  it('leaves Ctrl+1 to 9 in an editable to it, deep inside one too, and takes them elsewhere', () => {
+    const { nav } = places();
+    nav.go('acme.activity');
+    const off = bindNavKeys(nav, window);
+    const editor = document.createElement('div');
+    editor.contentEditable = 'true';
+    const word = document.createElement('b');
+    editor.append(word);
+    document.body.append(editor);
+    for (const el of [editor, word]) {
+      const ev = new KeyboardEvent('keydown', { key: '2', ctrlKey: true, bubbles: true, cancelable: true });
+      el.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(false);
+    }
+    expect(nav.viewFor(nav.current())?.id).toBe('acme.activity.jobs');
+    const ev = new KeyboardEvent('keydown', { key: '2', metaKey: true, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(true);
+    expect(nav.viewFor(nav.current())?.id).toBe('acme.activity.audit');
+    off();
+    document.body.innerHTML = '';
   });
 
   it('switches lenses in place: back leaves the place, not the lens', () => {

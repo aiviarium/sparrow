@@ -3,6 +3,7 @@
 // themselves and mark the key as handled, so a layer under an open dialog stays.
 
 import { cell } from './cell.js';
+import { keyTaken } from './nav.js';
 
 interface Layer {
   id: symbol;
@@ -14,7 +15,7 @@ const count = cell(0);
 let listening = false;
 
 function onKey(e: KeyboardEvent): void {
-  if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+  if (e.key !== 'Escape' || keyTaken(e)) return;
   const top = stack[stack.length - 1];
   if (!top) return;
   e.preventDefault();
