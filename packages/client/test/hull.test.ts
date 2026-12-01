@@ -374,3 +374,129 @@ describe('Hull empty shell & module lifecycle', () => {
     await hull.stop();
   });
 });
+
+describe('Hull local modules', () => {
+  function setup() {
+    const { pub } = rootKeys();
+    const shellMod = makeSignedModule('shell.app', '1.0.0');
+    const shellFacet = new FacetBuilder('shell.app', '1.0.0', {
+      id: 16,
+      annotations: { 'web.modules': [shellMod.rawEntry] },
+    }).build();
+    const otherFacet = new FacetBuilder('acme.other', '1.0.0', { id: 18 }).build();
+    const srv = buildTestServer([shellFacet]);
+    srv.addFile(shellMod.hash, shellMod.bytes);
+    const events: string[] = [];
+    const hull = createHull({
+      baseUrl: 'https://mock.local',
+      hostApi: '3.2.0',
+      rootKeys: [pub],
+      fetch: srv.fetchMock,
+      connectTransport: srv.connectTransport,
+      importer: async () => (host: ModuleHost) => {
+        host.provide('shell.ui', { from: 'hub' });
+        return () => events.push('dispose:shell.app');
+      },
+      reconnect: false,
+    });
+    return { srv, hull, events, shellFacet, otherFacet };
+  }
+
+  it('runs a page module with a host, keeps it across schema changes and disposes it on stop', async () => {
+    const { srv, hull, events, shellFacet, otherFacet } = setup();
+    await hull.start();
+    let seen: ModuleHost | undefined;
+    await hull.mountLocal({
+      id: 'crow.acme',
+      version: '1.2.3',
+      facet: 'peer/acme.other',
+      register: (host) => {
+        seen = host;
+        expect(host.get('shell.ui')).toEqual({ from: 'hub' });
+        host.onSchemaChange(() => events.push('schema'));
+        return () => events.push('dispose:crow.acme');
+      },
+    });
+    expect(seen!.module).toMatchObject({ id: 'crow.acme', version: '1.2.3', facet: 'peer/acme.other' });
+    expect(seen!.session).toBeDefined();
+    expect(hull.localModules()).toEqual([
+      { id: 'crow.acme', version: '1.2.3', facet: 'peer/acme.other', hash: new Uint8Array(), load: 'eager' },
+    ]);
+    expect(hull.loadedModules().map((m) => m.id)).toEqual(['shell.app']);
+    await expect(seen!.assets.get('x.png')).rejects.toThrow(/unknown asset/);
+
+    await srv.updateSchema([shellFacet, otherFacet]);
+    await eventually(() => seen!.facet('acme.other') !== undefined, 'schema applied');
+    await srv.updateSchema([]);
+    await eventually(() => hull.loadedModules().length === 0, 'shell.app removed');
+    expect(events).not.toContain('dispose:crow.acme');
+    expect(hull.localModules()).toHaveLength(1);
+
+    await hull.stop();
+    expect(events).toContain('dispose:crow.acme');
+    expect(hull.localModules()).toEqual([]);
+    await srv.closeServer();
+  });
+
+  it('serves host.loadLazy from its own lazy table, once, and falls back to the hub', async () => {
+    const { srv, hull, events } = setup();
+    await hull.start();
+    let loads = 0;
+    let host: ModuleHost | undefined;
+    const unmount = await hull.mountLocal({
+      id: 'crow.acme',
+      version: '1.0.0',
+      facet: 'acme.other',
+      register: (h) => {
+        host = h;
+      },
+      lazy: {
+        'crow.acme.editor': async () => {
+          loads++;
+          return {
+            default: (h: ModuleHost) => {
+              events.push(`boot:${h.module.id}:${h.module.facet}`);
+              return () => events.push('dispose:editor');
+            },
+          };
+        },
+      },
+    });
+    const [a, b] = await Promise.all([host!.loadLazy('crow.acme.editor'), host!.loadLazy('crow.acme.editor')]);
+    expect(a).toEqual(b);
+    expect(a).toMatchObject({ id: 'crow.acme.editor', facet: 'acme.other', load: 'lazy' });
+    expect(loads).toBe(1);
+    expect(events).toEqual(['boot:crow.acme.editor:acme.other']);
+    await expect(host!.loadLazy('nope')).rejects.toThrow(/not present in the current schema/);
+
+    await expect(
+      hull.mountLocal({ id: 'crow.acme', version: '1.0.0', facet: 'acme.other', register: () => {} }),
+    ).rejects.toThrow(/already mounted/);
+    await hull.mountLocal({ id: 'crow.acme', version: '1.0.0', facet: 'peer/acme.other', register: () => {} });
+
+    await unmount();
+    expect(events).toContain('dispose:editor');
+    expect(hull.localModules().map((m) => m.facet)).toEqual(['peer/acme.other']);
+    await hull.stop();
+    await srv.closeServer();
+  });
+
+  it('does not keep a module whose register throws', async () => {
+    const { srv, hull } = setup();
+    await hull.start();
+    await expect(
+      hull.mountLocal({
+        id: 'bad',
+        version: '1.0.0',
+        facet: 'x',
+        register: (h) => {
+          h.provide('bad.cap', 1);
+          throw new Error('boom');
+        },
+      }),
+    ).rejects.toThrow('boom');
+    expect(hull.localModules()).toEqual([]);
+    await hull.stop();
+    await srv.closeServer();
+  });
+});

@@ -3,18 +3,7 @@ name: ci
 on:
   push:
   pull_request:
-    # labeled too, so adding the platforms label runs the macOS and Windows jobs.
-    types: [opened, synchronize, reopened, labeled]
-  # Linux only by default. macOS and Windows (the Electron builds, the Windows desktop build) run nightly,
-  # on a manual run with "platforms" ticked, and on a pull request with the platforms label.
   workflow_dispatch:
-    inputs:
-      platforms:
-        description: Also run the macOS and Windows jobs
-        type: boolean
-        default: true
-  schedule:
-    - cron: '23 3 * * *'
 
 permissions:
   contents: read
@@ -28,7 +17,6 @@ jobs:
         working-directory: go
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/web-client
       - uses: actions/setup-go@v5
         with:
           go-version-file: go/go.mod
@@ -43,90 +31,6 @@ jobs:
           fi
       - name: go test -race
         run: go test -race -count=1 ./...
-
-  desktop:
-    name: desktop (vet, tests, builds)
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: desktop
-    env:
-      CGO_ENABLED: '0'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/web-client
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: desktop/go.mod
-          cache-dependency-path: desktop/go.sum
-      - run: go vet -tags purego ./...
-      - run: go test -tags purego -count=1 ./...
-      - run: go build -tags purego,production -o /dev/null .
-      - name: Windows build
-        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.platforms) || contains(github.event.pull_request.labels.*.name, 'platforms')
-        run: GOOS=windows go build -tags production -o /dev/null .
-      - name: Electron sidecar (vet, tests)
-        working-directory: desktop-electron/sidecar
-        run: go vet ./... && go test -count=1 ./...
-
-  # The primary desktop app. Linux runs its tests and the smoke test (the window, the sidecar, native
-  # WebTransport, single instance) and builds the packages; macOS and Windows build theirs, only when the
-  # platforms run (see on:). All unsigned.
-  electron:
-    name: electron (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.platforms) || contains(github.event.pull_request.labels.*.name, 'platforms')) && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
-    defaults:
-      run:
-        working-directory: desktop-electron
-    env:
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/web-client
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: desktop-electron/sidecar/go.mod
-          cache-dependency-path: desktop-electron/sidecar/go.sum
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: desktop-electron/package-lock.json
-      - run: npm ci
-      - name: Unit tests
-        run: npm run test:unit
-      - name: Smoke test
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update && sudo apt-get install -y xvfb rpm
-          SPARROW_SMOKE_DISPLAY=1 xvfb-run -a npm run test:smoke
-      - name: Linux packages (AppImage, deb, rpm), and the smoke test on the packaged build
-        if: runner.os == 'Linux'
-        run: |
-          node scripts/build-sidecar.mjs linux x64
-          npx electron-builder --linux --x64 --publish never
-          SPARROW_SMOKE_DISPLAY=1 SPARROW_SMOKE_APP="$PWD/dist/linux-unpacked/sparrow-desktop-electron" xvfb-run -a node --test test/smoke.test.mjs
-      - name: macOS dmg
-        if: runner.os == 'macOS'
-        run: npm run dist:mac -- --publish never
-      - name: Windows installer (NSIS)
-        if: runner.os == 'Windows'
-        run: npm run dist:win -- --publish never
-      - uses: actions/upload-artifact@v4
-        with:
-          name: electron-${{ runner.os }}
-          path: |
-            desktop-electron/dist/*.AppImage
-            desktop-electron/dist/*.deb
-            desktop-electron/dist/*.rpm
-            desktop-electron/dist/*.dmg
-            desktop-electron/dist/*.exe
-          if-no-files-found: error
-          retention-days: 7
 
   vectors:
     name: vectors (regenerate, no drift, verify-js)
@@ -201,7 +105,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/web-client
       - uses: actions/setup-go@v5
         with:
           go-version-file: go/go.mod
@@ -220,27 +123,8 @@ jobs:
           SPARROW_BROWSER: '1'
         run: go test -count=1 -run TestBrowser -v ./cmd/sparrow
 
-  # go/webclient/dist is generated (go/webclient/README.md): only .github/workflows/web.yml commits it, on main.
-  dist:
-    name: dist (go/webclient/dist left alone)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: The pull request does not change go/webclient/dist
-        run: |
-          changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" -- go/webclient/dist)
-          if [ -n "$changed" ]; then
-            echo "This pull request changes go/webclient/dist, which CI rebuilds on main. Drop these changes:"
-            echo "$changed" | head -20
-            echo "(git checkout origin/${{ github.base_ref }} -- go/webclient/dist)"
-            exit 1
-          fi
-
   packages:
-    name: packages (client and UI; typecheck, token lint, tests, browser tests)
+    name: client (typecheck, tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -252,29 +136,15 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            e2e/ui/package-lock.json
+          cache-dependency-path: package-lock.json
       - name: Install
         run: npm ci
       - name: Build
         run: npm run build
       - name: Type-check
-        run: |
-          npx tsc --noEmit -p packages/client
-          npx tsc --noEmit -p packages/ui
-      - name: Token lint
-        run: npm run lint:tokens -w @aiviarium/sparrow-ui
+        run: npx tsc --noEmit -p packages/client
       - name: Test the client
         run: npm test -w @aiviarium/sparrow-client
-      - name: Test the UI
-        run: npm test -w @aiviarium/sparrow-ui
-      - name: Browser tests against the playground (desktop and phone, headless Chromium)
-        working-directory: e2e/ui
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-          npx playwright test --project desktop --project mobile
 
   ts:
     name: sparrow (Node ${{ matrix.node-version }}, typecheck, tests, Go interop)

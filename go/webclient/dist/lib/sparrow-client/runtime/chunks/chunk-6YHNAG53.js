@@ -1,1 +1,0 @@
-function o(e,n,t,i){return e.addEventListener(n,t,i),()=>e.removeEventListener(n,t,i)}var r=()=>new Event("select",{cancelable:!0});function v(e){let n="nativeEvent"in e?e.nativeEvent:e;return n.isComposing===!0||n.keyCode===229}export{o as a,r as b,v as c};

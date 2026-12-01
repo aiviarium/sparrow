@@ -546,7 +546,7 @@ func (r *hscenarioRun) serverRecv(st *hstep) {
 	case want.Kind() == wire.KindWelcome:
 		g, w := *gm.(*wire.Welcome), *want.(*wire.Welcome)
 		g.SessionID, w.SessionID = nil, nil
-		// A hub tells the person who it took them to be (spec/ui.md 5.7); the vectors
+		// A hub tells the person who it took them to be; the vectors
 		// come from a plain server.
 		if p, ok := g.Props["principal"]; !ok || string(p) != string(cbor.AppendText(nil, "user:scenario")) {
 			t.Fatalf("step %d: Welcome.props.principal %x", st.Step, p)
