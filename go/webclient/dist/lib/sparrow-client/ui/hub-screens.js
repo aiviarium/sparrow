@@ -462,10 +462,7 @@ export function OverviewScreen(props) {
 						key: (f) => f.name,
 						columns: facetCols,
 						get empty() {
-							return _$createComponent(Empty, {
-								title: "No facets yet",
-								children: "Facets show up here once the hub publishes its schema."
-							});
+							return _$createComponent(Empty, { title: "No facets yet" });
 						}
 					});
 				}
@@ -484,10 +481,7 @@ export function OverviewScreen(props) {
 						key: (m) => `${m.ok ? "ok" : "no"}:${m.id}`,
 						columns: modCols,
 						get empty() {
-							return _$createComponent(Empty, {
-								title: "No app shell",
-								children: "This hub publishes no signed web modules for the trusted root keys. When one does, its shell takes over this window."
-							});
+							return _$createComponent(Empty, { title: "No web modules" });
 						}
 					});
 				}
@@ -564,12 +558,12 @@ export function LinkedHubs(p) {
 	const remove = (r) => void act(async () => {
 		const ok = r.hub ? await root.overlays.ask("confirm", {
 			title: `Remove ${r.name}?`,
-			body: "Its apps leave this computer and you are signed out of it. Link it again to bring them back.",
+			body: "Its apps leave this computer.",
 			confirm: "Remove",
 			danger: true
 		}) : await root.overlays.ask("confirm", {
 			title: `Remove ${r.name}?`,
-			body: "The link ends and its apps leave this computer. You need its invite to add it again.",
+			body: "Adding it again needs its invite.",
 			confirm: "Remove",
 			danger: true
 		});
@@ -710,10 +704,7 @@ export function LinkedHubs(p) {
 				key: (r) => r.id,
 				columns: cols,
 				get empty() {
-					return _$createComponent(Empty, {
-						title: "No linked hubs",
-						children: "Link a hub to use its apps from this computer, next to the ones here. You sign in to it as yourself."
-					});
+					return _$createComponent(Empty, { title: "No linked hubs" });
 				}
 			});
 		}
@@ -854,10 +845,7 @@ export function NodesScreen(props) {
 					return _c$7() ? _$createComponent(Section, {
 						title: "Nodes",
 						get children() {
-							return _$createComponent(Empty, {
-								title: "No access",
-								children: "Your account cannot manage this hub."
-							});
+							return _$createComponent(Empty, { title: "No access" });
 						}
 					}) : void 0;
 				};
@@ -983,10 +971,7 @@ export function SecretsScreen(props) {
 						})
 					}],
 					get empty() {
-						return _$createComponent(Empty, {
-							title: "No secrets",
-							children: "Link credentials for peers and nodes live here."
-						});
+						return _$createComponent(Empty, { title: "No secrets" });
 					}
 				})
 			];

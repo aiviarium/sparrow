@@ -269,7 +269,7 @@ export function OverviewScreen(props: ScreenProps): JSX.Element {
               rows={d().facets}
               key={(f) => f.name}
               columns={facetCols}
-              empty={<Empty title="No facets yet">Facets show up here once the hub publishes its schema.</Empty>}
+              empty={<Empty title="No facets yet" />}
             />
           </Section>
           <Section title="Web modules" count={d().mods.length}>
@@ -278,7 +278,7 @@ export function OverviewScreen(props: ScreenProps): JSX.Element {
               rows={d().mods}
               key={(m) => `${m.ok ? 'ok' : 'no'}:${m.id}`}
               columns={modCols}
-              empty={<Empty title="No app shell">This hub publishes no signed web modules for the trusted root keys. When one does, its shell takes over this window.</Empty>}
+              empty={<Empty title="No web modules" />}
             />
           </Section>
         </div>
@@ -338,8 +338,8 @@ export function LinkedHubs(p: { ctx: HubContext; reload: () => void }): JSX.Elem
   const remove = (r: LinkRow) =>
     void act(async () => {
       const ok = r.hub
-        ? await root.overlays.ask<boolean>('confirm', { title: `Remove ${r.name}?`, body: 'Its apps leave this computer and you are signed out of it. Link it again to bring them back.', confirm: 'Remove', danger: true })
-        : await root.overlays.ask<boolean>('confirm', { title: `Remove ${r.name}?`, body: 'The link ends and its apps leave this computer. You need its invite to add it again.', confirm: 'Remove', danger: true });
+        ? await root.overlays.ask<boolean>('confirm', { title: `Remove ${r.name}?`, body: 'Its apps leave this computer.', confirm: 'Remove', danger: true })
+        : await root.overlays.ask<boolean>('confirm', { title: `Remove ${r.name}?`, body: 'Adding it again needs its invite.', confirm: 'Remove', danger: true });
       if (!ok) return;
       if (r.hub) await conn().deleteProfile(r.hub.id);
       else await conn().removePeer(r.name);
@@ -394,7 +394,7 @@ export function LinkedHubs(p: { ctx: HubContext; reload: () => void }): JSX.Elem
         rows={rows()}
         key={(r) => r.id}
         columns={cols}
-        empty={<Empty title="No linked hubs">Link a hub to use its apps from this computer, next to the ones here. You sign in to it as yourself.</Empty>}
+        empty={<Empty title="No linked hubs" />}
       />
     </Section>
   );
@@ -464,7 +464,7 @@ export function NodesScreen(props: ScreenProps): JSX.Element {
           </Show>
           <Show when={!d().snap && !d().peersHere && !d().loadErr}>
             <Section title="Nodes">
-              <Empty title="No access">Your account cannot manage this hub.</Empty>
+              <Empty title="No access" />
             </Section>
           </Show>
         </div>
@@ -544,7 +544,7 @@ export function SecretsScreen(props: ScreenProps): JSX.Element {
               ),
             },
           ]}
-          empty={<Empty title="No secrets">Link credentials for peers and nodes live here.</Empty>}
+          empty={<Empty title="No secrets" />}
         />
       </Section>
     </div>

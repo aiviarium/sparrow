@@ -163,23 +163,23 @@ function words(step: Step, opts: SignInOptions): { heading: string; text?: strin
   const expired = (t: Target) => opts.reason === 'expired' && t.url === opts.hub?.url;
   switch (step.kind) {
     case 'address':
-      return { heading: 'Connect to your workspace', text: 'Paste the invite link or the address you got from your team.' };
+      return { heading: 'Connect to your workspace' };
     case 'busy':
       return { heading: step.title, text: step.text };
     case 'signin':
       return expired(step.target)
-        ? { heading: 'Your session has ended', text: 'Sign in again to pick up where you left off.' }
-        : { heading: `Sign in to ${step.target.name}`, text: 'You’ll sign in with your organisation’s account. Your browser opens for it.' };
+        ? { heading: 'Your session has ended' }
+        : { heading: `Sign in to ${step.target.name}` };
     case 'trust':
-      return { heading: `Trust apps from ${step.publisher}?`, text: `${step.target.name} runs apps signed by this publisher. Sparrow trusts them for this hub only.` };
+      return { heading: `Trust apps from ${step.publisher}?`, text: 'For this hub only' };
     case 'key':
-      return { heading: 'Enter your access key', text: `Whoever runs ${step.target.name} can give you one.` };
+      return { heading: 'Enter your access key' };
     case 'waiting':
-      return { heading: 'Finish signing in in your browser', text: `We opened a browser window for ${step.target.name}. When you’re done there, come back here. Sparrow carries on by itself.` };
+      return { heading: 'Finish signing in in your browser', text: 'Sparrow continues when you’re done' };
     case 'route':
-      return { heading: 'How should Sparrow connect?', text: 'You can change this later by connecting again.' };
+      return { heading: 'How should Sparrow connect?' };
     case 'link':
-      return { heading: 'Link this hub to your computer?', text: 'Its apps and services become available here next to your own. You can remove it again at any time.' };
+      return { heading: 'Link this hub to your computer?' };
     case 'done':
       return { heading: 'You’re connected', text: `${step.name} is ready.` };
     case 'error':
@@ -309,13 +309,11 @@ function SignIn(p: { ctx: HubContext; opts: SignInOptions; flow: SignInFlow; ste
                     <span class="sp-immersive__choice-title">
                       Through this computer <Badge tone="info">Recommended</Badge>
                     </span>
-                    <span class="sp-immersive__choice-text">
-                      Your computer’s own hub links to {s.target.name}, so its apps sit next to your local ones, local programs can use them, and they keep their last copy when you’re offline.
-                    </span>
+                    <span class="sp-immersive__choice-text">Next to your local apps, and offline</span>
                   </button>
                   <button type="button" class="sp-immersive__choice" onClick={() => p.flow.connect(s.target, s.viaKey)}>
                     <span class="sp-immersive__choice-title">Directly</span>
-                    <span class="sp-immersive__choice-text">This window works with {s.target.name} on its own.</span>
+                    <span class="sp-immersive__choice-text">This window only</span>
                   </button>
                 </div>
               </Focus>

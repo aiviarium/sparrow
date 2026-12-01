@@ -60,6 +60,8 @@ function softwareGL(): boolean {
 }
 
 export async function createEmulator(el: HTMLElement, o: EmulatorOptions): Promise<Emulator> {
+  // The module loads asynchronously: the view may be gone by now, and xterm needs a live element and window.
+  if (!el.isConnected) throw new Error('the terminal was closed before its emulator loaded');
   const term = new Terminal({
     allowProposedApi: true,
     scrollback: o.scrollback,

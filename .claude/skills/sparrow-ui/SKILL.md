@@ -121,7 +121,10 @@ Sparrow keeps its own look: a flat neutral dark, with the brand's lime as the ac
 hold in every part and view.
 
 - **Labels hold the meaning.** Text in a view is titles, labels and values. Leave out subtitles, paragraphs above
-  lists and help text that repeats the label. An empty state has a title, its action and one short line at most.
+  lists and help text that repeats the label. An empty state has a title and at most one action.
+- **No explanatory prose in views.** Labels, titles and errors only; a destructive confirmation says in a short line
+  what is lost. No hint lines, field help or descriptions. A rule the person must follow is drawn instead: a stored
+  secret has no edit action, a secret in use has no delete.
 - **Indicators mark the unusual.** A count shows when it is above zero; a state while something is wrong or running.
 - **A view shows what the person can change.** A setting or action they can't use is hidden, not disabled.
 - **A selection is a fill.** Selected rows, current nav items, active tabs and segments take the `--sp-active`

@@ -91,7 +91,7 @@ function PasteKey(p: { ctx: HubContext; q: TrustQuestion; done: (ok: boolean) =>
       open={open()}
       onClose={() => close(false)}
       title={`Trust apps from ${p.q.hub}?`}
-      description={`${p.q.hub} doesn’t say who publishes its apps. Paste the publisher key you got from whoever runs it. Sparrow checks that it is the key with fingerprint ${p.q.fingerprint} and trusts it for this hub only.`}
+      description={`Fingerprint ${p.q.fingerprint}`}
       size="md"
       footer={
         <>
@@ -109,8 +109,8 @@ function PasteKey(p: { ctx: HubContext; q: TrustQuestion; done: (ok: boolean) =>
           void save();
         }}
       >
-        <Field label="Publisher key" for="sp-trust-key" error={error() || undefined} help="64 hexadecimal characters.">
-          <TextField id="sp-trust-key" value={key()} onChange={setKey} mono autoComplete="off" invalid={!!error()} placeholder="Publisher key" />
+        <Field label="Publisher key" for="sp-trust-key" error={error() || undefined}>
+          <TextField id="sp-trust-key" value={key()} onChange={setKey} mono autoComplete="off" invalid={!!error()} placeholder="64 hex characters" />
         </Field>
       </form>
     </Dialog>
@@ -127,7 +127,7 @@ function Notice(p: { ctx: HubContext; questions: TrustQuestion[]; onDismiss: (q:
             <div class="sp-toast__text">
               <div class="sp-toast__title">{noticeText(q)}</div>
               <Show when={q.publisher}>
-                <div class="sp-toast__desc">The hub names its publisher {q.publisher}.</div>
+                <div class="sp-toast__desc">Publisher: {q.publisher}</div>
               </Show>
               <Show when={error()}>
                 <div class="sp-toast__desc" role="alert">

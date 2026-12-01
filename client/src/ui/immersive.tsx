@@ -954,11 +954,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             </section>
           </Show>
         </Show>
-        <Show when={!onPhone()}>
-          <p class="sp-imm-foot">
-            Press <Kbd>?</Kbd> for keys
-          </p>
-        </Show>
       </div>
     );
   }

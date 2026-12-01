@@ -13,7 +13,7 @@ var _tmpl$6 = /* @__PURE__ */ _$template(`<dt>`);
 var _tmpl$7 = /* @__PURE__ */ _$template(`<dd>`);
 var _tmpl$8 = /* @__PURE__ */ _$template(`<form class=sp-form>`);
 var _tmpl$9 = /* @__PURE__ */ _$template(`<div class=sp-form__row><!><!>`);
-var _tmpl$10 = /* @__PURE__ */ _$template(`<span class=sp-field__help>Hubs you connect to are saved here.`);
+var _tmpl$10 = /* @__PURE__ */ _$template(`<span class=sp-field__help>No saved hubs`);
 /// <reference lib="dom" />
 // The connect dialog as a Solid component: paste a sparrow:// string, enter a hub by hand, or pick a saved hub.
 import { For, Show, createSignal, onCleanup } from "solid-js";
@@ -331,7 +331,6 @@ function ConnectDialog(p) {
 			return p.onClose;
 		},
 		title: "Connect a hub",
-		description: "Paste a connection string, enter a hub’s address, or pick a saved one.",
 		size: "lg",
 		get footer() {
 			return footer();
@@ -375,7 +374,6 @@ function ConnectDialog(p) {
 						_$createComponent(Field, {
 							label: "Connection string",
 							for: "sp-connect-uri",
-							help: "A sparrow://connect string connects to a hub; a sparrow://peer string federates it into the local hub.",
 							get children() {
 								return _$createComponent(TextArea, {
 									id: "sp-connect-uri",
@@ -524,7 +522,6 @@ function ConnectDialog(p) {
 									_$createComponent(Field, {
 										label: "Name",
 										for: "sp-hub-name",
-										help: "Optional. Shown in the hub list.",
 										get children() {
 											return _$createComponent(TextField, {
 												id: "sp-hub-name",
@@ -534,7 +531,7 @@ function ConnectDialog(p) {
 												get onChange() {
 													return set("name");
 												},
-												placeholder: "Production"
+												placeholder: "Optional"
 											});
 										}
 									}),
@@ -571,7 +568,6 @@ function ConnectDialog(p) {
 									_$createComponent(Field, {
 										label: "Bearer token",
 										for: "sp-hub-token",
-										help: "Leave empty when you sign in with OIDC.",
 										get children() {
 											return _$createComponent(PasswordInput, {
 												id: "sp-hub-token",
@@ -588,7 +584,6 @@ function ConnectDialog(p) {
 									_$createComponent(Field, {
 										label: "Root key",
 										for: "sp-hub-key",
-										help: "The Ed25519 public key that signs this hub’s web modules.",
 										get children() {
 											return _$createComponent(TextField, {
 												id: "sp-hub-key",
@@ -623,7 +618,6 @@ function ConnectDialog(p) {
 									_$createComponent(Field, {
 										label: "Endpoint",
 										for: "sp-peer-url",
-										help: "The peer’s WebTransport (https://…/sparrow/wt) or WebSocket URL.",
 										get children() {
 											return _$createComponent(TextField, {
 												id: "sp-peer-url",
@@ -656,7 +650,6 @@ function ConnectDialog(p) {
 									_$createComponent(Field, {
 										label: "SPKI pin",
 										for: "sp-peer-pin",
-										help: "SHA-256 of the peer certificate’s public key, for self-signed hubs.",
 										get children() {
 											return _$createComponent(TextField, {
 												id: "sp-peer-pin",
@@ -674,7 +667,6 @@ function ConnectDialog(p) {
 									_$createComponent(Field, {
 										label: "Web base URL",
 										for: "sp-peer-web",
-										help: "Lets the local hub proxy the peer’s web modules.",
 										get children() {
 											return _$createComponent(TextField, {
 												id: "sp-peer-web",

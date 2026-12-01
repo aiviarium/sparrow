@@ -238,7 +238,7 @@ export function createSignInFlow(conn: Connections, opts: SignInOptions, hooks: 
   }
 
   async function connect(t: Target, mine: number, viaKey = false): Promise<void> {
-    go({ kind: 'busy', title: `Connecting to ${t.name}…`, text: 'This takes a moment the first time.' });
+    go({ kind: 'busy', title: `Connecting to ${t.name}…` });
     try {
       await conn.connectRemote({ name: t.name, url: t.url, token: t.token ?? '', rootKey: t.rootKey ?? '' });
       if (mine === run) finish(t.name);
@@ -274,7 +274,7 @@ export function createSignInFlow(conn: Connections, opts: SignInOptions, hooks: 
 
   async function link(t: Target): Promise<void> {
     const mine = ++run;
-    go({ kind: 'busy', title: `Linking ${t.name} to this computer…`, text: 'This takes a moment the first time.' });
+    go({ kind: 'busy', title: `Linking ${t.name} to this computer…` });
     try {
       // This computer's hub connects as the signed-in user.
       await conn.addUserLink!({ name: t.name, url: t.url, token: t.token ?? '', rootKey: t.rootKey ?? '' });
