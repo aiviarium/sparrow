@@ -41,6 +41,7 @@ var _tmpl$32 = /* @__PURE__ */ _$template(`<div class=sp-card><!><!><!>`);
 // The props table under each page comes from kit/types.ts (props-data.ts). test/playground.test.ts fails while a
 // registered part has no page here.
 import { NAV_PAGES } from "./nav-pages.js";
+import { SHELL_PAGES } from "./shell-pages.js";
 import { For, Show, createSignal, onCleanup } from "solid-js";
 import { T } from "@aiviarium/sparrow";
 import { Checkbox, Combobox, DatePicker, InlineField, NumberField, PasswordInput, RadioGroup, SearchField, Segmented, Select, Slider, Switch, TagInput, TextArea, TextField, TimeInput, Avatar, AvatarStack, Badge, Button, Chip, Count, Identicon, InfoTip, Kbd, Progress, Skeleton, Spinner, StatusDot, Tooltip, Truncate, Callout, Confirm, Controls, Dialog, Empty, Field, Flow, Form, Icon, IconButton, Menu, Prompt, Props, Rows, ListRow, FilterBar, SelectionBar, Tree, SchemaForm, RowEditor, SettingRow, CodeBlock, LogViewer, JsonView, CopyBlock, WidgetCard, Sparkline, Gauge, Ring, Uptime, Meters, Stat, State, Table, ContextMenu, HoverCard, Popover, Sheet, Value, shellUi, toJson } from "../kit/index.js";
@@ -3699,5 +3700,6 @@ export const PAGES = {
 	"sparrow.field.ref@1": controlPage("ref"),
 	"sparrow.field.blob@1": controlPage("blob"),
 	"sparrow.field.vector@1": controlPage("vector"),
-	...NAV_PAGES
+	...NAV_PAGES,
+	...SHELL_PAGES
 };

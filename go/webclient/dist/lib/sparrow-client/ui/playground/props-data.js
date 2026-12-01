@@ -894,6 +894,162 @@ export const PART_PROPS = {
             }
         ]
     },
+    "sparrow.command-palette@1": {
+        "type": "CommandPaletteProps",
+        "doc": "",
+        "props": [
+            {
+                "name": "open",
+                "type": "boolean",
+                "optional": false,
+                "doc": ""
+            },
+            {
+                "name": "onClose",
+                "type": "() => void",
+                "optional": false,
+                "doc": ""
+            },
+            {
+                "name": "search",
+                "type": "(text: string) => PaletteSection[]",
+                "optional": false,
+                "doc": "The results for what is typed (trimmed; empty before typing), section by section. The palette ranks them."
+            },
+            {
+                "name": "actions",
+                "type": "PaletteSection[]",
+                "optional": true,
+                "doc": "What `>` lists."
+            },
+            {
+                "name": "lenses",
+                "type": "PaletteCommand[]",
+                "optional": true,
+                "doc": "What `:` lists: the lenses of what is open."
+            },
+            {
+                "name": "placeholder",
+                "type": "string",
+                "optional": true,
+                "doc": ""
+            },
+            {
+                "name": "label",
+                "type": "string",
+                "optional": true,
+                "doc": ""
+            }
+        ]
+    },
+    "sparrow.panel-rail@1": {
+        "type": "PanelRailProps",
+        "doc": "",
+        "props": [
+            {
+                "name": "panels",
+                "type": "RailPanel[]",
+                "optional": false,
+                "doc": ""
+            },
+            {
+                "name": "open",
+                "type": "string",
+                "optional": true,
+                "doc": "The open panel's id."
+            },
+            {
+                "name": "onToggle",
+                "type": "(id: string) => void",
+                "optional": false,
+                "doc": "Opens the panel, or closes it when it is the open one."
+            },
+            {
+                "name": "label",
+                "type": "string",
+                "optional": true,
+                "doc": ""
+            }
+        ]
+    },
+    "sparrow.split@1": {
+        "type": "SplitProps",
+        "doc": "",
+        "props": [
+            {
+                "name": "first",
+                "type": "JSX.Element",
+                "optional": false,
+                "doc": ""
+            },
+            {
+                "name": "second",
+                "type": "JSX.Element",
+                "optional": false,
+                "doc": ""
+            },
+            {
+                "name": "id",
+                "type": "string",
+                "optional": true,
+                "doc": "Keeps the sizes on the device under this name."
+            },
+            {
+                "name": "orientation",
+                "type": "'horizontal' | 'vertical'",
+                "optional": true,
+                "doc": ""
+            },
+            {
+                "name": "size",
+                "type": "SplitSize",
+                "optional": true,
+                "doc": "The sized pane's size, min and max: percent as numbers, or strings in px, rem or %. Default 30, 15 and 70."
+            },
+            {
+                "name": "min",
+                "type": "SplitSize",
+                "optional": true,
+                "doc": ""
+            },
+            {
+                "name": "max",
+                "type": "SplitSize",
+                "optional": true,
+                "doc": ""
+            },
+            {
+                "name": "end",
+                "type": "boolean",
+                "optional": true,
+                "doc": "Size the second pane instead of the first (a panel at the end)."
+            },
+            {
+                "name": "collapsible",
+                "type": "boolean",
+                "optional": true,
+                "doc": "The sized pane folds away when dragged past its minimum, or with Enter on the handle."
+            },
+            {
+                "name": "label",
+                "type": "string",
+                "optional": true,
+                "doc": "Names the handle. Default \"Resize\"."
+            }
+        ]
+    },
+    "sparrow.appearance-settings@1": {
+        "type": "AppearanceSettingsProps",
+        "doc": "",
+        "props": [
+            {
+                "name": "appearance",
+                "type": "Appearance",
+                "optional": true,
+                "doc": "Default: the page's (appearance())."
+            }
+        ]
+    },
     "sparrow.popover@1": {
         "type": "PopoverProps",
         "doc": "",

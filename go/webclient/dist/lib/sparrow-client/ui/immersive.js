@@ -66,6 +66,7 @@ var _tmpl$48 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-tabb
 import { For, Show, createComponent, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from "solid-js";
 import { BRAND, ICONS, errText } from "./common.js";
 import { Guarded, PlaceLayer, SegmentView } from "./kit/area.js";
+import { bindNavKeys } from "./kit/nav.js";
 import { root } from "./kit/root.js";
 import { phone } from "./kit/phone.js";
 import { Avatar, Kbd } from "./kit/primitives.js";
@@ -530,6 +531,8 @@ export function Immersive(props) {
 		}
 	};
 	window.addEventListener("keydown", onKey);
+	// History and lenses (spec/ui.md 5.10), as in the console.
+	onCleanup(bindNavKeys(nav));
 	// Marks the area that scrolls for a moment, so its scrollbar shows only then.
 	const scrolling = new Map();
 	const onScroll = (e) => {

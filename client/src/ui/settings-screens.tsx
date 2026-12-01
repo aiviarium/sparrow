@@ -25,6 +25,7 @@ import {
   Badge,
   root,
   type Column,
+  AppearanceSettings,
 } from './kit/index.js';
 import { perfOn, setPerfOn } from './perf.js';
 import { Section, useLoad, type ScreenProps } from './hub-screens.js';
@@ -598,6 +599,11 @@ export function AppSettingsScreen(props: ScreenProps): JSX.Element {
             }}
           />
         </SettingRow>
+      </Section>
+      <Section title="Appearance">
+        <div class="sp-appearance-pad">
+          <AppearanceSettings />
+        </div>
       </Section>
       <Show when={view.data()?.conn?.updateSettings ? view.data() : undefined} keyed>
         {(_d) => <ConnectionSettings ctx={props.ctx} reload={() => setBump((n) => n + 1)} />}

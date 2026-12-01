@@ -41,6 +41,7 @@ var _tmpl$25 = /* @__PURE__ */ _$template(`<div class=pg-phone><iframe class=pg-
 //
 // Routes are hashes: #/ (every part), #/part/<part name>, #/shell/immersive and #/shell/console. A hub module adds
 // pages of its own by registering parts named <namespace>.playground.<page>@<major>; they are listed under Modules.
+import { applyAppearance } from "../kit/appearance.js";
 import { For, Show, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import { Dynamic } from "@solidjs/web";
 import { ensureOutlet, forcePhone, mount, root, watchPhone, Icon, Segmented, Table } from "../kit/index.js";
@@ -58,46 +59,9 @@ export const DEFAULTS = {
 	radius: 1,
 	density: 1
 };
-const RADIUS = [
-	"--sp-radius-2xs",
-	"--sp-radius-xs",
-	"--sp-radius-sm",
-	"--sp-radius",
-	"--sp-radius-md",
-	"--sp-radius-lg",
-	"--sp-radius-xl",
-	"--sp-radius-2xl"
-];
-const DENSITY = [
-	"--sp-control-sm",
-	"--sp-control",
-	"--sp-control-lg",
-	"--sp-input",
-	"--sp-input-lg",
-	"--sp-row-sm",
-	"--sp-row",
-	"--sp-row-lg"
-];
-/** Applies settings to a document: its theme, and token overrides on its root, scaled from the stylesheet's values. */
+/** Applies settings to a document: its theme, and token overrides on its root (kit/appearance.ts). */
 export function applySettings(s, doc = document) {
-	const el = doc.documentElement;
-	el.dataset.theme = s.theme;
-	for (const t of [
-		"--sp-accent",
-		...RADIUS,
-		...DENSITY
-	]) el.style.removeProperty(t);
-	if (s.accent) el.style.setProperty("--sp-accent", s.accent);
-	const css = doc.defaultView?.getComputedStyle(el);
-	const scale = (tokens, k) => {
-		if (k === 1 || !css) return;
-		for (const t of tokens) {
-			const px = parseFloat(css.getPropertyValue(t));
-			if (Number.isFinite(px)) el.style.setProperty(t, `${Math.round(px * k * 2) / 2}px`);
-		}
-	};
-	scale(RADIUS, s.radius);
-	scale(DENSITY, s.density);
+	applyAppearance(s, doc);
 }
 export function parseRoute(hash) {
 	const h = hash.replace(/^#\/?/, "");

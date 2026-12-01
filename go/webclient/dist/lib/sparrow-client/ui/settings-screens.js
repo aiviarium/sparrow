@@ -16,15 +16,16 @@ var _tmpl$11 = /* @__PURE__ */ _$template(`<p class="sp-pad sp-muted sp-small">v
 var _tmpl$12 = /* @__PURE__ */ _$template(`<p class="sp-pad sp-muted sp-small">No rules: only the hub’s administrators can use it.`);
 var _tmpl$13 = /* @__PURE__ */ _$template(`<p class="sp-pad sp-muted sp-small">a stored value cannot be changed; store a new one and point the node at it`);
 var _tmpl$14 = /* @__PURE__ */ _$template(`<form class=sp-inline-form><!><!><!>`);
-var _tmpl$15 = /* @__PURE__ */ _$template(`<div class=sp-view-stack data-screen=settings><!><!><!>`);
-var _tmpl$16 = /* @__PURE__ */ _$template(`<span class=sp-actions><!><!>`);
-var _tmpl$17 = /* @__PURE__ */ _$template(`<div class="sp-pad sp-form"><!><!>`);
-var _tmpl$18 = /* @__PURE__ */ _$template(`<p class="sp-pad sp-muted sp-small">web modules signed by these keys may run here; changes apply after a restart`);
-var _tmpl$19 = /* @__PURE__ */ _$template(`<div class=sp-list>`);
-var _tmpl$20 = /* @__PURE__ */ _$template(`<div class="sp-pad sp-muted sp-small">No keys: no hub can replace this view with its own app.`);
-var _tmpl$21 = /* @__PURE__ */ _$template(`<div class=sp-list__row><!><!>`);
-var _tmpl$22 = /* @__PURE__ */ _$template(`<div class=sp-savebar><span class=sp-muted>Unsaved changes</span><!><!><!>`);
-var _tmpl$23 = /* @__PURE__ */ _$template(`<p class="sp-muted sp-small">Settings file: <span class=sp-mono>`);
+var _tmpl$15 = /* @__PURE__ */ _$template(`<div class=sp-appearance-pad>`);
+var _tmpl$16 = /* @__PURE__ */ _$template(`<div class=sp-view-stack data-screen=settings><!><!><!><!>`);
+var _tmpl$17 = /* @__PURE__ */ _$template(`<span class=sp-actions><!><!>`);
+var _tmpl$18 = /* @__PURE__ */ _$template(`<div class="sp-pad sp-form"><!><!>`);
+var _tmpl$19 = /* @__PURE__ */ _$template(`<p class="sp-pad sp-muted sp-small">web modules signed by these keys may run here; changes apply after a restart`);
+var _tmpl$20 = /* @__PURE__ */ _$template(`<div class=sp-list>`);
+var _tmpl$21 = /* @__PURE__ */ _$template(`<div class="sp-pad sp-muted sp-small">No keys: no hub can replace this view with its own app.`);
+var _tmpl$22 = /* @__PURE__ */ _$template(`<div class=sp-list__row><!><!>`);
+var _tmpl$23 = /* @__PURE__ */ _$template(`<div class=sp-savebar><span class=sp-muted>Unsaved changes</span><!><!><!>`);
+var _tmpl$24 = /* @__PURE__ */ _$template(`<p class="sp-muted sp-small">Settings file: <span class=sp-mono>`);
 /// <reference lib="dom" />
 // The settings editors as Solid components: the hub's nodes and the node editor, access rules and secrets, and this
 // app's settings. The data and the rules (commitConfig, grants, appSettings) stay in settings.ts, framework-free.
@@ -32,7 +33,7 @@ import { cbor } from "@aiviarium/sparrow";
 import { For, Show, createSignal } from "solid-js";
 import { render } from "@solidjs/web";
 import { errText } from "./common.js";
-import { Button, Callout, Checkbox, Dialog, Empty, Field, IconButton, PasswordInput, Segmented, Select, SettingRow, State, Switch, Table, TextField, Badge, root } from "./kit/index.js";
+import { Button, Callout, Checkbox, Dialog, Empty, Field, IconButton, PasswordInput, Segmented, Select, SettingRow, State, Switch, Table, TextField, Badge, root, AppearanceSettings } from "./kit/index.js";
 import { perfOn, setPerfOn } from "./perf.js";
 import { Section, useLoad } from "./hub-screens.js";
 import { ConfigProblems, adminReadable, commitConfig, readGrants, withGrants } from "./settings.js";
@@ -1054,10 +1055,11 @@ export function AppSettingsScreen(props) {
 		};
 	});
 	const [perf, setPerf] = createSignal(perfOn());
-	var _el$42 = _tmpl$15();
+	var _el$42 = _tmpl$16();
 	var _el$43 = _el$42.firstChild;
 	var _el$44 = _el$43.nextSibling;
-	var _el$45 = _el$44.nextSibling;
+	var _el$46 = _el$44.nextSibling;
+	var _el$47 = _el$46.nextSibling;
 	_$insert(_el$42, (() => {
 		var _c$4 = _$memo(() => {
 			return !!props.ctx.appSettingsView;
@@ -1105,6 +1107,14 @@ export function AppSettingsScreen(props) {
 			});
 		}
 	}), _el$44);
+	_$insert(_el$42, _$createComponent(Section, {
+		title: "Appearance",
+		get children() {
+			var _el$45 = _tmpl$15();
+			_$insert(_el$45, _$createComponent(AppearanceSettings, {}));
+			return _el$45;
+		}
+	}), _el$46);
 	_$insert(_el$42, _$createComponent(Show, {
 		get when() {
 			return _$memo(() => {
@@ -1118,7 +1128,7 @@ export function AppSettingsScreen(props) {
 			},
 			reload: () => setBump((n) => n + 1)
 		})
-	}), _el$45);
+	}), _el$47);
 	return _el$42;
 }
 function ConnectionSettings(p) {
@@ -1200,11 +1210,11 @@ function ConnectionSettings(p) {
 			key: "addr",
 			title: "Address",
 			render: (h) => (() => {
-				var _el$46 = _tmpl$6();
-				_$insert(_el$46, () => {
+				var _el$48 = _tmpl$6();
+				_$insert(_el$48, () => {
 					return h.baseUrl ?? h.peer?.url ?? "";
 				});
-				return _el$46;
+				return _el$48;
 			})()
 		},
 		{
@@ -1223,10 +1233,10 @@ function ConnectionSettings(p) {
 			title: "",
 			align: "end",
 			render: (h) => (() => {
-				var _el$47 = _tmpl$16();
-				var _el$48 = _el$47.firstChild;
-				var _el$49 = _el$48.nextSibling;
-				_$insert(_el$47, (() => {
+				var _el$49 = _tmpl$17();
+				var _el$50 = _el$49.firstChild;
+				var _el$51 = _el$50.nextSibling;
+				_$insert(_el$49, (() => {
 					var _c$5 = _$memo(() => {
 						return !!conn.renameProfile;
 					});
@@ -1238,16 +1248,16 @@ function ConnectionSettings(p) {
 							children: "Rename"
 						}) : void 0;
 					};
-				})(), _el$48);
-				_$insert(_el$47, _$createComponent(IconButton, {
+				})(), _el$50);
+				_$insert(_el$49, _$createComponent(IconButton, {
 					icon: "trash",
 					size: "sm",
 					get label() {
 						return `Forget ${h.name}`;
 					},
 					onClick: () => void forgetHub(p.ctx, h).then((ok) => ok && p.reload())
-				}), _el$49);
-				return _el$47;
+				}), _el$51);
+				return _el$49;
 			})()
 		}
 	];
@@ -1255,10 +1265,10 @@ function ConnectionSettings(p) {
 		_$createComponent(Section, {
 			title: "Sign-in",
 			get children() {
-				var _el$50 = _tmpl$17();
-				var _el$51 = _el$50.firstChild;
-				var _el$52 = _el$51.nextSibling;
-				_$insert(_el$50, _$createComponent(Field, {
+				var _el$52 = _tmpl$18();
+				var _el$53 = _el$52.firstChild;
+				var _el$54 = _el$53.nextSibling;
+				_$insert(_el$52, _$createComponent(Field, {
 					label: "Open sign-in pages",
 					help: "Your browser may already be signed in. In this window, press Ctrl+Alt+Shift+R to give up on a sign-in.",
 					get children() {
@@ -1277,8 +1287,8 @@ function ConnectionSettings(p) {
 							}]
 						});
 					}
-				}), _el$51);
-				_$insert(_el$50, _$createComponent(Field, {
+				}), _el$53);
+				_$insert(_el$52, _$createComponent(Field, {
 					label: "Callback port",
 					for: "sp-callback-port",
 					help: "Where the identity provider sends you back to. Leave empty to use any free port; set one only if the provider needs a fixed address.",
@@ -1296,8 +1306,8 @@ function ConnectionSettings(p) {
 							}
 						});
 					}
-				}), _el$52);
-				return _el$50;
+				}), _el$54);
+				return _el$52;
 			}
 		}),
 		_$createComponent(Section, {
@@ -1315,20 +1325,20 @@ function ConnectionSettings(p) {
 				});
 			},
 			get children() {
-				return [_tmpl$18(), (() => {
-					var _el$54 = _tmpl$19();
-					_$insert(_el$54, _$createComponent(For, {
+				return [_tmpl$19(), (() => {
+					var _el$56 = _tmpl$20();
+					_$insert(_el$56, _$createComponent(For, {
 						get each() {
 							return keys();
 						},
 						get fallback() {
-							return _tmpl$20();
+							return _tmpl$21();
 						},
 						children: (k) => (() => {
-							var _el$56 = _tmpl$21();
-							var _el$57 = _el$56.firstChild;
-							var _el$58 = _el$57.nextSibling;
-							_$insert(_el$56, _$createComponent(TextField, {
+							var _el$58 = _tmpl$22();
+							var _el$59 = _el$58.firstChild;
+							var _el$60 = _el$59.nextSibling;
+							_$insert(_el$58, _$createComponent(TextField, {
 								get value() {
 									return k.value[0]();
 								},
@@ -1342,17 +1352,17 @@ function ConnectionSettings(p) {
 									return badKeys().has(k.key);
 								},
 								autoComplete: "off"
-							}), _el$57);
-							_$insert(_el$56, _$createComponent(IconButton, {
+							}), _el$59);
+							_$insert(_el$58, _$createComponent(IconButton, {
 								icon: "trash",
 								size: "sm",
 								label: "Remove key",
 								onClick: () => setKeys(keys().filter((x) => x.key !== k.key))
-							}), _el$58);
-							return _el$56;
+							}), _el$60);
+							return _el$58;
 						})()
 					}));
-					return _el$54;
+					return _el$56;
 				})()];
 			}
 		}),
@@ -1360,12 +1370,12 @@ function ConnectionSettings(p) {
 			return _$memo(() => {
 				return !!(state() !== original || error());
 			})() ? (() => {
-				var _el$59 = _tmpl$22();
-				var _el$60 = _el$59.firstChild;
-				var _el$61 = _el$60.nextSibling;
-				var _el$62 = _el$61.nextSibling;
+				var _el$61 = _tmpl$23();
+				var _el$62 = _el$61.firstChild;
 				var _el$63 = _el$62.nextSibling;
-				_$insert(_el$59, (() => {
+				var _el$64 = _el$63.nextSibling;
+				var _el$65 = _el$64.nextSibling;
+				_$insert(_el$61, (() => {
 					var _c$6 = _$memo(() => {
 						return !!error();
 					});
@@ -1377,19 +1387,19 @@ function ConnectionSettings(p) {
 							}
 						}) : void 0;
 					};
-				})(), _el$61);
-				_$insert(_el$59, _$createComponent(Button, {
+				})(), _el$63);
+				_$insert(_el$61, _$createComponent(Button, {
 					size: "sm",
 					onClick: () => p.reload(),
 					children: "Discard"
-				}), _el$62);
-				_$insert(_el$59, _$createComponent(Button, {
+				}), _el$64);
+				_$insert(_el$61, _$createComponent(Button, {
 					variant: "primary",
 					size: "sm",
 					onClick: () => void save(),
 					children: "Save"
-				}), _el$63);
-				return _el$59;
+				}), _el$65);
+				return _el$61;
 			})() : void 0;
 		}),
 		_$createComponent(Section, {
@@ -1418,13 +1428,13 @@ function ConnectionSettings(p) {
 			return _$memo(() => {
 				return !!conn.configPath;
 			})() ? (() => {
-				var _el$64 = _tmpl$23();
-				var _el$65 = _el$64.firstChild;
-				var _el$66 = _el$65.nextSibling;
-				_$insert(_el$66, () => {
+				var _el$66 = _tmpl$24();
+				var _el$67 = _el$66.firstChild;
+				var _el$68 = _el$67.nextSibling;
+				_$insert(_el$68, () => {
 					return conn.configPath;
 				});
-				return _el$64;
+				return _el$66;
 			})() : void 0;
 		})
 	];

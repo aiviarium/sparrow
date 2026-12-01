@@ -9,6 +9,7 @@ import * as text from './text.js';
 import * as widgets from './widgets.js';
 import * as forms from './forms.js';
 import * as navigation from './navigation.js';
+import * as shell from './shell.js';
 import { UiHandle, root } from './root.js';
 export * from './kit.js';
 export * from './primitives.js';
@@ -19,6 +20,9 @@ export * from './text.js';
 export * from './widgets.js';
 export * from './forms.js';
 export * from './navigation.js';
+export * from './shell.js';
+export { escLayer, closeTopLayer, openLayers } from './layers.js';
+export { APPEARANCE_DEFAULTS, appearance, applyAppearance, createAppearance, resolveTheme } from './appearance.js';
 export { PlaceArea, PlaceList, RailButton, ViewRail, ensureOutlet, mount } from './area.js';
 export { FIELD_KINDS, JsonText, fieldsFor, grouped, problemsAt, startValues, structValue, titleOf, validate, withChoices } from './fields.js';
 export { Collection, Contributions, Nav, bindNavKeys, decodeLocation, encodeLocation, } from './nav.js';
@@ -27,7 +31,7 @@ export { PHONE_BOUNDS, PHONE_QUERY, PHONE_SCALE, TOUCH_QUERY, forcePhone, keyboa
 export { EDGE_WIDTH, LOCK_DISTANCE, LONG_PRESS_MS, edgeFollow, edgeSwipe, lockDirection, longPress, rowSwipe, swipeBack } from './gestures.js';
 export { PART_NAME, PartRegistry } from './parts.js';
 export { UiHandle, UiRoot, root } from './root.js';
-const KIT = Object.fromEntries([...Object.entries(kit), ...Object.entries(primitives), ...Object.entries(controls), ...Object.entries(overlays), ...Object.entries(data), ...Object.entries(text), ...Object.entries(widgets), ...Object.entries(forms), ...Object.entries(navigation)].filter(([k]) => /^[A-Z]/.test(k)));
+const KIT = Object.fromEntries([...Object.entries(kit), ...Object.entries(primitives), ...Object.entries(controls), ...Object.entries(overlays), ...Object.entries(data), ...Object.entries(text), ...Object.entries(widgets), ...Object.entries(forms), ...Object.entries(navigation), ...Object.entries(shell)].filter(([k]) => /^[A-Z]/.test(k)));
 const withKit = (h) => Object.assign(h, KIT);
 const byHost = new WeakMap();
 /** The facet name a module may name parts and contributions under: its facet, without a hub's peer prefix. */

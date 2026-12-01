@@ -8,7 +8,7 @@ import { For, Show, createComponent, createEffect, createMemo, createSignal, onC
 import { type JSX } from '@solidjs/web';
 import { BRAND, ICONS, errText } from './common.js';
 import { Guarded, PlaceLayer, SegmentView } from './kit/area.js';
-import type { HubScreenId, MenuItem, Place, PlaceRecord, Ref, Segment, Tone } from './kit/nav.js';
+import { bindNavKeys, type HubScreenId, type MenuItem, type Place, type PlaceRecord, type Ref, type Segment, type Tone } from './kit/nav.js';
 import { root } from './kit/root.js';
 import { phone } from './kit/phone.js';
 import { Avatar, Kbd } from './kit/primitives.js';
@@ -462,6 +462,8 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     }
   };
   window.addEventListener('keydown', onKey);
+  // History and lenses (spec/ui.md 5.10), as in the console.
+  onCleanup(bindNavKeys(nav));
   // Marks the area that scrolls for a moment, so its scrollbar shows only then.
   const scrolling = new Map<Element, ReturnType<typeof setTimeout>>();
   const onScroll = (e: Event) => {

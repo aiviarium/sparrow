@@ -14,7 +14,7 @@ import { createComponent, createEffect, createRoot } from 'solid-js';
 import { ensureStyles, esc } from './common.js';
 import type { LoadedModuleInfo } from '../hull.js';
 import { cell } from './kit/cell.js';
-import { ensureOutlet, mount, root as uiRoot } from './kit/index.js';
+import { appearance, ensureOutlet, mount, root as uiRoot } from './kit/index.js';
 import { Immersive, type HubScreen, type ImmersiveHandle } from './immersive.js';
 import { NodesScreen, OverviewScreen, SecretsScreen, mountScreen, type ScreenComponent } from './hub-screens.js';
 import { AccessScreen, AppSettingsScreen } from './settings-screens.js';
@@ -455,6 +455,8 @@ export interface Shell extends Workspace {
  * than the phone breakpoint switches to it, and back when it is widened again.
  */
 export function mountShell(el: HTMLElement, ctx: HubContext, opts: { mode?: ShellMode } = {}): Shell {
+  // The person's theme, accent, corners and density, kept on the device (kit/appearance.ts).
+  appearance();
   let chosen: ShellMode = opts.mode ?? savedMode();
   const wanted = (): ShellMode => (phone() ? 'immersive' : chosen);
   let mode: ShellMode = wanted();

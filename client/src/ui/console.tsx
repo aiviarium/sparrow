@@ -10,13 +10,18 @@ import { PlaceArea } from './kit/area.js';
 import { Button, Icon, IconButton } from './kit/kit.js';
 import { Kbd } from './kit/primitives.js';
 import { HistoryArrows, NavSidebar } from './kit/navigation.js';
-import type { HubScreenId, NavRow, NavSection, Sidebar } from './kit/nav.js';
+import { CommandPalette, PanelRail, Split } from './kit/shell.js';
+import { escLayer } from './kit/layers.js';
+import { appearance } from './kit/appearance.js';
+import type { PaletteSection } from './kit/types.js';
+import { bindNavKeys, type HubScreenId, type NavRow, type NavSection, type Sidebar } from './kit/nav.js';
 import { root } from './kit/root.js';
 import { mountPerf } from './perf.js';
 import { openSignIn } from './sign-in.js';
 import type { HubScreen } from './immersive.js';
 import type { HubContext, SavedHub } from './hub-ui.js';
 import { forgetHub, hubProfiles, kindLabel } from './hub-ui.js';
+import { errText } from './common.js';
 
 const nav = root.nav;
 const c = root.contributions;
@@ -150,9 +155,82 @@ export function Console(props: ConsoleProps): JSX.Element {
   });
   onCleanup(() => stopPerf?.());
 
-  return (
-    <div class="sp-workspace__row">
-      <aside class="sp-sidebar">
+  // ---------- keys ----------
+  // History, the stepper and lenses (spec/ui.md 5.10), Ctrl+K for the palette. What the console opens beside the view
+  // goes on the Esc stack, so Escape closes the newest first and leaves a dialog's own Escape alone.
+  const [palette, setPalette] = createSignal(false);
+  onCleanup(bindNavKeys(nav));
+  const onKey = (e: KeyboardEvent) => {
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
+    if (!mod || e.defaultPrevented || e.key.toLowerCase() !== 'k') return;
+    e.preventDefault();
+    if (e.shiftKey) {
+      if (conn()) openSignIn(ctx);
+    } else setPalette(true);
+  };
+  window.addEventListener('keydown', onKey);
+  onCleanup(() => window.removeEventListener('keydown', onKey));
+  createEffect(
+    () => (inPlace() ? nav.panel() : undefined),
+    (id) => (id ? escLayer(() => nav.closePanel()) : undefined),
+  );
+  createEffect(
+    () => (inPlace() && nav.side() ? 1 : 0),
+    (on) => (on ? escLayer(() => nav.closeSide()) : undefined),
+  );
+
+  // ---------- the palette ----------
+  const pickHub = (h: SavedHub) => {
+    if (h.signedIn === false && h.baseUrl) openSignIn(ctx, { hub: { url: h.baseUrl, name: h.name } });
+    else void ctx.connections?.selectProfile(h.id).catch((e) => root.overlays.toast({ title: `Could not switch to ${h.name}`, description: errText(e), tone: 'danger' }));
+  };
+  const search = (q: string): PaletteSection[] => {
+    const out: PaletteSection[] = [
+      { title: 'Places', commands: c.places.list().map((p) => ({ id: `p:${p.id}`, label: p.label, icon: p.icon, hint: p.group, run: () => (nav.go(p.id), show('place')) })) },
+      { title: 'Hub', commands: props.screens().map((s) => ({ id: `h:${s.id}`, label: s.title, icon: s.icon, hint: s.sub, run: () => show(s.id) })) },
+    ];
+    if (q) {
+      for (const p of c.places.list()) {
+        const recs = p.records?.() ?? [];
+        if (recs.length) {
+          out.push({
+            title: p.label,
+            commands: recs.map((r) => ({ id: `r:${p.id}:${r.ref.kind}:${r.ref.id}`, label: r.label, hint: r.meta, icon: r.icon ?? p.icon, run: () => (nav.open(r.ref, { place: p.id }), show('place')) })),
+          });
+        }
+      }
+      const hubs = hubProfiles(ctx.connections?.profiles);
+      if (hubs.length) out.push({ title: 'Hubs', commands: hubs.map((h) => ({ id: `hub:${h.id}`, label: h.name, hint: h.baseUrl, icon: 'globe', run: () => pickHub(h) })) });
+    }
+    return out;
+  };
+  const actions = (): PaletteSection[] => [
+    {
+      title: 'Commands',
+      commands: c.commands
+        .list()
+        .filter((x) => x.when?.() !== false)
+        .map((x) => ({ id: `c:${x.id}`, label: x.label, icon: x.icon ?? 'command', shortcut: x.shortcut, hint: x.group, run: () => x.run() })),
+    },
+    {
+      title: 'Sparrow',
+      commands: [
+        ...(props.onImmersive ? [{ id: 's:immersive', label: 'Immersive view', icon: 'expand', shortcut: 'mod+b', run: () => props.onImmersive!() }] : []),
+        ...(conn() ? [{ id: 's:hub', label: 'Switch hub', icon: 'globe', shortcut: 'mod+shift+k', run: () => openSignIn(ctx) }] : []),
+        { id: 's:theme', label: 'Switch theme', icon: 'sun', keywords: ['dark', 'light'], run: () => appearance().toggleTheme() },
+        { id: 's:refresh', label: 'Refresh', icon: 'refresh', run: () => props.onRefresh() },
+      ],
+    },
+  ];
+  const lenses = () =>
+    nav
+      .lenses()
+      .filter((l) => !l.hidden || l.current)
+      .map((l) => ({ id: `l:${l.id}`, label: l.label, icon: l.icon, hint: l.current ? 'On' : undefined, shortcut: l.key ? `mod+${l.key}` : undefined, run: () => l.put() }));
+  const panels = createMemo(() => (inPlace() ? nav.panelsFor().map((x) => ({ id: x.id, label: x.label, icon: x.icon, at: x.side })) : []));
+
+  const sidebarEl = (
+    <aside class="sp-sidebar">
         <div class="sp-sidebar__brand">
           <img src={BRAND.lockup} alt="Sparrow" />
         </div>
@@ -176,6 +254,8 @@ export function Console(props: ConsoleProps): JSX.Element {
           </div>
         </Show>
       </aside>
+  );
+  const mainEl = (
       <section class="sp-main">
         <header class="sp-main__head">
           <HistoryArrows behind={nav.stops().behind} ahead={nav.stops().ahead} onBack={() => nav.back()} onForward={() => nav.forward()} />
@@ -203,6 +283,7 @@ export function Console(props: ConsoleProps): JSX.Element {
             </Show>
           </div>
         </header>
+        <div class="sp-main__row">
         <div class="sp-main__body" ref={(el) => (scroller = el)}>
           <div class="sp-main__inner">
             <Show
@@ -224,7 +305,15 @@ export function Console(props: ConsoleProps): JSX.Element {
             </Show>
           </div>
         </div>
+        <PanelRail panels={panels()} open={nav.panel()} onToggle={(id) => (nav.panel() === id ? nav.closePanel() : nav.openPanel(id))} />
+        </div>
       </section>
+  );
+
+  return (
+    <div class="sp-workspace__row">
+      <Split id="console" size="240px" min="200px" max="420px" label="Resize the sidebar" first={sidebarEl} second={mainEl} />
+      <CommandPalette open={palette()} onClose={() => setPalette(false)} search={search} actions={actions()} lenses={lenses()} placeholder="Go to, search, or > for commands" />
     </div>
   );
 }
