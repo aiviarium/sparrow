@@ -27,23 +27,33 @@ function writeJSON(file, value) {
 
 // Shell settings, separate from the Go side's config: electron-settings.json in the data directory.
 const settingsFile = path.join(userData, 'electron-settings.json');
-const settings = { webgpu: true, ...readJSON(settingsFile, {}) };
+const settings = { webgpu: true, disableGpuSandbox: false, ...readJSON(settingsFile, {}) };
 if (process.env.SPARROW_ELECTRON_WEBGPU === '0') settings.webgpu = false;
 if (process.env.SPARROW_ELECTRON_WEBGPU === '1') settings.webgpu = true;
-if (!fs.existsSync(settingsFile)) writeJSON(settingsFile, { webgpu: true });
+if (process.env.SPARROW_ELECTRON_DISABLE_GPU_SANDBOX === '1') settings.disableGpuSandbox = true;
+if (process.env.SPARROW_ELECTRON_DISABLE_GPU_SANDBOX === '0') settings.disableGpuSandbox = false;
+if (!fs.existsSync(settingsFile)) writeJSON(settingsFile, { webgpu: true, disableGpuSandbox: false });
 
-// WebGPU is not on by default for every Linux GPU in Chromium. With the setting on (the default) it is forced on
-// with Vulkan, but only on X11: on native Wayland (the default there) these switches leave the window blank, and
-// Chromium's own WebGPU, which Dawn runs on Vulkan anyway, already gets the hardware adapter without them.
+// WebGPU is not on by default for every Linux GPU in Chromium. With the setting on (the default) it is forced on.
+// On X11 that goes through Chromium's Vulkan feature. Native Wayland (the default on a Wayland session) refuses
+// that feature and shows a blank window with it, so there WebGPU uses GL interop instead, as Vivaldi does with
+// NVIDIA on Wayland.
 function ozonePlatform() {
   const asked = app.commandLine.getSwitchValue('ozone-platform');
   if (asked) return asked;
   return process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland' ? 'wayland' : 'x11';
 }
-if (settings.webgpu && process.platform === 'linux' && ozonePlatform() === 'x11') {
-  app.commandLine.appendSwitch('enable-unsafe-webgpu');
-  app.commandLine.appendSwitch('enable-features', 'Vulkan');
+// Chromium reads one enable-features switch, so ours are merged with any given on the command line.
+function enableFeatures(...names) {
+  const given = app.commandLine.getSwitchValue('enable-features').split(',').filter(Boolean);
+  app.commandLine.appendSwitch('enable-features', [...new Set([...given, ...names])].join(','));
 }
+if (settings.webgpu && process.platform === 'linux') {
+  app.commandLine.appendSwitch('enable-unsafe-webgpu');
+  enableFeatures(ozonePlatform() === 'wayland' ? 'ForceEnableWebGpuInterop' : 'Vulkan');
+}
+// Some NVIDIA setups need the GPU process unsandboxed for WebGPU. It weakens isolation, so it is off by default.
+if (settings.disableGpuSandbox) app.commandLine.appendSwitch('disable-gpu-sandbox');
 
 const stateFile = path.join(userData, 'electron-state.json');
 

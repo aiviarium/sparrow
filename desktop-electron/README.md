@@ -79,15 +79,19 @@ same between launches when the port is free.
 - **WebTransport: native.** Chromium has WebTransport, so the page connects with it directly, to the embedded hub
   (with the pinned certificate hash) and to remote hubs. The status bar shows `WT`. The Go WTBridge is still bound
   (`EnsureWTBridge`) and the page falls back to it whenever `window.WebTransport` is missing, as in WebKit.
-- **WebGPU.** `navigator.gpu` is there. Native Wayland is the default on a Wayland session, and there the app adds
-  no GPU switches: forcing Vulkan there leaves the window blank, and WebGPU gets the hardware adapter without them
-  (Dawn runs on Vulkan itself; the page is composited with GL). On X11 (`npm start -- --ozone-platform=x11`, or an
-  X11 session) the app forces WebGPU on for GPUs Chromium has not allowed yet: `--enable-unsafe-webgpu` and
-  Chromium's `Vulkan` feature. That is the setting `"webgpu": true` in
-  `~/.config/sparrow-desktop-electron/electron-settings.json`; `SPARROW_ELECTRON_WEBGPU=0` or `1` overrides it.
-  Chromium logs "'--ozone-platform=wayland' is not compatible with Vulkan" when its GPU process starts on Wayland
-  whatever the switches are; it does not mean WebGPU is off. `node test/gpu-check.mjs [--ozone-platform=x11]`
-  prints the platform, the GPU status and the adapter.
+- **WebGPU.** `navigator.gpu` is there, and with the setting `"webgpu": true` (the default) the app forces it on for
+  GPUs Chromium has not allowed yet, with `--enable-unsafe-webgpu` and one more feature:
+  - on native Wayland (the default on a Wayland session): `ForceEnableWebGpuInterop`, as Vivaldi does with NVIDIA
+    on Wayland. Chromium's `Vulkan` feature is not used there: Wayland refuses it and the window stays blank.
+  - on X11 (`npm start -- --ozone-platform=x11`, or an X11 session): Chromium's `Vulkan` feature.
+
+  `"disableGpuSandbox": true` adds `--disable-gpu-sandbox`. It is off by default because it weakens the GPU
+  process's isolation; some NVIDIA setups need it for WebGPU, as the Vivaldi on the machine this was written on
+  runs with it. Both settings are in `~/.config/sparrow-desktop-electron/electron-settings.json`;
+  `SPARROW_ELECTRON_WEBGPU` and `SPARROW_ELECTRON_DISABLE_GPU_SANDBOX` (`0` or `1`) override them. Chromium logs
+  "'--ozone-platform=wayland' is not compatible with Vulkan" when its GPU process starts on Wayland whatever the
+  switches are; it does not mean WebGPU is off. `node test/gpu-check.mjs [--ozone-platform=x11]` prints the
+  platform, the switches, the GPU status and the adapter.
 - **Context menu.** Chromium in Electron has none by default; `main.js` adds one: spelling suggestions, cut, copy,
   paste, select all, links, and Inspect in development builds.
 - **In-window sign-in** (`oidcBrowser: "local"`) opens the identity provider in a separate window without the

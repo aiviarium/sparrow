@@ -23,6 +23,8 @@ try {
   const main = await app.evaluate(({ app: a }) => ({
     ozone: a.commandLine.getSwitchValue('ozone-platform') || '(auto)',
     features: a.commandLine.getSwitchValue('enable-features'),
+    unsafeWebgpu: a.commandLine.hasSwitch('enable-unsafe-webgpu'),
+    gpuSandboxOff: a.commandLine.hasSwitch('disable-gpu-sandbox'),
     gpu: a.getGPUFeatureStatus(),
   }));
   if (process.env.SKIP_ADAPTER) await page.evaluate(() => { window.__skipAdapter = true; });
