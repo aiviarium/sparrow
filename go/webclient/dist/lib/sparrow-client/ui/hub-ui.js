@@ -313,6 +313,8 @@ export function mountSwitcher(ctx, opts = {}) {
     const unmountPill = mount(pill, () => createComponent(SwitcherPill, { status: () => status.get(), hidden: () => !shown.get(), onOpen: () => open() }));
     let over;
     const appEl = () => opts.app ?? document.getElementById('sparrow-root');
+    // Windows fading out, disposed after the fade or at once when the switcher stops.
+    const leaving = new Set();
     const close = () => {
         if (!over)
             return;
@@ -321,10 +323,14 @@ export function mountSwitcher(ctx, opts = {}) {
         clearInterval(o.timer);
         appEl()?.classList.remove('sp-tabbed');
         o.el.classList.add('sp-tabout--leaving');
-        setTimeout(() => {
+        const done = () => {
+            clearTimeout(t);
+            leaving.delete(done);
             o.ws.dispose();
             o.el.remove();
-        }, 160);
+        };
+        const t = setTimeout(done, 160);
+        leaving.add(done);
         shown.set(true);
         status.set(ctx.status);
     };
@@ -386,6 +392,7 @@ export function mountSwitcher(ctx, opts = {}) {
     return () => {
         window.removeEventListener('keydown', onKey);
         close();
+        leaving.forEach((done) => done());
         unmountPill();
         pill.remove();
     };
