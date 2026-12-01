@@ -25,11 +25,13 @@ var _tmpl$16 = /* @__PURE__ */ _$template(`<img class=sp-immersive__brand alt=Sp
 var _tmpl$17 = /* @__PURE__ */ _$template(`<div class=sp-immersive__actions><button type=button class=sp-link>Sign in inside Sparrow instead</button><!>`);
 var _tmpl$18 = /* @__PURE__ */ _$template(`<p class=sp-immersive__fine>Signing in with `);
 var _tmpl$19 = /* @__PURE__ */ _$template(`<button type=button class=sp-link>I have an access key`);
-var _tmpl$20 = /* @__PURE__ */ _$template(`<div class=sp-immersive__pulse><img alt>`);
-var _tmpl$21 = /* @__PURE__ */ _$template(`<div class=sp-immersive__actions><button type=button class=sp-link>Cancel`);
-var _tmpl$22 = /* @__PURE__ */ _$template(`<div class=sp-immersive__choices><button type=button class=sp-immersive__choice><span class=sp-immersive__choice-title>Through this computer </span><span class=sp-immersive__choice-text>Your computer’s own hub links to <!>, so its apps sit next to your local ones, local programs can use them, and they keep their last copy when you’re offline.</span></button><button type=button class=sp-immersive__choice><span class=sp-immersive__choice-title>Directly</span><span class=sp-immersive__choice-text>This window works with <!> on its own.`);
-var _tmpl$23 = /* @__PURE__ */ _$template(`<div class=sp-immersive__actions>`);
-var _tmpl$24 = /* @__PURE__ */ _$template(`<div class=sp-immersive__alert>`);
+var _tmpl$20 = /* @__PURE__ */ _$template(`<div class=sp-immersive__trust><div class=sp-immersive__label>Publisher</div><div class=sp-immersive__hub-name></div><div class=sp-immersive__label>Key fingerprint</div><code class=sp-immersive__fingerprint data-fingerprint>`);
+var _tmpl$21 = /* @__PURE__ */ _$template(`<div class=sp-immersive__actions><button type=button class=sp-link>Continue without its apps`);
+var _tmpl$22 = /* @__PURE__ */ _$template(`<div class=sp-immersive__pulse><img alt>`);
+var _tmpl$23 = /* @__PURE__ */ _$template(`<div class=sp-immersive__actions><button type=button class=sp-link>Cancel`);
+var _tmpl$24 = /* @__PURE__ */ _$template(`<div class=sp-immersive__choices><button type=button class=sp-immersive__choice><span class=sp-immersive__choice-title>Through this computer </span><span class=sp-immersive__choice-text>Your computer’s own hub links to <!>, so its apps sit next to your local ones, local programs can use them, and they keep their last copy when you’re offline.</span></button><button type=button class=sp-immersive__choice><span class=sp-immersive__choice-title>Directly</span><span class=sp-immersive__choice-text>This window works with <!> on its own.`);
+var _tmpl$25 = /* @__PURE__ */ _$template(`<div class=sp-immersive__actions>`);
+var _tmpl$26 = /* @__PURE__ */ _$template(`<div class=sp-immersive__alert>`);
 /// <reference lib="dom" />
 // The sign-in flow's drawing: each step of sign-in.ts as a page of a full-window flow (sparrow.flow@1). The steps
 // and what the buttons do live in createSignInFlow; this only draws the step it is given.
@@ -308,6 +310,10 @@ function words(step, opts) {
 			heading: `Sign in to ${step.target.name}`,
 			text: "You’ll sign in with your organisation’s account. Your browser opens for it."
 		};
+		case "trust": return {
+			heading: `Trust apps from ${step.publisher}?`,
+			text: `${step.target.name} runs apps signed by this publisher. Sparrow trusts them for this hub only.`
+		};
 		case "key": return {
 			heading: "Enter your access key",
 			text: `Whoever runs ${step.target.name} can give you one.`
@@ -337,6 +343,7 @@ function words(step, opts) {
 const BACK = new Set([
 	"signin",
 	"key",
+	"trust",
 	"route",
 	"link"
 ]);
@@ -482,6 +489,47 @@ function SignIn(p) {
 					_$createComponent(Match, {
 						get when() {
 							return _$memo(() => {
+								return p.step.kind === "trust";
+							})() && p.step;
+						},
+						keyed: true,
+						children: (s) => _$createComponent(Focus, { get children() {
+							return [
+								_$createComponent(HubTile, { get target() {
+									return s.target;
+								} }),
+								(() => {
+									var _el$49 = _tmpl$20();
+									var _el$50 = _el$49.firstChild;
+									var _el$51 = _el$50.nextSibling;
+									var _el$52 = _el$51.nextSibling;
+									var _el$53 = _el$52.nextSibling;
+									_$insert(_el$51, () => {
+										return s.publisher;
+									});
+									_$insert(_el$53, () => {
+										return s.fingerprint;
+									});
+									return _el$49;
+								})(),
+								(() => {
+									var _el$54 = _tmpl$21();
+									var _el$55 = _el$54.firstChild;
+									_$insert(_el$54, _$createComponent(Button, {
+										variant: "primary",
+										icon: "shield",
+										onClick: () => p.flow.trust(s, true),
+										children: "Trust and continue"
+									}), _el$55);
+									_el$55._$$click = () => p.flow.trust(s, false);
+									return _el$54;
+								})()
+							];
+						} })
+					}),
+					_$createComponent(Match, {
+						get when() {
+							return _$memo(() => {
 								return p.step.kind === "key";
 							})() && p.step;
 						},
@@ -502,16 +550,16 @@ function SignIn(p) {
 						keyed: true,
 						children: (s) => _$createComponent(Focus, { get children() {
 							return [(() => {
-								var _el$49 = _tmpl$20();
-								var _el$50 = _el$49.firstChild;
+								var _el$56 = _tmpl$22();
+								var _el$57 = _el$56.firstChild;
 								_$effect(() => BRAND.icon, (_v$) => {
-									_$setAttribute(_el$50, "src", _v$);
+									_$setAttribute(_el$57, "src", _v$);
 								});
-								return _el$49;
+								return _el$56;
 							})(), (() => {
-								var _el$51 = _tmpl$21();
-								var _el$52 = _el$51.firstChild;
-								_$insert(_el$51, (() => {
+								var _el$58 = _tmpl$23();
+								var _el$59 = _el$58.firstChild;
+								_$insert(_el$58, (() => {
 									var _c$3 = _$memo(() => {
 										return !!conn.reopenSignIn;
 									});
@@ -522,9 +570,9 @@ function SignIn(p) {
 											children: "Open the sign-in page again"
 										}) : void 0;
 									};
-								})(), _el$52);
-								_el$52._$$click = () => p.flow.cancelWaiting(s.target);
-								return _el$51;
+								})(), _el$59);
+								_el$59._$$click = () => p.flow.cancelWaiting(s.target);
+								return _el$58;
 							})()];
 						} })
 					}),
@@ -539,30 +587,30 @@ function SignIn(p) {
 							return [_$createComponent(HubTile, { get target() {
 								return s.target;
 							} }), (() => {
-								var _el$53 = _tmpl$22();
-								var _el$54 = _el$53.firstChild;
-								var _el$55 = _el$54.firstChild;
-								var _el$57 = _el$55.nextSibling;
-								var _el$58 = _el$57.firstChild;
-								var _el$59 = _el$58.nextSibling;
-								var _el$61 = _el$54.nextSibling;
+								var _el$60 = _tmpl$24();
+								var _el$61 = _el$60.firstChild;
 								var _el$62 = _el$61.firstChild;
-								var _el$63 = _el$62.nextSibling;
-								var _el$64 = _el$63.firstChild;
-								var _el$65 = _el$64.nextSibling;
-								_el$54._$$click = () => p.flow.link(s.target);
-								_$insert(_el$55, _$createComponent(Badge, {
+								var _el$64 = _el$62.nextSibling;
+								var _el$65 = _el$64.firstChild;
+								var _el$66 = _el$65.nextSibling;
+								var _el$68 = _el$61.nextSibling;
+								var _el$69 = _el$68.firstChild;
+								var _el$70 = _el$69.nextSibling;
+								var _el$71 = _el$70.firstChild;
+								var _el$72 = _el$71.nextSibling;
+								_el$61._$$click = () => p.flow.link(s.target);
+								_$insert(_el$62, _$createComponent(Badge, {
 									tone: "info",
 									children: "Recommended"
 								}), null);
-								_$insert(_el$57, () => {
+								_$insert(_el$64, () => {
 									return s.target.name;
-								}, _el$59);
-								_el$61._$$click = () => p.flow.connect(s.target, s.viaKey);
-								_$insert(_el$63, () => {
+								}, _el$66);
+								_el$68._$$click = () => p.flow.connect(s.target, s.viaKey);
+								_$insert(_el$70, () => {
 									return s.target.name;
-								}, _el$65);
-								return _el$53;
+								}, _el$72);
+								return _el$60;
 							})()];
 						} })
 					}),
@@ -577,13 +625,13 @@ function SignIn(p) {
 							return [_$createComponent(HubTile, { get target() {
 								return s.target;
 							} }), (() => {
-								var _el$67 = _tmpl$23();
-								_$insert(_el$67, _$createComponent(Button, {
+								var _el$74 = _tmpl$25();
+								_$insert(_el$74, _$createComponent(Button, {
 									variant: "primary",
 									onClick: () => p.flow.link(s.target),
 									children: "Link hub"
 								}));
-								return _el$67;
+								return _el$74;
 							})()];
 						} })
 					}),
@@ -608,18 +656,18 @@ function SignIn(p) {
 						children: (s) => _$createComponent(Focus, { get children() {
 							return [
 								(() => {
-									var _el$68 = _tmpl$24();
-									_$insert(_el$68, _$createComponent(Icon, { name: "alert" }));
-									return _el$68;
+									var _el$75 = _tmpl$26();
+									_$insert(_el$75, _$createComponent(Icon, { name: "alert" }));
+									return _el$75;
 								})(),
 								(() => {
-									var _el$69 = _tmpl$23();
-									_$insert(_el$69, _$createComponent(Button, {
+									var _el$76 = _tmpl$25();
+									_$insert(_el$76, _$createComponent(Button, {
 										variant: "primary",
 										onClick: () => s.retry(),
 										children: "Try again"
 									}));
-									return _el$69;
+									return _el$76;
 								})(),
 								_$createComponent(Details, { get error() {
 									return s.error;

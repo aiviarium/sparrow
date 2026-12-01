@@ -27,6 +27,8 @@ export { BRAND, STYLESHEET, ensureStyles, esc, icon } from './common.js';
 // The UI contract for web modules (spec/ui.md): parts, the kit, fields, places and navigation.
 export * from './kit/index.js';
 export { openSignIn, friendlyError, type SignInOptions } from './sign-in.js';
+export { mountTrustNotice, trustQuestions, trustFor, noticeText, type TrustQuestion } from './trust-notice.js';
+export { keyIdOf, formatFingerprint, splitKeys } from './trust.js';
 export {
   renderAccess,
   renderAppSettings,
@@ -110,6 +112,12 @@ export interface SavedHub {
   linkId?: string;
   /** A running user link's state: connecting, connected, offline or signed-out, with how it reaches the hub. */
   link?: { state: string; transport?: string; error?: string };
+  /** Module publisher keys trusted for this hub's apps only, hex. */
+  rootKeys?: string[];
+  /** Keys the hub advertises now that are not trusted yet (its publisher changed). */
+  pendingKeys?: string[];
+  /** The publisher's name, as the hub gives it. */
+  publisher?: string;
 }
 
 export interface PeerHub {
@@ -140,6 +148,8 @@ export interface ParsedConnectString {
 export interface AuthDiscovery {
   modes?: string[];
   oidc?: { issuer?: string };
+  /** Who signs the hub's web modules: a name to show and the publisher's Ed25519 keys, hex. */
+  modules?: { publisher?: string; keys?: string[] };
 }
 
 export interface Connections {
@@ -177,6 +187,11 @@ export interface Connections {
    */
   addUserLink?(hub: { name: string; url: string; token: string; rootKey: string }): Promise<void>;
   addPeer?(peer: PeerHub, rootKey: string): Promise<void>;
+  /**
+   * Trusts module publisher keys for one saved hub's apps (profileId), or for this computer's own hub when it is
+   * ''. With keyId, one of the keys must be the key it names, or it rejects. Without it no Trust action is offered.
+   */
+  trustHubKeys?(profileId: string, keys: string, keyId: string): Promise<void>;
   removePeer(id: string): Promise<void>;
   selectProfile(id: string): Promise<void>;
   /** Forgets a saved hub: its sign-in, its entry and, for a peer, the link. Leaves it first if it is in use. */

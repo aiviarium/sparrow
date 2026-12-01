@@ -4,8 +4,9 @@
 // errors into what to do next. The technical connect dialog stays one click away under "Advanced setup".
 
 import { ensureStyles, errText } from './common.js';
-import type { Connections, HubContext, PeerHub, SavedHub } from './hub-ui.js';
+import type { AuthDiscovery, Connections, HubContext, PeerHub, SavedHub } from './hub-ui.js';
 import { openSignInView } from './sign-in-view.js';
+import { formatFingerprint, keyIdOf, splitKeys } from './trust.js';
 
 export interface SignInOptions {
   /** Start from this invite link or address instead of asking for one. */
@@ -25,6 +26,7 @@ export type Step =
   | { kind: 'busy'; title: string; text?: string }
   | { kind: 'signin'; target: Target; issuer: string; keyAllowed: boolean }
   | { kind: 'key'; target: Target; error?: string }
+  | { kind: 'trust'; target: Target; publisher: string; keys: string[]; fingerprint: string; disc?: AuthDiscovery }
   | { kind: 'waiting'; target: Target }
   | { kind: 'route'; target: Target; viaKey: boolean }
   | { kind: 'link'; target: Target }
@@ -40,6 +42,8 @@ export interface Target {
   host: string;
   token?: string;
   rootKey?: string;
+  /** Set once the person answered the trust step (or there was nothing to ask). */
+  trustDecided?: boolean;
   /** What the person typed, put back into the field when they go back. */
   typed?: string;
 }
@@ -161,15 +165,55 @@ export function createSignInFlow(conn: Connections, opts: SignInOptions, hooks: 
 
   async function discover(t: Target, mine = ++run): Promise<void> {
     go({ kind: 'busy', title: `Finding ${t.host}…` });
-    if (t.token) { await proceed(t, mine); return; }
-    let disc;
+    let disc: AuthDiscovery | undefined;
     try {
       disc = await conn.discoverAuth(t.url);
     } catch (e) {
-      if (mine === run) go({ kind: 'error', error: friendlyError(e), retry: () => void discover(t), back: () => go({ kind: 'address', value: t.typed ?? t.url }) });
-      return;
+      // An invite with a token can go ahead without it; there is just no publisher to show.
+      if (mine !== run) return;
+      if (!t.token) {
+        go({ kind: 'error', error: friendlyError(e), retry: () => void discover(t), back: () => go({ kind: 'address', value: t.typed ?? t.url }) });
+        return;
+      }
     }
     if (mine !== run) return;
+    if (!t.trustDecided && (await askTrust(t, disc, mine))) return;
+    await afterTrust(t, disc, mine);
+  }
+
+  /**
+   * Shows the hub's module publisher and asks to trust it, unless there is nothing to ask. Returns true when it
+   * took over (the trust step or a refusal is showing). An invite's publisher key (rk) that the hub does not
+   * advertise is refused: one of them is not what it claims.
+   */
+  async function askTrust(t: Target, disc: AuthDiscovery | undefined, mine: number): Promise<boolean> {
+    const advertised = splitKeys(disc?.modules?.keys);
+    const invited = splitKeys(t.rootKey);
+    if (advertised.length && invited.length && !invited.every((k) => advertised.includes(k))) {
+      go({
+        kind: 'error',
+        error: {
+          title: 'This hub’s publisher doesn’t match the invite',
+          text: 'The invite names a different app publisher than the hub does, so Sparrow won’t connect. Ask whoever runs the hub for a new invite.',
+          detail: `invite: ${invited.join(', ')}\nhub: ${advertised.join(', ')}`,
+        },
+        retry: () => go({ kind: 'address' }),
+        back: () => go({ kind: 'address', value: t.typed ?? t.url }),
+      });
+      return true;
+    }
+    const keys = advertised.length ? advertised : invited;
+    if (!keys.length) return false;
+    const saved = conn.profiles.find((p) => p.baseUrl === t.url && (p.rootKeys?.length ?? 0) > 0);
+    if (saved && keys.every((k) => saved.rootKeys!.includes(k))) return false; // already trusted for this hub
+    const fingerprint = formatFingerprint(await keyIdOf(keys[0]!));
+    if (mine !== run) return true;
+    go({ kind: 'trust', target: t, publisher: disc?.modules?.publisher?.trim() || t.name, keys, fingerprint, disc });
+    return true;
+  }
+
+  async function afterTrust(t: Target, disc: AuthDiscovery | undefined, mine: number): Promise<void> {
+    if (t.token) { await proceed(t, mine); return; }
     const modes = disc?.modes ?? [];
     if (disc?.oidc?.issuer) go({ kind: 'signin', target: t, issuer: disc.oidc.issuer, keyAllowed: modes.includes('bearer') });
     else if (modes.includes('bearer')) go({ kind: 'key', target: t });
@@ -255,8 +299,8 @@ export function createSignInFlow(conn: Connections, opts: SignInOptions, hooks: 
       waitingFor = null;
     }
     if (s.kind === 'error' && s.back) s.back();
-    else if ((s.kind === 'key' || s.kind === 'signin') && opts.hub && !opts.link) go({ kind: 'address' });
-    else go({ kind: 'address', value: s.kind === 'signin' || s.kind === 'key' ? (s.target.typed ?? s.target.url) : undefined });
+    else if ((s.kind === 'key' || s.kind === 'signin' || s.kind === 'trust') && opts.hub && !opts.link) go({ kind: 'address' });
+    else go({ kind: 'address', value: s.kind === 'signin' || s.kind === 'key' || s.kind === 'trust' ? (s.target.typed ?? s.target.url) : undefined });
   }
 
   /** Stops waiting for the browser and asks how to sign in again. */
@@ -270,6 +314,11 @@ export function createSignInFlow(conn: Connections, opts: SignInOptions, hooks: 
   function useKey(t: Target, key: string): void {
     if (!key) go({ kind: 'key', target: t, error: 'Enter the key you were given.' });
     else void proceed({ ...t, token: key }, ++run, true);
+  }
+
+  /** The answer to the trust step: trust the publisher's keys for this hub's apps, or go on without. */
+  function trust(s: Extract<Step, { kind: 'trust' }>, yes: boolean): void {
+    void afterTrust({ ...s.target, rootKey: yes ? s.keys.join(',') : '', trustDecided: true }, s.disc, ++run);
   }
 
   function start(): void {
@@ -286,6 +335,7 @@ export function createSignInFlow(conn: Connections, opts: SignInOptions, hooks: 
     openSaved: (p: SavedHub) => void openSaved(p),
     signIn: (t: Target, mode: 'system' | 'local') => void signIn(t, mode),
     useKey,
+    trust,
     askKey: (t: Target) => go({ kind: 'key', target: t }),
     withoutKey: (t: Target) => void proceed(t, ++run),
     cancelWaiting,

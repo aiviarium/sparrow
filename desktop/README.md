@@ -66,6 +66,21 @@ that binds it as `main.App`. `../desktop-electron` runs the same `core.App` behi
 }
 ```
 
+`rootKeys` here are trusted for every hub. Keys accepted while linking a hub are kept on that hub's saved entry and
+trusted for its modules only (see below).
+
+## Module publishers
+
+A hub can name who signs its web modules in `GET /sparrow/auth` (`"modules": {"publisher", "keys"}`; the sparrow hub
+sends its `web.rootKeys` and `web.publisher`). Linking the hub, by address, peer or connect link, shows the publisher
+and the key's fingerprint in one step of the sign-in flow, accepted by default; a connect link's `rk` fills it in when
+the hub names nobody, and an `rk` the hub does not advertise is refused. An accepted key covers that hub's modules
+only: every facet when the window talks to the hub directly, `<link id>/` facets when it is linked through this
+computer. At startup the app asks each trusted hub again; when the keys changed, the old ones are dropped and the
+new ones wait for the person. Modules refused for `unknown_key` show a notice ("N modules from <hub> are blocked")
+with a Trust action, which takes the advertised key or asks for one to paste and checks it against the modules'
+key ID.
+
 ## Through this computer
 
 A hub can be reached directly (the window talks to it) or through the embedded hub, which then offers its facets as

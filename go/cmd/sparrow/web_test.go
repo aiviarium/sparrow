@@ -159,6 +159,20 @@ func TestWebEndToEnd(t *testing.T) {
 	defer cancel()
 	wc := &web.Client{Base: p.addrs.Web, HTTP: pinnedClient(certHash),
 		Authorize: func(r *http.Request) { r.Header.Set("Authorization", "Bearer alice-token") }}
+	t.Run("publisher", func(t *testing.T) {
+		resp, err := pinnedClient(certHash).Get(p.addrs.Web + web.AuthPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var d web.AuthDiscovery
+		if err := json.NewDecoder(resp.Body).Decode(&d); err != nil {
+			t.Fatal(err)
+		}
+		if d.Modules == nil || len(d.Modules.Keys) != 1 || d.Modules.Keys[0] != hex.EncodeToString(keys.rootPub) {
+			t.Fatalf("modules %+v", d.Modules)
+		}
+	})
 	for _, binding := range []string{"webtransport", "websocket"} {
 		t.Run(binding, func(t *testing.T) {
 			cr, err := wc.Connect(ctx, web.ClientInfo{Name: "go-e2e", Version: "1.0.0", HostAPI: "3.2.0"}, nil)
