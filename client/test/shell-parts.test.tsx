@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSignal, flush } from 'solid-js';
 import { render } from '@solidjs/web';
-import { CommandPalette, PanelRail, paletteScore, rankPalette } from '../src/ui/kit/shell.js';
+import { CommandPalette, paletteScore, rankPalette } from '../src/ui/kit/shell.js';
 import { escLayer, openLayers } from '../src/ui/kit/layers.js';
 import { applyAppearance, createAppearance } from '../src/ui/kit/appearance.js';
 import type { PaletteSection } from '../src/ui/kit/types.js';
@@ -70,29 +70,6 @@ describe('command palette', () => {
     await tick();
     expect(act).toHaveBeenCalled();
     expect(open()).toBe(false);
-  });
-});
-
-describe('panel rail', () => {
-  it('presses the open panel and toggles on click', async () => {
-    const [open, setOpen] = createSignal<string | undefined>('a');
-    const el = draw(() => (
-      <PanelRail
-        panels={[
-          { id: 'a', label: 'Details', icon: 'info' },
-          { id: 'b', label: 'Logs', icon: 'terminal', at: 'bottom' },
-        ]}
-        open={open()}
-        onToggle={(id) => setOpen(open() === id ? undefined : id)}
-      />
-    ));
-    await tick();
-    const a = el.querySelector<HTMLButtonElement>('[data-panel="a"]')!;
-    expect(a.getAttribute('aria-pressed')).toBe('true');
-    expect(el.querySelectorAll('.sp-rail__group').length).toBe(2);
-    a.click();
-    await tick();
-    expect(a.getAttribute('aria-pressed')).toBe('false');
   });
 });
 

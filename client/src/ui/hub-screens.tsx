@@ -7,12 +7,12 @@ import { cbor } from '@aiviarium/sparrow';
 import { For, Show, createComponent, createEffect, createSignal, onCleanup, type Component } from 'solid-js';
 import { render, type JSX } from '@solidjs/web';
 import { errText } from './common.js';
-import { Badge, Button, Callout, Empty, Stat, State, Table, TextField, PasswordInput, root, copyText, type Column } from './kit/index.js';
+import { Actions, Badge, Button, Callout, Empty, Stat, State, Table, TextField, PasswordInput, root, copyText, type Column } from './kit/index.js';
 import type { AdminSnapshot } from './settings.js';
 import { AdminNodes, editNode } from './settings-screens.js';
 import { openSignIn } from './sign-in.js';
 import type { HubContext, SavedHub } from './hub-ui.js';
-import { annotationText, forgetHub, hasAdminAccess, openConnectDialog, signOutHub } from './hub-ui.js';
+import { annotationText, hasAdminAccess, openConnectDialog, signOutHub } from './hub-ui.js';
 
 export interface ScreenProps {
   ctx: HubContext;
@@ -20,6 +20,8 @@ export interface ScreenProps {
   version?: number;
   /** Called after each load, done or failed. */
   onLoad?: () => void;
+  /** Opens another of the shell's screens, such as `settings`, where hubs are switched and added. */
+  open?: (screen: string) => void;
 }
 
 /** A screen of the hub. */
@@ -200,7 +202,22 @@ export function OverviewScreen(props: ScreenProps): JSX.Element {
     <Show when={view.data()} fallback={<Show when={view.error()}>{(e) => <Callout tone="danger">{e()}</Callout>}</Show>}>
       {(d) => (
         <div class="sp-view-stack" data-screen="overview">
-          <Show when={d().error}>{(e) => <Callout tone="danger">Could not connect: {e()}</Callout>}</Show>
+          <Show when={d().error}>
+            {(e) => (
+              <Callout
+                tone="danger"
+                actions={
+                  <Show when={props.ctx.connections && props.open}>
+                    <Button size="sm" onClick={() => props.open!('settings')}>
+                      Hubs
+                    </Button>
+                  </Show>
+                }
+              >
+                Could not connect: {e()}
+              </Callout>
+            )}
+          </Show>
           <div class="sp-stats">
             <Stat label="Status" value={<State tone={statusTone(d().status)}>{d().status}</State>} />
             <Stat label="Transport" value={d().transport} />
@@ -223,26 +240,14 @@ export function OverviewScreen(props: ScreenProps): JSX.Element {
             end={
               <Show when={d().conn}>
                 {(conn) => (
-                  <>
-                    <Button variant="ghost" size="sm" icon="copy" onClick={() => void attempt(async () => copyText(await conn().connectionString(), 'Connection string copied'))}>
-                      Copy connection string
-                    </Button>
-                    <Show when={d().remote && d().active && conn().signOut}>
-                      <Button variant="ghost" size="sm" icon="logout" onClick={() => void attempt(() => signOutHub(props.ctx))}>
-                        Sign out
-                      </Button>
-                    </Show>
-                    <Show when={d().remote && d().active}>
-                      <Button variant="ghost" size="sm" icon="trash" onClick={() => void attempt(() => forgetHub(props.ctx, d().active!))}>
-                        Forget hub
-                      </Button>
-                    </Show>
-                    <Show when={d().remote}>
-                      <Button size="sm" icon="home" onClick={() => void attempt(() => conn().useLocal())}>
-                        Back to local hub
-                      </Button>
-                    </Show>
-                  </>
+                  // Switching back, and forgetting this hub, are in Settings with the other hubs.
+                  <Actions
+                    label="Connection actions"
+                    items={[
+                      { label: 'Copy connection string', icon: 'copy', run: () => void attempt(async () => copyText(await conn().connectionString(), 'Connection string copied')) },
+                      ...(d().remote && d().active && conn().signOut ? [{ label: 'Sign out', icon: 'logout', run: () => void attempt(() => signOutHub(props.ctx)) }] : []),
+                    ]}
+                  />
                 )}
               </Show>
             }

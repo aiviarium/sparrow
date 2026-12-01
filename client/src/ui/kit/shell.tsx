@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
-// Parts a shell is built from, after Nocturne's shell: the command palette, the panel rail, a resizable split and the
-// appearance settings. Each takes what to show as props, so the console, the immersive shell on a phone and a
+// Parts a shell is built from, after Nocturne's shell: the command palette, a resizable split and the appearance
+// settings. Each takes what to show as props, so the console, the immersive shell on a phone and a
 // module's own shell use the same ones.
 
 import { For, Show, createMemo, createSignal, onCleanup, untrack } from 'solid-js';
@@ -10,7 +10,7 @@ import { Dialog as DialogRoot, DialogBackdrop, DialogContent } from '@ui-sdk/sol
 import { Resizable, ResizableHandle, ResizablePanel } from '@ui-sdk/solid/resizable';
 import { def } from './def.js';
 import { Field, Icon } from './kit.js';
-import { Kbd, Tooltip } from './primitives.js';
+import { Kbd } from './primitives.js';
 import { Segmented, Slider } from './controls.js';
 import { phone } from './phone.js';
 import { appearance as shared, type ThemeChoice } from './appearance.js';
@@ -157,46 +157,6 @@ function PaletteSurface(p: Parameters<typeof CommandPalette>[0]): JSX.Element {
     </>
   );
 }
-
-/**
- * The panel rail at a view's edge: one button per panel, pressed while it is open. The top group opens panels at the
- * side, the bottom group under the view.
- */
-export const PanelRail = def('sparrow.panel-rail@1', (p) => {
-  const of = (at: 'right' | 'bottom') => p.panels.filter((x) => (x.at ?? 'right') === at);
-  const Btn = (b: { panel: (typeof p.panels)[number] }) => (
-    <Tooltip content={b.panel.label} shortcut={b.panel.shortcut} side="left" type="label">
-      {(t) => (
-        <button
-          {...t}
-          type="button"
-          class="sp-rail__btn"
-          data-panel={b.panel.id}
-          aria-label={b.panel.label}
-          aria-pressed={p.open === b.panel.id ? 'true' : 'false'}
-          onClick={() => p.onToggle(b.panel.id)}
-        >
-          <Icon name={b.panel.icon ?? 'sidebar'} />
-        </button>
-      )}
-    </Tooltip>
-  );
-  return (
-    <Show when={p.panels.length > 0}>
-      <aside class="sp-rail" data-part="panel-rail" aria-label={p.label ?? 'Panels'}>
-        <div class="sp-rail__group">
-          <For each={of('right')}>{(x) => <Btn panel={x} />}</For>
-        </div>
-        <span class="sp-rail__grow" />
-        <Show when={of('bottom').length}>
-          <div class="sp-rail__group">
-            <For each={of('bottom')}>{(x) => <Btn panel={x} />}</For>
-          </div>
-        </Show>
-      </aside>
-    </Show>
-  );
-});
 
 /**
  * Two panes with a handle between them, dragged or moved with the arrow keys; Enter on the handle folds the first

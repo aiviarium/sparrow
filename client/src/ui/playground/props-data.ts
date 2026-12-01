@@ -871,16 +871,40 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "doc": "nav.trail(): the place, then each thing drilled into."
       },
       {
-        "name": "stepper",
-        "type": "Stepper",
+        "name": "label",
+        "type": "string",
         "optional": true,
-        "doc": "nav.stepper(): previous and next over the list the current thing came from."
+        "doc": "Names the trail. Default \"Trail\"."
+      }
+    ]
+  },
+  "sparrow.actions@1": {
+    "type": "ActionsProps",
+    "doc": "",
+    "props": [
+      {
+        "name": "items",
+        "type": "ActionItem[]",
+        "optional": false,
+        "doc": "In order. Danger actions always go in the overflow menu, last, behind a line."
       },
       {
         "name": "label",
         "type": "string",
         "optional": true,
-        "doc": "Names the trail. Default \"Trail\"."
+        "doc": "Names the overflow menu, as \"atelier actions\". Default \"More actions\"."
+      },
+      {
+        "name": "max",
+        "type": "1 | 2",
+        "optional": true,
+        "doc": "How many actions may show as buttons. Default 2."
+      },
+      {
+        "name": "size",
+        "type": "'sm' | 'md'",
+        "optional": true,
+        "doc": ""
       }
     ]
   },
@@ -1085,36 +1109,6 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "type": "string",
         "optional": true,
         "doc": ""
-      },
-      {
-        "name": "label",
-        "type": "string",
-        "optional": true,
-        "doc": ""
-      }
-    ]
-  },
-  "sparrow.panel-rail@1": {
-    "type": "PanelRailProps",
-    "doc": "",
-    "props": [
-      {
-        "name": "panels",
-        "type": "RailPanel[]",
-        "optional": false,
-        "doc": ""
-      },
-      {
-        "name": "open",
-        "type": "string",
-        "optional": true,
-        "doc": "The open panel's id."
-      },
-      {
-        "name": "onToggle",
-        "type": "(id: string) => void",
-        "optional": false,
-        "doc": "Opens the panel, or closes it when it is the open one."
       },
       {
         "name": "label",

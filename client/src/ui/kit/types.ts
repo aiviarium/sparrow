@@ -4,7 +4,7 @@ import type { Appearance } from './appearance.js';
 import type { JSX } from '@solidjs/web';
 import type { Facet } from '@aiviarium/sparrow';
 import type { FieldSpec } from './fields.js';
-import type { Crumb, LensChoice, MenuItem, NavSection, Sidebar, Stepper, Stop, Tone } from './nav.js';
+import type { Crumb, LensChoice, MenuItem, NavSection, Sidebar, Stop, Tone } from './nav.js';
 
 export type Size = 'sm' | 'md';
 export type Variant = 'default' | 'primary' | 'danger' | 'ghost';
@@ -52,6 +52,24 @@ export interface MenuProps {
   trigger?: 'button' | 'context';
   /** With `trigger: "context"`, the item or area the menu belongs to. */
   children?: JSX.Element;
+}
+
+/** An action of a record or a page, for `Actions`. */
+export interface ActionItem extends MenuItem {
+  /** Shown as a button. At most two are; without any, the first that is not `danger` is. */
+  primary?: boolean;
+  /** Shows the button working and keeps it from being pressed again. */
+  busy?: boolean;
+}
+
+export interface ActionsProps {
+  /** In order. Danger actions always go in the overflow menu, last, behind a line. */
+  items: ActionItem[];
+  /** Names the overflow menu, as "atelier actions". Default "More actions". */
+  label?: string;
+  /** How many actions may show as buttons. Default 2. */
+  max?: 1 | 2;
+  size?: 'sm' | 'md';
 }
 
 export interface BadgeProps {
@@ -802,8 +820,6 @@ export interface TreeProps {
 export interface TrailProps {
   /** nav.trail(): the place, then each thing drilled into. */
   crumbs: Crumb[];
-  /** nav.stepper(): previous and next over the list the current thing came from. */
-  stepper?: Stepper;
   /** Names the trail. Default "Trail". */
   label?: string;
 }
@@ -908,25 +924,6 @@ export interface CommandPaletteProps {
   /** What `:` lists: the lenses of what is open. */
   lenses?: PaletteCommand[];
   placeholder?: string;
-  label?: string;
-}
-
-export interface RailPanel {
-  id: string;
-  label: string;
-  icon?: string;
-  /** Where it opens: at the side (default) or under the view. */
-  at?: 'right' | 'bottom';
-  /** Shown in the tooltip, such as "alt+d". */
-  shortcut?: string;
-}
-
-export interface PanelRailProps {
-  panels: RailPanel[];
-  /** The open panel's id. */
-  open?: string;
-  /** Opens the panel, or closes it when it is the open one. */
-  onToggle: (id: string) => void;
   label?: string;
 }
 
@@ -1207,12 +1204,12 @@ export interface KitParts {
   'sparrow.selection-bar@1': SelectionBarProps;
   'sparrow.tree@1': TreeProps;
   'sparrow.trail@1': TrailProps;
+  'sparrow.actions@1': ActionsProps;
   'sparrow.lens-switch@1': LensSwitchProps;
   'sparrow.nav-sidebar@1': NavSidebarProps;
   'sparrow.history-arrows@1': HistoryArrowsProps;
   'sparrow.tabs@1': TabsProps;
   'sparrow.command-palette@1': CommandPaletteProps;
-  'sparrow.panel-rail@1': PanelRailProps;
   'sparrow.split@1': SplitProps;
   'sparrow.appearance-settings@1': AppearanceSettingsProps;
   'sparrow.popover@1': PopoverProps;

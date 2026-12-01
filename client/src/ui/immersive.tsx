@@ -6,7 +6,7 @@
 
 import { For, Show, createComponent, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from 'solid-js';
 import { type JSX } from '@solidjs/web';
-import { BRAND, ICONS, errText } from './common.js';
+import { BRAND, ICONS } from './common.js';
 import { Guarded, PlaceLayer, SegmentView } from './kit/area.js';
 import { bindNavKeys, keyTaken, keyTarget, type HubScreenId, type MenuItem, type Place, type PlaceRecord, type Ref, type Segment, type Tone } from './kit/nav.js';
 import { root } from './kit/root.js';
@@ -15,16 +15,16 @@ import { Avatar, Kbd } from './kit/primitives.js';
 import { Dialog } from './kit/kit.js';
 import { Sheet } from './kit/overlays.js';
 import { bindContextMenus, itemMenu } from './kit/menus.js';
-import { LensSwitch, NavSidebar } from './kit/navigation.js';
+import { NavSidebar } from './kit/navigation.js';
 import { Rows } from './kit/data.js';
 import { CommandPalette } from './kit/shell.js';
 import type { NavRow, NavSection, Sidebar } from './kit/nav.js';
 import { paletteActions, paletteLenses, paletteSearch, type PaletteHooks } from './palette-sources.js';
 import { Command, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandList } from '@ui-sdk/solid/command';
+import { MenuContent, MenuGroup, MenuGroupLabel, MenuItem as MenuEntry, Menu as MenuRoot, MenuSeparator, MenuTrigger } from '@ui-sdk/solid/menu';
+import { sheetOr } from './kit/phone.js';
 import { edgeSwipe } from './kit/gestures.js';
-import { openSignIn } from './sign-in.js';
-import type { HubContext, SavedHub } from './hub-ui.js';
-import { hubProfiles } from './hub-ui.js';
+import type { HubContext } from './hub-ui.js';
 import type { ScreenComponent } from './hub-screens.js';
 
 const nav = root.nav;
@@ -137,7 +137,12 @@ function spatial(scope: HTMLElement, dir: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' 
 }
 
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-const looksLikeHub = (s: string) => /^(sparrow:\/\/|https?:\/\/)/i.test(s) || /^[\w.-]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(s) || /^[\w.-]+:\d+$/.test(s);
+
+/** What the head's title lists: a thing's views under their lenses' names and its actions, or a place's views. */
+interface PickGroup {
+  title?: string;
+  items: { label: string; icon?: string; current?: boolean; danger?: boolean; run: () => void }[];
+}
 
 interface Result {
   group: string;
@@ -308,15 +313,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     if (!s) return [];
     const has = (x?: string) => !!x && x.toLowerCase().includes(s);
     const out: Result[] = [];
-    if (looksLikeHub(raw) && ctx.connections) {
-      out.push({
-        group: 'Connect',
-        label: `Connect to ${raw}`,
-        sub: raw.startsWith('sparrow://') ? 'Invite link' : 'Hub address',
-        icon: 'link',
-        run: () => openSignIn(ctx, raw.startsWith('sparrow://') ? { link: raw } : { hub: { url: /^https?:/.test(raw) ? raw : `https://${raw}` } }),
-      });
-    }
     for (const p of c.places.list()) if (has(p.label)) out.push({ group: 'Places', label: p.label, sub: p.group, icon: p.icon, run: () => goPlace(p.id) });
     for (const p of c.places.list()) {
       for (const r of p.records?.() ?? []) {
@@ -327,18 +323,8 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     for (const cmd of c.commands.list()) {
       if (cmd.when?.() !== false && has(cmd.label)) out.push({ group: 'Commands', label: cmd.label, sub: cmd.shortcut, icon: cmd.icon ?? 'command', run: () => cmd.run() });
     }
-    for (const p of hubProfiles(ctx.connections?.profiles)) {
-      if (has(p.name) || has(p.baseUrl)) out.push({ group: 'Hubs', label: p.name, sub: p.baseUrl, icon: 'globe', run: () => pickHub(p) });
-    }
     return out.slice(0, 40);
   });
-
-  const pickHub = (p: SavedHub) => {
-    const conn = ctx.connections;
-    if (!conn) return;
-    if (p.signedIn === false && p.baseUrl) openSignIn(ctx, { hub: { url: p.baseUrl, name: p.name } });
-    else void conn.selectProfile(p.id).catch((e) => root.overlays.toast({ title: `Could not switch to ${p.name}`, description: errText(e), tone: 'danger' }));
-  };
 
   const runResult = (r: Result | undefined) => {
     if (!r) return;
@@ -537,14 +523,47 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
 
   const hub = () => live().hub;
   const status = () => live().status;
-  // On a thing, the top bar names the view it shows, with the thing beneath, so the view gets the whole stage.
-  const titled = createMemo(() => {
-    if (screen().kind !== 'nav' || !onThing()) return undefined;
-    const v = views().find((x) => x.id === lens()) ?? views()[0];
-    return v ? { title: v.label, sub: record()?.label ?? seg()?.ref?.label ?? seg()?.ref?.id } : undefined;
-  });
-
   const onPhone = () => phone();
+
+  /**
+   * What the head's title opens on a thing: its views under their lenses' names (so a lens is put on by picking one
+   * of its views), then its actions; on a place root with several views, those. Nothing over the view itself.
+   */
+  const picker = createMemo((): { title: string; sub?: string; groups: PickGroup[] } | undefined => {
+    if (screen().kind !== 'nav') return undefined;
+    const s = seg();
+    if (!s) return undefined;
+    if (s.ref) {
+      const shown = views().find((x) => x.id === lens()) ?? views()[0];
+      const kind = s.ref.kind;
+      const all = c.views.list().filter((x) => x.for === kind);
+      const item = (x: { id: string; label: string; icon?: string }) => ({ label: x.label, icon: x.icon, current: x.id === shown?.id, run: () => pickView(x.id) });
+      const lenses = nav.lensesOf(kind);
+      const hidden = nav.lensPrefs(kind).hidden;
+      const on = nav.lensOf(s)?.id;
+      const groups: PickGroup[] = [];
+      if (lenses.length) {
+        for (const l of lenses) {
+          if (hidden.includes(l.id) && l.id !== on) continue;
+          const items = l.views.map((id) => all.find((x) => x.id === id)).filter((x): x is (typeof all)[number] => !!x).map(item);
+          if (items.length) groups.push({ title: l.label, items });
+        }
+        const lensed = new Set(lenses.flatMap((l) => l.views));
+        const loose = all.filter((x) => !lensed.has(x.id));
+        if (loose.length) groups.push({ items: loose.map(item) });
+      } else if (views().length > 1) groups.push({ items: views().map(item) });
+      const acts = record()?.menu ?? [];
+      if (acts.length) groups.push({ title: 'Actions', items: [...acts.filter((a) => !a.danger), ...acts.filter((a) => a.danger)].map((a) => ({ label: a.label, icon: a.icon, danger: a.danger, run: a.run })) });
+      return { title: shown?.label ?? '', sub: record()?.label ?? s.ref.label ?? s.ref.id, groups };
+    }
+    const choices = nav.lenses().filter((l) => !l.hidden || l.current);
+    if (choices.length < 2) return undefined;
+    return {
+      title: choices.find((l) => l.current)?.label ?? '',
+      sub: place()?.label,
+      groups: [{ items: choices.map((l) => ({ label: l.label, icon: l.icon, current: l.current, run: () => l.put() })) }],
+    };
+  });
 
   /** Where the phone's bottom bar marks you: home, a hub screen's family, or nothing (a place of its own). */
   const tabAt = createMemo(() => {
@@ -564,6 +583,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     get swap() {
       return phone() ? undefined : { label: 'Console', icon: 'sidebar', run: () => props.onConsole() };
     },
+    panels: () => screen().kind === 'nav',
   };
   const paletteSearchFn = paletteSearch(hooks);
 
@@ -595,12 +615,10 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   };
 
   // A panel opens as a sheet: from the bottom on a phone, at the end elsewhere (spec/ui.md 5.13).
-  const panels = createMemo(() => (screen().kind === 'nav' ? nav.panelsFor() : []));
   const openPanel = createMemo(() => {
     const id = nav.panel();
     return id ? c.panels.get(id) : undefined;
   });
-  const togglePanel = (id: string) => (nav.panel() === id ? nav.closePanel() : nav.openPanel(id));
 
   // Going deeper pushes the new screen in from the side, and going up pops it back.
   const depth = createMemo(() => {
@@ -631,63 +649,56 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       <div class="sp-imm__glow" aria-hidden="true" />
       <header class="sp-imm__top">
         <div class="sp-imm__corner">
-          <Show when={onPhone()}>
-            <Show
-              when={screen().kind !== 'home'}
-              fallback={
+          {/* One way out: back (Escape too) anywhere but home; at home a phone has its menu. */}
+          <Show
+            when={screen().kind !== 'home'}
+            fallback={
+              <Show when={onPhone()}>
                 <button type="button" class="sp-imm__icon" aria-label="Menu" aria-expanded={drawer() ? 'true' : 'false'} onClick={() => setDrawer(true)} data-nav>
                   <Ic name="menu" lg />
                 </button>
-              }
-            >
-              <button type="button" class="sp-imm__back" aria-label="Back" onClick={() => up()} data-nav>
-                <Ic name="chevron-left" lg />
-              </button>
-            </Show>
+              </Show>
+            }
+          >
+            <button type="button" class="sp-imm__back" aria-label="Back" title="Back (Esc)" onClick={() => up()} data-nav>
+              <Ic name="chevron-left" lg />
+            </button>
           </Show>
-          <button type="button" class="sp-imm__logo" title="Home" onClick={goHome} data-nav>
-            <img src={BRAND.icon} alt="Sparrow home" />
-          </button>
-          <nav class="sp-imm__crumbs" aria-label="Location">
-            <For each={crumbs()}>
-              {(cr) => (
-                <>
-                  <Ic name="chevron-right" />
-                  <Show when={cr.run} fallback={<span aria-current="page">{cr.label}</span>}>
-                    <button type="button" onClick={() => cr.run!()}>
-                      {cr.label}
-                    </button>
-                  </Show>
-                </>
-              )}
-            </For>
-          </nav>
+          <Show when={screen().kind === 'home'}>
+            <span class="sp-imm__logo">
+              <img src={BRAND.icon} alt="Sparrow" />
+            </span>
+          </Show>
+          <Show when={!picker()}>
+            <nav class="sp-imm__crumbs" aria-label="Location">
+              <For each={crumbs()}>
+                {(cr, i) => (
+                  <>
+                    <Show when={i() > 0}>
+                      <Ic name="chevron-right" />
+                    </Show>
+                    <Show when={cr.run} fallback={<span aria-current="page">{cr.label}</span>}>
+                      <button type="button" onClick={() => cr.run!()}>
+                        {cr.label}
+                      </button>
+                    </Show>
+                  </>
+                )}
+              </For>
+            </nav>
+          </Show>
         </div>
-        <Show when={titled()}>
+        <Show when={picker()}>
           {(t) => (
             <div class="sp-imm__title">
-              <b>{t().title}</b>
-              <Show when={t().sub}>
-                <span>{t().sub}</span>
+              <Show when={t().groups.length} fallback={<TitleText title={t().title} sub={t().sub} />}>
+                <Picker title={t().title} sub={t().sub} groups={t().groups} />
               </Show>
             </div>
           )}
         </Show>
         <div class="sp-imm__corner sp-imm__corner--end">
-          <For each={panels()}>
-            {(pn) => (
-              <button type="button" class="sp-imm__icon sp-imm__panel" aria-label={pn.label} title={pn.label} aria-pressed={nav.panel() === pn.id ? 'true' : 'false'} onClick={() => togglePanel(pn.id)} data-nav>
-                <Ic name={pn.icon && ICONS[pn.icon] ? pn.icon : 'sidebar'} lg />
-              </button>
-            )}
-          </For>
-          <Show when={screen().kind !== 'home' && !onPhone()}>
-            <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => up()}>
-              <Ic name="back" />
-              Back
-            </button>
-          </Show>
-          <Show when={!onPhone()}>
+          <Show when={screen().kind === 'home' && !onPhone()}>
             <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => props.onConsole()} title="Console (Ctrl B)">
               <Ic name="sidebar" />
               Console
@@ -762,7 +773,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           </For>
         </nav>
       </Show>
-      <CommandPalette open={palette()} onClose={() => setPalette(false)} search={paletteSearchFn} actions={paletteActions(hooks)} lenses={paletteLenses()} placeholder={ctx.connections ? 'Go to, search, or paste a hub address' : 'Go to or search'} label="Search" />
+      <CommandPalette open={palette()} onClose={() => setPalette(false)} search={paletteSearchFn} actions={paletteActions(hooks)} lenses={paletteLenses()} placeholder="Go to or search" label="Search" />
       <Sheet open={drawer()} onClose={() => setDrawer(false)} side="start" title={hub()?.name ?? 'Sparrow'}>
         <div class="sp-imm-drawer" onClick={closeDrawerOnPick}>
           <NavSidebar sidebar={drawerSidebar()} top={drawerTop()} label="Navigation" />
@@ -798,8 +809,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
         })),
       ];
     };
-    const conn = () => live().connections;
-    const remote = () => !!hub()?.remote;
     return (
       <div class="sp-imm-home">
         <div class="sp-imm-hero">
@@ -834,7 +843,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             <Ic name="search" />
             <CommandInput
               ref={(el: HTMLInputElement) => (omni = el)}
-              placeholder={conn() ? 'Go to, search, or paste a hub address' : 'Go to or search'}
+              placeholder="Go to or search"
               aria-label="Search"
               spellcheck={false}
               onKeyDown={onOmniKey}
@@ -902,40 +911,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
               </For>
             </div>
           </section>
-
-          <Show when={conn()}>
-            {(cn) => (
-              <section class="sp-imm-shelf">
-                <h2>Hubs</h2>
-                <div class="sp-imm-chips">
-                  <Show when={live().local}>
-                    <button type="button" class="sp-imm-chip" data-nav aria-current={remote() ? undefined : 'true'} onClick={() => remote() && void cn().useLocal()}>
-                      <span class={dotClass(remote() ? undefined : statusTone(status()))} />
-                      This computer
-                    </button>
-                  </Show>
-                  <For each={hubProfiles(cn().profiles)}>
-                    {(p) => {
-                      const current = () => remote() && p.id === cn().activeProfileId;
-                      return (
-                        <button type="button" class="sp-imm-chip" data-nav aria-current={current() ? 'true' : undefined} title={p.baseUrl} onClick={() => !current() && pickHub(p)}>
-                          <span class={dotClass(current() ? statusTone(status()) : undefined)} />
-                          {p.name}
-                          <Show when={p.signedIn === false}>
-                            <span class="sp-faint">signed out</span>
-                          </Show>
-                        </button>
-                      );
-                    }}
-                  </For>
-                  <button type="button" class="sp-imm-chip sp-imm-chip--add" data-nav onClick={() => openSignIn(ctx)}>
-                    <Ic name="plus" />
-                    Connect a hub
-                  </button>
-                </div>
-              </section>
-            )}
-          </Show>
 
           <Show when={recent().length}>
             <section class="sp-imm-shelf">
@@ -1070,7 +1045,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           </Show>
         </div>
         <FamilyTabs of={p()?.extends} current={p()?.id ?? ''} />
-        <Lenses />
         <Show when={rows().length && !details()}>
           <div class="sp-imm-rows">
             <RecordRows records={records()} place={seg()!.place} />
@@ -1090,17 +1064,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           </div>
         </Show>
       </div>
-    );
-  }
-
-  /** The lenses of what is shown, a place's views or a thing's (spec/ui.md 5.9); nothing when there is one. */
-  function Lenses(): JSX.Element {
-    return (
-      <Show when={nav.lenses().filter((l) => !l.hidden || l.current).length > 1}>
-        <div class="sp-imm-lenses">
-          <LensSwitch lenses={nav.lenses()} label="Lens" />
-        </div>
-      </Show>
     );
   }
 
@@ -1124,48 +1087,21 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     );
   }
 
-  /** A thing: its views as a rail of icon tiles, and the chosen view filling the rest with its actions at the head. */
+  /**
+   * A thing: the chosen view and nothing over it. Its views and actions are in the head's title; a view's own tools
+   * (a desktop's keys and clipboard) go on the rail at the end edge, which shows only when a view puts some there.
+   */
   function Thing(): JSX.Element {
-    const ref = () => seg()!.ref!;
     const view = () => views().find((x) => x.id === lens()) ?? views()[0];
     const target = () => ({ ...seg()!, view: view()?.id }).ref;
     const menu = () => record()?.menu ?? [];
-    let rail!: HTMLDivElement;
     let endRail: HTMLDivElement | undefined;
     onCleanup(() => {
       if (endRail && root.railEnd.peek() === endRail) root.railEnd.set(undefined);
     });
-    onSettled(() => {
-      if (!rootEl.contains(document.activeElement) || document.activeElement === document.body) rail.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
-    });
     return (
-      <div class="sp-imm-thing">
-        <div
-          class="sp-imm-rail"
-          ref={(el) => {
-            rail = el;
-            itemMenu(menu)(el);
-          }}
-        >
-          <For each={views()}>
-            {(v, i) => (
-              <button
-                type="button"
-                class="sp-imm-tab"
-                data-nav
-                aria-label={v.label}
-                data-tip={i() < 9 ? `${v.label}  ${i() + 1}` : v.label}
-                aria-current={v.id === view()?.id ? 'true' : undefined}
-                onClick={() => pickView(v.id)}
-                onFocus={(e) => e.currentTarget.matches(':focus-visible') && pickView(v.id)}
-              >
-                <Ic name={v.icon && ICONS[v.icon] ? v.icon : 'file'} />
-              </button>
-            )}
-          </For>
-        </div>
+      <div class="sp-imm-thing" ref={(el) => itemMenu(menu)(el)}>
         <section class="sp-imm-view">
-          <Lenses />
           <Show when={view()} keyed fallback={<div class="sp-imm-view__empty">Nothing more to show for this.</div>}>
             {(v) => (
               <div class={['sp-imm-view__col', { 'sp-imm-view__col--fill': !!v.fill }]}>
@@ -1178,14 +1114,80 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
         </section>
         <div
           class="sp-imm-rail sp-imm-rail--end"
+          aria-label="View tools"
+          role="toolbar"
+          aria-orientation="vertical"
           ref={(el) => {
             endRail = el;
             root.railEnd.set(el);
-            itemMenu(menu)(el);
           }}
-        >
-        </div>
+        />
       </div>
+    );
+  }
+
+  /** The head's title as text, when there is nothing to pick. */
+  function TitleText(p: { title: string; sub?: string }): JSX.Element {
+    return (
+      <span class="sp-imm__name">
+        <b>{p.title}</b>
+        <Show when={p.sub}>
+          <span>{p.sub}</span>
+        </Show>
+      </span>
+    );
+  }
+
+  /** The head's title as a button: it opens the views to pick from, under their lenses, and the thing's actions. */
+  function Picker(p: { title: string; sub?: string; groups: PickGroup[] }): JSX.Element {
+    const indexed = () => {
+      let n = 0;
+      return p.groups.map((g) => ({ ...g, items: g.items.map((it) => ({ ...it, i: n++ })) }));
+    };
+    const flat = () => p.groups.flatMap((g) => g.items);
+    return (
+      <MenuRoot presentation={sheetOr('popover')} onAction={(v: string) => setTimeout(() => flat()[Number(v)]?.run(), 0)}>
+        <MenuTrigger
+          render={(t: Record<string, unknown>) => (
+            <button {...t} type="button" class="sp-imm__pick" data-nav aria-label={p.sub ? `${p.title}, ${p.sub}` : p.title}>
+              <span class="sp-imm__name">
+                <b>{p.title}</b>
+                <Show when={p.sub}>
+                  <span>{p.sub}</span>
+                </Show>
+              </span>
+              <Ic name="chevron-down" />
+            </button>
+          )}
+        />
+        <MenuContent class="sp-ui sp-menu sp-pick" sideOffset={6} aria-label="Views">
+          <For each={indexed()}>
+            {(g, gi) => (
+              <>
+                <Show when={gi() > 0}>
+                  <MenuSeparator class="sp-menu__sep" />
+                </Show>
+                <MenuGroup class="sp-menu__group">
+                  <Show when={g.title}>
+                    <MenuGroupLabel class="sp-menu__label">{g.title}</MenuGroupLabel>
+                  </Show>
+                  <For each={g.items}>
+                    {(it) => (
+                      <MenuEntry value={String(it.i)} label={it.label} destructive={it.danger} class={['sp-menu__item', { 'sp-menu__item--danger': !!it.danger }]} data-current={it.current ? '' : undefined}>
+                        <Ic name={it.icon && ICONS[it.icon] ? it.icon : 'file'} />
+                        <span>{it.label}</span>
+                        <Show when={it.current}>
+                          <Ic name="check" />
+                        </Show>
+                      </MenuEntry>
+                    )}
+                  </For>
+                </MenuGroup>
+              </>
+            )}
+          </For>
+        </MenuContent>
+      </MenuRoot>
     );
   }
 }

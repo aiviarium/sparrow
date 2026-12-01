@@ -84,11 +84,16 @@ test('the phone shell: the sidebar as a drawer, full-screen search, a panel as a
   await drawer.locator('.sp-side__label', { hasText: 'Machines' }).click();
   await expect(drawer).toHaveCount(0);
   await expect(page.locator('.sp-imm-place h2', { hasText: 'Machines' })).toBeVisible();
-  await page.getByRole('button', { name: 'Notes' }).click();
-  await expect(page.locator('[data-part="sheet"]', { hasText: 'A panel' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  // Panels open from the palette, not from buttons in the bar.
+  await expect(page.locator('.sp-imm__top').getByRole('button', { name: 'Notes' })).toHaveCount(0);
   await page.locator('.sp-imm-tabbar').getByText('Search').click();
   const palette = page.locator('[data-part="command-palette"]');
+  await page.keyboard.type('>Notes');
+  await palette.locator('.sp-palette__item', { hasText: 'Notes' }).click();
+  await expect(page.locator('[data-part="sheet"]', { hasText: 'A panel' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-part="sheet"]', { hasText: 'A panel' })).toHaveCount(0);
+  await page.locator('.sp-imm-tabbar').getByText('Search').click();
   const box = (await palette.boundingBox())!;
   expect(box.width).toBe(page.viewportSize()!.width);
   await page.keyboard.type('db');

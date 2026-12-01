@@ -5,6 +5,7 @@ import { createComponent, createRoot, createSignal, flush, type Component } from
 import { insert, render } from '@solidjs/web';
 import type { ModuleHost } from '../src/hull.js';
 import {
+  Actions,
   Button,
   Flow,
   Form,
@@ -18,6 +19,7 @@ import {
   moveKey,
   root,
   shellUi,
+  splitActions,
   uiFor,
   validate,
   type Ui,
@@ -384,6 +386,33 @@ describe('kit', () => {
     expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain('Stop it?');
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await expect(asked).resolves.toBe(false);
+  });
+});
+
+describe('actions', () => {
+  const a = (id: string, more: { primary?: boolean; danger?: boolean } = {}) => ({ id, label: id, run: vi.fn(), ...more });
+
+  it('shows the marked or first safe actions as buttons and keeps danger in the menu', () => {
+    const ids = (r: { buttons: { id: string }[]; menu: { id: string }[] }) => [r.buttons.map((x) => x.id), r.menu.map((x) => x.id)];
+    expect(ids(splitActions([a('edit'), a('labels'), a('update'), a('remove', { danger: true })]))).toEqual([['edit'], ['labels', 'update', 'remove']]);
+    expect(ids(splitActions([a('edit'), a('open', { primary: true }), a('copy', { primary: true }), a('more')]))).toEqual([['open', 'copy'], ['edit', 'more']]);
+    expect(ids(splitActions([a('remove', { danger: true, primary: true }), a('edit')]))).toEqual([['edit'], ['remove']]);
+    // A menu that would hold one safe action shows it as a button; one that holds only danger stays a menu.
+    expect(ids(splitActions([a('edit'), a('copy')]))).toEqual([['edit', 'copy'], []]);
+    expect(ids(splitActions([a('edit'), a('remove', { danger: true })]))).toEqual([['edit'], ['remove']]);
+    expect(ids(splitActions([a('edit'), a('copy')], 1))).toEqual([['edit'], ['copy']]);
+  });
+
+  it('draws the buttons and an overflow menu named after the record', () => {
+    const items = [a('Rename', { primary: true }), a('Labels'), a('Update'), a('Remove', { danger: true })];
+    const el = mountInto(Actions, { items, label: 'atelier actions' });
+    const buttons = Array.from(el.querySelectorAll('.sp-acts > button:not([data-part="menu"])'));
+    expect(buttons.map((b) => b.textContent?.trim())).toEqual(['Rename']);
+    expect(buttons[0]!.getAttribute('data-variant') ?? buttons[0]!.className).toMatch(/primary/);
+    (buttons[0] as HTMLButtonElement).click();
+    expect(items[0]!.run).toHaveBeenCalled();
+    expect(el.querySelector('[data-part="menu"]')?.getAttribute('aria-label')).toBe('atelier actions');
+    expect(mountInto(Actions, { items: [] }).querySelector('[data-part="actions"]')).toBeNull();
   });
 });
 

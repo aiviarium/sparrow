@@ -111,7 +111,7 @@ export function PlaceArea(): JSX.Element {
                 <span class="sp-area__side-title">{p().label}</span>
                 <IconButton icon="x" label="Close" size="sm" onClick={() => nav.closePanel()} />
               </div>
-              <Guarded component={p().render} props={{}} what={p().label} />
+              <Guarded component={p().render} props={{ target: nav.panelTarget() }} what={p().label} />
             </aside>
           )}
         </Show>
@@ -123,7 +123,7 @@ export function PlaceArea(): JSX.Element {
               <span class="sp-area__side-title">{p().label}</span>
               <IconButton icon="x" label="Close" size="sm" onClick={() => nav.closePanel()} />
             </div>
-            <Guarded component={p().render} props={{}} what={p().label} />
+            <Guarded component={p().render} props={{ target: nav.panelTarget() }} what={p().label} />
           </section>
         )}
       </Show>
@@ -202,8 +202,9 @@ export function ensureOutlet(doc: Document = document): () => void {
 
 
 /**
- * A view's own controls, as tiles on the immersive renderer's rail at the end of the stage, beside the thing's
- * actions. Draws nothing where there is no such rail (the console): a view gives the console its controls itself.
+ * A view's own controls, as tiles on the immersive renderer's rail at the end of the stage; the rail holds nothing
+ * else and is gone when no view fills it. Draws nothing where there is no such rail (the console): a view gives the
+ * console its controls itself.
  */
 export function ViewRail(props: { children?: JSX.Element }): JSX.Element {
   return (

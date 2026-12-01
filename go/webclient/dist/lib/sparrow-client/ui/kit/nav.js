@@ -250,7 +250,7 @@ export class Nav {
             return false;
         }
     }
-    // ---------- trail and stepper (5.11) ----------
+    // ---------- the trail (5.11) ----------
     /** The current location as crumbs: the place, then each thing drilled into. */
     trail() {
         const stack = this.location().stack;
@@ -269,26 +269,6 @@ export class Nav {
                 ...(from?.records ? { siblings: () => this.siblingRows(this.peekLocation().stack, i) } : {}),
             };
         });
-    }
-    /** Steps over the list the current thing was opened from. */
-    stepper() {
-        const stack = this.location().stack;
-        const i = stack.length - 1;
-        const from = this.parentOf(stack, i);
-        const records = from?.records;
-        if (!records)
-            return undefined;
-        const index = records.findIndex((r) => sameRef(r.ref, stack[i].ref));
-        if (index < 0)
-            return undefined;
-        const to = (k) => () => this.move({ stack: [...stack.slice(0, i), siblingSeg(stack[i], records[k].ref)] });
-        return {
-            noun: from.noun,
-            index,
-            count: records.length,
-            ...(index > 0 ? { prev: to(index - 1) } : {}),
-            ...(index < records.length - 1 ? { next: to(index + 1) } : {}),
-        };
     }
     // ---------- lenses (5.9) ----------
     /** A kind's lenses in the person's order, hidden ones last. */
@@ -642,12 +622,34 @@ export class Nav {
                 within: here && stack.length > 1,
                 open: () => this.go(p.id),
                 ...(p.actions ? { menu: this.placeActions(p, here) } : {}),
+                ...(here ? this.rootViewEntries(p.id, stack) : {}),
             });
         }
         const manage = tail.findIndex((s) => s.id === 'manage');
         if (manage >= 0)
             tail.push(...tail.splice(manage, 1));
         return { key: 'places', lenses: [], sections: [...sections, ...tail] };
+    }
+    /**
+     * A place root's views as entries under its row while it is open, when it has several: they are its lenses
+     * (section 5.9), and the sidebar is where a shell lists them.
+     */
+    rootViewEntries(place, stack = this.location().stack) {
+        const views = this.placeViews(place);
+        const root = stack[0];
+        if (views.length < 2 || root?.place !== place)
+            return {};
+        const cur = this.rootViewOf(root)?.id;
+        return {
+            entries: views.map((v) => ({
+                id: v.id,
+                label: v.label,
+                ...(v.icon ? { icon: v.icon } : {}),
+                current: v.id === cur && stack.length === 1,
+                ...(v.id === cur && stack.length > 1 ? { within: true } : {}),
+                open: () => (v.id === cur ? this.upTo(0) : this.lensIndex(this.peekLocation().stack) === 0 ? this.setLens(v.id) : this.go(place, { view: v.id })),
+            })),
+        };
     }
     /**
      * A place's actions as its sidebar row's menu. The dialogs they open live in the place's `layer`, which is drawn
@@ -671,9 +673,9 @@ export class Nav {
         const from = this.parentOf(stack, e);
         const active = this.viewOf(seg)?.id;
         const deeper = stack.length - 1 > e;
-        const rows = this.kindViews(seg).map((v) => {
+        const row = (v, lens) => {
             const on = v.id === active;
-            const withView = { ...seg, view: v.id };
+            const withView = { place: seg.place, ref, view: v.id, ...(lens ? { lens: lens.id } : seg.lens ? { lens: seg.lens } : {}) };
             const records = v.entries ? (v.records?.(ref) ?? []) : [];
             return {
                 id: v.id,
@@ -692,7 +694,32 @@ export class Nav {
                     }
                     : {}),
             };
-        });
+        };
+        // A kind with lenses lists every view, one section per shown lens headed by its name, then the views in no
+        // lens: the sidebar groups them, so a shell needs no lens switch beside it (section 5.9).
+        const all = this.c.views.list().filter((v) => v.for === ref.kind);
+        const lenses = this.lensesOf(ref.kind);
+        const cur = this.lensOf(seg);
+        const hidden = this.lensPrefs(ref.kind).hidden;
+        let sections;
+        if (lenses.length === 0)
+            sections = [{ id: 'views', rows: this.kindViews(seg).map((v) => row(v)) }];
+        else {
+            const lensed = new Set(lenses.flatMap((l) => l.views));
+            sections = lenses
+                .filter((l) => !hidden.includes(l.id) || l.id === cur?.id)
+                .map((l) => ({
+                id: `lens:${l.id}`,
+                title: l.label,
+                ...(l.icon ? { icon: l.icon } : {}),
+                current: l.id === cur?.id,
+                rows: l.views.map((id) => all.find((v) => v.id === id)).filter((v) => !!v).map((v) => row(v, l)),
+            }))
+                .filter((x) => x.rows.length > 0);
+            const loose = all.filter((v) => !lensed.has(v.id));
+            if (loose.length)
+                sections.push({ id: 'views', rows: loose.map((v) => row(v)) });
+        }
         const icon = this.iconAt(stack, e);
         return {
             key: stack
@@ -704,7 +731,7 @@ export class Nav {
             up: { label: this.labelAt(stack, e - 1), go: () => this.upTo(e - 1) },
             ...(from.records ? { switcher: { noun: from.noun, rows: this.siblingRows(stack, e) } } : {}),
             lenses: this.lenses(),
-            sections: [{ id: 'views', rows }],
+            sections,
         };
     }
     peekLocation() {
@@ -887,8 +914,7 @@ export function keyTaken(e) {
 }
 /**
  * Binds the history and lens keys (spec/ui.md 5.10, 5.9) on a window or element: ⌘[ and ⌘] (Ctrl elsewhere),
- * Alt+← and Alt+→, the mouse's back and forward buttons, Alt+↑ and Alt+↓ for the stepper, and ⌘1 to ⌘9 for the
- * lenses. It listens in the bubble phase and leaves alone a key that something else took (`keyTaken`: handled, or in
+ * Alt+← and Alt+→, the mouse's back and forward buttons, and ⌘1 to ⌘9 for the lenses. It listens in the bubble phase and leaves alone a key that something else took (`keyTaken`: handled, or in
  * or under an open menu or dialog) and any key typed into a text field or editable (spec/ui.md 5.14). Returns the disposer.
  */
 export function bindNavKeys(nav, target = window) {
@@ -905,12 +931,6 @@ export function bindNavKeys(nav, target = window) {
             done = (nav.forward(), true);
         else if (alt && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
             done = (e.key === 'ArrowLeft' ? nav.back() : nav.forward(), true);
-        else if (alt && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-            const step = nav.stepper();
-            const to = e.key === 'ArrowUp' ? step?.prev : step?.next;
-            if (to)
-                done = (to(), true);
-        }
         else if (mod && /^[1-9]$/.test(e.key))
             done = nav.putLens(Number(e.key));
         if (done)

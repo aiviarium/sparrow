@@ -7,6 +7,7 @@ import { For, Show, createSignal } from 'solid-js';
 import { render, type JSX } from '@solidjs/web';
 import { errText } from './common.js';
 import {
+  Actions,
   Button,
   Callout,
   Checkbox,
@@ -30,8 +31,9 @@ import {
 import { perfOn, setPerfOn } from './perf.js';
 import { Section, useLoad, type ScreenProps } from './hub-screens.js';
 import { ConfigProblems, adminReadable, commitConfig, readGrants, withGrants, type AdminConfig, type AdminLink, type AdminNode, type AdminSnapshot, type Grant } from './settings.js';
-import type { HubSession, SavedHub } from './hub-ui.js';
-import { forgetHub, kindLabel } from './hub-ui.js';
+import type { HubContext, HubSession, SavedHub } from './hub-ui.js';
+import { forgetHub, hubProfiles, kindLabel, signOutHub } from './hub-ui.js';
+import { openSignIn } from './sign-in.js';
 
 const ADMIN = 'sparrow.hub.admin';
 const LEVELS = ['view', 'use', 'manage'] as const;
@@ -554,7 +556,7 @@ function Secrets(p: { sess: HubSession; secrets: string[]; error: string; users:
 
 let loads = 0;
 
-/** Settings of this app: display, sign-in, publisher keys and saved hubs. Sign-in and keys save together. */
+/** Settings of this app: the hubs, display, sign-in and publisher keys. Sign-in and keys save together. */
 export function AppSettingsScreen(props: ScreenProps): JSX.Element {
   const [bump, setBump] = createSignal(0);
   const view = useLoad(
@@ -577,6 +579,9 @@ export function AppSettingsScreen(props: ScreenProps): JSX.Element {
   const [perf, setPerf] = createSignal(perfOn());
   return (
     <div class="sp-view-stack" data-screen="settings">
+      <Show when={props.ctx.connections ? view.data() : undefined} keyed>
+        {(_d) => <HubsSection ctx={props.ctx} reload={() => setBump((n) => n + 1)} />}
+      </Show>
       <Show when={props.ctx.appSettingsView}>
         <Callout
           actions={
@@ -588,6 +593,7 @@ export function AppSettingsScreen(props: ScreenProps): JSX.Element {
           These settings are also in {props.ctx.hub?.name ?? 'the hub'}'s Settings, under This app, next to the hub's own.
         </Callout>
       </Show>
+      <Show when={props.ctx.connections?.updateSettings}>
       <Section title="Display">
         <SettingRow label="Show performance" for="sp-perf-toggle" description="Frames per second, the longest frame, the round trip to the hub and the transport, under the Sparrow title.">
           <Switch
@@ -600,6 +606,7 @@ export function AppSettingsScreen(props: ScreenProps): JSX.Element {
           />
         </SettingRow>
       </Section>
+      </Show>
       <Section title="Appearance">
         <div class="sp-appearance-pad">
           <AppearanceSettings />
@@ -609,6 +616,87 @@ export function AppSettingsScreen(props: ScreenProps): JSX.Element {
         {(_d) => <ConnectionSettings ctx={props.ctx} reload={() => setBump((n) => n + 1)} />}
       </Show>
     </div>
+  );
+}
+
+/**
+ * The one place hubs are switched, added and removed (spec/ui.md 5.12): this computer's hub and the saved ones. The
+ * shells point here when a hub can't be reached or none is linked.
+ */
+function HubsSection(p: { ctx: HubContext; reload: () => void }): JSX.Element {
+  const conn = p.ctx.connections!;
+  const [error, setError] = createSignal('');
+  type Row = { id: string; name: string; addr: string; how: string; current: boolean; hub?: SavedHub };
+  const remote = () => !!p.ctx.hub?.remote;
+  const rows = (): Row[] => [
+    ...(p.ctx.local ? [{ id: '\u0000local', name: 'This computer', addr: p.ctx.local.baseUrl ?? '', how: 'embedded', current: !remote() }] : []),
+    ...hubProfiles(conn.profiles).map((h) => ({
+      id: h.id,
+      name: h.name,
+      addr: h.baseUrl ?? h.peer?.url ?? '',
+      how: h.signedIn === false ? 'signed out' : kindLabel(h.kind),
+      current: h.id === conn.activeProfileId && (remote() || h.kind !== 'direct'),
+      hub: h,
+    })),
+  ];
+  const attempt = async (f: () => Promise<unknown>) => {
+    setError('');
+    try {
+      await f();
+      p.reload();
+    } catch (e) {
+      setError(errText(e));
+    }
+  };
+  const use = (r: Row) => {
+    const h = r.hub;
+    if (!h) return void attempt(() => conn.useLocal());
+    // A hub saved without a sign-in goes through the sign-in flow instead of failing.
+    if (h.signedIn === false && h.baseUrl) openSignIn(p.ctx, { hub: { url: h.baseUrl, name: h.name } });
+    else void attempt(() => conn.selectProfile(h.id));
+  };
+  const rename = (h: SavedHub) =>
+    void root.overlays
+      .ask<string | undefined>('prompt', { title: 'Rename hub', body: 'Only you see this name.', field: { key: 'name', kind: 'text', title: 'Name', required: true, default: h.name }, confirm: 'Rename' })
+      .then((name) => {
+        const n = typeof name === 'string' ? name.trim() : '';
+        if (n) void attempt(() => conn.renameProfile!(h.id, n));
+      });
+  const actions = (r: Row) => [
+    ...(r.current ? [] : [{ label: r.hub?.signedIn === false ? 'Sign in' : 'Switch', icon: 'arrow-right', run: () => use(r) }]),
+    ...(r.hub && conn.renameProfile ? [{ label: 'Rename', icon: 'pencil', run: () => rename(r.hub!) }] : []),
+    ...(r.hub && r.current && r.hub.signedIn !== false && conn.signOut ? [{ label: 'Sign out', icon: 'logout', run: () => void attempt(() => signOutHub(p.ctx, r.hub!.id)) }] : []),
+    ...(r.hub ? [{ label: 'Forget', icon: 'trash', danger: true, run: () => void forgetHub(p.ctx, r.hub!).then((ok) => ok && p.reload()) }] : []),
+  ];
+  const cols: Column<Row>[] = [
+    { key: 'name', title: 'Hub', render: (r) => (r.current ? <State tone={p.ctx.status === 'connected' ? 'ok' : 'danger'}>{r.name}</State> : r.name) },
+    { key: 'addr', title: 'Address', render: (r) => <span class="sp-mono sp-muted">{r.addr}</span> },
+    { key: 'how', title: 'Route', render: (r) => <Badge>{r.how}</Badge> },
+    { key: 'x', title: '', align: 'end', render: (r) => <Actions items={actions(r)} max={1} label={`${r.name} actions`} /> },
+  ];
+  return (
+    <Section
+      title="Hubs"
+      end={
+        <Button variant="primary" size="sm" icon="plus" onClick={() => openSignIn(p.ctx)}>
+          Add a hub
+        </Button>
+      }
+    >
+      <Show when={error()}>{(e) => <Callout tone="danger">{e()}</Callout>}</Show>
+      <Table
+        label="Hubs"
+        rows={rows()}
+        key={(r) => r.id}
+        columns={cols}
+        onOpen={(r) => !r.current && use(r)}
+        empty={
+          <Empty title="No hubs yet" actions={<Button variant="primary" icon="plus" onClick={() => openSignIn(p.ctx)}>Add a hub</Button>}>
+            Hubs you sign in to are kept here.
+          </Empty>
+        }
+      />
+    </Section>
   );
 }
 
@@ -645,51 +733,6 @@ function ConnectionSettings(p: { ctx: ScreenProps['ctx']; reload: () => void }):
       setError(errText(e));
     }
   };
-  const rename = (h: SavedHub) =>
-    void root.overlays
-      .ask<string | undefined>('prompt', { title: 'Rename hub', body: 'Only you see this name.', field: { key: 'name', kind: 'text', title: 'Name', required: true, default: h.name }, confirm: 'Rename' })
-      .then(async (name) => {
-        const n = typeof name === 'string' ? name.trim() : '';
-        if (!n) return;
-        try {
-          await conn.renameProfile!(h.id, n);
-          p.reload();
-        } catch (e) {
-          setError(errText(e));
-        }
-      });
-  const hubCols: Column<SavedHub>[] = [
-    { key: 'name', title: 'Name', render: (h) => h.name },
-    { key: 'addr', title: 'Address', render: (h) => <span class="sp-mono sp-muted">{h.baseUrl ?? h.peer?.url ?? ''}</span> },
-    {
-      key: 'route',
-      title: 'Route',
-      render: (h) => (
-        <>
-          <Badge>{kindLabel(h.kind)}</Badge>
-          <Show when={h.signedIn === false}>
-            {' '}
-            <Badge>signed out</Badge>
-          </Show>
-        </>
-      ),
-    },
-    {
-      key: 'x',
-      title: '',
-      align: 'end',
-      render: (h) => (
-        <span class="sp-actions">
-          <Show when={conn.renameProfile}>
-            <Button variant="ghost" size="sm" onClick={() => rename(h)}>
-              Rename
-            </Button>
-          </Show>
-          <IconButton icon="trash" size="sm" label={`Forget ${h.name}`} onClick={() => void forgetHub(p.ctx, h).then((ok) => ok && p.reload())} />
-        </span>
-      ),
-    },
-  ];
   return (
     <>
       <Section title="Sign-in">
@@ -751,9 +794,6 @@ function ConnectionSettings(p: { ctx: ScreenProps['ctx']; reload: () => void }):
           </Button>
         </div>
       </Show>
-      <Section title="Saved hubs" count={conn.profiles.length}>
-        <Table label="Saved hubs" rows={[...conn.profiles]} key={(h) => h.id} columns={hubCols} empty={<Empty title="No saved hubs">Hubs you sign in to are kept here.</Empty>} />
-      </Section>
       <Show when={conn.configPath}>
         <p class="sp-muted sp-small">
           Settings file: <span class="sp-mono">{conn.configPath}</span>

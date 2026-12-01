@@ -2,6 +2,7 @@ import { template as _$template } from "@solidjs/web";
 import { insert as _$insert } from "@solidjs/web";
 import { memo as _$memo } from "@solidjs/web";
 import { createComponent as _$createComponent } from "@solidjs/web";
+import { spread as _$spread } from "@solidjs/web";
 import { ref as _$ref } from "@solidjs/web";
 import { style as _$style } from "@solidjs/web";
 import { readShallow as _$readShallow } from "@solidjs/web";
@@ -15,7 +16,7 @@ var _tmpl$2 = /* @__PURE__ */ _$template(`<span class=sp-imm-mark>`);
 var _tmpl$3 = /* @__PURE__ */ _$template(`<span class=sp-imm-mark__letter>`);
 var _tmpl$4 = /* @__PURE__ */ _$template(`<div class=sp-imm-keys>`);
 var _tmpl$5 = /* @__PURE__ */ _$template(`<div class=sp-imm-drawer>`);
-var _tmpl$6 = /* @__PURE__ */ _$template(`<div class=sp-imm><div class=sp-imm__glow aria-hidden=true></div><header class=sp-imm__top><div class=sp-imm__corner><button type=button class=sp-imm__logo title=Home data-nav><img alt="Sparrow home"></button><nav class=sp-imm__crumbs aria-label=Location></nav></div><div class="sp-imm__corner sp-imm__corner--end"><!><!><!><!></div></header><main class=sp-imm__stage><!><!></main><!><!><!><!>`);
+var _tmpl$6 = /* @__PURE__ */ _$template(`<div class=sp-imm><div class=sp-imm__glow aria-hidden=true></div><header class=sp-imm__top><div class=sp-imm__corner><!><!><!></div><div class="sp-imm__corner sp-imm__corner--end"><!><!></div></header><main class=sp-imm__stage><!><!></main><!><!><!><!>`);
 var _tmpl$7 = /* @__PURE__ */ _$template(`<label class=sp-imm-omni__box><!><!><!>`);
 var _tmpl$8 = /* @__PURE__ */ _$template(`<div class=sp-imm-home><div class=sp-imm-hero><img class=sp-imm-hero__mark alt><h1></h1><p><span></span><span class=sp-faint>·</span><!><!></p></div><!><!><!>`);
 var _tmpl$9 = /* @__PURE__ */ _$template(`<span class=sp-faint>·`);
@@ -27,47 +28,43 @@ var _tmpl$14 = /* @__PURE__ */ _$template(`<section class=sp-imm-shelf><h2>Manag
 var _tmpl$15 = /* @__PURE__ */ _$template(`<section class=sp-imm-shelf><h2>Recent</h2><div class=sp-imm-chips>`);
 var _tmpl$16 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-tile data-nav><span class=sp-imm-tile__label></span><span class=sp-imm-tile__sub>`);
 var _tmpl$17 = /* @__PURE__ */ _$template(`<button type=button class="sp-imm-tile sp-imm-tile--small"data-nav><span class=sp-imm-tile__label></span><span class=sp-imm-tile__sub>`);
-var _tmpl$18 = /* @__PURE__ */ _$template(`<section class=sp-imm-shelf><h2>Hubs</h2><div class=sp-imm-chips><!><button type=button class="sp-imm-chip sp-imm-chip--add"data-nav>Connect a hub`);
-var _tmpl$19 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-chip data-nav><span></span>This computer`);
-var _tmpl$20 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-chip data-nav><span></span><!><!>`);
-var _tmpl$21 = /* @__PURE__ */ _$template(`<span class=sp-faint>signed out`);
-var _tmpl$22 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-chip data-nav><!><!>`);
-var _tmpl$23 = /* @__PURE__ */ _$template(`<p class=sp-imm-foot>Press <!> for keys`);
-var _tmpl$24 = /* @__PURE__ */ _$template(`<div class="sp-tabs sp-imm-tabs"role=tablist>`);
-var _tmpl$25 = /* @__PURE__ */ _$template(`<button type=button class=sp-tab role=tab data-nav>`);
-var _tmpl$26 = /* @__PURE__ */ _$template(`<div class="sp-imm-col sp-imm-col--wide"><div class=sp-imm-sheet><div class=sp-imm-sheet__head><h2></h2></div><div class=sp-imm-surface>`);
-var _tmpl$27 = /* @__PURE__ */ _$template(`<button type=button data-nav><span>`);
-var _tmpl$28 = /* @__PURE__ */ _$template(`<div class=sp-imm-col><div class=sp-imm-place><h2></h2><!><!></div><!><!><!><!>`);
-var _tmpl$29 = /* @__PURE__ */ _$template(`<span class=sp-faint>`);
-var _tmpl$30 = /* @__PURE__ */ _$template(`<div class=sp-imm-place__actions>`);
-var _tmpl$31 = /* @__PURE__ */ _$template(`<div class=sp-imm-rows>`);
-var _tmpl$32 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-more data-nav>Everything in <!><!>`);
-var _tmpl$33 = /* @__PURE__ */ _$template(`<div class=sp-imm-sheet><div class=sp-imm-surface>`);
-var _tmpl$34 = /* @__PURE__ */ _$template(`<div class=sp-imm-lenses>`);
-var _tmpl$35 = /* @__PURE__ */ _$template(`<span>`);
-var _tmpl$36 = /* @__PURE__ */ _$template(`<div class=sp-imm-thing><div class=sp-imm-rail></div><section class=sp-imm-view><!><!></section><div class="sp-imm-rail sp-imm-rail--end">`);
-var _tmpl$37 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-tab data-nav>`);
-var _tmpl$38 = /* @__PURE__ */ _$template(`<div class=sp-imm-view__empty>Nothing more to show for this.`);
-var _tmpl$39 = /* @__PURE__ */ _$template(`<div class=sp-imm-view__col><div class="sp-imm-view__body sp-imm-surface">`);
-var _tmpl$40 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm__back aria-label=Back data-nav>`);
-var _tmpl$41 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm__icon aria-label=Menu data-nav>`);
-var _tmpl$42 = /* @__PURE__ */ _$template(`<button type=button>`);
-var _tmpl$43 = /* @__PURE__ */ _$template(`<span aria-current=page>`);
-var _tmpl$44 = /* @__PURE__ */ _$template(`<div class=sp-imm__title><b>`);
-var _tmpl$45 = /* @__PURE__ */ _$template(`<button type=button class="sp-imm__icon sp-imm__panel"data-nav>`);
-var _tmpl$46 = /* @__PURE__ */ _$template(`<button type=button class="sp-btn sp-btn--ghost sp-btn--sm">Back`);
-var _tmpl$47 = /* @__PURE__ */ _$template(`<button type=button class="sp-btn sp-btn--ghost sp-btn--sm"title="Console (Ctrl B)">Console`);
-var _tmpl$48 = /* @__PURE__ */ _$template(`<button type=button class="sp-btn sp-btn--primary sp-btn--sm">Back to <span class="sp-kbd sp-imm-kbd--on">Esc`);
-var _tmpl$49 = /* @__PURE__ */ _$template(`<div class=sp-imm__in><!><!><!>`);
-var _tmpl$50 = /* @__PURE__ */ _$template(`<nav class=sp-imm-tabbar aria-label=Main><button type=button class=sp-imm-tabbar__item><span>Home</span></button><button type=button class=sp-imm-tabbar__item><span>Search`);
-var _tmpl$51 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-tabbar__item><span>`);
+var _tmpl$18 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-chip data-nav><!><!>`);
+var _tmpl$19 = /* @__PURE__ */ _$template(`<p class=sp-imm-foot>Press <!> for keys`);
+var _tmpl$20 = /* @__PURE__ */ _$template(`<div class="sp-tabs sp-imm-tabs"role=tablist>`);
+var _tmpl$21 = /* @__PURE__ */ _$template(`<button type=button class=sp-tab role=tab data-nav>`);
+var _tmpl$22 = /* @__PURE__ */ _$template(`<div class="sp-imm-col sp-imm-col--wide"><div class=sp-imm-sheet><div class=sp-imm-sheet__head><h2></h2></div><div class=sp-imm-surface>`);
+var _tmpl$23 = /* @__PURE__ */ _$template(`<button type=button data-nav><span>`);
+var _tmpl$24 = /* @__PURE__ */ _$template(`<div class=sp-imm-col><div class=sp-imm-place><h2></h2><!><!></div><!><!><!>`);
+var _tmpl$25 = /* @__PURE__ */ _$template(`<span class=sp-faint>`);
+var _tmpl$26 = /* @__PURE__ */ _$template(`<div class=sp-imm-place__actions>`);
+var _tmpl$27 = /* @__PURE__ */ _$template(`<div class=sp-imm-rows>`);
+var _tmpl$28 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-more data-nav>Everything in <!><!>`);
+var _tmpl$29 = /* @__PURE__ */ _$template(`<div class=sp-imm-sheet><div class=sp-imm-surface>`);
+var _tmpl$30 = /* @__PURE__ */ _$template(`<span>`);
+var _tmpl$31 = /* @__PURE__ */ _$template(`<div class=sp-imm-thing><section class=sp-imm-view></section><div class="sp-imm-rail sp-imm-rail--end"aria-label="View tools"role=toolbar aria-orientation=vertical>`);
+var _tmpl$32 = /* @__PURE__ */ _$template(`<div class=sp-imm-view__empty>Nothing more to show for this.`);
+var _tmpl$33 = /* @__PURE__ */ _$template(`<div class=sp-imm-view__col><div class="sp-imm-view__body sp-imm-surface">`);
+var _tmpl$34 = /* @__PURE__ */ _$template(`<span class=sp-imm__name><b>`);
+var _tmpl$35 = /* @__PURE__ */ _$template(`<button><span class=sp-imm__name><b>`);
+var _tmpl$36 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm__back aria-label=Back title="Back (Esc)"data-nav>`);
+var _tmpl$37 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm__icon aria-label=Menu data-nav>`);
+var _tmpl$38 = /* @__PURE__ */ _$template(`<span class=sp-imm__logo><img alt=Sparrow>`);
+var _tmpl$39 = /* @__PURE__ */ _$template(`<nav class=sp-imm__crumbs aria-label=Location>`);
+var _tmpl$40 = /* @__PURE__ */ _$template(`<button type=button>`);
+var _tmpl$41 = /* @__PURE__ */ _$template(`<span aria-current=page>`);
+var _tmpl$42 = /* @__PURE__ */ _$template(`<div class=sp-imm__title>`);
+var _tmpl$43 = /* @__PURE__ */ _$template(`<button type=button class="sp-btn sp-btn--ghost sp-btn--sm"title="Console (Ctrl B)">Console`);
+var _tmpl$44 = /* @__PURE__ */ _$template(`<button type=button class="sp-btn sp-btn--primary sp-btn--sm">Back to <span class="sp-kbd sp-imm-kbd--on">Esc`);
+var _tmpl$45 = /* @__PURE__ */ _$template(`<div class=sp-imm__in><!><!><!>`);
+var _tmpl$46 = /* @__PURE__ */ _$template(`<nav class=sp-imm-tabbar aria-label=Main><button type=button class=sp-imm-tabbar__item><span>Home</span></button><button type=button class=sp-imm-tabbar__item><span>Search`);
+var _tmpl$47 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-tabbar__item><span>`);
 /// <reference lib="dom" />
 // The immersive renderer: Sparrow's default look, a quiet full-screen home layer in the manner of a TV's. One stage
 // shows one thing at a time and depth replaces navigation: home, a place, a thing's card, then a lens or the dense
 // sheet. It draws the same places, views and commands as the console (spec/ui.md section 5), which stays the
 // fallback for screens that are not used this way; Ctrl+B swaps between the two.
 import { For, Show, createComponent, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from "solid-js";
-import { BRAND, ICONS, errText } from "./common.js";
+import { BRAND, ICONS } from "./common.js";
 import { Guarded, PlaceLayer, SegmentView } from "./kit/area.js";
 import { bindNavKeys, keyTaken, keyTarget } from "./kit/nav.js";
 import { root } from "./kit/root.js";
@@ -76,14 +73,14 @@ import { Avatar, Kbd } from "./kit/primitives.js";
 import { Dialog } from "./kit/kit.js";
 import { Sheet } from "./kit/overlays.js";
 import { bindContextMenus, itemMenu } from "./kit/menus.js";
-import { LensSwitch, NavSidebar } from "./kit/navigation.js";
+import { NavSidebar } from "./kit/navigation.js";
 import { Rows } from "./kit/data.js";
 import { CommandPalette } from "./kit/shell.js";
 import { paletteActions, paletteLenses, paletteSearch } from "./palette-sources.js";
 import { Command, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandList } from "@ui-sdk/solid/command";
+import { MenuContent, MenuGroup, MenuGroupLabel, MenuItem as MenuEntry, Menu as MenuRoot, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
+import { sheetOr } from "./kit/phone.js";
 import { edgeSwipe } from "./kit/gestures.js";
-import { openSignIn } from "./sign-in.js";
-import { hubProfiles } from "./hub-ui.js";
 const nav = root.nav;
 const c = root.contributions;
 const RECENT_KEY = "sparrow.ui.recent";
@@ -167,7 +164,6 @@ function spatial(scope, dir) {
 	return !!best;
 }
 const typing = (t) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-const looksLikeHub = (s) => /^(sparrow:\/\/|https?:\/\/)/i.test(s) || /^[\w.-]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(s) || /^[\w.-]+:\d+$/.test(s);
 export function Immersive(props) {
 	const ctx = props.ctx;
 	const [tick, setTick] = createSignal(0);
@@ -338,15 +334,6 @@ export function Immersive(props) {
 		if (!s) return [];
 		const has = (x) => !!x && x.toLowerCase().includes(s);
 		const out = [];
-		if (looksLikeHub(raw) && ctx.connections) {
-			out.push({
-				group: "Connect",
-				label: `Connect to ${raw}`,
-				sub: raw.startsWith("sparrow://") ? "Invite link" : "Hub address",
-				icon: "link",
-				run: () => openSignIn(ctx, raw.startsWith("sparrow://") ? { link: raw } : { hub: { url: /^https?:/.test(raw) ? raw : `https://${raw}` } })
-			});
-		}
 		for (const p of c.places.list()) if (has(p.label)) out.push({
 			group: "Places",
 			label: p.label,
@@ -381,30 +368,8 @@ export function Immersive(props) {
 				run: () => cmd.run()
 			});
 		}
-		for (const p of hubProfiles(ctx.connections?.profiles)) {
-			if (has(p.name) || has(p.baseUrl)) out.push({
-				group: "Hubs",
-				label: p.name,
-				sub: p.baseUrl,
-				icon: "globe",
-				run: () => pickHub(p)
-			});
-		}
 		return out.slice(0, 40);
 	});
-	const pickHub = (p) => {
-		const conn = ctx.connections;
-		if (!conn) return;
-		if (p.signedIn === false && p.baseUrl) openSignIn(ctx, { hub: {
-			url: p.baseUrl,
-			name: p.name
-		} });
-		else void conn.selectProfile(p.id).catch((e) => root.overlays.toast({
-			title: `Could not switch to ${p.name}`,
-			description: errText(e),
-			tone: "danger"
-		}));
-	};
 	const runResult = (r) => {
 		if (!r) return;
 		setQuery("");
@@ -605,16 +570,71 @@ export function Immersive(props) {
 	});
 	const hub = () => live().hub;
 	const status = () => live().status;
-	// On a thing, the top bar names the view it shows, with the thing beneath, so the view gets the whole stage.
-	const titled = createMemo(() => {
-		if (screen().kind !== "nav" || !onThing()) return undefined;
-		const v = views().find((x) => x.id === lens()) ?? views()[0];
-		return v ? {
-			title: v.label,
-			sub: record()?.label ?? seg()?.ref?.label ?? seg()?.ref?.id
-		} : undefined;
-	});
 	const onPhone = () => phone();
+	/**
+	* What the head's title opens on a thing: its views under their lenses' names (so a lens is put on by picking one
+	* of its views), then its actions; on a place root with several views, those. Nothing over the view itself.
+	*/
+	const picker = createMemo(() => {
+		if (screen().kind !== "nav") return undefined;
+		const s = seg();
+		if (!s) return undefined;
+		if (s.ref) {
+			const shown = views().find((x) => x.id === lens()) ?? views()[0];
+			const kind = s.ref.kind;
+			const all = c.views.list().filter((x) => x.for === kind);
+			const item = (x) => ({
+				label: x.label,
+				icon: x.icon,
+				current: x.id === shown?.id,
+				run: () => pickView(x.id)
+			});
+			const lenses = nav.lensesOf(kind);
+			const hidden = nav.lensPrefs(kind).hidden;
+			const on = nav.lensOf(s)?.id;
+			const groups = [];
+			if (lenses.length) {
+				for (const l of lenses) {
+					if (hidden.includes(l.id) && l.id !== on) continue;
+					const items = l.views.map((id) => all.find((x) => x.id === id)).filter((x) => !!x).map(item);
+					if (items.length) groups.push({
+						title: l.label,
+						items
+					});
+				}
+				const lensed = new Set(lenses.flatMap((l) => l.views));
+				const loose = all.filter((x) => !lensed.has(x.id));
+				if (loose.length) groups.push({ items: loose.map(item) });
+			} else if (views().length > 1) groups.push({ items: views().map(item) });
+			const acts = record()?.menu ?? [];
+			if (acts.length) groups.push({
+				title: "Actions",
+				items: [...acts.filter((a) => !a.danger), ...acts.filter((a) => a.danger)].map((a) => ({
+					label: a.label,
+					icon: a.icon,
+					danger: a.danger,
+					run: a.run
+				}))
+			});
+			return {
+				title: shown?.label ?? "",
+				sub: record()?.label ?? s.ref.label ?? s.ref.id,
+				groups
+			};
+		}
+		const choices = nav.lenses().filter((l) => !l.hidden || l.current);
+		if (choices.length < 2) return undefined;
+		return {
+			title: choices.find((l) => l.current)?.label ?? "",
+			sub: place()?.label,
+			groups: [{ items: choices.map((l) => ({
+				label: l.label,
+				icon: l.icon,
+				current: l.current,
+				run: () => l.put()
+			})) }]
+		};
+	});
 	/** Where the phone's bottom bar marks you: home, a hub screen's family, or nothing (a place of its own). */
 	const tabAt = createMemo(() => {
 		const sc = screen();
@@ -636,7 +656,8 @@ export function Immersive(props) {
 				icon: "sidebar",
 				run: () => props.onConsole()
 			};
-		}
+		},
+		panels: () => screen().kind === "nav"
 	};
 	const paletteSearchFn = paletteSearch(hooks);
 	/** The console's sidebar as the phone's drawer: Sparrow's screens, then the places (spec/ui.md 5.12). */
@@ -678,12 +699,10 @@ export function Immersive(props) {
 		if (e.target.closest(".sp-side__open, .sp-side__heading-open, .sp-side__up")) setDrawer(false);
 	};
 	// A panel opens as a sheet: from the bottom on a phone, at the end elsewhere (spec/ui.md 5.13).
-	const panels = createMemo(() => screen().kind === "nav" ? nav.panelsFor() : []);
 	const openPanel = createMemo(() => {
 		const id = nav.panel();
 		return id ? c.panels.get(id) : undefined;
 	});
-	const togglePanel = (id) => nav.panel() === id ? nav.closePanel() : nav.openPanel(id);
 	// Going deeper pushes the new screen in from the side, and going up pops it back.
 	const depth = createMemo(() => {
 		const sc = screen();
@@ -710,207 +729,199 @@ export function Immersive(props) {
 	var _el$6 = _el$5.nextSibling;
 	var _el$7 = _el$6.firstChild;
 	var _el$8 = _el$7.firstChild;
-	var _el$9 = _el$8.firstChild;
-	var _el$10 = _el$8.nextSibling;
+	var _el$9 = _el$8.nextSibling;
+	var _el$10 = _el$9.nextSibling;
 	var _el$11 = _el$7.nextSibling;
 	var _el$12 = _el$11.firstChild;
 	var _el$13 = _el$12.nextSibling;
-	var _el$14 = _el$13.nextSibling;
-	var _el$15 = _el$14.nextSibling;
-	var _el$16 = _el$6.nextSibling;
-	var _el$17 = _el$16.firstChild;
-	var _el$19 = _el$17.nextSibling;
-	var _el$20 = _el$16.nextSibling;
-	var _el$21 = _el$20.nextSibling;
-	var _el$23 = _el$21.nextSibling;
-	var _el$24 = _el$23.nextSibling;
+	var _el$14 = _el$6.nextSibling;
+	var _el$15 = _el$14.firstChild;
+	var _el$17 = _el$15.nextSibling;
+	var _el$18 = _el$14.nextSibling;
+	var _el$19 = _el$18.nextSibling;
+	var _el$21 = _el$19.nextSibling;
+	var _el$22 = _el$21.nextSibling;
 	var _ref$ = rootEl;
 	typeof _ref$ === "function" || Array.isArray(_ref$) ? _$ref(() => {
 		return _ref$;
 	}, _el$4) : rootEl = _el$4;
 	_$insert(_el$7, (() => {
 		var _c$2 = _$memo(() => {
-			return !!onPhone();
+			return screen().kind !== "home";
 		});
 		return () => {
-			return _c$2() ? _$memo(() => {
-				return _$memo(() => {
-					return screen().kind !== "home";
-				})() ? (() => {
-					var _el$121 = _tmpl$40();
-					_el$121._$$click = () => up();
-					_$insert(_el$121, _$createComponent(Ic, {
-						name: "chevron-left",
-						lg: true
-					}));
-					return _el$121;
-				})() : (() => {
-					var _el$122 = _tmpl$41();
-					_el$122._$$click = () => setDrawer(true);
-					_$insert(_el$122, _$createComponent(Ic, {
+			return _c$2() ? (() => {
+				var _el$108 = _tmpl$36();
+				_el$108._$$click = () => up();
+				_$insert(_el$108, _$createComponent(Ic, {
+					name: "chevron-left",
+					lg: true
+				}));
+				return _el$108;
+			})() : _$createComponent(Show, {
+				get when() {
+					return onPhone();
+				},
+				get children() {
+					var _el$109 = _tmpl$37();
+					_el$109._$$click = () => setDrawer(true);
+					_$insert(_el$109, _$createComponent(Ic, {
 						name: "menu",
 						lg: true
 					}));
 					_$effect(() => drawer() ? "true" : "false", (_v$) => {
-						_$setAttribute(_el$122, "aria-expanded", _v$);
+						_$setAttribute(_el$109, "aria-expanded", _v$);
 					});
-					return _el$122;
-				})();
-			}) : void 0;
+					return _el$109;
+				}
+			});
 		};
 	})(), _el$8);
-	_el$8._$$click = goHome;
-	_$insert(_el$10, _$createComponent(For, {
-		get each() {
-			return crumbs();
-		},
-		children: (cr) => [_$createComponent(Ic, { name: "chevron-right" }), _$memo(() => {
-			return _$memo(() => {
-				return !!cr.run;
-			})() ? (() => {
-				var _el$123 = _tmpl$42();
-				_el$123._$$click = () => cr.run();
-				_$insert(_el$123, () => {
-					return cr.label;
-				});
-				return _el$123;
-			})() : (() => {
-				var _el$124 = _tmpl$43();
-				_$insert(_el$124, () => {
-					return cr.label;
-				});
-				return _el$124;
-			})();
-		})]
-	}));
-	_$insert(_el$6, (() => {
+	_$insert(_el$7, (() => {
 		var _c$3 = _$memo(() => {
-			return !!titled();
+			return screen().kind === "home";
 		});
 		return () => {
 			return _c$3() ? (() => {
-				var _el$125 = _tmpl$44();
-				var _el$126 = _el$125.firstChild;
-				_$insert(_el$126, () => {
-					return titled().title;
+				var _el$110 = _tmpl$38();
+				var _el$111 = _el$110.firstChild;
+				_$effect(() => BRAND.icon, (_v$) => {
+					_$setAttribute(_el$111, "src", _v$);
 				});
-				_$insert(_el$125, (() => {
-					var _c$21 = _$memo(() => {
-						return !!titled().sub;
-					});
-					return () => {
-						return _c$21() ? (() => {
-							var _el$127 = _tmpl$35();
-							_$insert(_el$127, () => {
-								return titled().sub;
-							});
-							return _el$127;
-						})() : void 0;
-					};
-				})(), null);
-				return _el$125;
+				return _el$110;
 			})() : void 0;
 		};
-	})(), _el$11);
-	_$insert(_el$11, _$createComponent(For, {
-		get each() {
-			return panels();
-		},
-		children: (pn) => (() => {
-			var _el$128 = _tmpl$45();
-			_el$128._$$click = () => togglePanel(pn.id);
-			_$insert(_el$128, _$createComponent(Ic, {
-				get name() {
-					return _$memo(() => {
-						return !!(pn.icon && ICONS[pn.icon]);
-					})() ? pn.icon : "sidebar";
-				},
-				lg: true
-			}));
-			_$effect(() => {
-				return {
-					e: pn.label,
-					t: pn.label,
-					a: nav.panel() === pn.id ? "true" : "false"
-				};
-			}, ({ e, t, a }, _p$) => {
-				e !== _p$?.e && _$setAttribute(_el$128, "aria-label", e);
-				t !== _p$?.t && _$setAttribute(_el$128, "title", t);
-				a !== _p$?.a && _$setAttribute(_el$128, "aria-pressed", a);
-			});
-			return _el$128;
-		})()
-	}), _el$12);
-	_$insert(_el$11, (() => {
+	})(), _el$9);
+	_$insert(_el$7, (() => {
 		var _c$4 = _$memo(() => {
-			return !!(screen().kind !== "home" && !onPhone());
+			return !picker();
 		});
 		return () => {
 			return _c$4() ? (() => {
-				var _el$129 = _tmpl$46();
-				var _el$130 = _el$129.firstChild;
-				_el$129._$$click = () => up();
-				_$insert(_el$129, _$createComponent(Ic, { name: "back" }), _el$130);
-				return _el$129;
+				var _el$112 = _tmpl$39();
+				_$insert(_el$112, _$createComponent(For, {
+					get each() {
+						return crumbs();
+					},
+					children: (cr, i) => [_$memo(() => {
+						return _$memo(() => {
+							return i() > 0;
+						})() ? _$createComponent(Ic, { name: "chevron-right" }) : void 0;
+					}), _$memo(() => {
+						return _$memo(() => {
+							return !!cr.run;
+						})() ? (() => {
+							var _el$113 = _tmpl$40();
+							_el$113._$$click = () => cr.run();
+							_$insert(_el$113, () => {
+								return cr.label;
+							});
+							return _el$113;
+						})() : (() => {
+							var _el$114 = _tmpl$41();
+							_$insert(_el$114, () => {
+								return cr.label;
+							});
+							return _el$114;
+						})();
+					})]
+				}));
+				return _el$112;
 			})() : void 0;
 		};
-	})(), _el$13);
-	_$insert(_el$11, (() => {
+	})(), _el$10);
+	_$insert(_el$6, (() => {
 		var _c$5 = _$memo(() => {
-			return !onPhone();
+			return !!picker();
 		});
 		return () => {
 			return _c$5() ? (() => {
-				var _el$131 = _tmpl$47();
-				var _el$132 = _el$131.firstChild;
-				_el$131._$$click = () => props.onConsole();
-				_$insert(_el$131, _$createComponent(Ic, { name: "sidebar" }), _el$132);
-				return _el$131;
+				var _el$115 = _tmpl$42();
+				_$insert(_el$115, (() => {
+					var _c$22 = _$memo(() => {
+						return !!picker().groups.length;
+					});
+					return () => {
+						return _c$22() ? _$createComponent(Picker, {
+							get title() {
+								return picker().title;
+							},
+							get sub() {
+								return picker().sub;
+							},
+							get groups() {
+								return picker().groups;
+							}
+						}) : _$createComponent(TitleText, {
+							get title() {
+								return picker().title;
+							},
+							get sub() {
+								return picker().sub;
+							}
+						});
+					};
+				})());
+				return _el$115;
 			})() : void 0;
 		};
-	})(), _el$14);
+	})(), _el$11);
+	_$insert(_el$11, (() => {
+		var _c$6 = _$memo(() => {
+			return !!(screen().kind === "home" && !onPhone());
+		});
+		return () => {
+			return _c$6() ? (() => {
+				var _el$116 = _tmpl$43();
+				var _el$117 = _el$116.firstChild;
+				_el$116._$$click = () => props.onConsole();
+				_$insert(_el$116, _$createComponent(Ic, { name: "sidebar" }), _el$117);
+				return _el$116;
+			})() : void 0;
+		};
+	})(), _el$12);
 	_$insert(_el$11, _$createComponent(Show, {
 		get when() {
 			return props.app;
 		},
 		children: (app) => (() => {
-			var _el$133 = _tmpl$48();
-			var _el$134 = _el$133.firstChild;
-			var _el$135 = _el$134.nextSibling;
-			_el$133._$$click = () => app().back();
-			_$insert(_el$133, () => {
+			var _el$118 = _tmpl$44();
+			var _el$119 = _el$118.firstChild;
+			var _el$120 = _el$119.nextSibling;
+			_el$118._$$click = () => app().back();
+			_$insert(_el$118, () => {
 				return app().name;
-			}, _el$135);
-			return _el$133;
+			}, _el$120);
+			return _el$118;
 		})()
-	}), _el$15);
+	}), _el$13);
 	var _ref$2 = stageEl;
 	typeof _ref$2 === "function" || Array.isArray(_ref$2) ? _$ref(() => {
 		return _ref$2;
-	}, _el$16) : stageEl = _el$16;
-	_$insert(_el$16, _$createComponent(Show, {
+	}, _el$14) : stageEl = _el$14;
+	_$insert(_el$14, _$createComponent(Show, {
 		get when() {
 			return stageKey();
 		},
 		keyed: true,
 		children: (_key) => (() => {
 			// Each screen starts at the top, as a new page does.
-			var _el$136 = _tmpl$49();
-			var _el$137 = _el$136.firstChild;
-			var _el$138 = _el$137.nextSibling;
-			var _el$139 = _el$138.nextSibling;
+			var _el$121 = _tmpl$45();
+			var _el$122 = _el$121.firstChild;
+			var _el$123 = _el$122.nextSibling;
+			var _el$124 = _el$123.nextSibling;
 			_$ref(() => {
 				return (el) => queueMicrotask(() => el.parentElement?.scrollTo(0, 0));
-			}, _el$136);
-			_$insert(_el$136, (() => {
-				var _c$22 = _$memo(() => {
+			}, _el$121);
+			_$insert(_el$121, (() => {
+				var _c$23 = _$memo(() => {
 					return screen().kind === "home";
 				});
 				return () => {
-					return _c$22() ? _$createComponent(Home, {}) : void 0;
+					return _c$23() ? _$createComponent(Home, {}) : void 0;
 				};
-			})(), _el$137);
-			_$insert(_el$136, _$createComponent(Show, {
+			})(), _el$122);
+			_$insert(_el$121, _$createComponent(Show, {
 				get when() {
 					return _$memo(() => {
 						return screen().kind === "hub";
@@ -918,8 +929,8 @@ export function Immersive(props) {
 				},
 				keyed: true,
 				children: (id) => _$createComponent(HubSheet, { id })
-			}), _el$138);
-			_$insert(_el$136, _$createComponent(Show, {
+			}), _el$123);
+			_$insert(_el$121, _$createComponent(Show, {
 				get when() {
 					return _$memo(() => {
 						return screen().kind === "nav";
@@ -930,14 +941,14 @@ export function Immersive(props) {
 						return !!s().ref;
 					})() ? _$createComponent(Thing, {}) : _$createComponent(PlaceStage, {});
 				})
-			}), _el$139);
+			}), _el$124);
 			_$effect(() => untrack(direction), (_v$) => {
-				_$setAttribute(_el$136, "data-dir", _v$);
+				_$setAttribute(_el$121, "data-dir", _v$);
 			});
-			return _el$136;
+			return _el$121;
 		})()
-	}), _el$17);
-	_$insert(_el$16, _$createComponent(Dialog, {
+	}), _el$15);
+	_$insert(_el$14, _$createComponent(Dialog, {
 		get open() {
 			return keysShown();
 		},
@@ -945,75 +956,75 @@ export function Immersive(props) {
 		title: "Keys",
 		size: "sm",
 		get children() {
-			var _el$18 = _tmpl$4();
-			_$insert(_el$18, _$createComponent(For, {
+			var _el$16 = _tmpl$4();
+			_$insert(_el$16, _$createComponent(For, {
 				get each() {
 					return keyList();
 				},
 				children: (k) => [_$createComponent(Kbd, { get children() {
 					return k[0];
 				} }), (() => {
-					var _el$140 = _tmpl$35();
-					_$insert(_el$140, () => {
+					var _el$125 = _tmpl$30();
+					_$insert(_el$125, () => {
 						return k[1];
 					});
-					return _el$140;
+					return _el$125;
 				})()]
 			}));
-			return _el$18;
+			return _el$16;
 		}
-	}), _el$19);
+	}), _el$17);
 	_$insert(_el$4, (() => {
-		var _c$6 = _$memo(() => {
+		var _c$7 = _$memo(() => {
 			return !!onPhone();
 		});
 		return () => {
-			return _c$6() ? (() => {
-				var _el$141 = _tmpl$50();
-				var _el$142 = _el$141.firstChild;
-				var _el$143 = _el$142.firstChild;
-				var _el$144 = _el$142.nextSibling;
-				var _el$145 = _el$144.firstChild;
-				_el$142._$$click = goHome;
-				_$insert(_el$142, _$createComponent(Ic, {
+			return _c$7() ? (() => {
+				var _el$126 = _tmpl$46();
+				var _el$127 = _el$126.firstChild;
+				var _el$128 = _el$127.firstChild;
+				var _el$129 = _el$127.nextSibling;
+				var _el$130 = _el$129.firstChild;
+				_el$127._$$click = goHome;
+				_$insert(_el$127, _$createComponent(Ic, {
 					name: "home",
 					lg: true
-				}), _el$143);
-				_el$144._$$click = focusOmni;
-				_$insert(_el$144, _$createComponent(Ic, {
+				}), _el$128);
+				_el$129._$$click = focusOmni;
+				_$insert(_el$129, _$createComponent(Ic, {
 					name: "search",
 					lg: true
-				}), _el$145);
-				_$insert(_el$141, _$createComponent(For, {
+				}), _el$130);
+				_$insert(_el$126, _$createComponent(For, {
 					get each() {
 						return props.screens().filter((h) => screenKey(h.id) === h.id).slice(0, 3);
 					},
 					children: (h) => (() => {
-						var _el$146 = _tmpl$51();
-						var _el$147 = _el$146.firstChild;
-						_el$146._$$click = () => openScreen(screenKey(h.id));
-						_$insert(_el$146, _$createComponent(Ic, {
+						var _el$131 = _tmpl$47();
+						var _el$132 = _el$131.firstChild;
+						_el$131._$$click = () => openScreen(screenKey(h.id));
+						_$insert(_el$131, _$createComponent(Ic, {
 							get name() {
 								return h.icon;
 							},
 							lg: true
-						}), _el$147);
-						_$insert(_el$147, () => {
+						}), _el$132);
+						_$insert(_el$132, () => {
 							return h.title;
 						});
 						_$effect(() => tabAt() === h.id ? "page" : undefined, (_v$) => {
-							_$setAttribute(_el$146, "aria-current", _v$);
+							_$setAttribute(_el$131, "aria-current", _v$);
 						});
-						return _el$146;
+						return _el$131;
 					})()
 				}), null);
 				_$effect(() => tabAt() === "home" && !query() ? "page" : undefined, (_v$) => {
-					_$setAttribute(_el$142, "aria-current", _v$);
+					_$setAttribute(_el$127, "aria-current", _v$);
 				});
-				return _el$141;
+				return _el$126;
 			})() : void 0;
 		};
-	})(), _el$20);
+	})(), _el$18);
 	_$insert(_el$4, _$createComponent(CommandPalette, {
 		get open() {
 			return palette();
@@ -1026,11 +1037,9 @@ export function Immersive(props) {
 		get lenses() {
 			return paletteLenses();
 		},
-		get placeholder() {
-			return ctx.connections ? "Go to, search, or paste a hub address" : "Go to or search";
-		},
+		placeholder: "Go to or search",
 		label: "Search"
-	}), _el$21);
+	}), _el$19);
 	_$insert(_el$4, _$createComponent(Sheet, {
 		get open() {
 			return drawer();
@@ -1041,9 +1050,9 @@ export function Immersive(props) {
 			return hub()?.name ?? "Sparrow";
 		},
 		get children() {
-			var _el$22 = _tmpl$5();
-			_el$22._$$click = closeDrawerOnPick;
-			_$insert(_el$22, _$createComponent(NavSidebar, {
+			var _el$20 = _tmpl$5();
+			_el$20._$$click = closeDrawerOnPick;
+			_$insert(_el$20, _$createComponent(NavSidebar, {
 				get sidebar() {
 					return drawerSidebar();
 				},
@@ -1052,9 +1061,9 @@ export function Immersive(props) {
 				},
 				label: "Navigation"
 			}));
-			return _el$22;
+			return _el$20;
 		}
-	}), _el$23);
+	}), _el$21);
 	_$insert(_el$4, _$createComponent(Sheet, {
 		get open() {
 			return !!openPanel();
@@ -1088,23 +1097,21 @@ export function Immersive(props) {
 				})
 			});
 		}
-	}), _el$24);
+	}), _el$22);
 	_$effect(() => {
 		return {
 			e: !!props.app,
 			t: !!onPhone(),
-			a: BRAND.icon,
-			o: !!(screen().kind === "nav" && onThing()),
-			i: !!(swipe() > 0),
-			n: _$readShallow(swipe() > 0 ? { "--imm-swipe": `${swipe()}px` } : undefined)
+			a: !!(screen().kind === "nav" && onThing()),
+			o: !!(swipe() > 0),
+			i: _$readShallow(swipe() > 0 ? { "--imm-swipe": `${swipe()}px` } : undefined)
 		};
-	}, ({ e, t, a, o, i, n }, _p$) => {
+	}, ({ e, t, a, o, i }, _p$) => {
 		e !== _p$?.e && _el$4.classList.toggle("sp-imm--over", e);
 		t !== _p$?.t && _el$4.classList.toggle("sp-imm--phone", t);
-		a !== _p$?.a && _$setAttribute(_el$9, "src", a);
-		o !== _p$?.o && _el$16.classList.toggle("sp-imm__stage--fill", o);
-		i !== _p$?.i && _el$16.classList.toggle("sp-imm__stage--swiping", i);
-		_$style(_el$16, n, _p$?.n);
+		a !== _p$?.a && _el$14.classList.toggle("sp-imm__stage--fill", a);
+		o !== _p$?.o && _el$14.classList.toggle("sp-imm__stage--swiping", o);
+		_$style(_el$14, i, _p$?.i);
 	});
 	return _el$4;
 	// ---------- screens ----------
@@ -1131,42 +1138,40 @@ export function Immersive(props) {
 				run: () => goPlace(p.id)
 			}))];
 		};
-		const conn = () => live().connections;
-		const remote = () => !!hub()?.remote;
-		var _el$25 = _tmpl$8();
-		var _el$26 = _el$25.firstChild;
-		var _el$27 = _el$26.firstChild;
-		var _el$28 = _el$27.nextSibling;
+		var _el$23 = _tmpl$8();
+		var _el$24 = _el$23.firstChild;
+		var _el$25 = _el$24.firstChild;
+		var _el$26 = _el$25.nextSibling;
+		var _el$27 = _el$26.nextSibling;
+		var _el$28 = _el$27.firstChild;
 		var _el$29 = _el$28.nextSibling;
-		var _el$30 = _el$29.firstChild;
+		var _el$30 = _el$29.nextSibling;
 		var _el$31 = _el$30.nextSibling;
-		var _el$32 = _el$31.nextSibling;
-		var _el$33 = _el$32.nextSibling;
-		var _el$38 = _el$26.nextSibling;
-		var _el$39 = _el$38.nextSibling;
-		var _el$40 = _el$39.nextSibling;
-		_$insert(_el$28, () => {
+		var _el$36 = _el$24.nextSibling;
+		var _el$37 = _el$36.nextSibling;
+		var _el$38 = _el$37.nextSibling;
+		_$insert(_el$26, () => {
 			return hub()?.name ?? "Sparrow";
 		});
-		_$insert(_el$29, status, _el$31);
-		_$insert(_el$29, () => {
+		_$insert(_el$27, status, _el$29);
+		_$insert(_el$27, () => {
 			return live().transport;
-		}, _el$32);
-		_$insert(_el$29, (() => {
-			var _c$7 = _$memo(() => {
+		}, _el$30);
+		_$insert(_el$27, (() => {
+			var _c$8 = _$memo(() => {
 				return !!hub()?.principal;
 			});
 			return () => {
-				return _c$7() ? [_tmpl$9(), (() => {
-					var _el$42 = _tmpl$10();
-					var _el$43 = _el$42.firstChild;
-					var _el$44 = _el$43.nextSibling;
-					_$insert(_el$42, (() => {
-						var _c$11 = _$memo(() => {
+				return _c$8() ? [_tmpl$9(), (() => {
+					var _el$40 = _tmpl$10();
+					var _el$41 = _el$40.firstChild;
+					var _el$42 = _el$41.nextSibling;
+					_$insert(_el$40, (() => {
+						var _c$12 = _$memo(() => {
 							return !!(hub()?.user?.name || hub()?.user?.avatar);
 						});
 						return () => {
-							return _c$11() ? _$createComponent(Avatar, {
+							return _c$12() ? _$createComponent(Avatar, {
 								get name() {
 									return hub()?.user?.name ?? hub()?.principal ?? "";
 								},
@@ -1177,18 +1182,18 @@ export function Immersive(props) {
 								decorative: true
 							}) : void 0;
 						};
-					})(), _el$43);
-					_$insert(_el$42, () => {
+					})(), _el$41);
+					_$insert(_el$40, () => {
 						return hub()?.user?.name ?? hub().principal;
-					}, _el$44);
+					}, _el$42);
 					_$effect(() => hub().principal, (_v$) => {
-						_$setAttribute(_el$42, "title", _v$);
+						_$setAttribute(_el$40, "title", _v$);
 					});
-					return _el$42;
+					return _el$40;
 				})()] : void 0;
 			};
-		})(), _el$33);
-		_$insert(_el$25, _$createComponent(Command, {
+		})(), _el$31);
+		_$insert(_el$23, _$createComponent(Command, {
 			class: "sp-imm-omni",
 			get query() {
 				return query();
@@ -1199,29 +1204,27 @@ export function Immersive(props) {
 			onAction: (v) => runResult(results()[Number(v)]),
 			get children() {
 				return [(() => {
-					var _el$34 = _tmpl$7();
-					var _el$35 = _el$34.firstChild;
-					var _el$36 = _el$35.nextSibling;
-					var _el$37 = _el$36.nextSibling;
-					_$insert(_el$34, _$createComponent(Ic, { name: "search" }), _el$35);
-					_$insert(_el$34, _$createComponent(CommandInput, {
+					var _el$32 = _tmpl$7();
+					var _el$33 = _el$32.firstChild;
+					var _el$34 = _el$33.nextSibling;
+					var _el$35 = _el$34.nextSibling;
+					_$insert(_el$32, _$createComponent(Ic, { name: "search" }), _el$33);
+					_$insert(_el$32, _$createComponent(CommandInput, {
 						ref: (el) => omni = el,
-						get placeholder() {
-							return conn() ? "Go to, search, or paste a hub address" : "Go to or search";
-						},
+						placeholder: "Go to or search",
 						"aria-label": "Search",
 						spellcheck: false,
 						onKeyDown: onOmniKey
-					}), _el$36);
-					_$insert(_el$34, (() => {
-						var _c$8 = _$memo(() => {
+					}), _el$34);
+					_$insert(_el$32, (() => {
+						var _c$9 = _$memo(() => {
 							return !onPhone();
 						});
 						return () => {
-							return _c$8() ? _$createComponent(Kbd, { keys: "mod+k" }) : void 0;
+							return _c$9() ? _$createComponent(Kbd, { keys: "mod+k" }) : void 0;
 						};
-					})(), _el$37);
-					return _el$34;
+					})(), _el$35);
+					return _el$32;
 				})(), _$createComponent(CommandList, {
 					class: "sp-imm-omni__results",
 					get hidden() {
@@ -1258,22 +1261,22 @@ export function Immersive(props) {
 														return x.r.icon;
 													} }),
 													(() => {
-														var _el$45 = _tmpl$11();
-														_$insert(_el$45, () => {
+														var _el$43 = _tmpl$11();
+														_$insert(_el$43, () => {
 															return x.r.label;
 														});
-														return _el$45;
+														return _el$43;
 													})(),
 													_$createComponent(Show, {
 														get when() {
 															return x.r.sub;
 														},
 														get children() {
-															var _el$46 = _tmpl$12();
-															_$insert(_el$46, () => {
+															var _el$44 = _tmpl$12();
+															_$insert(_el$44, () => {
 																return x.r.sub;
 															});
-															return _el$46;
+															return _el$44;
 														}
 													})
 												];
@@ -1297,51 +1300,51 @@ export function Immersive(props) {
 					}
 				})];
 			}
-		}), _el$38);
-		_$insert(_el$25, (() => {
-			var _c$9 = _$memo(() => {
+		}), _el$36);
+		_$insert(_el$23, (() => {
+			var _c$10 = _$memo(() => {
 				return !query().trim();
 			});
 			return () => {
-				return _c$9() ? [
+				return _c$10() ? [
 					_$createComponent(Show, {
 						get when() {
 							return apps().length;
 						},
 						get children() {
-							var _el$47 = _tmpl$13();
-							var _el$48 = _el$47.firstChild;
-							var _el$49 = _el$48.nextSibling;
-							_$insert(_el$49, _$createComponent(For, {
+							var _el$45 = _tmpl$13();
+							var _el$46 = _el$45.firstChild;
+							var _el$47 = _el$46.nextSibling;
+							_$insert(_el$47, _$createComponent(For, {
 								get each() {
 									return apps();
 								},
 								children: (p) => (() => {
-									var _el$56 = _tmpl$16();
-									var _el$57 = _el$56.firstChild;
-									var _el$58 = _el$57.nextSibling;
-									_el$56._$$click = () => goPlace(p.id);
+									var _el$54 = _tmpl$16();
+									var _el$55 = _el$54.firstChild;
+									var _el$56 = _el$55.nextSibling;
+									_el$54._$$click = () => goPlace(p.id);
 									var _ref$3 = itemMenu(() => placeActions(p), { label: `${p.label} actions` });
 									(typeof _ref$3 === "function" || Array.isArray(_ref$3)) && _$ref(() => {
 										return _ref$3;
-									}, _el$56);
-									_$insert(_el$56, _$createComponent(Mark, {
+									}, _el$54);
+									_$insert(_el$54, _$createComponent(Mark, {
 										get icon() {
 											return p.icon;
 										},
 										get label() {
 											return p.label;
 										}
-									}), _el$57);
-									_$insert(_el$57, () => {
+									}), _el$55);
+									_$insert(_el$55, () => {
 										return p.label;
 									});
-									_$insert(_el$58, (() => {
-										var _c$12 = _$memo(() => {
+									_$insert(_el$56, (() => {
+										var _c$13 = _$memo(() => {
 											return p.count?.() !== undefined;
 										});
 										return () => {
-											return _c$12() ? [
+											return _c$13() ? [
 												_$memo(() => {
 													return p.count();
 												}),
@@ -1352,135 +1355,61 @@ export function Immersive(props) {
 											] : void 0;
 										};
 									})());
-									return _el$56;
+									return _el$54;
 								})()
 							}));
-							return _el$47;
+							return _el$45;
 						}
 					}),
 					(() => {
-						var _el$50 = _tmpl$14();
-						var _el$51 = _el$50.firstChild;
-						var _el$52 = _el$51.nextSibling;
-						_$insert(_el$52, _$createComponent(For, {
+						var _el$48 = _tmpl$14();
+						var _el$49 = _el$48.firstChild;
+						var _el$50 = _el$49.nextSibling;
+						_$insert(_el$50, _$createComponent(For, {
 							get each() {
 								return manage();
 							},
 							children: (h) => (() => {
-								var _el$59 = _tmpl$17();
-								var _el$60 = _el$59.firstChild;
-								var _el$61 = _el$60.nextSibling;
-								_$addEvent(_el$59, "click", h.run, true);
-								_$insert(_el$59, _$createComponent(Mark, {
+								var _el$57 = _tmpl$17();
+								var _el$58 = _el$57.firstChild;
+								var _el$59 = _el$58.nextSibling;
+								_$addEvent(_el$57, "click", h.run, true);
+								_$insert(_el$57, _$createComponent(Mark, {
 									get icon() {
 										return h.icon;
 									},
 									get label() {
 										return h.title;
 									}
-								}), _el$60);
-								_$insert(_el$60, () => {
+								}), _el$58);
+								_$insert(_el$58, () => {
 									return h.title;
 								});
-								_$insert(_el$61, () => {
+								_$insert(_el$59, () => {
 									return h.sub;
 								});
-								return _el$59;
+								return _el$57;
 							})()
 						}));
-						return _el$50;
+						return _el$48;
 					})(),
-					_$createComponent(Show, {
-						get when() {
-							return conn();
-						},
-						children: (cn) => (() => {
-							var _el$62 = _tmpl$18();
-							var _el$63 = _el$62.firstChild;
-							var _el$64 = _el$63.nextSibling;
-							var _el$65 = _el$64.firstChild;
-							var _el$66 = _el$65.nextSibling;
-							var _el$67 = _el$66.firstChild;
-							_$insert(_el$64, (() => {
-								var _c$13 = _$memo(() => {
-									return !!live().local;
-								});
-								return () => {
-									return _c$13() ? (() => {
-										var _el$68 = _tmpl$19();
-										var _el$69 = _el$68.firstChild;
-										_el$68._$$click = () => remote() && void cn().useLocal();
-										_$effect(() => {
-											return {
-												e: remote() ? undefined : "true",
-												t: _$readShallow(dotClass(remote() ? undefined : statusTone(status())))
-											};
-										}, ({ e, t }, _p$) => {
-											e !== _p$?.e && _$setAttribute(_el$68, "aria-current", e);
-											_$className(_el$69, t, _p$?.t);
-										});
-										return _el$68;
-									})() : void 0;
-								};
-							})(), _el$65);
-							_$insert(_el$64, _$createComponent(For, {
-								get each() {
-									return hubProfiles(cn().profiles);
-								},
-								children: (p) => {
-									const current = () => remote() && p.id === cn().activeProfileId;
-									var _el$70 = _tmpl$20();
-									var _el$71 = _el$70.firstChild;
-									var _el$72 = _el$71.nextSibling;
-									var _el$73 = _el$72.nextSibling;
-									_el$70._$$click = () => !current() && pickHub(p);
-									_$insert(_el$70, () => {
-										return p.name;
-									}, _el$72);
-									_$insert(_el$70, (() => {
-										var _c$14 = _$memo(() => {
-											return p.signedIn === false;
-										});
-										return () => {
-											return _c$14() ? _tmpl$21() : void 0;
-										};
-									})(), _el$73);
-									_$effect(() => {
-										return {
-											e: current() ? "true" : undefined,
-											t: p.baseUrl,
-											a: _$readShallow(dotClass(current() ? statusTone(status()) : undefined))
-										};
-									}, ({ e, t, a }, _p$) => {
-										e !== _p$?.e && _$setAttribute(_el$70, "aria-current", e);
-										t !== _p$?.t && _$setAttribute(_el$70, "title", t);
-										_$className(_el$71, a, _p$?.a);
-									});
-									return _el$70;
-								}
-							}), _el$66);
-							_el$66._$$click = () => openSignIn(ctx);
-							_$insert(_el$66, _$createComponent(Ic, { name: "plus" }), _el$67);
-							return _el$62;
-						})()
-					}),
 					_$createComponent(Show, {
 						get when() {
 							return recent().length;
 						},
 						get children() {
-							var _el$53 = _tmpl$15();
-							var _el$54 = _el$53.firstChild;
-							var _el$55 = _el$54.nextSibling;
-							_$insert(_el$55, _$createComponent(For, {
+							var _el$51 = _tmpl$15();
+							var _el$52 = _el$51.firstChild;
+							var _el$53 = _el$52.nextSibling;
+							_$insert(_el$53, _$createComponent(For, {
 								get each() {
 									return recent();
 								},
 								children: (r) => (() => {
-									var _el$75 = _tmpl$22();
-									var _el$76 = _el$75.firstChild;
-									var _el$77 = _el$76.nextSibling;
-									_el$75._$$click = () => {
+									var _el$60 = _tmpl$18();
+									var _el$61 = _el$60.firstChild;
+									var _el$62 = _el$61.nextSibling;
+									_el$60._$$click = () => {
 										if (r.place.startsWith("hub:")) openHub(r.place.slice(4));
 										else if (!c.places.get(r.place)) root.overlays.toast({ title: `${r.label} is not available on this hub` });
 										else if (r.ref) {
@@ -1490,47 +1419,47 @@ export function Immersive(props) {
 											openRef(now?.ref ?? r.ref, r.place);
 										} else goPlace(r.place);
 									};
-									_$insert(_el$75, _$createComponent(Ic, { get name() {
+									_$insert(_el$60, _$createComponent(Ic, { get name() {
 										return _$memo(() => {
 											return !!(r.icon && ICONS[r.icon]);
 										})() ? r.icon : r.ref ? "file" : "apps";
-									} }), _el$76);
-									_$insert(_el$75, () => {
+									} }), _el$61);
+									_$insert(_el$60, () => {
 										return r.label;
-									}, _el$77);
-									return _el$75;
+									}, _el$62);
+									return _el$60;
 								})()
 							}));
-							return _el$53;
+							return _el$51;
 						}
 					})
 				] : void 0;
 			};
-		})(), _el$39);
-		_$insert(_el$25, (() => {
-			var _c$10 = _$memo(() => {
+		})(), _el$37);
+		_$insert(_el$23, (() => {
+			var _c$11 = _$memo(() => {
 				return !onPhone();
 			});
 			return () => {
-				return _c$10() ? (() => {
-					var _el$78 = _tmpl$23();
-					var _el$79 = _el$78.firstChild;
-					var _el$80 = _el$79.nextSibling;
-					_$insert(_el$78, _$createComponent(Kbd, { children: "?" }), _el$80);
-					return _el$78;
+				return _c$11() ? (() => {
+					var _el$63 = _tmpl$19();
+					var _el$64 = _el$63.firstChild;
+					var _el$65 = _el$64.nextSibling;
+					_$insert(_el$63, _$createComponent(Kbd, { children: "?" }), _el$65);
+					return _el$63;
 				})() : void 0;
 			};
-		})(), _el$40);
+		})(), _el$38);
 		_$effect(() => {
 			return {
 				e: BRAND.icon,
 				t: _$readShallow(dotClass(statusTone(status())))
 			};
 		}, ({ e, t }, _p$) => {
-			e !== _p$?.e && _$setAttribute(_el$27, "src", e);
-			_$className(_el$30, t, _p$?.t);
+			e !== _p$?.e && _$setAttribute(_el$25, "src", e);
+			_$className(_el$28, t, _p$?.t);
 		});
-		return _el$25;
+		return _el$23;
 	}
 	/** The tabs of a screen of Sparrow's and the places that extend it, when there is more than one. */
 	function FamilyTabs(p) {
@@ -1539,55 +1468,55 @@ export function Immersive(props) {
 			return _$memo(() => {
 				return members().length > 1;
 			})() ? (() => {
-				var _el$82 = _tmpl$24();
-				_$insert(_el$82, _$createComponent(For, {
+				var _el$67 = _tmpl$20();
+				_$insert(_el$67, _$createComponent(For, {
 					get each() {
 						return members();
 					},
 					children: (m) => (() => {
-						var _el$83 = _tmpl$25();
-						_el$83._$$click = () => m.id !== p.current && openMember(m);
-						_$insert(_el$83, () => {
+						var _el$68 = _tmpl$21();
+						_el$68._$$click = () => m.id !== p.current && openMember(m);
+						_$insert(_el$68, () => {
 							return m.label;
 						});
 						_$effect(() => m.id === p.current ? "true" : "false", (_v$) => {
-							_$setAttribute(_el$83, "aria-selected", _v$);
+							_$setAttribute(_el$68, "aria-selected", _v$);
 						});
-						return _el$83;
+						return _el$68;
 					})()
 				}));
-				return _el$82;
+				return _el$67;
 			})() : void 0;
 		});
 	}
 	/** A hub screen in a wide sheet. */
 	function HubSheet(p) {
 		const s = () => props.screens().find((x) => x.id === p.id);
-		var _el$84 = _tmpl$26();
-		var _el$85 = _el$84.firstChild;
-		var _el$86 = _el$85.firstChild;
-		var _el$87 = _el$86.firstChild;
-		var _el$88 = _el$86.nextSibling;
-		_$insert(_el$86, _$createComponent(Mark, {
+		var _el$69 = _tmpl$22();
+		var _el$70 = _el$69.firstChild;
+		var _el$71 = _el$70.firstChild;
+		var _el$72 = _el$71.firstChild;
+		var _el$73 = _el$71.nextSibling;
+		_$insert(_el$71, _$createComponent(Mark, {
 			get icon() {
 				return s()?.icon;
 			},
 			get label() {
 				return s()?.title ?? "";
 			}
-		}), _el$87);
-		_$insert(_el$87, () => {
+		}), _el$72);
+		_$insert(_el$72, () => {
 			return s()?.title;
 		});
-		_$insert(_el$85, _$createComponent(FamilyTabs, {
+		_$insert(_el$70, _$createComponent(FamilyTabs, {
 			get of() {
 				return screenKey(p.id);
 			},
 			get current() {
 				return p.id;
 			}
-		}), _el$88);
-		_$insert(_el$88, _$createComponent(Show, {
+		}), _el$73);
+		_$insert(_el$73, _$createComponent(Show, {
 			get when() {
 				return s();
 			},
@@ -1599,7 +1528,7 @@ export function Immersive(props) {
 				}
 			})
 		}));
-		return _el$84;
+		return _el$69;
 	}
 	/** Menu items as quiet buttons: a record's or a place's actions. */
 	function Acts(p) {
@@ -1608,23 +1537,23 @@ export function Immersive(props) {
 				return p.items;
 			},
 			children: (m) => (() => {
-				var _el$89 = _tmpl$27();
-				var _el$90 = _el$89.firstChild;
-				_el$89._$$click = (e) => {
+				var _el$74 = _tmpl$23();
+				var _el$75 = _el$74.firstChild;
+				_el$74._$$click = (e) => {
 					e.stopPropagation();
 					m.run();
 				};
-				_$insert(_el$89, (() => {
-					var _c$15 = _$memo(() => {
+				_$insert(_el$74, (() => {
+					var _c$14 = _$memo(() => {
 						return !!(m.icon && ICONS[m.icon]);
 					});
 					return () => {
-						return _c$15() ? _$createComponent(Ic, { get name() {
+						return _c$14() ? _$createComponent(Ic, { get name() {
 							return m.icon;
 						} }) : void 0;
 					};
-				})(), _el$90);
-				_$insert(_el$90, () => {
+				})(), _el$75);
+				_$insert(_el$75, () => {
 					return m.label;
 				});
 				_$effect(() => {
@@ -1633,10 +1562,10 @@ export function Immersive(props) {
 						t: m.disabled
 					};
 				}, ({ e, t }, _p$) => {
-					_$className(_el$89, e, _p$?.e);
-					t !== _p$?.t && _$setAttribute(_el$89, "disabled", t);
+					_$className(_el$74, e, _p$?.e);
+					t !== _p$?.t && _$setAttribute(_el$74, "disabled", t);
 				});
-				return _el$89;
+				return _el$74;
 			})()
 		});
 	}
@@ -1647,80 +1576,78 @@ export function Immersive(props) {
 		// A place whose root has several views shows them, with its lenses over them (spec/ui.md 5.9).
 		const lensed = () => !!p() && nav.placeViews(p().id).length > 0;
 		const rows = () => lensed() ? [] : records();
-		var _el$91 = _tmpl$28();
-		var _el$92 = _el$91.firstChild;
-		var _el$93 = _el$92.firstChild;
-		var _el$94 = _el$93.nextSibling;
-		var _el$95 = _el$94.nextSibling;
-		var _el$96 = _el$92.nextSibling;
-		var _el$97 = _el$96.nextSibling;
-		var _el$98 = _el$97.nextSibling;
-		var _el$99 = _el$98.nextSibling;
-		_$insert(_el$92, _$createComponent(Mark, {
+		var _el$76 = _tmpl$24();
+		var _el$77 = _el$76.firstChild;
+		var _el$78 = _el$77.firstChild;
+		var _el$79 = _el$78.nextSibling;
+		var _el$80 = _el$79.nextSibling;
+		var _el$81 = _el$77.nextSibling;
+		var _el$82 = _el$81.nextSibling;
+		var _el$83 = _el$82.nextSibling;
+		_$insert(_el$77, _$createComponent(Mark, {
 			get icon() {
 				return p()?.icon;
 			},
 			get label() {
 				return p()?.label ?? "";
 			}
-		}), _el$93);
-		_$insert(_el$93, (() => {
-			var _c$16 = _$memo(() => {
+		}), _el$78);
+		_$insert(_el$78, (() => {
+			var _c$15 = _$memo(() => {
 				return !!p()?.extends;
 			});
 			return () => {
-				return _c$16() ? props.screens().find((x) => screenKey(x.id) === p()?.extends)?.title ?? p()?.label : p()?.label;
+				return _c$15() ? props.screens().find((x) => screenKey(x.id) === p()?.extends)?.title ?? p()?.label : p()?.label;
 			};
 		})());
-		_$insert(_el$92, (() => {
-			var _c$17 = _$memo(() => {
+		_$insert(_el$77, (() => {
+			var _c$16 = _$memo(() => {
 				return p()?.count?.() !== undefined;
 			});
 			return () => {
-				return _c$17() ? (() => {
-					var _el$100 = _tmpl$29();
-					_$insert(_el$100, () => {
+				return _c$16() ? (() => {
+					var _el$84 = _tmpl$25();
+					_$insert(_el$84, () => {
 						return p().count();
 					});
-					return _el$100;
+					return _el$84;
 				})() : void 0;
 			};
-		})(), _el$94);
-		_$insert(_el$92, (() => {
-			var _c$18 = _$memo(() => {
+		})(), _el$79);
+		_$insert(_el$77, (() => {
+			var _c$17 = _$memo(() => {
 				return !!(rows().length && !details() && actions().length);
 			});
 			return () => {
-				return _c$18() ? (() => {
-					var _el$101 = _tmpl$30();
-					_$insert(_el$101, _$createComponent(Acts, {
+				return _c$17() ? (() => {
+					var _el$85 = _tmpl$26();
+					_$insert(_el$85, _$createComponent(Acts, {
 						get items() {
 							return actions();
 						},
 						cls: "sp-imm-act"
 					}));
-					return _el$101;
+					return _el$85;
 				})() : void 0;
 			};
-		})(), _el$95);
-		_$insert(_el$91, _$createComponent(FamilyTabs, {
+		})(), _el$80);
+		_$insert(_el$76, _$createComponent(FamilyTabs, {
 			get of() {
 				return p()?.extends;
 			},
 			get current() {
 				return p()?.id ?? "";
 			}
-		}), _el$96);
-		_$insert(_el$91, _$createComponent(Lenses, {}), _el$97);
-		_$insert(_el$91, (() => {
-			var _c$19 = _$memo(() => {
+		}), _el$81);
+		_$insert(_el$76, (() => {
+			var _c$18 = _$memo(() => {
 				return !!(rows().length && !details());
 			});
 			return () => {
-				return _c$19() ? [
+				return _c$18() ? [
 					(() => {
-						var _el$102 = _tmpl$31();
-						_$insert(_el$102, _$createComponent(RecordRows, {
+						var _el$86 = _tmpl$27();
+						_$insert(_el$86, _$createComponent(RecordRows, {
 							get records() {
 								return records();
 							},
@@ -1728,63 +1655,46 @@ export function Immersive(props) {
 								return seg().place;
 							}
 						}));
-						return _el$102;
+						return _el$86;
 					})(),
 					(() => {
-						var _el$103 = _tmpl$32();
-						var _el$104 = _el$103.firstChild;
-						var _el$105 = _el$104.nextSibling;
-						var _el$106 = _el$105.nextSibling;
-						_el$103._$$click = () => setDetails(true);
-						_$insert(_el$103, _$createComponent(Ic, { name: "expand" }), _el$104);
-						_$insert(_el$103, () => {
+						var _el$87 = _tmpl$28();
+						var _el$88 = _el$87.firstChild;
+						var _el$89 = _el$88.nextSibling;
+						var _el$90 = _el$89.nextSibling;
+						_el$87._$$click = () => setDetails(true);
+						_$insert(_el$87, _$createComponent(Ic, { name: "expand" }), _el$88);
+						_$insert(_el$87, () => {
 							return p()?.label;
-						}, _el$105);
-						_$insert(_el$103, _$createComponent(Kbd, { children: "D" }), _el$106);
-						return _el$103;
+						}, _el$89);
+						_$insert(_el$87, _$createComponent(Kbd, { children: "D" }), _el$90);
+						return _el$87;
 					})(),
 					_$createComponent(PlaceLayer, { get seg() {
 						return seg();
 					} })
 				] : void 0;
 			};
-		})(), _el$98);
-		_$insert(_el$91, (() => {
-			var _c$20 = _$memo(() => {
+		})(), _el$82);
+		_$insert(_el$76, (() => {
+			var _c$19 = _$memo(() => {
 				return !!(!rows().length || details());
 			});
 			return () => {
-				return _c$20() ? (() => {
-					var _el$107 = _tmpl$33();
-					var _el$108 = _el$107.firstChild;
-					_$insert(_el$108, _$createComponent(SegmentView, { get seg() {
+				return _c$19() ? (() => {
+					var _el$91 = _tmpl$29();
+					var _el$92 = _el$91.firstChild;
+					_$insert(_el$92, _$createComponent(SegmentView, { get seg() {
 						return seg();
 					} }));
-					return _el$107;
+					return _el$91;
 				})() : void 0;
 			};
-		})(), _el$99);
+		})(), _el$83);
 		_$effect(() => !!(!rows().length || details() || !!p()?.extends), (_v$) => {
-			_el$91.classList.toggle("sp-imm-col--wide", _v$);
+			_el$76.classList.toggle("sp-imm-col--wide", _v$);
 		});
-		return _el$91;
-	}
-	/** The lenses of what is shown, a place's views or a thing's (spec/ui.md 5.9); nothing when there is one. */
-	function Lenses() {
-		return _$memo(() => {
-			return _$memo(() => {
-				return nav.lenses().filter((l) => !l.hidden || l.current).length > 1;
-			})() ? (() => {
-				var _el$109 = _tmpl$34();
-				_$insert(_el$109, _$createComponent(LensSwitch, {
-					get lenses() {
-						return nav.lenses();
-					},
-					label: "Lens"
-				}));
-				return _el$109;
-			})() : void 0;
-		});
+		return _el$76;
 	}
 	/** A place's records in the kit's list layout (spec/ui.md 3.5): its keys, its virtual window, its menus. */
 	function RecordRows(p) {
@@ -1811,11 +1721,11 @@ export function Immersive(props) {
 						}
 					}),
 					end: r.tone ? (() => {
-						var _el$110 = _tmpl$35();
+						var _el$93 = _tmpl$30();
 						_$effect(() => _$readShallow(dotClass(r.tone)), (_v$, _$p) => {
-							_$className(_el$110, _v$, _$p);
+							_$className(_el$93, _v$, _$p);
 						});
-						return _el$110;
+						return _el$93;
 					})() : undefined,
 					menu: r.menu,
 					onOpen: () => openRef(r.ref, p.place)
@@ -1823,75 +1733,39 @@ export function Immersive(props) {
 			}
 		});
 	}
-	/** A thing: its views as a rail of icon tiles, and the chosen view filling the rest with its actions at the head. */
+	/**
+	* A thing: the chosen view and nothing over it. Its views and actions are in the head's title; a view's own tools
+	* (a desktop's keys and clipboard) go on the rail at the end edge, which shows only when a view puts some there.
+	*/
 	function Thing() {
-		const ref = () => seg().ref;
 		const view = () => views().find((x) => x.id === lens()) ?? views()[0];
 		const target = () => ({
 			...seg(),
 			view: view()?.id
 		}).ref;
 		const menu = () => record()?.menu ?? [];
-		let rail;
 		let endRail;
 		onCleanup(() => {
 			if (endRail && root.railEnd.peek() === endRail) root.railEnd.set(undefined);
 		});
-		onSettled(() => {
-			if (!rootEl.contains(document.activeElement) || document.activeElement === document.body) rail.querySelector("[aria-current=\"true\"]")?.focus();
-		});
-		var _el$111 = _tmpl$36();
-		var _el$112 = _el$111.firstChild;
-		var _el$113 = _el$112.nextSibling;
-		var _el$114 = _el$113.firstChild;
-		var _el$115 = _el$114.nextSibling;
-		var _el$116 = _el$113.nextSibling;
+		var _el$94 = _tmpl$31();
+		var _el$95 = _el$94.firstChild;
+		var _el$96 = _el$95.nextSibling;
 		_$ref(() => {
-			return (el) => {
-				rail = el;
-				itemMenu(menu)(el);
-			};
-		}, _el$112);
-		_$insert(_el$112, _$createComponent(For, {
-			get each() {
-				return views();
-			},
-			children: (v, i) => (() => {
-				var _el$117 = _tmpl$37();
-				_el$117.addEventListener("focus", (e) => e.currentTarget.matches(":focus-visible") && pickView(v.id));
-				_el$117._$$click = () => pickView(v.id);
-				_$insert(_el$117, _$createComponent(Ic, { get name() {
-					return _$memo(() => {
-						return !!(v.icon && ICONS[v.icon]);
-					})() ? v.icon : "file";
-				} }));
-				_$effect(() => {
-					return {
-						e: v.label,
-						t: i() < 9 ? `${v.label}  ${i() + 1}` : v.label,
-						a: v.id === view()?.id ? "true" : undefined
-					};
-				}, ({ e, t, a }, _p$) => {
-					e !== _p$?.e && _$setAttribute(_el$117, "aria-label", e);
-					t !== _p$?.t && _$setAttribute(_el$117, "data-tip", t);
-					a !== _p$?.a && _$setAttribute(_el$117, "aria-current", a);
-				});
-				return _el$117;
-			})()
-		}));
-		_$insert(_el$113, _$createComponent(Lenses, {}), _el$114);
-		_$insert(_el$113, _$createComponent(Show, {
+			return (el) => itemMenu(menu)(el);
+		}, _el$94);
+		_$insert(_el$95, _$createComponent(Show, {
 			get when() {
 				return view();
 			},
 			keyed: true,
 			get fallback() {
-				return _tmpl$38();
+				return _tmpl$32();
 			},
 			children: (v) => (() => {
-				var _el$119 = _tmpl$39();
-				var _el$120 = _el$119.firstChild;
-				_$insert(_el$120, _$createComponent(Guarded, {
+				var _el$98 = _tmpl$33();
+				var _el$99 = _el$98.firstChild;
+				_$insert(_el$99, _$createComponent(Guarded, {
 					get component() {
 						return v.render;
 					},
@@ -1903,19 +1777,173 @@ export function Immersive(props) {
 					}
 				}));
 				_$effect(() => !!v.fill, (_v$) => {
-					_el$119.classList.toggle("sp-imm-view__col--fill", _v$);
+					_el$98.classList.toggle("sp-imm-view__col--fill", _v$);
 				});
-				return _el$119;
+				return _el$98;
 			})()
-		}), _el$115);
+		}));
 		_$ref(() => {
 			return (el) => {
 				endRail = el;
 				root.railEnd.set(el);
-				itemMenu(menu)(el);
 			};
-		}, _el$116);
-		return _el$111;
+		}, _el$96);
+		return _el$94;
+	}
+	/** The head's title as text, when there is nothing to pick. */
+	function TitleText(p) {
+		var _el$100 = _tmpl$34();
+		var _el$101 = _el$100.firstChild;
+		_$insert(_el$101, () => {
+			return p.title;
+		});
+		_$insert(_el$100, (() => {
+			var _c$20 = _$memo(() => {
+				return !!p.sub;
+			});
+			return () => {
+				return _c$20() ? (() => {
+					var _el$102 = _tmpl$30();
+					_$insert(_el$102, () => {
+						return p.sub;
+					});
+					return _el$102;
+				})() : void 0;
+			};
+		})(), null);
+		return _el$100;
+	}
+	/** The head's title as a button: it opens the views to pick from, under their lenses, and the thing's actions. */
+	function Picker(p) {
+		const indexed = () => {
+			let n = 0;
+			return p.groups.map((g) => ({
+				...g,
+				items: g.items.map((it) => ({
+					...it,
+					i: n++
+				}))
+			}));
+		};
+		const flat = () => p.groups.flatMap((g) => g.items);
+		return _$createComponent(MenuRoot, {
+			get presentation() {
+				return sheetOr("popover");
+			},
+			onAction: (v) => setTimeout(() => flat()[Number(v)]?.run(), 0),
+			get children() {
+				return [_$createComponent(MenuTrigger, { render: (t) => (() => {
+					var _el$103 = _tmpl$35();
+					var _el$104 = _el$103.firstChild;
+					var _el$105 = _el$104.firstChild;
+					_$spread(_el$103, [t, {
+						type: "button",
+						class: "sp-imm__pick",
+						"data-nav": true,
+						get "aria-label"() {
+							return p.sub ? `${p.title}, ${p.sub}` : p.title;
+						}
+					}], true);
+					_$insert(_el$105, () => {
+						return p.title;
+					});
+					_$insert(_el$104, (() => {
+						var _c$21 = _$memo(() => {
+							return !!p.sub;
+						});
+						return () => {
+							return _c$21() ? (() => {
+								var _el$106 = _tmpl$30();
+								_$insert(_el$106, () => {
+									return p.sub;
+								});
+								return _el$106;
+							})() : void 0;
+						};
+					})(), null);
+					_$insert(_el$103, _$createComponent(Ic, { name: "chevron-down" }), null);
+					return _el$103;
+				})() }), _$createComponent(MenuContent, {
+					class: "sp-ui sp-menu sp-pick",
+					sideOffset: 6,
+					"aria-label": "Views",
+					get children() {
+						return _$createComponent(For, {
+							get each() {
+								return indexed();
+							},
+							children: (g, gi) => [_$memo(() => {
+								return _$memo(() => {
+									return gi() > 0;
+								})() ? _$createComponent(MenuSeparator, { class: "sp-menu__sep" }) : void 0;
+							}), _$createComponent(MenuGroup, {
+								class: "sp-menu__group",
+								get children() {
+									return [_$createComponent(Show, {
+										get when() {
+											return g.title;
+										},
+										get children() {
+											return _$createComponent(MenuGroupLabel, {
+												class: "sp-menu__label",
+												get children() {
+													return g.title;
+												}
+											});
+										}
+									}), _$createComponent(For, {
+										get each() {
+											return g.items;
+										},
+										children: (it) => _$createComponent(MenuEntry, {
+											get value() {
+												return String(it.i);
+											},
+											get label() {
+												return it.label;
+											},
+											get destructive() {
+												return it.danger;
+											},
+											get "class"() {
+												return ["sp-menu__item", { "sp-menu__item--danger": !!it.danger }];
+											},
+											get "data-current"() {
+												return it.current ? "" : undefined;
+											},
+											get children() {
+												return [
+													_$createComponent(Ic, { get name() {
+														return _$memo(() => {
+															return !!(it.icon && ICONS[it.icon]);
+														})() ? it.icon : "file";
+													} }),
+													(() => {
+														var _el$107 = _tmpl$30();
+														_$insert(_el$107, () => {
+															return it.label;
+														});
+														return _el$107;
+													})(),
+													_$createComponent(Show, {
+														get when() {
+															return it.current;
+														},
+														get children() {
+															return _$createComponent(Ic, { name: "check" });
+														}
+													})
+												];
+											}
+										})
+									})];
+								}
+							})]
+						});
+					}
+				})];
+			}
+		});
 	}
 }
 _$delegateEvents(["click"]);

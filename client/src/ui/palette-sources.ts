@@ -1,16 +1,14 @@
 /// <reference lib="dom" />
-// What the command palette lists, for both renderers: places, records, Sparrow's screens and saved hubs as results;
-// the modules' commands and Sparrow's own as actions; the lenses of what is open. Each renderer says how to go.
+// What the command palette lists, for both renderers: places, records and Sparrow's screens as results; the modules'
+// commands, the panels and Sparrow's own as actions; the lenses of what is open. Each renderer says how to go. Hubs
+// are switched and added in Settings, which the palette opens.
 
-import { errText } from './common.js';
 import { appearance } from './kit/appearance.js';
 import type { Ref } from './kit/nav.js';
 import { root } from './kit/root.js';
 import type { PaletteCommand, PaletteSection } from './kit/types.js';
-import { openSignIn } from './sign-in.js';
 import type { HubScreen } from './immersive.js';
-import type { HubContext, SavedHub } from './hub-ui.js';
-import { hubProfiles } from './hub-ui.js';
+import type { HubContext } from './hub-ui.js';
 
 const nav = root.nav;
 const c = root.contributions;
@@ -24,35 +22,14 @@ export interface PaletteHooks {
   /** The other renderer, as an action. */
   swap?: { label: string; icon: string; run: () => void };
   onRefresh?: () => void;
+  /** Whether the place's panels are offered now: while a place is shown. */
+  panels?: () => boolean;
 }
 
-/** Switches to a saved hub, through the sign-in flow when it was saved without one. */
-export function pickHub(ctx: HubContext, h: SavedHub): void {
-  if (h.signedIn === false && h.baseUrl) openSignIn(ctx, { hub: { url: h.baseUrl, name: h.name } });
-  else void ctx.connections?.selectProfile(h.id).catch((e) => root.overlays.toast({ title: `Could not switch to ${h.name}`, description: errText(e), tone: 'danger' }));
-}
-
-const looksLikeHub = (s: string) => /^(sparrow:\/\/|https?:\/\/)/i.test(s) || /^[\w.-]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(s) || /^[\w.-]+:\d+$/.test(s);
-
-/** The results for what is typed. Records and hubs show only once something is typed. */
+/** The results for what is typed. Records show only once something is typed. */
 export function paletteSearch(h: PaletteHooks): (q: string) => PaletteSection[] {
   return (q) => {
     const out: PaletteSection[] = [];
-    if (q && looksLikeHub(q) && h.ctx.connections) {
-      // Matched by its own words, so the ranking keeps it whatever the address is.
-      out.push({
-        title: 'Connect',
-        commands: [
-          {
-            id: 'connect',
-            label: `Connect to ${q}`,
-            keywords: q.toLowerCase().split(/\s+/),
-            icon: 'link',
-            run: () => openSignIn(h.ctx, q.startsWith('sparrow://') ? { link: q } : { hub: { url: /^https?:/.test(q) ? q : `https://${q}` } }),
-          },
-        ],
-      });
-    }
     out.push(
       { title: 'Places', commands: c.places.list().map((p) => ({ id: `p:${p.id}`, label: p.label, icon: p.icon, hint: p.group, run: () => h.openPlace(p.id) })) },
       { title: 'Hub', commands: h.screens().map((s) => ({ id: `h:${s.id}`, label: s.title, icon: s.icon, hint: s.sub, run: () => h.openScreen(s.id) })) },
@@ -67,15 +44,15 @@ export function paletteSearch(h: PaletteHooks): (q: string) => PaletteSection[] 
           });
         }
       }
-      const hubs = hubProfiles(h.ctx.connections?.profiles);
-      if (hubs.length) out.push({ title: 'Hubs', commands: hubs.map((x) => ({ id: `hub:${x.id}`, label: x.name, hint: x.baseUrl, icon: 'globe', run: () => pickHub(h.ctx, x) })) });
     }
     return out;
   };
 }
 
-/** What `>` lists: the modules' commands, then Sparrow's. */
+/** What `>` lists: the modules' commands, the panels of the place shown (opened about what is shown), then Sparrow's. */
 export function paletteActions(h: PaletteHooks): PaletteSection[] {
+  const settings = h.screens().some((s) => s.id === 'settings');
+  const about = nav.current()?.ref;
   return [
     {
       title: 'Commands',
@@ -85,10 +62,20 @@ export function paletteActions(h: PaletteHooks): PaletteSection[] {
         .map((x) => ({ id: `c:${x.id}`, label: x.label, icon: x.icon ?? 'command', shortcut: x.shortcut, hint: x.group, run: () => x.run() })),
     },
     {
+      title: 'Panels',
+      commands: (h.panels?.() ? nav.panelsFor() : []).map((x) => ({
+        id: `panel:${x.id}`,
+        label: x.label,
+        icon: x.icon ?? 'sidebar',
+        hint: nav.panel() === x.id ? 'Open' : undefined,
+        run: () => (nav.panel() === x.id ? nav.closePanel() : nav.openPanel(x.id, about)),
+      })),
+    },
+    {
       title: 'Sparrow',
       commands: [
         ...(h.swap ? [{ id: 's:swap', label: h.swap.label, icon: h.swap.icon, shortcut: 'mod+b', run: h.swap.run }] : []),
-        ...(h.ctx.connections ? [{ id: 's:hub', label: 'Switch hub', icon: 'globe', shortcut: 'mod+shift+k', run: () => openSignIn(h.ctx) }] : []),
+        ...(h.ctx.connections && settings ? [{ id: 's:hubs', label: 'Hubs', icon: 'globe', keywords: ['switch', 'add', 'connect', 'link'], run: () => h.openScreen('settings') }] : []),
         { id: 's:theme', label: 'Switch theme', icon: 'sun', keywords: ['dark', 'light'], run: () => appearance().toggleTheme() },
         ...(h.onRefresh ? [{ id: 's:refresh', label: 'Refresh', icon: 'refresh', run: h.onRefresh }] : []),
       ],

@@ -45,7 +45,7 @@ import { MENU_PAGES } from "./menu-pages.js";
 import { SHELL_PAGES } from "./shell-pages.js";
 import { For, Show, createSignal, onCleanup } from "solid-js";
 import { T } from "@aiviarium/sparrow";
-import { Checkbox, Combobox, DatePicker, InlineField, NumberField, PasswordInput, RadioGroup, SearchField, Segmented, Select, Slider, Switch, TagInput, TextArea, TextField, TimeInput, Avatar, AvatarStack, Badge, Button, Chip, Count, Identicon, InfoTip, Kbd, Progress, Skeleton, Spinner, StatusDot, Tooltip, Truncate, Callout, Confirm, Controls, Dialog, Empty, Field, Flow, Form, Icon, IconButton, Menu, Prompt, Props, Rows, ListRow, FilterBar, SelectionBar, Tree, SchemaForm, RowEditor, SettingRow, CodeBlock, LogViewer, JsonView, CopyBlock, WidgetCard, Sparkline, Gauge, Ring, Uptime, Meters, Stat, State, Table, HoverCard, Popover, Sheet, Value, shellUi, toJson } from "../kit/index.js";
+import { Checkbox, Combobox, DatePicker, InlineField, NumberField, PasswordInput, RadioGroup, SearchField, Segmented, Select, Slider, Switch, TagInput, TextArea, TextField, TimeInput, Avatar, AvatarStack, Badge, Actions, Button, Chip, Count, Identicon, InfoTip, Kbd, Progress, Skeleton, Spinner, StatusDot, Tooltip, Truncate, Callout, Confirm, Controls, Dialog, Empty, Field, Flow, Form, Icon, IconButton, Menu, Prompt, Props, Rows, ListRow, FilterBar, SelectionBar, Tree, SchemaForm, RowEditor, SettingRow, CodeBlock, LogViewer, JsonView, CopyBlock, WidgetCard, Sparkline, Gauge, Ring, Uptime, Meters, Stat, State, Table, HoverCard, Popover, Sheet, Value, shellUi, toJson } from "../kit/index.js";
 const ui = shellUi("playground");
 const TONES = [
 	"neutral",
@@ -748,6 +748,105 @@ export const PAGES = {
 				disabled: true
 			}))
 		}]
+	},
+	"sparrow.actions@1": {
+		group: "Basics",
+		about: "A record’s or a page’s actions: one or two as buttons, the rest in a menu beside them. Destructive actions are always in the menu, last. Use it in a record’s head instead of a row of buttons.",
+		demos: [
+			{
+				title: "A record’s head",
+				note: "Four actions: the first shows, the rest and Remove are in the menu.",
+				render: () => row(_$createComponent(Actions, {
+					label: "atelier actions",
+					get items() {
+						return [
+							{
+								label: "Rename",
+								icon: "edit",
+								run: say("Rename")
+							},
+							{
+								label: "Labels",
+								icon: "tag",
+								run: say("Labels")
+							},
+							{
+								label: "Update rookeryd",
+								icon: "download",
+								run: say("Update rookeryd")
+							},
+							{
+								label: "Remove",
+								icon: "trash",
+								danger: true,
+								run: say("Remove")
+							}
+						];
+					}
+				}))
+			},
+			{
+				title: "Primary actions",
+				note: "primary marks the buttons, at most two; the first marked is the accent one.",
+				render: () => row(_$createComponent(Actions, { get items() {
+					return [
+						{
+							label: "Edit",
+							icon: "edit",
+							run: say("Edit")
+						},
+						{
+							label: "Deploy",
+							icon: "upload",
+							primary: true,
+							run: say("Deploy")
+						},
+						{
+							label: "Restart",
+							icon: "refresh",
+							primary: true,
+							run: say("Restart")
+						},
+						{
+							label: "Delete",
+							icon: "trash",
+							danger: true,
+							run: say("Delete")
+						}
+					];
+				} }))
+			},
+			{
+				title: "Two actions",
+				note: "With nothing for the menu but one action, both show.",
+				render: () => row(_$createComponent(Actions, { get items() {
+					return [{
+						label: "Copy",
+						icon: "copy",
+						run: say("Copy")
+					}, {
+						label: "Sign out",
+						icon: "logout",
+						run: say("Sign out")
+					}];
+				} }))
+			},
+			{
+				title: "Busy",
+				render: () => row(_$createComponent(Actions, { get items() {
+					return [{
+						label: "Apply",
+						primary: true,
+						busy: true,
+						run: say("Apply")
+					}, {
+						label: "Remove",
+						danger: true,
+						run: say("Remove")
+					}];
+				} }))
+			}
+		]
 	},
 	"sparrow.menu@1": {
 		group: "Overlays",

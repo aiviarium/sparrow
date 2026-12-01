@@ -84,6 +84,7 @@ The controls below are controlled: they show `value` and call `onChange` with th
 | `sparrow.skeleton@1` | `shape?: "text" \| "block" \| "circle"`, `lines?`, `width?`, `height?` |
 | `sparrow.spinner@1` | `size?: "sm" \| "md" \| "lg"`, `label?` (read out, default "Loading") |
 | `sparrow.progress@1` | `value: number \| null` (null: under way, how far unknown), `max?`, `label?`, `showValue?`, `tone?` |
+| `sparrow.actions@1` | `items: (MenuItem & { primary?, busy? })[]`, `label?` (names the overflow menu, as "atelier actions"), `max?: 1 \| 2` (default 2), `size?`. A record's or a section's actions (section 3.6): the items marked `primary`, else the first that is not destructive, as buttons, up to `max`; the rest in a menu after them. Destructive items are always in the menu. A menu that would hold one item that is not destructive shows it as a button instead. Draws nothing without items. |
 | `sparrow.menu@1` | `items: MenuItem[]`, `label?` (the trigger's accessible name and the menu's), `icon?` (the trigger's icon, default a "more" icon), `trigger?: "button" \| "context"`, `children?`. With `"context"` there is no button: a right-click, a long press, Shift+F10 or the menu key on `children` opens it, by the pointer. Destructive items go last, behind a line, and a line goes where `group` changes. From a button it is a sheet on a phone. |
 | `sparrow.badge@1` | `children`, `tone?` |
 | `sparrow.state@1` | `tone`, `children` (a short status: a dot and a word) |
@@ -97,13 +98,12 @@ The controls below are controlled: they show `value` and call `onChange` with th
 | `sparrow.filter-bar@1` | `filters: { key, label, options: Choice[], single? }[]`, `value: Record<key, string[]>`, `onChange(value)`, `search?: { value, onChange, placeholder? }`, `end?`. Each filter opens a popover of checkboxes; each value that is on shows as a removable chip, with "Clear all". |
 | `sparrow.selection-bar@1` | `count`, `actions: MenuItem[]` (destructive last), `onClear`, `noun?(count)` (for "3 machines selected"). Shown while `count` is above 0, as a toolbar the arrow keys move through. |
 | `sparrow.tree@1` | `items: TreeNode[]` (`{ id, label, icon?, meta?, tone?, children?, disabled? }`; `children: []` is a branch that loads), `label`, `selected?`, `onSelect?(id \| null)`, `onOpen?(id)` (Enter or a double click), `expanded?`, `onExpandedChange?`, `current?`, `onLoad?(id): Promise<TreeNode[]>`, `menu?(node): MenuItem[]`, `virtual?`, `height?`. Past 100 open nodes it draws only those in view, flat, each placed at its row (section 3.5), and keeps which branches are open itself while `expanded` is not given. |
-| `sparrow.trail@1` | `crumbs: Crumb[]` (`nav.trail()`, section 5.11), `stepper?: Stepper` (`nav.stepper()`), `label?`. A crumb with `siblings` has a switcher beside it; a crumb's `view` follows its label ("People / Groups"). On a phone it collapses to back and the current title. |
+| `sparrow.trail@1` | `crumbs: Crumb[]` (`nav.trail()`, section 5.11), `label?`. A crumb with `siblings` has a switcher beside it; a crumb's `view` follows its label ("People / Groups"). On a phone it collapses to back and the current title. |
 | `sparrow.lens-switch@1` | `lenses: LensChoice[]` (`nav.lenses()`, section 5.9), `label?`. Draws nothing with fewer than two shown lenses; a hidden lens shows only while it is on. |
 | `sparrow.nav-sidebar@1` | `sidebar: Sidebar` (`nav.sidebar()`, section 5.12), `top?: NavSection[]` (the shell's own sections, first), `header?` (between the scope's head and the sections), `label?`. Folded lists remember being opened. A row's `menu` is behind a button that shows on hover and focus (always on a phone) and is also its context menu (section 3.4). |
 | `sparrow.history-arrows@1` | `behind: Stop[]`, `ahead: Stop[]` (`nav.stops()`, section 5.10), `onBack()`, `onForward()`. Right-click on an arrow lists its stops, a stop's `view` after its label. |
 | `sparrow.tabs@1` | `tabs: { id, label, icon?, count?, disabled?, render?() }[]`, `label` (names the tab list), `value?` (controlled; an id that is missing or disabled shows the first enabled tab), `defaultValue?`, `onChange?(id)`, `variant?: "tabs" \| "segmented"`, `fill?`, `activation?: "automatic" \| "manual"`, `keepMounted?`, `onClose?(id)` (a close button on each tab; Delete and a middle click close too), `closeLabel?(tab)`, `menu?(tab): MenuItem[]` (the tab's context menu, section 3.4; with `onClose` it ends with Close and Close others, which call `onClose` once per tab), `end?` (after the strip, kept in view). When any tab has `render`, the chosen tab's panel is drawn under the strip; otherwise the strip is drawn alone and the caller shows what the tab means. A single tab, without `onClose` or `end`, draws only its panel. A count shows above zero. Tabs that don't fit scroll sideways with the chosen one kept in view, and a menu at the end lists those out of sight. |
 | `sparrow.command-palette@1` | `open`, `onClose()`, `search(text): PaletteSection[]`, `actions?: PaletteSection[]` (listed after `>`), `lenses?: PaletteCommand[]` (after `:`), `placeholder?`, `label?`. A command is `{ id, label, hint?, icon?, shortcut?, keywords?, run() }`; the palette ranks each section by where the text matches. Full screen on a phone. |
-| `sparrow.panel-rail@1` | `panels: { id, label, icon?, at?: 'right' \| 'bottom', shortcut? }[]`, `open?` (the open panel's id), `onToggle(id)`, `label?`. Panels under the view group at the bottom. |
 | `sparrow.split@1` | `first`, `second`, `id?` (keeps the sizes on the device), `orientation?`, `size?`, `min?`, `max?` (percent, or `px`, `rem` or `%` strings), `end?` (size the second pane), `collapsible?`, `label?` (the handle's name). On ui-sdk's Resizable. |
 | `sparrow.appearance-settings@1` | `appearance?` (default: the page's). Theme (system, light or dark), accent, corners and density. |
 | `sparrow.code-block@1` | `code`, `language?` (ts, js, rust, py, sh, go, json, css, yaml, toml; anything else is plain), `title?`, `startLine?`, `lineNumbers?` (default true), `currentLine?`, `errors?: { line, from, to, message? }[]` (a wavy underline, the message under the line), `copy?` (default true), `actions?`, `bare?`, `wrap?`, `maxHeight?` |
@@ -245,6 +245,10 @@ Lists and tables are one system: `sparrow.table@1`, its list layout on a phone, 
 
 **The immersive shell** draws a place's records with `sparrow.rows@1` (`plain`), each record's mark as the row's `lead` and its tone as its end, and keeps the row's menu off the row (right-click, long press, Shift+F10 open it). Its spatial arrows enter the list at its tab stop and leave it at either end.
 
+### 3.6 Record head actions
+
+A record's head, a section's end and a table row show their actions with `sparrow.actions@1`: one or two buttons for what is done most, and a "more" menu for the rest. Destructive actions (remove, forget, sign out of everything) go in the menu, last and behind a line, never as a button beside the others. A head never shows a row of five buttons; an action that is rare goes in the menu even when there is room. The same items are the record's context menu (section 3.4) and its actions in the palette.
+
 ## 4. Fields
 
 ### 4.1 FieldSpec
@@ -355,7 +359,7 @@ The contract describes **where the user is and what can be shown**, never how it
 - It moves with `nav.go`, `nav.open`, `nav.up`, `nav.setView`, `nav.setLens` and the panel calls (5.3, 5.13), from its views and its records' and commands' `run`.
 - It draws only the content of a view, a panel or a layer. It never draws a back button, a trail, the place's or the thing's title, a lens or view switch, or a menu of its commands, and never reads or writes the page URL or history: the shell draws those from the model, and the module would draw them twice.
 
-**A shell** draws the model for every place alike: the history arrows (5.10), the trail with its switchers and stepper (5.11), the lenses (5.9), a thing's views as tabs or a scope's views in the sidebar (5.8, 5.12), the panels beside the view (5.13), and the commands in its palette. It binds the keys of 5.10 and 5.14. The client's console draws the arrows, the trail and the lenses in its head, the view under it, and the panels on its rail; the immersive renderer draws the trail in its top bar and the lenses over the view; a phone collapses the trail to back and the title and gives the lenses the width.
+**A shell** draws the model for every place alike: the history arrows (5.10), the trail with its switchers (5.11), the lenses (5.9), a thing's views as tabs or a scope's views in the sidebar (5.8, 5.12), the panels beside the view (5.13), and the commands in its palette. It binds the keys of 5.10 and 5.14. It keeps its chrome to what the person needs to find their way: the client's console draws the arrows and the trail in its head and the lenses in its sidebar, as headings over their views; the immersive renderer draws a back button and the title, which opens a menu of the views by lens and the thing's actions (section 8.1). Neither draws a rail of panels: a panel opens from an action, a menu or the palette.
 
 ### 5.1 Refs and locations
 
@@ -385,7 +389,7 @@ Modules register these. Every call returns a disposer, and all are disposed with
 - **History** keeps one entry per step down the hierarchy. A move to the location already shown adds nothing (another view of it replaces the entry). A move deeper, or to another place, adds an entry. A move to a sibling, a parent or elsewhere in the same place replaces the current entry, after dropping the entries before it that are not on the new location's own trail; a parent already in the history becomes the current entry again. So `nav.back()` leads to where the location sits in the hierarchy, not through every sibling passed on the way.
 - `nav.openPanel(id, target?)`, `nav.closePanel()`, `nav.drillPanel(ref)` and `nav.panelBack()` (section 5.13).
 - `nav.setView(id)` shows another view of the current segment; `nav.setLens(id)` and `nav.putLens(n)` (section 5.9); `nav.jump(index)` (section 5.10).
-- Reactive reads: `nav.location()`, `nav.current()`, `nav.scope()`, `nav.side()`, `nav.panel()`, `nav.panelTrail()`, `nav.viewsFor(segment)` (the views that can draw a segment, in their order, through its lens; a place's root has one, the view of its lens), `nav.placeViews(place)` (a place's views that show now), and the shell's models: `nav.sidebar()`, `nav.trail()`, `nav.stepper()`, `nav.lenses()`, `nav.stops()` and `nav.panelsFor()`.
+- Reactive reads: `nav.location()`, `nav.current()`, `nav.scope()`, `nav.side()`, `nav.panel()`, `nav.panelTrail()`, `nav.viewsFor(segment)` (the views that can draw a segment, in their order, through its lens; a place's root has one, the view of its lens), `nav.placeViews(place)` (a place's views that show now), and the shell's models: `nav.sidebar()`, `nav.trail()`, `nav.lenses()`, `nav.stops()` and `nav.panelsFor()`.
 - `encodeLocation` and `decodeLocation` turn a location into a string and back, for a shell that wants URLs.
 
 Modules move only through `nav`. They never read or write the page URL or history, and never choose how a move is shown.
@@ -427,11 +431,11 @@ A module of one of the hub's own facets may describe the person with the capabil
 
 ### 5.8 Scopes and drilling
 
-A location is a drill: each segment after the first was opened from a list, the records of the place (for the second segment) or of the view showing the segment above it. That list is the segment's **parent list**: the trail's switcher and the stepper walk it.
+A location is a drill: each segment after the first was opened from a list, the records of the place (for the second segment) or of the view showing the segment above it. That list is the segment's **parent list**: the trail's switcher lists it.
 
 A place or view with `enters` makes its records **scopes**. Opening one still pushes a segment, by the rule of section 5.3, but a shell then treats the thing as somewhere to be rather than something to look at: its sidebar turns to the thing (section 5.12), its views become the places listed there, and a way up leads back to the list it was entered from. Without `enters` the sidebar stays on the place, with the record marked, and the thing's views are tabs over it. Scopes nest: a host entered from Hosts can have a Jobs view whose records enter too, and the sidebar then shows the deepest scope. `nav.scopeIndex()` is the index of the deepest segment entered as a scope, or -1.
 
-Opening a sibling from the switcher or the stepper replaces the segment, keeping its view and lens when the sibling is the same kind of thing; the segments below it are dropped.
+Opening a sibling from the switcher replaces the segment, keeping its view and lens when the sibling is the same kind of thing; the segments below it are dropped.
 
 ### 5.9 Lenses
 
@@ -441,6 +445,7 @@ A kind with lenses is seen through one at a time. A lens shows its own views in 
 - `nav.setLens(id)` puts a lens on. Each lens remembers, per thing, the view and the segments under it that it last showed, and gives them back when it is put on again; a lens never seen opens on its first view. The switch replaces the current location instead of adding one, so `nav.back()` leaves the thing rather than undoing lens switches one by one.
 - `nav.lenses()` gives the choices: `{ id, label, icon?, hue?, hidden, current, key?, put() }`. A shell binds ⌘1 to ⌘9 (Ctrl elsewhere) to the shown lenses in order, which `key` numbers; `nav.putLens(n)` does it and returns false when there is no such lens, so the key is left alone.
 - The person orders and hides a kind's lenses: `nav.lensPrefs(kind)` and `nav.setLensPrefs(kind, { order, hidden })`, kept on the device. Hidden lenses come last, without a number, and a lens switch leaves them out unless one is on.
+- A shell draws the lenses where the views already are, not as a strip of their own over the view: the console's sidebar heads each group of a scope's views with its lens, and the immersive title's menu groups them the same way. `sparrow.lens-switch@1` stays for a shell that wants one.
 
 **A place's root has lenses too.** A place whose root is several screens (People, Groups, Grants and You; Jobs and Audit) lists them in `views`, and each is one lens of the root, drawn by the shell like a thing's lenses:
 
@@ -454,13 +459,11 @@ A module never draws a switch between its screens of its own: one that does keep
 
 ### 5.10 History stops
 
-Every location in the history (section 5.3) is a **stop**. `nav.stops(limit = 10)` gives `{ behind, ahead }`, nearest first, each `{ index, label, view?, icon?, go() }` (`view` names the view a place's root showed, when it has several), for the menus of back and forward buttons, and `nav.jump(index)` goes to one. A shell binds ⌘[ and ⌘] (Ctrl elsewhere), Alt+← and Alt+→ outside text, and the mouse's back and forward buttons to `nav.back()` and `nav.forward()`; `bindNavKeys(nav, target?)` binds these, the lens keys and the stepper's, and returns the disposer. `nav.save()` gives the last 50 stops as a string and `nav.load(s)` restores them, so a shell can keep the history across reloads.
+Every location in the history (section 5.3) is a **stop**. `nav.stops(limit = 10)` gives `{ behind, ahead }`, nearest first, each `{ index, label, view?, icon?, go() }` (`view` names the view a place's root showed, when it has several), for the menus of back and forward buttons, and `nav.jump(index)` goes to one. A shell binds ⌘[ and ⌘] (Ctrl elsewhere), Alt+← and Alt+→ outside text, and the mouse's back and forward buttons to `nav.back()` and `nav.forward()`; `bindNavKeys(nav, target?)` binds these and the lens keys, and returns the disposer. `nav.save()` gives the last 50 stops as a string and `nav.load(s)` restores them, so a shell can keep the history across reloads.
 
-### 5.11 The trail and the stepper
+### 5.11 The trail
 
 `nav.trail()` gives the location as crumbs, `{ depth, label, view?, icon?, current, go?, noun?, siblings? }`: the place, then each thing drilled into, labelled by the ref's `label`, else the parent list's record, else its id. The place's crumb has `view` when its root has several views (section 5.9). `go` (unset on the current crumb) goes up to it. `siblings()` lists the crumb's parent list as rows; opening one switches to it (section 5.8). A shell draws the trail for every place; the client's console prefixes it with the screen a place extends (section 5.6).
-
-`nav.stepper()` steps over the current segment's parent list: `{ noun, index, count, prev?, next? }`, or nothing when the current thing is not in one. A shell binds Alt+↑ and Alt+↓ to `prev` and `next`.
 
 On a phone the trail collapses to a back button and the current title.
 
@@ -469,22 +472,25 @@ On a phone the trail collapses to a back button and the current title.
 `nav.sidebar()` gives what a shell's sidebar shows: `{ key, title?, icon?, up?, switcher?, lenses, sections }`. `key` changes with the scope, so a shell keeps folded lists and a filter per scope. A **row** is `{ id, label, icon?, tone?, meta?, count?, current, within?, open(), menu?, entries?, limit? }`, where `within` marks a row whose own entry is shown, and a **section** is `{ id, title?, icon?, open?, current?, rows, limit? }`.
 
 - **Out of a scope** the sections list the places, apart from those that extend a screen of the shell (section 5.6): first the places without a group, then one section per `group`, titled with it; then each place with `entries` as a section of its own, headed by its name (which opens it) and listing its records; and last the places with `section: "manage"`. A place's row has its `actions` as its `menu`; chosen from elsewhere, an action first goes to the place, where its `layer` draws the dialogs it opens.
-- **In a scope** `title` and `icon` name the thing, `up` leads to the list it was entered from, `switcher` lists its siblings with the parent list's `noun`, `lenses` are its lenses, and one section lists its views through the lens. A view with `entries` lists its records under its row.
+- **In a scope** `title` and `icon` name the thing, `up` leads to the list it was entered from, `switcher` lists its siblings with the parent list's `noun`, `lenses` are its lenses, and there is one section per shown lens, `id` `lens:<lens id>`, titled with the lens, with `current` on the lens that is on, listing its views; then a section of the views in no lens. Opening a view of another lens puts that lens on. A kind without lenses has one section of its views. A view with `entries` lists its records under its row.
+- **A place's root with several views** (section 5.9) lists them as the `entries` of its row while it is open, the one shown `current`; `nav.rootViewEntries(place)` gives them for a shell's own rows.
 - `limit` (default 8) is how many entries show before the rest fold into "Show N more", which unfolds the list in place; the current entry always shows. A shell may add sections of its own, such as its screens, before these.
 
-The client's console does: its sidebar starts with Sparrow's screens, each listing the places that extend it (section 5.6) as entries, then these sections (the first, untitled, as Apps), then the saved hubs. Its head has the history arrows (section 5.10), then on a place the trail (5.11) and the lenses (5.9), a scope's among them, or else the title of the screen that is open. Under the head a thing with several views has a tab per view, unless it is the scope entered, whose views the sidebar lists.
+The client's console does: its sidebar starts with a line naming the hub and its status, then Sparrow's screens, each listing the places that extend it (section 5.6) as entries, then these sections (the first, untitled, as Apps). In a scope the screens step aside and only the scope's sections show. Its head has the history arrows (section 5.10), then on a place the trail (5.11), or else the title of the screen that is open, and at its end a Search button and, when there is one, a button to the immersive renderer. Under the head a thing with several views has a tab per view, unless it is the scope entered, whose views the sidebar lists.
+
+The console has one place for hubs: Settings, under Hubs, lists this computer and the saved hubs, and switches, adds, renames, signs out of and forgets them. No sidebar list, header button or key switches hubs; the palette's Hubs command opens Settings, and the overview's error when the hub cannot be reached links there.
 
 ### 5.13 Drill panels
 
-A panel can follow links without leaving the location: `nav.openPanel(id, target?)` opens it about a thing, `nav.drillPanel(ref)` moves it on to a linked thing, and `nav.panelBack()` returns. `nav.panelTrail()` is the things it went through and `nav.panelTarget()` the last, which the panel's `render` gets as `target`. A panel's drill is not a history stop, and closing the panel forgets it. `nav.panelsFor()` lists the panels a shell offers beside the current view: all but those the view `covers`.
+A panel can follow links without leaving the location: `nav.openPanel(id, target?)` opens it about a thing, `nav.drillPanel(ref)` moves it on to a linked thing, and `nav.panelBack()` returns. `nav.panelTrail()` is the things it went through and `nav.panelTarget()` the last, which the panel's `render` gets as `target`. A panel's drill is not a history stop, and closing the panel forgets it. `nav.panelsFor()` lists the panels a shell offers beside the current view: all but those the view `covers`. A shell offers them in its palette, about the thing shown, and a view or an action opens one with `nav.openPanel`; a panel closes with Escape or its close button. No shell draws a rail of panel buttons.
 
 ### 5.14 Keys and the Esc stack
 
-Both renderers bind the keys of section 5.10 with `bindNavKeys`. The console adds Ctrl+K (⌘K on a Mac) for the command palette and Ctrl+Shift+K to switch hubs; Ctrl+B swaps the renderers. Ctrl+Shift+P (⌘⇧P) opens the palette in both, and the console's header has a Search button for it.
+Both renderers bind the keys of section 5.10 with `bindNavKeys`. The console adds Ctrl+K (⌘K on a Mac) for the command palette; Ctrl+B swaps the renderers. Ctrl+Shift+P (⌘⇧P) opens the palette in the console, the immersive renderer and on a phone, and the console's header has a Search button for it.
 
 Keys go to the field first:
 
-- When focus is in a text field, a select or an editable (`contenteditable`), the shell takes only keys a field does not use. Ctrl+K, Ctrl+Shift+K, Ctrl+B, Ctrl+1 to Ctrl+9, Ctrl+[ and Ctrl+], and the Alt and plain keys of 5.10 are the field's there; an editor uses Ctrl+K for links and Ctrl+B for bold. Ctrl+Shift+P is the one shell key that works in a field. `typingIn(target)` tells a module's own key handler the same.
+- When focus is in a text field, a select or an editable (`contenteditable`), the shell takes only keys a field does not use. Ctrl+K, Ctrl+B, Ctrl+1 to Ctrl+9, Ctrl+[ and Ctrl+], and the Alt and plain keys of 5.10 are the field's there; an editor uses Ctrl+K for links and Ctrl+B for bold. Ctrl+Shift+P is the one shell key that works in a field. `typingIn(target)` tells a module's own key handler the same.
 - A key that a menu, a dialog or an editor handled never also triggers a shell action. A shell takes no action on a key event, Escape included, when `keyTaken(event)` is true: its `defaultPrevented` is set, it is part of a composition, it started inside a menu or a dialog, or a menu, a sheet or a modal dialog (a flow too) is open over the page. A shell checks the event, not where focus is: a menu that Escape closed has put focus back on the page before the shell's listener runs. `bindNavKeys`, both renderers, the Esc stack and the app switcher (Ctrl+.) all check it. The app switcher's Escape closes it only from the console itself: not from a text field, and not while the console has a panel or the side segment open, which Escape closes first.
 - The shells listen on `window` in the bubble phase and ignore a key event whose `defaultPrevented` is set. A module's editor or view claims a key by calling `preventDefault()` in its own handler, which runs first, and the shell then leaves it alone, inside a field or not. What a shell opens beside the view, such as a panel or the side segment, goes on the **Esc stack** with `escLayer(close)`, which returns the function that takes it off: Escape closes the newest layer only, and only when nothing else (a dialog, a menu, a field) took the key first.
 
@@ -508,7 +514,7 @@ The client's stylesheet (`sparrow-ui.css`, with `tokens.css`) draws every defaul
   - tones: `--sp-ok`, `--sp-warn`, `--sp-danger`, `--sp-info`; label hues, which tell things apart and mean nothing: `--sp-hue-sky`, `-teal`, `-mint`, `-amber`, `-ember`, `-rose`, `-orchid`;
   - the accent: `--sp-accent`, with `--sp-on-accent` for what is drawn on it. Its family (`--sp-accent-text`, `--sp-accent-soft`, `--sp-focus`) is worked out again on every `.sp-ui` element, so an accent set on any element reaches it;
   - radius: `--sp-radius-xs` to `--sp-radius-2xl`, `--sp-radius` and `--sp-radius-full`;
-  - density: `--sp-control-sm`, `--sp-control`, `--sp-control-lg`, `--sp-input`, `--sp-row-sm`, `--sp-row`, `--sp-row-lg`;
+  - density: `--sp-control-sm`, `--sp-control`, `--sp-control-lg`, `--sp-input`, `--sp-row-sm`, `--sp-row`, `--sp-row-lg`. The defaults are comfortable (36px rows, 44px in lists and tables); the person's density multiplier makes them compact;
   - type: `--sp-font`, `--sp-mono` and the sizes `--sp-fs-micro` to `--sp-fs-display`.
   - code: `--sp-syn-k` (keywords), `-s` (strings), `-f` (functions), `-t` (types), `-n` (numbers), `-c` (comments) and `-p` (punctuation), each readable on `--sp-bg`, `--sp-surface` and `--sp-field`.
 
@@ -520,9 +526,10 @@ A window up to 720px wide, or a touch screen in landscape under 500px tall, is l
 
 - **Overlays** (dialogs, menus, selects, popovers, date pickers) present as bottom sheets on a phone. Context menus stay by the finger with taller rows, and confirm and prompt stay centred.
 - **The immersive shell** is the shell on a phone, whatever was chosen before, including a console window made narrower than a phone (it goes back to the console when widened). There is no rule that picks the console by width.
-  - One bar at the top: a back button in place of the crumbs (a menu button at home), and a button for each panel the view offers (section 5.13).
+  - One bar at the top: a back button in place of the crumbs (a menu button at home) and the title. On a thing, or a place's root with several views, the title opens a menu of the views, grouped by lens (section 5.9), and then the thing's actions, destructive last. There are no panel buttons and no lens strip; panels open from the palette (section 5.13).
+  - Off a phone the bar is the same, with the logo and a button to the console at home only. A view's own tools (`ViewRail` with `RailButton`) sit on a rail at the end of the stage, which is gone when the view has none.
   - A bar at the bottom with home, search and the hub's own screens (at most three).
-  - The menu button opens the console's sidebar as a drawer from the start edge: home and Sparrow's screens, then `nav.sidebar()` (section 5.12). Picking a row closes it.
+  - The menu button opens the console's sidebar as a drawer from the start edge: home and Sparrow's screens, then `nav.sidebar()` (section 5.12). Picking a row closes it. Hubs are switched in Settings (section 5.12), not here.
   - Search is the command palette, full screen, with a Cancel button.
   - Drilling in pushes the new screen in from the side and going up pops it back. A swipe from the left edge goes back, and a long press opens what a right click would.
   - A panel opens as a bottom sheet that rests at 60% and can be pulled to full height. Off a phone the immersive shell opens it as a sheet at the end edge.

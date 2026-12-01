@@ -1,10 +1,14 @@
+import { template as _$template } from "@solidjs/web";
+import { insert as _$insert } from "@solidjs/web";
 import { memo as _$memo } from "@solidjs/web";
 import { createComponent as _$createComponent } from "@solidjs/web";
+var _tmpl$ = /* @__PURE__ */ _$template(`<div class=pg-desktop data-testid=remote-desktop><span>`);
+var _tmpl$2 = /* @__PURE__ */ _$template(`<section class=sp-section><div class=sp-section__head><h2 class=sp-section__title></h2><div class=sp-section__end></div></div><div class=sp-card>`);
 /// <reference lib="dom" />
 // An in-memory hub for the playground: a context the shells accept, and sample places with records and views, so
 // both shells run with no hub. Nothing leaves the page; calls to the hub's own facets fail the way an empty hub's do.
 import { createSignal } from "solid-js";
-import { Button, Callout, Empty, Props, Rows, State, Table, root, shellUi } from "../kit/index.js";
+import { Actions, Button, Callout, Empty, Props, RailButton, Rows, State, Table, ViewRail, root, shellUi } from "../kit/index.js";
 import { cbor } from "@aiviarium/sparrow";
 import { MACHINES } from "./pages.js";
 const FACETS = [
@@ -269,6 +273,301 @@ const GROUPS = [
 		members: []
 	}
 ];
+const HOSTS = [
+	{
+		id: "h1",
+		name: "atelier",
+		state: "online",
+		type: "managed",
+		address: "fd7a::12",
+		rookeryd: "0.31.0"
+	},
+	{
+		id: "h2",
+		name: "basement-nas",
+		state: "online",
+		type: "enrolled",
+		address: "fd7a::31",
+		rookeryd: "0.29.4"
+	},
+	{
+		id: "h3",
+		name: "travel-laptop",
+		state: "offline",
+		type: "enrolled",
+		address: "fd7a::44",
+		rookeryd: "0.31.0"
+	}
+];
+const HOST_TONE = {
+	online: "ok",
+	offline: "danger"
+};
+/**
+* Hosts entered as scopes, after Rookery's: a host has views under three lenses, a record head with four actions and
+* a remote desktop that fills the stage and puts its own tools on the view rail.
+*/
+function registerHosts(ui, say) {
+	const hostActions = (name) => [
+		{
+			label: "Rename",
+			icon: "pencil",
+			run: say(`Rename ${name}`)
+		},
+		{
+			label: "Labels",
+			icon: "tag",
+			run: say(`Labels of ${name}`)
+		},
+		{
+			label: "Update rookeryd",
+			icon: "download",
+			run: say(`Updating rookeryd on ${name}`)
+		},
+		{
+			label: "Remove",
+			icon: "trash",
+			danger: true,
+			run: () => void ui.confirm({
+				title: `Remove ${name}?`,
+				danger: true,
+				confirm: "Remove"
+			})
+		}
+	];
+	ui.place({
+		id: "hosts",
+		label: "Hosts",
+		icon: "monitor",
+		order: 4,
+		noun: "host",
+		enters: true,
+		count: () => HOSTS.length,
+		records: () => HOSTS.map((h) => ({
+			id: h.id,
+			label: h.name,
+			icon: "monitor",
+			tone: HOST_TONE[h.state],
+			meta: h.state,
+			ref: {
+				kind: "host",
+				id: h.id,
+				label: h.name
+			},
+			menu: hostActions(h.name)
+		})),
+		view: () => _$createComponent(Table, {
+			rows: HOSTS,
+			key: (h) => h.id,
+			columns: [
+				{
+					key: "name",
+					title: "Name"
+				},
+				{
+					key: "state",
+					title: "State",
+					render: (h) => _$createComponent(State, {
+						get tone() {
+							return HOST_TONE[h.state] ?? "neutral";
+						},
+						get children() {
+							return h.state;
+						}
+					})
+				},
+				{
+					key: "type",
+					title: "Type"
+				},
+				{
+					key: "address",
+					title: "Address"
+				}
+			],
+			menu: (h) => hostActions(h.name),
+			onOpen: (h) => ui.nav.open({
+				kind: "host",
+				id: h.id,
+				label: h.name
+			})
+		})
+	});
+	const host = (id) => HOSTS.find((h) => h.id === id);
+	ui.view({
+		id: "host.overview",
+		for: "host",
+		label: "Overview",
+		icon: "activity",
+		order: 0,
+		render: (p) => {
+			const h = () => host(p.target.id);
+			return _$createComponent(HostHead, {
+				get name() {
+					return h()?.name ?? p.target.id;
+				},
+				get actions() {
+					return hostActions(h()?.name ?? p.target.id);
+				},
+				get children() {
+					return _$createComponent(Props, { get items() {
+						return [
+							{
+								label: "Id",
+								value: h()?.id ?? "",
+								mono: true
+							},
+							{
+								label: "State",
+								value: _$createComponent(State, {
+									get tone() {
+										return HOST_TONE[h()?.state ?? ""] ?? "neutral";
+									},
+									get children() {
+										return h()?.state;
+									}
+								})
+							},
+							{
+								label: "Type",
+								value: h()?.type ?? ""
+							},
+							{
+								label: "Overlay address",
+								value: h()?.address ?? "",
+								mono: true
+							},
+							{
+								label: "rookeryd",
+								value: h()?.rookeryd ?? ""
+							}
+						];
+					} });
+				}
+			});
+		}
+	});
+	ui.view({
+		id: "host.desktop",
+		for: "host",
+		label: "Remote desktop",
+		icon: "monitor",
+		order: 1,
+		fill: true,
+		render: (p) => (() => {
+			var _el$ = _tmpl$();
+			var _el$2 = _el$.firstChild;
+			_$insert(_el$, _$createComponent(ViewRail, { get children() {
+				return [_$createComponent(RailButton, {
+					icon: "keyboard",
+					label: "Send keys",
+					get onClick() {
+						return say("Ctrl+Alt+Del sent");
+					}
+				}), _$createComponent(RailButton, {
+					icon: "clipboard",
+					label: "Clipboard",
+					get onClick() {
+						return say("Clipboard sent");
+					}
+				})];
+			} }), _el$2);
+			_$insert(_el$2, () => {
+				return p.target.label ?? p.target.id;
+			});
+			return _el$;
+		})()
+	});
+	ui.view({
+		id: "host.sessions",
+		for: "host",
+		label: "Sessions",
+		icon: "terminal",
+		order: 2,
+		render: () => _$createComponent(Empty, {
+			icon: "terminal",
+			title: "No sessions"
+		})
+	});
+	ui.view({
+		id: "host.logs",
+		for: "host",
+		label: "Logs",
+		icon: "file",
+		order: 3,
+		render: () => _$createComponent(Empty, {
+			icon: "file",
+			title: "No logs yet"
+		})
+	});
+	ui.view({
+		id: "host.settings",
+		for: "host",
+		label: "Settings",
+		icon: "sliders",
+		order: 4,
+		render: (p) => _$createComponent(Props, { get items() {
+			return [{
+				label: "Name",
+				value: p.target.label ?? p.target.id
+			}];
+		} })
+	});
+	ui.lens({
+		id: "host.lens.use",
+		for: "host",
+		label: "Use",
+		icon: "monitor",
+		hue: "sky",
+		order: 0,
+		views: [
+			"host.overview",
+			"host.desktop",
+			"host.sessions"
+		]
+	});
+	ui.lens({
+		id: "host.lens.run",
+		for: "host",
+		label: "Run",
+		icon: "zap",
+		hue: "teal",
+		order: 1,
+		views: ["host.logs"]
+	});
+	ui.lens({
+		id: "host.lens.setup",
+		for: "host",
+		label: "Set up",
+		icon: "sliders",
+		hue: "amber",
+		order: 2,
+		views: ["host.settings"]
+	});
+}
+/** A record's head: its title, one action as a button and the rest in the menu beside it (sparrow.actions@1). */
+function HostHead(p) {
+	var _el$3 = _tmpl$2();
+	var _el$4 = _el$3.firstChild;
+	var _el$5 = _el$4.firstChild;
+	var _el$6 = _el$5.nextSibling;
+	var _el$7 = _el$4.nextSibling;
+	_$insert(_el$5, () => {
+		return p.name;
+	});
+	_$insert(_el$6, _$createComponent(Actions, {
+		get items() {
+			return p.actions;
+		},
+		get label() {
+			return `${p.name} actions`;
+		}
+	}));
+	_$insert(_el$7, () => {
+		return p.children;
+	});
+	return _el$3;
+}
 let registered = false;
 /** Registers the sample places once per page. */
 export function registerFakeHub() {
@@ -473,7 +772,7 @@ export function registerFakeHub() {
 		}
 	});
 	// A place whose root has several views: the shell draws them as its lenses (spec/ui.md 5.9). Groups lists records
-	// that drill in, so the trail, the stepper and the history have something to walk.
+	// that drill in, so the trail and the history have something to walk.
 	const openGroup = (g) => ui.nav.open({
 		kind: "group",
 		id: g.id,
@@ -585,6 +884,7 @@ export function registerFakeHub() {
 			}];
 		} })
 	});
+	registerHosts(ui, say);
 	ui.place({
 		id: "storage",
 		label: "Storage",

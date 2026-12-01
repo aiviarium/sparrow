@@ -53,7 +53,6 @@ export {
   type NavSection,
   type NavStore,
   type Sidebar,
-  type Stepper,
   type Stop,
   type MenuItem,
   type OpenOptions,

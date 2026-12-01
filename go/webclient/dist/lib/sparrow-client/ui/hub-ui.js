@@ -143,9 +143,9 @@ const VIEWS = {
     secrets: { title: 'Access & secrets', icon: 'key', sub: 'Who may do what', tab: 'Hub access', view: AccessScreen, admin: true },
     settings: { title: 'Settings', icon: 'sliders', sub: 'This app', tab: 'This app', view: AppSettingsScreen, app: true },
 };
-/** The hub views the person may open: access only for an admin, settings only where the host can change them. */
+/** The hub views the person may open: access only for an admin, settings only where hubs can be switched. */
 function viewsFor(ctx, admin) {
-    return Object.keys(VIEWS).filter((id) => (!VIEWS[id].admin || admin) && (!VIEWS[id].app || !!ctx.connections?.updateSettings));
+    return Object.keys(VIEWS).filter((id) => (!VIEWS[id].admin || admin) && (!VIEWS[id].app || !!ctx.connections));
 }
 /**
  * The whole workspace: brand, hub switcher and views in a sidebar, and the current view. Places that modules

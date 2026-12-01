@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Navigation parts (spec/ui.md 5.8 to 5.13): the trail and stepper, the lens switch, the sidebar and the history
+// Navigation parts (spec/ui.md 5.8 to 5.13): the trail, the lens switch, the sidebar and the history
 // arrows. Each draws what Nav computes (nav.trail(), nav.lenses(), nav.sidebar(), nav.stops()) and moves through
 // the callbacks in it, so a shell passes the model and a playground can pass a made-up one.
 
@@ -95,17 +95,6 @@ export const Trail = def('sparrow.trail@1', (p) => {
       <span class="sp-trail__title" aria-hidden="true">
         {last()?.label}
       </span>
-      <Show when={p.stepper}>
-        {(s) => (
-          <span class="sp-stepper" data-part="stepper">
-            <span class="sp-stepper__pos">
-              {s().index + 1} of {s().count}
-            </span>
-            <IconButton icon="chevron-up" size="sm" label={`Previous ${s().noun}`} shortcut="alt+arrowup" disabled={!s().prev} onClick={() => s().prev?.()} />
-            <IconButton icon="chevron-down" size="sm" label={`Next ${s().noun}`} shortcut="alt+arrowdown" disabled={!s().next} onClick={() => s().next?.()} />
-          </span>
-        )}
-      </Show>
     </nav>
   );
 });
@@ -272,7 +261,6 @@ export const NavSidebar = def('sparrow.nav-sidebar@1', (p) => {
                 )}
               </Show>
             </div>
-            <LensSwitch lenses={p.sidebar.lenses} />
           </div>
         )}
       </Show>

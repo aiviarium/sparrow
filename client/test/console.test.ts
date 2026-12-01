@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-// The console as a Solid component (console.tsx), mounted by mountWorkspace: screens, places, hubs and the pill.
+// The console as a Solid component (console.tsx), mounted by mountWorkspace: screens, places, the head, the hubs in
+// Settings and the pill.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush } from 'solid-js';
-import { hubProfiles, mountSwitcher, mountWorkspace, root } from '../src/ui/hub-ui.js';
+import { mountSwitcher, mountWorkspace, root } from '../src/ui/hub-ui.js';
 import { FAKE_CONTEXT, registerFakeHub } from '../src/ui/playground/fake-hub.js';
 
 const cleanups: (() => void)[] = [];
@@ -48,36 +49,45 @@ describe('console', () => {
     expect(row(side, 'Nodes & peers')!.getAttribute('aria-current')).toBeNull();
   });
 
-  it('draws the trail, the lenses and the history in its head, and no bar of its own over a place', async () => {
+  it('draws the history and the trail in its head and lists a root’s views in the sidebar', async () => {
     registerFakeHub();
     const { el } = mounted();
     await tick();
     const side = el.querySelector('[data-part="nav-sidebar"]')!;
     const head = el.querySelector('.sp-main__head')!;
     const crumbs = () => Array.from(head.querySelectorAll('.sp-trail__crumb')).map((c) => c.textContent?.trim());
-    const lens = () => Array.from(head.querySelectorAll('.sp-lens')).map((l) => [l.textContent?.trim(), l.hasAttribute('data-checked')]);
+    const entries = () =>
+      Array.from(row(side, 'People')?.closest('li')?.querySelectorAll('.sp-side__rows[data-depth="1"] .sp-side__row') ?? []).map((r) => [(r as Element).textContent?.trim(), (r as Element).hasAttribute('data-current')]);
     row(side, 'Machines')!.click();
     await tick();
     expect(crumbs()).toEqual(['Machines']);
     // The place's view draws no back button, trail or commands menu of its own.
     expect(el.querySelector('.sp-area .sp-trail, .sp-area [aria-label="Back"], .sp-area [aria-label="Commands"]')).toBeNull();
-    expect(lens()).toEqual([]);
+    // The head: history, trail, Search and Immersive; no lens switch, stepper, refresh or hub switch.
+    expect(head.querySelector('[data-part="lens-switch"], [data-part="stepper"], [aria-label="Refresh"]')).toBeNull();
+    expect(head.textContent).not.toContain('Switch hub');
+    expect(Array.from(head.querySelectorAll('.sp-main__end button')).map((b) => b.getAttribute('aria-label'))).toEqual(['Search', 'Immersive']);
 
-    // People's root has three views, drawn as lenses; Ctrl+2 puts the second on, and it is remembered.
+    // People's root has three views, listed under its row; Ctrl+2 puts the second on, and it is remembered.
     row(side, 'People')!.click();
     await tick();
-    expect(lens()).toEqual([['People', true], ['Groups', false], ['Grants', false]]);
+    expect(entries()).toEqual([['People', true], ['Groups', false], ['Grants', false]]);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '2', ctrlKey: true, cancelable: true }));
     await tick();
-    expect(lens()).toEqual([['People', false], ['Groups', true], ['Grants', false]]);
+    expect(entries()).toEqual([['People', false], ['Groups', true], ['Grants', false]]);
     expect(crumbs()).toEqual(['PeopleGroups']);
     expect(title(el)).toBe('People: Groups');
+    row(side, 'Grants')!.click();
+    await tick();
+    expect(title(el)).toBe('People: Grants');
+    row(side, 'Groups')!.click();
+    await tick();
 
-    // A group drills in under the lens: the trail grows, back returns to Groups, forward to the group.
+    // A group drills in under the view: the trail grows, back returns to Groups, forward to the group.
     root.nav.open({ kind: 'group', id: 'ops', label: 'Operations' });
     await tick();
     expect(crumbs()).toEqual(['PeopleGroups', 'Operations']);
-    expect(head.querySelector('[data-part="stepper"]')?.textContent).toContain('1 of 3');
+    expect(head.querySelector('.sp-trail__switch')).toBeNull();
     expect(el.querySelectorAll('.sp-area__tabs [role="tab"]').length).toBe(2);
     (head.querySelector('[aria-label="Back"]') as HTMLButtonElement).click();
     await tick();
@@ -91,20 +101,52 @@ describe('console', () => {
     await tick();
     row(side, 'People')!.click();
     await tick();
-    expect(lens()).toEqual([['People', false], ['Groups', true], ['Grants', false]]);
+    expect(entries()).toEqual([['People', false], ['Groups', true], ['Grants', false]]);
     root.nav.setLens('people.people');
     await tick();
   });
 
-  it('shows the hub, its status and the saved hubs', async () => {
+  it('lists only the scope in the sidebar, with its views under their lenses', async () => {
+    registerFakeHub();
     const { el } = mounted();
     await tick();
-    expect(el.querySelector('.sp-hub__name')?.textContent).toBe('Playground');
-    expect(el.querySelector('.sp-hub__sub')?.textContent).toContain('Ada Lovelace');
-    expect(el.querySelector('.sp-hub .sp-dot--live')).not.toBeNull();
-    const hubs = el.querySelector('nav[aria-label="Hubs"]')!;
+    root.nav.go('hosts');
+    root.nav.open({ kind: 'host', id: 'h1', label: 'atelier' });
+    await tick();
+    const side = el.querySelector('[data-part="nav-sidebar"]')!;
+    expect(side.querySelector('.sp-side__name')?.textContent).toBe('atelier');
+    expect(Array.from(side.querySelectorAll('.sp-side__heading')).map((h) => h.textContent?.trim())).toEqual(['Use', 'Run', 'Set up']);
+    // Sparrow's screens and the other places are a step up, not beside the scope.
+    expect(row(side, 'Nodes & peers')).toBeUndefined();
+    row(side, 'Logs')!.click();
+    await tick();
+    expect(root.nav.lenses().find((l) => l.current)?.id).toBe('host.lens.run');
+    expect(el.querySelector('.sp-main__head [data-part="lens-switch"]')).toBeNull();
+    root.nav.setLens('host.lens.use');
+    (side.querySelector('.sp-side__up') as HTMLButtonElement).click();
+    await tick();
+    expect(row(side, 'Nodes & peers')).toBeDefined();
+  });
+
+  it('shows the hub and its status, and switches hubs only in Settings', async () => {
+    const { el } = mounted();
+    await tick();
+    expect(el.querySelector('.sp-sidebar__hub-name')?.textContent).toBe('Playground');
+    expect(el.querySelector('.sp-sidebar__hub .sp-dot--live')).not.toBeNull();
+    expect(el.querySelector('nav[aria-label="Hubs"]')).toBeNull();
+    expect(el.textContent).not.toContain('Connect a hub');
+    // Ctrl+Shift+K no longer switches hubs.
+    const ev = new KeyboardEvent('keydown', { key: 'K', ctrlKey: true, shiftKey: true, cancelable: true });
+    window.dispatchEvent(ev);
+    await tick();
+    expect(ev.defaultPrevented).toBe(false);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    row(el.querySelector('[data-part="nav-sidebar"]')!, 'Settings')!.click();
+    await tick();
+    await tick();
+    const hubs = el.querySelector('[data-screen="settings"]')!;
     expect(hubs.textContent).toContain('cloud');
-    expect(hubs.querySelectorAll('[aria-label^="Forget"]').length).toBe(hubProfiles(FAKE_CONTEXT.connections!.profiles).length);
+    expect(el.textContent).toContain('Add a hub');
   });
 
   it('opens the palette with Ctrl+K and goes where it is told', async () => {
@@ -122,6 +164,31 @@ describe('console', () => {
     await tick();
     expect(title(el)).toBe('Nodes & peers');
     expect(document.querySelector('.sp-palette__input')).toBeNull();
+  });
+
+  it('opens a panel from Ctrl+Shift+P beside the place, about the thing shown', async () => {
+    registerFakeHub();
+    const { el } = mounted();
+    await tick();
+    row(el.querySelector('[data-part="nav-sidebar"]')!, 'Machines')!.click();
+    await tick();
+    root.nav.open({ kind: 'machine', id: 'm1', label: 'build-01' });
+    await tick();
+    const ev = new KeyboardEvent('keydown', { key: 'P', ctrlKey: true, shiftKey: true, cancelable: true });
+    window.dispatchEvent(ev);
+    await tick();
+    expect(ev.defaultPrevented).toBe(true);
+    const input = document.querySelector<HTMLInputElement>('.sp-palette__input')!;
+    expect(input).not.toBeNull();
+    input.value = '>Notes';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    [...document.querySelectorAll<HTMLElement>('.sp-palette__item')].find((i) => i.textContent?.includes('Notes'))!.click();
+    await tick();
+    expect(el.querySelector('.sp-area__side')?.textContent).toContain('About build-01');
+    root.nav.closePanel();
+    root.nav.go(root.contributions.places.list()[0]!.id);
+    await tick();
   });
 
   it('shows the pill, and Sparrow over the app with Ctrl+.', async () => {

@@ -65,16 +65,16 @@ function Where(p: { nav: Nav }): JSX.Element {
 export const NAV_PAGES: Record<'sparrow.trail@1' | 'sparrow.lens-switch@1' | 'sparrow.nav-sidebar@1' | 'sparrow.history-arrows@1', Page> = {
   'sparrow.trail@1': {
     group: 'Navigation',
-    about: 'Where the person is: the place and each thing drilled into, a switcher beside each crumb, and a stepper over the list the current thing came from.',
+    about: 'Where the person is: the place and each thing drilled into, with a switcher beside each crumb.',
     demos: [
       {
-        title: 'Trail and stepper',
-        note: 'The chevrons beside a crumb list its siblings. The stepper walks the host’s jobs. On a phone only back and the title show.',
+        title: 'Trail',
+        note: 'The chevrons beside a crumb list its siblings. On a phone only back and the title show.',
         render: () => {
           const nav = demoNav();
           return (
             <div class="pg-stack">
-              <Trail crumbs={nav.trail()} stepper={nav.stepper()} />
+              <Trail crumbs={nav.trail()} />
               <Where nav={nav} />
             </div>
           );

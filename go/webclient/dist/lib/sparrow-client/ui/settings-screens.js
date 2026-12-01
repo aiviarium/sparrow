@@ -17,15 +17,14 @@ var _tmpl$12 = /* @__PURE__ */ _$template(`<p class="sp-pad sp-muted sp-small">N
 var _tmpl$13 = /* @__PURE__ */ _$template(`<p class="sp-pad sp-muted sp-small">a stored value cannot be changed; store a new one and point the node at it`);
 var _tmpl$14 = /* @__PURE__ */ _$template(`<form class=sp-inline-form><!><!><!>`);
 var _tmpl$15 = /* @__PURE__ */ _$template(`<div class=sp-appearance-pad>`);
-var _tmpl$16 = /* @__PURE__ */ _$template(`<div class=sp-view-stack data-screen=settings><!><!><!><!>`);
-var _tmpl$17 = /* @__PURE__ */ _$template(`<span class=sp-actions><!><!>`);
-var _tmpl$18 = /* @__PURE__ */ _$template(`<div class="sp-pad sp-form"><!><!>`);
-var _tmpl$19 = /* @__PURE__ */ _$template(`<p class="sp-pad sp-muted sp-small">web modules signed by these keys may run here; changes apply after a restart`);
-var _tmpl$20 = /* @__PURE__ */ _$template(`<div class=sp-list>`);
-var _tmpl$21 = /* @__PURE__ */ _$template(`<div class="sp-pad sp-muted sp-small">No keys: no hub can replace this view with its own app.`);
-var _tmpl$22 = /* @__PURE__ */ _$template(`<div class=sp-list__row><!><!>`);
-var _tmpl$23 = /* @__PURE__ */ _$template(`<div class=sp-savebar><span class=sp-muted>Unsaved changes</span><!><!><!>`);
-var _tmpl$24 = /* @__PURE__ */ _$template(`<p class="sp-muted sp-small">Settings file: <span class=sp-mono>`);
+var _tmpl$16 = /* @__PURE__ */ _$template(`<div class=sp-view-stack data-screen=settings><!><!><!><!><!>`);
+var _tmpl$17 = /* @__PURE__ */ _$template(`<div class="sp-pad sp-form"><!><!>`);
+var _tmpl$18 = /* @__PURE__ */ _$template(`<p class="sp-pad sp-muted sp-small">web modules signed by these keys may run here; changes apply after a restart`);
+var _tmpl$19 = /* @__PURE__ */ _$template(`<div class=sp-list>`);
+var _tmpl$20 = /* @__PURE__ */ _$template(`<div class="sp-pad sp-muted sp-small">No keys: no hub can replace this view with its own app.`);
+var _tmpl$21 = /* @__PURE__ */ _$template(`<div class=sp-list__row><!><!>`);
+var _tmpl$22 = /* @__PURE__ */ _$template(`<div class=sp-savebar><span class=sp-muted>Unsaved changes</span><!><!><!>`);
+var _tmpl$23 = /* @__PURE__ */ _$template(`<p class="sp-muted sp-small">Settings file: <span class=sp-mono>`);
 /// <reference lib="dom" />
 // The settings editors as Solid components: the hub's nodes and the node editor, access rules and secrets, and this
 // app's settings. The data and the rules (commitConfig, grants, appSettings) stay in settings.ts, framework-free.
@@ -33,11 +32,12 @@ import { cbor } from "@aiviarium/sparrow";
 import { For, Show, createSignal } from "solid-js";
 import { render } from "@solidjs/web";
 import { errText } from "./common.js";
-import { Button, Callout, Checkbox, Dialog, Empty, Field, IconButton, PasswordInput, Segmented, Select, SettingRow, State, Switch, Table, TextField, Badge, root, AppearanceSettings } from "./kit/index.js";
+import { Actions, Button, Callout, Checkbox, Dialog, Empty, Field, IconButton, PasswordInput, Segmented, Select, SettingRow, State, Switch, Table, TextField, Badge, root, AppearanceSettings } from "./kit/index.js";
 import { perfOn, setPerfOn } from "./perf.js";
 import { Section, useLoad } from "./hub-screens.js";
 import { ConfigProblems, adminReadable, commitConfig, readGrants, withGrants } from "./settings.js";
-import { forgetHub, kindLabel } from "./hub-ui.js";
+import { forgetHub, hubProfiles, kindLabel, signOutHub } from "./hub-ui.js";
+import { openSignIn } from "./sign-in.js";
 const ADMIN = "sparrow.hub.admin";
 const LEVELS = [
 	"view",
@@ -1034,7 +1034,7 @@ function Secrets(p) {
 }
 // ---------- this app's settings ----------
 let loads = 0;
-/** Settings of this app: display, sign-in, publisher keys and saved hubs. Sign-in and keys save together. */
+/** Settings of this app: the hubs, display, sign-in and publisher keys. Sign-in and keys save together. */
 export function AppSettingsScreen(props) {
 	const [bump, setBump] = createSignal(0);
 	const view = useLoad({
@@ -1058,8 +1058,23 @@ export function AppSettingsScreen(props) {
 	var _el$42 = _tmpl$16();
 	var _el$43 = _el$42.firstChild;
 	var _el$44 = _el$43.nextSibling;
-	var _el$46 = _el$44.nextSibling;
-	var _el$47 = _el$46.nextSibling;
+	var _el$45 = _el$44.nextSibling;
+	var _el$47 = _el$45.nextSibling;
+	var _el$48 = _el$47.nextSibling;
+	_$insert(_el$42, _$createComponent(Show, {
+		get when() {
+			return _$memo(() => {
+				return !!props.ctx.connections;
+			})() ? view.data() : undefined;
+		},
+		keyed: true,
+		children: (_d) => _$createComponent(HubsSection, {
+			get ctx() {
+				return props.ctx;
+			},
+			reload: () => setBump((n) => n + 1)
+		})
+	}), _el$43);
 	_$insert(_el$42, (() => {
 		var _c$4 = _$memo(() => {
 			return !!props.ctx.appSettingsView;
@@ -1084,37 +1099,44 @@ export function AppSettingsScreen(props) {
 				}
 			}) : void 0;
 		};
-	})(), _el$43);
-	_$insert(_el$42, _$createComponent(Section, {
-		title: "Display",
-		get children() {
-			return _$createComponent(SettingRow, {
-				label: "Show performance",
-				for: "sp-perf-toggle",
-				description: "Frames per second, the longest frame, the round trip to the hub and the transport, under the Sparrow title.",
+	})(), _el$44);
+	_$insert(_el$42, (() => {
+		var _c$5 = _$memo(() => {
+			return !!props.ctx.connections?.updateSettings;
+		});
+		return () => {
+			return _c$5() ? _$createComponent(Section, {
+				title: "Display",
 				get children() {
-					return _$createComponent(Switch, {
-						id: "sp-perf-toggle",
-						get checked() {
-							return perf();
-						},
-						onChange: (v) => {
-							setPerf(v);
-							setPerfOn(v);
+					return _$createComponent(SettingRow, {
+						label: "Show performance",
+						for: "sp-perf-toggle",
+						description: "Frames per second, the longest frame, the round trip to the hub and the transport, under the Sparrow title.",
+						get children() {
+							return _$createComponent(Switch, {
+								id: "sp-perf-toggle",
+								get checked() {
+									return perf();
+								},
+								onChange: (v) => {
+									setPerf(v);
+									setPerfOn(v);
+								}
+							});
 						}
 					});
 				}
-			});
-		}
-	}), _el$44);
+			}) : void 0;
+		};
+	})(), _el$45);
 	_$insert(_el$42, _$createComponent(Section, {
 		title: "Appearance",
 		get children() {
-			var _el$45 = _tmpl$15();
-			_$insert(_el$45, _$createComponent(AppearanceSettings, {}));
-			return _el$45;
+			var _el$46 = _tmpl$15();
+			_$insert(_el$46, _$createComponent(AppearanceSettings, {}));
+			return _el$46;
 		}
-	}), _el$46);
+	}), _el$47);
 	_$insert(_el$42, _$createComponent(Show, {
 		get when() {
 			return _$memo(() => {
@@ -1128,8 +1150,181 @@ export function AppSettingsScreen(props) {
 			},
 			reload: () => setBump((n) => n + 1)
 		})
-	}), _el$47);
+	}), _el$48);
 	return _el$42;
+}
+/**
+* The one place hubs are switched, added and removed (spec/ui.md 5.12): this computer's hub and the saved ones. The
+* shells point here when a hub can't be reached or none is linked.
+*/
+function HubsSection(p) {
+	const conn = p.ctx.connections;
+	const [error, setError] = createSignal("");
+	const remote = () => !!p.ctx.hub?.remote;
+	const rows = () => [...p.ctx.local ? [{
+		id: "\0local",
+		name: "This computer",
+		addr: p.ctx.local.baseUrl ?? "",
+		how: "embedded",
+		current: !remote()
+	}] : [], ...hubProfiles(conn.profiles).map((h) => ({
+		id: h.id,
+		name: h.name,
+		addr: h.baseUrl ?? h.peer?.url ?? "",
+		how: h.signedIn === false ? "signed out" : kindLabel(h.kind),
+		current: h.id === conn.activeProfileId && (remote() || h.kind !== "direct"),
+		hub: h
+	}))];
+	const attempt = async (f) => {
+		setError("");
+		try {
+			await f();
+			p.reload();
+		} catch (e) {
+			setError(errText(e));
+		}
+	};
+	const use = (r) => {
+		const h = r.hub;
+		if (!h) return void attempt(() => conn.useLocal());
+		// A hub saved without a sign-in goes through the sign-in flow instead of failing.
+		if (h.signedIn === false && h.baseUrl) openSignIn(p.ctx, { hub: {
+			url: h.baseUrl,
+			name: h.name
+		} });
+		else void attempt(() => conn.selectProfile(h.id));
+	};
+	const rename = (h) => void root.overlays.ask("prompt", {
+		title: "Rename hub",
+		body: "Only you see this name.",
+		field: {
+			key: "name",
+			kind: "text",
+			title: "Name",
+			required: true,
+			default: h.name
+		},
+		confirm: "Rename"
+	}).then((name) => {
+		const n = typeof name === "string" ? name.trim() : "";
+		if (n) void attempt(() => conn.renameProfile(h.id, n));
+	});
+	const actions = (r) => [
+		...r.current ? [] : [{
+			label: r.hub?.signedIn === false ? "Sign in" : "Switch",
+			icon: "arrow-right",
+			run: () => use(r)
+		}],
+		...r.hub && conn.renameProfile ? [{
+			label: "Rename",
+			icon: "pencil",
+			run: () => rename(r.hub)
+		}] : [],
+		...r.hub && r.current && r.hub.signedIn !== false && conn.signOut ? [{
+			label: "Sign out",
+			icon: "logout",
+			run: () => void attempt(() => signOutHub(p.ctx, r.hub.id))
+		}] : [],
+		...r.hub ? [{
+			label: "Forget",
+			icon: "trash",
+			danger: true,
+			run: () => void forgetHub(p.ctx, r.hub).then((ok) => ok && p.reload())
+		}] : []
+	];
+	const cols = [
+		{
+			key: "name",
+			title: "Hub",
+			render: (r) => r.current ? _$createComponent(State, {
+				get tone() {
+					return p.ctx.status === "connected" ? "ok" : "danger";
+				},
+				get children() {
+					return r.name;
+				}
+			}) : r.name
+		},
+		{
+			key: "addr",
+			title: "Address",
+			render: (r) => (() => {
+				var _el$49 = _tmpl$6();
+				_$insert(_el$49, () => {
+					return r.addr;
+				});
+				return _el$49;
+			})()
+		},
+		{
+			key: "how",
+			title: "Route",
+			render: (r) => _$createComponent(Badge, { get children() {
+				return r.how;
+			} })
+		},
+		{
+			key: "x",
+			title: "",
+			align: "end",
+			render: (r) => _$createComponent(Actions, {
+				get items() {
+					return actions(r);
+				},
+				max: 1,
+				get label() {
+					return `${r.name} actions`;
+				}
+			})
+		}
+	];
+	return _$createComponent(Section, {
+		title: "Hubs",
+		get end() {
+			return _$createComponent(Button, {
+				variant: "primary",
+				size: "sm",
+				icon: "plus",
+				onClick: () => openSignIn(p.ctx),
+				children: "Add a hub"
+			});
+		},
+		get children() {
+			return [_$createComponent(Show, {
+				get when() {
+					return error();
+				},
+				children: (e) => _$createComponent(Callout, {
+					tone: "danger",
+					get children() {
+						return e();
+					}
+				})
+			}), _$createComponent(Table, {
+				label: "Hubs",
+				get rows() {
+					return rows();
+				},
+				key: (r) => r.id,
+				columns: cols,
+				onOpen: (r) => !r.current && use(r),
+				get empty() {
+					return _$createComponent(Empty, {
+						title: "No hubs yet",
+						get actions() {
+							return _$createComponent(Button, {
+								variant: "primary",
+								icon: "plus",
+								onClick: () => openSignIn(p.ctx),
+								children: "Add a hub"
+							});
+						},
+						children: "Hubs you sign in to are kept here."
+					});
+				}
+			})];
+		}
+	});
 }
 function ConnectionSettings(p) {
 	const conn = p.ctx.connections;
@@ -1179,96 +1374,14 @@ function ConnectionSettings(p) {
 			setError(errText(e));
 		}
 	};
-	const rename = (h) => void root.overlays.ask("prompt", {
-		title: "Rename hub",
-		body: "Only you see this name.",
-		field: {
-			key: "name",
-			kind: "text",
-			title: "Name",
-			required: true,
-			default: h.name
-		},
-		confirm: "Rename"
-	}).then(async (name) => {
-		const n = typeof name === "string" ? name.trim() : "";
-		if (!n) return;
-		try {
-			await conn.renameProfile(h.id, n);
-			p.reload();
-		} catch (e) {
-			setError(errText(e));
-		}
-	});
-	const hubCols = [
-		{
-			key: "name",
-			title: "Name",
-			render: (h) => h.name
-		},
-		{
-			key: "addr",
-			title: "Address",
-			render: (h) => (() => {
-				var _el$48 = _tmpl$6();
-				_$insert(_el$48, () => {
-					return h.baseUrl ?? h.peer?.url ?? "";
-				});
-				return _el$48;
-			})()
-		},
-		{
-			key: "route",
-			title: "Route",
-			render: (h) => [_$createComponent(Badge, { get children() {
-				return kindLabel(h.kind);
-			} }), _$memo(() => {
-				return _$memo(() => {
-					return h.signedIn === false;
-				})() ? [" ", _$createComponent(Badge, { children: "signed out" })] : void 0;
-			})]
-		},
-		{
-			key: "x",
-			title: "",
-			align: "end",
-			render: (h) => (() => {
-				var _el$49 = _tmpl$17();
-				var _el$50 = _el$49.firstChild;
-				var _el$51 = _el$50.nextSibling;
-				_$insert(_el$49, (() => {
-					var _c$5 = _$memo(() => {
-						return !!conn.renameProfile;
-					});
-					return () => {
-						return _c$5() ? _$createComponent(Button, {
-							variant: "ghost",
-							size: "sm",
-							onClick: () => rename(h),
-							children: "Rename"
-						}) : void 0;
-					};
-				})(), _el$50);
-				_$insert(_el$49, _$createComponent(IconButton, {
-					icon: "trash",
-					size: "sm",
-					get label() {
-						return `Forget ${h.name}`;
-					},
-					onClick: () => void forgetHub(p.ctx, h).then((ok) => ok && p.reload())
-				}), _el$51);
-				return _el$49;
-			})()
-		}
-	];
 	return [
 		_$createComponent(Section, {
 			title: "Sign-in",
 			get children() {
-				var _el$52 = _tmpl$18();
-				var _el$53 = _el$52.firstChild;
-				var _el$54 = _el$53.nextSibling;
-				_$insert(_el$52, _$createComponent(Field, {
+				var _el$50 = _tmpl$17();
+				var _el$51 = _el$50.firstChild;
+				var _el$52 = _el$51.nextSibling;
+				_$insert(_el$50, _$createComponent(Field, {
 					label: "Open sign-in pages",
 					help: "Your browser may already be signed in. In this window, press Ctrl+Alt+Shift+R to give up on a sign-in.",
 					get children() {
@@ -1287,8 +1400,8 @@ function ConnectionSettings(p) {
 							}]
 						});
 					}
-				}), _el$53);
-				_$insert(_el$52, _$createComponent(Field, {
+				}), _el$51);
+				_$insert(_el$50, _$createComponent(Field, {
 					label: "Callback port",
 					for: "sp-callback-port",
 					help: "Where the identity provider sends you back to. Leave empty to use any free port; set one only if the provider needs a fixed address.",
@@ -1306,8 +1419,8 @@ function ConnectionSettings(p) {
 							}
 						});
 					}
-				}), _el$54);
-				return _el$52;
+				}), _el$52);
+				return _el$50;
 			}
 		}),
 		_$createComponent(Section, {
@@ -1325,20 +1438,20 @@ function ConnectionSettings(p) {
 				});
 			},
 			get children() {
-				return [_tmpl$19(), (() => {
-					var _el$56 = _tmpl$20();
-					_$insert(_el$56, _$createComponent(For, {
+				return [_tmpl$18(), (() => {
+					var _el$54 = _tmpl$19();
+					_$insert(_el$54, _$createComponent(For, {
 						get each() {
 							return keys();
 						},
 						get fallback() {
-							return _tmpl$21();
+							return _tmpl$20();
 						},
 						children: (k) => (() => {
-							var _el$58 = _tmpl$22();
-							var _el$59 = _el$58.firstChild;
-							var _el$60 = _el$59.nextSibling;
-							_$insert(_el$58, _$createComponent(TextField, {
+							var _el$56 = _tmpl$21();
+							var _el$57 = _el$56.firstChild;
+							var _el$58 = _el$57.nextSibling;
+							_$insert(_el$56, _$createComponent(TextField, {
 								get value() {
 									return k.value[0]();
 								},
@@ -1352,17 +1465,17 @@ function ConnectionSettings(p) {
 									return badKeys().has(k.key);
 								},
 								autoComplete: "off"
-							}), _el$59);
-							_$insert(_el$58, _$createComponent(IconButton, {
+							}), _el$57);
+							_$insert(_el$56, _$createComponent(IconButton, {
 								icon: "trash",
 								size: "sm",
 								label: "Remove key",
 								onClick: () => setKeys(keys().filter((x) => x.key !== k.key))
-							}), _el$60);
-							return _el$58;
+							}), _el$58);
+							return _el$56;
 						})()
 					}));
-					return _el$56;
+					return _el$54;
 				})()];
 			}
 		}),
@@ -1370,12 +1483,12 @@ function ConnectionSettings(p) {
 			return _$memo(() => {
 				return !!(state() !== original || error());
 			})() ? (() => {
-				var _el$61 = _tmpl$23();
-				var _el$62 = _el$61.firstChild;
+				var _el$59 = _tmpl$22();
+				var _el$60 = _el$59.firstChild;
+				var _el$61 = _el$60.nextSibling;
+				var _el$62 = _el$61.nextSibling;
 				var _el$63 = _el$62.nextSibling;
-				var _el$64 = _el$63.nextSibling;
-				var _el$65 = _el$64.nextSibling;
-				_$insert(_el$61, (() => {
+				_$insert(_el$59, (() => {
 					var _c$6 = _$memo(() => {
 						return !!error();
 					});
@@ -1387,54 +1500,32 @@ function ConnectionSettings(p) {
 							}
 						}) : void 0;
 					};
-				})(), _el$63);
-				_$insert(_el$61, _$createComponent(Button, {
+				})(), _el$61);
+				_$insert(_el$59, _$createComponent(Button, {
 					size: "sm",
 					onClick: () => p.reload(),
 					children: "Discard"
-				}), _el$64);
-				_$insert(_el$61, _$createComponent(Button, {
+				}), _el$62);
+				_$insert(_el$59, _$createComponent(Button, {
 					variant: "primary",
 					size: "sm",
 					onClick: () => void save(),
 					children: "Save"
-				}), _el$65);
-				return _el$61;
+				}), _el$63);
+				return _el$59;
 			})() : void 0;
-		}),
-		_$createComponent(Section, {
-			title: "Saved hubs",
-			get count() {
-				return conn.profiles.length;
-			},
-			get children() {
-				return _$createComponent(Table, {
-					label: "Saved hubs",
-					get rows() {
-						return [...conn.profiles];
-					},
-					key: (h) => h.id,
-					columns: hubCols,
-					get empty() {
-						return _$createComponent(Empty, {
-							title: "No saved hubs",
-							children: "Hubs you sign in to are kept here."
-						});
-					}
-				});
-			}
 		}),
 		_$memo(() => {
 			return _$memo(() => {
 				return !!conn.configPath;
 			})() ? (() => {
-				var _el$66 = _tmpl$24();
-				var _el$67 = _el$66.firstChild;
-				var _el$68 = _el$67.nextSibling;
-				_$insert(_el$68, () => {
+				var _el$64 = _tmpl$23();
+				var _el$65 = _el$64.firstChild;
+				var _el$66 = _el$65.nextSibling;
+				_$insert(_el$66, () => {
 					return conn.configPath;
 				});
-				return _el$66;
+				return _el$64;
 			})() : void 0;
 		})
 	];

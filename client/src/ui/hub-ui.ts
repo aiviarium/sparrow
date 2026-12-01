@@ -350,9 +350,9 @@ const VIEWS: Record<ViewId, { title: string; icon: string; sub: string; tab: str
   settings: { title: 'Settings', icon: 'sliders', sub: 'This app', tab: 'This app', view: AppSettingsScreen, app: true },
 };
 
-/** The hub views the person may open: access only for an admin, settings only where the host can change them. */
+/** The hub views the person may open: access only for an admin, settings only where hubs can be switched. */
 function viewsFor(ctx: HubContext, admin: boolean): ViewId[] {
-  return (Object.keys(VIEWS) as ViewId[]).filter((id) => (!VIEWS[id].admin || admin) && (!VIEWS[id].app || !!ctx.connections?.updateSettings));
+  return (Object.keys(VIEWS) as ViewId[]).filter((id) => (!VIEWS[id].admin || admin) && (!VIEWS[id].app || !!ctx.connections));
 }
 
 export interface RefreshOptions {

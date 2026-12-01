@@ -3,7 +3,8 @@
 // both shells run with no hub. Nothing leaves the page; calls to the hub's own facets fail the way an empty hub's do.
 
 import { createSignal } from 'solid-js';
-import { Button, Callout, Empty, Props, Rows, State, Table, root, shellUi, type PlaceRecord, type Tone } from '../kit/index.js';
+import type { JSX } from '@solidjs/web';
+import { Actions, Button, Callout, Empty, Props, RailButton, Rows, State, Table, ViewRail, root, shellUi, type ActionItem, type PlaceRecord, type Tone } from '../kit/index.js';
 import { cbor } from '@aiviarium/sparrow';
 import type { Connections, HubContext, HubFacet, HubSession, SavedHub } from '../hub-ui.js';
 import type { AdminConfig } from '../settings.js';
@@ -147,6 +148,113 @@ const GROUPS = [
   { id: 'guests', name: 'Guests', about: 'Can look, not touch', members: [] as string[] },
 ];
 
+const HOSTS = [
+  { id: 'h1', name: 'atelier', state: 'online', type: 'managed', address: 'fd7a::12', rookeryd: '0.31.0' },
+  { id: 'h2', name: 'basement-nas', state: 'online', type: 'enrolled', address: 'fd7a::31', rookeryd: '0.29.4' },
+  { id: 'h3', name: 'travel-laptop', state: 'offline', type: 'enrolled', address: 'fd7a::44', rookeryd: '0.31.0' },
+];
+const HOST_TONE: Record<string, Tone> = { online: 'ok', offline: 'danger' };
+
+/**
+ * Hosts entered as scopes, after Rookery's: a host has views under three lenses, a record head with four actions and
+ * a remote desktop that fills the stage and puts its own tools on the view rail.
+ */
+function registerHosts(ui: ReturnType<typeof shellUi>, say: (title: string) => () => void): void {
+  const hostActions = (name: string) => [
+    { label: 'Rename', icon: 'pencil', run: say(`Rename ${name}`) },
+    { label: 'Labels', icon: 'tag', run: say(`Labels of ${name}`) },
+    { label: 'Update rookeryd', icon: 'download', run: say(`Updating rookeryd on ${name}`) },
+    { label: 'Remove', icon: 'trash', danger: true, run: () => void ui.confirm({ title: `Remove ${name}?`, danger: true, confirm: 'Remove' }) },
+  ];
+  ui.place({
+    id: 'hosts',
+    label: 'Hosts',
+    icon: 'monitor',
+    order: 4,
+    noun: 'host',
+    enters: true,
+    count: () => HOSTS.length,
+    records: (): PlaceRecord[] =>
+      HOSTS.map((h) => ({ id: h.id, label: h.name, icon: 'monitor', tone: HOST_TONE[h.state], meta: h.state, ref: { kind: 'host', id: h.id, label: h.name }, menu: hostActions(h.name) })),
+    view: () => (
+      <Table
+        rows={HOSTS}
+        key={(h) => h.id}
+        columns={[
+          { key: 'name', title: 'Name' },
+          { key: 'state', title: 'State', render: (h) => <State tone={HOST_TONE[h.state] ?? 'neutral'}>{h.state}</State> },
+          { key: 'type', title: 'Type' },
+          { key: 'address', title: 'Address' },
+        ]}
+        menu={(h) => hostActions(h.name)}
+        onOpen={(h) => ui.nav.open({ kind: 'host', id: h.id, label: h.name })}
+      />
+    ),
+  });
+  const host = (id: string) => HOSTS.find((h) => h.id === id);
+  ui.view({
+    id: 'host.overview',
+    for: 'host',
+    label: 'Overview',
+    icon: 'activity',
+    order: 0,
+    render: (p) => {
+      const h = () => host(p.target.id);
+      return (
+        <HostHead name={h()?.name ?? p.target.id} actions={hostActions(h()?.name ?? p.target.id)}>
+          <Props
+            items={[
+              { label: 'Id', value: h()?.id ?? '', mono: true },
+              { label: 'State', value: <State tone={HOST_TONE[h()?.state ?? ''] ?? 'neutral'}>{h()?.state}</State> },
+              { label: 'Type', value: h()?.type ?? '' },
+              { label: 'Overlay address', value: h()?.address ?? '', mono: true },
+              { label: 'rookeryd', value: h()?.rookeryd ?? '' },
+            ]}
+          />
+        </HostHead>
+      );
+    },
+  });
+  ui.view({
+    id: 'host.desktop',
+    for: 'host',
+    label: 'Remote desktop',
+    icon: 'monitor',
+    order: 1,
+    fill: true,
+    render: (p) => (
+      <div class="pg-desktop" data-testid="remote-desktop">
+        <ViewRail>
+          <RailButton icon="keyboard" label="Send keys" onClick={say('Ctrl+Alt+Del sent')} />
+          <RailButton icon="clipboard" label="Clipboard" onClick={say('Clipboard sent')} />
+        </ViewRail>
+        <span>{p.target.label ?? p.target.id}</span>
+      </div>
+    ),
+  });
+  ui.view({ id: 'host.sessions', for: 'host', label: 'Sessions', icon: 'terminal', order: 2, render: () => <Empty icon="terminal" title="No sessions" /> });
+  ui.view({ id: 'host.logs', for: 'host', label: 'Logs', icon: 'file', order: 3, render: () => <Empty icon="file" title="No logs yet" /> });
+  ui.view({ id: 'host.settings', for: 'host', label: 'Settings', icon: 'sliders', order: 4, render: (p) => <Props items={[{ label: 'Name', value: p.target.label ?? p.target.id }]} /> });
+  ui.lens({ id: 'host.lens.use', for: 'host', label: 'Use', icon: 'monitor', hue: 'sky', order: 0, views: ['host.overview', 'host.desktop', 'host.sessions'] });
+  ui.lens({ id: 'host.lens.run', for: 'host', label: 'Run', icon: 'zap', hue: 'teal', order: 1, views: ['host.logs'] });
+  ui.lens({ id: 'host.lens.setup', for: 'host', label: 'Set up', icon: 'sliders', hue: 'amber', order: 2, views: ['host.settings'] });
+}
+
+/** A record's head: its title, one action as a button and the rest in the menu beside it (sparrow.actions@1). */
+function HostHead(p: { name: string; actions: ActionItem[]; children: JSX.Element }): JSX.Element {
+  return (
+    <section class="sp-section">
+      <div class="sp-section__head">
+        <h2 class="sp-section__title">{p.name}</h2>
+        <div class="sp-section__end">
+          <Actions items={p.actions} label={`${p.name} actions`} />
+        </div>
+      </div>
+      <div class="sp-card">{p.children}</div>
+    </section>
+  );
+}
+
 let registered = false;
 
 /** Registers the sample places once per page. */
@@ -228,7 +336,7 @@ export function registerFakeHub(): void {
   });
 
   // A place whose root has several views: the shell draws them as its lenses (spec/ui.md 5.9). Groups lists records
-  // that drill in, so the trail, the stepper and the history have something to walk.
+  // that drill in, so the trail and the history have something to walk.
   const openGroup = (g: (typeof GROUPS)[number]) => ui.nav.open({ kind: 'group', id: g.id, label: g.name });
   ui.place({
     id: 'people',
@@ -277,6 +385,8 @@ export function registerFakeHub(): void {
     order: 2,
     render: (p) => <Props items={[{ label: 'Name', value: p.target.label ?? p.target.id }, { label: 'About', value: GROUPS.find((x) => x.id === p.target.id)?.about ?? '' }]} />,
   });
+
+  registerHosts(ui, say);
 
   ui.place({
     id: 'storage',

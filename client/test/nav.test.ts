@@ -76,8 +76,14 @@ describe('scopes and the sidebar', () => {
     expect(sb).toMatchObject({ title: 'host-b', icon: 'server', up: { label: 'Hosts' } });
     expect(sb.switcher!.noun).toBe('host');
     expect(sb.switcher!.rows.map((r) => [r.id, r.current])).toEqual([['a', false], ['b', true], ['c', false]]);
-    // Run's views, then the one in no lens.
-    expect(sb.sections[0]!.rows.map((r) => r.id)).toEqual(['acme.host.overview', 'acme.host.jobs', 'acme.host.notes']);
+    // One section per lens, headed by its name, then the view in no lens: the sidebar groups the views, so no lens
+    // switch sits beside it.
+    expect(sb.sections.map((x) => [x.id, x.title ?? '', !!x.current])).toEqual([
+      ['lens:acme.run', 'Run', true],
+      ['lens:acme.store', 'Storage', false],
+      ['views', '', false],
+    ]);
+    expect(sb.sections.map((x) => x.rows.map((r) => r.id))).toEqual([['acme.host.overview', 'acme.host.jobs'], ['acme.host.files'], ['acme.host.notes']]);
     expect(sb.sections[0]!.rows[0]!.current).toBe(true);
     const jobs = sb.sections[0]!.rows[1]!;
     expect(jobs.entries!.map((r) => r.id)).toEqual(['b1', 'b2']);
@@ -87,7 +93,12 @@ describe('scopes and the sidebar', () => {
     expect(sb.title).toBe('host-b');
     expect(sb.sections[0]!.rows[1]).toMatchObject({ current: false, within: true });
     expect(sb.sections[0]!.rows[1]!.entries![1]!.current).toBe(true);
-    sb.switcher!.rows[2]!.open();
+    // A view of another lens puts that lens on.
+    sb.sections[1]!.rows[0]!.open();
+    expect(nav.current()).toMatchObject({ view: 'acme.host.files', lens: 'acme.store' });
+    expect(nav.lenses().find((l) => l.current)?.id).toBe('acme.store');
+    expect(nav.sidebar().sections[1]).toMatchObject({ current: true, rows: [{ id: 'acme.host.files', current: true }] });
+    nav.sidebar().switcher!.rows[2]!.open();
     expect(ids(nav)).toEqual(['acme.hosts', 'c']);
     nav.sidebar().up!.go();
     expect(ids(nav)).toEqual(['acme.hosts']);
@@ -152,8 +163,8 @@ describe('lenses', () => {
   });
 });
 
-describe('trail, stepper and stops', () => {
-  it('names each crumb, switches siblings and steps', () => {
+describe('trail and stops', () => {
+  it('names each crumb and switches siblings', () => {
     const { nav } = setup();
     nav.go('acme.hosts');
     nav.open(host('a'));
@@ -162,17 +173,13 @@ describe('trail, stepper and stops', () => {
     const t = nav.trail();
     expect(t.map((c) => [c.label, c.current, c.noun ?? ''])).toEqual([['Hosts', false, ''], ['host-a', false, 'host'], ['a1', true, 'job']]);
     expect(t[2]!.siblings!().map((r) => r.id)).toEqual(['a1', 'a2']);
-    const s = nav.stepper()!;
-    expect(s).toMatchObject({ noun: 'job', index: 0, count: 2 });
-    expect(s.prev).toBeUndefined();
-    s.next!();
+    t[2]!.siblings!()[1]!.open();
     expect(ids(nav)).toEqual(['acme.hosts', 'a', 'a2']);
     nav.trail()[1]!.siblings!()[1]!.open();
     expect(ids(nav)).toEqual(['acme.hosts', 'b']);
     expect(nav.current()?.view).toBe('acme.host.jobs');
     nav.trail()[0]!.go!();
     expect(ids(nav)).toEqual(['acme.hosts']);
-    expect(nav.stepper()).toBeUndefined();
   });
 
   it('lists stops behind and ahead, jumps, and saves and loads the history', () => {
@@ -358,6 +365,24 @@ describe('place-root lenses', () => {
     expect(nav.viewFor(nav.current())?.id).toBe('acme.activity.audit');
   });
 
+  it('lists a place root’s views under its row in the sidebar while it is open', () => {
+    const { nav } = places();
+    const row = () => nav.sidebar().sections.flatMap((x) => x.rows).find((r) => r.id === 'acme.activity')!;
+    nav.go('acme.keys');
+    expect(row().entries).toBeUndefined();
+    nav.go('acme.activity');
+    expect(row().entries!.map((r) => [r.id.split('.').pop(), r.current])).toEqual([['jobs', true], ['audit', false]]);
+    row().entries![1]!.open();
+    expect(nav.current()).toEqual({ place: 'acme.activity', view: 'acme.activity.audit' });
+    // Switching is a lens switch: back leaves the place.
+    expect(nav.stops().behind.map((s) => s.label)).toEqual(['Keys']);
+    nav.setLens('acme.activity.jobs');
+    nav.open(job('2'));
+    expect(row().entries![0]).toMatchObject({ current: false, within: true });
+    row().entries![0]!.open();
+    expect(ids(nav)).toEqual(['acme.activity']);
+  });
+
   it('leaves Ctrl+1 to 9 in an editable to it, deep inside one too, and takes them elsewhere', () => {
     const { nav } = places();
     nav.go('acme.activity');
@@ -399,7 +424,6 @@ describe('place-root lenses', () => {
     expect(nav.trail()).toMatchObject([{ label: 'Activity', view: 'Jobs', current: true }]);
     nav.open(job('2'));
     expect(nav.trail()).toMatchObject([{ label: 'Activity', view: 'Jobs' }, { label: 'Job 2', noun: 'job' }]);
-    expect(nav.stepper()).toMatchObject({ noun: 'job', index: 1, count: 3 });
     expect(nav.stops().behind[0]).toMatchObject({ label: 'Activity', view: 'Jobs' });
     // The place's lenses stay on while drilled in; each lens keeps the drill under it.
     expect(lensRow(nav)).toEqual([['jobs', true, 1], ['audit', false, 2]]);
