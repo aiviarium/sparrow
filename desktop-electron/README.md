@@ -1,0 +1,125 @@
+# Sparrow Desktop on Electron
+
+A second packaging of the desktop app, for comparing Chromium with the Wails app's WebKitGTK (rich-text editing,
+input, context menus, WebTransport, WebGPU). It shows the same web client, runs the same Go code and keeps its own
+data. The Wails app in `../desktop` is unchanged and still the main desktop app.
+
+- Electron **45.5.0** (Chromium **156.0.8078.109**, Node 24), pinned in `package.json`.
+- The Go side runs as a sidecar process: `sidecar/`, a thin wrapper over `desktop/core`, the package the Wails app
+  uses too.
+
+## Run it
+
+Needs Go and Node. From the repository root:
+
+```sh
+cd desktop-electron && npm ci && npm start
+```
+
+`npm start` builds the sidecar into `build/` and starts Electron from `node_modules`. `npm ci` runs Electron's
+install script, which downloads the Electron binary (approved in `package.json` under `allowScripts`). The web client
+is the committed `go/webclient/dist`; rebuild it as in `../desktop/README.md` when the client changes.
+
+It can run next to the Wails app:
+
+| | Wails (`desktop/`) | Electron (`desktop-electron/`) |
+|---|---|---|
+| Config and tokens | `~/.config/sparrow-desktop/` (or `SPARROW_DESKTOP_CONFIG`) | `~/.config/sparrow-desktop-electron/sparrow/` (`SPARROW_DESKTOP_CONFIG` is ignored) |
+| Browser profile | WebKit's | `~/.config/sparrow-desktop-electron/` |
+| Single instance | `dev.aiviarium.sparrow.desktop` | Electron's lock on its own data directory |
+| Hub for local programs (`client.LocalHubPath`) | published | not published, so `sparrow node run` keeps finding the Wails app's hub |
+
+Saved hubs are not shared: sign in again in the Electron app.
+
+Options: `--recovery`, `--hub=<url>`, `--token=<token>`, `--root-key=<hex>` and a `sparrow://` link, passed after
+`npm start --`. `SPARROW_ELECTRON_USER_DATA` moves the data directory.
+
+### Other scripts
+
+- `npm run start:prod`: as `start`, with devtools off.
+- `npm test`: the sidecar's Go tests, then the smoke test.
+- `npm run pack`: a directory build in `dist/linux-unpacked/` (run `dist/linux-unpacked/sparrow-desktop-electron`).
+- `npm run dist`: an AppImage. electron-builder downloads its AppImage tools for this.
+
+## How the bindings travel
+
+```
+page ── window.sparrowHost (sidecar's host.js)
+     ── window.sparrowElectron (preload.js, contextBridge)
+     ── ipcRenderer.invoke('sparrow:call')  →  main.js
+     ── sidecar stdin: {"type":"call","id":1,"method":"HubConfig","args":[]}
+     ── core.App.HubConfig()  →  stdout: {"type":"result","id":1,"result":{...}}
+```
+
+- **Transport: Electron IPC through the preload, then the sidecar's stdin and stdout** (newline-delimited JSON, see
+  `sidecar/main.go`). There is no binding listener on the network, so no token is needed: only the main process
+  holds the pipes.
+- The sidecar calls `core.App`'s exported methods by name with JSON arguments, the way Wails' `Call.ByName` does, so
+  the method list, argument types and results are the same in both shells. The list goes from the sidecar's ready
+  line to the preload, and `main.js` only accepts those names, from the app window's top frame on the app origin.
+- A Go error reaches the page as `new Error(<Go error text>)`, unchanged (the UI checks some of them, for example
+  `sign-in cancelled`).
+- Events (`sparrow:link`, `sparrow:userlink`) go the other way: stdout, `webContents.send('sparrow:event')`, the
+  preload, and `sparrowHost.on`.
+- What `core.App` asks of its window (`core.Shell`: open the browser, reload, show the window) arrives at
+  `main.js` as `{"type":"shell"}` lines.
+
+The page is the same `go/webclient/dist`; the sidecar serves it on loopback with its own `/host.js`, as the Wails
+app does. The page does not know which shell it is in.
+
+### Lifecycle
+
+`main.js` starts the sidecar, waits for its `ready` line (30 s), then opens the window at the URL it gives. On quit
+it closes the sidecar's stdin (the sidecar shuts the hub down) and terminates it after 5 s if it is still running.
+The page's port is kept in `electron-state.json` and asked for again, so the origin (and the page's storage) stays the
+same between launches when the port is free.
+
+## What's different from the Wails app
+
+- **WebTransport: native.** Chromium has WebTransport, so the page connects with it directly, to the embedded hub
+  (with the pinned certificate hash) and to remote hubs. The status bar shows `WT`. The Go WTBridge is still bound
+  (`EnsureWTBridge`) and the page falls back to it whenever `window.WebTransport` is missing, as in WebKit.
+- **WebGPU.** `navigator.gpu` is there. On Linux the app also enables WebGPU for GPUs Chromium has not allowed yet
+  (`--enable-unsafe-webgpu`, Vulkan through `enable-features`). The setting is `"webgpu": true` in
+  `~/.config/sparrow-desktop-electron/electron-settings.json`; `SPARROW_ELECTRON_WEBGPU=0` or `1` overrides it.
+- **Context menu.** Chromium in Electron has none by default; `main.js` adds one: spelling suggestions, cut, copy,
+  paste, select all, links, and Inspect in development builds.
+- **In-window sign-in** (`oidcBrowser: "local"`) opens the identity provider in a separate window without the
+  preload and in its own session, so remote pages never run where the bindings are. It closes when the sign-in
+  returns to the app. The system-browser sign-in (default) uses `shell.openExternal`.
+- **Ctrl+Alt+Shift+R** is caught in `before-input-event` on both windows and calls `EscapeHotkey`, as the Wails key
+  binding does.
+- **sparrow:// links.** A second launch with a link hands it to the running window (`second-instance`), and the
+  sidecar emits `sparrow:link` as the Wails app does. The app does not register itself as the handler at run time, so
+  it does not take `sparrow://` from the Wails app; a packaged build declares the scheme in its `.desktop` file.
+- **No menu bar.** Edit shortcuts work without one. F12 or Ctrl+Shift+I opens devtools in development builds.
+
+## Security
+
+- The window: `contextIsolation`, `sandbox`, no `nodeIntegration`, `webSecurity`; the preload exposes only
+  `sparrowElectron` (binding names, `call`, `on`). No `<webview>`, no new windows (links go to the system browser),
+  and navigation away from the app origin is refused.
+- CSP on every page the sidecar serves: `default-src 'none'`; scripts from the origin, the hashes of the page's inline
+  scripts (computed at start), `blob:` (the hull imports hash-verified web modules from `blob:` URLs, as in the Wails
+  app) and `'wasm-unsafe-eval'`; connections to loopback and to `https:`/`wss:` hubs; `object-src 'none'`,
+  `base-uri 'none'`, `frame-ancestors 'none'`.
+- Permissions: the app origin gets clipboard, notifications, fullscreen and pointer or keyboard lock; everything else
+  is refused.
+- Production: a packaged build (`sparrowProduction` in its `package.json`) or `SPARROW_ELECTRON_PRODUCTION=1` turns
+  devtools off, like the Wails `production` tag.
+- The sidecar serves on `127.0.0.1` only and refuses any other address.
+
+## Tests
+
+- `cd sidecar && go test ./...`: the dispatcher, the bindings list, the CSP hashes, and the sidecar's protocol (ready
+  line, a call, an error, the page and `host.js`, exit on EOF).
+- `npm run test:smoke` (`test/smoke.test.mjs`, Playwright's `_electron`): starts the app in a temporary data
+  directory under `xvfb-run` when it is installed, otherwise with `--ozone-platform=headless`. It checks that the page
+  has no Node globals, `HubConfig` and an error round trip, the hub UI rendering without CSP violations, the workspace
+  connected over native WebTransport, a direct WebTransport session to the embedded hub, and a second launch handing
+  over a `sparrow://` link. It reports WebGPU without failing on it: headless gets no adapter.
+  `SPARROW_SMOKE_DISPLAY=1` uses the current display with a hidden window (a real GPU adapter);
+  `SPARROW_SMOKE_APP=dist/linux-unpacked/sparrow-desktop-electron` runs a packaged build and also checks that
+  devtools stay closed.
+- `node test/visible-shot.mjs out.png`: opens the window on the display, saves a screenshot and prints Chromium's
+  GPU feature status.
