@@ -830,16 +830,33 @@ export function typingIn(t) {
 }
 /** The element a key event started on, inside a shadow root too. */
 export const keyTarget = (e) => e.composedPath?.()[0] ?? e.target;
+/** Elements that are a layer of their own: keys inside them are theirs. */
+const LAYER = '[role="menu"], [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+/** A layer that holds the keys while it is open, wherever focus is: a modal dialog, a flow, a menu, a sheet. */
+const OPEN_LAYER = '[aria-modal="true"], [role="menu"][data-open], [role="dialog"][data-open], [role="alertdialog"][data-open]';
+/**
+ * Whether a key event is someone else's, so a shell takes no action on it (spec/ui.md 5.14): a handler took it
+ * (`defaultPrevented`), it is part of a composition, it started inside a menu or dialog, or a menu, sheet or modal
+ * dialog is open. A shell checks this before any key of its own, Escape included.
+ */
+export function keyTaken(e) {
+    if (e.defaultPrevented || e.isComposing)
+        return true;
+    const t = keyTarget(e);
+    if (t && typeof t.closest === 'function' && t.closest(LAYER))
+        return true;
+    return typeof document !== 'undefined' && document.querySelector(OPEN_LAYER) !== null;
+}
 /**
  * Binds the history and lens keys (spec/ui.md 5.10, 5.9) on a window or element: ⌘[ and ⌘] (Ctrl elsewhere),
  * Alt+← and Alt+→, the mouse's back and forward buttons, Alt+↑ and Alt+↓ for the stepper, and ⌘1 to ⌘9 for the
- * lenses. It listens in the bubble phase and leaves alone a key that something else took (defaultPrevented) and any
- * key typed into a text field or editable (spec/ui.md 5.14). Returns the disposer.
+ * lenses. It listens in the bubble phase and leaves alone a key that something else took (`keyTaken`: handled, or in
+ * or under an open menu or dialog) and any key typed into a text field or editable (spec/ui.md 5.14). Returns the disposer.
  */
 export function bindNavKeys(nav, target = window) {
     const key = (ev) => {
         const e = ev;
-        if (e.defaultPrevented || e.isComposing || typingIn(keyTarget(e)))
+        if (keyTaken(e) || typingIn(keyTarget(e)))
             return;
         const mod = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
         const alt = e.altKey && !e.metaKey && !e.ctrlKey;

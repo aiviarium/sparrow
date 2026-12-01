@@ -38,6 +38,7 @@ export {
   Nav,
   bindNavKeys,
   typingIn,
+  keyTaken,
   decodeLocation,
   encodeLocation,
   type Command,

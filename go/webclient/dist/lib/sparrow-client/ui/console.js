@@ -34,7 +34,7 @@ import { CommandPalette, PanelRail, Split } from "./kit/shell.js";
 import { escLayer } from "./kit/layers.js";
 import { bindContextMenus, itemMenu } from "./kit/menus.js";
 import { paletteActions, paletteLenses, paletteSearch } from "./palette-sources.js";
-import { bindNavKeys, keyTarget, typingIn } from "./kit/nav.js";
+import { bindNavKeys, keyTaken, keyTarget, typingIn } from "./kit/nav.js";
 import { root } from "./kit/root.js";
 import { mountPerf } from "./perf.js";
 import { openSignIn } from "./sign-in.js";
@@ -174,7 +174,7 @@ export function Console(props) {
 	onCleanup(bindContextMenus());
 	const onKey = (e) => {
 		const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
-		if (!mod || e.defaultPrevented || e.isComposing) return;
+		if (!mod || keyTaken(e)) return;
 		const k = e.key.toLowerCase();
 		if (e.shiftKey && k === "p") {
 			e.preventDefault();

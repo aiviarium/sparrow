@@ -186,6 +186,7 @@ Every item a person can act on has one list of actions, declared once, which sho
 - A part's `menu` prop is both: `sparrow.table@1`'s `menu(row)`, `sparrow.list-row@1`'s and so `sparrow.rows@1`'s `menu`, `sparrow.tabs@1`'s `menu(tab)`, `sparrow.tree@1`'s `menu(node)`, and the `menu` of a sidebar row (`NavRow`, from a record's `menu` or a place's `actions`, section 5.12). A module that hands its actions to these parts writes nothing more.
 - `itemMenu(items, { label? })` gives any element the same, as a ref: `<div ref={itemMenu(() => actionsFor(x))}>`. `items` is a list or a function, read when the menu opens, so it is always current (the function gets the element the menu was opened on, for a list that finds its row itself); an empty list opens nothing and lets an item around it answer. `<WithMenu items label?>` wraps content in an element that takes no room (`display: contents`) and does the same. Both register on the element; nothing listens per item.
 - `openMenu(at, items, { label?, back? })` opens the same menu from code, at a point or under an element; `closeMenu()` closes it. One such menu is open at a time.
+- `<PointMenu at onClose label?>` is the controlled form, for a surface that keeps its own menu, such as an editor: `at` is `{ x, y, items, back? }` or nothing. Each opening draws a menu of its own, so one opened from an entry of the last (a group, "Turn into…") shows as a fresh menu while the last one closes. It is a sheet on a phone.
 
 What opens it, on the innermost item under the pointer or holding focus:
 
@@ -194,6 +195,8 @@ What opens it, on the innermost item under the pointer or holding focus:
 - A **long press** on a touch screen (500 ms without moving more than 8 px): at the finger, as a popover beside it rather than a sheet, since the finger is where the person is looking. The click that ends the press is swallowed, and a press that moves (a scroll) opens nothing. The OS's callout and text selection are off on items with a menu under a coarse pointer.
 
 The entries are drawn as in `sparrow.menu@1`: destructive ones last behind a line, a line where `group` changes.
+
+**Focus and Escape.** A menu takes focus when it opens, from a text field or an editor too, so the arrows and Escape reach it rather than the text, and gives focus back when it closes (to `back`, by default what had focus). Escape in it closes it and goes no further: the event is marked handled and stopped at the menu, so neither a shell nor a module's handler on the page also takes it.
 
 **Under a shell.** `bindContextMenus()` makes the page a shell's: both shells and the playground call it, and it returns the disposer. Items' menus work without it. With it:
 
@@ -444,6 +447,7 @@ Both renderers bind the keys of section 5.10 with `bindNavKeys`. The console add
 Keys go to the field first:
 
 - When focus is in a text field, a select or an editable (`contenteditable`), the shell takes only keys a field does not use. Ctrl+K, Ctrl+Shift+K, Ctrl+B, Ctrl+1 to Ctrl+9, Ctrl+[ and Ctrl+], and the Alt and plain keys of 5.10 are the field's there; an editor uses Ctrl+K for links and Ctrl+B for bold. Ctrl+Shift+P is the one shell key that works in a field. `typingIn(target)` tells a module's own key handler the same.
+- A key that a menu, a dialog or an editor handled never also triggers a shell action. A shell takes no action on a key event, Escape included, when `keyTaken(event)` is true: its `defaultPrevented` is set, it is part of a composition, it started inside a menu or a dialog, or a menu, a sheet or a modal dialog (a flow too) is open over the page. A shell checks the event, not where focus is: a menu that Escape closed has put focus back on the page before the shell's listener runs. `bindNavKeys`, both renderers, the Esc stack and the app switcher (Ctrl+.) all check it. The app switcher's Escape closes it only from the console itself: not from a text field, and not while the console has a panel or the side segment open, which Escape closes first.
 - The shells listen on `window` in the bubble phase and ignore a key event whose `defaultPrevented` is set. A module's editor or view claims a key by calling `preventDefault()` in its own handler, which runs first, and the shell then leaves it alone, inside a field or not. What a shell opens beside the view, such as a panel or the side segment, goes on the **Esc stack** with `escLayer(close)`, which returns the function that takes it off: Escape closes the newest layer only, and only when nothing else (a dialog, a menu, a field) took the key first.
 
 ## 6. Choosing the shell

@@ -13,7 +13,8 @@ import { createComponent, createEffect, createRoot } from 'solid-js';
 import { ensureStyles, esc } from './common.js';
 import { cell } from './kit/cell.js';
 import { appearance, ensureOutlet, mount, root as uiRoot } from './kit/index.js';
-import { keyTarget, typingIn } from './kit/nav.js';
+import { keyTaken, keyTarget, typingIn } from './kit/nav.js';
+import { openLayers } from './kit/layers.js';
 import { Immersive } from './immersive.js';
 import { NodesScreen, OverviewScreen, SecretsScreen, mountScreen } from './hub-screens.js';
 import { AccessScreen, AppSettingsScreen } from './settings-screens.js';
@@ -270,7 +271,7 @@ export function mountShell(el, ctx, opts = {}) {
         if (mode !== 'console' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'b')
             return;
         // Ctrl+B in a text field or editable is the field's (bold), as is a key an editor took (spec/ui.md 5.14).
-        if (e.defaultPrevented || typingIn(keyTarget(e)))
+        if (keyTaken(e) || typingIn(keyTarget(e)))
             return;
         const a = document.activeElement;
         if (a && a !== document.body && !el.contains(a))
@@ -357,10 +358,14 @@ export function mountSwitcher(ctx, opts = {}) {
         shown.set(false);
         show('immersive');
     };
+    // Keys a field, an editor, a menu or a dialog took are theirs (spec/ui.md 5.14). Escape closes the app's window
+    // only from the console itself: not from a text field, and not while the console has a panel or the side open,
+    // which Escape closes first.
     const onKey = (e) => {
-        if (e.defaultPrevented)
+        if (keyTaken(e))
             return;
         const mod = e.ctrlKey || e.metaKey;
+        const inText = typingIn(keyTarget(e));
         if (mod && e.key === '.') {
             e.preventDefault();
             if (over)
@@ -368,10 +373,11 @@ export function mountSwitcher(ctx, opts = {}) {
             else
                 open();
         }
-        else if (over?.mode === 'console' && e.key === 'Escape' && !document.querySelector('[role="dialog"]')) {
+        else if (over?.mode === 'console' && e.key === 'Escape' && !mod && !inText && openLayers() === 0) {
+            e.preventDefault();
             close();
         }
-        else if (over?.mode === 'console' && mod && !e.shiftKey && e.key.toLowerCase() === 'b' && !typingIn(keyTarget(e))) {
+        else if (over?.mode === 'console' && mod && !e.shiftKey && e.key.toLowerCase() === 'b' && !inText) {
             e.preventDefault();
             show('immersive');
         }

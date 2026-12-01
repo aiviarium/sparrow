@@ -1,14 +1,16 @@
 import { template as _$template } from "@solidjs/web";
 import { insert as _$insert } from "@solidjs/web";
 import { createComponent as _$createComponent } from "@solidjs/web";
+import { ref as _$ref } from "@solidjs/web";
 var _tmpl$ = /* @__PURE__ */ _$template(`<button type=button class=pg-card data-demo=tile><strong>build-01</strong><span class=sp-muted>Running, 8 cores`);
 var _tmpl$2 = /* @__PURE__ */ _$template(`<div class=pg-card><strong>build-01</strong><div class=sp-muted>Running, 8 cores`);
 var _tmpl$3 = /* @__PURE__ */ _$template(`<div class=pg-stack style=max-width:420px><!><!><div class=pg-editable contenteditable=true data-demo=editable>An editable: select a word and right-click it.</div><p class=pg-note data-demo=prose>Plain text: select some of it and right-click the selection to copy it. Right-click anywhere else on the page and nothing opens, not the browser’s menu either.`);
+var _tmpl$4 = /* @__PURE__ */ _$template(`<div class=pg-stack style=max-width:420px><div class=pg-editable contenteditable=true data-demo=editor aria-label=Editor>Right-click here, or press Shift+F10.`);
 /// <reference lib="dom" />
 // The playground page for context menus (spec/ui.md 3.4): sparrow.context-menu@1 on an area, and the kit-wide
 // menus every item, text field and selection gets, with the browser's own menu suppressed everywhere else.
 import { createSignal } from "solid-js";
-import { ContextMenu, Rows, Table, Tabs, TextArea, TextField, WithMenu, shellUi } from "../kit/index.js";
+import { ContextMenu, PointMenu, Rows, Table, Tabs, TextArea, TextField, WithMenu, longPress, shellUi } from "../kit/index.js";
 const ui = shellUi("playground-menus");
 const say = (title) => () => ui.toast({ title });
 const MACHINES = [
@@ -187,6 +189,63 @@ export const MENU_PAGES = { "sparrow.context-menu@1": {
 					rows: 3
 				}), _el$6);
 				return _el$3;
+			}
+		},
+		{
+			title: "An editor’s own menu",
+			note: "An editor that claims the right-click (or Shift+F10) and opens PointMenu at the point with its own entries. The menu takes focus from the text, so the arrows and Escape reach it, and gives it back when it closes. “Turn into…” opens a second menu in its place as the first one closes.",
+			render: () => {
+				const [at, setAt] = createSignal();
+				const entries = (x, y, back) => [{
+					label: "Bold",
+					run: say("Bold")
+				}, {
+					label: "Turn into…",
+					run: () => setAt({
+						x,
+						y,
+						back,
+						items: [{
+							label: "Heading",
+							run: say("Turned into a heading")
+						}, {
+							label: "Quote",
+							run: say("Turned into a quote")
+						}]
+					})
+				}];
+				const open = (el, x, y) => setAt({
+					x,
+					y,
+					back: el,
+					items: entries(x, y, el)
+				});
+				var _el$7 = _tmpl$4();
+				var _el$8 = _el$7.firstChild;
+				_$ref(() => {
+					return (el) => {
+						el.addEventListener("contextmenu", (e) => {
+							e.preventDefault();
+							// A long press sends this as well on Android: one menu for it.
+							if (!at()) open(el, e.clientX, e.clientY);
+						});
+						el.addEventListener("keydown", (e) => {
+							if (e.key !== "F10" || !e.shiftKey) return;
+							e.preventDefault();
+							const r = el.getBoundingClientRect();
+							open(el, r.left + 16, r.bottom);
+						});
+						longPress(el, (p) => !at() && open(el, p.x, p.y));
+					};
+				}, _el$8);
+				_$insert(_el$7, _$createComponent(PointMenu, {
+					get at() {
+						return at();
+					},
+					onClose: () => setAt(undefined),
+					label: "Editor actions"
+				}), null);
+				return _el$7;
 			}
 		}
 	]

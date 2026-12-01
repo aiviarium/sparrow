@@ -116,6 +116,21 @@ describe('Esc stack', () => {
     off1();
     expect(openLayers()).toBe(0);
   });
+
+  it('leaves Escape to an open menu', () => {
+    const close = vi.fn();
+    const off = escLayer(close);
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('data-open', '');
+    document.body.append(menu);
+    esc();
+    expect(close).not.toHaveBeenCalled();
+    menu.remove();
+    esc();
+    expect(close).toHaveBeenCalledTimes(1);
+    off();
+  });
 });
 
 describe('appearance', () => {
