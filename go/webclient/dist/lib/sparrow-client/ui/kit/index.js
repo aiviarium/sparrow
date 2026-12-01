@@ -27,6 +27,7 @@ export { PlaceArea, PlaceList, RailButton, ViewRail, ensureOutlet, mount } from 
 export { FIELD_KINDS, JsonText, fieldsFor, grouped, problemsAt, startValues, structValue, titleOf, validate, withChoices } from './fields.js';
 export { Collection, Contributions, Nav, bindNavKeys, decodeLocation, encodeLocation, } from './nav.js';
 export { createSteps } from './steps.js';
+export { highlight, knownLanguage } from './highlight.js';
 export { PHONE_BOUNDS, PHONE_QUERY, PHONE_SCALE, TOUCH_QUERY, forcePhone, keyboardInset, phone, sheetOr, touchScreen, trackViewport, watchPhone } from './phone.js';
 export { EDGE_WIDTH, LOCK_DISTANCE, LONG_PRESS_MS, edgeFollow, edgeSwipe, lockDirection, longPress, rowSwipe, swipeBack } from './gestures.js';
 export { PART_NAME, PartRegistry } from './parts.js';

@@ -879,6 +879,8 @@
 :where(.sp-ui) :where(.sp-input--group:focus-within) { border-color: var(--sp-accent-text); box-shadow: var(--sp-focus); }
 :where(.sp-ui) :where(.sp-input--group[data-disabled], .sp-input--group:has(:disabled)) { opacity: 0.6; cursor: default; }
 :where(.sp-ui) :where(.sp-input__bare) { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--sp-text); font: inherit; outline: none; }
+/* The box draws the ring (focus-within), so the input inside it draws none. */
+:where(.sp-ui) :where(.sp-input__bare:focus-visible) { box-shadow: none; }
 :where(.sp-ui) :where(.sp-input__bare::placeholder) { color: var(--sp-text-4); }
 :where(.sp-ui) :where(.sp-input__bare::-webkit-search-cancel-button) { display: none; }
 :where(.sp-ui) :where(.sp-input--group > .sp-icon) { flex: none; }
@@ -962,6 +964,7 @@
 :where(.sp-ui) :where(.sp-time [data-slot="time-input-segment"][data-type="dayPeriod"]) { width: 3ch; }
 :where(.sp-ui) :where(.sp-time [data-slot="time-input-segment"]::placeholder) { color: var(--sp-text-4); }
 :where(.sp-ui) :where(.sp-time [data-slot="time-input-segment"]:focus) { background: var(--sp-accent-soft); }
+:where(.sp-ui) :where(.sp-time [data-slot="time-input-segment"]:focus-visible) { box-shadow: none; }
 :where(.sp-ui.sp-calendar, .sp-ui .sp-calendar) { padding: 10px; border: 0; border-radius: var(--sp-radius-lg); color: var(--sp-text); background: var(--sp-raised); box-shadow: var(--sp-shadow); outline: none; }
 :where(.sp-ui) :where(.sp-calendar__head) { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 :where(.sp-ui) :where(.sp-calendar__title) { font-weight: 600; }

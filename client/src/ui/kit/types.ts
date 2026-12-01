@@ -39,9 +39,19 @@ export interface IconButtonProps {
 }
 
 export interface MenuProps {
+  /** Destructive items go last, behind a line; a line also goes where `group` changes. */
   items: MenuItem[];
+  /** The trigger's accessible name and the menu's. */
   label?: string;
+  /** The trigger button's icon. Default "more". */
   icon?: string;
+  /**
+   * What opens it. "button" (the default) draws a button. "context" draws no button: a right-click, a long press,
+   * Shift+F10 or the menu key on `children` opens it, by the pointer.
+   */
+  trigger?: 'button' | 'context';
+  /** With `trigger: "context"`, the item or area the menu belongs to. */
+  children?: JSX.Element;
 }
 
 export interface BadgeProps {

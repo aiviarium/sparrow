@@ -2756,19 +2756,31 @@ export const PART_PROPS = {
                 "name": "items",
                 "type": "MenuItem[]",
                 "optional": false,
-                "doc": ""
+                "doc": "Destructive items go last, behind a line; a line also goes where `group` changes."
             },
             {
                 "name": "label",
                 "type": "string",
                 "optional": true,
-                "doc": ""
+                "doc": "The trigger's accessible name and the menu's."
             },
             {
                 "name": "icon",
                 "type": "string",
                 "optional": true,
-                "doc": ""
+                "doc": "The trigger button's icon. Default \"more\"."
+            },
+            {
+                "name": "trigger",
+                "type": "'button' | 'context'",
+                "optional": true,
+                "doc": "What opens it. \"button\" (the default) draws a button. \"context\" draws no button: a right-click, a long press, Shift+F10 or the menu key on `children` opens it, by the pointer."
+            },
+            {
+                "name": "children",
+                "type": "JSX.Element",
+                "optional": true,
+                "doc": "With `trigger: \"context\"`, the item or area the menu belongs to."
             }
         ]
     },

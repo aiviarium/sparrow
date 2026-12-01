@@ -2,72 +2,22 @@ import { template as _$template } from "@solidjs/web";
 import { insert as _$insert } from "@solidjs/web";
 import { memo as _$memo } from "@solidjs/web";
 import { createComponent as _$createComponent } from "@solidjs/web";
-var _tmpl$ = /* @__PURE__ */ _$template(`<span>`);
-var _tmpl$2 = /* @__PURE__ */ _$template(`<div class=sp-sheet__head><div class=sp-dialog__titles><!><!>`);
-var _tmpl$3 = /* @__PURE__ */ _$template(`<div class=sp-sheet__body>`);
-var _tmpl$4 = /* @__PURE__ */ _$template(`<div class=sp-sheet__foot>`);
-var _tmpl$5 = /* @__PURE__ */ _$template(`<span class=sp-sheet__grip aria-hidden=true>`);
+var _tmpl$ = /* @__PURE__ */ _$template(`<div class=sp-sheet__head><div class=sp-dialog__titles><!><!>`);
+var _tmpl$2 = /* @__PURE__ */ _$template(`<div class=sp-sheet__body>`);
+var _tmpl$3 = /* @__PURE__ */ _$template(`<div class=sp-sheet__foot>`);
+var _tmpl$4 = /* @__PURE__ */ _$template(`<span class=sp-sheet__grip aria-hidden=true>`);
 /// <reference lib="dom" />
 // Overlays (spec/ui.md section 3): popovers, hover cards, context menus and sheets. ui-sdk opens, places, traps
 // focus and dismisses them; these give them Sparrow's look. On a phone a popover becomes a bottom sheet; a context
 // menu stays by the finger, as ui-sdk keeps it.
-import { For, Show } from "solid-js";
+import { Show } from "solid-js";
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerHandle, DrawerTitle } from "@ui-sdk/solid/drawer";
 import { HoverCard as HoverCardRoot, HoverCardContent, HoverCardTrigger } from "@ui-sdk/solid/hover-card";
-import { MenuContent, MenuContextTrigger, MenuItem as MenuEntry, Menu as MenuRoot, MenuSeparator } from "@ui-sdk/solid/menu";
+import { MenuContent, Menu as MenuRoot } from "@ui-sdk/solid/menu";
 import { Popover as PopoverRoot, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import { def } from "./def.js";
-import { Icon } from "./kit.js";
+import { Icon, Menu, MenuEntries, ordered, runLater } from "./kit.js";
 import { sheetOr } from "./phone.js";
-/** Destructive actions last, behind a line. */
-export const ordered = (items) => [...items.filter((m) => !m.danger), ...items.filter((m) => m.danger)];
-/** A menu's entries; each one's value is its index in `items`. */
-function Entries(p) {
-	return _$createComponent(For, {
-		get each() {
-			return p.items;
-		},
-		children: (m, i) => [_$memo(() => {
-			return _$memo(() => {
-				return !!(m.danger && i() > 0 && !p.items[i() - 1].danger);
-			})() ? _$createComponent(MenuSeparator, { class: "sp-menu__sep" }) : void 0;
-		}), _$createComponent(MenuEntry, {
-			get value() {
-				return String(i());
-			},
-			get label() {
-				return m.label;
-			},
-			get disabled() {
-				return m.disabled;
-			},
-			get destructive() {
-				return m.danger;
-			},
-			get "class"() {
-				return ["sp-menu__item", { "sp-menu__item--danger": !!m.danger }];
-			},
-			get children() {
-				return [_$createComponent(Icon, {
-					get name() {
-						return m.icon ?? "command";
-					},
-					size: "sm"
-				}), (() => {
-					var _el$ = _tmpl$();
-					_$insert(_el$, () => {
-						return m.label;
-					});
-					return _el$;
-				})()];
-			}
-		})]
-	});
-}
-// An item runs once the menu has closed, so a dialog it opens takes focus from where the menu was opened.
-const runLater = (items) => (value) => {
-	setTimeout(() => items[Number(value)]?.run(), 0);
-};
 export const Popover = def("sparrow.popover@1", (p) => _$createComponent(PopoverRoot, {
 	get open() {
 		return p.open;
@@ -127,32 +77,19 @@ export const HoverCard = def("sparrow.hover-card@1", (p) => _$createComponent(Ho
 		})];
 	}
 }));
-export const ContextMenu = def("sparrow.context-menu@1", (p) => {
-	const items = () => ordered(p.items);
-	return _$createComponent(MenuRoot, {
-		onAction: (v) => runLater(items())(v),
-		get children() {
-			return [_$createComponent(MenuContextTrigger, {
-				class: "sp-context",
-				"data-part": "context-menu",
-				tabindex: 0,
-				get children() {
-					return p.children;
-				}
-			}), _$createComponent(MenuContent, {
-				class: "sp-ui sp-menu",
-				get "aria-label"() {
-					return p.label ?? "Actions";
-				},
-				get children() {
-					return _$createComponent(Entries, { get items() {
-						return items();
-					} });
-				}
-			})];
-		}
-	});
-});
+// The context trigger of sparrow.menu@1 under its own name, so overriding the menu restyles both.
+export const ContextMenu = def("sparrow.context-menu@1", (p) => _$createComponent(Menu, {
+	get items() {
+		return p.items;
+	},
+	get label() {
+		return p.label;
+	},
+	trigger: "context",
+	get children() {
+		return p.children;
+	}
+}));
 /**
 * A menu opened at a point by code, for a surface that finds its actions itself (the immersive shell's rows and
 * rails). Focus goes back to `back` when it closes.
@@ -169,7 +106,9 @@ export function PointMenu(p) {
 		onOpenChange: (open) => {
 			if (!open) p.onClose();
 		},
-		onAction: (v) => runLater(items())(v),
+		get onAction() {
+			return runLater(items);
+		},
 		get children() {
 			return _$createComponent(MenuContent, {
 				class: "sp-ui sp-menu",
@@ -186,7 +125,7 @@ export function PointMenu(p) {
 				},
 				finalFocus: () => p.at?.back ?? null,
 				get children() {
-					return _$createComponent(Entries, { get items() {
+					return _$createComponent(MenuEntries, { get items() {
 						return items();
 					} });
 				}
@@ -221,7 +160,7 @@ export const Sheet = def("sparrow.sheet@1", (p) => _$createComponent(Drawer, {
 							return (p.snapPoints?.length ?? 0) > 1;
 						},
 						get fallback() {
-							return _tmpl$5();
+							return _tmpl$4();
 						},
 						get children() {
 							return _$createComponent(DrawerHandle, {
@@ -231,17 +170,17 @@ export const Sheet = def("sparrow.sheet@1", (p) => _$createComponent(Drawer, {
 						}
 					}),
 					(() => {
-						var _el$2 = _tmpl$2();
+						var _el$ = _tmpl$();
+						var _el$2 = _el$.firstChild;
 						var _el$3 = _el$2.firstChild;
-						var _el$4 = _el$3.firstChild;
-						var _el$5 = _el$4.nextSibling;
-						_$insert(_el$3, _$createComponent(DrawerTitle, {
+						var _el$4 = _el$3.nextSibling;
+						_$insert(_el$2, _$createComponent(DrawerTitle, {
 							class: "sp-dialog__title",
 							get children() {
 								return p.title;
 							}
-						}), _el$4);
-						_$insert(_el$3, (() => {
+						}), _el$3);
+						_$insert(_el$2, (() => {
 							var _c$ = _$memo(() => {
 								return !!p.description;
 							});
@@ -253,33 +192,33 @@ export const Sheet = def("sparrow.sheet@1", (p) => _$createComponent(Drawer, {
 									}
 								}) : void 0;
 							};
-						})(), _el$5);
-						_$insert(_el$2, _$createComponent(DrawerClose, {
+						})(), _el$4);
+						_$insert(_el$, _$createComponent(DrawerClose, {
 							class: "sp-icon-btn",
 							"aria-label": "Close",
 							get children() {
 								return _$createComponent(Icon, { name: "x" });
 							}
 						}), null);
-						return _el$2;
+						return _el$;
 					})(),
 					(() => {
-						var _el$6 = _tmpl$3();
-						_$insert(_el$6, () => {
+						var _el$5 = _tmpl$2();
+						_$insert(_el$5, () => {
 							return p.children;
 						});
-						return _el$6;
+						return _el$5;
 					})(),
 					_$createComponent(Show, {
 						get when() {
 							return p.footer;
 						},
 						get children() {
-							var _el$7 = _tmpl$4();
-							_$insert(_el$7, () => {
+							var _el$6 = _tmpl$3();
+							_$insert(_el$6, () => {
 								return p.footer;
 							});
-							return _el$7;
+							return _el$6;
 						}
 					})
 				];

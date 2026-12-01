@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createComponent, flush, type Component } from 'solid-js';
 import { render, type JSX } from '@solidjs/web';
 import { CodeBlock, CopyBlock, Gauge, JsonView, LogViewer, Meters, Ring, Sparkline, Uptime, WidgetCard, logTime } from '../src/ui/kit/index.js';
+import * as kit from '../src/ui/kit/index.js';
 import { applyErrors, highlight } from '../src/ui/kit/highlight.js';
 
 const cleanups: (() => void)[] = [];
@@ -31,6 +32,15 @@ const tick = async () => {
 };
 
 describe('highlight', () => {
+  it('is part of the kit, for modules that colour code themselves', () => {
+    expect(kit.highlight).toBe(highlight);
+    const lines: kit.CodeToken[][] = kit.highlight('fn main() {}', 'rust');
+    expect(lines[0]!.find((t) => t.text === 'fn')?.kind).toBe('k');
+    expect(kit.knownLanguage('tsx')).toBe(true);
+    expect(kit.knownLanguage('klingon')).toBe(false);
+    expect(kit.knownLanguage(undefined)).toBe(false);
+  });
+
   it('colours keywords, strings, numbers, functions, types and comments, a line at a time', () => {
     const lines = highlight('const n = 4; // four\nfoo("x", Bar)', 'ts');
     expect(lines.length).toBe(2);
