@@ -159,6 +159,42 @@ export const Menu = def('sparrow.menu@1', (p) => {
   );
 });
 
+/**
+ * Which of a record's or page's actions show as buttons and which go in its overflow menu: the ones marked
+ * `primary` (else the first that is not `danger`), up to `max`; danger actions always go in the menu. A menu that
+ * would hold a single action that is not dangerous shows it as a button instead.
+ */
+export function splitActions<T extends { primary?: boolean; danger?: boolean }>(items: readonly T[], max = 2): { buttons: T[]; menu: T[] } {
+  const marked = items.filter((a) => a.primary && !a.danger);
+  let buttons = (marked.length ? marked : items.filter((a) => !a.danger).slice(0, 1)).slice(0, max);
+  let menu = items.filter((a) => !buttons.includes(a));
+  if (menu.length === 1 && !menu[0]!.danger && buttons.length < max) {
+    buttons = items.filter((a) => !a.danger);
+    menu = [];
+  }
+  return { buttons, menu };
+}
+
+export const Actions = def('sparrow.actions@1', (p) => {
+  const split = () => splitActions(p.items, p.max ?? 2);
+  return (
+    <Show when={p.items.length}>
+      <span class="sp-acts" data-part="actions">
+        <For each={split().buttons}>
+          {(a, i) => (
+            <Button size={p.size ?? 'sm'} variant={i() === 0 && a.primary ? 'primary' : undefined} icon={a.icon} busy={a.busy} disabled={a.disabled} onClick={() => a.run()}>
+              {a.label}
+            </Button>
+          )}
+        </For>
+        <Show when={split().menu.length}>
+          <Menu items={split().menu} label={p.label ?? 'More actions'} />
+        </Show>
+      </span>
+    </Show>
+  );
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // Status and data
 // ---------------------------------------------------------------------------------------------------------------

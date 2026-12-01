@@ -1,8 +1,8 @@
-// Playground pages for the shell parts: the command palette, the panel rail, a split and the appearance settings.
+// Playground pages for the shell parts: the command palette, a split and the appearance settings.
 
 import { createSignal } from 'solid-js';
 import type { JSX } from '@solidjs/web';
-import { AppearanceSettings, CommandPalette, PanelRail, Split } from '../kit/shell.js';
+import { AppearanceSettings, CommandPalette, Split } from '../kit/shell.js';
 import { Button } from '../kit/kit.js';
 import { shellUi } from '../kit/index.js';
 import type { PaletteSection } from '../kit/types.js';
@@ -23,12 +23,11 @@ const actions: PaletteSection[] = [
     commands: [
       { id: 'a:theme', label: 'Switch theme', icon: 'sun', run: say('Switch theme') },
       { id: 'a:imm', label: 'Immersive view', icon: 'expand', shortcut: 'mod+b', run: say('Immersive') },
-      { id: 'a:hub', label: 'Switch hub', icon: 'globe', shortcut: 'mod+shift+k', run: say('Switch hub') },
     ],
   },
 ];
 
-export const SHELL_PAGES: Record<'sparrow.command-palette@1' | 'sparrow.panel-rail@1' | 'sparrow.split@1' | 'sparrow.appearance-settings@1', Page> = {
+export const SHELL_PAGES: Record<'sparrow.command-palette@1' | 'sparrow.split@1' | 'sparrow.appearance-settings@1', Page> = {
   'sparrow.command-palette@1': {
     group: 'Navigation',
     about: 'One field over everything a shell can go to or do: places, records, hub screens and commands. > lists only actions.',
@@ -45,34 +44,6 @@ export const SHELL_PAGES: Record<'sparrow.command-palette@1' | 'sparrow.panel-ra
               </Button>
               <CommandPalette open={open()} onClose={() => setOpen(false)} search={search} actions={actions} />
             </>
-          );
-        },
-      },
-    ],
-  },
-  'sparrow.panel-rail@1': {
-    group: 'Navigation',
-    about: 'The panels that can open beside the view, one button each, pressed while open. Panels under the view sit at the bottom.',
-    demos: [
-      {
-        title: 'Rail',
-        render: () => {
-          const [open, setOpen] = createSignal<string | undefined>('details');
-          return (
-            <div class="pg-row">
-              <div class="pg-rail">
-                <PanelRail
-                  panels={[
-                    { id: 'details', label: 'Details', icon: 'info' },
-                    { id: 'activity', label: 'Activity', icon: 'history' },
-                    { id: 'logs', label: 'Logs', icon: 'terminal', at: 'bottom' },
-                  ]}
-                  open={open()}
-                  onToggle={(id) => setOpen(open() === id ? undefined : id)}
-                />
-              </div>
-              <Note>Open: {open() ?? 'none'}</Note>
-            </div>
           );
         },
       },

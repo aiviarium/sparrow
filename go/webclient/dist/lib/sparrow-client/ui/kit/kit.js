@@ -15,51 +15,52 @@ var _tmpl$2 = /* @__PURE__ */ _$template(`<button data-part=button><!><!>`);
 var _tmpl$3 = /* @__PURE__ */ _$template(`<span class="sp-spinner sp-spinner--sm">`);
 var _tmpl$4 = /* @__PURE__ */ _$template(`<button>`);
 var _tmpl$5 = /* @__PURE__ */ _$template(`<span>`);
-var _tmpl$6 = /* @__PURE__ */ _$template(`<span data-part=badge>`);
-var _tmpl$7 = /* @__PURE__ */ _$template(`<span class=sp-state data-part=state><span>`);
-var _tmpl$8 = /* @__PURE__ */ _$template(`<div data-part=callout><div class=sp-note__body><!><!></div><!>`);
-var _tmpl$9 = /* @__PURE__ */ _$template(`<strong class=sp-note__title>`);
-var _tmpl$10 = /* @__PURE__ */ _$template(`<div class=sp-note__actions>`);
-var _tmpl$11 = /* @__PURE__ */ _$template(`<div class=sp-empty data-part=empty><div class=sp-empty__title></div><!><!>`);
-var _tmpl$12 = /* @__PURE__ */ _$template(`<div class=sp-empty__text>`);
-var _tmpl$13 = /* @__PURE__ */ _$template(`<div class=sp-empty__actions>`);
-var _tmpl$14 = /* @__PURE__ */ _$template(`<div data-part=stat><div class=sp-stat__label></div><div class=sp-stat__value>`);
-var _tmpl$15 = /* @__PURE__ */ _$template(`<div class=sp-stat__hint>`);
-var _tmpl$16 = /* @__PURE__ */ _$template(`<span class=sp-faint>—`);
-var _tmpl$17 = /* @__PURE__ */ _$template(`<span class=sp-ref><!><!>`);
-var _tmpl$18 = /* @__PURE__ */ _$template(`<span class=sp-pre>`);
-var _tmpl$19 = /* @__PURE__ */ _$template(`<span class=sp-mono>`);
-var _tmpl$20 = /* @__PURE__ */ _$template(`<span class=sp-chips>`);
-var _tmpl$21 = /* @__PURE__ */ _$template(`<span class=sp-tag>`);
-var _tmpl$22 = /* @__PURE__ */ _$template(`<code class=sp-mono>`);
-var _tmpl$23 = /* @__PURE__ */ _$template(`<label class=sp-field__label><!><!>`);
-var _tmpl$24 = /* @__PURE__ */ _$template(`<span class=sp-field__required aria-hidden=true> *`);
-var _tmpl$25 = /* @__PURE__ */ _$template(`<div class=sp-field__error role=alert>`);
-var _tmpl$26 = /* @__PURE__ */ _$template(`<div class=sp-field__help>`);
-var _tmpl$27 = /* @__PURE__ */ _$template(`<div class="sp-field sp-field--inline"data-part=field data-inline><div class=sp-field__control></div><div class=sp-field__text><!><!>`);
-var _tmpl$28 = /* @__PURE__ */ _$template(`<div class=sp-field data-part=field><!><!><!>`);
-var _tmpl$29 = /* @__PURE__ */ _$template(`<div class=sp-input-row><!><!>`);
-var _tmpl$30 = /* @__PURE__ */ _$template(`<div class="sp-input-row sp-blob"><span class=sp-blob__text>`);
-var _tmpl$31 = /* @__PURE__ */ _$template(`<span class=sp-faint>`);
-var _tmpl$32 = /* @__PURE__ */ _$template(`<span class=sp-blob__name>`);
-var _tmpl$33 = /* @__PURE__ */ _$template(`<form class=sp-form data-part=form novalidate><!><!><!><!>`);
-var _tmpl$34 = /* @__PURE__ */ _$template(`<h4 class=sp-form__group>`);
-var _tmpl$35 = /* @__PURE__ */ _$template(`<div class=sp-switches>`);
-var _tmpl$36 = /* @__PURE__ */ _$template(`<div class=sp-muted>`);
-var _tmpl$37 = /* @__PURE__ */ _$template(`<div class=sp-form__actions><!><!>`);
-var _tmpl$38 = /* @__PURE__ */ _$template(`<div class=sp-dialog__head><div class=sp-dialog__titles><!><!>`);
-var _tmpl$39 = /* @__PURE__ */ _$template(`<div class=sp-dialog__body>`);
-var _tmpl$40 = /* @__PURE__ */ _$template(`<div class=sp-dialog__foot>`);
-var _tmpl$41 = /* @__PURE__ */ _$template(`<div class="sp-ui sp-immersive sp-flow"data-part=flow role=dialog aria-modal=true tabindex=-1><div class=sp-flow__bar><div class=sp-flow__start></div><div class=sp-flow__name></div><div class=sp-flow__end></div></div><div><div><!><!><!><!>`);
-var _tmpl$42 = /* @__PURE__ */ _$template(`<ol class=sp-flow__steps aria-label=Steps>`);
-var _tmpl$43 = /* @__PURE__ */ _$template(`<li><span class=sp-flow__num></span><span class=sp-flow__label>`);
-var _tmpl$44 = /* @__PURE__ */ _$template(`<h1 class=sp-flow__heading>`);
-var _tmpl$45 = /* @__PURE__ */ _$template(`<p class=sp-flow__text>`);
-var _tmpl$46 = /* @__PURE__ */ _$template(`<div class=sp-flow__foot><div class=sp-flow__foot-inner><!><!>`);
-var _tmpl$47 = /* @__PURE__ */ _$template(`<span class=sp-flow__back>`);
-var _tmpl$48 = /* @__PURE__ */ _$template(`<div class=sp-dialog__head><div class=sp-dialog__titles>`);
-var _tmpl$49 = /* @__PURE__ */ _$template(`<div class=sp-dialog__foot><!><!>`);
-var _tmpl$50 = /* @__PURE__ */ _$template(`<div class=sp-toast__text><!><!>`);
+var _tmpl$6 = /* @__PURE__ */ _$template(`<span class=sp-acts data-part=actions><!><!>`);
+var _tmpl$7 = /* @__PURE__ */ _$template(`<span data-part=badge>`);
+var _tmpl$8 = /* @__PURE__ */ _$template(`<span class=sp-state data-part=state><span>`);
+var _tmpl$9 = /* @__PURE__ */ _$template(`<div data-part=callout><div class=sp-note__body><!><!></div><!>`);
+var _tmpl$10 = /* @__PURE__ */ _$template(`<strong class=sp-note__title>`);
+var _tmpl$11 = /* @__PURE__ */ _$template(`<div class=sp-note__actions>`);
+var _tmpl$12 = /* @__PURE__ */ _$template(`<div class=sp-empty data-part=empty><div class=sp-empty__title></div><!><!>`);
+var _tmpl$13 = /* @__PURE__ */ _$template(`<div class=sp-empty__text>`);
+var _tmpl$14 = /* @__PURE__ */ _$template(`<div class=sp-empty__actions>`);
+var _tmpl$15 = /* @__PURE__ */ _$template(`<div data-part=stat><div class=sp-stat__label></div><div class=sp-stat__value>`);
+var _tmpl$16 = /* @__PURE__ */ _$template(`<div class=sp-stat__hint>`);
+var _tmpl$17 = /* @__PURE__ */ _$template(`<span class=sp-faint>—`);
+var _tmpl$18 = /* @__PURE__ */ _$template(`<span class=sp-ref><!><!>`);
+var _tmpl$19 = /* @__PURE__ */ _$template(`<span class=sp-pre>`);
+var _tmpl$20 = /* @__PURE__ */ _$template(`<span class=sp-mono>`);
+var _tmpl$21 = /* @__PURE__ */ _$template(`<span class=sp-chips>`);
+var _tmpl$22 = /* @__PURE__ */ _$template(`<span class=sp-tag>`);
+var _tmpl$23 = /* @__PURE__ */ _$template(`<code class=sp-mono>`);
+var _tmpl$24 = /* @__PURE__ */ _$template(`<label class=sp-field__label><!><!>`);
+var _tmpl$25 = /* @__PURE__ */ _$template(`<span class=sp-field__required aria-hidden=true> *`);
+var _tmpl$26 = /* @__PURE__ */ _$template(`<div class=sp-field__error role=alert>`);
+var _tmpl$27 = /* @__PURE__ */ _$template(`<div class=sp-field__help>`);
+var _tmpl$28 = /* @__PURE__ */ _$template(`<div class="sp-field sp-field--inline"data-part=field data-inline><div class=sp-field__control></div><div class=sp-field__text><!><!>`);
+var _tmpl$29 = /* @__PURE__ */ _$template(`<div class=sp-field data-part=field><!><!><!>`);
+var _tmpl$30 = /* @__PURE__ */ _$template(`<div class=sp-input-row><!><!>`);
+var _tmpl$31 = /* @__PURE__ */ _$template(`<div class="sp-input-row sp-blob"><span class=sp-blob__text>`);
+var _tmpl$32 = /* @__PURE__ */ _$template(`<span class=sp-faint>`);
+var _tmpl$33 = /* @__PURE__ */ _$template(`<span class=sp-blob__name>`);
+var _tmpl$34 = /* @__PURE__ */ _$template(`<form class=sp-form data-part=form novalidate><!><!><!><!>`);
+var _tmpl$35 = /* @__PURE__ */ _$template(`<h4 class=sp-form__group>`);
+var _tmpl$36 = /* @__PURE__ */ _$template(`<div class=sp-switches>`);
+var _tmpl$37 = /* @__PURE__ */ _$template(`<div class=sp-muted>`);
+var _tmpl$38 = /* @__PURE__ */ _$template(`<div class=sp-form__actions><!><!>`);
+var _tmpl$39 = /* @__PURE__ */ _$template(`<div class=sp-dialog__head><div class=sp-dialog__titles><!><!>`);
+var _tmpl$40 = /* @__PURE__ */ _$template(`<div class=sp-dialog__body>`);
+var _tmpl$41 = /* @__PURE__ */ _$template(`<div class=sp-dialog__foot>`);
+var _tmpl$42 = /* @__PURE__ */ _$template(`<div class="sp-ui sp-immersive sp-flow"data-part=flow role=dialog aria-modal=true tabindex=-1><div class=sp-flow__bar><div class=sp-flow__start></div><div class=sp-flow__name></div><div class=sp-flow__end></div></div><div><div><!><!><!><!>`);
+var _tmpl$43 = /* @__PURE__ */ _$template(`<ol class=sp-flow__steps aria-label=Steps>`);
+var _tmpl$44 = /* @__PURE__ */ _$template(`<li><span class=sp-flow__num></span><span class=sp-flow__label>`);
+var _tmpl$45 = /* @__PURE__ */ _$template(`<h1 class=sp-flow__heading>`);
+var _tmpl$46 = /* @__PURE__ */ _$template(`<p class=sp-flow__text>`);
+var _tmpl$47 = /* @__PURE__ */ _$template(`<div class=sp-flow__foot><div class=sp-flow__foot-inner><!><!>`);
+var _tmpl$48 = /* @__PURE__ */ _$template(`<span class=sp-flow__back>`);
+var _tmpl$49 = /* @__PURE__ */ _$template(`<div class=sp-dialog__head><div class=sp-dialog__titles>`);
+var _tmpl$50 = /* @__PURE__ */ _$template(`<div class=sp-dialog__foot><!><!>`);
+var _tmpl$51 = /* @__PURE__ */ _$template(`<div class=sp-toast__text><!><!>`);
 /// <reference lib="dom" />
 // The fallback: a default for every sparrow.*@1 part (spec/ui.md section 3), on the sp-* stylesheet.
 import { For, Show, createEffect, createMemo, onCleanup, createSignal, createUniqueId, untrack } from "solid-js";
@@ -341,6 +342,78 @@ export const Menu = def("sparrow.menu@1", (p) => {
 		}
 	);
 });
+/**
+* Which of a record's or page's actions show as buttons and which go in its overflow menu: the ones marked
+* `primary` (else the first that is not `danger`), up to `max`; danger actions always go in the menu. A menu that
+* would hold a single action that is not dangerous shows it as a button instead.
+*/
+export function splitActions(items, max = 2) {
+	const marked = items.filter((a) => a.primary && !a.danger);
+	let buttons = (marked.length ? marked : items.filter((a) => !a.danger).slice(0, 1)).slice(0, max);
+	let menu = items.filter((a) => !buttons.includes(a));
+	if (menu.length === 1 && !menu[0].danger && buttons.length < max) {
+		buttons = items.filter((a) => !a.danger);
+		menu = [];
+	}
+	return {
+		buttons,
+		menu
+	};
+}
+export const Actions = def("sparrow.actions@1", (p) => {
+	const split = () => splitActions(p.items, p.max ?? 2);
+	return _$memo(() => {
+		return _$memo(() => {
+			return !!p.items.length;
+		})() ? (() => {
+			var _el$10 = _tmpl$6();
+			var _el$11 = _el$10.firstChild;
+			var _el$12 = _el$11.nextSibling;
+			_$insert(_el$10, _$createComponent(For, {
+				get each() {
+					return split().buttons;
+				},
+				children: (a, i) => _$createComponent(Button, {
+					get size() {
+						return p.size ?? "sm";
+					},
+					get variant() {
+						return i() === 0 && a.primary ? "primary" : undefined;
+					},
+					get icon() {
+						return a.icon;
+					},
+					get busy() {
+						return a.busy;
+					},
+					get disabled() {
+						return a.disabled;
+					},
+					onClick: () => a.run(),
+					get children() {
+						return a.label;
+					}
+				})
+			}), _el$11);
+			_$insert(_el$10, (() => {
+				var _c$3 = _$memo(() => {
+					return !!split().menu.length;
+				});
+				return () => {
+					return _c$3() ? _$createComponent(Menu, {
+						get items() {
+							return split().menu;
+						},
+						get label() {
+							return p.label ?? "More actions";
+						}
+					}) : void 0;
+				};
+			})(), _el$12);
+			return _el$10;
+		})() : void 0;
+	});
+});
 // ---------------------------------------------------------------------------------------------------------------
 // Status and data
 // ---------------------------------------------------------------------------------------------------------------
@@ -373,8 +446,8 @@ const NOTE_ICON = {
 	danger: "alert"
 };
 export const Badge = def("sparrow.badge@1", (p) => (() => {
-	var _el$10 = _tmpl$6();
-	_$insert(_el$10, () => {
+	var _el$13 = _tmpl$7();
+	_$insert(_el$13, () => {
 		return p.children;
 	});
 	_$effect(() => {
@@ -383,15 +456,15 @@ export const Badge = def("sparrow.badge@1", (p) => (() => {
 			t: p.tone ?? "neutral"
 		};
 	}, ({ e, t }, _p$) => {
-		_$className(_el$10, e, _p$?.e);
-		t !== _p$?.t && _$setAttribute(_el$10, "data-tone", t);
+		_$className(_el$13, e, _p$?.e);
+		t !== _p$?.t && _$setAttribute(_el$13, "data-tone", t);
 	});
-	return _el$10;
+	return _el$13;
 })());
 export const State = def("sparrow.state@1", (p) => (() => {
-	var _el$11 = _tmpl$7();
-	var _el$12 = _el$11.firstChild;
-	_$insert(_el$11, () => {
+	var _el$14 = _tmpl$8();
+	var _el$15 = _el$14.firstChild;
+	_$insert(_el$14, () => {
 		return p.children;
 	}, null);
 	_$effect(() => {
@@ -400,51 +473,51 @@ export const State = def("sparrow.state@1", (p) => (() => {
 			t: _$readShallow(["sp-dot", DOT[p.tone]])
 		};
 	}, ({ e, t }, _p$) => {
-		e !== _p$?.e && _$setAttribute(_el$11, "data-tone", e);
-		_$className(_el$12, t, _p$?.t);
+		e !== _p$?.e && _$setAttribute(_el$14, "data-tone", e);
+		_$className(_el$15, t, _p$?.t);
 	});
-	return _el$11;
+	return _el$14;
 })());
 export const Callout = def("sparrow.callout@1", (p) => (() => {
-	var _el$13 = _tmpl$8();
-	var _el$14 = _el$13.firstChild;
-	var _el$15 = _el$14.firstChild;
-	var _el$16 = _el$15.nextSibling;
-	var _el$17 = _el$14.nextSibling;
-	_$insert(_el$13, _$createComponent(Icon, { get name() {
+	var _el$16 = _tmpl$9();
+	var _el$17 = _el$16.firstChild;
+	var _el$18 = _el$17.firstChild;
+	var _el$19 = _el$18.nextSibling;
+	var _el$20 = _el$17.nextSibling;
+	_$insert(_el$16, _$createComponent(Icon, { get name() {
 		return NOTE_ICON[p.tone ?? "info"];
-	} }), _el$14);
-	_$insert(_el$14, (() => {
-		var _c$3 = _$memo(() => {
+	} }), _el$17);
+	_$insert(_el$17, (() => {
+		var _c$4 = _$memo(() => {
 			return !!p.title;
 		});
 		return () => {
-			return _c$3() ? (() => {
-				var _el$18 = _tmpl$9();
-				_$insert(_el$18, () => {
+			return _c$4() ? (() => {
+				var _el$21 = _tmpl$10();
+				_$insert(_el$21, () => {
 					return p.title;
 				});
-				return _el$18;
+				return _el$21;
 			})() : void 0;
 		};
-	})(), _el$15);
-	_$insert(_el$14, () => {
+	})(), _el$18);
+	_$insert(_el$17, () => {
 		return p.children;
-	}, _el$16);
-	_$insert(_el$13, (() => {
-		var _c$4 = _$memo(() => {
+	}, _el$19);
+	_$insert(_el$16, (() => {
+		var _c$5 = _$memo(() => {
 			return !!p.actions;
 		});
 		return () => {
-			return _c$4() ? (() => {
-				var _el$19 = _tmpl$10();
-				_$insert(_el$19, () => {
+			return _c$5() ? (() => {
+				var _el$22 = _tmpl$11();
+				_$insert(_el$22, () => {
 					return p.actions;
 				});
-				return _el$19;
+				return _el$22;
 			})() : void 0;
 		};
-	})(), _el$17);
+	})(), _el$20);
 	_$effect(() => {
 		return {
 			e: _$readShallow(["sp-note", NOTE[p.tone ?? "info"]]),
@@ -452,79 +525,79 @@ export const Callout = def("sparrow.callout@1", (p) => (() => {
 			a: p.tone === "danger" ? "alert" : undefined
 		};
 	}, ({ e, t, a }, _p$) => {
-		_$className(_el$13, e, _p$?.e);
-		t !== _p$?.t && _$setAttribute(_el$13, "data-tone", t);
-		a !== _p$?.a && _$setAttribute(_el$13, "role", a);
+		_$className(_el$16, e, _p$?.e);
+		t !== _p$?.t && _$setAttribute(_el$16, "data-tone", t);
+		a !== _p$?.a && _$setAttribute(_el$16, "role", a);
 	});
-	return _el$13;
+	return _el$16;
 })());
 export const Empty = def("sparrow.empty@1", (p) => (() => {
-	var _el$20 = _tmpl$11();
-	var _el$21 = _el$20.firstChild;
-	var _el$22 = _el$21.nextSibling;
-	var _el$23 = _el$22.nextSibling;
-	_$insert(_el$20, _$createComponent(Show, {
+	var _el$23 = _tmpl$12();
+	var _el$24 = _el$23.firstChild;
+	var _el$25 = _el$24.nextSibling;
+	var _el$26 = _el$25.nextSibling;
+	_$insert(_el$23, _$createComponent(Show, {
 		get when() {
 			return p.icon;
 		},
 		children: (n) => _$createComponent(Icon, { get name() {
 			return n();
 		} })
-	}), _el$21);
-	_$insert(_el$21, () => {
+	}), _el$24);
+	_$insert(_el$24, () => {
 		return p.title;
 	});
-	_$insert(_el$20, (() => {
-		var _c$5 = _$memo(() => {
+	_$insert(_el$23, (() => {
+		var _c$6 = _$memo(() => {
 			return !!p.children;
 		});
 		return () => {
-			return _c$5() ? (() => {
-				var _el$24 = _tmpl$12();
-				_$insert(_el$24, () => {
+			return _c$6() ? (() => {
+				var _el$27 = _tmpl$13();
+				_$insert(_el$27, () => {
 					return p.children;
 				});
-				return _el$24;
+				return _el$27;
 			})() : void 0;
 		};
-	})(), _el$22);
-	_$insert(_el$20, (() => {
-		var _c$6 = _$memo(() => {
+	})(), _el$25);
+	_$insert(_el$23, (() => {
+		var _c$7 = _$memo(() => {
 			return !!p.actions;
 		});
 		return () => {
-			return _c$6() ? (() => {
-				var _el$25 = _tmpl$13();
-				_$insert(_el$25, () => {
+			return _c$7() ? (() => {
+				var _el$28 = _tmpl$14();
+				_$insert(_el$28, () => {
 					return p.actions;
 				});
-				return _el$25;
+				return _el$28;
 			})() : void 0;
 		};
-	})(), _el$23);
-	return _el$20;
+	})(), _el$26);
+	return _el$23;
 })());
 export const Stat = def("sparrow.stat@1", (p) => (() => {
-	var _el$26 = _tmpl$14();
-	var _el$27 = _el$26.firstChild;
-	var _el$28 = _el$27.nextSibling;
-	_$insert(_el$27, () => {
+	var _el$29 = _tmpl$15();
+	var _el$30 = _el$29.firstChild;
+	var _el$31 = _el$30.nextSibling;
+	_$insert(_el$30, () => {
 		return p.label;
 	});
-	_$insert(_el$28, () => {
+	_$insert(_el$31, () => {
 		return p.value;
 	});
-	_$insert(_el$26, (() => {
-		var _c$7 = _$memo(() => {
+	_$insert(_el$29, (() => {
+		var _c$8 = _$memo(() => {
 			return !!p.hint;
 		});
 		return () => {
-			return _c$7() ? (() => {
-				var _el$29 = _tmpl$15();
-				_$insert(_el$29, () => {
+			return _c$8() ? (() => {
+				var _el$32 = _tmpl$16();
+				_$insert(_el$32, () => {
 					return p.hint;
 				});
-				return _el$29;
+				return _el$32;
 			})() : void 0;
 		};
 	})(), null);
@@ -534,10 +607,10 @@ export const Stat = def("sparrow.stat@1", (p) => (() => {
 			t: p.tone
 		};
 	}, ({ e, t }, _p$) => {
-		_$className(_el$26, e, _p$?.e);
-		t !== _p$?.t && _$setAttribute(_el$26, "data-tone", t);
+		_$className(_el$29, e, _p$?.e);
+		t !== _p$?.t && _$setAttribute(_el$29, "data-tone", t);
 	});
-	return _el$26;
+	return _el$29;
 })());
 /** A value as plain text, for a cell with no spec. */
 export function textOf(v) {
@@ -558,7 +631,7 @@ export const Value = def("sparrow.value@1", (p) => {
 	const shown = () => {
 		const v = p.value;
 		const s = p.spec;
-		if (v === undefined || v === null || v === "") return _tmpl$16();
+		if (v === undefined || v === null || v === "") return _tmpl$17();
 		switch (s.kind) {
 			case "boolean": return v ? "Yes" : "No";
 			case "secret": return "••••••";
@@ -578,164 +651,164 @@ export const Value = def("sparrow.value@1", (p) => {
 			case "currency": return typeof v === "number" ? currencyText(v, s.unit) : String(v);
 			case "ref": {
 				const o = s.options?.find((x) => x.value === v);
-				var _el$31 = _tmpl$17();
-				var _el$32 = _el$31.firstChild;
-				var _el$33 = _el$32.nextSibling;
-				_$insert(_el$31, _$createComponent(Icon, {
+				var _el$34 = _tmpl$18();
+				var _el$35 = _el$34.firstChild;
+				var _el$36 = _el$35.nextSibling;
+				_$insert(_el$34, _$createComponent(Icon, {
 					name: "link",
 					size: "sm"
-				}), _el$32);
-				_$insert(_el$31, () => {
+				}), _el$35);
+				_$insert(_el$34, () => {
 					return o?.label ?? String(v);
-				}, _el$33);
-				return _el$31;
+				}, _el$36);
+				return _el$34;
 			}
 			case "richtext":
-				var _el$34 = _tmpl$18();
-				_$insert(_el$34, () => {
+				var _el$37 = _tmpl$19();
+				_$insert(_el$37, () => {
 					return String(v);
 				});
-				return _el$34;
+				return _el$37;
 			case "blob": return v instanceof Uint8Array ? (() => {
-				var _el$35 = _tmpl$19();
-				_$insert(_el$35, () => {
+				var _el$38 = _tmpl$20();
+				_$insert(_el$38, () => {
 					return blobText(v);
 				});
-				return _el$35;
+				return _el$38;
 			})() : String(v);
 			case "vector": return Array.isArray(v) ? (() => {
-				var _el$36 = _tmpl$19();
-				_$insert(_el$36, () => {
+				var _el$39 = _tmpl$20();
+				_$insert(_el$39, () => {
 					return vectorText(v);
 				});
-				return _el$36;
+				return _el$39;
 			})() : String(v);
 			case "datetime": return v instanceof Date ? v.toLocaleString() : String(v);
 			case "tags": return Array.isArray(v) ? (() => {
-				var _el$37 = _tmpl$20();
-				_$insert(_el$37, _$createComponent(For, {
+				var _el$40 = _tmpl$21();
+				_$insert(_el$40, _$createComponent(For, {
 					each: v,
 					children: (t) => (() => {
-						var _el$38 = _tmpl$21();
-						_$insert(_el$38, () => {
+						var _el$41 = _tmpl$22();
+						_$insert(_el$41, () => {
 							return String(t);
 						});
-						return _el$38;
+						return _el$41;
 					})()
 				}));
-				return _el$37;
+				return _el$40;
 			})() : String(v);
 			case "json":
-				var _el$39 = _tmpl$22();
-				_$insert(_el$39, () => {
+				var _el$42 = _tmpl$23();
+				_$insert(_el$42, () => {
 					return toJson(v);
 				});
-				return _el$39;
+				return _el$42;
 			default: return typeof v === "string" ? v : textOf(v);
 		}
 	};
-	var _el$40 = _tmpl$5();
-	_$insert(_el$40, shown);
+	var _el$43 = _tmpl$5();
+	_$insert(_el$43, shown);
 	_$effect(() => !!p.spec.mono, (_v$) => {
-		_el$40.classList.toggle("sp-mono", _v$);
+		_el$43.classList.toggle("sp-mono", _v$);
 	});
-	return _el$40;
+	return _el$43;
 });
 // ---------------------------------------------------------------------------------------------------------------
 // Fields and forms
 // ---------------------------------------------------------------------------------------------------------------
 export const Field = def("sparrow.field@1", (p) => {
 	const label = () => (() => {
-		var _el$41 = _tmpl$23();
-		var _el$42 = _el$41.firstChild;
-		var _el$43 = _el$42.nextSibling;
-		_$insert(_el$41, () => {
+		var _el$44 = _tmpl$24();
+		var _el$45 = _el$44.firstChild;
+		var _el$46 = _el$45.nextSibling;
+		_$insert(_el$44, () => {
 			return p.label;
-		}, _el$42);
-		_$insert(_el$41, (() => {
-			var _c$8 = _$memo(() => {
+		}, _el$45);
+		_$insert(_el$44, (() => {
+			var _c$9 = _$memo(() => {
 				return !!p.required;
 			});
 			return () => {
-				return _c$8() ? _tmpl$24() : void 0;
+				return _c$9() ? _tmpl$25() : void 0;
 			};
-		})(), _el$43);
+		})(), _el$46);
 		_$effect(() => {
 			return {
 				e: p.for,
 				t: p.for ? labelIdOf(p.for) : undefined
 			};
 		}, ({ e, t }, _p$) => {
-			e !== _p$?.e && _$setAttribute(_el$41, "for", e);
-			t !== _p$?.t && _$setAttribute(_el$41, "id", t);
+			e !== _p$?.e && _$setAttribute(_el$44, "for", e);
+			t !== _p$?.t && _$setAttribute(_el$44, "id", t);
 		});
-		return _el$41;
+		return _el$44;
 	})();
 	const notes = () => [_$memo(() => {
 		return _$memo(() => {
 			return !!p.error;
 		})() ? (() => {
-			var _el$45 = _tmpl$25();
-			_$insert(_el$45, () => {
+			var _el$48 = _tmpl$26();
+			_$insert(_el$48, () => {
 				return p.error;
 			});
-			return _el$45;
+			return _el$48;
 		})() : void 0;
 	}), _$memo(() => {
 		return _$memo(() => {
 			return !!(p.help && !p.error);
 		})() ? (() => {
-			var _el$46 = _tmpl$26();
-			_$insert(_el$46, () => {
+			var _el$49 = _tmpl$27();
+			_$insert(_el$49, () => {
 				return p.help;
 			});
-			return _el$46;
+			return _el$49;
 		})() : void 0;
 	})];
 	return _$memo(() => {
 		return _$memo(() => {
 			return !!p.inline;
 		})() ? (() => {
-			var _el$47 = _tmpl$27();
-			var _el$48 = _el$47.firstChild;
-			var _el$49 = _el$48.nextSibling;
-			var _el$50 = _el$49.firstChild;
-			var _el$51 = _el$50.nextSibling;
-			_$insert(_el$48, () => {
-				return p.children;
-			});
-			_$insert(_el$49, label, _el$50);
-			_$insert(_el$49, notes, _el$51);
-			_$effect(() => {
-				return {
-					e: !!p.error,
-					t: p.error ? "" : undefined
-				};
-			}, ({ e, t }, _p$) => {
-				e !== _p$?.e && _el$47.classList.toggle("sp-field--error", e);
-				t !== _p$?.t && _$setAttribute(_el$47, "data-invalid", t);
-			});
-			return _el$47;
-		})() : (() => {
-			var _el$52 = _tmpl$28();
+			var _el$50 = _tmpl$28();
+			var _el$51 = _el$50.firstChild;
+			var _el$52 = _el$51.nextSibling;
 			var _el$53 = _el$52.firstChild;
 			var _el$54 = _el$53.nextSibling;
-			var _el$55 = _el$54.nextSibling;
-			_$insert(_el$52, label, _el$53);
-			_$insert(_el$52, () => {
+			_$insert(_el$51, () => {
 				return p.children;
-			}, _el$54);
-			_$insert(_el$52, notes, _el$55);
+			});
+			_$insert(_el$52, label, _el$53);
+			_$insert(_el$52, notes, _el$54);
 			_$effect(() => {
 				return {
 					e: !!p.error,
 					t: p.error ? "" : undefined
 				};
 			}, ({ e, t }, _p$) => {
-				e !== _p$?.e && _el$52.classList.toggle("sp-field--error", e);
-				t !== _p$?.t && _$setAttribute(_el$52, "data-invalid", t);
+				e !== _p$?.e && _el$50.classList.toggle("sp-field--error", e);
+				t !== _p$?.t && _$setAttribute(_el$50, "data-invalid", t);
 			});
-			return _el$52;
+			return _el$50;
+		})() : (() => {
+			var _el$55 = _tmpl$29();
+			var _el$56 = _el$55.firstChild;
+			var _el$57 = _el$56.nextSibling;
+			var _el$58 = _el$57.nextSibling;
+			_$insert(_el$55, label, _el$56);
+			_$insert(_el$55, () => {
+				return p.children;
+			}, _el$57);
+			_$insert(_el$55, notes, _el$58);
+			_$effect(() => {
+				return {
+					e: !!p.error,
+					t: p.error ? "" : undefined
+				};
+			}, ({ e, t }, _p$) => {
+				e !== _p$?.e && _el$55.classList.toggle("sp-field--error", e);
+				t !== _p$?.t && _$setAttribute(_el$55, "data-invalid", t);
+			});
+			return _el$55;
 		})();
 	});
 });
@@ -956,10 +1029,10 @@ const CONTROLS = {
 		const [unit, setUnit] = createSignal(untrack(() => unitOf(p.value)));
 		const shown = () => p.value === undefined ? undefined : +(p.value / BYTE_UNITS[unit()][1]).toFixed(3);
 		const set = (n, i = unit()) => p.onChange(n === undefined ? undefined : Math.round(n * BYTE_UNITS[i][1]));
-		var _el$56 = _tmpl$29();
-		var _el$57 = _el$56.firstChild;
-		var _el$58 = _el$57.nextSibling;
-		_$insert(_el$56, _$createComponent(NumberField, {
+		var _el$59 = _tmpl$30();
+		var _el$60 = _el$59.firstChild;
+		var _el$61 = _el$60.nextSibling;
+		_$insert(_el$59, _$createComponent(NumberField, {
 			get id() {
 				return p.id;
 			},
@@ -977,8 +1050,8 @@ const CONTROLS = {
 			get invalid() {
 				return p.invalid;
 			}
-		}), _el$57);
-		_$insert(_el$56, _$createComponent(Segmented, {
+		}), _el$60);
+		_$insert(_el$59, _$createComponent(Segmented, {
 			label: "Unit",
 			size: "sm",
 			get value() {
@@ -996,8 +1069,8 @@ const CONTROLS = {
 				setUnit(i);
 				if (n !== undefined) set(n, i);
 			}
-		}), _el$58);
-		return _el$56;
+		}), _el$61);
+		return _el$59;
 	},
 	boolean: (p) => _$createComponent(Switch, {
 		get id() {
@@ -1086,10 +1159,10 @@ const CONTROLS = {
 		// The time is kept while there is no day yet, so picking the day afterwards uses it.
 		const [time, setTime] = createSignal(untrack(() => timeOf(p.value)));
 		const join = (day, t) => p.onChange(day ? new Date(`${day}T${t ?? "00:00"}`) : undefined);
-		var _el$59 = _tmpl$29();
-		var _el$60 = _el$59.firstChild;
-		var _el$61 = _el$60.nextSibling;
-		_$insert(_el$59, _$createComponent(DatePicker, {
+		var _el$62 = _tmpl$30();
+		var _el$63 = _el$62.firstChild;
+		var _el$64 = _el$63.nextSibling;
+		_$insert(_el$62, _$createComponent(DatePicker, {
 			get id() {
 				return p.id;
 			},
@@ -1103,8 +1176,8 @@ const CONTROLS = {
 			get invalid() {
 				return p.invalid;
 			}
-		}), _el$60);
-		_$insert(_el$59, _$createComponent(TimeInput, {
+		}), _el$63);
+		_$insert(_el$62, _$createComponent(TimeInput, {
 			label: "Time",
 			get value() {
 				return timeOf(p.value) ?? time();
@@ -1119,8 +1192,8 @@ const CONTROLS = {
 			get invalid() {
 				return p.invalid;
 			}
-		}), _el$61);
-		return _el$59;
+		}), _el$64);
+		return _el$62;
 	},
 	tags: (p) => _$createComponent(TagInput, {
 		get id() {
@@ -1253,41 +1326,41 @@ const CONTROLS = {
 	}),
 	blob: (p) => {
 		const [name, setName] = createSignal("");
-		var _el$62 = _tmpl$30();
-		var _el$63 = _el$62.firstChild;
-		_$insert(_el$63, _$createComponent(Show, {
+		var _el$65 = _tmpl$31();
+		var _el$66 = _el$65.firstChild;
+		_$insert(_el$66, _$createComponent(Show, {
 			get when() {
 				return p.value;
 			},
 			get fallback() {
-				var _el$64 = _tmpl$31();
-				_$insert(_el$64, () => {
+				var _el$67 = _tmpl$32();
+				_$insert(_el$67, () => {
 					return p.spec.placeholder ?? "No file";
 				});
-				return _el$64;
+				return _el$67;
 			},
 			children: (v) => [_$memo(() => {
 				return _$memo(() => {
 					return !!name();
 				})() ? (() => {
-					var _el$66 = _tmpl$32();
-					_$insert(_el$66, name);
-					return _el$66;
+					var _el$69 = _tmpl$33();
+					_$insert(_el$69, name);
+					return _el$69;
 				})() : void 0;
 			}), (() => {
-				var _el$65 = _tmpl$19();
-				_$insert(_el$65, () => {
+				var _el$68 = _tmpl$20();
+				_$insert(_el$68, () => {
 					return blobText(v());
 				});
-				return _el$65;
+				return _el$68;
 			})()]
 		}));
-		_$insert(_el$62, (() => {
-			var _c$9 = _$memo(() => {
+		_$insert(_el$65, (() => {
+			var _c$10 = _$memo(() => {
 				return !p.spec.readOnly;
 			});
 			return () => {
-				return _c$9() ? [_$createComponent(FileInput, {
+				return _c$10() ? [_$createComponent(FileInput, {
 					value: [],
 					onValueChange: (files) => {
 						const file = files[0];
@@ -1330,9 +1403,9 @@ const CONTROLS = {
 			};
 		})(), null);
 		_$effect(() => p.value?.length ? undefined : "", (_v$) => {
-			_$setAttribute(_el$62, "data-empty", _v$);
+			_$setAttribute(_el$65, "data-empty", _v$);
 		});
-		return _el$62;
+		return _el$65;
 	},
 	vector: (p) => {
 		const [draft, setDraft] = createSignal(undefined);
@@ -1450,13 +1523,13 @@ export const Form = def("sparrow.form@1", (p) => {
 			setBusy(false);
 		}
 	};
-	var _el$67 = _tmpl$33();
-	var _el$68 = _el$67.firstChild;
-	var _el$69 = _el$68.nextSibling;
-	var _el$70 = _el$69.nextSibling;
-	var _el$71 = _el$70.nextSibling;
-	_el$67.addEventListener("submit", (ev) => void submit(ev));
-	_$insert(_el$67, _$createComponent(For, {
+	var _el$70 = _tmpl$34();
+	var _el$71 = _el$70.firstChild;
+	var _el$72 = _el$71.nextSibling;
+	var _el$73 = _el$72.nextSibling;
+	var _el$74 = _el$73.nextSibling;
+	_el$70.addEventListener("submit", (ev) => void submit(ev));
+	_$insert(_el$70, _$createComponent(For, {
 		get each() {
 			return grouped(p.fields);
 		},
@@ -1464,11 +1537,11 @@ export const Form = def("sparrow.form@1", (p) => {
 			return _$memo(() => {
 				return !!g.group;
 			})() ? (() => {
-				var _el$72 = _tmpl$34();
-				_$insert(_el$72, () => {
+				var _el$75 = _tmpl$35();
+				_$insert(_el$75, () => {
 					return g.group;
 				});
-				return _el$72;
+				return _el$75;
 			})() : void 0;
 		}), _$createComponent(For, {
 			get each() {
@@ -1516,58 +1589,58 @@ export const Form = def("sparrow.form@1", (p) => {
 					})
 				});
 				return run.switches ? (() => {
-					var _el$73 = _tmpl$35();
-					_$insert(_el$73, fields);
-					return _el$73;
+					var _el$76 = _tmpl$36();
+					_$insert(_el$76, fields);
+					return _el$76;
 				})() : fields();
 			}
 		})]
-	}), _el$68);
-	_$insert(_el$67, (() => {
-		var _c$10 = _$memo(() => {
+	}), _el$71);
+	_$insert(_el$70, (() => {
+		var _c$11 = _$memo(() => {
 			return p.fields.length === 0;
 		});
 		return () => {
-			return _c$10() ? (() => {
-				var _el$74 = _tmpl$36();
-				_$insert(_el$74, () => {
+			return _c$11() ? (() => {
+				var _el$77 = _tmpl$37();
+				_$insert(_el$77, () => {
 					return p.empty ?? "It takes nothing.";
 				});
-				return _el$74;
+				return _el$77;
 			})() : void 0;
 		};
-	})(), _el$69);
-	_$insert(_el$67, (() => {
-		var _c$11 = _$memo(() => {
+	})(), _el$72);
+	_$insert(_el$70, (() => {
+		var _c$12 = _$memo(() => {
 			return !!error();
 		});
 		return () => {
-			return _c$11() ? _$createComponent(Callout, {
+			return _c$12() ? _$createComponent(Callout, {
 				tone: "danger",
 				get children() {
 					return error();
 				}
 			}) : void 0;
 		};
-	})(), _el$70);
-	_$insert(_el$67, (() => {
-		var _c$12 = _$memo(() => {
+	})(), _el$73);
+	_$insert(_el$70, (() => {
+		var _c$13 = _$memo(() => {
 			return !!(p.onSubmit || p.actions);
 		});
 		return () => {
-			return _c$12() ? (() => {
-				var _el$75 = _tmpl$37();
-				var _el$76 = _el$75.firstChild;
-				var _el$77 = _el$76.nextSibling;
-				_$insert(_el$75, () => {
+			return _c$13() ? (() => {
+				var _el$78 = _tmpl$38();
+				var _el$79 = _el$78.firstChild;
+				var _el$80 = _el$79.nextSibling;
+				_$insert(_el$78, () => {
 					return p.actions;
-				}, _el$76);
-				_$insert(_el$75, (() => {
-					var _c$13 = _$memo(() => {
+				}, _el$79);
+				_$insert(_el$78, (() => {
+					var _c$14 = _$memo(() => {
 						return !!p.onSubmit;
 					});
 					return () => {
-						return _c$13() ? _$createComponent(Button, {
+						return _c$14() ? _$createComponent(Button, {
 							type: "submit",
 							variant: "primary",
 							get busy() {
@@ -1578,15 +1651,15 @@ export const Form = def("sparrow.form@1", (p) => {
 							}
 						}) : void 0;
 					};
-				})(), _el$77);
-				return _el$75;
+				})(), _el$80);
+				return _el$78;
 			})() : void 0;
 		};
-	})(), _el$71);
+	})(), _el$74);
 	_$effect(() => busy() ? "" : undefined, (_v$) => {
-		_$setAttribute(_el$67, "data-busy", _v$);
+		_$setAttribute(_el$70, "data-busy", _v$);
 	});
-	return _el$67;
+	return _el$70;
 });
 // ---------------------------------------------------------------------------------------------------------------
 // Dialogs and toasts
@@ -1613,46 +1686,46 @@ export const Dialog = def("sparrow.dialog@1", (p) => _$createComponent(DialogRoo
 			get children() {
 				return [
 					(() => {
-						var _el$78 = _tmpl$38();
-						var _el$79 = _el$78.firstChild;
-						var _el$80 = _el$79.firstChild;
-						var _el$81 = _el$80.nextSibling;
-						_$insert(_el$79, _$createComponent(DialogTitle, {
+						var _el$81 = _tmpl$39();
+						var _el$82 = _el$81.firstChild;
+						var _el$83 = _el$82.firstChild;
+						var _el$84 = _el$83.nextSibling;
+						_$insert(_el$82, _$createComponent(DialogTitle, {
 							class: "sp-dialog__title",
 							get children() {
 								return p.title;
 							}
-						}), _el$80);
-						_$insert(_el$79, (() => {
-							var _c$14 = _$memo(() => {
+						}), _el$83);
+						_$insert(_el$82, (() => {
+							var _c$15 = _$memo(() => {
 								return !!p.description;
 							});
 							return () => {
-								return _c$14() ? _$createComponent(DialogDescription, {
+								return _c$15() ? _$createComponent(DialogDescription, {
 									class: "sp-dialog__sub",
 									get children() {
 										return p.description;
 									}
 								}) : void 0;
 							};
-						})(), _el$81);
-						_$insert(_el$78, _$createComponent(IconButton, {
+						})(), _el$84);
+						_$insert(_el$81, _$createComponent(IconButton, {
 							icon: "x",
 							label: "Close",
 							onClick: () => p.onClose()
 						}), null);
-						return _el$78;
+						return _el$81;
 					})(),
 					_$createComponent(Show, {
 						get when() {
 							return p.children;
 						},
 						get children() {
-							var _el$82 = _tmpl$39();
-							_$insert(_el$82, () => {
+							var _el$85 = _tmpl$40();
+							_$insert(_el$85, () => {
 								return p.children;
 							});
-							return _el$82;
+							return _el$85;
 						}
 					}),
 					_$createComponent(Show, {
@@ -1660,11 +1733,11 @@ export const Dialog = def("sparrow.dialog@1", (p) => _$createComponent(DialogRoo
 							return p.footer;
 						},
 						get children() {
-							var _el$83 = _tmpl$40();
-							_$insert(_el$83, () => {
+							var _el$86 = _tmpl$41();
+							_$insert(_el$86, () => {
 								return p.footer;
 							});
-							return _el$83;
+							return _el$86;
 						}
 					})
 				];
@@ -1677,38 +1750,38 @@ export const Dialog = def("sparrow.dialog@1", (p) => _$createComponent(DialogRoo
 function FlowFrame(p) {
 	const at = createMemo(() => (p.steps ?? []).findIndex((s) => s.id === p.step));
 	const titleId = createUniqueId();
-	var _el$84 = _tmpl$41();
-	var _el$85 = _el$84.firstChild;
-	var _el$86 = _el$85.firstChild;
-	var _el$87 = _el$86.nextSibling;
-	var _el$88 = _el$87.nextSibling;
-	var _el$89 = _el$85.nextSibling;
-	var _el$90 = _el$89.firstChild;
-	var _el$91 = _el$90.firstChild;
-	var _el$92 = _el$91.nextSibling;
-	var _el$93 = _el$92.nextSibling;
-	var _el$94 = _el$93.nextSibling;
-	_el$84._$$keydown = (ev) => {
+	var _el$87 = _tmpl$42();
+	var _el$88 = _el$87.firstChild;
+	var _el$89 = _el$88.firstChild;
+	var _el$90 = _el$89.nextSibling;
+	var _el$91 = _el$90.nextSibling;
+	var _el$92 = _el$88.nextSibling;
+	var _el$93 = _el$92.firstChild;
+	var _el$94 = _el$93.firstChild;
+	var _el$95 = _el$94.nextSibling;
+	var _el$96 = _el$95.nextSibling;
+	var _el$97 = _el$96.nextSibling;
+	_el$87._$$keydown = (ev) => {
 		if (ev.key !== "Escape" || ev.defaultPrevented || p.required) return;
 		ev.preventDefault();
 		p.onClose();
 	};
-	_$setAttribute(_el$84, "aria-labelledby", titleId);
+	_$setAttribute(_el$87, "aria-labelledby", titleId);
 	_$ref(() => {
 		return (el) => queueMicrotask(() => {
 			if (!el.contains(document.activeElement)) el.focus();
 		});
-	}, _el$84);
-	_$setAttribute(_el$87, "id", titleId);
-	_$insert(_el$87, () => {
+	}, _el$87);
+	_$setAttribute(_el$90, "id", titleId);
+	_$insert(_el$90, () => {
 		return p.title;
 	});
-	_$insert(_el$88, (() => {
-		var _c$15 = _$memo(() => {
+	_$insert(_el$91, (() => {
+		var _c$16 = _$memo(() => {
 			return !p.required;
 		});
 		return () => {
-			return _c$15() ? _$createComponent(Button, {
+			return _c$16() ? _$createComponent(Button, {
 				variant: "ghost",
 				onClick: () => p.onClose(),
 				get children() {
@@ -1717,33 +1790,33 @@ function FlowFrame(p) {
 			}) : void 0;
 		};
 	})());
-	_$insert(_el$84, (() => {
-		var _c$16 = _$memo(() => {
+	_$insert(_el$87, (() => {
+		var _c$17 = _$memo(() => {
 			return !!p.steps?.length;
 		});
 		return () => {
-			return _c$16() ? (() => {
-				var _el$95 = _tmpl$42();
-				_$insert(_el$95, _$createComponent(For, {
+			return _c$17() ? (() => {
+				var _el$98 = _tmpl$43();
+				_$insert(_el$98, _$createComponent(For, {
 					get each() {
 						return p.steps;
 					},
 					children: (s, i) => (() => {
-						var _el$96 = _tmpl$43();
-						var _el$97 = _el$96.firstChild;
-						var _el$98 = _el$97.nextSibling;
-						_$insert(_el$97, (() => {
-							var _c$20 = _$memo(() => {
+						var _el$99 = _tmpl$44();
+						var _el$100 = _el$99.firstChild;
+						var _el$101 = _el$100.nextSibling;
+						_$insert(_el$100, (() => {
+							var _c$21 = _$memo(() => {
 								return i() < at();
 							});
 							return () => {
-								return _c$20() ? _$createComponent(Icon, {
+								return _c$21() ? _$createComponent(Icon, {
 									name: "check",
 									size: "sm"
 								}) : i() + 1;
 							};
 						})());
-						_$insert(_el$98, () => {
+						_$insert(_el$101, () => {
 							return s.label;
 						});
 						_$effect(() => {
@@ -1756,80 +1829,80 @@ function FlowFrame(p) {
 								t: i() === at() ? "step" : undefined
 							};
 						}, ({ e, t }, _p$) => {
-							_$className(_el$96, e, _p$?.e);
-							t !== _p$?.t && _$setAttribute(_el$96, "aria-current", t);
+							_$className(_el$99, e, _p$?.e);
+							t !== _p$?.t && _$setAttribute(_el$99, "aria-current", t);
 						});
-						return _el$96;
+						return _el$99;
 					})()
 				}));
-				return _el$95;
-			})() : void 0;
-		};
-	})(), _el$89);
-	_$insert(_el$90, (() => {
-		var _c$17 = _$memo(() => {
-			return !!p.heading;
-		});
-		return () => {
-			return _c$17() ? (() => {
-				var _el$99 = _tmpl$44();
-				_$insert(_el$99, () => {
-					return p.heading;
-				});
-				return _el$99;
-			})() : void 0;
-		};
-	})(), _el$91);
-	_$insert(_el$90, (() => {
-		var _c$18 = _$memo(() => {
-			return !!p.description;
-		});
-		return () => {
-			return _c$18() ? (() => {
-				var _el$100 = _tmpl$45();
-				_$insert(_el$100, () => {
-					return p.description;
-				});
-				return _el$100;
+				return _el$98;
 			})() : void 0;
 		};
 	})(), _el$92);
-	_$insert(_el$90, () => {
-		return p.children;
-	}, _el$93);
-	_$insert(_el$90, (() => {
+	_$insert(_el$93, (() => {
+		var _c$18 = _$memo(() => {
+			return !!p.heading;
+		});
+		return () => {
+			return _c$18() ? (() => {
+				var _el$102 = _tmpl$45();
+				_$insert(_el$102, () => {
+					return p.heading;
+				});
+				return _el$102;
+			})() : void 0;
+		};
+	})(), _el$94);
+	_$insert(_el$93, (() => {
 		var _c$19 = _$memo(() => {
-			return !!(p.footer || p.onBack);
+			return !!p.description;
 		});
 		return () => {
 			return _c$19() ? (() => {
-				var _el$101 = _tmpl$46();
-				var _el$102 = _el$101.firstChild;
-				var _el$103 = _el$102.firstChild;
-				var _el$104 = _el$103.nextSibling;
-				_$insert(_el$102, (() => {
-					var _c$21 = _$memo(() => {
+				var _el$103 = _tmpl$46();
+				_$insert(_el$103, () => {
+					return p.description;
+				});
+				return _el$103;
+			})() : void 0;
+		};
+	})(), _el$95);
+	_$insert(_el$93, () => {
+		return p.children;
+	}, _el$96);
+	_$insert(_el$93, (() => {
+		var _c$20 = _$memo(() => {
+			return !!(p.footer || p.onBack);
+		});
+		return () => {
+			return _c$20() ? (() => {
+				var _el$104 = _tmpl$47();
+				var _el$105 = _el$104.firstChild;
+				var _el$106 = _el$105.firstChild;
+				var _el$107 = _el$106.nextSibling;
+				_$insert(_el$105, (() => {
+					var _c$22 = _$memo(() => {
 						return !!p.onBack;
 					});
 					return () => {
-						return _c$21() ? (() => {
-							var _el$105 = _tmpl$47();
-							_$insert(_el$105, _$createComponent(Button, {
+						return _c$22() ? (() => {
+							var _el$108 = _tmpl$48();
+							_$insert(_el$108, _$createComponent(Button, {
 								icon: "back",
 								onClick: () => p.onBack?.(),
 								children: "Back"
 							}));
-							return _el$105;
+							return _el$108;
 						})() : void 0;
 					};
-				})(), _el$103);
-				_$insert(_el$102, () => {
+				})(), _el$106);
+				_$insert(_el$105, () => {
 					return p.footer;
-				}, _el$104);
-				return _el$101;
+				}, _el$107);
+				return _el$104;
 			})() : void 0;
 		};
-	})(), _el$94);
+	})(), _el$97);
 	_$effect(() => {
 		return {
 			e: p.size ?? "md",
@@ -1837,11 +1910,11 @@ function FlowFrame(p) {
 			a: ["sp-flow__card", `sp-flow__card--${p.size ?? "md"}`]
 		};
 	}, ({ e, t, a }, _p$) => {
-		e !== _p$?.e && _$setAttribute(_el$84, "data-size", e);
-		_$className(_el$89, t, _p$?.t);
-		_$className(_el$90, a, _p$?.a);
+		e !== _p$?.e && _$setAttribute(_el$87, "data-size", e);
+		_$className(_el$92, t, _p$?.t);
+		_$className(_el$93, a, _p$?.a);
 	});
-	return _el$84;
+	return _el$87;
 }
 export const Flow = def("sparrow.flow@1", (p) => _$memo(() => {
 	return _$memo(() => {
@@ -1864,41 +1937,41 @@ export const Confirm = def("sparrow.confirm@1", (p) => _$createComponent(AlertDi
 			get children() {
 				return [
 					(() => {
-						var _el$106 = _tmpl$48();
-						var _el$107 = _el$106.firstChild;
-						_$insert(_el$107, _$createComponent(AlertDialogTitle, {
+						var _el$109 = _tmpl$49();
+						var _el$110 = _el$109.firstChild;
+						_$insert(_el$110, _$createComponent(AlertDialogTitle, {
 							class: "sp-dialog__title",
 							get children() {
 								return p.title;
 							}
 						}));
-						return _el$106;
+						return _el$109;
 					})(),
 					_$createComponent(Show, {
 						get when() {
 							return p.body;
 						},
 						get children() {
-							var _el$108 = _tmpl$39();
-							_$insert(_el$108, _$createComponent(AlertDialogDescription, {
+							var _el$111 = _tmpl$40();
+							_$insert(_el$111, _$createComponent(AlertDialogDescription, {
 								class: "sp-muted",
 								get children() {
 									return p.body;
 								}
 							}));
-							return _el$108;
+							return _el$111;
 						}
 					}),
 					(() => {
-						var _el$109 = _tmpl$49();
-						var _el$110 = _el$109.firstChild;
-						var _el$111 = _el$110.nextSibling;
-						_$insert(_el$109, _$createComponent(AlertDialogClose, {
+						var _el$112 = _tmpl$50();
+						var _el$113 = _el$112.firstChild;
+						var _el$114 = _el$113.nextSibling;
+						_$insert(_el$112, _$createComponent(AlertDialogClose, {
 							class: "sp-btn",
 							value: "cancel",
 							children: "Cancel"
-						}), _el$110);
-						_$insert(_el$109, _$createComponent(AlertDialogClose, {
+						}), _el$113);
+						_$insert(_el$112, _$createComponent(AlertDialogClose, {
 							get "class"() {
 								return ["sp-btn", p.danger ? "sp-btn--danger" : "sp-btn--primary"];
 							},
@@ -1906,8 +1979,8 @@ export const Confirm = def("sparrow.confirm@1", (p) => _$createComponent(AlertDi
 							get children() {
 								return p.confirm ?? "OK";
 							}
-						}), _el$111);
-						return _el$109;
+						}), _el$114);
+						return _el$112;
 					})()
 				];
 			}
@@ -1933,40 +2006,40 @@ export const Prompt = def("sparrow.prompt@1", (p) => {
 				"data-size": "sm",
 				get children() {
 					return [(() => {
-						var _el$112 = _tmpl$38();
-						var _el$113 = _el$112.firstChild;
-						var _el$114 = _el$113.firstChild;
-						var _el$115 = _el$114.nextSibling;
-						_$insert(_el$113, _$createComponent(AlertDialogTitle, {
+						var _el$115 = _tmpl$39();
+						var _el$116 = _el$115.firstChild;
+						var _el$117 = _el$116.firstChild;
+						var _el$118 = _el$117.nextSibling;
+						_$insert(_el$116, _$createComponent(AlertDialogTitle, {
 							class: "sp-dialog__title",
 							get children() {
 								return p.title;
 							}
-						}), _el$114);
-						_$insert(_el$113, (() => {
-							var _c$22 = _$memo(() => {
+						}), _el$117);
+						_$insert(_el$116, (() => {
+							var _c$23 = _$memo(() => {
 								return !!p.body;
 							});
 							return () => {
-								return _c$22() ? _$createComponent(AlertDialogDescription, {
+								return _c$23() ? _$createComponent(AlertDialogDescription, {
 									class: "sp-dialog__sub",
 									get children() {
 										return p.body;
 									}
 								}) : void 0;
 							};
-						})(), _el$115);
-						_$insert(_el$112, _$createComponent(AlertDialogClose, {
+						})(), _el$118);
+						_$insert(_el$115, _$createComponent(AlertDialogClose, {
 							class: "sp-icon-btn",
 							"aria-label": "Cancel",
 							get children() {
 								return _$createComponent(Icon, { name: "x" });
 							}
 						}), null);
-						return _el$112;
+						return _el$115;
 					})(), (() => {
-						var _el$116 = _tmpl$39();
-						_$insert(_el$116, _$createComponent(Form, {
+						var _el$119 = _tmpl$40();
+						_$insert(_el$119, _$createComponent(Form, {
 							get fields() {
 								return [{
 									...p.field,
@@ -1981,7 +2054,7 @@ export const Prompt = def("sparrow.prompt@1", (p) => {
 							},
 							onSubmit: (v) => answer(v[p.field.key])
 						}));
-						return _el$116;
+						return _el$119;
 					})()];
 				}
 			})];
@@ -2047,26 +2120,26 @@ export const Toasts = def("sparrow.toasts@1", (p) => {
 			get children() {
 				return [
 					(() => {
-						var _el$117 = _tmpl$5();
+						var _el$120 = _tmpl$5();
 						_$effect(() => _$readShallow(["sp-dot", DOT[t.data]]), (_v$, _$p) => {
-							_$className(_el$117, _v$, _$p);
+							_$className(_el$120, _v$, _$p);
 						});
-						return _el$117;
+						return _el$120;
 					})(),
 					(() => {
-						var _el$118 = _tmpl$50();
-						var _el$119 = _el$118.firstChild;
-						var _el$120 = _el$119.nextSibling;
-						_$insert(_el$118, _$createComponent(ToastTitle, { class: "sp-toast__title" }), _el$119);
-						_$insert(_el$118, (() => {
-							var _c$23 = _$memo(() => {
+						var _el$121 = _tmpl$51();
+						var _el$122 = _el$121.firstChild;
+						var _el$123 = _el$122.nextSibling;
+						_$insert(_el$121, _$createComponent(ToastTitle, { class: "sp-toast__title" }), _el$122);
+						_$insert(_el$121, (() => {
+							var _c$24 = _$memo(() => {
 								return !!t.description;
 							});
 							return () => {
-								return _c$23() ? _$createComponent(ToastDescription, { class: "sp-toast__desc" }) : void 0;
+								return _c$24() ? _$createComponent(ToastDescription, { class: "sp-toast__desc" }) : void 0;
 							};
-						})(), _el$120);
-						return _el$118;
+						})(), _el$123);
+						return _el$121;
 					})(),
 					_$createComponent(Show, {
 						get when() {

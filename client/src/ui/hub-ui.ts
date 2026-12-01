@@ -350,9 +350,9 @@ const VIEWS: Record<ViewId, { title: string; icon: string; sub: string; tab: str
   settings: { title: 'Settings', icon: 'sliders', sub: 'This app', tab: 'This app', view: AppSettingsScreen, app: true },
 };
 
-/** The hub views the person may open: access only for an admin, settings only where the host can change them. */
+/** The hub views the person may open: access only for an admin, settings only where hubs can be switched. */
 function viewsFor(ctx: HubContext, admin: boolean): ViewId[] {
-  return (Object.keys(VIEWS) as ViewId[]).filter((id) => (!VIEWS[id].admin || admin) && (!VIEWS[id].app || !!ctx.connections?.updateSettings));
+  return (Object.keys(VIEWS) as ViewId[]).filter((id) => (!VIEWS[id].admin || admin) && (!VIEWS[id].app || !!ctx.connections));
 }
 
 export interface RefreshOptions {
@@ -550,6 +550,8 @@ export function mountSwitcher(ctx: HubContext, opts: SwitcherOptions = {}): () =
 
   let over: { el: HTMLElement; ws: Workspace; timer: ReturnType<typeof setInterval>; mode: ShellMode } | undefined;
   const appEl = () => opts.app ?? document.getElementById('sparrow-root');
+  // Windows fading out, disposed after the fade or at once when the switcher stops.
+  const leaving = new Set<() => void>();
   const close = () => {
     if (!over) return;
     const o = over;
@@ -557,10 +559,14 @@ export function mountSwitcher(ctx: HubContext, opts: SwitcherOptions = {}): () =
     clearInterval(o.timer);
     appEl()?.classList.remove('sp-tabbed');
     o.el.classList.add('sp-tabout--leaving');
-    setTimeout(() => {
+    const done = () => {
+      clearTimeout(t);
+      leaving.delete(done);
       o.ws.dispose();
       o.el.remove();
-    }, 160);
+    };
+    const t = setTimeout(done, 160);
+    leaving.add(done);
     shown.set(true);
     status.set(ctx.status);
   };
@@ -615,6 +621,7 @@ export function mountSwitcher(ctx: HubContext, opts: SwitcherOptions = {}): () =
   return () => {
     window.removeEventListener('keydown', onKey);
     close();
+    leaving.forEach((done) => done());
     unmountPill();
     pill.remove();
   };

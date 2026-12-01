@@ -1,26 +1,24 @@
 /// <reference lib="dom" />
-// The console: the dense renderer, as a Solid component. A sidebar with the hub, Sparrow's own screens, the places
-// modules register (nav.sidebar(), spec/ui.md 5.12) and the saved hubs; a head with the history arrows and the title;
-// and the open screen or place. The logic that decides what it shows stays in hub-ui.ts and kit/nav.ts.
+// The console: the dense renderer, as a Solid component. A sidebar with the hub, Sparrow's own screens and the places
+// modules register (nav.sidebar(), spec/ui.md 5.12); a head with the history arrows, the trail and search; and the
+// open screen or place. Hubs are switched and added in Settings, nowhere else. The logic that decides what it shows stays in hub-ui.ts and kit/nav.ts.
 
-import { For, Show, createComponent, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from 'solid-js';
+import { Show, createComponent, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from 'solid-js';
 import { type JSX } from '@solidjs/web';
 import { BRAND } from './common.js';
 import { PlaceArea } from './kit/area.js';
-import { Button, Icon, IconButton } from './kit/kit.js';
+import { Button, IconButton } from './kit/kit.js';
 import { Kbd } from './kit/primitives.js';
-import { HistoryArrows, LensSwitch, NavSidebar, Trail } from './kit/navigation.js';
-import { CommandPalette, PanelRail, Split } from './kit/shell.js';
+import { HistoryArrows, NavSidebar, Trail } from './kit/navigation.js';
+import { CommandPalette, Split } from './kit/shell.js';
 import { escLayer } from './kit/layers.js';
-import { bindContextMenus, itemMenu } from './kit/menus.js';
+import { bindContextMenus } from './kit/menus.js';
 import { paletteActions, paletteLenses, paletteSearch, type PaletteHooks } from './palette-sources.js';
 import { bindNavKeys, keyTaken, keyTarget, typingIn, type Crumb, type HubScreenId, type NavRow, type NavSection, type Sidebar } from './kit/nav.js';
 import { root } from './kit/root.js';
 import { mountPerf } from './perf.js';
-import { openSignIn } from './sign-in.js';
 import type { HubScreen } from './immersive.js';
-import type { HubContext, SavedHub } from './hub-ui.js';
-import { forgetHub, hubProfiles, kindLabel } from './hub-ui.js';
+import type { HubContext } from './hub-ui.js';
 
 const nav = root.nav;
 const c = root.contributions;
@@ -33,7 +31,7 @@ export interface ConsoleProps {
   tick: () => number;
   /** Bumped when the open screen should load again. */
   version: () => number;
-  /** The Refresh button. */
+  /** The palette's Refresh. */
   onRefresh: () => void;
   /** The Immersive button; without it there is none. */
   onImmersive?: () => void;
@@ -93,8 +91,8 @@ export function Console(props: ConsoleProps): JSX.Element {
     },
   });
   /**
-   * The modules' places, marked only while the console shows a place. Untitled first section: Apps. A scope's
-   * lenses are in the head with the trail, not in the sidebar.
+   * The modules' places, marked only while the console shows a place. Untitled first section: Apps. A scope's views
+   * are listed under its lenses' names, and a place root's views under its row, so the head needs no lens switch.
    */
   const sidebar = createMemo((): Sidebar => {
     const s = nav.sidebar();
@@ -115,6 +113,7 @@ export function Console(props: ConsoleProps): JSX.Element {
       })),
     };
   });
+  const wrapEntries = (e: { entries?: NavRow[] }) => (e.entries ? { entries: e.entries.map(wrapRow) } : {});
   /** Sparrow's screens, each with the places that extend it under it (spec/ui.md 5.6). */
   const top = createMemo((): NavSection[] => [
     {
@@ -132,11 +131,13 @@ export function Console(props: ConsoleProps): JSX.Element {
             id: p.id,
             label: p.label,
             icon: p.icon,
-            current: inPlace() && nav.current()?.place === p.id,
+            current: inPlace() && nav.location().stack.length === 1 && nav.current()?.place === p.id && nav.placeViews(p.id).length < 2,
+            within: inPlace() && nav.location().stack[0]?.place === p.id && (nav.location().stack.length > 1 || nav.placeViews(p.id).length > 1),
             open: () => {
               nav.go(p.id);
               show('place');
             },
+            ...(inPlace() ? wrapEntries(nav.rootViewEntries(p.id)) : {}),
           })),
       })),
     },
@@ -148,13 +149,13 @@ export function Console(props: ConsoleProps): JSX.Element {
    */
   const crumbs = createMemo((): Crumb[] => {
     if (!inPlace()) return [];
-    const trail = nav.trail();
+    // Only the path: a scope's siblings are in the sidebar's switcher, and every record is in the palette.
+    const trail = nav.trail().map(({ siblings: _s, ...c }) => c);
     const ext = c.places.get(nav.location().stack[0]?.place ?? '')?.extends;
     const s = ext ? props.screens().find((x) => screenKey(x.id) === ext) : undefined;
     if (!s || s.title === trail[0]?.label) return trail;
     return [{ depth: -1, label: s.title, icon: s.icon, current: false, go: () => show(s.id) }, ...trail];
   });
-  const lenses = createMemo(() => (inPlace() ? nav.lenses() : []));
 
   const title = () => {
     if (inPlace()) {
@@ -164,7 +165,6 @@ export function Console(props: ConsoleProps): JSX.Element {
     return props.screens().find((s) => s.id === shown())?.title ?? '';
   };
   const screen = () => props.screens().find((s) => s.id === shown());
-  const conn = () => live().connections;
   let perfEl: HTMLElement | undefined;
   let stopPerf: (() => void) | undefined;
   onSettled(() => {
@@ -173,9 +173,8 @@ export function Console(props: ConsoleProps): JSX.Element {
   onCleanup(() => stopPerf?.());
 
   // ---------- keys ----------
-  // History, the stepper and lenses (spec/ui.md 5.10), the palette on Ctrl+K and Ctrl+Shift+P, and Ctrl+Shift+K to
-  // switch hubs. In a text field or editable, Ctrl+K and Ctrl+Shift+K are the field's; Ctrl+Shift+P works everywhere
-  // (5.14). What the console opens beside the view goes on the Esc stack, so Escape closes the newest first and
+  // History and lenses (spec/ui.md 5.10), and the palette on Ctrl+K and Ctrl+Shift+P. In a text field or editable,
+  // Ctrl+K is the field's; Ctrl+Shift+P works everywhere (5.14). What the console opens beside the view goes on the Esc stack, so Escape closes the newest first and
   // leaves a dialog's own Escape alone.
   const [palette, setPalette] = createSignal(false);
   onCleanup(bindNavKeys(nav));
@@ -188,10 +187,9 @@ export function Console(props: ConsoleProps): JSX.Element {
     if (e.shiftKey && k === 'p') {
       e.preventDefault();
       setPalette(true);
-    } else if (k === 'k' && !typingIn(keyTarget(e))) {
+    } else if (k === 'k' && !e.shiftKey && !typingIn(keyTarget(e))) {
       e.preventDefault();
-      if (!e.shiftKey) setPalette(true);
-      else if (conn()) openSignIn(ctx);
+      setPalette(true);
     }
   };
   window.addEventListener('keydown', onKey);
@@ -214,36 +212,19 @@ export function Console(props: ConsoleProps): JSX.Element {
     openRecord: (ref, place) => (nav.open(ref, { place }), show('place')),
     swap: props.onImmersive ? { label: 'Immersive view', icon: 'expand', run: () => props.onImmersive!() } : undefined,
     onRefresh: () => props.onRefresh(),
+    panels: () => inPlace(),
   };
   const search = paletteSearch(hooks);
   const actions = () => paletteActions(hooks);
-  const panels = createMemo(() => (inPlace() ? nav.panelsFor().map((x) => ({ id: x.id, label: x.label, icon: x.icon, at: x.side })) : []));
 
   const sidebarEl = (
     <aside class="sp-sidebar">
-        <div class="sp-sidebar__brand">
-          <img src={BRAND.lockup} alt="Sparrow" />
-        </div>
-        <div
-          class="sp-perf"
-          hidden
-          ref={(el) => (perfEl = el)}
-        />
-        <div class="sp-sidebar__body">
-          <HubButton ctx={ctx} live={live} />
-          <NavSidebar sidebar={sidebar()} top={top()} label="Views" />
-          <Show when={conn()}>
-            <Hubs ctx={ctx} live={live} />
-          </Show>
-        </div>
-        <Show when={conn()}>
-          <div class="sp-sidebar__foot">
-            <Button variant="primary" icon="plus" onClick={() => openSignIn(ctx)}>
-              Connect a hub
-            </Button>
-          </div>
-        </Show>
-      </aside>
+      <HubMark live={live} />
+      <div class="sp-perf" hidden ref={(el) => (perfEl = el)} />
+      <div class="sp-sidebar__body">
+        <NavSidebar sidebar={sidebar()} top={sidebar().up ? undefined : top()} label="Views" />
+      </div>
+    </aside>
   );
   const mainEl = (
       <section class="sp-main">
@@ -251,20 +232,13 @@ export function Console(props: ConsoleProps): JSX.Element {
           <HistoryArrows behind={nav.stops().behind} ahead={nav.stops().ahead} onBack={() => nav.back()} onForward={() => nav.forward()} />
           <Show when={inPlace()} fallback={<h1 class="sp-main__title">{title()}</h1>}>
             <h1 class="sp-sr-only">{title()}</h1>
-            <Trail crumbs={crumbs()} stepper={nav.stepper()} label="Location" />
-            <LensSwitch lenses={lenses()} label="Lens" />
+            <Trail crumbs={crumbs()} label="Location" />
           </Show>
           <div class="sp-main__end">
+            {/* Search, and the other renderer. Refresh and everything else are in the palette. */}
             <IconButton icon="search" size="sm" label="Search" shortcut="mod+k" onClick={() => setPalette(true)} />
-            {/* Quiet icons, so the trail and the lenses keep the room. */}
             <Show when={props.onImmersive}>
               <IconButton icon="expand" size="sm" label="Immersive" shortcut="mod+b" onClick={() => props.onImmersive!()} />
-            </Show>
-            <IconButton icon="refresh" size="sm" label="Refresh" onClick={() => props.onRefresh()} />
-            <Show when={conn()}>
-              <Button size="sm" onClick={() => openSignIn(ctx)}>
-                Switch hub <Kbd keys="mod+shift+k" />
-              </Button>
             </Show>
             <Show when={props.app}>
               {(app) => (
@@ -285,6 +259,7 @@ export function Console(props: ConsoleProps): JSX.Element {
                   {(s) =>
                     createComponent(s.view, {
                       ctx,
+                      open: (id: string) => show(id),
                       get version() {
                         return props.version();
                       },
@@ -297,7 +272,6 @@ export function Console(props: ConsoleProps): JSX.Element {
             </Show>
           </div>
         </div>
-        <PanelRail panels={panels()} open={nav.panel()} onToggle={(id) => (nav.panel() === id ? nav.closePanel() : nav.openPanel(id))} />
         </div>
       </section>
   );
@@ -310,78 +284,17 @@ export function Console(props: ConsoleProps): JSX.Element {
   );
 }
 
-/** The hub in use, with its status: opens the sign-in flow to switch. */
-function HubButton(p: { ctx: HubContext; live: () => HubContext }): JSX.Element {
+/** The hub in use and its status: the sidebar's one line about it. Hubs are switched in Settings. */
+function HubMark(p: { live: () => HubContext }): JSX.Element {
   const hub = () => p.live().hub;
   return (
-    <button type="button" class="sp-hub" disabled={!p.live().connections} title={hub()?.url} onClick={() => openSignIn(p.ctx)}>
+    <div class="sp-sidebar__hub" title={`${hub()?.name ?? 'Sparrow'}: ${p.live().status}`}>
       <span class="sp-hub__mark">
         <img src={BRAND.icon} alt="" />
         <span class={['sp-dot', dotFor(p.live().status)]} />
       </span>
-      <span class="sp-hub__text">
-        <span class="sp-hub__name">{hub()?.name}</span>
-        <span class="sp-hub__sub">
-          {p.live().transport} · {hub()?.user?.name ?? hub()?.principal}
-        </span>
-      </span>
-      <Show when={p.live().connections}>
-        <span class="sp-hub__chev">
-          <Icon name="chevrons" size="sm" />
-        </span>
-      </Show>
-    </button>
-  );
-}
-
-/** This computer's hub and the saved ones: pick one to switch, or forget it. */
-function Hubs(p: { ctx: HubContext; live: () => HubContext }): JSX.Element {
-  const conn = () => p.live().connections!;
-  const remote = () => !!p.live().hub?.remote;
-  const dot = () => ['sp-dot', dotFor(p.live().status)];
-  const pick = (h: SavedHub, current: boolean) => {
-    if (current) return;
-    // A hub saved without a sign-in goes through the sign-in flow instead of failing.
-    if (h.signedIn === false && h.baseUrl) openSignIn(p.ctx, { hub: { url: h.baseUrl, name: h.name } });
-    else void conn().selectProfile(h.id);
-  };
-  return (
-    <nav class="sp-nav" aria-label="Hubs">
-      <div class="sp-nav__label">Hubs</div>
-      <Show when={p.live().local}>
-        <button type="button" class="sp-nav__item" aria-current={remote() ? undefined : 'page'} onClick={() => remote() && void conn().useLocal()}>
-          <span class={remote() ? 'sp-dot sp-dot--idle' : dot()} />
-          <span class="sp-nav__text">This computer</span>
-          <span class="sp-nav__meta">embedded</span>
-        </button>
-      </Show>
-      <For each={hubProfiles(conn().profiles)}>
-        {(h) => {
-          const current = () => h.id === conn().activeProfileId && (remote() || h.kind !== 'direct');
-          return (
-            <div
-              class="sp-nav__row"
-              ref={itemMenu(
-                () => [
-                  ...(current() ? [] : [{ label: h.signedIn === false ? 'Sign in' : 'Switch to it', run: () => pick(h, false) }]),
-                  { label: 'Forget', danger: true, run: () => void forgetHub(p.ctx, h) },
-                ],
-                { label: `${h.name} actions` },
-              )}
-            >
-              <button type="button" class="sp-nav__item" title={h.baseUrl ?? h.peer?.url ?? ''} aria-current={current() ? 'page' : undefined} onClick={() => pick(h, current())}>
-                <span class={current() ? dot() : 'sp-dot sp-dot--idle'} />
-                <span class="sp-nav__text">{h.name}</span>
-                <span class="sp-nav__meta">{h.signedIn === false ? 'signed out' : kindLabel(h.kind)}</span>
-              </button>
-              <span class="sp-nav__action">
-                <IconButton icon="x" size="sm" label={`Forget ${h.name}`} onClick={() => void forgetHub(p.ctx, h)} />
-              </span>
-            </div>
-          );
-        }}
-      </For>
-    </nav>
+      <span class="sp-sidebar__hub-name">{hub()?.name ?? 'Sparrow'}</span>
+    </div>
   );
 }
 

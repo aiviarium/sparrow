@@ -221,23 +221,18 @@ function Where(p) {
 export const NAV_PAGES = {
 	"sparrow.trail@1": {
 		group: "Navigation",
-		about: "Where the person is: the place and each thing drilled into, a switcher beside each crumb, and a stepper over the list the current thing came from.",
+		about: "Where the person is: the place and each thing drilled into, with a switcher beside each crumb.",
 		demos: [{
-			title: "Trail and stepper",
-			note: "The chevrons beside a crumb list its siblings. The stepper walks the host’s jobs. On a phone only back and the title show.",
+			title: "Trail",
+			note: "The chevrons beside a crumb list its siblings. On a phone only back and the title show.",
 			render: () => {
 				const nav = demoNav();
 				var _el$3 = _tmpl$3();
 				var _el$4 = _el$3.firstChild;
 				var _el$5 = _el$4.nextSibling;
-				_$insert(_el$3, _$createComponent(Trail, {
-					get crumbs() {
-						return nav.trail();
-					},
-					get stepper() {
-						return nav.stepper();
-					}
-				}), _el$4);
+				_$insert(_el$3, _$createComponent(Trail, { get crumbs() {
+					return nav.trail();
+				} }), _el$4);
 				_$insert(_el$3, _$createComponent(Where, { nav }), _el$5);
 				return _el$3;
 			}

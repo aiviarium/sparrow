@@ -2,10 +2,8 @@ import { template as _$template } from "@solidjs/web";
 import { insert as _$insert } from "@solidjs/web";
 import { memo as _$memo } from "@solidjs/web";
 import { createComponent as _$createComponent } from "@solidjs/web";
-import { spread as _$spread } from "@solidjs/web";
 import { mergeProps as _$mergeProps } from "@solidjs/web";
 import { effect as _$effect } from "@solidjs/web";
-import { setAttribute as _$setAttribute } from "@solidjs/web";
 import { delegateEvents as _$delegateEvents } from "@solidjs/web";
 var _tmpl$ = /* @__PURE__ */ _$template(`<div class=sp-palette__field><!><!><!>`);
 var _tmpl$2 = /* @__PURE__ */ _$template(`<div class=sp-palette__foot><span> <!> move</span><span> open</span><span> actions`);
@@ -13,15 +11,12 @@ var _tmpl$3 = /* @__PURE__ */ _$template(`<button type=button class=sp-palette__
 var _tmpl$4 = /* @__PURE__ */ _$template(`<span class=sp-palette__label>`);
 var _tmpl$5 = /* @__PURE__ */ _$template(`<span class=sp-palette__hint>`);
 var _tmpl$6 = /* @__PURE__ */ _$template(`<span> lenses`);
-var _tmpl$7 = /* @__PURE__ */ _$template(`<button>`);
-var _tmpl$8 = /* @__PURE__ */ _$template(`<aside class=sp-rail data-part=panel-rail><div class=sp-rail__group></div><span class=sp-rail__grow>`);
-var _tmpl$9 = /* @__PURE__ */ _$template(`<div class=sp-rail__group>`);
-var _tmpl$10 = /* @__PURE__ */ _$template(`<span class=sp-appearance__accent><input id=sp-appearance-accent type=color>`);
-var _tmpl$11 = /* @__PURE__ */ _$template(`<div class=sp-appearance data-part=appearance-settings><!><!><!><!>`);
-var _tmpl$12 = /* @__PURE__ */ _$template(`<button type=button class="sp-btn sp-btn--ghost sp-btn--sm">Theme’s own`);
+var _tmpl$7 = /* @__PURE__ */ _$template(`<span class=sp-appearance__accent><input id=sp-appearance-accent type=color>`);
+var _tmpl$8 = /* @__PURE__ */ _$template(`<div class=sp-appearance data-part=appearance-settings><!><!><!><!>`);
+var _tmpl$9 = /* @__PURE__ */ _$template(`<button type=button class="sp-btn sp-btn--ghost sp-btn--sm">Theme’s own`);
 /// <reference lib="dom" />
-// Parts a shell is built from, after Nocturne's shell: the command palette, the panel rail, a resizable split and the
-// appearance settings. Each takes what to show as props, so the console, the immersive shell on a phone and a
+// Parts a shell is built from, after Nocturne's shell: the command palette, a resizable split and the appearance
+// settings. Each takes what to show as props, so the console, the immersive shell on a phone and a
 // module's own shell use the same ones.
 import { For, Show, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import { Command, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandList } from "@ui-sdk/solid/command";
@@ -29,7 +24,7 @@ import { Dialog as DialogRoot, DialogBackdrop, DialogContent } from "@ui-sdk/sol
 import { Resizable, ResizableHandle, ResizablePanel } from "@ui-sdk/solid/resizable";
 import { def } from "./def.js";
 import { Field, Icon } from "./kit.js";
-import { Kbd, Tooltip } from "./primitives.js";
+import { Kbd } from "./primitives.js";
 import { Segmented, Slider } from "./controls.js";
 import { phone } from "./phone.js";
 import { appearance as shared } from "./appearance.js";
@@ -274,79 +269,6 @@ function PaletteSurface(p) {
 	})];
 }
 /**
-* The panel rail at a view's edge: one button per panel, pressed while it is open. The top group opens panels at the
-* side, the bottom group under the view.
-*/
-export const PanelRail = def("sparrow.panel-rail@1", (p) => {
-	const of = (at) => p.panels.filter((x) => (x.at ?? "right") === at);
-	const Btn = (b) => _$createComponent(Tooltip, {
-		get content() {
-			return b.panel.label;
-		},
-		get shortcut() {
-			return b.panel.shortcut;
-		},
-		side: "left",
-		type: "label",
-		children: (t) => (() => {
-			var _el$19 = _tmpl$7();
-			_$spread(_el$19, [t, {
-				type: "button",
-				class: "sp-rail__btn",
-				get "data-panel"() {
-					return b.panel.id;
-				},
-				get "aria-label"() {
-					return b.panel.label;
-				},
-				get "aria-pressed"() {
-					return p.open === b.panel.id ? "true" : "false";
-				},
-				onClick: () => p.onToggle(b.panel.id)
-			}], true);
-			_$insert(_el$19, _$createComponent(Icon, { get name() {
-				return b.panel.icon ?? "sidebar";
-			} }));
-			return _el$19;
-		})()
-	});
-	return _$memo(() => {
-		return _$memo(() => {
-			return p.panels.length > 0;
-		})() ? (() => {
-			var _el$20 = _tmpl$8();
-			var _el$21 = _el$20.firstChild;
-			_$insert(_el$21, _$createComponent(For, {
-				get each() {
-					return of("right");
-				},
-				children: (x) => _$createComponent(Btn, { panel: x })
-			}));
-			_$insert(_el$20, (() => {
-				var _c$2 = _$memo(() => {
-					return !!of("bottom").length;
-				});
-				return () => {
-					return _c$2() ? (() => {
-						var _el$23 = _tmpl$9();
-						_$insert(_el$23, _$createComponent(For, {
-							get each() {
-								return of("bottom");
-							},
-							children: (x) => _$createComponent(Btn, { panel: x })
-						}));
-						return _el$23;
-					})() : void 0;
-				};
-			})(), null);
-			_$effect(() => p.label ?? "Panels", (_v$) => {
-				_$setAttribute(_el$20, "aria-label", _v$);
-			});
-			return _el$20;
-		})() : void 0;
-	});
-});
-/**
 * Two panes with a handle between them, dragged or moved with the arrow keys; Enter on the handle folds the first
 * pane when it may fold. Sizes are kept on the device under `id`.
 */
@@ -415,12 +337,12 @@ const THEMES = [
 export const AppearanceSettings = def("sparrow.appearance-settings@1", (p) => {
 	const a = () => p.appearance ?? shared();
 	const accent = () => a().get().accent || getComputedStyle(document.documentElement).getPropertyValue("--sp-accent").trim();
-	var _el$24 = _tmpl$11();
-	var _el$25 = _el$24.firstChild;
-	var _el$28 = _el$25.nextSibling;
-	var _el$29 = _el$28.nextSibling;
-	var _el$30 = _el$29.nextSibling;
-	_$insert(_el$24, _$createComponent(Field, {
+	var _el$19 = _tmpl$8();
+	var _el$20 = _el$19.firstChild;
+	var _el$23 = _el$20.nextSibling;
+	var _el$24 = _el$23.nextSibling;
+	var _el$25 = _el$24.nextSibling;
+	_$insert(_el$19, _$createComponent(Field, {
 		label: "Theme",
 		get children() {
 			return _$createComponent(Segmented, {
@@ -432,33 +354,33 @@ export const AppearanceSettings = def("sparrow.appearance-settings@1", (p) => {
 				label: "Theme"
 			});
 		}
-	}), _el$25);
-	_$insert(_el$24, _$createComponent(Field, {
+	}), _el$20);
+	_$insert(_el$19, _$createComponent(Field, {
 		label: "Accent",
 		for: "sp-appearance-accent",
 		get children() {
-			var _el$26 = _tmpl$10();
-			var _el$27 = _el$26.firstChild;
-			_el$27._$$input = (e) => a().set({ accent: e.currentTarget.value });
-			_$insert(_el$26, (() => {
-				var _c$3 = _$memo(() => {
+			var _el$21 = _tmpl$7();
+			var _el$22 = _el$21.firstChild;
+			_el$22._$$input = (e) => a().set({ accent: e.currentTarget.value });
+			_$insert(_el$21, (() => {
+				var _c$2 = _$memo(() => {
 					return !!a().get().accent;
 				});
 				return () => {
-					return _c$3() ? (() => {
-						var _el$31 = _tmpl$12();
-						_el$31._$$click = () => a().set({ accent: "" });
-						return _el$31;
+					return _c$2() ? (() => {
+						var _el$26 = _tmpl$9();
+						_el$26._$$click = () => a().set({ accent: "" });
+						return _el$26;
 					})() : void 0;
 				};
 			})(), null);
 			_$effect(() => accent(), (_v$) => {
-				_el$27.value = _v$ ?? "";
+				_el$22.value = _v$ ?? "";
 			});
-			return _el$26;
+			return _el$21;
 		}
-	}), _el$28);
-	_$insert(_el$24, _$createComponent(Field, {
+	}), _el$23);
+	_$insert(_el$19, _$createComponent(Field, {
 		label: "Corners",
 		get children() {
 			return _$createComponent(Slider, {
@@ -473,8 +395,8 @@ export const AppearanceSettings = def("sparrow.appearance-settings@1", (p) => {
 				unit: "×"
 			});
 		}
-	}), _el$29);
-	_$insert(_el$24, _$createComponent(Field, {
+	}), _el$24);
+	_$insert(_el$19, _$createComponent(Field, {
 		label: "Density",
 		get children() {
 			return _$createComponent(Slider, {
@@ -489,7 +411,7 @@ export const AppearanceSettings = def("sparrow.appearance-settings@1", (p) => {
 				unit: "×"
 			});
 		}
-	}), _el$30);
-	return _el$24;
+	}), _el$25);
+	return _el$19;
 });
 _$delegateEvents(["click", "input"]);

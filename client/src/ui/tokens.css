@@ -139,15 +139,16 @@
   --sp-radius-2xl: 14px;
   --sp-radius-full: 999px;
 
-  /* Density: control and row heights */
+  /* Density: control and row heights. Rows are comfortable by default; the person's density setting scales them
+     (kit/appearance.ts), down to a compact list at 0.75. */
   --sp-control-sm: 24px;
   --sp-control: 28px;
   --sp-control-lg: 40px;
   --sp-input: 30px;
   --sp-input-lg: 42px;
-  --sp-row: 30px;
-  --sp-row-sm: 26px;
-  --sp-row-lg: 36px;
+  --sp-row: 36px;
+  --sp-row-sm: 30px;
+  --sp-row-lg: 44px;
 
   /* Type: families and sizes, by role */
   --sp-font: system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, Cantarell, sans-serif;
@@ -166,7 +167,7 @@
   --sp-fs-title: 22px;
   --sp-fs-title-lg: 24px;
   --sp-fs-display: 28px;
-  --sp-lh-body: 20px;
+  --sp-lh-body: 22px;
 }
 
 /* ---------- Made from the above, on every part root ---------- */

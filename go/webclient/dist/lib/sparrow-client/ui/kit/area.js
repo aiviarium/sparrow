@@ -227,7 +227,9 @@ export function PlaceArea() {
 				get component() {
 					return p().render;
 				},
-				props: {},
+				get props() {
+					return { target: nav.panelTarget() };
+				},
 				get what() {
 					return p().label;
 				}
@@ -261,7 +263,9 @@ export function PlaceArea() {
 				get component() {
 					return p().render;
 				},
-				props: {},
+				get props() {
+					return { target: nav.panelTarget() };
+				},
 				get what() {
 					return p().label;
 				}
@@ -402,8 +406,9 @@ export function ensureOutlet(doc = document) {
 	return outletDispose;
 }
 /**
-* A view's own controls, as tiles on the immersive renderer's rail at the end of the stage, beside the thing's
-* actions. Draws nothing where there is no such rail (the console): a view gives the console its controls itself.
+* A view's own controls, as tiles on the immersive renderer's rail at the end of the stage; the rail holds nothing
+* else and is gone when no view fills it. Draws nothing where there is no such rail (the console): a view gives the
+* console its controls itself.
 */
 export function ViewRail(props) {
 	return _$createComponent(Show, {

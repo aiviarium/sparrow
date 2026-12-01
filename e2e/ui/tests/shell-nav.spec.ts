@@ -1,5 +1,6 @@
 // Navigation in the shells (spec/ui.md 5): the shell draws the trail, the lenses and the history for every module
-// place, from the nav model; a module's view draws none of it. The fake hub's People place has three root views.
+// place, from the nav model; a module's view draws none of it. The fake hub's People place has three root views and
+// its Hosts place enters hosts, whose views sit under three lenses.
 import { expect, test, type Page } from '@playwright/test';
 
 const isPhone = (name: string) => name.startsWith('mobile');
@@ -9,81 +10,131 @@ const open = async (page: Page, hash: string) => {
   await expect(page.locator('.pg')).toBeVisible();
 };
 
-test('the console draws the trail, lenses and history in its head; lens keys, drill, back and forward', async ({ page }, info) => {
+test('the console head holds the history, the trail and two buttons; a root’s views are sidebar entries', async ({ page }, info) => {
   test.skip(isPhone(info.project.name), 'a phone gets the immersive shell');
   await open(page, '#/shell/console');
   const shell = page.locator('.pg-shell');
   const head = shell.locator('.sp-main__head');
   const trail = head.locator('[data-part="trail"]');
-  const lenses = head.locator('[data-part="lens-switch"]');
+  const side = shell.locator('[data-part="nav-sidebar"]');
+  const people = side.locator('li', { has: page.locator('.sp-side__label', { hasText: /^People$/ }) }).first();
+  const entry = (label: string) => people.locator('.sp-side__rows[data-depth="1"] .sp-side__row', { hasText: label });
 
-  await shell.locator('.sp-side__label', { hasText: 'Machines' }).click();
+  await side.locator('.sp-side__label', { hasText: 'Machines' }).click();
   await expect(trail.locator('.sp-trail__here .sp-trail__label')).toHaveText('Machines');
-  // No bar of the place's own: no back button, trail or commands menu over the view.
+  // No bar of the place's own, and nothing in the head beyond the history, the trail, Search and Immersive.
   await expect(shell.locator('.sp-area .sp-trail, .sp-area [aria-label="Commands"], .sp-area [aria-label="Back"]')).toHaveCount(0);
-  await expect(lenses).toHaveCount(0);
+  await expect(head.locator('[data-part="lens-switch"], [data-part="stepper"], [aria-label="Refresh"]')).toHaveCount(0);
+  await expect(head.locator('.sp-main__end button')).toHaveCount(2);
+  await expect(shell.locator('[data-part="panel-rail"], .sp-rail')).toHaveCount(0);
 
-  await shell.locator('.sp-side__label', { hasText: 'People' }).click();
-  await expect(lenses).toBeVisible();
-  await expect(lenses.locator('[data-checked]')).toHaveText('People');
+  await side.locator('.sp-side__label', { hasText: 'People' }).click();
+  await expect(entry('Groups')).toBeVisible();
+  await expect(entry('People')).toHaveAttribute('data-current', '');
 
-  // Ctrl+2 puts the second lens on.
+  // Ctrl+2 puts the second view on.
   await page.locator('body').click({ position: { x: 700, y: 400 } });
   await page.keyboard.press('Control+2');
-  await expect(lenses.locator('[data-checked]')).toHaveText('Groups');
+  await expect(entry('Groups')).toHaveAttribute('data-current', '');
   await expect(trail.locator('.sp-trail__view')).toHaveText('Groups');
 
-  // A group drills in under the lens; the stepper walks the groups, back and forward walk the history.
+  // A group drills in under the view; back and forward walk the history, and Alt+Down is no longer a key.
   await shell.locator('.sp-area').getByText('Operations').click();
   await expect(trail.locator('.sp-trail__here .sp-trail__label')).toHaveText('Operations');
-  await expect(head.locator('[data-part="stepper"]')).toContainText('1 of 3');
   await expect(shell.locator('.sp-area__tabs [role="tab"]')).toHaveCount(2);
   await page.keyboard.press('Alt+ArrowDown');
-  await expect(trail.locator('.sp-trail__here .sp-trail__label')).toHaveText('Developers');
+  await expect(trail.locator('.sp-trail__here .sp-trail__label')).toHaveText('Operations');
   await head.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(trail.locator('.sp-trail__here .sp-trail__label')).toHaveText('People');
-  await expect(lenses.locator('[data-checked]')).toHaveText('Groups');
   await page.keyboard.press('Control+]');
-  await expect(trail.locator('.sp-trail__here .sp-trail__label')).toHaveText('Developers');
+  await expect(trail.locator('.sp-trail__here .sp-trail__label')).toHaveText('Operations');
 
-  // Each lens keeps the drill under it: Grants and back to Groups returns to the group.
+  // Each view keeps the drill under it: Grants and back to Groups returns to the group.
   await page.keyboard.press('Control+3');
   await expect(trail.locator('.sp-trail__here .sp-trail__label')).toHaveText('People');
   await expect(trail.locator('.sp-trail__view')).toHaveText('Grants');
-  await lenses.getByText('Groups').click();
-  await expect(trail.locator('.sp-trail__here .sp-trail__label')).toHaveText('Developers');
+  await entry('Groups').click();
+  await expect(trail.locator('.sp-trail__here .sp-trail__label')).toHaveText('Operations');
 
-  // The palette lists the lenses under ":".
+  // The palette lists the views under ":".
   await page.keyboard.press('Control+Shift+P');
   await page.keyboard.type(':');
   const palette = page.locator('[data-part="command-palette"]');
   await expect(palette.getByText('Grants')).toBeVisible();
   await palette.getByText('People', { exact: true }).click();
-  await expect(lenses.locator('[data-checked]')).toHaveText('People');
+  await expect(entry('People')).toHaveAttribute('data-current', '');
 
-  // The choice is remembered: leaving the place and coming back opens the same lens.
+  // The choice is remembered: leaving the place and coming back opens the same view.
   await page.keyboard.press('Control+2');
-  await shell.locator('.sp-side__label', { hasText: 'Machines' }).click();
-  await shell.locator('.sp-side__label', { hasText: 'People' }).click();
-  await expect(lenses.locator('[data-checked]')).toHaveText('Groups');
+  await side.locator('.sp-side__label', { hasText: 'Machines' }).click();
+  await side.locator('.sp-side__label', { hasText: 'People' }).click();
+  await expect(entry('Groups')).toHaveAttribute('data-current', '');
 });
 
-test('on a phone the place lenses take the width, and a drill goes back with the back button', async ({ page }, info) => {
+test('the console sidebar heads a scope’s views with their lenses, and a panel opens from the palette', async ({ page }, info) => {
+  test.skip(isPhone(info.project.name), 'a phone gets the immersive shell');
+  await open(page, '#/shell/console');
+  const shell = page.locator('.pg-shell');
+  const side = shell.locator('[data-part="nav-sidebar"]');
+  await side.locator('.sp-side__label', { hasText: 'Hosts' }).click();
+  await shell.locator('.sp-area').getByText('atelier').click();
+  await expect(side.locator('.sp-side__name')).toHaveText('atelier');
+  await expect(side.locator('.sp-side__heading')).toHaveText(['Use', 'Run', 'Set up']);
+  await expect(side.locator('.sp-side__label', { hasText: 'Nodes & peers' })).toHaveCount(0);
+  await side.locator('.sp-side__label', { hasText: 'Logs' }).click();
+  await expect(shell.locator('.sp-area')).toContainText('No logs yet');
+
+  await page.keyboard.press('Control+Shift+P');
+  await page.keyboard.type('>Notes');
+  await page.locator('[data-part="command-palette"] .sp-palette__item', { hasText: 'Notes' }).click();
+  await expect(shell.locator('.sp-area__side')).toContainText('About atelier');
+  await page.keyboard.press('Escape');
+  await expect(shell.locator('.sp-area__side')).toHaveCount(0);
+});
+
+test('the immersive shell: back, a title that lists the views by lens and the actions, a rail only for view tools', async ({ page }, info) => {
+  await open(page, '#/shell/immersive');
+  const top = page.locator('.pg-shell .sp-imm__top');
+  await page.locator('.sp-imm-tile', { hasText: 'Hosts' }).click();
+  await page.getByText('atelier', { exact: true }).click();
+  await expect(top.locator('.sp-imm__back')).toBeVisible();
+  // No lens strip, panel buttons or second way out.
+  await expect(page.locator('[data-part="lens-switch"]')).toHaveCount(0);
+  await expect(top.getByRole('button', { name: 'Notes' })).toHaveCount(0);
+  await expect(top.getByRole('button', { name: 'Console' })).toHaveCount(0);
+  await expect(page.locator('.sp-imm-rail--end')).toBeHidden();
+
+  await top.locator('.sp-imm__pick').click();
+  const menu = page.locator('.sp-pick');
+  await expect(menu.locator('.sp-menu__label')).toHaveText(['Use', 'Run', 'Set up', 'Actions']);
+  await expect(menu.locator('.sp-menu__item').last()).toContainText('Remove');
+  // On a phone the menu is a sheet: wait for it to slide in.
+  await expect(menu.locator('.sp-menu__item').last()).toBeInViewport({ ratio: 1 });
+  await menu.locator('.sp-menu__item', { hasText: 'Desktop' }).click();
+  await expect(page.getByTestId('remote-desktop')).toBeVisible();
+  const rail = page.locator('.sp-imm-rail--end');
+  await expect(rail).toBeVisible();
+  await expect(rail.getByRole('button')).toHaveCount(2);
+
+  await top.locator('.sp-imm__back').click();
+  await expect(page.getByText('basement-nas')).toBeVisible();
+});
+
+test('on a phone the title lists a root’s views, and a drill goes back with the back button', async ({ page }, info) => {
   test.skip(!isPhone(info.project.name), 'phones only');
   await open(page, '#/shell/immersive');
   await page.locator('.sp-imm-tile', { hasText: 'People' }).click();
-  const lenses = page.locator('.sp-imm-lenses [data-part="lens-switch"]');
-  await expect(lenses).toBeVisible();
-  const box = (await lenses.boundingBox())!;
-  const stage = (await page.locator('.sp-imm-col').boundingBox())!;
-  expect(box.width).toBeGreaterThan(stage.width - 48);
-  const item = lenses.locator('.sp-segmented__item', { hasText: 'Groups' });
-  expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await item.click();
-  await expect(lenses.locator('[data-checked]')).toHaveText('Groups');
+  const pick = page.locator('.sp-imm__pick');
+  await expect(pick).toContainText('People');
+  expect((await pick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await pick.click();
+  const groups = page.locator('.sp-pick .sp-menu__item', { hasText: 'Groups' });
+  await expect(page.locator('.sp-pick .sp-menu__item').last()).toBeInViewport({ ratio: 1 });
+  await groups.click();
+  await expect(pick).toContainText('Groups');
   await page.getByText('Operations').click();
   await expect(page.locator('.sp-imm__title')).toContainText('Operations');
   await page.locator('.sp-imm__back').click();
-  await expect(lenses.locator('[data-checked]')).toHaveText('Groups');
+  await expect(pick).toContainText('Groups');
   await expect(page.getByText('Operations')).toBeVisible();
 });

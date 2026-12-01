@@ -113,26 +113,27 @@
 
 /* ---------- Data ---------- */
 :where(.sp-ui) :where(.sp-card) { overflow: hidden; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-lg); background: var(--sp-surface); }
-:where(.sp-ui) :where(.sp-section) { display: flex; flex-direction: column; gap: 8px; }
+:where(.sp-ui) :where(.sp-section) { display: flex; flex-direction: column; gap: 12px; }
 :where(.sp-ui) :where(.sp-section__head) { display: flex; align-items: center; gap: 8px; min-height: 24px; }
 :where(.sp-ui) :where(.sp-section__title) { font-size: var(--sp-fs-body); font-weight: 600; }
 :where(.sp-ui) :where(.sp-section__end) { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 
 :where(.sp-ui) :where(.sp-props) { display: grid; grid-template-columns: minmax(120px, 168px) minmax(0, 1fr); }
 :where(.sp-ui) :where(.sp-props__item) { display: contents; }
-:where(.sp-ui) :where(.sp-props dt, .sp-props dd) { margin: 0; padding: 7px 12px; border-bottom: 1px solid var(--sp-line); font-size: var(--sp-fs-small); line-height: 18px; }
+:where(.sp-ui) :where(.sp-props dt, .sp-props dd) { margin: 0; padding: 10px 16px; border-bottom: 1px solid var(--sp-line); font-size: var(--sp-fs-small); line-height: 20px; }
 :where(.sp-ui) :where(.sp-props dt) { color: var(--sp-text-3); }
 :where(.sp-ui) :where(.sp-props dd) { font-family: var(--sp-mono); font-size: var(--sp-fs-label); word-break: break-all; }
 :where(.sp-ui) :where(.sp-props__item:last-child > dt, .sp-props__item:last-child > dd) { border-bottom: 0; }
 
 :where(.sp-ui) :where(.sp-table) { width: 100%; border-collapse: collapse; font-size: var(--sp-fs-small); }
-:where(.sp-ui) :where(.sp-table th) { height: var(--sp-row); padding: 0 12px; border-bottom: 1px solid var(--sp-line); background: var(--sp-fill-faint); color: var(--sp-text-3); font-size: var(--sp-fs-caption); font-weight: 500; text-align: left; white-space: nowrap; }
-:where(.sp-ui) :where(.sp-table td) { padding: 6px 12px; border-bottom: 1px solid var(--sp-line); vertical-align: middle; }
+:where(.sp-ui) :where(.sp-table th) { height: var(--sp-row); padding: 0 14px; border-bottom: 1px solid var(--sp-line); background: var(--sp-fill-faint); color: var(--sp-text-3); font-size: var(--sp-fs-caption); font-weight: 500; text-align: left; white-space: nowrap; }
+:where(.sp-ui) :where(.sp-table td) { height: var(--sp-row-lg); padding: 8px 14px; border-bottom: 1px solid var(--sp-line); vertical-align: middle; }
 /* A long name breaks rather than widening the table past its container. */
 :where(.sp-ui) :where(.sp-table td) { overflow-wrap: anywhere; }
 :where(.sp-ui) :where(.sp-table tr:last-child td) { border-bottom: 0; }
 :where(.sp-ui) :where(.sp-table tbody tr:hover td) { background: var(--sp-hover); }
 :where(.sp-ui) :where(.sp-table .sp-actions) { text-align: right; white-space: nowrap; }
+:where(.sp-ui) :where(.sp-acts) { display: inline-flex; flex: none; align-items: center; gap: 6px; white-space: nowrap; }
 :where(.sp-ui) :where(.sp-chips) { display: flex; flex-wrap: wrap; gap: 4px; }
 
 :where(.sp-ui) :where(.sp-stats) { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
@@ -150,21 +151,19 @@
 :where(.sp-ui) :where(.sp-pad) { padding: 12px; }
 
 /* The views stack their sections with this gap; a shell's own container can change it. */
-:where(.sp-ui) :where(.sp-view-stack) { display: flex; flex-direction: column; gap: 20px; }
+:where(.sp-ui) :where(.sp-view-stack) { display: flex; flex-direction: column; gap: 32px; }
 
 /* ---------- Workspace: the fallback when no shell module is mounted ---------- */
 :where(.sp-ui.sp-workspace) { display: flex; flex-direction: column; height: 100%; background: var(--sp-bg); }
 :where(.sp-ui) :where(.sp-workspace__row) { display: flex; flex: 1; min-height: 0; }
 :where(.sp-ui) :where(.sp-sidebar) { display: flex; flex-direction: column; flex: none; width: 240px; min-height: 0; }
-:where(.sp-ui) :where(.sp-sidebar__brand) { display: flex; align-items: center; height: 48px; padding: 0 16px; }
-:where(.sp-ui) :where(.sp-sidebar__brand > img) { display: block; height: 22px; }
 :where(.sp-ui) :where(.sp-perf) { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: -8px 16px 6px; color: var(--sp-text-3); font-weight: 400; font-size: var(--sp-fs-caption); line-height: 16px; font-family: var(--sp-mono); font-variant-numeric: tabular-nums; }
 :where(.sp-ui) :where(.sp-perf[hidden]) { display: none; }
 :where(.sp-ui) :where(.sp-perf b) { color: var(--sp-text-2); font-weight: 500; }
-:where(.sp-ui) :where(.sp-sidebar__body) { display: flex; flex: 1; flex-direction: column; gap: 16px; min-height: 0; padding: 4px 8px 12px; overflow: auto; }
+:where(.sp-ui) :where(.sp-sidebar__hub) { display: flex; align-items: center; gap: 10px; flex: none; height: 56px; padding: 0 16px; }
+:where(.sp-ui) :where(.sp-sidebar__hub-name) { flex: 1; min-width: 0; overflow: hidden; color: var(--sp-text); font-size: var(--sp-fs-large); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+:where(.sp-ui) :where(.sp-sidebar__body) { display: flex; flex: 1; flex-direction: column; gap: 24px; min-height: 0; padding: 8px 12px 16px; overflow: auto; }
 :where(.sp-ui) :where(.sp-side-part) { display: contents; }
-:where(.sp-ui) :where(.sp-sidebar__foot) { padding: 8px; }
-:where(.sp-ui) :where(.sp-sidebar__foot > .sp-btn) { width: 100%; }
 
 :where(.sp-ui) :where(.sp-nav) { display: flex; flex-direction: column; gap: 1px; }
 :where(.sp-ui) :where(.sp-nav__label) { padding: 6px 8px 4px; color: var(--sp-text-3); font-size: var(--sp-fs-caption); font-weight: 500; }
@@ -177,19 +176,12 @@
 :where(.sp-ui) :where(.sp-nav__text) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :where(.sp-ui) :where(.sp-nav__meta) { color: var(--sp-text-4); font-size: var(--sp-fs-caption); font-weight: 400; }
 
-:where(.sp-ui) :where(.sp-hub) { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-lg); background: var(--sp-surface); text-align: left; cursor: pointer; }
-:where(.sp-ui) :where(.sp-hub:hover) { border-color: var(--sp-line-strong); background: var(--sp-raised); }
 :where(.sp-ui) :where(.sp-hub__mark) { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--sp-radius-md); background: var(--sp-raised); box-shadow: inset 0 0 0 1px var(--sp-line); }
 :where(.sp-ui) :where(.sp-hub__mark > img) { width: 22px; height: 22px; }
 :where(.sp-ui) :where(.sp-hub__mark > .sp-dot) { position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; box-shadow: 0 0 0 2px var(--sp-surface); }
-:where(.sp-ui) :where(.sp-hub__text) { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-:where(.sp-ui) :where(.sp-hub__name, .sp-hub__sub) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:where(.sp-ui) :where(.sp-hub__name) { font-size: var(--sp-fs-small); font-weight: 600; line-height: 18px; }
-:where(.sp-ui) :where(.sp-hub__sub) { color: var(--sp-text-3); font-weight: 400; font-size: var(--sp-fs-caption); line-height: 16px; font-family: var(--sp-mono); }
-:where(.sp-ui) :where(.sp-hub__chev) { color: var(--sp-text-4); }
 
 :where(.sp-ui) :where(.sp-main) { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-top-left-radius: var(--sp-radius-lg); background: var(--sp-surface); box-shadow: 0 0 0 1px var(--sp-line); }
-:where(.sp-ui) :where(.sp-main__head) { display: flex; align-items: center; gap: 8px; flex: none; height: 48px; padding: 0 20px; border-bottom: 1px solid var(--sp-line); }
+:where(.sp-ui) :where(.sp-main__head) { display: flex; align-items: center; gap: 12px; flex: none; height: 56px; padding: 0 24px; border-bottom: 1px solid var(--sp-line); }
 :where(.sp-ui) :where(.sp-main__title) { font-size: var(--sp-fs-body); font-weight: 600; }
 :where(.sp-ui) :where(.sp-main__end) { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 :where(.sp-ui) :where(.sp-main__body) { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
@@ -202,7 +194,7 @@
    for a select) scrolls with its content instead of stretching the page. */
 :where(.sp-ui) :where(.sp-sidebar__body, .sp-main__body) { position: relative; }
 /* One column for every view and place: the same width and padding whatever it shows, so switching moves nothing. */
-:where(.sp-ui) :where(.sp-main__inner) { box-sizing: border-box; width: 100%; max-width: 1040px; margin: 0 auto; padding: 20px 24px 32px; }
+:where(.sp-ui) :where(.sp-main__inner) { box-sizing: border-box; width: 100%; max-width: 1040px; margin: 0 auto; padding: 28px 32px 40px; }
 :where(.sp-ui) :where(.sp-main .sp-card, .sp-main .sp-stat) { background: var(--sp-bg); }
 
 
@@ -233,7 +225,7 @@
 :where(.sp-ui) :where(.sp-auth__issuer) { overflow: hidden; color: var(--sp-text-3); font-weight: 400; font-size: var(--sp-fs-caption); line-height: 16px; font-family: var(--sp-mono); text-overflow: ellipsis; white-space: nowrap; }
 
 :where(.sp-ui) :where(.sp-list) { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-lg); }
-:where(.sp-ui) :where(.sp-list__row) { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--sp-line); }
+:where(.sp-ui) :where(.sp-list__row) { display: flex; align-items: center; gap: 12px; min-height: var(--sp-row-lg); padding: 10px 14px; border-bottom: 1px solid var(--sp-line); }
 :where(.sp-ui) :where(.sp-list__row:last-child) { border-bottom: 0; }
 :where(.sp-ui) :where(.sp-list__row:hover) { background: var(--sp-hover); }
 :where(.sp-ui) :where(.sp-list__text) { display: flex; flex: 1; flex-direction: column; min-width: 0; }
@@ -355,7 +347,7 @@
 :where(.sp-ui) :where(.sp-table--edit tbody tr:hover td) { background: transparent; }
 :where(.sp-ui) :where(.sp-table--edit select.sp-input) { min-width: 104px; }
 :where(.sp-ui) :where(.sp-card > .sp-list) { border: 0; border-radius: 0; }
-:where(.sp-ui) :where(.sp-card > .sp-list .sp-list__row) { padding: 6px 8px 6px 6px; gap: 6px; }
+:where(.sp-ui) :where(.sp-card > .sp-list .sp-list__row) { padding: 8px 12px 8px 10px; gap: 10px; }
 :where(.sp-ui) :where(.sp-icon-btn[disabled]) { color: var(--sp-text-4); background: transparent; cursor: not-allowed; }
 :where(.sp-ui) :where(.sp-dialog--md) { max-width: 520px; }
 :where(.sp-ui.sp-scrim--center) :where(.sp-dialog) { max-height: 88vh; }
@@ -553,9 +545,15 @@
 /* Three columns: the start corner, the title and the end corner. The corners share what the title leaves, so the
    title stays centred and a long trail is cut short rather than running under it. */
 :where(.sp-ui) :where(.sp-imm__top) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; height: 56px; padding: 0 20px; flex: none; }
-:where(.sp-ui) :where(.sp-imm__title) { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; max-width: min(40vw, 420px); min-width: 0; line-height: 1.25; text-align: center; pointer-events: none; }
-:where(.sp-ui) :where(.sp-imm__title) b { max-width: 100%; overflow: hidden; color: var(--sp-text); font-size: var(--sp-fs-large); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
-:where(.sp-ui) :where(.sp-imm__title) span { max-width: 100%; overflow: hidden; color: var(--sp-text-3); font-size: var(--sp-fs-label); white-space: nowrap; text-overflow: ellipsis; }
+:where(.sp-ui) :where(.sp-imm__title) { grid-column: 2; grid-row: 1; display: flex; justify-content: center; max-width: min(40vw, 420px); min-width: 0; line-height: 1.25; }
+:where(.sp-ui) :where(.sp-imm__name) { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+:where(.sp-ui) :where(.sp-imm__name) b { max-width: 100%; overflow: hidden; color: var(--sp-text); font-size: var(--sp-fs-large); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+:where(.sp-ui) :where(.sp-imm__name) span { max-width: 100%; overflow: hidden; color: var(--sp-text-3); font-size: var(--sp-fs-label); white-space: nowrap; text-overflow: ellipsis; }
+/* The title on a thing is a button: it lists the thing's views, by lens, and its actions. */
+:where(.sp-ui) :where(.sp-imm__pick) { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; padding: 4px 10px 4px 14px; border: 0; border-radius: var(--sp-radius-md); background: transparent; color: var(--sp-text-3); font: inherit; cursor: pointer; }
+:where(.sp-ui) :where(.sp-imm__pick:hover, .sp-imm__pick[data-state="open"]) { background: var(--sp-hover); color: var(--sp-text); }
+:where(.sp-ui) :where(.sp-imm__pick:focus-visible) { box-shadow: var(--sp-focus); }
+:where(.sp-ui) :where(.sp-imm__pick) > .sp-icon { flex: none; }
 :where(.sp-ui) :where(.sp-imm__corner) { grid-column: 1; grid-row: 1; justify-self: start; display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
 :where(.sp-ui) :where(.sp-imm__corner--end) { grid-column: 3; justify-self: end; }
 :where(.sp-ui) :where(.sp-imm__logo) { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--sp-radius-md); background: transparent; cursor: pointer; }
@@ -645,14 +643,16 @@
 :where(.sp-ui) :where(.sp-imm-more) { display: inline-flex; align-items: center; gap: 8px; align-self: center; height: 30px; padding: 0 12px; border: 0; border-radius: var(--sp-radius-full); background: transparent; color: var(--sp-text-3); cursor: pointer; }
 :where(.sp-ui) :where(.sp-imm-more:hover) { background: var(--sp-hover); color: var(--sp-text); }
 
-/* A thing: a rail of its views and actions on the left, the chosen view filling the rest */
-:where(.sp-ui) :where(.sp-imm-thing) { display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; width: 100%; height: 100%; min-height: 0; }
+/* A thing: the chosen view filling the stage, and the view's own tools on a rail at the end when it has some */
+:where(.sp-ui) :where(.sp-imm-thing) { display: grid; grid-template-columns: minmax(0, 1fr) auto; width: 100%; height: 100%; min-height: 0; }
 /* A column of icon tiles; each names itself on hover and focus. Not scrolled, so the names can stand out of it. */
 :where(.sp-ui) :where(.sp-imm-rail) { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 4px; min-height: 0; padding: 16px 0; }
 :where(.sp-ui) :where(.sp-imm-tab) { position: relative; display: grid; place-items: center; width: 44px; height: 44px; flex: none; padding: 0; border: 0; border-radius: var(--sp-radius-xl); background: transparent; color: var(--sp-text-3); cursor: pointer; transition: background-color 100ms, color 100ms; }
 :where(.sp-ui) :where(.sp-imm-tab:hover) { background: var(--sp-hover); color: var(--sp-text); }
 :where(.sp-ui) :where(.sp-imm-tab[aria-current="true"]) { background: var(--sp-accent-soft); color: var(--sp-accent-text); }
 :where(.sp-ui) :where(.sp-imm-tab[data-tip]:hover, .sp-imm-tab[data-tip]:focus-visible)::after { content: attr(data-tip); position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); padding: 5px 9px; border-radius: var(--sp-radius-md); background: var(--sp-raised); box-shadow: inset 0 0 0 1px var(--sp-line), var(--sp-shadow); color: var(--sp-text); font-size: var(--sp-fs-small); white-space: pre; pointer-events: none; }
+:where(.sp-ui) :where(.sp-imm-rail--end) { width: 72px; }
+:where(.sp-ui) :where(.sp-imm-rail--end:empty) { display: none; }
 :where(.sp-ui) :where(.sp-imm-rail--end .sp-imm-tab[data-tip]:hover, .sp-imm-rail--end .sp-imm-tab[data-tip]:focus-visible)::after { left: auto; right: calc(100% + 10px); }
 :where(.sp-ui) :where(.sp-imm-tab:focus-visible) { box-shadow: var(--sp-focus); }
 :where(.sp-ui) :where(.sp-imm-tab .sp-icon) { width: 19px; height: 19px; }
@@ -691,8 +691,9 @@
 @keyframes sp-tabout-in { from { opacity: 0; } }
 
 @media (max-width: 720px) {
-  :where(.sp-ui) :where(.sp-imm-thing) { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto; }
-  :where(.sp-ui) :where(.sp-imm-rail) { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 8px; }
+  :where(.sp-ui) :where(.sp-imm-thing) { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  :where(.sp-ui) :where(.sp-imm-rail) { flex-direction: row; flex-wrap: wrap; justify-content: center; width: auto; padding: 8px; }
+  :where(.sp-ui) :where(.sp-imm-rail--end:empty) { display: none; }
 
 }
 @media (prefers-reduced-motion: reduce) {
@@ -746,8 +747,9 @@
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__crumbs) { display: none; }
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__back + .sp-imm__logo, .sp-imm__icon + .sp-imm__logo) { display: none; }
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__title) { max-width: 60vw; }
-:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__title) b { font-size: var(--sp-phone-fs-bar-title); }
-:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__title) span { font-size: var(--sp-phone-fs-caption); }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__name) b { font-size: var(--sp-phone-fs-bar-title); }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__name) span { font-size: var(--sp-phone-fs-caption); }
+:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__pick) { min-height: var(--sp-phone-hit); }
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__stage) { padding: 8px calc(var(--sp-phone-gutter) + var(--sp-safe-right)) 24px calc(var(--sp-phone-gutter) + var(--sp-safe-left)); scrollbar-gutter: auto; }
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm__stage--fill) { padding: 0; }
 :where(.sp-ui) :where(.sp-imm__stage--swiping) > .sp-imm__in { transform: translateX(var(--imm-swipe, 0px)); }
@@ -1348,7 +1350,7 @@
   :root[data-phone] :where(.sp-ui) :where(.sp-setting-row__control:not(:has(.sp-switch))) { flex-basis: 100%; }
 }
 
-/* Navigation (kit/navigation.tsx): the trail and stepper, the lens switch, the sidebar and the history arrows. */
+/* Navigation (kit/navigation.tsx): the trail, the lens switch, the sidebar and the history arrows. */
 @layer components {
   :where(.sp-ui) :where(.sp-trail[data-part="trail"]) { flex-wrap: nowrap; gap: 8px; }
   :where(.sp-ui) :where(.sp-trail__back, .sp-trail__title) { display: none; }
@@ -1361,8 +1363,6 @@
   :where(.sp-ui) :where(.sp-trail__label) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 24ch; }
   :where(.sp-ui) :where(.sp-trail__switch, .sp-side__switch) { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--sp-radius-xs); background: none; color: var(--sp-text-3); cursor: pointer; }
   :where(.sp-ui) :where(.sp-trail__switch:hover, .sp-side__switch:hover, .sp-trail__switch[data-state="open"], .sp-side__switch[data-state="open"]) { background: var(--sp-hover); color: var(--sp-text); }
-  :where(.sp-ui) :where(.sp-stepper) { display: inline-flex; flex: none; align-items: center; gap: 2px; margin-left: auto; color: var(--sp-text-3); font-size: var(--sp-fs-meta); font-variant-numeric: tabular-nums; }
-  :where(.sp-ui) :where(.sp-stepper__pos) { padding-right: 4px; }
   /* The view a place's root shows, after the place's name: "People / Groups". */
   :where(.sp-ui) :where(.sp-trail__view) { display: inline-flex; align-items: center; color: var(--sp-text-2); font-weight: 400; white-space: nowrap; }
   :where(.sp-ui) :where(.sp-trail__view)::before { content: "/"; padding: 0 6px 0 2px; color: var(--sp-text-3); opacity: 0.6; }
@@ -1376,33 +1376,32 @@
   :where(.sp-ui) :where(.sp-main__head > .sp-trail .sp-trail__crumb) { flex-shrink: 8; min-width: 40px; overflow: hidden; }
   :where(.sp-ui) :where(.sp-main__head > .sp-trail .sp-trail__crumb[data-current]) { flex-shrink: 1; }
   @container sp-head (max-width: 860px) {
-    :where(.sp-ui) :where(.sp-main__head > .sp-trail .sp-stepper__pos) { display: none; }
     :where(.sp-ui) :where(.sp-main__head > .sp-trail .sp-trail__crumb:not([data-current])) :where(.sp-trail__label, .sp-trail__view) { display: none; }
   }
-  :where(.sp-ui) :where(.sp-main__head > .sp-trail .sp-stepper) { margin-left: 4px; }
-  :where(.sp-ui) :where(.sp-main__head > .sp-lenses) { flex: none; margin-left: 8px; }
   :where(.sp-ui) :where(.sp-pick .sp-menu__item[data-current]) { color: var(--sp-accent-text); font-weight: 600; }
   :where(.sp-ui) :where(.sp-pick .sp-menu__item > span) { flex: 1; }
+  /* A group's name in a menu, as the immersive head's view list has one per lens. */
+  :where(.sp-ui) :where(.sp-menu__label) { padding: 8px 10px 4px; color: var(--sp-text-3); font-size: var(--sp-fs-meta); font-weight: 600; letter-spacing: 0.02em; }
 
   :where(.sp-ui) :where(.sp-lens[data-hue]) > .sp-icon { color: var(--hue); }
 
-  :where(.sp-ui) :where(.sp-side) { display: flex; flex-direction: column; gap: 12px; min-width: 0; font-size: var(--sp-fs-label); }
+  :where(.sp-ui) :where(.sp-side) { display: flex; flex-direction: column; gap: 24px; min-width: 0; font-size: var(--sp-fs-body); }
   :where(.sp-ui) :where(.sp-side__scope) { display: flex; flex-direction: column; gap: 8px; }
   :where(.sp-ui) :where(.sp-side__up) { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 2px 6px; border: 0; border-radius: var(--sp-radius-xs); background: none; color: var(--sp-text-3); font: inherit; cursor: pointer; }
   :where(.sp-ui) :where(.sp-side__up:hover) { background: var(--sp-hover); color: var(--sp-text); }
   :where(.sp-ui) :where(.sp-side__title) { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 6px; }
   :where(.sp-ui) :where(.sp-side__name) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sp-fs-body); }
-  :where(.sp-ui) :where(.sp-side__section) { display: flex; flex-direction: column; gap: 2px; }
-  :where(.sp-ui) :where(.sp-side__heading) { margin: 0; padding: 0 6px; color: var(--sp-text-3); font-size: var(--sp-fs-meta); font-weight: 600; letter-spacing: 0.02em; }
+  :where(.sp-ui) :where(.sp-side__section) { display: flex; flex-direction: column; gap: 4px; }
+  :where(.sp-ui) :where(.sp-side__heading) { margin: 0 0 2px; padding: 0 8px; color: var(--sp-text-3); font-size: var(--sp-fs-meta); font-weight: 600; letter-spacing: 0.02em; }
   :where(.sp-ui) :where(.sp-side__heading-open) { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
   :where(.sp-ui) :where(.sp-side__heading-open:hover, .sp-side__heading[data-current] .sp-side__heading-open) { color: var(--sp-text); }
-  :where(.sp-ui) :where(.sp-side__rows) { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
+  :where(.sp-ui) :where(.sp-side__rows) { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
   :where(.sp-ui) :where(.sp-side__rows .sp-side__rows) { margin: 1px 0 4px 15px; padding-left: 6px; border-left: 1px solid var(--sp-line); }
   :where(.sp-ui) :where(.sp-side__row) { position: relative; display: flex; align-items: center; border-radius: var(--sp-radius); color: var(--sp-text-2); }
   :where(.sp-ui) :where(.sp-side__row:hover) { background: var(--sp-hover); color: var(--sp-text); }
   :where(.sp-ui) :where(.sp-side__row[data-current]) { background: var(--sp-active); color: var(--sp-text); font-weight: 600; }
   :where(.sp-ui) :where(.sp-side__row[data-within]) { color: var(--sp-text); }
-  :where(.sp-ui) :where(.sp-side__open) { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: var(--sp-row); padding: 0 6px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+  :where(.sp-ui) :where(.sp-side__open) { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; height: var(--sp-row); padding: 0 8px; border: 0; border-radius: inherit; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
   :where(.sp-ui) :where(.sp-side__rows[data-depth="1"] .sp-side__open) { height: var(--sp-row-sm); }
   :where(.sp-ui) :where(.sp-side__icon) { position: relative; display: inline-grid; flex: none; place-items: center; }
   :where(.sp-ui) :where(.sp-side__status) { position: absolute; right: -3px; bottom: -2px; box-shadow: 0 0 0 2px var(--sp-bg); }
@@ -1422,7 +1421,7 @@
   :root[data-phone] :where(.sp-ui) :where(.sp-side__menu) { display: inline-flex; }
 }
 
-/* ---------- Shell parts (kit/shell.tsx): the command palette, the panel rail, a split, appearance ---------- */
+/* ---------- Shell parts (kit/shell.tsx): the command palette, a split, appearance ---------- */
 @layer components {
   :where(.sp-ui.sp-palette-scrim) { position: fixed; inset: 0; z-index: 2147483000; background: var(--sp-scrim); }
   :where(.sp-ui.sp-palette) { position: fixed; top: 12vh; left: 50%; z-index: 2147483001; display: flex; flex-direction: column; width: min(600px, calc(100vw - 32px)); max-height: 70vh; overflow: hidden; transform: translateX(-50%); border: 1px solid var(--sp-line); border-radius: var(--sp-radius-xl); background: var(--sp-surface); box-shadow: var(--sp-shadow-drop); }
@@ -1441,12 +1440,6 @@
   :where(.sp-ui) :where(.sp-palette__foot) { display: flex; flex: none; gap: 16px; padding: 8px 14px; border-top: 1px solid var(--sp-line-faint); color: var(--sp-text-3); font-size: var(--sp-fs-meta); }
   :where(.sp-ui.sp-palette[data-full]) { inset: 0; top: 0; width: 100%; max-height: none; height: 100dvh; padding-top: var(--sp-safe-top, 0px); transform: none; border: 0; border-radius: 0; }
 
-  :where(.sp-ui) :where(.sp-rail) { display: flex; flex: none; flex-direction: column; align-items: center; gap: 4px; width: 44px; padding: 8px 0; border-left: 1px solid var(--sp-line-faint); }
-  :where(.sp-ui) :where(.sp-rail__group) { display: flex; flex-direction: column; gap: 4px; }
-  :where(.sp-ui) :where(.sp-rail__grow) { flex: 1; }
-  :where(.sp-ui) :where(.sp-rail__btn) { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--sp-radius); background: none; color: var(--sp-text-3); cursor: pointer; }
-  :where(.sp-ui) :where(.sp-rail__btn:hover) { background: var(--sp-hover); color: var(--sp-text); }
-  :where(.sp-ui) :where(.sp-rail__btn[aria-pressed="true"]) { background: var(--sp-accent-soft); color: var(--sp-accent-text); }
 
   :where(.sp-ui) :where(.sp-split) { display: flex; width: 100%; height: 100%; min-height: 0; }
   :where(.sp-ui) :where(.sp-split[data-orientation="vertical"]) { flex-direction: column; }
@@ -1468,7 +1461,6 @@
   :where(.sp-ui) :where(.sp-appearance__accent input[type="color"]) { width: 36px; height: 28px; padding: 0; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-sm); background: none; cursor: pointer; }
 
   :root[data-phone] :where(.sp-ui) :where(.sp-palette__item) { height: var(--sp-phone-row); }
-  :root[data-phone] :where(.sp-ui) :where(.sp-rail__btn) { width: var(--sp-phone-hit); height: var(--sp-phone-hit); }
 }
 
 /* ---------- The phone shell (immersive.tsx on a phone): the drawer, pushed screens, panels and hub screens ---------- */

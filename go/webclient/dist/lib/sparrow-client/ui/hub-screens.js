@@ -32,10 +32,10 @@ import { cbor } from "@aiviarium/sparrow";
 import { For, Show, createComponent, createEffect, createSignal, onCleanup } from "solid-js";
 import { render } from "@solidjs/web";
 import { errText } from "./common.js";
-import { Badge, Button, Callout, Empty, Stat, State, Table, TextField, PasswordInput, root, copyText } from "./kit/index.js";
+import { Actions, Badge, Button, Callout, Empty, Stat, State, Table, TextField, PasswordInput, root, copyText } from "./kit/index.js";
 import { AdminNodes, editNode } from "./settings-screens.js";
 import { openSignIn } from "./sign-in.js";
-import { annotationText, forgetHub, hasAdminAccess, openConnectDialog, signOutHub } from "./hub-ui.js";
+import { annotationText, hasAdminAccess, openConnectDialog, signOutHub } from "./hub-ui.js";
 /** Loads with `load` now and whenever `version` changes; the last result stays while the next one loads. */
 export function useLoad(props, load) {
 	const [data, setData] = createSignal(undefined);
@@ -335,6 +335,22 @@ export function OverviewScreen(props) {
 				},
 				children: (e) => _$createComponent(Callout, {
 					tone: "danger",
+					get actions() {
+						return _$createComponent(Show, {
+							get when() {
+								return _$memo(() => {
+									return !!props.ctx.connections;
+								})() ? props.open : props.ctx.connections;
+							},
+							get children() {
+								return _$createComponent(Button, {
+									size: "sm",
+									onClick: () => props.open("settings"),
+									children: "Hubs"
+								});
+							}
+						});
+					},
 					get children() {
 						return ["Could not connect: ", _$memo(() => {
 							return e();
@@ -393,47 +409,24 @@ export function OverviewScreen(props) {
 						get when() {
 							return d().conn;
 						},
-						children: (conn) => [
-							_$createComponent(Button, {
-								variant: "ghost",
-								size: "sm",
-								icon: "copy",
-								onClick: () => void attempt(async () => copyText(await conn().connectionString(), "Connection string copied")),
-								children: "Copy connection string"
-							}),
-							_$memo(() => {
-								return _$memo(() => {
-									return !!(d().remote && d().active && conn().signOut);
-								})() ? _$createComponent(Button, {
-									variant: "ghost",
-									size: "sm",
-									icon: "logout",
-									onClick: () => void attempt(() => signOutHub(props.ctx)),
-									children: "Sign out"
-								}) : void 0;
-							}),
-							_$memo(() => {
-								return _$memo(() => {
-									return !!(d().remote && d().active);
-								})() ? _$createComponent(Button, {
-									variant: "ghost",
-									size: "sm",
-									icon: "trash",
-									onClick: () => void attempt(() => forgetHub(props.ctx, d().active)),
-									children: "Forget hub"
-								}) : void 0;
-							}),
-							_$memo(() => {
-								return _$memo(() => {
-									return !!d().remote;
-								})() ? _$createComponent(Button, {
-									size: "sm",
-									icon: "home",
-									onClick: () => void attempt(() => conn().useLocal()),
-									children: "Back to local hub"
-								}) : void 0;
-							})
-						]
+						children: (conn) => _$createComponent(
+							Actions,
+							// Switching back, and forgetting this hub, are in Settings with the other hubs.
+							{
+								label: "Connection actions",
+								get items() {
+									return [{
+										label: "Copy connection string",
+										icon: "copy",
+										run: () => void attempt(async () => copyText(await conn().connectionString(), "Connection string copied"))
+									}, ...d().remote && d().active && conn().signOut ? [{
+										label: "Sign out",
+										icon: "logout",
+										run: () => void attempt(() => signOutHub(props.ctx))
+									}] : []];
+								}
+							}
+						)
 					});
 				},
 				get children() {

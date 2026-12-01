@@ -39,6 +39,7 @@ behaviour of overlays and controls comes from ui-sdk, which has a skill of its o
 | A view shows | Use |
 |---|---|
 | An action | `Button`; icon only: `IconButton` (its `label` is its name and tooltip) |
+| A record's or section's actions | `Actions`: one or two buttons and a "more" menu, destructive ones in the menu (section Record head actions) |
 | A few actions on an item | The part's `menu` prop (`Table`, `Rows`/`ListRow`, `Tabs`, `Tree`, a record's or place's `menu`/`actions`), else `Menu` beside it plus `itemMenu` on the item; never buttons that appear on hover |
 | A short status | `State` (a dot and a word); a count or kind: `Badge` |
 | A message about the view | `Callout` |
@@ -52,6 +53,17 @@ behaviour of overlays and controls comes from ui-sdk, which has a skill of its o
 | A short task over the view | `Dialog`; a yes or no: `ui.confirm`; one value: `ui.prompt` |
 | A task in steps that takes the window | `Flow` with `createSteps` |
 | Feedback after an action | `ui.toast` |
+
+## Record head actions
+
+A record's head, a section's end or a table row with several actions uses `Actions` (`sparrow.actions@1`,
+spec/ui.md 3.6), never a row of buttons:
+
+- Give it every action as `MenuItem`s, with `primary` on the one or two that are done most and `danger` on the
+  destructive ones. It shows the primary ones (else the first safe one) as buttons, up to `max` (default 2), and the
+  rest in a menu; destructive actions are always in the menu, last.
+- `label` names the menu ("atelier actions"). In a table row use `max={1}`.
+- Hand the same items to the record's `menu`, so its context menu and the immersive title's menu have them too.
 
 ## Context menus
 
@@ -83,8 +95,9 @@ The contract says where the person is and what can be shown, never how it looks 
 - A **view** draws refs of one kind: `{ id, for, label, icon?, order?, fill?, render }`. A kind may have several,
   from several modules. `ui.renderer()` says which renderer draws them (`immersive` or `console`); in the immersive
   one a view leaves out the detail the console is for. `fill` marks a view that is one big surface.
-- A **panel** is opened and closed through navigation. **Commands**, **status items** and **widgets** are the
-  other contributions.
+- A **panel** is opened and closed through navigation: from an action or a menu with `nav.openPanel(id, ref)`, and
+  the shells list every panel in the palette about the thing shown. There is no rail of panel buttons; a panel
+  closes with Escape or its close button. **Commands**, **status items** and **widgets** are the other contributions.
 - `extends: 'overview' | 'nodes' | 'access' | 'settings'` makes a place a tab of one of Sparrow's own screens, and
   `section: 'manage'` lists it with them.
 - Modules move only through `nav`: `go(place, { view })`, `open(ref, { view, place, as })`, `up`, `back`, `forward`,
@@ -92,6 +105,12 @@ The contract says where the person is and what can be shown, never how it looks 
 - The shell draws the history arrows, the trail, the lenses, a thing's view tabs and the panels for every place, and
   lists commands in its palette. A view never draws its own back button, title, trail, view switch or commands menu
   (spec/ui.md section 5, the opening lists).
+- Keep the chrome small. The console's head is the history, the trail, Search and Immersive; lenses are headings in
+  its sidebar over their views, and a place root's views are entries under its row. The immersive head is back and
+  a title whose menu lists the views by lens and the record's actions. A view's own tools in the immersive renderer
+  go on its end rail through `ViewRail` and `RailButton`, and nothing else does.
+- Hubs are listed, switched, added and removed only in Settings > Hubs. Don't add hub switchers or keys elsewhere;
+  link to Settings (`open('settings')` in a screen, the palette's Hubs command).
 - Ids and part names are in the module's namespace: its facet name without a hub's peer prefix.
 
 ## Design rules
@@ -106,8 +125,7 @@ hold in every part and view.
 - **A selection is a fill.** Selected rows, current nav items, active tabs and segments take the `--sp-active`
   fill and step up in text colour. No edge bars, underlines or weight changes, so nothing reflows.
 - **Hover lightens.** Rows, nav items and text buttons lighten; icon-only buttons show a faint `--sp-hover` fill.
-- **The accent is for a few things:** the primary action, focus rings, checked controls, the live dot and the
-  current lens in the immersive rail. Not for counts, tags, menu checks or selection.
+- **The accent is for a few things:** the primary action, focus rings, checked controls and the live dot. Not for counts, tags, menu checks or selection.
 - **No hand-drawn icons.** Icons come from the Lucide set through `Icon` and the icon table. An icon-only control
   is an `IconButton` with a `label`.
 - **No hand-rolled behaviour.** Any `role=` that ui-sdk ships (listbox, menu, dialog, tablist, switch, slider,
@@ -116,6 +134,8 @@ hold in every part and view.
   `data-highlighted`), never inline styles for state.
 - **Content swaps don't animate.** Things that appear (menus, dialogs, toasts) may fade; under reduced motion
   nothing moves.
+- **Comfortable by default.** Rows are 36px, 44px in lists and tables, with room around sections; the person's
+  density setting makes it compact. Make room by removing or merging chrome, not by shrinking it.
 - **Phones are supported from the start.** A part works at 375px wide when it lands: 44px touch targets, nothing
   that only hover reveals, long-press for a row's menu (through `menu` or `itemMenu`, section Context menus).
 

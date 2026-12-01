@@ -61,14 +61,35 @@ describe('phone shell', () => {
     void el;
   });
 
-  it('opens a panel as a sheet from the bottom', async () => {
+  it('opens a panel from the palette as a sheet from the bottom, about the thing shown', async () => {
     const el = await phoneShell();
     root.nav.go('machines');
+    root.nav.open({ kind: 'machine', id: 'm1', label: 'build-01' });
     await tick();
-    el.querySelector<HTMLButtonElement>('[aria-label="Notes"]')!.click();
+    // No panel buttons in the bar: panels open from actions and the palette.
+    expect(el.querySelector('.sp-imm__top [aria-label="Notes"]')).toBeNull();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'P', ctrlKey: true, shiftKey: true, cancelable: true }));
+    await tick();
+    const input = document.querySelector<HTMLInputElement>('.sp-palette__input')!;
+    expect(input).not.toBeNull();
+    input.value = '>Notes';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    byText('.sp-palette__label', 'Notes')!.closest<HTMLElement>('.sp-palette__item')!.click();
     await tick();
     const sheet = document.querySelector('[data-part="sheet"][data-side="bottom"]');
-    expect(sheet?.textContent).toContain('A panel');
+    expect(sheet?.textContent).toContain('About build-01');
     root.nav.closePanel();
+  });
+
+  it('has no way to switch or add hubs but Settings', async () => {
+    const el = await phoneShell();
+    byText('.sp-imm-tabbar__item', 'Home')!.click();
+    await tick();
+    expect(el.textContent).not.toContain('Connect a hub');
+    expect(el.querySelector('.sp-imm-chips')?.textContent ?? '').not.toContain('cloud');
+    el.querySelector<HTMLButtonElement>('.sp-imm__icon[aria-label="Menu"]')!.click();
+    await tick();
+    expect(document.querySelector('[data-part="sheet"][data-side="left"]')!.textContent).not.toContain('cloud');
   });
 });

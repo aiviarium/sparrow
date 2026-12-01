@@ -31,6 +31,7 @@ import {
   Avatar,
   AvatarStack,
   Badge,
+  Actions,
   Button,
   Chip,
   Count,
@@ -359,6 +360,45 @@ export const PAGES: Record<keyof KitParts, Page> = {
     demos: [
       { title: 'Variants', render: () => row(<IconButton icon="copy" label="Edit" />, <IconButton icon="plus" label="Add" variant="primary" />, <IconButton icon="refresh" label="Refresh" variant="ghost" />, <IconButton icon="trash" label="Delete" variant="danger" />) },
       { title: 'Small, busy and disabled', render: () => row(<IconButton icon="copy" label="Edit" size="sm" />, <IconButton icon="refresh" label="Refresh" busy />, <IconButton icon="trash" label="Delete" disabled />) },
+    ],
+  },
+  'sparrow.actions@1': {
+    group: 'Basics',
+    about: 'A record’s or a page’s actions: one or two as buttons, the rest in a menu beside them. Destructive actions are always in the menu, last. Use it in a record’s head instead of a row of buttons.',
+    demos: [
+      {
+        title: 'A record’s head',
+        note: 'Four actions: the first shows, the rest and Remove are in the menu.',
+        render: () =>
+          row(
+            <Actions
+              label="atelier actions"
+              items={[
+                { label: 'Rename', icon: 'edit', run: say('Rename') },
+                { label: 'Labels', icon: 'tag', run: say('Labels') },
+                { label: 'Update rookeryd', icon: 'download', run: say('Update rookeryd') },
+                { label: 'Remove', icon: 'trash', danger: true, run: say('Remove') },
+              ]}
+            />,
+          ),
+      },
+      {
+        title: 'Primary actions',
+        note: 'primary marks the buttons, at most two; the first marked is the accent one.',
+        render: () =>
+          row(
+            <Actions
+              items={[
+                { label: 'Edit', icon: 'edit', run: say('Edit') },
+                { label: 'Deploy', icon: 'upload', primary: true, run: say('Deploy') },
+                { label: 'Restart', icon: 'refresh', primary: true, run: say('Restart') },
+                { label: 'Delete', icon: 'trash', danger: true, run: say('Delete') },
+              ]}
+            />,
+          ),
+      },
+      { title: 'Two actions', note: 'With nothing for the menu but one action, both show.', render: () => row(<Actions items={[{ label: 'Copy', icon: 'copy', run: say('Copy') }, { label: 'Sign out', icon: 'logout', run: say('Sign out') }]} />) },
+      { title: 'Busy', render: () => row(<Actions items={[{ label: 'Apply', primary: true, busy: true, run: say('Apply') }, { label: 'Remove', danger: true, run: say('Remove') }]} />) },
     ],
   },
   'sparrow.menu@1': {
