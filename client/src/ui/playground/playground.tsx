@@ -9,7 +9,7 @@
 import { applyAppearance } from '../kit/appearance.js';
 import { For, Show, createMemo, createSignal, onCleanup, onSettled } from 'solid-js';
 import { Dynamic, type JSX } from '@solidjs/web';
-import { ensureOutlet, forcePhone, mount, root, watchPhone, Icon, Segmented, Table } from '../kit/index.js';
+import { ensureOutlet, forcePhone, mount, root, watchPhone, Icon, Segmented, Slider, Table } from '../kit/index.js';
 import { ensureStyles } from '../common.js';
 import { mountShell, type ShellMode } from '../hub-ui.js';
 import { FAKE_CONTEXT, registerFakeHub } from './fake-hub.js';
@@ -319,14 +319,14 @@ function Playground(p: { frame: boolean }): JSX.Element {
             Accent
             <input type="color" value={accentValue()} onInput={(e) => update({ accent: e.currentTarget.value })} />
           </label>
-          <label class="pg-knob">
+          <span class="pg-knob" id="pg-radius-label">
             Radius
-            <input type="range" min="0" max="2" step="0.25" value={settings().radius} onInput={(e) => update({ radius: Number(e.currentTarget.value) })} />
-          </label>
-          <label class="pg-knob">
+            <Slider labelledBy="pg-radius-label" showValue={false} min={0} max={2} step={0.25} value={settings().radius} onChange={(v) => update({ radius: v })} />
+          </span>
+          <span class="pg-knob" id="pg-density-label">
             Density
-            <input type="range" min="0.75" max="1.5" step="0.125" value={settings().density} onInput={(e) => update({ density: Number(e.currentTarget.value) })} />
-          </label>
+            <Slider labelledBy="pg-density-label" showValue={false} min={0.75} max={1.5} step={0.125} value={settings().density} onChange={(v) => update({ density: v })} />
+          </span>
           <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" onClick={() => update({ ...DEFAULTS, theme: settings().theme })}>Reset</button>
           <span class="pg-bar__gap" />
           <button type="button" class="sp-btn sp-btn--sm" aria-pressed={phoneFrame() ? 'true' : 'false'} onClick={() => setPhoneFrame(!phoneFrame())}>
