@@ -2,11 +2,12 @@
 // embedded hub's UI, makes a binding round trip (HubConfig), checks native WebTransport to the embedded hub, and
 // reports (without failing on) WebGPU.
 //
-// Display: under xvfb-run when it is installed; otherwise Chromium's headless Ozone backend
-// (--ozone-platform=headless). SPARROW_SMOKE_DISPLAY=1 uses the current display with a hidden window instead.
+// Display: Chromium's headless Ozone backend (--ozone-platform=headless). SPARROW_SMOKE_DISPLAY=1 uses the current
+// display with a hidden window instead (CI runs it under xvfb-run; Playwright puts its own flags first, so xvfb-run
+// can't be the executable).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,10 +19,6 @@ const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const electronPath = require('electron');
 
-function hasXvfb() {
-  try { execFileSync('sh', ['-c', 'command -v xvfb-run'], { stdio: 'ignore' }); return true; } catch { return false; }
-}
-
 test('Electron window loads the hub UI and calls a binding', { timeout: 120000 }, async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sparrow-electron-smoke-'));
 
@@ -30,6 +27,10 @@ test('Electron window loads the hub UI and calls a binding', { timeout: 120000 }
     SPARROW_ELECTRON_USER_DATA: path.join(tmp, 'user-data'),
     SPARROW_ELECTRON_HIDDEN: '1',
     XDG_CONFIG_HOME: path.join(tmp, 'xdg'),
+    XDG_DATA_HOME: path.join(tmp, 'xdg-data'),
+    // A packaged build would claim sparrow:// links and look for updates.
+    SPARROW_ELECTRON_REGISTER: '0',
+    SPARROW_ELECTRON_AUTO_UPDATE: '0',
   };
   delete env.SPARROW_DESKTOP_CONFIG;
 
@@ -37,15 +38,11 @@ test('Electron window loads the hub UI and calls a binding', { timeout: 120000 }
   const packaged = process.env.SPARROW_SMOKE_APP || '';
   const bin = packaged || electronPath;
   const appArgs = packaged ? [] : [root];
-  let executablePath = bin;
+  const executablePath = bin;
   let args = appArgs;
   let mode;
   if (process.env.SPARROW_SMOKE_DISPLAY === '1') {
     mode = 'current display, hidden window';
-  } else if (hasXvfb() && process.platform === 'linux') {
-    mode = 'xvfb-run';
-    executablePath = 'xvfb-run';
-    args = ['-a', bin, ...appArgs];
   } else {
     mode = 'headless ozone';
     args = ['--ozone-platform=headless', ...appArgs];
@@ -93,6 +90,12 @@ test('Electron window loads the hub UI and calls a binding', { timeout: 120000 }
   // A Go error comes back with its text unchanged.
   const err = await page.evaluate(() => window.sparrowHost.SelectProfile('nope').then(() => '', (e) => e.message));
   assert.equal(err, 'profile "nope" not found');
+  // The primary app publishes its hub for local programs (in the test's XDG_CONFIG_HOME, never the real one).
+  if (process.platform === 'linux') {
+    const desc = JSON.parse(fs.readFileSync(path.join(tmp, 'xdg', 'sparrow', 'local-hub.json'), 'utf8'));
+    assert.equal(desc.app, 'electron');
+    assert.equal(desc.web, cfg.local.baseUrl);
+  }
 
   // The hub UI renders: the boot placeholder is replaced (sign-in screen or workspace).
   try {
@@ -127,10 +130,13 @@ test('Electron window loads the hub UI and calls a binding', { timeout: 120000 }
   // Single instance: a second launch with a sparrow:// link exits and hands the link to this window.
   await page.evaluate(() => { window.__links = []; window.sparrowHost.on('sparrow:link', (u) => window.__links.push(u)); });
   const link = 'sparrow://connect?url=https%3A%2F%2Fhub.example.com&name=Smoke';
-  const second = spawn(executablePath, [...args, link], { env, stdio: 'ignore' });
+  // Playwright starts the first instance with --no-sandbox on Linux; the second needs it too where the sandbox
+  // can't start (Ubuntu's AppArmor), or it dies before it can hand the link over.
+  const noSandbox = process.platform === 'linux' ? ['--no-sandbox'] : [];
+  const second = spawn(executablePath, [...noSandbox, ...args, link], { env, stdio: 'ignore' });
   const code = await new Promise((resolve) => {
     const timer = setTimeout(() => { second.kill('SIGKILL'); resolve('timeout'); }, 30000);
-    second.on('exit', (c) => { clearTimeout(timer); resolve(c); });
+    second.on('exit', (c, sig) => { clearTimeout(timer); resolve(c ?? sig); });
   });
   assert.equal(code, 0, 'second instance exits');
   await page.waitForFunction(() => window.__links.length > 0, null, { timeout: 10000, polling: 250 });

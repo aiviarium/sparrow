@@ -84,6 +84,11 @@ type Config struct {
 	// client.LocalHubPath while it runs, so programs on this computer can
 	// join it as nodes (sparrow node run).
 	Publish bool
+	// PublishAs names this app in the description ("electron" or "wails").
+	PublishAs string
+	// PublishYield publishes only while no other live app holds the description, and takes it over once that app
+	// is gone. The slim Wails app yields, so local programs find the primary (Electron) app's hub when both run.
+	PublishYield bool
 }
 
 // ClientInfo is passed to the Wails frontend so @aiviarium/sparrow-client can
@@ -442,13 +447,12 @@ func Start(ctx context.Context, cfg Config) (*Instance, error) {
 	}
 	if cfg.Publish {
 		tok, exp, err := h.MintEnrollToken("", nil, 10000, 30*24*time.Hour)
-		if err == nil {
-			err = client.WriteLocalHub(&client.LocalHub{Web: baseURL, WebSocket: wsURL, Enroll: tok, Expires: exp, PID: os.Getpid()})
-		}
 		if err != nil {
 			cfg.Logger.Warn("localhub: could not publish the hub for local programs", "err", err)
 		} else {
-			inst.closers = append(inst.closers, client.RemoveLocalHub)
+			desc := &client.LocalHub{Web: baseURL, WebSocket: wsURL, Enroll: tok, Expires: exp, PID: os.Getpid(), App: cfg.PublishAs}
+			stop := publishLocalHub(desc, cfg.PublishYield, publishRecheck, cfg.Logger)
+			inst.closers = append(inst.closers, stop)
 		}
 	}
 

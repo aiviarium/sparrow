@@ -88,6 +88,7 @@ func main() {
 	flag.StringVar(&flags.Token, "token", "", "bearer token for -hub")
 	flag.StringVar(&flags.RootKey, "root-key", "", "hex-encoded 32-byte Ed25519 root public key for signed web.modules")
 	flag.BoolVar(&flags.Recovery, "recovery", false, "start on the embedded hub with the stock UI and no shell modules")
+	flag.BoolVar(&flags.NoPublish, "no-publish", false, "do not publish the embedded hub for local programs")
 	flag.StringVar(&listen, "listen", "127.0.0.1:0", "loopback address to serve the web client on; falls back to a free port when taken")
 	flag.Parse()
 	flags.ConnectURI = connectURIArg(flag.Args())
@@ -100,8 +101,9 @@ func main() {
 		flags.ConfigPath = filepath.Join(dir, configDirName, "sparrow", "config.json")
 	}
 	flags.DefaultConfigDir = configDirName
-	// The Wails app publishes its hub for local programs; this shell runs next to it and leaves that alone.
-	flags.NoPublish = true
+	// The primary app: its hub is the one local programs find (client.LocalHubPath), also when the slim Wails app
+	// runs too; Wails yields to it.
+	flags.PublishAs = "electron"
 
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})))
 	core.ShippedRoutes = shippedRoutes

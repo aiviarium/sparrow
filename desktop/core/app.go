@@ -38,6 +38,11 @@ type CLIFlags struct {
 	// NoPublish keeps the embedded hub out of client.LocalHubPath, so a second shell running next to the main app
 	// does not take over (and on exit remove) the description local programs use to find the main app's hub.
 	NoPublish bool
+	// PublishAs names this app in that description: "electron" (the primary app) or "wails" (the slim one).
+	PublishAs string
+	// PublishYield publishes only while no other live app does, and takes over once it is gone, so local programs
+	// find the primary app's hub when both run. The Wails app yields to Electron.
+	PublishYield bool
 }
 
 // Shell is what the App needs from the window it runs behind: the Wails app, or the Electron sidecar.
@@ -258,13 +263,15 @@ func (a *App) startup(ctx context.Context) {
 	}
 
 	inst, err := localhub.Start(ctx, localhub.Config{
-		DataDir:    cfg.DataDir,
-		ModulesDir: cfg.ModulesDir,
-		Principal:  cfg.Principal,
-		RootKeys:   cfg.RootKeys,
-		Peers:      cfg.Peers,
-		Logger:     a.log,
-		Publish:    !a.flags.NoPublish,
+		DataDir:      cfg.DataDir,
+		ModulesDir:   cfg.ModulesDir,
+		Principal:    cfg.Principal,
+		RootKeys:     cfg.RootKeys,
+		Peers:        cfg.Peers,
+		Logger:       a.log,
+		Publish:      !a.flags.NoPublish,
+		PublishAs:    a.flags.PublishAs,
+		PublishYield: a.flags.PublishYield,
 	})
 	if err != nil {
 		a.log.Error("failed to start embedded local hub", "err", err)

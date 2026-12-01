@@ -1,5 +1,16 @@
 # Sparrow Desktop (Wails v3 + Embedded Local Hub)
 
+There are two desktop apps on the same Go core (`core/`):
+
+- **Electron** (`../desktop-electron`) is the default and the one we test against. It has the installers (AppImage,
+  deb, rpm, dmg, NSIS), auto-update, native WebTransport and WebGPU. Start there.
+- **Wails** (this directory) is the slim variant: no bundled Chromium, on the system webview. It has the same core
+  features; where WebKitGTK or WKWebView lacks something it falls back (WebTransport goes through the Go WTBridge) or
+  goes without (no WebGPU). It defers to Electron: its hub is published for local programs only while no Electron app
+  runs, and it doesn't register `sparrow://` on Linux or Windows (its macOS bundle declares the scheme).
+
+The rest of this file describes the Wails app.
+
 Runs the immutable `@aiviarium/sparrow-client` empty hull inside a native Wails desktop window backed by an **in-process local Sparrow hub** (`desktop/localhub`):
 
 - **Local services:** Native Go services attach directly to the embedded hub (includes a built-in `desktop` facet with `annotations["app.locality"] = "local"`).

@@ -6,7 +6,11 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFile } = require('node:child_process');
+const os = require('node:os');
 const { Sidecar } = require('./lib/sidecar');
+const { registerProtocol } = require('./lib/protocol');
+const { startUpdates } = require('./lib/updates');
 const pkg = require('./package.json');
 
 // Production builds (electron-builder sets sparrowProduction) have no devtools, like the Wails production tag.
@@ -27,12 +31,13 @@ function writeJSON(file, value) {
 
 // Shell settings, separate from the Go side's config: electron-settings.json in the data directory.
 const settingsFile = path.join(userData, 'electron-settings.json');
-const settings = { webgpu: true, disableGpuSandbox: false, ...readJSON(settingsFile, {}) };
+const settings = { webgpu: true, disableGpuSandbox: false, autoUpdate: true, ...readJSON(settingsFile, {}) };
 if (process.env.SPARROW_ELECTRON_WEBGPU === '0') settings.webgpu = false;
 if (process.env.SPARROW_ELECTRON_WEBGPU === '1') settings.webgpu = true;
 if (process.env.SPARROW_ELECTRON_DISABLE_GPU_SANDBOX === '1') settings.disableGpuSandbox = true;
 if (process.env.SPARROW_ELECTRON_DISABLE_GPU_SANDBOX === '0') settings.disableGpuSandbox = false;
-if (!fs.existsSync(settingsFile)) writeJSON(settingsFile, { webgpu: true, disableGpuSandbox: false });
+if (process.env.SPARROW_ELECTRON_AUTO_UPDATE === '0') settings.autoUpdate = false;
+if (!fs.existsSync(settingsFile)) writeJSON(settingsFile, { webgpu: true, disableGpuSandbox: false, autoUpdate: true });
 
 // WebGPU is not on by default for every Linux GPU in Chromium. With the setting on (the default) it is forced on.
 // On X11 that goes through Chromium's Vulkan feature. Native Wayland (the default on a Wayland session) refuses
@@ -85,8 +90,9 @@ function sidecarArgs(argv) {
 
 function sidecarBin() {
   if (process.env.SPARROW_ELECTRON_SIDECAR) return process.env.SPARROW_ELECTRON_SIDECAR;
-  if (app.isPackaged) return path.join(process.resourcesPath, 'sparrow-electron-sidecar');
-  return path.join(__dirname, 'build', 'sparrow-electron-sidecar');
+  const exe = process.platform === 'win32' ? 'sparrow-electron-sidecar.exe' : 'sparrow-electron-sidecar';
+  if (app.isPackaged) return path.join(process.resourcesPath, exe);
+  return path.join(__dirname, 'build', exe);
 }
 
 function run() {
@@ -252,6 +258,16 @@ function run() {
 
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
+
+    // The installed app handles sparrow:// links: once per version and location, so a handler the person picks
+    // later stays until the next update.
+    const stamp = `${app.getVersion()} ${process.env.APPIMAGE || process.execPath}`;
+    if (app.isPackaged && process.env.SPARROW_ELECTRON_REGISTER !== '0' && readJSON(stateFile, {}).protocolFor !== stamp) {
+      const did = registerProtocol({ app, fs, path, execFile, env: process.env, platform: process.platform, home: os.homedir() });
+      console.info(`sparrow:// links: ${did}`);
+      writeJSON(stateFile, { ...readJSON(stateFile, {}), protocolFor: stamp });
+    }
+    startUpdates({ app, env: process.env, platform: process.platform, enabled: settings.autoUpdate });
 
     sidecar = new Sidecar(sidecarBin(), sidecarArgs(process.argv.slice(1)), {
       env: Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'SPARROW_DESKTOP_CONFIG')),
