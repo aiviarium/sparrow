@@ -156,9 +156,9 @@ describe('immersive keys', () => {
     tile.click();
     await tick();
     await tick();
-    const row = el.querySelector<HTMLElement>('.sp-imm-row');
+    const row = el.querySelector<HTMLElement>('.sp-imm-rows [data-part="list-row"]');
     expect(row).not.toBeNull();
-    const at = () => el.querySelector('.sp-imm-row') !== null;
+    const at = () => el.querySelector('.sp-imm-rows [data-part="list-row"]') !== null;
     // ui-sdk's menu marks Escape handled before the shell sees it, and has put focus back on the row already.
     row!.tabIndex = 0;
     row!.addEventListener('keydown', (e) => e.key === 'Escape' && e.preventDefault(), { once: true });

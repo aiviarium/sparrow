@@ -30,6 +30,8 @@ export { APPEARANCE_DEFAULTS, appearance, applyAppearance, createAppearance, res
 export { PlaceArea, PlaceList, RailButton, ViewRail, ensureOutlet, mount } from './area.js';
 export { FIELD_KINDS, JsonText, fieldsFor, grouped, problemsAt, startValues, structValue, titleOf, validate, withChoices } from './fields.js';
 export { Collection, Contributions, Nav, bindNavKeys, typingIn, keyTaken, decodeLocation, encodeLocation, } from './nav.js';
+export { MIN_COLUMN, allState, canSort, cellValue, compareValues, gestureOf, listSlots, moveIndex, nextSort, resizeWidth, rowKeys, selectRows, sortRows, sortValueOf, typeahead, } from './lists.js';
+export { indexAt, offsetsOf, revealDelta, scrollParent, windowAt, windowed } from './virtual.js';
 export { createSteps } from './steps.js';
 export { highlight, knownLanguage } from './highlight.js';
 export { PHONE_BOUNDS, PHONE_QUERY, PHONE_SCALE, TOUCH_QUERY, forcePhone, keyboardInset, phone, sheetOr, touchScreen, trackViewport, watchPhone } from './phone.js';

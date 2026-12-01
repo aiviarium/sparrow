@@ -46,7 +46,9 @@ export class Overlays {
 function localStore(): NavStore | undefined {
   try {
     const ls = typeof localStorage === 'undefined' ? undefined : localStorage;
-    return ls && { get: (k) => ls.getItem(k), set: (k, v) => ls.setItem(k, v) };
+    // A runtime may name a storage it does not provide (Node without a storage file).
+    if (!ls || typeof ls.getItem !== 'function') return undefined;
+    return { get: (k) => ls.getItem(k), set: (k, v) => ls.setItem(k, v) };
   } catch {
     return undefined;
   }

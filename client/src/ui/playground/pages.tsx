@@ -140,8 +140,19 @@ const STATE_TONE: Record<string, Tone> = { running: 'ok', stopped: 'neutral', er
 const manyMachines = (n: number): Machine[] =>
   Array.from({ length: n }, (_, i) => {
     const base = MACHINES[i % MACHINES.length]!;
-    return { ...base, id: `x${i}`, name: `${base.name}-${String(i).padStart(4, '0')}`, cpu: 1 + ((i * 7) % 16) };
+    return { ...base, id: `x${i}`, name: `${base.name}-${String(i).padStart(5, '0')}`, cpu: 1 + ((i * 7) % 16), memory: (1 + ((i * 13) % 64)) * 2 ** 30 };
   });
+
+/** Ten thousand machines, for the long table and list. */
+const TEN_K = manyMachines(10_000);
+
+/** A hundred folders of a hundred files, for the long tree. */
+const BIG_TREE: TreeNode[] = Array.from({ length: 100 }, (_, f) => ({
+  id: `folder-${f + 1}`,
+  label: `Folder ${f + 1}`,
+  icon: 'folder',
+  children: Array.from({ length: 100 }, (_, i) => ({ id: `folder-${f + 1}/file-${i + 1}`, label: `File ${i + 1}.txt`, icon: 'file' })),
+}));
 
 const SAMPLE_CODE = `// Start a machine and wait until it answers.
 import { connect } from '@aiviarium/sparrow';
@@ -542,6 +553,35 @@ export const PAGES: Record<keyof KitParts, Page> = {
           );
         },
       },
+      {
+        title: 'Ten thousand rows',
+        note: 'The list layout draws only the rows in view and scrolls with the page. Arrow keys, Page Up and Down, Home and End move; typing jumps to a row; Enter opens.',
+        render: () => {
+          const items = TEN_K.map((m) => ({
+            id: m.id,
+            label: m.name,
+            sub: `${m.cpu} cores`,
+            icon: 'server',
+            end: <State tone={STATE_TONE[m.state] ?? 'neutral'}>{m.state}</State>,
+            onOpen: say(`Open ${m.name}`),
+            menu: MENU,
+          }));
+          const [selected, setSelected] = createSignal<string[]>([]);
+          return (
+            <div class="pg-stack">
+              <code class="pg-out">selected: {selected().length}</code>
+              <Rows label="Ten thousand machines" items={items} selected={selected()} onSelect={setSelected} />
+            </div>
+          );
+        },
+      },
+      {
+        title: 'Plain',
+        note: 'No box and no lines, for rows that sit on a page or in a shell column (the immersive shell draws its records so).',
+        render: () => <Rows plain label="Machines" items={MACHINES.map((m) => ({ id: m.id, label: m.name, sub: `${m.cpu} cores`, icon: 'server', onOpen: say(`Open ${m.name}`), menu: MENU }))} />,
+      },
+      { title: 'Loading', render: () => <Rows items={[]} loading /> },
+      { title: 'Failed', render: () => <Rows items={[]} error={{ title: 'Can’t load the machines', detail: 'The hub is not answering.', retry: say('Retry') }} /> },
       { title: 'Empty', render: () => <Rows items={[]} empty={<Empty title="Nothing here" />} /> },
     ],
   },
@@ -630,24 +670,103 @@ export const PAGES: Record<keyof KitParts, Page> = {
         },
       },
       {
-        title: 'Five thousand rows',
-        note: 'Past 200 rows only the rows in view are drawn, in a box of its own height. Sorting still sorts them all.',
+        title: 'Ten thousand rows',
+        note: 'Only the rows in view are drawn; the table scrolls with the page and its head sticks. Every column sorts, and the sort and the widths you drag are kept across reloads (persist). Arrow keys, Page Up and Down, Home and End move; type to jump; Space, Shift and the arrows, and Ctrl+A select.',
         render: () => {
-          const rows = manyMachines(5000);
+          const rows = TEN_K;
+          const [selected, setSelected] = createSignal<string[]>([]);
           return (
-            <Table
-              label="Many machines"
-              rows={rows}
-              key={(r: Machine) => r.id}
-              height="320px"
-              columns={[
-                { key: 'name', title: 'Name', sortable: true },
-                { key: 'state', title: 'State' },
-                { key: 'cpu', title: 'CPU', sortable: true, align: 'end' },
-              ]}
-            />
+            <div class="pg-stack">
+              <code class="pg-out">selected: {selected().length}</code>
+              <Table
+                label="Ten thousand machines"
+                rows={rows}
+                key={(r: Machine) => r.id}
+                persist="playground.ten-k"
+                selected={selected()}
+                onSelect={setSelected}
+                onOpen={(r: Machine) => ui.toast({ title: `Open ${r.name}` })}
+                menu={() => MENU}
+                columns={[
+                  { key: 'name', title: 'Name', width: '220px' },
+                  { key: 'state', title: 'State', render: (r: Machine) => <State tone={STATE_TONE[r.state] ?? 'neutral'}>{r.state}</State>, sortValue: (r: Machine) => r.state },
+                  { key: 'cpu', title: 'CPU', align: 'end', spec: { key: 'cpu', kind: 'number', unit: 'cores' } },
+                  { key: 'memory', title: 'Memory', align: 'end', spec: { key: 'memory', kind: 'bytes' } },
+                  { key: 'created', title: 'Created', spec: { key: 'created', kind: 'date' } },
+                ]}
+              />
+            </div>
           );
         },
+      },
+      {
+        title: 'In a box of its own',
+        note: 'With height the table scrolls in its own box, the head held at its top. Drag a column edge, or focus it and use the arrow keys; a double click puts the widths back.',
+        render: () => (
+          <Table
+            label="Machines in a box"
+            rows={TEN_K}
+            key={(r: Machine) => r.id}
+            height="320px"
+            persist="playground.box"
+            columns={[
+              { key: 'name', title: 'Name' },
+              { key: 'state', title: 'State' },
+              { key: 'cpu', title: 'CPU', align: 'end' },
+              { key: 'created', title: 'Created', compare: (a: Machine, b: Machine) => a.created.localeCompare(b.created) },
+            ]}
+          />
+        ),
+      },
+      {
+        title: 'Loading, failed, empty',
+        note: 'The same states in the table, its phone layout and Rows.',
+        render: () => {
+          const [state, setState] = createSignal('loading');
+          return (
+            <div class="pg-stack">
+              <Segmented
+                label="State"
+                value={state()}
+                onChange={setState}
+                options={[{ value: 'loading', label: 'Loading' }, { value: 'error', label: 'Failed' }, { value: 'empty', label: 'Empty' }, { value: 'rows', label: 'Rows' }]}
+              />
+              <Table
+                label="Machines"
+                rows={state() === 'rows' ? MACHINES : []}
+                key={(r: Machine) => r.id}
+                loading={state() === 'loading'}
+                error={state() === 'error' ? { title: 'Can’t reach build-01', detail: 'The host did not answer in 10 seconds.', retry: say('Retry') } : undefined}
+                empty={<Empty title="No machines" actions={<Button size="sm" icon="plus">New machine</Button>} />}
+                columns={[
+                  { key: 'name', title: 'Name' },
+                  { key: 'state', title: 'State' },
+                  { key: 'cpu', title: 'CPU', align: 'end' },
+                ]}
+              />
+            </div>
+          );
+        },
+      },
+      {
+        title: 'On a phone',
+        note: 'Open the phone frame: the table becomes the kit list layout. Column.list puts a column in a slot: the leading mark, the title, meta, or the end.',
+        render: () => (
+          <Table
+            label="Machines"
+            rows={MACHINES}
+            key={(r: Machine) => r.id}
+            onOpen={(r: Machine) => ui.toast({ title: `Open ${r.name}` })}
+            menu={() => MENU}
+            columns={[
+              { key: 'kind', title: '', list: 'lead', sortable: false, render: () => <Icon name="server" />, width: '40px' },
+              { key: 'name', title: 'Name' },
+              { key: 'cpu', title: 'CPU', spec: { key: 'cpu', kind: 'number', unit: 'cores' } },
+              { key: 'memory', title: 'Memory', spec: { key: 'memory', kind: 'bytes' } },
+              { key: 'state', title: 'State', align: 'end', list: 'end', render: (r: Machine) => <State tone={STATE_TONE[r.state] ?? 'neutral'}>{r.state}</State>, sortValue: (r: Machine) => r.state },
+            ]}
+          />
+        ),
       },
     ],
   },
@@ -733,6 +852,11 @@ export const PAGES: Record<keyof KitParts, Page> = {
             </div>
           );
         },
+      },
+      {
+        title: 'Ten thousand nodes',
+        note: 'Past 100 open nodes only those in view are drawn. Press End to go to the last folder; arrow keys open and close folders.',
+        render: () => <Tree label="Archive" items={BIG_TREE} expanded={['folder-1', 'folder-2']} height="320px" />,
       },
     ],
   },

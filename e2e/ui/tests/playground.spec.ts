@@ -256,8 +256,8 @@ test('a record row opens its actions menu on a right-click', async ({ page }, in
   test.skip(isPhone(info.project.name), 'a phone opens it with a long press');
   await open(page, '#/shell/immersive');
   await page.locator('.sp-imm-tile', { hasText: 'Machines' }).click();
-  await page.locator('.sp-imm-row').first().click({ button: 'right' });
-  const menu = page.getByRole('menu', { name: /actions$/ });
+  await page.locator('.sp-imm-rows [data-part="list-row"]').first().click({ button: 'right' });
+  const menu = page.getByRole('menu', { name: /^Actions for/ });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('menuitem').last()).toHaveText('Delete');
   await page.keyboard.press('Escape');

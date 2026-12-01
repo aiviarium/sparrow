@@ -91,12 +91,12 @@ The controls below are controlled: they show `value` and call `onChange` with th
 | `sparrow.empty@1` | `title`, `children?`, `icon?`, `actions?` |
 | `sparrow.stat@1` | `label`, `value`, `hint?`, `tone?` |
 | `sparrow.props@1` | `items: { label, value, mono?, copy?, help? }[]` (a definition list; `copy` is text a button puts on the clipboard), `label?`, `stacked?` (each label over its value, as on a phone) |
-| `sparrow.rows@1` | `items: RowItem[]`, `empty?`, `label?`, `selected?: string[]`, `onSelect?(ids)` (a checkbox per row). Consecutive items with the same `group` are drawn under a heading. |
-| `sparrow.list-row@1` | `RowItem` (`id`, `label`, `sub?`, `icon?`, `avatar?: { name, src? }`, `tone?`, `end?`, `onOpen?`, `menu?: MenuItem[]`, `group?`, `disabled?`), `selectable?`, `selected?`, `onSelectChange?(on)`. One row of `sparrow.rows@1`. Its `menu` is behind a button at the row's end and is also its context menu (section 3.4). |
-| `sparrow.table@1` | section 3.1 |
+| `sparrow.rows@1` | `items: RowItem[]`, `empty?`, `label?`, `selected?: string[]`, `onSelect?(ids)` (a checkbox per row, and the selection keys), `loading?`, `error?: ListError`, `virtual?`, `height?`, `plain?`. The kit's list layout (section 3.5): consecutive items with the same `group` are drawn under a heading; rows are one tab stop and move, select and open with the keys; past 100 rows only those in view are drawn. `plain` leaves out the box and the lines between rows, for rows on a page or in a shell's column. |
+| `sparrow.list-row@1` | `RowItem` (`id`, `label`, `sub?` (the meta line), `icon?` \| `avatar?: { name, src? }` \| `lead?` (the leading mark), `tone?`, `end?` (the trailing state), `onOpen?`, `menu?: MenuItem[]`, `group?`, `disabled?`, `dim?`, `text?` (for typeahead when `label` is not a string)), `selectable?`, `selected?`, `onSelectChange?(on)`; set by the list that draws it: `pos?`, `setsize?`, `tabIndex?`, `onPress?(event): boolean`. One row of the list layout (section 3.5): the leading mark, the title over its meta, the trailing state, then the menu, which is behind a button at the row's end and is also its context menu (section 3.4). A row alone that opens is a tab stop and opens on Enter. |
+| `sparrow.table@1` | sections 3.1 and 3.5 |
 | `sparrow.filter-bar@1` | `filters: { key, label, options: Choice[], single? }[]`, `value: Record<key, string[]>`, `onChange(value)`, `search?: { value, onChange, placeholder? }`, `end?`. Each filter opens a popover of checkboxes; each value that is on shows as a removable chip, with "Clear all". |
 | `sparrow.selection-bar@1` | `count`, `actions: MenuItem[]` (destructive last), `onClear`, `noun?(count)` (for "3 machines selected"). Shown while `count` is above 0, as a toolbar the arrow keys move through. |
-| `sparrow.tree@1` | `items: TreeNode[]` (`{ id, label, icon?, meta?, tone?, children?, disabled? }`; `children: []` is a branch that loads), `label`, `selected?`, `onSelect?(id \| null)`, `onOpen?(id)` (Enter or a double click), `expanded?`, `onExpandedChange?`, `current?`, `onLoad?(id): Promise<TreeNode[]>`, `menu?(node): MenuItem[]` |
+| `sparrow.tree@1` | `items: TreeNode[]` (`{ id, label, icon?, meta?, tone?, children?, disabled? }`; `children: []` is a branch that loads), `label`, `selected?`, `onSelect?(id \| null)`, `onOpen?(id)` (Enter or a double click), `expanded?`, `onExpandedChange?`, `current?`, `onLoad?(id): Promise<TreeNode[]>`, `menu?(node): MenuItem[]`, `virtual?`, `height?`. Past 100 open nodes it draws only those in view, flat, each placed at its row (section 3.5), and keeps which branches are open itself while `expanded` is not given. |
 | `sparrow.trail@1` | `crumbs: Crumb[]` (`nav.trail()`, section 5.11), `stepper?: Stepper` (`nav.stepper()`), `label?`. A crumb with `siblings` has a switcher beside it; a crumb's `view` follows its label ("People / Groups"). On a phone it collapses to back and the current title. |
 | `sparrow.lens-switch@1` | `lenses: LensChoice[]` (`nav.lenses()`, section 5.9), `label?`. Draws nothing with fewer than two shown lenses; a hidden lens shows only while it is on. |
 | `sparrow.nav-sidebar@1` | `sidebar: Sidebar` (`nav.sidebar()`, section 5.12), `top?: NavSection[]` (the shell's own sections, first), `header?` (between the scope's head and the sections), `label?`. Folded lists remember being opened. A row's `menu` is behind a button that shows on hover and focus (always on a phone) and is also its context menu (section 3.4). |
@@ -107,7 +107,7 @@ The controls below are controlled: they show `value` and call `onChange` with th
 | `sparrow.split@1` | `first`, `second`, `id?` (keeps the sizes on the device), `orientation?`, `size?`, `min?`, `max?` (percent, or `px`, `rem` or `%` strings), `end?` (size the second pane), `collapsible?`, `label?` (the handle's name). On ui-sdk's Resizable. |
 | `sparrow.appearance-settings@1` | `appearance?` (default: the page's). Theme (system, light or dark), accent, corners and density. |
 | `sparrow.code-block@1` | `code`, `language?` (ts, js, rust, py, sh, go, json, css, yaml, toml; anything else is plain), `title?`, `startLine?`, `lineNumbers?` (default true), `currentLine?`, `errors?: { line, from, to, message? }[]` (a wavy underline, the message under the line), `copy?` (default true), `actions?`, `bare?`, `wrap?`, `maxHeight?` |
-| `sparrow.log-viewer@1` | `entries: { id?, text, at?, level?: "debug" \| "info" \| "warn" \| "error" }[]` (oldest first), `title?`, `label?`, `follow?` (default true: keeps the newest line in view while the reader is at the bottom, with a button back to it), `wrap?` (where the wrap switch starts), `timestamps?`, `copy?`, `actions?`, `empty?`, `height?`, `bare?`. A log that does not wrap draws only the lines in view. |
+| `sparrow.log-viewer@1` | `entries: { id?, text, at?, level?: "debug" \| "info" \| "warn" \| "error" }[]` (oldest first), `title?`, `label?`, `follow?` (default true: keeps the newest line in view while the reader is at the bottom, with a button back to it), `wrap?` (where the wrap switch starts), `timestamps?`, `copy?`, `actions?`, `empty?`, `height?`, `bare?`. Past 300 lines a log that does not wrap draws only the lines in view, with the window maths of section 3.5. |
 | `sparrow.json-view@1` | `value`, `label?`, `open?` (levels open at first, default 1), `copy?`. A tree: arrow keys move and open, values coloured by type, branches summarised as `{n}` or `[n]`. |
 | `sparrow.copy-block@1` | `text`, `label?`, `secret?` (dots until shown, hidden again after a minute), `multiline?` |
 | `sparrow.widget@1` | `title?`, `figure?` (a large reading in the widget's hue), `value?`, `unit?`, `hue?: "accent" \| "ok" \| "warn" \| "danger" \| "info"`, `size?: "row" \| "sm" \| "md" \| "lg"`, `axis?: string[]`, `caption?`, `foot?` (at `lg`), `label?`, `onOpen?`, `children` (the live part). Exported as `WidgetCard`, since `Widget` is the contribution type of section 5.2; a widget contribution can draw one. |
@@ -154,21 +154,29 @@ The controls below are controlled: they show `value` and call `onChange` with th
 ### 3.1 Table
 
 ```ts
-type Column<R> = { key: string; title: string; spec?: FieldSpec; value?: (row: R) => unknown;
-                   render?: (row: R) => JSX.Element; sortable?: boolean; align?: "start" | "end"; width?: string }
+type Column<R> = {
+  key: string; title: string; spec?: FieldSpec; value?: (row: R) => unknown; render?: (row: R) => JSX.Element;
+  sortable?: boolean; sortValue?: (row: R) => unknown; compare?: (a: R, b: R) => number;
+  align?: "start" | "end"; width?: string; resizable?: boolean; minWidth?: number;
+  list?: "title" | "meta" | "end" | "lead" | "hide";
+}
+type ListError = { title: JSX.Element; detail?: JSX.Element; retry?: () => void }
 ```
 
-Props: `rows: R[]`, `key: (row) => string`, `columns: Column<R>[]`, `onOpen?(row)`, `menu?(row): MenuItem[]`, `selected?: string[]`, `onSelect?(keys: string[])`, `sort?: { key, dir: "asc" | "desc" }`, `onSort?(sort | undefined)`, `onReorder?(keys: string[])`, `empty?`, `label?`, `search?: { value, onChange, placeholder? }`, `tools?` (beside the search: filters, buttons), `note?`, `group?(row): string`, `dim?(row): boolean`, `head?` (false hides the column titles), `virtual?`, `height?`, `phone?: "list" | "table"`.
+Props: `rows: R[]`, `key: (row) => string`, `columns: Column<R>[]`, `onOpen?(row)`, `menu?(row): MenuItem[]`, `selected?: string[]`, `onSelect?(keys: string[])`, `sort?: { key, dir: "asc" | "desc" }`, `onSort?(sort | undefined)`, `sortable?` (default true), `persist?: string`, `resizable?` (default true), `onReorder?(keys: string[])`, `empty?`, `loading?`, `error?: ListError`, `label?`, `search?: { value, onChange, placeholder? }`, `tools?` (beside the search: filters, buttons), `note?`, `group?(row): string`, `dim?(row): boolean`, `head?` (false hides the column titles), `virtual?`, `height?`, `phone?: "list" | "table"`.
 
 - A cell draws `render(row)` if given, else `value(row)` (default `row[key]`) through `sparrow.value@1` when the column has a `spec`, else as text.
-- Rows are keyed: an update to a row with the same key redraws that row in place. Sorting is client-side when `onSort` is absent.
-- Pressing a sortable column cycles ascending, descending and unsorted; unsorted passes `undefined` to `onSort`.
+- Rows are keyed: an update to a row with the same key redraws that row in place. Without `onSort` the table sorts the rows itself (section 3.5); with it, the module sorts them (on the server, say) and the table draws them in the order given.
+- Any column sorts that says what by (`compare`, `sortValue`, `value` or `spec`) or draws its plain value (no `render`); `sortable` on the column decides when it is set, and `sortable: false` on the table turns the default off. Pressing a column title cycles ascending, descending and unsorted; unsorted passes `undefined` to `onSort`. The sorted column's title carries `aria-sort`.
 - With `onReorder`, each row has a handle while no sort is active: dragging it, or the arrow keys while it has focus, moves the row, and `onReorder` gets every key in the new order. The table does not reorder on its own; the module applies the order to `rows`.
 - With `label`, `search`, `tools` or `note` the table has a head: the search, then the tools, then the note, and the table names itself after `label`. The search only reports what is typed; the module filters `rows`.
 - `group(row)` puts a heading row before each run of rows with the same group, in the rows' order; reordering is off while it is set. `dim(row)` greys a row out.
 - The row menu is also the row's context menu (section 3.4): a right-click or a long press on the row opens it by the pointer, and Shift+F10 or the menu key on anything focused in the row opens it under that. On a phone, in the list layout, the same.
-- Past 200 rows (or with `virtual`), the table scrolls in a box of `height` (default 480px) with its column titles held at the top, and draws only the rows in view. Rows are taken to be one height.
-- On a phone the table is drawn as a list: the first column is each row's title, the rest go under it, an end-aligned last column sits at the end, then the menu. `phone: "table"` keeps the table, scrolling sideways.
+- The column titles stick to the top of whatever scrolls the table. With `height` the table scrolls in a box of its own that tall; without it, it scrolls with the page. Past 100 rows (or with `virtual`; `virtual: false` keeps every row) only the rows in view are drawn (section 3.5).
+- A column's edge can be dragged, or focused and moved with the arrow keys (Shift for bigger steps), to resize it (section 3.5). A double click or Enter on an edge puts the widths back.
+- `persist` names the view the table is in ("rookery.machines"): its sort and column widths are kept across reloads (section 3.5).
+- `loading`, `error` and `empty` are drawn in place of the rows (section 3.5).
+- On a phone the table is drawn in the kit's list layout (section 3.5), its sort in a menu over the list. `phone: "table"` keeps the table, scrolling sideways.
 - `keyedRows(key)` gives a reactive list with `upsert(row)`, `remove(key)` and `reset(rows)`, for tables fed by a stream.
 
 ### 3.2 Toasts, confirm and prompt
@@ -206,6 +214,36 @@ The entries are drawn as in `sparrow.menu@1`: destructive ones last behind a lin
 - An element with `data-browser-menu` keeps the browser's menu, for a module's canvas or frame that needs it.
 
 **Claiming it.** The kit listens on `window` in the bubble phase and leaves alone a `contextmenu` (or key) event whose `defaultPrevented` is set, as the shells do with keys (section 5.14). An editor or view that wants its own menu, or the browser's, calls `preventDefault()` in its own handler, which runs first.
+
+### 3.5 Lists and tables
+
+Lists and tables are one system: `sparrow.table@1`, its list layout on a phone, `sparrow.rows@1` with `sparrow.list-row@1`, and the immersive shell's records share one rows model, one list layout, one set of keys and one selection, the same virtual window and the same states. `sparrow.tree@1` and `sparrow.log-viewer@1` share the window. The model is in `kit/lists.ts` and `kit/virtual.ts` as pure functions, exported for a module that draws a list of its own: `sortRows`, `compareValues`, `nextSort`, `canSort`, `selectRows`, `gestureOf`, `allState`, `moveIndex`, `typeahead`, `resizeWidth`, `listSlots`, `offsetsOf`, `windowAt`, `indexAt`, `revealDelta`, and `rowKeys`, the controller the kit's lists use.
+
+**Data model.** A list is rows with a stable key (`key(row)` for a table, `id` for rows) in the order the module gives, optionally cut into runs by a group (a heading before each run of the same `group`). Selection is a list of keys, owned by the module (`selected` and `onSelect`), kept in the list's order; keys no longer in the list drop out of it. A table's columns say how each is drawn, sorted, sized and laid out on a phone.
+
+**The list layout.** One row of it is the **leading mark** (`icon`, `avatar` or `lead`; in a table, a `list: "lead"` column), the **title** (one line, cut with an ellipsis) over its **meta** line, then the **trailing state** (`end`; a table's `list: "end"` column, by default an end-aligned last column) and the menu. A selectable list puts a checkbox first. A row lightens on hover; a selected row takes the `--sp-active` fill, nothing else; the focused row has a ring inside its edge. A row that is disabled is faded and opens nothing; `dim` greys one out. On a phone rows are at least 44px tall and nothing in them waits for hover.
+
+**Keys.** The rows of a list or table are one tab stop: Tab lands on the focused row, else the first selected one, else the first. On a row:
+
+- ↑ and ↓ move one row, Page Up and Page Down a view's worth, Home and End to the ends. An arrow at the first or last row is left to the page, so a shell's own arrows (the immersive shell's) can move on.
+- Typing jumps to the next row whose text starts with what was typed in the last 0.7 s; the same letter again steps through the rows starting with it. A table's row text is its title column's value.
+- Enter opens the row (`onOpen`).
+- With selection: Space toggles the row, Shift+Space selects from the anchor to it, Shift with an arrow extends the range, Cmd or Ctrl+A selects every row, and Escape clears the selection (only while something is selected; otherwise Escape is the shell's). A click with Cmd or Ctrl toggles a row and with Shift selects the range from the anchor; a plain click opens a row that opens, and selects alone one that does not. The anchor is the row last clicked or toggled on its own.
+- Keys inside a control in a row (its checkbox, its menu button) are that control's; Shift+F10 and the menu key open the row's menu (section 3.4).
+
+**Virtual rows.** Past 100 rows (100 open nodes in a tree, 300 lines in a log that does not wrap), or with `virtual: true`, a list draws only the rows in view and a few either side, with space above and below for the rest; `virtual: false` draws every row. Without `height` the list scrolls with whatever scrolls it (the nearest scrolling ancestor that has a height of its own, else the page), so a long list needs no box; with `height` it scrolls in a box of its own that tall. Rows of a list are taken to be one height, measured from the first one drawn, and group headings another; a long list's meta lines stay on one line so they are. Arrow keys and typeahead reach rows that are not drawn: the list scrolls the least that shows the row below a sticky head, then focuses it. When the focused row scrolls out of the drawn window, focus moves to the list itself, which keeps taking the keys, and the next arrow brings the row back. Screen readers get the real size: a list's rows carry `aria-setsize` and `aria-posinset`, a table carries `aria-rowcount` and its rows `aria-rowindex` (counting the head and group rows), and a selectable table's rows `aria-selected`. A tree's flat rows get their level and position from ui-sdk.
+
+**Sorting.** A table sorts on any column (section 3.1) by the column's `compare(a, b)` when it has one, else by `sortValue(row)`, else by its value. Values compare as numbers, dates and booleans by value, and as text by locale with numbers in it read as numbers ("web-9" before "web-10"); empty values (undefined, null, "") go last in both directions; the sort is stable. With `onSort` the module sorts instead. The list layout has no titles to press: a Sort menu over it lists the sortable columns, with the current one marked by its direction, and says what the rows are sorted by.
+
+**Column widths.** A column starts at its `width`, else where the table's layout puts it. Dragging an edge (desktop, with the head shown) fixes every column at its drawn width the first time, so the others stay put, and the last column takes up the rest: on the page a column grows only into the last one's room, and in a box of its own the table may grow wider and scroll sideways. Columns have no edge when the table or column says `resizable: false`, and the last column has none. `minWidth` (default 48px) is the narrowest a column goes. A double click or Enter on an edge puts every width back.
+
+**Kept per view.** `persist: "<id>"` keeps a table's sort (null for the rows' own order, chosen) and column widths across reloads in the nav store, the store that keeps lens prefs (section 5.9): `localStorage` in a page, under `sparrow.ui.list.<id>`. `nav.listPrefs(id)` reads them and `nav.setListPrefs(id, prefs)` merges into them, for a module that sorts on the server (`onSort`) and wants the same memory. The id is the view's, in the module's namespace ("rookery.machines"); two tables on one view take two ids. A controlled `sort` wins over the kept one.
+
+**States.** In place of the rows: while `loading`, skeleton rows (a table keeps its head); with `error`, a danger callout with its `title`, its `detail` under it and a Retry button when it has `retry`; with no rows, `empty`, which is an `Empty` with a title and the action that starts the list, or nothing when it is not given. They are the same in a table, its list layout and rows.
+
+**On a phone.** A table is drawn in the list layout unless `phone: "table"`: each column goes to its slot (`list`; by default the first column is the title, an end-aligned last column the end, the rest meta in the order given, and `list: "hide"` leaves one out). The keys, selection, virtual window, states and menus are the same; long-press opens a row's menu.
+
+**The immersive shell** draws a place's records with `sparrow.rows@1` (`plain`), each record's mark as the row's `lead` and its tone as its end, and keeps the row's menu off the row (right-click, long press, Shift+F10 open it). Its spatial arrows enter the list at its tab stop and leave it at either end.
 
 ## 4. Fields
 

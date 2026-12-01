@@ -13,15 +13,12 @@ var _tmpl$6 = /* @__PURE__ */ _$template(`<dt>`);
 var _tmpl$7 = /* @__PURE__ */ _$template(`<dd>`);
 var _tmpl$8 = /* @__PURE__ */ _$template(`<form class=sp-form>`);
 var _tmpl$9 = /* @__PURE__ */ _$template(`<div class=sp-form__row><!><!>`);
-var _tmpl$10 = /* @__PURE__ */ _$template(`<div class=sp-list><!><!>`);
-var _tmpl$11 = /* @__PURE__ */ _$template(`<span class=sp-field__help>Hubs you connect to are saved here.`);
-var _tmpl$12 = /* @__PURE__ */ _$template(`<div class=sp-list__row><div class=sp-list__text><span class=sp-list__name>This computer </span><span class=sp-list__sub></span></div><div class=sp-list__actions>`);
-var _tmpl$13 = /* @__PURE__ */ _$template(`<div class=sp-list__row><div class=sp-list__text><span class=sp-list__name> <!></span><span class=sp-list__sub></span></div><div class=sp-list__actions><!><!>`);
+var _tmpl$10 = /* @__PURE__ */ _$template(`<span class=sp-field__help>Hubs you connect to are saved here.`);
 /// <reference lib="dom" />
 // The connect dialog as a Solid component: paste a sparrow:// string, enter a hub by hand, or pick a saved hub.
 import { For, Show, createSignal, onCleanup } from "solid-js";
 import { errText } from "./common.js";
-import { Badge, Button, Callout, Dialog, Field, IconButton, Kbd, PasswordInput, Segmented, StatusDot, TextArea, TextField } from "./kit/index.js";
+import { Badge, Button, Callout, Dialog, Field, Kbd, PasswordInput, Rows, Segmented, StatusDot, TextArea, TextField } from "./kit/index.js";
 import { showDialog } from "./settings-screens.js";
 import { forgetHub, hubProfiles, kindLabel } from "./hub-ui.js";
 let closeOpen;
@@ -721,115 +718,72 @@ function ConnectDialog(p) {
 					return tab() === "saved";
 				});
 				return () => {
-					return _c$3() ? [(() => {
-						var _el$22 = _tmpl$10();
-						var _el$23 = _el$22.firstChild;
-						var _el$24 = _el$23.nextSibling;
-						_$insert(_el$22, _$createComponent(Show, {
-							get when() {
-								return p.ctx.local;
-							},
-							children: (local) => (() => {
-								var _el$26 = _tmpl$12();
-								var _el$27 = _el$26.firstChild;
-								var _el$28 = _el$27.firstChild;
-								var _el$30 = _el$28.nextSibling;
-								var _el$31 = _el$27.nextSibling;
-								_$insert(_el$26, _$createComponent(StatusDot, {
+					return _c$3() ? [_$createComponent(Rows, {
+						label: "Saved hubs",
+						get items() {
+							return [...p.ctx.local ? [{
+								id: "local",
+								text: "This computer",
+								label: ["This computer ", _$createComponent(Badge, { children: "embedded" })],
+								sub: p.ctx.local.baseUrl ?? "",
+								lead: _$createComponent(StatusDot, {
 									get tone() {
 										return onRemote() ? "neutral" : "ok";
 									},
 									get label() {
 										return onRemote() ? "Not in use" : "In use";
 									}
-								}), _el$27);
-								_$insert(_el$28, _$createComponent(Badge, { children: "embedded" }), null);
-								_$insert(_el$30, () => {
-									return local().baseUrl ?? "";
-								});
-								_$insert(_el$31, (() => {
-									var _c$5 = _$memo(() => {
-										return !!onRemote();
-									});
-									return () => {
-										return _c$5() ? _$createComponent(Button, {
-											size: "sm",
-											onClick: () => void go(() => p.conn.useLocal()),
-											children: "Connect"
-										}) : _$createComponent(Badge, {
-											tone: "info",
-											children: "connected"
-										});
-									};
-								})());
-								return _el$26;
-							})()
-						}), _el$23);
-						_$insert(_el$22, _$createComponent(For, {
-							get each() {
-								return profiles();
-							},
-							children: (h) => {
-								const current = () => onRemote() && h.id === p.conn.activeProfileId;
-								var _el$32 = _tmpl$13();
-								var _el$33 = _el$32.firstChild;
-								var _el$34 = _el$33.firstChild;
-								var _el$35 = _el$34.firstChild;
-								var _el$36 = _el$35.nextSibling;
-								var _el$37 = _el$34.nextSibling;
-								var _el$38 = _el$33.nextSibling;
-								var _el$39 = _el$38.firstChild;
-								var _el$40 = _el$39.nextSibling;
-								_$insert(_el$32, _$createComponent(StatusDot, {
-									get tone() {
-										return current() ? "ok" : "neutral";
-									},
-									get label() {
-										return current() ? "In use" : "Not in use";
-									}
-								}), _el$33);
-								_$insert(_el$34, () => {
-									return h.name;
-								}, _el$35);
-								_$insert(_el$34, _$createComponent(Badge, { get children() {
-									return kindLabel(h.kind);
-								} }), _el$36);
-								_$insert(_el$37, () => {
-									return h.baseUrl ?? h.peer?.url ?? "";
-								});
-								_$insert(_el$38, (() => {
-									var _c$6 = _$memo(() => {
-										return !!current();
-									});
-									return () => {
-										return _c$6() ? _$createComponent(Badge, {
-											tone: "info",
-											children: "connected"
-										}) : _$createComponent(Button, {
-											size: "sm",
-											onClick: () => void go(() => p.conn.selectProfile(h.id)),
-											children: "Connect"
-										});
-									};
-								})(), _el$39);
-								_$insert(_el$38, _$createComponent(IconButton, {
-									icon: "trash",
+								}),
+								end: onRemote() ? _$createComponent(Button, {
 									size: "sm",
-									get label() {
-										return `Forget ${h.name}`;
-									},
-									onClick: () => void forget(h)
-								}), _el$40);
-								return _el$32;
-							}
-						}), _el$24);
-						return _el$22;
-					})(), _$createComponent(Show, {
+									onClick: () => void go(() => p.conn.useLocal()),
+									children: "Connect"
+								}) : _$createComponent(Badge, {
+									tone: "info",
+									children: "connected"
+								})
+							}] : [], ...profiles().map((h) => {
+								const current = onRemote() && h.id === p.conn.activeProfileId;
+								return {
+									id: h.id,
+									text: h.name,
+									label: [
+										_$memo(() => {
+											return h.name;
+										}),
+										" ",
+										_$createComponent(Badge, { get children() {
+											return kindLabel(h.kind);
+										} })
+									],
+									sub: h.baseUrl ?? h.peer?.url ?? "",
+									lead: _$createComponent(StatusDot, {
+										tone: current ? "ok" : "neutral",
+										label: current ? "In use" : "Not in use"
+									}),
+									end: current ? _$createComponent(Badge, {
+										tone: "info",
+										children: "connected"
+									}) : _$createComponent(Button, {
+										size: "sm",
+										onClick: () => void go(() => p.conn.selectProfile(h.id)),
+										children: "Connect"
+									}),
+									menu: [{
+										label: `Forget ${h.name}`,
+										icon: "trash",
+										danger: true,
+										run: () => void forget(h)
+									}]
+								};
+							})];
+						}
+					}), _$createComponent(Show, {
 						get when() {
 							return profiles().length === 0;
 						},
 						get children() {
-							return _tmpl$11();
+							return _tmpl$10();
 						}
 					})] : void 0;
 				};

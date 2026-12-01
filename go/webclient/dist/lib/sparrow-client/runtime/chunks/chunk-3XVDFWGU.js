@@ -1,0 +1,1 @@
+import{F as a,ca as n,fa as p,la as i}from"./chunk-JOIS4Y2Z.js";import{Wa as o,ab as m}from"./chunk-LSRYEDEX.js";var f=a("<mark>");function x(r){return o(m,{each:r,children:t=>t.match?(()=>{var e=i(f);return p(e,n(()=>t.text)),e})():t.text})}function k(r,t){return typeof r=="string"?r:t??""}export{x as a,k as b};
