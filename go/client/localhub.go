@@ -22,7 +22,7 @@ type LocalHub struct {
 	Expires time.Time `json:"expires,omitempty"`
 	// PID is the desktop app's process.
 	PID int `json:"pid,omitempty"`
-	// App names the desktop app that wrote it: "electron" (the primary app) or "wails" (the slim one).
+	// App names the desktop app that wrote it, such as Crow's "electron" or "wails".
 	App string `json:"app,omitempty"`
 }
 
@@ -44,7 +44,7 @@ func ReadLocalHub() (*LocalHub, error) {
 	b, err := os.ReadFile(p)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, errors.New("no local hub: start the Sparrow desktop app, or give the hub's sparrow://node link")
+			return nil, errors.New("no local hub: start a desktop app that runs one (such as Crow), or give the hub's sparrow://node link")
 		}
 		return nil, err
 	}

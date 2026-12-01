@@ -1,5 +1,5 @@
-// npm run pack: builds the three packages and packs each into a tarball, for a consumer that pins a snapshot of
-// Sparrow instead of reading this checkout (Rookery vendors them: rookery/tools/sparrow-update.ts).
+// npm run pack: builds the protocol and client packages and packs each into a tarball, for a consumer that pins a snapshot of
+// Sparrow instead of reading this checkout (Rookery and Crow vendor them: their tools/sparrow-update.ts).
 //
 //   node tools/pack-js.mjs [out-dir]   default: ./pack
 //
@@ -18,7 +18,7 @@ run(npm, ['run', 'build']);
 mkdirSync(out, { recursive: true });
 for (const f of readdirSync(out)) if (f.endsWith('.tgz')) rmSync(join(out, f));
 const packed = [];
-for (const pkg of ['sparrow', 'client', 'ui']) {
+for (const pkg of ['sparrow', 'client']) {
   const [info] = JSON.parse(run(npm, ['pack', '--json', '--pack-destination', out], join(root, 'packages', pkg)));
   packed.push(`${info.filename}  ${info.name}@${info.version}  ${Math.round(info.size / 1024)} KiB`);
 }

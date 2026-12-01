@@ -7,7 +7,7 @@ Minimal, design-agnostic Web Profile client (spec section 9) built on top of `@a
 - **Offline Snapshots (`snapshot.ts`)**: Canonical CBOR snapshot encoding/verification, rollback state machine (`Snapshots`), `MemorySnapshotStore`, and `IndexedDBSnapshotStore`.
 - **Transport Selection (`transport.ts`)**: WebTransport by default with WebSocket fallback and per-origin preference caching (spec 4.8).
 - **Empty Hull & Glue (`hull.ts`)**: `createHull` / `Hull` and `ModuleHost` — connects to a Sparrow hub, verifies and topologically loads signed ESM modules (including a primary shell module and dynamically dialed-in feature modules), handles `SchemaUpdate` reconciliation (`web.apply`), `AuthStatus` / `AuthRefresh`, and exposes a framework-agnostic `shared` runtime bag and `CapabilityRegistry` without baking in UI components or CSS.
-The hub UI and the UI kit for web modules (`@aiviarium/sparrow-client/ui` in a page) are a package of their own, `@aiviarium/sparrow-ui` in `../ui`. This package has no UI and no CSS.
+This package has no UI and no CSS: a client such as Crow brings its own, and mounts its own modules beside the hub's with `hull.mountLocal`.
 
 ```sh
 npm ci            # at the repository root, once

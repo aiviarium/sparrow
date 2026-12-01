@@ -1,17 +1,15 @@
 {
   "name": "sparrow",
   "private": true,
-  "description": "Sparrow's JavaScript packages (packages/*). Go lives in go/, the desktop apps in desktop/ and desktop-electron/.",
+  "description": "Sparrow's JavaScript packages (packages/*). Go lives in go/.",
   "workspaces": [
     "packages/sparrow",
-    "packages/client",
-    "packages/ui"
+    "packages/client"
   ],
   "scripts": {
-    "build": "npm run build -w @aiviarium/sparrow -w @aiviarium/sparrow-client -w @aiviarium/sparrow-ui",
+    "build": "npm run build -w @aiviarium/sparrow -w @aiviarium/sparrow-client",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm test --workspaces",
-    "web": "npm run build && node go/webclient/build.mjs",
     "pack": "node tools/pack-js.mjs"
   }
 }

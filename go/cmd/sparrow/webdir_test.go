@@ -1,19 +1,26 @@
 package main
 
 import (
-	"archive/zip"
-	"bytes"
 	"context"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// The hub serves the web client at /, its files as a zip, and the gateway.
-func TestHubServesWebClient(t *testing.T) {
+// The hub serves webDir at / and the gateway beside it.
+func TestHubServesWebDir(t *testing.T) {
 	t.Parallel()
-	cfg := &Config{WebSocket: "127.0.0.1:0", WebSocketPlain: true, DataDir: t.TempDir(), Anonymous: true, Enroll: true}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<p>client</p>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "app.js"), []byte("1"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := &Config{WebSocket: "127.0.0.1:0", WebSocketPlain: true, DataDir: t.TempDir(), Anonymous: true, Enroll: true, WebDir: dir}
 	cfg.Web.Enabled = true
 	cfg.Bootstrap = []BootstrapAdmin{{Principal: "user:admin", Credential: "adm"}}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -37,23 +44,14 @@ func TestHubServesWebClient(t *testing.T) {
 		return resp, b
 	}
 	resp, page := get("/")
-	if resp.StatusCode != 200 || !bytes.Contains(page, []byte("host.js")) {
-		t.Fatalf("/: %d %.200s", resp.StatusCode, page)
+	if resp.StatusCode != 200 || string(page) != "<p>client</p>" || resp.Header.Get("Cache-Control") != "no-cache" {
+		t.Fatalf("/: %d %q %q", resp.StatusCode, page, resp.Header.Get("Cache-Control"))
 	}
-	if resp, _ := get("/lib/sparrow-client/index.js"); resp.StatusCode != 200 {
-		t.Fatalf("bundled client: %d", resp.StatusCode)
+	if resp, _ := get("/app.js"); resp.StatusCode != 200 || resp.Header.Get("Cache-Control") != "public, max-age=300" {
+		t.Fatalf("app.js: %d %q", resp.StatusCode, resp.Header.Get("Cache-Control"))
 	}
-	resp, z := get("/sparrow/webapp.zip")
-	zr, err := zip.NewReader(bytes.NewReader(z), int64(len(z)))
-	if resp.StatusCode != 200 || err != nil {
-		t.Fatalf("webapp.zip: %d %v", resp.StatusCode, err)
-	}
-	found := false
-	for _, f := range zr.File {
-		found = found || f.Name == "sparrow-web/index.html"
-	}
-	if !found {
-		t.Fatal("webapp.zip has no index.html")
+	if resp, _ := get("/missing.js"); resp.StatusCode != 404 {
+		t.Fatalf("missing.js: %d", resp.StatusCode)
 	}
 	r, err := http.Post(a.Web+"/sparrow/call/sparrow.hub.admin/get", "application/json", strings.NewReader(""))
 	if err != nil {

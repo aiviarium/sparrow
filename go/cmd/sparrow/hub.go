@@ -32,6 +32,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path"
 	"strings"
 	"syscall"
 	"time"
@@ -42,7 +43,6 @@ import (
 	"github.com/aiviarium/sparrow/go/keyauth"
 	"github.com/aiviarium/sparrow/go/transport/webtransport"
 	"github.com/aiviarium/sparrow/go/web"
-	"github.com/aiviarium/sparrow/go/webclient"
 )
 
 // Config is the static configuration file.
@@ -96,8 +96,10 @@ type Config struct {
 	// Anonymous accepts sessions and gateway calls without a credential, as
 	// anon:public; grants to "*" include them.
 	Anonymous bool `json:"anonymous"`
-	// WebClient serves the web client at / when web is on (default true).
-	WebClient *bool `json:"webClient"`
+	// WebDir is a directory served at / when web is on: a client's web
+	// build, such as Crow's, for people who open the hub in a browser.
+	// Sparrow has no client of its own; "" serves nothing there.
+	WebDir string `json:"webDir"`
 	// Gateway is the HTTP gateway at /sparrow/call/ (on when web is on,
 	// unless disabled).
 	Gateway GatewayConfig `json:"gateway"`
@@ -540,13 +542,8 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		mux.Handle("/sparrow/ws", h.WebSocketHandler(checkOrigin))
 		if webSrv != nil {
 			webSrv.Mount(mux)
-			if c.WebClient == nil || *c.WebClient {
-				mux.Handle("/", webclient.Handler())
-				mux.HandleFunc("/sparrow/webapp.zip", func(w http.ResponseWriter, r *http.Request) {
-					w.Header().Set("Content-Type", "application/zip")
-					w.Header().Set("Content-Disposition", `attachment; filename="sparrow-web.zip"`)
-					_ = webclient.WriteZip(w)
-				})
+			if c.WebDir != "" {
+				mux.Handle("/", staticDir(c.WebDir))
 			}
 		}
 		if gw != nil {
@@ -649,4 +646,24 @@ func originChecker(allowed []string) func(*http.Request) bool {
 		u, err := url.Parse(o)
 		return err == nil && u.Host == r.Host
 	}
+}
+
+// staticDir serves a client's web build (Config.WebDir): index.html is
+// never cached, the rest is revalidated.
+func staticDir(dir string) http.Handler {
+	files := http.FileServerFS(os.DirFS(dir))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if p := path.Clean("/" + r.URL.Path); p == "/" || p == "/index.html" {
+			w.Header().Set("Cache-Control", "no-cache")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=300")
+		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		files.ServeHTTP(w, r)
+	})
 }

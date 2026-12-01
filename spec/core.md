@@ -756,7 +756,7 @@ Rules:
 - The `hostApi` version is the client's real compatibility contract. It MUST follow semver: removing or changing anything in `HostApi` is a major version.
 - Configuration for the client (layout, routes, feature flags) goes in `Welcome.props` or in top-level schema annotations under `web.*`, whose shape the host API defines. A facet's own annotations may carry only `web.modules` (a hub refuses a node facet whose `web.modules` is malformed or breaks the rule below with `GoAway(invalid_argument)`), and every module `id` in it MUST equal the facet's name or start with it followed by a dot, ignoring any `<peer-id>/` prefix a hub added (section 10.8). Module ids follow the same ASCII grammar as facet names. A client ignores any other `web.*` key in a facet; `web.keys`, `web.revoked` and client configuration are read from top-level schema annotations only. A facet therefore cannot change client-wide settings or ship modules under another facet's name.
 
-The browser client's UI contract for modules (overridable parts, field kinds, places, views and navigation) and the top-level annotation `web.ui.shell` are defined in `ui.md`.
+This spec defines no UI. What a module draws with, and any further `web.*` annotations such as a shell choice, is the business of the client and its host API; Crow's is one such contract.
 
 Facet 1, `sparrow.web`, is defined by this spec with version `1.0.0`, no types, sigils, interface, retired IDs or annotations, and every server implementing the web profile includes it exactly. It has one service, 0 `Client`, with one method, 0 `moduleRejected`: a notification (flag 0x2) whose input is a list of strings (`[0, 6]`) holding the module's `id`, its `version` and a reason, and whose output is `unit`.
 
@@ -954,7 +954,7 @@ The draft is implementable with existing libraries on both sides. The main unkno
 - Encoding: `cbor-x` is a fast choice for messages, but only with record extensions and undefined disabled, and with 64-bit integers outside the safe range decoded as BigInt. It does not sort map keys, so schemas and signatures also need a canonical encoder. Measure it against `JSON.parse` on string-heavy payloads.
 - Decoders: build lookup-table decoders from the schema when it loads. Generating code with `new Function` is faster but needs `unsafe-eval` in the CSP; keep it optional.
 - Transport: try `WebTransport` first with a timeout of about 3 s, then `WebSocket`. Remember the winner per origin.
-- Solid integration: expose server streams as signals or stores, and calls as async functions. Keep this binding outside the core library so the protocol stays framework-neutral; the client ships Solid and ui-sdk with its UI entry instead (`ui.md`, section 1).
+- Solid integration: expose server streams as signals or stores, and calls as async functions. Keep this binding outside the core library so the protocol stays framework-neutral; a client that wants it ships it with its own UI.
 
 ### 12.3 Decisions on earlier questions
 
