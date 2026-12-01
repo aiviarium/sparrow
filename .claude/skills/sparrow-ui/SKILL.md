@@ -45,7 +45,7 @@ behaviour of overlays and controls comes from ui-sdk, which has a skill of its o
 | Nothing to show | `Empty`: a title, one short line at most, and the action that starts it |
 | A figure | `Stat` |
 | Facts about one thing | `Props` |
-| A list of things | `Rows`; with columns, sorting, selection or reordering: `Table` |
+| A list of things | `Rows`; with columns, sorting, selection or reordering: `Table` (give it `persist: "<namespace>.<view>"` so its sort and column widths are kept). Both are the one list system of spec/ui.md 3.5: keys, selection, virtual rows past 100, and `loading`/`error`/`empty` states; never a list of your own |
 | One value read-only | `Value` with the field's `FieldSpec` |
 | An input | `Field` around a field kind's control, or a whole `Form` from `fieldsFor(schema)` |
 | Sections of one thing, one at a time | `Tabs` (with panels, or the strip alone); a few modes of one view: `Segmented` |

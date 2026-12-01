@@ -2,11 +2,12 @@
 // registers here, and Escape closes only the topmost. Overlays from ui-sdk (dialogs, menus, popovers) handle Escape
 // themselves and mark the key as handled, so a layer under an open dialog stays.
 import { cell } from './cell.js';
+import { keyTaken } from './nav.js';
 const stack = [];
 const count = cell(0);
 let listening = false;
 function onKey(e) {
-    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing)
+    if (e.key !== 'Escape' || keyTaken(e))
         return;
     const top = stack[stack.length - 1];
     if (!top)

@@ -1,6 +1,7 @@
 import { template as _$template } from "@solidjs/web";
 import { insert as _$insert } from "@solidjs/web";
 import { createComponent as _$createComponent } from "@solidjs/web";
+import { applyRef as _$applyRef } from "@solidjs/web";
 import { ref as _$ref } from "@solidjs/web";
 var _tmpl$ = /* @__PURE__ */ _$template(`<span class=sp-with-menu>`);
 /// <reference lib="dom" />
@@ -14,6 +15,7 @@ import { MenuContent, Menu as MenuRoot, createMenuController } from "@ui-sdk/sol
 import { cell } from "./cell.js";
 import { MenuEntries, ordered, runLater } from "./kit.js";
 import { LONG_PRESS_MS } from "./gestures.js";
+import { holdEscape } from "./overlays.js";
 import { root } from "./root.js";
 const shown = cell({
 	items: [],
@@ -34,6 +36,7 @@ function MenuHost() {
 			return runLater(items);
 		},
 		get children() {
+			var _ref$ = holdEscape(() => void ctl.close({ reason: "escape-key" }));
 			return _$createComponent(MenuContent, {
 				class: "sp-ui sp-menu",
 				"data-part": "context-menu",
@@ -42,6 +45,9 @@ function MenuHost() {
 				},
 				collisionPadding: 8,
 				finalFocus: () => back,
+				ref(r$) {
+					(typeof _ref$ === "function" || Array.isArray(_ref$)) && _$applyRef(_ref$, r$);
+				},
 				get children() {
 					return _$createComponent(MenuEntries, { get items() {
 						return items();
@@ -528,9 +534,9 @@ export function bindContextMenus() {
 */
 export function WithMenu(p) {
 	var _el$ = _tmpl$();
-	var _ref$ = itemMenu((t) => typeof p.items === "function" ? p.items(t) : p.items, { label: p.label });
-	(typeof _ref$ === "function" || Array.isArray(_ref$)) && _$ref(() => {
-		return _ref$;
+	var _ref$2 = itemMenu((t) => typeof p.items === "function" ? p.items(t) : p.items, { label: p.label });
+	(typeof _ref$2 === "function" || Array.isArray(_ref$2)) && _$ref(() => {
+		return _ref$2;
 	}, _el$);
 	_$insert(_el$, () => {
 		return p.children;

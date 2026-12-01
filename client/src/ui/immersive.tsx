@@ -8,7 +8,7 @@ import { For, Show, createComponent, createEffect, createMemo, createSignal, onC
 import { type JSX } from '@solidjs/web';
 import { BRAND, ICONS, errText } from './common.js';
 import { Guarded, PlaceLayer, SegmentView } from './kit/area.js';
-import { bindNavKeys, keyTarget, type HubScreenId, type MenuItem, type Place, type PlaceRecord, type Ref, type Segment, type Tone } from './kit/nav.js';
+import { bindNavKeys, keyTaken, keyTarget, type HubScreenId, type MenuItem, type Place, type PlaceRecord, type Ref, type Segment, type Tone } from './kit/nav.js';
 import { root } from './kit/root.js';
 import { phone } from './kit/phone.js';
 import { Avatar, Kbd } from './kit/primitives.js';
@@ -16,6 +16,7 @@ import { Dialog } from './kit/kit.js';
 import { Sheet } from './kit/overlays.js';
 import { bindContextMenus, itemMenu } from './kit/menus.js';
 import { LensSwitch, NavSidebar } from './kit/navigation.js';
+import { Rows } from './kit/data.js';
 import { CommandPalette } from './kit/shell.js';
 import type { NavRow, NavSection, Sidebar } from './kit/nav.js';
 import { paletteActions, paletteLenses, paletteSearch, type PaletteHooks } from './palette-sources.js';
@@ -104,7 +105,7 @@ const statusTone = (s: string): Tone => (s === 'connected' ? 'ok' : s === 'conne
 
 /** Moves focus to the nearest [data-nav] element in a direction, by the centres of their boxes. */
 function spatial(scope: HTMLElement, dir: 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight'): boolean {
-  const items = Array.from(scope.querySelectorAll<HTMLElement>('[data-nav]')).filter((e) => e.offsetParent !== null && !e.hasAttribute('disabled'));
+  const items = Array.from(scope.querySelectorAll<HTMLElement>('[data-nav], [data-row-key][tabindex="0"]')).filter((e) => e.offsetParent !== null && !e.hasAttribute('disabled'));
   if (!items.length) return false;
   const cur = document.activeElement as HTMLElement | null;
   if (!cur || !items.includes(cur)) {
@@ -400,8 +401,9 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     const active = document.activeElement;
     // Only while the stage has focus: a dialog or flow that took it handles its own keys.
     if (active && active !== document.body && !rootEl.contains(active)) return;
-    // A key a module's editor or a field took is theirs, and so are Ctrl+B and Ctrl+K in a text field (5.14).
-    if (e.defaultPrevented || e.isComposing) return;
+    // A key a module's editor, a field, a menu or a dialog took is theirs, and so are Ctrl+B and Ctrl+K in a text
+    // field (5.14). Escape that closed a menu has already put focus back here, so the check is on the event.
+    if (keyTaken(e)) return;
     const mod = e.ctrlKey || e.metaKey;
     const inText = typing(keyTarget(e));
     if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') {
@@ -1071,7 +1073,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
         <Lenses />
         <Show when={rows().length && !details()}>
           <div class="sp-imm-rows">
-            <For each={records()}>{(r) => <RecordRow r={r} place={seg()!.place} />}</For>
+            <RecordRows records={records()} place={seg()!.place} />
           </div>
           <button type="button" class="sp-imm-more" data-nav onClick={() => setDetails(true)}>
             <Ic name="expand" />
@@ -1102,22 +1104,23 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     );
   }
 
-  function RecordRow(p: { r: PlaceRecord; place: string }): JSX.Element {
+  /** A place's records in the kit's list layout (spec/ui.md 3.5): its keys, its virtual window, its menus. */
+  function RecordRows(p: { records: PlaceRecord[]; place: string }): JSX.Element {
     return (
-      <div class="sp-imm-row" ref={itemMenu(() => p.r.menu ?? [], { label: `${p.r.label} actions` })}>
-        <button type="button" class="sp-imm-row__main" data-nav onClick={() => openRef(p.r.ref, p.place)}>
-          <Mark icon={p.r.icon} label={p.r.label} tone={p.r.tone} />
-          <span class="sp-imm-row__text">
-            <b>{p.r.label}</b>
-            <Show when={p.r.meta}>
-              <span>{p.r.meta}</span>
-            </Show>
-          </span>
-          <Show when={p.r.tone}>
-            <span class={dotClass(p.r.tone)} />
-          </Show>
-        </button>
-      </div>
+      <Rows
+        plain
+        label={place()?.label}
+        items={p.records.map((r) => ({
+          id: `${r.ref.kind}:${r.ref.id}`,
+          label: r.label,
+          text: r.label,
+          sub: r.meta,
+          lead: <Mark icon={r.icon} label={r.label} tone={r.tone} />,
+          end: r.tone ? <span class={dotClass(r.tone)} /> : undefined,
+          menu: r.menu,
+          onOpen: () => openRef(r.ref, p.place),
+        }))}
+      />
     );
   }
 

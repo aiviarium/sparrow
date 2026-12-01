@@ -158,6 +158,14 @@ export interface LensPrefs {
   hidden: string[];
 }
 
+/** What a list or table remembers per view (spec/ui.md 3.5): its sort and the widths the person dragged its columns to. */
+export interface ListPrefs {
+  /** The sort; null is the rows' own order, chosen. */
+  sort?: { key: string; dir: 'asc' | 'desc' } | null;
+  /** Column widths in pixels, by column key. */
+  widths?: Record<string, number>;
+}
+
 export interface Panel {
   id: string;
   label: string;
@@ -371,6 +379,7 @@ export class Nav {
 
   private readonly panelRefs = cell<readonly Ref[]>([]);
   private readonly prefs = cell<Readonly<Record<string, LensPrefs>>>({});
+  private readonly lists = cell<Readonly<Record<string, ListPrefs>>>({});
   /** What each lens of a scope last showed: its view and the segments under it, by kind, ref and lens. */
   private readonly lensMemory = new Map<string, { view?: string; tail: readonly Segment[] }>();
   /** The view each place's root last showed, by place (Place.views). */
@@ -749,6 +758,38 @@ export class Nav {
       this.store?.set(`sparrow.ui.lenses.${kind}`, JSON.stringify(prefs));
     } catch {
       // A full or blocked store keeps the prefs for this page only.
+    }
+  }
+
+  /** A list's or table's remembered sort and widths, by the id it was given (`persist`), from the same store. */
+  listPrefs(id: string): ListPrefs {
+    const known = this.lists.get()[id];
+    if (known) return known;
+    try {
+      const v = JSON.parse(this.store?.get(`sparrow.ui.list.${id}`) ?? 'null') as ListPrefs | null;
+      const out: ListPrefs = {};
+      const s = v?.sort;
+      if (s === null) out.sort = null;
+      else if (s && typeof s.key === 'string' && (s.dir === 'asc' || s.dir === 'desc')) out.sort = { key: s.key, dir: s.dir };
+      if (v?.widths && typeof v.widths === 'object') {
+        const w: Record<string, number> = {};
+        for (const [k, n] of Object.entries(v.widths)) if (typeof n === 'number' && Number.isFinite(n) && n > 0) w[k] = n;
+        out.widths = w;
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  }
+
+  /** Merges `prefs` into a list's remembered ones and keeps them. */
+  setListPrefs(id: string, prefs: ListPrefs): void {
+    const next = { ...this.listPrefs(id), ...prefs };
+    this.lists.set({ ...this.lists.peek(), [id]: next });
+    try {
+      this.store?.set(`sparrow.ui.list.${id}`, JSON.stringify(next));
+    } catch {
+      // A full or blocked store keeps them for this page only.
     }
   }
 
@@ -1154,16 +1195,33 @@ export function typingIn(t: EventTarget | null): boolean {
 /** The element a key event started on, inside a shadow root too. */
 export const keyTarget = (e: Event): EventTarget | null => e.composedPath?.()[0] ?? e.target;
 
+/** Elements that are a layer of their own: keys inside them are theirs. */
+const LAYER = '[role="menu"], [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+/** A layer that holds the keys while it is open, wherever focus is: a modal dialog, a flow, a menu, a sheet. */
+const OPEN_LAYER = '[aria-modal="true"], [role="menu"][data-open], [role="dialog"][data-open], [role="alertdialog"][data-open]';
+
+/**
+ * Whether a key event is someone else's, so a shell takes no action on it (spec/ui.md 5.14): a handler took it
+ * (`defaultPrevented`), it is part of a composition, it started inside a menu or dialog, or a menu, sheet or modal
+ * dialog is open. A shell checks this before any key of its own, Escape included.
+ */
+export function keyTaken(e: KeyboardEvent): boolean {
+  if (e.defaultPrevented || e.isComposing) return true;
+  const t = keyTarget(e) as Element | null;
+  if (t && typeof t.closest === 'function' && t.closest(LAYER)) return true;
+  return typeof document !== 'undefined' && document.querySelector(OPEN_LAYER) !== null;
+}
+
 /**
  * Binds the history and lens keys (spec/ui.md 5.10, 5.9) on a window or element: ⌘[ and ⌘] (Ctrl elsewhere),
  * Alt+← and Alt+→, the mouse's back and forward buttons, Alt+↑ and Alt+↓ for the stepper, and ⌘1 to ⌘9 for the
- * lenses. It listens in the bubble phase and leaves alone a key that something else took (defaultPrevented) and any
- * key typed into a text field or editable (spec/ui.md 5.14). Returns the disposer.
+ * lenses. It listens in the bubble phase and leaves alone a key that something else took (`keyTaken`: handled, or in
+ * or under an open menu or dialog) and any key typed into a text field or editable (spec/ui.md 5.14). Returns the disposer.
  */
 export function bindNavKeys(nav: Nav, target: Pick<Window, 'addEventListener' | 'removeEventListener'> = window): () => void {
   const key = (ev: Event) => {
     const e = ev as KeyboardEvent;
-    if (e.defaultPrevented || e.isComposing || typingIn(keyTarget(e))) return;
+    if (keyTaken(e) || typingIn(keyTarget(e))) return;
     const mod = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey;
     const alt = e.altKey && !e.metaKey && !e.ctrlKey;
     let done = false;

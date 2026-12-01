@@ -4,7 +4,7 @@
 import { For, Show, createSignal, onCleanup } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { errText } from './common.js';
-import { Badge, Button, Callout, Dialog, Field, IconButton, Kbd, PasswordInput, Segmented, StatusDot, TextArea, TextField } from './kit/index.js';
+import { Badge, Button, Callout, Dialog, Field, Kbd, PasswordInput, Rows, Segmented, StatusDot, TextArea, TextField } from './kit/index.js';
 import { showDialog } from './settings-screens.js';
 import type { Connections, ConnectDialogOptions, HubContext, ParsedConnectString, SavedHub } from './hub-ui.js';
 import { forgetHub, hubProfiles, kindLabel } from './hub-ui.js';
@@ -341,50 +341,55 @@ function ConnectDialog(p: { ctx: HubContext; conn: Connections; opts: ConnectDia
           </form>
         </Show>
         <Show when={tab() === 'saved'}>
-          <div class="sp-list">
-            <Show when={p.ctx.local}>
-              {(local) => (
-                <div class="sp-list__row">
-                  <StatusDot tone={onRemote() ? 'neutral' : 'ok'} label={onRemote() ? 'Not in use' : 'In use'} />
-                  <div class="sp-list__text">
-                    <span class="sp-list__name">
-                      This computer <Badge>embedded</Badge>
-                    </span>
-                    <span class="sp-list__sub">{local().baseUrl ?? ''}</span>
-                  </div>
-                  <div class="sp-list__actions">
-                    <Show when={onRemote()} fallback={<Badge tone="info">connected</Badge>}>
-                      <Button size="sm" onClick={() => void go(() => p.conn.useLocal())}>
-                        Connect
-                      </Button>
-                    </Show>
-                  </div>
-                </div>
-              )}
-            </Show>
-            <For each={profiles()}>
-              {(h) => {
-                const current = () => onRemote() && h.id === p.conn.activeProfileId;
-                return (
-                  <div class="sp-list__row">
-                    <StatusDot tone={current() ? 'ok' : 'neutral'} label={current() ? 'In use' : 'Not in use'} />
-                    <div class="sp-list__text">
-                      <span class="sp-list__name">
-                        {h.name} <Badge>{kindLabel(h.kind)}</Badge>
-                      </span>
-                      <span class="sp-list__sub">{h.baseUrl ?? h.peer?.url ?? ''}</span>
-                    </div>
-                    <div class="sp-list__actions">
-                      <Show when={current()} fallback={<Button size="sm" onClick={() => void go(() => p.conn.selectProfile(h.id))}>Connect</Button>}>
+          <Rows
+            label="Saved hubs"
+            items={[
+              ...(p.ctx.local
+                ? [
+                    {
+                      id: 'local',
+                      text: 'This computer',
+                      label: (
+                        <>
+                          This computer <Badge>embedded</Badge>
+                        </>
+                      ),
+                      sub: p.ctx.local.baseUrl ?? '',
+                      lead: <StatusDot tone={onRemote() ? 'neutral' : 'ok'} label={onRemote() ? 'Not in use' : 'In use'} />,
+                      end: onRemote() ? (
+                        <Button size="sm" onClick={() => void go(() => p.conn.useLocal())}>
+                          Connect
+                        </Button>
+                      ) : (
                         <Badge tone="info">connected</Badge>
-                      </Show>
-                      <IconButton icon="trash" size="sm" label={`Forget ${h.name}`} onClick={() => void forget(h)} />
-                    </div>
-                  </div>
-                );
-              }}
-            </For>
-          </div>
+                      ),
+                    },
+                  ]
+                : []),
+              ...profiles().map((h) => {
+                const current = onRemote() && h.id === p.conn.activeProfileId;
+                return {
+                  id: h.id,
+                  text: h.name,
+                  label: (
+                    <>
+                      {h.name} <Badge>{kindLabel(h.kind)}</Badge>
+                    </>
+                  ),
+                  sub: h.baseUrl ?? h.peer?.url ?? '',
+                  lead: <StatusDot tone={current ? 'ok' : 'neutral'} label={current ? 'In use' : 'Not in use'} />,
+                  end: current ? (
+                    <Badge tone="info">connected</Badge>
+                  ) : (
+                    <Button size="sm" onClick={() => void go(() => p.conn.selectProfile(h.id))}>
+                      Connect
+                    </Button>
+                  ),
+                  menu: [{ label: `Forget ${h.name}`, icon: 'trash', danger: true, run: () => void forget(h) }],
+                };
+              }),
+            ]}
+          />
           <Show when={profiles().length === 0}>
             <span class="sp-field__help">Hubs you connect to are saved here.</span>
           </Show>

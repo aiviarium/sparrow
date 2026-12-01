@@ -38,6 +38,7 @@ export {
   Nav,
   bindNavKeys,
   typingIn,
+  keyTaken,
   decodeLocation,
   encodeLocation,
   type Command,
@@ -46,6 +47,7 @@ export {
   type Lens,
   type LensChoice,
   type LensPrefs,
+  type ListPrefs,
   type Location,
   type NavRow,
   type NavSection,
@@ -70,6 +72,29 @@ export {
   type Widget,
   type WidgetForm,
 } from './nav.js';
+export {
+  MIN_COLUMN,
+  allState,
+  canSort,
+  cellValue,
+  compareValues,
+  gestureOf,
+  listSlots,
+  moveIndex,
+  nextSort,
+  resizeWidth,
+  rowKeys,
+  selectRows,
+  sortRows,
+  sortValueOf,
+  typeahead,
+  type ListSlot,
+  type RowKeys,
+  type RowKeysOptions,
+  type SelectGesture,
+  type SelectionState,
+} from './lists.js';
+export { indexAt, offsetsOf, revealDelta, scrollParent, windowAt, windowed, type Window, type Windowed, type WindowedOptions } from './virtual.js';
 export { createSteps, type Steps, type StepsOptions } from './steps.js';
 export { Terminal, FRAME, encodeFrame, frameReader, hcFrames, terminalLook, type ByteChannel, type TerminalProps, type TerminalStream } from './terminal.js';
 export { highlight, knownLanguage, type CodeToken, type TokenKind } from './highlight.js';

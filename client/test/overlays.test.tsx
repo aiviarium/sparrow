@@ -133,6 +133,50 @@ describe('overlays', () => {
     expect(closed).toHaveBeenCalled();
   });
 
+  it('takes focus into a point menu opened from a text field, and gives it back when Escape closes it', async () => {
+    const [at, setAt] = createSignal<{ x: number; y: number; items: MenuItem[] }>();
+    const closed = vi.fn(() => setAt(undefined));
+    const field = document.createElement('input');
+    document.body.append(field);
+    cleanups.push(() => field.remove());
+    mount(() => <PointMenu at={at()} onClose={closed} label="Field actions" />);
+    field.focus();
+    setAt({ x: 10, y: 10, items: items(() => {}) });
+    await tick();
+    await tick();
+    const menu = document.querySelector<HTMLElement>('[role="menu"][aria-label="Field actions"]')!;
+    expect(menu.contains(document.activeElement)).toBe(true);
+    // Escape closes the menu and goes no further than it.
+    const seen = vi.fn();
+    window.addEventListener('keydown', seen);
+    cleanups.push(() => window.removeEventListener('keydown', seen));
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    (document.activeElement as HTMLElement).dispatchEvent(ev);
+    await tick();
+    expect(ev.defaultPrevented).toBe(true);
+    expect(seen).not.toHaveBeenCalled();
+    expect(closed).toHaveBeenCalled();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('draws a new point menu for an opening made while the last one closes', async () => {
+    type At = { x: number; y: number; items: MenuItem[] };
+    const [at, setAt] = createSignal<At>();
+    const closed = vi.fn(() => setAt(undefined));
+    const group: At = { x: 20, y: 20, items: [{ label: 'Heading', run: () => {} }] };
+    mount(() => <PointMenu at={at()} onClose={closed} />);
+    setAt({ x: 10, y: 10, items: [{ label: 'Turn into', run: () => setAt(group) }] });
+    await tick();
+    (document.querySelector('[role="menuitem"]') as HTMLElement).click();
+    await tick();
+    await tick();
+    expect(at()).toBe(group);
+    const open = Array.from(document.querySelectorAll('[role="menu"]')).filter((m) => m.hasAttribute('data-open'));
+    expect(open.map((m) => m.textContent)).toEqual(['Heading']);
+    // The first menu's closing did not close the second.
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a sheet while open, with its title, and closes from its button', async () => {
     const [open, setOpen] = createSignal(true);
     const onClose = vi.fn(() => setOpen(false));

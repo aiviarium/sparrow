@@ -3,7 +3,7 @@
 // menus every item, text field and selection gets, with the browser's own menu suppressed everywhere else.
 
 import { createSignal } from 'solid-js';
-import { ContextMenu, Rows, Table, Tabs, TextArea, TextField, WithMenu, shellUi, type MenuItem, type TabItem } from '../kit/index.js';
+import { ContextMenu, PointMenu, Rows, Table, Tabs, TextArea, TextField, WithMenu, longPress, shellUi, type MenuItem, type TabItem } from '../kit/index.js';
 import type { Page } from './pages.js';
 
 const ui = shellUi('playground-menus');
@@ -107,6 +107,46 @@ export const MENU_PAGES: Record<'sparrow.context-menu@1', Page> = {
               <p class="pg-note" data-demo="prose">
                 Plain text: select some of it and right-click the selection to copy it. Right-click anywhere else on the page and nothing opens, not the browser’s menu either.
               </p>
+            </div>
+          );
+        },
+      },
+      {
+        title: 'An editor’s own menu',
+        note: 'An editor that claims the right-click (or Shift+F10) and opens PointMenu at the point with its own entries. The menu takes focus from the text, so the arrows and Escape reach it, and gives it back when it closes. “Turn into…” opens a second menu in its place as the first one closes.',
+        render: () => {
+          type At = { x: number; y: number; items: MenuItem[]; back?: HTMLElement | null };
+          const [at, setAt] = createSignal<At>();
+          const entries = (x: number, y: number, back: HTMLElement): MenuItem[] => [
+            { label: 'Bold', run: say('Bold') },
+            { label: 'Turn into…', run: () => setAt({ x, y, back, items: [{ label: 'Heading', run: say('Turned into a heading') }, { label: 'Quote', run: say('Turned into a quote') }] }) },
+          ];
+          const open = (el: HTMLElement, x: number, y: number) => setAt({ x, y, back: el, items: entries(x, y, el) });
+          return (
+            <div class="pg-stack" style={{ 'max-width': '420px' }}>
+              <div
+                class="pg-editable"
+                contenteditable="true"
+                data-demo="editor"
+                aria-label="Editor"
+                ref={(el: HTMLElement) => {
+                  el.addEventListener('contextmenu', (e) => {
+                    e.preventDefault();
+                    // A long press sends this as well on Android: one menu for it.
+                    if (!at()) open(el, e.clientX, e.clientY);
+                  });
+                  el.addEventListener('keydown', (e) => {
+                    if (e.key !== 'F10' || !e.shiftKey) return;
+                    e.preventDefault();
+                    const r = el.getBoundingClientRect();
+                    open(el, r.left + 16, r.bottom);
+                  });
+                  longPress(el, (p) => !at() && open(el, p.x, p.y));
+                }}
+              >
+                Right-click here, or press Shift+F10.
+              </div>
+              <PointMenu at={at()} onClose={() => setAt(undefined)} label="Editor actions" />
             </div>
           );
         },

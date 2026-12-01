@@ -294,7 +294,7 @@ describe('kit', () => {
     });
     const ids = () => Array.from(el.querySelectorAll('tbody tr')).map((tr) => tr.querySelector('td')!.textContent);
     expect(ids()).toEqual(['a', 'b']);
-    el.querySelector<HTMLButtonElement>('.sp-table__sort')!.click();
+    el.querySelector<HTMLButtonElement>('th[data-col="n"] .sp-table__sort')!.click();
     flush();
     expect(ids()).toEqual(['b', 'a']);
     const rowB = el.querySelector('tbody tr');

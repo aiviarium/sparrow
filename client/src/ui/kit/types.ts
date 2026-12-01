@@ -103,30 +103,60 @@ export interface PropsProps {
   stacked?: boolean;
 }
 
+/** Why a list or table could not load its rows: drawn in place of them, with a Retry button when `retry` is given. */
+export interface ListError {
+  title: JSX.Element;
+  /** One line under the title: what failed, from where. */
+  detail?: JSX.Element;
+  retry?: () => void;
+}
+
 export interface RowItem {
   id: string;
+  /** The row's title. */
   label: JSX.Element;
+  /** The meta line under the title. */
   sub?: JSX.Element;
+  /** The leading mark: an icon, */
   icon?: string;
-  /** A person or thing with a picture or initials, in place of the icon. */
+  /** or a person or thing with a picture or initials, */
   avatar?: { name: string; src?: string };
+  /** or anything else (a shell's own mark). */
+  lead?: JSX.Element;
+  /** A dot before the title. */
   tone?: Tone;
+  /** The trailing state, before the menu: a State, a Badge, a value. */
   end?: JSX.Element;
   onOpen?: () => void;
   menu?: MenuItem[];
   /** A heading drawn before the first row of each run of rows with the same group. */
   group?: string;
   disabled?: boolean;
+  /** Drawn faded: stopped, archived. */
+  dim?: boolean;
+  /** The row's text for typeahead, when `label` is not a string. */
+  text?: string;
 }
 
 export interface RowsProps {
   items: RowItem[];
+  /** Shown while there are no rows (and it is not loading or failed). */
   empty?: JSX.Element;
   /** Names the list. */
   label?: string;
-  /** Ids of the selected rows; with onSelect, each row gets a checkbox. */
+  /** Ids of the selected rows; with onSelect, each row gets a checkbox and the selection keys work. */
   selected?: string[];
   onSelect?: (ids: string[]) => void;
+  /** Skeleton rows in place of the rows while they load. */
+  loading?: boolean;
+  /** The rows failed to load: shown in their place. */
+  error?: ListError;
+  /** Draw only the rows in view. On by itself past 100 rows; false keeps every row drawn. */
+  virtual?: boolean;
+  /** A scrolling box of its own this tall; without it a long list scrolls with the page. */
+  height?: string;
+  /** No box around the rows and no lines between them, for rows that sit on a page or in a shell's column. */
+  plain?: boolean;
 }
 
 export interface ListRowProps extends RowItem {
@@ -134,6 +164,13 @@ export interface ListRowProps extends RowItem {
   selectable?: boolean;
   selected?: boolean;
   onSelectChange?: (on: boolean) => void;
+  /** Set by the list that draws the row: its place from 1 among `setsize` rows (a virtual list draws only some). */
+  pos?: number;
+  setsize?: number;
+  /** Set by the list: 0 on the row Tab lands on, -1 on the others. A row alone is a tab stop when it opens. */
+  tabIndex?: 0 | -1;
+  /** Set by the list: a click on the row, which returns true when the list took it as a selection gesture. */
+  onPress?: (e: MouseEvent) => boolean;
 }
 
 export interface Column<R> {
@@ -142,9 +179,27 @@ export interface Column<R> {
   spec?: FieldSpec;
   value?: (row: R) => unknown;
   render?: (row: R) => JSX.Element;
+  /**
+   * Whether a press on the title sorts by it. Default: true when the column says what it sorts by (`compare`,
+   * `sortValue`, `value` or `spec`) or shows its plain value (no `render`), unless the table has `sortable: false`.
+   */
   sortable?: boolean;
+  /** What it sorts by when that differs from what it shows: a timestamp behind "5 min ago". */
+  sortValue?: (row: R) => unknown;
+  /** Orders two rows for this column, ascending; wins over `sortValue`. */
+  compare?: (a: R, b: R) => number;
   align?: 'start' | 'end';
+  /** The starting width: "120px", "20%". A width the person dragged it to wins. */
   width?: string;
+  /** Whether its edge can be dragged. Default true in a table that resizes. */
+  resizable?: boolean;
+  /** The narrowest it can be dragged to, in pixels. Default 48. */
+  minWidth?: number;
+  /**
+   * Where the list layout (a phone) shows it. Default: the first column is the title, an end-aligned last column
+   * the end, the rest meta.
+   */
+  list?: 'title' | 'meta' | 'end' | 'lead' | 'hide';
 }
 
 export interface Sort {
@@ -156,16 +211,35 @@ export interface TableProps<R = any> {
   rows: readonly R[];
   key: (row: R) => string;
   columns: Column<R>[];
+  /** Runs on a click on a row or Enter on it. */
   onOpen?: (row: R) => void;
   menu?: (row: R) => MenuItem[];
   selected?: string[];
   onSelect?: (keys: string[]) => void;
+  /** The sort, controlled. Without it the table keeps its own (saved with `persist`). */
   sort?: Sort;
-  /** A third press on a sorted column clears the sort, which passes undefined. */
+  /**
+   * The person chose a sort; a third press on a column clears it, which passes undefined. With onSort the caller
+   * sorts the rows (on the server, say) and the table draws them as given.
+   */
   onSort?: (sort: Sort | undefined) => void;
+  /** Whether column titles sort. Default true; a column's own `sortable` wins. */
+  sortable?: boolean;
+  /**
+   * Remembers the sort and the column widths across reloads under this id, through the nav store (spec/ui.md 3.5):
+   * one id per view, such as "rookery.machines".
+   */
+  persist?: string;
+  /** Whether column edges can be dragged to resize them (desktop, with the head shown). Default true. */
+  resizable?: boolean;
   /** Rows can be dragged (or moved with the arrow keys on their handle) into a new order, while no sort is active. */
   onReorder?: (keys: string[]) => void;
+  /** Shown while there are no rows (and it is not loading or failed). */
   empty?: JSX.Element;
+  /** Skeleton rows in place of the rows while they load. */
+  loading?: boolean;
+  /** The rows failed to load: shown in their place. */
+  error?: ListError;
   /** Names the table. With search, tools or a note it also gets a head of its own. */
   label?: string;
   /** A search box in the table's head. The caller filters the rows. */
@@ -180,11 +254,14 @@ export interface TableProps<R = any> {
   dim?: (row: R) => boolean;
   /** Leave out the row of column titles, for a table of one column. */
   head?: boolean;
-  /** Draws only the rows in view, in a box `height` tall. On by itself past 200 rows. */
+  /** Draw only the rows in view. On by itself past 100 rows; false keeps every row drawn. */
   virtual?: boolean;
-  /** The scrolling box's height for a virtual table. Default 480px. */
+  /**
+   * A scrolling box of its own this tall, with the head held at its top; without it a long table scrolls with the
+   * page and its head sticks to the top of whatever scrolls it.
+   */
   height?: string;
-  /** How a phone shows it: as a list (default), the first column the title and the rest under it, or as the table. */
+  /** How a phone shows it: as a list (default), in the kit's list layout, or as the table. */
   phone?: 'list' | 'table';
 }
 
@@ -714,6 +791,10 @@ export interface TreeProps {
   onLoad?: (id: string) => Promise<unknown>;
   /** Actions for a node, on right-click, a long press or Shift+F10. */
   menu?: (node: TreeNode) => MenuItem[];
+  /** Draw only the nodes in view. On by itself past 100 open nodes; false keeps every node drawn. */
+  virtual?: boolean;
+  /** A scrolling box of its own this tall; without it a long tree scrolls with the page. */
+  height?: string;
 }
 
 // ---------- navigation (kit/navigation.tsx) ----------

@@ -637,14 +637,6 @@
 :where(.sp-ui) :where(.sp-imm-place) { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
 :where(.sp-ui) :where(.sp-imm-place) h2 { font-size: var(--sp-fs-title); line-height: 28px; font-weight: 600; }
 :where(.sp-ui) :where(.sp-imm-place__actions) { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
-:where(.sp-ui) :where(.sp-imm-rows) { display: flex; flex-direction: column; gap: 2px; }
-:where(.sp-ui) :where(.sp-imm-row) { position: relative; display: flex; align-items: center; border-radius: var(--sp-radius-xl); transition: background-color 100ms; }
-:where(.sp-ui) :where(.sp-imm-row:hover, .sp-imm-row:focus-within) { background: var(--sp-hover); }
-:where(.sp-ui) :where(.sp-imm-row__main) { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 56px; padding: 8px 12px 8px 10px; border: 0; border-radius: var(--sp-radius-xl); background: transparent; color: var(--sp-text-3); text-align: left; cursor: pointer; }
-:where(.sp-ui) :where(.sp-imm-row__main:focus-visible) { box-shadow: var(--sp-focus); }
-:where(.sp-ui) :where(.sp-imm-row__text) { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-:where(.sp-ui) :where(.sp-imm-row__text) b { color: var(--sp-text); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:where(.sp-ui) :where(.sp-imm-row__text) span { font-size: var(--sp-fs-label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :where(.sp-ui) :where(.sp-imm-act) { display: inline-flex; align-items: center; gap: 6px; height: var(--sp-control); padding: 0 10px; border: 0; border-radius: var(--sp-radius-md); background: transparent; color: var(--sp-text-2); font-size: var(--sp-fs-small); white-space: nowrap; cursor: pointer; }
 :where(.sp-ui) :where(.sp-imm-act:hover) { background: var(--sp-active); color: var(--sp-text); }
 :where(.sp-ui) :where(.sp-imm-act:focus-visible) { box-shadow: var(--sp-focus); }
@@ -705,7 +697,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   :where(.sp-ui) :where(.sp-imm__in) { animation: none; }
-  :where(.sp-ui) :where(.sp-imm-tile, .sp-imm-row, .sp-imm-tab, .sp-imm-keys) { transition: none; animation: none; }
+  :where(.sp-ui) :where(.sp-imm-tile, .sp-imm-rows .sp-list__row, .sp-imm-tab, .sp-imm-keys) { transition: none; animation: none; }
   .sp-tabbed { transition: none; }
   :where(.sp-ui.sp-tabout) { animation: none; }
 }
@@ -719,7 +711,7 @@
 :root[data-phone] :where(.sp-ui) :where(.sp-btn, .sp-icon-btn, .sp-imm-act, .sp-tab, .sp-seg__item, .sp-imm__back, .sp-imm__icon, .sp-imm__logo, .sp-check) { position: relative; }
 :root[data-phone] :where(.sp-ui) :where(.sp-btn, .sp-icon-btn, .sp-imm-act, .sp-tab, .sp-seg__item, .sp-imm__back, .sp-imm__icon, .sp-imm__logo, .sp-check)::after { content: ""; position: absolute; inset: min(0px, calc(50% - var(--sp-phone-hit) / 2)); }
 :root[data-phone] :where(.sp-ui) :where(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select, [contenteditable="true"]) { font-size: var(--sp-phone-fs-input); }
-:root[data-phone] :where(.sp-ui) :where(button, a, .sp-imm-row, .sp-imm-tabbar) { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; touch-action: manipulation; }
+:root[data-phone] :where(.sp-ui) :where(button, a, .sp-list__row, .sp-imm-tabbar) { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; touch-action: manipulation; }
 /* Narrow screens: section actions wrap under the title, and a table scrolls sideways in its box instead of
    squeezing its columns to a letter each. */
 :root[data-phone] :where(.sp-ui) :where(.sp-section__head) { flex-wrap: wrap; }
@@ -773,7 +765,6 @@
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-place) { flex-wrap: wrap; }
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-place) h2 { font-size: var(--sp-phone-fs-large-title); line-height: 32px; font-weight: 700; }
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-place__actions) { width: 100%; margin-left: 0; }
-:where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-row__main) { min-height: var(--sp-phone-row-2); }
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-sheet__head) h2 { font-size: var(--sp-phone-fs-large-title); font-weight: 700; }
 :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-view) { padding: 12px var(--sp-phone-gutter) 24px; }
 
@@ -1070,7 +1061,6 @@
   :where(.sp-ui) :where(.sp-table__spacer:hover td) { background: none; }
   /* A long table scrolls in its own box, with its head held at the top. */
   :where(.sp-ui) :where(.sp-table-scroll) { overflow: auto; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-lg); overscroll-behavior: contain; }
-  :where(.sp-ui) :where(.sp-table[data-virtual] thead th) { position: sticky; top: 0; z-index: 1; background: var(--sp-surface); box-shadow: inset 0 -1px 0 var(--sp-line); }
   :where(.sp-ui) :where(.sp-table[data-virtual] td) { white-space: nowrap; overflow-wrap: normal; }
 
   /* The list layout of a table on a phone, and groups and selection in lists of rows. */
@@ -1081,11 +1071,57 @@
   :where(.sp-ui) :where(.sp-list__row[data-disabled]) { opacity: 0.55; }
   :where(.sp-ui) :where(.sp-list__open) { color: inherit; font: inherit; font-weight: 600; }
   :where(.sp-ui) :where(.sp-list__open:focus-visible) { border-radius: var(--sp-radius-xs); outline: none; box-shadow: var(--sp-focus); }
-  :where(.sp-ui) :where(.sp-table-list__sub) { display: flex; flex-wrap: wrap; gap: 2px 10px; font-family: inherit; white-space: normal; }
+  :where(.sp-ui) :where(.sp-table-list__sub) { display: flex; flex-wrap: wrap; gap: 2px 10px; font-family: var(--sp-font); white-space: normal; }
   :where(.sp-ui) :where(.sp-table-list__cell) { min-width: 0; }
   :where(.sp-ui) :where(.sp-list__spacer) { flex: none; }
   :where(.sp-ui) :where(.sp-table-scroll[data-layout="list"] > .sp-list) { overflow: visible; border: 0; border-radius: 0; }
   :where(.sp-ui) :where(.sp-table-scroll[data-layout="list"] .sp-table-list__sub) { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+
+  /* Lists and tables as one system (spec/ui.md 3.5). The head sticks to the top of whatever scrolls the table, so
+     it is opaque; the faint fill is laid over the surface. */
+  :where(.sp-ui) :where(.sp-table thead th) { position: sticky; top: 0; z-index: 1; border-bottom: 0; background-color: var(--sp-surface); background-image: linear-gradient(var(--sp-fill-faint), var(--sp-fill-faint)); box-shadow: inset 0 -1px 0 var(--sp-line); }
+  :where(.sp-ui) :where(.sp-table[data-fixed]) { table-layout: fixed; }
+  :where(.sp-ui) :where(.sp-table[data-fixed] th, .sp-table[data-fixed] td) { overflow: hidden; text-overflow: ellipsis; }
+  :where(.sp-ui) :where(.sp-table__col-drag) { width: 30px; }
+  :where(.sp-ui) :where(.sp-table__col-check) { width: 40px; }
+  :where(.sp-ui) :where(.sp-table__col-menu) { width: 44px; }
+  :where(.sp-ui) :where(.sp-table__title) { overflow: hidden; text-overflow: ellipsis; }
+  :where(.sp-ui) :where(.sp-table:focus, .sp-list:focus) { outline: none; box-shadow: none; }
+  :where(.sp-ui) :where(.sp-table tbody tr[data-row-key]) { scroll-margin-top: var(--sp-row); }
+  :where(.sp-ui) :where(.sp-table tbody tr[data-row-key]:focus-visible) { outline: 2px solid var(--sp-accent-text); outline-offset: -2px; box-shadow: none; }
+  :where(.sp-ui) :where(.sp-table tbody tr[data-selected]:hover td) { background: var(--sp-active); }
+  /* A column's edge: drag it, or focus it and use the arrow keys; a double click or Enter puts it back. */
+  :where(.sp-ui) :where(.sp-table__resize) { position: absolute; top: 0; bottom: 0; inset-inline-end: 0; z-index: 2; width: 10px; cursor: col-resize; touch-action: none; }
+  :where(.sp-ui) :where(.sp-table__resize)::after { content: ""; position: absolute; top: 25%; bottom: 25%; inset-inline-end: 0; width: 2px; border-radius: var(--sp-radius-xs); background: transparent; }
+  :where(.sp-ui) :where(.sp-table thead th:hover .sp-table__resize)::after { background: var(--sp-line-strong); }
+  :where(.sp-ui) :where(.sp-table__resize:hover, .sp-table__resize[data-dragging], .sp-table__resize:focus-visible)::after { background: var(--sp-accent-text); }
+  :where(.sp-ui) :where(.sp-table__resize:focus-visible) { outline: none; box-shadow: none; }
+  :where(.sp-ui) :where(.sp-table__skeleton td) { padding: 9px 12px; }
+
+  /* The list layout: a leading mark, the title over its meta, the trailing state and the menu. Rows are one tab
+     stop; the focused row has a ring inside its edge, the selected ones a fill. */
+  :where(.sp-ui) :where(.sp-list__lead) { display: inline-grid; flex: none; place-items: center; min-width: 20px; color: var(--sp-text-3); }
+  :where(.sp-ui) :where(.sp-list__row[tabindex]) { outline: none; }
+  :where(.sp-ui) :where(.sp-list__row:focus-visible) { box-shadow: inset 0 0 0 2px var(--sp-accent-text); }
+  :where(.sp-ui) :where(.sp-list__row[data-selected]:hover) { background: var(--sp-active); }
+  :where(.sp-ui) :where(.sp-list__row--skeleton) { min-height: var(--sp-row); }
+  :where(.sp-ui) :where(.sp-list__row--skeleton .sp-list__text) { gap: 4px; max-width: 320px; }
+  :where(.sp-ui) :where(.sp-list[data-layout="list"]) { overflow: clip; }
+  /* A title is one line, cut with an ellipsis; a long list's meta too, so its rows are one height. */
+  :where(.sp-ui) :where(.sp-list[data-layout="list"] .sp-list__name) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :where(.sp-ui) :where(.sp-list[data-virtual] .sp-table-list__sub) { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+  /* Plain: rows on a page or in a shell's column, without the box and the lines. */
+  :where(.sp-ui) :where(.sp-list--plain) { gap: 2px; overflow: visible; border: 0; border-radius: 0; }
+  :where(.sp-ui) :where(.sp-list--plain > .sp-list__row) { border-bottom: 0; border-radius: var(--sp-radius-lg); }
+  :where(.sp-ui) :where(.sp-list--plain > .sp-list__group) { border-bottom: 0; background: none; }
+  :where(.sp-ui) :where(.sp-list-state[data-state="error"]) { min-width: 0; }
+  :root[data-phone] :where(.sp-ui) :where(.sp-list__row) { min-height: var(--sp-phone-row); }
+  :where(.sp-ui) :where(.sp-list-sort) { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; color: var(--sp-text-3); font-size: var(--sp-fs-meta); }
+
+  /* A long tree: the open nodes in view, each placed at its row. */
+  :where(.sp-ui) :where(.sp-tree[data-virtual]) { position: relative; box-sizing: content-box; }
+  :where(.sp-ui) :where(.sp-tree[data-virtual] .sp-tree__item) { position: absolute; right: 2px; left: 2px; }
+  :where(.sp-ui) :where(.sp-tree-scroll) { border: 0; }
 
   /* Property lists: a copy button and help after the value, or each label over its value. */
   :where(.sp-ui) :where(.sp-props dd) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
@@ -1485,6 +1521,22 @@
   :root[data-phone] :where(.sp-ui) :where(.sp-tabset__tab) { height: var(--sp-phone-hit); padding: 0 14px; }
   :root[data-phone] :where(.sp-ui) :where(.sp-tabset__close) { width: var(--sp-phone-hit); height: var(--sp-phone-hit); margin-inline-end: 0; }
   :root[data-phone] :where(.sp-ui) :where(.sp-tabset__more .sp-icon-btn) { width: var(--sp-phone-hit); height: var(--sp-phone-hit); }
+}
+
+/* The immersive shell's records are the kit's list layout (spec/ui.md 3.5) in its own look, after the list's rules. */
+@layer components {
+  :where(.sp-ui) :where(.sp-imm-rows > .sp-list) { gap: 2px; }
+  :where(.sp-ui) :where(.sp-imm-rows .sp-list__row) { gap: 12px; min-height: 56px; padding: 8px 12px 8px 10px; border-radius: var(--sp-radius-xl); color: var(--sp-text-3); transition: background-color 100ms; }
+  :where(.sp-ui) :where(.sp-imm-rows .sp-list__row:hover, .sp-imm-rows .sp-list__row:focus-within) { background: var(--sp-hover); }
+  :where(.sp-ui) :where(.sp-imm-rows .sp-list__row:focus-visible) { box-shadow: var(--sp-focus); }
+  :where(.sp-ui) :where(.sp-imm-rows .sp-list__name) { display: block; overflow: hidden; color: var(--sp-text); font-size: inherit; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  :where(.sp-ui) :where(.sp-imm-rows .sp-list__sub) { font-family: inherit; font-size: var(--sp-fs-label); }
+  :where(.sp-ui) :where(.sp-imm--phone) :where(.sp-imm-rows .sp-list__row) { min-height: var(--sp-phone-row-2); }
+  /* The immersive rows stay quiet: their menu opens from the row (right-click, a long press, Shift+F10). */
+  :where(.sp-ui) :where(.sp-imm-rows .sp-list__actions > [data-part="menu"]) { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    :where(.sp-ui) :where(.sp-imm-rows .sp-list__row) { transition: none; }
+  }
 }
 
 /* ---------- sparrow.terminal@1 ---------- */

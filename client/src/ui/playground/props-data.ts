@@ -664,37 +664,43 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "name": "label",
         "type": "JSX.Element",
         "optional": false,
-        "doc": ""
+        "doc": "The row's title."
       },
       {
         "name": "sub",
         "type": "JSX.Element",
         "optional": true,
-        "doc": ""
+        "doc": "The meta line under the title."
       },
       {
         "name": "icon",
         "type": "string",
         "optional": true,
-        "doc": ""
+        "doc": "The leading mark: an icon,"
       },
       {
         "name": "avatar",
         "type": "{ name: string; src?: string }",
         "optional": true,
-        "doc": "A person or thing with a picture or initials, in place of the icon."
+        "doc": "or a person or thing with a picture or initials,"
+      },
+      {
+        "name": "lead",
+        "type": "JSX.Element",
+        "optional": true,
+        "doc": "or anything else (a shell's own mark)."
       },
       {
         "name": "tone",
         "type": "Tone",
         "optional": true,
-        "doc": ""
+        "doc": "A dot before the title."
       },
       {
         "name": "end",
         "type": "JSX.Element",
         "optional": true,
-        "doc": ""
+        "doc": "The trailing state, before the menu: a State, a Badge, a value."
       },
       {
         "name": "onOpen",
@@ -721,6 +727,18 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "doc": ""
       },
       {
+        "name": "dim",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Drawn faded: stopped, archived."
+      },
+      {
+        "name": "text",
+        "type": "string",
+        "optional": true,
+        "doc": "The row's text for typeahead, when `label` is not a string."
+      },
+      {
         "name": "selectable",
         "type": "boolean",
         "optional": true,
@@ -737,6 +755,30 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "type": "(on: boolean) => void",
         "optional": true,
         "doc": ""
+      },
+      {
+        "name": "pos",
+        "type": "number",
+        "optional": true,
+        "doc": "Set by the list that draws the row: its place from 1 among `setsize` rows (a virtual list draws only some)."
+      },
+      {
+        "name": "setsize",
+        "type": "number",
+        "optional": true,
+        "doc": ""
+      },
+      {
+        "name": "tabIndex",
+        "type": "0 | -1",
+        "optional": true,
+        "doc": "Set by the list: 0 on the row Tab lands on, -1 on the others. A row alone is a tab stop when it opens."
+      },
+      {
+        "name": "onPress",
+        "type": "(e: MouseEvent) => boolean",
+        "optional": true,
+        "doc": "Set by the list: a click on the row, which returns true when the list took it as a selection gesture."
       }
     ]
   },
@@ -869,6 +911,18 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "type": "(node: TreeNode) => MenuItem[]",
         "optional": true,
         "doc": "Actions for a node, on right-click, a long press or Shift+F10."
+      },
+      {
+        "name": "virtual",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Draw only the nodes in view. On by itself past 100 open nodes; false keeps every node drawn."
+      },
+      {
+        "name": "height",
+        "type": "string",
+        "optional": true,
+        "doc": "A scrolling box of its own this tall; without it a long tree scrolls with the page."
       }
     ]
   },
@@ -3112,7 +3166,7 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "name": "empty",
         "type": "JSX.Element",
         "optional": true,
-        "doc": ""
+        "doc": "Shown while there are no rows (and it is not loading or failed)."
       },
       {
         "name": "label",
@@ -3124,13 +3178,43 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "name": "selected",
         "type": "string[]",
         "optional": true,
-        "doc": "Ids of the selected rows; with onSelect, each row gets a checkbox."
+        "doc": "Ids of the selected rows; with onSelect, each row gets a checkbox and the selection keys work."
       },
       {
         "name": "onSelect",
         "type": "(ids: string[]) => void",
         "optional": true,
         "doc": ""
+      },
+      {
+        "name": "loading",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Skeleton rows in place of the rows while they load."
+      },
+      {
+        "name": "error",
+        "type": "ListError",
+        "optional": true,
+        "doc": "The rows failed to load: shown in their place."
+      },
+      {
+        "name": "virtual",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Draw only the rows in view. On by itself past 100 rows; false keeps every row drawn."
+      },
+      {
+        "name": "height",
+        "type": "string",
+        "optional": true,
+        "doc": "A scrolling box of its own this tall; without it a long list scrolls with the page."
+      },
+      {
+        "name": "plain",
+        "type": "boolean",
+        "optional": true,
+        "doc": "No box around the rows and no lines between them, for rows that sit on a page or in a shell's column."
       }
     ]
   },
@@ -3160,7 +3244,7 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "name": "onOpen",
         "type": "(row: any) => void",
         "optional": true,
-        "doc": ""
+        "doc": "Runs on a click on a row or Enter on it."
       },
       {
         "name": "menu",
@@ -3184,13 +3268,31 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "name": "sort",
         "type": "Sort",
         "optional": true,
-        "doc": ""
+        "doc": "The sort, controlled. Without it the table keeps its own (saved with `persist`)."
       },
       {
         "name": "onSort",
         "type": "(sort: Sort | undefined) => void",
         "optional": true,
-        "doc": "A third press on a sorted column clears the sort, which passes undefined."
+        "doc": "The person chose a sort; a third press on a column clears it, which passes undefined. With onSort the caller sorts the rows (on the server, say) and the table draws them as given."
+      },
+      {
+        "name": "sortable",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Whether column titles sort. Default true; a column's own `sortable` wins."
+      },
+      {
+        "name": "persist",
+        "type": "string",
+        "optional": true,
+        "doc": "Remembers the sort and the column widths across reloads under this id, through the nav store (spec/ui.md 3.5): one id per view, such as \"rookery.machines\"."
+      },
+      {
+        "name": "resizable",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Whether column edges can be dragged to resize them (desktop, with the head shown). Default true."
       },
       {
         "name": "onReorder",
@@ -3202,7 +3304,19 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "name": "empty",
         "type": "JSX.Element",
         "optional": true,
-        "doc": ""
+        "doc": "Shown while there are no rows (and it is not loading or failed)."
+      },
+      {
+        "name": "loading",
+        "type": "boolean",
+        "optional": true,
+        "doc": "Skeleton rows in place of the rows while they load."
+      },
+      {
+        "name": "error",
+        "type": "ListError",
+        "optional": true,
+        "doc": "The rows failed to load: shown in their place."
       },
       {
         "name": "label",
@@ -3250,19 +3364,19 @@ export const PART_PROPS: Record<string, PartDoc> = {
         "name": "virtual",
         "type": "boolean",
         "optional": true,
-        "doc": "Draws only the rows in view, in a box `height` tall. On by itself past 200 rows."
+        "doc": "Draw only the rows in view. On by itself past 100 rows; false keeps every row drawn."
       },
       {
         "name": "height",
         "type": "string",
         "optional": true,
-        "doc": "The scrolling box's height for a virtual table. Default 480px."
+        "doc": "A scrolling box of its own this tall, with the head held at its top; without it a long table scrolls with the page and its head sticks to the top of whatever scrolls it."
       },
       {
         "name": "phone",
         "type": "'list' | 'table'",
         "optional": true,
-        "doc": "How a phone shows it: as a list (default), the first column the title and the rest under it, or as the table."
+        "doc": "How a phone shows it: as a list (default), in the kit's list layout, or as the table."
       }
     ]
   },

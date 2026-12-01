@@ -227,6 +227,28 @@ describe('item menus', () => {
   });
 });
 
+describe('focus and Escape', () => {
+  it('takes focus from a text field into a menu opened from code, and stops Escape at the menu', async () => {
+    const field = document.createElement('input');
+    document.body.append(field);
+    cleanups.push(() => field.remove());
+    field.focus();
+    openMenu({ x: 10, y: 10 }, [{ label: 'Here', run: () => {} }], { label: 'Point' });
+    await tick();
+    await tick();
+    expect(menu()?.contains(document.activeElement)).toBe(true);
+    const seen = vi.fn();
+    window.addEventListener('keydown', seen);
+    cleanups.push(() => window.removeEventListener('keydown', seen));
+    const ev = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    (document.activeElement as HTMLElement).dispatchEvent(ev);
+    await tick();
+    expect(ev.defaultPrevented).toBe(true);
+    expect(seen).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(field);
+  });
+});
+
 describe('under a shell', () => {
   it('suppresses the browser’s menu where there is no item', async () => {
     const el = mount(() => <p>Plain text</p>);
