@@ -158,6 +158,14 @@ export interface LensPrefs {
   hidden: string[];
 }
 
+/** What a list or table remembers per view (spec/ui.md 3.5): its sort and the widths the person dragged its columns to. */
+export interface ListPrefs {
+  /** The sort; null is the rows' own order, chosen. */
+  sort?: { key: string; dir: 'asc' | 'desc' } | null;
+  /** Column widths in pixels, by column key. */
+  widths?: Record<string, number>;
+}
+
 export interface Panel {
   id: string;
   label: string;
@@ -371,6 +379,7 @@ export class Nav {
 
   private readonly panelRefs = cell<readonly Ref[]>([]);
   private readonly prefs = cell<Readonly<Record<string, LensPrefs>>>({});
+  private readonly lists = cell<Readonly<Record<string, ListPrefs>>>({});
   /** What each lens of a scope last showed: its view and the segments under it, by kind, ref and lens. */
   private readonly lensMemory = new Map<string, { view?: string; tail: readonly Segment[] }>();
   /** The view each place's root last showed, by place (Place.views). */
@@ -749,6 +758,38 @@ export class Nav {
       this.store?.set(`sparrow.ui.lenses.${kind}`, JSON.stringify(prefs));
     } catch {
       // A full or blocked store keeps the prefs for this page only.
+    }
+  }
+
+  /** A list's or table's remembered sort and widths, by the id it was given (`persist`), from the same store. */
+  listPrefs(id: string): ListPrefs {
+    const known = this.lists.get()[id];
+    if (known) return known;
+    try {
+      const v = JSON.parse(this.store?.get(`sparrow.ui.list.${id}`) ?? 'null') as ListPrefs | null;
+      const out: ListPrefs = {};
+      const s = v?.sort;
+      if (s === null) out.sort = null;
+      else if (s && typeof s.key === 'string' && (s.dir === 'asc' || s.dir === 'desc')) out.sort = { key: s.key, dir: s.dir };
+      if (v?.widths && typeof v.widths === 'object') {
+        const w: Record<string, number> = {};
+        for (const [k, n] of Object.entries(v.widths)) if (typeof n === 'number' && Number.isFinite(n) && n > 0) w[k] = n;
+        out.widths = w;
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  }
+
+  /** Merges `prefs` into a list's remembered ones and keeps them. */
+  setListPrefs(id: string, prefs: ListPrefs): void {
+    const next = { ...this.listPrefs(id), ...prefs };
+    this.lists.set({ ...this.lists.peek(), [id]: next });
+    try {
+      this.store?.set(`sparrow.ui.list.${id}`, JSON.stringify(next));
+    } catch {
+      // A full or blocked store keeps them for this page only.
     }
   }
 

@@ -3,7 +3,7 @@
 
 /** Lucide names. Modules name icons this way (spec/ui.md section 3, sparrow.icon@1). */
 export const NAMES = [
-  'activity', 'archive', 'arrow-down', 'arrow-left', 'arrow-right', 'arrow-up', 'arrow-up-right', 'at-sign',
+  'activity', 'archive', 'arrow-down', 'arrow-down-up', 'arrow-left', 'arrow-right', 'arrow-up', 'arrow-up-right', 'at-sign',
   'ban', 'bell', 'bookmark', 'bot', 'box', 'calendar', 'chart-column', 'check', 'chevron-down', 'chevron-left',
   'chevron-right', 'chevron-up', 'chevrons-up-down', 'circle', 'circle-alert', 'circle-check', 'circle-x',
   'clipboard', 'clock', 'cloud', 'code', 'command', 'copy', 'cpu', 'database', 'download', 'ellipsis',
