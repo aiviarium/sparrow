@@ -3,6 +3,18 @@ name: ci
 on:
   push:
   pull_request:
+    # labeled too, so adding the platforms label runs the macOS and Windows jobs.
+    types: [opened, synchronize, reopened, labeled]
+  # Linux only by default. macOS and Windows (the Electron builds, the Windows desktop build) run nightly,
+  # on a manual run with "platforms" ticked, and on a pull request with the platforms label.
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Also run the macOS and Windows jobs
+        type: boolean
+        default: true
+  schedule:
+    - cron: '23 3 * * *'
 
 permissions:
   contents: read
@@ -33,7 +45,7 @@ jobs:
         run: go test -race -count=1 ./...
 
   desktop:
-    name: desktop (vet, tests, Linux and Windows builds)
+    name: desktop (vet, tests, builds)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -50,20 +62,23 @@ jobs:
       - run: go vet -tags purego ./...
       - run: go test -tags purego -count=1 ./...
       - run: go build -tags purego,production -o /dev/null .
-      - run: GOOS=windows go build -tags production -o /dev/null .
+      - name: Windows build
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.platforms) || contains(github.event.pull_request.labels.*.name, 'platforms')
+        run: GOOS=windows go build -tags production -o /dev/null .
       - name: Electron sidecar (vet, tests)
         working-directory: desktop-electron/sidecar
         run: go vet ./... && go test -count=1 ./...
 
   # The primary desktop app. Linux runs its tests and the smoke test (the window, the sidecar, native
-  # WebTransport, single instance) and builds the packages; macOS and Windows build theirs. All unsigned.
+  # WebTransport, single instance) and builds the packages; macOS and Windows build theirs, only when the
+  # platforms run (see on:). All unsigned.
   electron:
     name: electron (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.platforms) || contains(github.event.pull_request.labels.*.name, 'platforms')) && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
     defaults:
       run:
         working-directory: desktop-electron

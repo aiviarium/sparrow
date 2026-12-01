@@ -87,7 +87,9 @@ on any disagreement.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push and pull request. Its jobs: **go** (`go vet`,
+`.github/workflows/ci.yml` runs on every push and pull request, on Linux only; the macOS and Windows jobs (the
+Electron builds and the Windows desktop build) run nightly, on a manual run, and on a pull request labelled
+`platforms`. Its jobs: **go** (`go vet`,
 `gofmt -l`, `go test -race ./...` in `go/`), **vectors** (regenerate with `tools/vectorgen-go`,
 `git diff --exit-code test-vectors`, then `tools/verify-js`), **fuzz** (every Go fuzz target for
 15 s, one job per package; failing inputs are kept as an artifact), **browser** (`TestBrowser`
