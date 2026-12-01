@@ -27,6 +27,10 @@
 :where(.sp-ui) :where(h1, h2, h3, p, dl, dd, form) { margin: 0; }
 :where(.sp-ui) :where(button, input, textarea, select) { font: inherit; color: inherit; }
 :where(.sp-ui) :where(button, a, input, textarea, [tabindex]):focus-visible { outline: none; box-shadow: var(--sp-focus); }
+/* A box that holds a text entry (an input group, a combobox, tags, a time input, the palette's and the omnibox's
+   fields) draws the ring itself, on :focus-within. The input, text area or editable inside it draws none, or the field
+   shows two rings. A bare .sp-input is not inside a box and keeps its one ring. */
+:where(.sp-ui) :where(.sp-input, .sp-palette__field, .sp-imm-omni__box) :is(input, textarea, [contenteditable]):not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"], [type="reset"]) { outline: none; box-shadow: none; }
 :where(.sp-ui) ::-webkit-scrollbar { width: 10px; height: 10px; }
 :where(.sp-ui) ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: var(--sp-radius-full); background: var(--sp-line-strong) padding-box; }
 :where(.sp-ui) [hidden] { display: none !important; }
@@ -582,7 +586,6 @@
 :where(.sp-ui) :where(.sp-imm-omni__box:focus-within) { box-shadow: var(--sp-focus), var(--sp-shadow-soft); }
 :where(.sp-ui) :where(.sp-imm-omni__box) input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--sp-text); font-size: var(--sp-fs-heading); }
 :where(.sp-ui) :where(.sp-imm-omni__box) input::placeholder { color: var(--sp-text-4); }
-:where(.sp-ui) :where(.sp-imm-omni__box) input:focus-visible { box-shadow: none; }
 :where(.sp-ui) :where(.sp-imm-omni__results) { margin-top: 8px; max-height: 50vh; overflow: auto; padding: 6px; border-radius: var(--sp-radius-lg); background: var(--sp-surface); box-shadow: var(--sp-shadow); }
 :where(.sp-ui) :where(.sp-imm-omni__group) { padding: 8px 10px 4px; color: var(--sp-text-4); font-size: var(--sp-fs-caption); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
 :where(.sp-ui) :where(.sp-imm-omni__item) { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--sp-row-lg); padding: 0 10px; border: 0; border-radius: var(--sp-radius); background: transparent; color: var(--sp-text-2); text-align: left; cursor: pointer; }
@@ -878,8 +881,6 @@
 :where(.sp-ui) :where(.sp-input--group:focus-within) { border-color: var(--sp-accent-text); box-shadow: var(--sp-focus); }
 :where(.sp-ui) :where(.sp-input--group[data-disabled], .sp-input--group:has(:disabled)) { opacity: 0.6; cursor: default; }
 :where(.sp-ui) :where(.sp-input__bare) { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--sp-text); font: inherit; outline: none; }
-/* The box draws the ring (focus-within), so the input inside it draws none. */
-:where(.sp-ui) :where(.sp-input__bare:focus-visible) { box-shadow: none; }
 :where(.sp-ui) :where(.sp-input__bare::placeholder) { color: var(--sp-text-4); }
 :where(.sp-ui) :where(.sp-input__bare::-webkit-search-cancel-button) { display: none; }
 :where(.sp-ui) :where(.sp-input--group > .sp-icon) { flex: none; }
@@ -963,7 +964,6 @@
 :where(.sp-ui) :where(.sp-time [data-slot="time-input-segment"][data-type="dayPeriod"]) { width: 3ch; }
 :where(.sp-ui) :where(.sp-time [data-slot="time-input-segment"]::placeholder) { color: var(--sp-text-4); }
 :where(.sp-ui) :where(.sp-time [data-slot="time-input-segment"]:focus) { background: var(--sp-accent-soft); }
-:where(.sp-ui) :where(.sp-time [data-slot="time-input-segment"]:focus-visible) { box-shadow: none; }
 :where(.sp-ui.sp-calendar, .sp-ui .sp-calendar) { padding: 10px; border: 0; border-radius: var(--sp-radius-lg); color: var(--sp-text); background: var(--sp-raised); box-shadow: var(--sp-shadow); outline: none; }
 :where(.sp-ui) :where(.sp-calendar__head) { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 :where(.sp-ui) :where(.sp-calendar__title) { font-weight: 600; }
@@ -1361,7 +1361,6 @@
   :where(.sp-ui) :where(.sp-palette__command) { display: flex; flex-direction: column; min-height: 0; }
   :where(.sp-ui) :where(.sp-palette__field) { display: flex; flex: none; align-items: center; gap: 8px; height: 48px; padding: 0 14px; border-bottom: 1px solid var(--sp-line-faint); color: var(--sp-text-3); }
   :where(.sp-ui) :where(.sp-palette__input) { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--sp-text); font: inherit; font-size: var(--sp-fs-body); }
-  :where(.sp-ui) :where(.sp-palette__field) input:focus-visible { outline: none; box-shadow: none; }
   :where(.sp-ui) :where(.sp-palette__cancel) { border: 0; background: none; color: var(--sp-accent-text); font: inherit; cursor: pointer; }
   :where(.sp-ui) :where(.sp-palette__list) { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; }
   :where(.sp-ui) :where(.sp-palette__title) { padding: 8px 8px 4px; color: var(--sp-text-3); font-size: var(--sp-fs-micro); font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }

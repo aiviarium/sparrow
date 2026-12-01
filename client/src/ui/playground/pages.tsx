@@ -964,6 +964,7 @@ export const PAGES: Record<keyof KitParts, Page> = {
       note: size === 'md' ? 'Esc or the backdrop closes it; focus stays inside while it is open.' : undefined,
       render: () => {
         const [open, setOpen] = createSignal(false);
+        const [name, setName] = createSignal('build-01');
         return (
           <>
             <Button onClick={() => setOpen(true)}>Open {size}</Button>
@@ -981,7 +982,7 @@ export const PAGES: Record<keyof KitParts, Page> = {
               }
             >
               <Field label="Name" for={`pg-dlg-${size}`}>
-                <input id={`pg-dlg-${size}`} class="sp-input" value="build-01" />
+                <TextField id={`pg-dlg-${size}`} value={name()} onChange={setName} />
               </Field>
             </Dialog>
           </>

@@ -82,7 +82,7 @@ export const SHELL_PAGES = {
 		about: "One field over everything a shell can go to or do: places, records, hub screens and commands. > lists only actions.",
 		demos: [{
 			title: "Palette",
-			note: "Ctrl+K (⌘K on a Mac) opens it in the console. Type “db”, or “>” for actions. On a phone it fills the screen.",
+			note: "Ctrl+K (⌘K on a Mac) opens it in the console, and Ctrl+Shift+P opens it from anywhere, a text field too. Type “db”, or “>” for actions. On a phone it fills the screen.",
 			render: () => {
 				const [open, setOpen] = createSignal(false);
 				return [_$createComponent(Button, {

@@ -13,7 +13,7 @@ import { HistoryArrows, NavSidebar } from './kit/navigation.js';
 import { CommandPalette, PanelRail, Split } from './kit/shell.js';
 import { escLayer } from './kit/layers.js';
 import { paletteActions, paletteLenses, paletteSearch, type PaletteHooks } from './palette-sources.js';
-import { bindNavKeys, type HubScreenId, type NavRow, type NavSection, type Sidebar } from './kit/nav.js';
+import { bindNavKeys, keyTarget, typingIn, type HubScreenId, type NavRow, type NavSection, type Sidebar } from './kit/nav.js';
 import { root } from './kit/root.js';
 import { mountPerf } from './perf.js';
 import { openSignIn } from './sign-in.js';
@@ -154,17 +154,24 @@ export function Console(props: ConsoleProps): JSX.Element {
   onCleanup(() => stopPerf?.());
 
   // ---------- keys ----------
-  // History, the stepper and lenses (spec/ui.md 5.10), Ctrl+K for the palette. What the console opens beside the view
-  // goes on the Esc stack, so Escape closes the newest first and leaves a dialog's own Escape alone.
+  // History, the stepper and lenses (spec/ui.md 5.10), the palette on Ctrl+K and Ctrl+Shift+P, and Ctrl+Shift+K to
+  // switch hubs. In a text field or editable, Ctrl+K and Ctrl+Shift+K are the field's; Ctrl+Shift+P works everywhere
+  // (5.14). What the console opens beside the view goes on the Esc stack, so Escape closes the newest first and
+  // leaves a dialog's own Escape alone.
   const [palette, setPalette] = createSignal(false);
   onCleanup(bindNavKeys(nav));
   const onKey = (e: KeyboardEvent) => {
     const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
-    if (!mod || e.defaultPrevented || e.key.toLowerCase() !== 'k') return;
-    e.preventDefault();
-    if (e.shiftKey) {
-      if (conn()) openSignIn(ctx);
-    } else setPalette(true);
+    if (!mod || e.defaultPrevented || e.isComposing) return;
+    const k = e.key.toLowerCase();
+    if (e.shiftKey && k === 'p') {
+      e.preventDefault();
+      setPalette(true);
+    } else if (k === 'k' && !typingIn(keyTarget(e))) {
+      e.preventDefault();
+      if (!e.shiftKey) setPalette(true);
+      else if (conn()) openSignIn(ctx);
+    }
   };
   window.addEventListener('keydown', onKey);
   onCleanup(() => window.removeEventListener('keydown', onKey));
@@ -224,6 +231,7 @@ export function Console(props: ConsoleProps): JSX.Element {
           <HistoryArrows behind={nav.stops().behind} ahead={nav.stops().ahead} onBack={() => nav.back()} onForward={() => nav.forward()} />
           <h1 class="sp-main__title">{title()}</h1>
           <div class="sp-main__end">
+            <IconButton icon="search" size="sm" label="Search" shortcut="mod+k" onClick={() => setPalette(true)} />
             <Show when={props.onImmersive}>
               <Button variant="ghost" size="sm" icon="expand" title="Ctrl B" onClick={() => props.onImmersive!()}>
                 Immersive
