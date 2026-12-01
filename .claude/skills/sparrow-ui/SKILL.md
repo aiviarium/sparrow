@@ -57,10 +57,13 @@ behaviour of overlays and controls comes from ui-sdk, which has a skill of its o
 
 The contract says where the person is and what can be shown, never how it looks (spec/ui.md section 5).
 
-- A **place** is a top-level destination: `{ id, label, icon, view, records?, actions?, layer?, extends?, section? }`.
-  `records` are the things a renderer may list under it; each opens its `ref`. `actions` are what can be done at
-  the place itself. `layer` holds the dialogs its actions and menus open, since a renderer may list records
-  without drawing `view`.
+- A **place** is a top-level destination: `{ id, label, icon, view | views, records?, actions?, layer?, extends?,
+  section? }`. `records` are the things a renderer may list under it; each opens its `ref`. `actions` are what can
+  be done at the place itself. `layer` holds the dialogs its actions and menus open, since a renderer may list
+  records without drawing `view`.
+- A place root made of several screens gives `views: [{ id, label, icon?, when?, render, records?, noun?, enters? }]`
+  instead of `view`: the shell draws them as the root's lenses (⌘1 to ⌘9, the palette's `:`, remembered, in the
+  trail and history). `nav.go(place, { view })` opens one. Never draw a segmented control or tabs of your own for it.
 - A **view** draws refs of one kind: `{ id, for, label, icon?, order?, fill?, render }`. A kind may have several,
   from several modules. `ui.renderer()` says which renderer draws them (`immersive` or `console`); in the immersive
   one a view leaves out the detail the console is for. `fill` marks a view that is one big surface.
@@ -68,8 +71,11 @@ The contract says where the person is and what can be shown, never how it looks 
   other contributions.
 - `extends: 'overview' | 'nodes' | 'access' | 'settings'` makes a place a tab of one of Sparrow's own screens, and
   `section: 'manage'` lists it with them.
-- Modules move only through `nav`: `go`, `open(ref, { view, place, as })`, `up`, `back`, `forward`, `openPanel`. They
-  never touch the page URL or history, and never choose how a move is shown.
+- Modules move only through `nav`: `go(place, { view })`, `open(ref, { view, place, as })`, `up`, `back`, `forward`,
+  `setView`, `setLens`, `openPanel`. They never touch the page URL or history, and never choose how a move is shown.
+- The shell draws the history arrows, the trail, the lenses, a thing's view tabs and the panels for every place, and
+  lists commands in its palette. A view never draws its own back button, title, trail, view switch or commands menu
+  (spec/ui.md section 5, the opening lists).
 - Ids and part names are in the module's namespace: its facet name without a hub's peer prefix.
 
 ## Design rules

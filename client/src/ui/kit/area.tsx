@@ -1,10 +1,10 @@
 /// <reference lib="dom" />
-// The fallback's way of showing navigation (spec/ui.md 5): a breadcrumb from the stack, a tab per view when a
-// thing has several, the side segment and an open panel next to it, and status items under it.
+// The place area (spec/ui.md 5): the current segment's view, a tab per view when a thing has several, the side
+// segment and an open panel next to it, and status items under it. The shell around it draws the trail.
 
 import { Errored, For, Show, createMemo, type Component } from 'solid-js';
 import { Dynamic, Portal, render, type JSX } from '@solidjs/web';
-import { Callout, Empty, Icon, IconButton, Menu, Outlet } from './kit.js';
+import { Callout, Empty, Icon, IconButton, Outlet } from './kit.js';
 import type { Ref, ResolvedView, Segment } from './nav.js';
 import { root } from './root.js';
 import { Tabs } from './tabs.js';
@@ -64,17 +64,17 @@ export function PlaceLayer(props: { seg: Segment | undefined }): JSX.Element {
   );
 }
 
-/** The current place: its trail, its views and the side segment. Draws nothing until a place is open. */
+/**
+ * The current place: its view, the side segment, an open panel and the status items. The shell draws where the
+ * person is around it (spec/ui.md 5): the trail, the lenses and the history arrows come from the nav model, and
+ * commands are in the palette. A thing with several views gets a tab per view over it, unless it is the scope the
+ * person entered, whose views the sidebar lists. Draws nothing until a place is open.
+ */
 export function PlaceArea(): JSX.Element {
   const cur = () => nav.current();
   const views = createMemo(() => nav.viewsFor(cur()));
   const active = createMemo(() => nav.viewFor(cur())?.id);
-  const commands = createMemo(() =>
-    c.commands
-      .list()
-      .filter((x) => x.when?.() !== false)
-      .map((x) => ({ label: x.label, icon: x.icon, run: () => x.run() })),
-  );
+  const tabbed = () => views().length > 1 && nav.scopeIndex() !== nav.location().stack.length - 1;
   const panel = createMemo(() => {
     const id = nav.panel();
     return id ? c.panels.get(id) : undefined;
@@ -82,34 +82,11 @@ export function PlaceArea(): JSX.Element {
   const status = () => c.status.list();
   return (
     <div class="sp-area">
-      <div class="sp-area__bar">
-        {/* Always there, so the trail does not move when there is history to go back to. */}
-        <IconButton icon="back" label="Back" size="sm" disabled={!nav.canBack()} onClick={() => nav.back()} />
-        <nav class="sp-trail" aria-label="Location">
-          <For each={nav.location().stack}>
-            {(seg, i) => (
-              <>
-                <Show when={i() > 0}>
-                  <Icon name="chevron-right" size="sm" />
-                </Show>
-                <Show when={i() < nav.location().stack.length - 1} fallback={<span class="sp-trail__here" aria-current="page">{labelOf(seg)}</span>}>
-                  <button type="button" class="sp-trail__step" onClick={() => nav.upTo(i())}>
-                    {labelOf(seg)}
-                  </button>
-                </Show>
-              </>
-            )}
-          </For>
-        </nav>
-        <Show when={views().length > 1}>
+      <Show when={tabbed()}>
+        <div class="sp-area__tabs">
           <Tabs label="Views" value={active()} onChange={(id) => nav.setView(id)} tabs={views().map((v) => ({ id: v.id, label: v.label, ...(v.icon ? { icon: v.icon } : {}) }))} />
-        </Show>
-        <Show when={commands().length > 0}>
-          <div class="sp-area__end">
-            <Menu items={commands()} label="Commands" />
-          </div>
-        </Show>
-      </div>
+        </div>
+      </Show>
       <div class="sp-area__row">
         <div class="sp-area__main">
           <Show when={cur()} fallback={<Empty title="Nothing is open">Pick a place to start.</Empty>}>

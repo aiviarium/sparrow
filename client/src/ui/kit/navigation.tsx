@@ -60,12 +60,18 @@ export const Trail = def('sparrow.trail@1', (p) => {
                   <span class="sp-trail__here" aria-current="page">
                     <Show when={c.icon}>{(n) => <Icon name={n()} size="sm" />}</Show>
                     <span class="sp-trail__label">{c.label}</span>
+                    <Show when={c.view}>
+                      <span class="sp-trail__view">{c.view}</span>
+                    </Show>
                   </span>
                 }
               >
                 <button type="button" class="sp-trail__link" onClick={() => c.go!()}>
                   <Show when={c.icon}>{(n) => <Icon name={n()} size="sm" />}</Show>
                   <span class="sp-trail__label">{c.label}</span>
+                  <Show when={c.view}>
+                    <span class="sp-trail__view">{c.view}</span>
+                  </Show>
                 </button>
               </Show>
               <Show when={c.siblings}>
@@ -278,7 +284,7 @@ export const HistoryArrows = def('sparrow.history-arrows@1', (p) => {
     ev.preventDefault();
     const el = ev.currentTarget as HTMLElement;
     const box = el.getBoundingClientRect();
-    setAt({ x: box.left, y: box.bottom + 4, back: el, items: stops.map((s) => ({ label: s.label, ...(s.icon ? { icon: s.icon } : {}), run: s.go })) });
+    setAt({ x: box.left, y: box.bottom + 4, back: el, items: stops.map((s) => ({ label: s.view ? `${s.label}: ${s.view}` : s.label, ...(s.icon ? { icon: s.icon } : {}), run: s.go })) });
   };
   return (
     <span class="sp-history" data-part="history-arrows">

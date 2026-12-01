@@ -12,22 +12,23 @@ var _tmpl$ = /* @__PURE__ */ _$template(`<span>`);
 var _tmpl$2 = /* @__PURE__ */ _$template(`<nav class=sp-trail data-part=trail><ol class=sp-trail__list></ol><span class=sp-trail__title aria-hidden=true></span><!>`);
 var _tmpl$3 = /* @__PURE__ */ _$template(`<span class=sp-trail__back>`);
 var _tmpl$4 = /* @__PURE__ */ _$template(`<li class=sp-trail__crumb><!><!>`);
-var _tmpl$5 = /* @__PURE__ */ _$template(`<button type=button class=sp-trail__link><span class=sp-trail__label>`);
-var _tmpl$6 = /* @__PURE__ */ _$template(`<span class=sp-trail__here aria-current=page><span class=sp-trail__label>`);
-var _tmpl$7 = /* @__PURE__ */ _$template(`<button>`);
-var _tmpl$8 = /* @__PURE__ */ _$template(`<span class=sp-stepper data-part=stepper><span class=sp-stepper__pos> of <!></span><!><!>`);
-var _tmpl$9 = /* @__PURE__ */ _$template(`<ul class=sp-side__rows><!><!>`);
-var _tmpl$10 = /* @__PURE__ */ _$template(`<li><button type=button class=sp-side__more>`);
-var _tmpl$11 = /* @__PURE__ */ _$template(`<li class=sp-side__item><div class=sp-side__row><button type=button class=sp-side__open><span class=sp-side__label></span><!><!>`);
-var _tmpl$12 = /* @__PURE__ */ _$template(`<span class=sp-side__icon><!><!>`);
-var _tmpl$13 = /* @__PURE__ */ _$template(`<span class=sp-side__meta>`);
-var _tmpl$14 = /* @__PURE__ */ _$template(`<span class=sp-side__menu>`);
-var _tmpl$15 = /* @__PURE__ */ _$template(`<section class=sp-side__section><!><!>`);
-var _tmpl$16 = /* @__PURE__ */ _$template(`<h3 class=sp-side__heading>`);
-var _tmpl$17 = /* @__PURE__ */ _$template(`<button type=button class=sp-side__heading-open><span>`);
-var _tmpl$18 = /* @__PURE__ */ _$template(`<nav class=sp-side data-part=nav-sidebar><!><!><!>`);
-var _tmpl$19 = /* @__PURE__ */ _$template(`<div class=sp-side__scope><button type=button class=sp-side__up><span></span></button><div class=sp-side__title><strong class=sp-side__name></strong><!>`);
-var _tmpl$20 = /* @__PURE__ */ _$template(`<span class=sp-history data-part=history-arrows><span></span><span>`);
+var _tmpl$5 = /* @__PURE__ */ _$template(`<button type=button class=sp-trail__link><span class=sp-trail__label></span><!>`);
+var _tmpl$6 = /* @__PURE__ */ _$template(`<span class=sp-trail__here aria-current=page><span class=sp-trail__label></span><!>`);
+var _tmpl$7 = /* @__PURE__ */ _$template(`<span class=sp-trail__view>`);
+var _tmpl$8 = /* @__PURE__ */ _$template(`<button>`);
+var _tmpl$9 = /* @__PURE__ */ _$template(`<span class=sp-stepper data-part=stepper><span class=sp-stepper__pos> of <!></span><!><!>`);
+var _tmpl$10 = /* @__PURE__ */ _$template(`<ul class=sp-side__rows><!><!>`);
+var _tmpl$11 = /* @__PURE__ */ _$template(`<li><button type=button class=sp-side__more>`);
+var _tmpl$12 = /* @__PURE__ */ _$template(`<li class=sp-side__item><div class=sp-side__row><button type=button class=sp-side__open><span class=sp-side__label></span><!><!>`);
+var _tmpl$13 = /* @__PURE__ */ _$template(`<span class=sp-side__icon><!><!>`);
+var _tmpl$14 = /* @__PURE__ */ _$template(`<span class=sp-side__meta>`);
+var _tmpl$15 = /* @__PURE__ */ _$template(`<span class=sp-side__menu>`);
+var _tmpl$16 = /* @__PURE__ */ _$template(`<section class=sp-side__section><!><!>`);
+var _tmpl$17 = /* @__PURE__ */ _$template(`<h3 class=sp-side__heading>`);
+var _tmpl$18 = /* @__PURE__ */ _$template(`<button type=button class=sp-side__heading-open><span>`);
+var _tmpl$19 = /* @__PURE__ */ _$template(`<nav class=sp-side data-part=nav-sidebar><!><!><!>`);
+var _tmpl$20 = /* @__PURE__ */ _$template(`<div class=sp-side__scope><button type=button class=sp-side__up><span></span></button><div class=sp-side__title><strong class=sp-side__name></strong><!>`);
+var _tmpl$21 = /* @__PURE__ */ _$template(`<span class=sp-history data-part=history-arrows><span></span><span>`);
 /// <reference lib="dom" />
 // Navigation parts (spec/ui.md 5.8 to 5.13): the trail and stepper, the lens switch, the sidebar and the history
 // arrows. Each draws what Nav computes (nav.trail(), nav.lenses(), nav.sidebar(), nav.stops()) and moves through
@@ -158,6 +159,7 @@ export const Trail = def("sparrow.trail@1", (p) => {
 					return _c$() ? (() => {
 						var _el$10 = _tmpl$5();
 						var _el$11 = _el$10.firstChild;
+						var _el$12 = _el$11.nextSibling;
 						_el$10._$$click = () => c.go();
 						_$insert(_el$10, _$createComponent(Show, {
 							get when() {
@@ -173,11 +175,26 @@ export const Trail = def("sparrow.trail@1", (p) => {
 						_$insert(_el$11, () => {
 							return c.label;
 						});
+						_$insert(_el$10, (() => {
+							var _c$2 = _$memo(() => {
+								return !!c.view;
+							});
+							return () => {
+								return _c$2() ? (() => {
+									var _el$16 = _tmpl$7();
+									_$insert(_el$16, () => {
+										return c.view;
+									});
+									return _el$16;
+								})() : void 0;
+							};
+						})(), _el$12);
 						return _el$10;
 					})() : (() => {
-						var _el$12 = _tmpl$6();
-						var _el$13 = _el$12.firstChild;
-						_$insert(_el$12, _$createComponent(Show, {
+						var _el$13 = _tmpl$6();
+						var _el$14 = _el$13.firstChild;
+						var _el$15 = _el$14.nextSibling;
+						_$insert(_el$13, _$createComponent(Show, {
 							get when() {
 								return c.icon;
 							},
@@ -187,11 +204,25 @@ export const Trail = def("sparrow.trail@1", (p) => {
 								},
 								size: "sm"
 							})
-						}), _el$13);
-						_$insert(_el$13, () => {
+						}), _el$14);
+						_$insert(_el$14, () => {
 							return c.label;
 						});
-						return _el$12;
+						_$insert(_el$13, (() => {
+							var _c$3 = _$memo(() => {
+								return !!c.view;
+							});
+							return () => {
+								return _c$3() ? (() => {
+									var _el$17 = _tmpl$7();
+									_$insert(_el$17, () => {
+										return c.view;
+									});
+									return _el$17;
+								})() : void 0;
+							};
+						})(), _el$15);
+						return _el$13;
 					})();
 				};
 			})(), _el$8);
@@ -207,8 +238,8 @@ export const Trail = def("sparrow.trail@1", (p) => {
 						return `Switch ${c.noun ?? "item"}`;
 					},
 					trigger: (t) => (() => {
-						var _el$14 = _tmpl$7();
-						_$spread(_el$14, [t, {
+						var _el$18 = _tmpl$8();
+						_$spread(_el$18, [t, {
 							type: "button",
 							class: "sp-trail__switch",
 							get "aria-label"() {
@@ -218,11 +249,11 @@ export const Trail = def("sparrow.trail@1", (p) => {
 								return `Switch ${c.noun ?? "item"}`;
 							}
 						}], true);
-						_$insert(_el$14, _$createComponent(Icon, {
+						_$insert(_el$18, _$createComponent(Icon, {
 							name: "chevrons-up-down",
 							size: "sm"
 						}));
-						return _el$14;
+						return _el$18;
 					})()
 				})
 			}), _el$9);
@@ -240,19 +271,19 @@ export const Trail = def("sparrow.trail@1", (p) => {
 			return p.stepper;
 		},
 		children: (s) => (() => {
-			var _el$15 = _tmpl$8();
-			var _el$16 = _el$15.firstChild;
-			var _el$17 = _el$16.firstChild;
-			var _el$18 = _el$17.nextSibling;
-			var _el$19 = _el$16.nextSibling;
-			var _el$20 = _el$19.nextSibling;
-			_$insert(_el$16, () => {
+			var _el$19 = _tmpl$9();
+			var _el$20 = _el$19.firstChild;
+			var _el$21 = _el$20.firstChild;
+			var _el$22 = _el$21.nextSibling;
+			var _el$23 = _el$20.nextSibling;
+			var _el$24 = _el$23.nextSibling;
+			_$insert(_el$20, () => {
 				return s().index + 1;
-			}, _el$17);
-			_$insert(_el$16, () => {
+			}, _el$21);
+			_$insert(_el$20, () => {
 				return s().count;
-			}, _el$18);
-			_$insert(_el$15, _$createComponent(IconButton, {
+			}, _el$22);
+			_$insert(_el$19, _$createComponent(IconButton, {
 				icon: "chevron-up",
 				size: "sm",
 				get label() {
@@ -263,8 +294,8 @@ export const Trail = def("sparrow.trail@1", (p) => {
 					return !s().prev;
 				},
 				onClick: () => s().prev?.()
-			}), _el$19);
-			_$insert(_el$15, _$createComponent(IconButton, {
+			}), _el$23);
+			_$insert(_el$19, _$createComponent(IconButton, {
 				icon: "chevron-down",
 				size: "sm",
 				get label() {
@@ -275,8 +306,8 @@ export const Trail = def("sparrow.trail@1", (p) => {
 					return !s().next;
 				},
 				onClick: () => s().next?.()
-			}), _el$20);
-			return _el$15;
+			}), _el$24);
+			return _el$19;
 		})()
 	}), _el$5);
 	_$effect(() => p.label ?? "Trail", (_v$) => {
@@ -331,11 +362,11 @@ export const LensSwitch = def("sparrow.lens-switch@1", (p) => {
 									size: "sm"
 								})
 							}), (() => {
-								var _el$21 = _tmpl$();
-								_$insert(_el$21, () => {
+								var _el$25 = _tmpl$();
+								_$insert(_el$25, () => {
 									return l.label;
 								});
-								return _el$21;
+								return _el$25;
 							})()];
 						}
 					})
@@ -380,10 +411,10 @@ export const NavSidebar = def("sparrow.nav-sidebar@1", (p) => {
 	function Rows(r) {
 		const open = () => unfolded().includes(r.fold);
 		const folded = () => foldRows(r.rows, r.limit, open());
-		var _el$22 = _tmpl$9();
-		var _el$23 = _el$22.firstChild;
-		var _el$24 = _el$23.nextSibling;
-		_$insert(_el$22, _$createComponent(For, {
+		var _el$26 = _tmpl$10();
+		var _el$27 = _el$26.firstChild;
+		var _el$28 = _el$27.nextSibling;
+		_$insert(_el$26, _$createComponent(For, {
 			get each() {
 				return folded().shown;
 			},
@@ -396,120 +427,120 @@ export const NavSidebar = def("sparrow.nav-sidebar@1", (p) => {
 					return r.depth;
 				}
 			})
-		}), _el$23);
-		_$insert(_el$22, (() => {
-			var _c$2 = _$memo(() => {
+		}), _el$27);
+		_$insert(_el$26, (() => {
+			var _c$4 = _$memo(() => {
 				return !!(folded().more > 0 || open() && r.limit !== undefined && r.rows.length > r.limit);
 			});
 			return () => {
-				return _c$2() ? (() => {
-					var _el$25 = _tmpl$10();
-					var _el$26 = _el$25.firstChild;
-					_el$26._$$click = () => toggle(r.fold);
-					_$insert(_el$26, (() => {
-						var _c$3 = _$memo(() => {
+				return _c$4() ? (() => {
+					var _el$29 = _tmpl$11();
+					var _el$30 = _el$29.firstChild;
+					_el$30._$$click = () => toggle(r.fold);
+					_$insert(_el$30, (() => {
+						var _c$5 = _$memo(() => {
 							return !!open();
 						});
 						return () => {
-							return _c$3() ? "Show fewer" : `Show ${folded().more} more`;
+							return _c$5() ? "Show fewer" : `Show ${folded().more} more`;
 						};
 					})());
 					_$effect(() => open() ? "true" : "false", (_v$) => {
-						_$setAttribute(_el$26, "aria-expanded", _v$);
+						_$setAttribute(_el$30, "aria-expanded", _v$);
 					});
-					return _el$25;
+					return _el$29;
 				})() : void 0;
 			};
-		})(), _el$24);
+		})(), _el$28);
 		_$effect(() => r.depth, (_v$) => {
-			_$setAttribute(_el$22, "data-depth", _v$);
+			_$setAttribute(_el$26, "data-depth", _v$);
 		});
-		return _el$22;
+		return _el$26;
 	}
 	function Row(r) {
 		const row = () => r.row;
-		var _el$27 = _tmpl$11();
-		var _el$28 = _el$27.firstChild;
-		var _el$29 = _el$28.firstChild;
-		var _el$30 = _el$29.firstChild;
-		var _el$31 = _el$30.nextSibling;
-		var _el$32 = _el$31.nextSibling;
-		_el$29._$$click = () => row().open();
-		_$insert(_el$29, _$createComponent(Show, {
+		var _el$31 = _tmpl$12();
+		var _el$32 = _el$31.firstChild;
+		var _el$33 = _el$32.firstChild;
+		var _el$34 = _el$33.firstChild;
+		var _el$35 = _el$34.nextSibling;
+		var _el$36 = _el$35.nextSibling;
+		_el$33._$$click = () => row().open();
+		_$insert(_el$33, _$createComponent(Show, {
 			get when() {
 				return row().icon;
 			},
 			get fallback() {
-				var _el$33 = _tmpl$();
+				var _el$37 = _tmpl$();
 				_$effect(() => _$readShallow(["sp-dot", DOT[row().tone ?? ""] ?? "sp-dot--idle"]), (_v$, _$p) => {
-					_$className(_el$33, _v$, _$p);
+					_$className(_el$37, _v$, _$p);
 				});
-				return _el$33;
+				return _el$37;
 			},
 			children: (n) => (() => {
-				var _el$34 = _tmpl$12();
-				var _el$35 = _el$34.firstChild;
-				var _el$36 = _el$35.nextSibling;
-				_$insert(_el$34, _$createComponent(Icon, {
+				var _el$38 = _tmpl$13();
+				var _el$39 = _el$38.firstChild;
+				var _el$40 = _el$39.nextSibling;
+				_$insert(_el$38, _$createComponent(Icon, {
 					get name() {
 						return n();
 					},
 					size: "sm"
-				}), _el$35);
-				_$insert(_el$34, (() => {
-					var _c$7 = _$memo(() => {
+				}), _el$39);
+				_$insert(_el$38, (() => {
+					var _c$9 = _$memo(() => {
 						return !!(row().tone && row().tone !== "neutral");
 					});
 					return () => {
-						return _c$7() ? (() => {
-							var _el$37 = _tmpl$();
+						return _c$9() ? (() => {
+							var _el$41 = _tmpl$();
 							_$effect(() => _$readShallow([
 								"sp-dot",
 								"sp-side__status",
 								DOT[row().tone]
 							]), (_v$, _$p) => {
-								_$className(_el$37, _v$, _$p);
+								_$className(_el$41, _v$, _$p);
 							});
-							return _el$37;
+							return _el$41;
 						})() : void 0;
 					};
-				})(), _el$36);
-				return _el$34;
+				})(), _el$40);
+				return _el$38;
 			})()
-		}), _el$30);
-		_$insert(_el$30, () => {
+		}), _el$34);
+		_$insert(_el$34, () => {
 			return row().label;
 		});
-		_$insert(_el$29, _$createComponent(Show, {
+		_$insert(_el$33, _$createComponent(Show, {
 			get when() {
 				return row().count;
 			},
 			children: (n) => _$createComponent(Count, { get value() {
 				return n();
 			} })
-		}), _el$31);
-		_$insert(_el$29, (() => {
-			var _c$4 = _$memo(() => {
+		}), _el$35);
+		_$insert(_el$33, (() => {
+			var _c$6 = _$memo(() => {
 				return !!row().meta;
 			});
 			return () => {
-				return _c$4() ? (() => {
-					var _el$38 = _tmpl$13();
-					_$insert(_el$38, () => {
+				return _c$6() ? (() => {
+					var _el$42 = _tmpl$14();
+					_$insert(_el$42, () => {
 						return row().meta;
 					});
-					return _el$38;
+					return _el$42;
 				})() : void 0;
 			};
-		})(), _el$32);
-		_$insert(_el$28, (() => {
-			var _c$5 = _$memo(() => {
+		})(), _el$36);
+		_$insert(_el$32, (() => {
+			var _c$7 = _$memo(() => {
 				return !!row().menu?.length;
 			});
 			return () => {
-				return _c$5() ? (() => {
-					var _el$39 = _tmpl$14();
-					_$insert(_el$39, _$createComponent(Menu, {
+				return _c$7() ? (() => {
+					var _el$43 = _tmpl$15();
+					_$insert(_el$43, _$createComponent(Menu, {
 						get items() {
 							return row().menu;
 						},
@@ -517,16 +548,16 @@ export const NavSidebar = def("sparrow.nav-sidebar@1", (p) => {
 							return `${row().label} actions`;
 						}
 					}));
-					return _el$39;
+					return _el$43;
 				})() : void 0;
 			};
 		})(), null);
-		_$insert(_el$27, (() => {
-			var _c$6 = _$memo(() => {
+		_$insert(_el$31, (() => {
+			var _c$8 = _$memo(() => {
 				return !!row().entries?.length;
 			});
 			return () => {
-				return _c$6() ? _$createComponent(Rows, {
+				return _c$8() ? _$createComponent(Rows, {
 					get rows() {
 						return row().entries;
 					},
@@ -549,35 +580,35 @@ export const NavSidebar = def("sparrow.nav-sidebar@1", (p) => {
 				a: row().current ? "page" : undefined
 			};
 		}, ({ e, t, a }, _p$) => {
-			e !== _p$?.e && _$setAttribute(_el$28, "data-current", e);
-			t !== _p$?.t && _$setAttribute(_el$28, "data-within", t);
-			a !== _p$?.a && _$setAttribute(_el$29, "aria-current", a);
+			e !== _p$?.e && _$setAttribute(_el$32, "data-current", e);
+			t !== _p$?.t && _$setAttribute(_el$32, "data-within", t);
+			a !== _p$?.a && _$setAttribute(_el$33, "aria-current", a);
 		});
-		return _el$27;
+		return _el$31;
 	}
 	function Section(s) {
 		const sec = () => s.section;
 		const fold = () => `${p.sidebar.key}/${sec().id}`;
-		var _el$40 = _tmpl$15();
-		var _el$41 = _el$40.firstChild;
-		var _el$42 = _el$41.nextSibling;
-		_$insert(_el$40, (() => {
-			var _c$8 = _$memo(() => {
+		var _el$44 = _tmpl$16();
+		var _el$45 = _el$44.firstChild;
+		var _el$46 = _el$45.nextSibling;
+		_$insert(_el$44, (() => {
+			var _c$10 = _$memo(() => {
 				return !!sec().title;
 			});
 			return () => {
-				return _c$8() ? (() => {
-					var _el$43 = _tmpl$16();
-					_$insert(_el$43, (() => {
-						var _c$9 = _$memo(() => {
+				return _c$10() ? (() => {
+					var _el$47 = _tmpl$17();
+					_$insert(_el$47, (() => {
+						var _c$11 = _$memo(() => {
 							return !!sec().open;
 						});
 						return () => {
-							return _c$9() ? (() => {
-								var _el$44 = _tmpl$17();
-								var _el$45 = _el$44.firstChild;
-								_el$44._$$click = () => sec().open();
-								_$insert(_el$44, _$createComponent(Show, {
+							return _c$11() ? (() => {
+								var _el$48 = _tmpl$18();
+								var _el$49 = _el$48.firstChild;
+								_el$48._$$click = () => sec().open();
+								_$insert(_el$48, _$createComponent(Show, {
 									get when() {
 										return sec().icon;
 									},
@@ -587,31 +618,31 @@ export const NavSidebar = def("sparrow.nav-sidebar@1", (p) => {
 										},
 										size: "sm"
 									})
-								}), _el$45);
-								_$insert(_el$45, () => {
+								}), _el$49);
+								_$insert(_el$49, () => {
 									return sec().title;
 								});
 								_$effect(() => sec().current ? "page" : undefined, (_v$) => {
-									_$setAttribute(_el$44, "aria-current", _v$);
+									_$setAttribute(_el$48, "aria-current", _v$);
 								});
-								return _el$44;
+								return _el$48;
 							})() : (() => {
-								var _el$46 = _tmpl$();
-								_$insert(_el$46, () => {
+								var _el$50 = _tmpl$();
+								_$insert(_el$50, () => {
 									return sec().title;
 								});
-								return _el$46;
+								return _el$50;
 							})();
 						};
 					})());
 					_$effect(() => sec().current ? "" : undefined, (_v$) => {
-						_$setAttribute(_el$43, "data-current", _v$);
+						_$setAttribute(_el$47, "data-current", _v$);
 					});
-					return _el$43;
+					return _el$47;
 				})() : void 0;
 			};
-		})(), _el$41);
-		_$insert(_el$40, _$createComponent(Rows, {
+		})(), _el$45);
+		_$insert(_el$44, _$createComponent(Rows, {
 			get rows() {
 				return sec().rows;
 			},
@@ -622,47 +653,47 @@ export const NavSidebar = def("sparrow.nav-sidebar@1", (p) => {
 				return fold();
 			},
 			depth: 0
-		}), _el$42);
+		}), _el$46);
 		_$effect(() => sec().id, (_v$) => {
-			_$setAttribute(_el$40, "data-section", _v$);
+			_$setAttribute(_el$44, "data-section", _v$);
 		});
-		return _el$40;
+		return _el$44;
 	}
-	var _el$47 = _tmpl$18();
-	var _el$48 = _el$47.firstChild;
-	var _el$49 = _el$48.nextSibling;
-	var _el$50 = _el$49.nextSibling;
-	_$insert(_el$47, _$createComponent(Show, {
+	var _el$51 = _tmpl$19();
+	var _el$52 = _el$51.firstChild;
+	var _el$53 = _el$52.nextSibling;
+	var _el$54 = _el$53.nextSibling;
+	_$insert(_el$51, _$createComponent(Show, {
 		get when() {
 			return p.sidebar.up;
 		},
 		children: (u) => (() => {
-			var _el$51 = _tmpl$19();
-			var _el$52 = _el$51.firstChild;
-			var _el$53 = _el$52.firstChild;
-			var _el$54 = _el$52.nextSibling;
-			var _el$55 = _el$54.firstChild;
-			var _el$56 = _el$55.nextSibling;
-			_el$52._$$click = () => u().go();
-			_$insert(_el$52, _$createComponent(Icon, {
+			var _el$55 = _tmpl$20();
+			var _el$56 = _el$55.firstChild;
+			var _el$57 = _el$56.firstChild;
+			var _el$58 = _el$56.nextSibling;
+			var _el$59 = _el$58.firstChild;
+			var _el$60 = _el$59.nextSibling;
+			_el$56._$$click = () => u().go();
+			_$insert(_el$56, _$createComponent(Icon, {
 				name: "arrow-left",
 				size: "sm"
-			}), _el$53);
-			_$insert(_el$53, () => {
+			}), _el$57);
+			_$insert(_el$57, () => {
 				return u().label;
 			});
-			_$insert(_el$54, _$createComponent(Show, {
+			_$insert(_el$58, _$createComponent(Show, {
 				get when() {
 					return p.sidebar.icon;
 				},
 				children: (n) => _$createComponent(Icon, { get name() {
 					return n();
 				} })
-			}), _el$55);
-			_$insert(_el$55, () => {
+			}), _el$59);
+			_$insert(_el$59, () => {
 				return p.sidebar.title;
 			});
-			_$insert(_el$54, _$createComponent(Show, {
+			_$insert(_el$58, _$createComponent(Show, {
 				get when() {
 					return p.sidebar.switcher;
 				},
@@ -672,8 +703,8 @@ export const NavSidebar = def("sparrow.nav-sidebar@1", (p) => {
 						return `Switch ${sw().noun}`;
 					},
 					trigger: (t) => (() => {
-						var _el$57 = _tmpl$7();
-						_$spread(_el$57, [t, {
+						var _el$61 = _tmpl$8();
+						_$spread(_el$61, [t, {
 							type: "button",
 							class: "sp-side__switch",
 							get "aria-label"() {
@@ -683,39 +714,39 @@ export const NavSidebar = def("sparrow.nav-sidebar@1", (p) => {
 								return `Switch ${sw().noun}`;
 							}
 						}], true);
-						_$insert(_el$57, _$createComponent(Icon, {
+						_$insert(_el$61, _$createComponent(Icon, {
 							name: "chevrons-up-down",
 							size: "sm"
 						}));
-						return _el$57;
+						return _el$61;
 					})()
 				})
-			}), _el$56);
-			_$insert(_el$51, _$createComponent(LensSwitch, { get lenses() {
+			}), _el$60);
+			_$insert(_el$55, _$createComponent(LensSwitch, { get lenses() {
 				return p.sidebar.lenses;
 			} }), null);
-			return _el$51;
+			return _el$55;
 		})()
-	}), _el$48);
-	_$insert(_el$47, () => {
+	}), _el$52);
+	_$insert(_el$51, () => {
 		return p.header;
-	}, _el$49);
-	_$insert(_el$47, _$createComponent(For, {
+	}, _el$53);
+	_$insert(_el$51, _$createComponent(For, {
 		get each() {
 			return sections();
 		},
 		children: (s) => _$createComponent(Section, { section: s })
-	}), _el$50);
+	}), _el$54);
 	_$effect(() => {
 		return {
 			e: p.sidebar.up ? "" : undefined,
 			t: p.label ?? "Navigation"
 		};
 	}, ({ e, t }, _p$) => {
-		e !== _p$?.e && _$setAttribute(_el$47, "data-scope", e);
-		t !== _p$?.t && _$setAttribute(_el$47, "aria-label", t);
+		e !== _p$?.e && _$setAttribute(_el$51, "data-scope", e);
+		t !== _p$?.t && _$setAttribute(_el$51, "aria-label", t);
 	});
-	return _el$47;
+	return _el$51;
 });
 export const HistoryArrows = def("sparrow.history-arrows@1", (p) => {
 	const [at, setAt] = createSignal();
@@ -730,17 +761,17 @@ export const HistoryArrows = def("sparrow.history-arrows@1", (p) => {
 			y: box.bottom + 4,
 			back: el,
 			items: stops.map((s) => ({
-				label: s.label,
+				label: s.view ? `${s.label}: ${s.view}` : s.label,
 				...s.icon ? { icon: s.icon } : {},
 				run: s.go
 			}))
 		});
 	};
-	var _el$58 = _tmpl$20();
-	var _el$59 = _el$58.firstChild;
-	var _el$60 = _el$59.nextSibling;
-	_el$59._$$contextmenu = (e) => list(e, "behind");
-	_$insert(_el$59, _$createComponent(IconButton, {
+	var _el$62 = _tmpl$21();
+	var _el$63 = _el$62.firstChild;
+	var _el$64 = _el$63.nextSibling;
+	_el$63._$$contextmenu = (e) => list(e, "behind");
+	_$insert(_el$63, _$createComponent(IconButton, {
 		icon: "arrow-left",
 		size: "sm",
 		label: "Back",
@@ -750,8 +781,8 @@ export const HistoryArrows = def("sparrow.history-arrows@1", (p) => {
 		},
 		onClick: () => p.onBack()
 	}));
-	_el$60._$$contextmenu = (e) => list(e, "ahead");
-	_$insert(_el$60, _$createComponent(IconButton, {
+	_el$64._$$contextmenu = (e) => list(e, "ahead");
+	_$insert(_el$64, _$createComponent(IconButton, {
 		icon: "arrow-right",
 		size: "sm",
 		label: "Forward",
@@ -761,13 +792,13 @@ export const HistoryArrows = def("sparrow.history-arrows@1", (p) => {
 		},
 		onClick: () => p.onForward()
 	}));
-	_$insert(_el$58, _$createComponent(PointMenu, {
+	_$insert(_el$62, _$createComponent(PointMenu, {
 		get at() {
 			return at();
 		},
 		onClose: () => setAt(undefined),
 		label: "History"
 	}), null);
-	return _el$58;
+	return _el$62;
 });
 _$delegateEvents(["click", "contextmenu"]);

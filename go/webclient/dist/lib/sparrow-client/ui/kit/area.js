@@ -6,24 +6,22 @@ import { mergeProps as _$mergeProps } from "@solidjs/web";
 import { effect as _$effect } from "@solidjs/web";
 import { setAttribute as _$setAttribute } from "@solidjs/web";
 import { delegateEvents as _$delegateEvents } from "@solidjs/web";
-var _tmpl$ = /* @__PURE__ */ _$template(`<div class=sp-area><div class=sp-area__bar><nav class=sp-trail aria-label=Location></nav><!><!></div><div class=sp-area__row><div class=sp-area__main></div><!><!></div><!><!>`);
-var _tmpl$2 = /* @__PURE__ */ _$template(`<button type=button class=sp-trail__step>`);
-var _tmpl$3 = /* @__PURE__ */ _$template(`<span class=sp-trail__here aria-current=page>`);
-var _tmpl$4 = /* @__PURE__ */ _$template(`<div class=sp-area__end>`);
-var _tmpl$5 = /* @__PURE__ */ _$template(`<aside class=sp-area__side><div class=sp-area__side-head><span class=sp-area__side-title>`);
-var _tmpl$6 = /* @__PURE__ */ _$template(`<section class=sp-area__bottom><div class=sp-area__side-head><span class=sp-area__side-title>`);
-var _tmpl$7 = /* @__PURE__ */ _$template(`<footer class=sp-area__status><span class=sp-area__spacer></span><!>`);
-var _tmpl$8 = /* @__PURE__ */ _$template(`<button type=button class=sp-nav__item><span class=sp-nav__text></span><!>`);
-var _tmpl$9 = /* @__PURE__ */ _$template(`<span class=sp-nav__meta>`);
-var _tmpl$10 = /* @__PURE__ */ _$template(`<div class=sp-nav__records>`);
-var _tmpl$11 = /* @__PURE__ */ _$template(`<button type=button class="sp-nav__item sp-nav__item--record"><span class=sp-nav__text>`);
-var _tmpl$12 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-tab data-nav>`);
+var _tmpl$ = /* @__PURE__ */ _$template(`<div class=sp-area><div class=sp-area__row><div class=sp-area__main></div><!><!></div><!><!>`);
+var _tmpl$2 = /* @__PURE__ */ _$template(`<div class=sp-area__tabs>`);
+var _tmpl$3 = /* @__PURE__ */ _$template(`<aside class=sp-area__side><div class=sp-area__side-head><span class=sp-area__side-title>`);
+var _tmpl$4 = /* @__PURE__ */ _$template(`<section class=sp-area__bottom><div class=sp-area__side-head><span class=sp-area__side-title>`);
+var _tmpl$5 = /* @__PURE__ */ _$template(`<footer class=sp-area__status><span class=sp-area__spacer></span><!>`);
+var _tmpl$6 = /* @__PURE__ */ _$template(`<button type=button class=sp-nav__item><span class=sp-nav__text></span><!>`);
+var _tmpl$7 = /* @__PURE__ */ _$template(`<span class=sp-nav__meta>`);
+var _tmpl$8 = /* @__PURE__ */ _$template(`<div class=sp-nav__records>`);
+var _tmpl$9 = /* @__PURE__ */ _$template(`<button type=button class="sp-nav__item sp-nav__item--record"><span class=sp-nav__text>`);
+var _tmpl$10 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-tab data-nav>`);
 /// <reference lib="dom" />
-// The fallback's way of showing navigation (spec/ui.md 5): a breadcrumb from the stack, a tab per view when a
-// thing has several, the side segment and an open panel next to it, and status items under it.
+// The place area (spec/ui.md 5): the current segment's view, a tab per view when a thing has several, the side
+// segment and an open panel next to it, and status items under it. The shell around it draws the trail.
 import { Errored, For, Show, createMemo } from "solid-js";
 import { Dynamic, Portal, render } from "@solidjs/web";
-import { Callout, Empty, Icon, IconButton, Menu, Outlet } from "./kit.js";
+import { Callout, Empty, Icon, IconButton, Outlet } from "./kit.js";
 import { root } from "./root.js";
 import { Tabs } from "./tabs.js";
 const nav = root.nav;
@@ -119,16 +117,17 @@ export function PlaceLayer(props) {
 		})
 	});
 }
-/** The current place: its trail, its views and the side segment. Draws nothing until a place is open. */
+/**
+* The current place: its view, the side segment, an open panel and the status items. The shell draws where the
+* person is around it (spec/ui.md 5): the trail, the lenses and the history arrows come from the nav model, and
+* commands are in the palette. A thing with several views gets a tab per view over it, unless it is the scope the
+* person entered, whose views the sidebar lists. Draws nothing until a place is open.
+*/
 export function PlaceArea() {
 	const cur = () => nav.current();
 	const views = createMemo(() => nav.viewsFor(cur()));
 	const active = createMemo(() => nav.viewFor(cur())?.id);
-	const commands = createMemo(() => c.commands.list().filter((x) => x.when?.() !== false).map((x) => ({
-		label: x.label,
-		icon: x.icon,
-		run: () => x.run()
-	})));
+	const tabbed = () => views().length > 1 && nav.scopeIndex() !== nav.location().stack.length - 1;
 	const panel = createMemo(() => {
 		const id = nav.panel();
 		return id ? c.panels.get(id) : undefined;
@@ -140,94 +139,38 @@ export function PlaceArea() {
 	var _el$4 = _el$3.nextSibling;
 	var _el$5 = _el$4.nextSibling;
 	var _el$6 = _el$2.nextSibling;
-	var _el$7 = _el$6.firstChild;
-	var _el$8 = _el$7.nextSibling;
-	var _el$9 = _el$8.nextSibling;
-	var _el$10 = _el$6.nextSibling;
-	var _el$11 = _el$10.nextSibling;
-	_$insert(_el$2, _$createComponent(IconButton, {
-		icon: "back",
-		label: "Back",
-		size: "sm",
-		get disabled() {
-			return !nav.canBack();
-		},
-		onClick: () => nav.back()
-	}), _el$3);
-	_$insert(_el$3, _$createComponent(For, {
-		get each() {
-			return nav.location().stack;
-		},
-		children: (seg, i) => [_$memo(() => {
-			return _$memo(() => {
-				return i() > 0;
-			})() ? _$createComponent(Icon, {
-				name: "chevron-right",
-				size: "sm"
-			}) : void 0;
-		}), _$memo(() => {
-			return _$memo(() => {
-				return i() < nav.location().stack.length - 1;
-			})() ? (() => {
-				var _el$12 = _tmpl$2();
-				_el$12._$$click = () => nav.upTo(i());
-				_$insert(_el$12, () => {
-					return labelOf(seg);
-				});
-				return _el$12;
-			})() : (() => {
-				var _el$13 = _tmpl$3();
-				_$insert(_el$13, () => {
-					return labelOf(seg);
-				});
-				return _el$13;
-			})();
-		})]
-	}));
-	_$insert(_el$2, (() => {
+	var _el$7 = _el$6.nextSibling;
+	_$insert(_el$, (() => {
 		var _c$ = _$memo(() => {
-			return views().length > 1;
+			return !!tabbed();
 		});
 		return () => {
-			return _c$() ? _$createComponent(Tabs, {
-				label: "Views",
-				get value() {
-					return active();
-				},
-				onChange: (id) => nav.setView(id),
-				get tabs() {
-					return views().map((v) => ({
-						id: v.id,
-						label: v.label,
-						...v.icon ? { icon: v.icon } : {}
-					}));
-				}
-			}) : void 0;
-		};
-	})(), _el$4);
-	_$insert(_el$2, (() => {
-		var _c$2 = _$memo(() => {
-			return commands().length > 0;
-		});
-		return () => {
-			return _c$2() ? (() => {
-				var _el$14 = _tmpl$4();
-				_$insert(_el$14, _$createComponent(Menu, {
-					get items() {
-						return commands();
+			return _c$() ? (() => {
+				var _el$8 = _tmpl$2();
+				_$insert(_el$8, _$createComponent(Tabs, {
+					label: "Views",
+					get value() {
+						return active();
 					},
-					label: "Commands"
+					onChange: (id) => nav.setView(id),
+					get tabs() {
+						return views().map((v) => ({
+							id: v.id,
+							label: v.label,
+							...v.icon ? { icon: v.icon } : {}
+						}));
+					}
 				}));
-				return _el$14;
+				return _el$8;
 			})() : void 0;
 		};
-	})(), _el$5);
-	_$insert(_el$7, (() => {
-		var _c$3 = _$memo(() => {
+	})(), _el$2);
+	_$insert(_el$3, (() => {
+		var _c$2 = _$memo(() => {
 			return !!cur();
 		});
 		return () => {
-			return _c$3() ? _$createComponent(SegmentView, { get seg() {
+			return _c$2() ? _$createComponent(SegmentView, { get seg() {
 				return cur();
 			} }) : _$createComponent(Empty, {
 				title: "Nothing is open",
@@ -235,52 +178,52 @@ export function PlaceArea() {
 			});
 		};
 	})());
-	_$insert(_el$6, _$createComponent(Show, {
+	_$insert(_el$2, _$createComponent(Show, {
 		get when() {
 			return nav.side();
 		},
 		children: (side) => (() => {
-			var _el$15 = _tmpl$5();
-			var _el$16 = _el$15.firstChild;
-			var _el$17 = _el$16.firstChild;
-			_$insert(_el$17, () => {
+			var _el$9 = _tmpl$3();
+			var _el$10 = _el$9.firstChild;
+			var _el$11 = _el$10.firstChild;
+			_$insert(_el$11, () => {
 				return labelOf(side());
 			});
-			_$insert(_el$16, _$createComponent(IconButton, {
+			_$insert(_el$10, _$createComponent(IconButton, {
 				icon: "x",
 				label: "Close",
 				size: "sm",
 				onClick: () => nav.closeSide()
 			}), null);
-			_$insert(_el$15, _$createComponent(SegmentView, { get seg() {
+			_$insert(_el$9, _$createComponent(SegmentView, { get seg() {
 				return side();
 			} }), null);
 			_$effect(() => labelOf(side()), (_v$) => {
-				_$setAttribute(_el$15, "aria-label", _v$);
+				_$setAttribute(_el$9, "aria-label", _v$);
 			});
-			return _el$15;
+			return _el$9;
 		})()
-	}), _el$8);
-	_$insert(_el$6, _$createComponent(Show, {
+	}), _el$4);
+	_$insert(_el$2, _$createComponent(Show, {
 		get when() {
 			return _$memo(() => {
 				return panel()?.side !== "bottom";
 			})() ? panel() : undefined;
 		},
 		children: (p) => (() => {
-			var _el$18 = _tmpl$5();
-			var _el$19 = _el$18.firstChild;
-			var _el$20 = _el$19.firstChild;
-			_$insert(_el$20, () => {
+			var _el$12 = _tmpl$3();
+			var _el$13 = _el$12.firstChild;
+			var _el$14 = _el$13.firstChild;
+			_$insert(_el$14, () => {
 				return p().label;
 			});
-			_$insert(_el$19, _$createComponent(IconButton, {
+			_$insert(_el$13, _$createComponent(IconButton, {
 				icon: "x",
 				label: "Close",
 				size: "sm",
 				onClick: () => nav.closePanel()
 			}), null);
-			_$insert(_el$18, _$createComponent(Guarded, {
+			_$insert(_el$12, _$createComponent(Guarded, {
 				get component() {
 					return p().render;
 				},
@@ -290,11 +233,11 @@ export function PlaceArea() {
 				}
 			}), null);
 			_$effect(() => p().label, (_v$) => {
-				_$setAttribute(_el$18, "aria-label", _v$);
+				_$setAttribute(_el$12, "aria-label", _v$);
 			});
-			return _el$18;
+			return _el$12;
 		})()
-	}), _el$9);
+	}), _el$5);
 	_$insert(_el$, _$createComponent(Show, {
 		get when() {
 			return _$memo(() => {
@@ -302,19 +245,19 @@ export function PlaceArea() {
 			})() ? panel() : undefined;
 		},
 		children: (p) => (() => {
-			var _el$21 = _tmpl$6();
-			var _el$22 = _el$21.firstChild;
-			var _el$23 = _el$22.firstChild;
-			_$insert(_el$23, () => {
+			var _el$15 = _tmpl$4();
+			var _el$16 = _el$15.firstChild;
+			var _el$17 = _el$16.firstChild;
+			_$insert(_el$17, () => {
 				return p().label;
 			});
-			_$insert(_el$22, _$createComponent(IconButton, {
+			_$insert(_el$16, _$createComponent(IconButton, {
 				icon: "x",
 				label: "Close",
 				size: "sm",
 				onClick: () => nav.closePanel()
 			}), null);
-			_$insert(_el$21, _$createComponent(Guarded, {
+			_$insert(_el$15, _$createComponent(Guarded, {
 				get component() {
 					return p().render;
 				},
@@ -324,40 +267,40 @@ export function PlaceArea() {
 				}
 			}), null);
 			_$effect(() => p().label, (_v$) => {
-				_$setAttribute(_el$21, "aria-label", _v$);
+				_$setAttribute(_el$15, "aria-label", _v$);
 			});
-			return _el$21;
+			return _el$15;
 		})()
-	}), _el$10);
+	}), _el$6);
 	_$insert(_el$, (() => {
-		var _c$4 = _$memo(() => {
+		var _c$3 = _$memo(() => {
 			return status().length > 0;
 		});
 		return () => {
-			return _c$4() ? (() => {
-				var _el$24 = _tmpl$7();
-				var _el$25 = _el$24.firstChild;
-				var _el$26 = _el$25.nextSibling;
-				_$insert(_el$24, _$createComponent(For, {
+			return _c$3() ? (() => {
+				var _el$18 = _tmpl$5();
+				var _el$19 = _el$18.firstChild;
+				var _el$20 = _el$19.nextSibling;
+				_$insert(_el$18, _$createComponent(For, {
 					get each() {
 						return status().filter((s) => s.align !== "end");
 					},
 					children: (s) => _$createComponent(Dynamic, { get component() {
 						return s.render;
 					} })
-				}), _el$25);
-				_$insert(_el$24, _$createComponent(For, {
+				}), _el$19);
+				_$insert(_el$18, _$createComponent(For, {
 					get each() {
 						return status().filter((s) => s.align === "end");
 					},
 					children: (s) => _$createComponent(Dynamic, { get component() {
 						return s.render;
 					} })
-				}), _el$26);
-				return _el$24;
+				}), _el$20);
+				return _el$18;
 			})() : void 0;
 		};
-	})(), _el$11);
+	})(), _el$7);
 	return _el$;
 }
 /** A nav list of the registered places, for a shell that has a sidebar but nothing of its own to put in it. */
@@ -368,72 +311,72 @@ export function PlaceList(props) {
 			return c.places.list();
 		},
 		children: (p) => [(() => {
-			var _el$27 = _tmpl$8();
-			var _el$28 = _el$27.firstChild;
-			var _el$29 = _el$28.nextSibling;
-			_el$27._$$click = () => {
+			var _el$21 = _tmpl$6();
+			var _el$22 = _el$21.firstChild;
+			var _el$23 = _el$22.nextSibling;
+			_el$21._$$click = () => {
 				nav.go(p.id);
 				props.onPick?.(p.id);
 			};
-			_$insert(_el$27, _$createComponent(Show, {
+			_$insert(_el$21, _$createComponent(Show, {
 				get when() {
 					return p.icon;
 				},
 				children: (n) => _$createComponent(Icon, { get name() {
 					return n();
 				} })
-			}), _el$28);
-			_$insert(_el$28, () => {
+			}), _el$22);
+			_$insert(_el$22, () => {
 				return p.label;
 			});
-			_$insert(_el$27, _$createComponent(Show, {
+			_$insert(_el$21, _$createComponent(Show, {
 				get when() {
 					return p.count?.();
 				},
 				children: (n) => (() => {
-					var _el$30 = _tmpl$9();
-					_$insert(_el$30, n);
-					return _el$30;
+					var _el$24 = _tmpl$7();
+					_$insert(_el$24, n);
+					return _el$24;
 				})()
-			}), _el$29);
+			}), _el$23);
 			_$effect(() => here(p.id) ? "page" : undefined, (_v$) => {
-				_$setAttribute(_el$27, "aria-current", _v$);
+				_$setAttribute(_el$21, "aria-current", _v$);
 			});
-			return _el$27;
+			return _el$21;
 		})(), _$memo(() => {
 			return _$memo(() => {
 				return !!(here(p.id) && p.records?.().length);
 			})() ? (() => {
-				var _el$31 = _tmpl$10();
-				_$insert(_el$31, _$createComponent(For, {
+				var _el$25 = _tmpl$8();
+				_$insert(_el$25, _$createComponent(For, {
 					get each() {
 						return p.records();
 					},
 					children: (r) => (() => {
-						var _el$32 = _tmpl$11();
-						var _el$33 = _el$32.firstChild;
-						_el$32._$$click = () => nav.open(r.ref, { place: p.id });
-						_$insert(_el$33, () => {
+						var _el$26 = _tmpl$9();
+						var _el$27 = _el$26.firstChild;
+						_el$26._$$click = () => nav.open(r.ref, { place: p.id });
+						_$insert(_el$27, () => {
 							return r.label;
 						});
-						_$insert(_el$32, (() => {
-							var _c$5 = _$memo(() => {
+						_$insert(_el$26, (() => {
+							var _c$4 = _$memo(() => {
 								return !!r.meta;
 							});
 							return () => {
-								return _c$5() ? (() => {
-									var _el$34 = _tmpl$9();
-									_$insert(_el$34, () => {
+								return _c$4() ? (() => {
+									var _el$28 = _tmpl$7();
+									_$insert(_el$28, () => {
 										return r.meta;
 									});
-									return _el$34;
+									return _el$28;
 								})() : void 0;
 							};
 						})(), null);
-						return _el$32;
+						return _el$26;
 					})()
 				}));
-				return _el$31;
+				return _el$25;
 			})() : void 0;
 		})]
 	});
@@ -478,9 +421,9 @@ export function ViewRail(props) {
 }
 /** An icon tile on a rail: the label names it on hover and focus, and to screen readers. */
 export function RailButton(props) {
-	var _el$35 = _tmpl$12();
-	_el$35._$$click = () => props.onClick?.();
-	_$insert(_el$35, _$createComponent(Icon, { get name() {
+	var _el$29 = _tmpl$10();
+	_el$29._$$click = () => props.onClick?.();
+	_$insert(_el$29, _$createComponent(Icon, { get name() {
 		return props.icon;
 	} }));
 	_$effect(() => {
@@ -492,12 +435,12 @@ export function RailButton(props) {
 			i: props.disabled
 		};
 	}, ({ e, t, a, o, i }, _p$) => {
-		e !== _p$?.e && _el$35.classList.toggle("sp-imm-tab--danger", e);
-		t !== _p$?.t && _$setAttribute(_el$35, "aria-label", t);
-		a !== _p$?.a && _$setAttribute(_el$35, "data-tip", a);
-		o !== _p$?.o && _$setAttribute(_el$35, "aria-pressed", o);
-		i !== _p$?.i && _$setAttribute(_el$35, "disabled", i);
+		e !== _p$?.e && _el$29.classList.toggle("sp-imm-tab--danger", e);
+		t !== _p$?.t && _$setAttribute(_el$29, "aria-label", t);
+		a !== _p$?.a && _$setAttribute(_el$29, "data-tip", a);
+		o !== _p$?.o && _$setAttribute(_el$29, "aria-pressed", o);
+		i !== _p$?.i && _$setAttribute(_el$29, "disabled", i);
 	});
-	return _el$35;
+	return _el$29;
 }
 _$delegateEvents(["click"]);

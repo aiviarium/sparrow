@@ -229,6 +229,46 @@ const PROJECTS = [
 		updated: "last week"
 	}
 ];
+const PEOPLE = [
+	{
+		id: "ada",
+		name: "Ada Lovelace",
+		handle: "@ada",
+		role: "admin"
+	},
+	{
+		id: "grace",
+		name: "Grace Hopper",
+		handle: "@grace",
+		role: "member"
+	},
+	{
+		id: "alan",
+		name: "Alan Turing",
+		handle: "@alan",
+		role: "member"
+	}
+];
+const GROUPS = [
+	{
+		id: "ops",
+		name: "Operations",
+		about: "Runs the machines",
+		members: ["ada", "grace"]
+	},
+	{
+		id: "dev",
+		name: "Developers",
+		about: "Builds the projects",
+		members: ["grace", "alan"]
+	},
+	{
+		id: "guests",
+		name: "Guests",
+		about: "Can look, not touch",
+		members: []
+	}
+];
 let registered = false;
 /** Registers the sample places once per page. */
 export function registerFakeHub() {
@@ -318,6 +358,11 @@ export function registerFakeHub() {
 				}
 			],
 			menu: (m) => machineMenu(m.name),
+			onOpen: (m) => ui.nav.open({
+				kind: "machine",
+				id: m.id,
+				label: m.name
+			}),
 			get empty() {
 				return _$createComponent(Empty, {
 					icon: "server",
@@ -427,25 +472,118 @@ export function registerFakeHub() {
 			} });
 		}
 	});
+	// A place whose root has several views: the shell draws them as its lenses (spec/ui.md 5.9). Groups lists records
+	// that drill in, so the trail, the stepper and the history have something to walk.
+	const openGroup = (g) => ui.nav.open({
+		kind: "group",
+		id: g.id,
+		label: g.name
+	});
 	ui.place({
 		id: "people",
 		label: "People",
 		icon: "users",
 		order: 3,
-		view: () => _$createComponent(Empty, {
-			icon: "users",
-			title: "Nobody else yet",
-			get actions() {
-				return _$createComponent(Button, {
-					variant: "primary",
-					icon: "plus",
-					get onClick() {
-						return say("The playground invites nobody");
-					},
-					children: "Invite someone"
-				});
+		noun: "group",
+		views: [
+			{
+				id: "people.people",
+				label: "People",
+				icon: "users",
+				render: () => _$createComponent(Rows, { get items() {
+					return PEOPLE.map((p) => ({
+						id: p.id,
+						label: p.name,
+						sub: p.handle,
+						icon: "user",
+						end: p.role
+					}));
+				} })
+			},
+			{
+				id: "people.groups",
+				label: "Groups",
+				icon: "shield",
+				records: () => GROUPS.map((g) => ({
+					id: g.id,
+					label: g.name,
+					icon: "shield",
+					meta: `${g.members.length} members`,
+					ref: {
+						kind: "group",
+						id: g.id,
+						label: g.name
+					}
+				})),
+				render: () => _$createComponent(Rows, { get items() {
+					return GROUPS.map((g) => ({
+						id: g.id,
+						label: g.name,
+						sub: g.about,
+						icon: "shield",
+						end: `${g.members.length} members`,
+						onOpen: () => openGroup(g)
+					}));
+				} })
+			},
+			{
+				id: "people.grants",
+				label: "Grants",
+				icon: "key",
+				render: () => _$createComponent(Empty, {
+					icon: "key",
+					title: "No grants",
+					get actions() {
+						return _$createComponent(Button, {
+							variant: "primary",
+							icon: "plus",
+							get onClick() {
+								return say("The playground grants nothing");
+							},
+							children: "Grant access"
+						});
+					}
+				})
 			}
-		})
+		]
+	});
+	ui.view({
+		id: "group-members",
+		for: "group",
+		label: "Members",
+		icon: "users",
+		order: 1,
+		render: (p) => {
+			const g = () => GROUPS.find((x) => x.id === p.target.id);
+			return _$createComponent(Rows, {
+				get items() {
+					return (g()?.members ?? []).map((m) => ({
+						id: m,
+						label: PEOPLE.find((x) => x.id === m)?.name ?? m,
+						icon: "user"
+					}));
+				},
+				get empty() {
+					return _$createComponent(Empty, { title: "No members" });
+				}
+			});
+		}
+	});
+	ui.view({
+		id: "group-settings",
+		for: "group",
+		label: "Settings",
+		icon: "sliders",
+		order: 2,
+		render: (p) => _$createComponent(Props, { get items() {
+			return [{
+				label: "Name",
+				value: p.target.label ?? p.target.id
+			}, {
+				label: "About",
+				value: GROUPS.find((x) => x.id === p.target.id)?.about ?? ""
+			}];
+		} })
 	});
 	ui.place({
 		id: "storage",

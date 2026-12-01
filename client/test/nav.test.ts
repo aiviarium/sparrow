@@ -272,3 +272,92 @@ describe('trail, stepper and stops', () => {
     document.body.innerHTML = '';
   });
 });
+
+describe('place-root lenses', () => {
+  /** Activity's root has Jobs and Audit; jobs drill in. A third view shows only while `on` is set. */
+  function places(store?: Map<string, string>) {
+    const { c, nav } = setup(store);
+    let on = false;
+    c.places.add({
+      id: 'acme.activity',
+      label: 'Activity',
+      icon: 'activity',
+      views: [
+        { id: 'acme.activity.jobs', label: 'Jobs', icon: 'play', noun: 'job', records: () => ['1', '2', '3'].map((x) => rec(job(x), `Job ${x}`)), render: () => 'jobs' },
+        { id: 'acme.activity.audit', label: 'Audit', render: () => 'audit' },
+        { id: 'acme.activity.later', label: 'Later', when: () => on, render: () => 'later' },
+      ],
+    });
+    return { c, nav, show: (v: boolean) => (on = v) };
+  }
+  const lensRow = (nav: Nav) => nav.lenses().map((l) => [l.id.split('.').pop(), l.current, l.key]);
+
+  it('draws a place root through one of its views, offered as lenses with keys', () => {
+    const { nav, show } = places();
+    nav.go('acme.activity');
+    expect(nav.current()).toEqual({ place: 'acme.activity', view: 'acme.activity.jobs' });
+    expect(nav.viewsFor(nav.current()).map((v) => v.id)).toEqual(['acme.activity.jobs']);
+    expect(lensRow(nav)).toEqual([['jobs', true, 1], ['audit', false, 2]]);
+    show(true);
+    expect(lensRow(nav).map((l) => l[0])).toEqual(['jobs', 'audit', 'later']);
+    expect(nav.putLens(4)).toBe(false);
+    expect(nav.putLens(2)).toBe(true);
+    expect(nav.viewFor(nav.current())?.id).toBe('acme.activity.audit');
+  });
+
+  it('switches lenses in place: back leaves the place, not the lens', () => {
+    const { nav } = places();
+    nav.go('acme.keys');
+    nav.go('acme.activity');
+    nav.setLens('acme.activity.audit');
+    expect(nav.stops().behind.map((s) => s.label)).toEqual(['Keys']);
+    nav.back();
+    expect(ids(nav)).toEqual(['acme.keys']);
+    nav.forward();
+    expect(nav.current()?.view).toBe('acme.activity.audit');
+  });
+
+  it('puts the view in the trail and the history, and drills from its own records', () => {
+    const { nav } = places();
+    nav.go('acme.activity');
+    expect(nav.trail()).toMatchObject([{ label: 'Activity', view: 'Jobs', current: true }]);
+    nav.open(job('2'));
+    expect(nav.trail()).toMatchObject([{ label: 'Activity', view: 'Jobs' }, { label: 'Job 2', noun: 'job' }]);
+    expect(nav.stepper()).toMatchObject({ noun: 'job', index: 1, count: 3 });
+    expect(nav.stops().behind[0]).toMatchObject({ label: 'Activity', view: 'Jobs' });
+    // The place's lenses stay on while drilled in; each lens keeps the drill under it.
+    expect(lensRow(nav)).toEqual([['jobs', true, 1], ['audit', false, 2]]);
+    nav.setLens('acme.activity.audit');
+    expect(ids(nav)).toEqual(['acme.activity']);
+    nav.setLens('acme.activity.jobs');
+    expect(ids(nav)).toEqual(['acme.activity', '2']);
+    nav.trail()[0]!.go!();
+    expect(nav.current()).toEqual({ place: 'acme.activity', view: 'acme.activity.jobs' });
+  });
+
+  it('remembers the view last shown, across a reload too, and opens one by name', () => {
+    const store = new Map<string, string>();
+    const { nav } = places(store);
+    nav.go('acme.activity');
+    nav.setLens('acme.activity.audit');
+    nav.go('acme.keys');
+    nav.go('acme.activity');
+    expect(nav.current()?.view).toBe('acme.activity.audit');
+    const again = places(store).nav;
+    again.go('acme.activity');
+    expect(again.current()?.view).toBe('acme.activity.audit');
+    again.go('acme.activity', { view: 'acme.activity.jobs' });
+    expect(again.current()?.view).toBe('acme.activity.jobs');
+    // A view that is not shown is not opened.
+    again.go('acme.activity', { view: 'acme.activity.later' });
+    expect(again.current()?.view).toBe('acme.activity.jobs');
+  });
+
+  it('keeps a place without views as it was', () => {
+    const { nav } = places();
+    nav.go('acme.keys');
+    expect(nav.lenses()).toEqual([]);
+    expect(nav.trail()[0]!.view).toBeUndefined();
+    expect(nav.viewsFor(nav.current()).map((v) => v.id)).toEqual(['acme.keys']);
+  });
+});
