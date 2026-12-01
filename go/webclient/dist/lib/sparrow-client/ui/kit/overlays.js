@@ -2,7 +2,6 @@ import { template as _$template } from "@solidjs/web";
 import { insert as _$insert } from "@solidjs/web";
 import { memo as _$memo } from "@solidjs/web";
 import { createComponent as _$createComponent } from "@solidjs/web";
-import { applyRef as _$applyRef } from "@solidjs/web";
 var _tmpl$ = /* @__PURE__ */ _$template(`<div class=sp-sheet__head><div class=sp-dialog__titles><!><!>`);
 var _tmpl$2 = /* @__PURE__ */ _$template(`<div class=sp-sheet__body>`);
 var _tmpl$3 = /* @__PURE__ */ _$template(`<div class=sp-sheet__foot>`);
@@ -17,7 +16,7 @@ import { HoverCard as HoverCardRoot, HoverCardContent, HoverCardTrigger } from "
 import { MenuContent, Menu as MenuRoot, createMenuController } from "@ui-sdk/solid/menu";
 import { Popover as PopoverRoot, PopoverContent, PopoverTitle, PopoverTrigger } from "@ui-sdk/solid/popover";
 import { def } from "./def.js";
-import { Icon, Menu, MenuEntries, ordered, runLater } from "./kit.js";
+import { Icon, Menu, MenuEntries, entryJustRan, ordered, runLater } from "./kit.js";
 import { sheetOr } from "./phone.js";
 export const Popover = def("sparrow.popover@1", (p) => _$createComponent(PopoverRoot, {
 	get open() {
@@ -120,20 +119,30 @@ function OnePointMenu(p) {
 	const ctl = createMenuController();
 	const items = () => ordered(p.at.items);
 	const back = p.at.back !== undefined ? p.at.back : document.activeElement;
-	// After the flush, so the entries are drawn when it opens and focus can land in it.
-	const timer = setTimeout(() => void ctl.open({
-		anchor: {
-			x: p.at.x,
-			y: p.at.y
-		},
-		focus: "popup"
-	}), 0);
-	onCleanup(() => clearTimeout(timer));
+	const presentation = sheetOr("popover");
+	// A sheet opened by an entry of the one that just closed (a group, as an editor's "Turn into…") takes its place
+	// at once rather than sliding up again: it is drawn open, which ui-sdk shows without the slide. A sheet still
+	// sliding in sits below the screen for its first frames, and a tap or a test aimed at an entry then misses it.
+	const inPlace = presentation === "sheet" && entryJustRan();
+	if (!inPlace) {
+		// After the flush, so the entries are drawn when it opens and focus can land in it.
+		const timer = setTimeout(() => void ctl.open({
+			anchor: {
+				x: p.at.x,
+				y: p.at.y
+			},
+			focus: "popup"
+		}), 0);
+		onCleanup(() => clearTimeout(timer));
+	}
+	const takeFocus = (el) => {
+		// Drawn open, ui-sdk leaves focus where it is; the menu takes it, as an opened one does.
+		if (inPlace) requestAnimationFrame(() => el.isConnected && el.focus({ preventScroll: true }));
+	};
 	return _$createComponent(MenuRoot, {
 		controller: ctl,
-		get presentation() {
-			return sheetOr("popover");
-		},
+		defaultOpen: inPlace,
+		presentation,
 		onOpenChange: (open) => {
 			if (!open) p.onClose();
 		},
@@ -141,17 +150,23 @@ function OnePointMenu(p) {
 			return runLater(items);
 		},
 		get children() {
-			var _ref$ = holdEscape(() => ctl.close({ reason: "escape-key" }));
 			return _$createComponent(MenuContent, {
 				class: "sp-ui sp-menu",
 				"data-part": "point-menu",
 				get "aria-label"() {
 					return p.label;
 				},
+				get anchor() {
+					return {
+						x: p.at.x,
+						y: p.at.y
+					};
+				},
 				collisionPadding: 8,
 				finalFocus: () => back,
-				ref(r$) {
-					(typeof _ref$ === "function" || Array.isArray(_ref$)) && _$applyRef(_ref$, r$);
+				ref: (el) => {
+					holdEscape(() => ctl.close({ reason: "escape-key" }))(el);
+					takeFocus(el);
 				},
 				get children() {
 					return _$createComponent(MenuEntries, { get items() {

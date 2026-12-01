@@ -106,6 +106,48 @@ test('a menu opened from an entry of the last one shows on screen', async ({ pag
   expect(await inViewport(page, page.getByRole('menu', { name: 'Editor actions' }))).toBe(true);
 });
 
+/** Records the box of the menu item named `label` on every frame from now, while it is in the page. */
+async function trackItem(page: Page, label: string): Promise<() => Promise<{ y: number; h: number }[]>> {
+  await page.evaluate((label) => {
+    const w = window as unknown as { __boxes: { y: number; h: number }[] };
+    w.__boxes = [];
+    const t0 = performance.now();
+    const tick = () => {
+      const el = [...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent?.trim() === label);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        w.__boxes.push({ y: Math.round(r.y * 10) / 10, h: r.height });
+      }
+      if (performance.now() - t0 < 2500) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, label);
+  return () => page.evaluate(() => (window as unknown as { __boxes: { y: number; h: number }[] }).__boxes);
+}
+
+// As Rookery's editor e2e does on a phone: the entry of a menu opened from the last one is clicked as soon as it
+// shows. It must never sit still off the screen (Playwright takes two still frames as settled, scrolls the sheet to
+// reach the entry and so swipes it away), and it comes to rest in the window.
+test('an entry of a menu opened from the last one settles on screen at once', async ({ page }) => {
+  await menusPage(page);
+  const editor = demo(page, 'An editor’s own menu').locator('[data-demo="editor"]');
+  await editor.click({ button: 'right' });
+  // The first menu slides up on a phone; wait for it to come to rest.
+  const turn = page.getByRole('menuitem', { name: 'Turn into…' });
+  await expect.poll(async () => { const a = await turn.boundingBox(); await page.waitForTimeout(100); const b = await turn.boundingBox(); return !!a && a.y === b?.y; }).toBe(true);
+  await turn.click();
+  const boxes = await trackItem(page, 'Heading');
+  await page.getByRole('menuitem', { name: 'Heading' }).click({ timeout: 5000 });
+  await expect(page.locator('[data-part="toast"]', { hasText: 'Turned into a heading' })).toBeVisible();
+  const seen = await boxes();
+  const vh = page.viewportSize()!.height;
+  expect(seen.length).toBeGreaterThan(0);
+  for (let i = 1; i < seen.length; i++) {
+    if (seen[i]!.y !== seen[i - 1]!.y) continue;
+    expect(seen[i]!.y + seen[i]!.h, `still off screen at frame ${i}: ${JSON.stringify(seen.slice(0, i + 1))}`).toBeLessThanOrEqual(vh + 1);
+  }
+});
+
 test('Escape in a row’s menu in the immersive shell closes the menu and stays put', async ({ page }, info) => {
   await open(page, '#/shell/immersive');
   await page.locator('.pg-shell .sp-imm-tile', { hasText: 'Machines' }).first().click();

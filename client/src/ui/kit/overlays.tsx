@@ -18,7 +18,7 @@ import { HoverCard as HoverCardRoot, HoverCardContent, HoverCardTrigger } from '
 import { MenuContent, Menu as MenuRoot, createMenuController } from '@ui-sdk/solid/menu';
 import { Popover as PopoverRoot, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/solid/popover';
 import { def } from './def.js';
-import { Icon, Menu, MenuEntries, ordered, runLater } from './kit.js';
+import { Icon, Menu, MenuEntries, entryJustRan, ordered, runLater } from './kit.js';
 import type { MenuItem } from './nav.js';
 import { sheetOr } from './phone.js';
 
@@ -80,19 +80,42 @@ function OnePointMenu(p: { at: PointAt; label: string; onClose: () => void }): J
   const ctl = createMenuController();
   const items = () => ordered(p.at.items);
   const back = p.at.back !== undefined ? p.at.back : (document.activeElement as HTMLElement | null);
-  // After the flush, so the entries are drawn when it opens and focus can land in it.
-  const timer = setTimeout(() => void ctl.open({ anchor: { x: p.at.x, y: p.at.y }, focus: 'popup' }), 0);
-  onCleanup(() => clearTimeout(timer));
+  const presentation = sheetOr('popover');
+  // A sheet opened by an entry of the one that just closed (a group, as an editor's "Turn into…") takes its place
+  // at once rather than sliding up again: it is drawn open, which ui-sdk shows without the slide. A sheet still
+  // sliding in sits below the screen for its first frames, and a tap or a test aimed at an entry then misses it.
+  const inPlace = presentation === 'sheet' && entryJustRan();
+  if (!inPlace) {
+    // After the flush, so the entries are drawn when it opens and focus can land in it.
+    const timer = setTimeout(() => void ctl.open({ anchor: { x: p.at.x, y: p.at.y }, focus: 'popup' }), 0);
+    onCleanup(() => clearTimeout(timer));
+  }
+  const takeFocus = (el: HTMLElement) => {
+    // Drawn open, ui-sdk leaves focus where it is; the menu takes it, as an opened one does.
+    if (inPlace) requestAnimationFrame(() => el.isConnected && el.focus({ preventScroll: true }));
+  };
   return (
     <MenuRoot
       controller={ctl}
-      presentation={sheetOr('popover')}
+      defaultOpen={inPlace}
+      presentation={presentation}
       onOpenChange={(open: boolean) => {
         if (!open) p.onClose();
       }}
       onAction={runLater(items)}
     >
-      <MenuContent class="sp-ui sp-menu" data-part="point-menu" aria-label={p.label} collisionPadding={8} finalFocus={() => back} ref={holdEscape(() => ctl.close({ reason: 'escape-key' }))}>
+      <MenuContent
+        class="sp-ui sp-menu"
+        data-part="point-menu"
+        aria-label={p.label}
+        anchor={{ x: p.at.x, y: p.at.y }}
+        collisionPadding={8}
+        finalFocus={() => back}
+        ref={(el: HTMLElement) => {
+          holdEscape(() => ctl.close({ reason: 'escape-key' }))(el);
+          takeFocus(el);
+        }}
+      >
         <MenuEntries items={items()} />
       </MenuContent>
     </MenuRoot>
