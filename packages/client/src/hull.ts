@@ -237,6 +237,21 @@ export const blobModuleImporter: ModuleImporter = async (_entry, bytes) => {
   }
 };
 
+/**
+ * A module the page brings with it rather than one the hub serves: the client app's own shell or an integration it
+ * ships. It gets the same ModuleHost as a served module, without the signing, fetching or reconciling: a schema
+ * change never disposes it, and stop() does.
+ */
+export interface LocalModule {
+  id: string;
+  version: string;
+  /** The facet it works for, as the page picked it (host.module.facet). */
+  facet: string;
+  register: ModuleFactory;
+  /** What host.loadLazy(id) resolves for this module; ids not listed fall through to the hub's lazy modules. */
+  lazy?: Readonly<Record<string, () => Promise<ModuleFactory | { default: ModuleFactory }>>>;
+}
+
 interface ActiveModule {
   entry: ModuleEntry;
   disposers: Array<() => void | Promise<void>>;
@@ -339,6 +354,7 @@ export class Hull {
   private currentAccepted = new Map<string, ModuleEntry>();
   private currentFiles = new Map<string, Uint8Array>();
   private active = new Map<string, ActiveModule>();
+  private local = new Map<string, ActiveModule>();
   private loadOrder: string[] = [];
   private pendingUpdate?: PendingSnapshotUpdate;
 
@@ -448,6 +464,7 @@ export class Hull {
     }
     await this.reconcileChain;
     await this.disposeAllModules();
+    for (const key of [...this.local.keys()].reverse()) await this.unmountLocal(key);
     this.setConnState({ status: 'stopped' });
   }
 
@@ -496,6 +513,100 @@ export class Hull {
     this.opts.onModulesChanged?.(this.loadedModules());
     const loaded = this.active.get(id)!;
     return { id: loaded.entry.id, version: loaded.entry.version, facet: loaded.entry.facet, hash: loaded.entry.hash, load: loaded.entry.load };
+  }
+
+  /**
+   * Runs a module the page provides (LocalModule) with a ModuleHost and returns a function that disposes it. The
+   * same id may be mounted once per facet. host.loadLazy(id) for an id in m.lazy mounts that factory once, for the
+   * same facet, and disposes it with this module.
+   */
+  async mountLocal(m: LocalModule): Promise<() => Promise<void>> {
+    const key = `${m.facet}\u0000${m.id}`;
+    if (this.local.has(key)) throw new Error(`hull: ${m.id} is already mounted for ${JSON.stringify(m.facet)}`);
+    const lazyKeys: string[] = [];
+    const lazyLoads = new Map<string, Promise<LoadedModuleInfo>>();
+    const loadLazy = (id: string): Promise<LoadedModuleInfo> => {
+      const load = m.lazy?.[id];
+      if (!load) return this.loadLazy(id);
+      let p = lazyLoads.get(id);
+      if (!p) {
+        p = (async () => {
+          const loaded = await load();
+          const factory = typeof loaded === 'function' ? loaded : loaded.default;
+          const lazyKey = `${m.facet}\u0000${id}`;
+          await this.runLocal(lazyKey, { id, version: m.version, facet: m.facet, register: factory }, 'lazy', loadLazy);
+          lazyKeys.push(lazyKey);
+          return localInfo(this.local.get(lazyKey)!.entry);
+        })();
+        p.catch(() => lazyLoads.delete(id));
+        lazyLoads.set(id, p);
+      }
+      return p;
+    };
+    await this.runLocal(key, m, 'eager', loadLazy);
+    const entry = this.local.get(key)!;
+    entry.disposers.unshift(async () => {
+      for (const k of lazyKeys.reverse()) await this.unmountLocal(k);
+    });
+    return () => this.unmountLocal(key);
+  }
+
+  /** The modules mounted with mountLocal, in mount order. */
+  localModules(): LoadedModuleInfo[] {
+    return [...this.local.values()].map((m) => localInfo(m.entry));
+  }
+
+  private async runLocal(
+    key: string,
+    m: LocalModule,
+    load: 'eager' | 'lazy',
+    loadLazy: (id: string) => Promise<LoadedModuleInfo>,
+  ): Promise<void> {
+    if (typeof m.register !== 'function') throw new Error(`module ${m.id} has no register(host) function`);
+    const entry: ModuleEntry = {
+      facet: m.facet,
+      record: { id: m.id, version: m.version, hash: new Uint8Array(), keyId: new Uint8Array(), sig: new Uint8Array(), fields: new Map() },
+      id: m.id,
+      version: m.version,
+      hash: new Uint8Array(),
+      url: '',
+      deps: [],
+      hostApi: this.opts.hostApi,
+      assets: [],
+      load,
+    };
+    const assets: ModuleAssets = {
+      get: async (path) => {
+        throw new Error(`module ${m.id}: unknown asset ${JSON.stringify(path)} (local modules have no hub assets)`);
+      },
+      url: async (path) => {
+        throw new Error(`module ${m.id}: unknown asset ${JSON.stringify(path)} (local modules have no hub assets)`);
+      },
+    };
+    const disposers: Array<() => void | Promise<void>> = [];
+    const active: ActiveModule = { entry, disposers, deps: [] };
+    this.local.set(key, active);
+    try {
+      const inst = await m.register(this.makeHost(entry, assets, disposers, loadLazy));
+      if (typeof inst === 'function') disposers.push(inst);
+      else if (inst && typeof inst === 'object' && typeof inst.dispose === 'function') disposers.push(() => inst.dispose!());
+    } catch (err) {
+      await this.unmountLocal(key);
+      throw err;
+    }
+  }
+
+  private async unmountLocal(key: string): Promise<void> {
+    const m = this.local.get(key);
+    if (!m) return;
+    this.local.delete(key);
+    for (let i = m.disposers.length - 1; i >= 0; i--) {
+      try {
+        await m.disposers[i]();
+      } catch (err) {
+        this.opts.onModuleError?.({ id: m.entry.id, version: m.entry.version, reason: 'dispose_failed', error: err });
+      }
+    }
   }
 
   onSchemaChange(cb: (schema: Schema) => void): () => void {
@@ -978,7 +1089,12 @@ export class Hull {
     }
   }
 
-  private makeHost(entry: ModuleEntry, assets: ModuleAssets, disposers: Array<() => void | Promise<void>>): ModuleHost {
+  private makeHost(
+    entry: ModuleEntry,
+    assets: ModuleAssets,
+    disposers: Array<() => void | Promise<void>>,
+    loadLazy: (id: string) => Promise<LoadedModuleInfo> = (id) => this.loadLazy(id),
+  ): ModuleHost {
     const hull = this;
     return {
       module: Object.freeze({ id: entry.id, version: entry.version, facet: entry.facet, entry }),
@@ -1035,7 +1151,7 @@ export class Hull {
         return stop;
       },
       assets,
-      loadLazy: (id) => hull.loadLazy(id),
+      loadLazy,
       onSchemaChange(cb) {
         const stop = hull.onSchemaChange(cb);
         disposers.push(stop);
@@ -1084,6 +1200,10 @@ function belowServerDefaults(p: Params): boolean {
   if (p.leaseCredit !== undefined && p.leaseCredit < 1 << 20) return true;
   if (p.idleTimeoutMs !== undefined && p.idleTimeoutMs < 30_000) return true;
   return false;
+}
+
+function localInfo(e: ModuleEntry): LoadedModuleInfo {
+  return { id: e.id, version: e.version, facet: e.facet, hash: e.hash, load: e.load };
 }
 
 export function createHull(opts: HullOptions): Hull {
