@@ -3,7 +3,7 @@
 // both shells run with no hub. Nothing leaves the page; calls to the hub's own facets fail the way an empty hub's do.
 
 import { createSignal } from 'solid-js';
-import { Button, Callout, Empty, Props, Rows, State, Table, shellUi, type PlaceRecord, type Tone } from '../kit/index.js';
+import { Button, Callout, Empty, Props, Rows, State, Table, root, shellUi, type PlaceRecord, type Tone } from '../kit/index.js';
 import { cbor } from '@aiviarium/sparrow';
 import type { Connections, HubContext, HubFacet, HubSession, SavedHub } from '../hub-ui.js';
 import type { AdminConfig } from '../settings.js';
@@ -63,6 +63,7 @@ const session: HubSession = {
   roundTrip: async () => 1,
 };
 
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const nothing = async (): Promise<never> => {
   throw new Error('The playground hub cannot do that.');
 };
@@ -77,10 +78,30 @@ const connections = {
   oidcBrowser: 'system',
   oidcCallbackPort: 0,
   rootKeys: ['3f9a0c1d2e4b5a6978c0d1e2f3a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6'],
-  parse: nothing,
-  discoverAuth: nothing,
-  signIn: nothing,
-  connectRemote: nothing,
+  // Sign-in can be walked end to end: a host with "sso" in its name signs in with OIDC (it waits a moment, as the
+  // browser would), any other asks for an access key, and every key but "wrong" works.
+  parse: async (raw: string) => {
+    const u = new URL(raw.replace(/^sparrow:/, 'https:'));
+    const url = u.searchParams.get('url');
+    if (!url) throw new Error('This invite link has no hub address.');
+    return { kind: 'connect' as const, url, name: u.searchParams.get('name') ?? undefined, auth: u.searchParams.get('auth') ?? undefined };
+  },
+  discoverAuth: async (url: string) => {
+    await wait(300);
+    return /sso/.test(url) ? { modes: ['oidc', 'bearer'], oidc: { issuer: 'https://id.playground.test' } } : { modes: ['bearer'] };
+  },
+  signIn: async () => {
+    await wait(1200);
+    return 'playground-token';
+  },
+  connectRemote: async (hub: { name: string; url: string; token: string }) => {
+    await wait(300);
+    if (hub.token === 'wrong') throw Object.assign(new Error('unauthenticated'), { status: 401 });
+    if (!connections.profiles.some((p) => p.baseUrl === hub.url)) {
+      (connections.profiles as SavedHub[]).push({ id: `p${connections.profiles.length + 1}`, name: hub.name, kind: 'direct', baseUrl: hub.url });
+    }
+    root.overlays.toast({ title: `Connected to ${hub.name}`, tone: 'ok' });
+  },
   removePeer: nothing,
   selectProfile: nothing,
   deleteProfile: nothing,
