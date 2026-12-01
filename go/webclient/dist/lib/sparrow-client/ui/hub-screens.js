@@ -2,7 +2,6 @@ import { template as _$template } from "@solidjs/web";
 import { insert as _$insert } from "@solidjs/web";
 import { memo as _$memo } from "@solidjs/web";
 import { createComponent as _$createComponent } from "@solidjs/web";
-import { ref as _$ref } from "@solidjs/web";
 import { effect as _$effect } from "@solidjs/web";
 import { setAttribute as _$setAttribute } from "@solidjs/web";
 var _tmpl$ = /* @__PURE__ */ _$template(`<section class=sp-section><div class=sp-section__head><h2 class=sp-section__title></h2><div class=sp-section__end>`);
@@ -21,11 +20,10 @@ var _tmpl$13 = /* @__PURE__ */ _$template(`<dd>`);
 var _tmpl$14 = /* @__PURE__ */ _$template(`<span>`);
 var _tmpl$15 = /* @__PURE__ */ _$template(`<b>`);
 var _tmpl$16 = /* @__PURE__ */ _$template(`<span class=sp-actions><!><!><!>`);
-var _tmpl$17 = /* @__PURE__ */ _$template(`<div>`);
-var _tmpl$18 = /* @__PURE__ */ _$template(`<div class=sp-view-stack data-screen=nodes><!><!><!><!>`);
-var _tmpl$19 = /* @__PURE__ */ _$template(`<form class=sp-inline-form><!><!><!>`);
-var _tmpl$20 = /* @__PURE__ */ _$template(`<div class=sp-view-stack data-screen=secrets>`);
-var _tmpl$21 = /* @__PURE__ */ _$template(`<div class=sp-pad>`);
+var _tmpl$17 = /* @__PURE__ */ _$template(`<div class=sp-view-stack data-screen=nodes><!><!><!><!>`);
+var _tmpl$18 = /* @__PURE__ */ _$template(`<form class=sp-inline-form><!><!><!>`);
+var _tmpl$19 = /* @__PURE__ */ _$template(`<div class=sp-view-stack data-screen=secrets>`);
+var _tmpl$20 = /* @__PURE__ */ _$template(`<div class=sp-pad>`);
 /// <reference lib="dom" />
 // The hub's own screens as Solid components: overview, nodes and linked hubs, and secrets. Each loads what it
 // shows from the HubContext when it mounts and again when `version` changes, keeping what it showed meanwhile, so
@@ -35,7 +33,7 @@ import { For, Show, createComponent, createEffect, createSignal, onCleanup } fro
 import { render } from "@solidjs/web";
 import { errText } from "./common.js";
 import { Badge, Button, Callout, Empty, Stat, State, Table, TextField, PasswordInput, root, copyText } from "./kit/index.js";
-import { editNode, renderAdminNodes } from "./settings.js";
+import { AdminNodes, editNode } from "./settings-screens.js";
 import { openSignIn } from "./sign-in.js";
 import { annotationText, forgetHub, hasAdminAccess, openConnectDialog, signOutHub } from "./hub-ui.js";
 /** Loads with `load` now and whenever `version` changes; the last result stays while the next one loads. */
@@ -506,7 +504,6 @@ export function OverviewScreen(props) {
 	});
 }
 // ---------- nodes and linked hubs ----------
-let draws = 0;
 /** A user link's state, in words: how it reaches the hub when connected, the reason when it is not. */
 export function LinkState(p) {
 	const s = () => {
@@ -729,19 +726,6 @@ export function LinkedHubs(p) {
 		}
 	});
 }
-/** A string-template view drawn into a div of its own, again whenever `version` changes. */
-function Drawn(p) {
-	let el;
-	createEffect(() => p.version, () => {
-		if (el) void p.draw(el).catch((e) => el.textContent = errText(e));
-	});
-	var _el$37 = _tmpl$17();
-	var _ref$ = el;
-	typeof _ref$ === "function" || Array.isArray(_ref$) ? _$ref(() => {
-		return _ref$;
-	}, _el$37) : el = _el$37;
-	return _el$37;
-}
 /**
 * The hub's nodes from sparrow.hub.admin, editable: add, edit, enable, disable and remove. On this computer's hub
 * the hubs linked into it come first. Without admin access it lists only those, when the context has connections.
@@ -780,8 +764,7 @@ export function NodesScreen(props) {
 			loadErr,
 			peersHere,
 			linked,
-			shown,
-			n: ++draws
+			shown
 		};
 	});
 	const reload = () => setBump((n) => n + 1);
@@ -803,12 +786,12 @@ export function NodesScreen(props) {
 			});
 		},
 		children: (d) => (() => {
-			var _el$38 = _tmpl$18();
-			var _el$39 = _el$38.firstChild;
+			var _el$37 = _tmpl$17();
+			var _el$38 = _el$37.firstChild;
+			var _el$39 = _el$38.nextSibling;
 			var _el$40 = _el$39.nextSibling;
 			var _el$41 = _el$40.nextSibling;
-			var _el$42 = _el$41.nextSibling;
-			_$insert(_el$38, _$createComponent(Show, {
+			_$insert(_el$37, _$createComponent(Show, {
 				get when() {
 					return d().loadErr;
 				},
@@ -818,8 +801,8 @@ export function NodesScreen(props) {
 						return e();
 					}
 				})
-			}), _el$39);
-			_$insert(_el$38, (() => {
+			}), _el$38);
+			_$insert(_el$37, (() => {
 				var _c$5 = _$memo(() => {
 					return !!d().peersHere;
 				});
@@ -831,8 +814,8 @@ export function NodesScreen(props) {
 						reload
 					}) : void 0;
 				};
-			})(), _el$40);
-			_$insert(_el$38, (() => {
+			})(), _el$39);
+			_$insert(_el$37, (() => {
 				var _c$6 = _$memo(() => {
 					return !!(d().snap && props.ctx.session);
 				});
@@ -854,17 +837,23 @@ export function NodesScreen(props) {
 							});
 						},
 						get children() {
-							return _$createComponent(Drawn, {
-								get version() {
-									return d().n;
+							return _$createComponent(AdminNodes, {
+								get sess() {
+									return props.ctx.session;
 								},
-								draw: (el) => renderAdminNodes(el, props.ctx.session, d().snap, async () => void reload(), d().linked)
+								get snap() {
+									return d().snap;
+								},
+								get hidden() {
+									return d().linked;
+								},
+								reload
 							});
 						}
 					}) : void 0;
 				};
-			})(), _el$41);
-			_$insert(_el$38, (() => {
+			})(), _el$40);
+			_$insert(_el$37, (() => {
 				var _c$7 = _$memo(() => {
 					return !!(!d().snap && !d().peersHere && !d().loadErr);
 				});
@@ -879,8 +868,8 @@ export function NodesScreen(props) {
 						}
 					}) : void 0;
 				};
-			})(), _el$42);
-			return _el$38;
+			})(), _el$41);
+			return _el$37;
 		})()
 	});
 }
@@ -920,8 +909,8 @@ export function SecretsScreen(props) {
 		}
 	};
 	const del = (n) => void attempt(() => props.ctx.session.call("sparrow.hub.admin", "deleteSecret", n)).then((ok) => ok && reload());
-	var _el$43 = _tmpl$20();
-	_$insert(_el$43, _$createComponent(Section, {
+	var _el$42 = _tmpl$19();
+	_$insert(_el$42, _$createComponent(Section, {
 		title: "Secrets",
 		get count() {
 			return view.data()?.length ?? null;
@@ -933,23 +922,23 @@ export function SecretsScreen(props) {
 						return view.error();
 					},
 					children: (e) => (() => {
-						var _el$48 = _tmpl$21();
-						_$insert(_el$48, _$createComponent(Callout, {
+						var _el$47 = _tmpl$20();
+						_$insert(_el$47, _$createComponent(Callout, {
 							tone: "danger",
 							get children() {
 								return e();
 							}
 						}));
-						return _el$48;
+						return _el$47;
 					})()
 				}),
 				(() => {
-					var _el$44 = _tmpl$19();
-					var _el$45 = _el$44.firstChild;
+					var _el$43 = _tmpl$18();
+					var _el$44 = _el$43.firstChild;
+					var _el$45 = _el$44.nextSibling;
 					var _el$46 = _el$45.nextSibling;
-					var _el$47 = _el$46.nextSibling;
-					_el$44.addEventListener("submit", (e) => void save(e));
-					_$insert(_el$44, _$createComponent(TextField, {
+					_el$43.addEventListener("submit", (e) => void save(e));
+					_$insert(_el$43, _$createComponent(TextField, {
 						label: "Name",
 						get value() {
 							return name();
@@ -958,21 +947,21 @@ export function SecretsScreen(props) {
 						placeholder: "Name, e.g. peer-eu",
 						mono: true,
 						autoComplete: "off"
-					}), _el$45);
-					_$insert(_el$44, _$createComponent(PasswordInput, {
+					}), _el$44);
+					_$insert(_el$43, _$createComponent(PasswordInput, {
 						label: "Value",
 						get value() {
 							return value();
 						},
 						onChange: setValue,
 						placeholder: "Value"
-					}), _el$46);
-					_$insert(_el$44, _$createComponent(Button, {
+					}), _el$45);
+					_$insert(_el$43, _$createComponent(Button, {
 						variant: "primary",
 						type: "submit",
 						children: "Set secret"
-					}), _el$47);
-					return _el$44;
+					}), _el$46);
+					return _el$43;
 				})(),
 				_$createComponent(Table, {
 					label: "Secrets",
@@ -984,9 +973,9 @@ export function SecretsScreen(props) {
 						key: "name",
 						title: "Name",
 						render: (s) => (() => {
-							var _el$49 = _tmpl$4();
-							_$insert(_el$49, s);
-							return _el$49;
+							var _el$48 = _tmpl$4();
+							_$insert(_el$48, s);
+							return _el$48;
 						})()
 					}, {
 						key: "act",
@@ -1010,25 +999,7 @@ export function SecretsScreen(props) {
 			];
 		}
 	}));
-	return _el$43;
-}
-/** A screen still drawn with string templates (the settings editors, until they are ported), as a component. */
-export function drawnScreen(draw) {
-	return (props) => {
-		let el;
-		createEffect(() => props.version, () => {
-			if (el) void draw(el, props.ctx).then(() => props.onLoad?.(), (e) => {
-				el.textContent = errText(e);
-				props.onLoad?.();
-			});
-		});
-		var _el$50 = _tmpl$17();
-		var _ref$2 = el;
-		typeof _ref$2 === "function" || Array.isArray(_ref$2) ? _$ref(() => {
-			return _ref$2;
-		}, _el$50) : el = _el$50;
-		return _el$50;
-	};
+	return _el$42;
 }
 // ---------- mounting into an element ----------
 const mounted = new WeakMap();
