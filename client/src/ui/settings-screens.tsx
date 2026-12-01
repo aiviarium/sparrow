@@ -174,7 +174,6 @@ function NodeEditor(p: { sess: HubSession; snap: AdminSnapshot; id?: string; sec
       open={open()}
       onClose={() => close(false)}
       title={p.id ? `Edit ${p.id}` : 'Add a node'}
-      description="The hub reconnects the node with the new settings."
       size="md"
       footer={
         <>
@@ -192,7 +191,7 @@ function NodeEditor(p: { sess: HubSession; snap: AdminSnapshot; id?: string; sec
           void save();
         }}
       >
-        <Field label="Node ID" for="sp-node-id" help={p.id ? 'A node keeps its ID. Remove it and add it again to rename it.' : 'Lowercase letters, digits, dashes and dots. Its facets are listed as <id>/<facet> when it is a hub.'}>
+        <Field label="Node ID" for="sp-node-id">
           <TextField id="sp-node-id" value={nid()} onChange={onId} readOnly={!!p.id} placeholder="acme.charts" mono autoComplete="off" />
         </Field>
         <Field label="Connection">
@@ -207,18 +206,14 @@ function NodeEditor(p: { sess: HubSession; snap: AdminSnapshot; id?: string; sec
           />
         </Field>
         <Show when={mode() === 'dial'}>
-          <Field label="Address" for="sp-node-url" help="https:// for WebTransport, wss:// for WebSocket.">
+          <Field label="Address" for="sp-node-url">
             <TextField id="sp-node-url" value={url()} onChange={setUrl} placeholder="https://node.example.com:4450/sparrow/wt" mono autoComplete="off" />
           </Field>
-          <Field label="Certificate pin" for="sp-node-pin" help="SHA-256 of the node’s public key (SubjectPublicKeyInfo), as the node prints it.">
+          <Field label="Certificate pin" for="sp-node-pin">
             <TextField id="sp-node-pin" value={pin()} onChange={setPin} placeholder="64 hex characters" mono autoComplete="off" />
           </Field>
         </Show>
-        <Field
-          label="Credential"
-          for="sp-node-secret"
-          help={mode() === 'dial' ? 'What this hub presents to the node when it connects.' : 'What the node presents when it connects. Give the node the same value.'}
-        >
+        <Field label="Credential" for="sp-node-secret">
           <Select id="sp-node-secret" value={secret()} onChange={setSecret} options={options()} noneLabel="New secret…" label="Credential" />
         </Field>
         <Show when={!secret()}>
@@ -242,7 +237,7 @@ function NodeEditor(p: { sess: HubSession; snap: AdminSnapshot; id?: string; sec
           </div>
         </Show>
         <div class="sp-checks">
-          <Checkbox checked={peer()} onChange={setPeer} label="It is another hub (its facets are brought in)" />
+          <Checkbox checked={peer()} onChange={setPeer} label="Another hub" />
           <Checkbox checked={enabled()} onChange={setEnabled} label="Enabled" />
         </div>
         <Show when={error()}>{(e) => <Problems error={e()} />}</Show>
@@ -280,7 +275,7 @@ export function AdminNodes(p: { sess: HubSession; snap: AdminSnapshot; hidden?: 
     void run(async () => {
       const ok = await root.overlays.ask<boolean>('confirm', {
         title: `Remove ${id}?`,
-        body: 'The hub disconnects it and forgets its settings. Its credential stays stored under Access & secrets.',
+        body: 'Its credential stays stored.',
         confirm: 'Remove node',
         danger: true,
       });
@@ -318,7 +313,7 @@ export function AdminNodes(p: { sess: HubSession; snap: AdminSnapshot; hidden?: 
     <>
       <Show when={p.snap.state === 'pending'}>
         <div class="sp-pad">
-          <Callout>A change to this hub is waiting to be confirmed. Editing is possible again once it is confirmed or undone.</Callout>
+          <Callout>A change is waiting to be confirmed</Callout>
         </div>
       </Show>
       <Show when={error()}>
@@ -328,7 +323,7 @@ export function AdminNodes(p: { sess: HubSession; snap: AdminSnapshot; hidden?: 
           </div>
         )}
       </Show>
-      <Table label="Nodes" rows={rows()} key={([id]) => id} columns={cols} empty={<Empty title="No nodes">Add a node to bring its facets into this hub.</Empty>} />
+      <Table label="Nodes" rows={rows()} key={([id]) => id} columns={cols} empty={<Empty title="No nodes" />} />
     </>
   );
 }
@@ -387,7 +382,7 @@ export function AccessScreen(props: ScreenProps): JSX.Element {
         fallback={
           <div class="sp-view-stack" data-screen="access">
             <Section title="Access">
-              <Show when={view.error()} fallback={<Empty title="No access">Your account cannot manage this hub.</Empty>}>
+              <Show when={view.error()} fallback={<Empty title="No access" />}>
                 {(e) => <Callout tone="danger">{e()}</Callout>}
               </Show>
             </Section>
@@ -474,7 +469,6 @@ function Rules(p: { sess: HubSession; snap: AdminSnapshot; grants: Grant[]; poli
         </>
       }
     >
-      <p class="sp-pad sp-muted sp-small">view lists a facet, use calls it, manage also changes settings</p>
       <Show when={p.policyErr}>
         <div class="sp-pad">
           <Callout tone="danger">{p.policyErr}</Callout>
@@ -487,7 +481,7 @@ function Rules(p: { sess: HubSession; snap: AdminSnapshot; grants: Grant[]; poli
           </div>
         )}
       </Show>
-      <Table label="Access rules" rows={rows()} key={(r) => String(r.key)} columns={cols} phone="table" empty={<p class="sp-pad sp-muted sp-small">No rules: only the hub’s administrators can use it.</p>} />
+      <Table label="Access rules" rows={rows()} key={(r) => String(r.key)} columns={cols} phone="table" empty={<Empty title="No rules: administrators only" />} />
     </Section>
   );
 }
@@ -504,7 +498,7 @@ function Secrets(p: { sess: HubSession; secrets: string[]; error: string; users:
       await p.sess.call(ADMIN, 'setSecret', { name: n, value: new TextEncoder().encode(value()) });
       p.reload();
     } catch (e) {
-      setError((e as { code?: string }).code === 'already_exists' ? `A secret named ${n} is already stored. Stored values cannot be changed: store a new name and point the node at it.` : errText(e));
+      setError((e as { code?: string }).code === 'already_exists' ? `${n} already exists` : errText(e));
     }
   };
   const del = async (n: string) => {
@@ -517,7 +511,6 @@ function Secrets(p: { sess: HubSession; secrets: string[]; error: string; users:
   };
   return (
     <Section title="Secrets" count={p.secrets.length}>
-      <p class="sp-pad sp-muted sp-small">a stored value cannot be changed; store a new one and point the node at it</p>
       <Show when={error()}>
         {(e) => (
           <div class="sp-pad">
@@ -543,10 +536,10 @@ function Secrets(p: { sess: HubSession; secrets: string[]; error: string; users:
             key: 'x',
             title: '',
             align: 'end',
-            render: (s: string) => <IconButton icon="trash" size="sm" label={p.users.has(s) ? `${s} is in use` : `Delete ${s}`} disabled={p.users.has(s)} onClick={() => void del(s)} />,
+            render: (s: string) => (p.users.has(s) ? null : <IconButton icon="trash" size="sm" label={`Delete ${s}`} onClick={() => void del(s)} />),
           },
         ]}
-        empty={<Empty title="No secrets">Credentials for nodes and linked hubs live here. Values can be stored but never read back.</Empty>}
+        empty={<Empty title="No secrets" />}
       />
     </Section>
   );
@@ -590,12 +583,12 @@ export function AppSettingsScreen(props: ScreenProps): JSX.Element {
             </Button>
           }
         >
-          These settings are also in {props.ctx.hub?.name ?? 'the hub'}'s Settings, under This app, next to the hub's own.
+          Also in {props.ctx.hub?.name ?? 'the hub'}’s Settings
         </Callout>
       </Show>
       <Show when={props.ctx.connections?.updateSettings}>
       <Section title="Display">
-        <SettingRow label="Show performance" for="sp-perf-toggle" description="Frames per second, the longest frame, the round trip to the hub and the transport, under the Sparrow title.">
+        <SettingRow label="Show performance" for="sp-perf-toggle">
           <Switch
             id="sp-perf-toggle"
             checked={perf()}
@@ -657,7 +650,7 @@ function HubsSection(p: { ctx: HubContext; reload: () => void }): JSX.Element {
   };
   const rename = (h: SavedHub) =>
     void root.overlays
-      .ask<string | undefined>('prompt', { title: 'Rename hub', body: 'Only you see this name.', field: { key: 'name', kind: 'text', title: 'Name', required: true, default: h.name }, confirm: 'Rename' })
+      .ask<string | undefined>('prompt', { title: 'Rename hub', field: { key: 'name', kind: 'text', title: 'Name', required: true, default: h.name }, confirm: 'Rename' })
       .then((name) => {
         const n = typeof name === 'string' ? name.trim() : '';
         if (n) void attempt(() => conn.renameProfile!(h.id, n));
@@ -691,9 +684,7 @@ function HubsSection(p: { ctx: HubContext; reload: () => void }): JSX.Element {
         columns={cols}
         onOpen={(r) => !r.current && use(r)}
         empty={
-          <Empty title="No hubs yet" actions={<Button variant="primary" icon="plus" onClick={() => openSignIn(p.ctx)}>Add a hub</Button>}>
-            Hubs you sign in to are kept here.
-          </Empty>
+          <Empty title="No hubs yet" actions={<Button variant="primary" icon="plus" onClick={() => openSignIn(p.ctx)}>Add a hub</Button>} />
         }
       />
     </Section>
@@ -716,6 +707,7 @@ function ConnectionSettings(p: { ctx: ScreenProps['ctx']; reload: () => void }):
   const [badKeys, setBadKeys] = createSignal<Set<number>>(new Set());
   const state = () => JSON.stringify([mode(), port().trim(), keys().map((k) => k.value[0]().trim().toLowerCase())]);
   const original = JSON.stringify([browser0, port0, keys0.map((k) => k.trim().toLowerCase())]);
+  const keysChanged = () => JSON.stringify(keys().map((k) => k.value[0]().trim().toLowerCase()).filter(Boolean)) !== JSON.stringify(keys0.map((k) => k.trim().toLowerCase()));
   const save = async () => {
     setError('');
     const text = port().trim();
@@ -737,7 +729,7 @@ function ConnectionSettings(p: { ctx: ScreenProps['ctx']; reload: () => void }):
     <>
       <Section title="Sign-in">
         <div class="sp-pad sp-form">
-          <Field label="Open sign-in pages" help="Your browser may already be signed in. In this window, press Ctrl+Alt+Shift+R to give up on a sign-in.">
+          <Field label="Open sign-in pages">
             <Segmented
               value={mode()}
               onChange={(v) => setMode(v as 'system' | 'local')}
@@ -748,7 +740,7 @@ function ConnectionSettings(p: { ctx: ScreenProps['ctx']; reload: () => void }):
               ]}
             />
           </Field>
-          <Field label="Callback port" for="sp-callback-port" help="Where the identity provider sends you back to. Leave empty to use any free port; set one only if the provider needs a fixed address.">
+          <Field label="Callback port" for="sp-callback-port">
             <TextField id="sp-callback-port" value={port()} onChange={setPort} placeholder="any" mono invalid={badPort()} />
           </Field>
         </div>
@@ -762,9 +754,8 @@ function ConnectionSettings(p: { ctx: ScreenProps['ctx']; reload: () => void }):
           </Button>
         }
       >
-        <p class="sp-pad sp-muted sp-small">web modules signed by these keys may run here; changes apply after a restart</p>
         <div class="sp-list">
-          <For each={keys()} fallback={<div class="sp-pad sp-muted sp-small">No keys: no hub can replace this view with its own app.</div>}>
+          <For each={keys()} fallback={<div class="sp-pad sp-muted sp-small">No keys</div>}>
             {(k) => (
               <div class="sp-list__row">
                 <TextField
@@ -784,7 +775,7 @@ function ConnectionSettings(p: { ctx: ScreenProps['ctx']; reload: () => void }):
       </Section>
       <Show when={state() !== original || error()}>
         <div class="sp-savebar">
-          <span class="sp-muted">Unsaved changes</span>
+          <span class="sp-muted">{keysChanged() ? 'Unsaved; applies after a restart' : 'Unsaved changes'}</span>
           <Show when={error()}>{(e) => <Callout tone="danger">{e()}</Callout>}</Show>
           <Button size="sm" onClick={() => p.reload()}>
             Discard

@@ -83,8 +83,7 @@ export function SegmentView(props) {
 		get fallback() {
 			return _$createComponent(Empty, {
 				icon: "file",
-				title: "Nothing can show this",
-				children: "No view is registered for it."
+				title: "Nothing can show this"
 			});
 		},
 		children: (s) => _$createComponent(Guarded, {
@@ -172,10 +171,7 @@ export function PlaceArea() {
 		return () => {
 			return _c$2() ? _$createComponent(SegmentView, { get seg() {
 				return cur();
-			} }) : _$createComponent(Empty, {
-				title: "Nothing is open",
-				children: "Pick a place to start."
-			});
+			} }) : _$createComponent(Empty, { title: "Nothing is open" });
 		};
 	})());
 	_$insert(_el$2, _$createComponent(Show, {

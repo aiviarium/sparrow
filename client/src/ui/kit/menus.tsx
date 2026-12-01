@@ -198,7 +198,7 @@ async function writeClipboard(text: string): Promise<boolean> {
 }
 
 function pasteByHand(): void {
-  root.overlays.toast({ title: `Press ${mac() ? '⌘V' : 'Ctrl+V'} to paste`, description: 'The browser did not let the page read the clipboard.', tone: 'info', duration: 4000 });
+  root.overlays.toast({ title: `Press ${mac() ? '⌘V' : 'Ctrl+V'} to paste`, tone: 'info', duration: 4000 });
 }
 
 async function readClipboard(): Promise<string | undefined> {

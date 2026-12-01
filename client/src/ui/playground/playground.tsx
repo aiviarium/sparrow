@@ -98,7 +98,6 @@ function NotFound(p: { name: string }): JSX.Element {
         <h1>No such part</h1>
         <code class="pg-code">{p.name}</code>
       </header>
-      <p class="pg-lead">Nothing is registered under that name. Part pages are at <code class="pg-code">#/part/sparrow.&lt;name&gt;@1</code>, or just <code class="pg-code">#/part/&lt;name&gt;</code>.</p>
       <Show when={near().length}>
         <p class="pg-muted">Did you mean:</p>
         <ul class="pg-near">
@@ -168,10 +167,8 @@ function Index(p: { modulePages: string[] }): JSX.Element {
       <header class="pg-page__head">
         <h1>Sparrow UI</h1>
       </header>
-      <p class="pg-lead">Every part of the kit, alone and in context. Switch the theme, override tokens, or open the phone frame to see a page at 375 by 812.</p>
       <section class="pg-demo">
         <h2>In context</h2>
-        <p class="pg-muted">Both shells on an in-memory hub with sample places, records and views.</p>
         <div class="pg-row">
           <a class="sp-btn" href="#/shell/immersive">Immersive shell</a>
           <a class="sp-btn" href="#/shell/console">Console</a>

@@ -12,19 +12,15 @@ var _tmpl$7 = /* @__PURE__ */ _$template(`<span class=sp-actions><!><!><!>`);
 var _tmpl$8 = /* @__PURE__ */ _$template(`<div class=sp-pad>`);
 var _tmpl$9 = /* @__PURE__ */ _$template(`<div class=sp-view-stack data-screen=access>`);
 var _tmpl$10 = /* @__PURE__ */ _$template(`<div class=sp-view-stack data-screen=access><!><!>`);
-var _tmpl$11 = /* @__PURE__ */ _$template(`<p class="sp-pad sp-muted sp-small">view lists a facet, use calls it, manage also changes settings`);
-var _tmpl$12 = /* @__PURE__ */ _$template(`<p class="sp-pad sp-muted sp-small">No rules: only the hub’s administrators can use it.`);
-var _tmpl$13 = /* @__PURE__ */ _$template(`<p class="sp-pad sp-muted sp-small">a stored value cannot be changed; store a new one and point the node at it`);
-var _tmpl$14 = /* @__PURE__ */ _$template(`<form class=sp-inline-form><!><!><!>`);
-var _tmpl$15 = /* @__PURE__ */ _$template(`<div class=sp-appearance-pad>`);
-var _tmpl$16 = /* @__PURE__ */ _$template(`<div class=sp-view-stack data-screen=settings><!><!><!><!><!>`);
-var _tmpl$17 = /* @__PURE__ */ _$template(`<div class="sp-pad sp-form"><!><!>`);
-var _tmpl$18 = /* @__PURE__ */ _$template(`<p class="sp-pad sp-muted sp-small">web modules signed by these keys may run here; changes apply after a restart`);
-var _tmpl$19 = /* @__PURE__ */ _$template(`<div class=sp-list>`);
-var _tmpl$20 = /* @__PURE__ */ _$template(`<div class="sp-pad sp-muted sp-small">No keys: no hub can replace this view with its own app.`);
-var _tmpl$21 = /* @__PURE__ */ _$template(`<div class=sp-list__row><!><!>`);
-var _tmpl$22 = /* @__PURE__ */ _$template(`<div class=sp-savebar><span class=sp-muted>Unsaved changes</span><!><!><!>`);
-var _tmpl$23 = /* @__PURE__ */ _$template(`<p class="sp-muted sp-small">Settings file: <span class=sp-mono>`);
+var _tmpl$11 = /* @__PURE__ */ _$template(`<form class=sp-inline-form><!><!><!>`);
+var _tmpl$12 = /* @__PURE__ */ _$template(`<div class=sp-appearance-pad>`);
+var _tmpl$13 = /* @__PURE__ */ _$template(`<div class=sp-view-stack data-screen=settings><!><!><!><!><!>`);
+var _tmpl$14 = /* @__PURE__ */ _$template(`<div class="sp-pad sp-form"><!><!>`);
+var _tmpl$15 = /* @__PURE__ */ _$template(`<div class=sp-list>`);
+var _tmpl$16 = /* @__PURE__ */ _$template(`<div class="sp-pad sp-muted sp-small">No keys`);
+var _tmpl$17 = /* @__PURE__ */ _$template(`<div class=sp-list__row><!><!>`);
+var _tmpl$18 = /* @__PURE__ */ _$template(`<div class=sp-savebar><span class=sp-muted></span><!><!><!>`);
+var _tmpl$19 = /* @__PURE__ */ _$template(`<p class="sp-muted sp-small">Settings file: <span class=sp-mono>`);
 /// <reference lib="dom" />
 // The settings editors as Solid components: the hub's nodes and the node editor, access rules and secrets, and this
 // app's settings. The data and the rules (commitConfig, grants, appSettings) stay in settings.ts, framework-free.
@@ -229,7 +225,6 @@ function NodeEditor(p) {
 				return !!p.id;
 			})() ? `Edit ${p.id}` : "Add a node";
 		},
-		description: "The hub reconnects the node with the new settings.",
 		size: "md",
 		get footer() {
 			return [_$createComponent(Button, {
@@ -263,9 +258,6 @@ function NodeEditor(p) {
 			_$insert(_el$5, _$createComponent(Field, {
 				label: "Node ID",
 				for: "sp-node-id",
-				get help() {
-					return p.id ? "A node keeps its ID. Remove it and add it again to rename it." : "Lowercase letters, digits, dashes and dots. Its facets are listed as <id>/<facet> when it is a hub.";
-				},
 				get children() {
 					return _$createComponent(TextField, {
 						id: "sp-node-id",
@@ -309,7 +301,6 @@ function NodeEditor(p) {
 					return _c$() ? [_$createComponent(Field, {
 						label: "Address",
 						for: "sp-node-url",
-						help: "https:// for WebTransport, wss:// for WebSocket.",
 						get children() {
 							return _$createComponent(TextField, {
 								id: "sp-node-url",
@@ -325,7 +316,6 @@ function NodeEditor(p) {
 					}), _$createComponent(Field, {
 						label: "Certificate pin",
 						for: "sp-node-pin",
-						help: "SHA-256 of the node’s public key (SubjectPublicKeyInfo), as the node prints it.",
 						get children() {
 							return _$createComponent(TextField, {
 								id: "sp-node-pin",
@@ -344,9 +334,6 @@ function NodeEditor(p) {
 			_$insert(_el$5, _$createComponent(Field, {
 				label: "Credential",
 				for: "sp-node-secret",
-				get help() {
-					return mode() === "dial" ? "What this hub presents to the node when it connects." : "What the node presents when it connects. Give the node the same value.";
-				},
 				get children() {
 					return _$createComponent(Select, {
 						id: "sp-node-secret",
@@ -413,7 +400,7 @@ function NodeEditor(p) {
 					return peer();
 				},
 				onChange: setPeer,
-				label: "It is another hub (its facets are brought in)"
+				label: "Another hub"
 			}), _el$11);
 			_$insert(_el$10, _$createComponent(Checkbox, {
 				get checked() {
@@ -459,7 +446,7 @@ export function AdminNodes(p) {
 	const remove = (id) => void run(async () => {
 		const ok = await root.overlays.ask("confirm", {
 			title: `Remove ${id}?`,
-			body: "The hub disconnects it and forgets its settings. Its credential stays stored under Access & secrets.",
+			body: "Its credential stays stored.",
 			confirm: "Remove node",
 			danger: true
 		});
@@ -568,7 +555,7 @@ export function AdminNodes(p) {
 				return p.snap.state === "pending";
 			})() ? (() => {
 				var _el$24 = _tmpl$8();
-				_$insert(_el$24, _$createComponent(Callout, { children: "A change to this hub is waiting to be confirmed. Editing is possible again once it is confirmed or undone." }));
+				_$insert(_el$24, _$createComponent(Callout, { children: "A change is waiting to be confirmed" }));
 				return _el$24;
 			})() : void 0;
 		}),
@@ -591,10 +578,7 @@ export function AdminNodes(p) {
 			key: ([id]) => id,
 			columns: cols,
 			get empty() {
-				return _$createComponent(Empty, {
-					title: "No nodes",
-					children: "Add a node to bring its facets into this hub."
-				});
+				return _$createComponent(Empty, { title: "No nodes" });
 			}
 		})
 	];
@@ -658,10 +642,7 @@ export function AccessScreen(props) {
 								return view.error();
 							},
 							get fallback() {
-								return _$createComponent(Empty, {
-									title: "No access",
-									children: "Your account cannot manage this hub."
-								});
+								return _$createComponent(Empty, { title: "No access" });
 							},
 							children: (e) => _$createComponent(Callout, {
 								tone: "danger",
@@ -853,20 +834,19 @@ function Rules(p) {
 		},
 		get children() {
 			return [
-				_tmpl$11(),
 				_$createComponent(Show, {
 					get when() {
 						return p.policyErr;
 					},
 					get children() {
-						var _el$31 = _tmpl$8();
-						_$insert(_el$31, _$createComponent(Callout, {
+						var _el$30 = _tmpl$8();
+						_$insert(_el$30, _$createComponent(Callout, {
 							tone: "danger",
 							get children() {
 								return p.policyErr;
 							}
 						}));
-						return _el$31;
+						return _el$30;
 					}
 				}),
 				_$createComponent(Show, {
@@ -874,11 +854,11 @@ function Rules(p) {
 						return error();
 					},
 					children: (e) => (() => {
-						var _el$32 = _tmpl$8();
-						_$insert(_el$32, _$createComponent(Problems, { get error() {
+						var _el$31 = _tmpl$8();
+						_$insert(_el$31, _$createComponent(Problems, { get error() {
 							return e();
 						} }));
-						return _el$32;
+						return _el$31;
 					})()
 				}),
 				_$createComponent(Table, {
@@ -890,7 +870,7 @@ function Rules(p) {
 					columns: cols,
 					phone: "table",
 					get empty() {
-						return _tmpl$12();
+						return _$createComponent(Empty, { title: "No rules: administrators only" });
 					}
 				})
 			];
@@ -912,7 +892,7 @@ function Secrets(p) {
 			});
 			p.reload();
 		} catch (e) {
-			setError(e.code === "already_exists" ? `A secret named ${n} is already stored. Stored values cannot be changed: store a new name and point the node at it.` : errText(e));
+			setError(e.code === "already_exists" ? `${n} already exists` : errText(e));
 		}
 	};
 	const del = async (n) => {
@@ -930,29 +910,28 @@ function Secrets(p) {
 		},
 		get children() {
 			return [
-				_tmpl$13(),
 				_$createComponent(Show, {
 					get when() {
 						return error();
 					},
 					children: (e) => (() => {
-						var _el$39 = _tmpl$8();
-						_$insert(_el$39, _$createComponent(Callout, {
+						var _el$36 = _tmpl$8();
+						_$insert(_el$36, _$createComponent(Callout, {
 							tone: "danger",
 							get children() {
 								return e();
 							}
 						}));
-						return _el$39;
+						return _el$36;
 					})()
 				}),
 				(() => {
-					var _el$35 = _tmpl$14();
-					var _el$36 = _el$35.firstChild;
-					var _el$37 = _el$36.nextSibling;
-					var _el$38 = _el$37.nextSibling;
-					_el$35.addEventListener("submit", (e) => void store(e));
-					_$insert(_el$35, _$createComponent(TextField, {
+					var _el$32 = _tmpl$11();
+					var _el$33 = _el$32.firstChild;
+					var _el$34 = _el$33.nextSibling;
+					var _el$35 = _el$34.nextSibling;
+					_el$32.addEventListener("submit", (e) => void store(e));
+					_$insert(_el$32, _$createComponent(TextField, {
 						label: "Name",
 						get value() {
 							return name();
@@ -961,21 +940,21 @@ function Secrets(p) {
 						placeholder: "Name, e.g. peer-eu",
 						mono: true,
 						autoComplete: "off"
-					}), _el$36);
-					_$insert(_el$35, _$createComponent(PasswordInput, {
+					}), _el$33);
+					_$insert(_el$32, _$createComponent(PasswordInput, {
 						label: "Value",
 						get value() {
 							return value();
 						},
 						onChange: setValue,
 						placeholder: "Value"
-					}), _el$37);
-					_$insert(_el$35, _$createComponent(Button, {
+					}), _el$34);
+					_$insert(_el$32, _$createComponent(Button, {
 						variant: "primary",
 						type: "submit",
 						children: "Store secret"
-					}), _el$38);
-					return _el$35;
+					}), _el$35);
+					return _el$32;
 				})(),
 				_$createComponent(Table, {
 					label: "Secrets",
@@ -988,44 +967,36 @@ function Secrets(p) {
 							key: "name",
 							title: "Name",
 							render: (s) => (() => {
-								var _el$40 = _tmpl$5();
-								_$insert(_el$40, s);
-								return _el$40;
+								var _el$37 = _tmpl$5();
+								_$insert(_el$37, s);
+								return _el$37;
 							})()
 						},
 						{
 							key: "used",
 							title: "Used by",
 							render: (s) => (() => {
-								var _el$41 = _tmpl$6();
-								_$insert(_el$41, () => {
+								var _el$38 = _tmpl$6();
+								_$insert(_el$38, () => {
 									return p.users.get(s) ?? "–";
 								});
-								return _el$41;
+								return _el$38;
 							})()
 						},
 						{
 							key: "x",
 							title: "",
 							align: "end",
-							render: (s) => _$createComponent(IconButton, {
+							render: (s) => p.users.has(s) ? null : _$createComponent(IconButton, {
 								icon: "trash",
 								size: "sm",
-								get label() {
-									return p.users.has(s) ? `${s} is in use` : `Delete ${s}`;
-								},
-								get disabled() {
-									return p.users.has(s);
-								},
+								label: `Delete ${s}`,
 								onClick: () => void del(s)
 							})
 						}
 					],
 					get empty() {
-						return _$createComponent(Empty, {
-							title: "No secrets",
-							children: "Credentials for nodes and linked hubs live here. Values can be stored but never read back."
-						});
+						return _$createComponent(Empty, { title: "No secrets" });
 					}
 				})
 			];
@@ -1055,13 +1026,13 @@ export function AppSettingsScreen(props) {
 		};
 	});
 	const [perf, setPerf] = createSignal(perfOn());
-	var _el$42 = _tmpl$16();
-	var _el$43 = _el$42.firstChild;
-	var _el$44 = _el$43.nextSibling;
+	var _el$39 = _tmpl$13();
+	var _el$40 = _el$39.firstChild;
+	var _el$41 = _el$40.nextSibling;
+	var _el$42 = _el$41.nextSibling;
+	var _el$44 = _el$42.nextSibling;
 	var _el$45 = _el$44.nextSibling;
-	var _el$47 = _el$45.nextSibling;
-	var _el$48 = _el$47.nextSibling;
-	_$insert(_el$42, _$createComponent(Show, {
+	_$insert(_el$39, _$createComponent(Show, {
 		get when() {
 			return _$memo(() => {
 				return !!props.ctx.connections;
@@ -1074,8 +1045,8 @@ export function AppSettingsScreen(props) {
 			},
 			reload: () => setBump((n) => n + 1)
 		})
-	}), _el$43);
-	_$insert(_el$42, (() => {
+	}), _el$40);
+	_$insert(_el$39, (() => {
 		var _c$4 = _$memo(() => {
 			return !!props.ctx.appSettingsView;
 		});
@@ -1090,17 +1061,17 @@ export function AppSettingsScreen(props) {
 				},
 				get children() {
 					return [
-						"These settings are also in ",
+						"Also in ",
 						_$memo(() => {
 							return props.ctx.hub?.name ?? "the hub";
 						}),
-						"'s Settings, under This app, next to the hub's own."
+						"’s Settings"
 					];
 				}
 			}) : void 0;
 		};
-	})(), _el$44);
-	_$insert(_el$42, (() => {
+	})(), _el$41);
+	_$insert(_el$39, (() => {
 		var _c$5 = _$memo(() => {
 			return !!props.ctx.connections?.updateSettings;
 		});
@@ -1111,7 +1082,6 @@ export function AppSettingsScreen(props) {
 					return _$createComponent(SettingRow, {
 						label: "Show performance",
 						for: "sp-perf-toggle",
-						description: "Frames per second, the longest frame, the round trip to the hub and the transport, under the Sparrow title.",
 						get children() {
 							return _$createComponent(Switch, {
 								id: "sp-perf-toggle",
@@ -1128,16 +1098,16 @@ export function AppSettingsScreen(props) {
 				}
 			}) : void 0;
 		};
-	})(), _el$45);
-	_$insert(_el$42, _$createComponent(Section, {
+	})(), _el$42);
+	_$insert(_el$39, _$createComponent(Section, {
 		title: "Appearance",
 		get children() {
-			var _el$46 = _tmpl$15();
-			_$insert(_el$46, _$createComponent(AppearanceSettings, {}));
-			return _el$46;
+			var _el$43 = _tmpl$12();
+			_$insert(_el$43, _$createComponent(AppearanceSettings, {}));
+			return _el$43;
 		}
-	}), _el$47);
-	_$insert(_el$42, _$createComponent(Show, {
+	}), _el$44);
+	_$insert(_el$39, _$createComponent(Show, {
 		get when() {
 			return _$memo(() => {
 				return !!view.data()?.conn?.updateSettings;
@@ -1150,8 +1120,8 @@ export function AppSettingsScreen(props) {
 			},
 			reload: () => setBump((n) => n + 1)
 		})
-	}), _el$48);
-	return _el$42;
+	}), _el$45);
+	return _el$39;
 }
 /**
 * The one place hubs are switched, added and removed (spec/ui.md 5.12): this computer's hub and the saved ones. The
@@ -1196,7 +1166,6 @@ function HubsSection(p) {
 	};
 	const rename = (h) => void root.overlays.ask("prompt", {
 		title: "Rename hub",
-		body: "Only you see this name.",
 		field: {
 			key: "name",
 			kind: "text",
@@ -1249,11 +1218,11 @@ function HubsSection(p) {
 			key: "addr",
 			title: "Address",
 			render: (r) => (() => {
-				var _el$49 = _tmpl$6();
-				_$insert(_el$49, () => {
+				var _el$46 = _tmpl$6();
+				_$insert(_el$46, () => {
 					return r.addr;
 				});
-				return _el$49;
+				return _el$46;
 			})()
 		},
 		{
@@ -1318,8 +1287,7 @@ function HubsSection(p) {
 								onClick: () => openSignIn(p.ctx),
 								children: "Add a hub"
 							});
-						},
-						children: "Hubs you sign in to are kept here."
+						}
 					});
 				}
 			})];
@@ -1353,6 +1321,7 @@ function ConnectionSettings(p) {
 		port0,
 		keys0.map((k) => k.trim().toLowerCase())
 	]);
+	const keysChanged = () => JSON.stringify(keys().map((k) => k.value[0]().trim().toLowerCase()).filter(Boolean)) !== JSON.stringify(keys0.map((k) => k.trim().toLowerCase()));
 	const save = async () => {
 		setError("");
 		const text = port().trim();
@@ -1378,12 +1347,11 @@ function ConnectionSettings(p) {
 		_$createComponent(Section, {
 			title: "Sign-in",
 			get children() {
-				var _el$50 = _tmpl$17();
-				var _el$51 = _el$50.firstChild;
-				var _el$52 = _el$51.nextSibling;
-				_$insert(_el$50, _$createComponent(Field, {
+				var _el$47 = _tmpl$14();
+				var _el$48 = _el$47.firstChild;
+				var _el$49 = _el$48.nextSibling;
+				_$insert(_el$47, _$createComponent(Field, {
 					label: "Open sign-in pages",
-					help: "Your browser may already be signed in. In this window, press Ctrl+Alt+Shift+R to give up on a sign-in.",
 					get children() {
 						return _$createComponent(Segmented, {
 							get value() {
@@ -1400,11 +1368,10 @@ function ConnectionSettings(p) {
 							}]
 						});
 					}
-				}), _el$51);
-				_$insert(_el$50, _$createComponent(Field, {
+				}), _el$48);
+				_$insert(_el$47, _$createComponent(Field, {
 					label: "Callback port",
 					for: "sp-callback-port",
-					help: "Where the identity provider sends you back to. Leave empty to use any free port; set one only if the provider needs a fixed address.",
 					get children() {
 						return _$createComponent(TextField, {
 							id: "sp-callback-port",
@@ -1419,8 +1386,8 @@ function ConnectionSettings(p) {
 							}
 						});
 					}
-				}), _el$52);
-				return _el$50;
+				}), _el$49);
+				return _el$47;
 			}
 		}),
 		_$createComponent(Section, {
@@ -1438,57 +1405,58 @@ function ConnectionSettings(p) {
 				});
 			},
 			get children() {
-				return [_tmpl$18(), (() => {
-					var _el$54 = _tmpl$19();
-					_$insert(_el$54, _$createComponent(For, {
-						get each() {
-							return keys();
-						},
-						get fallback() {
-							return _tmpl$20();
-						},
-						children: (k) => (() => {
-							var _el$56 = _tmpl$21();
-							var _el$57 = _el$56.firstChild;
-							var _el$58 = _el$57.nextSibling;
-							_$insert(_el$56, _$createComponent(TextField, {
-								get value() {
-									return k.value[0]();
-								},
-								get onChange() {
-									return k.value[1];
-								},
-								label: "Publisher key",
-								placeholder: "64 hex characters",
-								mono: true,
-								get invalid() {
-									return badKeys().has(k.key);
-								},
-								autoComplete: "off"
-							}), _el$57);
-							_$insert(_el$56, _$createComponent(IconButton, {
-								icon: "trash",
-								size: "sm",
-								label: "Remove key",
-								onClick: () => setKeys(keys().filter((x) => x.key !== k.key))
-							}), _el$58);
-							return _el$56;
-						})()
-					}));
-					return _el$54;
-				})()];
+				var _el$50 = _tmpl$15();
+				_$insert(_el$50, _$createComponent(For, {
+					get each() {
+						return keys();
+					},
+					get fallback() {
+						return _tmpl$16();
+					},
+					children: (k) => (() => {
+						var _el$52 = _tmpl$17();
+						var _el$53 = _el$52.firstChild;
+						var _el$54 = _el$53.nextSibling;
+						_$insert(_el$52, _$createComponent(TextField, {
+							get value() {
+								return k.value[0]();
+							},
+							get onChange() {
+								return k.value[1];
+							},
+							label: "Publisher key",
+							placeholder: "64 hex characters",
+							mono: true,
+							get invalid() {
+								return badKeys().has(k.key);
+							},
+							autoComplete: "off"
+						}), _el$53);
+						_$insert(_el$52, _$createComponent(IconButton, {
+							icon: "trash",
+							size: "sm",
+							label: "Remove key",
+							onClick: () => setKeys(keys().filter((x) => x.key !== k.key))
+						}), _el$54);
+						return _el$52;
+					})()
+				}));
+				return _el$50;
 			}
 		}),
 		_$memo(() => {
 			return _$memo(() => {
 				return !!(state() !== original || error());
 			})() ? (() => {
-				var _el$59 = _tmpl$22();
-				var _el$60 = _el$59.firstChild;
-				var _el$61 = _el$60.nextSibling;
-				var _el$62 = _el$61.nextSibling;
-				var _el$63 = _el$62.nextSibling;
-				_$insert(_el$59, (() => {
+				var _el$55 = _tmpl$18();
+				var _el$56 = _el$55.firstChild;
+				var _el$57 = _el$56.nextSibling;
+				var _el$58 = _el$57.nextSibling;
+				var _el$59 = _el$58.nextSibling;
+				_$insert(_el$56, () => {
+					return keysChanged() ? "Unsaved; applies after a restart" : "Unsaved changes";
+				});
+				_$insert(_el$55, (() => {
 					var _c$6 = _$memo(() => {
 						return !!error();
 					});
@@ -1500,32 +1468,32 @@ function ConnectionSettings(p) {
 							}
 						}) : void 0;
 					};
-				})(), _el$61);
-				_$insert(_el$59, _$createComponent(Button, {
+				})(), _el$57);
+				_$insert(_el$55, _$createComponent(Button, {
 					size: "sm",
 					onClick: () => p.reload(),
 					children: "Discard"
-				}), _el$62);
-				_$insert(_el$59, _$createComponent(Button, {
+				}), _el$58);
+				_$insert(_el$55, _$createComponent(Button, {
 					variant: "primary",
 					size: "sm",
 					onClick: () => void save(),
 					children: "Save"
-				}), _el$63);
-				return _el$59;
+				}), _el$59);
+				return _el$55;
 			})() : void 0;
 		}),
 		_$memo(() => {
 			return _$memo(() => {
 				return !!conn.configPath;
 			})() ? (() => {
-				var _el$64 = _tmpl$23();
-				var _el$65 = _el$64.firstChild;
-				var _el$66 = _el$65.nextSibling;
-				_$insert(_el$66, () => {
+				var _el$60 = _tmpl$19();
+				var _el$61 = _el$60.firstChild;
+				var _el$62 = _el$61.nextSibling;
+				_$insert(_el$62, () => {
 					return conn.configPath;
 				});
-				return _el$64;
+				return _el$60;
 			})() : void 0;
 		})
 	];

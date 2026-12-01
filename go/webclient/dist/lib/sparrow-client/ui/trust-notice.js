@@ -5,7 +5,7 @@ import { createComponent as _$createComponent } from "@solidjs/web";
 var _tmpl$ = /* @__PURE__ */ _$template(`<form class=sp-form>`);
 var _tmpl$2 = /* @__PURE__ */ _$template(`<div class=sp-trust-notices data-trust-notice>`);
 var _tmpl$3 = /* @__PURE__ */ _$template(`<div class="sp-toast sp-trust-notice"role=status><div class=sp-toast__text><div class=sp-toast__title></div><!><!></div><!><!>`);
-var _tmpl$4 = /* @__PURE__ */ _$template(`<div class=sp-toast__desc>The hub names its publisher <!>.`);
+var _tmpl$4 = /* @__PURE__ */ _$template(`<div class=sp-toast__desc>Publisher: `);
 var _tmpl$5 = /* @__PURE__ */ _$template(`<div class=sp-toast__desc role=alert>`);
 /// <reference lib="dom" />
 // The notice about web modules the window refused because nobody trusts their publisher (unknown_key): "N modules
@@ -89,7 +89,7 @@ function PasteKey(p) {
 			return `Trust apps from ${p.q.hub}?`;
 		},
 		get description() {
-			return `${p.q.hub} doesn’t say who publishes its apps. Paste the publisher key you got from whoever runs it. Sparrow checks that it is the key with fingerprint ${p.q.fingerprint} and trusts it for this hub only.`;
+			return `Fingerprint ${p.q.fingerprint}`;
 		},
 		size: "md",
 		get footer() {
@@ -117,7 +117,6 @@ function PasteKey(p) {
 				get error() {
 					return error() || undefined;
 				},
-				help: "64 hexadecimal characters.",
 				get children() {
 					return _$createComponent(TextField, {
 						id: "sp-trust-key",
@@ -130,7 +129,7 @@ function PasteKey(p) {
 						get invalid() {
 							return !!error();
 						},
-						placeholder: "Publisher key"
+						placeholder: "64 hex characters"
 					});
 				}
 			}));
@@ -163,11 +162,9 @@ function Notice(p) {
 				return () => {
 					return _c$() ? (() => {
 						var _el$10 = _tmpl$4();
-						var _el$11 = _el$10.firstChild;
-						var _el$12 = _el$11.nextSibling;
 						_$insert(_el$10, () => {
 							return q.publisher;
-						}, _el$12);
+						}, null);
 						return _el$10;
 					})() : void 0;
 				};
@@ -178,9 +175,9 @@ function Notice(p) {
 				});
 				return () => {
 					return _c$2() ? (() => {
-						var _el$14 = _tmpl$5();
-						_$insert(_el$14, error);
-						return _el$14;
+						var _el$12 = _tmpl$5();
+						_$insert(_el$12, error);
+						return _el$12;
 					})() : void 0;
 				};
 			})(), _el$7);

@@ -98,8 +98,8 @@ describe('settings screens', () => {
       ['user:ada', '*', 'manage'],
       ['group:ops', '*', 'use'],
     ]);
-    // A secret a node uses cannot be deleted.
-    expect(button(el, 'charts-link is in use')!.disabled).toBe(true);
+    // A secret a node uses has no delete action.
+    expect(button(el, 'Delete charts-link')).toBeFalsy();
     expect(button(el, 'Delete spare')!.disabled).toBe(false);
     unmountScreen(el);
     el.remove();
