@@ -43,6 +43,7 @@ var _tmpl$34 = /* @__PURE__ */ _$template(`<div class=sp-card><!><!><!>`);
 // The props table under each page comes from kit/types.ts (props-data.ts). test/playground.test.ts fails while a
 // registered part has no page here.
 import { NAV_PAGES } from "./nav-pages.js";
+import { TABS_PAGES } from "./tabs-pages.js";
 import { SHELL_PAGES } from "./shell-pages.js";
 import { For, Show, createSignal, onCleanup } from "solid-js";
 import { T } from "@aiviarium/sparrow";
@@ -3769,5 +3770,6 @@ export const PAGES = {
 	"sparrow.field.blob@1": controlPage("blob"),
 	"sparrow.field.vector@1": controlPage("vector"),
 	...NAV_PAGES,
+	...TABS_PAGES,
 	...SHELL_PAGES
 };

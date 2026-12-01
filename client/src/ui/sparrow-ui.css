@@ -478,8 +478,7 @@
 :where(.sp-ui) :where(.sp-area__end) { display: flex; gap: 4px; margin-left: auto; }
 /* The trail and the commands share the first row. The tabs get the whole second row and scroll sideways when they
    don't fit, so a title never wraps and the commands never drop below them. */
-:where(.sp-ui) :where(.sp-area__bar > .sp-tabs) { order: 1; flex: 1 0 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-:where(.sp-ui) :where(.sp-area__bar > .sp-tabs)::-webkit-scrollbar { display: none; }
+:where(.sp-ui) :where(.sp-area__bar > .sp-tabset) { order: 1; flex: 1 0 100%; min-width: 0; }
 :where(.sp-ui) :where(.sp-area__row) { display: flex; flex: 1; gap: 16px; min-height: 0; }
 :where(.sp-ui) :where(.sp-area__main) { flex: 1; min-width: 0; }
 :where(.sp-ui) :where(.sp-area__side) { display: flex; flex: none; flex-direction: column; gap: 8px; width: min(360px, 40%); padding-left: 16px; border-left: 1px solid var(--sp-line); }
@@ -1421,4 +1420,38 @@
   @media (prefers-reduced-motion: reduce) {
     :root[data-phone] :where(.sp-ui) :where(.sp-imm__in[data-dir]) { animation: none; }
   }
+}
+
+/* ---------- Tabs (kit/tabs.tsx): a strip that scrolls sideways when the tabs don't fit, a menu of the hidden ones ---------- */
+@layer components {
+  :where(.sp-ui) :where(.sp-tabset) { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  :where(.sp-ui) :where(.sp-tabset__strip) { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  :where(.sp-ui) :where(.sp-tabset__list) { display: flex; flex: 0 1 auto; gap: 2px; min-width: 0; padding: 2px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+  :where(.sp-ui) :where(.sp-tabset__list)::-webkit-scrollbar { display: none; }
+  :where(.sp-ui) :where(.sp-tabset__tab) { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: var(--sp-control); padding: 0 10px; border: 0; border-radius: var(--sp-radius); background: transparent; color: var(--sp-text-2); font: inherit; font-size: var(--sp-fs-label); font-weight: 500; white-space: nowrap; cursor: pointer; }
+  :where(.sp-ui) :where(.sp-tabset__tab:hover) { color: var(--sp-text); }
+  :where(.sp-ui) :where(.sp-tabset__tab[aria-selected="true"]) { background: var(--sp-active); color: var(--sp-text); }
+  :where(.sp-ui) :where(.sp-tabset__tab:focus-visible) { outline: none; box-shadow: var(--sp-focus); }
+  :where(.sp-ui) :where(.sp-tabset__tab[data-disabled]) { opacity: 0.45; cursor: default; }
+  :where(.sp-ui) :where(.sp-tabset__tab .sp-count) { margin-inline-start: 2px; }
+  /* Closable tabs: the fill marks the tab and its close button together. */
+  :where(.sp-ui) :where(.sp-tabset__item) { display: inline-flex; flex: none; align-items: center; border-radius: var(--sp-radius); }
+  :where(.sp-ui) :where(.sp-tabset__item[data-selected]) { background: var(--sp-active); }
+  :where(.sp-ui) :where(.sp-tabset__item > .sp-tabset__tab) { padding-inline-end: 4px; }
+  :where(.sp-ui) :where(.sp-tabset__item > .sp-tabset__tab[aria-selected="true"]) { background: transparent; }
+  :where(.sp-ui) :where(.sp-tabset__close) { display: inline-grid; flex: none; place-items: center; width: var(--sp-control-sm); height: var(--sp-control-sm); margin-inline-end: 2px; padding: 0; border: 0; border-radius: var(--sp-radius-xs); background: transparent; color: var(--sp-text-3); cursor: pointer; }
+  :where(.sp-ui) :where(.sp-tabset__close:hover) { background: var(--sp-hover); color: var(--sp-text); }
+  :where(.sp-ui) :where(.sp-tabset__more, .sp-tabset__end) { display: inline-flex; flex: none; align-items: center; gap: 4px; }
+  :where(.sp-ui) :where(.sp-tabset__end) { margin-inline-start: auto; }
+  :where(.sp-ui) :where(.sp-tabset__panel) { min-width: 0; border-radius: var(--sp-radius); }
+  :where(.sp-ui) :where(.sp-tabset__panel:focus-visible) { outline: none; box-shadow: var(--sp-focus); }
+  /* Segmented: a few short tabs in a track. */
+  :where(.sp-ui) :where(.sp-tabset[data-variant="segmented"] .sp-tabset__list) { border-radius: var(--sp-radius); background: var(--sp-field); box-shadow: inset 0 0 0 1px var(--sp-line); }
+  :where(.sp-ui) :where(.sp-tabset[data-variant="segmented"] .sp-tabset__tab) { padding: 0 12px; border-radius: var(--sp-radius-xs); }
+  :where(.sp-ui) :where(.sp-tabset[data-fill] .sp-tabset__list) { flex: 1 1 auto; }
+  :where(.sp-ui) :where(.sp-tabset[data-fill] .sp-tabset__tab, .sp-tabset[data-fill] .sp-tabset__item) { flex: 1 0 auto; }
+  /* A phone: 44px targets, and the strip scrolls under the finger with no scrollbar. */
+  :root[data-phone] :where(.sp-ui) :where(.sp-tabset__tab) { height: var(--sp-phone-hit); padding: 0 14px; }
+  :root[data-phone] :where(.sp-ui) :where(.sp-tabset__close) { width: var(--sp-phone-hit); height: var(--sp-phone-hit); margin-inline-end: 0; }
+  :root[data-phone] :where(.sp-ui) :where(.sp-tabset__more .sp-icon-btn) { width: var(--sp-phone-hit); height: var(--sp-phone-hit); }
 }

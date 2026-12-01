@@ -11,6 +11,7 @@ import * as text from './text.js';
 import * as widgets from './widgets.js';
 import * as forms from './forms.js';
 import * as navigation from './navigation.js';
+import * as tabs from './tabs.js';
 import * as shell from './shell.js';
 import { UiHandle, root } from './root.js';
 
@@ -23,6 +24,7 @@ export * from './text.js';
 export * from './widgets.js';
 export * from './forms.js';
 export * from './navigation.js';
+export * from './tabs.js';
 export * from './shell.js';
 export { escLayer, closeTopLayer, openLayers } from './layers.js';
 export { APPEARANCE_DEFAULTS, appearance, applyAppearance, createAppearance, resolveTheme, type Appearance, type AppearanceChoice, type ThemeChoice } from './appearance.js';
@@ -72,9 +74,9 @@ export { UiHandle, UiRoot, root, type HandleOptions } from './root.js';
 export type * from './types.js';
 
 /** A handle with the kit's components on it, so a module can write ui.Button as well as importing Button. */
-export type Ui = UiHandle & typeof kit & typeof primitives & typeof controls & typeof overlays & typeof data & typeof text & typeof widgets & typeof forms & typeof navigation & typeof shell;
+export type Ui = UiHandle & typeof kit & typeof primitives & typeof controls & typeof overlays & typeof data & typeof text & typeof widgets & typeof forms & typeof navigation & typeof tabs & typeof shell;
 
-const KIT = Object.fromEntries([...Object.entries(kit), ...Object.entries(primitives), ...Object.entries(controls), ...Object.entries(overlays), ...Object.entries(data), ...Object.entries(text), ...Object.entries(widgets), ...Object.entries(forms), ...Object.entries(navigation), ...Object.entries(shell)].filter(([k]) => /^[A-Z]/.test(k)));
+const KIT = Object.fromEntries([...Object.entries(kit), ...Object.entries(primitives), ...Object.entries(controls), ...Object.entries(overlays), ...Object.entries(data), ...Object.entries(text), ...Object.entries(widgets), ...Object.entries(forms), ...Object.entries(navigation), ...Object.entries(tabs), ...Object.entries(shell)].filter(([k]) => /^[A-Z]/.test(k)));
 const withKit = (h: UiHandle): Ui => Object.assign(h, KIT) as unknown as Ui;
 
 const byHost = new WeakMap<ModuleHost, Ui>();

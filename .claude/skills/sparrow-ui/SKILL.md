@@ -48,6 +48,7 @@ behaviour of overlays and controls comes from ui-sdk, which has a skill of its o
 | A list of things | `Rows`; with columns, sorting, selection or reordering: `Table` |
 | One value read-only | `Value` with the field's `FieldSpec` |
 | An input | `Field` around a field kind's control, or a whole `Form` from `fieldsFor(schema)` |
+| Sections of one thing, one at a time | `Tabs` (with panels, or the strip alone); a few modes of one view: `Segmented` |
 | A short task over the view | `Dialog`; a yes or no: `ui.confirm`; one value: `ui.prompt` |
 | A task in steps that takes the window | `Flow` with `createSteps` |
 | Feedback after an action | `ui.toast` |
