@@ -7,6 +7,7 @@ import { Dynamic, Portal, render, type JSX } from '@solidjs/web';
 import { Callout, Empty, Icon, IconButton, Menu, Outlet } from './kit.js';
 import type { Ref, ResolvedView, Segment } from './nav.js';
 import { root } from './root.js';
+import { Tabs } from './tabs.js';
 
 const nav = root.nav;
 const c = root.contributions;
@@ -101,16 +102,7 @@ export function PlaceArea(): JSX.Element {
           </For>
         </nav>
         <Show when={views().length > 1}>
-          <div class="sp-tabs" role="tablist">
-            <For each={views()}>
-              {(v) => (
-                <button type="button" class="sp-tab" role="tab" aria-selected={v.id === active() ? 'true' : 'false'} onClick={() => nav.setView(v.id)}>
-                  <Show when={v.icon}>{(n) => <Icon name={n()} size="sm" />}</Show>
-                  {v.label}
-                </button>
-              )}
-            </For>
-          </div>
+          <Tabs label="Views" value={active()} onChange={(id) => nav.setView(id)} tabs={views().map((v) => ({ id: v.id, label: v.label, ...(v.icon ? { icon: v.icon } : {}) }))} />
         </Show>
         <Show when={commands().length > 0}>
           <div class="sp-area__end">
