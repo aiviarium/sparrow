@@ -75,6 +75,26 @@ test('the immersive shell on a phone: bottom bar, back button, and room for cont
   await expect(page.locator('.sp-imm-tile', { hasText: 'Machines' })).toBeVisible();
 });
 
+test('the phone shell: the sidebar as a drawer, full-screen search, a panel as a sheet', async ({ page }, info) => {
+  test.skip(!isPhone(info.project.name), 'phones only');
+  await open(page, '#/shell/immersive');
+  await page.getByRole('button', { name: 'Menu' }).click();
+  const drawer = page.locator('[data-part="sheet"]');
+  await expect(drawer.getByText('Nodes & peers')).toBeVisible();
+  await drawer.locator('.sp-side__label', { hasText: 'Machines' }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.locator('.sp-imm-place h2', { hasText: 'Machines' })).toBeVisible();
+  await page.getByRole('button', { name: 'Notes' }).click();
+  await expect(page.locator('[data-part="sheet"]', { hasText: 'A panel' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.locator('.sp-imm-tabbar').getByText('Search').click();
+  const palette = page.locator('[data-part="command-palette"]');
+  const box = (await palette.boundingBox())!;
+  expect(box.width).toBe(page.viewportSize()!.width);
+  await page.keyboard.type('db');
+  await expect(palette.getByText('db-primary')).toBeVisible();
+});
+
 test('the theme and the accent change the parts', async ({ page }, info) => {
   test.skip(isPhone(info.project.name), 'the settings bar is the same on a phone');
   await open(page, '#/part/sparrow.button%401');

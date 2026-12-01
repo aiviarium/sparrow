@@ -425,7 +425,14 @@ The person's **appearance** is a theme (`system`, `light` or `dark`; unset leave
 A window up to 720px wide, or a touch screen in landscape under 500px tall, is laid out as a **phone**. The client sets `data-phone` on the document element while it is one, and the density and type tokens take the phone's values (`--sp-phone-*`: taller rows, 15px body text, 16px in fields, hit areas of at least 44px). Safe areas come from `--sp-safe-top`, `--sp-safe-bottom`, `--sp-safe-left` and `--sp-safe-right`.
 
 - **Overlays** (dialogs, menus, selects, popovers, date pickers) present as bottom sheets on a phone. Context menus stay by the finger with taller rows, and confirm and prompt stay centred.
-- **The immersive shell** is the shell on a phone, whatever was chosen before, including a console window made narrower than a phone (it goes back to the console when widened): one bar at the top with a back button in place of the crumbs, and a bar at the bottom with home, search and the hub's own screens (at most three). A swipe from the left edge goes back, and a long press opens what a right click would.
+- **The immersive shell** is the shell on a phone, whatever was chosen before, including a console window made narrower than a phone (it goes back to the console when widened). There is no rule that picks the console by width.
+  - One bar at the top: a back button in place of the crumbs (a menu button at home), and a button for each panel the view offers (section 5.13).
+  - A bar at the bottom with home, search and the hub's own screens (at most three).
+  - The menu button opens the console's sidebar as a drawer from the start edge: home and Sparrow's screens, then `nav.sidebar()` (section 5.12). Picking a row closes it.
+  - Search is the command palette, full screen, with a Cancel button.
+  - Drilling in pushes the new screen in from the side and going up pops it back. A swipe from the left edge goes back, and a long press opens what a right click would.
+  - A panel opens as a bottom sheet that rests at 60% and can be pulled to full height. Off a phone the immersive shell opens it as a sheet at the end edge.
+  - The hub's screens fill the width: no card around them, tables as lists.
 - Nothing is revealed by hover alone on a touch screen.
 
 ### 8.2 The playground
