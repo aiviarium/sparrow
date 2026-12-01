@@ -4,7 +4,7 @@
 // sheet. It draws the same places, views and commands as the console (spec/ui.md section 5), which stays the
 // fallback for screens that are not used this way; Ctrl+B swaps between the two.
 
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from 'solid-js';
+import { For, Show, createComponent, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from 'solid-js';
 import { type JSX } from '@solidjs/web';
 import { BRAND, ICONS, errText } from './common.js';
 import { Guarded, PlaceLayer, SegmentView } from './kit/area.js';
@@ -19,6 +19,7 @@ import { edgeSwipe, longPress } from './kit/gestures.js';
 import { openSignIn } from './sign-in.js';
 import type { HubContext, SavedHub } from './hub-ui.js';
 import { hubProfiles } from './hub-ui.js';
+import type { ScreenComponent } from './hub-screens.js';
 
 const nav = root.nav;
 const c = root.contributions;
@@ -31,7 +32,8 @@ export interface HubScreen {
   sub: string;
   /** Its name among the tabs of the places that extend it. */
   tab?: string;
-  render: (el: HTMLElement, ctx: HubContext) => Promise<void>;
+  /** Draws it. It loads again when `version` changes. */
+  view: ScreenComponent;
 }
 
 export interface ImmersiveOptions {
@@ -895,17 +897,9 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
     );
   }
 
-  /** A hub screen, drawn by the console's renderer into a wide sheet. */
+  /** A hub screen in a wide sheet. */
   function HubSheet(p: { id: string }): JSX.Element {
     const s = () => props.screens().find((x) => x.id === p.id);
-    let el!: HTMLDivElement;
-    createEffect(
-      () => dataTick(),
-      () => {
-        const sc = untrack(s);
-        if (sc && el) void sc.render(el, ctx).catch((e) => (el.textContent = errText(e)));
-      },
-    );
     return (
       <div class="sp-imm-col sp-imm-col--wide">
         <div class="sp-imm-sheet">
@@ -914,7 +908,18 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
             <h2>{s()?.title}</h2>
           </div>
           <FamilyTabs of={screenKey(p.id)} current={p.id} />
-          <div class="sp-imm-surface" ref={el} />
+          <div class="sp-imm-surface">
+            <Show when={s()} keyed>
+              {(sc) =>
+                createComponent(sc.view, {
+                  ctx,
+                  get version() {
+                    return dataTick();
+                  },
+                })
+              }
+            </Show>
+          </div>
         </div>
       </div>
     );

@@ -63,7 +63,7 @@ var _tmpl$48 = /* @__PURE__ */ _$template(`<button type=button class=sp-imm-tabb
 // shows one thing at a time and depth replaces navigation: home, a place, a thing's card, then a lens or the dense
 // sheet. It draws the same places, views and commands as the console (spec/ui.md section 5), which stays the
 // fallback for screens that are not used this way; Ctrl+B swaps between the two.
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from "solid-js";
+import { For, Show, createComponent, createEffect, createMemo, createSignal, onCleanup, onSettled, untrack } from "solid-js";
 import { BRAND, ICONS, errText } from "./common.js";
 import { Guarded, PlaceLayer, SegmentView } from "./kit/area.js";
 import { root } from "./kit/root.js";
@@ -1357,14 +1357,9 @@ export function Immersive(props) {
 			})() : void 0;
 		});
 	}
-	/** A hub screen, drawn by the console's renderer into a wide sheet. */
+	/** A hub screen in a wide sheet. */
 	function HubSheet(p) {
 		const s = () => props.screens().find((x) => x.id === p.id);
-		let el;
-		createEffect(() => dataTick(), () => {
-			const sc = untrack(s);
-			if (sc && el) void sc.render(el, ctx).catch((e) => el.textContent = errText(e));
-		});
 		var _el$80 = _tmpl$25();
 		var _el$81 = _el$80.firstChild;
 		var _el$82 = _el$81.firstChild;
@@ -1389,10 +1384,18 @@ export function Immersive(props) {
 				return p.id;
 			}
 		}), _el$84);
-		var _ref$3 = el;
-		typeof _ref$3 === "function" || Array.isArray(_ref$3) ? _$ref(() => {
-			return _ref$3;
-		}, _el$84) : el = _el$84;
+		_$insert(_el$84, _$createComponent(Show, {
+			get when() {
+				return s();
+			},
+			keyed: true,
+			children: (sc) => createComponent(sc.view, {
+				ctx,
+				get version() {
+					return dataTick();
+				}
+			})
+		}));
 		return _el$80;
 	}
 	/** Menu items as quiet buttons: a record's or a place's actions. */
@@ -1567,9 +1570,9 @@ export function Immersive(props) {
 		var _el$106 = _el$105.firstChild;
 		var _el$107 = _el$106.firstChild;
 		var _el$108 = _el$106.nextSibling;
-		var _ref$4 = menuHost(() => p.r.menu ?? []);
-		(typeof _ref$4 === "function" || Array.isArray(_ref$4)) && _$ref(() => {
-			return _ref$4;
+		var _ref$3 = menuHost(() => p.r.menu ?? []);
+		(typeof _ref$3 === "function" || Array.isArray(_ref$3)) && _$ref(() => {
+			return _ref$3;
 		}, _el$104);
 		_el$105._$$click = () => openRef(p.r.ref, p.place);
 		_$insert(_el$105, _$createComponent(Mark, {
@@ -1637,13 +1640,13 @@ export function Immersive(props) {
 		var _el$112 = _el$111.firstChild;
 		var _el$113 = _el$112.nextSibling;
 		var _el$114 = _el$113.nextSibling;
-		var _ref$5 = menuHost(menu);
-		(typeof _ref$5 === "function" || Array.isArray(_ref$5)) && _$ref(() => {
-			return _ref$5;
+		var _ref$4 = menuHost(menu);
+		(typeof _ref$4 === "function" || Array.isArray(_ref$4)) && _$ref(() => {
+			return _ref$4;
 		}, _el$111);
-		var _ref$6 = rail;
-		typeof _ref$6 === "function" || Array.isArray(_ref$6) ? _$ref(() => {
-			return _ref$6;
+		var _ref$5 = rail;
+		typeof _ref$5 === "function" || Array.isArray(_ref$5) ? _$ref(() => {
+			return _ref$5;
 		}, _el$112) : rail = _el$112;
 		_$insert(_el$112, _$createComponent(For, {
 			get each() {

@@ -39,10 +39,13 @@ describe('linked hubs', () => {
     expect(text).toContain('signed out');
     expect(text).toContain('Peer invite');
     expect(text).not.toContain('direct');
-    expect(el.querySelector('[data-act="link"]')).not.toBeNull();
-    expect(el.querySelector('[data-act="add-peer"]')).not.toBeNull();
-    expect(el.querySelector('[data-signin="u2"]')).not.toBeNull();
-    el.querySelector<HTMLButtonElement>('[data-signout="u1"]')!.click();
+    const button = (scope: Element, label: string) => [...scope.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+    const row = (name: string) => [...el.querySelectorAll('tr')].find((r) => r.querySelector('b')?.textContent === name)!;
+    expect(button(el, 'Link a hub')).toBeDefined();
+    expect(button(el, 'With a peer invite')).toBeDefined();
+    expect(button(row('lab'), 'Sign in')).toBeDefined();
+    expect(button(row('lab'), 'Sign out')).toBeUndefined();
+    button(row('cloud'), 'Sign out')!.click();
     await vi.waitFor(() => expect(signOut).toHaveBeenCalledWith('u1'));
     el.remove();
   });
