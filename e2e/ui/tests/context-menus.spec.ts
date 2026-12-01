@@ -13,8 +13,8 @@ const openPage = (page: Page) => open(page, '#/part/sparrow.context-menu%401');
 const demo = (page: Page, title: string) => page.locator('.pg-demo', { has: page.getByRole('heading', { name: title, exact: true }) });
 const menu = (page: Page) => page.locator('[data-part="context-menu"][role="menu"]');
 
-/** Holds a finger on the middle of an element for `ms`. */
-async function longPress(page: Page, el: Locator, ms = 800): Promise<void> {
+/** Holds a finger on the middle of an element for `ms`; returns where the finger was. */
+async function longPress(page: Page, el: Locator, ms = 800): Promise<{ x: number; y: number }> {
   await el.scrollIntoViewIfNeeded();
   const box = (await el.boundingBox())!;
   const point = { x: Math.round(box.x + Math.min(box.width / 2, 60)), y: Math.round(box.y + box.height / 2) };
@@ -22,6 +22,7 @@ async function longPress(page: Page, el: Locator, ms = 800): Promise<void> {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
   await page.waitForTimeout(ms);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  return point;
 }
 
 /** Whether the next contextmenu event at the element was claimed, so the browser draws no menu of its own. */
@@ -168,14 +169,20 @@ test('a long press on a row opens its menu by the finger; a short one opens the 
   await page.waitForTimeout(300);
   await expect(menu(page)).toHaveCount(0);
   await expect(page.locator('[data-part="toast"]', { hasText: 'Opened db-01' })).toBeVisible();
-  await longPress(page, row);
+  const finger = await longPress(page, row);
   const m = menu(page);
   await expect(m).toBeVisible();
   await expect(m).toHaveAttribute('data-presentation', 'popover');
-  // By the finger: the menu sits near the row, not as a sheet at the foot of the screen.
-  const rb = (await row.boundingBox())!;
-  const mb = (await m.boundingBox())!;
-  expect(Math.abs(mb.y - (rb.y + rb.height / 2))).toBeLessThan(80);
+  // By the finger, not a sheet at the foot of the screen: the menu is anchored at the press, below it or, where
+  // there is no room below, flipped above it, so one of its edges meets the finger and it spans the finger's x.
+  await expect
+    .poll(async () => {
+      const mb = (await m.boundingBox())!;
+      const edge = Math.min(Math.abs(mb.y - finger.y), Math.abs(mb.y + mb.height - finger.y));
+      const across = finger.x >= mb.x - 8 && finger.x <= mb.x + mb.width + 8;
+      return edge <= 12 && across;
+    })
+    .toBe(true);
   await m.getByRole('menuitem', { name: 'Restart' }).click();
   await expect(page.locator('[data-part="toast"]', { hasText: 'Restarting db-01' })).toBeVisible();
 });
