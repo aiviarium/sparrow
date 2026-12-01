@@ -9,7 +9,6 @@
   "scripts": {
     "build": "npm run build -w @aiviarium/sparrow -w @aiviarium/sparrow-client",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test --workspaces",
-    "pack": "node tools/pack-js.mjs"
+    "test": "npm test --workspaces"
   }
 }
