@@ -81,3 +81,4 @@ html, body { height: 100%; margin: 0; background: var(--sp-bg); color-scheme: va
 .pg-list { margin: 0; padding-left: 18px; color: var(--sp-text-2); }
 /* The fake hub's remote desktop: a surface that fills the stage. */
 .pg-desktop { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 320px; background: linear-gradient(135deg, var(--sp-raised), var(--sp-bg)); color: var(--sp-text-3); font-size: var(--sp-fs-large); }
+.pg-terminal { height: 280px; }

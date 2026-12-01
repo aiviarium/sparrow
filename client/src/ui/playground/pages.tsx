@@ -7,6 +7,7 @@ import { NAV_PAGES } from './nav-pages.js';
 import { TABS_PAGES } from './tabs-pages.js';
 import { MENU_PAGES } from './menu-pages.js';
 import { SHELL_PAGES } from './shell-pages.js';
+import { TERMINAL_PAGES } from './terminal-pages.js';
 import { For, Show, createSignal, onCleanup } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import { T, type Facet } from '@aiviarium/sparrow';
@@ -1932,4 +1933,5 @@ export const PAGES: Record<keyof KitParts, Page> = {
   ...NAV_PAGES,
   ...TABS_PAGES,
   ...SHELL_PAGES,
+  ...TERMINAL_PAGES,
 };

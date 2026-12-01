@@ -1530,3 +1530,17 @@
     :where(.sp-ui) :where(.sp-imm-rows .sp-list__row) { transition: none; }
   }
 }
+
+/* ---------- sparrow.terminal@1 ---------- */
+@layer components {
+  :where(.sp-ui) :where(.sp-terminal), :where(.sp-terminal) { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; overflow: hidden; border-radius: var(--sp-radius-md); background: var(--sp-term-bg); color: var(--sp-term-fg); }
+  :where(.sp-terminal__screen) { flex: 1; min-height: 0; padding: 6px 4px 4px 8px; }
+  :where(.sp-terminal__screen) .xterm { height: 100%; }
+  :where(.sp-terminal__screen) .xterm-viewport { background: var(--sp-term-bg) !important; }
+  :where(.sp-terminal__search) { position: absolute; top: 6px; right: 14px; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius-md); background: var(--sp-raised); box-shadow: var(--sp-shadow); }
+  :where(.sp-terminal__search) .sp-input { width: 180px; height: var(--sp-control-sm); }
+  :where(.sp-terminal__closed) { padding: 6px 10px; border-top: 1px solid var(--sp-line); background: var(--sp-surface); color: var(--sp-text-3); font-size: var(--sp-fs-label); }
+  :where(.sp-terminal__keys) { display: flex; gap: 4px; padding: 6px; overflow-x: auto; border-top: 1px solid var(--sp-line); background: var(--sp-surface); }
+  :where(.sp-terminal__key) { flex: none; min-width: 44px; height: 44px; padding: 0 8px; border: 1px solid var(--sp-line); border-radius: var(--sp-radius); background: var(--sp-raised); color: var(--sp-text); font-family: var(--sp-mono); font-size: var(--sp-fs-body); }
+  :where(.sp-terminal__key[aria-pressed="true"]) { background: var(--sp-active); color: var(--sp-text); border-color: var(--sp-line-strong); }
+}

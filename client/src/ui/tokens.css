@@ -57,6 +57,15 @@
   --sp-syn-c: #8a8a8a;
   --sp-syn-p: #a3a3a3;
   --sp-scheme: dark;
+  /* sparrow.terminal@1 */
+  --sp-term-bg: #0c0c0c;
+  --sp-term-fg: #d4d4d4;
+  --sp-term-cursor: #d4d4d4;
+  --sp-term-selection: rgba(181, 217, 76, 0.28);
+  --sp-term-0: #1a1a1a; --sp-term-1: #e5534b; --sp-term-2: #8ccf51; --sp-term-3: #d9b44a;
+  --sp-term-4: #5c9ded; --sp-term-5: #c678dd; --sp-term-6: #4fb8b8; --sp-term-7: #c8c8c8;
+  --sp-term-8: #5a5a5a; --sp-term-9: #ff7b72; --sp-term-10: #b5d94c; --sp-term-11: #f0d36b;
+  --sp-term-12: #79b8ff; --sp-term-13: #d8a0ec; --sp-term-14: #7fd6d6; --sp-term-15: #f2f2f2;
 }
 
 /* ---------- Light ---------- */
@@ -102,6 +111,15 @@
   --sp-syn-c: #6b6b6b;
   --sp-syn-p: #555555;
   --sp-scheme: light;
+  /* sparrow.terminal@1 */
+  --sp-term-bg: #fbfbfb;
+  --sp-term-fg: #1f1f1f;
+  --sp-term-cursor: #1f1f1f;
+  --sp-term-selection: rgba(73, 87, 32, 0.22);
+  --sp-term-0: #1f1f1f; --sp-term-1: #c4302b; --sp-term-2: #3f7f1f; --sp-term-3: #8a6a00;
+  --sp-term-4: #1f5fbf; --sp-term-5: #8b3fa8; --sp-term-6: #1b7f7f; --sp-term-7: #6b6b6b;
+  --sp-term-8: #8a8a8a; --sp-term-9: #e0443e; --sp-term-10: #4f9a24; --sp-term-11: #a88400;
+  --sp-term-12: #2f74d8; --sp-term-13: #a552c4; --sp-term-14: #23a0a0; --sp-term-15: #ababab;
 }
 
 /* ---------- The accent and the scales (the same in every theme) ---------- */

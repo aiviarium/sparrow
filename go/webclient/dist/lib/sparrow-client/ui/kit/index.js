@@ -33,6 +33,7 @@ export { Collection, Contributions, Nav, bindNavKeys, typingIn, keyTaken, decode
 export { MIN_COLUMN, allState, canSort, cellValue, compareValues, gestureOf, listSlots, moveIndex, nextSort, resizeWidth, rowKeys, selectRows, sortRows, sortValueOf, typeahead, } from './lists.js';
 export { indexAt, offsetsOf, revealDelta, scrollParent, windowAt, windowed } from './virtual.js';
 export { createSteps } from './steps.js';
+export { Terminal, FRAME, encodeFrame, frameReader, hcFrames, terminalLook } from './terminal.js';
 export { highlight, knownLanguage } from './highlight.js';
 export { PHONE_BOUNDS, PHONE_QUERY, PHONE_SCALE, TOUCH_QUERY, forcePhone, keyboardInset, phone, sheetOr, touchScreen, trackViewport, watchPhone } from './phone.js';
 export { EDGE_WIDTH, LOCK_DISTANCE, LONG_PRESS_MS, edgeFollow, edgeSwipe, lockDirection, longPress, rowSwipe, swipeBack } from './gestures.js';
