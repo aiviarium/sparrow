@@ -11,10 +11,11 @@
 import { cbor } from '@aiviarium/sparrow';
 import { createComponent, createEffect, createRoot } from 'solid-js';
 import { BRAND, ensureStyles, errText, esc, icon, note, q, qa } from './common.js';
-import { renderAccess, renderAdminNodes, renderAppSettings, editNode } from './settings.js';
+import { renderAccess, renderAppSettings } from './settings.js';
 import { cell } from './kit/cell.js';
 import { PlaceArea, PlaceList, ensureOutlet, mount, root as uiRoot } from './kit/index.js';
 import { Immersive } from './immersive.js';
+import { NodesScreen, OverviewScreen, SecretsScreen, drawnScreen, mountScreen, unmountScreen } from './hub-screens.js';
 import { phone } from './kit/phone.js';
 export { BRAND, STYLESHEET, ensureStyles, esc, icon } from './common.js';
 // The UI contract for web modules (spec/ui.md): parts, the kit, fields, places and navigation.
@@ -76,156 +77,18 @@ export async function hasAdminAccess(session) {
 // -------------------------------------------------------------------------------------------------------------
 // Views. Each one fills `el` and re-renders itself after its own actions.
 // -------------------------------------------------------------------------------------------------------------
-/** Status, connection details, the hub's facets and the web modules the hull loaded. */
-export async function renderOverview(el, ctx) {
-    scope(el);
-    const sess = ctx.session;
-    let desktopInfo = '';
-    if (sess?.peerFacet('desktop')) {
-        try {
-            desktopInfo = annotationText(await sess.call('desktop', 'info', null));
-        }
-        catch (e) {
-            desktopInfo = errText(e);
-        }
-    }
-    const facets = sess?.peerSchema?.facets ?? [];
-    // sparrow.interfaces: interface hash -> [name, version], so an implements claim reads as what it is.
-    const ifaceNames = new Map();
-    const named = sess?.peerSchema?.annotations?.['sparrow.interfaces'];
-    if (named instanceof Map) {
-        for (const [k, v] of named) {
-            if (k instanceof Uint8Array && Array.isArray(v) && typeof v[0] === 'string') {
-                ifaceNames.set(cbor.toHex(k), typeof v[1] === 'string' && v[1] ? `${v[0]}@${v[1]}` : v[0]);
-            }
-        }
-    }
-    const loaded = ctx.modules?.loaded ?? [];
-    const rejected = ctx.modules?.errors ?? [];
-    const conn = ctx.connections;
-    const remote = Boolean(ctx.hub?.remote);
-    const stat = (label, value) => `<div class="sp-stat"><div class="sp-stat__label">${label}</div><div class="sp-stat__value">${value}</div></div>`;
-    const prop = (k, v) => (v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : '');
-    const facetRows = facets.map((f) => {
-        const anns = Object.entries(f.annotations ?? {})
-            .map(([k, v]) => {
-            const t = `${k}=${annotationText(v)}`;
-            return `<span class="sp-tag" title="${esc(t)}">${esc(t)}</span>`;
-        })
-            .join('');
-        const impl = f.implements ? cbor.toHex(f.implements) : '';
-        return `<tr>
-      <td class="sp-mono">${esc(f.name)}</td>
-      <td class="sp-mono sp-muted">${esc(f.version ?? '')}</td>
-      <td>${impl ? `<span class="sp-tag${ifaceNames.has(impl) ? '' : ' sp-mono'}" title="${esc(impl)}">${esc(ifaceNames.get(impl) ?? impl.slice(0, 16))}</span>` : '<span class="sp-faint">–</span>'}</td>
-      <td><div class="sp-chips">${anns || '<span class="sp-faint">–</span>'}</div></td>
-    </tr>`;
-    }).join('');
-    const modRows = [
-        ...loaded.map((m) => `<tr><td class="sp-mono">${esc(m.id)}</td><td class="sp-mono sp-muted">${esc(m.version)}</td><td><span class="sp-badge sp-badge--ok">loaded</span></td><td class="sp-muted">${esc(m.facet)}</td></tr>`),
-        ...rejected.map((e) => `<tr><td class="sp-mono">${esc(e.id)}</td><td class="sp-mono sp-muted">${esc(e.version)}</td><td><span class="sp-badge sp-badge--danger">rejected</span></td><td class="sp-mono sp-muted">${esc(e.reason ?? errText(e.error))}</td></tr>`),
-    ].join('');
-    const activeProfile = conn?.profiles?.find((p) => p.id === conn.activeProfileId);
-    const connEnd = conn
-        ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-act="copy">${icon('copy', 'sp-icon--sm')}<span>Copy connection string</span></button>
-       ${remote && activeProfile && conn.signOut ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-act="signout">${icon('logout', 'sp-icon--sm')}Sign out</button>` : ''}
-       ${remote && activeProfile ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm sp-btn--danger-text" data-act="forget">${icon('trash', 'sp-icon--sm')}Forget hub</button>` : ''}
-       ${remote ? `<button type="button" class="sp-btn sp-btn--sm" data-act="local">${icon('home', 'sp-icon--sm')}Back to local hub</button>` : ''}`
-        : '';
-    el.innerHTML = `<div class="sp-view-stack">
-    ${ctx.error ? note('danger', 'Could not connect: ' + ctx.error) : ''}
-    <div class="sp-stats">
-      ${stat('Status', `<span class="sp-dot ${dotFor(ctx.status)}"></span>${esc(ctx.status)}`)}
-      ${stat('Transport', esc(ctx.transport))}
-      ${stat('Facets', facets.length)}
-      ${stat('Web modules', `${loaded.length}${rejected.length ? ` <span class="sp-badge sp-badge--danger">${rejected.length} rejected</span>` : ''}`)}
-    </div>
-    ${section('Connection', null, connEnd, `<dl class="sp-props">
-      ${prop('Hub', remote ? ctx.hub?.url : ctx.local ? 'Local embedded hub' : ctx.hub?.url)}
-      ${prop('Endpoint', ctx.endpoint || ctx.hub?.url)}
-      ${prop('Principal', ctx.hub?.principal)}
-      ${prop('Name', ctx.hub?.user?.name)}
-      ${prop('Local WebTransport', ctx.local?.webtransport)}
-      ${prop('Local WebSocket', ctx.local?.websocket)}
-      ${prop('desktop.info()', desktopInfo)}
-      ${prop('Config file', ctx.configPath)}
-    </dl>`)}
-    ${section('Facets', facets.length, '', facets.length
-        ? `<table class="sp-table"><thead><tr><th>Facet</th><th>Version</th><th>Implements</th><th>Annotations</th></tr></thead><tbody>${facetRows}</tbody></table>`
-        : empty('No facets yet', 'Facets show up here once the hub publishes its schema.'))}
-    ${section('Web modules', loaded.length + rejected.length, '', modRows
-        ? `<table class="sp-table"><thead><tr><th>Module</th><th>Version</th><th>State</th><th>Details</th></tr></thead><tbody>${modRows}</tbody></table>`
-        : empty('No app shell', 'This hub publishes no signed web modules for the trusted root keys. When one does, its shell takes over this window.'))}
-  </div>`;
-    q(el, '[data-act="copy"]')?.addEventListener('click', async (ev) => {
-        const label = ev.currentTarget.querySelector('span');
-        try {
-            await navigator.clipboard.writeText(await conn.connectionString());
-            label.textContent = 'Copied';
-        }
-        catch (e) {
-            label.textContent = 'Copy failed';
-            console.error(e);
-        }
-        setTimeout(() => { label.textContent = 'Copy connection string'; }, 1600);
-    });
-    q(el, '[data-act="local"]')?.addEventListener('click', () => void conn.useLocal());
-    q(el, '[data-act="signout"]')?.addEventListener('click', () => void signOutHub(ctx));
-    q(el, '[data-act="forget"]')?.addEventListener('click', () => { if (activeProfile)
-        void forgetHub(ctx, activeProfile); });
+/** Status, connection details, the hub's facets and the web modules the hull loaded (OverviewScreen). */
+export function renderOverview(el, ctx) {
+    return mountScreen(el, OverviewScreen, ctx);
 }
-/**
- * The hub's nodes from sparrow.hub.admin, editable: add, edit, enable, disable and remove. Without admin access it
- * lists the peers federated into the local hub, when the context has connections.
- */
-export async function renderNodes(el, ctx) {
-    scope(el);
-    const sess = ctx.session;
-    const conn = ctx.connections;
-    let snapshot = null;
-    let loadErr = '';
-    if (await hasAdminAccess(sess)) {
-        try {
-            snapshot = (await sess.call('sparrow.hub.admin', 'get', null));
-        }
-        catch (e) {
-            loadErr = errText(e);
-        }
-    }
-    // On this computer's hub, the hubs linked into it come first: linking one is what people come here for.
-    const peersHere = !!conn && !ctx.hub?.remote;
-    if (snapshot && sess) {
-        const snap = snapshot;
-        // A linked hub is a node of this hub too, but one the app runs: it is managed under Linked hubs, not edited here.
-        const linked = new Set(peersHere ? [
-            ...conn.profiles.filter((p) => p.kind === 'user-link' && p.linkId).map((p) => p.linkId),
-            ...(conn.peers ?? []).map((p) => p.id),
-        ] : []);
-        const shown = Object.keys(snap.config.nodes ?? {}).filter((id) => !linked.has(id)).length;
-        el.innerHTML = `<div class="sp-view-stack">
-      ${peersHere ? '<div data-peers></div>' : ''}
-      ${section('Nodes', shown, `<button type="button" class="sp-btn sp-btn--sm" data-act="add-node" ${snap.state === 'pending' ? 'disabled' : ''}>${icon('plus', 'sp-icon--sm')}Add node</button>`, '<div data-nodes></div>')}
-    </div>`;
-        const redraw = () => renderNodes(el, ctx);
-        q(el, '[data-act="add-node"]').addEventListener('click', async () => { if (await editNode(sess, snap))
-            await redraw(); });
-        await renderAdminNodes(q(el, '[data-nodes]'), sess, snap, redraw, linked);
-        if (peersHere)
-            renderLinkedHubs(q(el, '[data-peers]'), ctx, redraw);
-        return;
-    }
-    if (peersHere) {
-        el.innerHTML = `<div class="sp-view-stack">${loadErr ? note('danger', loadErr) : ''}<div data-peers></div></div>`;
-        renderLinkedHubs(q(el, '[data-peers]'), ctx, () => renderNodes(el, ctx));
-        return;
-    }
-    const body = loadErr ? `<div class="sp-pad">${note('danger', loadErr)}</div>` : empty('No access', 'Your account cannot manage this hub.');
-    el.innerHTML = `<div class="sp-view-stack">${section('Nodes', null, '', body)}</div>`;
+/** The hub's nodes, and the hubs linked into this computer's hub (NodesScreen). */
+export function renderNodes(el, ctx) {
+    return mountScreen(el, NodesScreen, ctx);
 }
-/**
- * The hubs linked into this computer's hub, to manage: those linked as the signed-in person (user links) and those
- * linked with a peer invite. Linking one opens the sign-in flow on the "through this computer" route.
- */
+/** The secrets stored on the hub (SecretsScreen). */
+export function renderSecrets(el, ctx) {
+    return mountScreen(el, SecretsScreen, ctx);
+}
 /** A user link's state, in words: how it reaches the hub when connected, the reason when it is not. */
 export function linkState(p) {
     const dot = (tone, text, title = '') => `<span class="sp-state" ${title ? `title="${esc(title)}"` : ''}><span class="sp-dot sp-dot--${tone}"></span>${esc(text)}</span>`;
@@ -240,126 +103,6 @@ export function linkState(p) {
             return dot('danger', 'cannot reach it', p.link.error);
     }
     return dot('idle', 'not running');
-}
-function renderLinkedHubs(el, ctx, redraw) {
-    const conn = ctx.connections;
-    const links = conn.profiles.filter((p) => p.kind === 'user-link');
-    const peers = conn.peers ?? [];
-    const row = (cells) => `<tr>${cells}</tr>`;
-    const rows = [
-        ...links.map((p) => row(`<td><b>${esc(p.name || p.baseUrl || p.id)}</b></td>
-        <td class="sp-mono sp-muted">${esc(p.baseUrl ?? '')}</td>
-        <td class="sp-muted">As you</td>
-        <td>${linkState(p)}</td>
-        <td class="sp-actions">
-          ${p.signedIn === false
-            ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-signin="${esc(p.id)}">${icon('link', 'sp-icon--sm')}Sign in</button>`
-            : conn.signOut ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-signout="${esc(p.id)}">${icon('logout', 'sp-icon--sm')}Sign out</button>` : ''}
-          <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-forget="${esc(p.id)}">${icon('trash', 'sp-icon--sm')}Remove</button>
-        </td>`)),
-        ...peers.map((p) => row(`<td><b>${esc(p.id)}</b></td>
-        <td class="sp-mono sp-muted">${esc(p.url)}</td>
-        <td class="sp-muted">Peer invite</td>
-        <td><span class="sp-state"><span class="sp-dot sp-dot--ok"></span>linked</span></td>
-        <td class="sp-actions"><button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-unpeer="${esc(p.id)}">${icon('trash', 'sp-icon--sm')}Remove</button></td>`)),
-    ];
-    const body = rows.length
-        ? `<table class="sp-table"><thead><tr><th>Hub</th><th>Address</th><th>Linked</th><th>State</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`
-        : empty('No linked hubs', 'Link a hub to use its apps from this computer, next to the ones here. You sign in to it as yourself.');
-    const end = `${conn.addPeer ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-act="add-peer">With a peer invite</button>` : ''}
-    <button type="button" class="sp-btn sp-btn--primary sp-btn--sm" data-act="link">${icon('plus', 'sp-icon--sm')}Link a hub</button>`;
-    el.innerHTML = section('Linked hubs', rows.length, end, body);
-    const act = async (f) => {
-        try {
-            await f();
-        }
-        catch (e) {
-            el.insertAdjacentHTML('afterbegin', note('danger', esc(errText(e))));
-            return;
-        }
-        await redraw();
-    };
-    q(el, '[data-act="link"]').addEventListener('click', () => openSignIn(ctx, { route: 'local' }));
-    q(el, '[data-act="add-peer"]')?.addEventListener('click', () => openConnectDialog(ctx, { tab: 'manual', kind: 'peer' }));
-    qa(el, '[data-signin]').forEach((b) => {
-        const p = links.find((x) => x.id === b.dataset.signin);
-        b.addEventListener('click', () => p?.baseUrl && openSignIn(ctx, { hub: { url: p.baseUrl, name: p.name }, route: 'local' }));
-    });
-    qa(el, '[data-signout]').forEach((b) => b.addEventListener('click', () => void act(() => conn.signOut(b.dataset.signout))));
-    qa(el, '[data-forget]').forEach((b) => {
-        const p = links.find((x) => x.id === b.dataset.forget);
-        b.addEventListener('click', () => p && void act(async () => {
-            const ok = await confirmDialog({
-                title: `Remove ${p.name || p.baseUrl}?`,
-                text: 'Its apps leave this computer and you are signed out of it. Link it again to bring them back.',
-                confirm: 'Remove',
-                danger: true,
-            });
-            if (ok)
-                await conn.deleteProfile(p.id);
-        }));
-    });
-    qa(el, '[data-unpeer]').forEach((b) => b.addEventListener('click', () => void act(async () => {
-        const id = b.dataset.unpeer;
-        const ok = await confirmDialog({ title: `Remove ${id}?`, text: 'The link ends and its apps leave this computer. You need its invite to add it again.', confirm: 'Remove', danger: true });
-        if (ok)
-            await conn.removePeer(id);
-    })));
-}
-/** The secrets stored on the hub, from sparrow.hub.admin. Values are write-only. */
-export async function renderSecrets(el, ctx) {
-    scope(el);
-    const sess = ctx.session;
-    let secrets = [];
-    let loadErr = '';
-    try {
-        if (!sess)
-            throw new Error('not connected');
-        secrets = (await sess.call('sparrow.hub.admin', 'listSecrets', null)) ?? [];
-    }
-    catch (e) {
-        loadErr = errText(e);
-    }
-    const rows = secrets.length
-        ? `<table class="sp-table"><thead><tr><th>Name</th><th></th></tr></thead><tbody>${secrets.map((name) => `<tr>
-        <td class="sp-mono">${esc(name)}</td>
-        <td class="sp-actions"><button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-del="${esc(name)}">${icon('trash', 'sp-icon--sm')}Delete</button></td>
-      </tr>`).join('')}</tbody></table>`
-        : empty('No secrets', 'Link credentials for peers and nodes live here.');
-    el.innerHTML = `<div class="sp-view-stack">${section('Secrets', secrets.length, '', `
-    ${loadErr ? `<div class="sp-pad">${note('danger', loadErr)}</div>` : ''}
-    <form class="sp-inline-form" data-form>
-      <input class="sp-input sp-mono" name="name" placeholder="Name, e.g. peer-eu" required autocomplete="off" />
-      <input class="sp-input sp-mono" name="value" type="password" placeholder="Value" required autocomplete="off" />
-      <button class="sp-btn sp-btn--primary" type="submit">Set secret</button>
-    </form>
-    <div data-msg></div>
-    ${rows}`)}</div>`;
-    const msg = q(el, '[data-msg]');
-    q(el, '[data-form]').addEventListener('submit', async (ev) => {
-        ev.preventDefault();
-        const f = ev.currentTarget;
-        const name = f.elements.namedItem('name').value.trim();
-        const value = f.elements.namedItem('value').value;
-        try {
-            await sess.call('sparrow.hub.admin', 'setSecret', { name, value: new TextEncoder().encode(value) });
-            await renderSecrets(el, ctx);
-        }
-        catch (e) {
-            msg.innerHTML = `<div class="sp-pad">${note('danger', errText(e))}</div>`;
-        }
-    });
-    qa(el, '[data-del]').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-            try {
-                await sess.call('sparrow.hub.admin', 'deleteSecret', btn.dataset.del);
-                await renderSecrets(el, ctx);
-            }
-            catch (e) {
-                msg.innerHTML = `<div class="sp-pad">${note('danger', errText(e))}</div>`;
-            }
-        });
-    });
 }
 let openDialog = null;
 /**
@@ -381,42 +124,11 @@ export function kindLabel(kind) {
         return 'via this computer';
     return kind;
 }
-/** A small yes/no dialog in the hub UI's style. Resolves true when the person confirms. */
+/** A small yes/no dialog: the kit's confirm (sparrow.confirm@1). Resolves true when the person confirms. */
 export function confirmDialog(opts) {
     ensureStyles();
-    return new Promise((resolve) => {
-        const scrim = document.createElement('div');
-        scrim.className = 'sp-ui sp-scrim sp-scrim--center';
-        scrim.innerHTML = `
-      <div class="sp-dialog sp-dialog--sm" role="alertdialog" aria-modal="true" aria-labelledby="sp-confirm-title" aria-describedby="sp-confirm-text">
-        <div class="sp-dialog__body">
-          <div class="sp-dialog__title" id="sp-confirm-title">${esc(opts.title)}</div>
-          <p class="sp-muted" id="sp-confirm-text">${esc(opts.text)}</p>
-        </div>
-        <div class="sp-dialog__foot">
-          <button type="button" class="sp-btn" data-no>Cancel</button>
-          <button type="button" class="sp-btn ${opts.danger ? 'sp-btn--danger' : 'sp-btn--primary'}" data-yes>${esc(opts.confirm)}</button>
-        </div>
-      </div>`;
-        const done = (v) => {
-            document.removeEventListener('keydown', onKey, true);
-            scrim.remove();
-            resolve(v);
-        };
-        const onKey = (ev) => {
-            if (ev.key === 'Escape') {
-                ev.stopPropagation();
-                done(false);
-            }
-        };
-        document.addEventListener('keydown', onKey, true);
-        scrim.addEventListener('mousedown', (ev) => { if (ev.target === scrim)
-            done(false); });
-        q(scrim, '[data-no]').addEventListener('click', () => done(false));
-        q(scrim, '[data-yes]').addEventListener('click', () => done(true));
-        document.body.appendChild(scrim);
-        q(scrim, '[data-no]').focus();
-    });
+    ensureOutlet();
+    return uiRoot.overlays.ask('confirm', { title: opts.title, body: opts.text, confirm: opts.confirm, ...(opts.danger ? { danger: true } : {}) });
 }
 /** Asks, then forgets the saved hub. Resolves true when it was forgotten. */
 export async function forgetHub(ctx, p) {
@@ -706,10 +418,10 @@ export function openConnectDialog(ctx, opts = {}) {
     return close;
 }
 const VIEWS = {
-    overview: { title: 'Overview', icon: 'overview', sub: 'Status, facets and apps', tab: 'Hub', render: renderOverview },
-    nodes: { title: 'Nodes & peers', icon: 'nodes', sub: 'What is attached', tab: 'Nodes & peers', render: renderNodes },
-    secrets: { title: 'Access & secrets', icon: 'key', sub: 'Who may do what', tab: 'Hub access', render: renderAccess, admin: true },
-    settings: { title: 'Settings', icon: 'sliders', sub: 'This app', tab: 'This app', render: renderAppSettings, app: true },
+    overview: { title: 'Overview', icon: 'overview', sub: 'Status, facets and apps', tab: 'Hub', view: OverviewScreen },
+    nodes: { title: 'Nodes & peers', icon: 'nodes', sub: 'What is attached', tab: 'Nodes & peers', view: NodesScreen },
+    secrets: { title: 'Access & secrets', icon: 'key', sub: 'Who may do what', tab: 'Hub access', view: drawnScreen(renderAccess), admin: true },
+    settings: { title: 'Settings', icon: 'sliders', sub: 'This app', tab: 'This app', view: drawnScreen(renderAppSettings), app: true },
 };
 /** The hub views the person may open: access only for an admin, settings only where the host can change them. */
 function viewsFor(ctx, admin) {
@@ -873,6 +585,7 @@ export function mountWorkspace(el, ctx, opts = {}) {
         if (view === 'place') {
             // The place area is live: it follows navigation by itself, so it is mounted once and left alone.
             if (!unmountPlace) {
+                unmountScreen(viewRoot);
                 viewRoot.innerHTML = '';
                 unmountPlace = mount(viewRoot, () => createComponent(PlaceArea, {}));
             }
@@ -882,7 +595,7 @@ export function mountWorkspace(el, ctx, opts = {}) {
         unmountPlace = undefined;
         const top = scroller.scrollTop;
         // Views load their data before they touch the DOM, so the old view stays on screen until the new one is ready.
-        await VIEWS[view].render(viewRoot, ctx);
+        await mountScreen(viewRoot, VIEWS[view].view, ctx);
         if (mine === viewToken)
             scroller.scrollTop = top;
     }

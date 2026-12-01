@@ -336,7 +336,7 @@ A shell has screens of its own: `overview` (the hub's status), `nodes` (nodes an
 - A place with `section: "manage"` is listed with the shell's screens instead of with the apps.
 - When the shell does not offer the screen a place extends (a browser has no client settings), the place is listed with the screens in its stead.
 
-A renderer that draws places in a flat list (the console) may ignore both fields.
+A renderer that draws places in a flat list (the console) may ignore both fields. The client draws its own screens as Solid components that load what they show when they mount and again when the shell refreshes, keeping what they showed meanwhile; `renderOverview(el, ctx)` and the other `render*` functions mount one into an element for code that has its own DOM.
 
 ### 5.7 Who is signed in
 
