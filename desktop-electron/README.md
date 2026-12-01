@@ -1,8 +1,8 @@
-# Sparrow Desktop on Electron
+# Sparrow Desktop (Electron)
 
-A second packaging of the desktop app, for comparing Chromium with the Wails app's WebKitGTK (rich-text editing,
-input, context menus, WebTransport, WebGPU). It shows the same web client, runs the same Go code and keeps its own
-data. The Wails app in `../desktop` is unchanged and still the main desktop app.
+The primary desktop app, and the one we test against. It shows the web client in Chromium and runs the Go side
+(`desktop/core`: the embedded hub, peers, sign-in, saved hubs, settings, trust) as a sidecar. The Wails app in
+`../desktop` is the slim variant on the system webview, with the same core; see `../plans/desktop.md`.
 
 - Electron **45.5.0** (Chromium **156.0.8078.109**, Node 24), pinned in `package.json`.
 - The Go side runs as a sidecar process: `sidecar/`, a thin wrapper over `desktop/core`, the package the Wails app
@@ -22,14 +22,16 @@ is the committed `go/webclient/dist`; rebuild it as in `../desktop/README.md` wh
 
 It can run next to the Wails app:
 
-| | Wails (`desktop/`) | Electron (`desktop-electron/`) |
+| | Electron (`desktop-electron/`, primary) | Wails (`desktop/`, slim) |
 |---|---|---|
-| Config and tokens | `~/.config/sparrow-desktop/` (or `SPARROW_DESKTOP_CONFIG`) | `~/.config/sparrow-desktop-electron/sparrow/` (`SPARROW_DESKTOP_CONFIG` is ignored) |
-| Browser profile | WebKit's | `~/.config/sparrow-desktop-electron/` |
-| Single instance | `dev.aiviarium.sparrow.desktop` | Electron's lock on its own data directory |
-| Hub for local programs (`client.LocalHubPath`) | published | not published, so `sparrow node run` keeps finding the Wails app's hub |
+| Config and tokens | `~/.config/sparrow-desktop-electron/sparrow/` (`SPARROW_DESKTOP_CONFIG` is ignored) | `~/.config/sparrow-desktop/` (or `SPARROW_DESKTOP_CONFIG`) |
+| Browser profile | `~/.config/sparrow-desktop-electron/` | WebKit's |
+| Single instance | Electron's lock on its own data directory | `dev.aiviarium.sparrow.desktop` |
+| Hub for local programs (`client.LocalHubPath`) | always published (`"app": "electron"`) | published only while no Electron app is running; takes over within 10 s once it quits |
+| `sparrow://` links | claimed when installed | declared only in its macOS bundle; not registered on Linux or Windows |
 
-Saved hubs are not shared: sign in again in the Electron app.
+Saved hubs are not shared and nothing is imported from the Wails app: sign in again in the Electron app.
+`--no-publish` on the sidecar keeps its hub unpublished.
 
 Options: `--recovery`, `--hub=<url>`, `--token=<token>`, `--root-key=<hex>` and a `sparrow://` link, passed after
 `npm start --`. `SPARROW_ELECTRON_USER_DATA` moves the data directory.
@@ -37,9 +39,36 @@ Options: `--recovery`, `--hub=<url>`, `--token=<token>`, `--root-key=<hex>` and 
 ### Other scripts
 
 - `npm run start:prod`: as `start`, with devtools off.
-- `npm test`: the sidecar's Go tests, then the smoke test.
+- `npm test`: the sidecar's Go tests, the unit tests, then the smoke test.
 - `npm run pack`: a directory build in `dist/linux-unpacked/` (run `dist/linux-unpacked/sparrow-desktop-electron`).
-- `npm run dist`: an AppImage. electron-builder downloads its AppImage tools for this.
+- `npm run dist:linux`, `dist:mac`, `dist:win`: the installers, below.
+
+## Packaging and updates
+
+electron-builder makes, in `dist/`, named `sparrow-desktop-<version>-<os>-<arch>.<ext>`:
+
+- Linux: AppImage, deb and rpm, x64 and arm64 (`npm run dist:linux`; rpm needs `rpmbuild`)
+- macOS: dmg, x64 and arm64 (`npm run dist:mac`, on a Mac)
+- Windows: an NSIS installer, x64 (`npm run dist:win`)
+
+`scripts/build-sidecar.mjs` cross-builds the sidecar into `build/<os>-<arch>/` for each target (Go, no cgo), and the
+package carries it in its resources. CI builds all three on every push; a `v*` tag puts them, with the
+`latest*.yml` files, on the GitHub release (`.github/workflows/release.yml`).
+
+**Unsigned for now.** Signing and notarization need release secrets that don't exist yet; the TODOs in
+`release.yml`, `package.json` (`mac.identity`) and `lib/updates.js` say what to add. Until then Windows shows
+SmartScreen's warning and macOS needs right-click, Open.
+
+**Auto-update** (`lib/updates.js`, electron-updater): Windows and AppImage builds check the GitHub releases at start
+and every six hours, download a newer version and install it when the app quits. deb and rpm are updated by the
+package manager; macOS waits for signing, since Squirrel.Mac installs only signed updates. `"autoUpdate": false` in
+`electron-settings.json` (or `SPARROW_ELECTRON_AUTO_UPDATE=0`) turns it off.
+
+**`sparrow://` links** (`lib/protocol.js`): an installed build makes itself the handler once per version and
+location: `setAsDefaultProtocolClient` on Windows and macOS, `xdg-mime` with the package's
+`sparrow-desktop-electron.desktop` for deb and rpm, and for an AppImage a desktop entry for its path under
+`~/.local/share/applications`. A development run (`electron .`) never registers. `SPARROW_ELECTRON_REGISTER=0`
+skips it.
 
 ## How the bindings travel
 
@@ -100,8 +129,7 @@ same between launches when the port is free.
 - **Ctrl+Alt+Shift+R** is caught in `before-input-event` on both windows and calls `EscapeHotkey`, as the Wails key
   binding does.
 - **sparrow:// links.** A second launch with a link hands it to the running window (`second-instance`), and the
-  sidecar emits `sparrow:link` as the Wails app does. The app does not register itself as the handler at run time, so
-  it does not take `sparrow://` from the Wails app; a packaged build declares the scheme in its `.desktop` file.
+  sidecar emits `sparrow:link` as the Wails app does. An installed build registers as the handler (above).
 - **No menu bar.** Edit shortcuts work without one. F12 or Ctrl+Shift+I opens devtools in development builds.
 
 ## Security
@@ -123,10 +151,12 @@ same between launches when the port is free.
 
 - `cd sidecar && go test ./...`: the dispatcher, the bindings list, the CSP hashes, and the sidecar's protocol (ready
   line, a call, an error, the page and `host.js`, exit on EOF).
+- `npm run test:unit` (`test/unit.test.mjs`): `sparrow://` registration per platform and package type, and which
+  builds auto-update.
 - `npm run test:smoke` (`test/smoke.test.mjs`, Playwright's `_electron`): starts the app in a temporary data
   directory under `xvfb-run` when it is installed, otherwise with `--ozone-platform=headless`. It checks that the page
   has no Node globals, `HubConfig` and an error round trip, the hub UI rendering without CSP violations, the workspace
-  connected over native WebTransport, a direct WebTransport session to the embedded hub, and a second launch handing
+  connected over native WebTransport, the hub published for local programs, a direct WebTransport session to the embedded hub, and a second launch handing
   over a `sparrow://` link. It reports WebGPU without failing on it: headless gets no adapter.
   `SPARROW_SMOKE_DISPLAY=1` uses the current display with a hidden window (a real GPU adapter);
   `SPARROW_SMOKE_APP=dist/linux-unpacked/sparrow-desktop-electron` runs a packaged build and also checks that

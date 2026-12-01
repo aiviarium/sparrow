@@ -73,6 +73,8 @@ func main() {
 	flag.BoolVar(&flags.Recovery, "recovery", false, "start on the embedded hub with the stock UI and no shell modules (also Ctrl+Alt+Shift+R)")
 	flag.Parse()
 	flags.ConnectURI = connectURIArg(flag.Args())
+	// Electron is the primary app: local programs find its hub when both run, and this one's otherwise.
+	flags.PublishAs, flags.PublishYield = "wails", true
 
 	core.ShippedRoutes = shippedRoutes
 	inner := core.NewApp(flags)

@@ -30,6 +30,10 @@ test('Electron window loads the hub UI and calls a binding', { timeout: 120000 }
     SPARROW_ELECTRON_USER_DATA: path.join(tmp, 'user-data'),
     SPARROW_ELECTRON_HIDDEN: '1',
     XDG_CONFIG_HOME: path.join(tmp, 'xdg'),
+    XDG_DATA_HOME: path.join(tmp, 'xdg-data'),
+    // A packaged build would claim sparrow:// links and look for updates.
+    SPARROW_ELECTRON_REGISTER: '0',
+    SPARROW_ELECTRON_AUTO_UPDATE: '0',
   };
   delete env.SPARROW_DESKTOP_CONFIG;
 
@@ -93,6 +97,12 @@ test('Electron window loads the hub UI and calls a binding', { timeout: 120000 }
   // A Go error comes back with its text unchanged.
   const err = await page.evaluate(() => window.sparrowHost.SelectProfile('nope').then(() => '', (e) => e.message));
   assert.equal(err, 'profile "nope" not found');
+  // The primary app publishes its hub for local programs (in the test's XDG_CONFIG_HOME, never the real one).
+  if (process.platform === 'linux') {
+    const desc = JSON.parse(fs.readFileSync(path.join(tmp, 'xdg', 'sparrow', 'local-hub.json'), 'utf8'));
+    assert.equal(desc.app, 'electron');
+    assert.equal(desc.web, cfg.local.baseUrl);
+  }
 
   // The hub UI renders: the boot placeholder is replaced (sign-in screen or workspace).
   try {
