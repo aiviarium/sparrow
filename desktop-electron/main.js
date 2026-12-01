@@ -32,17 +32,17 @@ if (process.env.SPARROW_ELECTRON_WEBGPU === '0') settings.webgpu = false;
 if (process.env.SPARROW_ELECTRON_WEBGPU === '1') settings.webgpu = true;
 if (!fs.existsSync(settingsFile)) writeJSON(settingsFile, { webgpu: true });
 
-// WebGPU is not on by default for every Linux GPU in Chromium. With the setting on (the default) it is enabled
-// for the window. Dawn uses Vulkan for WebGPU on any Ozone platform; Chromium's own Vulkan feature (compositing)
-// only works on X11 and is refused on Wayland, so it is added on X11 only.
+// WebGPU is not on by default for every Linux GPU in Chromium. With the setting on (the default) it is forced on
+// with Vulkan, but only on X11: on native Wayland (the default there) these switches leave the window blank, and
+// Chromium's own WebGPU, which Dawn runs on Vulkan anyway, already gets the hardware adapter without them.
 function ozonePlatform() {
   const asked = app.commandLine.getSwitchValue('ozone-platform');
   if (asked) return asked;
   return process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland' ? 'wayland' : 'x11';
 }
-if (settings.webgpu && process.platform === 'linux') {
+if (settings.webgpu && process.platform === 'linux' && ozonePlatform() === 'x11') {
   app.commandLine.appendSwitch('enable-unsafe-webgpu');
-  if (ozonePlatform() === 'x11') app.commandLine.appendSwitch('enable-features', 'Vulkan');
+  app.commandLine.appendSwitch('enable-features', 'Vulkan');
 }
 
 const stateFile = path.join(userData, 'electron-state.json');
