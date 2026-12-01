@@ -29,7 +29,7 @@ var _tmpl$17 = /* @__PURE__ */ _$template(`<section class=pg-demo><h2>Modules</h
 var _tmpl$18 = /* @__PURE__ */ _$template(`<a class=pg-tile><b>`);
 var _tmpl$19 = /* @__PURE__ */ _$template(`<div class=pg-shell><div class=pg-shell__in>`);
 var _tmpl$20 = /* @__PURE__ */ _$template(`<div class="pg pg--frame">`);
-var _tmpl$21 = /* @__PURE__ */ _$template(`<div class=pg><nav class=pg-nav aria-label=Parts><a class=pg-nav__brand href=#/>Playground</a><input class="sp-input pg-nav__filter"type=search placeholder="Filter parts"aria-label="Filter parts"><div class=pg-nav__group>In context</div><a class=pg-nav__item href=#/shell/immersive>Immersive shell</a><a class=pg-nav__item href=#/shell/console>Console</a><!><!></nav><div class=pg-main><header class=pg-bar><label class=pg-knob>Accent<input type=color></label><label class=pg-knob>Radius<input type=range min=0 max=2 step=0.25></label><label class=pg-knob>Density<input type=range min=0.75 max=1.5 step=0.125></label><button type=button class="sp-btn sp-btn--ghost sp-btn--sm">Reset</button><span class=pg-bar__gap></span><button type=button class="sp-btn sp-btn--sm">Phone frame</button></header><div class=pg-body><main class=pg-stage>`);
+var _tmpl$21 = /* @__PURE__ */ _$template(`<div class=pg><nav class=pg-nav aria-label=Parts><a class=pg-nav__brand href=#/>Playground</a><input class="sp-input pg-nav__filter"type=search placeholder="Filter parts"aria-label="Filter parts"><div class=pg-nav__group>In context</div><a class=pg-nav__item href=#/shell/immersive>Immersive shell</a><a class=pg-nav__item href=#/shell/console>Console</a><!><!></nav><div class=pg-main><header class=pg-bar><label class=pg-knob>Accent<input type=color></label><span class=pg-knob id=pg-radius-label>Radius</span><span class=pg-knob id=pg-density-label>Density</span><button type=button class="sp-btn sp-btn--ghost sp-btn--sm">Reset</button><span class=pg-bar__gap></span><button type=button class="sp-btn sp-btn--sm">Phone frame</button></header><div class=pg-body><main class=pg-stage>`);
 var _tmpl$22 = /* @__PURE__ */ _$template(`<div class=pg-nav__group>`);
 var _tmpl$23 = /* @__PURE__ */ _$template(`<a class=pg-nav__item>`);
 var _tmpl$24 = /* @__PURE__ */ _$template(`<div class=pg-nav__group>Modules`);
@@ -44,7 +44,7 @@ var _tmpl$25 = /* @__PURE__ */ _$template(`<div class=pg-phone><iframe class=pg-
 import { applyAppearance } from "../kit/appearance.js";
 import { For, Show, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
 import { Dynamic } from "@solidjs/web";
-import { ensureOutlet, forcePhone, mount, root, watchPhone, Icon, Segmented, Table } from "../kit/index.js";
+import { ensureOutlet, forcePhone, mount, root, watchPhone, Icon, Segmented, Slider, Table } from "../kit/index.js";
 import { ensureStyles } from "../common.js";
 import { mountShell } from "../hub-ui.js";
 import { FAKE_CONTEXT, registerFakeHub } from "./fake-hub.js";
@@ -451,17 +451,13 @@ function Playground(p) {
 	var _el$72 = _el$71.firstChild;
 	var _el$73 = _el$72.nextSibling;
 	var _el$74 = _el$71.nextSibling;
-	var _el$75 = _el$74.firstChild;
-	var _el$76 = _el$75.nextSibling;
-	var _el$77 = _el$74.nextSibling;
-	var _el$78 = _el$77.firstChild;
+	var _el$76 = _el$74.nextSibling;
+	var _el$78 = _el$76.nextSibling;
 	var _el$79 = _el$78.nextSibling;
-	var _el$80 = _el$77.nextSibling;
-	var _el$81 = _el$80.nextSibling;
-	var _el$82 = _el$81.nextSibling;
+	var _el$80 = _el$79.nextSibling;
+	var _el$81 = _el$80.firstChild;
+	var _el$82 = _el$70.nextSibling;
 	var _el$83 = _el$82.firstChild;
-	var _el$84 = _el$70.nextSibling;
-	var _el$85 = _el$84.firstChild;
 	var _o$4 = _$getOwner();
 	_$claimElement(_el$61);
 	_$insert(_el$61, _$createComponent(Icon, { name: "apps" }), _el$62);
@@ -469,17 +465,17 @@ function Playground(p) {
 	_$insert(_el$60, _$createComponent(For, {
 		each: GROUPS,
 		children: (g) => [(() => {
-			var _el$86 = _tmpl$22();
-			_$insert(_el$86, g);
-			return _el$86;
+			var _el$84 = _tmpl$22();
+			_$insert(_el$84, g);
+			return _el$84;
 		})(), _$createComponent(For, {
 			get each() {
 				return Object.entries(PAGES).filter(([name, pg]) => pg.group === g && matches(name));
 			},
 			children: ([name]) => (() => {
-				var _el$87 = _tmpl$23();
+				var _el$85 = _tmpl$23();
 				var _o$5 = _$getOwner();
-				_$insert(_el$87, () => {
+				_$insert(_el$85, () => {
 					return shortName(name);
 				});
 				_$effect(() => {
@@ -488,11 +484,11 @@ function Playground(p) {
 						t: current(partHref(name)) ? "page" : undefined
 					};
 				}, ({ e, t }, _p$) => {
-					e !== _p$?.e && _$setAttribute(_el$87, "href", e);
-					t !== _p$?.t && _$setAttribute(_el$87, "aria-current", t);
-					_$claimElement(_el$87, _o$5);
+					e !== _p$?.e && _$setAttribute(_el$85, "href", e);
+					t !== _p$?.t && _$setAttribute(_el$85, "aria-current", t);
+					_$claimElement(_el$85, _o$5);
 				});
-				return _el$87;
+				return _el$85;
 			})()
 		})]
 	}), _el$67);
@@ -506,9 +502,9 @@ function Playground(p) {
 					return modulePages().filter(matches);
 				},
 				children: (name) => (() => {
-					var _el$89 = _tmpl$23();
+					var _el$87 = _tmpl$23();
 					var _o$6 = _$getOwner();
-					_$insert(_el$89, () => {
+					_$insert(_el$87, () => {
 						return name.replace(/@\d+$/, "");
 					});
 					_$effect(() => {
@@ -517,11 +513,11 @@ function Playground(p) {
 							t: current(partHref(name)) ? "page" : undefined
 						};
 					}, ({ e, t }, _p$) => {
-						e !== _p$?.e && _$setAttribute(_el$89, "href", e);
-						t !== _p$?.t && _$setAttribute(_el$89, "aria-current", t);
-						_$claimElement(_el$89, _o$6);
+						e !== _p$?.e && _$setAttribute(_el$87, "href", e);
+						t !== _p$?.t && _$setAttribute(_el$87, "aria-current", t);
+						_$claimElement(_el$87, _o$6);
 					});
-					return _el$89;
+					return _el$87;
 				})()
 			})] : void 0;
 		};
@@ -542,35 +538,55 @@ function Playground(p) {
 		}]
 	}), _el$71);
 	_el$73._$$input = (e) => update({ accent: e.currentTarget.value });
-	_el$76._$$input = (e) => update({ radius: Number(e.currentTarget.value) });
-	_el$79._$$input = (e) => update({ density: Number(e.currentTarget.value) });
-	_el$80._$$click = () => update({
+	_$insert(_el$74, _$createComponent(Slider, {
+		labelledBy: "pg-radius-label",
+		showValue: false,
+		min: 0,
+		max: 2,
+		step: .25,
+		get value() {
+			return settings().radius;
+		},
+		onChange: (v) => update({ radius: v })
+	}), null);
+	_$insert(_el$76, _$createComponent(Slider, {
+		labelledBy: "pg-density-label",
+		showValue: false,
+		min: .75,
+		max: 1.5,
+		step: .125,
+		get value() {
+			return settings().density;
+		},
+		onChange: (v) => update({ density: v })
+	}), null);
+	_el$78._$$click = () => update({
 		...DEFAULTS,
 		theme: settings().theme
 	});
-	_el$82._$$click = () => setPhoneFrame(!phoneFrame());
-	_$insert(_el$82, _$createComponent(Icon, {
+	_el$80._$$click = () => setPhoneFrame(!phoneFrame());
+	_$insert(_el$80, _$createComponent(Icon, {
 		name: "monitor",
 		size: "sm"
-	}), _el$83);
-	_$insert(_el$85, content);
-	_$insert(_el$84, (() => {
+	}), _el$81);
+	_$insert(_el$83, content);
+	_$insert(_el$82, (() => {
 		var _c$5 = _$memo(() => {
 			return !!phoneFrame();
 		});
 		return () => {
 			return _c$5() ? (() => {
-				var _el$90 = _tmpl$25();
-				var _el$91 = _el$90.firstChild;
-				_el$91.addEventListener("load", send);
+				var _el$88 = _tmpl$25();
+				var _el$89 = _el$88.firstChild;
+				_el$89.addEventListener("load", send);
 				var _ref$2 = frame;
 				typeof _ref$2 === "function" || Array.isArray(_ref$2) ? _$ref(() => {
 					return _ref$2;
-				}, _el$91) : frame = _el$91;
+				}, _el$89) : frame = _el$89;
 				_$effect(() => `${location.pathname}?frame${location.hash}`, (_v$) => {
-					_$setAttribute(_el$91, "src", _v$);
+					_$setAttribute(_el$89, "src", _v$);
 				});
-				return _el$90;
+				return _el$88;
 			})() : void 0;
 		};
 	})(), null);
@@ -580,21 +596,17 @@ function Playground(p) {
 			t: current("#/shell/immersive") ? "page" : undefined,
 			a: current("#/shell/console") ? "page" : undefined,
 			o: accentValue(),
-			i: settings().radius,
-			n: settings().density,
-			s: phoneFrame() ? "true" : "false",
-			h: !!(route().kind === "shell"),
-			r: _$heldRead()
+			i: phoneFrame() ? "true" : "false",
+			n: !!(route().kind === "shell"),
+			s: _$heldRead()
 		};
-	}, ({ e, t, a, o, i, n, s, h, r }, _p$) => {
-		(e !== _p$?.e || !r) && (_el$63.value = e ?? "");
+	}, ({ e, t, a, o, i, n, s }, _p$) => {
+		(e !== _p$?.e || !s) && (_el$63.value = e ?? "");
 		t !== _p$?.t && _$setAttribute(_el$65, "aria-current", t);
 		a !== _p$?.a && _$setAttribute(_el$66, "aria-current", a);
-		(o !== _p$?.o || !r) && (_el$73.value = o ?? "");
-		(i !== _p$?.i || !r) && (_el$76.value = i ?? "");
-		(n !== _p$?.n || !r) && (_el$79.value = n ?? "");
-		s !== _p$?.s && _$setAttribute(_el$82, "aria-pressed", s);
-		h !== _p$?.h && _el$85.classList.toggle("pg-stage--shell", h);
+		(o !== _p$?.o || !s) && (_el$73.value = o ?? "");
+		i !== _p$?.i && _$setAttribute(_el$80, "aria-pressed", i);
+		n !== _p$?.n && _el$83.classList.toggle("pg-stage--shell", n);
 		_$claimElement(_el$65, _o$4);
 		_$claimElement(_el$66, _o$4);
 	});
