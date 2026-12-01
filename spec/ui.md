@@ -408,6 +408,7 @@ A later version will let a server describe UI as data: a tree of nodes `{ part, 
 The client's stylesheet (`sparrow-ui.css`, with `tokens.css`) draws every default from CSS custom properties, the **tokens**, so a hub, shell or app can restyle the defaults without overriding parts. Like the classes, they belong to the client's fallback, not to this contract.
 
 - **Layers.** The stylesheet declares the cascade layers `ui-sdk, reset, tokens, components, app, theme, user`, in that order, and keeps its own rules in `reset`, `tokens` and `components`. Rules a shell or app puts in a later layer, or leaves unlayered, win over the defaults whatever their specificity.
+- **Focus.** A focused control draws one ring, `--sp-focus`. A text box that holds its entry with other things (an input group, a combobox, tags, a time input, the palette's and the omnibox's fields) draws the ring on `:focus-within`, and the input, text area or editable inside it draws no ring, outline or border of its own. A module's own box gets the same by carrying the `sp-input` class.
 - **Themes** are token sets, chosen with `data-theme="dark"` or `data-theme="light"` on any element; the nearest one wins. Dark is the default.
 - **Tokens** a theme or app may set, on `.sp-ui` or any element around it:
   - surfaces, lines and text: `--sp-bg`, `--sp-surface`, `--sp-raised`, `--sp-field`, `--sp-hover`, `--sp-active`, `--sp-line`, `--sp-line-strong`, `--sp-text` to `--sp-text-4`;
