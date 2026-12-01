@@ -687,7 +687,6 @@
 :where(.sp-ui.sp-tabout--leaving) { opacity: 0; transition: opacity 150ms; }
 :where(.sp-ui.sp-tabout) > .sp-tabout__inner { height: 100%; }
 :where(.sp-ui.sp-tabout) :where(.sp-imm) { background: transparent; }
-:where(.sp-ui.sp-tabout) > .sp-tabout__back { position: fixed; right: 16px; bottom: 16px; }
 @keyframes sp-tabout-in { from { opacity: 0; } }
 
 @media (max-width: 720px) {

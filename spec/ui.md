@@ -381,6 +381,8 @@ On a phone the trail collapses to a back button and the current title.
 - **In a scope** `title` and `icon` name the thing, `up` leads to the list it was entered from, `switcher` lists its siblings with the parent list's `noun`, `lenses` are its lenses, and one section lists its views through the lens. A view with `entries` lists its records under its row.
 - `limit` (default 8) is how many entries show before the rest fold into "Show N more", which unfolds the list in place; the current entry always shows. A shell may add sections of its own, such as its screens, before these.
 
+The client's console does: its sidebar starts with Sparrow's screens, each listing the places that extend it (section 5.6) as entries, then these sections (the first, untitled, as Apps), then the saved hubs. Its head has the history arrows (section 5.10) and the title of what is open.
+
 ### 5.13 Drill panels
 
 A panel can follow links without leaving the location: `nav.openPanel(id, target?)` opens it about a thing, `nav.drillPanel(ref)` moves it on to a linked thing, and `nav.panelBack()` returns. `nav.panelTrail()` is the things it went through and `nav.panelTarget()` the last, which the panel's `render` gets as `target`. A panel's drill is not a history stop, and closing the panel forgets it. `nav.panelsFor()` lists the panels a shell offers beside the current view: all but those the view `covers`.

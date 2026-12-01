@@ -10,35 +10,20 @@
 // by --sp-* custom properties, so a shell restyles a view by overriding those, or the sp-* classes.
 import { cbor } from '@aiviarium/sparrow';
 import { createComponent, createEffect, createRoot } from 'solid-js';
-import { BRAND, ensureStyles, esc, icon, q, qa } from './common.js';
+import { ensureStyles, esc } from './common.js';
 import { cell } from './kit/cell.js';
-import { PlaceArea, PlaceList, ensureOutlet, mount, root as uiRoot } from './kit/index.js';
+import { ensureOutlet, mount, root as uiRoot } from './kit/index.js';
 import { Immersive } from './immersive.js';
-import { NodesScreen, OverviewScreen, SecretsScreen, mountScreen, unmountScreen } from './hub-screens.js';
+import { NodesScreen, OverviewScreen, SecretsScreen, mountScreen } from './hub-screens.js';
 import { AccessScreen, AppSettingsScreen } from './settings-screens.js';
 import { openConnect } from './connect-dialog.js';
+import { Console, SwitcherPill } from './console.js';
 import { phone } from './kit/phone.js';
 export { BRAND, STYLESHEET, ensureStyles, esc, icon } from './common.js';
 // The UI contract for web modules (spec/ui.md): parts, the kit, fields, places and navigation.
 export * from './kit/index.js';
 export { openSignIn, friendlyError } from './sign-in.js';
 export { renderAccess, renderAppSettings, appSettings, editNode, commitConfig, formDialog, readGrants, withGrants, ConfigProblems, } from './settings.js';
-import { mountPerf } from './perf.js';
-import { openSignIn } from './sign-in.js';
-function empty(title, text) {
-    return `<div class="sp-empty"><img src="${BRAND.icon}" alt="" /><div class="sp-empty__title">${title}</div><div class="sp-empty__text">${text}</div></div>`;
-}
-function section(title, count, end, body) {
-    return `<section class="sp-section">
-    <div class="sp-section__head">
-      <h2 class="sp-section__title">${title}</h2>
-      ${count == null ? '' : `<span class="sp-count">${count}</span>`}
-      <div class="sp-section__end">${end}</div>
-    </div>
-    <div class="sp-card">${body}</div>
-  </section>`;
-}
-const dotFor = (status) => status === 'connected' ? 'sp-dot--live' : status === 'connecting' ? 'sp-dot--warn' : 'sp-dot--error';
 /** An annotation value as text: CBOR bytes decoded, other values as JSON. */
 export function annotationText(v) {
     if (typeof v === 'string')
@@ -57,11 +42,6 @@ export function annotationText(v) {
     catch {
         return String(v);
     }
-}
-// Puts a view's root inside .sp-ui, so it is styled wherever a shell mounts it.
-function scope(el) {
-    if (!el.closest('.sp-ui'))
-        el.classList.add('sp-ui');
 }
 /** True when the session can read the hub's admin config. */
 export async function hasAdminAccess(session) {
@@ -170,221 +150,39 @@ function viewsFor(ctx, admin) {
 export function mountWorkspace(el, ctx, opts = {}) {
     ensureStyles();
     ensureOutlet();
-    let view = 'overview';
-    const inPlace = cell(false);
-    let unmountPlace;
-    let admin = false;
+    el.className = 'sp-workspace';
+    const tick = cell(0);
+    const version = cell(0);
+    const admin = cell(false);
     let drawnSession;
-    let viewToken = 0;
-    el.className = 'sp-ui sp-workspace';
-    el.innerHTML = `
-    <div class="sp-workspace__row">
-      <aside class="sp-sidebar">
-        <div class="sp-sidebar__brand"><img src="${BRAND.lockup}" alt="Sparrow" /></div>
-        <div class="sp-perf" data-perf hidden></div>
-        <div class="sp-sidebar__body">
-          <div class="sp-side-part" data-side></div>
-          <nav class="sp-nav" aria-label="Apps" data-apps hidden><div class="sp-nav__label">Apps</div><div class="sp-side-part" data-apps-list></div></nav>
-          <div class="sp-side-part" data-hubs></div>
-        </div>
-        <div class="sp-sidebar__foot" data-foot></div>
-      </aside>
-      <section class="sp-main">
-        <header class="sp-main__head" data-head></header>
-        <div class="sp-main__body" data-scroll><div class="sp-main__inner" data-view-root></div></div>
-      </section>
-    </div>`;
-    const side = q(el, '[data-side]');
-    const hubsNav = q(el, '[data-hubs]');
-    const apps = q(el, '[data-apps]');
-    const foot = q(el, '[data-foot]');
-    const head = q(el, '[data-head]');
-    const scroller = q(el, '[data-scroll]');
-    const viewRoot = q(el, '[data-view-root]');
-    const stopPerf = mountPerf(q(el, '[data-perf]'), {
-        roundTrip: () => ctx.session?.roundTrip?.(),
-        transport: () => ctx.transport,
-    });
-    // Writes innerHTML only when it changed, so an unchanged part keeps its focus and hover state.
-    const drawn = new WeakMap();
-    const put = (node, html) => {
-        if (drawn.get(node) === html)
-            return false;
-        drawn.set(node, html);
-        node.innerHTML = html;
-        return true;
-    };
-    // Structure (which views and hubs exist) is rebuilt only when it changes. Status (dots, transport, endpoint)
-    // is set in place on [data-live] elements, because it flips several times a second while reconnecting.
-    function drawChrome() {
-        const conn = ctx.connections;
-        const remote = Boolean(ctx.hub?.remote);
-        const v = view === 'place' ? { title: placeLabel() } : VIEWS[view];
-        const navItem = (id) => {
-            const it = VIEWS[id];
-            if (it.admin && !admin)
-                return '';
-            if (it.app && !ctx.connections?.updateSettings)
-                return '';
-            return `<button type="button" class="sp-nav__item" data-view="${id}" ${id === view ? 'aria-current="page"' : ''}>${icon(it.icon)}<span class="sp-nav__text">${esc(it.title)}</span></button>`;
-        };
-        const hubs = conn ? `
-      <nav class="sp-nav" aria-label="Hubs">
-        <div class="sp-nav__label">Hubs</div>
-        ${ctx.local ? `<button type="button" class="sp-nav__item" data-local ${remote ? '' : 'aria-current="page"'}>
-          <span class="sp-dot sp-dot--idle" ${remote ? '' : 'data-live="dot"'}></span><span class="sp-nav__text">This computer</span><span class="sp-nav__meta">embedded</span>
-        </button>` : ''}
-        ${hubProfiles(conn.profiles).map((p) => {
-            const current = p.id === conn.activeProfileId && (remote || p.kind !== 'direct');
-            return `<div class="sp-nav__row">
-            <button type="button" class="sp-nav__item" data-profile="${esc(p.id)}" title="${esc(p.baseUrl ?? p.peer?.url ?? '')}" ${current ? 'aria-current="page"' : ''}>
-              <span class="sp-dot sp-dot--idle" ${current ? 'data-live="dot"' : ''}></span><span class="sp-nav__text">${esc(p.name)}</span><span class="sp-nav__meta">${p.signedIn === false ? 'signed out' : esc(kindLabel(p.kind))}</span>
-            </button>
-            <button type="button" class="sp-icon-btn sp-nav__action" data-forget="${esc(p.id)}" aria-label="Forget ${esc(p.name)}" title="Forget">${icon('x', 'sp-icon--sm')}</button>
-          </div>`;
-        }).join('')}
-      </nav>` : '';
-        if (put(side, `
-      <button type="button" class="sp-hub" ${conn ? 'data-switch' : 'disabled'} title="${esc(ctx.hub?.url)}">
-        <span class="sp-hub__mark"><img src="${BRAND.icon}" alt="" /><span class="sp-dot" data-live="dot"></span></span>
-        <span class="sp-hub__text"><span class="sp-hub__name">${esc(ctx.hub?.name)}</span><span class="sp-hub__sub"><span data-live="transport"></span> · ${esc(ctx.hub?.user?.name ?? ctx.hub?.principal)}</span></span>
-        ${conn ? icon('chevrons', 'sp-icon--sm sp-hub__chev') : ''}
-      </button>
-      <nav class="sp-nav" aria-label="Views">${Object.keys(VIEWS).map(navItem).join('')}</nav>`)) {
-            qa(side, '[data-view]').forEach((b) => b.addEventListener('click', () => {
-                if (b.dataset.view === view)
-                    return;
-                show(b.dataset.view);
-            }));
-            q(side, '[data-switch]')?.addEventListener('click', () => { openSignIn(ctx); });
-        }
-        if (put(hubsNav, hubs)) {
-            q(hubsNav, '[data-local]')?.addEventListener('click', () => { if (ctx.hub?.remote)
-                void conn.useLocal(); });
-            qa(hubsNav, '[data-profile]').forEach((b) => b.addEventListener('click', () => {
-                if (b.getAttribute('aria-current') === 'page')
-                    return;
-                const p = (conn.profiles ?? []).find((x) => x.id === b.dataset.profile);
-                // A hub saved without a sign-in goes through the sign-in flow instead of failing.
-                if (p?.signedIn === false && p.baseUrl)
-                    openSignIn(ctx, { hub: { url: p.baseUrl, name: p.name } });
-                else
-                    void conn.selectProfile(b.dataset.profile);
-            }));
-            qa(hubsNav, '[data-forget]').forEach((b) => b.addEventListener('click', () => {
-                const p = (conn.profiles ?? []).find((x) => x.id === b.dataset.forget);
-                if (p)
-                    void forgetHub(ctx, p);
-            }));
-        }
-        if (put(foot, conn ? `<button type="button" class="sp-btn sp-btn--primary" data-connect>${icon('plus')}Connect a hub</button>` : '')) {
-            q(foot, '[data-connect]')?.addEventListener('click', () => { openSignIn(ctx); });
-        }
-        foot.hidden = !conn;
-        if (put(head, `
-      <h1 class="sp-main__title">${esc(v.title)}</h1>
-      <div class="sp-main__end">
-        ${opts.onImmersive ? `<button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-immersive title="Ctrl B">${icon('expand', 'sp-icon--sm')}Immersive</button>` : ''}
-        <button type="button" class="sp-btn sp-btn--ghost sp-btn--sm" data-refresh>${icon('refresh', 'sp-icon--sm')}Refresh</button>
-        ${conn ? '<button type="button" class="sp-btn sp-btn--sm" data-connect>Switch hub <span class="sp-kbd">Ctrl Shift K</span></button>' : ''}
-      </div>`)) {
-            q(head, '[data-refresh]').addEventListener('click', () => void refresh({ data: true }));
-            q(head, '[data-immersive]')?.addEventListener('click', () => opts.onImmersive?.());
-            q(head, '[data-connect]')?.addEventListener('click', () => { openSignIn(ctx); });
-        }
-        const dot = `sp-dot ${dotFor(ctx.status)}`;
-        const text = { transport: ctx.transport };
-        qa(el, '[data-live]').forEach((n) => {
-            const kind = n.dataset.live;
-            if (kind === 'dot') {
-                if (n.className !== dot)
-                    n.className = dot;
-            }
-            else if (n.textContent !== text[kind])
-                n.textContent = text[kind] ?? '';
-        });
-    }
-    function placeLabel() {
-        const id = uiRoot.nav.current()?.place;
-        return (id && uiRoot.contributions.places.get(id)?.label) || 'Apps';
-    }
-    function show(next) {
-        if (next === view)
-            return;
-        view = next;
-        inPlace.set(next === 'place');
-        scroller.scrollTop = 0;
-        void refresh({ data: true });
-    }
-    async function drawView() {
-        const mine = ++viewToken;
-        if (view === 'place') {
-            // The place area is live: it follows navigation by itself, so it is mounted once and left alone.
-            if (!unmountPlace) {
-                unmountScreen(viewRoot);
-                viewRoot.innerHTML = '';
-                unmountPlace = mount(viewRoot, () => createComponent(PlaceArea, {}));
-            }
-            return;
-        }
-        unmountPlace?.();
-        unmountPlace = undefined;
-        const top = scroller.scrollTop;
-        // Views load their data before they touch the DOM, so the old view stays on screen until the new one is ready.
-        await mountScreen(viewRoot, VIEWS[view].view, ctx);
-        if (mine === viewToken)
-            scroller.scrollTop = top;
-    }
-    async function refresh(opts = {}) {
+    let first = true;
+    const screens = () => viewsFor(ctx, admin.get()).map((id) => ({ id, ...VIEWS[id] }));
+    async function refresh(o = {}) {
         const session = ctx.session;
-        const sessionChanged = session !== drawnSession;
-        if (sessionChanged || opts.data) {
-            admin = await hasAdminAccess(session);
-            if (view !== 'place' && VIEWS[view].admin && !admin)
-                view = 'overview';
-        }
-        drawChrome();
-        if (sessionChanged || opts.data) {
+        if (session !== drawnSession || o.data) {
             drawnSession = session;
-            await drawView();
+            admin.set(await hasAdminAccess(session));
+            // The screen loads when it mounts, so the first refresh does not load it twice.
+            if (!first)
+                version.set(version.peek() + 1);
+            first = false;
         }
+        tick.set(tick.peek() + 1);
     }
-    // Module places: list them under Apps, open the area when navigation moves to one, and leave it when the
-    // place goes away with its module.
-    const stopFollowing = createRoot((dispose) => {
-        mount(q(el, '[data-apps-list]'), () => createComponent(PlaceList, { active: () => inPlace.get(), onPick: () => show('place') }));
-        createEffect(() => uiRoot.contributions.places.list().length, (n) => {
-            apps.hidden = n === 0;
-        });
-        createEffect(
-        // A new location starts at the top, as a page does, so one scrolled down does not leave the next half shown.
-        () => uiRoot.nav.location(), () => {
-            if (view === 'place')
-                scroller.scrollTop = 0;
-        });
-        createEffect(
-        // Reruns whenever navigation or the places change, so the title follows the place in view too.
-        () => {
-            const id = uiRoot.nav.current()?.place;
-            return !!id && !!uiRoot.contributions.places.get(id);
-        }, (exists) => {
-            if (exists && view !== 'place')
-                show('place');
-            else if (view === 'place' && !exists)
-                show('overview');
-            else if (view === 'place')
-                drawChrome();
-        });
-        return dispose;
-    });
+    const unmount = mount(el, () => createComponent(Console, {
+        ctx,
+        screens,
+        tick: () => tick.get(),
+        version: () => version.get(),
+        onRefresh: () => void refresh({ data: true }),
+        onImmersive: opts.onImmersive,
+        app: opts.app,
+    }));
     void refresh({ data: true });
     return {
         refresh,
         dispose() {
-            stopPerf();
-            stopFollowing();
-            unmountPlace?.();
-            unmountPlace = undefined;
+            unmount();
         },
     };
 }
@@ -498,15 +296,12 @@ export function mountShell(el, ctx, opts = {}) {
 export function mountSwitcher(ctx, opts = {}) {
     ensureStyles();
     const name = opts.name || 'app';
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'sp-ui sp-fab';
-    btn.title = 'Sparrow (Ctrl+.)';
-    const drawPill = () => {
-        btn.innerHTML = `<img src="${BRAND.pixel}" alt="" /><span class="sp-dot ${dotFor(ctx.status)}"></span><span>Sparrow</span><span class="sp-kbd">Ctrl .</span>`;
-    };
-    drawPill();
-    document.body.appendChild(btn);
+    const pill = document.createElement('div');
+    pill.className = 'sp-ui sp-fab-host';
+    document.body.appendChild(pill);
+    const status = cell(ctx.status);
+    const shown = cell(true);
+    const unmountPill = mount(pill, () => createComponent(SwitcherPill, { status: () => status.get(), hidden: () => !shown.get(), onOpen: () => open() }));
     let over;
     const appEl = () => opts.app ?? document.getElementById('sparrow-root');
     const close = () => {
@@ -521,8 +316,8 @@ export function mountSwitcher(ctx, opts = {}) {
             o.ws.dispose();
             o.el.remove();
         }, 160);
-        btn.hidden = false;
-        drawPill();
+        shown.set(true);
+        status.set(ctx.status);
     };
     const show = (mode) => {
         if (over) {
@@ -542,13 +337,7 @@ export function mountSwitcher(ctx, opts = {}) {
             ws = mountImmersive(inner, ctx, { onConsole: () => show('console'), app: { name, back: close } });
         }
         else {
-            ws = mountWorkspace(inner, ctx, { onImmersive: () => show('immersive') });
-            const back = document.createElement('button');
-            back.type = 'button';
-            back.className = 'sp-btn sp-btn--primary sp-tabout__back';
-            back.innerHTML = `Back to ${esc(name)} <span class="sp-kbd">Esc</span>`;
-            back.addEventListener('click', close);
-            el.appendChild(back);
+            ws = mountWorkspace(inner, ctx, { onImmersive: () => show('immersive'), app: { name, back: close } });
         }
         const timer = over?.timer ?? setInterval(() => void over?.ws.refresh(), 1000);
         over = { el, ws, timer, mode };
@@ -557,10 +346,9 @@ export function mountSwitcher(ctx, opts = {}) {
         if (over)
             return;
         appEl()?.classList.add('sp-tabbed');
-        btn.hidden = true;
+        shown.set(false);
         show('immersive');
     };
-    btn.addEventListener('click', open);
     const onKey = (e) => {
         const mod = e.ctrlKey || e.metaKey;
         if (mod && e.key === '.') {
@@ -582,7 +370,8 @@ export function mountSwitcher(ctx, opts = {}) {
     return () => {
         window.removeEventListener('keydown', onKey);
         close();
-        btn.remove();
+        unmountPill();
+        pill.remove();
     };
 }
 //# sourceMappingURL=hub-ui.js.map
