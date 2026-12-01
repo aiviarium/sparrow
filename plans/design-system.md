@@ -252,6 +252,29 @@ Each phase lands as a few PRs. Each PR has tests ported from Nocturne's suites a
 - Once nothing of Nocturne is left unported or deliberately dropped, archive Nocturne.
 - Crow's features are planned separately, later.
 
+**6. The console as the main shell**
+
+Most systems will keep the default console as their main shell, so it has to work as one, not just look like Nocturne's.
+- Real navigation, on the phase 3 nav model:
+  - the shell draws the trail, lenses and history
+  - modules drill with scopes and `enters`
+  - no module draws its own back button, page title or view menu inside the page
+  - Rookery's places move onto it
+- Custom context menus everywhere, as Nocturne did:
+  - right-click and long-press on rows, items, tiles and nav entries open the kit menu
+  - the browser's menu only shows in text fields and on selected text, and even there a kit menu offers cut, copy and paste
+- Better list views:
+  - rows with a leading mark, title, meta and trailing state
+  - hover and selection states
+  - keyboard movement
+  - empty and loading states
+  - one layout used by every list in the shells and modules
+- Layout of the page area:
+  - content uses the width it is given, within a readable maximum
+  - page headers and toolbars line up with the shell's own header
+  - dropdowns never cover the control that opened them
+- A design review of the console against Nocturne at desktop and phone width, in both themes. Every finding gets fixed or noted.
+
 Phases 1 and 2 can run in parallel sessions, split by file area. Phase 3 depends on 1. Phase 4 follows each kit release.
 
 ## Playground
