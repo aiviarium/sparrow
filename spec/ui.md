@@ -393,7 +393,12 @@ A panel can follow links without leaving the location: `nav.openPanel(id, target
 
 ### 5.14 Keys and the Esc stack
 
-Both renderers bind the keys of section 5.10 with `bindNavKeys`. The console adds Ctrl+K (⌘K on a Mac) for the command palette and Ctrl+Shift+K to switch hubs; Ctrl+B swaps the renderers. What a shell opens beside the view, such as a panel or the side segment, goes on the **Esc stack** with `escLayer(close)`, which returns the function that takes it off: Escape closes the newest layer only, and only when nothing else (a dialog, a menu, a field) took the key first.
+Both renderers bind the keys of section 5.10 with `bindNavKeys`. The console adds Ctrl+K (⌘K on a Mac) for the command palette and Ctrl+Shift+K to switch hubs; Ctrl+B swaps the renderers. Ctrl+Shift+P (⌘⇧P) opens the palette in both, and the console's header has a Search button for it.
+
+Keys go to the field first:
+
+- When focus is in a text field, a select or an editable (`contenteditable`), the shell takes only keys a field does not use. Ctrl+K, Ctrl+Shift+K, Ctrl+B, Ctrl+1 to Ctrl+9, Ctrl+[ and Ctrl+], and the Alt and plain keys of 5.10 are the field's there; an editor uses Ctrl+K for links and Ctrl+B for bold. Ctrl+Shift+P is the one shell key that works in a field. `typingIn(target)` tells a module's own key handler the same.
+- The shells listen on `window` in the bubble phase and ignore a key event whose `defaultPrevented` is set. A module's editor or view claims a key by calling `preventDefault()` in its own handler, which runs first, and the shell then leaves it alone, inside a field or not. What a shell opens beside the view, such as a panel or the side segment, goes on the **Esc stack** with `escLayer(close)`, which returns the function that takes it off: Escape closes the newest layer only, and only when nothing else (a dialog, a menu, a field) took the key first.
 
 ## 6. Choosing the shell
 

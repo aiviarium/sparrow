@@ -97,7 +97,7 @@ test('one focus ring: a text field in a dialog', async ({ page }) => {
 test('one focus ring: the command palette', async ({ page }) => {
   await open(page, '#/shell/console');
   await page.locator('.sp-ui').first().waitFor();
-  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.press('ControlOrMeta+Shift+P');
   const input = page.locator('.sp-palette__input');
   await expect(input).toBeFocused();
   // The palette's field is set off by a line under it, not a ring.

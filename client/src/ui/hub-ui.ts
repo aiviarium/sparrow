@@ -15,6 +15,7 @@ import { ensureStyles, esc } from './common.js';
 import type { LoadedModuleInfo } from '../hull.js';
 import { cell } from './kit/cell.js';
 import { appearance, ensureOutlet, mount, root as uiRoot } from './kit/index.js';
+import { keyTarget, typingIn } from './kit/nav.js';
 import { Immersive, type HubScreen, type ImmersiveHandle } from './immersive.js';
 import { NodesScreen, OverviewScreen, SecretsScreen, mountScreen, type ScreenComponent } from './hub-screens.js';
 import { AccessScreen, AppSettingsScreen } from './settings-screens.js';
@@ -483,6 +484,8 @@ export function mountShell(el: HTMLElement, ctx: HubContext, opts: { mode?: Shel
   // The immersive renderer takes Ctrl+B itself; the console's comes from here.
   const onKey = (e: KeyboardEvent) => {
     if (mode !== 'console' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'b') return;
+    // Ctrl+B in a text field or editable is the field's (bold), as is a key an editor took (spec/ui.md 5.14).
+    if (e.defaultPrevented || typingIn(keyTarget(e))) return;
     const a = document.activeElement;
     if (a && a !== document.body && !el.contains(a)) return;
     e.preventDefault();
@@ -574,6 +577,7 @@ export function mountSwitcher(ctx: HubContext, opts: SwitcherOptions = {}): () =
     show('immersive');
   };
   const onKey = (e: KeyboardEvent) => {
+    if (e.defaultPrevented) return;
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key === '.') {
       e.preventDefault();
@@ -581,7 +585,7 @@ export function mountSwitcher(ctx: HubContext, opts: SwitcherOptions = {}): () =
       else open();
     } else if (over?.mode === 'console' && e.key === 'Escape' && !document.querySelector('[role="dialog"]')) {
       close();
-    } else if (over?.mode === 'console' && mod && !e.shiftKey && e.key.toLowerCase() === 'b') {
+    } else if (over?.mode === 'console' && mod && !e.shiftKey && e.key.toLowerCase() === 'b' && !typingIn(keyTarget(e))) {
       e.preventDefault();
       show('immersive');
     }

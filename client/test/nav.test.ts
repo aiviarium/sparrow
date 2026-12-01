@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { Contributions, Nav, bindNavKeys, decodeLocation, encodeLocation, type PlaceRecord, type Ref } from '../src/ui/kit/index.js';
+import { Contributions, Nav, bindNavKeys, typingIn, decodeLocation, encodeLocation, type PlaceRecord, type Ref } from '../src/ui/kit/index.js';
 
 const host = (id: string): Ref => ({ kind: 'acme.host', id });
 const job = (id: string): Ref => ({ kind: 'acme.job', id });
@@ -205,5 +205,70 @@ describe('trail, stepper and stops', () => {
     off();
     key({ key: ']', metaKey: true });
     expect(ids(nav)).toEqual(['acme.hosts']);
+  });
+
+  it('leaves keys typed into a text field or editable to the field', () => {
+    const { nav } = setup();
+    nav.go('acme.keys');
+    nav.go('acme.hosts');
+    nav.open(host('a'));
+    const off = bindNavKeys(nav, window);
+    const editable = document.createElement('div');
+    editable.contentEditable = 'true';
+    const fields = [document.createElement('input'), document.createElement('textarea'), editable];
+    document.body.append(...fields);
+    for (const el of fields) {
+      for (const init of [{ key: '2', ctrlKey: true }, { key: '[', ctrlKey: true }, { key: ']', metaKey: true }, { key: 'ArrowLeft', altKey: true }]) {
+        const ev = new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true });
+        el.dispatchEvent(ev);
+        expect(ev.defaultPrevented, `${el.tagName} ${init.key}`).toBe(false);
+      }
+    }
+    expect(ids(nav)).toEqual(['acme.hosts', 'a']);
+    expect(nav.current()?.view).not.toBe('acme.host.files');
+    // A checkbox is not a text field: the keys are the shell's.
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    document.body.append(box);
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: '[', ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(ids(nav)).toEqual(['acme.hosts']);
+    off();
+    document.body.innerHTML = '';
+  });
+
+  it('leaves a key that a handler before it took', () => {
+    const { nav } = setup();
+    nav.go('acme.keys');
+    nav.go('acme.hosts');
+    const off = bindNavKeys(nav, window);
+    const view = document.createElement('div');
+    view.tabIndex = 0;
+    document.body.append(view);
+    view.addEventListener('keydown', (e) => e.preventDefault());
+    view.dispatchEvent(new KeyboardEvent('keydown', { key: '[', ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(ids(nav)).toEqual(['acme.hosts']);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '[', ctrlKey: true, bubbles: true, cancelable: true }));
+    expect(ids(nav)).toEqual(['acme.keys']);
+    off();
+    document.body.innerHTML = '';
+  });
+
+  it('tells text fields and editables from other targets', () => {
+    const make = (tag: string, attrs: Record<string, string> = {}) => {
+      const el = document.createElement(tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      document.body.append(el);
+      return el;
+    };
+    expect(typingIn(make('input'))).toBe(true);
+    expect(typingIn(make('input', { type: 'search' }))).toBe(true);
+    expect(typingIn(make('textarea'))).toBe(true);
+    expect(typingIn(make('select'))).toBe(true);
+    expect(typingIn(make('div', { contenteditable: 'true' }))).toBe(true);
+    expect(typingIn(make('input', { type: 'checkbox' }))).toBe(false);
+    expect(typingIn(make('button'))).toBe(false);
+    expect(typingIn(document.body)).toBe(false);
+    expect(typingIn(null)).toBe(false);
+    document.body.innerHTML = '';
   });
 });
