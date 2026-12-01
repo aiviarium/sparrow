@@ -2,11 +2,12 @@
 // embedded hub's UI, makes a binding round trip (HubConfig), checks native WebTransport to the embedded hub, and
 // reports (without failing on) WebGPU.
 //
-// Display: under xvfb-run when it is installed; otherwise Chromium's headless Ozone backend
-// (--ozone-platform=headless). SPARROW_SMOKE_DISPLAY=1 uses the current display with a hidden window instead.
+// Display: Chromium's headless Ozone backend (--ozone-platform=headless). SPARROW_SMOKE_DISPLAY=1 uses the current
+// display with a hidden window instead (CI runs it under xvfb-run; Playwright puts its own flags first, so xvfb-run
+// can't be the executable).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,10 +18,6 @@ import { _electron as electron } from 'playwright-core';
 const require = createRequire(import.meta.url);
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const electronPath = require('electron');
-
-function hasXvfb() {
-  try { execFileSync('sh', ['-c', 'command -v xvfb-run'], { stdio: 'ignore' }); return true; } catch { return false; }
-}
 
 test('Electron window loads the hub UI and calls a binding', { timeout: 120000 }, async (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sparrow-electron-smoke-'));
@@ -41,15 +38,11 @@ test('Electron window loads the hub UI and calls a binding', { timeout: 120000 }
   const packaged = process.env.SPARROW_SMOKE_APP || '';
   const bin = packaged || electronPath;
   const appArgs = packaged ? [] : [root];
-  let executablePath = bin;
+  const executablePath = bin;
   let args = appArgs;
   let mode;
   if (process.env.SPARROW_SMOKE_DISPLAY === '1') {
     mode = 'current display, hidden window';
-  } else if (hasXvfb() && process.platform === 'linux') {
-    mode = 'xvfb-run';
-    executablePath = 'xvfb-run';
-    args = ['-a', bin, ...appArgs];
   } else {
     mode = 'headless ozone';
     args = ['--ozone-platform=headless', ...appArgs];
