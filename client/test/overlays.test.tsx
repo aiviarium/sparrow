@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createComponent, createSignal, flush, type Component } from 'solid-js';
 import { render, type JSX } from '@solidjs/web';
-import { ContextMenu, Popover, PointMenu, Sheet, ordered, type MenuItem } from '../src/ui/kit/index.js';
+import { ContextMenu, Menu, Popover, PointMenu, Sheet, ordered, type MenuItem } from '../src/ui/kit/index.js';
 
 const cleanups: (() => void)[] = [];
 afterEach(() => cleanups.splice(0).forEach((c) => c()));
@@ -60,7 +60,8 @@ describe('overlays', () => {
   it('opens a context menu on right-click, in order, and runs the chosen action', async () => {
     const ran = vi.fn();
     const el = mount(() => createComponent(ContextMenu as Component<any>, { items: items(ran), label: 'Machine actions', children: <div>build-01</div> }));
-    const area = el.querySelector('[data-part="context-menu"]')!;
+    const area = el.querySelector('[data-part="menu"][data-trigger="context"]')!;
+    expect(el.querySelector('button')).toBeNull();
     area.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }));
     await tick();
     const menu = document.querySelector('[role="menu"][aria-label="Machine actions"]')!;
@@ -71,6 +72,50 @@ describe('overlays', () => {
     (entries[1] as HTMLElement).click();
     await tick();
     expect(ran).toHaveBeenCalledWith('Rename');
+  });
+
+  it('opens a menu from the item itself with trigger "context", from the keyboard too', async () => {
+    const ran = vi.fn();
+    const el = mount(() => createComponent(Menu as Component<any>, { items: items(ran), label: 'Row actions', trigger: 'context', children: <span>build-01</span> }));
+    const area = el.querySelector<HTMLElement>('[data-part="menu"][data-trigger="context"]')!;
+    expect(area.textContent).toBe('build-01');
+    expect(area.tabIndex).toBe(0);
+    area.focus();
+    // Shift+F10 and the menu key reach the page as a contextmenu event from the keyboard: button 0, no pointer.
+    area.dispatchEvent(new MouseEvent('contextmenu', { button: 0, bubbles: true, cancelable: true }));
+    await tick();
+    const menu = document.querySelector('[role="menu"][aria-label="Row actions"]')!;
+    expect(menu).not.toBeNull();
+    (Array.from(menu.querySelectorAll('[role="menuitem"]')).find((e) => e.textContent === 'Open') as HTMLElement).click();
+    await tick();
+    expect(ran).toHaveBeenCalledWith('Open');
+  });
+
+  it('draws a line between groups and before destructive items, and lines up labels when some have icons', async () => {
+    const run = () => {};
+    const grouped: MenuItem[] = [
+      { label: 'Open', icon: 'external', group: 'go', run },
+      { label: 'Open in new tab', group: 'go', run },
+      { label: 'Copy', icon: 'copy', group: 'edit', run },
+      { label: 'Delete', icon: 'trash', danger: true, group: 'edit', run },
+    ];
+    const el = mount(() => createComponent(Menu as Component<any>, { items: grouped, label: 'Actions' }));
+    el.querySelector<HTMLButtonElement>('button[data-part="menu"]')!.click();
+    await tick();
+    const menu = document.querySelector('[role="menu"]')!;
+    const kinds = Array.from(menu.querySelectorAll('[role="menuitem"], [role="separator"]')).map((e) => (e.getAttribute('role') === 'separator' ? '|' : e.textContent));
+    expect(kinds).toEqual(['Open', 'Open in new tab', '|', 'Copy', '|', 'Delete']);
+    expect(Array.from(menu.querySelectorAll('[role="menuitem"]')).map((e) => e.querySelectorAll('[data-part="icon"]').length)).toEqual([1, 1, 1, 1]);
+  });
+
+  it('draws no line in a menu without groups or destructive items', async () => {
+    const run = () => {};
+    const el = mount(() => createComponent(Menu as Component<any>, { items: [{ label: 'Open', run }, { label: 'Rename', run }] }));
+    el.querySelector<HTMLButtonElement>('button[data-part="menu"]')!.click();
+    await tick();
+    const menu = document.querySelector('[role="menu"]')!;
+    expect(menu.querySelector('[role="separator"]')).toBeNull();
+    expect(menu.querySelector('[data-part="icon"]')).toBeNull();
   });
 
   it('opens a point menu from code and reports when it closes', async () => {

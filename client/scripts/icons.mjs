@@ -14,9 +14,9 @@ export const NAMES = [
   'menu', 'message-square', 'mic', 'minimize-2', 'minus', 'monitor', 'moon', 'network', 'package', 'panel-bottom',
   'panel-left', 'panel-right', 'paperclip', 'pause', 'pencil', 'pin', 'play', 'plug', 'plus', 'power', 'puzzle',
   'refresh-cw', 'rocket', 'rotate-ccw', 'save', 'scan', 'search', 'send', 'server', 'settings', 'share-2',
-  'shield', 'shield-check', 'sliders-horizontal', 'square-terminal', 'star', 'sun', 'tag', 'terminal',
-  'trash-2', 'trending-up', 'triangle-alert', 'unplug', 'upload', 'user', 'user-plus', 'users', 'video', 'wifi',
-  'wifi-off', 'wrap-text', 'wrench', 'x', 'zap',
+  'shield', 'shield-check', 'sliders-horizontal', 'sparkles', 'square', 'square-terminal', 'star', 'sun', 'tag',
+  'terminal', 'trash-2', 'trending-up', 'triangle-alert', 'unplug', 'upload', 'user', 'user-plus', 'users', 'video',
+  'wifi', 'wifi-off', 'wrap-text', 'wrench', 'x', 'zap',
 ];
 
 /** Sparrow's older names for the marks it already drew, kept so modules that use them still draw. */

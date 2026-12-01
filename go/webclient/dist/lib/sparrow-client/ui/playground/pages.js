@@ -6,34 +6,36 @@ import { spread as _$spread } from "@solidjs/web";
 var _tmpl$ = /* @__PURE__ */ _$template(`<div class=pg-row>`);
 var _tmpl$2 = /* @__PURE__ */ _$template(`<div class=pg-stack><code class=pg-out>`);
 var _tmpl$3 = /* @__PURE__ */ _$template(`<div class=pg-stack><!><!>`);
-var _tmpl$4 = /* @__PURE__ */ _$template(`<div class=pg-stack><!><!><!><!>`);
-var _tmpl$5 = /* @__PURE__ */ _$template(`<div class=pg-grid><!><!><!>`);
-var _tmpl$6 = /* @__PURE__ */ _$template(`<div class=sp-list role=list><!><!><!><!>`);
-var _tmpl$7 = /* @__PURE__ */ _$template(`<div class=pg-stack><code class=pg-out>selected: `);
-var _tmpl$8 = /* @__PURE__ */ _$template(`<div class=pg-stack><!><!><!>`);
-var _tmpl$9 = /* @__PURE__ */ _$template(`<div class=pg-tiles><!><!><!><!>`);
-var _tmpl$10 = /* @__PURE__ */ _$template(`<div class=pg-tiles><!><!>`);
-var _tmpl$11 = /* @__PURE__ */ _$template(`<input id=pg-f1 class=sp-input value=build-01>`);
-var _tmpl$12 = /* @__PURE__ */ _$template(`<input id=pg-f2 class=sp-input value=hub..example aria-invalid=true>`);
-var _tmpl$13 = /* @__PURE__ */ _$template(`<code class=pg-out>`);
-var _tmpl$14 = /* @__PURE__ */ _$template(`<button>Filter`);
-var _tmpl$15 = /* @__PURE__ */ _$template(`<p class=sp-muted>Build host, 8 cores, 32 GB.`);
-var _tmpl$16 = /* @__PURE__ */ _$template(`<button>Details`);
-var _tmpl$17 = /* @__PURE__ */ _$template(`<div class=pg-row><div><div><strong>Ada Lovelace</strong></div><div class=sp-muted>Owner of 4 machines`);
-var _tmpl$18 = /* @__PURE__ */ _$template(`<p>Last change by <!>, two hours ago.`);
-var _tmpl$19 = /* @__PURE__ */ _$template(`<a>Ada Lovelace`);
-var _tmpl$20 = /* @__PURE__ */ _$template(`<div class=pg-card><strong>build-01</strong><div class=sp-muted>Running, 8 cores`);
-var _tmpl$21 = /* @__PURE__ */ _$template(`<pre class=pg-out>`);
-var _tmpl$22 = /* @__PURE__ */ _$template(`<button>Save`);
-var _tmpl$23 = /* @__PURE__ */ _$template(`<button>`);
-var _tmpl$24 = /* @__PURE__ */ _$template(`<span>Retention`);
-var _tmpl$25 = /* @__PURE__ */ _$template(`<div class=pg-stack style=max-width:280px><!><!><!>`);
-var _tmpl$26 = /* @__PURE__ */ _$template(`<div class=pg-row style=align-items:flex-start><div style=flex:1></div><!>`);
-var _tmpl$27 = /* @__PURE__ */ _$template(`<div class=pg-stack><!><!><code class=pg-out>`);
-var _tmpl$28 = /* @__PURE__ */ _$template(`<div class=pg-stack><div class=pg-stack style=padding-left:24px>`);
-var _tmpl$29 = /* @__PURE__ */ _$template(`<div class=pg-stack><!><code class=pg-out>`);
-var _tmpl$30 = /* @__PURE__ */ _$template(`<div class=pg-stack style=max-width:360px><!><!><code class=pg-out>`);
-var _tmpl$31 = /* @__PURE__ */ _$template(`<div class=sp-card><!><!><!>`);
+var _tmpl$4 = /* @__PURE__ */ _$template(`<div class=pg-stack>`);
+var _tmpl$5 = /* @__PURE__ */ _$template(`<div class=pg-card><strong></strong><div class=sp-muted>Running, 8 cores`);
+var _tmpl$6 = /* @__PURE__ */ _$template(`<div class=pg-stack><!><!><!><!>`);
+var _tmpl$7 = /* @__PURE__ */ _$template(`<div class=pg-grid><!><!><!>`);
+var _tmpl$8 = /* @__PURE__ */ _$template(`<div class=sp-list role=list><!><!><!><!>`);
+var _tmpl$9 = /* @__PURE__ */ _$template(`<div class=pg-stack><code class=pg-out>selected: `);
+var _tmpl$10 = /* @__PURE__ */ _$template(`<div class=pg-stack><!><!><!>`);
+var _tmpl$11 = /* @__PURE__ */ _$template(`<div class=pg-tiles><!><!><!><!>`);
+var _tmpl$12 = /* @__PURE__ */ _$template(`<div class=pg-tiles><!><!>`);
+var _tmpl$13 = /* @__PURE__ */ _$template(`<input id=pg-f1 class=sp-input value=build-01>`);
+var _tmpl$14 = /* @__PURE__ */ _$template(`<input id=pg-f2 class=sp-input value=hub..example aria-invalid=true>`);
+var _tmpl$15 = /* @__PURE__ */ _$template(`<code class=pg-out>`);
+var _tmpl$16 = /* @__PURE__ */ _$template(`<button>Filter`);
+var _tmpl$17 = /* @__PURE__ */ _$template(`<p class=sp-muted>Build host, 8 cores, 32 GB.`);
+var _tmpl$18 = /* @__PURE__ */ _$template(`<button>Details`);
+var _tmpl$19 = /* @__PURE__ */ _$template(`<div class=pg-row><div><div><strong>Ada Lovelace</strong></div><div class=sp-muted>Owner of 4 machines`);
+var _tmpl$20 = /* @__PURE__ */ _$template(`<p>Last change by <!>, two hours ago.`);
+var _tmpl$21 = /* @__PURE__ */ _$template(`<a>Ada Lovelace`);
+var _tmpl$22 = /* @__PURE__ */ _$template(`<div class=pg-card><strong>build-01</strong><div class=sp-muted>Running, 8 cores`);
+var _tmpl$23 = /* @__PURE__ */ _$template(`<pre class=pg-out>`);
+var _tmpl$24 = /* @__PURE__ */ _$template(`<button>Save`);
+var _tmpl$25 = /* @__PURE__ */ _$template(`<button>`);
+var _tmpl$26 = /* @__PURE__ */ _$template(`<span>Retention`);
+var _tmpl$27 = /* @__PURE__ */ _$template(`<div class=pg-stack style=max-width:280px><!><!><!>`);
+var _tmpl$28 = /* @__PURE__ */ _$template(`<div class=pg-row style=align-items:flex-start><div style=flex:1></div><!>`);
+var _tmpl$29 = /* @__PURE__ */ _$template(`<div class=pg-stack><!><!><code class=pg-out>`);
+var _tmpl$30 = /* @__PURE__ */ _$template(`<div class=pg-stack><div class=pg-stack style=padding-left:24px>`);
+var _tmpl$31 = /* @__PURE__ */ _$template(`<div class=pg-stack><!><code class=pg-out>`);
+var _tmpl$32 = /* @__PURE__ */ _$template(`<div class=pg-stack style=max-width:360px><!><!><code class=pg-out>`);
+var _tmpl$33 = /* @__PURE__ */ _$template(`<div class=sp-card><!><!><!>`);
 /// <reference lib="dom" />
 // A page for every sparrow.*@1 part: its states and sizes, controlled and uncontrolled use, and what its keys do.
 // The props table under each page comes from kit/types.ts (props-data.ts). test/playground.test.ts fails while a
@@ -631,7 +633,9 @@ export const PAGES = {
 				"check",
 				"x",
 				"plus",
-				"refresh"
+				"refresh",
+				"square",
+				"sparkles"
 			].map((n) => _$createComponent(Icon, { name: n })))
 		}]
 	},
@@ -732,19 +736,83 @@ export const PAGES = {
 	},
 	"sparrow.menu@1": {
 		group: "Overlays",
-		about: "A button that opens a list of actions. On a phone the list is a bottom sheet.",
-		demos: [{
-			title: "Icon trigger",
-			note: "Arrow keys move, Enter runs, Esc closes. Disabled items are skipped.",
-			render: () => row(_$createComponent(Menu, { items: MENU }))
-		}, {
-			title: "Labelled trigger",
-			render: () => row(_$createComponent(Menu, {
-				items: MENU,
-				label: "Actions",
-				icon: "chevron-down"
-			}))
-		}]
+		about: "A list of actions, from a button or from the item itself. Destructive ones go last, behind a line, and a line separates groups. From a button it is a bottom sheet on a phone.",
+		demos: [
+			{
+				title: "Icon trigger",
+				note: "Arrow keys move, Enter runs, Esc closes. Disabled items are skipped.",
+				render: () => row(_$createComponent(Menu, { items: MENU }))
+			},
+			{
+				title: "Labelled trigger",
+				render: () => row(_$createComponent(Menu, {
+					items: MENU,
+					label: "Actions",
+					icon: "chevron-down"
+				}))
+			},
+			{
+				title: "Groups",
+				render: () => row(_$createComponent(Menu, {
+					label: "File actions",
+					get items() {
+						return [
+							{
+								label: "Open",
+								icon: "external",
+								group: "open",
+								run: say("Open")
+							},
+							{
+								label: "Open to the side",
+								icon: "panel-right",
+								group: "open",
+								run: say("Open to the side")
+							},
+							{
+								label: "Copy path",
+								icon: "copy",
+								group: "edit",
+								run: say("Copy path")
+							},
+							{
+								label: "Rename",
+								icon: "edit",
+								group: "edit",
+								run: say("Rename")
+							},
+							{
+								label: "Delete",
+								icon: "trash",
+								danger: true,
+								run: say("Delete")
+							}
+						];
+					}
+				}))
+			},
+			{
+				title: "From the item",
+				note: "trigger=\"context\": no button. Right-click a row, press and hold it on a touch screen, or focus it and press Shift+F10.",
+				render: () => (() => {
+					var _el$7 = _tmpl$4();
+					_$insert(_el$7, () => {
+						return ["build-01", "build-02"].map((name) => _$createComponent(Menu, {
+							items: MENU,
+							label: `${name} actions`,
+							trigger: "context",
+							get children() {
+								var _el$8 = _tmpl$5();
+								var _el$9 = _el$8.firstChild;
+								_$insert(_el$9, name);
+								return _el$8;
+							}
+						}));
+					});
+					return _el$7;
+				})()
+			}
+		]
 	},
 	"sparrow.badge@1": {
 		group: "Basics",
@@ -774,21 +842,21 @@ export const PAGES = {
 		demos: [{
 			title: "Tones",
 			render: () => (() => {
-				var _el$7 = _tmpl$4();
-				var _el$8 = _el$7.firstChild;
-				var _el$9 = _el$8.nextSibling;
-				var _el$10 = _el$9.nextSibling;
-				var _el$11 = _el$10.nextSibling;
-				_$insert(_el$7, _$createComponent(Callout, {
+				var _el$10 = _tmpl$6();
+				var _el$11 = _el$10.firstChild;
+				var _el$12 = _el$11.nextSibling;
+				var _el$13 = _el$12.nextSibling;
+				var _el$14 = _el$13.nextSibling;
+				_$insert(_el$10, _$createComponent(Callout, {
 					title: "Info",
 					children: "The hub restarts its modules after an update."
-				}), _el$8);
-				_$insert(_el$7, _$createComponent(Callout, {
+				}), _el$11);
+				_$insert(_el$10, _$createComponent(Callout, {
 					tone: "ok",
 					title: "Saved",
 					children: "The profile is in use on 3 machines."
-				}), _el$9);
-				_$insert(_el$7, _$createComponent(Callout, {
+				}), _el$12);
+				_$insert(_el$10, _$createComponent(Callout, {
 					tone: "warn",
 					title: "Certificate expires in 6 days",
 					get actions() {
@@ -798,12 +866,12 @@ export const PAGES = {
 						});
 					},
 					children: "Renew it before it lapses, or peers stop trusting this hub."
-				}), _el$10);
-				_$insert(_el$7, _$createComponent(Callout, {
+				}), _el$13);
+				_$insert(_el$10, _$createComponent(Callout, {
 					tone: "danger",
 					title: "The nest is unreachable"
-				}), _el$11);
-				return _el$7;
+				}), _el$14);
+				return _el$10;
 			})()
 		}]
 	},
@@ -832,27 +900,27 @@ export const PAGES = {
 		demos: [{
 			title: "Tones and hints",
 			render: () => (() => {
-				var _el$12 = _tmpl$5();
-				var _el$13 = _el$12.firstChild;
-				var _el$14 = _el$13.nextSibling;
-				var _el$15 = _el$14.nextSibling;
-				_$insert(_el$12, _$createComponent(Stat, {
+				var _el$15 = _tmpl$7();
+				var _el$16 = _el$15.firstChild;
+				var _el$17 = _el$16.nextSibling;
+				var _el$18 = _el$17.nextSibling;
+				_$insert(_el$15, _$createComponent(Stat, {
 					label: "Machines",
 					value: "24",
 					hint: "3 stopped"
-				}), _el$13);
-				_$insert(_el$12, _$createComponent(Stat, {
+				}), _el$16);
+				_$insert(_el$15, _$createComponent(Stat, {
 					label: "Status",
 					value: "connected",
 					tone: "ok"
-				}), _el$14);
-				_$insert(_el$12, _$createComponent(Stat, {
+				}), _el$17);
+				_$insert(_el$15, _$createComponent(Stat, {
 					label: "Failed jobs",
 					value: "2",
 					tone: "danger",
 					hint: "last hour"
-				}), _el$15);
-				return _el$12;
+				}), _el$18);
+				return _el$15;
 			})()
 		}]
 	},
@@ -885,10 +953,10 @@ export const PAGES = {
 			title: "Copy, help and stacked",
 			note: "A copy button puts the value on the clipboard; stacked puts each label over its value, as on a phone.",
 			render: () => (() => {
-				var _el$16 = _tmpl$3();
-				var _el$17 = _el$16.firstChild;
-				var _el$18 = _el$17.nextSibling;
-				_$insert(_el$16, _$createComponent(Props, {
+				var _el$19 = _tmpl$3();
+				var _el$20 = _el$19.firstChild;
+				var _el$21 = _el$20.nextSibling;
+				_$insert(_el$19, _$createComponent(Props, {
 					label: "Machine",
 					items: [{
 						label: "ID",
@@ -902,8 +970,8 @@ export const PAGES = {
 						copy: "10.0.4.12",
 						help: "On the mesh only."
 					}]
-				}), _el$17);
-				_$insert(_el$16, _$createComponent(Props, {
+				}), _el$20);
+				_$insert(_el$19, _$createComponent(Props, {
 					stacked: true,
 					items: [{
 						label: "Image",
@@ -912,8 +980,8 @@ export const PAGES = {
 						label: "Created",
 						value: "2026-10-02"
 					}]
-				}), _el$18);
-				return _el$16;
+				}), _el$21);
+				return _el$19;
 			})()
 		}]
 	},
@@ -924,12 +992,12 @@ export const PAGES = {
 			title: "Kinds of row",
 			render: () => {
 				const [on, setOn] = createSignal(false);
-				var _el$19 = _tmpl$6();
-				var _el$20 = _el$19.firstChild;
-				var _el$21 = _el$20.nextSibling;
-				var _el$22 = _el$21.nextSibling;
-				var _el$23 = _el$22.nextSibling;
-				_$insert(_el$19, _$createComponent(ListRow, {
+				var _el$22 = _tmpl$8();
+				var _el$23 = _el$22.firstChild;
+				var _el$24 = _el$23.nextSibling;
+				var _el$25 = _el$24.nextSibling;
+				var _el$26 = _el$25.nextSibling;
+				_$insert(_el$22, _$createComponent(ListRow, {
 					id: "a",
 					label: "build-01",
 					sub: "4 cores",
@@ -939,8 +1007,8 @@ export const PAGES = {
 						return say("Open build-01");
 					},
 					menu: MENU
-				}), _el$20);
-				_$insert(_el$19, _$createComponent(ListRow, {
+				}), _el$23);
+				_$insert(_el$22, _$createComponent(ListRow, {
 					id: "b",
 					label: "Ada Lovelace",
 					sub: "user:ada",
@@ -951,8 +1019,8 @@ export const PAGES = {
 							children: "online"
 						});
 					}
-				}), _el$21);
-				_$insert(_el$19, _$createComponent(ListRow, {
+				}), _el$24);
+				_$insert(_el$22, _$createComponent(ListRow, {
 					id: "c",
 					label: "Selectable",
 					sub: "has a checkbox",
@@ -961,8 +1029,8 @@ export const PAGES = {
 						return on();
 					},
 					onSelectChange: setOn
-				}), _el$22);
-				_$insert(_el$19, _$createComponent(ListRow, {
+				}), _el$25);
+				_$insert(_el$22, _$createComponent(ListRow, {
 					id: "d",
 					label: "Disabled",
 					sub: "cannot be opened",
@@ -971,8 +1039,8 @@ export const PAGES = {
 					get onOpen() {
 						return say("never");
 					}
-				}), _el$23);
-				return _el$19;
+				}), _el$26);
+				return _el$22;
 			}
 		}]
 	},
@@ -1007,9 +1075,9 @@ export const PAGES = {
 				title: "Groups and selection",
 				render: () => {
 					const [selected, setSelected] = createSignal([]);
-					var _el$24 = _tmpl$7();
-					var _el$25 = _el$24.firstChild;
-					_$insert(_el$24, _$createComponent(Rows, {
+					var _el$27 = _tmpl$9();
+					var _el$28 = _el$27.firstChild;
+					_$insert(_el$27, _$createComponent(Rows, {
 						label: "Machines",
 						get selected() {
 							return selected();
@@ -1024,11 +1092,11 @@ export const PAGES = {
 								group: m.state === "running" ? "Running" : "Other"
 							}));
 						}
-					}), _el$25);
-					_$insert(_el$25, () => {
+					}), _el$28);
+					_$insert(_el$28, () => {
 						return JSON.stringify(selected());
 					}, null);
-					return _el$24;
+					return _el$27;
 				}
 			},
 			{
@@ -1061,9 +1129,9 @@ export const PAGES = {
 						const k = s.key;
 						return [...MACHINES].sort((a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0) * (s.dir === "asc" ? 1 : -1));
 					};
-					var _el$27 = _tmpl$7();
-					var _el$28 = _el$27.firstChild;
-					_$insert(_el$27, _$createComponent(Table, {
+					var _el$30 = _tmpl$9();
+					var _el$31 = _el$30.firstChild;
+					_$insert(_el$30, _$createComponent(Table, {
 						get rows() {
 							return rows();
 						},
@@ -1126,11 +1194,11 @@ export const PAGES = {
 						onSelect: setSelected,
 						onOpen: (r) => ui.toast({ title: `Open ${r.name}` }),
 						menu: () => MENU
-					}), _el$28);
-					_$insert(_el$28, () => {
+					}), _el$31);
+					_$insert(_el$31, () => {
 						return JSON.stringify(selected());
 					}, null);
-					return _el$27;
+					return _el$30;
 				}
 			},
 			{
@@ -1267,9 +1335,9 @@ export const PAGES = {
 			render: () => {
 				const [q, setQ] = createSignal("");
 				const [value, setValue] = createSignal({ state: ["running"] });
-				var _el$30 = _tmpl$2();
-				var _el$31 = _el$30.firstChild;
-				_$insert(_el$30, _$createComponent(FilterBar, {
+				var _el$33 = _tmpl$2();
+				var _el$34 = _el$33.firstChild;
+				_$insert(_el$33, _$createComponent(FilterBar, {
 					get search() {
 						return {
 							value: q(),
@@ -1315,14 +1383,14 @@ export const PAGES = {
 							children: "New machine"
 						});
 					}
-				}), _el$31);
-				_$insert(_el$31, () => {
+				}), _el$34);
+				_$insert(_el$34, () => {
 					return JSON.stringify({
 						q: q(),
 						...value()
 					});
 				});
-				return _el$30;
+				return _el$33;
 			}
 		}]
 	},
@@ -1333,10 +1401,10 @@ export const PAGES = {
 			title: "With a table",
 			render: () => {
 				const [selected, setSelected] = createSignal(["m1", "m3"]);
-				var _el$32 = _tmpl$3();
-				var _el$33 = _el$32.firstChild;
-				var _el$34 = _el$33.nextSibling;
-				_$insert(_el$32, _$createComponent(SelectionBar, {
+				var _el$35 = _tmpl$3();
+				var _el$36 = _el$35.firstChild;
+				var _el$37 = _el$36.nextSibling;
+				_$insert(_el$35, _$createComponent(SelectionBar, {
 					get count() {
 						return selected().length;
 					},
@@ -1362,8 +1430,8 @@ export const PAGES = {
 						];
 					},
 					onClear: () => setSelected([])
-				}), _el$33);
-				_$insert(_el$32, _$createComponent(Table, {
+				}), _el$36);
+				_$insert(_el$35, _$createComponent(Table, {
 					rows: MACHINES,
 					key: (r) => r.id,
 					columns: [{
@@ -1377,8 +1445,8 @@ export const PAGES = {
 						return selected();
 					},
 					onSelect: setSelected
-				}), _el$34);
-				return _el$32;
+				}), _el$37);
+				return _el$35;
 			}
 		}]
 	},
@@ -1390,9 +1458,9 @@ export const PAGES = {
 			note: "db-primary loads its children when opened. Right-click or Shift+F10 opens the menu.",
 			render: () => {
 				const [selected, setSelected] = createSignal("h1");
-				var _el$35 = _tmpl$7();
-				var _el$36 = _el$35.firstChild;
-				_$insert(_el$35, _$createComponent(Tree, {
+				var _el$38 = _tmpl$9();
+				var _el$39 = _el$38.firstChild;
+				_$insert(_el$38, _$createComponent(Tree, {
 					label: "Inventory",
 					items: TREE,
 					get selected() {
@@ -1409,11 +1477,11 @@ export const PAGES = {
 						}];
 					},
 					menu: () => MENU
-				}), _el$36);
-				_$insert(_el$36, () => {
+				}), _el$39);
+				_$insert(_el$39, () => {
 					return JSON.stringify(selected());
 				}, null);
-				return _el$35;
+				return _el$38;
 			}
 		}]
 	},
@@ -1506,25 +1574,25 @@ export const PAGES = {
 		demos: [{
 			title: "Kinds",
 			render: () => (() => {
-				var _el$38 = _tmpl$8();
-				var _el$39 = _el$38.firstChild;
-				var _el$40 = _el$39.nextSibling;
-				var _el$41 = _el$40.nextSibling;
-				_$insert(_el$38, _$createComponent(CopyBlock, {
+				var _el$41 = _tmpl$10();
+				var _el$42 = _el$41.firstChild;
+				var _el$43 = _el$42.nextSibling;
+				var _el$44 = _el$43.nextSibling;
+				_$insert(_el$41, _$createComponent(CopyBlock, {
 					label: "Join command",
 					text: "sparrow join wss://hub.example.org --token 7f3a9c21"
-				}), _el$39);
-				_$insert(_el$38, _$createComponent(CopyBlock, {
+				}), _el$42);
+				_$insert(_el$41, _$createComponent(CopyBlock, {
 					label: "API token",
 					text: "spk_live_7f3a9c21e0b44d1c9a",
 					secret: true
-				}), _el$40);
-				_$insert(_el$38, _$createComponent(CopyBlock, {
+				}), _el$43);
+				_$insert(_el$41, _$createComponent(CopyBlock, {
 					label: "Install script",
 					text: "curl -fsSL https://get.example.org | sh\nsparrow login",
 					multiline: true
-				}), _el$41);
-				return _el$38;
+				}), _el$44);
+				return _el$41;
 			})()
 		}]
 	},
@@ -1534,12 +1602,12 @@ export const PAGES = {
 		demos: [{
 			title: "Sizes",
 			render: () => (() => {
-				var _el$42 = _tmpl$9();
-				var _el$43 = _el$42.firstChild;
-				var _el$44 = _el$43.nextSibling;
-				var _el$45 = _el$44.nextSibling;
-				var _el$46 = _el$45.nextSibling;
-				_$insert(_el$42, _$createComponent(WidgetCard, {
+				var _el$45 = _tmpl$11();
+				var _el$46 = _el$45.firstChild;
+				var _el$47 = _el$46.nextSibling;
+				var _el$48 = _el$47.nextSibling;
+				var _el$49 = _el$48.nextSibling;
+				_$insert(_el$45, _$createComponent(WidgetCard, {
 					title: "Requests",
 					value: "1.2k/s",
 					axis: ["-1h", "now"],
@@ -1549,8 +1617,8 @@ export const PAGES = {
 							label: "Requests, last hour"
 						});
 					}
-				}), _el$43);
-				_$insert(_el$42, _$createComponent(WidgetCard, {
+				}), _el$46);
+				_$insert(_el$45, _$createComponent(WidgetCard, {
 					figure: "48",
 					unit: "req/s",
 					title: "Throughput",
@@ -1563,8 +1631,8 @@ export const PAGES = {
 							variant: "wave"
 						});
 					}
-				}), _el$44);
-				_$insert(_el$42, _$createComponent(WidgetCard, {
+				}), _el$47);
+				_$insert(_el$45, _$createComponent(WidgetCard, {
 					title: "Disk",
 					value: "72%",
 					size: "sm",
@@ -1579,8 +1647,8 @@ export const PAGES = {
 							}]
 						});
 					}
-				}), _el$45);
-				_$insert(_el$42, _$createComponent(WidgetCard, {
+				}), _el$48);
+				_$insert(_el$45, _$createComponent(WidgetCard, {
 					title: "Context",
 					value: "64%",
 					size: "row",
@@ -1593,8 +1661,8 @@ export const PAGES = {
 							label: "Context used"
 						});
 					}
-				}), _el$46);
-				return _el$42;
+				}), _el$49);
+				return _el$45;
 			})()
 		}]
 	},
@@ -1604,10 +1672,10 @@ export const PAGES = {
 		demos: [{
 			title: "Bars and wave",
 			render: () => (() => {
-				var _el$47 = _tmpl$10();
-				var _el$48 = _el$47.firstChild;
-				var _el$49 = _el$48.nextSibling;
-				_$insert(_el$47, _$createComponent(WidgetCard, {
+				var _el$50 = _tmpl$12();
+				var _el$51 = _el$50.firstChild;
+				var _el$52 = _el$51.nextSibling;
+				_$insert(_el$50, _$createComponent(WidgetCard, {
 					title: "Bars",
 					get children() {
 						return _$createComponent(Sparkline, {
@@ -1615,8 +1683,8 @@ export const PAGES = {
 							label: "Bars"
 						});
 					}
-				}), _el$48);
-				_$insert(_el$47, _$createComponent(WidgetCard, {
+				}), _el$51);
+				_$insert(_el$50, _$createComponent(WidgetCard, {
 					title: "Wave",
 					hue: "info",
 					get children() {
@@ -1626,8 +1694,8 @@ export const PAGES = {
 							variant: "wave"
 						});
 					}
-				}), _el$49);
-				return _el$47;
+				}), _el$52);
+				return _el$50;
 			})()
 		}]
 	},
@@ -1637,10 +1705,10 @@ export const PAGES = {
 		demos: [{
 			title: "Gauges",
 			render: () => (() => {
-				var _el$50 = _tmpl$10();
-				var _el$51 = _el$50.firstChild;
-				var _el$52 = _el$51.nextSibling;
-				_$insert(_el$50, _$createComponent(WidgetCard, {
+				var _el$53 = _tmpl$12();
+				var _el$54 = _el$53.firstChild;
+				var _el$55 = _el$54.nextSibling;
+				_$insert(_el$53, _$createComponent(WidgetCard, {
 					title: "CPU",
 					get children() {
 						return _$createComponent(Gauge, {
@@ -1648,8 +1716,8 @@ export const PAGES = {
 							label: "CPU"
 						});
 					}
-				}), _el$51);
-				_$insert(_el$50, _$createComponent(WidgetCard, {
+				}), _el$54);
+				_$insert(_el$53, _$createComponent(WidgetCard, {
 					title: "Memory",
 					hue: "danger",
 					get children() {
@@ -1659,8 +1727,8 @@ export const PAGES = {
 							display: "29 GiB"
 						});
 					}
-				}), _el$52);
-				return _el$50;
+				}), _el$55);
+				return _el$53;
 			})()
 		}]
 	},
@@ -1769,27 +1837,27 @@ export const PAGES = {
 		demos: [{
 			title: "Help, error and required",
 			render: () => (() => {
-				var _el$53 = _tmpl$3();
-				var _el$55 = _el$53.firstChild;
-				var _el$57 = _el$55.nextSibling;
-				_$insert(_el$53, _$createComponent(Field, {
+				var _el$56 = _tmpl$3();
+				var _el$58 = _el$56.firstChild;
+				var _el$60 = _el$58.nextSibling;
+				_$insert(_el$56, _$createComponent(Field, {
 					label: "Name",
 					for: "pg-f1",
 					help: "Shown in lists.",
 					required: true,
 					get children() {
-						return _tmpl$11();
+						return _tmpl$13();
 					}
-				}), _el$55);
-				_$insert(_el$53, _$createComponent(Field, {
+				}), _el$58);
+				_$insert(_el$56, _$createComponent(Field, {
 					label: "Address",
 					for: "pg-f2",
 					error: "That is not an address.",
 					get children() {
-						return _tmpl$12();
+						return _tmpl$14();
 					}
-				}), _el$57);
-				return _el$53;
+				}), _el$60);
+				return _el$56;
 			})()
 		}, {
 			title: "Inline, for a switch",
@@ -1815,10 +1883,10 @@ export const PAGES = {
 			note: "Submit with the name empty to see a problem; Enter in a one-line field submits.",
 			render: () => {
 				const [out, setOut] = createSignal();
-				var _el$58 = _tmpl$3();
-				var _el$59 = _el$58.firstChild;
-				var _el$60 = _el$59.nextSibling;
-				_$insert(_el$58, _$createComponent(Form, {
+				var _el$61 = _tmpl$3();
+				var _el$62 = _el$61.firstChild;
+				var _el$63 = _el$62.nextSibling;
+				_$insert(_el$61, _$createComponent(Form, {
 					fields: SAMPLE_FIELDS,
 					value: {
 						cpu: 2,
@@ -1830,22 +1898,22 @@ export const PAGES = {
 						await new Promise((r) => setTimeout(r, 400));
 						setOut(v);
 					}
-				}), _el$59);
-				_$insert(_el$58, (() => {
+				}), _el$62);
+				_$insert(_el$61, (() => {
 					var _c$ = _$memo(() => {
 						return !!out();
 					});
 					return () => {
 						return _c$() ? (() => {
-							var _el$61 = _tmpl$13();
-							_$insert(_el$61, () => {
+							var _el$64 = _tmpl$15();
+							_$insert(_el$64, () => {
 								return JSON.stringify(out());
 							});
-							return _el$61;
+							return _el$64;
 						})() : void 0;
 					};
-				})(), _el$60);
-				return _el$58;
+				})(), _el$63);
+				return _el$61;
 			}
 		}, {
 			title: "Problems from the server",
@@ -2108,23 +2176,23 @@ export const PAGES = {
 				return row(_$createComponent(Popover, {
 					title: "Filter",
 					trigger: (t) => (() => {
-						var _el$66 = _tmpl$14();
-						var _el$67 = _el$66.firstChild;
-						_$spread(_el$66, [t, {
+						var _el$69 = _tmpl$16();
+						var _el$70 = _el$69.firstChild;
+						_$spread(_el$69, [t, {
 							type: "button",
 							class: "sp-btn"
 						}], true);
-						_$insert(_el$66, _$createComponent(Icon, {
+						_$insert(_el$69, _$createComponent(Icon, {
 							name: "filter",
 							size: "sm"
-						}), _el$67);
-						return _el$66;
+						}), _el$70);
+						return _el$69;
 					})(),
 					get children() {
-						var _el$62 = _tmpl$3();
-						var _el$63 = _el$62.firstChild;
-						var _el$64 = _el$63.nextSibling;
-						_$insert(_el$62, _$createComponent(Segmented, {
+						var _el$65 = _tmpl$3();
+						var _el$66 = _el$65.firstChild;
+						var _el$67 = _el$66.nextSibling;
+						_$insert(_el$65, _$createComponent(Segmented, {
 							label: "State",
 							get value() {
 								return state();
@@ -2144,25 +2212,25 @@ export const PAGES = {
 									label: "Stopped"
 								}
 							]
-						}), _el$63);
-						_$insert(_el$62, _$createComponent(Switch, {
+						}), _el$66);
+						_$insert(_el$65, _$createComponent(Switch, {
 							label: "Only mine",
 							get checked() {
 								return mine();
 							},
 							onChange: setMine
-						}), _el$64);
-						return _el$62;
+						}), _el$67);
+						return _el$65;
 					}
 				}), (() => {
-					var _el$65 = _tmpl$13();
-					_$insert(_el$65, () => {
+					var _el$68 = _tmpl$15();
+					_$insert(_el$68, () => {
 						return JSON.stringify({
 							state: state(),
 							mine: mine()
 						});
 					});
-					return _el$65;
+					return _el$68;
 				})());
 			}
 		}, {
@@ -2176,15 +2244,15 @@ export const PAGES = {
 					onOpenChange: setOpen,
 					side: "right",
 					trigger: (t) => (() => {
-						var _el$69 = _tmpl$16();
-						_$spread(_el$69, [t, {
+						var _el$72 = _tmpl$18();
+						_$spread(_el$72, [t, {
 							type: "button",
 							class: "sp-btn"
 						}], true);
-						return _el$69;
+						return _el$72;
 					})(),
 					get children() {
-						return _tmpl$15();
+						return _tmpl$17();
 					}
 				}), _$createComponent(Button, {
 					size: "sm",
@@ -2204,29 +2272,29 @@ export const PAGES = {
 			title: "A person",
 			note: "Rest the pointer on the name or tab to it. On a touch screen it does not open; the link still works.",
 			render: () => (() => {
-				var _el$70 = _tmpl$18();
-				var _el$71 = _el$70.firstChild;
-				var _el$74 = _el$71.nextSibling;
-				_$insert(_el$70, _$createComponent(HoverCard, {
+				var _el$73 = _tmpl$20();
+				var _el$74 = _el$73.firstChild;
+				var _el$77 = _el$74.nextSibling;
+				_$insert(_el$73, _$createComponent(HoverCard, {
 					trigger: (t) => (() => {
-						var _el$76 = _tmpl$19();
-						_$spread(_el$76, [t, { href: "#/part/sparrow.hover-card%401" }], true);
-						return _el$76;
+						var _el$79 = _tmpl$21();
+						_$spread(_el$79, [t, { href: "#/part/sparrow.hover-card%401" }], true);
+						return _el$79;
 					})(),
 					get children() {
-						var _el$72 = _tmpl$17();
-						var _el$73 = _el$72.firstChild;
-						_$insert(_el$72, _$createComponent(Avatar, { name: "Ada Lovelace" }), _el$73);
-						return _el$72;
+						var _el$75 = _tmpl$19();
+						var _el$76 = _el$75.firstChild;
+						_$insert(_el$75, _$createComponent(Avatar, { name: "Ada Lovelace" }), _el$76);
+						return _el$75;
 					}
-				}), _el$74);
-				return _el$70;
+				}), _el$77);
+				return _el$73;
 			})()
 		}]
 	},
 	"sparrow.context-menu@1": {
 		group: "Overlays",
-		about: "Actions for an area, on right-click, a long press, Shift+F10 or the menu key. Destructive ones last, behind a line. It opens where it was asked for, on a phone too.",
+		about: "Actions for an area, on right-click, a long press, Shift+F10 or the menu key: sparrow.menu@1 with trigger=\"context\", under its own name. Destructive ones last, behind a line. It opens where it was asked for, on a phone too.",
 		demos: [{
 			title: "A machine",
 			note: "Right-click the card, press and hold it on a touch screen, or focus it and press Shift+F10.",
@@ -2258,7 +2326,7 @@ export const PAGES = {
 					items,
 					label: "Machine actions",
 					get children() {
-						return _tmpl$20();
+						return _tmpl$22();
 					}
 				});
 			}
@@ -2284,11 +2352,11 @@ export const PAGES = {
 					description: "build-01",
 					snapPoints: [.5, 1],
 					get children() {
-						var _el$78 = _tmpl$21();
-						_$insert(_el$78, () => {
+						var _el$81 = _tmpl$23();
+						_$insert(_el$81, () => {
 							return Array.from({ length: 40 }, (_, i) => `12:${String(i).padStart(2, "0")} step ${i + 1} ok`).join("\n");
 						});
-						return _el$78;
+						return _el$81;
 					}
 				})];
 			}
@@ -2351,26 +2419,26 @@ export const PAGES = {
 			render: () => row(_$createComponent(Tooltip, {
 				content: "Saves without closing",
 				children: (t) => (() => {
-					var _el$79 = _tmpl$22();
-					_$spread(_el$79, [t, {
+					var _el$82 = _tmpl$24();
+					_$spread(_el$82, [t, {
 						type: "button",
 						class: "sp-btn"
 					}], true);
-					return _el$79;
+					return _el$82;
 				})()
 			}), _$createComponent(Tooltip, {
 				content: "Search",
 				shortcut: "mod+k",
 				type: "label",
 				children: (t) => (() => {
-					var _el$80 = _tmpl$23();
-					_$spread(_el$80, [t, {
+					var _el$83 = _tmpl$25();
+					_$spread(_el$83, [t, {
 						type: "button",
 						class: "sp-icon-btn",
 						"aria-label": "Search"
 					}], true);
-					_$insert(_el$80, _$createComponent(Icon, { name: "search" }));
-					return _el$80;
+					_$insert(_el$83, _$createComponent(Icon, { name: "search" }));
+					return _el$83;
 				})()
 			}), _$createComponent(IconButton, {
 				icon: "refresh",
@@ -2384,7 +2452,7 @@ export const PAGES = {
 		about: "An info button whose tip opens on hover, focus or a press, so a touch screen can read it too.",
 		demos: [{
 			title: "Next to a label",
-			render: () => row(_tmpl$24(), _$createComponent(InfoTip, { children: "Events older than this are deleted at midnight, hub time." }))
+			render: () => row(_tmpl$26(), _$createComponent(InfoTip, { children: "Events older than this are deleted at midnight, hub time." }))
 		}]
 	},
 	"sparrow.avatar@1": {
@@ -2550,21 +2618,21 @@ export const PAGES = {
 		demos: [{
 			title: "End, middle and lines",
 			render: () => (() => {
-				var _el$82 = _tmpl$25();
-				var _el$83 = _el$82.firstChild;
-				var _el$84 = _el$83.nextSibling;
-				var _el$85 = _el$84.nextSibling;
-				_$insert(_el$82, _$createComponent(Truncate, { text: "A very long machine name that does not fit in a narrow column" }), _el$83);
-				_$insert(_el$82, _$createComponent(Truncate, {
+				var _el$85 = _tmpl$27();
+				var _el$86 = _el$85.firstChild;
+				var _el$87 = _el$86.nextSibling;
+				var _el$88 = _el$87.nextSibling;
+				_$insert(_el$85, _$createComponent(Truncate, { text: "A very long machine name that does not fit in a narrow column" }), _el$86);
+				_$insert(_el$85, _$createComponent(Truncate, {
 					text: "sha256:3f9a7c0e5b1d2a4c6e8f0a1b3c5d7e9f1a2b4c6d8e0f2a4b6c8d0e2f4a6c1d2",
 					middle: true,
 					mono: true
-				}), _el$84);
-				_$insert(_el$82, _$createComponent(Truncate, {
+				}), _el$87);
+				_$insert(_el$85, _$createComponent(Truncate, {
 					lines: 2,
 					text: "Wrapped text cut after two lines keeps a paragraph to a fixed height in a card or a row, and the rest is in the title."
-				}), _el$85);
-				return _el$82;
+				}), _el$88);
+				return _el$85;
 			})()
 		}]
 	},
@@ -2574,20 +2642,20 @@ export const PAGES = {
 		demos: [{
 			title: "Shapes",
 			render: () => (() => {
-				var _el$86 = _tmpl$26();
-				var _el$87 = _el$86.firstChild;
-				var _el$88 = _el$87.nextSibling;
-				_$insert(_el$86, _$createComponent(Skeleton, {
+				var _el$89 = _tmpl$28();
+				var _el$90 = _el$89.firstChild;
+				var _el$91 = _el$90.nextSibling;
+				_$insert(_el$89, _$createComponent(Skeleton, {
 					shape: "circle",
 					width: "36px"
-				}), _el$87);
-				_$insert(_el$87, _$createComponent(Skeleton, { lines: 3 }));
-				_$insert(_el$86, _$createComponent(Skeleton, {
+				}), _el$90);
+				_$insert(_el$90, _$createComponent(Skeleton, { lines: 3 }));
+				_$insert(_el$89, _$createComponent(Skeleton, {
 					shape: "block",
 					width: "120px",
 					height: "64px"
-				}), _el$88);
-				return _el$86;
+				}), _el$91);
+				return _el$89;
 			})()
 		}]
 	},
@@ -2608,33 +2676,33 @@ export const PAGES = {
 		demos: [{
 			title: "Known and unknown",
 			render: () => (() => {
-				var _el$89 = _tmpl$4();
-				var _el$90 = _el$89.firstChild;
-				var _el$91 = _el$90.nextSibling;
-				var _el$92 = _el$91.nextSibling;
-				var _el$93 = _el$92.nextSibling;
-				_$insert(_el$89, _$createComponent(Progress, {
+				var _el$92 = _tmpl$6();
+				var _el$93 = _el$92.firstChild;
+				var _el$94 = _el$93.nextSibling;
+				var _el$95 = _el$94.nextSibling;
+				var _el$96 = _el$95.nextSibling;
+				_$insert(_el$92, _$createComponent(Progress, {
 					value: 42,
 					label: "Uploading image",
 					showValue: true
-				}), _el$90);
-				_$insert(_el$89, _$createComponent(Progress, {
+				}), _el$93);
+				_$insert(_el$92, _$createComponent(Progress, {
 					value: 100,
 					label: "Done",
 					tone: "ok",
 					showValue: true
-				}), _el$91);
-				_$insert(_el$89, _$createComponent(Progress, {
+				}), _el$94);
+				_$insert(_el$92, _$createComponent(Progress, {
 					value: 88,
 					label: "Disk",
 					tone: "warn",
 					showValue: true
-				}), _el$92);
-				_$insert(_el$89, _$createComponent(Progress, {
+				}), _el$95);
+				_$insert(_el$92, _$createComponent(Progress, {
 					value: null,
 					label: "Waiting for the nest"
-				}), _el$93);
-				return _el$89;
+				}), _el$96);
+				return _el$92;
 			})()
 		}]
 	},
@@ -2648,11 +2716,11 @@ export const PAGES = {
 				const [name, setName] = createSignal("build-01");
 				const [quota, setQuota] = createSignal("20");
 				const [path, setPath] = createSignal("/var/lib/sparrow");
-				var _el$94 = _tmpl$27();
-				var _el$95 = _el$94.firstChild;
-				var _el$96 = _el$95.nextSibling;
-				var _el$97 = _el$96.nextSibling;
-				_$insert(_el$94, _$createComponent(Field, {
+				var _el$97 = _tmpl$29();
+				var _el$98 = _el$97.firstChild;
+				var _el$99 = _el$98.nextSibling;
+				var _el$100 = _el$99.nextSibling;
+				_$insert(_el$97, _$createComponent(Field, {
 					label: "Name",
 					for: "pg-tf1",
 					get children() {
@@ -2665,8 +2733,8 @@ export const PAGES = {
 							clearable: true
 						});
 					}
-				}), _el$95);
-				_$insert(_el$94, _$createComponent(Field, {
+				}), _el$98);
+				_$insert(_el$97, _$createComponent(Field, {
 					label: "Quota",
 					for: "pg-tf2",
 					get children() {
@@ -2679,8 +2747,8 @@ export const PAGES = {
 							suffix: "GiB"
 						});
 					}
-				}), _el$96);
-				_$insert(_el$94, _$createComponent(Field, {
+				}), _el$99);
+				_$insert(_el$97, _$createComponent(Field, {
 					label: "Data path",
 					for: "pg-tf3",
 					get children() {
@@ -2694,24 +2762,24 @@ export const PAGES = {
 							mono: true
 						});
 					}
-				}), _el$97);
-				_$insert(_el$97, () => {
+				}), _el$100);
+				_$insert(_el$100, () => {
 					return JSON.stringify({
 						name: name(),
 						quota: quota(),
 						path: path()
 					});
 				});
-				return _el$94;
+				return _el$97;
 			}
 		}, {
 			title: "Invalid, read-only, disabled",
 			render: () => (() => {
-				var _el$98 = _tmpl$8();
-				var _el$99 = _el$98.firstChild;
-				var _el$100 = _el$99.nextSibling;
-				var _el$101 = _el$100.nextSibling;
-				_$insert(_el$98, _$createComponent(Field, {
+				var _el$101 = _tmpl$10();
+				var _el$102 = _el$101.firstChild;
+				var _el$103 = _el$102.nextSibling;
+				var _el$104 = _el$103.nextSibling;
+				_$insert(_el$101, _$createComponent(Field, {
 					label: "Address",
 					for: "pg-tf4",
 					error: "That is not an address.",
@@ -2723,8 +2791,8 @@ export const PAGES = {
 							invalid: true
 						});
 					}
-				}), _el$99);
-				_$insert(_el$98, _$createComponent(Field, {
+				}), _el$102);
+				_$insert(_el$101, _$createComponent(Field, {
 					label: "Id",
 					for: "pg-tf5",
 					get children() {
@@ -2736,8 +2804,8 @@ export const PAGES = {
 							mono: true
 						});
 					}
-				}), _el$100);
-				_$insert(_el$98, _$createComponent(Field, {
+				}), _el$103);
+				_$insert(_el$101, _$createComponent(Field, {
 					label: "Region",
 					for: "pg-tf6",
 					get children() {
@@ -2748,8 +2816,8 @@ export const PAGES = {
 							disabled: true
 						});
 					}
-				}), _el$101);
-				return _el$98;
+				}), _el$104);
+				return _el$101;
 			})()
 		}]
 	},
@@ -2762,9 +2830,9 @@ export const PAGES = {
 			render: () => {
 				const [q, setQ] = createSignal("");
 				const [sent, setSent] = createSignal("");
-				var _el$102 = _tmpl$2();
-				var _el$103 = _el$102.firstChild;
-				_$insert(_el$102, _$createComponent(SearchField, {
+				var _el$105 = _tmpl$2();
+				var _el$106 = _el$105.firstChild;
+				_$insert(_el$105, _$createComponent(SearchField, {
 					get value() {
 						return q();
 					},
@@ -2772,14 +2840,14 @@ export const PAGES = {
 					placeholder: "Search machines",
 					shortcut: "mod+k",
 					onSubmit: setSent
-				}), _el$103);
-				_$insert(_el$103, () => {
+				}), _el$106);
+				_$insert(_el$106, () => {
 					return JSON.stringify({
 						query: q(),
 						submitted: sent()
 					});
 				});
-				return _el$102;
+				return _el$105;
 			}
 		}]
 	},
@@ -2792,9 +2860,9 @@ export const PAGES = {
 			render: () => {
 				const [v, setV] = createSignal("Nightly builds for the web team.");
 				const [sent, setSent] = createSignal("");
-				var _el$104 = _tmpl$2();
-				var _el$105 = _el$104.firstChild;
-				_$insert(_el$104, _$createComponent(Field, {
+				var _el$107 = _tmpl$2();
+				var _el$108 = _el$107.firstChild;
+				_$insert(_el$107, _$createComponent(Field, {
 					label: "Notes",
 					for: "pg-ta1",
 					get children() {
@@ -2809,11 +2877,11 @@ export const PAGES = {
 							onSubmit: setSent
 						});
 					}
-				}), _el$105);
-				_$insert(_el$105, () => {
+				}), _el$108);
+				_$insert(_el$108, () => {
 					return JSON.stringify({ submitted: sent() });
 				});
-				return _el$104;
+				return _el$107;
 			}
 		}, {
 			title: "Mono and read-only",
@@ -2837,11 +2905,11 @@ export const PAGES = {
 				const [cpu, setCpu] = createSignal(2);
 				const [mem, setMem] = createSignal(4096);
 				const [n, setN] = createSignal(3);
-				var _el$106 = _tmpl$27();
-				var _el$107 = _el$106.firstChild;
-				var _el$108 = _el$107.nextSibling;
-				var _el$109 = _el$108.nextSibling;
-				_$insert(_el$106, _$createComponent(Field, {
+				var _el$109 = _tmpl$29();
+				var _el$110 = _el$109.firstChild;
+				var _el$111 = _el$110.nextSibling;
+				var _el$112 = _el$111.nextSibling;
+				_$insert(_el$109, _$createComponent(Field, {
 					label: "vCPUs",
 					for: "pg-nf1",
 					get children() {
@@ -2855,8 +2923,8 @@ export const PAGES = {
 							max: 64
 						});
 					}
-				}), _el$107);
-				_$insert(_el$106, _$createComponent(Field, {
+				}), _el$110);
+				_$insert(_el$109, _$createComponent(Field, {
 					label: "Memory",
 					for: "pg-nf2",
 					get children() {
@@ -2871,8 +2939,8 @@ export const PAGES = {
 							unit: "MiB"
 						});
 					}
-				}), _el$108);
-				_$insert(_el$106, _$createComponent(Field, {
+				}), _el$111);
+				_$insert(_el$109, _$createComponent(Field, {
 					label: "Replicas",
 					for: "pg-nf3",
 					get children() {
@@ -2887,15 +2955,15 @@ export const PAGES = {
 							stepper: true
 						});
 					}
-				}), _el$109);
-				_$insert(_el$109, () => {
+				}), _el$112);
+				_$insert(_el$112, () => {
 					return JSON.stringify({
 						cpu: cpu(),
 						mem: mem(),
 						replicas: n()
 					});
 				});
-				return _el$106;
+				return _el$109;
 			}
 		}]
 	},
@@ -2934,18 +3002,18 @@ export const PAGES = {
 			render: () => {
 				const [on, setOn] = createSignal(true);
 				const [auto, setAuto] = createSignal(false);
-				var _el$110 = _tmpl$8();
-				var _el$111 = _el$110.firstChild;
-				var _el$112 = _el$111.nextSibling;
-				var _el$113 = _el$112.nextSibling;
-				_$insert(_el$110, _$createComponent(Switch, {
+				var _el$113 = _tmpl$10();
+				var _el$114 = _el$113.firstChild;
+				var _el$115 = _el$114.nextSibling;
+				var _el$116 = _el$115.nextSibling;
+				_$insert(_el$113, _$createComponent(Switch, {
 					get checked() {
 						return on();
 					},
 					onChange: setOn,
 					label: "Start with the host"
-				}), _el$111);
-				_$insert(_el$110, _$createComponent(Field, {
+				}), _el$114);
+				_$insert(_el$113, _$createComponent(Field, {
 					label: "Update on its own",
 					for: "pg-sw2",
 					help: "Restarts when a new image is out.",
@@ -2959,14 +3027,14 @@ export const PAGES = {
 							onChange: setAuto
 						});
 					}
-				}), _el$112);
-				_$insert(_el$110, _$createComponent(Switch, {
+				}), _el$115);
+				_$insert(_el$113, _$createComponent(Switch, {
 					checked: false,
 					onChange: () => {},
 					label: "Locked by policy",
 					disabled: true
-				}), _el$113);
-				return _el$110;
+				}), _el$116);
+				return _el$113;
 			}
 		}]
 	},
@@ -2984,9 +3052,9 @@ export const PAGES = {
 				];
 				const [on, setOn] = createSignal(["Hosts"]);
 				const toggle = (x, yes) => setOn(yes ? [...on(), x] : on().filter((y) => y !== x));
-				var _el$114 = _tmpl$28();
-				var _el$115 = _el$114.firstChild;
-				_$insert(_el$114, _$createComponent(Checkbox, {
+				var _el$117 = _tmpl$30();
+				var _el$118 = _el$117.firstChild;
+				_$insert(_el$117, _$createComponent(Checkbox, {
 					get checked() {
 						return _$memo(() => {
 							return on().length === all.length;
@@ -2994,8 +3062,8 @@ export const PAGES = {
 					},
 					onChange: (yes) => setOn(yes ? all : []),
 					label: "Everything"
-				}), _el$115);
-				_$insert(_el$115, _$createComponent(For, {
+				}), _el$118);
+				_$insert(_el$118, _$createComponent(For, {
 					each: all,
 					children: (x) => _$createComponent(Checkbox, {
 						get checked() {
@@ -3005,7 +3073,7 @@ export const PAGES = {
 						label: x
 					})
 				}));
-				return _el$114;
+				return _el$117;
 			}
 		}]
 	},
@@ -3018,10 +3086,10 @@ export const PAGES = {
 			render: () => {
 				const [mode, setMode] = createSignal("dial");
 				const [size, setSize] = createSignal("m");
-				var _el$116 = _tmpl$3();
-				var _el$117 = _el$116.firstChild;
-				var _el$118 = _el$117.nextSibling;
-				_$insert(_el$116, _$createComponent(RadioGroup, {
+				var _el$119 = _tmpl$3();
+				var _el$120 = _el$119.firstChild;
+				var _el$121 = _el$120.nextSibling;
+				_$insert(_el$119, _$createComponent(RadioGroup, {
 					label: "How it connects",
 					get value() {
 						return mode();
@@ -3044,8 +3112,8 @@ export const PAGES = {
 							disabled: true
 						}
 					]
-				}), _el$117);
-				_$insert(_el$116, _$createComponent(RadioGroup, {
+				}), _el$120);
+				_$insert(_el$119, _$createComponent(RadioGroup, {
 					label: "Size",
 					orientation: "horizontal",
 					get value() {
@@ -3066,8 +3134,8 @@ export const PAGES = {
 							label: "Large"
 						}
 					]
-				}), _el$118);
-				return _el$116;
+				}), _el$121);
+				return _el$119;
 			}
 		}]
 	},
@@ -3079,11 +3147,11 @@ export const PAGES = {
 			render: () => {
 				const [view, setView] = createSignal("list");
 				const [theme, setTheme] = createSignal("dark");
-				var _el$119 = _tmpl$8();
-				var _el$120 = _el$119.firstChild;
-				var _el$121 = _el$120.nextSibling;
-				var _el$122 = _el$121.nextSibling;
-				_$insert(_el$119, _$createComponent(Segmented, {
+				var _el$122 = _tmpl$10();
+				var _el$123 = _el$122.firstChild;
+				var _el$124 = _el$123.nextSibling;
+				var _el$125 = _el$124.nextSibling;
+				_$insert(_el$122, _$createComponent(Segmented, {
 					label: "View",
 					get value() {
 						return view();
@@ -3106,8 +3174,8 @@ export const PAGES = {
 							icon: "folder"
 						}
 					]
-				}), _el$120);
-				_$insert(_el$119, _$createComponent(Segmented, {
+				}), _el$123);
+				_$insert(_el$122, _$createComponent(Segmented, {
 					label: "Theme",
 					size: "sm",
 					get value() {
@@ -3129,8 +3197,8 @@ export const PAGES = {
 							disabled: true
 						}
 					]
-				}), _el$121);
-				_$insert(_el$119, _$createComponent(Segmented, {
+				}), _el$124);
+				_$insert(_el$122, _$createComponent(Segmented, {
 					label: "Browser",
 					fill: true,
 					value: "system",
@@ -3142,8 +3210,8 @@ export const PAGES = {
 						value: "local",
 						label: "In this window"
 					}]
-				}), _el$122);
-				return _el$119;
+				}), _el$125);
+				return _el$122;
 			}
 		}]
 	},
@@ -3155,10 +3223,10 @@ export const PAGES = {
 			note: "Page Up and Page Down move ten steps; Home and End go to the ends.",
 			render: () => {
 				const [v, setV] = createSignal(4);
-				var _el$123 = _tmpl$3();
-				var _el$124 = _el$123.firstChild;
-				var _el$125 = _el$124.nextSibling;
-				_$insert(_el$123, _$createComponent(Field, {
+				var _el$126 = _tmpl$3();
+				var _el$127 = _el$126.firstChild;
+				var _el$128 = _el$127.nextSibling;
+				_$insert(_el$126, _$createComponent(Field, {
 					label: "vCPUs",
 					for: "pg-sl1",
 					get children() {
@@ -3174,14 +3242,14 @@ export const PAGES = {
 							unit: "cores"
 						});
 					}
-				}), _el$124);
-				_$insert(_el$123, _$createComponent(Slider, {
+				}), _el$127);
+				_$insert(_el$126, _$createComponent(Slider, {
 					label: "Volume",
 					value: 30,
 					onChange: () => {},
 					disabled: true
-				}), _el$125);
-				return _el$123;
+				}), _el$128);
+				return _el$126;
 			}
 		}]
 	},
@@ -3207,10 +3275,10 @@ export const PAGES = {
 						label: "Fedora 44"
 					}
 				];
-				var _el$126 = _tmpl$29();
-				var _el$127 = _el$126.firstChild;
-				var _el$128 = _el$127.nextSibling;
-				_$insert(_el$126, _$createComponent(Field, {
+				var _el$129 = _tmpl$31();
+				var _el$130 = _el$129.firstChild;
+				var _el$131 = _el$130.nextSibling;
+				_$insert(_el$129, _$createComponent(Field, {
 					label: "Image",
 					for: "pg-se1",
 					get children() {
@@ -3223,8 +3291,8 @@ export const PAGES = {
 							options: OSES
 						});
 					}
-				}), _el$127);
-				_$insert(_el$126, _$createComponent(Field, {
+				}), _el$130);
+				_$insert(_el$129, _$createComponent(Field, {
 					label: "Team",
 					for: "pg-se2",
 					get children() {
@@ -3245,14 +3313,14 @@ export const PAGES = {
 							}]
 						});
 					}
-				}), _el$128);
-				_$insert(_el$128, () => {
+				}), _el$131);
+				_$insert(_el$131, () => {
 					return JSON.stringify({
 						os: os(),
 						team: team()
 					});
 				});
-				return _el$126;
+				return _el$129;
 			}
 		}]
 	},
@@ -3274,10 +3342,10 @@ export const PAGES = {
 				].map((value) => ({ value }));
 				const [zone, setZone] = createSignal("Europe/Amsterdam");
 				const [host, setHost] = createSignal("");
-				var _el$129 = _tmpl$29();
-				var _el$130 = _el$129.firstChild;
-				var _el$131 = _el$130.nextSibling;
-				_$insert(_el$129, _$createComponent(Field, {
+				var _el$132 = _tmpl$31();
+				var _el$133 = _el$132.firstChild;
+				var _el$134 = _el$133.nextSibling;
+				_$insert(_el$132, _$createComponent(Field, {
 					label: "Time zone",
 					for: "pg-cb1",
 					get children() {
@@ -3290,8 +3358,8 @@ export const PAGES = {
 							options: ZONES
 						});
 					}
-				}), _el$130);
-				_$insert(_el$129, _$createComponent(Field, {
+				}), _el$133);
+				_$insert(_el$132, _$createComponent(Field, {
 					label: "Host",
 					for: "pg-cb2",
 					help: "A known host, or any name.",
@@ -3313,14 +3381,14 @@ export const PAGES = {
 							placeholder: "Any host"
 						});
 					}
-				}), _el$131);
-				_$insert(_el$131, () => {
+				}), _el$134);
+				_$insert(_el$134, () => {
 					return JSON.stringify({
 						zone: zone(),
 						host: host()
 					});
 				});
-				return _el$129;
+				return _el$132;
 			}
 		}]
 	},
@@ -3332,10 +3400,10 @@ export const PAGES = {
 			note: "Type and press Enter to add; Backspace in the empty input removes the last chip; each chip has a named remove button.",
 			render: () => {
 				const [tags, setTags] = createSignal(["ci", "linux"]);
-				var _el$132 = _tmpl$29();
-				var _el$133 = _el$132.firstChild;
-				var _el$134 = _el$133.nextSibling;
-				_$insert(_el$132, _$createComponent(Field, {
+				var _el$135 = _tmpl$31();
+				var _el$136 = _el$135.firstChild;
+				var _el$137 = _el$136.nextSibling;
+				_$insert(_el$135, _$createComponent(Field, {
 					label: "Labels",
 					for: "pg-tg1",
 					get children() {
@@ -3355,8 +3423,8 @@ export const PAGES = {
 							]
 						});
 					}
-				}), _el$133);
-				_$insert(_el$132, _$createComponent(Field, {
+				}), _el$136);
+				_$insert(_el$135, _$createComponent(Field, {
 					label: "Read-only",
 					for: "pg-tg2",
 					get children() {
@@ -3367,11 +3435,11 @@ export const PAGES = {
 							readOnly: true
 						});
 					}
-				}), _el$134);
-				_$insert(_el$134, () => {
+				}), _el$137);
+				_$insert(_el$137, () => {
 					return JSON.stringify(tags());
 				});
-				return _el$132;
+				return _el$135;
 			}
 		}]
 	},
@@ -3383,9 +3451,9 @@ export const PAGES = {
 			note: "Type a date and press Enter, or open the calendar; arrow keys move by day, Page Up and Down by month.",
 			render: () => {
 				const [d, setD] = createSignal("2026-12-31");
-				var _el$135 = _tmpl$2();
-				var _el$136 = _el$135.firstChild;
-				_$insert(_el$135, _$createComponent(Field, {
+				var _el$138 = _tmpl$2();
+				var _el$139 = _el$138.firstChild;
+				_$insert(_el$138, _$createComponent(Field, {
 					label: "Expires",
 					for: "pg-dp1",
 					get children() {
@@ -3399,11 +3467,11 @@ export const PAGES = {
 							max: "2027-12-31"
 						});
 					}
-				}), _el$136);
-				_$insert(_el$136, () => {
+				}), _el$139);
+				_$insert(_el$139, () => {
 					return JSON.stringify(d());
 				});
-				return _el$135;
+				return _el$138;
 			}
 		}]
 	},
@@ -3415,10 +3483,10 @@ export const PAGES = {
 			note: "Click the hour and type; ArrowUp and ArrowDown step a part.",
 			render: () => {
 				const [t, setT] = createSignal("03:00");
-				var _el$137 = _tmpl$29();
-				var _el$138 = _el$137.firstChild;
-				var _el$139 = _el$138.nextSibling;
-				_$insert(_el$137, _$createComponent(Field, {
+				var _el$140 = _tmpl$31();
+				var _el$141 = _el$140.firstChild;
+				var _el$142 = _el$141.nextSibling;
+				_$insert(_el$140, _$createComponent(Field, {
 					label: "Backups at",
 					for: "pg-ti1",
 					get children() {
@@ -3431,17 +3499,17 @@ export const PAGES = {
 							onChange: setT
 						});
 					}
-				}), _el$138);
-				_$insert(_el$137, _$createComponent(TimeInput, {
+				}), _el$141);
+				_$insert(_el$140, _$createComponent(TimeInput, {
 					label: "Precise",
 					value: "14:30:15",
 					onChange: () => {},
 					seconds: true
-				}), _el$139);
-				_$insert(_el$139, () => {
+				}), _el$142);
+				_$insert(_el$142, () => {
 					return JSON.stringify(t());
 				});
-				return _el$137;
+				return _el$140;
 			}
 		}]
 	},
@@ -3453,40 +3521,40 @@ export const PAGES = {
 			render: () => {
 				const [title, setTitle] = createSignal("Website redesign");
 				const [owner, setOwner] = createSignal("ada");
-				var _el$140 = _tmpl$30();
-				var _el$141 = _el$140.firstChild;
-				var _el$142 = _el$141.nextSibling;
-				var _el$143 = _el$142.nextSibling;
-				_$insert(_el$140, _$createComponent(InlineField, {
+				var _el$143 = _tmpl$32();
+				var _el$144 = _el$143.firstChild;
+				var _el$145 = _el$144.nextSibling;
+				var _el$146 = _el$145.nextSibling;
+				_$insert(_el$143, _$createComponent(InlineField, {
 					label: "Title",
 					variant: "title",
 					get value() {
 						return title();
 					},
 					onCommit: setTitle
-				}), _el$141);
-				_$insert(_el$140, _$createComponent(InlineField, {
+				}), _el$144);
+				_$insert(_el$143, _$createComponent(InlineField, {
 					label: "Owner",
 					get value() {
 						return owner();
 					},
 					onCommit: setOwner,
 					placeholder: "Nobody"
-				}), _el$142);
-				_$insert(_el$140, _$createComponent(InlineField, {
+				}), _el$145);
+				_$insert(_el$143, _$createComponent(InlineField, {
 					label: "Id",
 					variant: "mono",
 					value: "sp-3f9a7c0e",
 					onCommit: () => {},
 					readOnly: true
-				}), _el$143);
-				_$insert(_el$143, () => {
+				}), _el$146);
+				_$insert(_el$146, () => {
 					return JSON.stringify({
 						title: title(),
 						owner: owner()
 					});
 				});
-				return _el$140;
+				return _el$143;
 			}
 		}]
 	},
@@ -3498,20 +3566,20 @@ export const PAGES = {
 			note: "The token field is annotated rookery.ui.*, read here with prefix=\"rookery.ui.\". What the form gives back is the struct's value.",
 			render: () => {
 				const [out, setOut] = createSignal();
-				var _el$144 = _tmpl$2();
-				var _el$145 = _el$144.firstChild;
-				_$insert(_el$144, _$createComponent(SchemaForm, {
+				var _el$147 = _tmpl$2();
+				var _el$148 = _el$147.firstChild;
+				_$insert(_el$147, _$createComponent(SchemaForm, {
 					facet: SAMPLE_FACET,
 					type: "MachineSpec",
 					prefix: "rookery.ui.",
 					submit: "Create",
 					onChange: setOut,
 					onSubmit: (v) => void ui.toast({ title: `Create ${String(v.name)}` })
-				}), _el$145);
-				_$insert(_el$145, () => {
+				}), _el$148);
+				_$insert(_el$148, () => {
 					return toJson(out(), 2);
 				});
-				return _el$144;
+				return _el$147;
 			}
 		}]
 	},
@@ -3528,9 +3596,9 @@ export const PAGES = {
 					name: "PORT",
 					value: "8080"
 				}]);
-				var _el$146 = _tmpl$2();
-				var _el$147 = _el$146.firstChild;
-				_$insert(_el$146, _$createComponent(RowEditor, {
+				var _el$149 = _tmpl$2();
+				var _el$150 = _el$149.firstChild;
+				_$insert(_el$149, _$createComponent(RowEditor, {
 					label: "Environment variables",
 					add: "Add variable",
 					columns: [{
@@ -3553,11 +3621,11 @@ export const PAGES = {
 							return !!rows().some((r) => !r.name);
 						})() ? Object.fromEntries(rows().flatMap((r, i) => r.name ? [] : [[`${i}.name`, "Required."]])) : undefined;
 					}
-				}), _el$147);
-				_$insert(_el$147, () => {
+				}), _el$150);
+				_$insert(_el$150, () => {
 					return toJson(rows());
 				});
-				return _el$146;
+				return _el$149;
 			}
 		}, {
 			title: "Ports",
@@ -3634,11 +3702,11 @@ export const PAGES = {
 			title: "Settings",
 			render: () => {
 				const [on, setOn] = createSignal(true);
-				var _el$148 = _tmpl$31();
-				var _el$149 = _el$148.firstChild;
-				var _el$150 = _el$149.nextSibling;
-				var _el$151 = _el$150.nextSibling;
-				_$insert(_el$148, _$createComponent(SettingRow, {
+				var _el$151 = _tmpl$33();
+				var _el$152 = _el$151.firstChild;
+				var _el$153 = _el$152.nextSibling;
+				var _el$154 = _el$153.nextSibling;
+				_$insert(_el$151, _$createComponent(SettingRow, {
 					label: "Start with the host",
 					description: "Starts the machine when its host boots.",
 					for: "pg-set-1",
@@ -3651,8 +3719,8 @@ export const PAGES = {
 							onChange: setOn
 						});
 					}
-				}), _el$149);
-				_$insert(_el$148, _$createComponent(SettingRow, {
+				}), _el$152);
+				_$insert(_el$151, _$createComponent(SettingRow, {
 					label: "Region",
 					description: "Where new machines go.",
 					for: "pg-set-2",
@@ -3670,8 +3738,8 @@ export const PAGES = {
 							}]
 						});
 					}
-				}), _el$150);
-				_$insert(_el$148, _$createComponent(SettingRow, {
+				}), _el$153);
+				_$insert(_el$151, _$createComponent(SettingRow, {
 					label: "Delete the project",
 					description: "Removes every machine in it. This cannot be undone.",
 					danger: true,
@@ -3682,8 +3750,8 @@ export const PAGES = {
 							children: "Delete"
 						});
 					}
-				}), _el$151);
-				return _el$148;
+				}), _el$154);
+				return _el$151;
 			}
 		}]
 	},

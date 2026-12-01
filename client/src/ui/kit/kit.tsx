@@ -4,7 +4,7 @@
 import { For, Show, createComponent, createEffect, createMemo, onCleanup, createSignal, createUniqueId, untrack, type Component } from 'solid-js';
 import { Dynamic, Portal, type JSX } from '@solidjs/web';
 import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from '@ui-sdk/solid/dialog';
-import { MenuContent, MenuItem as MenuEntry, Menu as MenuRoot, MenuTrigger } from '@ui-sdk/solid/menu';
+import { MenuContent, MenuContextTrigger, MenuItem as MenuEntry, Menu as MenuRoot, MenuSeparator, MenuTrigger } from '@ui-sdk/solid/menu';
 import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@ui-sdk/solid/alert-dialog';
 import {
   createToaster,
@@ -19,7 +19,7 @@ import {
 } from '@ui-sdk/solid/toast';
 import { ICONS } from '../common.js';
 import { FIELD_KINDS, JsonText, grouped, startValues, titleOf, validate, type FieldSpec } from './fields.js';
-import type { Tone } from './nav.js';
+import type { MenuItem, Tone } from './nav.js';
 import { cell } from './cell.js';
 import { PART_NAME } from './parts.js';
 import { sheetOr } from './phone.js';
@@ -90,34 +90,74 @@ export const IconButton = def('sparrow.icon-button@1', (p) => (
   </Tooltip>
 ));
 
-export const Menu = def('sparrow.menu@1', (p) => (
-  // The item runs once the menu has closed, so a dialog it opens does not appear under the closing menu.
-  <MenuRoot presentation={sheetOr('popover')} onAction={(value: string) => setTimeout(() => p.items[Number(value)]?.run(), 0)}>
-    <MenuTrigger
-      render={(t: Record<string, unknown>) => (
-        <button {...t} type="button" class="sp-icon-btn" data-part="menu" aria-label={p.label ?? 'More actions'} title={p.label ?? 'More actions'}>
-          <Icon name={p.icon ?? 'more'} />
-        </button>
-      )}
-    />
-    <MenuContent class="sp-ui sp-menu" sideOffset={4} aria-label={p.label ?? 'Actions'}>
-      <For each={p.items}>
-        {(item, i) => (
-          <MenuEntry
-            value={String(i())}
-            label={item.label}
-            disabled={item.disabled}
-            destructive={item.danger}
-            class={['sp-menu__item', { 'sp-menu__item--danger': item.danger }]}
-          >
-            <Show when={item.icon}>{(n) => <Icon name={n()} size="sm" />}</Show>
-            <span>{item.label}</span>
+/** Destructive actions last, behind a line. */
+export const ordered = (items: readonly MenuItem[]): MenuItem[] => [...items.filter((m) => !m.danger), ...items.filter((m) => m.danger)];
+
+/** Whether a line goes before `items[i]`: where the group changes, and before the first destructive item. */
+const lineBefore = (items: readonly MenuItem[], i: number): boolean => {
+  const prev = items[i - 1];
+  const m = items[i]!;
+  return !!prev && ((!!m.danger && !prev.danger) || (m.group ?? '') !== (prev.group ?? ''));
+};
+
+/**
+ * A menu's entries, each one's value its index in `items`. When any item has an icon, the others keep an empty one,
+ * so the labels line up.
+ */
+export function MenuEntries(p: { items: readonly MenuItem[] }): JSX.Element {
+  const icons = () => p.items.some((m) => m.icon);
+  return (
+    <For each={p.items}>
+      {(m, i) => (
+        <>
+          <Show when={lineBefore(p.items, i())}>
+            <MenuSeparator class="sp-menu__sep" />
+          </Show>
+          <MenuEntry value={String(i())} label={m.label} disabled={m.disabled} destructive={m.danger} class={['sp-menu__item', { 'sp-menu__item--danger': !!m.danger }]}>
+            <Show when={icons()}>
+              <Icon name={m.icon ?? ''} size="sm" />
+            </Show>
+            <span>{m.label}</span>
           </MenuEntry>
-        )}
-      </For>
-    </MenuContent>
-  </MenuRoot>
-));
+        </>
+      )}
+    </For>
+  );
+}
+
+/** Runs the chosen item once the menu has closed, so a dialog it opens takes focus from where the menu was opened. */
+export const runLater = (items: () => readonly MenuItem[]) => (value: string) => {
+  const item = items()[Number(value)];
+  setTimeout(() => item?.run(), 0);
+};
+
+export const Menu = def('sparrow.menu@1', (p) => {
+  const items = () => ordered(p.items);
+  return (
+    // A button's menu is a sheet on a phone; a context menu stays by the finger (ui-sdk keeps those as popovers).
+    <MenuRoot presentation={sheetOr('popover')} onAction={runLater(items)}>
+      <Show
+        when={p.trigger === 'context'}
+        fallback={
+          <MenuTrigger
+            render={(t: Record<string, unknown>) => (
+              <button {...t} type="button" class="sp-icon-btn" data-part="menu" aria-label={p.label ?? 'More actions'} title={p.label ?? 'More actions'}>
+                <Icon name={p.icon ?? 'more'} />
+              </button>
+            )}
+          />
+        }
+      >
+        <MenuContextTrigger class="sp-context" data-part="menu" data-trigger="context" tabindex={0}>
+          {p.children}
+        </MenuContextTrigger>
+      </Show>
+      <MenuContent class="sp-ui sp-menu" sideOffset={4} aria-label={p.label ?? 'Actions'}>
+        <MenuEntries items={items()} />
+      </MenuContent>
+    </MenuRoot>
+  );
+});
 
 // ---------------------------------------------------------------------------------------------------------------
 // Status and data

@@ -312,7 +312,7 @@ export const PAGES: Record<keyof KitParts, Page> = {
     about: 'A Lucide icon by name, drawn in the current text colour.',
     demos: [
       { title: 'Sizes', render: () => row(<Icon name="server" size="sm" />, <Icon name="server" />) },
-      { title: 'Some names', render: () => row(...['home', 'search', 'sliders', 'folder', 'users', 'trash', 'check', 'x', 'plus', 'refresh'].map((n) => <Icon name={n} />)) },
+      { title: 'Some names', render: () => row(...['home', 'search', 'sliders', 'folder', 'users', 'trash', 'check', 'x', 'plus', 'refresh', 'square', 'sparkles'].map((n) => <Icon name={n} />)) },
     ],
   },
   'sparrow.button@1': {
@@ -350,10 +350,42 @@ export const PAGES: Record<keyof KitParts, Page> = {
   },
   'sparrow.menu@1': {
     group: 'Overlays',
-    about: 'A button that opens a list of actions. On a phone the list is a bottom sheet.',
+    about: 'A list of actions, from a button or from the item itself. Destructive ones go last, behind a line, and a line separates groups. From a button it is a bottom sheet on a phone.',
     demos: [
       { title: 'Icon trigger', note: 'Arrow keys move, Enter runs, Esc closes. Disabled items are skipped.', render: () => row(<Menu items={MENU} />) },
       { title: 'Labelled trigger', render: () => row(<Menu items={MENU} label="Actions" icon="chevron-down" />) },
+      {
+        title: 'Groups',
+        render: () =>
+          row(
+            <Menu
+              label="File actions"
+              items={[
+                { label: 'Open', icon: 'external', group: 'open', run: say('Open') },
+                { label: 'Open to the side', icon: 'panel-right', group: 'open', run: say('Open to the side') },
+                { label: 'Copy path', icon: 'copy', group: 'edit', run: say('Copy path') },
+                { label: 'Rename', icon: 'edit', group: 'edit', run: say('Rename') },
+                { label: 'Delete', icon: 'trash', danger: true, run: say('Delete') },
+              ]}
+            />,
+          ),
+      },
+      {
+        title: 'From the item',
+        note: 'trigger="context": no button. Right-click a row, press and hold it on a touch screen, or focus it and press Shift+F10.',
+        render: () => (
+          <div class="pg-stack">
+            {['build-01', 'build-02'].map((name) => (
+              <Menu items={MENU} label={`${name} actions`} trigger="context">
+                <div class="pg-card">
+                  <strong>{name}</strong>
+                  <div class="sp-muted">Running, 8 cores</div>
+                </div>
+              </Menu>
+            ))}
+          </div>
+        ),
+      },
     ],
   },
   'sparrow.badge@1': {
@@ -1107,7 +1139,7 @@ export const PAGES: Record<keyof KitParts, Page> = {
   },
   'sparrow.context-menu@1': {
     group: 'Overlays',
-    about: 'Actions for an area, on right-click, a long press, Shift+F10 or the menu key. Destructive ones last, behind a line. It opens where it was asked for, on a phone too.',
+    about: 'Actions for an area, on right-click, a long press, Shift+F10 or the menu key: sparrow.menu@1 with trigger="context", under its own name. Destructive ones last, behind a line. It opens where it was asked for, on a phone too.',
     demos: [
       {
         title: 'A machine',

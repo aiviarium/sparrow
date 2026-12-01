@@ -59,7 +59,7 @@ The client's defaults mark their root element with `data-part`, the part's local
 
 ```ts
 type Tone = "neutral" | "info" | "ok" | "warn" | "danger"
-type MenuItem = { label: string; icon?: string; danger?: boolean; disabled?: boolean; run: () => void }
+type MenuItem = { label: string; icon?: string; danger?: boolean; disabled?: boolean; group?: string; run: () => void }
 type Hue = "sky" | "teal" | "mint" | "amber" | "ember" | "rose" | "orchid"  // tells things apart, means nothing
 type Choice = { value: string; label?: string; icon?: string; help?: string; disabled?: boolean }
 ```
@@ -84,7 +84,7 @@ The controls below are controlled: they show `value` and call `onChange` with th
 | `sparrow.skeleton@1` | `shape?: "text" \| "block" \| "circle"`, `lines?`, `width?`, `height?` |
 | `sparrow.spinner@1` | `size?: "sm" \| "md" \| "lg"`, `label?` (read out, default "Loading") |
 | `sparrow.progress@1` | `value: number \| null` (null: under way, how far unknown), `max?`, `label?`, `showValue?`, `tone?` |
-| `sparrow.menu@1` | `items: MenuItem[]`, `label?` (the trigger's accessible name), `icon?` (the trigger's icon, default a "more" icon) |
+| `sparrow.menu@1` | `items: MenuItem[]`, `label?` (the trigger's accessible name and the menu's), `icon?` (the trigger's icon, default a "more" icon), `trigger?: "button" \| "context"`, `children?`. With `"context"` there is no button: a right-click, a long press, Shift+F10 or the menu key on `children` opens it, by the pointer. Destructive items go last, behind a line, and a line goes where `group` changes. From a button it is a sheet on a phone. |
 | `sparrow.badge@1` | `children`, `tone?` |
 | `sparrow.state@1` | `tone`, `children` (a short status: a dot and a word) |
 | `sparrow.callout@1` | `tone?`, `title?`, `children`, `actions?` |
@@ -145,8 +145,10 @@ The controls below are controlled: they show `value` and call `onChange` with th
 | `sparrow.toasts@1` | `items: Toast[]`, `dismiss(id)`; draws the queue of section 3.2, times each toast and calls `dismiss` when it goes |
 | `sparrow.popover@1` | `trigger(props)` (draws the trigger with `props` spread on it), `children`, `title?`, `side?`, `open?`, `onOpenChange?`. A sheet on a phone. |
 | `sparrow.hover-card@1` | `trigger(props)`, `children` (a preview: nothing in it can be reached only from here), `side?`, `delay?` (ms, default 500). Not on touch screens. |
-| `sparrow.context-menu@1` | `items: MenuItem[]`, `children` (the area), `label?` (default "Actions"). Opens on right-click, a long press, Shift+F10 or the menu key, by the pointer; destructive items last, behind a line. |
+| `sparrow.context-menu@1` | `items: MenuItem[]`, `children` (the area), `label?` (default "Actions"). Draws `sparrow.menu@1` with `trigger: "context"`. |
 | `sparrow.sheet@1` | `open`, `onClose`, `title`, `description?`, `side?: "bottom" \| "start" \| "end"`, `snapPoints?` (fractions of the screen, `"<n>px"` or `"content"`; the first is where it opens), `children`, `footer?` |
+
+**Highlighting.** `highlight(code, language?)` splits source text into lines of `{ text, kind? }` tokens (`CodeToken`), where `kind` (`TokenKind`) is `k` keyword, `s` string, `f` function, `t` type, `n` number, `c` comment or `p` punctuation; `sparrow.code-block@1` colours them with the `--sp-syn-*` tokens as `sp-syn-<kind>`. It knows the languages listed for the code block and their aliases (tsx, jsx, yml, jsonc and the like); anything else is one plain token per line. `knownLanguage(language)` says whether it colours a language. A module that draws code itself, such as an editor, uses these rather than a tokenizer of its own.
 
 ### 3.1 Table
 

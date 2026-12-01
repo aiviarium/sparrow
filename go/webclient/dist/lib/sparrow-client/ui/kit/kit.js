@@ -65,7 +65,7 @@ var _tmpl$50 = /* @__PURE__ */ _$template(`<div class=sp-toast__text><!><!>`);
 import { For, Show, createEffect, createMemo, onCleanup, createSignal, createUniqueId, untrack } from "solid-js";
 import { Dynamic, Portal } from "@solidjs/web";
 import { Dialog as DialogRoot, DialogBackdrop, DialogContent, DialogDescription, DialogTitle } from "@ui-sdk/solid/dialog";
-import { MenuContent, MenuItem as MenuEntry, Menu as MenuRoot, MenuTrigger } from "@ui-sdk/solid/menu";
+import { MenuContent, MenuContextTrigger, MenuItem as MenuEntry, Menu as MenuRoot, MenuSeparator, MenuTrigger } from "@ui-sdk/solid/menu";
 import { AlertDialog, AlertDialogBackdrop, AlertDialogClose, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@ui-sdk/solid/alert-dialog";
 import { createToaster, Toast as ToastPart, ToastAction, ToastClose, ToastDescription, ToastRegion, ToastTitle } from "@ui-sdk/solid/toast";
 import { ICONS } from "../common.js";
@@ -210,85 +210,137 @@ export const IconButton = def("sparrow.icon-button@1", (p) => _$createComponent(
 		return _el$6;
 	})()
 }));
-export const Menu = def("sparrow.menu@1", (p) => _$createComponent(
-	MenuRoot,
-	// The item runs once the menu has closed, so a dialog it opens does not appear under the closing menu.
-	{
-		get presentation() {
-			return sheetOr("popover");
+/** Destructive actions last, behind a line. */
+export const ordered = (items) => [...items.filter((m) => !m.danger), ...items.filter((m) => m.danger)];
+/** Whether a line goes before `items[i]`: where the group changes, and before the first destructive item. */
+const lineBefore = (items, i) => {
+	const prev = items[i - 1];
+	const m = items[i];
+	return !!prev && (!!m.danger && !prev.danger || (m.group ?? "") !== (prev.group ?? ""));
+};
+/**
+* A menu's entries, each one's value its index in `items`. When any item has an icon, the others keep an empty one,
+* so the labels line up.
+*/
+export function MenuEntries(p) {
+	const icons = () => p.items.some((m) => m.icon);
+	return _$createComponent(For, {
+		get each() {
+			return p.items;
 		},
-		onAction: (value) => setTimeout(() => p.items[Number(value)]?.run(), 0),
-		get children() {
-			return [_$createComponent(MenuTrigger, { render: (t) => (() => {
-				var _el$8 = _tmpl$4();
-				_$spread(_el$8, [t, {
-					type: "button",
-					class: "sp-icon-btn",
-					"data-part": "menu",
-					get "aria-label"() {
-						return p.label ?? "More actions";
+		children: (m, i) => [_$memo(() => {
+			return _$memo(() => {
+				return !!lineBefore(p.items, i());
+			})() ? _$createComponent(MenuSeparator, { class: "sp-menu__sep" }) : void 0;
+		}), _$createComponent(MenuEntry, {
+			get value() {
+				return String(i());
+			},
+			get label() {
+				return m.label;
+			},
+			get disabled() {
+				return m.disabled;
+			},
+			get destructive() {
+				return m.danger;
+			},
+			get "class"() {
+				return ["sp-menu__item", { "sp-menu__item--danger": !!m.danger }];
+			},
+			get children() {
+				return [_$createComponent(Show, {
+					get when() {
+						return icons();
 					},
-					get title() {
-						return p.label ?? "More actions";
+					get children() {
+						return _$createComponent(Icon, {
+							get name() {
+								return m.icon ?? "";
+							},
+							size: "sm"
+						});
 					}
-				}], true);
-				_$insert(_el$8, _$createComponent(Icon, { get name() {
-					return p.icon ?? "more";
-				} }));
-				return _el$8;
-			})() }), _$createComponent(MenuContent, {
-				class: "sp-ui sp-menu",
-				sideOffset: 4,
-				get "aria-label"() {
-					return p.label ?? "Actions";
-				},
-				get children() {
-					return _$createComponent(For, {
-						get each() {
-							return p.items;
-						},
-						children: (item, i) => _$createComponent(MenuEntry, {
-							get value() {
-								return String(i());
-							},
-							get label() {
-								return item.label;
-							},
-							get disabled() {
-								return item.disabled;
-							},
-							get destructive() {
-								return item.danger;
-							},
-							get "class"() {
-								return ["sp-menu__item", { "sp-menu__item--danger": item.danger }];
-							},
-							get children() {
-								return [_$createComponent(Show, {
-									get when() {
-										return item.icon;
-									},
-									children: (n) => _$createComponent(Icon, {
-										get name() {
-											return n();
-										},
-										size: "sm"
-									})
-								}), (() => {
-									var _el$9 = _tmpl$5();
-									_$insert(_el$9, () => {
-										return item.label;
-									});
-									return _el$9;
-								})()];
-							}
-						})
+				}), (() => {
+					var _el$8 = _tmpl$5();
+					_$insert(_el$8, () => {
+						return m.label;
 					});
-				}
-			})];
+					return _el$8;
+				})()];
+			}
+		})]
+	});
+}
+/** Runs the chosen item once the menu has closed, so a dialog it opens takes focus from where the menu was opened. */
+export const runLater = (items) => (value) => {
+	const item = items()[Number(value)];
+	setTimeout(() => item?.run(), 0);
+};
+export const Menu = def("sparrow.menu@1", (p) => {
+	const items = () => ordered(p.items);
+	return _$createComponent(
+		MenuRoot,
+		// A button's menu is a sheet on a phone; a context menu stays by the finger (ui-sdk keeps those as popovers).
+		{
+			get presentation() {
+				return sheetOr("popover");
+			},
+			get onAction() {
+				return runLater(items);
+			},
+			get children() {
+				return [_$createComponent(Show, {
+					get when() {
+						return p.trigger === "context";
+					},
+					get fallback() {
+						return _$createComponent(MenuTrigger, { render: (t) => (() => {
+							var _el$9 = _tmpl$4();
+							_$spread(_el$9, [t, {
+								type: "button",
+								class: "sp-icon-btn",
+								"data-part": "menu",
+								get "aria-label"() {
+									return p.label ?? "More actions";
+								},
+								get title() {
+									return p.label ?? "More actions";
+								}
+							}], true);
+							_$insert(_el$9, _$createComponent(Icon, { get name() {
+								return p.icon ?? "more";
+							} }));
+							return _el$9;
+						})() });
+					},
+					get children() {
+						return _$createComponent(MenuContextTrigger, {
+							class: "sp-context",
+							"data-part": "menu",
+							"data-trigger": "context",
+							tabindex: 0,
+							get children() {
+								return p.children;
+							}
+						});
+					}
+				}), _$createComponent(MenuContent, {
+					class: "sp-ui sp-menu",
+					sideOffset: 4,
+					get "aria-label"() {
+						return p.label ?? "Actions";
+					},
+					get children() {
+						return _$createComponent(MenuEntries, { get items() {
+							return items();
+						} });
+					}
+				})];
+			}
 		}
-	}
-));
+	);
+});
 // ---------------------------------------------------------------------------------------------------------------
 // Status and data
 // ---------------------------------------------------------------------------------------------------------------
