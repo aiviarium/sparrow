@@ -394,12 +394,12 @@ func TestRelay(t *testing.T) {
 				mustCode(t, err, status.Cancelled)
 				quiet(t, cli, r.hubUp, r.hubDown, r.node)
 				r.check(t, cc.ID(), mSlow)
-				r.h.mu.Lock()
-				n := r.h.cancels
-				r.h.mu.Unlock()
-				if n == 0 {
-					t.Fatal("the node never saw the cancellation")
-				}
+				// The client is cancelled locally at once; the cancel reaches the node through the hub later.
+				testutil.Eventually(t, 5*time.Second, func() bool {
+					r.h.mu.Lock()
+					defer r.h.mu.Unlock()
+					return r.h.cancels > 0
+				}, "the node never saw the cancellation")
 			})
 			t.Run("notification", func(t *testing.T) {
 				if err := cli.Notify(ctx, hubFacet, mNotify, "via hub"); err != nil {
