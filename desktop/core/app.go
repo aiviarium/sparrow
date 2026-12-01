@@ -1,4 +1,4 @@
-package main
+package core
 
 import (
 	"context"
@@ -14,8 +14,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/aiviarium/sparrow/desktop/forward"
 	"github.com/aiviarium/sparrow/desktop/localhub"
@@ -34,16 +32,34 @@ type CLIFlags struct {
 	ConnectURI string
 	// Recovery starts on the embedded hub with the stock UI and no shell modules.
 	Recovery bool
+	// DefaultConfigDir is the directory under the user's config directory used when neither ConfigPath nor
+	// SPARROW_DESKTOP_CONFIG is set ("sparrow-desktop" when empty).
+	DefaultConfigDir string
+	// NoPublish keeps the embedded hub out of client.LocalHubPath, so a second shell running next to the main app
+	// does not take over (and on exit remove) the description local programs use to find the main app's hub.
+	NoPublish bool
 }
 
-// shippedRoutes lists how this build may reach a remote hub: "direct" (the window talks to the hub) and "local"
-// (this computer's hub links to it and the window talks to the local hub). A distribution narrows it with
-// -ldflags "-X main.shippedRoutes=direct".
-var shippedRoutes = "direct,local"
+// Shell is what the App needs from the window it runs behind: the Wails app, or the Electron sidecar.
+type Shell interface {
+	// OpenURL opens u in the system browser.
+	OpenURL(u string) error
+	// Emit sends an event to the page (window.sparrowHost.on).
+	Emit(name string, data any)
+	// ReloadApp loads the app's page again, also when the window shows an identity provider's page.
+	ReloadApp()
+	// ShowWindow restores and focuses the window.
+	ShowWindow()
+}
+
+// ShippedRoutes lists how this build may reach a remote hub: "direct" (the window talks to the hub) and "local"
+// (this computer's hub links to it and the window talks to the local hub). The shells set it from their own
+// main.shippedRoutes, which a distribution narrows with -ldflags "-X main.shippedRoutes=direct".
+var ShippedRoutes = "direct,local"
 
 func routes() []string {
 	var out []string
-	for _, r := range strings.Split(shippedRoutes, ",") {
+	for _, r := range strings.Split(ShippedRoutes, ",") {
 		if r = strings.TrimSpace(r); r == "direct" || r == "local" {
 			out = append(out, r)
 		}
@@ -102,7 +118,7 @@ type DesktopConfig struct {
 	SignedOut []string `json:"signedOut,omitempty"`
 }
 
-// BootConfig is returned to the Wails WebView frontend via App.HubConfig().
+// BootConfig is returned to the page via App.HubConfig().
 type BootConfig struct {
 	Local            localhub.ClientInfo   `json:"local"`
 	Remote           *RemoteConfig         `json:"remote,omitempty"`
@@ -114,7 +130,7 @@ type BootConfig struct {
 	OIDCCallbackPort int                   `json:"oidcCallbackPort,omitempty"`
 	WTBridgeURL      string                `json:"wtBridgeUrl,omitempty"`
 	ConfigPath       string                `json:"configPath"`
-	// Routes is how this build may reach a remote hub, see shippedRoutes.
+	// Routes is how this build may reach a remote hub, see ShippedRoutes.
 	Routes []string `json:"routes"`
 	// Recovery is set while the app runs the stock UI on the embedded hub.
 	Recovery bool `json:"recovery,omitempty"`
@@ -128,11 +144,12 @@ type OIDCLoginResult struct {
 	Tokens  *OIDCTokens `json:"tokens,omitempty"`
 }
 
-// App is the Wails v2 backend bound to the WebView frontend.
+// App is the desktop app's Go side. Its exported methods are the bindings the page calls through
+// window.sparrowHost; the shell (Wails or the Electron sidecar) carries the calls and the events. Lifecycle and
+// shell hooks are on Lifecycle, so they are not bindings.
 type App struct {
 	ctx           context.Context
-	app           *application.App
-	window        *application.WebviewWindow
+	shell         Shell
 	flags         CLIFlags
 	mu            sync.Mutex
 	cfg           DesktopConfig
@@ -153,6 +170,24 @@ type App struct {
 func NewApp(flags CLIFlags) *App {
 	return &App{flags: flags, completedOIDC: map[string]*OIDCTokens{}, lastOIDC: map[string]*OIDCTokens{}, recovery: flags.Recovery, log: slog.Default()}
 }
+
+// Lifecycle drives an App from its shell. It is a separate type so that its methods are not bound to the page.
+type Lifecycle struct{ a *App }
+
+// Control returns the App's lifecycle hooks.
+func Control(a *App) Lifecycle { return Lifecycle{a} }
+
+// SetShell connects the App to its window. Call it before Startup.
+func (l Lifecycle) SetShell(s Shell) { l.a.shell = s }
+
+// Startup starts the embedded hub.
+func (l Lifecycle) Startup(ctx context.Context) { l.a.startup(ctx) }
+
+// Shutdown stops the embedded hub and anything else the app started.
+func (l Lifecycle) Shutdown() { l.a.shutdown() }
+
+// OpenLink takes a sparrow:// link the OS handed the running app.
+func (l Lifecycle) OpenLink(uri string) { l.a.openLink(uri) }
 
 // EnterRecovery reloads the window into recovery: the embedded hub with the stock UI and no shell modules. The
 // saved hubs are left as they are. It is Go state, so it survives the reload of a page a broken shell left behind.
@@ -185,18 +220,6 @@ func (a *App) setRecovery(on bool) {
 	a.recovery = on
 	a.mu.Unlock()
 	a.reloadApp()
-}
-
-// ServiceStartup starts the embedded hub when the app starts. Wails calls it with the app's context.
-func (a *App) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
-	a.startup(ctx)
-	return nil
-}
-
-// ServiceShutdown stops the embedded hub and anything else the app started.
-func (a *App) ServiceShutdown() error {
-	a.shutdown()
-	return nil
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -232,7 +255,7 @@ func (a *App) startup(ctx context.Context) {
 		RootKeys:   cfg.RootKeys,
 		Peers:      cfg.Peers,
 		Logger:     a.log,
-		Publish:    true,
+		Publish:    !a.flags.NoPublish,
 	})
 	if err != nil {
 		a.log.Error("failed to start embedded local hub", "err", err)
@@ -380,7 +403,7 @@ func (a *App) StartOIDCLogin(baseURL, mode, returnURL string) (*OIDCLoginResult,
 	a.mu.Unlock()
 
 	var openFn func(string)
-	if mode == "system" && a.app != nil {
+	if mode == "system" && a.shell != nil {
 		openFn = a.openURL
 	}
 
@@ -494,30 +517,29 @@ func (a *App) openLink(uri string) {
 	a.pendingConnectURI = uri
 	a.mu.Unlock()
 	a.emit("sparrow:link", uri)
-	if a.window != nil {
-		a.window.Restore()
-		a.window.Focus()
+	if a.shell != nil {
+		a.shell.ShowWindow()
 	}
 }
 
 // reloadApp loads the app's page again, also when the window shows an identity provider's page.
 func (a *App) reloadApp() {
-	if a.window != nil {
-		a.window.SetURL("/")
+	if a.shell != nil {
+		a.shell.ReloadApp()
 	}
 }
 
 func (a *App) openURL(u string) {
-	if a.app != nil {
-		if err := a.app.Browser.OpenURL(u); err != nil {
+	if a.shell != nil {
+		if err := a.shell.OpenURL(u); err != nil {
 			a.log.Warn("could not open the browser", "url", u, "err", err)
 		}
 	}
 }
 
 func (a *App) emit(name string, data any) {
-	if a.app != nil {
-		a.app.Event.Emit(name, data)
+	if a.shell != nil {
+		a.shell.Emit(name, data)
 	}
 }
 
@@ -1026,7 +1048,11 @@ func (a *App) resolveConfigPath() string {
 		return p
 	}
 	if dir, err := os.UserConfigDir(); err == nil {
-		return filepath.Join(dir, "sparrow-desktop", "config.json")
+		name := a.flags.DefaultConfigDir
+		if name == "" {
+			name = "sparrow-desktop"
+		}
+		return filepath.Join(dir, name, "config.json")
 	}
 	return ""
 }
