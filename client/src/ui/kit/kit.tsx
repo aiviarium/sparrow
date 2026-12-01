@@ -128,8 +128,15 @@ export function MenuEntries(p: { items: readonly MenuItem[] }): JSX.Element {
 /** Runs the chosen item once the menu has closed, so a dialog it opens takes focus from where the menu was opened. */
 export const runLater = (items: () => readonly MenuItem[]) => (value: string) => {
   const item = items()[Number(value)];
-  setTimeout(() => item?.run(), 0);
+  setTimeout(() => {
+    entryRanAt = performance.now();
+    item?.run();
+  }, 0);
 };
+
+let entryRanAt = -Infinity;
+/** Whether a menu's entry ran just now, so a menu opening now is one that entry opened in place of its own. */
+export const entryJustRan = (): boolean => performance.now() - entryRanAt < 250;
 
 export const Menu = def('sparrow.menu@1', (p) => {
   const items = () => ordered(p.items);
