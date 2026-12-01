@@ -10,9 +10,9 @@ import { Tree as TreeRoot, TreeGroup, TreeItem, TreeItemIndicator, TreeItemLabel
 import { cell } from './cell.js';
 import { Checkbox, SearchField } from './controls.js';
 import { def } from './def.js';
-import { Button, DOT, Icon, IconButton, Menu, Value, textOf } from './kit.js';
+import { Button, DOT, Icon, IconButton, Menu, Value, ordered, textOf } from './kit.js';
 import type { MenuItem } from './nav.js';
-import { ordered, PointMenu, Popover } from './overlays.js';
+import { PointMenu, Popover } from './overlays.js';
 import { phone } from './phone.js';
 import { Avatar, Count } from './primitives.js';
 import { root } from './root.js';

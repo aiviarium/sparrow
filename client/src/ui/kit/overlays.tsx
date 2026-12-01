@@ -3,7 +3,7 @@
 // focus and dismisses them; these give them Sparrow's look. On a phone a popover becomes a bottom sheet; a context
 // menu stays by the finger, as ui-sdk keeps it.
 
-import { For, Show } from 'solid-js';
+import { Show } from 'solid-js';
 import type { JSX } from '@solidjs/web';
 import {
   Drawer,
@@ -15,39 +15,12 @@ import {
   DrawerTitle,
 } from '@ui-sdk/solid/drawer';
 import { HoverCard as HoverCardRoot, HoverCardContent, HoverCardTrigger } from '@ui-sdk/solid/hover-card';
-import { MenuContent, MenuContextTrigger, MenuItem as MenuEntry, Menu as MenuRoot, MenuSeparator } from '@ui-sdk/solid/menu';
+import { MenuContent, Menu as MenuRoot } from '@ui-sdk/solid/menu';
 import { Popover as PopoverRoot, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/solid/popover';
 import { def } from './def.js';
-import { Icon } from './kit.js';
+import { Icon, Menu, MenuEntries, ordered, runLater } from './kit.js';
 import type { MenuItem } from './nav.js';
 import { sheetOr } from './phone.js';
-
-/** Destructive actions last, behind a line. */
-export const ordered = (items: readonly MenuItem[]): MenuItem[] => [...items.filter((m) => !m.danger), ...items.filter((m) => m.danger)];
-
-/** A menu's entries; each one's value is its index in `items`. */
-function Entries(p: { items: MenuItem[] }): JSX.Element {
-  return (
-    <For each={p.items}>
-      {(m, i) => (
-        <>
-          <Show when={m.danger && i() > 0 && !p.items[i() - 1]!.danger}>
-            <MenuSeparator class="sp-menu__sep" />
-          </Show>
-          <MenuEntry value={String(i())} label={m.label} disabled={m.disabled} destructive={m.danger} class={['sp-menu__item', { 'sp-menu__item--danger': !!m.danger }]}>
-            <Icon name={m.icon ?? 'command'} size="sm" />
-            <span>{m.label}</span>
-          </MenuEntry>
-        </>
-      )}
-    </For>
-  );
-}
-
-// An item runs once the menu has closed, so a dialog it opens takes focus from where the menu was opened.
-const runLater = (items: MenuItem[]) => (value: string) => {
-  setTimeout(() => items[Number(value)]?.run(), 0);
-};
 
 export const Popover = def('sparrow.popover@1', (p) => (
   <PopoverRoot open={p.open} onOpenChange={(open: boolean) => p.onOpenChange?.(open)} presentation={sheetOr('popover')}>
@@ -70,19 +43,12 @@ export const HoverCard = def('sparrow.hover-card@1', (p) => (
   </HoverCardRoot>
 ));
 
-export const ContextMenu = def('sparrow.context-menu@1', (p) => {
-  const items = () => ordered(p.items);
-  return (
-    <MenuRoot onAction={(v: string) => runLater(items())(v)}>
-      <MenuContextTrigger class="sp-context" data-part="context-menu" tabindex={0}>
-        {p.children}
-      </MenuContextTrigger>
-      <MenuContent class="sp-ui sp-menu" aria-label={p.label ?? 'Actions'}>
-        <Entries items={items()} />
-      </MenuContent>
-    </MenuRoot>
-  );
-});
+// The context trigger of sparrow.menu@1 under its own name, so overriding the menu restyles both.
+export const ContextMenu = def('sparrow.context-menu@1', (p) => (
+  <Menu items={p.items} label={p.label} trigger="context">
+    {p.children}
+  </Menu>
+));
 
 /**
  * A menu opened at a point by code, for a surface that finds its actions itself (the immersive shell's rows and
@@ -97,7 +63,7 @@ export function PointMenu(p: { at?: { x: number; y: number; items: MenuItem[]; b
       onOpenChange={(open: boolean) => {
         if (!open) p.onClose();
       }}
-      onAction={(v: string) => runLater(items())(v)}
+      onAction={runLater(items)}
     >
       <MenuContent
         class="sp-ui sp-menu"
@@ -105,7 +71,7 @@ export function PointMenu(p: { at?: { x: number; y: number; items: MenuItem[]; b
         anchor={p.at ? { x: p.at.x, y: p.at.y } : null}
         finalFocus={() => p.at?.back ?? null}
       >
-        <Entries items={items()} />
+        <MenuEntries items={items()} />
       </MenuContent>
     </MenuRoot>
   );

@@ -10,6 +10,8 @@ export interface MenuItem {
   icon?: string;
   danger?: boolean;
   disabled?: boolean;
+  /** Consecutive items with the same group sit together; a menu draws a line where the group changes. */
+  group?: string;
   run: () => void;
 }
 

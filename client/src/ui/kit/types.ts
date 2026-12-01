@@ -39,9 +39,19 @@ export interface IconButtonProps {
 }
 
 export interface MenuProps {
+  /** Destructive items go last, behind a line; a line also goes where `group` changes. */
   items: MenuItem[];
+  /** The trigger's accessible name and the menu's. */
   label?: string;
+  /** The trigger button's icon. Default "more". */
   icon?: string;
+  /**
+   * What opens it. "button" (the default) draws a button. "context" draws no button: a right-click, a long press,
+   * Shift+F10 or the menu key on `children` opens it, by the pointer.
+   */
+  trigger?: 'button' | 'context';
+  /** With `trigger: "context"`, the item or area the menu belongs to. */
+  children?: JSX.Element;
 }
 
 export interface BadgeProps {
@@ -741,6 +751,46 @@ export interface HistoryArrowsProps {
   onForward: () => void;
 }
 
+// ---------- tabs (kit/tabs.tsx) ----------
+
+export interface TabItem {
+  /** Stable id, passed to `onChange`. */
+  id: string;
+  label: string;
+  icon?: string;
+  /** A count after the label, shown while it is above zero. */
+  count?: number;
+  /** Greyed out: arrow keys still reach it, but it can't be chosen. */
+  disabled?: boolean;
+  /** Draws the tab's panel. When any tab has one, the part draws the chosen tab's panel under the strip. */
+  render?: () => JSX.Element;
+}
+
+export interface TabsProps {
+  tabs: TabItem[];
+  /** Names the tab list. */
+  label: string;
+  /** The chosen tab's id. Controlled when set; a missing or disabled id shows the first enabled tab. */
+  value?: string;
+  /** The tab chosen at first when uncontrolled. Default the first enabled one. */
+  defaultValue?: string;
+  onChange?: (id: string) => void;
+  /** "tabs" (the default) moves between sections; "segmented" draws a few short tabs in a track. */
+  variant?: 'tabs' | 'segmented';
+  /** The tabs share the strip's width, as a segmented strip on a phone may. */
+  fill?: boolean;
+  /** "manual": arrow keys only move focus and Enter or Space chooses, for panels that take time to draw. */
+  activation?: 'automatic' | 'manual';
+  /** Keeps every panel mounted, hidden while another tab is chosen, so local state such as a draft stays. */
+  keepMounted?: boolean;
+  /** Draws a close button on each tab, and Delete on a focused tab closes it. The caller removes it from `tabs`. */
+  onClose?: (id: string) => void;
+  /** Accessible name of a tab's close button. Default "Close <label>". */
+  closeLabel?: (tab: TabItem) => string;
+  /** Content after the strip that stays in view while the tabs scroll, such as a button that adds a tab. */
+  end?: JSX.Element;
+}
+
 // ---------- shell parts (kit/shell.tsx) ----------
 
 export interface PaletteCommand {
@@ -1074,6 +1124,7 @@ export interface KitParts {
   'sparrow.lens-switch@1': LensSwitchProps;
   'sparrow.nav-sidebar@1': NavSidebarProps;
   'sparrow.history-arrows@1': HistoryArrowsProps;
+  'sparrow.tabs@1': TabsProps;
   'sparrow.command-palette@1': CommandPaletteProps;
   'sparrow.panel-rail@1': PanelRailProps;
   'sparrow.split@1': SplitProps;
