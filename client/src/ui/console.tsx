@@ -12,6 +12,7 @@ import { Kbd } from './kit/primitives.js';
 import { HistoryArrows, LensSwitch, NavSidebar, Trail } from './kit/navigation.js';
 import { CommandPalette, PanelRail, Split } from './kit/shell.js';
 import { escLayer } from './kit/layers.js';
+import { bindContextMenus, itemMenu } from './kit/menus.js';
 import { paletteActions, paletteLenses, paletteSearch, type PaletteHooks } from './palette-sources.js';
 import { bindNavKeys, keyTarget, typingIn, type Crumb, type HubScreenId, type NavRow, type NavSection, type Sidebar } from './kit/nav.js';
 import { root } from './kit/root.js';
@@ -178,6 +179,8 @@ export function Console(props: ConsoleProps): JSX.Element {
   // leaves a dialog's own Escape alone.
   const [palette, setPalette] = createSignal(false);
   onCleanup(bindNavKeys(nav));
+  // Right-click and long press open the kit's menus, never the browser's (spec/ui.md 3.4).
+  onCleanup(bindContextMenus());
   const onKey = (e: KeyboardEvent) => {
     const mod = (e.ctrlKey || e.metaKey) && !e.altKey;
     if (!mod || e.defaultPrevented || e.isComposing) return;
@@ -356,7 +359,16 @@ function Hubs(p: { ctx: HubContext; live: () => HubContext }): JSX.Element {
         {(h) => {
           const current = () => h.id === conn().activeProfileId && (remote() || h.kind !== 'direct');
           return (
-            <div class="sp-nav__row">
+            <div
+              class="sp-nav__row"
+              ref={itemMenu(
+                () => [
+                  ...(current() ? [] : [{ label: h.signedIn === false ? 'Sign in' : 'Switch to it', run: () => pick(h, false) }]),
+                  { label: 'Forget', danger: true, run: () => void forgetHub(p.ctx, h) },
+                ],
+                { label: `${h.name} actions` },
+              )}
+            >
               <button type="button" class="sp-nav__item" title={h.baseUrl ?? h.peer?.url ?? ''} aria-current={current() ? 'page' : undefined} onClick={() => pick(h, current())}>
                 <span class={current() ? dot() : 'sp-dot sp-dot--idle'} />
                 <span class="sp-nav__text">{h.name}</span>

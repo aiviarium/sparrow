@@ -1,1 +1,0 @@
-import{e,f as a}from"./chunk-JDTPIOBR.js";import{Wa as o}from"./chunk-LSRYEDEX.js";var r=a(e,"AlertDialog");function p(t){return o(r.Root,t)}function A(t){return o(r.Trigger,t)}var f=r.Backdrop,s=r.Content,v=r.Title,C=r.Description,u=r.Close,T=r.Shortcut;export{p as a,A as b,f as c,s as d,v as e,C as f,u as g,T as h};

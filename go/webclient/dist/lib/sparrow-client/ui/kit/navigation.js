@@ -3,6 +3,7 @@ import { insert as _$insert } from "@solidjs/web";
 import { memo as _$memo } from "@solidjs/web";
 import { createComponent as _$createComponent } from "@solidjs/web";
 import { spread as _$spread } from "@solidjs/web";
+import { ref as _$ref } from "@solidjs/web";
 import { readShallow as _$readShallow } from "@solidjs/web";
 import { className as _$className } from "@solidjs/web";
 import { effect as _$effect } from "@solidjs/web";
@@ -38,6 +39,7 @@ import { MenuContent, MenuItem as MenuEntry, Menu as MenuRoot, MenuTrigger } fro
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@ui-sdk/solid/segmented-control";
 import { def } from "./def.js";
 import { Icon, IconButton, Menu } from "./kit.js";
+import { itemMenu } from "./menus.js";
 import { PointMenu } from "./overlays.js";
 import { Count } from "./primitives.js";
 import { sheetOr } from "./phone.js";
@@ -465,6 +467,10 @@ export const NavSidebar = def("sparrow.nav-sidebar@1", (p) => {
 		var _el$34 = _el$33.firstChild;
 		var _el$35 = _el$34.nextSibling;
 		var _el$36 = _el$35.nextSibling;
+		var _ref$ = itemMenu(() => row().menu ?? [], { label: `${row().label} actions` });
+		(typeof _ref$ === "function" || Array.isArray(_ref$)) && _$ref(() => {
+			return _ref$;
+		}, _el$32);
 		_el$33._$$click = () => row().open();
 		_$insert(_el$33, _$createComponent(Show, {
 			get when() {

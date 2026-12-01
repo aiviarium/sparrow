@@ -478,6 +478,7 @@
 
 /* The place area: the current segment's view, its tabs, the side segment and panels. The shell's head has the trail. */
 :where(.sp-ui) :where(.sp-area) { display: flex; flex-direction: column; gap: 12px; min-height: 100%; }
+/* A thing's views get their own row; the tab strip scrolls sideways when it doesn't fit, so a label never wraps. */
 :where(.sp-ui) :where(.sp-area__tabs) { flex: none; min-width: 0; }
 :where(.sp-ui) :where(.sp-area__row) { display: flex; flex: 1; gap: 16px; min-height: 0; }
 :where(.sp-ui) :where(.sp-area__main) { flex: 1; min-width: 0; }
@@ -1016,6 +1017,13 @@
   :where(.sp-ui) :where(.sp-menu__sep) { height: 1px; margin: 4px 6px; background: var(--sp-line); }
   :where(.sp-ui) :where(.sp-context) { border-radius: var(--sp-radius-md); outline: none; -webkit-touch-callout: none; }
   :where(.sp-ui) :where(.sp-context:focus-visible) { box-shadow: var(--sp-focus); }
+  /* An item with actions (kit/menus.tsx): a long press opens its menu, so the OS's callout and text selection stay
+     off it under a finger. A wrapper takes no room of its own. */
+  @media (pointer: coarse) {
+    :where(.sp-ui) :where([data-menu]) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  }
+  :root[data-phone] :where(.sp-ui) :where([data-menu]) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  :where(.sp-ui) :where(.sp-with-menu) { display: contents; }
   /* A context menu stays a popover on a phone (ui-sdk), so its rows grow there instead. */
   :root[data-phone] :where(.sp-ui.sp-menu)[data-presentation="popover"] { min-width: 220px; }
   :root[data-phone] :where(.sp-ui.sp-menu)[data-presentation="popover"] :where(.sp-menu__item) { height: var(--sp-phone-control); padding: 0 12px; font-size: var(--sp-phone-fs-body); }

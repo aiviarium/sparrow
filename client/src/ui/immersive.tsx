@@ -13,13 +13,14 @@ import { root } from './kit/root.js';
 import { phone } from './kit/phone.js';
 import { Avatar, Kbd } from './kit/primitives.js';
 import { Dialog } from './kit/kit.js';
-import { PointMenu, Sheet } from './kit/overlays.js';
+import { Sheet } from './kit/overlays.js';
+import { bindContextMenus, itemMenu } from './kit/menus.js';
 import { LensSwitch, NavSidebar } from './kit/navigation.js';
 import { CommandPalette } from './kit/shell.js';
 import type { NavRow, NavSection, Sidebar } from './kit/nav.js';
 import { paletteActions, paletteLenses, paletteSearch, type PaletteHooks } from './palette-sources.js';
 import { Command, CommandEmpty, CommandGroup, CommandGroupLabel, CommandInput, CommandItem, CommandList } from '@ui-sdk/solid/command';
-import { edgeSwipe, longPress } from './kit/gestures.js';
+import { edgeSwipe } from './kit/gestures.js';
 import { openSignIn } from './sign-in.js';
 import type { HubContext, SavedHub } from './hub-ui.js';
 import { hubProfiles } from './hub-ui.js';
@@ -374,35 +375,19 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
 
   // ---------- actions menu ----------
 
-  // A record's actions open where it was right-clicked, or with the menu key or Shift F10 on it. Nothing shows
-  // them otherwise, so rows and rails stay quiet. A module's own content keeps its right-click.
-  type MenuAt = { x: number; y: number; items: MenuItem[]; back: HTMLElement | null };
-  const [menuAt, setMenuAt] = createSignal<MenuAt>();
-  const menus = new WeakMap<Element, () => MenuItem[]>();
-  const menuHost = (items: () => MenuItem[]) => (el: HTMLElement) => {
-    menus.set(el, items);
-    longPress(el, (at, target) => {
-      const list = menuFor(target as Element | null);
-      if (list.length) openMenu(list, at.x, at.y, (target as Element | null)?.closest<HTMLElement>('[data-nav]') ?? null);
-    });
-  };
-  const menuFor = (from: Element | null): MenuItem[] => {
-    if (!from || from.closest('.sp-imm-surface')) return [];
-    for (let el: Element | null = from; el && el !== rootEl; el = el.parentElement) {
-      const f = menus.get(el);
-      if (f) return f();
-    }
-    return [];
-  };
-  const openMenu = (items: MenuItem[], x: number, y: number, back: HTMLElement | null = document.activeElement as HTMLElement | null) => {
-    setMenuAt({ x, y, items, back });
-  };
-  const onContextMenu = (e: MouseEvent) => {
-    const items = menuFor(e.target as Element);
-    if (!items.length) return;
-    e.preventDefault();
-    openMenu(items, e.clientX, e.clientY, (e.target as Element).closest<HTMLElement>('[data-nav]'));
-  };
+  // A record's actions open where it was right-clicked or long-pressed, or with the menu key or Shift F10 on it
+  // (kit/menus.tsx). Nothing shows them otherwise, so rows and rails stay quiet. A module's own content keeps its
+  // own menus: the thing's actions are on its rails, not over its view.
+  onCleanup(bindContextMenus());
+  /** A place's actions, run from its tile: its dialogs live in its layer, drawn once the place is shown. */
+  const placeActions = (p: Place): MenuItem[] =>
+    (p.actions?.() ?? []).map((a) => ({
+      ...a,
+      run: () => {
+        goPlace(p.id);
+        setTimeout(() => a.run(), 0);
+      },
+    }));
 
   // ---------- keys ----------
 
@@ -444,15 +429,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       if (e.key === 'Escape' || e.key === '?') {
         e.preventDefault();
         setKeysShown(false);
-      }
-      return;
-    }
-    if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
-      const items = menuFor(active);
-      if (items.length && active instanceof HTMLElement) {
-        e.preventDefault();
-        const r = active.getBoundingClientRect();
-        openMenu(items, r.left + 12, r.bottom - 4);
       }
       return;
     }
@@ -649,7 +625,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
   );
 
   return (
-    <div class={['sp-imm', { 'sp-imm--over': !!props.app, 'sp-imm--phone': onPhone() }]} ref={rootEl} onContextMenu={onContextMenu}>
+    <div class={['sp-imm', { 'sp-imm--over': !!props.app, 'sp-imm--phone': onPhone() }]} ref={rootEl}>
       <div class="sp-imm__glow" aria-hidden="true" />
       <header class="sp-imm__top">
         <div class="sp-imm__corner">
@@ -784,7 +760,6 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           </For>
         </nav>
       </Show>
-      <PointMenu at={menuAt()} onClose={() => setMenuAt(undefined)} />
       <CommandPalette open={palette()} onClose={() => setPalette(false)} search={paletteSearchFn} actions={paletteActions(hooks)} lenses={paletteLenses()} placeholder={ctx.connections ? 'Go to, search, or paste a hub address' : 'Go to or search'} label="Search" />
       <Sheet open={drawer()} onClose={() => setDrawer(false)} side="start" title={hub()?.name ?? 'Sparrow'}>
         <div class="sp-imm-drawer" onClick={closeDrawerOnPick}>
@@ -896,7 +871,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
               <div class="sp-imm-tiles">
                 <For each={apps()}>
                   {(p) => (
-                    <button type="button" class="sp-imm-tile" data-nav onClick={() => goPlace(p.id)}>
+                    <button type="button" class="sp-imm-tile" data-nav onClick={() => goPlace(p.id)} ref={itemMenu(() => placeActions(p), { label: `${p.label} actions` })}>
                       <Mark icon={p.icon} label={p.label} />
                       <span class="sp-imm-tile__label">{p.label}</span>
                       <span class="sp-imm-tile__sub">
@@ -1129,7 +1104,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
 
   function RecordRow(p: { r: PlaceRecord; place: string }): JSX.Element {
     return (
-      <div class="sp-imm-row" ref={menuHost(() => p.r.menu ?? [])}>
+      <div class="sp-imm-row" ref={itemMenu(() => p.r.menu ?? [], { label: `${p.r.label} actions` })}>
         <button type="button" class="sp-imm-row__main" data-nav onClick={() => openRef(p.r.ref, p.place)}>
           <Mark icon={p.r.icon} label={p.r.label} tone={p.r.tone} />
           <span class="sp-imm-row__text">
@@ -1161,8 +1136,14 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
       if (!rootEl.contains(document.activeElement) || document.activeElement === document.body) rail.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
     });
     return (
-      <div class="sp-imm-thing" ref={menuHost(menu)}>
-        <div class="sp-imm-rail" ref={rail}>
+      <div class="sp-imm-thing">
+        <div
+          class="sp-imm-rail"
+          ref={(el) => {
+            rail = el;
+            itemMenu(menu)(el);
+          }}
+        >
           <For each={views()}>
             {(v, i) => (
               <button
@@ -1197,6 +1178,7 @@ export function Immersive(props: ImmersiveOptions & { handle: (h: ImmersiveHandl
           ref={(el) => {
             endRail = el;
             root.railEnd.set(el);
+            itemMenu(menu)(el);
           }}
         >
         </div>

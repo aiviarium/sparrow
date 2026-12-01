@@ -15,7 +15,7 @@ behaviour of overlays and controls comes from ui-sdk, which has a skill of its o
   section 4 for fields, section 5 for places, views and navigation. Where the code and the spec differ, the spec
   wins and the code is the bug.
 - `client/src/ui/kit/`: `parts.ts` (the registry), `kit.tsx` (the default for every part), `types.ts` (their props),
-  `nav.ts` (contributions and navigation), `fields.ts` (field kinds), `area.tsx` (the place area), `root.ts` (the
+  `nav.ts` (contributions and navigation), `fields.ts` (field kinds), `area.tsx` (the place area), `menus.tsx` (context menus), `root.ts` (the
   page's one root and the handles), `cell.ts`.
 - The shells: `client/src/ui/immersive.tsx` (Solid) and the console in `hub-ui.ts`, with `settings.ts` and
   `sign-in.ts`. Their string templates are being ported to Solid parts; don't add new ones.
@@ -39,7 +39,7 @@ behaviour of overlays and controls comes from ui-sdk, which has a skill of its o
 | A view shows | Use |
 |---|---|
 | An action | `Button`; icon only: `IconButton` (its `label` is its name and tooltip) |
-| A few actions on an item | `Menu` (the item's menu), never buttons that appear on hover |
+| A few actions on an item | The part's `menu` prop (`Table`, `Rows`/`ListRow`, `Tabs`, `Tree`, a record's or place's `menu`/`actions`), else `Menu` beside it plus `itemMenu` on the item; never buttons that appear on hover |
 | A short status | `State` (a dot and a word); a count or kind: `Badge` |
 | A message about the view | `Callout` |
 | Nothing to show | `Empty`: a title, one short line at most, and the action that starts it |
@@ -52,6 +52,22 @@ behaviour of overlays and controls comes from ui-sdk, which has a skill of its o
 | A short task over the view | `Dialog`; a yes or no: `ui.confirm`; one value: `ui.prompt` |
 | A task in steps that takes the window | `Flow` with `createSteps` |
 | Feedback after an action | `ui.toast` |
+
+## Context menus
+
+The browser's context menu never shows in a shell (spec/ui.md 3.4). An item's actions are declared once and are both
+its menu button and its context menu (right-click, long press, Shift+F10, the menu key):
+
+- Hand them to the part: `Table`'s `menu(row)`, `ListRow`/`Rows` items' `menu`, `Tabs`' `menu(tab)`, `Tree`'s
+  `menu(node)`, a `PlaceRecord`'s `menu`, a place's `actions` (its sidebar row and immersive tile).
+- Anything else: `ref={itemMenu(() => actions)}` on the element, or `<WithMenu items={...}>` around it. A function
+  is read when the menu opens and gets the element it was opened on. `openMenu(at, items)` opens it from code.
+- `sparrow.context-menu@1` is for an area with nothing focusable in it (it adds a tab stop); don't wrap rows in it.
+- Text fields, editables and selected text get the kit's Cut/Copy/Paste/Select all menu; on touch the OS keeps
+  long presses on text. An editor that wants its own menu calls `preventDefault()` on `contextmenu` in its handler;
+  a canvas that needs the browser's sets `data-browser-menu`.
+- Don't add `onContextMenu` handlers that open menus of their own, and don't call `longPress` for menus.
+- A new shell calls `bindContextMenus()` once and disposes it on unmount.
 
 ## Places, views and navigation
 
@@ -101,7 +117,7 @@ hold in every part and view.
 - **Content swaps don't animate.** Things that appear (menus, dialogs, toasts) may fade; under reduced motion
   nothing moves.
 - **Phones are supported from the start.** A part works at 375px wide when it lands: 44px touch targets, nothing
-  that only hover reveals, long-press for a row's menu.
+  that only hover reveals, long-press for a row's menu (through `menu` or `itemMenu`, section Context menus).
 
 ## Tokens and the lint
 
