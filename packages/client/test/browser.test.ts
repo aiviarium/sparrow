@@ -293,7 +293,9 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
     commit(true);
 
     procs.push(spawn(echoBin, ['echo', '-id', 'shell', '-hub', addrs.websocket, '-credential', 'shell-secret', '-web-modules', shellCbor, '-backoff', '50ms'], { stdio: 'ignore' }));
-    procs.push(spawn(echoBin, ['echo', '-id', 'feat', '-hub', addrs.websocket, '-credential', 'feat-secret', '-web-modules', featCbor, '-backoff', '50ms'], { stdio: 'ignore' }));
+    const featArgs = ['echo', '-id', 'feat', '-hub', addrs.websocket, '-credential', 'feat-secret', '-web-modules', featCbor, '-backoff', '50ms'];
+    const featNode = spawn(echoBin, featArgs, { stdio: 'ignore' });
+    procs.push(featNode);
 
     const html = `<!doctype html><html><head><meta charset="utf-8" />
       <script type="importmap">{"imports":{"@aiviarium/sparrow":"/packages/sparrow/dist/index.js","@aiviarium/sparrow-client":"/packages/client/dist/index.js"}}</script>
@@ -388,6 +390,23 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
       // 3. Re-enable feat -> hot-reload in browser.
       commit(true);
       await waitText('user:alice:worrapS');
+
+      // 3b. sparrow.nodes: the feat node dies -> the page sees it offline, and online again when it dials back in.
+      const waitFor = async (expr: string, what: string) => {
+        const deadline = Date.now() + 15_000;
+        while (Date.now() < deadline) {
+          if (await cdp.evalJS<boolean>(expr)) return;
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        throw new Error(`timed out waiting for ${what}`);
+      };
+      expect(await cdp.evalJS<boolean>(`window._hull.isOffline('feat')`)).toBe(false);
+      featNode.kill('SIGKILL');
+      await waitFor(`window._hull.isOffline('feat')`, 'feat offline in the page');
+      expect(await cdp.evalJS<boolean>(`window._hull.isOffline('shell')`)).toBe(false);
+      const featAgain = spawn(echoBin, featArgs, { stdio: 'ignore' });
+      procs.push(featAgain);
+      await waitFor(`!window._hull.isOffline('feat')`, 'feat online again in the page');
 
       // 4. Bob connects over WebSocket fallback -> only sees shell.app.
       const rBob = await cdp.evalJS<{ binding: string; modules: string[] }>(`window.bootHull({ token: 'bob-token', storeName: 'bob-db', disableWT: true })`);

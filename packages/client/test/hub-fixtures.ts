@@ -3,6 +3,10 @@
 import {
   FacetBuilder,
   Session,
+  T,
+  field,
+  list,
+  stream,
   type Conn,
   cbor,
   makeSchema,
@@ -11,7 +15,7 @@ import {
   sha256,
 } from '@aiviarium/sparrow';
 import { createPrivateKey, createPublicKey, sign as nodeSign } from 'node:crypto';
-import { encodeHash, fileHash, type FetchLike } from '../src/index.js';
+import { NODES_INTERFACE_HASH, encodeHash, fileHash, type FetchLike } from '../src/index.js';
 
 export function rootKeys() {
   const seed = new Uint8Array(32).fill(9);
@@ -52,10 +56,65 @@ export function makeSignedModule(
   };
 }
 
+/** The facet a hub publishes for sparrow.nodes 1.0.0 under `id`, as the Go hub builds it. */
+export function nodesFacet(id: number) {
+  const b = new FacetBuilder('sparrow.nodes', '1.0.0', { id });
+  const status = b.struct('NodeStatus', [field('offline', list(T.uint))], { id: 64 });
+  b.service('Nodes').method('watch', T.unit, stream(status));
+  return b.implementsInterface(NODES_INTERFACE_HASH).build();
+}
+
+/**
+ * The state behind a test hub's sparrow.nodes watch: set() is the hub's offline list, and every open watch sends it
+ * (the first one at once, the others whenever it changes), as a hub's watch does.
+ */
+export function nodeStatusSource() {
+  let offline: number[] = [];
+  let version = 0;
+  const wake = new Set<() => void>();
+  let watches = 0;
+  return {
+    /** How many watches are open now. */
+    get watches() {
+      return watches;
+    },
+    set(ids: number[]) {
+      offline = [...ids].sort((a, b) => a - b);
+      version++;
+      for (const w of [...wake]) w();
+    },
+    handler: async function* (_input: unknown, ctx: { signal: AbortSignal }) {
+      watches++;
+      try {
+        let seen = -1;
+        while (!ctx.signal.aborted) {
+          if (seen !== version) {
+            seen = version;
+            yield { offline: [...offline] };
+          } else {
+            await new Promise<void>((resolve) => {
+              const done = () => {
+                wake.delete(done);
+                ctx.signal.removeEventListener('abort', done);
+                resolve();
+              };
+              wake.add(done);
+              ctx.signal.addEventListener('abort', done, { once: true });
+            });
+          }
+        }
+      } finally {
+        watches--;
+      }
+    },
+  };
+}
+
 export function buildTestServer(initialFacets: ReturnType<FacetBuilder['build']>[], topAnn: Record<string, unknown> = {}) {
   const webF = spSchema.webFacet();
   let currentSchema = makeSchema('app', '1.0.0', [webF, ...initialFacets], topAnn);
   const files = new Map<string, Uint8Array>();
+  const nodes = nodeStatusSource();
   const rejectedReports: Array<string[]> = [];
   const authRefreshCalls: string[] = [];
   /** Fault hooks: each runs at its point in the connect and may wait on a gate or throw. */
@@ -139,6 +198,7 @@ export function buildTestServer(initialFacets: ReturnType<FacetBuilder['build']>
             rejectedReports.push(args);
           },
         },
+        'sparrow.nodes': { watch: nodes.handler },
         'feat.notes': {
           list: () => ['note-1', 'note-2'],
         },
@@ -161,6 +221,8 @@ export function buildTestServer(initialFacets: ReturnType<FacetBuilder['build']>
   return {
     files,
     faults,
+    /** The hub's sparrow.nodes status; the schema holds the facet only when the test adds nodesFacet(). */
+    nodes,
     /** The hash of the schema the hub serves now. */
     get schemaHash(): Uint8Array {
       return spSchema.schemaHash(currentSchema);

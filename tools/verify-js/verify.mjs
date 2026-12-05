@@ -1219,6 +1219,15 @@ function checkHubfacets(v) {
     checkEq(v.input[P.name], name, v, 'facet name');
     checkEq(v.input[P.version], '1.0.0', v, 'facet version');
   }
+  if (v.name === 'hubfacets/nodes/interface') checkNodesConstant(v);
+}
+
+// The client's NODES_INTERFACE_HASH (packages/client/src/nodes.ts) is the hash of this interface document.
+function checkNodesConstant(v) {
+  const src = readFileSync(join(here, '..', '..', 'packages', 'client', 'src', 'nodes.ts'), 'utf8');
+  const m = /NODES_INTERFACE_HASH[^=]*=\s*cbor\.fromHex\(\s*'([0-9a-f]+)'/.exec(src);
+  check(m !== null, v, 'packages/client/src/nodes.ts defines NODES_INTERFACE_HASH with cbor.fromHex(...)');
+  if (m) checkEq(m[1], v.hash, v, 'the client constant NODES_INTERFACE_HASH');
 }
 
 // hub.offline.cases, transcribed independently of the Go hub: whether a

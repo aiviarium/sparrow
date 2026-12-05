@@ -16,6 +16,7 @@ import {
   type Params,
   type Schema,
 } from '@aiviarium/sparrow';
+import { NODES_FACET_NAME, watchNodeStatus } from './nodes.js';
 import { type SignatureVerifier } from './signing.js';
 import {
   MemorySnapshotStore,
@@ -123,6 +124,13 @@ export interface ModuleHost {
   loadLazy(id: string): Promise<LoadedModuleInfo>;
   onSchemaChange(cb: (schema: Schema) => void): () => void;
   onConnectionChange(cb: (state: ConnectionState) => void): () => void;
+  /**
+   * Whether the hub reports a facet offline (sparrow.nodes): by ID, or by name in the current schema. A facet the
+   * hub does not list, one the schema does not hold, and every facet while there is no connection, are not offline.
+   */
+  isOffline(facet: number | string): boolean;
+  /** Called with the set of offline facet IDs each time it changes, and with an empty set when the connection drops. */
+  onNodeStatusChange(cb: (offline: ReadonlySet<number>) => void): () => void;
   onDispose(cb: () => void | Promise<void>): () => void;
 }
 
@@ -394,6 +402,10 @@ export class Hull {
   private reconcileChain: Promise<void> = Promise.resolve();
   private schemaListeners = new Set<(schema: Schema) => void>();
   private connListeners = new Set<(state: ConnectionState) => void>();
+  /** The offline facet IDs of the last sparrow.nodes status, kept as sent: IDs the schema does not list yet stay. */
+  private offlineIds: ReadonlySet<number> = new Set();
+  private nodeListeners = new Set<(offline: ReadonlySet<number>) => void>();
+  private nodeWatch?: { session: Session; facetId: number | undefined; stop: () => void };
 
   constructor(opts: HullOptions) {
     this.opts = opts;
@@ -687,6 +699,51 @@ export class Hull {
     return () => this.connListeners.delete(cb);
   }
 
+  isOffline(facet: number | string): boolean {
+    const id = typeof facet === 'number' ? facet : this.currentSchema.facets.find((f) => f.name === facet)?.id;
+    return id !== undefined && this.offlineIds.has(id);
+  }
+
+  onNodeStatusChange(cb: (offline: ReadonlySet<number>) => void): () => void {
+    this.nodeListeners.add(cb);
+    return () => this.nodeListeners.delete(cb);
+  }
+
+  private setOffline(ids: Iterable<number>): void {
+    const next = new Set(ids);
+    const cur = this.offlineIds;
+    if (next.size === cur.size && [...next].every((n) => cur.has(n))) return;
+    this.offlineIds = next;
+    for (const cb of [...this.nodeListeners]) cb(next);
+  }
+
+  /**
+   * Keeps the sparrow.nodes watch in step with the connection: started when it is ready, restarted when a schema
+   * update moves or adds the facet, stopped, with the set cleared, when it is not.
+   */
+  private syncNodeWatch(): void {
+    const sess = this.connState.status === 'connected' ? this.connState.session : undefined;
+    if (!sess || !sess.isOpen) {
+      this.nodeWatch?.stop();
+      this.nodeWatch = undefined;
+      this.setOffline([]);
+      return;
+    }
+    const facetId = this.currentSchema.facets.find((f) => f.name === NODES_FACET_NAME)?.id;
+    if (sess.isDraining) {
+      // The last status stands until the link ends.
+      this.nodeWatch?.stop();
+      this.nodeWatch = undefined;
+      return;
+    }
+    if (this.nodeWatch && this.nodeWatch.session === sess && this.nodeWatch.facetId === facetId) return;
+    this.nodeWatch?.stop();
+    const stop = watchNodeStatus(sess, this.currentSchema, (ids) => {
+      if (this.nodeWatch?.stop === stop) this.setOffline(ids);
+    });
+    this.nodeWatch = { session: sess, facetId, stop };
+  }
+
   // -------------------------------------------------------------------------
   // Offline snapshot boot (9.6)
   // -------------------------------------------------------------------------
@@ -811,6 +868,10 @@ export class Hull {
         onPeerSchemaUpdate: (_s, u) => {
           // 6.6 rule 1 / 10.3: return immediately so SchemaAck goes out before module downloads.
           this.enqueueSchema(u.schema, this.currentProps, false);
+        },
+        // A draining session closes once its calls end, so the open watch ends at the hub's GoAway.
+        onGoAway: (s) => {
+          if (this.nodeWatch?.session === s) this.syncNodeWatch();
         },
         onAuthStatus: (s, status, expiresAt) => {
           const nowSec = Math.floor(this.nowMs() / 1000);
@@ -1081,6 +1142,7 @@ export class Hull {
     onApplied?: () => void,
   ): Promise<void> {
     this.currentSchema = sc;
+    this.syncNodeWatch();
     this.currentProps = { ...props };
     this.currentConfig = { ...config };
     this.currentFiles = new Map(files);
@@ -1302,6 +1364,12 @@ export class Hull {
         disposers.push(stop);
         return stop;
       },
+      isOffline: (facet) => hull.isOffline(facet),
+      onNodeStatusChange(cb) {
+        const stop = hull.onNodeStatusChange(cb);
+        disposers.push(stop);
+        return stop;
+      },
       onDispose(cb) {
         disposers.push(cb);
         return () => {
@@ -1326,6 +1394,7 @@ export class Hull {
 
   private setConnState(st: ConnectionState): void {
     this.connState = st;
+    this.syncNodeWatch();
     for (const cb of [...this.connListeners]) cb(st);
     this.opts.onConnectionChange?.(st);
   }
