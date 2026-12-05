@@ -100,10 +100,12 @@ func lookupMethod(sc *schema.Schema, facetID, methodID uint64) (*schema.Facet, *
 
 // SchemaUpdateOptions tune UpdateSchema.
 type SchemaUpdateOptions struct {
-	// AckTimeout replaces SchemaAckTimeout for this update. A hub relaying
-	// a node's update gives each downstream session half of its own
-	// remaining time (10.3).
+	// AckTimeout replaces SchemaAckTimeout for this update. A negative
+	// value (or NoAckTimeout) disables the ack timer so a slow peer is
+	// never closed for a late SchemaAck.
 	AckTimeout time.Duration
+	// NoAckTimeout disables the SchemaAck timer for this update.
+	NoAckTimeout bool
 }
 
 // PendingUpdate is a SchemaUpdate this side sent.
@@ -141,9 +143,12 @@ func (s *Session) Unacked(timeout time.Duration) *PendingUpdate {
 }
 
 // armAck closes the session with GoAway(schema_mismatch) unless epoch is
-// acknowledged within timeout (0: the session default).
+// acknowledged within timeout (0: the session default, < 0: disabled).
 func (s *Session) armAck(epoch uint64, timeout time.Duration) Timer {
-	if timeout <= 0 {
+	if timeout < 0 {
+		return nil
+	}
+	if timeout == 0 {
 		timeout = dur(s.cfg.SchemaAckTimeout, DefaultSchemaAckTimeout)
 	}
 	return s.clock.AfterFunc(timeout, func() {
@@ -206,12 +211,30 @@ func (s *Session) UpdateSchema(nw *schema.Schema, o SchemaUpdateOptions) (*Pendi
 	s.mu.Unlock()
 	// Armed before the update is written, so the peer never sees an
 	// update whose timer is not running yet.
-	ackTimer := s.armAck(epoch, o.AckTimeout)
+	timeout := o.AckTimeout
+	if o.NoAckTimeout {
+		timeout = -1
+	}
+	ackTimer := s.armAck(epoch, timeout)
 	if err := s.shared.write((&wire.SchemaUpdate{Epoch: epoch, Hash: hash, Delta: raw}).AppendTo(nil)); err != nil {
-		ackTimer.Stop()
+		if ackTimer != nil {
+			ackTimer.Stop()
+		}
 		return nil, err
 	}
 	return &PendingUpdate{Epoch: epoch, Hash: hash, Delta: d, s: s}, nil
+}
+
+// NeedsFacetAck reports whether facet has a pending SchemaUpdate waiting
+// for SchemaAck.
+func (s *Session) NeedsFacetAck(facet uint64) bool {
+	return s.needsAck(facet)
+}
+
+// WaitFacetAck blocks until every pending SchemaUpdate covering facet has
+// been acknowledged by the peer, returning immediately when unchanged.
+func (s *Session) WaitFacetAck(ctx context.Context, facet uint64) error {
+	return s.waitFacetUntil(ctx, facet, nil)
 }
 
 // needsAck reports whether messages of calls to the facet must wait for a
@@ -224,10 +247,44 @@ func (s *Session) needsAck(facet uint64) bool {
 }
 
 func (s *Session) waitAck(ctx context.Context, facet uint64) error {
-	s.mu.Lock()
-	e := s.pendingFacets[facet]
-	s.mu.Unlock()
-	return s.waitEpoch(ctx, e)
+	return s.waitFacetUntil(ctx, facet, nil)
+}
+
+func (s *Session) waitFacetUntil(ctx context.Context, facet uint64, callState func() (<-chan struct{}, error)) error {
+	for {
+		s.mu.Lock()
+		e, ok := s.pendingFacets[facet]
+		if !ok || e <= s.localAcked {
+			s.mu.Unlock()
+			return nil
+		}
+		if s.closed {
+			s.mu.Unlock()
+			return s.closedError()
+		}
+		if s.ackSig == nil {
+			s.ackSig = make(chan struct{})
+		}
+		ch := s.ackSig
+		s.mu.Unlock()
+		var callCh <-chan struct{}
+		if callState != nil {
+			var err error
+			callCh, err = callState()
+			if err != nil {
+				return err
+			}
+		}
+		select {
+		case <-ch:
+		case <-callCh:
+		case <-ctx.Done():
+			if cause := context.Cause(ctx); cause != nil {
+				return cause
+			}
+			return ctx.Err()
+		}
+	}
 }
 
 func (s *Session) waitEpoch(ctx context.Context, epoch uint64) error {

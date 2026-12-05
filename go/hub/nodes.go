@@ -245,10 +245,9 @@ func sameIDs(a, b []uint64) bool {
 }
 
 // attach makes a new node session the one calls go to (10.2): if its
-// facets differ from those listed, the change is relayed to every session
-// first, and calls keep going to the old session (or wait) until all have
-// acknowledged it; then new calls go to the new session and the old one
-// gets GoAway(going_away).
+// facets differ from those listed, the change is dispatched to affected
+// downstream sessions without waiting for acks; new calls go to the new
+// session and the old one gets GoAway(going_away).
 func (h *Hub) attach(n *node, l *link) {
 	n.switching.Lock()
 	h.mu.Lock()
@@ -288,7 +287,7 @@ func (h *Hub) attach(n *node, l *link) {
 	l.mu.Unlock()
 	h.mu.Unlock()
 	if changed {
-		h.refreshViewers(affected, h.relayTimeout(n)) // the same limits as for an update (10.3)
+		h.refreshViewers(affected)
 	}
 	h.mu.Lock()
 	if ending(l.sess) || h.nodes[n.id] != n {
@@ -316,13 +315,9 @@ func (h *Hub) attach(n *node, l *link) {
 		old.sess.GoAway(status.GoingAway, "superseded by a new session of the node", nil)
 	}
 	if l.kind == linkDial && len(q) > 0 {
-		if u := l.v.refresh(h.relayTimeout(n)); u != nil {
-			rctx, cancel := context.WithTimeout(l.sess.Context(), h.relayTimeout(n)+time.Second)
-			_ = u.Wait(rctx)
-			cancel()
-		}
+		l.v.refresh()
 	} else {
-		go l.v.refresh(0) // the node's own view may have changed meanwhile
+		go l.v.refresh() // the node's own view may have changed meanwhile
 	}
 	h.mu.Lock()
 	stillRouted := n.link == l
@@ -373,8 +368,8 @@ func sessionReason(s *session.Session) string {
 }
 
 // nodeSchemaUpdate handles a SchemaUpdate from a node (10.3): checked as
-// at connection, relayed to every affected session, acknowledged only
-// once each has acked or been closed.
+// at connection, dispatched to affected downstream sessions without
+// waiting for their acks, and acknowledged to the node right away.
 func (h *Hub) nodeSchemaUpdate(v *viewer, u *session.PeerSchemaUpdate) error {
 	n := v.node
 	n.switching.Lock()
@@ -407,7 +402,7 @@ func (h *Hub) nodeSchemaUpdate(v *viewer, u *session.PeerSchemaUpdate) error {
 		if qChanged {
 			targets = append(append([]*viewer(nil), affected...), l.v)
 		}
-		h.refreshViewers(targets, h.relayTimeout(n))
+		h.refreshViewers(targets)
 	}
 	if qChanged {
 		h.mu.Lock()
@@ -418,15 +413,6 @@ func (h *Hub) nodeSchemaUpdate(v *viewer, u *session.PeerSchemaUpdate) error {
 		}
 	}
 	return nil
-}
-
-// relayTimeout is the time each downstream session gets to ack a change
-// from node n (10.3): 5 s for a node's, 2 s for one a peer hub relays.
-func (h *Hub) relayTimeout(n *node) time.Duration {
-	if n.cfg.IsPeer() {
-		return h.o.PeerRelayAckTimeout
-	}
-	return h.o.RelayAckTimeout
 }
 
 // waitLink returns the node's routed session, waiting up to timeout (on
@@ -554,7 +540,7 @@ func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 	h.nApplying.Add(1)
 	go func() {
 		defer h.nApplying.Add(-1)
-		h.refreshAll(0)
+		h.refreshAll()
 		h.recheckCalls()
 	}()
 }

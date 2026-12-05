@@ -224,11 +224,11 @@ Choices worth knowing (details in `spec/reference-server.md`):
   facet that is not a compatible successor has that facet quarantined while keeping the rest of the node
   online and keeping the last admitted definition in the table, also across restarts. Quarantined
   facets are reported to the node in `sparrow.quarantined` and in `sparrow.hub.admin` node events.
-- A node's update, or the change any new session of a node brings (dialed or dial-in), is relayed to every session whose
-  view changes (a session still in its handshake, or one whose unacknowledged update already
-  carries the change, counts too); the node is acked only after each of them acked or was closed with
-  `GoAway(schema_mismatch)` (5 s each, 2 s for an update from a peer hub; `Options.RelayAckTimeout`,
-  `PeerRelayAckTimeout`). The node library gives its hub at least 10 s.
+- A node's update, or the change any new session of a node brings (dialed or dial-in), is dispatched to
+  every session whose view changes without waiting for downstream acks or closing slow sessions
+  (`NoAckTimeout`); while an update is unacknowledged, unchanged facets keep working and calls to
+  changed facets wait for `SchemaAck` under the call's deadline. The node library gives its hub at
+  least 10 s.
 - Dial-in: only an enabled node configured to dial in has a dial-in credential; anything else is
   `GoAway(unauthenticated)`. A node that is removed or disabled, or whose link or `peer` setting
   changes, has its session ended at once: its running calls end with `unavailable`, so do the calls
@@ -265,7 +265,7 @@ Choices worth knowing (details in `spec/reference-server.md`):
   also while the caller's half is still open; the caller counts it until it has seen that message.
 
 Timers: every one is an option, with the spec's or this hub's default. `hub.Options`:
-`ConnectTimeout` (10 s), `RelayAckTimeout` / `PeerRelayAckTimeout` (5 s / 2 s), `ContextGrace` (2 s),
+`ConnectTimeout` (10 s), `ContextGrace` (2 s),
 `ExpiryWarning` (60 s), `DialTimeout` (10 s per attempt), `RedialBackoff` / `RedialBackoffMax`
 (500 ms / 30 s), `WaitingRedial` (250 ms), `ShutdownSessionWait` (6 s), `TransportLinger` (3 s),
 `DialLinger` (WebTransport's 2 s); the connect timeout, context grace, authentication expiry and

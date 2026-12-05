@@ -72,18 +72,23 @@ func (sh *sessHandler) ServeCall(ctx context.Context, c *session.ServerCall) {
 		deny(status.PermissionDenied, err.Error())
 		return
 	}
-	h.mu.Lock()
-	lf, n := h.facetLocked(c.FacetID())
-	pol := h.policy
-	h.mu.Unlock()
-	if lf == nil || c.Method() == nil {
-		deny(status.Unimplemented, fmt.Sprintf("facet %d is not listed", c.FacetID()))
+	lf, n, code, msg := h.authorizeCall(c.FacetID(), c.MethodID(), c.Method(), actors)
+	if code != status.OK {
+		deny(code, msg)
 		return
 	}
-	for _, a := range actors {
-		if !pol.Visible(a, lf.ref) || !pol.Allowed(a, lf.ref, c.Method()) {
-			deny(status.PermissionDenied, fmt.Sprintf("%s may not call %s method %d", a.Principal, lf.ref.Name, c.MethodID()))
-			return
+	if !c.Notification() {
+		if s := c.Session(); s != nil && s.NeedsFacetAck(c.FacetID()) {
+			if err := s.WaitFacetAck(ctx, c.FacetID()); err != nil {
+				deny(session.Code(err), err.Error())
+				return
+			}
+			// Re-check facet presence and policy in case they changed while waiting.
+			lf, n, code, msg = h.authorizeCall(c.FacetID(), c.MethodID(), c.Method(), actors)
+			if code != status.OK {
+				deny(code, msg)
+				return
+			}
 		}
 	}
 	if n == nil {
@@ -101,6 +106,22 @@ func (sh *sessHandler) ServeCall(ctx context.Context, c *session.ServerCall) {
 		return
 	}
 	h.forward(ctx, start, v, c, actors, cc, n, lf)
+}
+
+func (h *Hub) authorizeCall(facetID, methodID uint64, method *schema.Method, actors []Actor) (*listedFacet, *node, status.Code, string) {
+	h.mu.Lock()
+	lf, n := h.facetLocked(facetID)
+	pol := h.policy
+	h.mu.Unlock()
+	if lf == nil || method == nil {
+		return nil, nil, status.Unimplemented, fmt.Sprintf("facet %d is not listed", facetID)
+	}
+	for _, a := range actors {
+		if !pol.Visible(a, lf.ref) || !pol.Allowed(a, lf.ref, method) {
+			return nil, nil, status.PermissionDenied, fmt.Sprintf("%s may not call %s method %d", a.Principal, lf.ref.Name, methodID)
+		}
+	}
+	return lf, n, status.OK, ""
 }
 
 // actingPrincipals returns the principals a call acts for (10.4), and the
@@ -403,14 +424,14 @@ func (h *Hub) recheckCalls() {
 	}
 }
 
-// PolicyChanged re-evaluates a custom Policy (Options.Policy): schema
-// updates for sessions whose view changed, and running calls that are no
-// longer allowed are ended (10.4). It waits for the updates.
+// PolicyChanged re-evaluates a custom Policy (Options.Policy): dispatches
+// schema updates for sessions whose view changed, and ends running calls
+// that are no longer allowed (10.4).
 func (h *Hub) PolicyChanged() {
 	h.mu.Lock()
 	h.invalidateViewsLocked()
 	h.mu.Unlock()
-	h.refreshAll(0)
+	h.refreshAll()
 	h.recheckCalls()
 }
 

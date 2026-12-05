@@ -5,7 +5,6 @@ import (
 	"context"
 	"maps"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
 	"github.com/aiviarium/sparrow/go/status"
+	"github.com/aiviarium/sparrow/go/wire"
 )
 
 // acmeFacet builds facet name at version with ping, and optionally hello
@@ -45,7 +45,7 @@ func acmeHub(t *testing.T) *fixture {
 	return f
 }
 
-func TestSchemaUpdateRelayedWithAckGating(t *testing.T) {
+func TestSchemaUpdateRelayedWithoutBlocking(t *testing.T) {
 	t.Parallel()
 	f := acmeHub(t)
 	n, err := dialInNode(t, f, "webtransport", "acme", "cred-one", acmeFacet("acme", "1.0.0", false, false))
@@ -56,13 +56,20 @@ func TestSchemaUpdateRelayedWithAckGating(t *testing.T) {
 	// A client that holds back its acknowledgement of the update that
 	// adds acme.extra until the test releases it.
 	held, release := make(chan struct{}, 1), make(chan struct{})
+	defer close(release)
 	slow := f.client("websocket", aliceToken, func(o *nd.Options) {
 		o.Session = func(c *session.Config) {
 			c.OnPeerSchemaUpdate = func(ctx context.Context, s *session.Session, u *session.PeerSchemaUpdate) error {
 				for _, op := range u.Delta {
 					if op.Op == schema.OpPut && op.Facet.Name == "acme.extra" {
-						held <- struct{}{}
-						<-release
+						select {
+						case held <- struct{}{}:
+						default:
+						}
+						select {
+						case <-release:
+						case <-s.Done():
+						}
 					}
 				}
 				return nil
@@ -72,35 +79,22 @@ func TestSchemaUpdateRelayedWithAckGating(t *testing.T) {
 	fast := f.client("webtransport", aliceToken)
 	waitFacet(t, slow, "acme")
 	waitFacet(t, fast, "acme")
-	added := make(chan error, 1)
-	go func() {
-		_, err := n.Add(tctx(t), acmeFacet("acme.extra", "1.0.0", true, false))
-		added <- err
-	}()
-	<-held
-	// The fast client has the facet, but the hub acknowledges the node
-	// only after every client has acknowledged.
-	waitFacet(t, fast, "acme.extra")
-	testutil.Never(t, 50*time.Millisecond, func() bool { return len(added) > 0 }, "the node was acked before the slow client acked")
-	close(release)
-	if err := <-added; err != nil {
+	// n.Add returns right away without waiting for the slow viewer.
+	if _, err := n.Add(tctx(t), acmeFacet("acme.extra", "1.0.0", true, false)); err != nil {
 		t.Fatal(err)
 	}
-	for _, c := range []*nd.Node{slow, fast} {
-		if c.Session().PeerFacet("acme.extra") == nil {
-			t.Fatal("a client does not list the new facet although the node was acked")
-		}
-	}
+	<-held
+	waitFacet(t, fast, "acme.extra")
 	if v, err := fast.Call(tctx(t), "acme.extra", "hello", "you"); err != nil || v != "hello you" {
 		t.Fatalf("%v %v", v, err)
 	}
-	// Removing a facet relays a removal.
+	// Removing a facet relays a removal without blocking on slow viewers.
 	if err := n.Remove(tctx(t), "acme.extra"); err != nil {
 		t.Fatal(err)
 	}
-	if fast.Session().PeerFacet("acme.extra") != nil {
-		t.Fatal("removed facet still listed after the ack")
-	}
+	testutil.Eventually(t, 5*time.Second, func() bool {
+		return fast.Session().PeerFacet("acme.extra") == nil
+	}, "removed facet still listed on fast client")
 }
 
 func TestSupersede(t *testing.T) {
@@ -236,22 +230,31 @@ func TestUnknownInterfaceQuarantined(t *testing.T) {
 	}
 }
 
-// TestRelayAckLimits: a downstream session that does not ack a relayed
-// update in time is closed with GoAway(schema_mismatch): RelayAckTimeout
-// (5 s) for a node's update and for the change a superseding session
-// brings, PeerRelayAckTimeout (2 s) for an update from a peer hub (10.3).
-// The hub's sessions run on a fake clock, so the limits are the defaults.
-func TestRelayAckLimits(t *testing.T) {
+// TestSlowViewerDoesNotBlockOrClose verifies that slow downstream viewers:
+//   - never block node updates, peer updates, or superseding sessions;
+//   - are never closed for taking arbitrarily long to send SchemaAck;
+//   - keep calling unchanged facets normally while an update is unacked;
+//   - wait for SchemaAck on changed facets under the call's deadline (failing
+//     with DeadlineExceeded on timeout, or succeeding once acked).
+func TestSlowViewerDoesNotBlockOrClose(t *testing.T) {
 	t.Parallel()
 	sclk := testutil.NewFakeClock()
 	f := newFixture(t, func(o *Options) {
-		o.Session = func(c *session.Config) { c.Clock = sclk }
+		o.Session = func(c *session.Config) {
+			c.Clock = sclk
+			c.Params.Set(wire.ParamIdleTimeoutMs, 3600000)
+		}
 	})
 	f.secret("acme-1", "cred-one")
 	f.secret("peer-1", "peer-cred")
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1"), "hub-b": peerDialIn("peer-1")},
-		Extensions: policy(grant("user:alice", "*", "use"))})
-	n, err := dialInNode(t, f, "websocket", "acme", "cred-one", acmeFacet("acme", "1.0.0", false, false))
+	f.commit(&admin.Config{
+		Nodes:      map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1"), "hub-b": peerDialIn("peer-1")},
+		Extensions: policy(grant("user:alice", "*", "use")),
+	})
+	n, err := dialInNode(t, f, "websocket", "acme", "cred-one",
+		acmeFacet("acme", "1.0.0", false, false),
+		acmeFacet("acme.steady", "1.0.0", false, false),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,115 +262,207 @@ func TestRelayAckLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// stall connects a client that never acks the update putting the
-	// facet named facet (in the given version); stalled is signalled when
-	// that update arrives, its ack timer armed by then.
-	stall := func(facet, version string) (*session.Session, chan struct{}) {
-		stalled, release := make(chan struct{}, 1), make(chan struct{})
-		c := f.client("websocket", aliceToken, func(o *nd.Options) {
-			o.Session = func(c *session.Config) {
-				c.OnPeerSchemaUpdate = func(ctx context.Context, s *session.Session, u *session.PeerSchemaUpdate) error {
-					for _, op := range u.Delta {
-						if op.Op == schema.OpPut && op.Facet.Name == facet && op.Facet.Version == version {
-							stalled <- struct{}{}
-							select {
-							case <-release:
-							case <-s.Done():
-							}
+
+	var mu sync.Mutex
+	hold := map[string]chan struct{}{}
+	held := map[string]chan struct{}{}
+	stall := func(key string) chan struct{} {
+		mu.Lock()
+		ch := make(chan struct{})
+		sig := make(chan struct{}, 1)
+		hold[key] = ch
+		held[key] = sig
+		mu.Unlock()
+		return sig
+	}
+	release := func(key string) {
+		mu.Lock()
+		ch := hold[key]
+		delete(hold, key)
+		mu.Unlock()
+		if ch != nil {
+			close(ch)
+		}
+	}
+	t.Cleanup(func() {
+		mu.Lock()
+		for k, ch := range hold {
+			close(ch)
+			delete(hold, k)
+		}
+		mu.Unlock()
+	})
+
+	slow := f.client("websocket", aliceToken, func(o *nd.Options) {
+		o.Session = func(c *session.Config) {
+			c.OnPeerSchemaUpdate = func(ctx context.Context, s *session.Session, u *session.PeerSchemaUpdate) error {
+				for _, op := range u.Delta {
+					if op.Op != schema.OpPut {
+						continue
+					}
+					key := op.Facet.Name + "@" + op.Facet.Version
+					mu.Lock()
+					ch := hold[key]
+					sig := held[key]
+					mu.Unlock()
+					if ch != nil {
+						select {
+						case sig <- struct{}{}:
+						default:
+						}
+						select {
+						case <-ch:
+						case <-s.Done():
 						}
 					}
-					return nil
 				}
+				return nil
 			}
-		})
-		t.Cleanup(func() { close(release) })
-		waitFacet(t, c, "acme")
-		waitFacet(t, c, "hub-b/remote")
-		return c.Session(), stalled
-	}
-	// closedAt makes a change and checks that the stalled session is
-	// closed at limit, and that the change takes effect (done reports it)
-	// only then.
-	closedAt := func(s *session.Session, stalled chan struct{}, limit time.Duration, change func() error, done func() bool) {
-		t.Helper()
-		changed := make(chan error, 1)
-		go func() { changed <- change() }()
-		select {
-		case <-stalled:
-		case <-time.After(10 * time.Second):
-			t.Fatal("the update was not relayed")
 		}
-		// The relay's limit is armed (by the update itself, or, when another
-		// refresh sent that update first, by the relay joining it).
-		testutil.Eventually(t, 10*time.Second, func() bool { return sclk.HasTimer(limit) }, "no %v ack timer", limit)
-		sclk.Advance(limit - time.Millisecond)
-		select {
-		case <-s.Done():
-			t.Fatalf("closed before %v: %v", limit, s.Err())
-		case <-time.After(20 * time.Millisecond):
-		}
-		if done() {
-			t.Fatal("the change took effect before the stalled session was closed")
-		}
-		sclk.Advance(time.Millisecond)
-		select {
-		case <-s.Done():
-		case <-time.After(10 * time.Second):
-			t.Fatal("the stalled session was not closed")
-		}
-		if g := s.GoAwayReceived(); g == nil || status.Code(g.Status) != status.SchemaMismatch {
-			t.Fatalf("closed with %+v (%v)", g, s.Err())
-		}
-		select {
-		case err := <-changed:
-			if err != nil {
-				t.Fatal(err)
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatal("the change did not return")
-		}
-		testutil.Eventually(t, 10*time.Second, done, "the change did not take effect")
-	}
-	// acked reports whether a change made by fn has returned: a node's
-	// update returns once the hub has acked it.
-	acked := func(fn func() error) (func() error, func() bool) {
-		var ok atomic.Bool
-		return func() error {
-			err := fn()
-			ok.Store(err == nil)
-			return err
-		}, ok.Load
-	}
-	// A node's update: 5 s.
-	c1, st1 := stall("acme.extra", "1.0.0")
-	change, done := acked(func() error {
-		_, err := n.Add(tctx(t), acmeFacet("acme.extra", "1.0.0", true, false))
-		return err
 	})
-	closedAt(c1, st1, DefaultRelayAckTimeout, change, done)
-	// An update relayed from a peer hub: 2 s.
-	c2, st2 := stall("hub-b/remote2", "1.0.0")
-	change, done = acked(func() error {
-		_, err := peer.Add(tctx(t), acmeFacet("remote2", "1.0.0", true, false))
-		return err
-	})
-	closedAt(c2, st2, DefaultPeerRelayAckTimeout, change, done)
-	// A superseding session of acme that brings a change: 5 s again.
-	c3, st3 := stall("acme", "1.1.0")
-	// The new session takes calls only once every session acked or was
-	// closed (10.2).
+	fast := f.client("websocket", aliceToken)
+	acmeID := waitFacet(t, slow, "acme")
+	waitFacet(t, slow, "acme.steady")
+	waitFacet(t, slow, "hub-b/remote")
+	waitFacet(t, fast, "acme")
+
+	// 1. Node update does not wait for slow viewer and never closes it.
+	sigExtra := stall("acme.extra@1.0.0")
+	if _, err := n.Add(tctx(t), acmeFacet("acme.extra", "1.0.0", true, false)); err != nil {
+		t.Fatal(err)
+	}
+	<-sigExtra
+	waitFacet(t, fast, "acme.extra")
+	sclk.Advance(30 * time.Second)
+	testutil.Never(t, 30*time.Millisecond, func() bool {
+		return slow.Session().Stats().Closed || slow.Session().GoAwayReceived() != nil
+	}, "slow viewer was closed on unacked node update")
+	release("acme.extra@1.0.0")
+
+	// 2. Peer hub update does not wait for slow viewer and never closes it.
+	sigPeer := stall("hub-b/remote2@1.0.0")
+	if _, err := peer.Add(tctx(t), acmeFacet("remote2", "1.0.0", true, false)); err != nil {
+		t.Fatal(err)
+	}
+	<-sigPeer
+	waitFacet(t, fast, "hub-b/remote2")
+	sclk.Advance(30 * time.Second)
+	testutil.Never(t, 30*time.Millisecond, func() bool {
+		return slow.Session().Stats().Closed || slow.Session().GoAwayReceived() != nil
+	}, "slow viewer was closed on unacked peer update")
+	release("hub-b/remote2@1.0.0")
+
+	// 3. Superseding node session switches immediately while slow viewer stalls;
+	// unchanged facets keep working, while calls to changed facet acme wait
+	// under their deadline (failing with DeadlineExceeded on timeout, or
+	// succeeding once SchemaAck arrives).
+	sigSuper := stall("acme@1.1.0")
 	f.h.mu.Lock()
 	old := f.h.nodes["acme"].link
 	f.h.mu.Unlock()
-	closedAt(c3, st3, DefaultRelayAckTimeout, func() error {
-		_, err := dialInNode(t, f, "websocket", "acme", "cred-one", acmeFacet("acme", "1.1.0", true, false))
-		return err
-	}, func() bool {
+	if _, err := dialInNode(t, f, "websocket", "acme", "cred-one",
+		acmeFacet("acme", "1.1.0", true, false),
+		acmeFacet("acme.steady", "1.0.0", false, false),
+	); err != nil {
+		t.Fatal(err)
+	}
+	<-sigSuper
+	testutil.Eventually(t, 5*time.Second, func() bool {
 		f.h.mu.Lock()
 		defer f.h.mu.Unlock()
-		l := f.h.nodes["acme"].link
-		return l != nil && l != old
-	})
+		cur := f.h.nodes["acme"].link
+		return cur != nil && cur != old
+	}, "hub did not switch to superseding session without waiting for slow viewer")
+	// Fast client already calls the new version.
+	if v, err := fast.Call(context.Background(), "acme", "ping", nil); err != nil || v != "pong 1.1.0" {
+		t.Fatalf("fast call to updated facet: %v %v", v, err)
+	}
+	// Slow viewer still calls unchanged facets (both another node's and
+	// the unchanged facet on acme) with zero blocking.
+	if v, err := slow.Call(context.Background(), "hub-b/remote", "ping", nil); err != nil || v != "pong 1.0.0" {
+		t.Fatalf("unchanged peer facet failed: %v %v", v, err)
+	}
+	if v, err := slow.Call(context.Background(), "acme.steady", "ping", nil); err != nil || v != "pong 1.0.0" {
+		t.Fatalf("unchanged facet on same node failed: %v %v", v, err)
+	}
+
+	// Slow viewer calls changed facet acme (at known ID acmeID) with a
+	// 200 ms deadline while SchemaAck is still held back.
+	callWithDeadline := func(d time.Duration) chan error {
+		done := make(chan error, 1)
+		go func() {
+			var md wire.Metadata
+			md.SetDeadline(uint64(d.Milliseconds()))
+			cc, err := slow.Session().Call(tctx(t), acmeID, 0, nil, &session.CallOptions{Metadata: md})
+			if err != nil {
+				done <- err
+				return
+			}
+			_, err = cc.Response(tctx(t))
+			done <- err
+		}()
+		return done
+	}
+	call1 := callWithDeadline(200 * time.Millisecond)
+	testutil.Eventually(t, 5*time.Second, func() bool { return sclk.HasTimer(200 * time.Millisecond) }, "no call deadline timer")
+	sclk.Advance(199 * time.Millisecond)
+	testutil.Never(t, 20*time.Millisecond, func() bool { return len(call1) > 0 }, "call to changed facet failed before deadline")
+	sclk.Advance(1 * time.Millisecond)
+	select {
+	case err := <-call1:
+		mustCode(t, err, status.DeadlineExceeded)
+	case <-time.After(5 * time.Second):
+		t.Fatal("call to changed facet did not fail at deadline")
+	}
+	// Even after 30 s, slow viewer is still open and unchanged facets work.
+	sclk.Advance(30 * time.Second)
+	if slow.Session().Stats().Closed || slow.Session().GoAwayReceived() != nil {
+		t.Fatalf("slow viewer closed: err=%v goaway=%+v", slow.Session().Err(), slow.Session().GoAwayReceived())
+	}
+	if v, err := slow.Call(context.Background(), "acme.steady", "ping", nil); err != nil || v != "pong 1.0.0" {
+		t.Fatalf("unchanged facet failed after timeout on changed facet: %v %v", v, err)
+	}
+
+	// Another call to changed facet acme waits and succeeds as soon as
+	// SchemaAck arrives (testing both wait until ack and cancellation).
+	cctx, cancelC := context.WithCancel(context.Background())
+	cancelledCall := make(chan error, 1)
+	go func() {
+		_, err := slow.Call(cctx, "acme", "ping", nil)
+		cancelledCall <- err
+	}()
+	testutil.Never(t, 20*time.Millisecond, func() bool { return len(cancelledCall) > 0 }, "call resolved before SchemaAck")
+	cancelC()
+	select {
+	case err := <-cancelledCall:
+		mustCode(t, err, status.Cancelled)
+	case <-time.After(5 * time.Second):
+		t.Fatal("cancelled call to changed facet did not return")
+	}
+
+	call2 := make(chan error, 1)
+	go func() {
+		cc, err := slow.Session().Call(context.Background(), acmeID, 0, nil, nil)
+		if err != nil {
+			call2 <- err
+			return
+		}
+		_, err = cc.Response(context.Background())
+		call2 <- err
+	}()
+	testutil.Never(t, 20*time.Millisecond, func() bool { return len(call2) > 0 }, "call resolved before SchemaAck")
+	release("acme@1.1.0")
+	select {
+	case err := <-call2:
+		if err != nil {
+			t.Fatalf("call to changed facet after ack failed: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("call to changed facet did not complete after SchemaAck")
+	}
+	if v, err := slow.Call(context.Background(), "acme", "ping", nil); err != nil || v != "pong 1.1.0" {
+		t.Fatalf("subsequent call to acme failed: %v %v", v, err)
+	}
 }
 
 func renderFacet(name string, iface *schema.Interface, broken bool) *nd.Facet {
