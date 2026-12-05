@@ -222,16 +222,22 @@ func TestCancelGiveUpShared(t *testing.T) {
 	}
 	<-h.hangSeen
 	_ = cc.Cancel(status.Cancelled)
+	// Advance only once the give-up timer is set: it is set after the Cancel
+	// is written, and on a loaded machine that can be after Advance.
+	testutil.Eventually(t, 30*time.Second, func() bool { return clk.HasTimer(5 * time.Second) }, "the give-up timer is not set")
 	clk.Advance(6 * time.Second)
-	testutil.Eventually(t, 5*time.Second, func() bool {
+	testutil.Eventually(t, 30*time.Second, func() bool {
 		_, err := cc.RecvRaw(ctx)
 		return Code(err) == status.Cancelled
 	}, "the application sees the give-up")
 	if st := cli.Stats(); st.OutgoingCalls != 1 {
 		t.Fatalf("the call must keep counting: %+v", st)
 	}
-	clk.Advance(25 * time.Second)
-	testutil.Eventually(t, 5*time.Second, func() bool { return cli.Stats().Closed }, "session not closed")
+	// The timer that closes the session is set after the give-up: 24 s from
+	// now when the give-up ran at 5 s, 25 s when it ran late.
+	testutil.Eventually(t, 30*time.Second, func() bool { return clk.HasTimer(24*time.Second) || clk.HasTimer(25*time.Second) }, "the 30 s timer is not set")
+	clk.Advance(26 * time.Second)
+	testutil.Eventually(t, 30*time.Second, func() bool { return cli.Stats().Closed }, "session not closed")
 	mustCode(t, cli.Err(), status.ProtocolError)
 	<-srv.Done()
 	if g := srv.GoAwayReceived(); g == nil || status.Code(g.Status) != status.ProtocolError {
