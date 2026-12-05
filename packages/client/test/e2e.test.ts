@@ -277,7 +277,7 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
     const commit2 = JSON.parse(runAdmin(addrs.websocket, ['commit', '-confirm-within', '10000', '-confirm', doc2Path]));
     expect(commit2.revision).toBe(2);
 
-    spawnManaged(echoBin, [
+    const featArgs = [
       'echo',
       '-id', 'feat',
       '-hub', addrs.websocket,
@@ -285,7 +285,8 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
       '-web-modules', featCborPath,
       '-backoff', '50ms',
       '-backoff-max', '200ms',
-    ]);
+    ];
+    const featNode = spawnManaged(echoBin, featArgs);
 
     // alice (in group:beta) receives SchemaUpdate, fetches/verifies feat.ui, runs RPC to feat, and registers UI contribution.
     await eventually(() => aliceShell.list().length === 1, 'alice feat.ui registered into shell.ui', 15_000);
@@ -295,6 +296,24 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
     // bob (not in group:beta) must NOT see or load feat.ui.
     expect(bob.loadedModules().map((m) => m.id)).toEqual(['shell.app']);
     expect(bobShell.list()).toEqual([]);
+
+    // 6b. sparrow.nodes: alice's host sees "feat" go offline when its node dies, and online when it dials in again.
+    // Bob cannot see feat, so it is never offline to him.
+    const featFacetId = alice.schema.facets.find((f) => f.name === 'feat')!.id;
+    const aliceStatus: number[][] = [];
+    const stopStatus = alice.onNodeStatusChange((s) => aliceStatus.push([...s]));
+    expect(alice.isOffline('feat')).toBe(false);
+    featNode.proc.kill('SIGKILL');
+    await eventually(() => alice.isOffline('feat'), 'alice sees feat offline', 15_000);
+    expect(alice.isOffline(featFacetId)).toBe(true);
+    expect(alice.isOffline('shell')).toBe(false);
+    expect(bob.isOffline('shell')).toBe(false);
+    expect(alice.loadedModules().map((m) => m.id)).toEqual(['shell.app', 'feat.ui']);
+    spawnManaged(echoBin, featArgs);
+    await eventually(() => !alice.isOffline('feat'), 'alice sees feat online again', 15_000);
+    expect(aliceStatus[0]).toEqual([featFacetId]);
+    expect(aliceStatus[aliceStatus.length - 1]).toEqual([]);
+    stopStatus();
 
     // 7. Disable "feat" via sparrow.hub.admin -> alice cleanly disposes feat.ui and removes its contribution.
     const doc3Path = join(workDir, 'doc3.json');
