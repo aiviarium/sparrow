@@ -798,6 +798,7 @@ const dispatch = {
   'status.json': checkStatus,
   'hub.json': checkHub,
   'admin.json': checkAdmin,
+  'directory.json': checkDirectory,
 };
 
 // ---------------------------------------------------------------------------
@@ -883,6 +884,41 @@ function checkAdminInterface(v, iface) {
   checkEq(svcs[0][0], 0, v, 'service 0');
   checkEq(svcs[0][1], 'Admin', v, 'service name');
   check(eqTJ(svcs[0][2], ADMIN_METHODS.map(([id, n, i, o, f]) => [id, n, i, o, [], f, {}])), v, 'methods 0-8 with inputs, outputs and flags');
+}
+
+// directory.json (specs: sparrow/spec/directory/interface.heron), transcribed independently of the generator.
+const DIRECTORY_TYPES = [
+  [64, 'DirectoryEntry', 'struct'], [65, 'DirectoryEntries', 'alias'], [66, 'Principals', 'alias'], [67, 'DirectorySearch', 'struct'], [68, 'Avatar', 'struct'],
+];
+const DIRECTORY_FIELDS = { // type -> [tag, name, type, optional]
+  64: [[0, 'principal', 6], [1, 'name', 6], [2, 'avatar', 7, 1], [3, 'groups', [0, 6], 1]],
+  67: [[0, 'text', 6], [1, 'kinds', [0, 6], 1], [2, 'limit', 3, 1]],
+  68: [[0, 'mediaType', 6], [1, 'data', 7]],
+};
+const DIRECTORY_ALIASES = { 65: [0, 64], 66: [0, 6] };
+const DIRECTORY_METHODS = [[0, 'self', 0, 64, IDEM], [1, 'lookup', 66, 65, IDEM], [2, 'search', 67, 65, IDEM], [3, 'avatar', 7, 68, IDEM]];
+
+function checkDirectory(v) {
+  check(v.type === 'interface', v, `unknown type ${v.type}`);
+  checkSchema(v);
+  const iface = v.input;
+  checkEq(iface[0], 'sparrow.directory', v, 'interface name');
+  checkEq(iface[1], '1.0.0', v, 'interface version');
+  const c = canonicalIface(iface);
+  check(eqTJ(c[2].map((t) => [t[1], t[2], KIND_NAMES[t[0]]]), DIRECTORY_TYPES), v, 'types 64-68 with names and kinds');
+  for (const t of c[2]) {
+    if (DIRECTORY_FIELDS[t[1]]) {
+      const want = DIRECTORY_FIELDS[t[1]].map(([tag, name, ty, optional]) => [tag, name, ty, optional ? 1 : 0, {}]);
+      check(eqTJ(t[3], want), v, `fields of type ${t[1]} ${t[2]}`);
+    }
+    if (t[0] === 0) checkEq(t[4], 0, v, `type ${t[1]} is not sparse`);
+    if (DIRECTORY_ALIASES[t[1]]) check(eqTJ(t[3], DIRECTORY_ALIASES[t[1]]), v, `alias ${t[1]}`);
+  }
+  check(eqTJ(c[4], []), v, 'no sigils');
+  checkEq(c[3].length, 1, v, 'one service');
+  checkEq(c[3][0][0], 0, v, 'service 0');
+  checkEq(c[3][0][1], 'Directory', v, 'service name');
+  check(eqTJ(c[3][0][2], DIRECTORY_METHODS.map(([id, n, i, o, f]) => [id, n, i, o, [], f, {}])), v, 'methods 0-3 with inputs, outputs and flags');
 }
 
 function checkAdmin(v) {

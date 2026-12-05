@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/aiviarium/sparrow/go/adminiface"
+	"github.com/aiviarium/sparrow/go/directoryiface"
 	"github.com/aiviarium/sparrow/go/internal/vectors"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
@@ -88,4 +89,24 @@ func TestAdmin(t *testing.T) {
 			t.Fatalf("details %+v are not dynamic Problems", d)
 		}
 	}, "message")
+}
+
+func TestDirectory(t *testing.T) {
+	each(t, "directory.json", func(t *testing.T, v vectors.Vector) {
+		i := decodeInterfaceField(t, v, "input")
+		if err := i.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		cb, _ := i.CanonicalBytes()
+		if !bytes.Equal(cb, v.Hex("canonical_cbor")) || !bytes.Equal(cb, v.CBOR("canonical")) {
+			t.Fatalf("canonical differs")
+		}
+		lb, err := directoryiface.Interface().CanonicalBytes()
+		if err != nil || !bytes.Equal(lb, cb) {
+			t.Fatalf("directoryiface.Interface() differs from the vector\n got %x\nwant %x", lb, cb)
+		}
+		if h := directoryiface.InterfaceHash(); !bytes.Equal(h, v.Hex("hash")) {
+			t.Fatalf("interface hash %x, want %x", h, v.Hex("hash"))
+		}
+	}, "interface")
 }
