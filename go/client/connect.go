@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"net/http"
 	"strings"
 	"sync"
@@ -110,11 +111,17 @@ type tokenHolder struct {
 
 func (t *tokenHolder) get() string { t.mu.Lock(); defer t.mu.Unlock(); return t.h }
 
-// refresh fetches the token into the holder.
+// refresh fetches the token into the holder. Only a refused sign-in is an auth error; a source that could not be
+// reached (the network, a timeout, the provider failing) leaves the sign-in as it was, to be tried again.
 func (t *tokenHolder) refresh(ctx context.Context, src TokenSource, force bool) error {
-	h, err := AuthHeader(ctx, src, force)
+	rctx, cancel := context.WithTimeout(ctx, tokenTimeout)
+	defer cancel()
+	h, err := AuthHeader(rctx, src, force)
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrAuth, err)
+		if IsAuth(err) {
+			return fmt.Errorf("%w: %v", ErrAuth, err)
+		}
+		return fmt.Errorf("fetching the token: %w", err)
 	}
 	t.mu.Lock()
 	t.h = h
@@ -122,10 +129,14 @@ func (t *tokenHolder) refresh(ctx context.Context, src TokenSource, force bool) 
 	return nil
 }
 
-// IsAuth reports whether err is a refused sign-in (HTTP 401 or 403, or an
-// unauthenticated session).
+// IsAuth reports whether err is a refused sign-in: HTTP 401 or 403 from the
+// hub, an unauthenticated session, a signed-out token source, or a refusal
+// by the provider that no retry changes (invalid_grant, 400 and 401 from its
+// token endpoint). Everything else, such as a network error, a timeout, a 5xx
+// or an unavailable hub, is transient: the caller keeps its sign-in and tries
+// again, after Backoff.
 func IsAuth(err error) bool {
-	if errors.Is(err, ErrAuth) || errors.Is(err, ErrSignedOut) {
+	if errors.Is(err, ErrAuth) || errors.Is(err, ErrSignedOut) || refusedForGood(err) {
 		return true
 	}
 	var he *web.HTTPError
@@ -145,10 +156,15 @@ func Connect(ctx context.Context, o Options) (*Conn, error) {
 		return nil, err
 	}
 	wc := NewWeb(o.Base, o.HTTP, hold.get)
-	resp, err := wc.Connect(ctx, o.Client, nil)
+	connect := func() (*web.ConnectResponse, error) {
+		rctx, cancel := context.WithTimeout(ctx, requestTimeout)
+		defer cancel()
+		return wc.Connect(rctx, o.Client, nil)
+	}
+	resp, err := connect()
 	if IsAuth(err) && o.Tokens != nil {
 		if err = hold.refresh(ctx, o.Tokens, true); err == nil {
-			resp, err = wc.Connect(ctx, o.Client, nil)
+			resp, err = connect()
 		}
 	}
 	if err != nil {
@@ -189,7 +205,7 @@ func Connect(ctx context.Context, o Options) (*Conn, error) {
 		if err := hold.refresh(ctx, o.Tokens, force); err != nil {
 			return "", err
 		}
-		rctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		rctx, cancel := context.WithTimeout(ctx, requestTimeout)
 		defer cancel()
 		return wc.Refresh(rctx, endpoint)
 	}, exp)
@@ -236,6 +252,27 @@ func DialEndpoints(ctx context.Context, resp *web.ConnectResponse, tlsCfg *tls.C
 	return nil, "", firstErr
 }
 
+// tokenTimeout bounds one fetch from a token source, and requestTimeout one request to the hub's Web Profile
+// endpoints, so that a half-open connection or a stuck source fails, to be retried, rather than wedging the caller.
+var (
+	tokenTimeout   = 30 * time.Second
+	requestTimeout = 20 * time.Second
+)
+
+// Backoff is how long to wait before retry number attempt (0 for the first): 500 ms, doubling up to 30 s, the
+// hub's redial schedule, with jitter so that many clients that lost the same network don't return together.
+func Backoff(attempt int) time.Duration {
+	d := backoffBase << min(max(attempt, 0), 6)
+	d = min(d, backoffMax)
+	return d/2 + rand.N(d/2+1)
+}
+
+// backoffBase and backoffMax are variables for the tests.
+var (
+	backoffBase = 500 * time.Millisecond
+	backoffMax  = 30 * time.Second
+)
+
 // renewBefore is how long before the hub ends a session the keeper sends a
 // fresh ticket, or half the time left when that is shorter.
 const renewBefore = 90 * time.Second
@@ -256,13 +293,22 @@ func (k *keeper) logger() *slog.Logger {
 // run refreshes the session's authentication before exp, and again before
 // each later expiry the hub reports in AuthStatus. If a refresh leaves the
 // expiry where it was (the token was not renewed), it tries once more with
-// a forced token renewal.
+// a forced token renewal. A refresh that fails for a transient reason is
+// tried again after Backoff, for as long as the session lives; one the hub
+// or the provider refused for good ends the keeper, and the session ends
+// with the sign-in.
 func (k *keeper) run(ctx context.Context, sess *session.Session, ticket func(context.Context, bool) (string, error), exp time.Time) {
 	defer func() { _ = recover() }()
+	fails := 0
+	var retry time.Duration // the wait after a transient failure, in place of the one the expiry gives
 	for {
 		var wake <-chan time.Time
 		var t *time.Timer
-		if !exp.IsZero() {
+		if retry > 0 {
+			t = time.NewTimer(retry)
+			wake = t.C
+			retry = 0
+		} else if !exp.IsZero() {
 			left := time.Until(exp)
 			d := left - renewBefore
 			if left < 2*renewBefore {
@@ -306,9 +352,11 @@ func (k *keeper) run(ctx context.Context, sess *session.Session, ticket func(con
 			if IsAuth(err) {
 				return
 			}
-			exp = time.Now().Add(2 * renewBefore) // try again in about 90 s
+			retry = Backoff(fails)
+			fails++
 			continue
 		}
+		fails = 0
 		exp = next
 	}
 }

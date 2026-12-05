@@ -1,0 +1,291 @@
+package client
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/aiviarium/sparrow/go/web"
+)
+
+type timeoutErr struct{}
+
+func (timeoutErr) Error() string   { return "i/o timeout" }
+func (timeoutErr) Timeout() bool   { return true }
+func (timeoutErr) Temporary() bool { return true }
+
+var _ net.Error = timeoutErr{}
+
+func TestIsAuthTellsRefusalsFromTransientErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		auth bool
+	}{
+		{"signed out", ErrSignedOut, true},
+		{"the hub's 401", &web.HTTPError{Status: 401}, true},
+		{"the hub's 403", &web.HTTPError{Status: 403}, true},
+		{"the hub's 503", &web.HTTPError{Status: 503}, false},
+		{"a revoked refresh token", &TokenError{Code: "invalid_grant"}, true},
+		{"a client the provider does not know", &TokenError{Code: "invalid_client"}, true},
+		{"the provider failing", &TokenError{Code: "server_error"}, false},
+		{"the provider busy", &TokenError{Code: "temporarily_unavailable"}, false},
+		{"a 400 from the token endpoint", &StatusError{Status: 400}, true},
+		{"a 401 from the token endpoint", &StatusError{Status: 401}, true},
+		{"a 500 from the token endpoint", &StatusError{Status: 500}, false},
+		{"a 429 from the token endpoint", &StatusError{Status: 429}, false},
+		{"a timeout", timeoutErr{}, false},
+		{"a refused connection", &net.OpError{Op: "dial", Err: errors.New("connection refused")}, false},
+		{"the caller giving up", context.DeadlineExceeded, false},
+		{"joined with a refusal", errors.Join(errors.New("cannot reach"), &TokenError{Code: "invalid_grant"}), true},
+	}
+	for _, tt := range tests {
+		if got := IsAuth(tt.err); got != tt.auth {
+			t.Errorf("%s: IsAuth = %v, want %v", tt.name, got, tt.auth)
+		}
+	}
+}
+
+// A token source that cannot be reached is not a refused sign-in: Connect answers an error that is not an auth
+// error, so its caller retries instead of signing the user out.
+func TestConnectTransientTokenErrorIsNotAuth(t *testing.T) {
+	base := testHub(t, time.Minute)
+	for _, err := range []error{timeoutErr{}, &StatusError{Status: 503}, &TokenError{Code: "server_error"}} {
+		_, got := Connect(context.Background(), Options{Base: base, Client: web.ClientInfo{Name: "test", Version: "1"},
+			Tokens: TokenFunc(func(context.Context, bool) (string, error) { return "", err })})
+		if got == nil || IsAuth(got) {
+			t.Errorf("%v: Connect = %v, want a transient error", err, got)
+		}
+		if !errors.Is(got, err) {
+			t.Errorf("%v: Connect = %v lost its cause", err, got)
+		}
+	}
+	_, got := Connect(context.Background(), Options{Base: base, Client: web.ClientInfo{Name: "test", Version: "1"},
+		Tokens: TokenFunc(func(context.Context, bool) (string, error) { return "", ErrSignedOut })})
+	if !IsAuth(got) {
+		t.Errorf("signed out: Connect = %v, want an auth error", got)
+	}
+}
+
+// A token source that hangs fails after its timeout instead of wedging Connect.
+func TestConnectBoundsTheTokenFetch(t *testing.T) {
+	old := tokenTimeout
+	tokenTimeout = 50 * time.Millisecond
+	defer func() { tokenTimeout = old }()
+	base := testHub(t, time.Minute)
+	start := time.Now()
+	_, err := Connect(context.Background(), Options{Base: base, Client: web.ClientInfo{Name: "test", Version: "1"},
+		Tokens: TokenFunc(func(ctx context.Context, _ bool) (string, error) { <-ctx.Done(); return "", ctx.Err() })})
+	if err == nil || IsAuth(err) || time.Since(start) > 5*time.Second {
+		t.Fatalf("Connect = %v after %v, want a transient timeout", err, time.Since(start))
+	}
+}
+
+// The keeper retries a refresh that failed for a transient reason, and the session outlives the outage.
+func TestKeeperRetriesTransientFailures(t *testing.T) {
+	oldBase := backoffBase
+	backoffBase = 20 * time.Millisecond
+	defer func() { backoffBase = oldBase }()
+	const life = 3 * time.Second
+	base := testHub(t, life)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	var up atomic.Bool
+	var failed, later atomic.Int32
+	var authErrs atomic.Int32
+	src := TokenFunc(func(context.Context, bool) (string, error) {
+		if up.Load() {
+			if failed.Add(1) <= 3 {
+				return "", timeoutErr{} // the network is down for the first refreshes
+			}
+			later.Add(1)
+		}
+		return "user-token", nil
+	})
+	c, err := Connect(ctx, Options{Base: base, Tokens: src, Client: web.ClientInfo{Name: "test", Version: "1"},
+		OnAuthError: func(error) { authErrs.Add(1) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	up.Store(true)
+	select {
+	case <-c.Session.Done():
+		t.Fatalf("the session ended after a transient outage: %v (failed %d, later %d)", c.Session.Err(), failed.Load(), later.Load())
+	case <-time.After(2 * life):
+	}
+	if failed.Load() < 4 || later.Load() == 0 {
+		t.Fatalf("the keeper made %d token requests, %d of them after the outage", failed.Load(), later.Load())
+	}
+	if authErrs.Load() != 3 {
+		t.Fatalf("OnAuthError ran %d times, want once per failed refresh", authErrs.Load())
+	}
+}
+
+// A sign-in the provider revoked ends the keeper: no retry brings it back.
+func TestKeeperStopsOnRevokedSignIn(t *testing.T) {
+	const life = 2 * time.Second
+	base := testHub(t, life)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	var up atomic.Bool
+	var calls atomic.Int32
+	got := make(chan error, 8)
+	src := TokenFunc(func(context.Context, bool) (string, error) {
+		if up.Load() {
+			calls.Add(1)
+			return "", errors.Join(ErrSignedOut, &TokenError{Code: "invalid_grant"})
+		}
+		return "user-token", nil
+	})
+	c, err := Connect(ctx, Options{Base: base, Tokens: src, Client: web.ClientInfo{Name: "test", Version: "1"},
+		OnAuthError: func(err error) { got <- err }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	up.Store(true)
+	select {
+	case err := <-got:
+		if !IsAuth(err) {
+			t.Fatalf("OnAuthError got %v, want an auth error", err)
+		}
+	case <-ctx.Done():
+		t.Fatal("the keeper never reported the revoked sign-in")
+	}
+	// The session ends with its sign-in, and the keeper asked only once.
+	select {
+	case <-c.Session.Done():
+	case <-ctx.Done():
+		t.Fatal("the session outlived its sign-in")
+	}
+	if n := calls.Load(); n != 1 {
+		t.Fatalf("the keeper asked the token source %d times for a revoked sign-in", n)
+	}
+}
+
+func TestBackoff(t *testing.T) {
+	for attempt, max := range []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second, 30 * time.Second, 30 * time.Second} {
+		for range 50 {
+			d := Backoff(attempt)
+			if d < max/2 || d > max {
+				t.Fatalf("Backoff(%d) = %v, want within [%v, %v]", attempt, d, max/2, max)
+			}
+		}
+	}
+	if d := Backoff(-1); d > 500*time.Millisecond {
+		t.Fatalf("Backoff(-1) = %v", d)
+	}
+}
+
+// providerHub is an identity provider with a discovery document and a token endpoint that answers as asked.
+type providerHub struct {
+	srv       *httptest.Server
+	mu        sync.Mutex
+	discovery int
+	token     func(w http.ResponseWriter)
+}
+
+func newProvider(t *testing.T) *providerHub {
+	t.Helper()
+	p := &providerHub{}
+	mux := http.NewServeMux()
+	p.srv = httptest.NewServer(mux)
+	t.Cleanup(p.srv.Close)
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
+		p.mu.Lock()
+		p.discovery++
+		n := p.discovery
+		p.mu.Unlock()
+		if n == 1 {
+			http.Error(w, "starting up", http.StatusServiceUnavailable)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(Provider{Issuer: p.srv.URL, AuthorizationEndpoint: p.srv.URL + "/auth", TokenEndpoint: p.srv.URL + "/token"})
+	})
+	mux.HandleFunc("/token", func(w http.ResponseWriter, _ *http.Request) {
+		p.mu.Lock()
+		f := p.token
+		p.mu.Unlock()
+		f(w)
+	})
+	return p
+}
+
+func (p *providerHub) answer(f func(w http.ResponseWriter)) {
+	p.mu.Lock()
+	p.token = f
+	p.mu.Unlock()
+}
+
+func oauthError(code string, status int) func(http.ResponseWriter) {
+	return func(w http.ResponseWriter) {
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(map[string]string{"error": code})
+	}
+}
+
+// A provider that fails or is unreachable keeps the sign-in; one that refuses the refresh token ends it.
+func TestOIDCSourceTransientAndPermanentRefusals(t *testing.T) {
+	p := newProvider(t)
+	stored := &Tokens{AccessToken: "old", RefreshToken: "refresh", Expiry: time.Now().Add(-time.Minute)}
+	newSource := func() *OIDCSource {
+		return &OIDCSource{
+			OIDC: &OIDC{Issuer: p.srv.URL, ClientID: "crow"},
+			Load: func() (*Tokens, error) { c := *stored; return &c, nil },
+			Save: func(n *Tokens) error { stored = n; return nil },
+		}
+	}
+	ctx := context.Background()
+	src := newSource()
+
+	// The discovery document failed once: not kept, so the next call asks again.
+	if _, err := src.Token(ctx, true); err == nil || IsAuth(err) {
+		t.Fatalf("discovery answering 503: %v, want a transient error", err)
+	}
+	transient := map[string]func(http.ResponseWriter){
+		"a 503":                   func(w http.ResponseWriter) { http.Error(w, "down", http.StatusServiceUnavailable) },
+		"a 500":                   func(w http.ResponseWriter) { http.Error(w, "oops", http.StatusInternalServerError) },
+		"server_error":            oauthError("server_error", http.StatusInternalServerError),
+		"temporarily_unavailable": oauthError("temporarily_unavailable", http.StatusServiceUnavailable),
+	}
+	for name, f := range transient {
+		p.answer(f)
+		if _, err := src.Token(ctx, true); err == nil || IsAuth(err) {
+			t.Errorf("%s: %v, want a transient error", name, err)
+		}
+	}
+	permanent := map[string]func(http.ResponseWriter){
+		"invalid_grant":  oauthError("invalid_grant", http.StatusBadRequest),
+		"a bare 401":     func(w http.ResponseWriter) { http.Error(w, "no", http.StatusUnauthorized) },
+		"a bare 400":     func(w http.ResponseWriter) { http.Error(w, "no", http.StatusBadRequest) },
+		"invalid_client": oauthError("invalid_client", http.StatusUnauthorized),
+	}
+	for name, f := range permanent {
+		p.answer(f)
+		if _, err := src.Token(ctx, true); !errors.Is(err, ErrSignedOut) || !IsAuth(err) {
+			t.Errorf("%s: %v, want signed out", name, err)
+		}
+	}
+	// The same failures, when the old access token still lasts and nothing forces a renewal, hand it out.
+	stored = &Tokens{AccessToken: "still-good", RefreshToken: "refresh", Expiry: time.Now().Add(time.Minute)}
+	p.answer(transient["a 503"])
+	if tok, err := src.Token(ctx, false); err != nil || tok != "still-good" {
+		t.Errorf("an unreachable provider with a token left: %q, %v", tok, err)
+	}
+	// And it renews when the provider is back.
+	p.answer(func(w http.ResponseWriter) {
+		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "new", "expires_in": 3600})
+	})
+	if tok, err := src.Token(ctx, true); err != nil || tok != "new" || stored.RefreshToken != "refresh" {
+		t.Errorf("after the provider is back: %q, %v, refresh %q", tok, err, stored.RefreshToken)
+	}
+}
