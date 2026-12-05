@@ -50,24 +50,24 @@ export function parseVersion(s: string): Semver {
   if (plus >= 0) {
     build = rest.slice(plus + 1);
     rest = rest.slice(0, plus);
-    if (!validIdents(build, false)) throw new Error(`websign: bad build metadata in ${JSON.stringify(s)}`);
+    if (!validIdents(build, false)) throw new Error(`semver: bad build metadata in ${JSON.stringify(s)}`);
   }
   const dash = rest.indexOf('-');
   if (dash >= 0) {
     const p = rest.slice(dash + 1);
     rest = rest.slice(0, dash);
-    if (!validIdents(p, true)) throw new Error(`websign: bad pre-release in ${JSON.stringify(s)}`);
+    if (!validIdents(p, true)) throw new Error(`semver: bad pre-release in ${JSON.stringify(s)}`);
     pre = p.split('.');
   }
   const parts = rest.split('.');
-  if (parts.length !== 3) throw new Error(`websign: ${JSON.stringify(s)} is not MAJOR.MINOR.PATCH`);
+  if (parts.length !== 3) throw new Error(`semver: ${JSON.stringify(s)} is not MAJOR.MINOR.PATCH`);
   const nums: bigint[] = [];
   for (const p of parts) {
     if (!isNumeric(p) || (p.length > 1 && p[0] === '0')) {
-      throw new Error(`websign: bad version number ${JSON.stringify(p)} in ${JSON.stringify(s)}`);
+      throw new Error(`semver: bad version number ${JSON.stringify(p)} in ${JSON.stringify(s)}`);
     }
     const n = BigInt(p);
-    if (n >= 1n << 64n) throw new Error(`websign: version number overflow in ${JSON.stringify(s)}`);
+    if (n >= 1n << 64n) throw new Error(`semver: version number overflow in ${JSON.stringify(s)}`);
     nums.push(n);
   }
   return { major: nums[0], minor: nums[1], patch: nums[2], pre, build };
