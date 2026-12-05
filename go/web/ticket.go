@@ -2,6 +2,8 @@ package web
 
 import (
 	"crypto/ed25519"
+	"crypto/hkdf"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -75,13 +77,23 @@ func (s *MemoryJTIStore) Use(jti string, until, now time.Time) bool {
 	return true
 }
 
-// Tickets issues and verifies tickets: JWTs signed with EdDSA (Ed25519),
-// bound to one edge instance (aud), single-use (sparrow.web.tickets).
+// Tickets issues and verifies tickets: JWTs with HMAC-SHA256 (HS256),
+// bound to one edge instance (aud), single-use (sparrow.web.tickets). Only
+// the edge that issued a ticket verifies it and clients treat it as opaque,
+// so a symmetric key serves, and a ticket needs no post-quantum signature.
 type Tickets struct {
-	// Key signs tickets; Public verifies them (an edge that only verifies
-	// needs Public alone).
+	// Secret is the HMAC key, at least 32 bytes; TicketSecret derives one
+	// from a 32-byte seed.
+	Secret []byte
+	// Key is the Ed25519 key tickets were signed with before HS256. When
+	// Secret is nil, the secret is derived from its seed, so a caller that
+	// sets Key keeps working.
+	//
+	// Deprecated: set Secret.
 	Key ed25519.PrivateKey
-	// Public is the verification key; derived from Key when nil.
+	// Public is ignored: a ticket is verified with Secret.
+	//
+	// Deprecated: tickets are no longer signed with Ed25519.
 	Public ed25519.PublicKey
 	// Audience names this edge instance: tickets are issued for it and
 	// only tickets for it are accepted.
@@ -99,8 +111,8 @@ type Tickets struct {
 
 func (t *Tickets) init() {
 	t.once.Do(func() {
-		if t.Public == nil && t.Key != nil {
-			t.Public = t.Key.Public().(ed25519.PublicKey)
+		if t.Secret == nil && t.Key != nil {
+			t.Secret = TicketSecret(t.Key.Seed())
 		}
 		if t.Store == nil {
 			t.Store = &MemoryJTIStore{}
@@ -119,11 +131,31 @@ func (t *Tickets) init() {
 
 var b64 = base64.RawURLEncoding
 
-// KeyID is the "kid" of the ticket header: base64url of the first 16 bytes
-// of SHA-256 of the public key.
-func ticketKeyID(pub ed25519.PublicKey) string {
-	s := sha256.Sum256(pub)
-	return b64.EncodeToString(s[:16])
+// TicketSecret derives the HMAC key of tickets from a 32-byte seed, such as
+// the one in the reference server's ticketKeyFile: HKDF-SHA256 with the info
+// "sparrow ticket v2".
+func TicketSecret(seed []byte) []byte {
+	k, err := hkdf.Key(sha256.New, seed, nil, "sparrow ticket v2", 32)
+	if err != nil {
+		panic(err) // only for a length HKDF-SHA256 can't give
+	}
+	return k
+}
+
+// ticketKeyID is the "kid" of the ticket header: base64url of the first 16
+// bytes of SHA-256 over a label and the secret, which says which key signed
+// without saying anything of it.
+func ticketKeyID(secret []byte) string {
+	h := sha256.New()
+	h.Write([]byte("sparrow ticket kid\x00"))
+	h.Write(secret)
+	return b64.EncodeToString(h.Sum(nil)[:16])
+}
+
+func (t *Tickets) mac(in string) []byte {
+	m := hmac.New(sha256.New, t.Secret)
+	m.Write([]byte(in))
+	return m.Sum(nil)
 }
 
 type jwtHeader struct {
@@ -135,8 +167,8 @@ type jwtHeader struct {
 // Issue signs a ticket for a login.
 func (t *Tickets) Issue(l *Login) (string, *Claims, error) {
 	t.init()
-	if t.Key == nil {
-		return "", nil, errors.New("web: no ticket signing key")
+	if len(t.Secret) < 32 {
+		return "", nil, errors.New("web: no ticket secret of 32 bytes or more")
 	}
 	now := t.Now()
 	jti := make([]byte, 16)
@@ -146,14 +178,13 @@ func (t *Tickets) Issue(l *Login) (string, *Claims, error) {
 	exp := now.Add(t.Lifetime)
 	c := &Claims{Subject: l.Principal, LoginSession: l.Session, Audience: t.Audience, IssuedAt: now.Unix(),
 		Expires: exp.Unix(), ID: b64.EncodeToString(jti), SessionExpires: l.Expires.Unix(), Groups: l.Groups}
-	h, _ := json.Marshal(jwtHeader{Alg: "EdDSA", Typ: "JWT", Kid: ticketKeyID(t.Public)})
+	h, _ := json.Marshal(jwtHeader{Alg: "HS256", Typ: "JWT", Kid: ticketKeyID(t.Secret)})
 	p, err := json.Marshal(c)
 	if err != nil {
 		return "", nil, err
 	}
 	in := b64.EncodeToString(h) + "." + b64.EncodeToString(p)
-	sig := ed25519.Sign(t.Key, []byte(in))
-	return in + "." + b64.EncodeToString(sig), c, nil
+	return in + "." + b64.EncodeToString(t.mac(in)), c, nil
 }
 
 // TicketError says why a ticket was refused.
@@ -164,7 +195,7 @@ func (e *TicketError) Error() string { return "web: ticket refused: " + e.Reason
 func refuse(format string, a ...any) error { return &TicketError{Reason: fmt.Sprintf(format, a...)} }
 
 // Parse checks a ticket's signature and claims without using it up: the
-// EdDSA signature, this edge as aud, exp in the future and within 60 s of
+// HS256 MAC, this edge as aud, exp in the future and within 60 s of
 // iat, sexp in the future, a principal as sub, a sid and a jti.
 func (t *Tickets) Parse(ticket string) (*Claims, error) {
 	t.init()
@@ -179,10 +210,10 @@ func (t *Tickets) Parse(ticket string) (*Claims, error) {
 		return nil, refuse("bad base64url")
 	}
 	var h jwtHeader
-	if err := json.Unmarshal(hb, &h); err != nil || h.Alg != "EdDSA" {
-		return nil, refuse("the algorithm must be EdDSA")
+	if err := json.Unmarshal(hb, &h); err != nil || h.Alg != "HS256" {
+		return nil, refuse("the algorithm must be HS256")
 	}
-	if t.Public == nil || !ed25519.Verify(t.Public, []byte(parts[0]+"."+parts[1]), sig) {
+	if len(t.Secret) < 32 || !hmac.Equal(t.mac(parts[0]+"."+parts[1]), sig) {
 		return nil, refuse("bad signature")
 	}
 	var c Claims

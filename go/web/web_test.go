@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"io"
@@ -130,8 +131,9 @@ type fakeClock struct{ t time.Time }
 func (c *fakeClock) now() time.Time { return c.t }
 
 func newTickets(t *testing.T, clk *fakeClock, aud string) *Tickets {
-	_, k, _ := ed25519.GenerateKey(nil)
-	return &Tickets{Key: k, Audience: aud, Now: clk.now}
+	seed := make([]byte, 32)
+	_, _ = rand.Read(seed)
+	return &Tickets{Secret: TicketSecret(seed), Audience: aud, Now: clk.now}
 }
 
 func alice(clk *fakeClock) *Login {
@@ -150,9 +152,9 @@ func TestTickets(t *testing.T) {
 		c.SessionExpires != clk.t.Add(time.Hour).Unix() {
 		t.Fatalf("claims %+v", c)
 	}
-	// The header says EdDSA.
+	// The header says HS256, and its kid isn't the secret.
 	hb, _ := b64.DecodeString(strings.Split(tok, ".")[0])
-	if !strings.Contains(string(hb), `"alg":"EdDSA"`) {
+	if !strings.Contains(string(hb), `"alg":"HS256"`) || strings.Contains(string(hb), b64.EncodeToString(tk.Secret[:16])) {
 		t.Fatalf("header %s", hb)
 	}
 	if _, err := tk.Verify(tok); err != nil {
@@ -169,7 +171,7 @@ func TestTickets(t *testing.T) {
 		t.Fatalf("expired: %v", err)
 	}
 	// Wrong audience: another edge's ticket.
-	other := &Tickets{Key: tk.Key, Audience: "edge-2", Now: clk.now}
+	other := &Tickets{Secret: tk.Secret, Audience: "edge-2", Now: clk.now}
 	tok3, _, _ := other.Issue(alice(clk))
 	if _, err := tk.Verify(tok3); err == nil || !strings.Contains(err.Error(), "another edge") {
 		t.Fatalf("audience: %v", err)
@@ -193,13 +195,13 @@ func TestTickets(t *testing.T) {
 		t.Fatal("alg none accepted")
 	}
 	// A ticket presentable for more than 60 s.
-	long := &Tickets{Key: tk.Key, Audience: "edge-1", Now: clk.now, Lifetime: 10 * time.Minute}
+	long := &Tickets{Secret: tk.Secret, Audience: "edge-1", Now: clk.now, Lifetime: 10 * time.Minute}
 	tok6, c6, _ := long.Issue(alice(clk))
 	if c6.Expires-c6.IssuedAt > 60 {
 		t.Fatal("Lifetime is not capped at 60 s")
 	}
 	_ = tok6
-	forged := signClaims(tk.Key, Claims{Subject: "user:alice", LoginSession: "s", Audience: "edge-1", IssuedAt: clk.t.Unix(),
+	forged := signClaims(tk.Secret, Claims{Subject: "user:alice", LoginSession: "s", Audience: "edge-1", IssuedAt: clk.t.Unix(),
 		Expires: clk.t.Unix() + 120, ID: "x", SessionExpires: clk.t.Unix() + 3600})
 	if _, err := tk.Verify(forged); err == nil || !strings.Contains(err.Error(), "60 s") {
 		t.Fatalf("long exp: %v", err)
@@ -214,11 +216,48 @@ func TestTickets(t *testing.T) {
 	}
 }
 
-func signClaims(k ed25519.PrivateKey, c Claims) string {
-	h, _ := json.Marshal(jwtHeader{Alg: "EdDSA", Typ: "JWT"})
+func signClaims(secret []byte, c Claims) string {
+	h, _ := json.Marshal(jwtHeader{Alg: "HS256", Typ: "JWT"})
 	p, _ := json.Marshal(c)
 	in := b64.EncodeToString(h) + "." + b64.EncodeToString(p)
-	return in + "." + b64.EncodeToString(ed25519.Sign(k, []byte(in)))
+	return in + "." + b64.EncodeToString((&Tickets{Secret: secret}).mac(in))
+}
+
+// An EdDSA ticket from before HS256 is refused; a caller that still sets
+// the Ed25519 Key gets a secret derived from its seed, so its tickets verify
+// where the same seed is configured; and a 32-byte seed always gives the
+// same secret.
+func TestTicketsHS256(t *testing.T) {
+	t.Parallel()
+	clk := &fakeClock{t: time.Unix(1_800_000_000, 0)}
+	seed := bytes.Repeat([]byte{0x42}, 32) // test only
+	k := ed25519.NewKeyFromSeed(seed)
+	legacy := &Tickets{Key: k, Audience: "edge-1", Now: clk.now}
+	tok, _, err := legacy.Issue(alice(clk))
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := &Tickets{Secret: TicketSecret(seed), Audience: "edge-1", Now: clk.now}
+	if _, err := current.Verify(tok); err != nil {
+		t.Fatalf("a ticket of the derived secret: %v", err)
+	}
+	if !bytes.Equal(TicketSecret(seed), TicketSecret(seed)) || bytes.Equal(TicketSecret(seed), seed) {
+		t.Fatal("TicketSecret is not a fixed derivation of the seed")
+	}
+	h, _ := json.Marshal(jwtHeader{Alg: "EdDSA", Typ: "JWT"})
+	p, _ := json.Marshal(Claims{Subject: "user:alice", LoginSession: "s", Audience: "edge-1", IssuedAt: clk.t.Unix(),
+		Expires: clk.t.Unix() + 30, ID: "x", SessionExpires: clk.t.Unix() + 3600})
+	in := b64.EncodeToString(h) + "." + b64.EncodeToString(p)
+	eddsa := in + "." + b64.EncodeToString(ed25519.Sign(k, []byte(in)))
+	if _, err := current.Verify(eddsa); err == nil || !strings.Contains(err.Error(), "HS256") {
+		t.Fatalf("an EdDSA ticket: %v", err)
+	}
+	if _, _, err := (&Tickets{Secret: make([]byte, 16), Audience: "edge-1"}).Issue(alice(clk)); err == nil {
+		t.Fatal("issued with a 16-byte secret")
+	}
+	if _, err := (&Tickets{Audience: "edge-1", Now: clk.now}).Parse(tok); err == nil {
+		t.Fatal("verified with no secret")
+	}
 }
 
 // ---------------------------------------------------------------------------
