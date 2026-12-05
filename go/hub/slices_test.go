@@ -554,7 +554,7 @@ func TestSliceDeadlineRollbackAndWatch(t *testing.T) {
 	if e := snap(); e.Snapshot == nil || e.Snapshot.Revision != confirmed {
 		t.Fatalf("first event %+v", e)
 	}
-	if e := snap(); e.Node == nil || e.Node.Node != "rookery" || e.Node.Slice != "rookery" || e.Node.Revision != confirmed {
+	if e := snap(); e.Node == nil || e.Node.Node != "rookery" || e.Node.Slice != "" || e.Node.Revision != confirmed {
 		t.Fatalf("node event %+v", e.Node)
 	}
 	// A commit with a window is applied, and rolled back at its deadline
@@ -930,7 +930,7 @@ func TestMergedAcrossSlices(t *testing.T) {
 			t.Errorf("hub event of %s: slice %q revision %d, want %q %d", id, got.Slice, got.Revision, want.Slice, want.Revision)
 		}
 	}
-	if got := a.NodeStates(); len(got) != 2 || got["rookery"].Slice != "rookery" || got["host.1"].Revision != revA {
+	if got := a.NodeStates(); len(got) != 2 || got["rookery"].Slice != "" || got["host.1"].Revision != revA {
 		t.Fatalf("rookery's events %v", got)
 	}
 	if got := b.NodeStates(); len(got) != 1 {

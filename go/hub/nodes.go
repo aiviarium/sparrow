@@ -124,6 +124,8 @@ func (n *node) setState(st admin.NodeState, msg string) {
 	}
 	h.adm.NodeEvent(ev)
 	if sm != nil {
+		// A slice's own watch leaves slice out: its document is its own.
+		ev.Slice = ""
 		sm.NodeEvent(ev)
 	}
 }
