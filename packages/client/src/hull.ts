@@ -75,6 +75,8 @@ export interface LoadedModuleInfo {
   facet: string;
   hash: Uint8Array;
   load: 'eager' | 'lazy';
+  /** Where the module came from: the hub's schema (web.modules), or the page itself (mountLocal). */
+  source: 'hub' | 'local';
 }
 
 export interface PendingUpdateInfo {
@@ -282,7 +284,11 @@ interface ActiveModule {
   entry: ModuleEntry;
   disposers: Array<() => void | Promise<void>>;
   deps: string[];
+  source: 'hub' | 'local';
 }
+
+/** A module's identity in the hull's one registry: its facet and its id. A hub's module and a local one meet here. */
+const moduleKey = (facet: string, id: string) => `${facet}\u0000${id}`;
 
 interface PendingSnapshotUpdate {
   apply: ApplyMode;
@@ -379,9 +385,14 @@ export class Hull {
   private currentConfig: Record<string, unknown> = {};
   private currentAccepted = new Map<string, ModuleEntry>();
   private currentFiles = new Map<string, Uint8Array>();
-  private active = new Map<string, ActiveModule>();
-  private local = new Map<string, ActiveModule>();
-  private loadOrder: string[] = [];
+  /**
+   * Every mounted module, the hub's and the page's, by identity (moduleKey), in mount order. A hub module with the
+   * identity of a local one replaces it while the hub offers it; the local one mounts again when it goes.
+   */
+  private modules = new Map<string, ActiveModule>();
+  /** The modules mounted with mountLocal, mounted now or replaced by the hub's, by identity. */
+  private localSpecs = new Map<string, LocalModule>();
+  private moduleListeners = new Set<(modules: LoadedModuleInfo[]) => void>();
   private pendingUpdate?: PendingSnapshotUpdate;
 
   private connState: ConnectionState = { status: 'disconnected' };
@@ -507,17 +518,33 @@ export class Hull {
     return [...this.rejected];
   }
 
+  /** Every module mounted now, the hub's and the page's (see `source`), in mount order. */
   loadedModules(): LoadedModuleInfo[] {
-    return this.loadOrder
-      .map((id) => this.active.get(id))
-      .filter((m): m is ActiveModule => Boolean(m))
-      .map((m) => ({
-        id: m.entry.id,
-        version: m.entry.version,
-        facet: m.entry.facet,
-        hash: m.entry.hash,
-        load: m.entry.load,
-      }));
+    return [...this.modules.values()].map(infoOf);
+  }
+
+  /** Calls cb with loadedModules() each time a module mounts or goes. */
+  onModulesChange(cb: (modules: LoadedModuleInfo[]) => void): () => void {
+    this.moduleListeners.add(cb);
+    return () => this.moduleListeners.delete(cb);
+  }
+
+  private modulesChanged(): void {
+    const now = this.loadedModules();
+    for (const cb of [...this.moduleListeners]) cb(now);
+    this.opts.onModulesChanged?.(now);
+  }
+
+  /** The hub's module with this id, if it is mounted. */
+  private hubModule(id: string): ActiveModule | undefined {
+    for (const m of this.modules.values()) if (m.source === 'hub' && m.entry.id === id) return m;
+    return undefined;
+  }
+
+  private hubModuleCount(): number {
+    let n = 0;
+    for (const m of this.modules.values()) if (m.source === 'hub') n++;
+    return n;
   }
 
   /** Starts the hull: boots from any verified offline snapshot, then connects online. */
@@ -543,8 +570,9 @@ export class Hull {
       await s.close(Status.going_away, 'client stopped');
     }
     await this.reconcileChain;
+    this.localSpecs.clear();
     await this.disposeAllModules();
-    for (const key of [...this.local.keys()].reverse()) await this.unmountLocal(key);
+    this.modulesChanged();
     this.setConnState({ status: 'stopped' });
   }
 
@@ -558,10 +586,8 @@ export class Hull {
 
   /** Loads an accepted lazy module (and its accepted dependencies) on demand. */
   async loadLazy(id: string): Promise<LoadedModuleInfo> {
-    if (this.active.has(id)) {
-      const m = this.active.get(id)!;
-      return { id: m.entry.id, version: m.entry.version, facet: m.entry.facet, hash: m.entry.hash, load: m.entry.load };
-    }
+    const mounted = this.hubModule(id);
+    if (mounted) return infoOf(mounted);
     const entry = this.currentAccepted.get(id);
     if (!entry) throw new Error(`hull: module ${JSON.stringify(id)} is not present in the current schema`);
 
@@ -584,27 +610,55 @@ export class Hull {
     }
 
     // Ensure files are fetched & verified.
+    const accepted = this.currentAccepted;
     await this.ensureFiles(ordered, this.currentFiles);
     for (const e of ordered) {
-      if (!this.active.has(e.id)) {
+      // A schema that came while the files were fetched decides what loads, and the hull may have stopped.
+      if (this.stopped || this.currentAccepted !== accepted) throw new Error(`hull: ${id} was not loaded: the schema changed while it loaded`);
+      if (!this.hubModule(e.id)) {
         await this.loadOneModule(e, this.currentFiles);
       }
     }
-    this.opts.onModulesChanged?.(this.loadedModules());
-    const loaded = this.active.get(id)!;
-    return { id: loaded.entry.id, version: loaded.entry.version, facet: loaded.entry.facet, hash: loaded.entry.hash, load: loaded.entry.load };
+    this.modulesChanged();
+    const loaded = this.hubModule(id);
+    if (!loaded) throw new Error(`hull: ${id} was not loaded`);
+    return infoOf(loaded);
   }
 
   /**
    * Runs a module the page provides (LocalModule) with a ModuleHost and returns a function that disposes it. The
    * same id may be mounted once per facet. host.loadLazy(id) for an id in m.lazy mounts that factory once, for the
-   * same facet, and disposes it with this module.
+   * same facet, and disposes it with this module. A module the hub serves for the same facet with the same id
+   * replaces it while the hub offers it: it is not run then, or disposed when that module comes, and runs again when
+   * the hub's goes.
    */
   async mountLocal(m: LocalModule): Promise<() => Promise<void>> {
-    const key = `${m.facet}\u0000${m.id}`;
-    if (this.local.has(key)) throw new Error(`hull: ${m.id} is already mounted for ${JSON.stringify(m.facet)}`);
+    const key = moduleKey(m.facet, m.id);
+    if (this.localSpecs.has(key)) throw new Error(`hull: ${m.id} is already mounted for ${JSON.stringify(m.facet)}`);
+    this.localSpecs.set(key, m);
+    const unmount = async () => {
+      if (this.localSpecs.get(key) !== m) return;
+      this.localSpecs.delete(key);
+      if (this.modules.get(key)?.source !== 'local') return;
+      await this.unmountLocal(key);
+      this.modulesChanged();
+    };
+    if (this.modules.get(key)?.source === 'hub') return unmount;
+    try {
+      await this.startLocal(key, m);
+    } catch (err) {
+      this.localSpecs.delete(key);
+      throw err;
+    }
+    this.modulesChanged();
+    return unmount;
+  }
+
+  /** Runs a local module under its identity, with its lazy modules loaded on demand. */
+  private async startLocal(key: string, m: LocalModule): Promise<void> {
     const lazyKeys: string[] = [];
     const lazyLoads = new Map<string, Promise<LoadedModuleInfo>>();
+    let self: ActiveModule | undefined;
     const loadLazy = (id: string): Promise<LoadedModuleInfo> => {
       const load = m.lazy?.[id];
       if (!load) return this.loadLazy(id);
@@ -612,11 +666,19 @@ export class Hull {
       if (!p) {
         p = (async () => {
           const loaded = await load();
+          // The module may have gone while its lazy part was imported: then nothing is left mounted.
+          const gone = () => this.modules.get(key) !== self;
+          if (gone()) throw new Error(`hull: ${m.id} was unmounted while ${id} loaded`);
           const factory = typeof loaded === 'function' ? loaded : loaded.default;
-          const lazyKey = `${m.facet}\u0000${id}`;
+          const lazyKey = moduleKey(m.facet, id);
           await this.runLocal(lazyKey, { id, version: m.version, facet: m.facet, register: factory }, 'lazy', loadLazy);
+          if (gone()) {
+            await this.unmountLocal(lazyKey);
+            throw new Error(`hull: ${m.id} was unmounted while ${id} loaded`);
+          }
           lazyKeys.push(lazyKey);
-          return localInfo(this.local.get(lazyKey)!.entry);
+          this.modulesChanged();
+          return infoOf(this.modules.get(lazyKey)!);
         })();
         p.catch(() => lazyLoads.delete(id));
         lazyLoads.set(id, p);
@@ -624,16 +686,15 @@ export class Hull {
       return p;
     };
     await this.runLocal(key, m, 'eager', loadLazy);
-    const entry = this.local.get(key)!;
-    entry.disposers.unshift(async () => {
+    self = this.modules.get(key)!;
+    self.disposers.unshift(async () => {
       for (const k of lazyKeys.reverse()) await this.unmountLocal(k);
     });
-    return () => this.unmountLocal(key);
   }
 
-  /** The modules mounted with mountLocal, in mount order. */
+  /** The modules mounted with mountLocal that run now, in mount order: loadedModules() with source "local". */
   localModules(): LoadedModuleInfo[] {
-    return [...this.local.values()].map((m) => localInfo(m.entry));
+    return this.loadedModules().filter((m) => m.source === 'local');
   }
 
   private async runLocal(
@@ -664,8 +725,8 @@ export class Hull {
       },
     };
     const disposers: Array<() => void | Promise<void>> = [];
-    const active: ActiveModule = { entry, disposers, deps: [] };
-    this.local.set(key, active);
+    const active: ActiveModule = { entry, disposers, deps: [], source: 'local' };
+    this.modules.set(key, active);
     try {
       const inst = await m.register(this.makeHost(entry, assets, disposers, loadLazy));
       if (typeof inst === 'function') disposers.push(inst);
@@ -677,9 +738,9 @@ export class Hull {
   }
 
   private async unmountLocal(key: string): Promise<void> {
-    const m = this.local.get(key);
-    if (!m) return;
-    this.local.delete(key);
+    const m = this.modules.get(key);
+    if (!m || m.source !== 'local') return;
+    this.modules.delete(key);
     for (let i = m.disposers.length - 1; i >= 0; i--) {
       try {
         await m.disposers[i]();
@@ -772,7 +833,7 @@ export class Hull {
         const { accepted } = await this.loader.accept(sc);
         // Modules mount with no session. They see "offline" and wait (host.waitReady) rather than call into nothing.
         this.setConnState({ status: 'offline' });
-        await this.applyLoadedSet(sc, props, top.config, accepted, snap.files, false, true);
+        await this.applyLoadedSet(sc, props, top.config, accepted, snap.files, true, true);
         return true;
       } catch {
         return false;
@@ -1083,9 +1144,9 @@ export class Hull {
       }
     }
 
+    // The snapshot becomes the one to boot from only once it is applied (commitReconcile): a deferred update that is
+    // never applied leaves the running one in place.
     const snap = createSnapshot(sc, props, validModules, files, Math.floor(this.nowMs() / 1000));
-    this.snapshots.install(snap);
-    await this.persistSnapshots();
 
     const update: PendingSnapshotUpdate = {
       apply: top.apply,
@@ -1097,7 +1158,7 @@ export class Hull {
       snapshot: snap,
     };
 
-    if (initialBoot || top.apply === 'hot' || this.active.size === 0) {
+    if (initialBoot || top.apply === 'hot' || this.hubModuleCount() === 0) {
       this.pendingUpdate = undefined;
       await this.commitReconcile(update, onApplied);
     } else {
@@ -1116,6 +1177,8 @@ export class Hull {
 
   private async commitReconcile(u: PendingSnapshotUpdate, onApplied?: () => void): Promise<void> {
     const top = extractTopLevelWeb(u.schema);
+    this.snapshots.install(u.snapshot);
+    await this.persistSnapshots();
     await this.applyLoadedSet(u.schema, u.props, top.config, u.accepted, u.files, true, false, onApplied);
     this.snapshots.booted();
     await this.persistSnapshots();
@@ -1158,9 +1221,9 @@ export class Hull {
 
     // Also keep any already-loaded lazy modules if still accepted & unchanged.
     const desired = new Map<string, ModuleEntry>(ordered.map((e) => [e.id, e]));
-    for (const id of this.loadOrder) {
-      const cur = this.active.get(id);
-      if (cur && cur.entry.load === 'lazy') {
+    for (const cur of this.modules.values()) {
+      const id = cur.entry.id;
+      if (cur.source === 'hub' && cur.entry.load === 'lazy') {
         const next = this.currentAccepted.get(id);
         if (next && next.deps.every((d) => desired.has(d) || this.currentAccepted.has(d))) {
           desired.set(id, next);
@@ -1173,7 +1236,7 @@ export class Hull {
     // Determine which modules must be disposed: removed, changed hash/version, or whose dependency changed.
     const needsReload = new Set<string>();
     for (const e of finalOrder) {
-      const cur = this.active.get(e.id);
+      const cur = this.hubModule(e.id);
       if (!cur || !sameBytes(cur.entry.hash, e.hash) || cur.entry.version !== e.version || cur.entry.facet !== e.facet) {
         needsReload.add(e.id);
       } else if (e.deps.some((d) => needsReload.has(d))) {
@@ -1182,8 +1245,9 @@ export class Hull {
     }
 
     // Dispose removed or invalidated modules in reverse load order.
-    for (let i = this.loadOrder.length - 1; i >= 0; i--) {
-      const id = this.loadOrder[i];
+    for (const m of [...this.modules.values()].reverse()) {
+      if (m.source !== 'hub') continue;
+      const id = m.entry.id;
       if (!desired.has(id) || needsReload.has(id)) {
         await this.disposeOneModule(id);
       }
@@ -1197,7 +1261,7 @@ export class Hull {
 
     // Load new/reloaded modules in topological order.
     for (const e of finalOrder) {
-      if (!this.active.has(e.id)) {
+      if (!this.hubModule(e.id)) {
         try {
           await this.loadOneModule(e, files);
         } catch (err) {
@@ -1208,7 +1272,17 @@ export class Hull {
       }
     }
 
-    this.opts.onModulesChanged?.(this.loadedModules());
+    // A local module the hub's no longer replaces runs again.
+    for (const [key, m] of this.localSpecs) {
+      if (this.modules.has(key)) continue;
+      try {
+        await this.startLocal(key, m);
+      } catch (err) {
+        this.opts.onModuleError?.({ id: m.id, version: m.version, reason: 'load_failed', error: err });
+      }
+    }
+
+    this.modulesChanged();
   }
 
   private async loadOneModule(entry: ModuleEntry, files: ReadonlyMap<string, Uint8Array>): Promise<void> {
@@ -1245,6 +1319,10 @@ export class Hull {
       },
     };
 
+    // The hub's module replaces a local one of the same identity (mountLocal).
+    const key = moduleKey(entry.facet, entry.id);
+    if (this.modules.get(key)?.source === 'local') await this.unmountLocal(key);
+
     const host = this.makeHost(entry, assets, disposers);
     const loaded = await this.importer(entry, bytes, assets);
     const factory = typeof loaded === 'function' ? loaded : loaded.default;
@@ -1264,16 +1342,13 @@ export class Hull {
       for (const u of blobUrls) URLCtor?.revokeObjectURL?.(u);
     });
 
-    this.active.set(entry.id, { entry, disposers, deps: [...entry.deps] });
-    this.loadOrder.push(entry.id);
+    this.modules.set(key, { entry, disposers, deps: [...entry.deps], source: 'hub' });
   }
 
   private async disposeOneModule(id: string): Promise<void> {
-    const m = this.active.get(id);
+    const m = this.hubModule(id);
     if (!m) return;
-    this.active.delete(id);
-    const idx = this.loadOrder.indexOf(id);
-    if (idx >= 0) this.loadOrder.splice(idx, 1);
+    this.modules.delete(moduleKey(m.entry.facet, m.entry.id));
 
     for (let i = m.disposers.length - 1; i >= 0; i--) {
       try {
@@ -1285,8 +1360,9 @@ export class Hull {
   }
 
   private async disposeAllModules(): Promise<void> {
-    for (let i = this.loadOrder.length - 1; i >= 0; i--) {
-      await this.disposeOneModule(this.loadOrder[i]);
+    for (const [key, m] of [...this.modules].reverse()) {
+      if (m.source === 'hub') await this.disposeOneModule(m.entry.id);
+      else await this.unmountLocal(key);
     }
   }
 
@@ -1411,8 +1487,9 @@ function belowServerDefaults(p: Params): boolean {
   return false;
 }
 
-function localInfo(e: ModuleEntry): LoadedModuleInfo {
-  return { id: e.id, version: e.version, facet: e.facet, hash: e.hash, load: e.load };
+function infoOf(m: ActiveModule): LoadedModuleInfo {
+  const e = m.entry;
+  return { id: e.id, version: e.version, facet: e.facet, hash: e.hash, load: e.load, source: m.source };
 }
 
 export function createHull(opts: HullOptions): Hull {

@@ -154,12 +154,16 @@ describe('Hull empty shell & module lifecycle', () => {
     expect(srv.rejectedReports[0]).toEqual(['feat.bad.ui', '1.0.0', 'host_api_mismatch']);
 
     // Update schema while web.apply == 'prompt': new module waits until applyPendingUpdate().
+    const running = hull.snapshotState.current!.schemaHash;
     await srv.updateSchema([shellFacet, goodFacet], { 'web.apply': 'prompt' });
     await eventually(() => pendingCount === 1, 'onUpdateAvailable fired');
     expect(hull.loadedModules().map((m) => m.id)).toEqual(['shell.app']);
+    // The waiting update is not what an offline start boots until it is applied.
+    expect(hull.snapshotState.current!.schemaHash).toEqual(running);
 
     await hull.applyPendingUpdate();
     expect(hull.loadedModules().map((m) => m.id)).toEqual(['shell.app', 'feat.good.ui']);
+    expect(hull.snapshotState.current!.schemaHash).not.toEqual(running);
 
     await hull.stop();
     await srv.closeServer();
@@ -197,6 +201,7 @@ describe('Hull empty shell & module lifecycle', () => {
     await store.save(snaps.exportStored());
 
     const bootedVersions: string[] = [];
+    const schemas: string[] = [];
     const hull = createHull({
       baseUrl: 'https://mock.local',
       hostApi: '3.2.0',
@@ -216,11 +221,14 @@ describe('Hull empty shell & module lifecycle', () => {
           bootedVersions.push(entry.version);
         };
       },
+      // A page that follows the schema sees the one it booted from offline.
+      onSchemaChange: (sc) => schemas.push(sc.version),
       reconnect: false,
     });
 
     await expect(hull.start()).rejects.toThrow(/offline/);
     expect(bootedVersions).toEqual(['1.0.0']);
+    expect(schemas.at(-1)).toBe('1.0.0');
     expect(hull.loadedModules().map((m) => `${m.id}@${m.version}`)).toEqual(['shell.app@1.0.0']);
     await hull.stop();
   });
@@ -277,15 +285,15 @@ describe('Hull local modules', () => {
     expect(seen!.module).toMatchObject({ id: 'crow.acme', version: '1.2.3', facet: 'peer/acme.other' });
     expect(seen!.session).toBeDefined();
     expect(hull.localModules()).toEqual([
-      { id: 'crow.acme', version: '1.2.3', facet: 'peer/acme.other', hash: new Uint8Array(), load: 'eager' },
+      { id: 'crow.acme', version: '1.2.3', facet: 'peer/acme.other', hash: new Uint8Array(), load: 'eager', source: 'local' },
     ]);
-    expect(hull.loadedModules().map((m) => m.id)).toEqual(['shell.app']);
+    expect(hull.loadedModules().map((m) => `${m.id} ${m.source}`)).toEqual(['shell.app hub', 'crow.acme local']);
     await expect(seen!.assets.get('x.png')).rejects.toThrow(/unknown asset/);
 
     await srv.updateSchema([shellFacet, otherFacet]);
     await eventually(() => seen!.facet('acme.other') !== undefined, 'schema applied');
     await srv.updateSchema([]);
-    await eventually(() => hull.loadedModules().length === 0, 'shell.app removed');
+    await eventually(() => !hull.loadedModules().some((m) => m.source === 'hub'), 'shell.app removed');
     expect(events).not.toContain('dispose:crow.acme');
     expect(hull.localModules()).toHaveLength(1);
 
@@ -354,6 +362,108 @@ describe('Hull local modules', () => {
         },
       }),
     ).rejects.toThrow('boom');
+    expect(hull.localModules()).toEqual([]);
+    await hull.stop();
+    await srv.closeServer();
+  });
+  it('lists the page\'s modules with the hub\'s, and tells when either comes or goes', async () => {
+    const { srv, hull } = setup();
+    const seen: string[][] = [];
+    hull.onModulesChange((ms) => seen.push(ms.map((m) => `${m.id} ${m.source}`)));
+    await hull.start();
+    const unmount = await hull.mountLocal({ id: 'crow.acme', version: '1.0.0', facet: 'acme.other', register: () => {} });
+    await unmount();
+    expect(seen).toEqual([['shell.app hub'], ['shell.app hub', 'crow.acme local'], ['shell.app hub']]);
+    await hull.stop();
+    expect(seen.at(-1)).toEqual([]);
+    await srv.closeServer();
+  });
+
+  it('runs the hub\'s module in place of a page module of the same identity, and the page\'s again when it goes', async () => {
+    const { srv, hull, events, shellFacet, otherFacet } = setup();
+    const page = {
+      id: 'shell.app',
+      version: '0.9.0',
+      facet: 'shell.app',
+      register: () => {
+        events.push('boot:page');
+        return () => {
+          events.push('dispose:page');
+        };
+      },
+    };
+    // Mounted before the hub's arrives: the hub's replaces it.
+    await hull.mountLocal(page);
+    expect(events).toEqual(['boot:page']);
+    await hull.start();
+    expect(events).toEqual(['boot:page', 'dispose:page']);
+    expect(hull.loadedModules().map((m) => `${m.id}@${m.version} ${m.source}`)).toEqual(['shell.app@1.0.0 hub']);
+
+    // The hub stops offering it: the page's runs again.
+    await srv.updateSchema([otherFacet]);
+    await eventually(() => hull.loadedModules().some((m) => m.source === 'local'), 'the page module back');
+    expect(events).toEqual(['boot:page', 'dispose:page', 'dispose:shell.app', 'boot:page']);
+    expect(hull.loadedModules().map((m) => `${m.id}@${m.version} ${m.source}`)).toEqual(['shell.app@0.9.0 local']);
+
+    // And it comes back: the page's goes once more.
+    await srv.updateSchema([shellFacet, otherFacet]);
+    await eventually(() => hull.loadedModules().some((m) => m.source === 'hub'), 'the hub module back');
+    expect(hull.loadedModules().map((m) => `${m.id} ${m.source}`)).toEqual(['shell.app hub']);
+    expect(events.at(-1)).toBe('dispose:page');
+    await hull.stop();
+    await srv.closeServer();
+  });
+
+  it('mounts a page module that the hub replaces only once the hub stops offering it', async () => {
+    const { srv, hull, events, otherFacet } = setup();
+    await hull.start();
+    const unmount = await hull.mountLocal({
+      id: 'shell.app',
+      version: '0.9.0',
+      facet: 'shell.app',
+      register: () => {
+        events.push('boot:page');
+      },
+    });
+    expect(events).toEqual([]);
+    expect(hull.localModules()).toEqual([]);
+    await unmount();
+    await srv.updateSchema([otherFacet]);
+    await eventually(() => hull.loadedModules().length === 0, 'shell.app removed');
+    expect(events).toEqual(['dispose:shell.app']);
+    await hull.stop();
+    await srv.closeServer();
+  });
+
+  it('leaves nothing mounted when a module goes while its lazy part loads', async () => {
+    const { srv, hull, events } = setup();
+    await hull.start();
+    let host: ModuleHost | undefined;
+    let release = () => {};
+    const imported = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const unmount = await hull.mountLocal({
+      id: 'crow.acme',
+      version: '1.0.0',
+      facet: 'acme.other',
+      register: (h) => {
+        host = h;
+      },
+      lazy: {
+        'crow.acme.editor': async () => {
+          await imported;
+          return () => {
+            events.push('boot:editor');
+          };
+        },
+      },
+    });
+    const loading = host!.loadLazy('crow.acme.editor');
+    await unmount();
+    release();
+    await expect(loading).rejects.toThrow(/unmounted while crow\.acme\.editor loaded/);
+    expect(events).not.toContain('boot:editor');
     expect(hull.localModules()).toEqual([]);
     await hull.stop();
     await srv.closeServer();

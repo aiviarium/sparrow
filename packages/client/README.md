@@ -14,6 +14,8 @@ Minimal, design-agnostic Web Profile client (sparrow.web) built on top of `@aivi
 
 This package has no UI and no CSS: a client such as Crow brings its own, and mounts its own modules beside the hub's with `hull.mountLocal`.
 
+**Modules.** The hull keeps one registry of modules, the hub's (`web.modules`) and the page's (`mountLocal`), by identity: a module's facet and id. `hull.loadedModules()` lists every module mounted now with its `source` (`hub` or `local`), in mount order, and `hull.onModulesChange(cb)` (or `onModulesChanged` in the options) gets the list each time a module mounts or goes. A hub module with the identity of a page module replaces it while the hub offers it, and the page's runs again once the hub's goes. A module unmounted while one of its lazy parts loads leaves nothing mounted, and `loadLazy` rejects. A schema update that waits for the user (`web.apply` `prompt` or `reload`) becomes the snapshot an offline start boots only once it is applied.
+
 ```sh
 npm ci            # at the repository root, once
 npm run typecheck
