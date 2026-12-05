@@ -292,16 +292,56 @@ func hubVectors() O {
 	}
 	add(o("name", "hub/grant-decisions", "description", "Decisions by grants (hub.authorization): the effective level is the highest among the grants that apply to the principal or one of its groups on the facet's listed name, plus the fixed grant of use for everyone on sparrow.web; visible is view or higher; allowed is visible and the level is at least what the method needs (use, or manage for a method marked for managers). N.* matches N itself.",
 		"spec", "10.4", "type", "grant_decision_table", "grants", gdJSON, "entries", gd))
+	kc := keyCredentialVector()
+	add(kc.vector)
+	kfp := kc.fingerprint
+	const trusted = "login.example.com"
+	peerRow := func(principal any, groups []string, note string, acting ...any) O {
+		gj := []any{}
+		for _, g := range groups {
+			gj = append(gj, g)
+		}
+		kv := []any{"from", "peer_hub", "node_id", "hub-b", "principal", principal, "groups", gj}
+		if acting == nil {
+			kv = append(kv, "acting", nil)
+		} else {
+			kv = append(kv, "acting", acting[0], "acting_groups", acting[1])
+		}
+		if note != "" {
+			kv = append(kv, "note", note)
+		}
+		return o(kv...)
+	}
+	none := []any{}
 	acting := []any{
 		o("from", "client_session", "session_principal", "user:alice", "acting", []any{"user:alice"}),
 		o("from", "node", "node_id", "acme.charts", "context", nil, "acting", []any{"node:acme.charts"}),
 		o("from", "node", "node_id", "acme.charts", "context", "valid, issued for user:alice", "acting", []any{"user:alice", "node:acme.charts"}),
-		o("from", "peer_hub", "node_id", "hub-b", "principal", nil, "acting", []any{"node:hub-b"}),
-		o("from", "peer_hub", "node_id", "hub-b", "principal", "user:bob", "acting", []any{"node:hub-b", "peer:hub-b/user:bob"}),
-		o("from", "peer_hub", "node_id", "hub-b", "principal", "peer:hub-c/user:x", "acting", nil, "note", "refused: a named principal may not already start with peer:"),
+		peerRow(nil, nil, "", []any{"node:hub-b"}, none),
+		peerRow("user:ada@"+trusted, []string{"group:ops@" + trusted, "group:ops@other.example.com"},
+			"a person of a trusted issuer acts as themselves, with the named groups that carry their issuer ID",
+			[]any{"node:hub-b", "user:ada@" + trusted}, []any{"group:ops@" + trusted}),
+		peerRow("user:eve@other.example.com", []string{"group:ops@other.example.com"},
+			"a person of an issuer this hub does not trust is a guest, with no groups",
+			[]any{"node:hub-b", "peer:hub-b/user:eve@other.example.com"}, none),
+		peerRow("key:"+kfp, nil, "a key acts as itself", []any{"node:hub-b", "key:" + kfp}, none),
+		peerRow("key:"+kfp, []string{"group:ops@" + trusted}, "groups named with a key are ignored",
+			[]any{"node:hub-b", "key:" + kfp}, none),
+		peerRow("anon:public", nil, "", []any{"node:hub-b", "peer:hub-b/anon:public"}, none),
+		peerRow("node:x", nil, "a node principal is a guest", []any{"node:hub-b", "peer:hub-b/node:x"}, none),
+		peerRow("user:local", nil, "a person with no issuer is a guest", []any{"node:hub-b", "peer:hub-b/user:local"}, none),
+		peerRow("user:bob", []string{"group:eng"}, "", []any{"node:hub-b", "peer:hub-b/user:bob"}, none),
+		peerRow("group:ops@"+trusted, nil, "a group is not a person", []any{"node:hub-b", "peer:hub-b/group:ops@" + trusted}, none),
+		peerRow("peer:hub-c/user:x", nil, "refused: a named principal may not already start with peer:"),
 	}
-	add(o("name", "hub/acting-principals", "description", "Acting principals the hub checks for a call, by where it arrives from (section 10.4). acting null means the hub refuses the call.",
-		"spec", "10.4, 10.8", "type", "acting_principals_table", "entries", acting))
+	add(o("name", "hub/acting-principals", "description", "Acting principals the hub checks for a call, by where it arrives from (sections 10.4 and 10.8), for a hub that trusts the issuers in trusted_issuers. For a call from a peer hub, principal and groups are the metadata the peer sent; acting lists the principals checked, node:<peer-id> first, and acting_groups the groups of the last. acting null means the hub refuses the call with permission_denied.",
+		"spec", "10.4, 10.8", "type", "acting_principals_table", "trusted_issuers", []any{trusted}, "entries", acting))
+	static := []any{}
+	for _, c := range [][2]any{{"user:ada@" + trusted, false}, {"user:ada@example.com", true}, {"group:ops@" + trusted, false}, {"user:ada", true}, {"key:" + kfp, true}, {"user:ada@" + trusted + ".evil.example", true}} {
+		static = append(static, o("principal", c[0], "accepted", c[1]))
+	}
+	add(o("name", "hub/static-principals", "description", "A principal the hub's own configuration names, such as a bootstrap administrator or a static token, is refused when its @ suffix is the issuer ID of a trusted issuer: only an issuer vouches for its people (hub.identity.static_principals).",
+		"spec", "10.4", "type", "static_principal_table", "trusted_issuers", []any{trusted}, "entries", static))
 	_ = r
 	return o("area", "hub", "vectors", vs)
 }

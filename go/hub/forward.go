@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -118,13 +119,19 @@ func (sh *sessHandler) ServeCall(ctx context.Context, c *session.ServerCall) {
 		}
 	}
 	if n == nil {
+		if v.kind == viewPeer && strings.HasPrefix(lf.ref.Name, hubFacetPrefix) {
+			// The hub's own sparrow.hub.* facets are never exported to a
+			// peer (10.8).
+			deny(status.PermissionDenied, "a peer hub may not call "+lf.ref.Name+" (10.8)")
+			return
+		}
 		h.serveOwn(ctx, v, c, actors, cc, lf)
 		return
 	}
-	if n.cfg.IsPeer() && hasPrefix(forwardActor(actors).Principal, "peer:") {
-		// A call acting for a peer's principal never goes on to another
-		// peer (10.8).
-		deny(status.PermissionDenied, "a call acting for "+forwardActor(actors).Principal+" is not forwarded to another peer hub (10.8)")
+	if n.cfg.IsPeer() && viaPeer(actors) {
+		// A call that arrived from a peer, or that a node makes with the
+		// context of one, never goes on to another peer (10.8).
+		deny(status.PermissionDenied, "a call that arrived from a peer hub is not forwarded to another peer hub (10.8)")
 		return
 	}
 	if c.Notification() {
@@ -176,26 +183,83 @@ func (h *Hub) actingPrincipals(v *viewer, c *session.ServerCall) ([]Actor, *call
 		}
 		return []Actor{self, cc.actor}, cc, nil
 	case viewPeer:
-		self := Actor{Principal: names.NodePrincipal(v.node.id)}
+		peer := v.node.id
 		if _, has := c.Metadata()[wire.SigilKey(wire.KeyContext)]; has {
 			// Contexts are issued per node link; a peer never carries one
 			// (10.8).
 			return nil, nil, errors.New("a call from a peer hub may not carry a context (10.8)")
 		}
-		p, ok, err := c.Metadata().Principal()
+		p, named, err := c.Metadata().Principal()
 		if err != nil {
 			return nil, nil, errors.New("malformed principal")
 		}
-		if !ok {
-			return []Actor{self}, nil, nil
+		var groups []string
+		if named {
+			// Groups that cannot be read count for nothing, as groups
+			// that do not apply do.
+			groups, _, _ = c.Metadata().Groups()
 		}
-		pp, ok := names.PeerPrincipal(v.node.id, p)
-		if !ok {
-			return nil, nil, fmt.Errorf("a peer may not act for %q (10.8)", p)
-		}
-		return []Actor{self, {Principal: pp}}, nil, nil
+		actors, err := peerActors(h.trusted, peer, p, named, groups)
+		return actors, nil, err
 	}
 	return nil, nil, errors.New("unknown session")
+}
+
+// peerActors returns the principals a call from the peer hub peer acts for
+// (Hub Profile 10.8): node:<peer> as the ceiling, and, if the call names a
+// principal p, the principal itself with those of the named groups that
+// carry its issuer ID when p is a recognized identity (a person of one of
+// the trusted issuers, or a key), else the guest peer:<peer>/<p> with no
+// groups. A principal that already starts with "peer:", or is no principal,
+// is refused.
+func peerActors(trusted map[string]struct{}, peer, p string, named bool, groups []string) ([]Actor, error) {
+	self := Actor{Principal: names.NodePrincipal(peer), ViaPeer: true}
+	if !named {
+		return []Actor{self}, nil
+	}
+	if strings.HasPrefix(p, "peer:") || !names.IsPrincipal(p) {
+		return nil, fmt.Errorf("a peer may not act for %q (10.8)", p)
+	}
+	if strings.HasPrefix(p, "key:") {
+		return []Actor{self, {Principal: p, ViaPeer: true}}, nil
+	}
+	if issuer, ok := names.IssuerOf(p); ok && strings.HasPrefix(p, "user:") {
+		if _, t := trusted[issuer]; t {
+			var kept []string
+			for _, g := range groups {
+				if gi, ok := names.IssuerOf(g); ok && gi == issuer && strings.HasPrefix(g, "group:") {
+					kept = append(kept, g)
+				}
+			}
+			return []Actor{self, {Principal: p, Groups: kept, ViaPeer: true}}, nil
+		}
+	}
+	guest, _ := names.PeerPrincipal(peer, p)
+	return []Actor{self, {Principal: guest, ViaPeer: true}}, nil
+}
+
+// PeerActingPrincipals returns the acting principals of a call from the peer
+// hub peer that names principal (if named) and groups, for a hub that
+// trusts the issuers with these issuer IDs, and whether the call is allowed
+// at all. The conformance vectors use it.
+func PeerActingPrincipals(trustedIssuers []string, peer string, named bool, principal string, groups []string) ([]Actor, bool) {
+	t := map[string]struct{}{}
+	for _, id := range trustedIssuers {
+		t[id] = struct{}{}
+	}
+	a, err := peerActors(t, peer, principal, named, groups)
+	return a, err == nil
+}
+
+// viaPeer reports whether any of a call's acting principals arrived over a
+// peer link (10.8: no peer chains).
+func viaPeer(actors []Actor) bool {
+	for _, a := range actors {
+		if a.ViaPeer {
+			return true
+		}
+	}
+	return false
 }
 
 func (h *Hub) contextValidLocked(cc *callContext) bool {
@@ -358,7 +422,7 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 	}
 	h.mu.Unlock()
 	md.SetPrincipal(act.Principal)
-	if len(act.Groups) > 0 && !toPeer {
+	if len(act.Groups) > 0 && !strings.HasPrefix(act.Principal, "node:") {
 		md.SetGroups(act.Groups)
 	}
 	_ = start
@@ -516,7 +580,7 @@ func (h *Hub) forwardNotification(v *viewer, c *session.ServerCall, actors []Act
 	}
 	act := forwardActor(actors)
 	md.SetPrincipal(act.Principal)
-	if len(act.Groups) > 0 && !n.cfg.IsPeer() {
+	if len(act.Groups) > 0 && !strings.HasPrefix(act.Principal, "node:") {
 		md.SetGroups(act.Groups)
 	}
 	_ = l.sess.NotifyRaw(session.ForwardRequest(c, local, md))

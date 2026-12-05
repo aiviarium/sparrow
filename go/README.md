@@ -320,6 +320,15 @@ annotations) puts `web.keys`, `web.revoked`, `web.apply` and client configuratio
 every schema. `sparrow echo -web-modules file.cbor` ships a list of signed entries. Details:
 `spec/reference-server.md`, section 5.
 
+People sign in through trusted issuers, a list in the static file (changing it needs a restart):
+`"issuers": [{"issuer": "https://login.example.com", "clientId": "…", "audience": "…"}]`. Each has an
+issuer ID, by default the host name of its URL (`"id"` sets it, and must when two issuers share a host); a
+person it authenticates is `user:<subject>@<id>`, each group `group:<name>@<id>`, both
+encoded as the Hub Profile says. `GET /sparrow/auth` lists the issuers, `sparrow login -issuer ID URL`
+signs in to one, and a peer hub's call that names a person of a trusted issuer (or a key) acts as that
+person, bounded by the peer's own grants. The hub refuses to start when a bootstrap administrator or a
+static token names a principal with a trusted issuer's ID as its `@` suffix.
+
 ```sh
 go test -race ./web ./cmd/sparrow        # unit tests, and the binary end to end (TestWebEndToEnd)
 e2e/browser/run.sh                           # headless Chromium: WebTransport and WebSocket (TestBrowser)

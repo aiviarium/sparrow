@@ -34,7 +34,7 @@ func init() {
 	commands = []command{
 		{"hub", "run a hub", hubMain},
 		{"admin", "drive a hub's sparrow.hub.admin", adminMain},
-		{"login", "sign in to a hub (login [-token T|-] URL)", loginMain},
+		{"login", "sign in to a hub (login [-token T|-] [-issuer ID] URL)", loginMain},
 		{"logout", "forget the sign-in for a hub", logoutMain},
 		{"facets", "list the facets the hub offers you", facetsMain},
 		{"describe", "show a facet's methods and types", describeMain},

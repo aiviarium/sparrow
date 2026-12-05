@@ -262,9 +262,10 @@ func loginMain(args []string) {
 	fs := flag.NewFlagSet("sparrow login", flag.ExitOnError)
 	token := fs.String("token", "", "keep this bearer token instead of signing in with OIDC (read from standard input with -)")
 	device := fs.Bool("device", false, "sign in with a code on another device instead of opening a browser here")
+	issuer := fs.String("issuer", "", "the ID of the issuer to sign in with (default: the first the hub lists)")
 	_ = fs.Parse(args)
 	if fs.NArg() != 1 {
-		fmt.Fprintln(os.Stderr, "usage: sparrow login [-token TOKEN|-] [-device] https://hub.example.com")
+		fmt.Fprintln(os.Stderr, "usage: sparrow login [-token TOKEN|-] [-device] [-issuer ID] https://hub.example.com")
 		os.Exit(2)
 	}
 	base := webBase(fs.Arg(0))
@@ -293,10 +294,11 @@ func loginMain(args []string) {
 	if err != nil {
 		die(err)
 	}
-	if d.OIDC == nil || d.OIDC.Issuer == "" {
-		die(fmt.Errorf("%s offers no OIDC sign-in; use -token", base))
+	is, err := pickIssuer(d, *issuer)
+	if err != nil {
+		die(fmt.Errorf("%s: %w", base, err))
 	}
-	o := &client.OIDC{Issuer: d.OIDC.Issuer, ClientID: d.OIDC.ClientID, Scopes: d.OIDC.Scopes, Out: os.Stderr, Command: "sparrow login"}
+	o := &client.OIDC{Issuer: is.Issuer, ClientID: is.ClientID, Scopes: is.Scopes, Out: os.Stderr, Command: "sparrow login"}
 	var t *client.Tokens
 	if *device {
 		t, err = o.Device(ctx)
@@ -310,6 +312,30 @@ func loginMain(args []string) {
 		die(err)
 	}
 	fmt.Fprintln(os.Stderr, "signed in to", base)
+}
+
+// pickIssuer chooses the issuer to sign in with from a hub's discovery: the
+// one with the given ID, else the first. A hub that lists no issuers but an
+// oidc entry offers that one.
+func pickIssuer(d *web.AuthDiscovery, id string) (*web.OIDCDiscoveryInfo, error) {
+	list := d.Issuers
+	if len(list) == 0 && d.OIDC != nil {
+		list = []web.OIDCDiscoveryInfo{*d.OIDC}
+	}
+	var ids []string
+	for i := range list {
+		if list[i].Issuer == "" {
+			continue
+		}
+		if id == "" || list[i].ID == id {
+			return &list[i], nil
+		}
+		ids = append(ids, list[i].ID)
+	}
+	if len(ids) == 0 {
+		return nil, errors.New("offers no OIDC sign-in; use -token")
+	}
+	return nil, fmt.Errorf("no issuer %q; it offers %s", id, strings.Join(ids, ", "))
 }
 
 // logoutMain is "sparrow logout URL".

@@ -341,6 +341,9 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 	pol := h.decideFor(who)
 	var fs []listedFacet
 	for _, f := range h.hubFacetsLocked() {
+		if v.kind == viewPeer && strings.HasPrefix(f.ref.Name, hubFacetPrefix) {
+			continue // never exported to a peer (10.8)
+		}
 		if pol.Visible(who, f.ref) {
 			fs = append(fs, f)
 		}

@@ -97,6 +97,12 @@ type Options struct {
 	// A bootstrap administrator may be a key principal with no Token.
 	Keys         bool
 	KeyAudiences []string
+	// TrustedIssuers are the issuer IDs of the identity providers the hub
+	// trusts (Hub Profile 10.4). A peer hub's call that names a person of
+	// one of them acts as that person; anyone else it names is a guest.
+	// New refuses a bootstrap administrator or a static token whose
+	// principal's "@" suffix is one of them.
+	TrustedIssuers []string
 	// Anonymous accepts sessions without a credential as the principal
 	// AnonymousPrincipal. Grants to "*" then include them.
 	Anonymous bool
@@ -170,7 +176,9 @@ const AnonymousPrincipal = "anon:public"
 
 // Hub is a running hub.
 type Hub struct {
-	o     Options
+	o       Options
+	trusted map[string]struct{} // o.TrustedIssuers, set once by New
+
 	log   *slog.Logger
 	clock session.Clock
 	adm   *admin.Manager
@@ -227,6 +235,25 @@ func New(o Options) (*Hub, error) {
 	if len(o.Bootstrap) == 0 {
 		return nil, errors.New("hub: at least one bootstrap administrator is required")
 	}
+	trusted := map[string]struct{}{}
+	for _, id := range o.TrustedIssuers {
+		if !names.IsNodeID(id) {
+			return nil, fmt.Errorf("hub: bad issuer ID %q", id)
+		}
+		if _, dup := trusted[id]; dup {
+			return nil, fmt.Errorf("hub: issuer ID %q is used twice", id)
+		}
+		trusted[id] = struct{}{}
+	}
+	for _, list := range [][]Credential{o.Bootstrap, o.Tokens} {
+		for _, c := range list {
+			for _, p := range append([]string{c.Principal}, c.Groups...) {
+				if issuer, refused := staticPrincipalRefused(trusted, p); refused {
+					return nil, fmt.Errorf("hub: %q is named by the configuration, but only the issuer %q vouches for its people", p, issuer)
+				}
+			}
+		}
+	}
 	for _, b := range o.Bootstrap {
 		if !names.IsPrincipal(b.Principal) || (b.Token == "" && (!o.Keys || keyauth.FingerprintOf(b.Principal) == "")) {
 			return nil, fmt.Errorf("hub: bad bootstrap administrator %q", b.Principal)
@@ -260,7 +287,7 @@ func New(o Options) (*Hub, error) {
 		o.RedialBackoffMax = o.RedialBackoff
 	}
 	h := &Hub{o: o, log: o.Logger, clock: o.Clock, nodes: map[string]*node{}, viewers: map[*viewer]struct{}{}, views: map[string]*view{}, conns: map[transport.Conn]struct{}{},
-		ifaces: map[string]*schema.Interface{}, calls: map[*activeCall]struct{}{},
+		trusted: trusted, ifaces: map[string]*schema.Interface{}, calls: map[*activeCall]struct{}{},
 		contexts: map[string]*callContext{}}
 	if h.log == nil {
 		h.log = slog.New(slog.DiscardHandler)
@@ -717,6 +744,31 @@ func (h *Hub) customAuth(ctx context.Context, hello *wire.Hello) (Actor, *node, 
 		return Actor{}, nil, nil, &session.Error{Code: status.Unauthenticated, Message: "the authenticator returned a principal a client cannot have"}
 	}
 	return a, nil, nil, nil
+}
+
+// staticPrincipalRefused reports whether a principal the configuration
+// names, such as a bootstrap administrator or a static token, has the issuer
+// ID of a trusted issuer as its "@" suffix (Hub Profile 10.4,
+// static_principals), and that ID.
+func staticPrincipalRefused(trusted map[string]struct{}, p string) (string, bool) {
+	issuer, ok := names.IssuerOf(p)
+	if !ok {
+		return "", false
+	}
+	_, t := trusted[issuer]
+	return issuer, t
+}
+
+// StaticPrincipalRefused reports whether a hub that trusts the issuers with
+// these issuer IDs refuses p as a principal its configuration names. The
+// conformance vectors use it.
+func StaticPrincipalRefused(trustedIssuers []string, p string) bool {
+	t := map[string]struct{}{}
+	for _, id := range trustedIssuers {
+		t[id] = struct{}{}
+	}
+	_, refused := staticPrincipalRefused(t, p)
+	return refused
 }
 
 func hasPrefix(s, p string) bool { return len(s) >= len(p) && s[:len(p)] == p }

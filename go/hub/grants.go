@@ -22,7 +22,16 @@ type Actor struct {
 	// Expires is when the session's authentication ends (the Web
 	// Profile's sexp, 5.5); zero for credentials that do not expire.
 	Expires time.Time
+	// ViaPeer is set when the call arrived over a peer link, for both the
+	// peer's own principal and the principal it names. It is kept in the
+	// call context and copied to the calls a node makes with it, so that
+	// no call crosses a second peer link (10.8).
+	ViaPeer bool
 }
+
+// hubFacetPrefix starts the names of the hub's own administration facets,
+// which it never exports to a peer (10.8).
+const hubFacetPrefix = "sparrow.hub."
 
 // FacetRef describes a facet the hub lists, for grant decisions.
 type FacetRef struct {
