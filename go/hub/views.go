@@ -2,12 +2,10 @@ package hub
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
@@ -42,6 +40,9 @@ type viewer struct {
 	// hsDone, for a session ServeConn accepts, is closed once its
 	// handshake has finished (sess is set if it succeeded).
 	hsDone chan struct{}
+	// synced is closed once sess is set and the post-handshake refresh
+	// has published any schema changes since Welcome / config schema.
+	synced chan struct{}
 
 	// initQuarantined holds the quarantined facets computed at Hello for a
 	// dial-in node before attach runs; cleared once attached.
@@ -543,94 +544,61 @@ func quarantinedAnnotation(qs []admin.QuarantinedFacet) cbor.Raw {
 	return b
 }
 
-// refresh sends the session its current view if it changed, and returns
-// the pending update (nil if nothing changed or the session is gone).
-// ackTimeout 0 uses the session default.
-func (v *viewer) refresh(ackTimeout time.Duration) *session.PendingUpdate {
-	if v.session() == nil && v.hsDone != nil {
-		// A session still in its handshake may already have its Welcome,
-		// composed before the change: a relayed change counts only once
-		// it has acknowledged it too (10.3), so wait for the handshake.
-		wait := ackTimeout
-		if wait <= 0 {
-			wait = session.DefaultSchemaAckTimeout
-		}
-		t := time.NewTimer(wait)
-		select {
-		case <-v.hsDone:
-		case <-t.C:
-		}
-		t.Stop()
-	}
+// refresh sends the session its current view if it changed.
+func (v *viewer) refresh() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	s := v.session()
 	if s == nil {
-		return nil
+		return
 	}
 	select {
 	case <-s.Done():
-		return nil
+		return
 	default:
 	}
 	cur := s.LocalSchema()
 	if cur == nil {
-		return nil
+		return
 	}
 	vw := v.h.viewOf(v)
 	want, wh, err := vw.sc, vw.hash, vw.err
 	if err != nil {
 		v.h.log.Error("composed schema has no hash", "err", err)
-		return nil
+		return
 	}
 	ch, _ := cur.Hash()
 	if bytes.Equal(wh, ch) {
-		// Nothing new to send, but an update another refresh sent may
-		// still be unacknowledged: it may carry the very change being
-		// relayed, which counts only once acknowledged (10.3).
-		return s.Unacked(ackTimeout)
+		return
 	}
-	u, err := s.UpdateSchema(want, session.SchemaUpdateOptions{AckTimeout: ackTimeout})
-	if err == nil {
-		v.h.nUpdated.Add(1)
-	}
-	if err != nil {
+	if _, err := s.UpdateSchema(want, session.SchemaUpdateOptions{NoAckTimeout: true}); err != nil {
 		v.h.log.Warn("schema update failed", "err", err)
 		// A view the session cannot take (it would break a rule of 6.6
 		// for this session): close it, so the next one starts fresh.
 		s.Close(statusSchemaMismatch, "cannot update the schema: "+err.Error())
-		return nil
+		return
 	}
-	return u
+	v.h.nUpdated.Add(1)
 }
 
-// refreshAll sends every session whose view changed a SchemaUpdate and
-// waits until each has acknowledged it or been closed (10.3). Each
-// downstream session gets ackTimeout (0: the default). Views are composed
-// once per view key.
-func (h *Hub) refreshAll(ackTimeout time.Duration) {
+// refreshAll sends every session whose view changed a SchemaUpdate without
+// waiting for downstream acknowledgements (10.3). Views are composed once
+// per view key.
+func (h *Hub) refreshAll() {
 	h.mu.Lock()
 	vs := h.viewerListLocked()
 	h.mu.Unlock()
-	h.refreshViewers(vs, ackTimeout)
+	h.refreshViewers(vs)
 }
 
 // refreshViewers is refreshAll for some sessions.
-func (h *Hub) refreshViewers(vs []*viewer, ackTimeout time.Duration) {
+func (h *Hub) refreshViewers(vs []*viewer) {
 	var wg sync.WaitGroup
 	for _, v := range vs {
 		wg.Add(1)
 		go func(v *viewer) {
 			defer wg.Done()
-			if u := v.refresh(ackTimeout); u != nil {
-				ctx := context.Background()
-				if ackTimeout > 0 {
-					var cancel context.CancelFunc
-					ctx, cancel = context.WithTimeout(ctx, ackTimeout+time.Second)
-					defer cancel()
-				}
-				_ = u.Wait(ctx)
-			}
+			v.refresh()
 		}(v)
 	}
 	wg.Wait()

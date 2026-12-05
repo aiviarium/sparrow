@@ -224,6 +224,54 @@ func TestSchemaAckTimeout(t *testing.T) {
 	mustCode(t, srv.Err(), status.SchemaMismatch)
 }
 
+func TestSchemaNoAckTimeoutAndWaitFacetAck(t *testing.T) {
+	t.Parallel()
+	clk := testutil.NewFakeClock()
+	release := make(chan struct{})
+	var released bool
+	defer func() {
+		if !released {
+			close(release)
+		}
+	}()
+	scfg := Config{Schema: testSchema("s", testFacet(tFacet, "test"), testFacet(17, "other")), Clock: clk}
+	scfg.Params.Set(wire.ParamIdleTimeoutMs, 3600000)
+	ccfg := Config{OnPeerSchemaUpdate: func(ctx context.Context, s *Session, u *PeerSchemaUpdate) error {
+		<-release
+		return nil
+	}}
+	ccfg.Params.Set(wire.ParamIdleTimeoutMs, 3600000)
+	_, srv := pair(t, memBinding(), ccfg, scfg)
+	f := testFacet(tFacet, "test")
+	f.Version = "1.0.1"
+	if _, err := srv.UpdateSchema(testSchema("s", f, testFacet(17, "other")), SchemaUpdateOptions{NoAckTimeout: true}); err != nil {
+		t.Fatal(err)
+	}
+	clk.Advance(30 * time.Second)
+	testutil.Never(t, 20*time.Millisecond, func() bool { return srv.Stats().Closed }, "session closed despite NoAckTimeout")
+	if srv.NeedsFacetAck(17) {
+		t.Fatal("unchanged facet 17 flagged as needing ack")
+	}
+	if err := srv.WaitFacetAck(tctx(t), 17); err != nil {
+		t.Fatalf("WaitFacetAck on unchanged facet: %v", err)
+	}
+	if !srv.NeedsFacetAck(tFacet) {
+		t.Fatal("changed facet not flagged as needing ack")
+	}
+	toCtx, cancel := context.WithTimeout(tctx(t), 30*time.Millisecond)
+	defer cancel()
+	if err := srv.WaitFacetAck(toCtx, tFacet); err == nil {
+		t.Fatal("expected deadline error waiting for unacked facet")
+	}
+	waitDone := make(chan error, 1)
+	go func() { waitDone <- srv.WaitFacetAck(tctx(t), tFacet) }()
+	released = true
+	close(release)
+	if err := <-waitDone; err != nil {
+		t.Fatalf("WaitFacetAck after ack: %v", err)
+	}
+}
+
 func TestSchemaUpdateBadHash(t *testing.T) {
 	t.Parallel()
 	// A raw server whose SchemaUpdate names the wrong hash.

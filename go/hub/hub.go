@@ -42,9 +42,6 @@ import (
 // values come from the core spec, the rest are this hub's choices
 // (spec/reference-server.md).
 const (
-	// Relay acknowledgement limits (10.3).
-	DefaultRelayAckTimeout     = 5 * time.Second
-	DefaultPeerRelayAckTimeout = 2 * time.Second
 	// DefaultConnectTimeout is how long a call waits for a node that is
 	// not connected (10.7: RECOMMENDED 10 s).
 	DefaultConnectTimeout = 10 * time.Second
@@ -142,13 +139,6 @@ type Options struct {
 	// Session adjusts the configuration of every session the hub runs.
 	Session func(*session.Config)
 	Logger  *slog.Logger
-	// RelayAckTimeout is the time each downstream session gets to ack a
-	// node's relayed SchemaUpdate, or the change a superseding session of
-	// a node brings (10.3); default 5 s.
-	RelayAckTimeout time.Duration
-	// PeerRelayAckTimeout is the same for an update relayed from a peer
-	// hub (10.3); default 2 s.
-	PeerRelayAckTimeout time.Duration
 	// ContextGrace is how long a call context stays valid after its call
 	// ends (10.6); default 2 s. It runs on Clock.
 	ContextGrace time.Duration
@@ -252,8 +242,6 @@ func New(o Options) (*Hub, error) {
 		def time.Duration
 	}{
 		{&o.ConnectTimeout, DefaultConnectTimeout},
-		{&o.RelayAckTimeout, DefaultRelayAckTimeout},
-		{&o.PeerRelayAckTimeout, DefaultPeerRelayAckTimeout},
 		{&o.ExpiryWarning, DefaultExpiryWarning},
 		{&o.ContextGrace, DefaultContextGrace},
 		{&o.DialTimeout, DefaultDialTimeout},
@@ -462,7 +450,7 @@ func (h *Hub) ServeConn(ctx context.Context, conn transport.Conn) {
 		delete(h.conns, conn)
 		h.mu.Unlock()
 	}()
-	v := &viewer{h: h, hsDone: make(chan struct{})}
+	v := &viewer{h: h, hsDone: make(chan struct{}), synced: make(chan struct{})}
 	var dialIn *node
 	var dialCred []byte
 	cfg := session.Config{
@@ -528,12 +516,15 @@ func (h *Hub) ServeConn(ctx context.Context, conn transport.Conn) {
 	s, err := session.NewServer(ctx, conn, cfg)
 	if err != nil {
 		close(v.hsDone)
+		close(v.synced)
 		h.removeViewer(v)
 		h.log.Debug("handshake failed", "err", err)
 		return
 	}
 	v.setSession(s)
 	close(v.hsDone)
+	v.refresh()
+	close(v.synced)
 	if h.closing() {
 		// Close began while the handshake ran (it waits for this session).
 		s.GoAway(status.GoingAway, "hub shutting down", nil)
@@ -543,7 +534,6 @@ func (h *Hub) ServeConn(ctx context.Context, conn transport.Conn) {
 		h.attach(dialIn, l)
 	} else {
 		h.armExpiry(v, s)
-		go v.refresh(0)
 	}
 	<-s.Done()
 	v.stopExpiry()
@@ -581,7 +571,7 @@ func (h *Hub) authRefresh(ctx context.Context, v *viewer, s *session.Session, a 
 	h.armExpiry(v, s)
 	if groupsChanged {
 		go func() { // permissions changed (5.5)
-			v.refresh(0)
+			v.refresh()
 			h.recheckCalls()
 		}()
 	}

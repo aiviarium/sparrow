@@ -292,7 +292,15 @@ func (c *call) send(ctx context.Context, k wire.Kind, b []byte, n uint64, gate b
 	}
 	if gate && !c.caller && c.s.needsAck(c.facet) {
 		c.mu.Unlock()
-		if err := c.s.waitAck(ctx, c.facet); err != nil {
+		err := c.s.waitFacetUntil(ctx, c.facet, func() (<-chan struct{}, error) {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			if err := c.checkSendLocked(k); err != nil {
+				return nil, err
+			}
+			return c.waitCh(), nil
+		})
+		if err != nil {
 			return err
 		}
 		c.mu.Lock()

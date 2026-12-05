@@ -69,10 +69,10 @@ the context sends `Cancel(cancelled | deadline_exceeded)`. `CallOptions` choose 
   `ServerCall.CallerCredit()` gives the upper bound for the forwarded `credit` key.
 - Notifications reach a raw handler as a `ServerCall` with ID 0; forward them with `NotifyRaw`.
 - Schemas: `LocalSchema()` / `PeerSchema()` (`*schema.State`, with epochs), `PeerFacet(name)`,
-  `UpdateSchema(newSchema, SchemaUpdateOptions{AckTimeout})` returning a `PendingUpdate` whose `Wait`
-  returns at the ack; `Unacked(timeout)` returns the latest update still unacknowledged and gives the
-  peer at most timeout to ack it (a relaying hub joins an update already on its way). `Config.OnPeerSchemaUpdate` lets a hub relay a node's update and ack it only after
-  its downstream sessions have (10.3). `MaxClientSchemaSize: -1` lifts the 64 KiB client-schema limit
+  `UpdateSchema(newSchema, SchemaUpdateOptions{AckTimeout, NoAckTimeout})` returning a `PendingUpdate`
+  whose `Wait` returns at the ack; `NeedsFacetAck(facet)` / `WaitFacetAck(ctx, facet)` report and wait
+  on pending updates per facet. `Config.OnPeerSchemaUpdate` lets a hub validate and dispatch a node's
+  update before acknowledging it (10.3). `MaxClientSchemaSize: -1` lifts the 64 KiB client-schema limit
   between a hub and its nodes (10.2).
 - Session facts: `Principal()`, `Hello()`, `Welcome()`, `SessionID()`, `PeerLimits()`,
   `LocalLimits()`, `GoAwayReceived()`, `Stats()`, `GoAway()`, `Close()`, `Done()`, `Err()`.
