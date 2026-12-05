@@ -319,6 +319,19 @@ func TestConnect(t *testing.T) {
 	if r := f.do(t, "POST", ConnectPath, "alice-token", js, "", old); r.StatusCode != 426 {
 		t.Fatalf("old hostApi: %d", r.StatusCode)
 	}
+	// A request without client, such as a hub's mount sends, is served
+	// without the minimum hostApi (no_client_info); one that names a client
+	// without a hostApi is still held to it.
+	if r := f.do(t, "POST", ConnectPath, "alice-token", js, "", `{}`); r.StatusCode != 200 {
+		t.Fatalf("no client: %d", r.StatusCode)
+	}
+	if r := f.do(t, "POST", ConnectPath, "alice-token", js, "", `{"client": {"name": "x", "version": "1"}}`); r.StatusCode != 400 {
+		t.Fatalf("a client without hostApi: %d", r.StatusCode)
+	}
+	wc := &Client{Base: f.ts.URL, Authorize: func(r *http.Request) { r.Header.Set("Authorization", "Bearer alice-token") }}
+	if _, err := wc.Connect(context.Background(), ClientInfo{}, nil); err != nil {
+		t.Fatalf("Client.Connect without a client: %v", err)
+	}
 	r := f.do(t, "POST", ConnectPath, "alice-token", "application/json; charset=utf-8", "https://app.example", body)
 	raw, _ := io.ReadAll(r.Body)
 	if r.StatusCode != 200 {

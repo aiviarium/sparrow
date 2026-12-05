@@ -127,9 +127,14 @@ func redirectTarget(req *http.Request, resp *http.Response) string {
 	return loc.String()
 }
 
-// Connect posts a connect request (9.1).
+// Connect posts a connect request (9.1). A program that loads no modules,
+// such as a hub opening a mount, passes a ClientInfo with no Name, and the
+// request then carries no client.
 func (c *Client) Connect(ctx context.Context, info ClientInfo, knownSchemaHash []byte) (*ConnectResponse, error) {
-	req := ConnectRequest{Client: &info}
+	var req ConnectRequest
+	if info.Name != "" {
+		req.Client = &info
+	}
 	if knownSchemaHash != nil {
 		req.KnownSchemaHash = EncodeHash(knownSchemaHash)
 	}

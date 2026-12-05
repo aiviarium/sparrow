@@ -68,7 +68,7 @@ func (h *Hub) offlineSet(v *viewer) []uint64 {
 			continue // one of the hub's own facets
 		}
 		l := n.link
-		imported := n.cfg.IsPeer()
+		imported := n.imported()
 		reported := false
 		if imported && l != nil {
 			if local, ok := l.localID(id); ok {
@@ -144,7 +144,7 @@ func (h *Hub) sleep(ctx context.Context, d time.Duration) bool {
 // node.upstreamOffline; offlineSet maps its imported facets to them.
 
 // startUpstreamWatch starts watching the other hub's status over l, a
-// routed link of a peer. It ends with the session.
+// routed link of a peer or a mount. It ends with the session.
 func (h *Hub) startUpstreamWatch(n *node, l *link) {
 	go func() {
 		delay := upstreamBackoffFirst

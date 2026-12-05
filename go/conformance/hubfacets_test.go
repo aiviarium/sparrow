@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/hub"
 	"github.com/aiviarium/sparrow/go/interfacesiface"
@@ -178,4 +180,75 @@ func TestOfflineFacets(t *testing.T) {
 			}
 		}
 	}, "offline_table")
+}
+
+// hub.mounts.cases: the facets a mount lists, and the outcomes of calls
+// through it.
+func TestMounts(t *testing.T) {
+	each(t, "hub.json", func(t *testing.T, v vectors.Vector) {
+		link := v.String("link_id")
+		var entries []struct {
+			Upstream string  `json:"upstream"`
+			Listed   *string `json:"listed"`
+		}
+		v.Into("entries", &entries)
+		if len(entries) < 6 {
+			t.Fatal("the canonical cases")
+		}
+		for _, e := range entries {
+			got, ok := hub.MountImportName(link, e.Upstream)
+			if ok != (e.Listed != nil) || (ok && got != *e.Listed) {
+				t.Errorf("%s: listed as %q (%v), want %v", e.Upstream, got, ok, e.Listed)
+			}
+		}
+	}, "mount_imports_table")
+
+	each(t, "hub.json", func(t *testing.T, v vectors.Vector) {
+		type grant struct{ Principal, Target, Level string }
+		var mounting, upstream []grant
+		v.Into("grants", &mounting)
+		v.Into("upstream_grants", &upstream)
+		toGrants := func(gs []grant) []admin.Grant {
+			var out []admin.Grant
+			for _, g := range gs {
+				lv, err := admin.ParseLevel(g.Level)
+				if err != nil {
+					t.Fatal(err)
+				}
+				out = append(out, admin.Grant{Principal: g.Principal, Target: g.Target, Level: lv})
+			}
+			return out
+		}
+		var entries []struct {
+			Caller string `json:"caller"`
+			Acting []struct {
+				Principal string `json:"principal"`
+				ViaPeer   bool   `json:"via_peer"`
+			} `json:"acting"`
+			Needs   string `json:"needs"`
+			Outcome string `json:"outcome"`
+		}
+		v.Into("entries", &entries)
+		if len(entries) < 6 {
+			t.Fatal("the canonical cases")
+		}
+		for _, e := range entries {
+			m := &schema.Method{Name: "m", Annotations: schema.Annotations{}}
+			if e.Needs == "manage" {
+				m.Annotations[adminiface.LevelAnnotation] = cbor.AppendText(nil, "manage")
+			}
+			var actors []hub.Actor
+			for _, a := range e.Acting {
+				actors = append(actors, hub.Actor{Principal: a.Principal, ViaPeer: a.ViaPeer})
+			}
+			got := "mounting_hub_denies"
+			if hub.MountCallForwarded(toGrants(mounting), actors, v.String("facet"), m) {
+				_, _, allowed := hub.DecideByGrants(toGrants(upstream), hub.Actor{Principal: v.String("mount_principal")}, v.String("upstream_facet"), m)
+				got = map[bool]string{true: "upstream_answers", false: "upstream_denies"}[allowed]
+			}
+			if got != e.Outcome {
+				t.Errorf("%s needing %s (%+v): %s, want %s", e.Caller, e.Needs, e.Acting, got, e.Outcome)
+			}
+		}
+	}, "mount_calls_table")
 }

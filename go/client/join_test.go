@@ -1,4 +1,4 @@
-package client
+package client_test
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/hub"
 	nd "github.com/aiviarium/sparrow/go/node"
 	"github.com/aiviarium/sparrow/go/value"
@@ -44,13 +45,13 @@ func TestJoinWithToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	link, err := ParseNodeLink((&NodeLink{URL: ws, ID: "printer", Enroll: out.(value.Struct)[0].(string)}).String())
+	link, err := client.ParseNodeLink((&client.NodeLink{URL: ws, ID: "printer", Enroll: out.(value.Struct)[0].(string)}).String())
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	key, cred := DefaultJoinPaths(dir, "printer")
-	j := &Join{Link: link, KeyPath: key, CredentialPath: cred}
+	key, cred := client.DefaultJoinPaths(dir, "printer")
+	j := &client.Join{Link: link, KeyPath: key, CredentialPath: cred}
 	auth, err := j.Auth(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +62,7 @@ func TestJoinWithToken(t *testing.T) {
 	}
 	n.Close()
 	// The second start reads the stored credential.
-	j2 := &Join{Link: &NodeLink{URL: "ws://unreachable.invalid", ID: "printer"}, KeyPath: filepath.Join(dir, "key"), CredentialPath: cred}
+	j2 := &client.Join{Link: &client.NodeLink{URL: "ws://unreachable.invalid", ID: "printer"}, KeyPath: filepath.Join(dir, "key"), CredentialPath: cred}
 	if _, err := j2.Credential(ctx); err != nil {
 		t.Fatal(err)
 	}

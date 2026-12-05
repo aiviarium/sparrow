@@ -131,10 +131,11 @@ func (sh *sessHandler) ServeCall(ctx context.Context, c *session.ServerCall) {
 		h.serveOwn(ctx, v, c, actors, cc, lf)
 		return
 	}
-	if n.cfg.IsPeer() && viaPeer(actors) {
+	if n.imported() && viaPeer(actors) {
 		// A call that arrived from a peer, or that a node makes with the
-		// context of one, never goes on to another peer (10.8).
-		deny(status.PermissionDenied, "a call that arrived from a peer hub is not forwarded to another peer hub (10.8)")
+		// context of one, never goes on to another peer or over a mount
+		// (10.8, no_peer_chains).
+		deny(status.PermissionDenied, "a call that arrived from a peer hub is not forwarded to another peer hub or over a mount (10.8)")
 		return
 	}
 	if c.Notification() {
@@ -419,10 +420,12 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 		nc.deadline = h.clock.Now().Add(left)
 	}
 	md.SetCredit(c.CallerCredit())
-	toPeer := n.cfg.IsPeer()
-	if !toPeer {
-		// A peer hub gets no context: it could not use one, and refuses
-		// a call that carries one (10.8).
+	// Another hub gets no context: a peer could not use one, and refuses a
+	// call that carries one (10.8), and an upstream acts for the mount's
+	// principal alone (mount_forwarding).
+	toHub := n.imported()
+	toMount := n.mount() != nil
+	if !toHub {
 		key := make([]byte, 16)
 		_, _ = rand.Read(key)
 		nc.key = string(key)
@@ -435,13 +438,15 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 		fail(status.PermissionDenied, "unknown or expired call context")
 		return
 	}
-	if !toPeer {
+	if !toHub {
 		h.contexts[nc.key] = nc
 	}
 	h.mu.Unlock()
-	md.SetPrincipal(act.Principal)
-	if len(act.Groups) > 0 && !strings.HasPrefix(act.Principal, "node:") {
-		md.SetGroups(act.Groups)
+	if !toMount {
+		md.SetPrincipal(act.Principal)
+		if len(act.Groups) > 0 && !strings.HasPrefix(act.Principal, "node:") {
+			md.SetGroups(act.Groups)
+		}
 	}
 	_ = start
 	octx := context.WithoutCancel(ctx)
@@ -449,7 +454,7 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 	// (10.2).
 	out, err := l.sess.OpenRaw(octx, session.ForwardRequest(c, local, md), &session.CallOptions{ManualCredit: true, NoWait: true})
 	if err != nil {
-		if !toPeer {
+		if !toHub {
 			h.endContext(nc)
 		}
 		code := session.Code(err)
@@ -462,14 +467,14 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 	a := &activeCall{v: v, actors: actors, facet: lf.ref.ID, method: c.Method(), in: c, out: out, link: l, ctx: cc}
 	if !h.track(a) {
 		a.end(status.PermissionDenied, "the call context expired")
-		if !toPeer {
+		if !toHub {
 			h.endContext(nc)
 		}
 		return
 	}
 	_ = session.Relay(ctx, c, out)
 	h.untrack(a)
-	if !toPeer {
+	if !toHub {
 		h.endContext(nc)
 	}
 }
@@ -596,10 +601,12 @@ func (h *Hub) forwardNotification(v *viewer, c *session.ServerCall, actors []Act
 	for _, k := range []uint64{wire.KeyDeadline, wire.KeyCredit, wire.KeyContext, wire.KeyPrincipal, wire.KeyGroups} {
 		md.Delete(wire.SigilKey(k))
 	}
-	act := forwardActor(actors)
-	md.SetPrincipal(act.Principal)
-	if len(act.Groups) > 0 && !strings.HasPrefix(act.Principal, "node:") {
-		md.SetGroups(act.Groups)
+	if n.mount() == nil {
+		act := forwardActor(actors)
+		md.SetPrincipal(act.Principal)
+		if len(act.Groups) > 0 && !strings.HasPrefix(act.Principal, "node:") {
+			md.SetGroups(act.Groups)
+		}
 	}
 	_ = l.sess.NotifyRaw(session.ForwardRequest(c, local, md))
 }
