@@ -75,9 +75,8 @@ type OIDC struct {
 	// default "sparrow login".
 	Command string
 
-	once sync.Once
-	p    *Provider
-	perr error
+	mu sync.Mutex
+	p  *Provider
 }
 
 func (c *OIDC) http() *http.Client {
@@ -87,33 +86,41 @@ func (c *OIDC) http() *http.Client {
 	return &http.Client{Timeout: 15 * time.Second}
 }
 
-// Discover reads the issuer's discovery document, once.
+// Discover reads the issuer's discovery document, and keeps it once it has it. A failure is not kept: an
+// unreachable provider is asked again by the next call, when the network may be back.
 func (c *OIDC) Discover(ctx context.Context) (*Provider, error) {
-	c.once.Do(func() {
-		u := strings.TrimRight(c.Issuer, "/") + "/.well-known/openid-configuration"
-		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-		resp, err := c.http().Do(req)
-		if err != nil {
-			c.perr = fmt.Errorf("cannot reach the identity provider at %s: %w", c.Issuer, err)
-			return
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			c.perr = fmt.Errorf("the identity provider at %s answered %s for its discovery document", c.Issuer, resp.Status)
-			return
-		}
-		var p Provider
-		if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&p); err != nil {
-			c.perr = fmt.Errorf("the discovery document of %s: %w", c.Issuer, err)
-			return
-		}
-		if p.TokenEndpoint == "" || p.AuthorizationEndpoint == "" {
-			c.perr = fmt.Errorf("the discovery document of %s lacks endpoints", c.Issuer)
-			return
-		}
-		c.p = &p
-	})
-	return c.p, c.perr
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.p != nil {
+		return c.p, nil
+	}
+	p, err := c.discover(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c.p = p
+	return p, nil
+}
+
+func (c *OIDC) discover(ctx context.Context) (*Provider, error) {
+	u := strings.TrimRight(c.Issuer, "/") + "/.well-known/openid-configuration"
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	resp, err := c.http().Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("cannot reach the identity provider at %s: %w", c.Issuer, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("the identity provider at %s answered %s for its discovery document", c.Issuer, resp.Status)
+	}
+	var p Provider
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&p); err != nil {
+		return nil, fmt.Errorf("the discovery document of %s: %w", c.Issuer, err)
+	}
+	if p.TokenEndpoint == "" || p.AuthorizationEndpoint == "" {
+		return nil, fmt.Errorf("the discovery document of %s lacks endpoints", c.Issuer)
+	}
+	return &p, nil
 }
 
 func (c *OIDC) command() string {
@@ -311,6 +318,30 @@ func (e *TokenError) Error() string {
 	return e.Code
 }
 
+// Permanent reports whether the provider refused the grant for good: signing in again is the only way on.
+// Only the two codes RFC 6749 and RFC 6750 define for a provider that is failing or busy, server_error and
+// temporarily_unavailable, are worth retrying.
+func (e *TokenError) Permanent() bool {
+	return e.Code != "server_error" && e.Code != "temporarily_unavailable"
+}
+
+// StatusError is an answer of the provider's endpoints that is not 200 and carries no OAuth error.
+type StatusError struct {
+	URL    string
+	Status int
+	Body   string
+}
+
+func (e *StatusError) Error() string {
+	return fmt.Sprintf("%s answered %d %s: %s", e.URL, e.Status, http.StatusText(e.Status), e.Body)
+}
+
+// Permanent reports whether the status means the request itself was refused: 400 and 401 from the token endpoint.
+// Server errors, 408 and 429 pass, so those are retried.
+func (e *StatusError) Permanent() bool {
+	return e.Status == http.StatusBadRequest || e.Status == http.StatusUnauthorized
+}
+
 func (c *OIDC) token(ctx context.Context, p *Provider, form url.Values) (*Tokens, error) {
 	var t Tokens
 	if err := c.post(ctx, p.TokenEndpoint, form, &t); err != nil {
@@ -341,7 +372,7 @@ func (c *OIDC) post(ctx context.Context, u string, form url.Values, out any) err
 		if json.Unmarshal(b, &te) == nil && te.Code != "" {
 			return &te
 		}
-		return fmt.Errorf("%s answered %s: %s", u, resp.Status, strings.TrimSpace(string(b)))
+		return &StatusError{URL: u, Status: resp.StatusCode, Body: strings.TrimSpace(string(b))}
 	}
 	return json.Unmarshal(b, out)
 }

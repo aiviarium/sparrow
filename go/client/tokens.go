@@ -103,8 +103,7 @@ func (s *OIDCSource) Tokens(ctx context.Context, force bool) (*Tokens, error) {
 	}
 	n, err := s.OIDC.Refresh(ctx, t)
 	if err != nil {
-		var te *TokenError
-		if errors.As(err, &te) && te.Code == "invalid_grant" {
+		if refusedForGood(err) {
 			return nil, errors.Join(ErrSignedOut, err)
 		}
 		if !force && t.ValidFor(0) {
@@ -125,4 +124,16 @@ func (s *OIDCSource) Token(ctx context.Context, force bool) (string, error) {
 		return "", err
 	}
 	return t.AccessToken, nil
+}
+
+// refusedForGood reports whether the provider answered a token request with a refusal that no retry changes
+// (invalid_grant, a revoked or expired refresh token, or a 400 or 401). Anything else, such as a network error, a
+// timeout or a 5xx, may pass.
+func refusedForGood(err error) bool {
+	var te *TokenError
+	if errors.As(err, &te) {
+		return te.Permanent()
+	}
+	var se *StatusError
+	return errors.As(err, &se) && se.Permanent()
 }
