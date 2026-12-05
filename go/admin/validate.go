@@ -6,9 +6,12 @@ import (
 	"fmt"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/names"
+	"github.com/aiviarium/sparrow/go/schema"
 )
 
 // ErrUnsupported is returned by the ValidateEnv extension hook for an
@@ -26,6 +29,10 @@ type ValidateEnv struct {
 	// extensions. It returns ErrUnsupported for an unknown key, or another
 	// error for invalid contents.
 	Extension func(node, key string, value []byte) error
+	// SliceDocs returns, for the hub document, a slice's applied document
+	// and, while a commit of the slice is pending, its rollback target. Nil
+	// means no slice has content.
+	SliceDocs func(id string) []*Config
 }
 
 // IsReservedNodeID reports whether a node ID is reserved for the hub
@@ -105,8 +112,15 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 			}
 		}
 	}
+	validateGrants(c, add)
+	validateSlices(c, env, add)
+	validateInterfaces(c, add)
+	adminHash := string(adminiface.InterfaceHash())
 	for _, k := range sortedKeys(c.Defaults) {
 		p := []string{"defaults", hex.EncodeToString([]byte(k))}
+		if k == adminHash {
+			add("sparrow.hub.admin is the default for its own interface, and no entry may change that", p...)
+		}
 		if len(k) != 33 {
 			add(fmt.Sprintf("an interface hash has 33 bytes, not %d", len(k)), p...)
 		}
@@ -118,6 +132,115 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 		checkExtension(env, "", k, c.Extensions[k], []string{"extensions", k}, add)
 	}
 	return ps
+}
+
+func validateGrants(c *Config, add func(string, ...string)) {
+	for i, g := range c.Grants {
+		p := []string{"grants", strconv.Itoa(i)}
+		if g.Principal != "*" && !names.IsPrincipal(g.Principal) {
+			add(fmt.Sprintf("%q is not a principal or *", g.Principal), append(p, "principal")...)
+		}
+		if !names.IsTarget(g.Target) {
+			add(fmt.Sprintf("%q is not a grant target", g.Target), append(p, "target")...)
+		}
+	}
+}
+
+// validateSlices checks the slice definitions of the hub document and what
+// lies in their scopes.
+func validateSlices(c *Config, env ValidateEnv, add func(string, ...string)) {
+	ids := sortedKeys(c.Slices)
+	for i, id := range ids {
+		sl := c.Slices[id]
+		var scope []string
+		if sl != nil {
+			scope = sl.Scope
+		}
+		p := []string{"slices", id}
+		if !names.IsNodeID(id) {
+			add("slice ID does not follow the grammar [a-z0-9-]+(.[a-z0-9-]+)*", p...)
+		}
+		if len(scope) == 0 {
+			add("scope must hold at least one pattern", append(p, "scope")...)
+		}
+		for j, pat := range scope {
+			if !names.IsScopePattern(pat) {
+				add(fmt.Sprintf("%q is not a pattern <name>.* of a name other than sparrow and sparrow.*", pat), append(p, "scope", strconv.Itoa(j))...)
+				continue
+			}
+			// Report an overlap at the slice whose ID sorts later.
+		overlap:
+			for _, other := range ids[:i] {
+				if o := c.Slices[other]; o != nil {
+					for _, op := range o.Scope {
+						if names.IsScopePattern(op) && names.ScopesOverlap(pat, op) {
+							add(fmt.Sprintf("%q overlaps %q of slice %q", pat, op, other), append(p, "scope", strconv.Itoa(j))...)
+							break overlap
+						}
+					}
+				}
+			}
+		}
+		if env.SliceDocs == nil {
+			continue
+		}
+		reported := map[string]bool{}
+		report := func(msg string) {
+			if !reported[msg] {
+				reported[msg] = true
+				add(msg, append(p, "scope")...)
+			}
+		}
+		for _, d := range env.SliceDocs(id) {
+			if d == nil {
+				continue
+			}
+			for _, n := range d.NodeIDs() {
+				if !names.InScope(scope, n) {
+					report(fmt.Sprintf("the scope no longer holds node %q of the slice", n))
+				}
+			}
+			for _, g := range d.Grants {
+				if !names.TargetInScope(scope, g.Target) {
+					report(fmt.Sprintf("the scope no longer holds the grant target %q of the slice", g.Target))
+				}
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	for _, n := range c.NodeIDs() {
+		for _, id := range ids {
+			if sl := c.Slices[id]; sl != nil && names.InScope(validScopes(sl.Scope), n) {
+				add(fmt.Sprintf("node %q lies in the scope of slice %q", n, id), "nodes", n)
+				break
+			}
+		}
+	}
+}
+
+// validScopes keeps the scope patterns that are valid.
+func validScopes(scope []string) []string {
+	var out []string
+	for _, p := range scope {
+		if names.IsScopePattern(p) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func validateInterfaces(c *Config, add func(string, ...string)) {
+	for i, b := range c.Interfaces {
+		iface, err := schema.DecodeInterface(b)
+		if err == nil {
+			err = iface.Validate()
+		}
+		if err != nil {
+			add(fmt.Sprintf("not a valid interface document: %v", err), "interfaces", strconv.Itoa(i))
+		}
+	}
 }
 
 func checkExtension(env ValidateEnv, node, key string, v []byte, path []string, add func(string, ...string)) {

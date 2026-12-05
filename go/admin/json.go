@@ -17,7 +17,10 @@ import (
 //	               "extensions": {"key": "<hex CBOR>"}}
 //	  },
 //	  "defaults":   {"<hex interface hash>": "facet.name"},
-//	  "extensions": {"key": "<hex CBOR>"}
+//	  "extensions": {"key": "<hex CBOR>"},
+//	  "grants":     [{"principal": "user:ada@login.example.com", "target": "acme.*", "level": "use"}],
+//	  "slices":     {"rookery": {"scope": ["rookery.*", "host.*"]}},
+//	  "interfaces": ["<hex interface document>"]
 //	}
 //
 // Struct fields are keys named as in the interface (hub-admin 5.1), a
@@ -26,9 +29,22 @@ import (
 // Problem.path uses. Unknown keys are refused.
 
 type jsonConfig struct {
-	Nodes      map[string]*jsonNode `json:"nodes"`
-	Defaults   *map[string]string   `json:"defaults,omitempty"`
-	Extensions *map[string]string   `json:"extensions,omitempty"`
+	Nodes      map[string]*jsonNode  `json:"nodes"`
+	Defaults   *map[string]string    `json:"defaults,omitempty"`
+	Extensions *map[string]string    `json:"extensions,omitempty"`
+	Grants     []jsonGrant           `json:"grants,omitempty"`
+	Slices     map[string]*jsonSlice `json:"slices,omitempty"`
+	Interfaces []string              `json:"interfaces,omitempty"`
+}
+
+type jsonGrant struct {
+	Principal string `json:"principal"`
+	Target    string `json:"target"`
+	Level     string `json:"level"`
+}
+
+type jsonSlice struct {
+	Scope []string `json:"scope"`
 }
 
 type jsonNode struct {
@@ -89,6 +105,25 @@ func (c *Config) MarshalJSON() ([]byte, error) {
 		}
 		j.Defaults = &d
 	}
+	for _, g := range c.Grants {
+		if g.Level != LevelView && g.Level != LevelUse && g.Level != LevelManage {
+			return nil, fmt.Errorf("grant of %s on %s: level %d has no JSON form", g.Principal, g.Target, uint8(g.Level))
+		}
+		j.Grants = append(j.Grants, jsonGrant{g.Principal, g.Target, g.Level.String()})
+	}
+	for id, sl := range c.Slices {
+		if j.Slices == nil {
+			j.Slices = map[string]*jsonSlice{}
+		}
+		scope := []string{}
+		if sl != nil && sl.Scope != nil {
+			scope = sl.Scope
+		}
+		j.Slices[id] = &jsonSlice{Scope: scope}
+	}
+	for _, b := range c.Interfaces {
+		j.Interfaces = append(j.Interfaces, hex.EncodeToString(b))
+	}
 	for id, n := range c.Nodes {
 		jn := &jsonNode{Link: &jsonLink{Credential: n.Link.Credential}, Peer: n.Peer, Enabled: n.Enabled, Extensions: hexMap(n.Extensions)}
 		if d := n.Link.Dial; d != nil {
@@ -124,6 +159,29 @@ func (c *Config) UnmarshalJSON(b []byte) error {
 			}
 			out.Defaults[string(h)] = v
 		}
+	}
+	for i, g := range j.Grants {
+		lv, err := ParseLevel(g.Level)
+		if err != nil {
+			return fmt.Errorf("grant %d: %v", i, err)
+		}
+		out.Grants = append(out.Grants, Grant{g.Principal, g.Target, lv})
+	}
+	for id, sl := range j.Slices {
+		if sl == nil {
+			return fmt.Errorf("slice %s: scope is required", id)
+		}
+		if out.Slices == nil {
+			out.Slices = map[string]*Slice{}
+		}
+		out.Slices[id] = &Slice{Scope: append([]string{}, sl.Scope...)}
+	}
+	for i, h := range j.Interfaces {
+		b, err := hex.DecodeString(h)
+		if err != nil {
+			return fmt.Errorf("interface %d: %v", i, err)
+		}
+		out.Interfaces = append(out.Interfaces, b)
 	}
 	ids := make([]string, 0, len(j.Nodes))
 	for id := range j.Nodes {

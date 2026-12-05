@@ -16,7 +16,7 @@ import (
 // Name is the interface's and the facet's name; Version their version.
 const (
 	Name    = "sparrow.hub.admin"
-	Version = "1.1.0"
+	Version = "1.2.0"
 )
 
 // TypeIds (section 5.1).
@@ -38,11 +38,14 @@ const (
 	TypeNodeEvent        uint64 = 78
 	TypeNodeState        uint64 = 79
 	TypeQuarantinedFacet uint64 = 80
+	TypeGrant            uint64 = 81
+	TypeLevel            uint64 = 82
+	TypeSlice            uint64 = 83
 )
 
 // Field tags of the structs and variant tags of the unions.
 const (
-	ConfigNodes, ConfigDefaults, ConfigExtensions uint64 = 0, 1, 2
+	ConfigNodes, ConfigDefaults, ConfigExtensions, ConfigGrants, ConfigSlices, ConfigInterfaces uint64 = 0, 1, 2, 3, 4, 5
 
 	NodeConfigLink, NodeConfigPeer, NodeConfigEnabled, NodeConfigExtensions uint64 = 0, 1, 2, 3
 
@@ -55,13 +58,15 @@ const (
 	ProblemPath, ProblemMessage                                          uint64 = 0, 1
 	SecretName, SecretValue                                              uint64 = 0, 1
 
-	EventSnapshot, EventRevision, EventNode                                                  uint64 = 0, 1, 2
-	RevisionEventRevision, RevisionEventState, RevisionEventConfirmInMs                      uint64 = 0, 1, 2
-	NodeEventNode, NodeEventRevision, NodeEventState, NodeEventMessage, NodeEventQuarantined uint64 = 0, 1, 2, 3, 4
-	QuarantinedFacetFacet, QuarantinedFacetReason                                            uint64 = 0, 1
+	EventSnapshot, EventRevision, EventNode                                                                  uint64 = 0, 1, 2
+	RevisionEventRevision, RevisionEventState, RevisionEventConfirmInMs                                      uint64 = 0, 1, 2
+	NodeEventNode, NodeEventRevision, NodeEventState, NodeEventMessage, NodeEventQuarantined, NodeEventSlice uint64 = 0, 1, 2, 3, 4, 5
+	QuarantinedFacetFacet, QuarantinedFacetReason                                                            uint64 = 0, 1
+	GrantPrincipal, GrantTarget, GrantLevel                                                                  uint64 = 0, 1, 2
+	SliceScope                                                                                               uint64 = 0
 )
 
-// Sigils: the enum values of RevisionState and NodeState, all kind 0.
+// Sigils: the enum values of RevisionState, NodeState and Level, all kind 0.
 const (
 	SigilPending    uint64 = 64
 	SigilConfirmed  uint64 = 65
@@ -70,6 +75,9 @@ const (
 	SigilOffline    uint64 = 68
 	SigilDisabled   uint64 = 69
 	SigilRemoved    uint64 = 70
+	SigilView       uint64 = 71
+	SigilUse        uint64 = 72
+	SigilManage     uint64 = 73
 )
 
 // ServiceAdmin is the interface's only service.
@@ -130,14 +138,17 @@ var (
 	tUnit   = named(schema.TypeUnit)
 )
 
-// Types returns types 64-80. An optional field has flag 0x1 and its plain
+// Types returns types 64-83. An optional field has flag 0x1 and its plain
 // type.
 func Types() []schema.TypeDef {
 	return []schema.TypeDef{
 		strct(TypeConfig, "Config",
 			req(0, "nodes", mapOf(tString, named(TypeNodeConfig))),
 			opt(1, "defaults", mapOf(tBytes, tString)),
-			opt(2, "extensions", mapOf(tString, tBytes))),
+			opt(2, "extensions", mapOf(tString, tBytes)),
+			opt(3, "grants", list(named(TypeGrant))),
+			opt(4, "slices", mapOf(tString, named(TypeSlice))),
+			opt(5, "interfaces", list(tBytes))),
 		strct(TypeNodeConfig, "NodeConfig",
 			req(0, "link", named(TypeLink)),
 			opt(1, "peer", tBool),
@@ -155,18 +166,22 @@ func Types() []schema.TypeDef {
 		union(TypeEvent, "Event", req(0, "snapshot", named(TypeSnapshot)), req(1, "revision", named(TypeRevisionEvent)), req(2, "node", named(TypeNodeEvent))),
 		strct(TypeRevisionEvent, "RevisionEvent", req(0, "revision", tUint), req(1, "state", named(TypeRevisionState)), opt(2, "confirmInMs", tUint)),
 		enum(TypeRevisionState, "RevisionState", SigilPending, SigilConfirmed, SigilRolledBack),
-		strct(TypeNodeEvent, "NodeEvent", req(0, "node", tString), req(1, "revision", tUint), req(2, "state", named(TypeNodeState)), opt(3, "message", tString), opt(4, "quarantined", list(named(TypeQuarantinedFacet)))),
+		strct(TypeNodeEvent, "NodeEvent", req(0, "node", tString), req(1, "revision", tUint), req(2, "state", named(TypeNodeState)), opt(3, "message", tString), opt(4, "quarantined", list(named(TypeQuarantinedFacet))), opt(5, "slice", tString)),
 		enum(TypeNodeState, "NodeState", SigilConnected, SigilOffline, SigilDisabled, SigilRemoved),
 		strct(TypeQuarantinedFacet, "QuarantinedFacet", req(0, "facet", tString), req(1, "reason", tString)),
+		strct(TypeGrant, "Grant", req(0, "principal", tString), req(1, "target", tString), req(2, "level", named(TypeLevel))),
+		enum(TypeLevel, "Level", SigilView, SigilUse, SigilManage),
+		strct(TypeSlice, "Slice", req(0, "scope", list(tString))),
 	}
 }
 
-// Sigils returns sigils 64-70, all kind 0 (enum values), each named after
+// Sigils returns sigils 64-73, all kind 0 (enum values), each named after
 // its enum (core 6.5).
 func Sigils() []schema.Sigil {
 	names := []string{
 		"RevisionState.pending", "RevisionState.confirmed", "RevisionState.rolledBack",
 		"NodeState.connected", "NodeState.offline", "NodeState.disabled", "NodeState.removed",
+		"Level.view", "Level.use", "Level.manage",
 	}
 	out := make([]schema.Sigil, len(names))
 	for i, n := range names {
@@ -200,7 +215,7 @@ func Methods(ann schema.Annotations) []schema.Method {
 	}
 }
 
-// Interface returns the interface document sparrow.hub.admin 1.1.0. It
+// Interface returns the interface document sparrow.hub.admin 1.2.0. It
 // carries no annotations; Facet adds the sparrow.level hint.
 func Interface() *schema.Interface {
 	return &schema.Interface{
@@ -229,13 +244,25 @@ func InterfaceHash() []byte { return append([]byte{}, ifaceHash()...) }
 // manage is the CBOR text "manage".
 var manage = []byte{0x66, 'm', 'a', 'n', 'a', 'g', 'e'}
 
+// SliceFacetPrefix starts the name of the facet a hub publishes for each
+// slice of its document: SliceFacetPrefix + the slice ID.
+const SliceFacetPrefix = "sparrow.hub.slice."
+
 // Facet returns the facet a hub publishes under the given facet ID: name
-// sparrow.hub.admin, version 1.1.0, implementing Interface, with the hint
+// sparrow.hub.admin, version 1.2.0, implementing Interface, with the hint
 // annotation "sparrow.level": "manage" on every method (section 1).
-func Facet(id uint64) *schema.Facet {
+func Facet(id uint64) *schema.Facet { return facetNamed(id, Name) }
+
+// SliceFacet returns the facet of a slice: the same facet as Facet under the
+// name SliceFacetPrefix + sliceID, implementing the same interface.
+func SliceFacet(id uint64, sliceID string) *schema.Facet {
+	return facetNamed(id, SliceFacetPrefix+sliceID)
+}
+
+func facetNamed(id uint64, name string) *schema.Facet {
 	return &schema.Facet{
 		ID:      id,
-		Name:    Name,
+		Name:    name,
 		Version: Version,
 		Types:   Types(),
 		Services: []schema.Service{{

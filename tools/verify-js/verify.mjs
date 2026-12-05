@@ -871,10 +871,10 @@ const ADMIN_TYPES = [
   [64, 'Config', 'struct'], [65, 'NodeConfig', 'struct'], [66, 'Link', 'union'], [67, 'Dial', 'struct'], [68, 'Snapshot', 'struct'],
   [69, 'CommitRequest', 'struct'], [70, 'ValidateRequest', 'struct'], [71, 'Problem', 'struct'], [72, 'Problems', 'alias'], [73, 'Secret', 'struct'],
   [74, 'Names', 'alias'], [75, 'Event', 'union'], [76, 'RevisionEvent', 'struct'], [77, 'RevisionState', 'enum'], [78, 'NodeEvent', 'struct'],
-  [79, 'NodeState', 'enum'], [80, 'QuarantinedFacet', 'struct'],
+  [79, 'NodeState', 'enum'], [80, 'QuarantinedFacet', 'struct'], [81, 'Grant', 'struct'], [82, 'Level', 'enum'], [83, 'Slice', 'struct'],
 ];
 const ADMIN_FIELDS = { // type -> [tag, name, type, optional]
-  64: [[0, 'nodes', [1, 6, 65]], [1, 'defaults', [1, 7, 6], 1], [2, 'extensions', [1, 6, 7], 1]],
+  64: [[0, 'nodes', [1, 6, 65]], [1, 'defaults', [1, 7, 6], 1], [2, 'extensions', [1, 6, 7], 1], [3, 'grants', [0, 81], 1], [4, 'slices', [1, 6, 83], 1], [5, 'interfaces', [0, 7], 1]],
   65: [[0, 'link', 66], [1, 'peer', 1, 1], [2, 'enabled', 1, 1], [3, 'extensions', [1, 6, 7], 1]],
   66: [[0, 'dial', 67], [1, 'credential', 6]],
   67: [[0, 'url', 6], [1, 'pin', 7], [2, 'credential', 6]],
@@ -885,13 +885,15 @@ const ADMIN_FIELDS = { // type -> [tag, name, type, optional]
   73: [[0, 'name', 6], [1, 'value', 7]],
   75: [[0, 'snapshot', 68], [1, 'revision', 76], [2, 'node', 78]],
   76: [[0, 'revision', 3], [1, 'state', 77], [2, 'confirmInMs', 3, 1]],
-  78: [[0, 'node', 6], [1, 'revision', 3], [2, 'state', 79], [3, 'message', 6, 1], [4, 'quarantined', [0, 80], 1]],
+  78: [[0, 'node', 6], [1, 'revision', 3], [2, 'state', 79], [3, 'message', 6, 1], [4, 'quarantined', [0, 80], 1], [5, 'slice', 6, 1]],
   80: [[0, 'facet', 6], [1, 'reason', 6]],
+  81: [[0, 'principal', 6], [1, 'target', 6], [2, 'level', 82]],
+  83: [[0, 'scope', [0, 6]]],
 };
 const ADMIN_ALIASES = { 72: [0, 71], 74: [0, 6] };
-const ADMIN_ENUMS = { 77: [64, 65, 66], 79: [67, 68, 69, 70] };
+const ADMIN_ENUMS = { 77: [64, 65, 66], 79: [67, 68, 69, 70], 82: [71, 72, 73] };
 const ADMIN_SIGILS = ['RevisionState.pending', 'RevisionState.confirmed', 'RevisionState.rolledBack',
-  'NodeState.connected', 'NodeState.offline', 'NodeState.disabled', 'NodeState.removed'];
+  'NodeState.connected', 'NodeState.offline', 'NodeState.disabled', 'NodeState.removed', 'Level.view', 'Level.use', 'Level.manage'];
 const IDEM = 0x1;
 const ADMIN_METHODS = [ // id, name, input, output, flags
   [0, 'get', 0, 68, IDEM], [1, 'validate', 70, 72, IDEM], [2, 'commit', 69, 3, 0], [3, 'confirm', 3, 0, IDEM],
@@ -902,9 +904,9 @@ const KIND_NAMES = ['struct', 'enum', 'union', 'alias'];
 
 function checkAdminInterface(v, iface) {
   checkEq(iface[0], 'sparrow.hub.admin', v, 'interface name');
-  checkEq(iface[1], '1.1.0', v, 'interface version');
+  checkEq(iface[1], '1.2.0', v, 'interface version');
   const types = canonicalIface(iface)[2];
-  check(eqTJ(types.map((t) => [t[1], t[2], KIND_NAMES[t[0]]]), ADMIN_TYPES), v, 'types 64-80 with names and kinds');
+  check(eqTJ(types.map((t) => [t[1], t[2], KIND_NAMES[t[0]]]), ADMIN_TYPES), v, 'types 64-83 with names and kinds');
   for (const t of types) {
     if (ADMIN_FIELDS[t[1]]) {
       const want = ADMIN_FIELDS[t[1]].map(([tag, name, ty, optional]) => [tag, name, ty, optional ? 1 : 0, {}]); // optional: flag 0x1, plain type
@@ -915,7 +917,7 @@ function checkAdminInterface(v, iface) {
     if (ADMIN_ENUMS[t[1]]) check(eqTJ(t[3], ADMIN_ENUMS[t[1]]), v, `enum ${t[1]}`);
   }
   const sig = canonicalIface(iface)[4];
-  check(eqTJ(sig, ADMIN_SIGILS.map((n, i) => [64 + i, n, 0, {}])), v, 'sigils 64-70, kind 0');
+  check(eqTJ(sig, ADMIN_SIGILS.map((n, i) => [64 + i, n, 0, {}])), v, 'sigils 64-73, kind 0');
   const svcs = canonicalIface(iface)[3];
   checkEq(svcs.length, 1, v, 'one service');
   checkEq(svcs[0][0], 0, v, 'service 0');
