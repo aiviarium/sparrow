@@ -141,7 +141,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pkg: ${{ fromJSON(github.event_name == 'pull_request' && '["cbor hybridsig web websign wire", "admin hub names schema session transport/pipe value"]' || '["admin", "cbor", "hub", "hybridsig", "names", "schema", "session", "transport/pipe", "value", "web", "websign", "wire"]') }}
+        pkg: ${{ fromJSON(github.event_name == 'pull_request' && '["cbor hybridsig web wire", "admin hub names schema session transport/pipe value"]' || '["admin", "cbor", "hub", "hybridsig", "names", "schema", "session", "transport/pipe", "value", "web", "wire"]') }}
     defaults:
       run:
         working-directory: go

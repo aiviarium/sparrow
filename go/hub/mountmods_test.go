@@ -15,7 +15,6 @@ import (
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/web"
-	"github.com/aiviarium/sparrow/go/websign"
 )
 
 // fileMap is a web.ModuleSource over files by hash.
@@ -23,22 +22,17 @@ type fileMap map[string][]byte
 
 func (m fileMap) Open(hash []byte) ([]byte, bool) { b, ok := m[string(hash)]; return b, ok }
 
-// signedModule signs a module entry for a file under the id and returns it.
-func signedModule(t *testing.T, id string, file []byte) (cbor.Raw, []byte) {
-	t.Helper()
-	_, key, _ := ed25519.GenerateKey(rand.Reader)
-	h := websign.FileHash(file)
-	m := &websign.Module{ID: id, Version: "1.0.0", Hash: h, Fields: map[string]cbor.Raw{
-		"id": cbor.AppendText(nil, id), "version": cbor.AppendText(nil, "1.0.0"), "hash": cbor.AppendBytes(nil, h),
-		"url": cbor.AppendText(nil, web.FileName(h, "js")), "deps": cbor.AppendArrayHead(nil, 0), "hostApi": cbor.AppendText(nil, "^3")}}
-	if err := websign.SignModule(m, key); err != nil {
-		t.Fatal(err)
-	}
-	raw, err := m.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return raw, h
+// moduleEntry is a module entry for a file under the id, and the file's hash.
+func moduleEntry(id string, file []byte) (cbor.Raw, []byte) {
+	h := web.FileHash(file)
+	b := cbor.AppendMapHead(nil, 6)
+	b = cbor.AppendText(cbor.AppendText(b, "id"), id)
+	b = cbor.AppendText(cbor.AppendText(b, "url"), web.FileName(h, "js"))
+	b = cbor.AppendArrayHead(cbor.AppendText(b, "deps"), 0)
+	b = cbor.AppendBytes(cbor.AppendText(b, "hash"), h)
+	b = cbor.AppendText(cbor.AppendText(b, "hostApi"), "^3")
+	b = cbor.AppendText(cbor.AppendText(b, "version"), "1.0.0")
+	return b, h
 }
 
 // mountingWeb is the Web Profile of the mounting hub, with the mounted
@@ -80,7 +74,7 @@ func loadModule(t *testing.T, wc *web.Client) ([]byte, error) {
 	es, _ := web.SchemaEntries(sc)
 	for _, e := range es {
 		if e.Facet == "office/acme.notes" {
-			b, _, err := wc.File(ctx, e.URL, e.Hash())
+			b, _, err := wc.File(ctx, e.URL, e.Hash)
 			return b, err
 		}
 	}
@@ -98,7 +92,7 @@ func TestMountedModules(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			file := []byte("export default 'notes ui';")
-			entry, hash := signedModule(t, "acme.notes.ui", file)
+			entry, hash := moduleEntry("acme.notes.ui", file)
 			u := newUpstreamSetup(t, nil, false, func(u *upstream) {
 				u.modules = []cbor.Raw{entry}
 				u.files[string(hash)] = file
@@ -144,7 +138,7 @@ func TestMountedModules(t *testing.T) {
 func TestMountedModuleTampered(t *testing.T) {
 	t.Parallel()
 	file := []byte("export default 'notes ui';")
-	entry, hash := signedModule(t, "acme.notes.ui", file)
+	entry, hash := moduleEntry("acme.notes.ui", file)
 	u := newUpstreamSetup(t, nil, false, func(u *upstream) {
 		u.modules = []cbor.Raw{entry}
 		u.override = func(w http.ResponseWriter, r *http.Request) {
@@ -173,7 +167,7 @@ func TestMountedModuleTampered(t *testing.T) {
 	u.modMu.Lock()
 	n := len(u.modAuth)
 	u.modMu.Unlock()
-	if _, ok := src.Open(websign.FileHash([]byte("other"))); ok {
+	if _, ok := src.Open(web.FileHash([]byte("other"))); ok {
 		t.Fatal("served an unnamed file")
 	}
 	u.modMu.Lock()
@@ -187,13 +181,13 @@ func TestMountedModuleTampered(t *testing.T) {
 func TestMountedModulesNext(t *testing.T) {
 	t.Parallel()
 	own := []byte("own file")
-	next := fileMap{string(websign.FileHash(own)): own}
+	next := fileMap{string(web.FileHash(own)): own}
 	m := mounting(t, nil, &sources{})
 	src := m.h.ModuleSource(next)
-	if b, ok := src.Open(websign.FileHash(own)); !ok || string(b) != string(own) {
+	if b, ok := src.Open(web.FileHash(own)); !ok || string(b) != string(own) {
 		t.Fatal("next not asked")
 	}
-	if _, ok := m.h.ModuleSource(nil).Open(websign.FileHash(own)); ok {
+	if _, ok := m.h.ModuleSource(nil).Open(web.FileHash(own)); ok {
 		t.Fatal("served with no next")
 	}
 }
@@ -203,7 +197,7 @@ func TestMountedModulesNext(t *testing.T) {
 func TestMountedModulesRefreshedToken(t *testing.T) {
 	t.Parallel()
 	file := []byte("export default 'notes ui';")
-	entry, hash := signedModule(t, "acme.notes.ui", file)
+	entry, hash := moduleEntry("acme.notes.ui", file)
 	var mu sync.Mutex
 	var forced []bool
 	u := newUpstreamSetup(t, nil, false, func(u *upstream) {

@@ -1,32 +1,14 @@
 // Sparrow Web Profile HTTP client, schema module extraction, and module loader
-// (sparrow.web.connect, sparrow.web.resources, sparrow.web.modules and sparrow.web.signing). Mirrors go/web/client.go and go/web/modules.go.
+// (sparrow.web.connect, sparrow.web.resources and sparrow.web.modules). Mirrors go/web/client.go and go/web/modules.go.
 
 import { cbor, schema as spSchema, type Facet, type Schema } from '@aiviarium/sparrow';
-import {
-  Rollback,
-  Verifier,
-  VerifyReason,
-  decodeCertificate,
-  decodeModuleRecord,
-  decodeRevocation,
-  fileHash,
-  parseRange,
-  parseVersion,
-  rangeContains,
-  selectRevocation,
-  type Certificate,
-  type ModuleRecord,
-  type Revocation,
-  type SignatureVerifier,
-} from './signing.js';
+import { fileHash, parseRange, parseVersion, rangeContains } from './semver.js';
 
 export const CONNECT_PATH = '/sparrow/connect';
 export const SCHEMA_PATH = '/sparrow/schema/';
 export const MODS_PATH = '/sparrow/mods/';
 
 export const ANN_MODULES = 'web.modules';
-export const ANN_KEYS = 'web.keys';
-export const ANN_REVOKED = 'web.revoked';
 export const ANN_APPLY = 'web.apply';
 
 export type ApplyMode = 'hot' | 'reload' | 'prompt';
@@ -82,7 +64,6 @@ export interface AssetRef {
 
 export interface ModuleEntry {
   facet: string;
-  record: ModuleRecord;
   id: string;
   version: string;
   hash: Uint8Array;
@@ -98,18 +79,6 @@ export interface ModuleRejection {
   id: string;
   version: string;
   reason: string;
-  /** Hex key id of the key that signed the module (sparrow.web.signing), when the module was read. Set for `unknown_key`. */
-  keyId?: string;
-}
-
-/**
- * Root keys trusted only for the modules of facets whose name starts with `prefix` (`''` covers every facet),
- * for example the modules of one linked hub, which arrive as `<peer-id>/<facet>`. The client build's root keys
- * still count for all facets.
- */
-export interface ScopedRoots {
-  prefix: string;
-  keys: readonly Uint8Array[];
 }
 
 function asString(v: unknown, what: string): string {
@@ -136,15 +105,21 @@ function hasField(obj: unknown, key: string): boolean {
 
 /** Decodes a single web-module entry from raw CBOR bytes or a decoded CBOR map. */
 export function decodeModuleEntry(input: Uint8Array | Map<unknown, unknown> | Record<string, unknown>, facet = ''): ModuleEntry {
-  const raw = input instanceof Uint8Array ? input : cbor.encode(input);
-  const record = decodeModuleRecord(raw);
+  const decoded = input instanceof Uint8Array ? cbor.decode(input, { noFloats: true }) : input;
+  if (!(decoded instanceof Map) && (decoded === null || typeof decoded !== 'object' || Array.isArray(decoded))) {
+    throw new Error('web: a web-module entry is a map');
+  }
+  const record = {
+    id: asString(getField(decoded, 'id'), 'id'),
+    version: asString(getField(decoded, 'version'), 'version'),
+    hash: asBytes(getField(decoded, 'hash'), 'hash'),
+  };
   if (!isModuleId(record.id)) throw new Error(`web: module id ${JSON.stringify(record.id)} does not follow the module-id grammar`);
   parseVersion(record.version);
   if (record.hash.length !== 33 || record.hash[0] !== 0x01) {
     throw new Error(`web: module ${record.id}: hash must be 0x01 || SHA-256`);
   }
 
-  const decoded = cbor.decode(raw, { noFloats: true });
   const url = asString(getField(decoded, 'url'), 'url');
   const hostApi = asString(getField(decoded, 'hostApi'), 'hostApi');
   parseRange(hostApi);
@@ -182,7 +157,6 @@ export function decodeModuleEntry(input: Uint8Array | Map<unknown, unknown> | Re
 
   return {
     facet,
-    record,
     id: record.id,
     version: record.version,
     hash: record.hash,
@@ -257,156 +231,44 @@ export function moduleFiles(entries: readonly ModuleEntry[]): FileRef[] {
 }
 
 export interface TopLevelWebAnnotations {
-  certificates: Certificate[];
-  revocation?: Revocation;
   apply: ApplyMode;
   config: Record<string, unknown>;
 }
 
-/** Reads top-level web.* annotations from a schema (sparrow.web.modules, sparrow.web.signing and sparrow.web.snapshots). */
+/** Reads top-level web.* annotations from a schema (sparrow.web.modules). */
 export function extractTopLevelWeb(sc: Schema): TopLevelWebAnnotations {
-  const certificates: Certificate[] = [];
-  let revocation: Revocation | undefined;
   let apply: ApplyMode = 'hot';
   const config: Record<string, unknown> = {};
-
-  const rawKeys = sc.annotations[ANN_KEYS];
-  if (Array.isArray(rawKeys)) {
-    for (const k of rawKeys) {
-      try {
-        const bytes = k instanceof Uint8Array ? k : cbor.encode(k);
-        certificates.push(decodeCertificate(bytes));
-      } catch {
-        // invalid cert entry skipped; cannot sign anything
-      }
-    }
-  }
-
-  const rawRev = sc.annotations[ANN_REVOKED];
-  if (rawRev !== undefined) {
-    try {
-      const bytes = rawRev instanceof Uint8Array ? rawRev : cbor.encode(rawRev);
-      revocation = decodeRevocation(bytes);
-    } catch {
-      // malformed revocation ignored
-    }
-  }
-
   const rawApply = sc.annotations[ANN_APPLY];
   if (rawApply === 'hot' || rawApply === 'reload' || rawApply === 'prompt') {
     apply = rawApply;
   }
-
   for (const [k, v] of Object.entries(sc.annotations)) {
-    if (k.startsWith('web.') && k !== ANN_KEYS && k !== ANN_REVOKED && k !== ANN_APPLY && k !== ANN_MODULES) {
+    if (k.startsWith('web.') && k !== ANN_APPLY && k !== ANN_MODULES) {
       config[k] = v;
     }
   }
-
-  return { certificates, revocation, apply, config };
+  return { apply, config };
 }
 
-// ---------------------------------------------------------------------------
-// ModuleLoader (sparrow.web.modules and sparrow.web.signing)
-// ---------------------------------------------------------------------------
+/** Why a client rejects a module whose hostApi range does not contain its host API version. */
+export const HOST_API_MISMATCH = 'host_api_mismatch';
 
-export interface LoaderState {
-  rollback: Rollback;
-  revocation?: Revocation;
-}
-
-export interface ModuleLoaderOptions {
-  roots: readonly Uint8Array[];
-  /** Extra root keys per facet prefix (see ScopedRoots). */
-  scopedRoots?: readonly ScopedRoots[];
-  hostApi: string;
-  state?: LoaderState;
-  nowSeconds?: () => number;
-  allowUnsigned?: boolean;
-  verify?: SignatureVerifier;
-}
-
-export const LoaderReason = {
-  hostApiMismatch: 'host_api_mismatch',
-  rollback: 'rollback',
-} as const;
-
-export class ModuleLoader {
-  readonly roots: readonly Uint8Array[];
-  readonly scopedRoots: readonly ScopedRoots[];
-  readonly hostApi: string;
-  readonly state: LoaderState;
-  readonly nowSeconds: () => number;
-  readonly allowUnsigned: boolean;
-  readonly verify?: SignatureVerifier;
-
-  constructor(opts: ModuleLoaderOptions) {
-    this.roots = opts.roots;
-    this.scopedRoots = opts.scopedRoots ?? [];
-    this.hostApi = opts.hostApi;
-    this.state = opts.state ?? { rollback: new Rollback() };
-    this.nowSeconds = opts.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
-    this.allowUnsigned = opts.allowUnsigned ?? false;
-    this.verify = opts.verify;
-  }
-
-  /**
-   * Filters a schema's modules by hostApi, signature/cert/revocation, and rollback.
-   * Updates state.revocation with the highest-seq root-signed revocation list seen.
-   */
-  async accept(sc: Schema): Promise<{ accepted: ModuleEntry[]; rejected: ModuleRejection[] }> {
-    const top = extractTopLevelWeb(sc);
-    const rev = await selectRevocation(this.roots, [this.state.revocation, top.revocation], this.verify);
-    this.state.revocation = rev;
-
-    const now = this.nowSeconds();
-    const make = (roots: readonly Uint8Array[]) =>
-      new Verifier({ roots, certificates: top.certificates, revocation: rev, nowSeconds: now, verify: this.verify });
-    const verifier = make(this.roots);
-    // A facet whose name starts with a scoped prefix also accepts that scope's keys.
-    const scoped = new Map<string, Verifier>();
-    const verifierFor = (facet: string): Verifier => {
-      const matched = this.scopedRoots.filter((s) => facet.startsWith(s.prefix));
-      if (matched.length === 0) return verifier;
-      const key = matched.map((s) => s.prefix).join('\u0000');
-      let v = scoped.get(key);
-      if (!v) {
-        v = make([...this.roots, ...matched.flatMap((s) => s.keys)]);
-        scoped.set(key, v);
-      }
-      return v;
-    };
-
-    const { entries, rejected } = extractSchemaModules(sc);
-    const accepted: ModuleEntry[] = [];
-
-    for (const e of entries) {
-      const rej = (reason: string) =>
-        rejected.push({ facet: e.facet, id: e.id, version: e.version, reason, keyId: cbor.toHex(e.record.keyId) });
-      let rangeOk = false;
-      try {
-        rangeOk = rangeContains(parseRange(e.hostApi), this.hostApi);
-      } catch {
-        rangeOk = false;
-      }
-      if (!rangeOk) {
-        rej(LoaderReason.hostApiMismatch);
-        continue;
-      }
-      const sigReason = await verifierFor(e.facet).verify(e.record);
-      if (sigReason !== VerifyReason.ok && !this.allowUnsigned) {
-        rej(sigReason);
-        continue;
-      }
-      if (!this.state.rollback.allowed(e.id, e.version)) {
-        rej(LoaderReason.rollback);
-        continue;
-      }
-      accepted.push(e);
+/** The modules of a schema a client with host API version hostApi loads, and the ones it rejects with why (sparrow.web.modules). */
+export function acceptModules(sc: Schema, hostApi: string): { accepted: ModuleEntry[]; rejected: ModuleRejection[] } {
+  const { entries, rejected } = extractSchemaModules(sc);
+  const accepted: ModuleEntry[] = [];
+  for (const e of entries) {
+    let ok = false;
+    try {
+      ok = rangeContains(parseRange(e.hostApi), hostApi);
+    } catch {
+      ok = false;
     }
-
-    return { accepted, rejected };
+    if (ok) accepted.push(e);
+    else rejected.push({ facet: e.facet, id: e.id, version: e.version, reason: HOST_API_MISMATCH });
   }
+  return { accepted, rejected };
 }
 
 // ---------------------------------------------------------------------------
@@ -540,7 +402,7 @@ export class WebClient {
     const res = await this.request('GET', ref, undefined, signal);
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (!cbor.bytesEqual(fileHash(bytes), expectedHash)) {
-      throw new Error(`web: file ${ref} does not match its signed hash`);
+      throw new Error(`web: file ${ref} does not match its hash`);
     }
     return { bytes, cacheControl: res.headers.get('cache-control') };
   }

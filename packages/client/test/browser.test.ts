@@ -5,17 +5,16 @@
 //   - real HTTP/3 WebTransport (default, with serverCertificateHashes) + leased streams
 //   - real WebSocket fallback when WebTransport is disabled
 //   - real blob: URL ESM import() and hash-verified host.assets.url() CSS loading
-//   - real IndexedDBSnapshotStore persistence + reload optimistic start
+//   - a reload that loads the same modules again
 //   - live SchemaUpdate hot-dispose & hot-reload, plus Alice/Bob policy isolation
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { createPrivateKey, createPublicKey, sign as nodeSign } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cbor, sha256 } from '@aiviarium/sparrow';
+import { cbor } from '@aiviarium/sparrow';
 import { encodeHash, fileHash } from '../src/index.js';
 import { eventually } from './helpers.js';
 
@@ -42,23 +41,11 @@ function findChromium(): string | undefined {
 const chromeBin = findChromium();
 const runBrowser = Boolean(process.env.SPARROW_BROWSER) && Boolean(chromeBin) && !process.env.SPARROW_SKIP_GO;
 
-function keyPairFromSeed(seedByte: number) {
-  const seed = new Uint8Array(32).fill(seedByte);
-  const pkcs8 = Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), seed]);
-  const priv = createPrivateKey({ key: pkcs8, format: 'der', type: 'pkcs8' });
-  const spki = createPublicKey(priv).export({ format: 'der', type: 'spki' });
-  const pub = new Uint8Array(spki.subarray(spki.length - 32));
-  const kid = sha256(pub).subarray(0, 16);
-  return { priv, pub, kid };
-}
-
-function buildSignedModule(
+function buildModule(
   id: string,
   version: string,
   deps: string[],
   code: string,
-  priv: ReturnType<typeof createPrivateKey>,
-  kid: Uint8Array,
   assets: Array<{ path: string; hash: Uint8Array }> = [],
 ) {
   const bytes = new TextEncoder().encode(code);
@@ -72,10 +59,7 @@ function buildSignedModule(
     hostApi: '^3.1',
     ...(assets.length ? { assets } : {}),
   };
-  const sig = new Uint8Array(
-    nodeSign(null, cbor.canonical(cbor.encode(['sparrow-module-v1', unsigned]), { noFloats: true }), priv),
-  );
-  return { bytes, hash, entry: { ...unsigned, sig: [kid, sig] } };
+  return { bytes, hash, entry: unsigned };
 }
 
 async function launchCDP(bin: string, profileDir: string) {
@@ -161,7 +145,7 @@ async function launchCDP(bin: string, profileDir: string) {
   };
 }
 
-describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocket + IndexedDB + blob ESM)', () => {
+describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocket + blob ESM)', () => {
   let workDir = '';
   let hubBin = '';
   let adminBin = '';
@@ -189,8 +173,7 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
     if (workDir) rmSync(workDir, { recursive: true, force: true });
   });
 
-  it('connects over WebTransport by default, falls back to WebSocket, loads signed blob ESM + CSS assets, persists IndexedDB snapshots, and reconciles live SchemaUpdates', async () => {
-    const { priv, pub, kid } = keyPairFromSeed(1);
+  it('connects over WebTransport by default, falls back to WebSocket, loads blob ESM + CSS assets, and reconciles live SchemaUpdates', async () => {
     const modsDir = join(workDir, 'mods');
     const dataDir = join(workDir, 'data');
     mkdirSync(modsDir, { recursive: true });
@@ -234,8 +217,8 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
       }
     `;
 
-    const shellMod = buildSignedModule('shell.app', '1.0.0', [], shellCode, priv, kid);
-    const featMod = buildSignedModule('feat.ui', '1.0.0', ['shell.app'], featCode, priv, kid, [{ path: 'feat.css', hash: cssHash }]);
+    const shellMod = buildModule('shell.app', '1.0.0', [], shellCode);
+    const featMod = buildModule('feat.ui', '1.0.0', ['shell.app'], featCode, [{ path: 'feat.css', hash: cssHash }]);
     writeFileSync(join(modsDir, 'shell.app.js'), shellMod.bytes);
     writeFileSync(join(modsDir, 'feat.ui.js'), featMod.bytes);
     const shellCbor = join(workDir, 'shell.cbor');
@@ -258,7 +241,7 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
           { token: 'alice-token', principal: 'user:alice', groups: ['group:all', 'group:beta'] },
           { token: 'bob-token', principal: 'user:bob', groups: ['group:all'] },
         ],
-        web: { modulesDir: modsDir, rootKeys: [cbor.toHex(pub)], minHostApi: '3.0.0' },
+        web: { modulesDir: modsDir, minHostApi: '3.0.0' },
         allowedOrigins: ['*'],
         log: 'warn',
       }),
@@ -300,17 +283,13 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
     const html = `<!doctype html><html><head><meta charset="utf-8" />
       <script type="importmap">{"imports":{"@aiviarium/sparrow":"/packages/sparrow/dist/index.js","@aiviarium/sparrow-client":"/packages/client/dist/index.js"}}</script>
       </head><body><div id="mount"></div><script type="module">
-        import { cbor } from '@aiviarium/sparrow';
-        import { IndexedDBSnapshotStore, createHull } from '@aiviarium/sparrow-client';
-        window.bootHull = async ({ token, storeName, disableWT }) => {
+        import { createHull } from '@aiviarium/sparrow-client';
+        window.bootHull = async ({ token, disableWT }) => {
           if (window._hull) await window._hull.stop();
-          const rootKey = cbor.fromHex(${JSON.stringify(cbor.toHex(pub))});
           const hull = createHull({
             baseUrl: ${JSON.stringify(addrs.web)},
             hostApi: '3.2.0',
-            rootKeys: [rootKey],
             shared: { mount: document.getElementById('mount') },
-            snapshotStore: new IndexedDBSnapshotStore(storeName),
             WebTransport: disableWT ? undefined : globalThis.WebTransport,
             connectTransport: disableWT
               ? async (ep, opts) => {
@@ -360,7 +339,7 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
       await new Promise((r) => setTimeout(r, 400));
 
       // 1. Alice connects over WebTransport (default) and boots shell.app + feat.ui + feat.css.
-      const r1 = await cdp.evalJS<{ binding: string; modules: string[] }>(`window.bootHull({ token: 'alice-token', storeName: 'alice-db', disableWT: false })`);
+      const r1 = await cdp.evalJS<{ binding: string; modules: string[] }>(`window.bootHull({ token: 'alice-token', disableWT: false })`);
       expect(r1.binding).toBe('webtransport');
       const waitText = async (substr: string) => {
         const deadline = Date.now() + 10_000;
@@ -409,12 +388,12 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
       await waitFor(`!window._hull.isOffline('feat')`, 'feat online again in the page');
 
       // 4. Bob connects over WebSocket fallback -> only sees shell.app.
-      const rBob = await cdp.evalJS<{ binding: string; modules: string[] }>(`window.bootHull({ token: 'bob-token', storeName: 'bob-db', disableWT: true })`);
+      const rBob = await cdp.evalJS<{ binding: string; modules: string[] }>(`window.bootHull({ token: 'bob-token', disableWT: true })`);
       expect(rBob.binding).toBe('websocket');
       expect(rBob.modules).toEqual(['shell.app']);
 
-      // 5. Alice reloads from IndexedDBSnapshotStore + optimistic start over WebTransport.
-      const rReload = await cdp.evalJS<{ binding: string; modules: string[] }>(`window.bootHull({ token: 'alice-token', storeName: 'alice-db', disableWT: false })`);
+      // 5. Alice reloads over WebTransport.
+      const rReload = await cdp.evalJS<{ binding: string; modules: string[] }>(`window.bootHull({ token: 'alice-token', disableWT: false })`);
       expect(rReload.binding).toBe('webtransport');
       expect(rReload.modules).toEqual(['shell.app', 'feat.ui']);
 

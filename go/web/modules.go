@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"math"
@@ -12,16 +13,20 @@ import (
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
-	"github.com/aiviarium/sparrow/go/websign"
 )
 
-// Annotation keys of the Web Profile (sparrow.web.modules, sparrow.web.signing and sparrow.web.snapshots).
+// Annotation keys of the Web Profile (sparrow.web.modules).
 const (
 	AnnModules = "web.modules" // a facet's own client modules
-	AnnKeys    = "web.keys"    // top level: publisher certificates
-	AnnRevoked = "web.revoked" // top level: the revocation list
 	AnnApply   = "web.apply"   // top level: "hot", "reload" or "prompt"
 )
+
+// FileHash is the hash of a module or asset file in schema-hash format:
+// 0x01 || SHA-256 (sparrow.web.modules).
+func FileHash(data []byte) []byte {
+	s := sha256.Sum256(data)
+	return append([]byte{0x01}, s[:]...)
+}
 
 // Asset is one entry of a web-module's assets.
 type Asset struct {
@@ -29,11 +34,14 @@ type Asset struct {
 	Hash []byte
 }
 
-// Entry is a web-module entry (sparrow.web.modules) with its signature (package websign).
+// Entry is a web-module entry (sparrow.web.modules).
 type Entry struct {
 	// Facet is the name of the facet that ships it, as listed.
 	Facet   string
-	Module  *websign.Module
+	ID      string
+	Version string
+	// Hash of the module file.
+	Hash    []byte
 	URL     string
 	Deps    []string
 	HostAPI string
@@ -41,68 +49,93 @@ type Entry struct {
 	Load    string // "eager" (default) or "lazy"
 }
 
-// ID and Version of the module.
-func (e *Entry) ID() string      { return e.Module.ID }
-func (e *Entry) Version() string { return e.Module.Version }
-
-// Hash of the module file.
-func (e *Entry) Hash() []byte { return e.Module.Hash }
-
 // DecodeEntry decodes and checks one web-module map: required fields with
 // their types, a semver version, a hash in schema-hash format, deps that
-// are module ids, a hostApi semver range, assets and load.
+// are module ids, a hostApi semver range, assets and load. Other keys are
+// skipped.
 func DecodeEntry(raw []byte) (*Entry, error) {
-	m, err := websign.DecodeModule(raw)
-	if err != nil {
+	if err := cbor.Validate(raw, cbor.Options{}); err != nil {
 		return nil, err
 	}
-	e := &Entry{Module: m, Load: "eager"}
-	if !names.IsModuleID(m.ID) {
-		return nil, fmt.Errorf("web: module id %q does not follow the module-id grammar", m.ID)
-	}
-	if _, err := websign.ParseVersion(m.Version); err != nil {
-		return nil, fmt.Errorf("web: module %s: %v", m.ID, err)
-	}
-	if len(m.Hash) != 33 || m.Hash[0] != 0x01 {
-		return nil, fmt.Errorf("web: module %s: hash must be 0x01 || SHA-256", m.ID)
-	}
-	e.URL, _ = cbor.NewDecoder(m.Fields["url"]).Text()
-	e.HostAPI, _ = cbor.NewDecoder(m.Fields["hostApi"]).Text()
-	if _, err := ParseRange(e.HostAPI); err != nil {
-		return nil, fmt.Errorf("web: module %s: hostApi: %v", m.ID, err)
-	}
-	d := cbor.NewDecoder(m.Fields["deps"])
-	n, err := d.ArrayHead()
+	d := cbor.NewDecoder(raw)
+	n, err := d.MapHead()
 	if err != nil {
-		return nil, fmt.Errorf("web: module %s: deps must be a list of module ids", m.ID)
+		return nil, errors.New("web: a web-module entry is a map")
 	}
+	e := &Entry{Load: "eager"}
+	seen := map[string]bool{}
 	for i := 0; i < n; i++ {
-		s, err := d.Text()
-		if err != nil || !names.IsModuleID(s) {
-			return nil, fmt.Errorf("web: module %s: deps must be a list of module ids", m.ID)
-		}
-		e.Deps = append(e.Deps, s)
-	}
-	if raw, ok := m.Fields["assets"]; ok {
-		d := cbor.NewDecoder(raw)
-		n, err := d.ArrayHead()
+		k, err := d.Text()
 		if err != nil {
-			return nil, fmt.Errorf("web: module %s: assets must be a list", m.ID)
+			return nil, errors.New("web: web-module keys are text")
 		}
-		for i := 0; i < n; i++ {
-			a, err := decodeAsset(d)
-			if err != nil {
-				return nil, fmt.Errorf("web: module %s: asset %d: %v", m.ID, i, err)
+		seen[k] = true
+		switch k {
+		case "id":
+			e.ID, err = d.Text()
+		case "version":
+			e.Version, err = d.Text()
+		case "hash":
+			e.Hash, err = d.Bytes()
+		case "url":
+			e.URL, err = d.Text()
+		case "hostApi":
+			e.HostAPI, err = d.Text()
+		case "deps":
+			var m int
+			if m, err = d.ArrayHead(); err == nil {
+				e.Deps = []string{}
+				for j := 0; j < m && err == nil; j++ {
+					var s string
+					if s, err = d.Text(); err == nil && !names.IsModuleID(s) {
+						err = errors.New("not a module id")
+					}
+					e.Deps = append(e.Deps, s)
+				}
 			}
-			e.Assets = append(e.Assets, a)
+			if err != nil {
+				return nil, fmt.Errorf("web: module %s: deps must be a list of module ids", e.ID)
+			}
+		case "assets":
+			var m int
+			if m, err = d.ArrayHead(); err != nil {
+				return nil, fmt.Errorf("web: module %s: assets must be a list", e.ID)
+			}
+			for j := 0; j < m; j++ {
+				a, err := decodeAsset(d)
+				if err != nil {
+					return nil, fmt.Errorf("web: module %s: asset %d: %v", e.ID, j, err)
+				}
+				e.Assets = append(e.Assets, a)
+			}
+		case "load":
+			e.Load, err = d.Text()
+			if err == nil && e.Load != "eager" && e.Load != "lazy" {
+				return nil, fmt.Errorf("web: module %s: load must be \"eager\" or \"lazy\"", e.ID)
+			}
+		default:
+			err = d.Skip()
+		}
+		if err != nil {
+			return nil, fmt.Errorf("web: module %s: %s: %v", e.ID, k, err)
 		}
 	}
-	if raw, ok := m.Fields["load"]; ok {
-		s, err := cbor.NewDecoder(raw).Text()
-		if err != nil || (s != "eager" && s != "lazy") {
-			return nil, fmt.Errorf("web: module %s: load must be \"eager\" or \"lazy\"", m.ID)
+	for _, k := range []string{"id", "version", "hash", "url", "deps", "hostApi"} {
+		if !seen[k] {
+			return nil, fmt.Errorf("web: module %s: %s is missing", e.ID, k)
 		}
-		e.Load = s
+	}
+	if !names.IsModuleID(e.ID) {
+		return nil, fmt.Errorf("web: module id %q does not follow the module-id grammar", e.ID)
+	}
+	if _, err := ParseVersion(e.Version); err != nil {
+		return nil, fmt.Errorf("web: module %s: %v", e.ID, err)
+	}
+	if len(e.Hash) != 33 || e.Hash[0] != 0x01 {
+		return nil, fmt.Errorf("web: module %s: hash must be 0x01 || SHA-256", e.ID)
+	}
+	if _, err := ParseRange(e.HostAPI); err != nil {
+		return nil, fmt.Errorf("web: module %s: hostApi: %v", e.ID, err)
 	}
 	return e, nil
 }
@@ -159,8 +192,8 @@ func FacetEntries(f *schema.Facet) ([]*Entry, error) {
 		if err != nil {
 			return nil, fmt.Errorf("web: facet %s: module %d: %v", f.Name, i, err)
 		}
-		if !names.ModuleInFacet(f.Name, e.ID()) {
-			return nil, fmt.Errorf("web: facet %s may not ship module %q (sparrow.web.modules)", f.Name, e.ID())
+		if !names.ModuleInFacet(f.Name, e.ID) {
+			return nil, fmt.Errorf("web: facet %s may not ship module %q (sparrow.web.modules)", f.Name, e.ID)
 		}
 		e.Facet = f.Name
 		out = append(out, e)
@@ -170,7 +203,7 @@ func FacetEntries(f *schema.Facet) ([]*Entry, error) {
 
 // CheckFacet is the hub's check of a node's facet (sparrow.web.modules): a web.modules
 // annotation, if present, is a list of well-formed web-module entries in
-// the facet's scope. Signatures are the client's to verify.
+// the facet's scope.
 func CheckFacet(f *schema.Facet) error {
 	_, err := FacetEntries(f)
 	return err
@@ -214,7 +247,7 @@ func Files(es []*Entry) []FileRef {
 		if ext == "" {
 			ext = "js"
 		}
-		out = append(out, FileRef{Hash: e.Hash(), Ext: ext, Entry: e})
+		out = append(out, FileRef{Hash: e.Hash, Ext: ext, Entry: e})
 		for _, a := range e.Assets {
 			out = append(out, FileRef{Hash: a.Hash, Ext: strings.TrimPrefix(path.Ext(a.Path), "."), Entry: e})
 		}
@@ -238,12 +271,10 @@ func FindFile(es []*Entry, hash []byte) (FileRef, bool) {
 
 // ParseTopLevel checks the value of the reference hub's document extension
 // ref.web: a CBOR map from top-level schema annotation keys, each starting
-// with "web.", to their values (sparrow.web.modules, sparrow.web.signing and sparrow.web.snapshots). web.keys must be a list of
-// certificates, web.revoked a revocation list, web.apply one of "hot",
-// "reload" and "prompt"; with roots given, certificates and the list must
-// be signed by one of them. Other web.* keys are client configuration and
-// any valid CBOR.
-func ParseTopLevel(b []byte, roots [][]byte) (schema.Annotations, error) {
+// with "web.", to their values (sparrow.web.modules). web.apply is one of
+// "hot", "reload" and "prompt"; other web.* keys are client configuration
+// and any valid CBOR.
+func ParseTopLevel(b []byte) (schema.Annotations, error) {
 	if err := cbor.Validate(b, cbor.Options{}); err != nil {
 		return nil, err
 	}
@@ -253,7 +284,6 @@ func ParseTopLevel(b []byte, roots [][]byte) (schema.Annotations, error) {
 		return nil, errors.New("ref.web is a map of web.* annotations")
 	}
 	out := schema.Annotations{}
-	v := &websign.Verifier{Roots: roots}
 	for i := 0; i < n; i++ {
 		k, err := d.Text()
 		if err != nil {
@@ -266,37 +296,7 @@ func ParseTopLevel(b []byte, roots [][]byte) (schema.Annotations, error) {
 		if !strings.HasPrefix(k, "web.") || k == AnnModules {
 			return nil, fmt.Errorf("ref.web: %q is not a top-level web.* annotation", k)
 		}
-		switch k {
-		case AnnKeys:
-			cd := cbor.NewDecoder(raw)
-			m, err := cd.ArrayHead()
-			if err != nil {
-				return nil, errors.New("web.keys is a list of certificates")
-			}
-			for j := 0; j < m; j++ {
-				cr, _ := cd.Raw()
-				c, err := websign.DecodeCertificate(cr)
-				if err != nil {
-					return nil, fmt.Errorf("web.keys %d: %v", j, err)
-				}
-				if !strings.HasSuffix(c.Namespace, ".") {
-					return nil, fmt.Errorf("web.keys %d: namespace %q must end with a dot", j, c.Namespace)
-				}
-				if len(roots) > 0 {
-					if r := v.CertificateValid(c, c.Namespace); r != websign.ReasonOK && r != websign.ReasonCertificateExpired {
-						return nil, fmt.Errorf("web.keys %d: %s", j, r)
-					}
-				}
-			}
-		case AnnRevoked:
-			l, err := websign.DecodeRevocation(raw)
-			if err != nil {
-				return nil, fmt.Errorf("web.revoked: %v", err)
-			}
-			if len(roots) > 0 && websign.SelectRevocation(roots, l) == nil {
-				return nil, errors.New("web.revoked is not signed by a root key")
-			}
-		case AnnApply:
+		if k == AnnApply {
 			s, err := cbor.NewDecoder(raw).Text()
 			if err != nil || (s != "hot" && s != "reload" && s != "prompt") {
 				return nil, errors.New(`web.apply is "hot", "reload" or "prompt"`)
@@ -318,7 +318,7 @@ type Range struct{ sets [][]comparator }
 
 type comparator struct {
 	op string
-	v  websign.Version
+	v  Version
 }
 
 // ParseRange parses a hostApi range such as "^3.1".
@@ -347,8 +347,8 @@ func ParseRange(s string) (*Range, error) {
 
 // partial parses "3", "3.1", "3.1.4", "3.x", "*" into a version and the
 // number of parts given.
-func partial(s string) (websign.Version, int, error) {
-	var v websign.Version
+func partial(s string) (Version, int, error) {
+	var v Version
 	if s == "*" || s == "x" || s == "X" {
 		return v, 0, nil
 	}
@@ -374,7 +374,7 @@ func partial(s string) (websign.Version, int, error) {
 		if given != 3 {
 			return v, 0, fmt.Errorf("bad version %q", s)
 		}
-		full, err := websign.ParseVersion(core + "-" + pre)
+		full, err := ParseVersion(core + "-" + pre)
 		if err != nil {
 			return v, 0, err
 		}
@@ -386,14 +386,14 @@ func partial(s string) (websign.Version, int, error) {
 // bump returns the lowest version above every version that keeps the
 // parts before part: 3.1 bumped at part 1 is 3.2.0. ok is false when that
 // part is already the largest number, and no version is above them.
-func bump(v websign.Version, part int) (_ websign.Version, ok bool) {
+func bump(v Version, part int) (_ Version, ok bool) {
 	switch part {
 	case 0:
-		return websign.Version{Major: v.Major + 1}, v.Major != math.MaxUint64
+		return Version{Major: v.Major + 1}, v.Major != math.MaxUint64
 	case 1:
-		return websign.Version{Major: v.Major, Minor: v.Minor + 1}, v.Minor != math.MaxUint64
+		return Version{Major: v.Major, Minor: v.Minor + 1}, v.Minor != math.MaxUint64
 	}
-	return websign.Version{Major: v.Major, Minor: v.Minor, Patch: v.Patch + 1}, v.Patch != math.MaxUint64
+	return Version{Major: v.Major, Minor: v.Minor, Patch: v.Patch + 1}, v.Patch != math.MaxUint64
 }
 
 func parseComparator(f string) ([]comparator, error) {
@@ -408,10 +408,10 @@ func parseComparator(f string) ([]comparator, error) {
 	if err != nil {
 		return nil, err
 	}
-	lower := func(v websign.Version) comparator { return comparator{">=", v} }
+	lower := func(v Version) comparator { return comparator{">=", v} }
 	// between is v up to (not including) v bumped at part: no upper bound
 	// when the bump overflows.
-	between := func(v websign.Version, part int) []comparator {
+	between := func(v Version, part int) []comparator {
 		if u, ok := bump(v, part); ok {
 			return []comparator{lower(v), {"<", u}}
 		}
@@ -420,7 +420,7 @@ func parseComparator(f string) ([]comparator, error) {
 	switch op {
 	case "", "=":
 		if given == 0 {
-			return []comparator{{">=", websign.Version{}}}, nil
+			return []comparator{{">=", Version{}}}, nil
 		}
 		if given == 3 {
 			return []comparator{{"=", v}}, nil
@@ -428,7 +428,7 @@ func parseComparator(f string) ([]comparator, error) {
 		return between(v, given-1), nil
 	case "^":
 		if given == 0 {
-			return []comparator{{">=", websign.Version{}}}, nil
+			return []comparator{{">=", Version{}}}, nil
 		}
 		// The first non-zero part given is fixed.
 		switch {
@@ -440,7 +440,7 @@ func parseComparator(f string) ([]comparator, error) {
 		return between(v, 2), nil
 	case "~":
 		if given == 0 {
-			return []comparator{{">=", websign.Version{}}}, nil
+			return []comparator{{">=", Version{}}}, nil
 		}
 		if given == 1 {
 			return between(v, 0), nil
@@ -453,7 +453,7 @@ func parseComparator(f string) ([]comparator, error) {
 			if u, ok := bump(v, given-1); ok {
 				return []comparator{{">=", u}}, nil
 			}
-			max := websign.Version{Major: math.MaxUint64, Minor: math.MaxUint64, Patch: math.MaxUint64}
+			max := Version{Major: math.MaxUint64, Minor: math.MaxUint64, Patch: math.MaxUint64}
 			return []comparator{{">", max}}, nil // nothing is above
 		}
 		return []comparator{{">", v}}, nil
@@ -462,7 +462,7 @@ func parseComparator(f string) ([]comparator, error) {
 			if u, ok := bump(v, given-1); ok {
 				return []comparator{{"<", u}}, nil
 			}
-			return []comparator{{">=", websign.Version{}}}, nil // everything is below
+			return []comparator{{">=", Version{}}}, nil // everything is below
 		}
 		return []comparator{{"<=", v}}, nil
 	}
@@ -473,7 +473,7 @@ func parseComparator(f string) ([]comparator, error) {
 // version only satisfies comparators that name a pre-release of the same
 // MAJOR.MINOR.PATCH, as in common semver range semantics.
 func (r *Range) Contains(version string) bool {
-	v, err := websign.ParseVersion(version)
+	v, err := ParseVersion(version)
 	if err != nil {
 		return false
 	}

@@ -225,7 +225,7 @@ func chartsFacet(o chartsOpts) []any {
 			themeMethods = append(themeMethods, draw)
 		}
 		services = append(services, service(1, "Themes", themeMethods, nil))
-		an = ann{"doc": "Chart rendering.", "web.modules": []any{moduleByName("module/acme-charts").full}}
+		an = ann{"doc": "Chart rendering.", "web.modules": []any{webModules[0].entry()}}
 	}
 	var impl []byte
 	if o.implements {
@@ -242,7 +242,7 @@ func chartsV1() []any {
 
 func serverSchemaInput() []any {
 	return schemaDoc("acme.host", "2026.12.1", list(webFacet(), notesV1(), chartsV1()),
-		ann{"web.apply": "reload", "web.keys": []any{certByName("cert/acme").full}, "web.revoked": revList.full})
+		ann{"web.apply": "reload"})
 }
 
 func clientSchemaInput() []any {
@@ -277,7 +277,7 @@ func deltaB() []any {
 	return []any{
 		[]any{1, facetCharts},
 		[]any{0, chartsV2()},
-		[]any{2, ann{"web.apply": "hot", "web.keys": []any{certByName("cert/acme").full}, "web.revoked": revList.full}},
+		[]any{2, ann{"web.apply": "hot"}},
 	}
 }
 

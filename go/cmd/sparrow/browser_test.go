@@ -26,7 +26,7 @@ func TestBrowser(t *testing.T) {
 	}
 	// The page is served on the hub's TCP origin; WebTransport runs on its
 	// UDP port, a different origin, so allow every Origin here.
-	p, _, _ := webHub(t, map[string]any{"allowedOrigins": []string{"*"}})
+	p, _ := webHub(t, map[string]any{"allowedOrigins": []string{"*"}})
 	script, _ := filepath.Abs("../../../e2e/browser/run.cjs")
 	cmd := exec.Command("node", script, p.addrs.Web, "alice-token")
 	var out, errb bytes.Buffer

@@ -2,9 +2,8 @@
 // sparrow.web): POST /sparrow/connect with pluggable HTTP authentication and
 // single-use EdDSA JWT tickets (sparrow.web.connect and sparrow.web.tickets), the schema and module resources
 // (sparrow.web.resources) with their caching rules and hash checks, the web.* annotations a
-// hub publishes (sparrow.web.modules and sparrow.web.signing), and a client (Client, Loader, Snapshot) that
-// follows the browser rules: module signatures, rollback protection,
-// revocation and offline snapshots (sparrow.web.signing and sparrow.web.snapshots).
+// hub publishes (sparrow.web.modules), and a client (Client, Accept) that follows the browser rules:
+// hostApi ranges and file hashes checked before any module runs.
 package web
 
 import (
@@ -25,7 +24,6 @@ import (
 
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
-	"github.com/aiviarium/sparrow/go/websign"
 )
 
 // Paths of the Web Profile resources.
@@ -102,7 +100,7 @@ func NewServer(o ServerOptions) (*Server, error) {
 		return nil, errors.New("web: the ticket audience (this edge instance) is required")
 	}
 	if o.MinHostAPI != "" {
-		if _, err := websign.ParseVersion(o.MinHostAPI); err != nil {
+		if _, err := ParseVersion(o.MinHostAPI); err != nil {
 			return nil, fmt.Errorf("web: MinHostAPI: %v", err)
 		}
 	}
@@ -277,12 +275,12 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 	// do (no_client_info).
 	if s.o.MinHostAPI != "" && req.Client != nil {
 		api := req.Client.HostAPI
-		v, err := websign.ParseVersion(api)
+		v, err := ParseVersion(api)
 		if err != nil {
 			http.Error(w, "client.hostApi must be a semver version", http.StatusBadRequest)
 			return
 		}
-		min, _ := websign.ParseVersion(s.o.MinHostAPI)
+		min, _ := ParseVersion(s.o.MinHostAPI)
 		if v.Compare(min) < 0 {
 			http.Error(w, "hostApi "+api+" is too old for this host (needs "+s.o.MinHostAPI+")", http.StatusUpgradeRequired)
 			return
@@ -477,7 +475,7 @@ func (s *Server) mods(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !bytes.Equal(websign.FileHash(data), hash) {
+	if !bytes.Equal(FileHash(data), hash) {
 		// Never serve bytes that do not match their name.
 		s.log.Error("web: module file does not match its hash", "hash", hs)
 		http.Error(w, "module store corrupted", http.StatusInternalServerError)
@@ -539,7 +537,7 @@ func (m *ModuleDir) scanLocked() {
 		}
 		b, err := os.ReadFile(p)
 		if err == nil {
-			idx[string(websign.FileHash(b))] = p
+			idx[string(FileHash(b))] = p
 		}
 		return nil
 	})

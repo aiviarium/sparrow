@@ -15,7 +15,7 @@ import {
 } from '../src/index.js';
 import { FakeClock, flush } from './fake-clock.js';
 import { eventually } from './helpers.js';
-import { buildTestServer, makeSignedModule, nodeStatusSource, nodesFacet, rootKeys } from './hub-fixtures.js';
+import { buildTestServer, makeModule, nodeStatusSource, nodesFacet } from './hub-fixtures.js';
 
 const VECTORS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'test-vectors', 'hubfacets.json');
 
@@ -24,8 +24,7 @@ function featFacet(id: number, name: string) {
 }
 
 function setup(facets = [featFacet(17, 'feat.a'), featFacet(18, 'feat.b'), nodesFacet(21)]) {
-  const { pub } = rootKeys();
-  const mod = makeSignedModule('shell.app', '1.0.0');
+  const mod = makeModule('shell.app', '1.0.0');
   const shell = new FacetBuilder('shell.app', '1.0.0', { id: 16, annotations: { 'web.modules': [mod.rawEntry] } }).build();
   const srv = buildTestServer([shell, ...facets]);
   srv.addFile(mod.hash, mod.bytes);
@@ -34,7 +33,6 @@ function setup(facets = [featFacet(17, 'feat.a'), featFacet(18, 'feat.b'), nodes
   const hull: Hull = createHull({
     baseUrl: 'https://mock.local',
     hostApi: '3.2.0',
-    rootKeys: [pub],
     fetch: srv.fetchMock,
     connectTransport: srv.connectTransport,
     importer: async () => (host: ModuleHost) => {

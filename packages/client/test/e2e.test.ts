@@ -1,20 +1,19 @@
 // End-to-end test against real sparrow hub, sparrow admin, and sparrow echo processes:
-// - Hub starts with Web Profile enabled, root keys, and two concurrent users (alice & bob).
-// - Dial-in node "shell" ships a signed primary shell module ("shell.app") providing a UI registry capability.
+// - Hub starts with Web Profile enabled and two concurrent users (alice & bob).
+// - Dial-in node "shell" ships a primary shell module ("shell.app") providing a UI registry capability.
 // - Both alice and bob connect concurrently with Hull and boot "shell.app".
 // - Dynamically register & dial in a second node "feat" via sparrow.hub.admin shipping "feat.ui" (deps: ["shell.app"]).
 // - alice receives SchemaUpdate, fetches/verifies/loads "feat.ui" over HTTP, registers a contribution into "shell.app",
 //   and executes an RPC call to backend node "feat". bob (no grant on "feat") does not see or load "feat.ui".
 // - Disabling "feat" via sparrow.hub.admin cleanly disposes "feat.ui" and removes its UI contribution on alice.
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
-import { createPrivateKey, createPublicKey, sign as nodeSign } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { cbor, sha256 } from '@aiviarium/sparrow';
+import { cbor } from '@aiviarium/sparrow';
 import {
   createHull,
   encodeHash,
@@ -28,23 +27,11 @@ const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const GO_DIR = join(ROOT_DIR, 'go');
 const skip = Boolean(process.env.SPARROW_SKIP_GO);
 
-function keyPairFromSeed(seedByte: number) {
-  const seed = new Uint8Array(32).fill(seedByte);
-  const pkcs8 = Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), seed]);
-  const priv = createPrivateKey({ key: pkcs8, format: 'der', type: 'pkcs8' });
-  const spki = createPublicKey(priv).export({ format: 'der', type: 'spki' });
-  const pub = new Uint8Array(spki.subarray(spki.length - 32));
-  const kid = sha256(pub).subarray(0, 16);
-  return { priv, pub, kid };
-}
-
-function buildSignedModule(
+function buildModule(
   id: string,
   version: string,
   deps: string[],
   code: string,
-  priv: ReturnType<typeof createPrivateKey>,
-  kid: Uint8Array,
 ) {
   const bytes = new TextEncoder().encode(code);
   const hash = fileHash(bytes);
@@ -56,10 +43,7 @@ function buildSignedModule(
     deps,
     hostApi: '^3.1',
   };
-  const sig = new Uint8Array(
-    nodeSign(null, cbor.canonical(cbor.encode(['sparrow-module-v1', unsigned]), { noFloats: true }), priv),
-  );
-  return { bytes, hash, entry: { ...unsigned, sig: [kid, sig] } };
+  return { bytes, hash, entry: unsigned };
 }
 
 const dataUrlImporter: ModuleImporter = async (_entry: ModuleEntry, bytes: Uint8Array) => {
@@ -114,7 +98,6 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
   }
 
   it('hosts primary shell module + dynamically dialed feature module for multiple concurrent users', async () => {
-    const { priv, pub, kid } = keyPairFromSeed(1);
     const modsDir = join(workDir, 'mods');
     const dataDir = join(workDir, 'data');
     mkdirSync(modsDir, { recursive: true });
@@ -137,7 +120,7 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
         host.provide('shell.ui', registry);
       }
     `;
-    const shellMod = buildSignedModule('shell.app', '1.0.0', [], shellCode, priv, kid);
+    const shellMod = buildModule('shell.app', '1.0.0', [], shellCode);
     writeFileSync(join(modsDir, 'shell.app.js'), shellMod.bytes);
     const shellCborPath = join(workDir, 'shell-modules.cbor');
     writeFileSync(shellCborPath, cbor.encode([shellMod.entry]));
@@ -153,7 +136,7 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
         host.onDispose(() => remove());
       }
     `;
-    const featMod = buildSignedModule('feat.ui', '1.0.0', ['shell.app'], featCode, priv, kid);
+    const featMod = buildModule('feat.ui', '1.0.0', ['shell.app'], featCode);
     writeFileSync(join(modsDir, 'feat.ui.js'), featMod.bytes);
     const featCborPath = join(workDir, 'feat-modules.cbor');
     writeFileSync(featCborPath, cbor.encode([featMod.entry]));
@@ -174,7 +157,6 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
         ],
         web: {
           modulesDir: modsDir,
-          rootKeys: [cbor.toHex(pub)],
           minHostApi: '3.0.0',
         },
         allowedOrigins: ['*'],
@@ -232,7 +214,6 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
       createHull({
         baseUrl: addrs.web,
         hostApi: '3.2.0',
-        rootKeys: [pub],
         shared: { userLabel: label },
         authorize: ({ headers }) => {
           headers.Authorization = `Bearer ${token}`;

@@ -7,14 +7,13 @@
 //   - 10 mid-flight cancelled 16 MiB downloads + health check afterward
 //   - Zero uncaught page/console errors
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { createPrivateKey, createPublicKey, sign as nodeSign } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cbor, sha256 } from '@aiviarium/sparrow';
+import { cbor } from '@aiviarium/sparrow';
 import { encodeHash, fileHash } from '../src/index.js';
 import { eventually } from './helpers.js';
 
@@ -41,22 +40,10 @@ function findChromium(): string | undefined {
 const chromeBin = findChromium();
 const runStress = Boolean(process.env.SPARROW_STRESS) && Boolean(chromeBin) && !process.env.SPARROW_SKIP_GO;
 
-function keyPairFromSeed(seedByte: number) {
-  const seed = new Uint8Array(32).fill(seedByte);
-  const pkcs8 = Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), seed]);
-  const priv = createPrivateKey({ key: pkcs8, format: 'der', type: 'pkcs8' });
-  const spki = createPublicKey(priv).export({ format: 'der', type: 'spki' });
-  const pub = new Uint8Array(spki.subarray(spki.length - 32));
-  const kid = sha256(pub).subarray(0, 16);
-  return { priv, pub, kid };
-}
-
-function buildSignedModule(
+function buildModule(
   id: string,
   version: string,
   code: string,
-  priv: ReturnType<typeof createPrivateKey>,
-  kid: Uint8Array,
 ) {
   const bytes = new TextEncoder().encode(code);
   const hash = fileHash(bytes);
@@ -68,10 +55,7 @@ function buildSignedModule(
     deps: [],
     hostApi: '^3.1',
   };
-  const sig = new Uint8Array(
-    nodeSign(null, cbor.canonical(cbor.encode(['sparrow-module-v1', unsigned]), { noFloats: true }), priv),
-  );
-  return { bytes, hash, entry: { ...unsigned, sig: [kid, sig] } };
+  return { bytes, hash, entry: unsigned };
 }
 
 async function launchCDP(bin: string, profileDir: string) {
@@ -183,16 +167,13 @@ describe.skipIf(!runStress)('real Chromium browser stress test (file transfers +
     const echoBin = join(binDir, 'sparrow');
     execFileSync('go', ['build', '-o', hubBin, './cmd/sparrow'], { cwd: GO_DIR, stdio: 'pipe' });
 
-    const root = keyPairFromSeed(0x31);
-    const stressMod = buildSignedModule(
+    const stressMod = buildModule(
       'files.app',
       '1.0.0',
       `export default function register(host) {
         window.__stressHost = host;
         host.onDispose(() => { window.__stressHost = null; });
       }`,
-      root.priv,
-      root.kid,
     );
     writeFileSync(join(modsDir, `${encodeHash(stressMod.hash)}.js`), stressMod.bytes);
     writeFileSync(join(tmp, 'files-mods.cbor'), cbor.encode([stressMod.entry]));
@@ -206,13 +187,10 @@ describe.skipIf(!runStress)('real Chromium browser stress test (file transfers +
         return;
       }
       if (urlPath === '/' || urlPath === '/index.html') {
-        const rootHex = Buffer.from(root.pub).toString('hex');
         const html = `<!doctype html><html><body><script type="importmap">
 {"imports":{"@aiviarium/sparrow":"/sparrow/index.js","@aiviarium/sparrow/websocket":"/sparrow/transport/websocket.js","@aiviarium/sparrow/webtransport":"/sparrow/transport/webtransport.js","@aiviarium/sparrow-client":"/client/index.js"}}
 </script><script type="module">
 import { createHull } from '@aiviarium/sparrow-client';
-const hexToBytes = (h) => { const b = new Uint8Array(h.length / 2); for (let i = 0; i < b.length; i++) b[i] = parseInt(h.slice(i*2, i*2+2), 16); return b; };
-window.__rootKey = hexToBytes('${rootHex}');
 window.__hubUrl = '${hubHttpUrl}';
 window.__hull = null;
 window.__origWT = window.WebTransport;
@@ -221,7 +199,6 @@ window.__connect = async (mode) => {
   if (mode === 'ws') { window.WebTransport = undefined; } else { window.WebTransport = window.__origWT; }
   const h = createHull({
     baseUrl: window.__hubUrl,
-    rootKeys: [window.__rootKey],
     authorize: ({ headers }) => { headers.Authorization = 'Bearer alice-tok'; },
     hostApi: '3.1.0',
     reconnect: false,
@@ -260,7 +237,7 @@ window.__ready = true;
       dataDir: storeDir,
       bootstrap: [{ principal: 'user:admin', credential: 'admin-tok' }],
       tokens: [{ token: 'alice-tok', principal: 'user:alice' }],
-      web: { modulesDir: modsDir, rootKeys: [cbor.toHex(root.pub)], minHostApi: '3.0.0' },
+      web: { modulesDir: modsDir, minHostApi: '3.0.0' },
       allowedOrigins: ['*'],
       log: 'warn',
     };

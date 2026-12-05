@@ -25,7 +25,7 @@ test-vectors/              Test vectors, one JSON file per area, and their forma
 go/                        Go reference implementation and hub, module github.com/aiviarium/sparrow/go (go/README.md)
 packages/                  The JavaScript packages, one npm workspace (npm ci at the repository root):
   sparrow/                   @aiviarium/sparrow: CBOR, wire format, schemas, sessions, pipe/WebSocket/memory bindings
-  client/                    @aiviarium/sparrow-client: Web Profile client, module verifier, snapshots, the hull
+  client/                    @aiviarium/sparrow-client: Web Profile client and the hull
 e2e/browser/               Browser end-to-end test: a minimal page in headless Chromium (Playwright)
 tools/vectorgen-go/        Go program that generates the vectors (canonical reference)
 tools/verify-js/           Independent Node.js verifier (cbor2 + node:crypto)
@@ -50,7 +50,7 @@ The spec (sparrow.schema.canonical_form) requires reference implementations to p
 interfaces, schemas, deltas and their hashes, so Go and JavaScript can confirm they agree. The vectors
 cover encoding (including the nesting limit), framing, the handshake and
 `params`, call and control messages, credit accounting, facets, interfaces, schemas, their hashes and
-deltas, module signing, status codes, Hub Profile forwarding and the `sparrow.hub.admin` interface.
+deltas, web-module entries, status codes, Hub Profile forwarding and the `sparrow.hub.admin` interface.
 Behaviour scenarios in `test-vectors/scenarios/` script whole message sequences for session tests. See [`test-vectors/README.md`](test-vectors/README.md) for the file format and the
 assumptions behind them.
 

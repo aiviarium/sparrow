@@ -15,7 +15,6 @@ import (
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/web"
-	"github.com/aiviarium/sparrow/go/websign"
 )
 
 // Limits of the modules of mounted facets (mounted_modules).
@@ -237,7 +236,7 @@ func (s *modSource) fetch(o modOrigin, hash []byte) ([]byte, error) {
 		if len(b) > mountModMaxFile {
 			return nil, errors.New("the file is over 16 MiB")
 		}
-		if string(websign.FileHash(b)) != string(hash) {
+		if string(web.FileHash(b)) != string(hash) {
 			return nil, errors.New("the file does not match its hash")
 		}
 		return b, nil

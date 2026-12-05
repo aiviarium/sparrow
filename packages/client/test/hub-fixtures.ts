@@ -1,4 +1,4 @@
-// A signed-module hub over in-memory sessions, shared by the hull tests: fetch and transport mocks, and hooks to
+// A module-serving hub over in-memory sessions, shared by the hull tests: fetch and transport mocks, and hooks to
 // inject the faults a real link has (a refused claim, a slow module download, a dropped link).
 import {
   FacetBuilder,
@@ -12,47 +12,19 @@ import {
   makeSchema,
   memPair,
   schema as spSchema,
-  sha256,
 } from '@aiviarium/sparrow';
-import { createPrivateKey, createPublicKey, sign as nodeSign } from 'node:crypto';
 import { NODES_INTERFACE_HASH, encodeHash, fileHash, type FetchLike } from '../src/index.js';
 
-export function rootKeys() {
-  const seed = new Uint8Array(32).fill(9);
-  const pkcs8 = Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), seed]);
-  const priv = createPrivateKey({ key: pkcs8, format: 'der', type: 'pkcs8' });
-  const spki = createPublicKey(priv).export({ format: 'der', type: 'spki' });
-  const pub = new Uint8Array(spki.subarray(spki.length - 32));
-  const kid = sha256(pub).subarray(0, 16);
-  return { priv, pub, kid };
-}
-
-export function makeSignedModule(
-  id: string,
-  version: string,
-  deps: string[] = [],
-  extra: Record<string, unknown> = {},
-) {
-  const { priv, kid } = rootKeys();
+export function makeModule(id: string, version: string, deps: string[] = [], extra: Record<string, unknown> = {}) {
   const code = `// ${id}@${version}`;
   const bytes = new TextEncoder().encode(code);
   const hash = fileHash(bytes);
-  const unsigned = {
-    id,
-    version,
-    hash,
-    url: `/sparrow/mods/${encodeHash(hash)}.js`,
-    deps,
-    hostApi: '^3.1',
-    ...extra,
-  };
-  const sig = new Uint8Array(nodeSign(null, cbor.canonical(cbor.encode(['sparrow-module-v1', unsigned]), { noFloats: true }), priv));
   return {
     id,
     version,
     bytes,
     hash,
-    rawEntry: { ...unsigned, sig: [kid, sig] },
+    rawEntry: { id, version, hash, url: `/sparrow/mods/${encodeHash(hash)}.js`, deps, hostApi: '^3.1', ...extra },
   };
 }
 

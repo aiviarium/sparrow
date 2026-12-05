@@ -7,22 +7,18 @@ import {
   makeSchema,
 } from '@aiviarium/sparrow';
 import {
-  MemorySnapshotStore,
   createHull,
-  createSnapshot,
-  decodeModuleEntry,
   type ModuleFactory,
   type ModuleHost,
   type ModuleImporter,
 } from '../src/index.js';
-import { buildTestServer, makeSignedModule, rootKeys } from './hub-fixtures.js';
+import { buildTestServer, makeModule } from './hub-fixtures.js';
 import { eventually } from './helpers.js';
 
 describe('Hull empty shell & module lifecycle', () => {
   it('boots primary shell module + dependent feature modules, handles hot add/remove and RPC', async () => {
-    const { pub } = rootKeys();
-    const shellMod = makeSignedModule('shell.app', '1.0.0');
-    const notesMod = makeSignedModule('feat.notes.ui', '1.0.0', ['shell.app']);
+    const shellMod = makeModule('shell.app', '1.0.0');
+    const notesMod = makeModule('feat.notes.ui', '1.0.0', ['shell.app']);
 
     const shellFacet = new FacetBuilder('shell.app', '1.0.0', {
       id: 16,
@@ -77,7 +73,6 @@ describe('Hull empty shell & module lifecycle', () => {
     const hull = createHull({
       baseUrl: 'https://mock.local',
       hostApi: '3.2.0',
-      rootKeys: [pub],
       shared: { solid: 'solid2-mock' },
       fetch: srv.fetchMock,
       connectTransport: srv.connectTransport,
@@ -111,10 +106,9 @@ describe('Hull empty shell & module lifecycle', () => {
   });
 
   it('reports rejected modules via sparrow.web:moduleRejected and honors web.apply="prompt"', async () => {
-    const { pub } = rootKeys();
-    const shellMod = makeSignedModule('shell.app', '1.0.0');
-    const badHostMod = makeSignedModule('feat.bad.ui', '1.0.0', [], { hostApi: '^9.0' });
-    const goodMod = makeSignedModule('feat.good.ui', '1.0.0', ['shell.app']);
+    const shellMod = makeModule('shell.app', '1.0.0');
+    const badHostMod = makeModule('feat.bad.ui', '1.0.0', [], { hostApi: '^9.0' });
+    const goodMod = makeModule('feat.good.ui', '1.0.0', ['shell.app']);
 
     const shellFacet = new FacetBuilder('shell.app', '1.0.0', {
       id: 16,
@@ -138,7 +132,6 @@ describe('Hull empty shell & module lifecycle', () => {
     const hull = createHull({
       baseUrl: 'https://mock.local',
       hostApi: '3.2.0',
-      rootKeys: [pub],
       fetch: srv.fetchMock,
       connectTransport: srv.connectTransport,
       importer: async () => () => {},
@@ -154,90 +147,25 @@ describe('Hull empty shell & module lifecycle', () => {
     expect(srv.rejectedReports[0]).toEqual(['feat.bad.ui', '1.0.0', 'host_api_mismatch']);
 
     // Update schema while web.apply == 'prompt': new module waits until applyPendingUpdate().
-    const running = hull.snapshotState.current!.schemaHash;
+    const running = hull.schema;
     await srv.updateSchema([shellFacet, goodFacet], { 'web.apply': 'prompt' });
     await eventually(() => pendingCount === 1, 'onUpdateAvailable fired');
     expect(hull.loadedModules().map((m) => m.id)).toEqual(['shell.app']);
-    // The waiting update is not what an offline start boots until it is applied.
-    expect(hull.snapshotState.current!.schemaHash).toEqual(running);
+    // The waiting update is not the hull's schema until it is applied.
+    expect(hull.schema).toBe(running);
 
     await hull.applyPendingUpdate();
     expect(hull.loadedModules().map((m) => m.id)).toEqual(['shell.app', 'feat.good.ui']);
-    expect(hull.snapshotState.current!.schemaHash).not.toEqual(running);
+    expect(hull.schema).not.toBe(running);
 
     await hull.stop();
     await srv.closeServer();
-  });
-
-  it('boots offline from snapshotStore and rolls back if newest snapshot fails', async () => {
-    const { pub } = rootKeys();
-    const m1 = makeSignedModule('shell.app', '1.0.0');
-    const m2 = makeSignedModule('shell.app', '2.0.0');
-
-    const f1 = new FacetBuilder('shell.app', '1.0.0', { id: 16, annotations: { 'web.modules': [m1.rawEntry] } }).build();
-    const f2 = new FacetBuilder('shell.app', '2.0.0', { id: 16, annotations: { 'web.modules': [m2.rawEntry] } }).build();
-
-    const s1 = createSnapshot(
-      makeSchema('app', '1.0.0', [f1]),
-      null,
-      [decodeModuleEntry(m1.rawEntry, 'shell.app')],
-      new Map([[cbor.toHex(m1.hash), m1.bytes]]),
-      100,
-    );
-    const s2 = createSnapshot(
-      makeSchema('app', '2.0.0', [f2]),
-      null,
-      [decodeModuleEntry(m2.rawEntry, 'shell.app')],
-      new Map([[cbor.toHex(m2.hash), m2.bytes]]),
-      200,
-    );
-
-    const store = new MemorySnapshotStore();
-    const { Snapshots } = await import('../src/index.js');
-    const snaps = new Snapshots();
-    snaps.install(s1);
-    snaps.booted();
-    snaps.install(s2); // installed but not yet booted -> v2.0.0 fails on boot -> roll back to s1!
-    await store.save(snaps.exportStored());
-
-    const bootedVersions: string[] = [];
-    const schemas: string[] = [];
-    const hull = createHull({
-      baseUrl: 'https://mock.local',
-      hostApi: '3.2.0',
-      rootKeys: [pub],
-      snapshotStore: store,
-      // Offline: fetch fails
-      fetch: async () => {
-        throw new Error('offline');
-      },
-      importer: async (entry) => {
-        if (entry.version === '2.0.0') {
-          return () => {
-            throw new Error('broken v2');
-          };
-        }
-        return () => {
-          bootedVersions.push(entry.version);
-        };
-      },
-      // A page that follows the schema sees the one it booted from offline.
-      onSchemaChange: (sc) => schemas.push(sc.version),
-      reconnect: false,
-    });
-
-    await expect(hull.start()).rejects.toThrow(/offline/);
-    expect(bootedVersions).toEqual(['1.0.0']);
-    expect(schemas.at(-1)).toBe('1.0.0');
-    expect(hull.loadedModules().map((m) => `${m.id}@${m.version}`)).toEqual(['shell.app@1.0.0']);
-    await hull.stop();
   });
 });
 
 describe('Hull local modules', () => {
   function setup() {
-    const { pub } = rootKeys();
-    const shellMod = makeSignedModule('shell.app', '1.0.0');
+    const shellMod = makeModule('shell.app', '1.0.0');
     const shellFacet = new FacetBuilder('shell.app', '1.0.0', {
       id: 16,
       annotations: { 'web.modules': [shellMod.rawEntry] },
@@ -249,7 +177,6 @@ describe('Hull local modules', () => {
     const hull = createHull({
       baseUrl: 'https://mock.local',
       hostApi: '3.2.0',
-      rootKeys: [pub],
       fetch: srv.fetchMock,
       connectTransport: srv.connectTransport,
       importer: async () => (host: ModuleHost) => {

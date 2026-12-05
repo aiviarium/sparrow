@@ -318,7 +318,7 @@ Not implemented:
   `maxInlineBytes` is not enforced on values.
 - No client bookkeeping across sessions (the two-rejected-optimistic-starts rule of sparrow.session.optimistic, the
   transport per origin of sparrow.streams.selection); no reconnect loop. `spawn` does not restart a child.
-- The Web Profile (sparrow.web: `/connect`, tickets, module signing, snapshots) and the Hub Profile
+- The Web Profile (sparrow.web: `/connect`, tickets, modules) and the Hub Profile
   (sparrow.hub) are out of scope; the `context`/`principal` metadata keys are only passed through.
 
 Choices: byte chunks are at most 16 KiB (the shared-lane recommendation of sparrow.rpc.byte_streams); `GoAway` reasons

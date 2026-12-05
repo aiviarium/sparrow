@@ -2,10 +2,10 @@
 // session is ready only with its schema reconciled, callers wait for it with a deadline, and reconnects back off.
 import { describe, expect, it } from 'vitest';
 import { FacetBuilder, SparrowError, Status } from '@aiviarium/sparrow';
-import { MemorySnapshotStore, createHull, type ConnectionState, type Hull, type HullOptions, type ModuleHost } from '../src/index.js';
+import { createHull, type ConnectionState, type Hull, type HullOptions, type ModuleHost } from '../src/index.js';
 import { FakeClock, flush } from './fake-clock.js';
 import { eventually } from './helpers.js';
-import { buildTestServer, makeSignedModule, rootKeys } from './hub-fixtures.js';
+import { buildTestServer, makeModule } from './hub-fixtures.js';
 
 /**
  * Notes the time of every attempt to open a transport, and fails the ones `fails` says to: the gaps between the
@@ -34,8 +34,7 @@ function gate() {
 }
 
 function setup(over: Partial<HullOptions> = {}, clock: FakeClock = new FakeClock()) {
-  const { pub } = rootKeys();
-  const shellMod = makeSignedModule('shell.app', '1.0.0');
+  const shellMod = makeModule('shell.app', '1.0.0');
   const shellFacet = new FacetBuilder('shell.app', '1.0.0', { id: 16, annotations: { 'web.modules': [shellMod.rawEntry] } }).build();
   const srv = buildTestServer([shellFacet]);
   srv.addFile(shellMod.hash, shellMod.bytes);
@@ -43,7 +42,6 @@ function setup(over: Partial<HullOptions> = {}, clock: FakeClock = new FakeClock
   const hull: Hull = createHull({
     baseUrl: 'https://mock.local',
     hostApi: '3.2.0',
-    rootKeys: [pub],
     fetch: srv.fetchMock,
     connectTransport: srv.connectTransport,
     importer: async () => (host: ModuleHost) => {
@@ -110,7 +108,7 @@ describe('a session is ready only with its schema reconciled', () => {
     const { hull, srv, shellFacet, clock } = setup();
     await hull.start();
 
-    const featMod = makeSignedModule('feat.ui', '1.0.0', ['shell.app']);
+    const featMod = makeModule('feat.ui', '1.0.0', ['shell.app']);
     srv.addFile(featMod.hash, featMod.bytes);
     const featFacet = new FacetBuilder('feat.ui', '1.0.0', { id: 17, annotations: { 'web.modules': [featMod.rawEntry] } }).build();
     const download = gate();
@@ -302,7 +300,7 @@ describe('a link that drops', () => {
   it('is not connected when the link drops while the schema is still being reconciled', async () => {
     const { hull, srv, shellFacet, clock } = setup();
     await hull.start();
-    const featMod = makeSignedModule('feat.ui', '1.0.0', ['shell.app']);
+    const featMod = makeModule('feat.ui', '1.0.0', ['shell.app']);
     srv.addFile(featMod.hash, featMod.bytes);
     const featFacet = new FacetBuilder('feat.ui', '1.0.0', { id: 17, annotations: { 'web.modules': [featMod.rawEntry] } }).build();
     const download = gate();
@@ -328,70 +326,23 @@ describe('a link that drops', () => {
   });
 });
 
-describe('an offline boot', () => {
-  it('mounts modules in the "offline" state with no session, and they wait for the hub', async () => {
-    const store = new MemorySnapshotStore();
-    const first = setup({ snapshotStore: store });
-    await first.hull.start();
-    await first.hull.stop();
-
-    const second = setup({ snapshotStore: store });
-    second.srv.faults.refuseClaim = 503; // the hub is not reachable yet
-    const atRegister: Array<{ status: string; session: unknown }> = [];
-    const hull = createHull({
-      baseUrl: 'https://mock.local',
-      hostApi: '3.2.0',
-      rootKeys: [rootKeys().pub],
-      fetch: second.srv.fetchMock,
-      connectTransport: second.srv.connectTransport,
-      snapshotStore: store,
-      clock: second.clock,
-      reconnect: { minDelayMs: 100, maxDelayMs: 1000 },
-      importer: async () => (host: ModuleHost) => {
-        atRegister.push({ status: hull.state.status, session: host.session });
-        second.registered.push(host);
-      },
-    });
-    void hull.start();
-    await eventually(() => atRegister.length > 0, 'the module to mount from the snapshot');
-    expect(atRegister).toEqual([{ status: 'offline', session: undefined }]);
-    await eventually(() => hull.state.error !== undefined, 'the first attempt to fail');
-    expect(hull.state.status).toBe('offline');
-
-    const host = second.registered[0];
-    const early = host.waitReady({ timeoutMs: 500 }).catch((e: unknown) => e);
-    await second.clock.advance(500);
-    expect(((await early) as Error).message).toMatch(/timed out after 500 ms waiting for the hub \(offline: web: HTTP 503/);
-
-    const waiting = host.waitReady({ timeoutMs: 60_000 });
-    second.srv.faults.refuseClaim = undefined;
-    await untilConnected(hull, second.clock);
-    expect(await waiting).toBe(hull.session);
-    await hull.stop();
-  });
-});
-
 describe('the optimistic start', () => {
   it('falls back to a plain handshake after two refused starts, and a refused start never resets the count', async () => {
-    const store = new MemorySnapshotStore();
-    const first = setup({ snapshotStore: store });
-    await first.hull.start();
-    await first.hull.stop();
-
-    // A hub whose claim still names the schema the snapshot holds while its sessions already run another one.
-    const second = setup({ snapshotStore: store });
-    const { shellFacet } = second;
-    const extra = new FacetBuilder('feat.extra', '1.0.0', { id: 17 }).build();
-    await second.srv.updateSchema([shellFacet, extra]);
-    second.srv.faults.advertiseHash = first.srv.schemaHash;
-    await second.hull.start();
-    await untilConnected(second.hull, second.clock);
+    const { hull, srv, clock, shellFacet } = setup();
+    await hull.start();
+    const first = srv.schemaHash;
+    // While the link is down the hub moves on to another schema, but its claim still names the one the hull holds.
+    await srv.dropLink();
+    await srv.updateSchema([shellFacet, new FacetBuilder('feat.extra', '1.0.0', { id: 17 }).build()]);
+    srv.faults.advertiseHash = first;
+    await untilConnected(hull, clock);
     // Two optimistic starts were refused (each ended by the hub's GoAway); the third waited for the Welcome.
-    expect(second.srv.transports).toBe(3);
-    expect(second.hull.schema.facets.map((f) => f.name)).toContain('feat.extra');
-    await second.clock.advance(60_000);
-    expect(second.hull.state.status).toBe('connected');
-    expect(second.srv.transports).toBe(3);
-    await second.hull.stop();
+    expect(srv.transports).toBe(4);
+    expect(hull.schema.facets.map((f) => f.name)).toContain('feat.extra');
+    await clock.advance(60_000);
+    expect(hull.state.status).toBe('connected');
+    expect(srv.transports).toBe(4);
+    await hull.stop();
   });
+
 });

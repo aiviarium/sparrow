@@ -20,8 +20,8 @@ import {
 import { checkValue } from './lib/value.mjs';
 import { checkCompat } from './lib/compat.mjs';
 import {
-  DOMAIN, compositePublicFromSeed, compositeRepresentative, compositeVerify, ed25519Sign, ed25519Verify, fileHash, hasMLDSA, keyId, moduleInFacet,
-  privateKeyFromSeed, publicKeyRaw, sha256, signedBytes, verifyModule,
+  compositePublicFromSeed, compositeRepresentative, compositeVerify, ed25519Sign, ed25519Verify, fileHash, hasMLDSA, moduleInFacet,
+  privateKeyFromSeed, publicKeyRaw, sha256,
 } from './lib/signing.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -516,69 +516,21 @@ function checkSchema(v) {
 }
 
 // ---------------------------------------------------------------------------
-// signing.json
+// web.json
 
-function checkSigning(v, doc) {
+function checkWeb(v) {
   switch (v.type) {
-    case 'key': {
-      const pub = publicKeyRaw(privateKeyFromSeed(unhex(v.seed)));
-      checkEq(hex(pub), v.public_key, v, 'public key from seed');
-      checkEq(hex(sha256(pub)), v.sha256_public_key, v, 'sha256(public key)');
-      checkEq(hex(keyId(pub)), v.key_id, v, 'key_id');
-      break;
-    }
-    case 'certificate':
-    case 'revocation':
     case 'module': {
-      const wrong = v.name === 'module/wrong-domain' || v.name === 'cert/omega-wrong-domain';
-      const expectDomain = v.type === 'revocation' ? DOMAIN.revoked
-        : v.type === 'module' ? (wrong ? DOMAIN.cert : DOMAIN.module) : (wrong ? DOMAIN.module : DOMAIN.cert);
-      checkEq(v.domain, expectDomain, v, 'domain string');
-      check(eqTJ(v.signed_value, [v.domain, v.unsigned]), v, 'signed value = [domain, value]');
-      const sb = signedBytes(v.domain, v.unsigned);
-      checkEq(hex(sb), v.signed_bytes, v, 'signed bytes = canonical CBOR of [domain, value]');
-      checkCanonical(v, v.signed_bytes, 'signed bytes');
-      roundTrip(v, v.signed_value, v.signed_bytes, 'signed value');
-      checkEq(hex(ed25519Sign(unhex(v.signer_seed), sb)), v.signature, v, 'Ed25519 signature (deterministic)');
-      const signerPub = publicKeyRaw(privateKeyFromSeed(unhex(v.signer_seed)));
-      check(ed25519Verify(signerPub, sb, unhex(v.signature)), v, 'signature verifies');
-      if (v.type === 'certificate') {
-        check(eqTJ(v.certificate, [...v.unsigned, { $bytes: v.signature }]), v, 'certificate = unsigned + sig');
-        checkEq(hex(encTJ(v.certificate)), v.certificate_cbor, v, 'certificate cbor');
-      } else if (v.type === 'revocation') {
-        check(eqTJ(v.revocation, [...v.unsigned, { $bytes: v.signature }]), v, 'revocation = unsigned + sig');
-        checkEq(hex(encTJ(v.revocation)), v.revocation_cbor, v, 'revocation cbor');
-      } else {
-        const fh = hex(fileHash(Buffer.from(v.file_utf8, 'utf8')));
-        checkEq(fh, v.file_hash, v, 'file hash');
-        checkEq(v.unsigned.hash.$bytes, fh, v, 'entry hash = file hash');
-        checkEq(v.unsigned.url, `/sparrow/mods/${Buffer.from(unhex(fh)).toString('base64url')}.js`, v, 'module url');
-        const { sig, ...rest } = v.entry;
-        checkEq(sig[0].$bytes, hex(keyId(signerPub)), v, 'sig key_id');
-        checkEq(sig[1].$bytes, v.signature, v, 'sig signature');
-        if (!v.name.includes('tampered')) check(eqTJ(rest, v.unsigned), v, 'entry without sig = unsigned');
-        else check(!eqTJ(rest, v.unsigned), v, 'tampered entry differs from what was signed');
-        roundTrip(v, v.entry, v.entry_cbor, 'entry');
-      }
+      const fh = hex(fileHash(Buffer.from(v.file_utf8, 'utf8')));
+      checkEq(fh, v.file_hash, v, 'file hash');
+      checkEq(v.entry.hash.$bytes, fh, v, 'entry hash = file hash');
+      checkEq(v.entry.url, `/sparrow/mods/${Buffer.from(unhex(fh)).toString('base64url')}.js`, v, 'module url');
+      roundTrip(v, v.entry, v.entry_cbor, 'entry');
       break;
     }
     case 'file_hash':
       checkEq(hex(fileHash(Buffer.from(v.file_utf8, 'utf8'))), v.hash, v, 'file hash');
       break;
-    case 'verify': {
-      const ctxDef = doc[v.context];
-      const ctx = {
-        roots: ctxDef.root_public_keys.map(unhex),
-        webKeys: doc.vectors.filter((x) => x.type === 'certificate').map((x) => x.certificate),
-        revoked: byName.get(v.revocation).revocation,
-        now: ctxDef.now,
-      };
-      checkEq(ctxDef.now, Date.parse(ctxDef.now_iso) / 1000, v, 'now_iso');
-      const reason = verifyModule(byName.get(v.module).entry, ctx);
-      checkEq(reason, v.expected_reason, v, 'acceptance result');
-      checkEq(v.expected_valid, reason === 'ok', v, 'expected_valid');
-      break;
-    }
     case 'module_scope':
       checkEq(moduleInFacet(v.facet_name, v.module_id), v.expected_valid, v, 'module id within facet name');
       break;
@@ -599,7 +551,7 @@ function checkSchemaModules() {
   for (const p of base.input[3]) {
     for (const m of p[P.ann]['web.modules'] ?? []) {
       check(moduleInFacet(p[P.name], m.id), fake, `module ${m.id} in facet ${p[P.name]}`);
-      check([...byName.values()].some((x) => x.type === 'module' && eqTJ(x.entry, m)), fake, `module ${m.id} is a signing vector`);
+      check([...byName.values()].some((x) => x.type === 'module' && eqTJ(x.entry, m)), fake, `module ${m.id} is a web vector`);
     }
   }
 }
@@ -1012,7 +964,7 @@ const dispatch = {
   'calls.json': (v) => (v.type === 'unimplemented' ? checkUnimplemented(v) : checkMessage(v)),
   'credit.json': checkCredit,
   'schema.json': checkSchema,
-  'signing.json': checkSigning,
+  'web.json': checkWeb,
   'status.json': checkStatus,
   'hub.json': checkHub,
   'admin.json': checkAdmin,

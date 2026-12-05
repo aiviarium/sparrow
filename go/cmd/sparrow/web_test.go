@@ -15,69 +15,31 @@ import (
 
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/internal/testutil"
-	"github.com/aiviarium/sparrow/go/internal/vectors"
 	"github.com/aiviarium/sparrow/go/node"
 	"github.com/aiviarium/sparrow/go/session"
 	"github.com/aiviarium/sparrow/go/status"
 	"github.com/aiviarium/sparrow/go/web"
-	"github.com/aiviarium/sparrow/go/websign"
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
-// webKeys are the TEST-ONLY keys of the signing vectors.
-type webKeys struct {
-	root     ed25519.PrivateKey
-	rootPub  []byte
-	stranger ed25519.PrivateKey // uncertified
-	certs    []cbor.Raw
-	revoked  cbor.Raw
-}
-
-func loadWebKeys(t *testing.T) *webKeys {
-	f, err := vectors.Load("signing.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	k := &webKeys{}
-	for _, v := range f.Vectors {
-		switch {
-		case v.Name == "key/root-01":
-			k.root = ed25519.NewKeyFromSeed(v.Hex("seed"))
-			k.rootPub = v.Hex("public_key")
-		case v.Name == "key/uncertified-04":
-			k.stranger = ed25519.NewKeyFromSeed(v.Hex("seed"))
-		case v.Name == "cert/acme" || v.Name == "cert/beta":
-			k.certs = append(k.certs, v.Hex("certificate_cbor"))
-		case v.Name == "revocation/list-3":
-			k.revoked = v.Hex("revocation_cbor")
-		}
-	}
-	return k
-}
-
-func moduleEntry(t *testing.T, id, version string, file []byte, key ed25519.PrivateKey) cbor.Raw {
-	h := websign.FileHash(file)
-	m := &websign.Module{ID: id, Version: version, Hash: h, Fields: map[string]cbor.Raw{
-		"id": cbor.AppendText(nil, id), "version": cbor.AppendText(nil, version), "hash": cbor.AppendBytes(nil, h),
-		"url": cbor.AppendText(nil, web.FileName(h, "js")), "deps": cbor.AppendArrayHead(nil, 0), "hostApi": cbor.AppendText(nil, "^3.1"),
-	}}
-	if err := websign.SignModule(m, key); err != nil {
-		t.Fatal(err)
-	}
-	raw, err := m.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return raw
+func moduleEntry(id, version, hostAPI string, file []byte) cbor.Raw {
+	h := web.FileHash(file)
+	b := cbor.AppendMapHead(nil, 6)
+	b = cbor.AppendText(cbor.AppendText(b, "id"), id)
+	b = cbor.AppendText(cbor.AppendText(b, "url"), web.FileName(h, "js"))
+	b = cbor.AppendArrayHead(cbor.AppendText(b, "deps"), 0)
+	b = cbor.AppendBytes(cbor.AppendText(b, "hash"), h)
+	b = cbor.AppendText(cbor.AppendText(b, "hostApi"), hostAPI)
+	b = cbor.AppendText(cbor.AppendText(b, "version"), version)
+	return b
 }
 
 // webHub starts the sparrow-hub binary with the Web Profile on and two
 // examples/echo-node processes: echo, which dials in and ships two client
-// modules (one signed by the root key, one by an uncertified key), and
-// dialed, which the hub dials.
-func webHub(t *testing.T, extra map[string]any) (*hubProc, *webKeys, []byte) {
+// modules (one for host API 3, one for host API 9), and dialed, which the
+// hub dials.
+func webHub(t *testing.T, extra map[string]any) (*hubProc, []byte) {
 	dir := t.TempDir()
-	k := loadWebKeys(t)
 	mods := filepath.Join(dir, "mods")
 	_ = os.MkdirAll(mods, 0o755)
 	app := []byte("export default function register(host) { return { id: 'echo.ui' }; }\n")
@@ -85,8 +47,8 @@ func webHub(t *testing.T, extra map[string]any) (*hubProc, *webKeys, []byte) {
 	_ = os.WriteFile(filepath.Join(mods, "echo-ui.js"), app, 0o644)
 	_ = os.WriteFile(filepath.Join(mods, "echo-stray.js"), stray, 0o644)
 	entries := cbor.AppendArrayHead(nil, 2)
-	entries = cbor.AppendRaw(entries, moduleEntry(t, "echo.ui", "1.0.0", app, k.root))
-	entries = cbor.AppendRaw(entries, moduleEntry(t, "echo.stray", "1.0.0", stray, k.stranger))
+	entries = cbor.AppendRaw(entries, moduleEntry("echo.ui", "1.0.0", "^3.1", app))
+	entries = cbor.AppendRaw(entries, moduleEntry("echo.stray", "1.0.0", "^9", stray))
 	entriesFile := filepath.Join(dir, "echo-modules.cbor")
 	_ = os.WriteFile(entriesFile, entries, 0o644)
 
@@ -95,7 +57,7 @@ func webHub(t *testing.T, extra map[string]any) (*hubProc, *webKeys, []byte) {
 		"dataDir":   filepath.Join(dir, "data"),
 		"bootstrap": []map[string]string{{"principal": "user:admin", "credential": "admin-secret"}},
 		"tokens":    []map[string]any{{"token": "alice-token", "principal": "user:alice", "groups": []string{"group:eng"}}},
-		"web":       map[string]any{"modulesDir": mods, "rootKeys": []string{hex.EncodeToString(k.rootPub)}, "minHostApi": "3.0.0"},
+		"web":       map[string]any{"modulesDir": mods, "minHostApi": "3.0.0"},
 		"log":       "debug", "shutdownGraceMs": 3000, "connectTimeoutMs": 5000,
 	}
 	for k, v := range extra {
@@ -111,16 +73,8 @@ func webHub(t *testing.T, extra map[string]any) (*hubProc, *webKeys, []byte) {
 	_, url, pin := echoListening(t, "dialed", "dial-secret")
 	p.admin(t, p.addrs.WebSocket, "set-secret", "dialed-cred", "dial-secret")
 	p.admin(t, p.addrs.WebSocket, "set-secret", "echo-cred", "echo-secret")
-	webExt := cbor.AppendMapHead(nil, 3)
-	webExt = cbor.AppendRaw(cbor.AppendText(webExt, "web.keys"), cbor.AppendRaw(cbor.AppendArrayHead(nil, len(k.certs)), bytes.Join(func() [][]byte {
-		out := make([][]byte, len(k.certs))
-		for i, c := range k.certs {
-			out[i] = c
-		}
-		return out
-	}(), nil)))
+	webExt := cbor.AppendMapHead(nil, 1)
 	webExt = cbor.AppendRaw(cbor.AppendText(webExt, "web.apply"), cbor.AppendText(nil, "reload"))
-	webExt = cbor.AppendRaw(cbor.AppendText(webExt, "web.revoked"), k.revoked)
 	webExt, _ = cbor.Canonical(webExt, cbor.Options{})
 	doc := map[string]any{
 		"nodes": map[string]any{
@@ -144,35 +98,21 @@ func webHub(t *testing.T, extra map[string]any) (*hubProc, *webKeys, []byte) {
 	}, "nodes not listed")
 	probe.Close()
 	h, _ := hex.DecodeString(p.addrs.CertHash)
-	return p, k, h
+	return p, h
 }
 
 // TestWebEndToEnd runs the built sparrow-hub with the Web Profile and goes
 // through what a browser client does, over WebTransport and over
 // WebSocket: /connect, a ticket in Hello, calls to the dial-in and the
 // dialed node, ticket replay refused, AuthRefresh with a refreshed ticket,
-// the schema resource, and module fetch and verification into a snapshot.
+// the schema resource, and module acceptance and fetch.
 func TestWebEndToEnd(t *testing.T) {
 	t.Parallel()
-	p, keys, certHash := webHub(t, nil)
+	p, certHash := webHub(t, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	wc := &web.Client{Base: p.addrs.Web, HTTP: pinnedClient(certHash),
 		Authorize: func(r *http.Request) { r.Header.Set("Authorization", "Bearer alice-token") }}
-	t.Run("publisher", func(t *testing.T) {
-		resp, err := pinnedClient(certHash).Get(p.addrs.Web + web.AuthPath)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		var d web.AuthDiscovery
-		if err := json.NewDecoder(resp.Body).Decode(&d); err != nil {
-			t.Fatal(err)
-		}
-		if d.Modules == nil || len(d.Modules.Keys) != 1 || d.Modules.Keys[0] != hex.EncodeToString(keys.rootPub) {
-			t.Fatalf("modules %+v", d.Modules)
-		}
-	})
 	for _, binding := range []string{"webtransport", "websocket"} {
 		t.Run(binding, func(t *testing.T) {
 			cr, err := wc.Connect(ctx, web.ClientInfo{Name: "go-e2e", Version: "1.0.0", HostAPI: "3.2.0"}, nil)
@@ -265,37 +205,25 @@ func TestWebEndToEnd(t *testing.T) {
 			if !bytes.Equal(hh, ch) {
 				t.Fatalf("the schema resource differs from the session's schema")
 			}
-			// Modules: echo.ui (root-signed) accepted, echo.stray
-			// (uncertified key) rejected and reported.
-			l := &web.Loader{Roots: [][]byte{keys.rootPub}, HostAPI: "3.2.0"}
-			acc, rej := l.Accept(sc)
-			if len(acc) != 1 || acc[0].ID() != "echo.ui" || len(rej) != 1 || rej[0].ID != "echo.stray" || rej[0].Reason != string(websign.ReasonUnknownKey) {
+			// Modules: echo.ui accepted, echo.stray (another host API)
+			// rejected and reported.
+			acc, rej := web.Accept(sc, "3.2.0")
+			if len(acc) != 1 || acc[0].ID != "echo.ui" || len(rej) != 1 || rej[0].ID != "echo.stray" || rej[0].Reason != web.ReasonHostAPI {
 				t.Fatalf("accepted %v rejected %v", acc, rej)
 			}
-			if l.State.Revocation == nil || l.State.Revocation.Seq != 3 {
-				t.Fatal("web.revoked not published")
-			}
-			files := map[string][]byte{}
 			for _, e := range acc {
-				b, hdr, err := wc.File(ctx, e.URL, e.Hash())
+				b, hdr, err := wc.File(ctx, e.URL, e.Hash)
 				if err != nil {
 					t.Fatalf("module: %v", err)
 				}
 				if cc := hdr.Get("Cache-Control"); cc != "private, max-age=31536000, immutable" {
 					t.Fatalf("Cache-Control %q", cc)
 				}
-				files[string(e.Hash())] = b
+				_ = b
 			}
 			// A module of another hash is not served.
 			if _, _, err := wc.File(ctx, web.FileName(append([]byte{1}, make([]byte, 32)...), "js"), nil); err == nil {
 				t.Fatal("unknown module served")
-			}
-			snap, err := web.NewSnapshot(sc, nil, acc, files, time.Now())
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := snap.Encode(); err != nil {
-				t.Fatal(err)
 			}
 			for _, r := range rej {
 				if err := c.Notify(ctx, "sparrow.web", "moduleRejected", []any{r.ID, r.Version, r.Reason}); err != nil {
