@@ -308,7 +308,7 @@ func New(o Options) (*Hub, error) {
 		return nil, err
 	}
 	h.adm, err = admin.NewManager(admin.Options{Store: o.Store, Clock: o.Clock, Logger: h.log,
-		Extension: h.validateExtension})
+		Extension: h.validateExtension, Check: notApplied})
 	if err != nil {
 		return nil, err
 	}
@@ -795,4 +795,20 @@ func (h *Hub) WebSocketHandler(checkOrigin func(*http.Request) bool) http.Handle
 // server's HTTP/3 handler at the session path.
 func (h *Hub) WebTransportHandler(s *webtransport.Server) http.Handler {
 	return s.Handler(func(c *webtransport.Conn, r *http.Request) { h.ServeConn(h.ctx, c) })
+}
+
+// notApplied refuses what the document may hold but this hub does not apply
+// yet: grants, slices and interface documents.
+func notApplied(c *admin.Config) []admin.Problem {
+	var ps []admin.Problem
+	if len(c.Grants) > 0 {
+		ps = append(ps, admin.Problem{Path: []string{"grants"}, Message: "not applied by this hub yet"})
+	}
+	if len(c.Slices) > 0 {
+		ps = append(ps, admin.Problem{Path: []string{"slices"}, Message: "not applied by this hub yet"})
+	}
+	if len(c.Interfaces) > 0 {
+		ps = append(ps, admin.Problem{Path: []string{"interfaces"}, Message: "not applied by this hub yet"})
+	}
+	return ps
 }

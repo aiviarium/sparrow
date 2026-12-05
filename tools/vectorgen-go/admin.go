@@ -27,6 +27,9 @@ const (
 	adNodeEvent
 	adNodeState
 	adQuarantinedFacet
+	adGrant
+	adLevel
+	adSlice
 )
 
 const (
@@ -37,9 +40,12 @@ const (
 	sgOffline
 	sgDisabled
 	sgRemoved
+	sgView
+	sgUse
+	sgManage
 )
 
-// adminTypes are types 64-80 of section 5.1. An optional field has flag 0x1
+// adminTypes are types 64-83 of section 5.1. An optional field has flag 0x1
 // and its plain type (hub-admin 5).
 func adminTypes() []any {
 	of := func(tag int, name string, t any) []any { return field(tag, name, t, ffOptional, nil) }
@@ -49,6 +55,9 @@ func adminTypes() []any {
 			rf(0, "nodes", tMap(tString, adNodeConfig)),
 			of(1, "defaults", tMap(tBytes, tString)),
 			of(2, "extensions", tMap(tString, tBytes)),
+			of(3, "grants", tList(adGrant)),
+			of(4, "slices", tMap(tString, adSlice)),
+			of(5, "interfaces", tList(tBytes)),
 		), 0, nil),
 		structDef(adNodeConfig, "NodeConfig", list(
 			rf(0, "link", adLink),
@@ -77,9 +86,12 @@ func adminTypes() []any {
 		), nil),
 		structDef(adRevisionEvent, "RevisionEvent", list(rf(0, "revision", tUint), rf(1, "state", adRevisionState), of(2, "confirmInMs", tUint)), 0, nil),
 		enumDef(adRevisionState, "RevisionState", list(sgPending, sgConfirmed, sgRolledBack), nil),
-		structDef(adNodeEvent, "NodeEvent", list(rf(0, "node", tString), rf(1, "revision", tUint), rf(2, "state", adNodeState), of(3, "message", tString), of(4, "quarantined", tList(adQuarantinedFacet))), 0, nil),
+		structDef(adNodeEvent, "NodeEvent", list(rf(0, "node", tString), rf(1, "revision", tUint), rf(2, "state", adNodeState), of(3, "message", tString), of(4, "quarantined", tList(adQuarantinedFacet)), of(5, "slice", tString)), 0, nil),
 		enumDef(adNodeState, "NodeState", list(sgConnected, sgOffline, sgDisabled, sgRemoved), nil),
 		structDef(adQuarantinedFacet, "QuarantinedFacet", list(rf(0, "facet", tString), rf(1, "reason", tString)), 0, nil),
+		structDef(adGrant, "Grant", list(rf(0, "principal", tString), rf(1, "target", tString), rf(2, "level", adLevel)), 0, nil),
+		enumDef(adLevel, "Level", list(sgView, sgUse, sgManage), nil),
+		structDef(adSlice, "Slice", list(rf(0, "scope", tList(tString))), 0, nil),
 	)
 }
 
@@ -89,6 +101,7 @@ func adminSigils() []any {
 		sigil(sgRolledBack, "RevisionState.rolledBack", 0, nil),
 		sigil(sgConnected, "NodeState.connected", 0, nil), sigil(sgOffline, "NodeState.offline", 0, nil),
 		sigil(sgDisabled, "NodeState.disabled", 0, nil), sigil(sgRemoved, "NodeState.removed", 0, nil),
+		sigil(sgView, "Level.view", 0, nil), sigil(sgUse, "Level.use", 0, nil), sigil(sgManage, "Level.manage", 0, nil),
 	)
 }
 
@@ -115,12 +128,12 @@ func adminMethods(an ann) []any {
 // adminIface: the interface carries no annotations; the facet adds the
 // sparrow.level hint (section 1), which conformance ignores.
 func adminIface() []any {
-	return ifaceDoc("sparrow.hub.admin", "1.1.0", adminTypes(),
+	return ifaceDoc("sparrow.hub.admin", "1.2.0", adminTypes(),
 		list(service(0, "Admin", adminMethods(nil), nil)), adminSigils())
 }
 
 func adminFacet(id int) []any {
-	return facetDoc(id, "sparrow.hub.admin", "1.1.0", adminTypes(),
+	return facetDoc(id, "sparrow.hub.admin", "1.2.0", adminTypes(),
 		list(service(0, "Admin", adminMethods(ann{"sparrow.level": "manage"}), nil)), adminSigils(),
 		ifaceHash(adminIface()), nil, nil)
 }
@@ -155,7 +168,7 @@ func adminVectors() O {
 		panic(e)
 	}
 	ic := canonicalIface(iface)
-	add(o("name", "admin/interface", "description", "The canonical interface document of sparrow.hub.admin v1 (hub-admin section 5): types 64-80, enum sigils 64-70 (kind 0), service 0 Admin with methods 0-8. Method flags: 0x1 (idempotent) on get, validate, confirm, deleteSecret and listSecrets; 0x10 on watch, whose output is [3, Event]; no other flags. An optional field has flag 0x1 and its plain type. The interface document is named sparrow.hub.admin, version \"1.1.0\", carries no annotations, and its methods list no errors, since every error they use is a core code (hub-admin 5).",
+	add(o("name", "admin/interface", "description", "The canonical interface document of sparrow.hub.admin v1 (hub-admin section 5): types 64-83, enum sigils 64-73 (kind 0), service 0 Admin with methods 0-8. Method flags: 0x1 (idempotent) on get, validate, confirm, deleteSecret and listSecrets; 0x10 on watch, whose output is [3, Event]; no other flags. An optional field has flag 0x1 and its plain type. The interface document is named sparrow.hub.admin, version \"1.2.0\", carries no annotations, and its methods list no errors, since every error they use is a core code (hub-admin 5).",
 		"spec", "hub-admin 5, core 6.5, 6.6", "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
 		"hash", hx(ifaceHash(iface)), "expected_valid", true))
 
@@ -168,7 +181,7 @@ func adminVectors() O {
 	}
 	fc := canonicalFacet(f)
 	fhb := enc(facetHashInput(f))
-	add(o("name", "admin/facet", "description", "A hub's sparrow.hub.admin facet, version 1.1.0, under facet ID 20 (the hub's choice). It implements admin/interface and adds the hint annotation \"sparrow.level\": \"manage\" to every method (hub-admin section 1); annotations are not part of wire shapes, so it conforms.",
+	add(o("name", "admin/facet", "description", "A hub's sparrow.hub.admin facet, version 1.2.0, under facet ID 20 (the hub's choice). It implements admin/interface and adds the hint annotation \"sparrow.level\": \"manage\" to every method (hub-admin section 1); annotations are not part of wire shapes, so it conforms.",
 		"spec", "hub-admin 1, core 6.5", "type", "facet",
 		"input", tj(f), "canonical", tj(fc), "canonical_cbor", hx(enc(fc)),
 		"hash_input_diag", diag(fhb), "hash_input_cbor", hx(fhb), "facet_hash", hx(facetHash(f)),
@@ -195,6 +208,15 @@ func adminVectors() O {
 	valueVec("admin/value/event-node", "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), no message or quarantined facets.", adEvent, "acme.charts connected", []any{2, []any{"acme.charts", 8, sgConnected}})
 	valueVec("admin/value/event-node-offline", "Event variant 2: NodeEvent for acme.notes under revision 8, offline (68), with a message.", adEvent, "acme.notes offline", []any{2, []any{"acme.notes", 8, sgOffline, "dial failed: pinned key hash does not match"}})
 	valueVec("admin/value/event-node-quarantined", "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), message absent (null) and one quarantined facet.", adEvent, "acme.charts connected with quarantined facet", []any{2, []any{"acme.charts", 8, sgConnected, nil, []any{[]any{"acme.charts.svg", "claims interface with no document"}}}})
+	valueVec("admin/value/event-node-slice", "Event variant 2: NodeEvent for host.1a2b under revision 3 of the slice rookery, connected (67), message and quarantined absent (null), slice \"rookery\" (field 5).", adEvent, "host.1a2b connected in slice rookery", []any{2, []any{"host.1a2b", 3, sgConnected, nil, nil, "rookery"}})
+	grants := []any{
+		[]any{"user:ada@login.example.com", "acme.*", sgUse},
+		[]any{"group:ops@login.example.com", "sparrow.hub.slice.rookery", sgManage},
+		[]any{"*", "office/*", sgView},
+	}
+	slices := map[string]any{"rookery": []any{[]any{"rookery.*", "host.*"}}, "magpie": []any{[]any{"magpie.*"}}}
+	cfgGrants := []any{map[string]any{"acme.charts": []any{[]any{1, "charts-link"}}}, nil, nil, grants, slices, []any{enc(canonicalIface(rendererIface()))}}
+	valueVec("admin/value/config-grants", "A Config (type 64) with the fields of 1.2.0: one node; grants (field 3) of use, manage and view (Level sigils 72, 73 and 71) on a facet pattern, a slice facet and an imported pattern, for a person and a group of the issuer login.example.com and for everyone; slices (field 4) defining rookery, scope [rookery.*, host.*], and magpie, scope [magpie.*]; and interfaces (field 5), here the canonical interface document of acme.charts' Renderer. defaults and extensions are null.", adConfig, "see description", cfgGrants)
 	problems := []any{
 		[]any{[]any{"nodes", "acme.charts", "link", "credential"}, "secret \"charts-link\" is not stored"},
 		[]any{[]any{"nodes", "acme.notes", "link", "dial", "pin"}, "Dial.pin must be 32 bytes"},

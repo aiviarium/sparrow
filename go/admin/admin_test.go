@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -143,7 +144,7 @@ func TestConfigRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Extra trailing struct elements are tolerated.
-	extra := []byte{0x84, 0xa0, 0xf6, 0xf6, 0x01}
+	extra := []byte{0x87, 0xa0, 0xf6, 0xf6, 0xf6, 0xf6, 0xf6, 0x01}
 	if _, err := DecodeConfig(extra); err != nil {
 		t.Fatalf("extra element: %v", err)
 	}
@@ -725,5 +726,117 @@ func TestNodeEventQuarantined(t *testing.T) {
 	e = nextEvent(t, events)
 	if e.Node == nil || len(e.Node.Quarantined) != 0 {
 		t.Fatalf("expected cleared quarantined event, got %+v", e.Node)
+	}
+}
+
+func TestGrantsSlicesInterfaces(t *testing.T) {
+	t.Parallel()
+	iface := adminiface.Interface()
+	ib, err := iface.CanonicalBytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &Config{
+		Nodes:      map[string]*NodeConfig{},
+		Grants:     []Grant{{"user:ada@login.example.com", "acme.*", LevelUse}, {"*", "office/*", LevelView}, {"group:ops@login.example.com", "x", LevelManage}},
+		Slices:     map[string]*Slice{"rookery": {Scope: []string{"rookery.*", "host.*"}}},
+		Interfaces: [][]byte{ib},
+	}
+	b := c.Encode()
+	if !cbor.IsCanonical(b, cbor.Options{}) {
+		t.Fatalf("not canonical: %x", b)
+	}
+	d, err := DecodeConfig(b)
+	if err != nil || !d.Equal(c) {
+		t.Fatalf("round trip: %v", err)
+	}
+	codec, _ := value.New(adminiface.Facet(16))
+	if _, err := codec.Decode(schema.Named(adminiface.TypeConfig), b); err != nil {
+		t.Fatal(err)
+	}
+	j, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c2 Config
+	if err := json.Unmarshal(j, &c2); err != nil || !c2.Equal(c) {
+		t.Fatalf("JSON round trip: %v\n%s", err, j)
+	}
+	for _, bad := range []string{
+		`{"nodes": {}, "grants": [{"principal": "*", "target": "*", "level": "root"}]}`,
+		`{"nodes": {}, "grants": [{"principal": "*", "target": "*"}]}`,
+		`{"nodes": {}, "slices": {"x": null}}`,
+		`{"nodes": {}, "interfaces": ["zz"]}`,
+		`{"nodes": {}, "policy": []}`,
+	} {
+		if err := json.Unmarshal([]byte(bad), new(Config)); err == nil {
+			t.Errorf("%s was accepted", bad)
+		}
+	}
+	// Empty lists and maps are absent.
+	if e := (&Config{Nodes: map[string]*NodeConfig{}, Grants: []Grant{}, Slices: map[string]*Slice{}, Interfaces: [][]byte{}}); !bytes.Equal(e.Encode(), EmptyConfig().Encode()) {
+		t.Error("empty fields are encoded")
+	}
+	// An unknown level does not decode.
+	if _, err := DecodeConfig([]byte{0x84, 0xa0, 0xf6, 0xf6, 0x81, 0x83, 0x61, 'a', 0x61, 'b', 0x18, 99}); err == nil {
+		t.Error("level 99 decoded")
+	}
+	// A NodeEvent carries its slice.
+	ev := &Event{Node: &NodeEvent{Node: "host.1", Revision: 3, State: Connected, Slice: "rookery"}}
+	if e2, err := DecodeEvent(ev.Encode()); err != nil || e2.Node.Slice != "rookery" {
+		t.Fatalf("node event slice: %v", err)
+	}
+}
+
+func TestValidateGrantsSlices(t *testing.T) {
+	t.Parallel()
+	pin := make([]byte, 32)
+	_ = pin
+	good, _ := adminiface.Interface().CanonicalBytes()
+	two := map[string]*Slice{"rookery": {Scope: []string{"rookery.*", "host.*"}}, "magpie": {Scope: []string{"magpie.*"}}}
+	adminHash := string(adminiface.InterfaceHash())
+	cases := []struct {
+		name string
+		cfg  *Config
+		docs map[string][]*Config
+		want []string // problem paths, joined by "/"
+	}{
+		{"grants", &Config{Nodes: map[string]*NodeConfig{}, Grants: []Grant{
+			{"user:ada@login.example.com", "acme.*", LevelUse}, {"*", "office/*", LevelView}, {"node:rookery", "*", LevelUse},
+			{"user:a|b", "x", LevelUse}, {"nobody", "x", LevelUse}, {"user:a@b@c", "acme*", LevelUse},
+		}}, nil, []string{"grants/3/principal", "grants/4/principal", "grants/5/principal", "grants/5/target"}},
+		{"slice scopes", &Config{Nodes: map[string]*NodeConfig{}, Slices: map[string]*Slice{
+			"a": {Scope: []string{"sparrow.*"}}, "b": {Scope: []string{"rookery"}}, "c": {Scope: []string{}}, "d": {Scope: []string{"host.lab.*"}},
+			"Bad": {Scope: []string{"x.*"}},
+		}}, nil, []string{"slices/Bad", "slices/a/scope/0", "slices/b/scope/0", "slices/c/scope"}},
+		{"overlap at the later slice", &Config{Nodes: map[string]*NodeConfig{}, Slices: map[string]*Slice{
+			"a": {Scope: []string{"host.*"}}, "b": {Scope: []string{"x.*", "host.lab.*"}}, "c": {Scope: []string{"y.*"}},
+		}}, nil, []string{"slices/b/scope/1"}},
+		{"nodes in a scope", &Config{Nodes: map[string]*NodeConfig{"host.1a2b": {Link: DialIn("s1")}, "hostess": {Link: DialIn("s2")}}, Slices: two}, nil,
+			[]string{"nodes/host.1a2b"}},
+		{"scope holds content", &Config{Nodes: map[string]*NodeConfig{}, Slices: map[string]*Slice{"rookery": {Scope: []string{"rookery.*"}}}},
+			map[string][]*Config{"rookery": {
+				{Nodes: map[string]*NodeConfig{"rookery": {}, "host.1": {}}, Grants: []Grant{{"*", "rookery.x", LevelUse}, {"*", "*", LevelUse}}},
+				{Nodes: map[string]*NodeConfig{"host.1": {}}},
+			}}, []string{"slices/rookery/scope", "slices/rookery/scope"}},
+		{"no admin default", &Config{Nodes: map[string]*NodeConfig{}, Defaults: map[string]string{adminHash: "x"}}, nil, []string{"defaults/" + hex.EncodeToString([]byte(adminHash))}},
+		{"interfaces", &Config{Nodes: map[string]*NodeConfig{}, Interfaces: [][]byte{good, {0x01}, good[:5]}}, nil, []string{"interfaces/1", "interfaces/2"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			env := ValidateEnv{SecretExists: func(string) bool { return true }}
+			if c.docs != nil {
+				env.SliceDocs = func(id string) []*Config { return c.docs[id] }
+			}
+			var got []string
+			for _, p := range Validate(c.cfg, env) {
+				got = append(got, strings.Join(p.Path, "/"))
+			}
+			sort.Strings(got)
+			sort.Strings(c.want)
+			if strings.Join(got, ",") != strings.Join(c.want, ",") {
+				t.Fatalf("problems %v, want %v", got, c.want)
+			}
+		})
 	}
 }

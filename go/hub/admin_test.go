@@ -137,6 +137,20 @@ func TestAdminOverTheWire(t *testing.T) {
 	if _, err := c.Validate(ctx, 0, bad); session.Code(err) != status.Aborted {
 		t.Fatalf("%v", err)
 	}
+	// Grants, slices and interfaces are valid documents this hub does not
+	// apply yet.
+	later := cfg.Clone()
+	later.Grants = []admin.Grant{{Principal: "*", Target: "echo", Level: admin.LevelView}}
+	later.Slices = map[string]*admin.Slice{"rookery": {Scope: []string{"rookery.*"}}}
+	later.Interfaces = [][]byte{{0x01}}
+	ps, err = c.Validate(ctx, nrev, later)
+	var paths []string
+	for _, p := range ps {
+		paths = append(paths, strings.Join(p.Path, "/"))
+	}
+	if err != nil || strings.Join(paths, ",") != "interfaces/0,grants,slices,interfaces" {
+		t.Fatalf("%v %v", paths, err)
+	}
 	// Secrets.
 	if err := c.SetSecret(ctx, "s1", []byte("v")); err != nil {
 		t.Fatal(err)

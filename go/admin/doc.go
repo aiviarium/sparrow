@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
@@ -29,6 +30,67 @@ type Config struct {
 	// preferred facet name.
 	Defaults   map[string]string
 	Extensions map[string][]byte
+	// Grants are the hub administrator's grants. An empty list is absent.
+	Grants []Grant
+	// Slices defines the slices other controllers manage, by slice ID. An
+	// empty map is absent.
+	Slices map[string]*Slice
+	// Interfaces holds encoded interface documents. An empty list is absent.
+	Interfaces [][]byte
+}
+
+// Level is the level of a grant. Its encoding is that of its sigil, as for
+// RevisionState.
+type Level uint8
+
+// Levels (sigils 71-73), in increasing order; LevelNone is no level.
+const (
+	LevelNone   Level = 0
+	LevelView   Level = Level(adminiface.SigilView)
+	LevelUse    Level = Level(adminiface.SigilUse)
+	LevelManage Level = Level(adminiface.SigilManage)
+)
+
+// ParseLevel reads "view", "use" or "manage".
+func ParseLevel(s string) (Level, error) {
+	switch s {
+	case "view":
+		return LevelView, nil
+	case "use":
+		return LevelUse, nil
+	case "manage":
+		return LevelManage, nil
+	}
+	return LevelNone, fmt.Errorf("admin: unknown level %q (want view, use or manage)", s)
+}
+
+// String returns the value name alone: view, use or manage; none for LevelNone.
+func (l Level) String() string {
+	switch l {
+	case LevelView:
+		return "view"
+	case LevelUse:
+		return "use"
+	case LevelManage:
+		return "manage"
+	case LevelNone:
+		return "none"
+	}
+	return fmt.Sprintf("Level(%d)", uint8(l))
+}
+
+// Grant (type 81) gives a principal, or "*", a level on the facets a target
+// names.
+type Grant struct {
+	Principal string
+	Target    string
+	Level     Level
+}
+
+// Slice (type 83) is a slice definition: the prefix patterns its document is
+// confined to.
+type Slice struct {
+	Scope []string
 }
 
 // NodeConfig configures one node.
@@ -151,6 +213,14 @@ func optText(s *string) []byte {
 	return text(*s)
 }
 
+// optStr is an optional string that is absent when empty.
+func optStr(s string) []byte {
+	if s == "" {
+		return nil
+	}
+	return text(s)
+}
+
 func encStringBytesMap(m map[string][]byte) []byte {
 	if m == nil {
 		return nil
@@ -182,7 +252,31 @@ func (c *Config) AppendTo(dst []byte) []byte {
 		}
 		defaults = appendMap(nil, es)
 	}
-	return appendStruct(dst, appendMap(nil, nodes), defaults, encStringBytesMap(c.Extensions))
+	var grants, slices, ifaces []byte
+	if len(c.Grants) > 0 {
+		grants = cbor.AppendArrayHead(nil, len(c.Grants))
+		for _, g := range c.Grants {
+			grants = appendStruct(grants, text(g.Principal), text(g.Target), uintv(uint64(g.Level)))
+		}
+	}
+	if len(c.Slices) > 0 {
+		es := make([]mapEntry, 0, len(c.Slices))
+		for id, sl := range c.Slices {
+			var scope []string
+			if sl != nil {
+				scope = sl.Scope
+			}
+			es = append(es, mapEntry{text(id), appendStruct(nil, EncodeStrings(scope))})
+		}
+		slices = appendMap(nil, es)
+	}
+	if len(c.Interfaces) > 0 {
+		ifaces = cbor.AppendArrayHead(nil, len(c.Interfaces))
+		for _, b := range c.Interfaces {
+			ifaces = cbor.AppendBytes(ifaces, b)
+		}
+	}
+	return appendStruct(dst, appendMap(nil, nodes), defaults, encStringBytesMap(c.Extensions), grants, slices, ifaces)
 }
 
 // AppendTo appends the canonical encoding of a NodeConfig (type 65).
@@ -396,7 +490,7 @@ func DecodeConfig(b []byte) (*Config, error) {
 
 func (r *dec) config() *Config {
 	c := &Config{}
-	r.structFields(3, func(i int) {
+	r.structFields(6, func(i int) {
 		switch i {
 		case 0:
 			r.push("nodes")
@@ -431,12 +525,100 @@ func (r *dec) config() *Config {
 				c.Extensions = r.stringBytesMap()
 			}
 			r.pop()
+		case 3:
+			r.push("grants")
+			if !r.null() {
+				n := r.array()
+				for j := 0; j < n && r.err == nil; j++ {
+					r.push(strconv.Itoa(j))
+					c.Grants = append(c.Grants, r.grant())
+					r.pop()
+				}
+			}
+			r.pop()
+		case 4:
+			r.push("slices")
+			if !r.null() {
+				n := r.mapHead()
+				for j := 0; j < n && r.err == nil; j++ {
+					id := r.text()
+					r.push(id)
+					if _, dup := c.Slices[id]; dup {
+						r.fail("duplicate slice")
+					}
+					if c.Slices == nil {
+						c.Slices = map[string]*Slice{}
+					}
+					c.Slices[id] = r.slice()
+					r.pop()
+				}
+			}
+			r.pop()
+		case 5:
+			r.push("interfaces")
+			if !r.null() {
+				n := r.array()
+				for j := 0; j < n && r.err == nil; j++ {
+					c.Interfaces = append(c.Interfaces, r.bytes())
+				}
+			}
+			r.pop()
 		}
 	})
 	if c.Nodes == nil && r.err == nil {
 		r.fail("nodes is required")
 	}
 	return c
+}
+
+func (r *dec) grant() Grant {
+	var g Grant
+	seen := 0
+	r.structFields(3, func(i int) {
+		seen++
+		switch i {
+		case 0:
+			r.push("principal")
+			g.Principal = r.text()
+		case 1:
+			r.push("target")
+			g.Target = r.text()
+		case 2:
+			r.push("level")
+			switch v := r.uint(); Level(v) {
+			case LevelView, LevelUse, LevelManage:
+				if v <= 255 {
+					g.Level = Level(v)
+				}
+			default:
+				r.fail("unknown level %d", v)
+			}
+		}
+		r.pop()
+	})
+	if seen < 3 && r.err == nil {
+		r.fail("principal, target and level are required")
+	}
+	return g
+}
+
+func (r *dec) slice() *Slice {
+	sl := &Slice{}
+	seen := 0
+	r.structFields(1, func(i int) {
+		seen++
+		r.push("scope")
+		n := r.array()
+		sl.Scope = make([]string, 0, n)
+		for j := 0; j < n && r.err == nil; j++ {
+			sl.Scope = append(sl.Scope, r.text())
+		}
+		r.pop()
+	})
+	if seen < 1 && r.err == nil {
+		r.fail("scope is required")
+	}
+	return sl
 }
 
 func (r *dec) nodeConfig() *NodeConfig {
@@ -611,6 +793,9 @@ type NodeEvent struct {
 	State       NodeState
 	Message     *string
 	Quarantined []QuarantinedFacet
+	// Slice is the slice that configures the node, or the one whose
+	// revision removed it; empty for the hub document.
+	Slice string
 }
 
 // Event is type 75: exactly one of its fields is set.
@@ -658,7 +843,7 @@ func (e *Event) Encode() []byte {
 		if len(n.Quarantined) > 0 {
 			q = encodeQuarantinedFacets(n.Quarantined)
 		}
-		return appendStruct(dst, text(n.Node), uintv(n.Revision), uintv(uint64(n.State)), optText(n.Message), q)
+		return appendStruct(dst, text(n.Node), uintv(n.Revision), uintv(uint64(n.State)), optText(n.Message), q, optStr(n.Slice))
 	}
 }
 
@@ -752,7 +937,7 @@ func DecodeEvent(b []byte) (*Event, error) {
 			e.Revision = ev
 		case adminiface.EventNode:
 			ev := &NodeEvent{}
-			r.structFields(5, func(i int) {
+			r.structFields(6, func(i int) {
 				switch i {
 				case 0:
 					ev.Node = r.text()
@@ -768,6 +953,10 @@ func DecodeEvent(b []byte) (*Event, error) {
 				case 4:
 					if !r.null() {
 						ev.Quarantined = r.quarantinedFacets()
+					}
+				case 5:
+					if !r.null() {
+						ev.Slice = r.text()
 					}
 				}
 			})
