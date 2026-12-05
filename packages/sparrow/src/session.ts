@@ -300,6 +300,7 @@ export interface SessionOptions {
   onPeerSchemaUpdate?: (s: Session, u: { epoch: number; hash: Uint8Array; delta: Delta; schema: Schema }) => void | Promise<void>;
   /** Called when the peer sends GoAway. */
   onGoAway?: (s: Session, g: GoAway) => void;
+  /** Server: how long to wait for Hello. Client: how long to wait for Welcome, schema offer included (5.2). */
   helloTimeoutMs?: number;
   schemaAckTimeoutMs?: number;
   cancelGiveUpMs?: number;
@@ -505,6 +506,8 @@ export class Session {
   private notifying = 0;
   private optimistic = false;
   private optReject = false;
+  /** Why an optimistic start was refused: the rest of its calls are not sent against that schema. */
+  private optRejectError?: SparrowError;
   private welcomeDone = false;
   private readyDone = false;
   private sentPreWelcome = 0;
@@ -528,6 +531,13 @@ export class Session {
   /** Resolves when the session has ended, with how it ended. */
   readonly closed: Promise<CloseInfo>;
 
+  /**
+   * Client side: resolves true once the server's Welcome is accepted, false if the session ends or the start is
+   * refused first. An optimistic connect resolves before Welcome, so this tells whether the cached schema held.
+   */
+  readonly welcomed: Promise<boolean>;
+  private welcomedResolve!: (ok: boolean) => void;
+
   private constructor(conn: Conn, opts: SessionOptions, role: Role) {
     this.conn = conn;
     this.opts = opts;
@@ -538,6 +548,7 @@ export class Session {
     this.localLimits = limitsOf(opts.params ?? {}, role);
     this.peerLimits = defaultLimits(role === 'client' ? 'server' : 'client');
     this.closed = new Promise((r) => (this.closedResolve = r));
+    this.welcomed = new Promise((r) => (this.welcomedResolve = r));
     this.clock = opts.clock ?? realClock;
     this.lastRecv = this.clock.now();
   }
@@ -605,6 +616,11 @@ export class Session {
       this.handshake = { resolve: () => resolve(this), reject };
     });
     this.startConn();
+    // A hub that accepts the connection and never answers must not hang the connect: the same timeout as the
+    // server's for Hello covers the wait for Welcome and the schema it offers.
+    this.timer(o.helloTimeoutMs ?? SessionDefaults.helloTimeoutMs, () => {
+      if (!this.welcomeDone) this.terminate(Status.deadline_exceeded, 'no Welcome within the timeout', false);
+    });
     try {
       this.write(encodeMessage(hello));
       if (this.optimistic) {
@@ -773,19 +789,32 @@ export class Session {
     } catch (e) {
       return fail(Status.schema_mismatch, `cannot load the server schema: ${(e as Error).message}`);
     }
-    if (this.isClosed) return;
     if (!bytesEqual(st.hash, w.serverSchema.hash)) return fail(Status.schema_mismatch, 'server schema hash does not match the offer');
+    // Even when the hub already followed a refused optimistic Welcome with GoAway and close, which ended the session
+    // while the offer loaded: this is the schema the hub runs, and the cache must learn it or the next start is
+    // refused the same way (5.3).
     this.opts.onServerSchema?.(st.hash, st.schema, w.params);
+    if (this.isClosed) return;
     this.welcomeMsg = w;
     this.sessionIdBytes = w.sessionId;
     this.peerLimits = limitsOf(w.params, 'server');
     if (this.optimistic && (!bytesEqual(hello.knownSchema, st.hash) || belowDefaults(this.peerLimits, 'server'))) {
-      // The server follows with GoAway(schema_mismatch | failed_precondition); none of the calls ran (5.3).
+      // The server follows with GoAway(schema_mismatch | failed_precondition); none of the calls ran (5.3). Until it
+      // arrives the session drains, so no new call goes out against the schema that was refused.
       this.optReject = true;
+      this.optRejectError = new SparrowError(
+        bytesEqual(hello.knownSchema, st.hash) ? Status.failed_precondition : Status.schema_mismatch,
+        bytesEqual(hello.knownSchema, st.hash) ? "the server's limits are below the defaults" : 'the cached schema is out of date',
+        undefined,
+        { remote: true, notDispatched: true },
+      );
+      this.draining = true;
+      this.slotWaiter.wake();
     } else {
       this.peer = st;
     }
     this.welcomeDone = true;
+    this.welcomedResolve(!this.optReject);
     this.hs = 'open';
     this.welcomeWaiter.wake();
     this.slotWaiter.wake();
@@ -1187,6 +1216,7 @@ export class Session {
    * unauthenticated "the login session has ended"), else going_away.
    */
   private drainingError(notDispatched: boolean): SparrowError {
+    if (this.optRejectError && !this.goAwayRecv) return this.optRejectError;
     const g = this.goAwayRecv;
     if (g) return new SparrowError(g.status, g.reason || 'the session is shutting down', undefined, { remote: true, notDispatched });
     return new SparrowError(Status.going_away, 'the session is shutting down', undefined, { notDispatched });
@@ -1409,6 +1439,7 @@ export class Session {
     if (this.isClosed) return;
     this.isClosed = true;
     this.draining = true;
+    this.welcomedResolve(false);
     const notDispatched = this.role === 'client' && ((!this.welcomeDone && !this.optimistic) || this.optReject);
     const err = new SparrowError(code, reason, undefined, { remote, notDispatched: notDispatched || callErr?.notDispatched });
     this.closeInfo = { code, reason, remote, error: err };
@@ -2791,7 +2822,17 @@ export class ClientCall implements AsyncIterable<unknown> {
   /** The data of an output byte token chunk by chunk, granting credit as each is taken (for data larger than memory). */
   async *byteChunks(token: number): AsyncGenerator<Uint8Array> {
     const c = await Promise.race([this.started, this.failure]);
-    yield* this.session.byteChunks(c, token);
+    const chunks = this.session.byteChunks(c, token);
+    try {
+      for (;;) {
+        // Raced with the failure like result() and bytes(): a cancelled or failed call ends the download at once.
+        const r = await Promise.race([chunks.next(), this.failure]);
+        if (r.done) return;
+        yield r.value;
+      }
+    } finally {
+      void chunks.return(undefined).catch(noop);
+    }
   }
 
   /** The output items; throws the callee's SparrowError if it answered with Error. */

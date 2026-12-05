@@ -825,7 +825,11 @@ export class Hull {
         return;
       }
 
-      this.consecutiveOptFailures = 0;
+      // An optimistic connect resolves before the Welcome, so only an accepted Welcome shows that the cached schema
+      // held; the refused ones are counted when the hub's GoAway ends the session (watchClosed).
+      void sess.welcomed.then((ok) => {
+        if (ok) this.consecutiveOptFailures = 0;
+      });
       this.activeSession = sess;
       this.activeEndpoint = tr.endpoint;
       this.activeBinding = tr.binding;
