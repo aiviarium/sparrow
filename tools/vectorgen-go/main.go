@@ -32,6 +32,7 @@ func main() {
 		{"hub.json", hubVectors},
 		{"admin.json", adminVectors},
 		{"directory.json", directoryVectors},
+		{"hubfacets.json", hubfacetsVectors},
 	}
 	must(os.MkdirAll(*out, 0o755))
 	for _, f := range files {

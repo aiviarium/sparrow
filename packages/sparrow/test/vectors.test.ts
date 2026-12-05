@@ -1,7 +1,8 @@
 // Conformance: every vector of ../test-vectors in the areas this library
 // covers (encoding, framing, handshake, calls, credit, schema, status, admin
-// interface values). signing.json (Web Profile module signing) and hub.json
-// (Hub Profile forwarding) are out of scope and skipped explicitly; the
+// interface values, the interfaces of the hub facets). signing.json (Web
+// Profile module signing) and hub.json (Hub Profile forwarding, and the hub's
+// gaining of interface documents) are out of scope and skipped explicitly; the
 // coverage is printed at the end.
 import { afterAll, describe, expect, it } from 'vitest';
 import { Float, Writer, bytesEqual, decode, encode, isCanonical, Reader } from '../src/cbor.js';
@@ -575,6 +576,20 @@ describe('admin.json (interface, facet and values; schema and value layers only)
         }
         default:
           throw new Error(`unknown type ${v.type}`);
+      }
+    });
+  }
+});
+
+describe('hubfacets.json (interface documents of the hub facets; schema layer only)', () => {
+  const doc = loadVectors('hubfacets.json');
+  for (const v of doc.vectors) {
+    it(v.name, () => {
+      count('hubfacets.json', true);
+      checkSchemaVector(v);
+      if (v.type === 'facet') {
+        const f = facetOf(fromTJ(v.input));
+        expect(conforms(f, interfaceOf(fromTJ(byName().get(v.interface).input)))).toBeNull();
       }
     });
   }

@@ -912,11 +912,11 @@ func TestMergedAcrossSlices(t *testing.T) {
 	}
 	// The grants of every document apply.
 	alice := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:alice"}})
-	if got := sortedNames(alice); !reflect.DeepEqual(got, []string{"acme", "magpie", "rookery", "rookery.png"}) {
+	if got := sortedNames(alice); !reflect.DeepEqual(got, []string{"acme", "magpie", "rookery", "rookery.png", "sparrow.interfaces"}) {
 		t.Fatalf("alice sees %v", got)
 	}
 	eng := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:carol", Groups: []string{"group:eng"}}})
-	if got := facetNames(eng); len(got) != 0 {
+	if got := facetNames(withoutInterfaces(eng)); len(got) != 0 {
 		t.Fatalf("carol sees %v (host.1 has published nothing)", got)
 	}
 	// Events carry the slice and its revision; the hub's watch has every
@@ -957,7 +957,7 @@ func TestMergedAcrossSlices(t *testing.T) {
 	// A shrinking union quarantines nothing already admitted.
 	commitDoc(t, a, &admin.Config{Nodes: nodesOf("rookery", "l1"), Grants: aliceGrant}, 0)
 	alice = h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:alice"}})
-	if got := sortedNames(alice); !reflect.DeepEqual(got, []string{"acme", "magpie", "rookery", "rookery.png"}) {
+	if got := sortedNames(alice); !reflect.DeepEqual(got, []string{"acme", "magpie", "rookery", "rookery.png", "sparrow.interfaces"}) {
 		t.Fatalf("alice sees %v after the interface left the union", got)
 	}
 	if q := h.Admin().NodeStates()["magpie"].Quarantined; len(q) != 0 {
@@ -1015,10 +1015,10 @@ func TestSliceFacetsAndDefaults(t *testing.T) {
 	}
 	// The bootstrap administrator has manage on every slice facet.
 	admView := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:admin"}})
-	if got := facetNames(admView); !reflect.DeepEqual(got, []string{"sparrow.hub.slice.magpie", "sparrow.hub.slice.rookery", "sparrow.hub.admin"}) && !reflect.DeepEqual(got, []string{"sparrow.hub.slice.rookery", "sparrow.hub.slice.magpie", "sparrow.hub.admin"}) {
+	if got := facetNames(admView); !reflect.DeepEqual(got, []string{"sparrow.interfaces", "sparrow.hub.slice.magpie", "sparrow.hub.slice.rookery", "sparrow.hub.admin"}) && !reflect.DeepEqual(got, []string{"sparrow.interfaces", "sparrow.hub.slice.rookery", "sparrow.hub.slice.magpie", "sparrow.hub.admin"}) {
 		t.Fatalf("admin sees %v", got)
 	}
-	for _, f := range admView.Facets {
+	for _, f := range withoutInterfaces(admView).Facets {
 		if f.Version != "1.2.0" || !bytes.Equal(f.Implements, adminiface.InterfaceHash()) {
 			t.Fatalf("%s %s", f.Name, f.Version)
 		}

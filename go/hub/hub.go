@@ -27,6 +27,7 @@ import (
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/keyauth"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
@@ -131,6 +132,9 @@ type Options struct {
 	// ConnectTimeout bounds how long a call waits for a node that is not
 	// connected (10.7); default 10 s. It runs on Clock.
 	ConnectTimeout time.Duration
+	// Interfaces are interface documents the hub's static configuration
+	// gives it, held beside the ones nodes and peers bring on their links.
+	Interfaces []*schema.Interface
 	// AdminFacetID fixes the facet ID of sparrow.hub.admin (0 allocates
 	// one from the facet-ID table, normally 16).
 	AdminFacetID uint64
@@ -168,6 +172,13 @@ type Options struct {
 	// over WebTransport (idle timeout, keep-alive, handshake timeout); nil
 	// uses quic-go's defaults.
 	DialQUICConfig *quic.Config
+
+	// Tests only. The scenario vectors fix the schema a session sees, so
+	// the scenario test hides the own facets every session sees by the
+	// fixed grants, and gives sparrow.interfaces a facet ID that leaves 16
+	// to the first node.
+	hideOwn           map[string]bool
+	interfacesFacetID uint64
 }
 
 // AnonymousPrincipal is the principal of a session without a credential
@@ -196,7 +207,10 @@ type Hub struct {
 	nodes      map[string]*node
 	viewers    map[*viewer]struct{}
 	decide     *decider
-	ifaces     map[string]*schema.Interface // interface hash -> interface
+	docs       *docStore // the interface documents claims are verified against
+	docsGained bool      // a check gained a document since the last settleDocs
+	ifacesH    session.Handler
+	ifacesID   uint64
 	calls      map[*activeCall]struct{}
 	contexts   map[string]*callContext
 	ctxHeap    ctxHeap
@@ -292,7 +306,7 @@ func New(o Options) (*Hub, error) {
 		o.RedialBackoffMax = o.RedialBackoff
 	}
 	h := &Hub{o: o, log: o.Logger, clock: o.Clock, nodes: map[string]*node{}, viewers: map[*viewer]struct{}{}, views: map[string]*view{}, conns: map[transport.Conn]struct{}{},
-		trusted: trusted, ifaces: map[string]*schema.Interface{}, calls: map[*activeCall]struct{}{},
+		trusted: trusted, docs: newDocStore(), calls: map[*activeCall]struct{}{},
 		contexts: map[string]*callContext{}}
 	if h.log == nil {
 		h.log = slog.New(slog.DiscardHandler)
@@ -328,9 +342,25 @@ func New(o Options) (*Hub, error) {
 	if o.Enroll != nil {
 		h.enrollID = tab.allocate(facetKey{node: "", name: EnrollFacetName, major: schema.Major(EnrollVersion)})
 	}
-	ai := adminiface.Interface()
-	ah, _ := ai.Hash()
-	h.ifaces[string(ah)] = ai
+	ik := facetKey{node: "", name: interfacesiface.FacetName, major: schema.Major(interfacesiface.Version)}
+	if o.interfacesFacetID != 0 {
+		tab.fix(ik, o.interfacesFacetID)
+	}
+	h.ifacesID = tab.allocate(ik)
+	h.ifacesH = interfacesHandler(h)
+	for _, i := range o.Interfaces {
+		if err := i.Validate(); err != nil {
+			return nil, fmt.Errorf("hub: Options.Interfaces: %q: %w", i.Name, err)
+		}
+		doc, hash, err := newDocument(i)
+		if err != nil {
+			return nil, fmt.Errorf("hub: Options.Interfaces: %q: %w", i.Name, err)
+		}
+		h.docs.static[string(hash)] = doc
+	}
+	if err := h.docs.load(o.Store); err != nil {
+		return nil, fmt.Errorf("hub: %s: %w", fileInterfaces, err)
+	}
 	if err := tab.save(); err != nil {
 		return nil, err
 	}

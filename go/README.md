@@ -15,6 +15,7 @@ below); and the Web Profile server (section "Web Profile" below).
 | `value` | Schema-driven payload encoder/decoder: positional structs with trailing-null omission, sparse structs, enums, unions, `dynamic`, `symbol`, byte-stream tokens. |
 | `websign` | Module signing (9.5): key IDs, signature inputs, certificates, revocation lists, web-module entries, the acceptance verdict, semver precedence and rollback records. |
 | `names` | Name grammars: facet names, node IDs, module ids, imported names, principals (6.1, 9.4, 10.2-10.8). |
+| `interfacesiface` | The `sparrow.interfaces` v1 interface, which serves interface documents by their hash: `Interface()`, `Facet(id)`, `InterfaceHash()`. |
 | `adminiface` | The `sparrow.hub.admin` v1 interface (`../spec/hub-admin.md`): `Interface()`, `Facet(id)`, `InterfaceHash()`, type, method and sigil IDs. |
 | `session`, `transport/...`, `node`, `sparrow echo` | See `session/README.md`. The bindings are `transport/webtransport`, `transport/websocket`, `transport/pipe` (4.7: a process the program starts, or its own standard input and output; the hub does not use it) and `transport/mem` (tests). `sparrow echo` dials in to a hub (`-hub`) or waits to be dialed (`-listen`). |
 | `admin` | `sparrow.hub.admin` v1: the document (CBOR and JSON forms), validation, revisions, confirmation and rollback, stored secrets, watch, persistence in a data directory, the facet handler and a client. One `Manager` serves the hub's document and each slice's, which share a lock (`Options.Lock`), and take what depends on the other documents from `Options.Env`. Revision and node states are the sigils `RevisionState.*` and `NodeState.*`; their `String` methods, and the JSON output of `sparrow admin`, give the value name alone (`pending`, `connected`, ...). |
@@ -245,10 +246,16 @@ Choices worth knowing (details in `spec/reference-server.md`):
 - Client sessions whose credential has a login session and an end (Web Profile tickets) get
   `AuthStatus` 60 s before the end and `GoAway(unauthenticated)` at the end; `AuthRefresh` for the same
   principal and login session extends them (`Actor.LoginSession`, `Actor.Expires`).
-- Interfaces: the hub verifies `implements` against the interfaces it holds documents for (built in:
-  `sparrow.hub.admin`; more in the document's `interfaces`). A claim that fails or names any
-  other interface quarantines only that facet, and heals without reconnect if the hub later gains the
-  interface document.
+- Interfaces: the hub verifies `implements` against the interface documents it holds: the built-in ones
+  (`sparrow.hub.admin`, `sparrow.interfaces`), `Options.Interfaces`, the document's `interfaces`, and
+  the ones it gained. A node, or a peer for the facets it exports, lists the canonical encodings of the
+  documents its facets claim in the top-level schema annotation `sparrow.interfaceDocuments`
+  (`schema.EncodeInterfaceDocuments`; `node` fills it from `FacetBuilder.Implements` and
+  `node.Options.Interfaces`), in the same message as the facets. The hub keeps one only while a listed
+  facet claims it, in `interfaces.cbor` of the data directory, with the last known facets. A claim that
+  fails or names a hash for which no document is held quarantines only that facet, and heals without
+  reconnect when the hub gains the document. Every hub publishes `sparrow.interfaces` v1
+  (`interfacesiface`): `get(hash)` answers the canonical encoding of a held document, to every principal.
 - Contexts are 16 random bytes, bound to the node link they were issued on, valid while the call is
   open and 2 s after (never after its deadline); when the grace period ends the hub ends nested calls
   still carrying it with `permission_denied` (Error to the node, Cancel to the callee).

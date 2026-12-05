@@ -342,6 +342,7 @@ func hubVectors() O {
 	}
 	add(o("name", "hub/static-principals", "description", "A principal the hub's own configuration names, such as a bootstrap administrator or a static token, is refused when its @ suffix is the issuer ID of a trusted issuer: only an issuer vouches for its people (hub.identity.static_principals).",
 		"spec", "10.4", "type", "static_principal_table", "trusted_issuers", []any{trusted}, "entries", static))
+	add(interfaceDocumentVectors())
 	_ = r
 	return o("area", "hub", "vectors", vs)
 }

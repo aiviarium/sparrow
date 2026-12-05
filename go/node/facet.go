@@ -99,6 +99,7 @@ type FacetBuilder struct {
 	nextSvc   uint64
 	nextMeth  uint64
 	handlers  map[uint64]session.Handler
+	iface     *schema.Interface
 	err       error
 }
 
@@ -118,6 +119,23 @@ func (b *FacetBuilder) ID(id uint64) *FacetBuilder { b.id = id; return b }
 // Annotation sets a facet annotation (raw CBOR value).
 func (b *FacetBuilder) Annotation(key string, v []byte) *FacetBuilder {
 	b.f.Annotations[key] = v
+	return b
+}
+
+// Implements sets the facet's `implements` to the hash of iface and keeps
+// the document, which the node lists in the schema annotation
+// sparrow.interfaceDocuments so that its hub can verify the claim without
+// being given the document. The facet must conform to iface (6.5).
+func (b *FacetBuilder) Implements(iface *schema.Interface) *FacetBuilder {
+	h, err := iface.Hash()
+	if err != nil {
+		if b.err == nil {
+			b.err = fmt.Errorf("node: facet %q: interface document: %w", b.f.Name, err)
+		}
+		return b
+	}
+	b.f.Implements = h
+	b.iface = iface.Clone()
 	return b
 }
 
@@ -275,9 +293,12 @@ func (s *ServiceBuilder) add(name string, in, out schema.TypeRef, flags uint64, 
 
 // Facet is a built facet with its handlers.
 type Facet struct {
-	Def      schema.Facet
-	handlers map[uint64]session.Handler
-	fixedID  bool
+	Def schema.Facet
+	// Interface is the document of the interface the facet implements, when
+	// the builder was given it (FacetBuilder.Implements).
+	Interface *schema.Interface
+	handlers  map[uint64]session.Handler
+	fixedID   bool
 }
 
 // Build validates the facet.
@@ -298,7 +319,7 @@ func (b *FacetBuilder) Build() (*Facet, error) {
 	for k, v := range b.handlers {
 		h[k] = v
 	}
-	return &Facet{Def: *f, handlers: h, fixedID: b.id != 0}, nil
+	return &Facet{Def: *f, Interface: b.iface, handlers: h, fixedID: b.id != 0}, nil
 }
 
 // MustBuild is Build that panics on error, for static definitions.

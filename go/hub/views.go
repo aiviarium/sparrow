@@ -10,6 +10,7 @@ import (
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
@@ -181,6 +182,9 @@ func (h *Hub) hubFacetsLocked() []listedFacet {
 			_ = sf.Seal()
 			h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: sf.ID, Name: sf.Name, Def: sf}, def: sf, verified: true})
 		}
+		xf := interfacesiface.Facet(h.ifacesID)
+		_ = xf.Seal()
+		h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: h.ifacesID, Name: xf.Name, Def: xf}, def: xf, verified: true})
 		if h.enr != nil {
 			ef := h.enr.def.Clone()
 			ef.ID = h.enrollID
@@ -226,7 +230,7 @@ func (h *Hub) nodeFacetsLocked(n *node) []listedFacet {
 			def = &c
 		}
 		out = append(out, listedFacet{ref: FacetRef{ID: id, Name: name, Node: n.id, Imported: n.cfg.IsPeer(), Def: def}, def: def,
-			verified: def.Implements != nil && h.ifaces[string(def.Implements)] != nil})
+			verified: def.Implements != nil && h.docs.lookup(def.Implements) != nil})
 	}
 	return out
 }
@@ -349,7 +353,7 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 		if v.kind == viewPeer && strings.HasPrefix(f.ref.Name, hubFacetPrefix) {
 			continue // never exported to a peer (10.8)
 		}
-		if pol.Visible(who, f.ref) {
+		if pol.Visible(who, f.ref) && !h.o.hideOwn[f.ref.Name] {
 			fs = append(fs, f)
 		}
 	}
@@ -375,6 +379,11 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 	}
 	if n := h.interfaceNamesLocked(fs); n != nil {
 		sc.Annotations[InterfacesAnnotation] = n
+	}
+	if v.kind == viewPeer {
+		if d := h.interfaceDocumentsLocked(fs); d != nil {
+			sc.Annotations[schema.InterfaceDocumentsAnnotation] = d
+		}
 	}
 	if q := v.quarantinedLocked(); len(q) > 0 {
 		sc.Annotations[session.QuarantinedAnnotation] = quarantinedAnnotation(q)
@@ -515,7 +524,7 @@ func (h *Hub) interfaceNamesLocked(fs []listedFacet) cbor.Raw {
 		if k == nil || seen[string(k)] {
 			continue
 		}
-		if _, ok := h.ifaces[string(k)]; !ok {
+		if h.docs.lookup(k) == nil {
 			continue
 		}
 		seen[string(k)] = true
@@ -532,13 +541,41 @@ func (h *Hub) interfaceNamesLocked(fs []listedFacet) cbor.Raw {
 	})
 	b := cbor.AppendMapHead(nil, len(keys))
 	for _, k := range keys {
-		i := h.ifaces[string(k)]
+		i := h.docs.lookup(k)
 		b = cbor.AppendBytes(b, k)
 		b = cbor.AppendArrayHead(b, 2)
 		b = cbor.AppendText(b, i.Name)
 		b = cbor.AppendText(b, i.Version)
 	}
 	return b
+}
+
+// interfaceDocumentsLocked builds sparrow.interfaceDocuments for a peer: the
+// documents of the interfaces its facets claim, so a peer that never saw an
+// interface can still verify a claim to it. Nil when no listed facet claims
+// a held document.
+func (h *Hub) interfaceDocumentsLocked(fs []listedFacet) cbor.Raw {
+	seen := map[string]bool{}
+	var docs []*schema.Interface
+	for _, f := range fs {
+		k := f.def.Implements
+		if k == nil || seen[string(k)] {
+			continue
+		}
+		seen[string(k)] = true
+		if i := h.docs.lookup(k); i != nil {
+			docs = append(docs, i)
+		}
+	}
+	if len(docs) == 0 {
+		return nil
+	}
+	raw, err := schema.EncodeInterfaceDocuments(docs)
+	if err != nil {
+		h.log.Error("cannot encode interface documents", "err", err)
+		return nil
+	}
+	return raw
 }
 
 func quarantinedAnnotation(qs []admin.QuarantinedFacet) cbor.Raw {

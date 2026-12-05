@@ -1,0 +1,135 @@
+package conformance
+
+import (
+	"bytes"
+	"testing"
+
+	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/hub"
+	"github.com/aiviarium/sparrow/go/interfacesiface"
+	"github.com/aiviarium/sparrow/go/internal/vectors"
+	"github.com/aiviarium/sparrow/go/schema"
+)
+
+// hubfacets.json: the interfaces of the hub's own facets, as the library
+// builds them.
+func TestHubFacets(t *testing.T) {
+	each(t, "hubfacets.json", func(t *testing.T, v vectors.Vector) {
+		i := decodeInterfaceField(t, v, "input")
+		if err := i.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		cb, _ := i.CanonicalBytes()
+		if !bytes.Equal(cb, v.Hex("canonical_cbor")) || !bytes.Equal(cb, v.CBOR("canonical")) {
+			t.Fatalf("canonical differs")
+		}
+		lb, err := interfacesiface.Interface().CanonicalBytes()
+		if err != nil || !bytes.Equal(lb, cb) {
+			t.Fatalf("interfacesiface.Interface() differs from the vector\n got %x\nwant %x", lb, cb)
+		}
+		if h := interfacesiface.InterfaceHash(); !bytes.Equal(h, v.Hex("hash")) {
+			t.Fatalf("interface hash %x, want %x", h, v.Hex("hash"))
+		}
+	}, "interface")
+
+	each(t, "hubfacets.json", func(t *testing.T, v vectors.Vector) {
+		f := decodeFacetField(t, v, "input")
+		if err := f.Validate(); err != nil {
+			t.Fatal(err)
+		}
+		cb, _ := f.CanonicalBytes()
+		lb, _ := interfacesiface.Facet(f.ID).CanonicalBytes()
+		if !bytes.Equal(cb, v.Hex("canonical_cbor")) || !bytes.Equal(lb, cb) {
+			t.Fatalf("interfacesiface.Facet differs from the vector")
+		}
+		if h, _ := f.Hash(); !bytes.Equal(h, v.Hex("facet_hash")) {
+			t.Fatalf("facet hash %x", h)
+		}
+		if hi, _ := f.HashInput(); !bytes.Equal(hi, v.Hex("hash_input_cbor")) {
+			t.Fatalf("hash input")
+		}
+		iface := decodeInterfaceField(t, vector(t, v.String("interface")), "input")
+		if err := schema.VerifyImplements(f, iface); err != nil || !v.Bool("expected_conforms") {
+			t.Fatalf("implements: %v", err)
+		}
+	}, "facet")
+}
+
+// hub.interface_documents.cases: the documents a hub gains from a node's
+// schema and the facets it admits.
+func TestInterfaceDocuments(t *testing.T) {
+	each(t, "hub.json", func(t *testing.T, v vectors.Vector) {
+		var ifaces []struct {
+			Name string `json:"name"`
+			CBOR string `json:"canonical_cbor"`
+			Hash string `json:"hash"`
+		}
+		var facets []struct {
+			Name       string  `json:"name"`
+			CBOR       string  `json:"canonical_cbor"`
+			Implements *string `json:"implements"`
+		}
+		var entries []struct {
+			Claims     string   `json:"claims"`
+			Annotation *string  `json:"annotation_cbor"`
+			Before     []string `json:"held_before"`
+			Result     string   `json:"acme_charts"`
+			Implements *string  `json:"implements"`
+			After      []string `json:"held_after"`
+			Note       string   `json:"note"`
+		}
+		v.Into("interfaces", &ifaces)
+		v.Into("facets", &facets)
+		v.Into("entries", &entries)
+		if len(ifaces) == 0 || len(facets) == 0 || len(entries) == 0 {
+			t.Fatal("no entries")
+		}
+		docs := map[string][]byte{}
+		hashOf := map[string]string{}
+		for _, i := range ifaces {
+			b := vectors.MustHex(i.CBOR)
+			di, err := schema.DecodeInterface(b)
+			if err != nil || di.Validate() != nil {
+				t.Fatalf("interface %s: %v", i.Name, err)
+			}
+			if h, _ := di.Hash(); !bytes.Equal(h, vectors.MustHex(i.Hash)) {
+				t.Fatalf("interface %s: hash", i.Name)
+			}
+			docs[i.Name], hashOf[string(vectors.MustHex(i.Hash))] = b, i.Name
+		}
+		facet := map[string]*schema.Facet{}
+		for _, f := range facets {
+			df, err := schema.DecodeFacet(vectors.MustHex(f.CBOR))
+			if err != nil {
+				t.Fatalf("facet %s: %v", f.Name, err)
+			}
+			facet[f.Name] = df
+		}
+		for _, e := range entries {
+			var held [][]byte
+			for _, n := range e.Before {
+				held = append(held, docs[n])
+			}
+			sc := &schema.Schema{Format: schema.Format, Name: "acme", Version: "1", Annotations: schema.Annotations{},
+				Facets: []schema.Facet{*facet[e.Claims]}}
+			if e.Annotation != nil {
+				sc.Annotations[schema.InterfaceDocumentsAnnotation] = cbor.Raw(vectors.MustHex(*e.Annotation))
+			}
+			quarantined, after := hub.CheckInterfaceClaims(held, sc)
+			_, got := quarantined["acme.charts"]
+			if got != (e.Result == "quarantined") {
+				t.Errorf("%s (%s): acme.charts is %v, want %s", e.Claims, e.Note, quarantined, e.Result)
+			}
+			if got && e.Implements != nil && !bytes.Equal(sc.Facets[0].Implements, vectors.MustHex(*e.Implements)) {
+				t.Errorf("%s (%s): implements %x", e.Claims, e.Note, sc.Facets[0].Implements)
+			}
+			var names []string
+			for _, h := range after {
+				names = append(names, hashOf[string(h)])
+			}
+			if !equalStrings(names, e.After) {
+				t.Errorf("%s (%s): held after %v, want %v", e.Claims, e.Note, names, e.After)
+			}
+		}
+	}, "interface_documents_table")
+}

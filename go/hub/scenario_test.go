@@ -19,6 +19,7 @@ import (
 
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/internal/testutil"
 	"github.com/aiviarium/sparrow/go/internal/vectors"
 	nd "github.com/aiviarium/sparrow/go/node"
@@ -37,7 +38,7 @@ import (
 // that publishes the scenario facet test.echo and implements its methods.
 // The hub's schema for the client is exactly the scenario host schema
 // (same name and version, test.echo at facet ID 16, the admin facet
-// elsewhere and invisible), so every message the client sees must be what
+// elsewhere and invisible; sparrow.interfaces hidden by a test hook), so every message the client sees must be what
 // the scenario says a server sends.
 
 type hscenario struct {
@@ -233,6 +234,8 @@ func runHubScenario(t *testing.T, binding string, sc *hscenario) {
 	r.f = newFixture(t, func(o *Options) {
 		o.SchemaName, o.SchemaVersion = host.Name, host.Version
 		o.AdminFacetID = 1000
+		o.interfacesFacetID = 1001
+		o.hideOwn = map[string]bool{interfacesiface.FacetName: true}
 		o.Tokens = append(o.Tokens, Credential{Token: "v4.public.TEST-ONLY-TICKET", Principal: "user:scenario"})
 		params := sc.Given.ServerParams
 		o.Session = func(c *session.Config) {
