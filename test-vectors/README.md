@@ -15,7 +15,7 @@ by [`tools/verify-js`](../tools/verify-js) and by the Go library's conformance t
 | `schema.json` | Facets and facet hashes, interfaces and their hashes (references inside tombstones), conformance pass/fail, schemas and schema hashes, facet references, facet-hash invariance, valid and invalid deltas, the scenario schema | 6, 9.4 |
 | `signing.json` | TEST-ONLY Ed25519 keys and key_ids, certificates, revocation lists, web-module entries, acceptance cases, module-id scope rules | 9.4, 9.5 |
 | `status.json` | Core status codes and their WebTransport / WebSocket codes | 5.6, 8 |
-| `hub.json` | Forwarding (Request, Response, Error relay), node calls with a context, the hub's schema for a node, node IDs, facet ownership, principals, acting principals | 10 |
+| `hub.json` | Forwarding (Request, Response, Error relay), node calls with a context, the hub's schema for a node, node IDs, facet ownership, principals, subject encoding, grant targets, acting principals | 10 |
 | `admin.json` | The `sparrow.hub.admin` v1 interface and its hash, an admin facet, Config / CommitRequest / Snapshot / Event / Problems values, a `commit` Error with Problems | hub-admin 2, 3, 5 |
 | `scenarios/` | Behaviour scenarios: scripted message sequences between two peers with expected outcomes (format in [`scenarios/README.md`](scenarios/README.md)) | 4–7 |
 
@@ -73,6 +73,8 @@ must also accept other key orders.
 | `quic_varint` | `value`, `encoded`; `decode_only: true` marks a non-minimal form a receiver must accept |
 | `stream` | `parts`, `bytes` (what one side writes), optional `reverse_bytes`; `decode_only: true` for a non-minimal prefix |
 | `stream_header_table`, `kind_range_table`, `status_table`, `node_id_table`, `facet_owner_table`, `principal_table`, `acting_principals_table` | `entries` |
+| `subject_encoding_table` | `entries`: `kind` (`user` or `group`), `issuer_id`, `name` (the subject or group name), `encoded` (percent-encoded as the spec says) and `principal` |
+| `target_table` | `entries`: grant `target`, `listed_name` and whether it `matches`; `invalid_targets`, strings that are not valid targets |
 | `websocket` | `ws_messages`: one binary WebSocket message each |
 | `credit_count`, `credit_sequence` | `counted_bytes`; `initial_credit` and `steps` (`send`, `check`, `receive_credit`, and `violation` with the receiver's `answer`). A `send` that counts zero bytes is allowed at any remaining credit |
 | `facet` | `input` (unsorted), `canonical`, `canonical_cbor`, `hash_input_cbor` (canonical facet with id 0 and name ""), `facet_hash` |

@@ -320,6 +320,64 @@ func TestHub(t *testing.T) {
 
 	each(t, "hub.json", func(t *testing.T, v vectors.Vector) {
 		var es []struct {
+			Kind      string `json:"kind"`
+			IssuerID  string `json:"issuer_id"`
+			Name      string `json:"name"`
+			Encoded   string `json:"encoded"`
+			Principal string `json:"principal"`
+		}
+		v.Into("entries", &es)
+		if len(es) == 0 {
+			t.Fatal("no entries")
+		}
+		for _, e := range es {
+			var got string
+			switch e.Kind {
+			case "user":
+				got = names.PersonPrincipal(e.IssuerID, e.Name)
+			case "group":
+				got = names.IssuerGroup(e.IssuerID, e.Name)
+			default:
+				t.Fatalf("kind %q", e.Kind)
+			}
+			if names.EncodeName(e.Name) != e.Encoded || got != e.Principal || !names.IsPrincipal(got) {
+				t.Errorf("%s %q: encoded %q, principal %q", e.Kind, e.Name, names.EncodeName(e.Name), got)
+			}
+			if iss, ok := names.IssuerOf(got); !ok || iss != e.IssuerID {
+				t.Errorf("IssuerOf(%q) = %q, %v", got, iss, ok)
+			}
+		}
+	}, "subject_encoding_table")
+
+	each(t, "hub.json", func(t *testing.T, v vectors.Vector) {
+		var es []struct {
+			Target  string `json:"target"`
+			Listed  string `json:"listed_name"`
+			Matches bool   `json:"matches"`
+		}
+		v.Into("entries", &es)
+		var bad []string
+		v.Into("invalid_targets", &bad)
+		if len(es) == 0 || len(bad) == 0 {
+			t.Fatal("no entries")
+		}
+		for _, e := range es {
+			if !names.IsTarget(e.Target) {
+				t.Errorf("IsTarget(%q)", e.Target)
+			}
+			if names.TargetMatches(e.Target, e.Listed) != e.Matches {
+				t.Errorf("TargetMatches(%q, %q) != %v", e.Target, e.Listed, e.Matches)
+			}
+		}
+		for _, b := range bad {
+			if names.IsTarget(b) {
+				t.Errorf("IsTarget(%q)", b)
+			}
+		}
+	}, "target_table")
+
+	each(t, "hub.json", func(t *testing.T, v vectors.Vector) {
+		var es []struct {
 			From      string   `json:"from"`
 			Session   string   `json:"session_principal"`
 			Node      string   `json:"node_id"`
