@@ -14,7 +14,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/ecdsa"
-	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
@@ -689,26 +688,21 @@ func hostPort(a net.Addr, hosts []string) string {
 	return net.JoinHostPort(host, port)
 }
 
-// newTickets makes the ticket issuer: the key from TicketKeyFile or a new
-// one, this edge instance as the audience.
+// newTickets makes the ticket issuer: the HMAC key derived from the seed in
+// TicketKeyFile or a new one, this edge instance as the audience.
 func newTickets(w *WebConfig, a Addrs) (*web.Tickets, error) {
-	var key ed25519.PrivateKey
+	seed := make([]byte, 32)
 	if w.TicketKeyFile != "" {
 		b, err := os.ReadFile(w.TicketKeyFile)
 		if err != nil {
 			return nil, err
 		}
-		seed, err := hex.DecodeString(strings.TrimSpace(string(b)))
-		if err != nil || len(seed) != ed25519.SeedSize {
-			return nil, errors.New("web.ticketKeyFile must hold a hex Ed25519 seed (32 bytes)")
+		seed, err = hex.DecodeString(strings.TrimSpace(string(b)))
+		if err != nil || len(seed) != 32 {
+			return nil, errors.New("web.ticketKeyFile must hold a 32-byte seed in hex")
 		}
-		key = ed25519.NewKeyFromSeed(seed)
-	} else {
-		_, k, err := ed25519.GenerateKey(rand.Reader)
-		if err != nil {
-			return nil, err
-		}
-		key = k
+	} else if _, err := rand.Read(seed); err != nil {
+		return nil, err
 	}
 	aud := w.Audience
 	if aud == "" {
@@ -720,7 +714,7 @@ func newTickets(w *WebConfig, a Addrs) (*web.Tickets, error) {
 	if w.TicketLifetimeMs > 60000 {
 		return nil, errors.New("web.ticketLifetimeMs is at most 60000 (sparrow.web.tickets)")
 	}
-	return &web.Tickets{Key: key, Audience: aud, Lifetime: time.Duration(w.TicketLifetimeMs) * time.Millisecond}, nil
+	return &web.Tickets{Secret: web.TicketSecret(seed), Audience: aud, Lifetime: time.Duration(w.TicketLifetimeMs) * time.Millisecond}, nil
 }
 
 // originChecker allows requests without Origin, the hub's own origin, and
