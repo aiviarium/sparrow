@@ -482,7 +482,9 @@ func TestContextSweeperSingleTimerAndClose(t *testing.T) {
 		}
 	}
 	testutil.Eventually(t, 5*time.Second, func() bool {
-		return f.h.Stats().Contexts == 5 && clk.Pending() == 1
+		f.h.mu.Lock()
+		defer f.h.mu.Unlock()
+		return len(f.h.contexts) == 5 && len(f.h.ctxHeap) == 5 && clk.Pending() == 1
 	}, "expected 5 ended contexts and 1 sweeper timer")
 
 	clk.Advance(DefaultContextGrace + 100*time.Millisecond)
@@ -497,7 +499,9 @@ func TestContextSweeperSingleTimerAndClose(t *testing.T) {
 		}
 	}
 	testutil.Eventually(t, 5*time.Second, func() bool {
-		return f.h.Stats().Contexts == 2 && clk.Pending() == 1
+		f.h.mu.Lock()
+		defer f.h.mu.Unlock()
+		return len(f.h.contexts) == 2 && len(f.h.ctxHeap) == 2 && clk.Pending() == 1
 	}, "expected 2 contexts and 1 sweeper timer before Close")
 
 	f.h.Close(time.Second)
