@@ -11,7 +11,7 @@ import (
 )
 
 func TestSchemaEventsNameRemovedFacets(t *testing.T) {
-	old, err := schema.NewState(&schema.Schema{Facets: []schema.Facet{{ID: 16, Name: "demo.gone", Version: "1.0.0"}}})
+	old, err := schema.NewState(&schema.Schema{Format: schema.Format, Name: "hub", Version: "1", Facets: []schema.Facet{{ID: 16, Name: "demo.gone", Version: "1.0.0"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
