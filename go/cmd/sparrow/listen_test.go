@@ -133,8 +133,8 @@ func TestCertificates(t *testing.T) {
 	cfg := &Config{
 		Listen:     []ListenConfig{{Addr: "127.0.0.1:0"}},
 		SelfSigned: true, DataDir: filepath.Join(dir, "data"),
-		TLS:        TLSConfig{Key: keyFile, Cert: certFile, Names: []NamedCert{{Name: "hub.example.test", Cert: edgeFile}}},
-		Bootstrap:  []BootstrapAdmin{{Principal: "user:admin", Credential: "adm"}},
+		TLS:       TLSConfig{Key: keyFile, Cert: certFile, Names: []NamedCert{{Name: "hub.example.test", Cert: edgeFile}}},
+		Bootstrap: []BootstrapAdmin{{Principal: "user:admin", Credential: "adm"}},
 	}
 	certs, err := newCertificates(cfg, mustStore(t, cfg.DataDir), newLogger("error"))
 	if err != nil {
