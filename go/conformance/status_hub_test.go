@@ -2,14 +2,19 @@ package conformance
 
 import (
 	"bytes"
+	"crypto/ed25519"
+	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/hub"
 	"github.com/aiviarium/sparrow/go/internal/vectors"
+	"github.com/aiviarium/sparrow/go/keyauth"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
@@ -421,17 +426,24 @@ func TestHub(t *testing.T) {
 	}, "grant_decision_table")
 
 	each(t, "hub.json", func(t *testing.T, v vectors.Vector) {
+		var trusted []string
+		v.Into("trusted_issuers", &trusted)
 		var es []struct {
-			From      string   `json:"from"`
-			Session   string   `json:"session_principal"`
-			Node      string   `json:"node_id"`
-			Context   *string  `json:"context"`
-			Principal *string  `json:"principal"`
-			Acting    []string `json:"acting"`
+			From         string   `json:"from"`
+			Session      string   `json:"session_principal"`
+			Node         string   `json:"node_id"`
+			Context      *string  `json:"context"`
+			Principal    *string  `json:"principal"`
+			Groups       []string `json:"groups"`
+			Acting       []string `json:"acting"`
+			ActingGroups []string `json:"acting_groups"`
 		}
 		v.Into("entries", &es)
+		if len(trusted) == 0 || len(es) == 0 {
+			t.Fatal("no entries")
+		}
 		for _, e := range es {
-			var got []string
+			var got, gotGroups []string
 			switch e.From {
 			case "client_session":
 				got = []string{e.Session}
@@ -441,14 +453,27 @@ func TestHub(t *testing.T) {
 				}
 				got = append(got, names.NodePrincipal(e.Node))
 			case "peer_hub":
-				got = []string{names.NodePrincipal(e.Node)}
+				p := ""
 				if e.Principal != nil {
-					p, ok := names.PeerPrincipal(e.Node, *e.Principal)
-					if !ok {
-						got = nil
-					} else {
-						got = append(got, p)
+					p = *e.Principal
+				}
+				actors, ok := hub.PeerActingPrincipals(trusted, e.Node, e.Principal != nil, p, e.Groups)
+				if ok {
+					for _, a := range actors {
+						got = append(got, a.Principal)
 					}
+					gotGroups = actors[len(actors)-1].Groups
+					if len(actors) == 1 {
+						gotGroups = nil
+					}
+					for _, a := range actors {
+						if !a.ViaPeer {
+							t.Errorf("%+v: %s is not marked ViaPeer", e, a.Principal)
+						}
+					}
+				}
+				if !equalStrings(gotGroups, e.ActingGroups) {
+					t.Errorf("%+v: acting groups %v", e, gotGroups)
 				}
 			}
 			if !equalStrings(got, e.Acting) {
@@ -456,4 +481,73 @@ func TestHub(t *testing.T) {
 			}
 		}
 	}, "acting_principals_table")
+
+	each(t, "hub.json", func(t *testing.T, v vectors.Vector) {
+		var trusted []string
+		v.Into("trusted_issuers", &trusted)
+		var es []struct {
+			Principal string `json:"principal"`
+			Accepted  bool   `json:"accepted"`
+		}
+		v.Into("entries", &es)
+		if len(trusted) == 0 || len(es) == 0 {
+			t.Fatal("no entries")
+		}
+		for _, e := range es {
+			if hub.StaticPrincipalRefused(trusted, e.Principal) == e.Accepted {
+				t.Errorf("StaticPrincipalRefused(%q) = %v", e.Principal, !e.Accepted)
+			}
+		}
+	}, "static_principal_table")
+
+	each(t, "hub.json", func(t *testing.T, v vectors.Vector) {
+		seed, pub := v.Hex("seed"), v.Hex("public_key")
+		k, err := keyauth.FromSeed(seed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(k.Public(), pub) || k.Fingerprint() != v.String("fingerprint") || k.Principal() != v.String("principal") {
+			t.Fatal("the key, its fingerprint or its principal differ")
+		}
+		// The signature is deterministic over signed_bytes, and signed_bytes
+		// is what the spec says.
+		aud, at, nonce := v.String("audience"), uint64(v.Int("signed_at")), v.Hex("nonce")
+		want := append([]byte("sparrow-key-v1\x00"+aud+"\x00"), binary.BigEndian.AppendUint64(nil, at)...)
+		want = append(append(want, nonce...), pub...)
+		if !bytes.Equal(want, v.Hex("signed_bytes")) {
+			t.Fatal("signed_bytes")
+		}
+		if sig := ed25519.Sign(ed25519.NewKeyFromSeed(seed), want); !bytes.Equal(sig, v.Hex("signature")) {
+			t.Fatal("signature")
+		}
+		// The credential is the CBOR array of five.
+		d := cbor.NewDecoder(v.Hex("credential_cbor"))
+		if n, err := d.ArrayHead(); err != nil || n != 5 {
+			t.Fatalf("credential array: %d %v", n, err)
+		}
+		var checks []struct {
+			Name       string `json:"name"`
+			Credential string `json:"credential"`
+			Audience   string `json:"audience"`
+			Now        int64  `json:"now"`
+			Accepted   bool   `json:"accepted"`
+		}
+		v.Into("checks", &checks)
+		if len(checks) == 0 {
+			t.Fatal("no checks")
+		}
+		for _, c := range checks {
+			cred, err := hex.DecodeString(c.Credential)
+			if err != nil {
+				t.Fatal(err)
+			}
+			claims, err := keyauth.Verify(&wire.Auth{Scheme: keyauth.Scheme, Credentials: cred}, []string{c.Audience}, time.Unix(c.Now, 0))
+			if (err == nil) != c.Accepted {
+				t.Errorf("%s: accepted = %v, %v", c.Name, err == nil, err)
+			}
+			if err == nil && keyauth.Principal(claims.Fingerprint) != v.String("principal") {
+				t.Errorf("%s: principal %s", c.Name, claims.Fingerprint)
+			}
+		}
+	}, "key_credential")
 }

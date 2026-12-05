@@ -681,13 +681,29 @@ function targetMatches(target, listed) {
   if (tn.endsWith('.*')) return ln === tn.slice(0, -2) || ln.startsWith(tn.slice(0, -1));
   return ln === tn;
 }
-function actingPrincipals(e) {
-  if (e.from === 'client_session') return [e.session_principal];
-  if (e.from === 'node') return e.context ? [e.context.split(' ').pop(), `node:${e.node_id}`] : [`node:${e.node_id}`];
+// The issuer ID of a person or group principal: the node-ID after its one "@".
+function issuerOf(p) {
+  if (!/^(user|group):/.test(p) || !localPrincipal(p)) return null;
+  const at = p.indexOf('@');
+  if (at < 0) return null;
+  const id = p.slice(at + 1);
+  return NODE_ID.test(id) ? id : null;
+}
+
+// The acting principals of a call, and the groups of the last one.
+function actingPrincipals(e, trusted = []) {
+  if (e.from === 'client_session') return { principals: [e.session_principal], groups: [] };
+  if (e.from === 'node') return { principals: e.context ? [e.context.split(' ').pop(), `node:${e.node_id}`] : [`node:${e.node_id}`], groups: [] };
   if (e.from === 'peer_hub') {
-    if (!e.principal) return [`node:${e.node_id}`];
-    if (e.principal.startsWith('peer:')) return null;
-    return [`node:${e.node_id}`, `peer:${e.node_id}/${e.principal}`];
+    const self = `node:${e.node_id}`;
+    if (!e.principal) return { principals: [self], groups: [] };
+    if (e.principal.startsWith('peer:') || !validPrincipal(e.principal)) return null;
+    if (e.principal.startsWith('key:')) return { principals: [self, e.principal], groups: [] };
+    const issuer = issuerOf(e.principal);
+    if (issuer !== null && e.principal.startsWith('user:') && trusted.includes(issuer)) {
+      return { principals: [self, e.principal], groups: e.groups.filter((g) => g.startsWith('group:') && issuerOf(g) === issuer) };
+    }
+    return { principals: [self, `peer:${e.node_id}/${e.principal}`], groups: [] };
   }
   throw new Error(e.from);
 }
@@ -833,8 +849,49 @@ function checkHub(v) {
       break;
     }
     case 'acting_principals_table':
-      for (const e of v.entries) check(eqTJ(actingPrincipals(e), e.acting), v, `acting principals for ${JSON.stringify(e)}`);
+      check(v.trusted_issuers.length > 0 && v.trusted_issuers.every((id) => NODE_ID.test(id)), v, 'trusted issuers');
+      for (const e of v.entries) {
+        const got = actingPrincipals(e, v.trusted_issuers);
+        check(eqTJ(got ? got.principals : null, e.acting), v, `acting principals for ${JSON.stringify(e)}`);
+        if (e.from === 'peer_hub' && got) check(eqTJ(got.groups, e.acting_groups), v, `acting groups for ${JSON.stringify(e)}`);
+      }
       break;
+    case 'static_principal_table':
+      check(v.entries.length > 0, v, 'entries');
+      for (const e of v.entries) {
+        const issuer = issuerOf(e.principal);
+        const refused = issuer !== null && v.trusted_issuers.includes(issuer);
+        checkEq(!refused, e.accepted, v, `static principal ${e.principal}`);
+      }
+      break;
+    case 'key_credential': {
+      const pub = unhex(v.public_key);
+      checkEq(hex(publicKeyRaw(privateKeyFromSeed(unhex(v.seed)))), v.public_key, v, 'public key of the seed');
+      checkEq(hex(sha256(pub)), v.fingerprint, v, 'fingerprint is the SHA-256 of the public key');
+      checkEq(v.principal, `key:${v.fingerprint}`, v, 'principal');
+      const signedAt = new Uint8Array(8);
+      new DataView(signedAt.buffer).setBigUint64(0, BigInt(v.signed_at));
+      const signed = concat(new TextEncoder().encode('sparrow-key-v1'), [0], new TextEncoder().encode(v.audience), [0], signedAt, unhex(v.nonce), pub);
+      checkEq(hex(signed), v.signed_bytes, v, 'signed bytes');
+      checkEq(hex(ed25519Sign(unhex(v.seed), signed)), v.signature, v, 'Ed25519 signature (deterministic)');
+      const credential = (fields) => encTJ([{ $bytes: fields.pub }, fields.at, fields.aud, { $bytes: fields.nonce }, { $bytes: fields.sig }]);
+      checkEq(hex(credential({ pub: v.public_key, at: v.signed_at, aud: v.audience, nonce: v.nonce, sig: v.signature })), v.credential_cbor, v, 'credential encoding');
+      check(v.checks.length > 0, v, 'checks');
+      for (const c of v.checks) {
+        // What a hub does: decode the five fields, check the time, the audience and the signature.
+        const f = decode(unhex(c.credential));
+        let accepted = Array.isArray(f) && f.length === 5 && f[0].length === 32 && f[3].length === 16;
+        if (accepted) {
+          const [cpub, at, aud, nonce, sig] = f;
+          const bytes = new Uint8Array(8);
+          new DataView(bytes.buffer).setBigUint64(0, BigInt(at));
+          const msg = concat(new TextEncoder().encode('sparrow-key-v1'), [0], new TextEncoder().encode(aud), [0], bytes, nonce, cpub);
+          accepted = Math.abs(Number(at) - c.now) <= 120 && aud.toLowerCase() === c.audience.toLowerCase() && ed25519Verify(cpub, msg, sig);
+        }
+        checkEq(accepted, c.accepted, v, `key credential: ${c.name}`);
+      }
+      break;
+    }
     default: check(false, v, `unknown type ${v.type}`);
   }
 }

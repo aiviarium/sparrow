@@ -21,13 +21,19 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/aiviarium/sparrow/go/names"
 )
 
 // AuthDiscovery is returned by GET /sparrow/auth so clients (browser or
 // desktop) can discover how to authenticate against a hub given only its URL.
 type AuthDiscovery struct {
-	Modes []string           `json:"modes"`
-	OIDC  *OIDCDiscoveryInfo `json:"oidc,omitempty"`
+	Modes []string `json:"modes"`
+	// OIDC is the first of Issuers, for clients that know one issuer only.
+	OIDC *OIDCDiscoveryInfo `json:"oidc,omitempty"`
+	// Issuers are the identity providers the hub trusts, each with the
+	// issuer ID its people's principals carry.
+	Issuers []OIDCDiscoveryInfo `json:"issuers,omitempty"`
 	// Modules says who signs this hub's web modules, so a client whose
 	// trusted keys are configurable (the desktop app) can offer to trust them
 	// for this hub's modules.
@@ -44,6 +50,9 @@ type ModulePublisher struct {
 // OIDCDiscoveryInfo describes the public OIDC parameters a client needs to
 // run an Authorization Code + PKCE flow.
 type OIDCDiscoveryInfo struct {
+	// ID is the issuer ID: the name the hub gives the issuer, and the
+	// suffix of its people's principals.
+	ID       string   `json:"id,omitempty"`
 	Issuer   string   `json:"issuer"`
 	ClientID string   `json:"clientId"`
 	Scopes   []string `json:"scopes,omitempty"`
@@ -60,14 +69,16 @@ type OIDCOptions struct {
 	Audience string
 	// Scopes are advertised in GET /sparrow/auth (default: openid profile email offline_access).
 	Scopes []string
-	// PrincipalClaim selects the JWT claim used for Login.Principal (default "sub").
-	PrincipalClaim string
-	// PrincipalPrefix is prepended to the claim value if not already present (default "user:").
-	PrincipalPrefix string
+	// IssuerID is the name the hub gives this issuer, in the node-ID
+	// grammar; the host name of Issuer is recommended. Required. A person
+	// the issuer authenticates is user:<subject>@<IssuerID> and each of
+	// their groups group:<name>@<IssuerID>, with the subject and the name
+	// encoded (names.PersonPrincipal, names.IssuerGroup).
+	IssuerID string
 	// GroupsClaim is the JWT claim containing a list of groups (default "groups").
 	GroupsClaim string
 	// DisableZitadelRoles disables reading Zitadel's role claims (below)
-	// as "group:<role>".
+	// as groups.
 	DisableZitadelRoles bool
 	// ZitadelProjectID is the Zitadel project whose roles become groups:
 	// the keys of the claim "urn:zitadel:iam:org:project:<id>:roles".
@@ -115,11 +126,8 @@ func NewOIDCAuthenticator(o OIDCOptions) (*OIDCAuthenticator, error) {
 	if o.Issuer == "" {
 		return nil, errors.New("web/oidc: Issuer is required")
 	}
-	if o.PrincipalClaim == "" {
-		o.PrincipalClaim = "sub"
-	}
-	if o.PrincipalPrefix == "" {
-		o.PrincipalPrefix = "user:"
+	if !names.IsNodeID(o.IssuerID) {
+		return nil, fmt.Errorf("web/oidc: IssuerID %q is not a valid issuer ID", o.IssuerID)
 	}
 	if o.GroupsClaim == "" {
 		o.GroupsClaim = "groups"
@@ -166,6 +174,7 @@ func NewOIDCAuthenticator(o OIDCOptions) (*OIDCAuthenticator, error) {
 // DiscoveryInfo returns the public OIDC info for GET /sparrow/auth.
 func (a *OIDCAuthenticator) DiscoveryInfo() *OIDCDiscoveryInfo {
 	return &OIDCDiscoveryInfo{
+		ID:       a.o.IssuerID,
 		Issuer:   a.o.Issuer,
 		ClientID: a.o.ClientID,
 		Scopes:   append([]string(nil), a.o.Scopes...),
@@ -288,26 +297,17 @@ func (a *OIDCAuthenticator) loginFromClaims(claims map[string]any, rawTok string
 		}
 	}
 
-	rawSub, _ := claims[a.o.PrincipalClaim].(string)
-	if rawSub == "" {
-		rawSub, _ = claims["sub"].(string)
+	sub, _ := claims["sub"].(string)
+	if sub == "" {
+		return nil, errors.New("missing sub claim")
 	}
-	if rawSub == "" {
-		return nil, errors.New("missing principal claim")
-	}
-	principal := rawSub
-	if !strings.HasPrefix(principal, a.o.PrincipalPrefix) {
-		principal = a.o.PrincipalPrefix + principal
-	}
+	principal := names.PersonPrincipal(a.o.IssuerID, sub)
 
 	groupSet := map[string]bool{}
 	if gArr, ok := claims[a.o.GroupsClaim].([]any); ok {
 		for _, item := range gArr {
 			if s, ok := item.(string); ok && s != "" {
-				if !strings.HasPrefix(s, "group:") {
-					s = "group:" + s
-				}
-				groupSet[s] = true
+				groupSet[names.IssuerGroup(a.o.IssuerID, s)] = true
 			}
 		}
 	}
@@ -319,7 +319,7 @@ func (a *OIDCAuthenticator) loginFromClaims(claims map[string]any, rawTok string
 		if roles, ok := claims[rolesClaim].(map[string]any); ok {
 			for role := range roles {
 				if role != "" {
-					groupSet["group:"+role] = true
+					groupSet[names.IssuerGroup(a.o.IssuerID, role)] = true
 				}
 			}
 		}
@@ -622,4 +622,61 @@ func (m MultiAuthenticator) Authenticate(r *http.Request) (*Login, error) {
 		}
 	}
 	return nil, ErrNoLogin
+}
+
+// Issuers returns an Authenticator for a hub that trusts several issuers
+// (Hub Profile 10.4). A JWT goes to the authenticator whose issuer is the
+// token's unverified "iss" claim, and a token no authenticator's issuer
+// matches is rejected; a token that is no JWT, or whose claims cannot be
+// read, is tried with each in order, which only an introspecting one can
+// accept. A person's principal carries the issuer ID of the authenticator
+// that accepted them, so one issuer's people and groups never take the
+// place of another's.
+func Issuers(auths []*OIDCAuthenticator) Authenticator { return issuers(auths) }
+
+type issuers []*OIDCAuthenticator
+
+// Authenticate implements Authenticator.
+func (m issuers) Authenticate(r *http.Request) (*Login, error) {
+	tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || tok == "" {
+		return nil, ErrNoLogin
+	}
+	if iss, ok := unverifiedIssuer(tok); ok {
+		for _, a := range m {
+			if a != nil && a.o.Issuer == iss {
+				return a.Authenticate(r)
+			}
+		}
+		return nil, ErrNoLogin
+	}
+	for _, a := range m {
+		if a == nil {
+			continue
+		}
+		if l, err := a.Authenticate(r); err == nil && l != nil {
+			return l, nil
+		}
+	}
+	return nil, ErrNoLogin
+}
+
+// unverifiedIssuer reads the "iss" claim of a JWT without checking it, only
+// to choose whose keys to check it with.
+func unverifiedIssuer(tok string) (string, bool) {
+	parts := strings.Split(tok, ".")
+	if len(parts) != 3 {
+		return "", false
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return "", false
+	}
+	var claims struct {
+		Iss string `json:"iss"`
+	}
+	if json.Unmarshal(payload, &claims) != nil || claims.Iss == "" {
+		return "", false
+	}
+	return strings.TrimRight(claims.Iss, "/"), true
 }

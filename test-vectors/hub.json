@@ -813,10 +813,80 @@
       ]
     },
     {
+      "name": "hub/key-credential",
+      "description": "The credential of the key scheme, presented as [\"key\", credential] in Hello and AuthRefresh (hub.identity.key_credential): a CBOR array of the public key, the signing time in Unix seconds, the audience, a 16-byte nonce and the Ed25519 signature over signed_bytes. The principal is key:<fingerprint>, the fingerprint the lowercase hex SHA-256 of the raw public key. A hub accepts it when the signature verifies, the audience names it and the signing time is within 120 s of its clock (a repeated signature is also refused, which needs state and is not a vector). TEST ONLY: the seed.",
+      "spec": "10.4",
+      "type": "key_credential",
+      "seed": "2020202020202020202020202020202020202020202020202020202020202020",
+      "public_key": "4ed32f63bf35f0eeefcb25f28a2e1fbdc873ae2835671b0c9460f5f12e4556a8",
+      "fingerprint": "c6107c1842c20449a2e69adba9606b0780be1d0c9cdca5fd2fb771b388d2eadb",
+      "principal": "key:c6107c1842c20449a2e69adba9606b0780be1d0c9cdca5fd2fb771b388d2eadb",
+      "signed_at": 1795737600,
+      "audience": "https://hub.example.com:7443",
+      "nonce": "000102030405060708090a0b0c0d0e0f",
+      "signed_bytes": "73706172726f772d6b65792d76310068747470733a2f2f6875622e6578616d706c652e636f6d3a3734343300000000006b08c800000102030405060708090a0b0c0d0e0f4ed32f63bf35f0eeefcb25f28a2e1fbdc873ae2835671b0c9460f5f12e4556a8",
+      "signature": "c1f363ca9a3c8acc029144413552b98f04c312e743381e5ede444e9feb834c83357a8f6a41491b91ee0038aab5575e28f88bac8739060d3663537f43b177830a",
+      "credential_cbor": "8558204ed32f63bf35f0eeefcb25f28a2e1fbdc873ae2835671b0c9460f5f12e4556a81a6b08c800781c68747470733a2f2f6875622e6578616d706c652e636f6d3a3734343350000102030405060708090a0b0c0d0e0f5840c1f363ca9a3c8acc029144413552b98f04c312e743381e5ede444e9feb834c83357a8f6a41491b91ee0038aab5575e28f88bac8739060d3663537f43b177830a",
+      "checks": [
+        {
+          "name": "valid",
+          "credential": "8558204ed32f63bf35f0eeefcb25f28a2e1fbdc873ae2835671b0c9460f5f12e4556a81a6b08c800781c68747470733a2f2f6875622e6578616d706c652e636f6d3a3734343350000102030405060708090a0b0c0d0e0f5840c1f363ca9a3c8acc029144413552b98f04c312e743381e5ede444e9feb834c83357a8f6a41491b91ee0038aab5575e28f88bac8739060d3663537f43b177830a",
+          "audience": "https://hub.example.com:7443",
+          "now": 1795737600,
+          "accepted": true
+        },
+        {
+          "name": "the edge of the window",
+          "credential": "8558204ed32f63bf35f0eeefcb25f28a2e1fbdc873ae2835671b0c9460f5f12e4556a81a6b08c800781c68747470733a2f2f6875622e6578616d706c652e636f6d3a3734343350000102030405060708090a0b0c0d0e0f5840c1f363ca9a3c8acc029144413552b98f04c312e743381e5ede444e9feb834c83357a8f6a41491b91ee0038aab5575e28f88bac8739060d3663537f43b177830a",
+          "audience": "https://hub.example.com:7443",
+          "now": 1795737720,
+          "accepted": true
+        },
+        {
+          "name": "signed too long ago",
+          "credential": "8558204ed32f63bf35f0eeefcb25f28a2e1fbdc873ae2835671b0c9460f5f12e4556a81a6b08c800781c68747470733a2f2f6875622e6578616d706c652e636f6d3a3734343350000102030405060708090a0b0c0d0e0f5840c1f363ca9a3c8acc029144413552b98f04c312e743381e5ede444e9feb834c83357a8f6a41491b91ee0038aab5575e28f88bac8739060d3663537f43b177830a",
+          "audience": "https://hub.example.com:7443",
+          "now": 1795737721,
+          "accepted": false
+        },
+        {
+          "name": "signed in the future",
+          "credential": "8558204ed32f63bf35f0eeefcb25f28a2e1fbdc873ae2835671b0c9460f5f12e4556a81a6b08c800781c68747470733a2f2f6875622e6578616d706c652e636f6d3a3734343350000102030405060708090a0b0c0d0e0f5840c1f363ca9a3c8acc029144413552b98f04c312e743381e5ede444e9feb834c83357a8f6a41491b91ee0038aab5575e28f88bac8739060d3663537f43b177830a",
+          "audience": "https://hub.example.com:7443",
+          "now": 1795737479,
+          "accepted": false
+        },
+        {
+          "name": "another hub's audience",
+          "credential": "8558204ed32f63bf35f0eeefcb25f28a2e1fbdc873ae2835671b0c9460f5f12e4556a81a6b08c800781c68747470733a2f2f6875622e6578616d706c652e636f6d3a3734343350000102030405060708090a0b0c0d0e0f5840c1f363ca9a3c8acc029144413552b98f04c312e743381e5ede444e9feb834c83357a8f6a41491b91ee0038aab5575e28f88bac8739060d3663537f43b177830a",
+          "audience": "https://other.example.com:7443",
+          "now": 1795737600,
+          "accepted": false
+        },
+        {
+          "name": "bad signature",
+          "credential": "8558204ed32f63bf35f0eeefcb25f28a2e1fbdc873ae2835671b0c9460f5f12e4556a81a6b08c800781c68747470733a2f2f6875622e6578616d706c652e636f6d3a3734343350000102030405060708090a0b0c0d0e0f5840c0f363ca9a3c8acc029144413552b98f04c312e743381e5ede444e9feb834c83357a8f6a41491b91ee0038aab5575e28f88bac8739060d3663537f43b177830a",
+          "audience": "https://hub.example.com:7443",
+          "now": 1795737600,
+          "accepted": false
+        },
+        {
+          "name": "signed for another audience",
+          "credential": "8558204ed32f63bf35f0eeefcb25f28a2e1fbdc873ae2835671b0c9460f5f12e4556a81a6b08c800781e68747470733a2f2f6f746865722e6578616d706c652e636f6d3a3734343350000102030405060708090a0b0c0d0e0f5840c1f363ca9a3c8acc029144413552b98f04c312e743381e5ede444e9feb834c83357a8f6a41491b91ee0038aab5575e28f88bac8739060d3663537f43b177830a",
+          "audience": "https://hub.example.com:7443",
+          "now": 1795737600,
+          "accepted": false
+        }
+      ]
+    },
+    {
       "name": "hub/acting-principals",
-      "description": "Acting principals the hub checks for a call, by where it arrives from (section 10.4). acting null means the hub refuses the call.",
+      "description": "Acting principals the hub checks for a call, by where it arrives from (sections 10.4 and 10.8), for a hub that trusts the issuers in trusted_issuers. For a call from a peer hub, principal and groups are the metadata the peer sent; acting lists the principals checked, node:<peer-id> first, and acting_groups the groups of the last. acting null means the hub refuses the call with permission_denied.",
       "spec": "10.4, 10.8",
       "type": "acting_principals_table",
+      "trusted_issuers": [
+        "login.example.com"
+      ],
       "entries": [
         {
           "from": "client_session",
@@ -846,25 +916,171 @@
           "from": "peer_hub",
           "node_id": "hub-b",
           "principal": null,
+          "groups": [],
           "acting": [
             "node:hub-b"
-          ]
+          ],
+          "acting_groups": []
+        },
+        {
+          "from": "peer_hub",
+          "node_id": "hub-b",
+          "principal": "user:ada@login.example.com",
+          "groups": [
+            "group:ops@login.example.com",
+            "group:ops@other.example.com"
+          ],
+          "acting": [
+            "node:hub-b",
+            "user:ada@login.example.com"
+          ],
+          "acting_groups": [
+            "group:ops@login.example.com"
+          ],
+          "note": "a person of a trusted issuer acts as themselves, with the named groups that carry their issuer ID"
+        },
+        {
+          "from": "peer_hub",
+          "node_id": "hub-b",
+          "principal": "user:eve@other.example.com",
+          "groups": [
+            "group:ops@other.example.com"
+          ],
+          "acting": [
+            "node:hub-b",
+            "peer:hub-b/user:eve@other.example.com"
+          ],
+          "acting_groups": [],
+          "note": "a person of an issuer this hub does not trust is a guest, with no groups"
+        },
+        {
+          "from": "peer_hub",
+          "node_id": "hub-b",
+          "principal": "key:c6107c1842c20449a2e69adba9606b0780be1d0c9cdca5fd2fb771b388d2eadb",
+          "groups": [],
+          "acting": [
+            "node:hub-b",
+            "key:c6107c1842c20449a2e69adba9606b0780be1d0c9cdca5fd2fb771b388d2eadb"
+          ],
+          "acting_groups": [],
+          "note": "a key acts as itself"
+        },
+        {
+          "from": "peer_hub",
+          "node_id": "hub-b",
+          "principal": "key:c6107c1842c20449a2e69adba9606b0780be1d0c9cdca5fd2fb771b388d2eadb",
+          "groups": [
+            "group:ops@login.example.com"
+          ],
+          "acting": [
+            "node:hub-b",
+            "key:c6107c1842c20449a2e69adba9606b0780be1d0c9cdca5fd2fb771b388d2eadb"
+          ],
+          "acting_groups": [],
+          "note": "groups named with a key are ignored"
+        },
+        {
+          "from": "peer_hub",
+          "node_id": "hub-b",
+          "principal": "anon:public",
+          "groups": [],
+          "acting": [
+            "node:hub-b",
+            "peer:hub-b/anon:public"
+          ],
+          "acting_groups": []
+        },
+        {
+          "from": "peer_hub",
+          "node_id": "hub-b",
+          "principal": "node:x",
+          "groups": [],
+          "acting": [
+            "node:hub-b",
+            "peer:hub-b/node:x"
+          ],
+          "acting_groups": [],
+          "note": "a node principal is a guest"
+        },
+        {
+          "from": "peer_hub",
+          "node_id": "hub-b",
+          "principal": "user:local",
+          "groups": [],
+          "acting": [
+            "node:hub-b",
+            "peer:hub-b/user:local"
+          ],
+          "acting_groups": [],
+          "note": "a person with no issuer is a guest"
         },
         {
           "from": "peer_hub",
           "node_id": "hub-b",
           "principal": "user:bob",
+          "groups": [
+            "group:eng"
+          ],
           "acting": [
             "node:hub-b",
             "peer:hub-b/user:bob"
-          ]
+          ],
+          "acting_groups": []
+        },
+        {
+          "from": "peer_hub",
+          "node_id": "hub-b",
+          "principal": "group:ops@login.example.com",
+          "groups": [],
+          "acting": [
+            "node:hub-b",
+            "peer:hub-b/group:ops@login.example.com"
+          ],
+          "acting_groups": [],
+          "note": "a group is not a person"
         },
         {
           "from": "peer_hub",
           "node_id": "hub-b",
           "principal": "peer:hub-c/user:x",
+          "groups": [],
           "acting": null,
           "note": "refused: a named principal may not already start with peer:"
+        }
+      ]
+    },
+    {
+      "name": "hub/static-principals",
+      "description": "A principal the hub's own configuration names, such as a bootstrap administrator or a static token, is refused when its @ suffix is the issuer ID of a trusted issuer: only an issuer vouches for its people (hub.identity.static_principals).",
+      "spec": "10.4",
+      "type": "static_principal_table",
+      "trusted_issuers": [
+        "login.example.com"
+      ],
+      "entries": [
+        {
+          "principal": "user:ada@login.example.com",
+          "accepted": false
+        },
+        {
+          "principal": "user:ada@example.com",
+          "accepted": true
+        },
+        {
+          "principal": "group:ops@login.example.com",
+          "accepted": false
+        },
+        {
+          "principal": "user:ada",
+          "accepted": true
+        },
+        {
+          "principal": "key:c6107c1842c20449a2e69adba9606b0780be1d0c9cdca5fd2fb771b388d2eadb",
+          "accepted": true
+        },
+        {
+          "principal": "user:ada@login.example.com.evil.example",
+          "accepted": true
         }
       ]
     }

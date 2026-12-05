@@ -86,6 +86,7 @@ func TestOIDCAuthenticatorEdDSAECDSARSAZitadelAndIntrospection(t *testing.T) {
 	defer idp.Close()
 
 	auth, err := NewOIDCAuthenticator(OIDCOptions{
+		IssuerID:         "login.example.com",
 		Issuer:           idp.URL,
 		ClientID:         "sparrow-app",
 		IntrospectionURL: idp.URL + "/introspect",
@@ -122,10 +123,10 @@ func TestOIDCAuthenticatorEdDSAECDSARSAZitadelAndIntrospection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("EdDSA failed: %v", err)
 	}
-	if login.Principal != "user:alice" {
+	if login.Principal != "user:alice@login.example.com" {
 		t.Fatalf("principal = %q", login.Principal)
 	}
-	if !slices.Equal(login.Groups, []string{"group:admin", "group:dev", "group:eng"}) {
+	if !slices.Equal(login.Groups, []string{"group:admin@login.example.com", "group:dev@login.example.com", "group:eng@login.example.com"}) {
 		t.Fatalf("groups = %v", login.Groups)
 	}
 
@@ -138,7 +139,7 @@ func TestOIDCAuthenticatorEdDSAECDSARSAZitadelAndIntrospection(t *testing.T) {
 		s.FillBytes(out[32:])
 		return out
 	})
-	if l, err := callAuth(ecTok); err != nil || l.Principal != "user:bob" {
+	if l, err := callAuth(ecTok); err != nil || l.Principal != "user:bob@login.example.com" {
 		t.Fatalf("ES256 failed: %v %v", l, err)
 	}
 
@@ -148,7 +149,7 @@ func TestOIDCAuthenticatorEdDSAECDSARSAZitadelAndIntrospection(t *testing.T) {
 		sig, _ := rsa.SignPKCS1v15(rand.Reader, rsaPriv, crypto.SHA256, h[:])
 		return sig
 	})
-	if l, err := callAuth(rsaTok); err != nil || l.Principal != "user:dave" {
+	if l, err := callAuth(rsaTok); err != nil || l.Principal != "user:dave@login.example.com" {
 		t.Fatalf("RS256 compat failed: %v %v", l, err)
 	}
 
@@ -175,7 +176,7 @@ func TestOIDCAuthenticatorEdDSAECDSARSAZitadelAndIntrospection(t *testing.T) {
 	}
 
 	// 5. Opaque token via RFC 7662 introspection
-	if l, err := callAuth("opaque-good"); err != nil || l.Principal != "user:carol" || !slices.Equal(l.Groups, []string{"group:ops"}) {
+	if l, err := callAuth("opaque-good"); err != nil || l.Principal != "user:carol@login.example.com" || !slices.Equal(l.Groups, []string{"group:ops@login.example.com"}) {
 		t.Fatalf("opaque introspection failed: %+v %v", l, err)
 	}
 	if _, err := callAuth("opaque-bad"); err == nil {
@@ -247,25 +248,25 @@ func TestOIDCZitadelRolesOfTheAudienceProject(t *testing.T) {
 		"urn:zitadel:iam:org:project:roles":     roles("member"),
 		"urn:zitadel:iam:org:project:hub:roles": roles("member"),
 	})
-	a, err := NewOIDCAuthenticator(OIDCOptions{Issuer: z.srv.URL, ClientID: "hub-client", Audience: "hub"})
+	a, err := NewOIDCAuthenticator(OIDCOptions{IssuerID: "login.example.com", Issuer: z.srv.URL, ClientID: "hub-client", Audience: "hub"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if l, err := authToken(a, cross); err != nil || len(l.Groups) != 0 {
 		t.Fatalf("cross-project token: %+v %v, want accepted with no groups", l, err)
 	}
-	if l, err := authToken(a, own); err != nil || !slices.Equal(l.Groups, []string{"group:member"}) {
+	if l, err := authToken(a, own); err != nil || !slices.Equal(l.Groups, []string{"group:member@login.example.com"}) {
 		t.Fatalf("own token: %+v %v", l, err)
 	}
 	// An explicit project ID wins over the audience.
-	b, _ := NewOIDCAuthenticator(OIDCOptions{Issuer: z.srv.URL, Audience: "hub", ZitadelProjectID: "other"})
-	if l, err := authToken(b, cross); err != nil || !slices.Equal(l.Groups, []string{"group:ops"}) {
+	b, _ := NewOIDCAuthenticator(OIDCOptions{IssuerID: "login.example.com", Issuer: z.srv.URL, Audience: "hub", ZitadelProjectID: "other"})
+	if l, err := authToken(b, cross); err != nil || !slices.Equal(l.Groups, []string{"group:ops@login.example.com"}) {
 		t.Fatalf("ZitadelProjectID: %+v %v", l, err)
 	}
 	// With the client as audience the claim without a project ID is the
 	// client's own project, and it is read.
-	c, _ := NewOIDCAuthenticator(OIDCOptions{Issuer: z.srv.URL, ClientID: "hub-client"})
-	if l, err := authToken(c, own); err != nil || !slices.Equal(l.Groups, []string{"group:member"}) {
+	c, _ := NewOIDCAuthenticator(OIDCOptions{IssuerID: "login.example.com", Issuer: z.srv.URL, ClientID: "hub-client"})
+	if l, err := authToken(c, own); err != nil || !slices.Equal(l.Groups, []string{"group:member@login.example.com"}) {
 		t.Fatalf("client audience: %+v %v", l, err)
 	}
 	if _, err := authToken(c, cross); err == nil {
@@ -275,7 +276,7 @@ func TestOIDCZitadelRolesOfTheAudienceProject(t *testing.T) {
 
 func TestOIDCRefusesIDTokens(t *testing.T) {
 	z := newZitadelIdP(t)
-	a, _ := NewOIDCAuthenticator(OIDCOptions{Issuer: z.srv.URL, ClientID: "app"})
+	a, _ := NewOIDCAuthenticator(OIDCOptions{IssuerID: "login.example.com", Issuer: z.srv.URL, ClientID: "app"})
 	if _, err := authToken(a, z.sign(t, map[string]any{"aud": "app", "jti": "x"})); err != nil {
 		t.Fatalf("access token refused: %v", err)
 	}
@@ -288,7 +289,7 @@ func TestOIDCRefusesIDTokens(t *testing.T) {
 
 func TestOIDCLoginSessionSurvivesRefresh(t *testing.T) {
 	z := newZitadelIdP(t)
-	a, _ := NewOIDCAuthenticator(OIDCOptions{Issuer: z.srv.URL, ClientID: "app"})
+	a, _ := NewOIDCAuthenticator(OIDCOptions{IssuerID: "login.example.com", Issuer: z.srv.URL, ClientID: "app"})
 	session := func(claims map[string]any) string {
 		claims["aud"] = "app"
 		l, err := authToken(a, z.sign(t, claims))
@@ -313,5 +314,62 @@ func TestOIDCLoginSessionSurvivesRefresh(t *testing.T) {
 	}
 	if s := session(map[string]any{}); !strings.HasPrefix(s, "oidc-") {
 		t.Fatalf("no jti: %q", s)
+	}
+}
+
+func TestOIDCNeedsIssuerID(t *testing.T) {
+	for _, id := range []string{"", "Login Example", "a/b"} {
+		if _, err := NewOIDCAuthenticator(OIDCOptions{Issuer: "https://login.example.com", IssuerID: id}); err == nil {
+			t.Errorf("issuer ID %q accepted", id)
+		}
+	}
+}
+
+func TestOIDCEncodesSubjectsAndGroups(t *testing.T) {
+	z := newZitadelIdP(t)
+	a, _ := NewOIDCAuthenticator(OIDCOptions{IssuerID: "login.example.com", Issuer: z.srv.URL, ClientID: "app"})
+	l, err := authToken(a, z.sign(t, map[string]any{"aud": "app", "sub": "auth0|5f3c", "groups": []string{"ops team"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Principal != "user:auth0%7C5f3c@login.example.com" || !slices.Equal(l.Groups, []string{"group:ops%20team@login.example.com"}) {
+		t.Fatalf("%+v", l)
+	}
+}
+
+// TestIssuersRoutesByIssuer: two issuers whose people and groups share
+// names stay apart, and a token of an issuer that is not trusted fails.
+func TestIssuersRoutesByIssuer(t *testing.T) {
+	za, zb, zc := newZitadelIdP(t), newZitadelIdP(t), newZitadelIdP(t)
+	a, _ := NewOIDCAuthenticator(OIDCOptions{IssuerID: "a.example.com", Issuer: za.srv.URL, ClientID: "app"})
+	b, _ := NewOIDCAuthenticator(OIDCOptions{IssuerID: "b.example.com", Issuer: zb.srv.URL, ClientID: "app"})
+	auth := Issuers([]*OIDCAuthenticator{a, b})
+	login := func(z *zitadelIdP, claims map[string]any) (*Login, error) {
+		claims["aud"] = "app"
+		req := httptest.NewRequest(http.MethodPost, ConnectPath, nil)
+		req.Header.Set("Authorization", "Bearer "+z.sign(t, claims))
+		return auth.Authenticate(req)
+	}
+	claims := func() map[string]any { return map[string]any{"sub": "u1", "groups": []string{"ops"}} }
+	la, err := login(za, claims())
+	if err != nil || la.Principal != "user:u1@a.example.com" || !slices.Equal(la.Groups, []string{"group:ops@a.example.com"}) {
+		t.Fatalf("a: %+v %v", la, err)
+	}
+	lb, err := login(zb, claims())
+	if err != nil || lb.Principal != "user:u1@b.example.com" || !slices.Equal(lb.Groups, []string{"group:ops@b.example.com"}) {
+		t.Fatalf("b: %+v %v", lb, err)
+	}
+	if _, err := login(zc, claims()); err == nil {
+		t.Fatal("accepted a token of an issuer that is not trusted")
+	}
+	// A token a's keys signed, naming b as issuer, is b's to check, and fails there.
+	forged := claims()
+	forged["iss"] = zb.srv.URL
+	if _, err := login(za, forged); err == nil {
+		t.Fatal("accepted a token signed by one issuer that names another")
+	}
+	req := httptest.NewRequest(http.MethodPost, ConnectPath, nil)
+	if _, err := auth.Authenticate(req); err == nil {
+		t.Fatal("accepted a request without a token")
 	}
 }

@@ -41,6 +41,7 @@ import (
 	"github.com/aiviarium/sparrow/go/gateway"
 	"github.com/aiviarium/sparrow/go/hub"
 	"github.com/aiviarium/sparrow/go/keyauth"
+	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/transport/webtransport"
 	"github.com/aiviarium/sparrow/go/web"
 )
@@ -78,6 +79,10 @@ type Config struct {
 		Principal string   `json:"principal"`
 		Groups    []string `json:"groups"`
 	} `json:"tokens"`
+	// Issuers are the identity providers the hub trusts for people. The
+	// OpenID Connect sign-in is on the Web Profile endpoints, so it needs
+	// web; a peer hub may name their people either way.
+	Issuers []IssuerConfig `json:"issuers"`
 	// Web turns on the Web Profile: facet 1 sparrow.web, POST
 	// /sparrow/connect, /sparrow/schema/{hash} and /sparrow/mods/{hash}.{ext}
 	// on both listeners. `true` or an object (WebConfig).
@@ -168,20 +173,25 @@ type WebConfig struct {
 	Publisher string `json:"publisher"`
 	// MinHostAPI is the lowest client hostApi served (426 below it).
 	MinHostAPI string `json:"minHostApi"`
-	// OIDC enables OpenID Connect Bearer authentication (e.g. Zitadel).
-	OIDC *OIDCConfig `json:"oidc"`
 }
 
-// OIDCConfig configures OIDC JWT/introspection authentication on Web Profile endpoints.
-type OIDCConfig struct {
+// IssuerConfig is a trusted issuer (Hub Profile 10.4): an OpenID Connect
+// provider whose JWTs, or opaque tokens it introspects, the hub accepts for
+// people on Web Profile endpoints, and whose people a peer hub may name.
+// Changing the issuers needs a restart.
+type IssuerConfig struct {
+	// ID is the issuer ID, the suffix of its people's principals
+	// (user:<subject>@<id>). It defaults to the lowercased host name of
+	// Issuer; set it when two issuers share a host. Every hub that trusts
+	// the issuer, where those hubs are peers, gives it the same ID.
+	ID                        string   `json:"id"`
 	Issuer                    string   `json:"issuer"`
 	ClientID                  string   `json:"clientId"`
 	Audience                  string   `json:"audience"`
 	Scopes                    []string `json:"scopes"`
-	PrincipalClaim            string   `json:"principalClaim"`
-	PrincipalPrefix           string   `json:"principalPrefix"`
 	GroupsClaim               string   `json:"groupsClaim"`
 	DisableZitadelRoles       bool     `json:"disableZitadelRoles"`
+	ZitadelProjectID          string   `json:"zitadelProjectId"`
 	AllowedAlgs               []string `json:"allowedAlgs"`
 	IntrospectionURL          string   `json:"introspectionUrl"`
 	IntrospectionClientID     string   `json:"introspectionClientId"`
@@ -300,6 +310,9 @@ func LoadConfig(path string) (*Config, error) {
 			return nil, fmt.Errorf("bootstrap administrator %q has no credential", b.Principal)
 		}
 	}
+	if err := c.normalizeIssuers(); err != nil {
+		return nil, err
+	}
 	if c.WebTransport == "" && c.WebSocket == "" {
 		return nil, errors.New("listen on webtransport, websocket or both")
 	}
@@ -307,6 +320,37 @@ func LoadConfig(path string) (*Config, error) {
 		return nil, errors.New("tls.cert and tls.key are required (or selfSigned for development)")
 	}
 	return &c, nil
+}
+
+// normalizeIssuers gives each issuer its ID (the lowercased host name of its
+// URL unless set) and checks that IDs and URLs are distinct.
+func (c *Config) normalizeIssuers() error {
+	ids, urls := map[string]bool{}, map[string]bool{}
+	for i := range c.Issuers {
+		is := &c.Issuers[i]
+		is.Issuer = strings.TrimRight(strings.TrimSpace(is.Issuer), "/")
+		if is.Issuer == "" {
+			return fmt.Errorf("issuers[%d]: issuer is required", i)
+		}
+		if is.ID == "" {
+			u, err := url.Parse(is.Issuer)
+			if err != nil || u.Hostname() == "" {
+				return fmt.Errorf("issuers[%d]: cannot take an ID from %q; set id", i, is.Issuer)
+			}
+			is.ID = strings.ToLower(u.Hostname())
+		}
+		if !names.IsNodeID(is.ID) {
+			return fmt.Errorf("issuers[%d]: %q is not a valid issuer ID (lowercase letters, digits, - and .); set id", i, is.ID)
+		}
+		if ids[is.ID] {
+			return fmt.Errorf("issuers[%d]: the issuer ID %q is used twice; set id", i, is.ID)
+		}
+		if urls[is.Issuer] {
+			return fmt.Errorf("issuers[%d]: the issuer %q is listed twice", i, is.Issuer)
+		}
+		ids[is.ID], urls[is.Issuer] = true, true
+	}
+	return nil
 }
 
 // selfSignedKeyFile keeps the key of the self-signed certificate in the
@@ -414,6 +458,13 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 	for _, b := range c.Bootstrap {
 		o.Bootstrap = append(o.Bootstrap, hub.Credential{Principal: b.Principal, Token: b.Credential})
 	}
+	if err := c.normalizeIssuers(); err != nil {
+		closeListeners()
+		return err
+	}
+	for _, is := range c.Issuers {
+		o.TrustedIssuers = append(o.TrustedIssuers, is.ID)
+	}
 	o.Keys = c.Keys || c.Enroll
 	o.Anonymous = c.Anonymous
 	if o.Keys {
@@ -463,29 +514,34 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		}
 		var auths web.MultiAuthenticator
 		authInfo := &web.AuthDiscovery{}
-		if c.Web.OIDC != nil && c.Web.OIDC.Issuer != "" {
-			oa, oerr := web.NewOIDCAuthenticator(web.OIDCOptions{
-				Issuer:                    c.Web.OIDC.Issuer,
-				ClientID:                  c.Web.OIDC.ClientID,
-				Audience:                  c.Web.OIDC.Audience,
-				Scopes:                    c.Web.OIDC.Scopes,
-				PrincipalClaim:            c.Web.OIDC.PrincipalClaim,
-				PrincipalPrefix:           c.Web.OIDC.PrincipalPrefix,
-				GroupsClaim:               c.Web.OIDC.GroupsClaim,
-				DisableZitadelRoles:       c.Web.OIDC.DisableZitadelRoles,
-				AllowedAlgs:               c.Web.OIDC.AllowedAlgs,
-				IntrospectionURL:          c.Web.OIDC.IntrospectionURL,
-				IntrospectionClientID:     c.Web.OIDC.IntrospectionClientID,
-				IntrospectionClientSecret: c.Web.OIDC.IntrospectionClientSecret,
-			})
-			if oerr != nil {
-				h.Close(time.Second)
-				closeListeners()
-				return oerr
+		if len(c.Issuers) > 0 {
+			var oas []*web.OIDCAuthenticator
+			for _, is := range c.Issuers {
+				oa, oerr := web.NewOIDCAuthenticator(web.OIDCOptions{
+					IssuerID:                  is.ID,
+					Issuer:                    is.Issuer,
+					ClientID:                  is.ClientID,
+					Audience:                  is.Audience,
+					Scopes:                    is.Scopes,
+					GroupsClaim:               is.GroupsClaim,
+					DisableZitadelRoles:       is.DisableZitadelRoles,
+					ZitadelProjectID:          is.ZitadelProjectID,
+					AllowedAlgs:               is.AllowedAlgs,
+					IntrospectionURL:          is.IntrospectionURL,
+					IntrospectionClientID:     is.IntrospectionClientID,
+					IntrospectionClientSecret: is.IntrospectionClientSecret,
+				})
+				if oerr != nil {
+					h.Close(time.Second)
+					closeListeners()
+					return fmt.Errorf("issuers: %s: %w", is.ID, oerr)
+				}
+				oas = append(oas, oa)
+				authInfo.Issuers = append(authInfo.Issuers, *oa.DiscoveryInfo())
 			}
-			auths = append(auths, oa)
+			auths = append(auths, web.Issuers(oas))
 			authInfo.Modes = append(authInfo.Modes, "oidc")
-			authInfo.OIDC = oa.DiscoveryInfo()
+			authInfo.OIDC = &authInfo.Issuers[0]
 		}
 		if len(st.Tokens) > 0 || len(auths) == 0 {
 			auths = append(auths, st)
