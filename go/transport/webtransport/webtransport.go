@@ -1,4 +1,4 @@
-// Package webtransport is the Sparrow WebTransport binding (section 4.5),
+// Package webtransport is the Sparrow WebTransport binding (sparrow.streams.webtransport),
 // on quic-go and webtransport-go (HTTP/3).
 //
 // The shared lane is the first bidirectional stream the client opens, with
@@ -8,7 +8,7 @@
 // WebTransport error code, and the session close carries the core status
 // code and a reason of at most 1024 bytes.
 //
-// maxStreams is enforced by the session (section 4.2), not here; the QUIC
+// maxStreams is enforced by the session (sparrow.streams.leasing), not here; the QUIC
 // stream limit is only a backstop and defaults to well above maxStreams+2.
 package webtransport
 
@@ -244,7 +244,7 @@ type DialOptions struct {
 	// CertHashes pins the server certificate like the browser option
 	// serverCertificateHashes: each is the SHA-256 of a DER certificate.
 	// When set, the certificate chain is not verified against roots; the
-	// leaf must match one hash. Intended for development (4.5).
+	// leaf must match one hash. Intended for development (sparrow.streams.webtransport).
 	CertHashes [][]byte
 	// Header is sent with the session request.
 	Header http.Header

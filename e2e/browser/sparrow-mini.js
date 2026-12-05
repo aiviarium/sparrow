@@ -224,7 +224,7 @@ export async function session({ binding, url, certHash, ticket, facetName, metho
   }
 }
 
-// connect posts /sparrow/connect (Web Profile 9.1) with a bearer login.
+// connect posts /sparrow/connect (sparrow.web.connect) with a bearer login.
 export async function connect(base, token) {
   const r = await fetch(base + '/sparrow/connect', {
     method: 'POST',

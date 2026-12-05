@@ -11,7 +11,7 @@ import (
 )
 
 // ForwardRequest returns the RawRequest that forwards an incoming call to
-// another hop (10.5): the given facet ID and metadata, the same method ID,
+// another hop (sparrow.hub.forwarding): the given facet ID and metadata, the same method ID,
 // and the input copied byte for byte.
 func ForwardRequest(in *ServerCall, facetID uint64, md wire.Metadata) RawRequest {
 	r := in.Request()
@@ -19,7 +19,7 @@ func ForwardRequest(in *ServerCall, facetID uint64, md wire.Metadata) RawRequest
 }
 
 // Relay forwards every later message of a call between two hops until
-// both halves are finished (10.5): caller messages from in to out, callee
+// both halves are finished (sparrow.hub.forwarding): caller messages from in to out, callee
 // messages from out to in, each with its call ID rewritten and every other
 // byte unchanged. Credit is never relayed: each hop has its own, and
 // credit is returned to a sender only after its message was forwarded, so

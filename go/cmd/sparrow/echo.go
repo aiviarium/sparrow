@@ -1,7 +1,7 @@
 // sparrow echo is an example Sparrow node, used by tests and demos. It runs in one of two
 // ways; whatever starts it (a person, a service manager, an orchestrator, a
 // test) hands it its configuration, since a hub never starts nodes (core
-// section 10.2):
+// sparrow.hub.node_links):
 //
 //   - -hub URL dials in to a hub (https:// WebTransport, ws:// or wss://
 //     WebSocket), presenting ["link", credential], and reconnects with
@@ -21,7 +21,7 @@
 // GoAway (5 s), and -linger the session linger; tests make them short.
 //
 // Logs go to standard error. With -web-modules it ships client modules
-// (Web Profile 9.4) in its facet.
+// (sparrow.web.modules) in its facet.
 //
 // It publishes one facet named after the node ID (default "echo") with a
 // service Echo:
@@ -85,7 +85,7 @@ func echoMain(args []string) {
 	listen := fs.String("listen", "", "serve WebTransport on this UDP address, for a hub that dials the node")
 	listenWSS := fs.String("listen-wss", "", "serve WebSocket over TLS on this TCP address, for a hub that dials the node")
 	keyFile := fs.String("key-file", "", "with -listen: PEM file holding the node's ECDSA key, made if missing")
-	webModules := fs.String("web-modules", "", "file holding a CBOR list of signed web-module entries, published as the facet's web.modules annotation (Web Profile 9.4)")
+	webModules := fs.String("web-modules", "", "file holding a CBOR list of signed web-module entries, published as the facet's web.modules annotation (sparrow.web.modules)")
 	backoff := fs.Duration("backoff", node.DefaultBackoff, "with -hub: first wait before dialing in again, doubling up to -backoff-max")
 	backoffMax := fs.Duration("backoff-max", node.DefaultBackoffMax, "with -hub: longest wait before dialing in again")
 	attemptTimeout := fs.Duration("attempt-timeout", node.DefaultAttemptTimeout, "with -hub: how long one attempt to dial in may take, up to the end of the handshake")
@@ -199,7 +199,7 @@ func loadKey(path string) (*ecdsa.PrivateKey, error) {
 	return key, os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der}), 0o600)
 }
 
-// serveListening serves sessions from a hub that dials the node (10.2):
+// serveListening serves sessions from a hub that dials the node (sparrow.hub.node_links):
 // the node is the Sparrow server and its facets travel in Welcome.
 func serveListening(ctx context.Context, n *node.Node, log *slog.Logger, wtAddr, wssAddr, keyFile, cred string, shutdownWait time.Duration) error {
 	key, err := loadKey(keyFile)

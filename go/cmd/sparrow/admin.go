@@ -1,5 +1,5 @@
 // sparrow admin drives a hub's sparrow.hub.admin facet
-// (spec/hub-admin.md) over an ordinary session.
+// (sparrow.hub_admin) over an ordinary session.
 //
 //	sparrow admin -url URL -token TOKEN [-cert-hash HEX] COMMAND [ARGS]
 //
@@ -20,7 +20,7 @@
 // {"principal", "target", "level"}. With -slice ID the commands drive the slice
 // ID of the hub, through the facet sparrow.hub.slice.ID, over its slice
 // document of nodes and grants.
-// Revision and node states print as the value name alone (core 6.5): "state"
+// Revision and node states print as the value name alone (sparrow.schema.interfaces): "state"
 // is "pending", "confirmed" or "rolledBack" for a revision, and
 // "connected", "offline", "disabled" or "removed" for a node.
 package main
@@ -191,7 +191,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 			return err
 		}
 		if *confirm && *within > 0 {
-			// A new session shows that new connections still work (2.3).
+			// A new session shows that new connections still work (sparrow.hub_admin.configuration.confirmation).
 			c2, close2, err := o.connect(ctx)
 			if err != nil {
 				return fmt.Errorf("revision %d committed, but cannot connect again to confirm it: %v", rev, err)

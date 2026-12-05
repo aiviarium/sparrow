@@ -34,7 +34,7 @@ func TestLossyWebTransport(t *testing.T) {
 	cli := e.dial(wtURL(cp.Addr()), aliceToken)
 	waitFacet(t, cli)
 	exercise(t, cli, w, 128<<10)
-	// a schema update relayed over both lossy links (10.3)
+	// a schema update relayed over both lossy links (sparrow.hub.composition)
 	b := nd.NewFacet("work.extra", "1.0.0")
 	b.Service("Extra").Method("ping", nd.Unit, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) { return "pong", nil })
 	if _, err := w.n.Add(tctx(t), b.MustBuild()); err != nil {
@@ -57,7 +57,7 @@ func TestLossyWebTransport(t *testing.T) {
 // in the middle of a call. The hub notices through the QUIC idle timeout:
 // the running call ends with unavailable, the node is offline but its
 // facet stays listed, a new call waits for it and a notification to it is
-// dropped (10.7). When the link comes back the node dials in again by
+// dropped (sparrow.hub.offline). When the link comes back the node dials in again by
 // itself, the waiting call is served, and the hub counts no call left.
 func TestDeadLinkWebTransport(t *testing.T) {
 	t.Parallel()
@@ -84,7 +84,7 @@ func TestDeadLinkWebTransport(t *testing.T) {
 	}
 	e.waitNode(false)
 	if cli.Session().PeerFacet("work") == nil {
-		t.Fatal("an offline node's facet must stay listed (10.7)")
+		t.Fatal("an offline node's facet must stay listed (sparrow.hub.offline)")
 	}
 	dropped := e.h.Stats().NotificationsDropped
 	if err := cli.Notify(ctx, "work", "note", "lost"); err != nil {

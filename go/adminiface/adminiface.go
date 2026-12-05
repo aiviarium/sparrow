@@ -1,5 +1,5 @@
 // Package adminiface defines sparrow.hub.admin v1, the standard hub
-// administration interface (spec/hub-admin.md, section 5), as schema
+// administration interface (sparrow.hub_admin.interface), as schema
 // values: the interface document, the facet a hub publishes for it, its
 // type, method and sigil IDs.
 //
@@ -19,7 +19,7 @@ const (
 	Version = "1.3.0"
 )
 
-// TypeIds (section 5.1).
+// TypeIds (sparrow.hub_admin.interface.types).
 const (
 	TypeConfig           uint64 = 64
 	TypeNodeConfig       uint64 = 65
@@ -90,7 +90,7 @@ const (
 // ServiceAdmin is the interface's only service.
 const ServiceAdmin uint64 = 0
 
-// MethodIds of service 0 Admin (section 5.2).
+// MethodIds of service 0 Admin (sparrow.hub_admin.interface.methods).
 const (
 	MethodGet          uint64 = 0
 	MethodValidate     uint64 = 1
@@ -103,7 +103,7 @@ const (
 	MethodWatch        uint64 = 8
 )
 
-// LevelAnnotation is the hint every method of the facet carries (section 1).
+// LevelAnnotation is the hint every method of the facet carries (sparrow.hub_admin.facet).
 const LevelAnnotation = "sparrow.level"
 
 var (
@@ -112,7 +112,7 @@ var (
 	mapOf = schema.MapOf
 )
 
-// opt is an optional field: flag 0x1 and its plain type (section 5).
+// opt is an optional field: flag 0x1 and its plain type (sparrow.hub_admin.interface).
 func opt(tag uint64, name string, t schema.TypeRef) schema.Field {
 	return schema.Field{Tag: tag, Name: name, Type: t, Flags: schema.FieldOptional, Annotations: schema.Annotations{}}
 }
@@ -185,7 +185,7 @@ func Types() []schema.TypeDef {
 }
 
 // Sigils returns sigils 64-73, all kind 0 (enum values), each named after
-// its enum (core 6.5).
+// its enum (sparrow.schema.interfaces).
 func Sigils() []schema.Sigil {
 	names := []string{
 		"RevisionState.pending", "RevisionState.confirmed", "RevisionState.rolledBack",
@@ -259,7 +259,7 @@ const SliceFacetPrefix = "sparrow.hub.slice."
 
 // Facet returns the facet a hub publishes under the given facet ID: name
 // sparrow.hub.admin, version 1.3.0, implementing Interface, with the hint
-// annotation "sparrow.level": "manage" on every method (section 1).
+// annotation "sparrow.level": "manage" on every method (sparrow.hub_admin.facet).
 func Facet(id uint64) *schema.Facet { return facetNamed(id, Name) }
 
 // SliceFacet returns the facet of a slice: the same facet as Facet under the

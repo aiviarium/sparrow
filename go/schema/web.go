@@ -5,7 +5,7 @@ import "sync"
 // WebFacetName is the name of facet 1.
 const WebFacetName = "sparrow.web"
 
-// WebFacet returns a fresh copy of facet 1, sparrow.web (section 9.4):
+// WebFacet returns a fresh copy of facet 1, sparrow.web (sparrow.web.modules):
 // version 1.0.0, no types, sigils, interface, retired IDs or annotations,
 // and one service 0 "Client" with one method 0 "moduleRejected", a
 // notification whose input is a list of strings (module id, version,

@@ -87,7 +87,7 @@ function structFromFields(fields) {
   return arr;
 }
 
-/** Nesting level as section 3.1 counts it: arrays, maps and tags; scalars add none. */
+/** Nesting level as sparrow.encoding.allowed_cbor counts it: arrays, maps and tags; scalars add none. */
 function tjDepth(t) {
   if (t === null || typeof t !== 'object') return 0;
   if (Array.isArray(t)) return 1 + Math.max(0, ...t.map(tjDepth));
@@ -239,7 +239,7 @@ const tjInt = (x) => (typeof x === 'number' && Number.isInteger(x) ? BigInt(x) :
 const tjEntries = (x) => (x && x.$map ? x.$map : Object.entries(x ?? {}));
 
 /**
- * The integers a message defines itself (3.1), from its typed JSON: the kind,
+ * The integers a message defines itself (sparrow.encoding.allowed_cbor), from its typed JSON: the kind,
  * IDs, counts, credit, durations, timestamps, metadata sigil keys with the
  * deadline (32) and credit (35) values, params values, versions and offer
  * forms. Payloads, caps, props, auth and schemas are not among them.
@@ -978,7 +978,7 @@ const dispatch = {
 };
 
 // ---------------------------------------------------------------------------
-// params (5.4)
+// params (sparrow.session.messages)
 
 const PARAM_DEFAULTS = { maxMessageSize: 1048576, maxInlineBytes: 65536, maxConcurrentCalls: 100, maxStreams: null, sharedCredit: 65536, leaseCredit: 1048576, idleTimeoutMs: 30000 };
 const PARAM_MIN = { maxMessageSize: 16384, maxInlineBytes: 16384, sharedCredit: 16384, leaseCredit: 16384, maxConcurrentCalls: 1 };
@@ -1003,9 +1003,9 @@ function checkParams(v) {
 }
 
 // ---------------------------------------------------------------------------
-// admin.json (spec/hub-admin.md)
+// admin.json (sparrow.hub_admin)
 
-// Section 5 of the admin tab, transcribed independently of the generator.
+// sparrow.hub_admin.interface, transcribed independently of the generator.
 const ADMIN_TYPES = [
   [64, 'Config', 'struct'], [65, 'NodeConfig', 'struct'], [66, 'Link', 'union'], [67, 'Dial', 'struct'], [68, 'Snapshot', 'struct'],
   [69, 'CommitRequest', 'struct'], [70, 'ValidateRequest', 'struct'], [71, 'Problem', 'struct'], [72, 'Problems', 'alias'], [73, 'Secret', 'struct'],

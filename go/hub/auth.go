@@ -11,7 +11,7 @@ import (
 )
 
 // TicketAuth accepts a Web Profile ticket in Hello and AuthRefresh as
-// ["bearer", ticket] (9.2), once. The session ends with the login session
+// ["bearer", ticket] (sparrow.web.tickets), once. The session ends with the login session
 // the ticket names unless AuthRefresh extends it.
 func TicketAuth(t *web.Tickets) func(context.Context, *wire.Hello) (Actor, error) {
 	return func(ctx context.Context, h *wire.Hello) (Actor, error) {

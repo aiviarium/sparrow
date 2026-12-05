@@ -44,7 +44,7 @@ const (
 	linkMount                  // the hub is a client of its upstream (hub.mounts)
 )
 
-// link is one session with a node (10.2).
+// link is one session with a node (sparrow.hub.node_links).
 type link struct {
 	n    *node
 	sess *session.Session
@@ -82,8 +82,8 @@ type node struct {
 	slice string
 
 	// Guarded by h.mu.
-	listed      []uint64                 // hub facet IDs of its last known facets (10.7)
-	quarantined []admin.QuarantinedFacet // failing facets kept out of schemas, sorted by facet name (10.3)
+	listed      []uint64                 // hub facet IDs of its last known facets (sparrow.hub.offline)
+	quarantined []admin.QuarantinedFacet // failing facets kept out of schemas, sorted by facet name (sparrow.hub.composition)
 	link        *link                    // the session calls are routed to
 	// upstreamOffline holds the IDs, in the other hub's schema, of the facets
 	// of a peer that the peer reports offline over link (node status).
@@ -92,10 +92,10 @@ type node struct {
 	state           admin.NodeState
 	message         string
 	dl              *dialer       // the dial loop of a dialed node
-	gone            chan struct{} // closed when the node is removed or disabled (10.7)
+	gone            chan struct{} // closed when the node is removed or disabled (sparrow.hub.offline)
 
-	switching sync.Mutex   // serializes supersedes and schema updates (10.2)
-	waiting   atomic.Int32 // calls waiting for the node to connect (10.7)
+	switching sync.Mutex   // serializes supersedes and schema updates (sparrow.hub.node_links)
+	waiting   atomic.Int32 // calls waiting for the node to connect (sparrow.hub.offline)
 }
 
 // mount returns the node's mount link, or nil.
@@ -112,7 +112,7 @@ func (n *node) credentialName() string {
 	return n.cfg.CredentialName()
 }
 
-// setState records a node state and reports it to watchers (hub-admin 4).
+// setState records a node state and reports it to watchers (sparrow.hub_admin.watching).
 // h.mu must not be held.
 func (n *node) setState(st admin.NodeState, msg string) {
 	h := n.h
@@ -123,7 +123,7 @@ func (n *node) setState(st admin.NodeState, msg string) {
 	}
 	n.state, n.message = st, msg
 	h.statusChangedLocked()
-	rev := n.rev // the revision of its document applied when the event is sent (hub-admin 4)
+	rev := n.rev // the revision of its document applied when the event is sent (sparrow.hub_admin.watching)
 	slice := n.slice
 	var sm *admin.Manager
 	if sl := h.slices[slice]; sl != nil {
@@ -154,7 +154,7 @@ type nodeFacet struct {
 	hubID uint64        // 0 until allocated
 }
 
-// checkNodeFacets checks a node's schema (10.2, 10.3): structural rules
+// checkNodeFacets checks a node's schema (sparrow.hub.node_links and sparrow.hub.composition): structural rules
 // (node-ID prefix, no re-exported imports, valid web.modules) return an error
 // carrying the GoAway code; per-facet compatibility and implements failures
 // quarantine only the offending facet rather than refusing the node.
@@ -185,13 +185,13 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 			}
 		} else if peer {
 			if strings.Contains(f.Name, "/") || !names.IsNodeID(f.Name) {
-				return nil, nil, &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("peer %s exports %q: imported facets are never re-exported (10.8)", n.id, f.Name)}
+				return nil, nil, &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("peer %s exports %q: imported facets are never re-exported (sparrow.hub.federation)", n.id, f.Name)}
 			}
 			if f.Name == "sparrow" || strings.HasPrefix(f.Name, "sparrow.") {
 				continue // another hub's own facets are never listed (other_hubs_facets)
 			}
 		} else if !names.OwnedBy(n.id, f.Name) {
-			return nil, nil, &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("facet %q is not named after node %q (10.2)", f.Name, n.id)}
+			return nil, nil, &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("facet %q is not named after node %q (sparrow.hub.node_links)", f.Name, n.id)}
 		}
 		checked = append(checked, f)
 	}
@@ -201,7 +201,7 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 	}
 	for _, f := range checked {
 		if err := web.CheckFacet(f); err != nil {
-			// Client modules in the facet's own scope only (9.4).
+			// Client modules in the facet's own scope only (sparrow.web.modules).
 			return nil, nil, &session.Error{Code: status.InvalidArgument, Message: err.Error()}
 		}
 		k := facetKey{node: n.id, name: f.Name, major: schema.Major(f.Version)}
@@ -281,7 +281,7 @@ func sameIDs(a, b []uint64) bool {
 	return true
 }
 
-// attach makes a new node session the one calls go to (10.2): if its
+// attach makes a new node session the one calls go to (sparrow.hub.node_links): if its
 // facets differ from those listed, the change is dispatched to affected
 // downstream sessions without waiting for acks; new calls go to the new
 // session and the old one gets GoAway(going_away).
@@ -303,7 +303,7 @@ func (h *Hub) attach(n *node, l *link) {
 	}
 	fs, q, err := h.checkNodeFacetsLocked(n, peerSchema)
 	if err != nil {
-		// Refused facets: the new session goes, an old one is kept (10.2).
+		// Refused facets: the new session goes, an old one is kept (sparrow.hub.node_links).
 		connected := n.link != nil
 		h.settleDocsLocked()
 		h.mu.Unlock()
@@ -400,7 +400,7 @@ func (h *Hub) detach(n *node, l *link) {
 	enabled := h.nodes[n.id] == n && n.cfg.IsEnabled()
 	h.mu.Unlock()
 	if enabled && l.kind == linkDialIn {
-		// The message is the last connection failure, if any (hub-admin 4).
+		// The message is the last connection failure, if any (sparrow.hub_admin.watching).
 		n.setState(admin.Offline, sessionReason(l.sess))
 	}
 }
@@ -422,7 +422,7 @@ func sessionReason(s *session.Session) string {
 	return ""
 }
 
-// nodeSchemaUpdate handles a SchemaUpdate from a node (10.3): checked as
+// nodeSchemaUpdate handles a SchemaUpdate from a node (sparrow.hub.composition): checked as
 // at connection, dispatched to affected downstream sessions without
 // waiting for their acks, and acknowledged to the node right away.
 func (h *Hub) nodeSchemaUpdate(v *viewer, u *session.PeerSchemaUpdate) error {
@@ -481,7 +481,7 @@ func (h *Hub) commitSchemaUpdateLocked(n *node, l *link, sc *schema.Schema) erro
 }
 
 // waitLink returns the node's routed session, waiting up to timeout (on
-// the hub's clock) for an offline node to connect (10.7). A dialed node is
+// the hub's clock) for an offline node to connect (sparrow.hub.offline). A dialed node is
 // dialed at once unless an attempt is already under way, and then at least
 // every Options.WaitingRedial while calls wait, rather than after its
 // backoff.
@@ -521,7 +521,7 @@ func (h *Hub) waitLink(ctx context.Context, n *node, timeout time.Duration) (*li
 }
 
 // ---------------------------------------------------------------------------
-// Reconciliation (hub-admin 2.2)
+// Reconciliation (sparrow.hub_admin.configuration.applying)
 // ---------------------------------------------------------------------------
 
 // Apply implements admin.Applier for the hub's own document: it switches to
@@ -618,7 +618,7 @@ func (h *Hub) merge(origin string) {
 		w := desired[id]
 		n := &node{h: h, id: id, cfg: w.cfg, slice: w.slice, rev: w.rev, ready: make(chan struct{}), gone: make(chan struct{}), state: admin.Offline}
 		if ids, ok := h.tab.known[id]; ok {
-			n.listed = ids // last known facets survive restarts (10.7)
+			n.listed = ids // last known facets survive restarts (sparrow.hub.offline)
 		}
 		h.nodes[id] = n
 		added = append(added, n)
@@ -694,7 +694,7 @@ func (h *Hub) healAfterGain(nodes []*node) {
 }
 
 // recheckQuarantined re-evaluates a connected node's full schema after the
-// hub gained an interface document, admitting facets that now pass so they heal without a reconnect (10.3).
+// hub gained an interface document, admitting facets that now pass so they heal without a reconnect (sparrow.hub.composition).
 func (h *Hub) recheckQuarantined(n *node) {
 	n.switching.Lock()
 	h.mu.Lock()
@@ -747,7 +747,7 @@ func (h *Hub) recheckQuarantined(n *node) {
 	}
 }
 
-// reconfigure applies a changed NodeConfig (core 10.2, hub-admin 2.2):
+// reconfigure applies a changed NodeConfig (sparrow.hub.node_links and sparrow.hub_admin.configuration.applying):
 // a node that is disabled, or whose link or peer setting changed, has its
 // session ended at once, and is dialed anew or waited for only while it
 // is still enabled.
@@ -775,7 +775,7 @@ func (h *Hub) reconfigure(n *node, old *admin.NodeConfig, moved bool) {
 // WebExtension is the document extension holding the top-level web.*
 // schema annotations (web.keys, web.revoked, web.apply and client
 // configuration) a hub with the Web Profile publishes: a CBOR map from
-// annotation key to value (9.4, 9.5).
+// annotation key to value (sparrow.web.modules and sparrow.web.signing).
 const WebExtension = "ref.web"
 
 func (h *Hub) validateExtension(nodeID, key string, v []byte) error {
@@ -788,7 +788,7 @@ func (h *Hub) validateExtension(nodeID, key string, v []byte) error {
 }
 
 // begin starts a new or newly enabled node as its configuration says: a
-// dialed node is dialed at once, a dial-in node is waited for (10.7).
+// dialed node is dialed at once, a dial-in node is waited for (sparrow.hub.offline).
 func (n *node) begin() {
 	switch {
 	case !n.cfg.IsEnabled():
@@ -803,7 +803,7 @@ func (n *node) begin() {
 }
 
 // markGone fails the calls waiting for the node (removed or disabled) with
-// unimplemented (10.7); unmarkGone re-arms it when the node is enabled.
+// unimplemented (sparrow.hub.offline); unmarkGone re-arms it when the node is enabled.
 func (n *node) markGone() {
 	n.h.mu.Lock()
 	defer n.h.mu.Unlock()
@@ -825,7 +825,7 @@ func (n *node) unmarkGone() {
 }
 
 // kickDial makes the dial loop of an offline dialed node try again now,
-// unless an attempt is already under way (10.7).
+// unless an attempt is already under way (sparrow.hub.offline).
 func (n *node) kickDial() {
 	n.h.mu.Lock()
 	d := n.dl
@@ -852,7 +852,7 @@ func (n *node) stopDial() *dialer {
 }
 
 // stopLink stops the dial loop and ends the node's session at once,
-// without the grace period of 5.6 (10.2); see endLinkNow. Until a new
+// without the grace period of sparrow.session.shutdown (sparrow.hub.node_links); see endLinkNow. Until a new
 // session is ready the node is offline.
 func (n *node) stopLink(why string) {
 	h := n.h
@@ -874,7 +874,7 @@ func (n *node) stopLink(why string) {
 	}
 }
 
-// endLinkNow ends a node session at once (10.2): every call running on it
+// endLinkNow ends a node session at once (sparrow.hub.node_links): every call running on it
 // ends with Error(unavailable) toward its caller (and Cancel toward the
 // node), every call the node made through the hub ends too (Cancel
 // downstream, Error toward the node), then the node gets
@@ -896,7 +896,7 @@ func (h *Hub) endLinkNow(l *link, why string) {
 }
 
 // endLinkCode is the GoAway status of a node session the configuration
-// ended (10.2).
+// ended (sparrow.hub.node_links).
 func endLinkCode(k linkKind) status.Code {
 	if k != linkDialIn {
 		return status.GoingAway
@@ -921,13 +921,13 @@ func (n *node) redial() {
 	go d.run(cfg.Link)
 }
 
-// dialer keeps one dialed node connected (10.2), redialing with backoff.
+// dialer keeps one dialed node connected (sparrow.hub.node_links), redialing with backoff.
 type dialer struct {
 	n      *node
 	ctx    context.Context
 	cancel context.CancelFunc
 	done   chan struct{}
-	kick   chan struct{} // a waiting call asks for an attempt now (10.7)
+	kick   chan struct{} // a waiting call asks for an attempt now (sparrow.hub.offline)
 	// attempting is set while an attempt (and the session it made) runs.
 	attempting atomic.Bool
 	attempts   atomic.Int64 // attempts made, for tests
@@ -954,7 +954,7 @@ func (s *dialer) setSession(sess *session.Session) {
 }
 
 // backoff is the wait before redial attempt n, exponential with jitter as
-// a client reconnects (5.6, 10.7): from about first (500 ms) doubling up
+// a client reconnects (sparrow.session.shutdown and sparrow.hub.offline): from about first (500 ms) doubling up
 // to about max (30 s). A call waiting for the node cuts it short.
 func backoff(attempt int, first, max time.Duration) time.Duration {
 	d := first
@@ -967,7 +967,7 @@ func backoff(attempt int, first, max time.Duration) time.Duration {
 	return d/2 + time.Duration(rand.Int64N(int64(d/2)+1))
 }
 
-// run keeps a dialed node or a mount connected (10.2): for a node WebTransport
+// run keeps a dialed node or a mount connected (sparrow.hub.node_links): for a node WebTransport
 // for https, WebSocket for wss, the SPKI pin verified on every connection,
 // and ["link", credential] presented in Hello; for a mount see mountOnce.
 func (s *dialer) run(link admin.Link) {
@@ -1085,7 +1085,7 @@ func (s *dialer) dialOnce(d *admin.Dial) error {
 	case <-sess.Done():
 	case <-s.ctx.Done():
 		if !h.closing() {
-			// Reconfigured or removed: ended at once (10.2); stopLink has
+			// Reconfigured or removed: ended at once (sparrow.hub.node_links); stopLink has
 			// normally done so already.
 			sess.Close(endLinkCode(linkDial), "node link stopped by the hub")
 		}
@@ -1100,7 +1100,7 @@ func (s *dialer) dialOnce(d *admin.Dial) error {
 }
 
 // PinFor returns the SHA-256 of a certificate's SubjectPublicKeyInfo, the
-// pin of a dialed node (hub-admin 3).
+// pin of a dialed node (sparrow.hub_admin.document).
 func PinFor(cert *x509.Certificate) []byte {
 	sum := sha256.Sum256(cert.RawSubjectPublicKeyInfo)
 	return sum[:]

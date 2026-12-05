@@ -1,4 +1,4 @@
-// Independent implementation of the facet-based schema model (section 6):
+// Independent implementation of the facet-based schema model (sparrow.schema):
 // canonical forms, facet / interface / schema hashes, wire shapes and
 // interface conformance, validation, compatibility and delta application.
 // Works on tjson trees.
@@ -48,7 +48,7 @@ export function canonicalSchema(s) {
   return c;
 }
 
-// compactSchema writes a canonical schema as it goes on the wire (6.2): a
+// compactSchema writes a canonical schema as it goes on the wire (sparrow.schema.document): a
 // facet with the facet hash of a facet listed before it becomes a facet
 // reference [id, name, same_as] to the first such facet.
 export function compactSchema(c) {
@@ -80,7 +80,7 @@ export function schemaHashInput(s) {
 }
 export const schemaHash = (s) => h33(encTJ(schemaHashInput(s)));
 
-// ---- wire shapes and conformance (6.5) ----
+// ---- wire shapes and conformance (sparrow.schema.interfaces) ----
 
 function blankType(td) {
   const c = clone(td);
@@ -159,7 +159,7 @@ const LAST_BUILTIN = 11;
 const isAscii = (str) => /^[\x00-\x7f]*$/.test(str);
 export const NAME = /^([a-z0-9-]+(\.[a-z0-9-]+)*\/)?[a-z0-9-]+(\.[a-z0-9-]+)*$/;
 
-// Names of types, services, methods, fields, variants and sigils are ASCII (6.1).
+// Names of types, services, methods, fields, variants and sigils are ASCII (sparrow.schema.ids).
 function checkNames(where, types, services, sigils) {
   const bad = (n) => { throw new DeltaError('invalid_name', `${where}: ${JSON.stringify(n)}`); };
   for (const t of types) {
@@ -173,7 +173,7 @@ function checkNames(where, types, services, sigils) {
   for (const s of sigils) if (!isAscii(s[1])) bad(s[1]);
 }
 
-// Facet 1 as section 9.4 defines it.
+// Facet 1 as sparrow.web.modules defines it.
 export const WEB_FACET = [1, 'sparrow.web', '1.0.0', [], [[0, 'Client', [[0, 'moduleRejected', [0, 6], 0, [], 0x2, {}]], {}]], [], null, [], {}];
 
 function validateDefs(where, types, services, sigils, retired) {
@@ -196,7 +196,7 @@ function validateDefs(where, types, services, sigils, retired) {
     if (ret.has(`3:${s[0]}`)) throw new DeltaError('retired_id_reused', `${where} sigil ${s[0]}`);
     d.sigils.set(s[0], s[2]);
   }
-  // Sigil names are unique within a facet or interface (6.5).
+  // Sigil names are unique within a facet or interface (sparrow.schema.interfaces).
   const sigilNames = new Set();
   for (const s of sigils) {
     if (sigilNames.has(s[1])) throw new DeltaError('duplicate_sigil_name', `${where} sigil ${s[0]} ${JSON.stringify(s[1])}`);
@@ -228,7 +228,7 @@ function validateDefs(where, types, services, sigils, retired) {
       default: throw new DeltaError('bad_type_ref', at);
     }
   };
-  const enumOf = new Map(); // kind-0 sigil -> the enum listing it: exactly one (6.5)
+  const enumOf = new Map(); // kind-0 sigil -> the enum listing it: exactly one (sparrow.schema.interfaces)
   for (const t of types) {
     const at = `${where} type ${t[1]}`;
     if (t[0] === 0 || t[0] === 2) for (const f of t[3]) { if (!(f[3] & REMOVED)) ref(f[2], at, false); }
@@ -245,7 +245,7 @@ function validateDefs(where, types, services, sigils, retired) {
     ref(m[2], at, true);
     ref(m[3], at, true);
     for (const e of m[4]) if (e >= 32 && d.sigils.get(e) !== 1) throw new DeltaError('dangling_reference', `${at} -> error ${e}`);
-    if (m[5] & 0x2) { // notification (6.4)
+    if (m[5] & 0x2) { // notification (sparrow.schema.services)
       if (m[3] !== 0) throw new DeltaError('invalid_notification', `${at}: output must be unit`);
       if (hasByteStream(m[2], d.types, new Set())) throw new DeltaError('invalid_notification', `${at}: [4] in input`);
     }
@@ -296,7 +296,7 @@ export function validateSchema(doc) {
   }
 }
 
-/** A schema document as sent must also list its facets sorted by ID (6.1). */
+/** A schema document as sent must also list its facets sorted by ID (sparrow.schema.ids). */
 export function validateSentSchema(doc) {
   for (let i = 1; i < doc[3].length; i++) {
     if (doc[3][i - 1][P.id] >= doc[3][i][P.id]) throw new DeltaError('facets_not_sorted', `facet ${doc[3][i][P.id]}`);
@@ -322,7 +322,7 @@ function hasByteStream(r, types, seen) {
   return false;
 }
 
-// ---- compatibility (6.6 rule 2, 6.7) ----
+// ---- compatibility (rule 2 of sparrow.schema.canonical_form, sparrow.schema.evolution) ----
 
 const major = (v) => v.split('.')[0];
 

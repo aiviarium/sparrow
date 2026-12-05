@@ -107,7 +107,7 @@ describe('server rules', () => {
     expect(await raw.next(8)).toMatchObject({ nonce: Number.MAX_SAFE_INTEGER });
   });
 
-  it('an integer the message defines beyond 2^53 - 1 is a protocol_error (3.1)', async () => {
+  it('an integer the message defines beyond 2^53 - 1 is a protocol_error (sparrow.encoding.allowed_cbor)', async () => {
     for (const m of [
       [7, 2n ** 53n], // Ping nonce
       [24, 2, 2n ** 53n], // Credit amount

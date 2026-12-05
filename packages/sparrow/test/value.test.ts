@@ -1,4 +1,4 @@
-// Enum value names, integer bounds and timestamps in the value codec (core 3.1, 6.3, 6.5).
+// Enum value names, integer bounds and timestamps in the value codec (sparrow.encoding.allowed_cbor, sparrow.schema.types and sparrow.schema.interfaces).
 import { describe, expect, it } from 'vitest';
 import { toHex } from '../src/cbor.js';
 import { FacetBuilder, SchemaError, T, byteStream, field, validateFacet } from '../src/schema.js';
@@ -13,7 +13,7 @@ function facet() {
   return { f: b.build(), mode, level };
 }
 
-describe('enum sigil names (core 6.5)', () => {
+describe('enum sigil names (sparrow.schema.interfaces)', () => {
   it('names each value sigil <enum>.<value>, so two enums can both have none', () => {
     const { f, mode, level } = facet();
     const names = new Map(f.sigils.map((s) => [s.id, s.name]));
@@ -101,7 +101,7 @@ function f64(x: number): string {
   return toHex(new Uint8Array(b.buffer));
 }
 
-describe('timestamps (core 6.3)', () => {
+describe('timestamps (sparrow.schema.types)', () => {
   const c = new Codec(facet().f);
   it('rounds float seconds to the nearest millisecond, halves toward the later time, as Go', () => {
     for (const [s, ms] of timestampMillis) {
@@ -145,7 +145,7 @@ describe('timestamps (core 6.3)', () => {
   });
 });
 
-describe('integers a message defines (core 3.1)', () => {
+describe('integers a message defines (sparrow.encoding.allowed_cbor)', () => {
   const { f, mode } = facet();
   const c = new Codec(f);
   it('keeps the 64-bit range of int and uint values', () => {

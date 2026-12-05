@@ -1,4 +1,4 @@
-// Package session implements one Sparrow session (sections 4-8) over a
+// Package session implements one Sparrow session (sparrow.streams, sparrow.session, sparrow.schema, sparrow.rpc and sparrow.status) over a
 // transport binding, in either role: the handshake, control messages,
 // schema publication and live updates, and calls with per-call credit,
 // cancellation, deadlines, byte streams and the leased stream pool.
@@ -7,7 +7,7 @@
 // Input/Recv/Send/..., Mux) encodes and decodes payloads with the facet's
 // schema. The raw level (Session.OpenRaw, ServerCall.RecvRaw/SendRaw,
 // Relay) moves whole encoded messages and never decodes payloads, so a hub
-// can forward calls by rewriting envelopes (section 10.5). See README.md.
+// can forward calls by rewriting envelopes (sparrow.hub.forwarding). See README.md.
 package session
 
 import (
@@ -119,7 +119,7 @@ type Session struct {
 	noCalls     chan struct{} // closed once no call is open after the shared lane ended
 }
 
-// NewClient runs the client side of the handshake on conn (5.2). It sends
+// NewClient runs the client side of the handshake on conn (sparrow.session.handshake). It sends
 // Hello and, unless the start is optimistic, waits for Welcome and sends
 // Ready. An optimistic client (Config.Optimistic) returns right after
 // sending Hello and Ready; Welcome is then handled in the background.
@@ -203,7 +203,7 @@ func NewClient(ctx context.Context, conn transport.Conn, cfg Config) (*Session, 
 	}
 	// Wait until Ready is written, not just until Welcome is processed: a
 	// call the application sends on the shared lane right after NewClient
-	// returns must not overtake Ready (it would get not_ready, 5.2).
+	// returns must not overtake Ready (it would get not_ready, sparrow.session.handshake).
 	select {
 	case <-s.readyCh:
 	case <-s.done:
@@ -224,7 +224,7 @@ func NewClient(ctx context.Context, conn transport.Conn, cfg Config) (*Session, 
 	return s, nil
 }
 
-// NewServer runs the server side of the handshake on conn (5.2): it waits
+// NewServer runs the server side of the handshake on conn (sparrow.session.handshake): it waits
 // for Hello (HelloTimeout), checks the version, credential and client
 // schema, sends Welcome and returns once Ready has arrived.
 func NewServer(ctx context.Context, conn transport.Conn, cfg Config) (*Session, error) {
@@ -484,7 +484,7 @@ type CallInfo struct {
 	ID                     uint64
 	Caller                 bool // this side is the caller
 	Shared                 bool // on the shared lane
-	CallerDone, CalleeDone bool // which halves are finished (7.1)
+	CallerDone, CalleeDone bool // which halves are finished (sparrow.rpc.call_lifetime)
 }
 
 // Calls returns the calls this side has open, in both roles.
@@ -528,7 +528,7 @@ func (s *Session) preWelcomeBudget(n int) error {
 	}
 }
 
-// checkMinimums checks received params against the minimums of 5.4.
+// checkMinimums checks received params against the minimums of sparrow.session.messages.
 func checkMinimums(p wire.Params) error {
 	if err := p.Validate(); err != nil {
 		return &Error{Code: status.InvalidArgument, Message: err.Error()}
@@ -800,7 +800,7 @@ func (s *Session) clientWelcome(w *wire.Welcome) {
 	optimistic := s.optimistic
 	if optimistic && (!bytes.Equal(hello.KnownSchema, hash) || s.peerLimits.BelowDefaults(wire.Server)) {
 		// The server will follow with GoAway(schema_mismatch) or
-		// GoAway(failed_precondition); none of the calls ran (5.3).
+		// GoAway(failed_precondition); none of the calls ran (sparrow.session.optimistic).
 		s.optReject = true
 	} else {
 		s.setPeerLocked(st)
@@ -1020,7 +1020,7 @@ func (s *Session) handleCallMessage(l *lane, m wire.Message, b []byte) {
 	if c == nil || c.ln != l {
 		if c == nil && !l.shared {
 			// A call the callee forgot first: its stream becomes idle with
-			// the caller's End or Cancel (7.1).
+			// the caller's End or Cancel (sparrow.rpc.call_lifetime).
 			if k := m.Kind(); k == wire.KindEnd || k == wire.KindCancel {
 				s.mu.Lock()
 				if l.awaitCallerEnd == id {
@@ -1029,7 +1029,7 @@ func (s *Session) handleCallMessage(l *lane, m wire.Message, b []byte) {
 				s.mu.Unlock()
 			}
 		}
-		return // unknown or ended call, or the wrong stream: ignored (7.1)
+		return // unknown or ended call, or the wrong stream: ignored (sparrow.rpc.call_lifetime)
 	}
 	c.deliver(&Msg{Kind: m.Kind(), Raw: b, Message: m, counted: wire.CountedBytes(m, len(b))})
 }
@@ -1059,7 +1059,7 @@ func (s *Session) onAuthRefresh(a *wire.AuthRefresh) {
 	}()
 }
 
-// RefreshAuth sends AuthRefresh with a fresh credential (client, 5.5). The
+// RefreshAuth sends AuthRefresh with a fresh credential (client, sparrow.session.control). The
 // server answers with AuthStatus, delivered to Config.OnAuthStatus.
 func (s *Session) RefreshAuth(a wire.Auth) error {
 	if s.role != wire.Client {
@@ -1093,7 +1093,7 @@ func (s *Session) idleTimeout() time.Duration {
 	return time.Duration(ms) * time.Millisecond
 }
 
-// armIdle runs the liveness check (5.5): Ping once nothing has arrived for
+// armIdle runs the liveness check (sparrow.session.control): Ping once nothing has arrived for
 // half of idleTimeoutMs, close once nothing has arrived for all of it.
 func (s *Session) armIdle() {
 	idle := s.idleTimeout()
@@ -1128,7 +1128,7 @@ func (s *Session) armIdle() {
 // Shutdown
 // ---------------------------------------------------------------------------
 
-// GoAway starts a graceful shutdown (5.6): no new calls, running calls
+// GoAway starts a graceful shutdown (sparrow.session.shutdown): no new calls, running calls
 // continue until they finish or the grace period ends, then the transport
 // is closed. retryAfter may be nil.
 func (s *Session) GoAway(code status.Code, reason string, retryAfter *uint64) {
@@ -1293,7 +1293,7 @@ func (s *Session) sendGoAwayAndCloseLocked(code status.Code, reason string, retr
 }
 
 // sharedEnded handles the end of the shared lane, which ends the session
-// (4.1). Calls still open get a moment to finish (messages on leased
+// (sparrow.streams.stream_kinds). Calls still open get a moment to finish (messages on leased
 // streams may still be arriving), then fail.
 func (s *Session) sharedEnded(err error) {
 	s.mu.Lock()
@@ -1363,7 +1363,7 @@ func (s *Session) transportGone() {
 // lost handles a failed write on the shared lane.
 // peerGoAway waits, up to Linger, for a session whose write just failed to
 // end, and returns the GoAway the peer sent before closing, if any, and
-// whether it means this side's calls were not dispatched (5.3).
+// whether it means this side's calls were not dispatched (sparrow.session.optimistic).
 func (s *Session) peerGoAway() (*wire.GoAway, bool) {
 	t := time.NewTimer(dur(s.cfg.Linger, DefaultLinger))
 	defer t.Stop()

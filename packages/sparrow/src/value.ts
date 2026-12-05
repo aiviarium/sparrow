@@ -1,4 +1,4 @@
-// Schema-driven encoding and decoding of payload values (spec 3.4, 6.3).
+// Schema-driven encoding and decoding of payload values (sparrow.encoding.values and sparrow.schema.types).
 //
 // JS representation of each schema type:
 //
@@ -10,15 +10,15 @@
 //   string              string
 //   bytes               Uint8Array
 //   timestamp           Date, to the millisecond: float seconds are rounded to the nearest
-//                       millisecond, halves toward the later time (core 6.3:
+//                       millisecond, halves toward the later time (sparrow.schema.types:
 //                       Math.round(seconds * 1000)), as Go's cbor.Time.UnixMilli; NaN, infinities and times outside Date's range
 //                       (±8.64e12 s) are refused. Encoders also take a number (or bigint) of
-//                       epoch seconds; integer seconds are sent as an integer (core 6.3)
+//                       epoch seconds; integer seconds are sent as an integer (sparrow.schema.types)
 //   uuid                string "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" (encoders also take 16 bytes)
 //   dynamic             { type: TypeId, value }   (encoders also take a type name)
 //   symbol              string; a sigil without a kind-2 name decodes as a number
 //   enum                the value name (string): the sigil name without the `<enum name>.` prefix
-//                       (core 6.5); encoders also take the full sigil name or the sigil number;
+//                       (sparrow.schema.interfaces); encoders also take the full sigil name or the sigil number;
 //                       an unknown value decodes as its sigil number
 //   struct, sparse      an object keyed by field name; absent optional fields are left out
 //   union               { variant: name, value }; an unknown variant decodes as
@@ -130,7 +130,7 @@ export class Codec {
     }
     for (const t of facet.types) {
       this.typeNames.set(t.name, t.id);
-      // A kind-0 sigil is a value of exactly one enum (6.5), so its value name is unique to it.
+      // A kind-0 sigil is a value of exactly one enum (sparrow.schema.interfaces), so its value name is unique to it.
       if (t.kind !== 'enum') continue;
       const prefix = `${t.name}.`;
       for (const s of t.values) {
@@ -173,7 +173,7 @@ export class Codec {
     this.enc(w, t, v, '', 0, false);
   }
 
-  /** Decodes b as type t (see encode). Validates b against 3.1 unless trusted. */
+  /** Decodes b as type t (see encode). Validates b against sparrow.encoding.allowed_cbor unless trusted. */
   decode(t: TypeRef, b: Uint8Array, opts: { trusted?: boolean } = {}): unknown {
     if (!opts.trusted) {
       try {
@@ -293,7 +293,7 @@ export class Codec {
         w.byteString(v);
         return;
       case T.timestamp: {
-        // Integer seconds when there is no fraction, else float seconds (core 6.3).
+        // Integer seconds when there is no fraction, else float seconds (sparrow.schema.types).
         let s: number | bigint;
         if (v instanceof Date) {
           const ms = v.getTime();
@@ -304,7 +304,7 @@ export class Codec {
         } else throw new ValueError(path, `timestamp needs a Date or epoch seconds, got ${describe(v)}`);
         let n = intOf(s);
         if (n !== null && (n < -MAX_SAFE || n > MAX_SAFE)) {
-          // A message holds no integer beyond ±(2^53 - 1) (3.1): as Go's cbor.AppendTime,
+          // A message holds no integer beyond ±(2^53 - 1) (sparrow.encoding.allowed_cbor): as Go's cbor.AppendTime,
           // an integral number beyond it goes as a float.
           if (typeof s === 'bigint') throw new ValueError(path, `timestamp ${s} s is beyond ±(2^53 - 1)`);
           n = null;

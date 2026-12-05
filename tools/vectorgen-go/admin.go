@@ -8,7 +8,7 @@ import (
 	"github.com/fxamacker/cbor/v2"
 )
 
-// The sparrow.hub.admin v1 interface (spec/hub-admin.md, section 5).
+// The sparrow.hub.admin v1 interface (sparrow.hub_admin.interface).
 
 const (
 	adConfig = 64 + iota
@@ -49,8 +49,8 @@ const (
 	sgManage
 )
 
-// adminTypes are types 64-86 of section 5.1. An optional field has flag 0x1
-// and its plain type (hub-admin 5).
+// adminTypes are types 64-86 of sparrow.hub_admin.interface.types. An optional field has flag 0x1
+// and its plain type (sparrow.hub_admin.interface).
 func adminTypes() []any {
 	of := func(tag int, name string, t any) []any { return field(tag, name, t, ffOptional, nil) }
 	rf := func(tag int, name string, t any) []any { return field(tag, name, t, 0, nil) }
@@ -115,9 +115,9 @@ func adminSigils() []any {
 	)
 }
 
-// adminMethods are the methods of service 0 Admin (section 5.2). Every error
+// adminMethods are the methods of service 0 Admin (sparrow.hub_admin.interface.methods). Every error
 // the table names is a core status code, which `errors` never lists
-// (6.4), so every errors list is empty.
+// (sparrow.schema.services), so every errors list is empty.
 func adminMethods(an ann) []any {
 	m := func(id int, name string, in, out any, flags int) []any {
 		return method(id, name, in, out, nil, flags, an)
@@ -136,7 +136,7 @@ func adminMethods(an ann) []any {
 }
 
 // adminIface: the interface carries no annotations; the facet adds the
-// sparrow.level hint (section 1), which conformance ignores.
+// sparrow.level hint (sparrow.hub_admin.facet), which conformance ignores.
 func adminIface() []any {
 	return ifaceDoc("sparrow.hub.admin", "1.3.0", adminTypes(),
 		list(service(0, "Admin", adminMethods(nil), nil)), adminSigils())
@@ -178,8 +178,8 @@ func adminVectors() O {
 		panic(e)
 	}
 	ic := canonicalIface(iface)
-	add(o("name", "admin/interface", "description", "The canonical interface document of sparrow.hub.admin v1 (hub-admin section 5): types 64-86, enum sigils 64-73 (kind 0), service 0 Admin with methods 0-8. Method flags: 0x1 (idempotent) on get, validate, confirm, deleteSecret and listSecrets; 0x10 on watch, whose output is [3, Event]; no other flags. An optional field has flag 0x1 and its plain type. The interface document is named sparrow.hub.admin, version \"1.3.0\", carries no annotations, and its methods list no errors, since every error they use is a core code (hub-admin 5).",
-		"spec", "hub-admin 5, core 6.5, 6.6", "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
+	add(o("name", "admin/interface", "description", "The canonical interface document of sparrow.hub.admin v1 (sparrow.hub_admin.interface): types 64-86, enum sigils 64-73 (kind 0), service 0 Admin with methods 0-8. Method flags: 0x1 (idempotent) on get, validate, confirm, deleteSecret and listSecrets; 0x10 on watch, whose output is [3, Event]; no other flags. An optional field has flag 0x1 and its plain type. The interface document is named sparrow.hub.admin, version \"1.3.0\", carries no annotations, and its methods list no errors, since every error they use is a core code (sparrow.hub_admin.interface).",
+		"spec", "hub_admin.interface, schema.interfaces, schema.canonical_form", "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
 		"hash", hx(ifaceHash(iface)), "expected_valid", true))
 
 	f := adminFacet(20)
@@ -191,8 +191,8 @@ func adminVectors() O {
 	}
 	fc := canonicalFacet(f)
 	fhb := enc(facetHashInput(f))
-	add(o("name", "admin/facet", "description", "A hub's sparrow.hub.admin facet, version 1.3.0, under facet ID 20 (the hub's choice). It implements admin/interface and adds the hint annotation \"sparrow.level\": \"manage\" to every method (hub-admin section 1); annotations are not part of wire shapes, so it conforms.",
-		"spec", "hub-admin 1, core 6.5", "type", "facet",
+	add(o("name", "admin/facet", "description", "A hub's sparrow.hub.admin facet, version 1.3.0, under facet ID 20 (the hub's choice). It implements admin/interface and adds the hint annotation \"sparrow.level\": \"manage\" to every method (sparrow.hub_admin.facet); annotations are not part of wire shapes, so it conforms.",
+		"spec", "hub_admin.facet, schema.interfaces", "type", "facet",
 		"input", tj(f), "canonical", tj(fc), "canonical_cbor", hx(enc(fc)),
 		"hash_input_diag", diag(fhb), "hash_input_cbor", hx(fhb), "facet_hash", hx(facetHash(f)),
 		"interface", "admin/interface", "expected_conforms", true))
@@ -201,20 +201,20 @@ func adminVectors() O {
 	cfg := adminExampleConfig()
 	valueVec := func(name, desc string, typeID int, logical string, v any) {
 		b := enc(v)
-		add(o("name", name, "description", desc, "spec", "hub-admin 3, 5.1, core 3.4", "type", "admin_value",
+		add(o("name", name, "description", desc, "spec", "hub_admin.document, hub_admin.interface.types, encoding.values", "type", "admin_value",
 			"interface", "admin/interface", "type_id", typeID, "type_name", typeName(iface, typeID), "logical", logical,
 			"value", tj(v), "diag", diag(b), "cbor", hx(b)))
 	}
 	valueVec("admin/value/config", "A Config (type 64) with five nodes, each with its Link (field 0, a union): acme.charts dialing in (variant 1, the secret it presents); acme.notes dialed (variant 0, a Dial) at an https URL with a 32-byte pin and the credential secret the hub presents; acme.sensor dialing in; hub-b, a peer hub dialing in; acme.old, disabled. defaults maps the Renderer interface hash to acme.charts, and extensions carries the reference server's ref.policy as an embedded CBOR document. Absent optional fields are null and trailing nulls are omitted.",
 		adConfig, "see description", cfg)
-	valueVec("admin/value/config-empty", "The document of a hub that was never configured, revision 0: {nodes: {}}, i.e. [{}] (hub-admin 2).", adConfig, "{nodes: {}}", []any{map[string]any{}})
+	valueVec("admin/value/config-empty", "The document of a hub that was never configured, revision 0: {nodes: {}}, i.e. [{}] (sparrow.hub_admin.configuration).", adConfig, "{nodes: {}}", []any{map[string]any{}})
 	commit := []any{6, cfg, 30000}
 	valueVec("admin/value/commit-request", "CommitRequest (type 69): base revision 6, the Config of admin/value/config, confirmWithinMs 30000.", adCommitRequest, "base 6, config, confirmWithinMs 30000", commit)
 	snap := []any{7, cfg, sgPending, 24500}
 	valueVec("admin/value/snapshot", "Snapshot (type 68) right after that commit: revision 7, pending (sigil 64), confirmInMs 24500.", adSnapshot, "revision 7, pending, confirmInMs 24500", snap)
 	valueVec("admin/value/event-snapshot", "Event (type 75) variant 0: the Snapshot every watch starts with.", adEvent, "snapshot", []any{0, snap})
 	valueVec("admin/value/event-rolled-back", "Event variant 1: RevisionEvent revision 7 rolledBack (66), confirmInMs absent.", adEvent, "revision 7 rolledBack", []any{1, []any{7, sgRolledBack}})
-	valueVec("admin/value/event-confirmed", "Event variant 1: RevisionEvent revision 8 confirmed (65): the rollback target applied as revision N+1 (hub-admin 2.3).", adEvent, "revision 8 confirmed", []any{1, []any{8, sgConfirmed}})
+	valueVec("admin/value/event-confirmed", "Event variant 1: RevisionEvent revision 8 confirmed (65): the rollback target applied as revision N+1 (sparrow.hub_admin.configuration.confirmation).", adEvent, "revision 8 confirmed", []any{1, []any{8, sgConfirmed}})
 	valueVec("admin/value/event-node", "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), no message or quarantined facets.", adEvent, "acme.charts connected", []any{2, []any{"acme.charts", 8, sgConnected}})
 	valueVec("admin/value/event-node-offline", "Event variant 2: NodeEvent for acme.notes under revision 8, offline (68), with a message.", adEvent, "acme.notes offline", []any{2, []any{"acme.notes", 8, sgOffline, "dial failed: pinned key hash does not match"}})
 	valueVec("admin/value/event-node-quarantined", "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), message absent (null) and one quarantined facet.", adEvent, "acme.charts connected with quarantined facet", []any{2, []any{"acme.charts", 8, sgConnected, nil, []any{[]any{"acme.charts.svg", "claims interface with no document"}}}})
@@ -240,12 +240,12 @@ func adminVectors() O {
 		[]any{[]any{"nodes", "acme.charts", "link", "credential"}, "secret \"charts-link\" is not stored"},
 		[]any{[]any{"nodes", "acme.notes", "link", "dial", "pin"}, "Dial.pin must be 32 bytes"},
 	}
-	valueVec("admin/value/problems", "Problems (type 72, alias of list<Problem>): each Problem.path lists the keys from the document root using the field names of hub-admin section 3, with a union's variant name as one more key (\"link\", then the Link variant \"credential\" or \"dial\", then \"pin\" inside Dial); byte-string map keys would be lowercase hex (hub-admin 5.1).", adProblems, "two problems", problems)
+	valueVec("admin/value/problems", "Problems (type 72, alias of list<Problem>): each Problem.path lists the keys from the document root using the field names of sparrow.hub_admin.document, with a union's variant name as one more key (\"link\", then the Link variant \"credential\" or \"dial\", then \"pin\" inside Dial); byte-string map keys would be lowercase hex (sparrow.hub_admin.interface.types).", adProblems, "two problems", problems)
 
 	errMsg := []any{20, 10, 9, "invalid configuration", []any{adProblems, problems}}
 	eb := enc(errMsg)
-	add(o("name", "admin/commit-invalid", "description", "commit answered with Error(failed_precondition) (status 9) whose details are the dynamic value [72, problems] (hub-admin 5.2, core 8).",
-		"spec", "hub-admin 5.2, core 7.2, 8", "type", "message", "kind", 20, "kind_name", "Error", "message", tj(errMsg),
+	add(o("name", "admin/commit-invalid", "description", "commit answered with Error(failed_precondition) (status 9) whose details are the dynamic value [72, problems] (sparrow.hub_admin.interface.methods and sparrow.status).",
+		"spec", "hub_admin.interface.methods, rpc.call_messages, status", "type", "message", "kind", 20, "kind_name", "Error", "message", tj(errMsg),
 		"diag", diag(eb), "cbor", hx(eb), "length", len(eb), "framed", hx(cat(varint(uint64(len(eb))), eb))))
 	add(sliceValidationVector())
 	add(mountValidationVector())
@@ -313,7 +313,7 @@ func sliceValidationVector() O {
 	slice("extensions with one entry", sliceCfg("extensions", o("ref.web", "a0")), path("extensions"))
 	slice("slices with one entry", sliceCfg("slices", o("x", o("scope", []any{"x.*"}))), path("slices"))
 	return o("name", "admin/slice-validation", "description", "Problems of documents under slices (hub-admin slices, canonical cases). The hub's document defines the slices rookery, scope [rookery.*, host.*], and magpie, scope [magpie.*] (hub_slices). Each entry is a document in the JSON form of Config (a node's link names the secret it presents, which exists); document is hub or slice:<id>, the slice's document, which is validated against that slice's scope; problems are the paths of its problems, in no particular order, [] for none. The defaults entry is keyed by the hex interface hash of sparrow.hub.admin.",
-		"spec", "hub-admin slices", "type", "slice_validation_table", "hub_slices", hubSlices(), "admin_interface_hash", adminHashHex, "entries", es)
+		"spec", "hub_admin.slices", "type", "slice_validation_table", "hub_slices", hubSlices(), "admin_interface_hash", adminHashHex, "entries", es)
 }
 
 func typeName(iface []any, id int) string {
@@ -381,7 +381,7 @@ func mountValidationVector() O {
 	add("A login mount with origin \"http://hub.example.com\"", loginMount("http://hub.example.com", "desktop", nil), path("link", "mount", "login", "origin"))
 	add("A login mount with a pin of 31 bytes", loginMount(origin, "desktop", pin(31)), path("link", "mount", "login", "pin"))
 	return o("name", "admin/mount-validation", "description", "Problems of a node office that is a mount (hub-admin document, valid_mounts and its canonical cases). The hub stores the secrets office-key of 32 bytes and short-key of 16 bytes (secrets, in hex), and has the credential source desktop (credential_sources); any other secret a link names is not stored. Each entry is a document with the node office in the JSON form of Config, where a pin is lowercase hex; problems are the paths of its problems, in no particular order, [] for none.",
-		"spec", "hub-admin document", "type", "mount_validation_table",
+		"spec", "hub_admin.document", "type", "mount_validation_table",
 		"secrets", o("office-key", hx(bytes.Repeat([]byte{0x11}, 32)), "short-key", hx(bytes.Repeat([]byte{0x22}, 16))),
 		"credential_sources", []any{"desktop"}, "entries", es)
 }

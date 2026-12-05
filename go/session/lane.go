@@ -33,22 +33,22 @@ type lane struct {
 	inPool      bool
 	// awaitEnd is set on a stream this side opened and reset: its own
 	// direction is aborted and it stays counted until the peer's direction
-	// ends too (4.2 rule 5).
+	// ends too (rule 5 of sparrow.streams.leasing).
 	awaitEnd bool
 	// awaitCallerEnd is the ID of a call on a stream the peer opened that
 	// this side, the callee, forgot at its own final message: the stream
 	// is idle again only once the caller's End or Cancel for it arrives
-	// (7.1, one flag per stream). 0 for none.
+	// (sparrow.rpc.call_lifetime, one flag per stream). 0 for none.
 	awaitCallerEnd uint64
 	// heldCall is a call this side made on a stream it opened and then
 	// reset: it counts toward the peer's maxConcurrentCalls as long as the
-	// stream counts (7.5, 4.2 rule 5).
+	// stream counts (sparrow.rpc.cancellation, rule 5 of sparrow.streams.leasing).
 	heldCall *call
 }
 
 // write sends one encoded message on the lane, enforcing the peer's
 // maxMessageSize and, for an optimistic client before Welcome, the 64 KiB
-// budget (5.3).
+// budget (sparrow.session.optimistic).
 func (l *lane) write(b []byte) error {
 	s := l.s
 	if max := s.peerLimitsSnapshot().MaxMessageSize; uint64(len(b)) > max {
@@ -76,7 +76,7 @@ func (l *lane) write(b []byte) error {
 	return nil
 }
 
-// readLoop reads every message of the lane until it ends (4.4: receivers
+// readLoop reads every message of the lane until it ends (sparrow.streams.flow_control: receivers
 // always read).
 func (l *lane) readLoop() {
 	s := l.s
@@ -161,7 +161,7 @@ func (l *lane) readEnded(err error) {
 		if c != nil {
 			c.failLocal(&Error{Code: re.Code, Message: "stream reset", Remote: re.Remote})
 		}
-		// The peer reset its direction: end ours too (4.2 rule 5), never
+		// The peer reset its direction: end ours too (rule 5 of sparrow.streams.leasing), never
 		// with STOP_SENDING. An acceptor stops counting the stream before
 		// its end goes out: the opener may open a replacement as soon as
 		// it sees that end.
@@ -248,7 +248,7 @@ func (s *Session) laneBroken(l *lane, err error) {
 }
 
 // resetLane resets a leased stream, fails its call and removes it from the
-// pool (4.2 rule 5). A reset aborts only this side's sending direction
+// pool (rule 5 of sparrow.streams.leasing). A reset aborts only this side's sending direction
 // (QUIC RESET_STREAM, never STOP_SENDING) where the binding allows it, and
 // the session keeps reading, discarding what the peer sent, until the peer
 // ends its own direction too. A stream this side opened stays counted
@@ -267,7 +267,7 @@ func (s *Session) resetLane(l *lane, code status.Code, failCall bool) {
 	l.current = nil
 	half := canHalf && !already && !l.readClosed
 	if c != nil && c.caller && l.opened && l.counted {
-		l.heldCall = c // counted as long as the stream (7.5)
+		l.heldCall = c // counted as long as the stream (sparrow.rpc.cancellation)
 	}
 	if half && l.opened {
 		l.awaitEnd = true
@@ -278,7 +278,7 @@ func (s *Session) resetLane(l *lane, code status.Code, failCall bool) {
 		s.pool.removeIdle(l)
 	} else {
 		// An acceptor stops counting a stream it resets as soon as it has
-		// sent its end (4.2 rule 5), so before that end goes out: the
+		// sent its end (rule 5 of sparrow.streams.leasing), so before that end goes out: the
 		// opener may open a replacement the moment it sees the reset.
 		s.uncountLocked(l)
 	}
@@ -310,7 +310,7 @@ func (s *Session) resetLane(l *lane, code status.Code, failCall bool) {
 }
 
 // resetWrite aborts the sending direction of a stream only, where the
-// binding allows it (4.2 rule 5).
+// binding allows it (rule 5 of sparrow.streams.leasing).
 func resetWrite(st transport.Stream, code status.Code) {
 	if wr, ok := st.(transport.WriteResetter); ok {
 		wr.ResetWrite(code)
@@ -319,7 +319,7 @@ func resetWrite(st transport.Stream, code status.Code) {
 	st.Reset(code)
 }
 
-// pool is this side's leased streams (4.2): it only leases streams it
+// pool is this side's leased streams (sparrow.streams.leasing): it only leases streams it
 // opened.
 type pool struct {
 	open int     // counted until both directions are finished or reset
@@ -438,7 +438,7 @@ func (s *Session) armShrinkLocked() {
 	s.clock.AfterFunc(idle/2, s.shrink)
 }
 
-// shrink closes streams idle for LeaseIdle, keeping KeepIdle (4.2 rule 4).
+// shrink closes streams idle for LeaseIdle, keeping KeepIdle (rule 4 of sparrow.streams.leasing).
 func (s *Session) shrink() {
 	idle := dur(s.cfg.LeaseIdle, DefaultLeaseIdle)
 	keep := s.cfg.keepIdle()
@@ -471,7 +471,7 @@ func (s *Session) shrink() {
 }
 
 // acceptLoop takes leased streams the peer opens and enforces maxStreams
-// (4.2 rule 2).
+// (rule 2 of sparrow.streams.leasing).
 func (s *Session) acceptLoop() {
 	for {
 		st, err := s.conn.AcceptStream(s.ctx)
@@ -490,7 +490,7 @@ func (s *Session) acceptLoop() {
 		}
 		if uint64(s.inLeased) >= s.localLimits.MaxStreams {
 			s.mu.Unlock()
-			// Only the sending direction (4.2 rule 5); what the peer sent
+			// Only the sending direction (rule 5 of sparrow.streams.leasing); what the peer sent
 			// is read and discarded until it ends its direction.
 			resetWrite(st, status.ResourceExhausted)
 			go drainStream(st)

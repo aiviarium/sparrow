@@ -1,4 +1,4 @@
-// Package websocket is the Sparrow WebSocket binding (section 4.6), the
+// Package websocket is the Sparrow WebSocket binding (sparrow.streams.websocket), the
 // fallback when WebTransport is unavailable. The client connects with
 // subprotocol sparrow.v1; each binary WebSocket message carries exactly one
 // Sparrow message with no length prefix and no stream header. There is a
@@ -31,7 +31,7 @@ const Subprotocol = "sparrow.v1"
 // AcceptOptions configure the server side.
 type AcceptOptions struct {
 	// CheckOrigin decides whether the upgrade request's Origin is allowed.
-	// Servers MUST check Origin (4.6). If nil, the request is allowed only
+	// Servers MUST check Origin (sparrow.streams.websocket). If nil, the request is allowed only
 	// when it has no Origin header or the Origin's host equals the request
 	// host, or matches one of OriginPatterns.
 	CheckOrigin func(r *http.Request) bool

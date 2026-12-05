@@ -262,7 +262,7 @@ func TestBuilderFlags(t *testing.T) {
 }
 
 // TestBuilderEnumSigilNames: an enum value's sigil is named
-// "<enum>.<value>" (core 6.5), so two enums can share a value name, and
+// "<enum>.<value>" (sparrow.schema.interfaces), so two enums can share a value name, and
 // sigil names stay unique within the facet.
 func TestBuilderEnumSigilNames(t *testing.T) {
 	t.Parallel()

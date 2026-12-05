@@ -1,5 +1,5 @@
 // Facets with the same definition (facet hash) are held once and sent as
-// facet references (spec 6.2, 6.6).
+// facet references (sparrow.schema.document and sparrow.schema.canonical_form).
 import { describe, expect, it } from 'vitest';
 import { FacetBuilder, T, field } from '../src/index.js';
 import {

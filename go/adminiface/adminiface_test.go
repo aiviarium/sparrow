@@ -27,7 +27,7 @@ func TestInterfaceAndFacet(t *testing.T) {
 	if !bytes.Equal(h, InterfaceHash()) || len(h) != schema.HashLen {
 		t.Fatalf("interface hash %x", h)
 	}
-	// Each enum value sigil is named after its enum (core 6.5).
+	// Each enum value sigil is named after its enum (sparrow.schema.interfaces).
 	names := map[uint64]string{}
 	for _, sg := range i.Sigils {
 		names[sg.ID] = sg.Name

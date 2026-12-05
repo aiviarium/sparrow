@@ -1,19 +1,19 @@
 // Package transport defines the stream abstraction a Sparrow session runs
-// on (sections 4.1 and 4.4) and the errors bindings report. The bindings
+// on (sparrow.streams.stream_kinds and sparrow.streams.flow_control) and the errors bindings report. The bindings
 // live in subpackages:
 //
-//   - webtransport: WebTransport over HTTP/3 (4.5), shared lane plus leased
+//   - webtransport: WebTransport over HTTP/3 (sparrow.streams.webtransport), shared lane plus leased
 //     streams;
-//   - websocket: one Sparrow message per binary WebSocket message (4.6),
+//   - websocket: one Sparrow message per binary WebSocket message (sparrow.streams.websocket),
 //     shared lane only;
 //   - pipe: one ordered byte stream, such as a child process's standard
-//     input and output (4.7), shared lane only;
+//     input and output (sparrow.streams.pipe), shared lane only;
 //   - mem: an in-memory binding with leased streams, for tests.
 //
 // A binding moves whole messages. It handles stream headers (0x00 shared
 // lane, 0x01 leased) and framing, and enforces the read limit
 // (maxMessageSize) before buffering a message. Everything else, including
-// the maxStreams counting rule of 4.2, is the session's job.
+// the maxStreams counting rule of sparrow.streams.leasing, is the session's job.
 package transport
 
 import (
@@ -52,7 +52,7 @@ type Stream interface {
 // WriteResetter is implemented by streams that can abort only their sending
 // direction and keep reading. A session uses it on a leased stream it
 // resets, so it can count the stream until it has seen the end of the
-// peer's direction too (4.2 rule 5).
+// peer's direction too (rule 5 of sparrow.streams.leasing).
 type WriteResetter interface {
 	ResetWrite(code status.Code)
 }
@@ -128,7 +128,7 @@ func (e *CloseError) Error() string {
 func (e *CloseError) Is(target error) bool { return target == ErrClosed }
 
 // ProtocolError is reported (as the connection's close reason) when the
-// peer broke a stream-level rule of section 4.1, such as a bad stream
+// peer broke a stream-level rule of sparrow.streams.stream_kinds, such as a bad stream
 // header or a second shared lane.
 type ProtocolError struct{ Msg string }
 

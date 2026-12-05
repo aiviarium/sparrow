@@ -12,7 +12,7 @@ import (
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
-// LanePolicy chooses where a call runs (4.3).
+// LanePolicy chooses where a call runs (sparrow.streams.placement).
 type LanePolicy int
 
 const (
@@ -34,19 +34,19 @@ type CallOptions struct {
 	Metadata wire.Metadata
 	Lane     LanePolicy
 	// Credit sets the initial credit for the callee's half (the credit
-	// metadata key, 7.2); 0 keeps the default for the stream.
+	// metadata key, sparrow.rpc.call_messages); 0 keeps the default for the stream.
 	Credit uint64
 	// ManualCredit stops the session from returning credit when a message
 	// is taken with RecvRaw; the application calls Release once it has
 	// forwarded the message (a hub grants upstream only as it forwards
-	// downstream, 10.5).
+	// downstream, sparrow.hub.forwarding).
 	ManualCredit bool
 	// Flags gives the method flags for a raw call to a method the peer's
 	// schema does not list (normally they come from the schema).
 	Flags *uint64
 	// NoWait fails the call with resource_exhausted (not dispatched) when
 	// the peer's maxConcurrentCalls is reached, instead of waiting for a
-	// slot (a hub does not queue calls for a node, 10.2).
+	// slot (a hub does not queue calls for a node, sparrow.hub.node_links).
 	NoWait bool
 }
 
@@ -83,12 +83,12 @@ func (cc *ClientCall) Release(m *Msg) { cc.c.release(m) }
 
 // SendRaw sends an encoded caller message (Item, End, Cancel or Bytes),
 // typically relayed from another hop: the call ID is replaced and every
-// other byte is kept. Credit messages are not relayed (10.5) and are
+// other byte is kept. Credit messages are not relayed (sparrow.hub.forwarding) and are
 // dropped. A Bytes message larger than the peer's maxMessageSize is split
 // into chunks; any other oversized message fails with message_too_large.
 func (cc *ClientCall) SendRaw(ctx context.Context, b []byte) error { return cc.c.sendRaw(ctx, b) }
 
-// Cancel cancels the call (7.5): it finishes the caller's half, and the
+// Cancel cancels the call (sparrow.rpc.cancellation): it finishes the caller's half, and the
 // callee answers with a final message. Without one within CancelGiveUp the
 // session gives up.
 func (cc *ClientCall) Cancel(code status.Code) error {
@@ -105,7 +105,7 @@ func (cc *ClientCall) Cancel(code status.Code) error {
 }
 
 // MaxBuffered returns the largest number of counted bytes the call held
-// unread at any time (for tests of the memory bound, 7.4).
+// unread at any time (for tests of the memory bound, sparrow.rpc.flow_control).
 func (cc *ClientCall) MaxBuffered() uint64 {
 	cc.c.mu.Lock()
 	defer cc.c.mu.Unlock()
@@ -199,7 +199,7 @@ func (s *Session) open(ctx context.Context, r RawRequest, o *CallOptions, def *s
 	if flags&schema.MethodNotification != 0 {
 		return nil, errors.New("session: use Notify for a notification method")
 	}
-	// A concurrency slot (7.6).
+	// A concurrency slot (sparrow.rpc.concurrency).
 	for {
 		s.mu.Lock()
 		if s.closed {
@@ -208,7 +208,7 @@ func (s *Session) open(ctx context.Context, r RawRequest, o *CallOptions, def *s
 			e := s.closedError().(*Error)
 			if g != nil {
 				// Report why the peer closed (for example a rejected
-				// optimistic start, 5.3), not just that it did.
+				// optimistic start, sparrow.session.optimistic), not just that it did.
 				e = &Error{Code: status.Code(g.Status), Message: g.Reason, Remote: true}
 			}
 			e.NotDispatched = true
@@ -314,7 +314,7 @@ func (s *Session) open(ctx context.Context, r RawRequest, o *CallOptions, def *s
 		if e.Code == status.Unavailable {
 			if g, nd := s.peerGoAway(); g != nil {
 				// The peer had closed the session: report why (for example
-				// a rejected optimistic start, 5.3), not the failed write.
+				// a rejected optimistic start, sparrow.session.optimistic), not the failed write.
 				e = &Error{Code: status.Code(g.Status), Message: g.Reason, Remote: true, NotDispatched: nd}
 			}
 		}
@@ -374,7 +374,7 @@ func (l *lane) writeRequest(gen func() []byte) error {
 	return nil
 }
 
-// ctxDone cancels the call when its context ends first (7.5: the caller
+// ctxDone cancels the call when its context ends first (sparrow.rpc.cancellation: the caller
 // MAY send Cancel(deadline_exceeded) when its own timer fires).
 func (c *call) ctxDone(ctx context.Context) {
 	code := status.Cancelled
@@ -430,7 +430,7 @@ func (c *call) sendRaw(ctx context.Context, b []byte) error {
 	return c.send(ctx, kind, nb, n, true)
 }
 
-// chunkSize is the largest Bytes chunk for this call's stream (7.8).
+// chunkSize is the largest Bytes chunk for this call's stream (sparrow.rpc.byte_streams).
 func (c *call) chunkSize() int {
 	max := int(c.s.peerLimitsSnapshot().MaxMessageSize) - 32
 	n := LeaseChunk
@@ -466,7 +466,7 @@ func (c *call) sendBytes(ctx context.Context, tok uint64, data []byte, fin bool)
 	}
 }
 
-// Notify sends a notification (call ID 0, shared lane, best-effort, 7.3).
+// Notify sends a notification (call ID 0, shared lane, best-effort, sparrow.rpc.shapes).
 func (s *Session) Notify(ctx context.Context, facetID, methodID uint64, input any) error {
 	s.mu.Lock()
 	f, def := lookupMethod(s.peerSc, facetID, methodID)

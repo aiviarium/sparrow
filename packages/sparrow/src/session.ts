@@ -1,4 +1,4 @@
-// One Sparrow session in either role (spec sections 5, 7 and 8) over a
+// One Sparrow session in either role (sparrow.session, sparrow.rpc and sparrow.status) over a
 // transport Conn that has only the shared lane (pipe, WebSocket, in-memory).
 //
 // The client side: Session.connect(conn, options) sends Hello (with an
@@ -69,12 +69,12 @@ import {
 
 /**
  * The protocol version this implementation speaks. Version 2 added facet references to schemas and
- * deltas (section 6.2), which a version 1 peer would misread, so a peer that offers only 1 is refused
+ * deltas (sparrow.schema.document), which a version 1 peer would misread, so a peer that offers only 1 is refused
  * with GoAway(unsupported_version) listing 2.
  */
 export const PROTOCOL_VERSION = 2;
 
-/** Defaults of the timers (5.2, 5.6, 6.6, 7.5) and limits of the session. */
+/** Defaults of the timers (sparrow.session.handshake, sparrow.session.shutdown, sparrow.schema.canonical_form and sparrow.rpc.cancellation) and limits of the session. */
 export const SessionDefaults = {
   helloTimeoutMs: 10_000,
   schemaAckTimeoutMs: 10_000,
@@ -84,15 +84,15 @@ export const SessionDefaults = {
   lingerMs: 1_000,
   leaseIdleMs: 30_000,
   keepIdleStreams: 2,
-  /** Shared-lane data the server buffers after Hello until the credential is verified (5.2). */
+  /** Shared-lane data the server buffers after Hello until the credential is verified (sparrow.session.handshake). */
   preAuthLimit: 64 << 10,
   maxClientSchemaSize: 64 << 10,
   maxClientSchemaDepth: 32,
-  /** Byte tokens one sender may open in a call (7.8). */
+  /** Byte tokens one sender may open in a call (sparrow.rpc.byte_streams). */
   maxTokens: 64,
-  /** Largest Bytes chunk on the shared lane (7.8). */
+  /** Largest Bytes chunk on the shared lane (sparrow.rpc.byte_streams). */
   sharedChunk: 16 << 10,
-  /** Notifications handled at once; more are dropped (7.3, best-effort). */
+  /** Notifications handled at once; more are dropped (sparrow.rpc.shapes, best-effort). */
   maxNotifications: 64,
 } as const;
 
@@ -106,7 +106,7 @@ export const SessionDefaults = {
  * answered with Error, when the call failed locally or when the session ended.
  */
 export class SparrowError extends Error {
-  /** The status sigil: a core code (section 8) or an error sigil of the method's facet; -1 until resolved. */
+  /** The status sigil: a core code (sparrow.status) or an error sigil of the method's facet; -1 until resolved. */
   status: number;
   /** The status name: a core name such as "not_found", or the facet's error sigil name. */
   code: string;
@@ -122,7 +122,7 @@ export class SparrowError extends Error {
   detailsRaw?: Uint8Array;
   /** The status came from the peer (Error, Cancel or GoAway). */
   remote: boolean;
-  /** The callee certainly did not run the call (5.2, 5.3); it may be retried as is. */
+  /** The callee certainly did not run the call (sparrow.session.handshake and sparrow.session.optimistic); it may be retried as is. */
   notDispatched: boolean;
 
   constructor(status: number | StatusName | string, message?: string, details?: unknown, opts: { remote?: boolean; notDispatched?: boolean } = {}) {
@@ -255,7 +255,7 @@ export interface SessionOptions {
   schema?: Schema;
   /** Serves calls to this peer's facets. */
   handlers?: Router | HandlerMap;
-  /** The limits this peer imposes on the other (5.4). */
+  /** The limits this peer imposes on the other (sparrow.session.messages). */
   params?: Params;
   caps?: TextMap;
   /** Diagnostics. */
@@ -270,7 +270,7 @@ export interface SessionOptions {
   knownSchema?: Schema;
   /** The cached Welcome.params of that server; an optimistic start is refused if they are below the defaults. */
   knownParams?: Params;
-  /** Send Hello, Ready and the first calls in one flight (5.3); needs knownSchema. */
+  /** Send Hello, Ready and the first calls in one flight (sparrow.session.optimistic); needs knownSchema. */
   optimistic?: boolean;
   /** Loads a schema offered out of band ([3, hash, location]). */
   fetchSchema?: (location: string, hash: Uint8Array) => Promise<Schema>;
@@ -300,7 +300,7 @@ export interface SessionOptions {
   onPeerSchemaUpdate?: (s: Session, u: { epoch: number; hash: Uint8Array; delta: Delta; schema: Schema }) => void | Promise<void>;
   /** Called when the peer sends GoAway. */
   onGoAway?: (s: Session, g: GoAway) => void;
-  /** Server: how long to wait for Hello. Client: how long to wait for Welcome, schema offer included (5.2). */
+  /** Server: how long to wait for Hello. Client: how long to wait for Welcome, schema offer included (sparrow.session.handshake). */
   helloTimeoutMs?: number;
   schemaAckTimeoutMs?: number;
   cancelGiveUpMs?: number;
@@ -558,7 +558,7 @@ export class Session {
   // -------------------------------------------------------------------------
 
   /**
-   * Runs the client side of the handshake (5.2): sends Hello and, unless the
+   * Runs the client side of the handshake (sparrow.session.handshake): sends Hello and, unless the
    * start is optimistic, waits for Welcome and sends Ready.
    */
   static connect(conn: Conn, opts: SessionOptions = {}): Promise<Session> {
@@ -792,14 +792,14 @@ export class Session {
     if (!bytesEqual(st.hash, w.serverSchema.hash)) return fail(Status.schema_mismatch, 'server schema hash does not match the offer');
     // Even when the hub already followed a refused optimistic Welcome with GoAway and close, which ended the session
     // while the offer loaded: this is the schema the hub runs, and the cache must learn it or the next start is
-    // refused the same way (5.3).
+    // refused the same way (sparrow.session.optimistic).
     this.opts.onServerSchema?.(st.hash, st.schema, w.params);
     if (this.isClosed) return;
     this.welcomeMsg = w;
     this.sessionIdBytes = w.sessionId;
     this.peerLimits = limitsOf(w.params, 'server');
     if (this.optimistic && (!bytesEqual(hello.knownSchema, st.hash) || belowDefaults(this.peerLimits, 'server'))) {
-      // The server follows with GoAway(schema_mismatch | failed_precondition); none of the calls ran (5.3). Until it
+      // The server follows with GoAway(schema_mismatch | failed_precondition); none of the calls ran (sparrow.session.optimistic). Until it
       // arrives the session drains, so no new call goes out against the schema that was refused.
       this.optReject = true;
       this.optRejectError = new SparrowError(
@@ -1001,7 +1001,7 @@ export class Session {
     this.pingSent = false;
     if (this.isClosed) return;
     if (this.hs === 'handshaking') {
-      // The server buffers while the credential is checked (5.2); the client while it loads the offered
+      // The server buffers while the credential is checked (sparrow.session.handshake); the client while it loads the offered
       // schema, except a GoAway, which ends the handshake at once.
       if (this.role === 'client') {
         let g: Message | undefined;
@@ -1147,7 +1147,7 @@ export class Session {
       this.terminate(code, reason, remote);
       return;
     }
-    // Calls still open get a moment to finish (5.6).
+    // Calls still open get a moment to finish (sparrow.session.shutdown).
     this.draining = true;
     this.timer(this.opts.lingerMs ?? SessionDefaults.lingerMs, () => this.terminate(code, reason, remote));
     this.lingerCode = { code, reason, remote };
@@ -1272,7 +1272,7 @@ export class Session {
   }
 
   // -------------------------------------------------------------------------
-  // Schema updates (6.6)
+  // Schema updates (sparrow.schema.canonical_form)
   // -------------------------------------------------------------------------
 
   private onSchemaUpdate(epoch: number, hash: Uint8Array, rawDelta: Uint8Array): void {
@@ -1318,7 +1318,7 @@ export class Session {
   }
 
   /**
-   * Publishes a new version of this side's schema (6.6): sends SchemaUpdate
+   * Publishes a new version of this side's schema (sparrow.schema.canonical_form): sends SchemaUpdate
    * at the next epoch and holds back later callee messages of calls to the
    * facets it adds or replaces until the peer acknowledges it. Resolves at
    * the ack; without one in time the session closes with
@@ -1356,7 +1356,7 @@ export class Session {
   }
 
   // -------------------------------------------------------------------------
-  // Shutdown (5.6)
+  // Shutdown (sparrow.session.shutdown)
   // -------------------------------------------------------------------------
 
   /**
@@ -1505,7 +1505,7 @@ export class Session {
       else if (k === 19 && c.outputEnds) fin = true;
       if (fin && !c.calleeDone) {
         c.calleeDone = true;
-        // The callee stops counting and forgets the call at its own final message (7.1, 7.6).
+        // The callee stops counting and forgets the call at its own final message (sparrow.rpc.call_lifetime and sparrow.rpc.concurrency).
         this.uncount(c);
         if (!c.callerDone) {
           this.calls.delete(c.id);
@@ -1521,7 +1521,7 @@ export class Session {
     c.wake();
   }
 
-  /** Sends a counted message (Item, Progress, Bytes), waiting while no credit is left (7.4). */
+  /** Sends a counted message (Item, Progress, Bytes), waiting while no credit is left (sparrow.rpc.flow_control). */
   private async sendCounted(c: CallState, m: CallMessage, check: () => void): Promise<void> {
     for (;;) {
       check();
@@ -1542,7 +1542,7 @@ export class Session {
 
   /**
    * The application waits for data of a call whose caller set its credit
-   * to 0 (the credit key, 7.2): the callee waits for a Credit, so the first
+   * to 0 (the credit key, sparrow.rpc.call_messages): the callee waits for a Credit, so the first
    * wait grants the default window, as if it had been the initial one.
    */
   private demand(c: CallState): void {
@@ -1568,7 +1568,7 @@ export class Session {
 
   private deliver(m: CallMessage, b: Uint8Array): void {
     const c = this.calls.get(m.callId);
-    if (!c) return; // unknown or ended call: ignored (7.1)
+    if (!c) return; // unknown or ended call: ignored (sparrow.rpc.call_lifetime)
     const k = m.kind;
     const fromCaller = !c.caller;
     if ((fromCaller && !isCallerKind(k)) || (!fromCaller && !isCalleeKind(k))) {
@@ -1632,7 +1632,7 @@ export class Session {
         c.localErr ??= e;
         c.abort?.abort(e);
         if (!c.calleeDone) {
-          // Answered at once; the handler's later result is ignored (7.5).
+          // Answered at once; the handler's later result is ignored (sparrow.rpc.cancellation).
           this.trySendError(c, new SparrowError(code, 'cancelled'));
         }
         return;
@@ -1682,7 +1682,7 @@ export class Session {
         return;
     }
     if (c.calleeDone && !c.callerDone) {
-      // The callee finished first: the caller sends End next, with no further Item or Bytes (7.1).
+      // The callee finished first: the caller sends End next, with no further Item or Bytes (sparrow.rpc.call_lifetime).
       try {
         this.sendCallMsg(c, { kind: 19, callId: c.id, trailers: new Map() });
       } catch {
@@ -1722,7 +1722,7 @@ export class Session {
     return e;
   }
 
-  /** The peer broke a rule inside a call (7.4, 8): Error(protocol_error) as callee, Cancel(protocol_error) as caller. */
+  /** The peer broke a rule inside a call (sparrow.rpc.flow_control, 8): Error(protocol_error) as callee, Cancel(protocol_error) as caller. */
   private violation(c: CallState, why: string): void {
     this.log(`call ${c.id}: protocol error: ${why}`);
     const e = new SparrowError(Status.protocol_error, why);
@@ -1840,11 +1840,11 @@ export class Session {
       c.items = [];
       c.wake();
       if (c.lane) {
-        // On a leased stream, abort our sending direction and drop the stream from the pool (4.2 rule 5, 7.5).
+        // On a leased stream, abort our sending direction and drop the stream from the pool (rule 5 of sparrow.streams.leasing, sparrow.rpc.cancellation).
         this.resetLane(c.lane, c.cancelCode, true);
         return;
       }
-      // On the shared lane the call keeps counting until its final message; after cancelBrokenMs the peer is broken (7.5).
+      // On the shared lane the call keeps counting until its final message; after cancelBrokenMs the peer is broken (sparrow.rpc.cancellation).
       const t2 = this.clock.setTimeout(() => {
         if (!c.ended && !c.calleeDone) this.fail(Status.protocol_error, 'a Cancel went unanswered for 30 s');
       }, Math.max(0, broken - giveUp));
@@ -1854,7 +1854,7 @@ export class Session {
   }
 
   // -------------------------------------------------------------------------
-  // Leased streams (4.2, 4.3)
+  // Leased streams (sparrow.streams.leasing and sparrow.streams.placement)
   // -------------------------------------------------------------------------
 
   private onIncomingStream(st: Stream): void {
@@ -2015,7 +2015,7 @@ export class Session {
     lane.current = undefined;
     const half = !already && !lane.readClosed;
     if (c && c.caller && lane.opened && c.counted) {
-      // Keep the call counted as long as the stream (7.5).
+      // Keep the call counted as long as the stream (sparrow.rpc.cancellation).
       lane.heldCall = c;
     }
     if (half && lane.opened) {
@@ -2122,7 +2122,7 @@ export class Session {
 
   private onRequest(r: Request, b: Uint8Array, lane?: LeasedLane): void {
     void b;
-    if (this.role === 'server' && this.goAwaySent && !this.readyDone) return; // a rejected optimistic start dispatches nothing (5.3)
+    if (this.role === 'server' && this.goAwaySent && !this.readyDone) return; // a rejected optimistic start dispatches nothing (sparrow.session.optimistic)
     const { facet, method, service } = this.lookupLocal(r.facetId, r.methodId);
     let flags = this.publishedFlags.get(`${r.facetId}:${r.methodId}`) ?? 0;
     if (method) flags = method.flags;
@@ -2312,7 +2312,7 @@ export class Session {
   /**
    * The data of a byte token as it arrives, chunk by chunk. Each chunk is
    * granted back as credit when it is taken, so a token larger than the
-   * credit window flows (7.4); data for a token nobody reads stays buffered
+   * credit window flows (sparrow.rpc.flow_control); data for a token nobody reads stays buffered
    * and holds the sender back.
    */
   /** @internal */
@@ -2369,7 +2369,7 @@ export class Session {
 
   private onNotification(r: Request, facet: Facet | undefined, method: Method | undefined, service: string | undefined): void {
     if ((this.role === 'server' && !this.readyDone) || this.draining) return;
-    if (!facet || !method || !(method.flags & 0x2)) return; // dropped (7.1)
+    if (!facet || !method || !(method.flags & 0x2)) return; // dropped (sparrow.rpc.call_lifetime)
     const h = this.router.resolve(facet, service, method);
     if (!h) return;
     if (this.notifying >= SessionDefaults.maxNotifications) {
@@ -2434,7 +2434,7 @@ export class Session {
         throw new SparrowError(Status.invalid_argument, (e as Error).message, undefined, { notDispatched: true });
       }
     }
-    // A concurrency slot (7.6).
+    // A concurrency slot (sparrow.rpc.concurrency).
     for (;;) {
       if (this.isClosed) {
         const g = this.goAwayRecv;
@@ -2543,7 +2543,7 @@ export class Session {
     }
   }
 
-  /** @internal Cancels a call (7.5). */
+  /** @internal Cancels a call (sparrow.rpc.cancellation). */
   cancelCall(c: CallState, code: number = Status.cancelled): void {
     if (c.ended || c.calleeDone || c.cancelSent) return;
     c.cancelCode = code;

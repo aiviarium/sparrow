@@ -6,7 +6,7 @@ import "errors"
 const NotificationID = 0
 
 // CallerOf returns which role assigned a non-zero call ID: client IDs are
-// even and server IDs odd (section 7.1).
+// even and server IDs odd (sparrow.rpc.call_lifetime).
 func CallerOf(callID uint64) Role {
 	if callID%2 == 0 {
 		return Client
@@ -20,7 +20,7 @@ func ValidCallID(caller Role, callID uint64) bool {
 	return callID == NotificationID || CallerOf(callID) == caller
 }
 
-// CheckOptimistic checks the rules of section 5.3 for an optimistic Hello:
+// CheckOptimistic checks the rules of sparrow.session.optimistic for an optimistic Hello:
 // exactly one protocol version and a cached schema hash.
 func (m *Hello) CheckOptimistic() error {
 	if !m.Optimistic {

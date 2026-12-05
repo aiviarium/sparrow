@@ -100,21 +100,21 @@ func (sc *ServerCall) RequestRaw() []byte { return sc.c.reqRaw }
 // Metadata returns the Request metadata.
 func (sc *ServerCall) Metadata() wire.Metadata { return sc.c.md }
 
-// Principal returns the principal metadata key (10.6). Honour it only on
+// Principal returns the principal metadata key (sparrow.hub.context). Honour it only on
 // an authenticated link to a hub.
 func (sc *ServerCall) Principal() (string, bool) {
 	p, ok, err := sc.c.md.Principal()
 	return p, ok && err == nil
 }
 
-// Groups returns the groups metadata key (10.6): the group principals of
+// Groups returns the groups metadata key (sparrow.hub.context): the group principals of
 // the call's principal. Honour it only on an authenticated link to a hub.
 func (sc *ServerCall) Groups() ([]string, bool) {
 	g, ok, err := sc.c.md.Groups()
 	return g, ok && err == nil
 }
 
-// CallContext returns the context metadata key (10.6).
+// CallContext returns the context metadata key (sparrow.hub.context).
 func (sc *ServerCall) CallContext() ([]byte, bool) {
 	b, ok, err := sc.c.md.Context()
 	return b, ok && err == nil
@@ -132,10 +132,10 @@ func (sc *ServerCall) Deadline() (time.Time, bool) {
 
 // CallerCredit returns the initial credit the caller granted for the
 // callee's half: its credit metadata key, or the default for its stream. A
-// hub forwarding the call may set credit no higher than this (10.5).
+// hub forwarding the call may set credit no higher than this (sparrow.hub.forwarding).
 func (sc *ServerCall) CallerCredit() uint64 { return sc.c.sendInit }
 
-// SetManualCredit makes RecvRaw leave credit to Release (10.5).
+// SetManualCredit makes RecvRaw leave credit to Release (sparrow.hub.forwarding).
 func (sc *ServerCall) SetManualCredit(on bool) {
 	sc.c.mu.Lock()
 	sc.c.manual = on
@@ -262,7 +262,7 @@ func (c *call) enableAutoAnswer() {
 }
 
 // deadlineExpired answers Error(deadline_exceeded) when the caller's
-// deadline passes (7.5).
+// deadline passes (sparrow.rpc.cancellation).
 func (c *call) deadlineExpired() {
 	c.mu.Lock()
 	open := !c.h.calleeDone && !c.ended
@@ -280,7 +280,7 @@ func (c *call) deadlineExpired() {
 func (s *Session) onRequest(l *lane, r *wire.Request, b []byte) {
 	s.mu.Lock()
 	if s.closed || (s.role == wire.Server && s.goAwaySent != nil && !s.readyDone) {
-		// An optimistic start that was rejected dispatches nothing (5.3).
+		// An optimistic start that was rejected dispatches nothing (sparrow.session.optimistic).
 		s.mu.Unlock()
 		return
 	}
@@ -310,7 +310,7 @@ func (s *Session) onRequest(l *lane, r *wire.Request, b []byte) {
 		awaiting := l.awaitCallerEnd != 0
 		s.mu.Unlock()
 		if awaiting {
-			s.fail(status.ProtocolError, "Request on a leased stream that is not idle (both halves of its last call finished, 7.1)")
+			s.fail(status.ProtocolError, "Request on a leased stream that is not idle (both halves of its last call finished, sparrow.rpc.call_lifetime)")
 			return
 		}
 		if cur != nil {
@@ -318,7 +318,7 @@ func (s *Session) onRequest(l *lane, r *wire.Request, b []byte) {
 			busy := !cur.ended
 			cur.mu.Unlock()
 			if busy {
-				s.fail(status.ProtocolError, "Request on a leased stream that is not idle (both halves of its last call finished, 7.1)")
+				s.fail(status.ProtocolError, "Request on a leased stream that is not idle (both halves of its last call finished, sparrow.rpc.call_lifetime)")
 				return
 			}
 		}
@@ -378,7 +378,7 @@ func (s *Session) onRequest(l *lane, r *wire.Request, b []byte) {
 	case def == nil:
 		reject = &Error{Code: status.Unimplemented, Message: fmt.Sprintf("facet %d has no method %d", r.FacetID, r.MethodID)}
 	case def.IsNotification():
-		// 7.1: a Request with a nonzero call ID for a notification method.
+		// sparrow.rpc.call_lifetime: a Request with a nonzero call ID for a notification method.
 		reject = &Error{Code: status.InvalidArgument, Message: fmt.Sprintf("method %d of facet %d is a notification; send it with call ID 0", r.MethodID, r.FacetID)}
 	case uint64(s.inOpen) >= localL.MaxConcurrentCalls:
 		reject = &Error{Code: status.ResourceExhausted, Message: "maxConcurrentCalls reached"}

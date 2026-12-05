@@ -188,7 +188,7 @@ func (s *Schema) Clone() *Schema {
 }
 
 // ---------------------------------------------------------------------------
-// Canonical form (section 6.6)
+// Canonical form (sparrow.schema.canonical_form)
 // ---------------------------------------------------------------------------
 
 func sortUints(xs []uint64) { sort.SliceStable(xs, func(i, j int) bool { return xs[i] < xs[j] }) }

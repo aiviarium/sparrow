@@ -161,7 +161,7 @@ func newRelay(t *testing.T, up, down binding) *relaySetup {
 // check compares the client's messages for its call with the node's for
 // the forwarded call, in both directions.
 // The last messages may still be on their way when the calls are no
-// longer counted (the End a relay sends on the caller's behalf, 10.5), so
+// longer counted (the End a relay sends on the caller's behalf, sparrow.hub.forwarding), so
 // it compares until both sides agree or 5 s pass.
 func (r *relaySetup) check(t *testing.T, clientID uint64, method uint64) {
 	t.Helper()

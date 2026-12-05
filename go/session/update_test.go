@@ -111,7 +111,7 @@ func TestSchemaUpdateAckGating(t *testing.T) {
 	})
 }
 
-// TestSchemaUpdateHoldsAnswersToNewIDs: 6.6 rule 1 holds for responses
+// TestSchemaUpdateHoldsAnswersToNewIDs: rule 1 of sparrow.schema.canonical_form holds for responses
 // and errors too, even on a call whose request already used the new IDs.
 // The client applies the update and calls the facet it adds before it
 // acks (its hook blocks the ack); the server holds the Response and the
@@ -330,7 +330,7 @@ func TestClientSchemaUpdate(t *testing.T) {
 }
 
 // TestNoLateClientSchema: a client that sent no client schema cannot
-// publish one later (5.4): locally refused, and a SchemaUpdate from such a
+// publish one later (sparrow.session.messages): locally refused, and a SchemaUpdate from such a
 // client closes the session.
 func TestNoLateClientSchema(t *testing.T) {
 	t.Parallel()

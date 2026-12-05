@@ -11,7 +11,7 @@ import (
 )
 
 // Login is what HTTP authentication established for a request: the
-// principal, its groups, the login session and when it ends (9.1, 9.2).
+// principal, its groups, the login session and when it ends (sparrow.web.connect and sparrow.web.tickets).
 type Login struct {
 	Principal string
 	Groups    []string
@@ -20,7 +20,7 @@ type Login struct {
 	// Expires is when the login session ends (the ticket's sexp).
 	Expires time.Time
 	// Cookie is set when the login came from a cookie, so /connect also
-	// checks the request's Origin (9.1).
+	// checks the request's Origin (sparrow.web.connect).
 	Cookie bool
 }
 
@@ -28,7 +28,7 @@ type Login struct {
 // 401 (log in again).
 var ErrNoLogin = errors.New("web: not logged in")
 
-// Authenticator is the host's HTTP authentication (9.1: "whatever
+// Authenticator is the host's HTTP authentication (sparrow.web.connect: "whatever
 // authentication the host already has"). It returns ErrNoLogin (or any
 // error) for a request without a valid login.
 type Authenticator interface {

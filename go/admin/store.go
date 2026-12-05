@@ -13,7 +13,7 @@ import (
 // Store is a data directory whose files are written atomically: each write
 // goes to a temporary file in the same directory, is synced, and is renamed
 // over the old file, and the directory is synced (reference-server note,
-// section 2). A crash leaves either the old or the new content; leftover
+// sparrow.hub_admin.configuration). A crash leaves either the old or the new content; leftover
 // temporary files are removed when the store is opened.
 type Store struct {
 	dir string

@@ -11,7 +11,7 @@ import (
 )
 
 // Handler returns the handler of the sparrow.hub.admin facet. The caller
-// has authorized the call (Hub Profile 10.4).
+// has authorized the call (sparrow.hub.authorization).
 func (m *Manager) Handler() session.Handler {
 	mux := methodMux{}
 	h := func(id uint64, f func(ctx context.Context, in []byte) ([]byte, error)) {

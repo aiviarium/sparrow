@@ -14,12 +14,12 @@ import (
 
 // QuarantinedAnnotation is the top-level schema annotation on a node's
 // hub schema naming the node's quarantined facets and why each was not
-// admitted (Hub Profile 10.3).
+// admitted (sparrow.hub.composition).
 const QuarantinedAnnotation = "sparrow.quarantined"
 
 // setLocal installs this side's schema state and records the flags of every
 // method in it. Flags 0x2, 0x8 and 0x10 never change for a method, so the
-// session can still end calls to a method that was removed (6.6 rule 2).
+// session can still end calls to a method that was removed (rule 2 of sparrow.schema.canonical_form).
 func (s *Session) setLocal(st *schema.State) {
 	sc := st.Schema()
 	s.mu.Lock()
@@ -126,7 +126,7 @@ func (u *PendingUpdate) Wait(ctx context.Context) error {
 // session default) from now to acknowledge it, like UpdateSchema: without
 // an ack in time the session closes with GoAway(schema_mismatch). A
 // relaying hub uses it when an update already on its way carries the
-// change it relays (10.3).
+// change it relays (sparrow.hub.composition).
 func (s *Session) Unacked(timeout time.Duration) *PendingUpdate {
 	s.updMu.Lock()
 	defer s.updMu.Unlock()
@@ -161,7 +161,7 @@ func (s *Session) armAck(epoch uint64, timeout time.Duration) Timer {
 	})
 }
 
-// UpdateSchema publishes a new version of this side's schema (6.6): it
+// UpdateSchema publishes a new version of this side's schema (sparrow.schema.canonical_form): it
 // computes the delta, checks it as the peer will (compatibility, re-added
 // facets, validity), sends SchemaUpdate at the next epoch, and holds back
 // every later message of a call to a facet the delta adds or replaces
@@ -333,7 +333,7 @@ func (s *Session) onSchemaAck(a *wire.SchemaAck) {
 	s.mu.Unlock()
 }
 
-// onSchemaUpdate applies the peer's update (6.6 rule 3) and acks it, after
+// onSchemaUpdate applies the peer's update (rule 3 of sparrow.schema.canonical_form) and acks it, after
 // Config.OnPeerSchemaUpdate if set.
 func (s *Session) onSchemaUpdate(u *wire.SchemaUpdate) {
 	s.mu.Lock()
@@ -397,7 +397,7 @@ func (s *Session) PeerFacet(name string) *schema.Facet {
 }
 
 // Quarantined returns the facets the peer (a hub) quarantined and why, as
-// reported in the top-level schema annotation sparrow.quarantined (10.3).
+// reported in the top-level schema annotation sparrow.quarantined (sparrow.hub.composition).
 // Returns nil when none are quarantined or before the peer's schema is known.
 func (s *Session) Quarantined() map[string]string {
 	s.mu.Lock()

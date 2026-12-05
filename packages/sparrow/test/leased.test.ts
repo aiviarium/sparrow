@@ -1,4 +1,4 @@
-// Leased streams and WebTransport framing/stream tests (spec 4.2, 4.3, 4.5, 7.5).
+// Leased streams and WebTransport framing/stream tests (sparrow.streams.leasing, sparrow.streams.placement, sparrow.streams.webtransport and sparrow.rpc.cancellation).
 import { describe, expect, it } from 'vitest';
 import * as lib from '../src/index.js';
 import {

@@ -36,7 +36,7 @@ func PeekCall(b []byte) (Kind, uint64, error) {
 
 // RewriteCallID returns a copy of an encoded call message (kinds 17-25)
 // with its call ID replaced and every other element copied byte for byte,
-// as a hub relays a call's later messages (section 10.5). A Request must be
+// as a hub relays a call's later messages (sparrow.hub.forwarding). A Request must be
 // rewritten with ForwardRequest instead, since its facet ID and metadata
 // change too.
 func RewriteCallID(b []byte, newID uint64) ([]byte, error) {

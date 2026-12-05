@@ -185,7 +185,7 @@ func TestOneLinkDirection(t *testing.T) {
 	}
 	waitNode(t, f.h, "acme", true)
 	// Now the hub dials node acme itself; only a node configured to dial
-	// in has a dial-in credential, so the old one is unknown (10.2).
+	// in has a dial-in credential, so the old one is unknown (sparrow.hub.node_links).
 	f.secret("acme-dial", "hub-to-acme")
 	dialed := dialConfig("https://127.0.0.1:9/sparrow/node", make([]byte, 32), "acme-dial")
 	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialed}})

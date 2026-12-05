@@ -364,7 +364,7 @@ func TestPreAuthLimit(t *testing.T) {
 }
 
 // TestNotReady: a call on the shared lane before Ready gets not_ready; a
-// call on a leased stream before Ready waits for it (5.2).
+// call on a leased stream before Ready waits for it (sparrow.session.handshake).
 func TestNotReady(t *testing.T) {
 	t.Parallel()
 	h := newTestHandlers()
@@ -480,7 +480,7 @@ func TestAuthRefresh(t *testing.T) {
 }
 
 // TestReadyMismatch: a Ready naming another hash closes the session with
-// GoAway(schema_mismatch) (5.2).
+// GoAway(schema_mismatch) (sparrow.session.handshake).
 func TestReadyMismatch(t *testing.T) {
 	t.Parallel()
 	p, _, ech := rawClient(t, Config{Schema: testSchema("s")}, mem.Options{})
@@ -541,7 +541,7 @@ func (s *welcomeGateStream) WriteMessage(b []byte) error {
 }
 
 // TestLeasedStreamBeforeWelcomeWriteReturns: a client that has Welcome may
-// open a leased stream at once (5.3), even before the server's write of
+// open a leased stream at once (sparrow.session.optimistic), even before the server's write of
 // Welcome has returned; the server must not take that stream for one
 // opened before Welcome and fail the session with protocol_error.
 func TestLeasedStreamBeforeWelcomeWriteReturns(t *testing.T) {

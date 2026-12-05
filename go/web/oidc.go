@@ -339,7 +339,7 @@ func (a *OIDCAuthenticator) loginFromClaims(claims map[string]any, rawTok string
 }
 
 // loginSession names the login session a token belongs to. AuthRefresh
-// with a ticket from a renewed token must name the same one (5.5), so it
+// with a ticket from a renewed token must name the same one (sparrow.session.control), so it
 // has to survive the refresh grant: the "sid" claim when the provider
 // sets one. Zitadel's access tokens have none, but their token ID is
 // "V2_<session>-at_<token>", and the session part stays across refreshes
@@ -625,7 +625,7 @@ func (m MultiAuthenticator) Authenticate(r *http.Request) (*Login, error) {
 }
 
 // Issuers returns an Authenticator for a hub that trusts several issuers
-// (Hub Profile 10.4). A JWT goes to the authenticator whose issuer is the
+// (sparrow.hub.authorization). A JWT goes to the authenticator whose issuer is the
 // token's unverified "iss" claim, and a token no authenticator's issuer
 // matches is rejected; a token that is no JWT, or whose claims cannot be
 // read, is tried with each in order, which only an introspecting one can

@@ -148,7 +148,7 @@ describe.skipIf(skip)('interop with Go over the pipe binding', () => {
     expect(got.length).toBe(lines.length);
     const diffs: string[] = [];
     // The known differences: a time outside Date's range (±8.64e15 ms), which Go keeps and TS refuses, and the
-    // order of map keys in a message, which need not be sorted (3.1).
+    // order of map keys in a message, which need not be sorted (sparrow.encoding.allowed_cbor).
     const outOfDate = (g: string) => g.startsWith('ok ') && Math.abs(Number(g.slice(3))) > 8.64e15;
     const known = (i: number) =>
       (want[i] === 'err' && lines[i].startsWith('timestamp') && outOfDate(got[i])) ||

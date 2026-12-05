@@ -522,7 +522,7 @@ func (r *hscenarioRun) serverRecv(st *hstep) {
 	if gm.Kind() != want.Kind() {
 		if _, id, _ := wire.PeekCall(got); r.violates() && gm.Kind() != wire.KindError && r.credited[id] {
 			// The hub forwarded the first chunk downstream and returned its
-			// credit (7.4, per-hop credit) before the next chunk arrived,
+			// credit (sparrow.rpc.flow_control, per-hop credit) before the next chunk arrived,
 			// so that chunk was within credit: the scenario's precondition
 			// (no credit left) did not hold on this run.
 			t.Skipf("step %d: the hub granted credit for call %d before the violating message", st.Step, id)

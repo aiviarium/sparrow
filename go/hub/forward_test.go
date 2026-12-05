@@ -95,7 +95,7 @@ func TestForwardedMetadata(t *testing.T) {
 			t.Fatal(err)
 		}
 		cancel()
-		// Notifications carry the principal but no context (10.5).
+		// Notifications carry the principal but no context (sparrow.hub.forwarding).
 		if err := cli.Notify(tctx(t), "work", "note", "n"); err != nil {
 			t.Fatal(err)
 		}
@@ -189,7 +189,7 @@ func TestNodeSchemaLimit(t *testing.T) {
 	t.Parallel()
 	f := workHub(t, nil)
 	// A node schema far above 64 KiB is fine between a hub and its nodes
-	// (10.2).
+	// (sparrow.hub.node_links).
 	doc := cbor.AppendText(nil, strings.Repeat("documentation ", 8000))
 	w := newWorker(t, f, "websocket", nil, func(b *nd.FacetBuilder) {
 		b.Annotation("doc", doc)
@@ -272,7 +272,7 @@ func TestContextGraceCancelsNested(t *testing.T) {
 }
 
 // TestForwardedGroups: the hub names the groups of the principal a call
-// acts for (10.6), replacing what the caller sent, on calls, notifications
+// acts for (sparrow.hub.context), replacing what the caller sent, on calls, notifications
 // and calls a node makes with a context; a principal with no groups gets
 // no groups key.
 func TestForwardedGroups(t *testing.T) {

@@ -22,7 +22,7 @@ import (
 )
 
 // callContext is a context the hub issued for a call it forwarded to a
-// node (10.6).
+// node (sparrow.hub.context).
 type callContext struct {
 	key       string
 	link      *link // valid only on the link it was issued on
@@ -65,7 +65,7 @@ type activeCall struct {
 }
 
 // end finishes both calls with code: Error toward the caller and Cancel
-// toward the node (10.4, 10.6).
+// toward the node (sparrow.hub.authorization and sparrow.hub.context).
 func (a *activeCall) end(code status.Code, msg string) {
 	a.once.Do(func() {
 		_ = a.in.Fail(&session.Error{Code: code, Message: msg})
@@ -75,7 +75,7 @@ func (a *activeCall) end(code status.Code, msg string) {
 	})
 }
 
-// sessHandler serves every call a session makes to the hub (10.4, 10.5).
+// sessHandler serves every call a session makes to the hub (sparrow.hub.authorization and sparrow.hub.forwarding).
 type sessHandler struct {
 	h *Hub
 	v *viewer
@@ -124,8 +124,8 @@ func (sh *sessHandler) ServeCall(ctx context.Context, c *session.ServerCall) {
 	if n == nil {
 		if v.kind == viewPeer && strings.HasPrefix(lf.ref.Name, hubFacetPrefix) {
 			// The hub's own sparrow.hub.* facets are never exported to a
-			// peer (10.8).
-			deny(status.PermissionDenied, "a peer hub may not call "+lf.ref.Name+" (10.8)")
+			// peer (sparrow.hub.federation).
+			deny(status.PermissionDenied, "a peer hub may not call "+lf.ref.Name+" (sparrow.hub.federation)")
 			return
 		}
 		h.serveOwn(ctx, v, c, actors, cc, lf)
@@ -134,8 +134,8 @@ func (sh *sessHandler) ServeCall(ctx context.Context, c *session.ServerCall) {
 	if n.imported() && viaPeer(actors) {
 		// A call that arrived from a peer, or that a node makes with the
 		// context of one, never goes on to another peer or over a mount
-		// (10.8, no_peer_chains).
-		deny(status.PermissionDenied, "a call that arrived from a peer hub is not forwarded to another peer hub or over a mount (10.8)")
+		// (sparrow.hub.federation, no_peer_chains).
+		deny(status.PermissionDenied, "a call that arrived from a peer hub is not forwarded to another peer hub or over a mount (sparrow.hub.federation)")
 		return
 	}
 	if c.Notification() {
@@ -161,7 +161,7 @@ func (h *Hub) authorizeCall(facetID, methodID uint64, method *schema.Method, act
 	return lf, n, status.OK, ""
 }
 
-// actingPrincipals returns the principals a call acts for (10.4), and the
+// actingPrincipals returns the principals a call acts for (sparrow.hub.authorization), and the
 // context it carries if it came from a node with a valid one. The hub
 // derives them only from the link and from contexts it issued.
 func (h *Hub) actingPrincipals(v *viewer, c *session.ServerCall) ([]Actor, *callContext, error) {
@@ -182,7 +182,7 @@ func (h *Hub) actingPrincipals(v *viewer, c *session.ServerCall) ([]Actor, *call
 		valid := cc != nil && cc.link == v.link && h.contextValidLocked(cc)
 		h.mu.Unlock()
 		if !valid {
-			// Never a fallback to the node's own principal (10.6).
+			// Never a fallback to the node's own principal (sparrow.hub.context).
 			return nil, nil, errors.New("unknown or expired call context")
 		}
 		return []Actor{self, cc.actor}, cc, nil
@@ -190,8 +190,8 @@ func (h *Hub) actingPrincipals(v *viewer, c *session.ServerCall) ([]Actor, *call
 		peer := v.node.id
 		if _, has := c.Metadata()[wire.SigilKey(wire.KeyContext)]; has {
 			// Contexts are issued per node link; a peer never carries one
-			// (10.8).
-			return nil, nil, errors.New("a call from a peer hub may not carry a context (10.8)")
+			// (sparrow.hub.federation).
+			return nil, nil, errors.New("a call from a peer hub may not carry a context (sparrow.hub.federation)")
 		}
 		p, named, err := c.Metadata().Principal()
 		if err != nil {
@@ -210,7 +210,7 @@ func (h *Hub) actingPrincipals(v *viewer, c *session.ServerCall) ([]Actor, *call
 }
 
 // peerActors returns the principals a call from the peer hub peer acts for
-// (Hub Profile 10.8): node:<peer> as the ceiling, and, if the call names a
+// (sparrow.hub.federation): node:<peer> as the ceiling, and, if the call names a
 // principal p, the principal itself with those of the named groups that
 // carry its issuer ID when p is a recognized identity (a person of one of
 // the trusted issuers, or a key), else the guest peer:<peer>/<p> with no
@@ -222,7 +222,7 @@ func peerActors(trusted map[string]struct{}, peer, p string, named bool, groups 
 		return []Actor{self}, nil
 	}
 	if strings.HasPrefix(p, "peer:") || !names.IsPrincipal(p) {
-		return nil, fmt.Errorf("a peer may not act for %q (10.8)", p)
+		return nil, fmt.Errorf("a peer may not act for %q (sparrow.hub.federation)", p)
 	}
 	if strings.HasPrefix(p, "key:") {
 		return []Actor{self, {Principal: p, ViaPeer: true}}, nil
@@ -256,7 +256,7 @@ func PeerActingPrincipals(trustedIssuers []string, peer string, named bool, prin
 }
 
 // viaPeer reports whether any of a call's acting principals arrived over a
-// peer link (10.8: no peer chains).
+// peer link (sparrow.hub.federation: no peer chains).
 func viaPeer(actors []Actor) bool {
 	for _, a := range actors {
 		if a.ViaPeer {
@@ -278,7 +278,7 @@ func (h *Hub) contextValidLocked(cc *callContext) bool {
 }
 
 // forwardActor is the principal a forwarded call acts for (the principal
-// key the hub sets, 10.6): the context's principal for a node with a
+// key the hub sets, sparrow.hub.context): the context's principal for a node with a
 // context, the named peer principal for a peer hub, otherwise the caller
 // itself. actingPrincipals puts it last.
 func forwardActor(actors []Actor) Actor { return actors[len(actors)-1] }
@@ -344,7 +344,7 @@ func (h *Hub) serveOwn(ctx context.Context, v *viewer, c *session.ServerCall, ac
 }
 
 // moduleRejected handles the moduleRejected notification of facet 1
-// (9.4): [id, version, reason], logged and passed to
+// (sparrow.web.modules): [id, version, reason], logged and passed to
 // Options.OnModuleRejected. Anything else is dropped like a malformed
 // notification.
 func (h *Hub) moduleRejected(principal string, c *session.ServerCall) {
@@ -370,7 +370,7 @@ func (h *Hub) moduleRejected(principal string, c *session.ServerCall) {
 	}
 }
 
-// forward forwards a call to the node that owns the facet (10.5).
+// forward forwards a call to the node that owns the facet (sparrow.hub.forwarding).
 func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *session.ServerCall, actors []Actor, cc *callContext, n *node, lf *listedFacet) {
 	fail := func(code status.Code, msg string) { _ = c.Fail(&session.Error{Code: code, Message: msg}) }
 	deadline, hasDeadline := c.Deadline()
@@ -387,7 +387,7 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 			return
 		}
 		if e, ok := err.(*session.Error); ok && e.Code == status.Unimplemented {
-			fail(status.Unimplemented, e.Message) // removed or disabled meanwhile (10.7)
+			fail(status.Unimplemented, e.Message) // removed or disabled meanwhile (sparrow.hub.offline)
 			return
 		}
 		fail(status.Unavailable, err.Error())
@@ -406,7 +406,7 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 	nc := &callContext{link: l, actor: act, open: true, nested: map[*activeCall]struct{}{}}
 	if hasDeadline {
 		// Lowered by the time already spent, including any wait for the
-		// node (10.5, 10.7).
+		// node (sparrow.hub.forwarding and sparrow.hub.offline).
 		left := time.Until(deadline)
 		if left <= 0 {
 			fail(status.DeadlineExceeded, "deadline exceeded")
@@ -421,7 +421,7 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 	}
 	md.SetCredit(c.CallerCredit())
 	// Another hub gets no context: a peer could not use one, and refuses a
-	// call that carries one (10.8), and an upstream acts for the mount's
+	// call that carries one (sparrow.hub.federation), and an upstream acts for the mount's
 	// principal alone (mount_forwarding).
 	toHub := n.imported()
 	toMount := n.mount() != nil
@@ -451,7 +451,7 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 	_ = start
 	octx := context.WithoutCancel(ctx)
 	// At the node's maxConcurrentCalls the call is refused, not queued
-	// (10.2).
+	// (sparrow.hub.node_links).
 	out, err := l.sess.OpenRaw(octx, session.ForwardRequest(c, local, md), &session.CallOptions{ManualCredit: true, NoWait: true})
 	if err != nil {
 		if !toHub {
@@ -479,7 +479,7 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 	}
 }
 
-// endContext starts the grace period of a context (10.6): it stays valid
+// endContext starts the grace period of a context (sparrow.hub.context): it stays valid
 // for Options.ContextGrace (2 s), then every call still open that carries
 // it is ended by the single context sweeper.
 func (h *Hub) endContext(cc *callContext) {
@@ -581,7 +581,7 @@ func (h *Hub) stopContextsLocked() {
 	h.ctxHeap = nil
 }
 
-// forwardNotification relays a notification best-effort (10.5): call ID 0
+// forwardNotification relays a notification best-effort (sparrow.hub.forwarding): call ID 0
 // on both hops, no context, the principal set.
 func (h *Hub) forwardNotification(v *viewer, c *session.ServerCall, actors []Actor, n *node, lf *listedFacet) {
 	h.mu.Lock()
@@ -612,7 +612,7 @@ func (h *Hub) forwardNotification(v *viewer, c *session.ServerCall, actors []Act
 }
 
 // recheckCalls ends every running call that one of its acting principals
-// is no longer allowed to make (10.4).
+// is no longer allowed to make (sparrow.hub.authorization).
 func (h *Hub) recheckCalls() {
 	h.mu.Lock()
 	pol := h.decide
@@ -648,10 +648,10 @@ func (h *Hub) recheckCalls() {
 type Stats struct {
 	Sessions    int
 	ActiveCalls int
-	// ModulesRejected counts moduleRejected notifications (9.4).
+	// ModulesRejected counts moduleRejected notifications (sparrow.web.modules).
 	ModulesRejected int
 	// NotificationsDropped counts notifications to nodes that were not
-	// connected (10.7).
+	// connected (sparrow.hub.offline).
 	NotificationsDropped int
 	Contexts             int
 	Nodes                map[string]NodeStat

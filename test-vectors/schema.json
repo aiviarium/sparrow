@@ -4,8 +4,8 @@
   "vectors": [
     {
       "name": "facet/sparrow-web",
-      "description": "Facet 1, sparrow.web (section 9.4): service 0 Client, notification method 0 moduleRejected with input [0, 6] and output unit. Every web-profile server includes it.",
-      "spec": "6.2, 6.6",
+      "description": "Facet 1, sparrow.web (sparrow.web.modules): service 0 Client, notification method 0 moduleRejected with input [0, 6] and output unit. Every web-profile server includes it.",
+      "spec": "schema.document, schema.canonical_form",
       "type": "facet",
       "input": [
         1,
@@ -77,7 +77,7 @@
     {
       "name": "facet/acme-notes",
       "description": "Facet 16 'acme.notes': a struct with a tombstoned field (tag 5, flag 0x4) and a deprecated field, a sparse struct, an enum, a union, an alias, two services, method flags incl. 0x8 and 0x10, sigils of all three kinds, retired IDs. Input unsorted.",
-      "spec": "6.2, 6.6",
+      "spec": "schema.document, schema.canonical_form",
       "type": "facet",
       "input": [
         16,
@@ -945,7 +945,7 @@
     {
       "name": "facet/acme-charts",
       "description": "Facet 17 'acme.charts': implements interface acme.charts.Renderer under its own names and annotations, adds a type and a service of its own, and ships a signed web module in its web.modules annotation.",
-      "spec": "6.2, 6.6",
+      "spec": "schema.document, schema.canonical_form",
       "type": "facet",
       "input": [
         17,
@@ -1397,7 +1397,7 @@
     {
       "name": "interface/acme-charts-renderer",
       "description": "Interface acme.charts.Renderer 1.0.0: one service and exactly the types and sigils it reaches. Its hash covers the canonical interface (names included).",
-      "spec": "6.5, 6.6",
+      "spec": "schema.interfaces, schema.canonical_form",
       "type": "interface",
       "input": [
         "acme.charts.Renderer",
@@ -1641,8 +1641,8 @@
     },
     {
       "name": "interface/invalid-not-closed",
-      "description": "An interface with a type its services never reach. An interface contains exactly the types and sigils its services reach (section 6.5).",
-      "spec": "6.5",
+      "description": "An interface with a type its services never reach. An interface contains exactly the types and sigils its services reach (sparrow.schema.interfaces).",
+      "spec": "schema.interfaces",
       "type": "interface",
       "input": [
         "acme.charts.Renderer",
@@ -1783,8 +1783,8 @@
     },
     {
       "name": "interface/invalid-duplicate-sigil-name",
-      "description": "acme.charts.Renderer with its error sigil 66 renamed 'ChartKind.line', the name of enum value sigil 64. Sigil names MUST be unique within a facet or interface (6.5).",
-      "spec": "6.5",
+      "description": "acme.charts.Renderer with its error sigil 66 renamed 'ChartKind.line', the name of enum value sigil 64. Sigil names MUST be unique within a facet or interface (sparrow.schema.interfaces).",
+      "spec": "schema.interfaces",
       "type": "interface",
       "input": [
         "acme.charts.Renderer",
@@ -1909,8 +1909,8 @@
     },
     {
       "name": "interface/tombstone-reference-not-counted",
-      "description": "acme.charts.Renderer with a tombstoned field ChartSpec.legacy (tag 3, flags 0x5) whose type 90 the interface does not contain. References inside tombstones are not checked (6.6 rule 3) and do not count when deciding what the services reach (6.5), so the interface is valid and closed without type 90.",
-      "spec": "6.5, 6.6",
+      "description": "acme.charts.Renderer with a tombstoned field ChartSpec.legacy (tag 3, flags 0x5) whose type 90 the interface does not contain. References inside tombstones are not checked (rule 3 of sparrow.schema.canonical_form) and do not count when deciding what the services reach (sparrow.schema.interfaces), so the interface is valid and closed without type 90.",
+      "spec": "schema.interfaces, schema.canonical_form",
       "type": "interface",
       "input": [
         "acme.charts.Renderer",
@@ -2168,8 +2168,8 @@
     },
     {
       "name": "interface/invalid-reached-only-through-tombstone",
-      "description": "The same interface also defining type 90, which only the tombstone ChartSpec.legacy refers to. A reference inside a tombstone does not reach anything, so type 90 is not reached and the interface is not closed (6.5).",
-      "spec": "6.5",
+      "description": "The same interface also defining type 90, which only the tombstone ChartSpec.legacy refers to. A reference inside a tombstone does not reach anything, so type 90 is not reached and the interface is not closed (sparrow.schema.interfaces).",
+      "spec": "schema.interfaces",
       "type": "interface",
       "input": [
         "acme.charts.Renderer",
@@ -2318,7 +2318,7 @@
     {
       "name": "conformance/acme-charts",
       "description": "Facet acme.charts conforms: same IDs and wire shapes, different names and annotations, extra type 80 and service 1.",
-      "spec": "6.5",
+      "spec": "schema.interfaces",
       "type": "conformance",
       "interface": "interface/acme-charts-renderer",
       "facet": [
@@ -2548,7 +2548,7 @@
     {
       "name": "conformance/names-and-annotations-only",
       "description": "A facet that differs from the interface only in names and annotations conforms (byte comparison of wire shapes).",
-      "spec": "6.5",
+      "spec": "schema.interfaces",
       "type": "conformance",
       "interface": "interface/acme-charts-renderer",
       "facet": [
@@ -2691,7 +2691,7 @@
     {
       "name": "conformance/field-type-differs",
       "description": "DataSeries.values is [0, uint] instead of [0, int]: type 66 does not conform.",
-      "spec": "6.5",
+      "spec": "schema.interfaces",
       "type": "conformance",
       "interface": "interface/acme-charts-renderer",
       "facet": [
@@ -2924,7 +2924,7 @@
     {
       "name": "conformance/extra-method-in-service",
       "description": "The facet adds a method (2, drawPng) to the interface's service 0. A service's wire shape leaves out its method list and each interface method is compared on its own, so the facet conforms.",
-      "spec": "6.5",
+      "spec": "schema.interfaces",
       "type": "conformance",
       "interface": "interface/acme-charts-renderer",
       "facet": [
@@ -3165,7 +3165,7 @@
     {
       "name": "conformance/hint-flags-differ",
       "description": "Method draw is not flagged idempotent (0x1) and field heading is flagged deprecated (0x2). Hint flags are cleared in wire shapes, so the facet conforms.",
-      "spec": "6.5",
+      "spec": "schema.interfaces",
       "type": "conformance",
       "interface": "interface/acme-charts-renderer",
       "facet": [
@@ -3395,7 +3395,7 @@
     {
       "name": "conformance/method-output-differs",
       "description": "Method draw returns string instead of bytes: method 0 does not conform.",
-      "spec": "6.5",
+      "spec": "schema.interfaces",
       "type": "conformance",
       "interface": "interface/acme-charts-renderer",
       "facet": [
@@ -3628,7 +3628,7 @@
     {
       "name": "conformance/method-in-other-service",
       "description": "Method draw sits in service 1 instead of the interface's service 0. Service 0 itself matches, but its method 0 is missing.",
-      "spec": "6.5",
+      "spec": "schema.interfaces",
       "type": "conformance",
       "interface": "interface/acme-charts-renderer",
       "facet": [
@@ -3859,8 +3859,8 @@
     },
     {
       "name": "schema/server-base",
-      "description": "Server schema 'acme.host' with facets 1 (sparrow.web), 16 (acme.notes) and 17 (acme.charts), listed by ID as 6.1 requires (their contents unsorted), and top-level web.* annotations (web.apply, web.keys with the acme certificate, web.revoked). The schema hash covers [format, name, version, [* [facet_id, facet_name, facet_hash]], annotations].",
-      "spec": "6.2, 6.6",
+      "description": "Server schema 'acme.host' with facets 1 (sparrow.web), 16 (acme.notes) and 17 (acme.charts), listed by ID as sparrow.schema.ids requires (their contents unsorted), and top-level web.* annotations (web.apply, web.keys with the acme certificate, web.revoked). The schema hash covers [format, name, version, [* [facet_id, facet_name, facet_hash]], annotations].",
+      "spec": "schema.document, schema.canonical_form",
       "type": "schema",
       "input": [
         2,
@@ -5397,7 +5397,7 @@
     {
       "name": "schema/client",
       "description": "Client schema as sent in Hello.client_schema.",
-      "spec": "6.2, 6.6",
+      "spec": "schema.document, schema.canonical_form",
       "type": "schema",
       "input": [
         2,
@@ -5520,7 +5520,7 @@
     {
       "name": "schema/node-acme-charts",
       "description": "The schema node 'acme.charts' publishes on its own link: the acme.charts facet under node-local facet ID 16. Its facet hash equals that of facet 17 in schema/server-base.",
-      "spec": "6.2, 6.6",
+      "spec": "schema.document, schema.canonical_form",
       "type": "schema",
       "input": [
         2,
@@ -6010,8 +6010,8 @@
     },
     {
       "name": "schema/shared-definitions",
-      "description": "A hub's schema listing the same definition three times: acme.notes (16), beta.notes (18) and gamma.notes (19) differ only in facet ID and name, so they have the same facet hash. On the wire the first is written in full and the others as facet references [id, name, same_as] to facet 16 (6.2); acme.charts (17) is written in full. The schema hash is computed over the full facets as always.",
-      "spec": "6.2, 6.6",
+      "description": "A hub's schema listing the same definition three times: acme.notes (16), beta.notes (18) and gamma.notes (19) differ only in facet ID and name, so they have the same facet hash. On the wire the first is written in full and the others as facet references [id, name, same_as] to facet 16 (sparrow.schema.document); acme.charts (17) is written in full. The schema hash is computed over the full facets as always.",
+      "spec": "schema.document, schema.canonical_form",
       "type": "schema",
       "input": [
         2,
@@ -8264,7 +8264,7 @@
     {
       "name": "schema/scenario-host",
       "description": "The schema of the server in every behaviour scenario (test-vectors/scenarios): facet 16 test.echo with methods echo (unary), count (server stream), sum (client stream), upload (byte upload by reference), log (notification) and events (shared subscription of dynamic values). The annotations document each method's behaviour.",
-      "spec": "6.2, 6.6",
+      "spec": "schema.document, schema.canonical_form",
       "type": "schema",
       "input": [
         2,
@@ -8553,7 +8553,7 @@
     {
       "name": "schema/scenario-delta-1",
       "description": "Epoch 1 of the scenario schema: test.echo 1.1.0 adds type 65 Note and method 6 note. Used by scenario schema-update-ack-gating.",
-      "spec": "6.6",
+      "spec": "schema.canonical_form",
       "type": "delta",
       "from": "schema/scenario-host",
       "from_hash": "01059602f9cf76c4d68529a3e9ccef3e6546bc6140308568f10ff46278d4f2a583",
@@ -8887,8 +8887,8 @@
     },
     {
       "name": "schema/sent-facets-out-of-order",
-      "description": "schema/server-base with its facets listed as 17, 16, 1. A schema lists its facets sorted by ID (6.1), and a receiver checks the rules of 6.1 (6.6 rule 3), so as a received document it is invalid. Its contents are otherwise valid, and canonicalisation for hashing would sort it (the hash equals schema/server-base's).",
-      "spec": "6.1, 6.6",
+      "description": "schema/server-base with its facets listed as 17, 16, 1. A schema lists its facets sorted by ID (sparrow.schema.ids), and a receiver checks the rules of sparrow.schema.ids (rule 3 of sparrow.schema.canonical_form), so as a received document it is invalid. Its contents are otherwise valid, and canonicalisation for hashing would sort it (the hash equals schema/server-base's).",
+      "spec": "schema.ids, schema.canonical_form",
       "type": "schema_sent",
       "input": [
         2,
@@ -9619,8 +9619,8 @@
     },
     {
       "name": "schema/invalid-facet1-renamed",
-      "description": "schema/server-base with facet 1 named 'acme.web' instead of 'sparrow.web'. Its facet hash still equals that of sparrow.web (names are not hashed), but facet 1 MUST match its definition by name and facet hash (6.1), so the schema is invalid.",
-      "spec": "6.1, 9.4",
+      "description": "schema/server-base with facet 1 named 'acme.web' instead of 'sparrow.web'. Its facet hash still equals that of sparrow.web (names are not hashed), but facet 1 MUST match its definition by name and facet hash (sparrow.schema.ids), so the schema is invalid.",
+      "spec": "schema.ids, web.modules",
       "type": "schema_invalid",
       "input": [
         2,
@@ -10351,8 +10351,8 @@
     },
     {
       "name": "schema/facet-hash-invariance",
-      "description": "The same facet listed as 16 'acme.notes' and as 42 'hub-b/acme.notes' (an imported name, section 10.8): identical facet hash, different schema hashes.",
-      "spec": "6.6, 10.8",
+      "description": "The same facet listed as 16 'acme.notes' and as 42 'hub-b/acme.notes' (an imported name, sparrow.hub.federation): identical facet hash, different schema hashes.",
+      "spec": "schema.canonical_form, hub.federation",
       "type": "facet_hash_invariance",
       "schema_a": [
         2,
@@ -11235,7 +11235,7 @@
     {
       "name": "schema/delta-1-replace-facet",
       "description": "Epoch 1: replace facet 16 with compatible version 1.1.0: adds a sigil, an enum value, a struct, a method and an optional field; removes method 113 and sigil 81 (both now in retired); tombstones union variant 2 (flag 0x4). Also sets the schema version.",
-      "spec": "6.6",
+      "spec": "schema.canonical_form",
       "type": "delta",
       "from": "schema/server-base",
       "from_hash": "01ba32c1de96b5b9be8568df192b68d37ed45d7166bec6ea1f536b32c082eeacbc",
@@ -12242,7 +12242,7 @@
     {
       "name": "schema/delta-2-new-major",
       "description": "Epoch 2: acme.charts moves to major version 2, which is a new facet: remove facet 17 and add facet 18 (no longer implements the interface). Replace top-level annotations.",
-      "spec": "6.6",
+      "spec": "schema.canonical_form",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -12816,8 +12816,8 @@
     },
     {
       "name": "schema/delta-3-readd-facet",
-      "description": "Epoch 3: remove facet 18 and bring facet 17 back as acme.charts 1.0.1, a compatible successor of the 1.0.0 the session last saw (allowed, section 6.1).",
-      "spec": "6.6",
+      "description": "Epoch 3: remove facet 18 and bring facet 17 back as acme.charts 1.0.1, a compatible successor of the 1.0.0 the session last saw (allowed, sparrow.schema.ids).",
+      "spec": "schema.canonical_form",
       "type": "delta",
       "from": "schema/delta-2-new-major",
       "from_hash": "01594537f87bd988d0f2cfebfff41d5e1dc25debd12e2ef33dc2c298c527b77f2b",
@@ -13331,8 +13331,8 @@
     },
     {
       "name": "schema/delta-4-facet-references",
-      "description": "Epoch 4: add facet 19 'beta.notes' as a facet reference to facet 16, and facet 20 'gamma.notes' as a reference to facet 19, which the same delta added. A reference names a facet of the schema as it stands at that point of the delta and stands for its definition under a new ID and name (6.6). After the delta, facets 19 and 20 are written as references to facet 16.",
-      "spec": "6.6",
+      "description": "Epoch 4: add facet 19 'beta.notes' as a facet reference to facet 16, and facet 20 'gamma.notes' as a reference to facet 19, which the same delta added. A reference names a facet of the schema as it stands at that point of the delta and stands for its definition under a new ID and name (sparrow.schema.canonical_form). After the delta, facets 19 and 20 are written as references to facet 16.",
+      "spec": "schema.canonical_form",
       "type": "delta",
       "from": "schema/delta-3-readd-facet",
       "from_hash": "019c4f00511f7df487f23498e75c2c32c08e4e86c3ab0fd54f9d0fa2d870e60472",
@@ -13420,8 +13420,8 @@
     },
     {
       "name": "schema/delta-invalid-incompatible-replace",
-      "description": "Replace facet 16 with 1.2.0 (same major) where Note.updated (tag 4) changes type from timestamp to uint. Not a compatible change (section 6.7).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 with 1.2.0 (same major) where Note.updated (tag 4) changes type from timestamp to uint. Not a compatible change (sparrow.schema.evolution).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -13911,7 +13911,7 @@
     {
       "name": "schema/delta-invalid-reuse-retired",
       "description": "Replace facet 16 with a version that defines method 113 again, although [2, 113] is in its retired list.",
-      "spec": "6.1, 6.6, 6.7",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -14409,8 +14409,8 @@
     },
     {
       "name": "schema/delta-invalid-cross-facet-reference",
-      "description": "Replace facet 16 with a version whose new struct references TypeId 80, which exists only in facet 17. No reference crosses a facet (section 6.1): dangling.",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 with a version whose new struct references TypeId 80, which exists only in facet 17. No reference crosses a facet (sparrow.schema.ids): dangling.",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -14915,8 +14915,8 @@
     },
     {
       "name": "schema/delta-invalid-dropped-not-retired",
-      "description": "Replace facet 16 with a version that drops method 105 without listing [2, 105] in retired (section 6.6 rule 2).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 with a version that drops method 105 without listing [2, 105] in retired (rule 2 of sparrow.schema.canonical_form).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -15393,8 +15393,8 @@
     },
     {
       "name": "schema/delta-invalid-facet-renamed",
-      "description": "Replace facet 16 with a facet named 'acme.memos'. Renaming a facet is not allowed (section 6.7).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 with a facet named 'acme.memos'. Renaming a facet is not allowed (sparrow.schema.evolution).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -15883,8 +15883,8 @@
     },
     {
       "name": "schema/delta-invalid-major-in-place",
-      "description": "Replace facet 16 in place with version 2.0.0. A new major version is a new facet (section 10.3), so an in-place replace across majors is rejected.",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 in place with version 2.0.0. A new major version is a new facet (sparrow.hub.composition), so an in-place replace across majors is rejected.",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -16373,8 +16373,8 @@
     },
     {
       "name": "schema/delta-invalid-float",
-      "description": "Top-level annotations containing a float. Canonical data MUST NOT contain floats (section 3.2).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Top-level annotations containing a float. Canonical data MUST NOT contain floats (sparrow.encoding.canonical).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -16395,8 +16395,8 @@
     },
     {
       "name": "schema/delta-invalid-reserved-facet-id",
-      "description": "Add a facet with ID 5. Facet IDs 0 and 2-15 MUST NOT appear (6.1).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Add a facet with ID 5. Facet IDs 0 and 2-15 MUST NOT appear (sparrow.schema.ids).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -16422,8 +16422,8 @@
     },
     {
       "name": "schema/delta-invalid-facet-name-non-ascii",
-      "description": "Add a facet named 'acme.café'. Facet names match [a-z0-9-]+(\\.[a-z0-9-]+)*, ASCII only (6.1).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Add a facet named 'acme.café'. Facet names match [a-z0-9-]+(\\.[a-z0-9-]+)*, ASCII only (sparrow.schema.ids).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -16450,7 +16450,7 @@
     {
       "name": "schema/delta-invalid-facet-name-uppercase",
       "description": "Add a facet named 'Acme.Tools': upper case is outside the facet-name grammar.",
-      "spec": "6.1, 6.6, 6.7",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -16476,8 +16476,8 @@
     },
     {
       "name": "schema/delta-invalid-type-name-non-ascii",
-      "description": "Add a facet whose struct is named 'Grüße'. Type names are ASCII (6.1).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Add a facet whose struct is named 'Grüße'. Type names are ASCII (sparrow.schema.ids).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -16520,8 +16520,8 @@
     },
     {
       "name": "schema/delta-invalid-variant-name-non-ascii",
-      "description": "Add a facet whose union has a variant named 'gelöscht'. Variant names are ASCII (6.1).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Add a facet whose union has a variant named 'gelöscht'. Variant names are ASCII (sparrow.schema.ids).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -16563,8 +16563,8 @@
     },
     {
       "name": "schema/delta-invalid-facet1-mismatch",
-      "description": "Replace facet 1 with sparrow.web version 1.0.1. Facet 1 MUST match its definition exactly, by facet hash (6.1).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 1 with sparrow.web version 1.0.1. Facet 1 MUST match its definition exactly, by facet hash (sparrow.schema.ids).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -16610,8 +16610,8 @@
     },
     {
       "name": "schema/delta-invalid-required-made-optional",
-      "description": "Replace facet 16 with 1.2.0 where the required field Note.title (tag 1) becomes optional (flag 0x1). Making a required field optional is not allowed: older readers still require it (6.7).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 with 1.2.0 where the required field Note.title (tag 1) becomes optional (flag 0x1). Making a required field optional is not allowed: older readers still require it (sparrow.schema.evolution).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -17100,8 +17100,8 @@
     },
     {
       "name": "schema/delta-invalid-tombstone-changes-type",
-      "description": "Replace facet 16 with 1.2.0 where the optional field Note.color (tag 6) becomes a tombstone (flags 0x5) and at the same time changes its type from [2, 66] to [2, 6]. A tombstone keeps its last definition (6.7).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 with 1.2.0 where the optional field Note.color (tag 6) becomes a tombstone (flags 0x5) and at the same time changes its type from [2, 66] to [2, 6]. A tombstone keeps its last definition (sparrow.schema.evolution).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -17590,8 +17590,8 @@
     },
     {
       "name": "schema/delta-invalid-existing-tombstone-changes-type",
-      "description": "Replace facet 16 with 1.2.0 where the variant Change.cleared (tag 2), already a tombstone in 1.1.0, changes its type from unit to string. A tombstone keeps its last definition and never changes again, apart from its name and annotations (6.7).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 with 1.2.0 where the variant Change.cleared (tag 2), already a tombstone in 1.1.0, changes its type from unit to string. A tombstone keeps its last definition and never changes again, apart from its name and annotations (sparrow.schema.evolution).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -18080,8 +18080,8 @@
     },
     {
       "name": "schema/delta-invalid-tombstone-flags-changed",
-      "description": "Replace facet 16 with 1.2.0 where the tombstone Note.legacyLabel (tag 5, flags 0x5) also gets the deprecated flag (flags 0x7). A tombstone never changes again, apart from its name and annotations (6.7).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 with 1.2.0 where the tombstone Note.legacyLabel (tag 5, flags 0x5) also gets the deprecated flag (flags 0x7). A tombstone never changes again, apart from its name and annotations (sparrow.schema.evolution).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -18570,8 +18570,8 @@
     },
     {
       "name": "schema/delta-invalid-notification-output",
-      "description": "Replace facet 16 with 1.2.0 that adds method 106 'ping' flagged notification (0x2) with output bool. A notification MUST have output unit (6.4).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 with 1.2.0 that adds method 106 'ping' flagged notification (0x2) with output bool. A notification MUST have output unit (sparrow.schema.services).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -19069,8 +19069,8 @@
     },
     {
       "name": "schema/delta-invalid-notification-byte-stream",
-      "description": "Replace facet 16 with 1.2.0 that adds method 106 'drop' flagged notification (0x2, and 0x8 as its input reaches [4]) whose input is an Attachment, which has a [4] field. A notification MUST NOT have [4] in its input (6.4, 7.3).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 with 1.2.0 that adds method 106 'drop' flagged notification (0x2, and 0x8 as its input reaches [4]) whose input is an Attachment, which has a [4] field. A notification MUST NOT have [4] in its input (sparrow.schema.services and sparrow.rpc.shapes).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -19568,8 +19568,8 @@
     },
     {
       "name": "schema/delta-invalid-reserved-type-id",
-      "description": "Replace facet 16 with 1.2.0 that adds a struct whose field has type 12. TypeIds 12-31 are reserved for built-ins of later core versions, so a schema that uses them is invalid (6.4).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 with 1.2.0 that adds a struct whose field has type 12. TypeIds 12-31 are reserved for built-ins of later core versions, so a schema that uses them is invalid (sparrow.schema.services).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -20070,12 +20070,12 @@
       ],
       "expected_valid": false,
       "expected_error": "reserved_type_id",
-      "error_detail": "facet 16: type 76 references type 12; TypeIds 12-31 are reserved for later built-ins (6.4)"
+      "error_detail": "facet 16: type 76 references type 12; TypeIds 12-31 are reserved for later built-ins (sparrow.schema.services)"
     },
     {
       "name": "schema/delta-invalid-duplicate-sigil-name",
-      "description": "Replace facet 16 with 1.2.0 that adds an enum Shade (type 76) whose one value, sigil 84, is named 'Color.red' like sigil 70. Sigil names MUST be unique within a facet; an enum value's sigil is named after its enum, so Shade's red would be 'Shade.red' (6.5).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 with 1.2.0 that adds an enum Shade (type 76) whose one value, sigil 84, is named 'Color.red' like sigil 70. Sigil names MUST be unique within a facet; an enum value's sigil is named after its enum, so Shade's red would be 'Shade.red' (sparrow.schema.interfaces).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -20579,8 +20579,8 @@
     },
     {
       "name": "schema/delta-invalid-sigil-in-two-enums",
-      "description": "Replace facet 16 with 1.2.0 that adds an enum Shade (type 76) whose one value is sigil 70, already the value Color.red of enum Color. A kind-0 sigil is a value of exactly one enum (6.5).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Replace facet 16 with 1.2.0 that adds an enum Shade (type 76) whose one value is sigil 70, already the value Color.red of enum Color. A kind-0 sigil is a value of exactly one enum (sparrow.schema.interfaces).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -21078,8 +21078,8 @@
     },
     {
       "name": "schema/delta-invalid-facet-reference-unknown",
-      "description": "Add facet 19 as a facet reference to facet 99, which the schema does not list (6.6).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Add facet 19 as a facet reference to facet 99, which the schema does not list (sparrow.schema.canonical_form).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -21099,8 +21099,8 @@
     },
     {
       "name": "schema/delta-invalid-facet-reference-removed",
-      "description": "Remove facet 16, then add facet 19 as a facet reference to it. A reference resolves against the schema as it stands at that point of the delta, where facet 16 is gone (6.6).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Remove facet 16, then add facet 19 as a facet reference to it. A reference resolves against the schema as it stands at that point of the delta, where facet 16 is gone (sparrow.schema.canonical_form).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
       "from_hash": "01ae3976bada24b0ffcfadb7a8dedc859649aafd5c9599ae15dc7904ba3901a4df",
@@ -21124,8 +21124,8 @@
     },
     {
       "name": "schema/delta-invalid-readd-renamed",
-      "description": "Facet 17 was removed in epoch 2. Bringing ID 17 back with a different name ('acme.maps') is not allowed (section 6.1).",
-      "spec": "6.1, 6.6, 6.7",
+      "description": "Facet 17 was removed in epoch 2. Bringing ID 17 back with a different name ('acme.maps') is not allowed (sparrow.schema.ids).",
+      "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-2-new-major",
       "from_hash": "01594537f87bd988d0f2cfebfff41d5e1dc25debd12e2ef33dc2c298c527b77f2b",

@@ -285,7 +285,7 @@ func varintValue(b []byte) uint64 {
 	return v
 }
 
-// nestDepth is the nesting level of a value tree as section 3.1 counts it:
+// nestDepth is the nesting level of a value tree as sparrow.encoding.allowed_cbor counts it:
 // every array, map and tag is one level, the outermost container is level
 // 1, and scalars add nothing.
 func nestDepth(v any) int {

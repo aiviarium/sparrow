@@ -2,8 +2,8 @@
   "format": 1,
   "generator": "tools/vectorgen-go",
   "name": "client-stream-cancel",
-  "description": "The client cancels a client-stream call. Cancel finishes the caller's half; the callee answers with its final message, normally Error(cancelled); the call ends and the leased stream is idle again in a clean state, so the next call reuses it (7.1, 7.5).",
-  "spec": "7.1, 7.3, 7.5, 4.2",
+  "description": "The client cancels a client-stream call. Cancel finishes the caller's half; the callee answers with its final message, normally Error(cancelled); the call ends and the leased stream is idle again in a clean state, so the next call reuses it (sparrow.rpc.call_lifetime and sparrow.rpc.cancellation).",
+  "spec": "rpc.call_lifetime, rpc.shapes, rpc.cancellation, streams.leasing",
   "given": {
     "schema": "schema/scenario-host",
     "session": "established as in scenario handshake-normal (steps 1-3), with no call open"

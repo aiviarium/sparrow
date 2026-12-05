@@ -11,7 +11,7 @@ import (
 	"github.com/fxamacker/cbor/v2"
 )
 
-// Schema documents (format 2, section 6) are handled as generic CBOR trees
+// Schema documents (format 2, sparrow.schema) are handled as generic CBOR trees
 // ([]any / map[string]any) that mirror the CDDL one to one.
 
 type ann = map[string]any
@@ -30,14 +30,14 @@ func list(xs ...any) []any {
 	return xs
 }
 
-// type-ref helpers (section 6.3)
+// type-ref helpers (sparrow.schema.types)
 func tList(t any) []any   { return []any{0, t} }
 func tMap(k, v any) []any { return []any{1, k, v} }
 func tOpt(t any) []any    { return []any{2, t} }
 func tStream(t any) []any { return []any{3, t} }
 func tByteStream() []any  { return []any{4} }
 
-// Built-in TypeIds (section 6.3)
+// Built-in TypeIds (sparrow.schema.types)
 const (
 	tUnit = iota
 	tBool
@@ -53,14 +53,14 @@ const (
 	tSymbol
 )
 
-// Field and variant flags (section 6.3)
+// Field and variant flags (sparrow.schema.types)
 const (
 	ffOptional   = 0x1
 	ffDeprecated = 0x2
 	ffRemoved    = 0x4
 )
 
-// Method flags (section 6.4)
+// Method flags (sparrow.schema.services)
 const (
 	fIdempotent   = 0x1
 	fNotification = 0x2
@@ -69,13 +69,13 @@ const (
 	fOutputEnd    = 0x10
 )
 
-// TypeIds 12-31 are reserved for built-ins of later core versions (6.4).
+// TypeIds 12-31 are reserved for built-ins of later core versions (sparrow.schema.services).
 const (
 	firstReservedBuiltin = 12
 	lastReservedBuiltin  = 31
 )
 
-// Retired spaces (section 6.2)
+// Retired spaces (sparrow.schema.document)
 const (
 	spType    = 0
 	spService = 1
@@ -159,7 +159,7 @@ func first(x any) int64  { return num(x.([]any)[0]) }
 func second(x any) int64 { return num(x.([]any)[1]) }
 func self(x any) int64   { return num(x) }
 
-// canonDefs sorts types, services and sigils in place (section 6.6).
+// canonDefs sorts types, services and sigils in place (sparrow.schema.canonical_form).
 func canonDefs(types, services, sigils []any) {
 	sortByInt(types, second)
 	for _, t := range types {
@@ -212,7 +212,7 @@ func canonicalSchema(s []any) []any {
 	return c
 }
 
-// compactSchema writes a canonical schema as it goes on the wire (6.2):
+// compactSchema writes a canonical schema as it goes on the wire (sparrow.schema.document):
 // a facet whose facet hash equals that of a facet listed before it is a
 // facet reference [id, name, same_as] to the first such facet.
 func compactSchema(c []any) []any {
@@ -261,7 +261,7 @@ func schemaHashInput(s []any) []any {
 func schemaHash(s []any) []byte { return h33(enc(schemaHashInput(s))) }
 
 // ---------------------------------------------------------------------------
-// Wire shapes and interface conformance (section 6.5)
+// Wire shapes and interface conformance (sparrow.schema.interfaces)
 // ---------------------------------------------------------------------------
 
 func blankType(td []any) []any {
@@ -282,7 +282,7 @@ func blankType(td []any) []any {
 	return c
 }
 
-// blankService: a service's wire shape leaves out its method list (6.5).
+// blankService: a service's wire shape leaves out its method list (sparrow.schema.interfaces).
 func blankService(sd []any) []any {
 	return []any{sd[0], "", map[string]any{}}
 }
@@ -404,7 +404,7 @@ type defs struct {
 }
 
 // validateDefs checks one facet or interface: IDs, references within it,
-// End flags and stream placement (sections 6.1-6.6).
+// End flags and stream placement (sparrow.schema).
 func validateDefs(where string, types, services, sigils, ret []any) (*defs, *deltaError) {
 	d := &defs{map[int64][]any{}, map[int64]int64{}, map[int64][]any{}, map[int64][]any{}}
 	if e := checkASCIINames(where, types, services, sigils); e != nil {
@@ -447,7 +447,7 @@ func validateDefs(where string, types, services, sigils, ret []any) (*defs, *del
 		}
 		d.sigils[id] = num(sd[2])
 	}
-	// Sigil names are unique within a facet or interface (6.5).
+	// Sigil names are unique within a facet or interface (sparrow.schema.interfaces).
 	sigilNames := map[string]bool{}
 	for _, s := range sigils {
 		sd := s.([]any)
@@ -503,7 +503,7 @@ func validateDefs(where string, types, services, sigils, ret []any) (*defs, *del
 		default:
 			id := num(r)
 			if id >= firstReservedBuiltin && id <= lastReservedBuiltin {
-				return derr("reserved_type_id", "%s references type %d; TypeIds 12-31 are reserved for later built-ins (6.4)", at, id)
+				return derr("reserved_type_id", "%s references type %d; TypeIds 12-31 are reserved for later built-ins (sparrow.schema.services)", at, id)
 			}
 			if id <= tSymbol || d.types[id] != nil {
 				return nil
@@ -532,7 +532,7 @@ func validateDefs(where string, types, services, sigils, ret []any) (*defs, *del
 				if k, ok := d.sigils[sid]; !ok || k != 0 {
 					return nil, derr("dangling_reference", "%s lists sigil %d, not a kind-0 sigil of this facet", at, sid)
 				}
-				// A kind-0 sigil is a value of exactly one enum (6.5).
+				// A kind-0 sigil is a value of exactly one enum (sparrow.schema.interfaces).
 				if other, ok := enumOf[sid]; ok {
 					return nil, derr("sigil_in_two_enums", "%s lists sigil %d, a value of type %d too", at, sid, other)
 				}
@@ -595,7 +595,7 @@ func isASCII(s string) bool {
 }
 
 // checkASCIINames: names of types, services, methods, fields and sigils are
-// ASCII, and so are variant names (6.1).
+// ASCII, and so are variant names (sparrow.schema.ids).
 func checkASCIINames(where string, types, services, sigils []any) *deltaError {
 	bad := func(kind, n string) *deltaError {
 		return derr("invalid_name", "%s: %s name %q is not ASCII", where, kind, n)
@@ -644,7 +644,7 @@ func validateFacet(p []any) (*defs, *deltaError) {
 }
 
 // validateIface also checks that the interface contains exactly what its
-// services reach (section 6.5).
+// services reach (sparrow.schema.interfaces).
 func validateIface(i []any) *deltaError {
 	if containsFloat(i) {
 		return derr("float_in_canonical_data", "interface contains a float")
@@ -673,7 +673,7 @@ func validateIface(i []any) *deltaError {
 			case 0, 2:
 				for _, f := range td[3].([]any) {
 					if num(f.([]any)[3])&ffRemoved != 0 {
-						continue // references inside tombstones do not count (6.5)
+						continue // references inside tombstones do not count (sparrow.schema.interfaces)
 					}
 					walk(f.([]any)[2])
 				}
@@ -738,7 +738,7 @@ func validateSchema(doc []any) *deltaError {
 }
 
 // validateSentSchema additionally checks that a schema document as sent
-// lists its facets sorted by ID (6.1).
+// lists its facets sorted by ID (sparrow.schema.ids).
 func validateSentSchema(doc []any) *deltaError {
 	facets := doc[3].([]any)
 	for i := 1; i < len(facets); i++ {
@@ -790,7 +790,7 @@ func containsByteStream(ref any, types map[int64][]any, seen map[int64]bool) boo
 }
 
 // ---------------------------------------------------------------------------
-// Compatibility of a replacing facet (sections 6.6 rule 2, 6.7)
+// Compatibility of a replacing facet (rule 2 of sparrow.schema.canonical_form, and sparrow.schema.evolution)
 // ---------------------------------------------------------------------------
 
 func major(v string) string { return strings.SplitN(v, ".", 2)[0] }
@@ -968,7 +968,7 @@ func typeCompatible(pid int64, ot, nt []any) *deltaError {
 }
 
 // ---------------------------------------------------------------------------
-// Delta application (section 6.6)
+// Delta application (sparrow.schema.canonical_form)
 // ---------------------------------------------------------------------------
 
 type schemaState struct {
@@ -1000,7 +1000,7 @@ func (st *schemaState) apply(delta []any) (*schemaState, *deltaError) {
 			src := op[1].([]any)
 			if len(src) == 3 {
 				// A facet reference: the definition of facet same_as in
-				// the schema as it stands at this point (6.6).
+				// the schema as it stands at this point (sparrow.schema.canonical_form).
 				j := indexByID(doc[3].([]any), pID, num(src[2]))
 				if j < 0 {
 					return nil, derr("unknown_facet", "facet %d refers to facet %d, which is not in the schema", num(src[0]), num(src[2]))

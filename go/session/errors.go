@@ -20,7 +20,7 @@ type Error struct {
 	Details cbor.Raw
 	// NotDispatched is set when the callee certainly did not run the call:
 	// the session closed before Welcome (non-optimistic), or an optimistic
-	// start was rejected (5.2, 5.3). Such a call may be retried as is.
+	// start was rejected (sparrow.session.handshake and sparrow.session.optimistic). Such a call may be retried as is.
 	NotDispatched bool
 	// Remote is set when the status came from the peer (an Error, Cancel
 	// or GoAway message), not from a local decision.

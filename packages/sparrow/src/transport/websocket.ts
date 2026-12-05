@@ -1,4 +1,4 @@
-// The WebSocket binding (spec 4.6): subprotocol sparrow.v1, one binary
+// The WebSocket binding (sparrow.streams.websocket): subprotocol sparrow.v1, one binary
 // WebSocket message per Sparrow message (no length prefix, no stream
 // header), shared lane only. The close frame carries 1000 for ok, otherwise
 // 4000 + the core status code, and a reason of at most 123 bytes.

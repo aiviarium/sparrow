@@ -158,7 +158,7 @@ func TestHubDialsNode(t *testing.T) {
 				t.Fatal("a session was established despite the wrong pin")
 			}
 			// Calls wait for the connect timeout and then fail with
-			// unavailable; the facet stays listed (10.7).
+			// unavailable; the facet stays listed (sparrow.hub.offline).
 			if cli.Session().PeerFacet("remote") == nil {
 				t.Fatal("facet no longer listed")
 			}
@@ -201,7 +201,7 @@ func serveNodeAny(t *testing.T, n *nd.Node, creds ...string) *listeningNode {
 }
 
 // TestWaitingCallDialsAtOnce: for a node the hub dials, a call that starts
-// waiting makes the hub dial at once (10.7), here while the dial loop is
+// waiting makes the hub dial at once (sparrow.hub.offline), here while the dial loop is
 // in a backoff of an hour.
 func TestWaitingCallDialsAtOnce(t *testing.T) {
 	t.Parallel()
@@ -233,7 +233,7 @@ func TestWaitingCallDialsAtOnce(t *testing.T) {
 
 // TestWaitingCallDuringAttempt: a call that starts waiting while an
 // attempt to dial the node is under way does not start another one
-// (10.7); it fails with unavailable at the connect timeout.
+// (sparrow.hub.offline); it fails with unavailable at the connect timeout.
 func TestWaitingCallDuringAttempt(t *testing.T) {
 	t.Parallel()
 	clk := testutil.NewFakeClock()
@@ -248,7 +248,7 @@ func TestWaitingCallDuringAttempt(t *testing.T) {
 	cli := f.client("websocket", aliceToken)
 	waitFacet(t, cli, "echo")
 	// The node moves to an address where nothing answers: the QUIC
-	// handshake of the next attempt hangs. Its facets stay listed (10.7).
+	// handshake of the next attempt hangs. Its facets stay listed (sparrow.hub.offline).
 	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

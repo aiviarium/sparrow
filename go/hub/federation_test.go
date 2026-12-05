@@ -186,7 +186,7 @@ func fakePeer(t *testing.T, f *fixture, id, cred string, calls *atomic.Int32) *n
 	return n
 }
 
-// TestPeerPrincipalRules (10.8): permission_denied for a named principal
+// TestPeerPrincipalRules (sparrow.hub.federation): permission_denied for a named principal
 // that starts with peer:, for any call from a peer carrying a context, and
 // for forwarding a call acting for a peer: principal to another peer
 // (here: hub-c's carol calls node proxy, which calls hub-b/echo with its

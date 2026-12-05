@@ -15,7 +15,7 @@ import (
 	"github.com/aiviarium/sparrow/go/status"
 )
 
-// Applier switches the hub to a document (section 2.2). Apply is called
+// Applier switches the hub to a document (sparrow.hub_admin.configuration.applying). Apply is called
 // once at start with the persisted document and then after every change,
 // one call at a time, in revision order. It must return promptly and
 // reconcile in the background; it may call Manager.NodeEvent, but no other
@@ -49,12 +49,12 @@ type Options struct {
 	// confirm, or the next revision of a rollback.
 	OnConfirm func(rev uint64)
 	// WatchQueue is how many events a watcher may fall behind before it is
-	// ended with resource_exhausted (section 4); default 256.
+	// ended with resource_exhausted (sparrow.hub_admin.watching); default 256.
 	WatchQueue int
 	Logger     *slog.Logger
 }
 
-// Files of the data directory (section 2.4).
+// Files of the data directory (sparrow.hub_admin.configuration.persistence).
 const (
 	fileState     = "state.cbor"   // [revision, document]: the last confirmed document
 	fileHighWater = "highwater"    // the highest revision handed out
@@ -91,7 +91,7 @@ type Manager struct {
 
 // NewManager opens the persisted state. A commit that was pending when the
 // hub stopped is rolled back: its rollback target becomes the next
-// revision, already confirmed (section 2.3).
+// revision, already confirmed (sparrow.hub_admin.configuration.confirmation).
 func NewManager(o Options) (*Manager, error) {
 	if o.Store == nil {
 		return nil, errors.New("admin: a Store is required")
@@ -160,7 +160,7 @@ func (m *Manager) load() error {
 	if b, err := s.Read(filePending); err == nil {
 		p, err := DecodeUint(b)
 		if err == nil && p > m.rev {
-			// Restart while a commit was pending: roll back (2.3).
+			// Restart while a commit was pending: roll back (sparrow.hub_admin.configuration.confirmation).
 			rev := m.hw + 1
 			if err := m.persistHighWater(rev); err != nil {
 				return err
@@ -361,7 +361,7 @@ func (m *Manager) Validate(base uint64, c *Config) ([]Problem, error) {
 	return m.validateLocked(c), nil
 }
 
-// Commit validates and applies a document (sections 2, 2.2, 2.3).
+// Commit validates and applies a document (sparrow.hub_admin.configuration, sparrow.hub_admin.configuration.applying and sparrow.hub_admin.configuration.confirmation).
 func (m *Manager) Commit(req *CommitRequest) (uint64, error) {
 	m.lock.Lock()
 	rev, confirmed, err := m.commit(req)
@@ -402,7 +402,7 @@ func (m *Manager) commit(req *CommitRequest) (uint64, bool, error) {
 	doc := req.Config.Clone()
 	m.mu.Lock()
 	rev := m.hw + 1
-	// The high-water mark is recorded before commit returns (2.4).
+	// The high-water mark is recorded before commit returns (sparrow.hub_admin.configuration.persistence).
 	if err := m.persistHighWater(rev); err != nil {
 		m.mu.Unlock()
 		return 0, false, &session.Error{Code: status.Internal, Message: "cannot persist the revision: " + err.Error()}
@@ -417,7 +417,7 @@ func (m *Manager) commit(req *CommitRequest) (uint64, bool, error) {
 		m.publishLocked(&Event{Revision: &RevisionEvent{Revision: rev, State: Confirmed}})
 	} else {
 		// A pending commit is never persisted as confirmed: only a marker,
-		// so a restart rolls it back (2.3, 2.4).
+		// so a restart rolls it back (sparrow.hub_admin.configuration.confirmation and sparrow.hub_admin.configuration.persistence).
 		if err := m.store.Write(filePending, cbor.AppendUint(nil, rev)); err != nil {
 			m.mu.Unlock()
 			return 0, false, &session.Error{Code: status.Internal, Message: "cannot persist the pending marker: " + err.Error()}
@@ -461,7 +461,7 @@ func (m *Manager) deadlineRollback(rev uint64) (uint64, bool) {
 }
 
 // rollbackLocked applies the rollback target as the next revision, already
-// confirmed (2.3). mu and opMu are held.
+// confirmed (sparrow.hub_admin.configuration.confirmation). mu and opMu are held.
 func (m *Manager) rollbackLocked() (*Config, uint64, error) {
 	pending := m.rev
 	rev := m.hw + 1
@@ -485,7 +485,7 @@ func (m *Manager) rollbackLocked() (*Config, uint64, error) {
 	return m.doc, rev, nil
 }
 
-// Confirm confirms revision n (2.3).
+// Confirm confirms revision n (sparrow.hub_admin.configuration.confirmation).
 func (m *Manager) Confirm(n uint64) error {
 	m.lock.Lock()
 	rev, confirmed, err := m.confirm(n)
@@ -542,7 +542,7 @@ func (m *Manager) confirm(n uint64) (uint64, bool, error) {
 }
 
 // Rollback rolls the pending revision n back at once and returns the new
-// revision (2.3).
+// revision (sparrow.hub_admin.configuration.confirmation).
 func (m *Manager) Rollback(n uint64) (uint64, error) {
 	m.lock.Lock()
 	rev, err := m.rollback(n)
@@ -575,7 +575,7 @@ func (m *Manager) rollback(n uint64) (uint64, error) {
 }
 
 // referencedLocked reports whether the applied document or, while a commit
-// is pending, its rollback target refers to a secret (2.1).
+// is pending, its rollback target refers to a secret (sparrow.hub_admin.configuration.secrets).
 func (m *Manager) referencedLocked(secret string) bool {
 	docs := []*Config{m.doc}
 	if m.state == Pending {
@@ -589,7 +589,7 @@ func (m *Manager) referencedLocked(secret string) bool {
 	return false
 }
 
-// SetSecret stores a secret under a new name (2.1).
+// SetSecret stores a secret under a new name (sparrow.hub_admin.configuration.secrets).
 func (m *Manager) SetSecret(name string, value []byte) error {
 	if !ValidSecretName(name) {
 		return &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("secret name %q does not follow the node-ID grammar", name)}

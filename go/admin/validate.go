@@ -69,11 +69,11 @@ func (e *SliceEnv) inAll(f func(scope []string) bool) bool {
 }
 
 // IsReservedNodeID reports whether a node ID is reserved for the hub
-// (sparrow and sparrow.*, Hub Profile 10.2).
+// (sparrow and sparrow.*, sparrow.hub.node_links).
 func IsReservedNodeID(id string) bool { return id == "sparrow" || strings.HasPrefix(id, "sparrow.") }
 
 // ValidSecretName reports whether a secret name follows the node-ID grammar
-// (section 2.1).
+// (sparrow.hub_admin.configuration.secrets).
 func ValidSecretName(name string) bool { return names.IsNodeID(name) }
 
 // linkSecret is one secret a link names, and where.
@@ -83,7 +83,7 @@ type linkSecret struct {
 	seed       bool // holds the 32-byte seed of a key mount
 }
 
-// Validate checks a document against every rule of section 3 and returns
+// Validate checks a document against every rule of sparrow.hub_admin.document and returns
 // the problems found, in a stable order; none means valid.
 func Validate(c *Config, env ValidateEnv) []Problem {
 	var ps []Problem
@@ -150,7 +150,7 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 	}
 	// Every secret a link names exists, is named once in the document, and
 	// has a value no other such secret has: no credential presented to one
-	// party can be replayed to another (section 3).
+	// party can be replayed to another (sparrow.hub_admin.document).
 	first := map[string]string{}  // secret name -> first node naming it
 	values := map[string]string{} // secret value -> first secret with it
 	foreign := map[string]bool{}  // values of the secrets other documents name

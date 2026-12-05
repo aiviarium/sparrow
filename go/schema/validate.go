@@ -110,7 +110,7 @@ func checkASCIINames(where string, types []TypeDef, services []Service, sigils [
 // validateDefs checks the definitions of one facet or interface: ASCII
 // names, IDs (reserved, duplicate, retired), that every reference resolves
 // within it (references inside tombstones excepted), sigil kinds, stream
-// placement and End flags (sections 6.1-6.6).
+// placement and End flags (sparrow.schema).
 func validateDefs(where string, types []TypeDef, services []Service, sigils []Sigil, retired []Retired) (*index, error) {
 	if err := checkASCIINames(where, types, services, sigils); err != nil {
 		return nil, err
@@ -151,7 +151,7 @@ func validateDefs(where string, types []TypeDef, services []Service, sigils []Si
 		}
 		ix.sigils[s.ID] = s
 	}
-	// Sigil names are unique within a facet or interface (6.5).
+	// Sigil names are unique within a facet or interface (sparrow.schema.interfaces).
 	sigilNames := make(map[string]bool, len(sigils))
 	for i := range sigils {
 		s := &sigils[i]
@@ -239,7 +239,7 @@ func validateDefs(where string, types []TypeDef, services []Service, sigils []Si
 				if s := ix.sigils[v]; s == nil || s.Kind != SigilEnumValue {
 					return nil, errorf(CodeDanglingReference, "%s lists sigil %d, not a kind-0 sigil of this facet", at, v)
 				}
-				// A kind-0 sigil is a value of exactly one enum (6.5).
+				// A kind-0 sigil is a value of exactly one enum (sparrow.schema.interfaces).
 				if other, ok := enumOf[v]; ok {
 					return nil, errorf(CodeSigilInTwoEnums, "%s lists sigil %d, a value of type %d too", at, v, other)
 				}
@@ -361,7 +361,7 @@ func (f *Facet) validate() (*index, error) {
 
 // Validate checks an interface: its definitions, and that it contains
 // exactly the types and sigils its services reach, not counting references
-// inside tombstones (section 6.5).
+// inside tombstones (sparrow.schema.interfaces).
 func (i *Interface) Validate() error {
 	if defsHaveFloat(i.Types, i.Services, i.Sigils) {
 		return errorf(CodeFloat, "interface contains a float")
@@ -433,8 +433,8 @@ type ValidateOptions struct {
 	AllowUnsorted bool
 }
 
-// Validate checks a received schema document (section 6.6, rule 3, and
-// section 6.1): the format, no floats anywhere, facets listed sorted by ID,
+// Validate checks a received schema document (sparrow.schema.canonical_form, rule 3, and
+// sparrow.schema.ids): the format, no floats anywhere, facets listed sorted by ID,
 // unique facet IDs and names, no reserved facet ID other than 1, facet 1
 // matching sparrow.web by name and facet hash, and every facet valid.
 func (s *Schema) Validate() error { return s.ValidateWith(ValidateOptions{}) }

@@ -6,7 +6,7 @@ import (
 	"github.com/aiviarium/sparrow/go/cbor"
 )
 
-// Params keys (section 5.4).
+// Params keys (sparrow.session.messages).
 const (
 	ParamMaxMessageSize     = "maxMessageSize"
 	ParamMaxInlineBytes     = "maxInlineBytes"
@@ -17,7 +17,7 @@ const (
 	ParamIdleTimeoutMs      = "idleTimeoutMs"
 )
 
-// Defaults (sections 4.1, 5.4).
+// Defaults (sparrow.streams.stream_kinds and sparrow.session.messages).
 const (
 	DefaultMaxMessageSize      = 1 << 20
 	DefaultMaxInlineBytes      = 64 << 10
@@ -110,7 +110,7 @@ func (p Params) Limits(sender Role) Limits {
 }
 
 // BelowDefaults reports whether any limit is below its default; a client
-// does not start optimistically against such a server (section 5.3).
+// does not start optimistically against such a server (sparrow.session.optimistic).
 func (l Limits) BelowDefaults(sender Role) bool {
 	d := DefaultLimits(sender)
 	return l.MaxMessageSize < d.MaxMessageSize || l.MaxInlineBytes < d.MaxInlineBytes ||
@@ -172,7 +172,7 @@ func readParams(d *cbor.Decoder) (Params, error) {
 	return p, nil
 }
 
-// Minimums a received params map must respect (section 5.4).
+// Minimums a received params map must respect (sparrow.session.messages).
 const (
 	MinMaxMessageSize     = 16384
 	MinMaxInlineBytes     = 16384
@@ -211,11 +211,11 @@ func ParamMinimum(key string) (uint64, bool) {
 	return 0, false
 }
 
-// Validate checks received params against the minimums of section 5.4:
+// Validate checks received params against the minimums of sparrow.session.messages:
 // maxMessageSize, maxInlineBytes, sharedCredit and leaseCredit at least
 // 16384 and maxConcurrentCalls at least 1. Unknown keys (Extra) are
 // ignored. It returns a *ParamError for the first offending key in the
-// order of section 5.4; the receiver then sends GoAway(invalid_argument)
+// order of sparrow.session.messages; the receiver then sends GoAway(invalid_argument)
 // (status.InvalidArgument) and closes the session.
 func (p Params) Validate() error {
 	for _, k := range paramKeys {

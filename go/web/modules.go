@@ -15,7 +15,7 @@ import (
 	"github.com/aiviarium/sparrow/go/websign"
 )
 
-// Annotation keys of the Web Profile (9.4, 9.5, 9.6).
+// Annotation keys of the Web Profile (sparrow.web.modules, sparrow.web.signing and sparrow.web.snapshots).
 const (
 	AnnModules = "web.modules" // a facet's own client modules
 	AnnKeys    = "web.keys"    // top level: publisher certificates
@@ -29,7 +29,7 @@ type Asset struct {
 	Hash []byte
 }
 
-// Entry is a web-module entry (9.4) with its signature (package websign).
+// Entry is a web-module entry (sparrow.web.modules) with its signature (package websign).
 type Entry struct {
 	// Facet is the name of the facet that ships it, as listed.
 	Facet   string
@@ -138,7 +138,7 @@ func decodeAsset(d *cbor.Decoder) (Asset, error) {
 
 // FacetEntries decodes a facet's web.modules annotation. Every module id
 // must equal the facet's name or start with it and a dot, ignoring a
-// <peer-id>/ prefix (9.4).
+// <peer-id>/ prefix (sparrow.web.modules).
 func FacetEntries(f *schema.Facet) ([]*Entry, error) {
 	raw, ok := f.Annotations[AnnModules]
 	if !ok {
@@ -160,7 +160,7 @@ func FacetEntries(f *schema.Facet) ([]*Entry, error) {
 			return nil, fmt.Errorf("web: facet %s: module %d: %v", f.Name, i, err)
 		}
 		if !names.ModuleInFacet(f.Name, e.ID()) {
-			return nil, fmt.Errorf("web: facet %s may not ship module %q (9.4)", f.Name, e.ID())
+			return nil, fmt.Errorf("web: facet %s may not ship module %q (sparrow.web.modules)", f.Name, e.ID())
 		}
 		e.Facet = f.Name
 		out = append(out, e)
@@ -168,7 +168,7 @@ func FacetEntries(f *schema.Facet) ([]*Entry, error) {
 	return out, nil
 }
 
-// CheckFacet is the hub's check of a node's facet (9.4): a web.modules
+// CheckFacet is the hub's check of a node's facet (sparrow.web.modules): a web.modules
 // annotation, if present, is a list of well-formed web-module entries in
 // the facet's scope. Signatures are the client's to verify.
 func CheckFacet(f *schema.Facet) error {
@@ -177,12 +177,12 @@ func CheckFacet(f *schema.Facet) error {
 }
 
 // Rejection is a module a client does not load, with the reason it sends
-// in moduleRejected (9.4).
+// in moduleRejected (sparrow.web.modules).
 type Rejection struct {
 	Facet, ID, Version, Reason string
 }
 
-// SchemaEntries gathers the modules of every facet of a schema (9.4).
+// SchemaEntries gathers the modules of every facet of a schema (sparrow.web.modules).
 // A facet whose web.modules is malformed or out of scope contributes
 // nothing and is reported.
 func SchemaEntries(sc *schema.Schema) ([]*Entry, []Rejection) {
@@ -238,7 +238,7 @@ func FindFile(es []*Entry, hash []byte) (FileRef, bool) {
 
 // ParseTopLevel checks the value of the reference hub's document extension
 // ref.web: a CBOR map from top-level schema annotation keys, each starting
-// with "web.", to their values (9.4, 9.5, 9.6). web.keys must be a list of
+// with "web.", to their values (sparrow.web.modules, sparrow.web.signing and sparrow.web.snapshots). web.keys must be a list of
 // certificates, web.revoked a revocation list, web.apply one of "hot",
 // "reload" and "prompt"; with roots given, certificates and the list must
 // be signed by one of them. Other web.* keys are client configuration and

@@ -34,7 +34,7 @@ func TestUnaryAllBindings(t *testing.T) {
 // TestIntegerBeyondBound: an integer a message defines itself beyond
 // 2^53 - 1 (a call ID, a nonce, a credit amount, the deadline key) makes the
 // message malformed, and the session closes with GoAway(protocol_error)
-// (3.1).
+// (sparrow.encoding.allowed_cbor).
 func TestIntegerBeyondBound(t *testing.T) {
 	t.Parallel()
 	const big = cbor.MaxSafeInt + 1

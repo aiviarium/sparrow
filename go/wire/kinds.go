@@ -2,7 +2,7 @@ package wire
 
 import "fmt"
 
-// Kind is a message kind, the first element of every envelope (3.3).
+// Kind is a message kind, the first element of every envelope (sparrow.encoding.envelope).
 type Kind uint64
 
 // Message kinds defined by this revision.
@@ -83,7 +83,7 @@ func (a Action) String() string {
 }
 
 // KindRange returns the owner of a kind and what to do if it is unknown
-// (section 3.3): 0-47 core / close, 48-63 core / ignore, 64-111 profile /
+// (sparrow.encoding.envelope): 0-47 core / close, 48-63 core / ignore, 64-111 profile /
 // close, 112-127 profile / ignore, 128 and above invalid / close.
 func KindRange(kind uint64) (Owner, Action) {
 	switch {

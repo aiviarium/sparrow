@@ -1,5 +1,5 @@
 // Package websign implements module signing of the Sparrow Web Profile
-// (section 9.5): key IDs, signature inputs, publisher certificates,
+// (sparrow.web.signing): key IDs, signature inputs, publisher certificates,
 // revocation lists, web-module entries, the acceptance rules and semver
 // version precedence for rollback protection.
 package websign
@@ -213,7 +213,7 @@ func DecodeRevocation(raw []byte) (*Revocation, error) {
 // Module entries
 // ---------------------------------------------------------------------------
 
-// Module is a web-module entry (section 9.4). Fields holds every entry of
+// Module is a web-module entry (sparrow.web.modules). Fields holds every entry of
 // the map, including unknown keys and sig, as raw CBOR.
 type Module struct {
 	ID      string

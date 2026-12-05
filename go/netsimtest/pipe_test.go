@@ -20,7 +20,7 @@ import (
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
-// The pipe binding (4.7) through the same faults: the node "work" and the
+// The pipe binding (sparrow.streams.pipe) through the same faults: the node "work" and the
 // client reach the hub over byte streams (TCP here, as a unix socket
 // would be), and node "work" also runs as a child process on its standard
 // input and output.
@@ -213,7 +213,7 @@ func (c *cutConn) Write(p []byte) (int, error) {
 
 // spawnWorker starts the test binary as node "work", a child process on
 // whose standard input and output the hub runs the node's link. The hub
-// never starts processes itself (10.2): the test is the supervisor here.
+// never starts processes itself (sparrow.hub.node_links): the test is the supervisor here.
 func (e *env) spawnWorker() (*pipe.Conn, *exec.Cmd, chan string) {
 	e.t.Helper()
 	cmd := exec.Command(os.Args[0], "-test.run=^$")

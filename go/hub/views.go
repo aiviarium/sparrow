@@ -27,7 +27,7 @@ const (
 )
 
 // viewer is one session the hub publishes a schema to: a client, a node or
-// a peer hub (10.3).
+// a peer hub (sparrow.hub.composition).
 type viewer struct {
 	h     *Hub
 	kind  viewKind
@@ -38,7 +38,7 @@ type viewer struct {
 	mu     sync.Mutex // serializes schema updates of this session
 	smu    sync.Mutex
 	sess   *session.Session
-	expiry []session.Timer // the AuthStatus warning and the end (5.5)
+	expiry []session.Timer // the AuthStatus warning and the end (sparrow.session.control)
 	// hsDone, for a session ServeConn accepts, is closed once its
 	// handshake has finished (sess is set if it succeeded).
 	hsDone chan struct{}
@@ -111,7 +111,7 @@ func (v *viewer) setSession(s *session.Session) {
 }
 
 // visibility is the actor whose visible() decides the session's schema: a
-// client's principal, or node:<id> for nodes and peers (10.3, 10.8).
+// client's principal, or node:<id> for nodes and peers (sparrow.hub.composition and sparrow.hub.federation).
 func (v *viewer) visibility() Actor {
 	if v.node != nil {
 		return Actor{Principal: names.NodePrincipal(v.node.id)}
@@ -210,7 +210,7 @@ func sealed(f *schema.Facet) *schema.Facet {
 }
 
 // nodeFacetsLocked returns the facets a node lists: its last known facets
-// (10.7) as hub facets. A definition is the one in the table's history,
+// (sparrow.hub.offline) as hub facets. A definition is the one in the table's history,
 // which is sealed and never modified once recorded (commitNodeFacetsLocked
 // records a new one), so it is shared, not copied: callers must not modify
 // it. A peer's facets, which are listed under another name, are copies
@@ -293,7 +293,7 @@ func (v *viewer) keyLocked() string {
 	return fmt.Sprintf("%d\x00%s\x00%s\x00%s%s", v.kind, own, who.Principal, strings.Join(groups, "\x00"), qb.String())
 }
 
-// viewFor returns the schema of one session (10.3), composed once for
+// viewFor returns the schema of one session (sparrow.hub.composition), composed once for
 // every session with the same view key until something it depends on
 // changes (invalidateViewsLocked, and nodeChangedLocked for a node's
 // facets). The result is shared: callers must not modify it.
@@ -345,10 +345,10 @@ func (h *Hub) decideFor(who Actor) *decider {
 	return h.decide.For(who)
 }
 
-// viewForLocked composes the schema of one session (10.3): the hub's own
+// viewForLocked composes the schema of one session (sparrow.hub.composition): the hub's own
 // facets and every node facet visible to the session's principal, without
 // the session's own facets (a node's) and without imported facets for a
-// peer (10.8: no re-export), plus the sparrow.defaults annotation. Every
+// peer (sparrow.hub.federation: no re-export), plus the sparrow.defaults annotation. Every
 // facet is sealed and shares its definition with the table's.
 func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 	h.nComposed.Add(1)
@@ -357,7 +357,7 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 	var fs []listedFacet
 	for _, f := range h.hubFacetsLocked() {
 		if v.kind == viewPeer && strings.HasPrefix(f.ref.Name, hubFacetPrefix) {
-			continue // never exported to a peer (10.8)
+			continue // never exported to a peer (sparrow.hub.federation)
 		}
 		if pol.Visible(who, f.ref) && !h.o.hideOwn[f.ref.Name] {
 			fs = append(fs, f)
@@ -408,7 +408,7 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 
 // mayListLocked reports whether node n's facets may appear in v's view at
 // all: n is enabled, is not v's own node, and does not import its facets
-// (from a peer or over a mount) when v is a peer (10.8: no re-export).
+// (from a peer or over a mount) when v is a peer (sparrow.hub.federation: no re-export).
 func (h *Hub) mayListLocked(v *viewer, n *node) bool {
 	if !n.cfg.IsEnabled() || (v.node != nil && v.node.id == n.id) {
 		return false
@@ -461,7 +461,7 @@ func (h *Hub) nodeChangedLocked(n *node, old []listedFacet) []*viewer {
 }
 
 // DefaultsAnnotation is the top-level schema annotation naming the default
-// implementation of each interface (10.3).
+// implementation of each interface (sparrow.hub.composition).
 const DefaultsAnnotation = "sparrow.defaults"
 
 // defaultsLocked builds sparrow.defaults: for every interface with at
@@ -516,7 +516,7 @@ func (h *Hub) defaultsLocked(fs []listedFacet) cbor.Raw {
 }
 
 // InterfacesAnnotation is the top-level schema annotation naming the
-// interfaces the session's facets implement (10.3), so a client can show
+// interfaces the session's facets implement (sparrow.hub.composition), so a client can show
 // "name@version" for a facet's implements hash.
 const InterfacesAnnotation = "sparrow.interfaces"
 
@@ -633,7 +633,7 @@ func (v *viewer) refresh() {
 	}
 	if _, err := s.UpdateSchema(want, session.SchemaUpdateOptions{NoAckTimeout: true}); err != nil {
 		v.h.log.Warn("schema update failed", "err", err)
-		// A view the session cannot take (it would break a rule of 6.6
+		// A view the session cannot take (it would break a rule of sparrow.schema.canonical_form
 		// for this session): close it, so the next one starts fresh.
 		s.Close(statusSchemaMismatch, "cannot update the schema: "+err.Error())
 		return
@@ -642,7 +642,7 @@ func (v *viewer) refresh() {
 }
 
 // refreshAll sends every session whose view changed a SchemaUpdate without
-// waiting for downstream acknowledgements (10.3). Views are composed once
+// waiting for downstream acknowledgements (sparrow.hub.composition). Views are composed once
 // per view key.
 func (h *Hub) refreshAll() {
 	h.mu.Lock()

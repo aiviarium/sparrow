@@ -371,7 +371,7 @@ func TestDecodeErrors(t *testing.T) {
 
 // TestIntegerBounds: every integer a message defines itself lies within
 // ±(2^53 - 1); a larger one makes the message malformed (protocol_error),
-// while payloads keep any integer (core 3.1).
+// while payloads keep any integer (sparrow.encoding.allowed_cbor).
 func TestIntegerBounds(t *testing.T) {
 	const max, big = "1b001fffffffffffff", "1b0020000000000000"
 	valid := []string{

@@ -1,4 +1,4 @@
-// Package pipe is the Sparrow pipe binding (core section 4.7): one ordered
+// Package pipe is the Sparrow pipe binding (sparrow.streams.pipe): one ordered
 // byte stream between peers on one machine, such as a child process's
 // standard input and output, a unix socket or an SSH channel. There is a
 // shared lane and nothing else; each message is preceded by its length as
@@ -9,7 +9,7 @@
 // travel only in GoAway. Standard error is not part of the protocol.
 //
 // The binding is optional and a hub never uses it (it never starts
-// processes, 10.2); it is for supervisors and tools that run Sparrow
+// processes, sparrow.hub.node_links); it is for supervisors and tools that run Sparrow
 // peers as child processes.
 package pipe
 
@@ -30,7 +30,7 @@ import (
 )
 
 // DefaultLinger is how long Close waits, after finishing this side's
-// direction, for the peer to finish its own (5.6).
+// direction, for the peer to finish its own (sparrow.session.shutdown).
 const DefaultLinger = 2 * time.Second
 
 // DefaultKillAfter is how long a spawned process may take to exit after
@@ -119,13 +119,13 @@ func NewSplit(r io.ReadCloser, w io.WriteCloser, o *Options) *Conn {
 
 // Stdio returns a pipe connection on this process's standard input and
 // output, for a process whose parent speaks Sparrow to it (the started
-// process is the Sparrow client, 4.7). Nothing else may write to standard
+// process is the Sparrow client, sparrow.streams.pipe). Nothing else may write to standard
 // output afterwards.
 func Stdio(o *Options) *Conn { return NewSplit(os.Stdin, os.Stdout, o) }
 
 // Spawn starts cmd with a pipe connection on its standard input and output.
 // cmd.Stderr is left as configured; it is not part of the protocol. The
-// returned connection is the starting side's end (the Sparrow server, 4.7).
+// returned connection is the starting side's end (the Sparrow server, sparrow.streams.pipe).
 //
 // The connection reaps the process: once the connection has ended (by
 // Close, or because the process closed its output or died) it waits for
@@ -198,7 +198,7 @@ func (c *Conn) SetReadLimit(n uint64) { c.limit.Store(n) }
 // Close closes the byte stream. The code and reason are not transmitted.
 // It first finishes this side's direction, after any message being
 // written, and waits up to Linger for the peer to finish its own (seen by
-// the reader), so messages in flight are not lost (5.6); a protocol_error
+// the reader), so messages in flight are not lost (sparrow.session.shutdown); a protocol_error
 // closes at once. Close is idempotent; it does not wait for a spawned
 // process (see Wait).
 func (c *Conn) Close(code status.Code, reason string) error {

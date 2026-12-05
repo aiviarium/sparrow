@@ -16,7 +16,7 @@ import (
 )
 
 // TestNeverSeenNodeHasNoFacets: a configured node that has never connected
-// lists no facets (10.7); once an outside system starts it and it dials in,
+// lists no facets (sparrow.hub.offline); once an outside system starts it and it dials in,
 // its facets appear.
 func TestNeverSeenNodeHasNoFacets(t *testing.T) {
 	t.Parallel()
@@ -146,7 +146,7 @@ func TestDialedNodeRedials(t *testing.T) {
 	waitNode(t, f.h, "late", true)
 }
 
-// TestNotificationToOfflineNodeDropped (10.7): a notification to a node
+// TestNotificationToOfflineNodeDropped (sparrow.hub.offline): a notification to a node
 // that is offline is dropped, never delivered when it connects.
 func TestNotificationToOfflineNodeDropped(t *testing.T) {
 	t.Parallel()

@@ -8,6 +8,11 @@ for peers on one machine, such as a process and the extensions it starts), and t
 Go. Browsers can be full clients, but servers and services call each other just as well, with no
 browser involved.
 
+The protocol is specified in [aiviarium/specs](https://github.com/aiviarium/specs/tree/main/sparrow/spec)
+(`sparrow/spec`), published at [aiviarium.helight.dev/sparrow](https://aiviarium.helight.dev/sparrow/).
+This repository implements it. Comments and docs here cite the spec by node, such as
+`sparrow.rpc.call_lifetime`.
+
 **Status: draft.** The spec is a working draft and will change; so will the vectors.
 
 Dual-licensed under MIT (`LICENSE-MIT`) or Apache-2.0 (`LICENSE-APACHE`), at your option.
@@ -15,8 +20,6 @@ Dual-licensed under MIT (`LICENSE-MIT`) or Apache-2.0 (`LICENSE-APACHE`), at you
 ## Repository layout
 
 ```
-spec/                      The protocol: core.md (with the Web and Hub profiles), hub-admin.md and reference-server.md
-                           (design note for the Go server, not part of the spec)
 test-vectors/              Test vectors, one JSON file per area, and their format (README.md); scenarios/ holds
                            behaviour scenarios, scripted message sequences with expected outcomes
 go/                        Go reference implementation and hub, module github.com/aiviarium/sparrow/go (go/README.md)
@@ -29,21 +32,21 @@ tools/verify-js/           Independent Node.js verifier (cbor2 + node:crypto)
 .github/workflows/         ci.yml (every push), release.yml (the CLI on a tag)
 ```
 
-The core specification defines the protocol. Its bindings are WebTransport (4.5), WebSocket (4.6) and
-the optional pipe binding (4.7): one ordered byte stream between peers on one machine, such as a
+The spec's bindings are WebTransport (sparrow.streams.webtransport), WebSocket (sparrow.streams.websocket) and
+the optional pipe binding (sparrow.streams.pipe): one ordered byte stream between peers on one machine, such as a
 child process's standard input and output, where the started process is the client. Both
 implementations have it (`go/transport/pipe`, `packages/sparrow/src/transport/pipe.ts`); the hub does not use it,
 since a hub never starts processes. The TypeScript package exists for tools that run extensions as
 child processes and speak Sparrow to them, with JavaScript extensions on a TypeScript runtime; it
-has the pipe, WebSocket and in-memory bindings, and is tested against the vectors and against Go. [`spec/hub-admin.md`](spec/hub-admin.md) is the companion
-document that section 10.9 of the core refers to: the standard interface through which a controller
-configures any hub. [`spec/reference-server.md`](spec/reference-server.md) describes how the Go
+has the pipe, WebSocket and in-memory bindings, and is tested against the vectors and against Go. `sparrow.hub_admin` is the
+interface that sparrow.hub.administration refers to: the standard interface through which a controller
+configures any hub. `sparrow.reference_server` describes how the Go
 reference server is built and configured; another hub may make every choice there differently and
 still interoperate.
 
 ## Test vectors
 
-Section 6.6 of the spec requires reference implementations to publish test vectors for facets,
+The spec (sparrow.schema.canonical_form) requires reference implementations to publish test vectors for facets,
 interfaces, schemas, deltas and their hashes, so Go and JavaScript can confirm they agree. The vectors
 cover encoding (including the nesting limit), framing, the handshake and
 `params`, call and control messages, credit accounting, facets, interfaces, schemas, their hashes and
@@ -62,8 +65,8 @@ go run . -out ../../test-vectors
 git diff --exit-code ../../test-vectors   # no output means the committed vectors are current
 ```
 
-The generator is deterministic. It fails if its own checks fail, for example if the section 7.7
-example no longer encodes to the bytes printed in the spec.
+The generator is deterministic. It fails if its own checks fail, for example if the call example
+(sparrow.rpc.call_example) no longer encodes to the bytes printed in the spec.
 
 ### Verify independently (Node 20+)
 

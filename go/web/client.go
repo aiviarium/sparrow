@@ -127,7 +127,7 @@ func redirectTarget(req *http.Request, resp *http.Response) string {
 	return loc.String()
 }
 
-// Connect posts a connect request (9.1). A program that loads no modules,
+// Connect posts a connect request (sparrow.web.connect). A program that loads no modules,
 // such as a hub opening a mount, passes a ClientInfo with no Name, and the
 // request then carries no client.
 func (c *Client) Connect(ctx context.Context, info ClientInfo, knownSchemaHash []byte) (*ConnectResponse, error) {
@@ -150,7 +150,7 @@ func (c *Client) Connect(ctx context.Context, info ClientInfo, knownSchemaHash [
 }
 
 // Refresh posts the refresh form for the endpoint the client is connected
-// to and returns the new ticket (9.2).
+// to and returns the new ticket (sparrow.web.tickets).
 func (c *Client) Refresh(ctx context.Context, endpoint string) (string, error) {
 	req := map[string]any{"refresh": map[string]string{"endpoint": endpoint}}
 	b, _, err := c.do(ctx, http.MethodPost, ConnectPath, req)
@@ -167,7 +167,7 @@ func (c *Client) Refresh(ctx context.Context, endpoint string) (string, error) {
 	return r.Ticket, nil
 }
 
-// Schema fetches a schema resource and checks it against its hash (9.3).
+// Schema fetches a schema resource and checks it against its hash (sparrow.web.resources).
 func (c *Client) Schema(ctx context.Context, ref string, hash []byte) (*schema.Schema, []byte, error) {
 	b, _, err := c.do(ctx, http.MethodGet, ref, nil)
 	if err != nil {
@@ -188,7 +188,7 @@ func (c *Client) Schema(ctx context.Context, ref string, hash []byte) (*schema.S
 }
 
 // File fetches a module or asset file and checks its bytes against the
-// signed hash (9.6: before running any module). It also returns the
+// signed hash (sparrow.web.snapshots: before running any module). It also returns the
 // response headers (Cache-Control).
 func (c *Client) File(ctx context.Context, ref string, hash []byte) ([]byte, http.Header, error) {
 	b, hdr, err := c.do(ctx, http.MethodGet, ref, nil)
@@ -202,12 +202,12 @@ func (c *Client) File(ctx context.Context, ref string, hash []byte) ([]byte, htt
 }
 
 // ---------------------------------------------------------------------------
-// Accepting modules (9.4, 9.5)
+// Accepting modules (sparrow.web.modules and sparrow.web.signing)
 // ---------------------------------------------------------------------------
 
 // State is what a client keeps between snapshots: the highest booted
 // version of each module (rollback protection) and the revocation list
-// with the highest seq it has seen (9.5). Neither can add trusted keys.
+// with the highest seq it has seen (sparrow.web.signing). Neither can add trusted keys.
 type State struct {
 	Rollback   websign.Rollback
 	Revocation *websign.Revocation
@@ -225,7 +225,7 @@ type Loader struct {
 	// time.Now.
 	Now func() time.Time
 	// AllowUnsigned accepts modules without a valid signature. Only a
-	// development build may set it (9.5).
+	// development build may set it (sparrow.web.signing).
 	AllowUnsigned bool
 }
 
@@ -297,10 +297,10 @@ func (l *Loader) Accept(sc *schema.Schema) (accepted []*Entry, rejected []Reject
 }
 
 // ---------------------------------------------------------------------------
-// Offline snapshots (9.6)
+// Offline snapshots (sparrow.web.snapshots)
 // ---------------------------------------------------------------------------
 
-// Snapshot is everything a client needs to boot without a network (9.6):
+// Snapshot is everything a client needs to boot without a network (sparrow.web.snapshots):
 // { schemaHash, schema, props, modules: [web-module], files: {hash =>
 // bytes}, createdAt }.
 type Snapshot struct {
@@ -336,7 +336,7 @@ func NewSnapshot(sc *schema.Schema, props cbor.Raw, modules []*Entry, files map[
 
 // Verify checks a snapshot before it boots: the schema matches its hash,
 // and every module and asset file is present and matches its signed hash
-// (9.6, boot step 1).
+// (sparrow.web.snapshots, boot step 1).
 func (s *Snapshot) Verify() error {
 	sc, err := schema.DecodeSchema(s.Schema)
 	if err != nil {
@@ -491,7 +491,7 @@ func (s *Snapshots) Install(n *Snapshot) error {
 }
 
 // Booted records that the current snapshot booted: from now on lower
-// versions of its modules are rejected (9.5), and the previous snapshot
+// versions of its modules are rejected (sparrow.web.signing), and the previous snapshot
 // is the one kept for rollback.
 func (s *Snapshots) Booted() error {
 	if s.Current == nil {

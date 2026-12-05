@@ -1,4 +1,4 @@
-// Package hub implements the Sparrow Hub Profile (core spec, section 10):
+// Package hub implements the Sparrow Hub Profile (sparrow.hub):
 // node links (nodes that dial in and nodes the hub dials; the hub never
 // starts nodes), composition of per-session schemas with stable facet IDs,
 // authorization by grants, forwarding by rewriting envelopes, controller
@@ -42,27 +42,27 @@ import (
 )
 
 // Timing defaults. Every one can be changed in Options; the protocol
-// values come from the core spec, the rest are this hub's choices
-// (spec/reference-server.md).
+// values come from the spec, the rest are this hub's choices
+// (sparrow.reference_server).
 const (
 	// DefaultConnectTimeout is how long a call waits for a node that is
-	// not connected (10.7: RECOMMENDED 10 s).
+	// not connected (sparrow.hub.offline: RECOMMENDED 10 s).
 	DefaultConnectTimeout = 10 * time.Second
 	// DefaultContextGrace is how long a call context stays valid after its
-	// call ends (10.6).
+	// call ends (sparrow.hub.context).
 	DefaultContextGrace = 2 * time.Second
 	// DefaultExpiryWarning is how long before a session's authentication
-	// expires the hub sends AuthStatus (5.5: at least 60 s).
+	// expires the hub sends AuthStatus (sparrow.session.control: at least 60 s).
 	DefaultExpiryWarning = 60 * time.Second
 	// DefaultDialTimeout bounds one attempt to dial a node.
 	DefaultDialTimeout = 10 * time.Second
 	// DefaultRedialBackoff and DefaultRedialBackoffMax bound the wait
 	// before redialing a dialed node, doubling with jitter as a client
-	// reconnects (5.6).
+	// reconnects (sparrow.session.shutdown).
 	DefaultRedialBackoff    = 500 * time.Millisecond
 	DefaultRedialBackoffMax = 30 * time.Second
 	// DefaultWaitingRedial is the longest wait between redial attempts
-	// while calls wait for a dialed node (10.7).
+	// while calls wait for a dialed node (sparrow.hub.offline).
 	DefaultWaitingRedial = 250 * time.Millisecond
 	// DefaultShutdownSessionWait is how long a dialed node's session gets
 	// to end after the hub's GoAway at shutdown before it is closed.
@@ -86,10 +86,10 @@ type Options struct {
 	// SchemaName and SchemaVersion name the schema documents the hub sends
 	// (default "sparrow-hub", "1").
 	SchemaName, SchemaVersion string
-	// Store is the data directory (hub-admin 2.4). Required.
+	// Store is the data directory (sparrow.hub_admin.configuration.persistence). Required.
 	Store *admin.Store
 	// Bootstrap administrators are always allowed every method of
-	// sparrow.hub.admin (hub-admin section 1). At least one is required;
+	// sparrow.hub.admin (sparrow.hub_admin.facet). At least one is required;
 	// each authenticates with ["bearer", Token].
 	Bootstrap []Credential
 	// Tokens are further bearer credentials for clients.
@@ -101,7 +101,7 @@ type Options struct {
 	Keys         bool
 	KeyAudiences []string
 	// TrustedIssuers are the issuer IDs of the identity providers the hub
-	// trusts (Hub Profile 10.4). A peer hub's call that names a person of
+	// trusts (sparrow.hub.authorization). A peer hub's call that names a person of
 	// one of them acts as that person; anyone else it names is a guest.
 	// New refuses a bootstrap administrator or a static token whose
 	// principal's "@" suffix is one of them.
@@ -115,13 +115,13 @@ type Options struct {
 	// Authenticate, if set, handles every Hello (and AuthRefresh) whose
 	// scheme is not "link" and not a static token, for example a Web
 	// Profile ticket. An Actor with Expires set ends the session at that
-	// time unless AuthRefresh extends it (5.5).
+	// time unless AuthRefresh extends it (sparrow.session.control).
 	Authenticate func(ctx context.Context, h *wire.Hello) (Actor, error)
 	// ExpiryWarning is how long before a session's authentication expires
-	// the hub sends AuthStatus (5.5: at least 60 s); default 60 s. Expiry
+	// the hub sends AuthStatus (sparrow.session.control: at least 60 s); default 60 s. Expiry
 	// runs on Clock.
 	ExpiryWarning time.Duration
-	// Web publishes facet 1 sparrow.web (Web Profile 9.4) and the
+	// Web publishes facet 1 sparrow.web (sparrow.web.modules) and the
 	// top-level web.* annotations of the document extension ref.web.
 	Web bool
 	// WebRoots are the root keys of the client build, if the operator
@@ -129,10 +129,10 @@ type Options struct {
 	// signed by one of them.
 	WebRoots [][]byte
 	// OnModuleRejected is called for every moduleRejected notification a
-	// client sends (9.4), after it is logged.
+	// client sends (sparrow.web.modules), after it is logged.
 	OnModuleRejected func(principal, id, version, reason string)
 	// ConnectTimeout bounds how long a call waits for a node that is not
-	// connected (10.7); default 10 s. It runs on Clock.
+	// connected (sparrow.hub.offline); default 10 s. It runs on Clock.
 	ConnectTimeout time.Duration
 	// Interfaces are interface documents the hub's static configuration
 	// gives it, held beside the ones nodes and peers bring on their links.
@@ -155,7 +155,7 @@ type Options struct {
 	Session func(*session.Config)
 	Logger  *slog.Logger
 	// ContextGrace is how long a call context stays valid after its call
-	// ends (10.6); default 2 s. It runs on Clock.
+	// ends (sparrow.hub.context); default 2 s. It runs on Clock.
 	ContextGrace time.Duration
 	// DialTimeout bounds one attempt to dial a node; default 10 s.
 	DialTimeout time.Duration
@@ -236,7 +236,7 @@ type Hub struct {
 	enrH       session.Handler
 	replays    keyauth.Replays
 	rejections int
-	dropped    int // notifications to offline nodes (10.7)
+	dropped    int // notifications to offline nodes (sparrow.hub.offline)
 	closed     bool
 	conns      map[transport.Conn]struct{} // connections ServeConn runs
 	wg         sync.WaitGroup
@@ -454,7 +454,7 @@ func (h *Hub) Close(timeout time.Duration) {
 		if s == nil && v.hsDone != nil {
 			// A client whose handshake is still running (its Ready not yet
 			// processed) may already consider the session open: wait for
-			// the handshake, then send it GoAway too (5.6).
+			// the handshake, then send it GoAway too (sparrow.session.shutdown).
 			select {
 			case <-v.hsDone:
 			case <-time.After(time.Until(deadline)):
@@ -520,7 +520,7 @@ func (h *Hub) sessionConfig(cfg *session.Config) {
 }
 
 // ---------------------------------------------------------------------------
-// Accepting connections: clients and dial-in nodes (10.2)
+// Accepting connections: clients and dial-in nodes (sparrow.hub.node_links)
 // ---------------------------------------------------------------------------
 
 // ServeConn runs one accepted connection (WebTransport, WebSocket or any
@@ -578,7 +578,7 @@ func (h *Hub) ServeConn(ctx context.Context, conn transport.Conn) {
 		},
 		ClientSchemaLimit: func(principal string) int {
 			if v.node != nil {
-				return -1 // no 64 KiB limit between a hub and its nodes (10.2)
+				return -1 // no 64 KiB limit between a hub and its nodes (sparrow.hub.node_links)
 			}
 			return 0
 		},
@@ -590,7 +590,7 @@ func (h *Hub) ServeConn(ctx context.Context, conn transport.Conn) {
 		},
 		AcceptClientSchema: func(ctx context.Context, principal string, s *schema.Schema) error {
 			if v.node == nil {
-				return nil // client facets are scoped to the session (10.3)
+				return nil // client facets are scoped to the session (sparrow.hub.composition)
 			}
 			_, q, err := h.checkNodeFacets(v.node, s)
 			if err != nil {
@@ -637,7 +637,7 @@ func (h *Hub) ServeConn(ctx context.Context, conn transport.Conn) {
 	h.removeViewer(v)
 }
 
-// authRefresh handles AuthRefresh (5.5): the new credential must be for the
+// authRefresh handles AuthRefresh (sparrow.session.control): the new credential must be for the
 // same principal and login session as the original one, and then extends
 // the session's expiry; anything else closes the session with
 // GoAway(unauthenticated).
@@ -667,7 +667,7 @@ func (h *Hub) authRefresh(ctx context.Context, v *viewer, s *session.Session, a 
 	v.smu.Unlock()
 	h.armExpiry(v, s)
 	if groupsChanged {
-		go func() { // permissions changed (5.5)
+		go func() { // permissions changed (sparrow.session.control)
 			v.refresh()
 			h.recheckCalls()
 		}()
@@ -681,7 +681,7 @@ func (h *Hub) authRefresh(ctx context.Context, v *viewer, s *session.Session, a 
 }
 
 // armExpiry schedules the AuthStatus warning and the end of a client
-// session whose authentication expires (5.5).
+// session whose authentication expires (sparrow.session.control).
 func (h *Hub) armExpiry(v *viewer, s *session.Session) {
 	v.smu.Lock()
 	defer v.smu.Unlock()
@@ -713,7 +713,7 @@ func (h *Hub) armExpiry(v *viewer, s *session.Session) {
 }
 
 // EndLoginSession closes every client session of a login session with
-// GoAway(unauthenticated), for a host that revokes a sid at logout (9.2).
+// GoAway(unauthenticated), for a host that revokes a sid at logout (sparrow.web.tickets).
 func (h *Hub) EndLoginSession(sid string) int {
 	if sid == "" {
 		return 0
@@ -818,7 +818,7 @@ func (h *Hub) customAuth(ctx context.Context, hello *wire.Hello) (Actor, *node, 
 
 // staticPrincipalRefused reports whether a principal the configuration
 // names, such as a bootstrap administrator or a static token, has the issuer
-// ID of a trusted issuer as its "@" suffix (Hub Profile 10.4,
+// ID of a trusted issuer as its "@" suffix (sparrow.hub.authorization,
 // static_principals), and that ID.
 func staticPrincipalRefused(trusted map[string]struct{}, p string) (string, bool) {
 	issuer, ok := names.IssuerOf(p)
@@ -872,13 +872,13 @@ func (h *Hub) nodeForCredential(cred []byte) (*node, error) {
 		if ok && subtle.ConstantTimeCompare(v, cred) == 1 {
 			if !n.cfg.IsEnabled() {
 				// A disabled node's credential is refused like any unknown
-				// one (10.2).
+				// one (sparrow.hub.node_links).
 				return nil, &session.Error{Code: status.Unauthenticated, Message: "node " + id + " is disabled"}
 			}
 			return n, nil
 		}
 	}
-	// Only a node configured to dial in has a dial-in credential (10.2).
+	// Only a node configured to dial in has a dial-in credential (sparrow.hub.node_links).
 	return nil, &session.Error{Code: status.Unauthenticated, Message: "unknown link credential"}
 }
 
@@ -896,7 +896,7 @@ func sortedNodeIDs(m map[string]*node) []string {
 // ---------------------------------------------------------------------------
 
 // WebSocketHandler returns an http.Handler that accepts Sparrow WebSocket
-// connections (4.6). checkOrigin may be nil for the default same-origin
+// connections (sparrow.streams.websocket). checkOrigin may be nil for the default same-origin
 // check.
 func (h *Hub) WebSocketHandler(checkOrigin func(*http.Request) bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

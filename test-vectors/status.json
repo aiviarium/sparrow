@@ -4,8 +4,8 @@
   "vectors": [
     {
       "name": "status/close-codes",
-      "description": "Core status codes (section 8) and how each is carried by a WebTransport stream reset, a WebTransport session close and a WebSocket close.",
-      "spec": "5.6, 8",
+      "description": "Core status codes (sparrow.status) and how each is carried by a WebTransport stream reset, a WebTransport session close and a WebSocket close.",
+      "spec": "session.shutdown, status",
       "type": "status_table",
       "websocket_reason_max_bytes": 123,
       "webtransport_reason_max_bytes": 1024,
@@ -176,69 +176,69 @@
     {
       "name": "status/reserved-23-31",
       "description": "Codes 23-31 are reserved for later core versions.",
-      "spec": "8",
+      "spec": "status",
       "type": "status_reserved",
       "entries": [
         {
           "status": 23,
           "name": "(reserved)",
           "websocket_close_code": 4023,
-          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (section 8)."
+          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (sparrow.status)."
         },
         {
           "status": 24,
           "name": "(reserved)",
           "websocket_close_code": 4024,
-          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (section 8)."
+          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (sparrow.status)."
         },
         {
           "status": 25,
           "name": "(reserved)",
           "websocket_close_code": 4025,
-          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (section 8)."
+          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (sparrow.status)."
         },
         {
           "status": 26,
           "name": "(reserved)",
           "websocket_close_code": 4026,
-          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (section 8)."
+          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (sparrow.status)."
         },
         {
           "status": 27,
           "name": "(reserved)",
           "websocket_close_code": 4027,
-          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (section 8)."
+          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (sparrow.status)."
         },
         {
           "status": 28,
           "name": "(reserved)",
           "websocket_close_code": 4028,
-          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (section 8)."
+          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (sparrow.status)."
         },
         {
           "status": 29,
           "name": "(reserved)",
           "websocket_close_code": 4029,
-          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (section 8)."
+          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (sparrow.status)."
         },
         {
           "status": 30,
           "name": "(reserved)",
           "websocket_close_code": 4030,
-          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (section 8)."
+          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (sparrow.status)."
         },
         {
           "status": 31,
           "name": "(reserved)",
           "websocket_close_code": 4031,
-          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (section 8)."
+          "note": "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (sparrow.status)."
         }
       ]
     },
     {
       "name": "status/close-reason-truncation",
-      "description": "A sender shortens a close reason that is too long at a character boundary (section 8): the longest UTF-8 prefix that fits and ends on a character boundary. The reason here mixes 1-, 2- and 3-byte characters.",
-      "spec": "8",
+      "description": "A sender shortens a close reason that is too long at a character boundary (sparrow.status): the longest UTF-8 prefix that fits and ends on a character boundary. The reason here mixes 1-, 2- and 3-byte characters.",
+      "spec": "status",
       "type": "reason_truncation",
       "cases": [
         {
@@ -262,7 +262,7 @@
     {
       "name": "status/application-error-not-transport",
       "description": "An application error sigil (here conflict, 65, of facet 16) travels only in an Error message; stream resets and transport closes carry core codes only, and Cancel, GoAway and AuthStatus carry core codes only.",
-      "spec": "8",
+      "spec": "status",
       "type": "status_scope",
       "status": 65,
       "allowed_in": [

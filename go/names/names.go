@@ -1,6 +1,6 @@
 // Package names checks the ASCII name grammars of Sparrow: facet names,
-// node IDs and module ids (sections 6.1, 9.4, 10.2), imported facet names
-// (10.8) and principals (10.4).
+// node IDs and module ids (sparrow.schema.ids, sparrow.web.modules and sparrow.hub.node_links), imported facet names
+// (sparrow.hub.federation) and principals (sparrow.hub.authorization).
 package names
 
 import "strings"
@@ -39,7 +39,7 @@ func SplitPeer(name string) (peer, local string) {
 }
 
 // IsFacetName reports whether s is a valid facet name: the node-ID grammar,
-// optionally prefixed with "<peer-id>/" by an importing hub (10.8).
+// optionally prefixed with "<peer-id>/" by an importing hub (sparrow.hub.federation).
 func IsFacetName(s string) bool {
 	peer, local := SplitPeer(s)
 	if strings.Contains(s, "/") && !IsNodeID(peer) {
@@ -52,13 +52,13 @@ func IsFacetName(s string) bool {
 func Imported(peerID, name string) string { return peerID + "/" + name }
 
 // OwnedBy reports whether a node may publish a facet with this name: the
-// name equals the node ID or starts with the node ID and a dot (10.2).
+// name equals the node ID or starts with the node ID and a dot (sparrow.hub.node_links).
 func OwnedBy(nodeID, facetName string) bool {
 	return facetName == nodeID || strings.HasPrefix(facetName, nodeID+".")
 }
 
 // ModuleInFacet reports whether a facet may ship a module with this id in
-// its web.modules annotation (9.4): the id follows the module grammar and
+// its web.modules annotation (sparrow.web.modules): the id follows the module grammar and
 // equals the facet's name or starts with it and a dot, ignoring any
 // "<peer-id>/" prefix a hub added.
 func ModuleInFacet(facetName, moduleID string) bool {
@@ -70,7 +70,7 @@ func ModuleInFacet(facetName, moduleID string) bool {
 }
 
 // IsASCII reports whether s holds only ASCII characters, as names of types,
-// services, methods, fields, variants and sigils must (6.1).
+// services, methods, fields, variants and sigils must (sparrow.schema.ids).
 func IsASCII(s string) bool {
 	for i := 0; i < len(s); i++ {
 		if s[i] >= 0x80 {
@@ -80,7 +80,7 @@ func IsASCII(s string) bool {
 	return true
 }
 
-// Principal kinds (10.4).
+// Principal kinds (sparrow.hub.authorization).
 var principalKinds = map[string]bool{"user": true, "group": true, "node": true, "key": true, "anon": true}
 
 // IsPrincipal reports whether s is a valid principal: "kind:id" with kind
@@ -265,7 +265,7 @@ func ScopesOverlap(a, b string) bool {
 }
 
 // PeerPrincipal returns the principal a receiving hub checks for a call
-// from peer hub peerID naming principal p (10.8). It refuses a principal
+// from peer hub peerID naming principal p (sparrow.hub.federation). It refuses a principal
 // that already starts with "peer:" or is invalid.
 func PeerPrincipal(peerID, p string) (string, bool) {
 	if strings.HasPrefix(p, "peer:") || !isLocalPrincipal(p) || !IsNodeID(peerID) {

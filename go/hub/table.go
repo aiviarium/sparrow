@@ -11,15 +11,15 @@ import (
 	"github.com/aiviarium/sparrow/go/schema"
 )
 
-// facetKey identifies a hub facet ID (10.3): stable for the triple (node
+// facetKey identifies a hub facet ID (sparrow.hub.composition): stable for the triple (node
 // ID, facet name, major version). The hub's own facets use node "".
 type facetKey struct {
 	node, name, major string
 }
 
 // table is the hub's facet-ID table with the last definition of every ID
-// and the last known facets of every node (10.3, 10.7), persisted in the
-// data directory (hub-admin 2.4).
+// and the last known facets of every node (sparrow.hub.composition and sparrow.hub.offline), persisted in the
+// data directory (sparrow.hub_admin.configuration.persistence).
 type table struct {
 	store   *admin.Store
 	nextID  uint64
@@ -51,7 +51,7 @@ func newTable(store *admin.Store) (*table, error) {
 }
 
 // encoding: [nextID, [[node, name, major, id]...], history, [[node, [id...]]...]]
-// where history is a byte string holding a schema document (core 6.2)
+// where history is a byte string holding a schema document (sparrow.schema.document)
 // whose facets are the recorded definitions, so each distinct definition
 // is written once. Files written before that hold [[id, facet]...] there.
 func (t *table) encode() []byte {
@@ -250,7 +250,7 @@ func (t *table) fix(k facetKey, id uint64) {
 }
 
 // retire forgets every ID of a removed node; the IDs are never handed out
-// again because nextID only grows (10.3).
+// again because nextID only grows (sparrow.hub.composition).
 func (t *table) retire(node string) {
 	for k, id := range t.ids {
 		if k.node == node {

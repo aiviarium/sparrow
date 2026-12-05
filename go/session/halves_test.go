@@ -82,7 +82,7 @@ func TestSchemaDepth(t *testing.T) {
 
 // TestCloseSendAfterCalleeFinished: an upload whose callee answers as soon
 // as the last chunk arrives has its caller half finished by the session
-// (End on the caller's behalf, 7.1); the documented CloseSend after the
+// (End on the caller's behalf, sparrow.rpc.call_lifetime); the documented CloseSend after the
 // writer then succeeds instead of reporting the call as ended.
 func TestCloseSendAfterCalleeFinished(t *testing.T) {
 	t.Parallel()

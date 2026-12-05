@@ -505,7 +505,7 @@ func mustCode(t *testing.T, err error, want any) {
 var _ = io.EOF
 
 // waitWaiting waits until at least n calls wait for node id to connect
-// (10.7). Their connect-timeout timers are armed by then.
+// (sparrow.hub.offline). Their connect-timeout timers are armed by then.
 func waitWaiting(t *testing.T, h *Hub, id string, n int32) {
 	t.Helper()
 	testutil.Eventually(t, 10*time.Second, func() bool {
@@ -529,7 +529,7 @@ func dialAttempts(h *Hub, id string) int64 {
 
 // expectConnectTimeout calls an offline node on a hub that runs on the
 // fake clock clk and checks that the call fails with unavailable when, and
-// not before, the connect timeout passes (10.7).
+// not before, the connect timeout passes (sparrow.hub.offline).
 func expectConnectTimeout(t *testing.T, f *fixture, clk *testutil.FakeClock, cli *nd.Node, nodeID, facet, method string, in any) {
 	t.Helper()
 	before := int32(0)

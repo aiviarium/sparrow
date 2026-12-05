@@ -5,7 +5,7 @@
     {
       "name": "credit/item/small",
       "description": "Item with a small union value.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         18,
@@ -27,7 +27,7 @@
     {
       "name": "credit/item/note",
       "description": "Item with a Note.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         18,
@@ -62,7 +62,7 @@
     {
       "name": "credit/item/long-string",
       "description": "Item whose length prefix takes two bytes: the prefix is not counted.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         18,
@@ -76,7 +76,7 @@
     {
       "name": "credit/progress",
       "description": "Progress counts like Item.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         21,
@@ -92,7 +92,7 @@
     {
       "name": "credit/bytes/4",
       "description": "Bytes counts only the length of data (4), not the message.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         25,
@@ -110,7 +110,7 @@
     {
       "name": "credit/bytes/empty-final",
       "description": "Empty final chunk counts 0.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         25,
@@ -128,7 +128,7 @@
     {
       "name": "credit/bytes/300",
       "description": "Bytes with 300 bytes of data (0xab); the 3-byte CBOR header on data is not counted.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         25,
@@ -146,7 +146,7 @@
     {
       "name": "credit/request",
       "description": "Request does not count.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         16,
@@ -166,7 +166,7 @@
     {
       "name": "credit/response",
       "description": "Response does not count.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         17,
@@ -180,7 +180,7 @@
     {
       "name": "credit/headers",
       "description": "Headers does not count.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         22,
@@ -196,7 +196,7 @@
     {
       "name": "credit/end",
       "description": "End does not count.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         19,
@@ -210,7 +210,7 @@
     {
       "name": "credit/error",
       "description": "Error does not count.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         20,
@@ -226,7 +226,7 @@
     {
       "name": "credit/cancel",
       "description": "Cancel does not count.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         23,
@@ -240,7 +240,7 @@
     {
       "name": "credit/credit",
       "description": "Credit does not count.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_count",
       "message": [
         24,
@@ -254,7 +254,7 @@
     {
       "name": "credit/sequence-small-window",
       "description": "Callee's half of call 6 with initial credit 100 (set by the caller with metadata key credit (35) = 100). A sender may send while its remaining credit is above zero, even if the message is larger, and the credit then goes negative. Grants add up.",
-      "spec": "7.4",
+      "spec": "rpc.flow_control",
       "type": "credit_sequence",
       "initial_credit": 100,
       "steps": [
@@ -315,8 +315,8 @@
     },
     {
       "name": "credit/sequence-zero-byte-messages",
-      "description": "Callee's half of download call 8 with initial credit 100. A 150-byte chunk takes the credit to -50, so no more data may be sent, but messages that count zero bytes are never held back and are never a violation: the empty final Bytes chunk and the End that follows go out at once (7.4).",
-      "spec": "7.4",
+      "description": "Callee's half of download call 8 with initial credit 100. A 150-byte chunk takes the credit to -50, so no more data may be sent, but messages that count zero bytes are never held back and are never a violation: the empty final Bytes chunk and the End that follows go out at once (sparrow.rpc.flow_control).",
+      "spec": "rpc.flow_control",
       "type": "credit_sequence",
       "initial_credit": 100,
       "steps": [
@@ -370,8 +370,8 @@
     },
     {
       "name": "credit/sequence-violation",
-      "description": "Callee's half of call 6 with initial credit 100. After two Items the credit is -16; a third Item sent anyway is a credit violation. The caller, as receiver, ends the call with Cancel(protocol_error) (7.4).",
-      "spec": "7.4",
+      "description": "Callee's half of call 6 with initial credit 100. After two Items the credit is -16; a third Item sent anyway is a credit violation. The caller, as receiver, ends the call with Cancel(protocol_error) (sparrow.rpc.flow_control).",
+      "spec": "rpc.flow_control",
       "type": "credit_sequence",
       "initial_credit": 100,
       "steps": [

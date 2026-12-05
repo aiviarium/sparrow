@@ -19,7 +19,7 @@ var fuzzKey = ed25519.NewKeyFromSeed(bytes.Repeat([]byte{7}, 32))
 
 // FuzzTicket feeds tickets to Parse: arbitrary strings, and tickets with
 // arbitrary header and claims JSON signed with the edge's key (so the
-// claim checks are reached). Whatever is accepted meets every rule of 9.2.
+// claim checks are reached). Whatever is accepted meets every rule of sparrow.web.tickets.
 func FuzzTicket(f *testing.F) {
 	now := time.Unix(1_800_000_000, 0)
 	tk := &Tickets{Key: fuzzKey, Audience: "edge-1", Now: func() time.Time { return now }}

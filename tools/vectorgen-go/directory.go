@@ -51,7 +51,7 @@ func directoryVectors() O {
 	ic := canonicalIface(iface)
 	return o("area", "directory", "vectors", []any{
 		o("name", "directory/interface", "description", "The canonical interface document of sparrow.directory v1: types 64-68 (DirectoryEntry, DirectoryEntries, Principals, DirectorySearch, Avatar), no sigils, service 0 Directory with methods 0-3 (self, lookup, search, avatar), all idempotent (flag 0x1). An optional field has flag 0x1 and its plain type. The document is named sparrow.directory, version \"1.0.0\", carries no annotations, and its methods list no errors, since every error they use is a core code.",
-			"spec", "directory interface, core 6.5, 6.6", "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
+			"spec", "directory.interface, schema.interfaces, schema.canonical_form", "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
 			"hash", hx(ifaceHash(iface)), "expected_valid", true),
 	})
 }

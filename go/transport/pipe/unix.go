@@ -65,7 +65,7 @@ type ListenOptions struct {
 
 // Listener accepts pipe connections on a unix socket. The side that
 // accepts is normally the Sparrow server: the connecting process sends
-// Hello (4.7).
+// Hello (sparrow.streams.pipe).
 type Listener struct {
 	ln   *net.UnixListener
 	opts *Options

@@ -122,7 +122,7 @@ func signedEntry(t *testing.T, id, version, hostAPI string, file []byte, key ed2
 }
 
 // ---------------------------------------------------------------------------
-// Tickets (9.2)
+// Tickets (sparrow.web.tickets)
 // ---------------------------------------------------------------------------
 
 type fakeClock struct{ t time.Time }
@@ -222,7 +222,7 @@ func signClaims(k ed25519.PrivateKey, c Claims) string {
 }
 
 // ---------------------------------------------------------------------------
-// The HTTP server (9.1, 9.3)
+// The HTTP server (sparrow.web.connect and sparrow.web.resources)
 // ---------------------------------------------------------------------------
 
 type fakeHost struct {
@@ -500,7 +500,7 @@ func TestModuleResources(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Accepting modules (9.4, 9.5)
+// Accepting modules (sparrow.web.modules and sparrow.web.signing)
 // ---------------------------------------------------------------------------
 
 func entryNames(es []*Entry) string {

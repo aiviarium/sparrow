@@ -1,8 +1,8 @@
 // Package wire implements the Sparrow wire format: QUIC varints, the
-// length-prefixed framing and stream header of section 4.1, the message
-// envelope and kind ranges of section 3.3, typed encoders and decoders for
-// every message of sections 5.4, 5.5 and 7.2, metadata and params maps,
-// and credit accounting (section 7.4).
+// length-prefixed framing and stream header of sparrow.streams.stream_kinds, the message
+// envelope and kind ranges of sparrow.encoding.envelope, typed encoders and decoders for
+// every message of sparrow.session.messages, sparrow.session.control and sparrow.rpc.call_messages, metadata and params maps,
+// and credit accounting (sparrow.rpc.flow_control).
 //
 // Payload fields (input, output, value, details, data, trailers' values,
 // schemas and deltas) are kept as cbor.Raw views so a hub can forward them
@@ -120,7 +120,7 @@ func AppendFrame(dst, msg []byte) []byte {
 	return append(AppendVarint(dst, uint64(len(msg))), msg...)
 }
 
-// FrameReader reads length-prefixed messages from a stream (section 4.1). It rejects a message longer than MaxMessageSize
+// FrameReader reads length-prefixed messages from a stream (sparrow.streams.stream_kinds). It rejects a message longer than MaxMessageSize
 // before reading or buffering its body.
 type FrameReader struct {
 	r   *bufio.Reader
@@ -200,7 +200,7 @@ func (fw *FrameWriter) WriteFrame(msg []byte) error {
 	return err
 }
 
-// Stream header bytes (section 4.1).
+// Stream header bytes (sparrow.streams.stream_kinds).
 const (
 	HeaderSharedLane byte = 0x00
 	HeaderLeased     byte = 0x01
@@ -237,7 +237,7 @@ var ErrStreamHeader = errors.New("wire: invalid stream header")
 // header byte, the role of the peer that opened it, and whether the
 // session already has a shared lane. Any value other than 0x00, 0x01 and
 // 0x40-0x7F, a second shared lane, or a shared lane opened by the server
-// is a protocol_error (section 4.1). Profile bytes are returned as
+// is a protocol_error (sparrow.streams.stream_kinds). Profile bytes are returned as
 // ProfileStream; a peer without such a profile treats them as an error.
 func ClassifyStreamHeader(h byte, opener Role, sharedLaneOpen bool) (StreamKind, error) {
 	switch {

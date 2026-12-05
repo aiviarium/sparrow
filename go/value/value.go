@@ -1,5 +1,5 @@
 // Package value encodes and decodes payload values according to a facet's
-// type definitions (sections 3.4 and 6.3).
+// type definitions (sparrow.encoding.values and sparrow.schema.types).
 //
 // Go representation of each schema type:
 //
@@ -65,7 +65,7 @@ type Symbol struct {
 // UUID is a 16-byte UUID (tag 37).
 type UUID [16]byte
 
-// Token references byte data sent in Bytes messages (section 7.8); it is
+// Token references byte data sent in Bytes messages (sparrow.rpc.byte_streams); it is
 // nonzero inside a value.
 type Token uint64
 
@@ -541,7 +541,7 @@ func (c *Codec) checkDynamicType(id uint64) error {
 // ---------------------------------------------------------------------------
 
 // Decode decodes b as type t (see Encode for the top-level rules). It
-// validates b against the CBOR rules of section 3.1 first. Elements beyond
+// validates b against the CBOR rules of sparrow.encoding.allowed_cbor first. Elements beyond
 // the fields a struct knows and unknown sparse tags are skipped; unknown
 // enum values and union variants are kept (readers MUST handle them).
 func (c *Codec) Decode(t schema.TypeRef, b []byte) (any, error) {

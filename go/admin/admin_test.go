@@ -233,7 +233,7 @@ func TestValidate(t *testing.T) {
 			"c": {Link: Dialed(Dial{URL: "https://h", Pin: pin, Credential: "s2"})},
 		}}, [][]string{{"nodes", "b", "link", "credential"}}},
 		// A clash is reported at each node after the first in node-ID
-		// order, whatever the secret names (hub-admin 3).
+		// order, whatever the secret names (sparrow.hub_admin.document).
 		{"a clash reported after the first node", &Config{Nodes: map[string]*NodeConfig{
 			"a": {Link: DialIn("same-as-s1")},
 			"b": {Link: DialIn("s1")},
@@ -646,7 +646,7 @@ func TestWatchLagging(t *testing.T) {
 
 // TestNoOpCommitIsCanonicalByteEquality: a commit is a no-op only when its
 // document is byte-for-byte equal to the applied one in canonical encoding
-// (hub-admin 2): a document that means the same but encodes differently
+// (sparrow.hub_admin.configuration): a document that means the same but encodes differently
 // (an explicit default) is an ordinary commit, so a stale base aborts it.
 func TestNoOpCommitIsCanonicalByteEquality(t *testing.T) {
 	t.Parallel()

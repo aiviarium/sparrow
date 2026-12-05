@@ -2,7 +2,7 @@ package session
 
 import "github.com/aiviarium/sparrow/go/wire"
 
-// halves tracks the two halves of a call (section 7.1). The caller's half
+// halves tracks the two halves of a call (sparrow.rpc.call_lifetime). The caller's half
 // is finished by the Request unless the method has flag 0x8 (then by End or
 // Cancel; Cancel always finishes it); the callee's half by Response unless
 // the method has flag 0x10 (then by End); Error finishes it at any time.

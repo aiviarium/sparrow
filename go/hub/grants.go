@@ -13,26 +13,26 @@ import (
 	"github.com/aiviarium/sparrow/go/schema"
 )
 
-// Actor is one acting principal (Hub Profile 10.4) with the groups its
+// Actor is one acting principal (sparrow.hub.authorization) with the groups its
 // credential carries.
 type Actor struct {
 	Principal string
 	Groups    []string
 	// LoginSession identifies the login session the credential belongs to
-	// (the Web Profile's sid); AuthRefresh must present the same one (5.5).
+	// (the Web Profile's sid); AuthRefresh must present the same one (sparrow.session.control).
 	LoginSession string
 	// Expires is when the session's authentication ends (the Web
-	// Profile's sexp, 5.5); zero for credentials that do not expire.
+	// Profile's sexp, sparrow.session.control); zero for credentials that do not expire.
 	Expires time.Time
 	// ViaPeer is set when the call arrived over a peer link, for both the
 	// peer's own principal and the principal it names. It is kept in the
 	// call context and copied to the calls a node makes with it, so that
-	// no call crosses a second peer link (10.8).
+	// no call crosses a second peer link (sparrow.hub.federation).
 	ViaPeer bool
 }
 
 // hubFacetPrefix starts the names of the hub's own administration facets,
-// which it never exports to a peer (10.8).
+// which it never exports to a peer (sparrow.hub.federation).
 const hubFacetPrefix = "sparrow.hub."
 
 // FacetRef describes a facet the hub lists, for grant decisions.
@@ -40,7 +40,7 @@ type FacetRef struct {
 	ID   uint64 // hub facet ID
 	Name string // the name the hub lists it under ("<peer>/<name>" when imported)
 	Node string // the owning node, "" for the hub's own facets
-	// Imported is set for a facet of a peer hub (10.8).
+	// Imported is set for a facet of a peer hub (sparrow.hub.federation).
 	Imported bool
 	Def      *schema.Facet
 }
@@ -105,7 +105,7 @@ func MethodLevel(m *schema.Method) string {
 	return s
 }
 
-// decider makes the two decisions of Hub Profile 10.4 by the grants of the
+// decider makes the two decisions of sparrow.hub.authorization by the grants of the
 // documents and the fixed grants, and by nothing else.
 //
 // The standard fixed grants are use for everyone on sparrow.web and

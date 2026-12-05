@@ -1,15 +1,15 @@
 # Sessions, transports and nodes
 
-The session layer of the core spec (sections 4, 5, 7 and 8) on top of the encoding, wire and schema
+The session layer of the spec (sparrow.streams, sparrow.session, sparrow.rpc and sparrow.status) on top of the encoding, wire and schema
 packages, the transport bindings, and a library for writing nodes. The hub builds on the raw API
 described below.
 
 | Package | Purpose |
 | --- | --- |
-| `transport` | The `Conn` / `Stream` abstraction (4.1, 4.4): whole messages per stream, stream headers, read limit, resets with core status codes, close with code and reason. |
-| `transport/webtransport` | WebTransport over HTTP/3 (4.5) on quic-go and webtransport-go: shared lane (header `0x00`), leased streams (`0x01`) in both directions, header rules, resets and session close carrying core codes, a server you mount on an `http3.Server`, a dialer with `serverCertificateHashes`-style pinning, `SelfSigned` certificates. |
-| `transport/websocket` | WebSocket (4.6) on coder/websocket: subprotocol `sparrow.v1`, one binary message per Sparrow message, Origin check hook, close codes 1000 / 4000+code with the reason cut to 123 bytes. |
-| `transport/pipe` | The pipe binding (4.7): one ordered byte stream (a child process's standard input and output, a unix socket), varint length prefixes, shared lane only; `Spawn` starts a process as the client and reaps it once the connection ends (killing it after `Options.KillAfter`; `Wait` returns its exit status), `Stdio` is the started process's end, `New` and `NewSplit` take any byte stream. `Listen` and `DialUnix` run it on a unix socket, with the peer's credentials in `Conn.Peer` (uid, gid, pid). The length prefix is checked against `maxMessageSize` before the body is read (`wire.FrameReader`). |
+| `transport` | The `Conn` / `Stream` abstraction (sparrow.streams.stream_kinds and sparrow.streams.flow_control): whole messages per stream, stream headers, read limit, resets with core status codes, close with code and reason. |
+| `transport/webtransport` | WebTransport over HTTP/3 (sparrow.streams.webtransport) on quic-go and webtransport-go: shared lane (header `0x00`), leased streams (`0x01`) in both directions, header rules, resets and session close carrying core codes, a server you mount on an `http3.Server`, a dialer with `serverCertificateHashes`-style pinning, `SelfSigned` certificates. |
+| `transport/websocket` | WebSocket (sparrow.streams.websocket) on coder/websocket: subprotocol `sparrow.v1`, one binary message per Sparrow message, Origin check hook, close codes 1000 / 4000+code with the reason cut to 123 bytes. |
+| `transport/pipe` | The pipe binding (sparrow.streams.pipe): one ordered byte stream (a child process's standard input and output, a unix socket), varint length prefixes, shared lane only; `Spawn` starts a process as the client and reaps it once the connection ends (killing it after `Options.KillAfter`; `Wait` returns its exit status), `Stdio` is the started process's end, `New` and `NewSplit` take any byte stream. `Listen` and `DialUnix` run it on a unix socket, with the peer's credentials in `Conn.Peer` (uid, gid, pid). The length prefix is checked against `maxMessageSize` before the body is read (`wire.FrameReader`). |
 | `transport/mem` | In-memory binding with leased streams, for tests. |
 | `session` | One session in either role: handshake, control messages, schemas, calls, credit, leases. |
 | `node` | Facet builder, node runtime (dial, serve, reconnect, `Shutdown`), calls by name, runtime publishing. |
@@ -72,8 +72,8 @@ the context sends `Cancel(cancelled | deadline_exceeded)`. `CallOptions` choose 
   `UpdateSchema(newSchema, SchemaUpdateOptions{AckTimeout, NoAckTimeout})` returning a `PendingUpdate`
   whose `Wait` returns at the ack; `NeedsFacetAck(facet)` / `WaitFacetAck(ctx, facet)` report and wait
   on pending updates per facet. `Config.OnPeerSchemaUpdate` lets a hub validate and dispatch a node's
-  update before acknowledging it (10.3). `MaxClientSchemaSize: -1` lifts the 64 KiB client-schema limit
-  between a hub and its nodes (10.2).
+  update before acknowledging it (sparrow.hub.composition). `MaxClientSchemaSize: -1` lifts the 64 KiB client-schema limit
+  between a hub and its nodes (sparrow.hub.node_links).
 - Session facts: `Principal()`, `Hello()`, `Welcome()`, `SessionID()`, `PeerLimits()`,
   `LocalLimits()`, `GoAwayReceived()`, `Stats()`, `GoAway()`, `Close()`, `Done()`, `Err()`.
 
@@ -84,7 +84,7 @@ most its credit plus one message.
 
 ## Design choices
 
-- **One reader per stream, always reading** (4.4). Messages are queued per call; a counted message
+- **One reader per stream, always reading** (sparrow.streams.flow_control). Messages are queued per call; a counted message
   waits only on the sending side. The receiver detects credit violations with the same
   `wire.CreditWindow` arithmetic and grants credit back once half of its window has been consumed by
   the application (or `Release`d). Received data per call direction stays within the granted credit
@@ -95,7 +95,7 @@ most its credit plus one message.
 - **Halves** follow the method flags captured at the start of the call. For a `Request` naming a
   method the callee does not have, the callee uses the flags of the method if this side ever
   published it in the session (flags 0x2/0x8/0x10 never change), else none; a later `End` is
-  ignored as a message for an ended call. When the callee finishes first, it forgets the call (7.1):
+  ignored as a message for an ended call. When the callee finishes first, it forgets the call (sparrow.rpc.call_lifetime):
   later input is ignored and earns no credit, and a leased stream keeps one flag until the caller's
   `End` or `Cancel` arrives (a `Request` before it is a protocol error); as caller the session sends
   `End` on the application's behalf.
@@ -108,15 +108,15 @@ most its credit plus one message.
   Streams idle for 30 s are finished, keeping two. A stream this side reset (only its sending
   direction, where the binding allows) stays counted until
   the peer has ended its own direction too (it does so as soon as it sees the reset), up to
-  `ResetWait` (5 s), so a replacement never reaches a peer that still counts the old stream (4.2 rule 5).
+  `ResetWait` (5 s), so a replacement never reaches a peer that still counts the old stream (rule 5 of sparrow.streams.leasing).
   An acceptor stops counting a stream before it sends its end, and a callee stops counting a call
   toward `maxConcurrentCalls` before its final message goes out, even while the caller's half is
   still open, so the peer's next stream or call, started the moment it sees that end, is never
-  refused (7.6). A caller counts a call until it has both sent its own last message and seen the
+  refused (sparrow.rpc.concurrency). A caller counts a call until it has both sent its own last message and seen the
   callee's final one (a cancelled call stays counted until the callee answers), and a call on a
-  stream it reset as long as it counts the stream (7.5). `CallOptions.NoWait` refuses a call with
+  stream it reset as long as it counts the stream (sparrow.rpc.cancellation). `CallOptions.NoWait` refuses a call with
   `resource_exhausted` instead of waiting for a slot.
-- **Schema gating** (6.6 rule 1): after `UpdateSchema`, every later callee message of a call to a facet
+- **Schema gating** (rule 1 of sparrow.schema.canonical_form): after `UpdateSchema`, every later callee message of a call to a facet
   the delta adds or replaces waits for `SchemaAck`; calls to other facets are not held. Core `Error`s
   without details never wait.
 - **Handshake**: the server reads and buffers at most 64 KiB after `Hello` while `Authenticate` runs,

@@ -14,11 +14,11 @@ import (
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
-// Counting of calls and streams. Calls (7.1, 7.5, 7.6):
+// Counting of calls and streams. Calls (sparrow.rpc.call_lifetime, sparrow.rpc.cancellation and sparrow.rpc.concurrency):
 // "The caller counts a call until it has both sent its own last message
 // and seen the callee's final one. The callee counts a call from its
 // Request until it has sent its own final message ... and then forgets
-// it: later messages for it are ignored." Streams (4.2 rule 5): a reset
+// it: later messages for it are ignored." Streams (rule 5 of sparrow.streams.leasing): a reset
 // stream stays counted until both directions have ended.
 
 // earlyRefusal is a mux whose sum (a client stream) fails before reading.
@@ -69,7 +69,7 @@ func TestCalleeForgetsAtItsFinalMessage(t *testing.T) {
 
 // TestForgottenCallKeepsStreamUntilCallerEnd: on a leased stream the
 // callee that forgot a call still notes when the caller's half finishes,
-// since only then is the stream idle (7.1): a Request before the old call's
+// since only then is the stream idle (sparrow.rpc.call_lifetime): a Request before the old call's
 // End is a protocol error, one after it is served.
 func TestForgottenCallKeepsStreamUntilCallerEnd(t *testing.T) {
 	t.Parallel()
@@ -197,7 +197,7 @@ func rawServer(t *testing.T, ccfg Config) (*Session, *mem.Conn, transport.Stream
 
 // TestCallerKeepsResetCallCounted: after resetting a leased stream on an
 // unanswered Cancel, the caller counts the call as long as it counts the
-// stream (7.5, 4.2 rule 5): until the callee ends its direction, or for
+// stream (sparrow.rpc.cancellation, rule 5 of sparrow.streams.leasing): until the callee ends its direction, or for
 // ResetWait (5 s, here on a fake clock).
 func TestCallerKeepsResetCallCounted(t *testing.T) {
 	t.Parallel()
@@ -236,7 +236,7 @@ func TestCallerKeepsResetCallCounted(t *testing.T) {
 }
 
 // TestResetCountsUntilPeerEnd: a leased stream the caller reset stays
-// counted until the callee has ended its own direction (4.2 rule 5); a
+// counted until the callee has ended its own direction (rule 5 of sparrow.streams.leasing); a
 // peer that never does is uncounted after ResetWait.
 func TestResetCountsUntilPeerEnd(t *testing.T) {
 	t.Parallel()
@@ -295,7 +295,7 @@ func TestResetCountsUntilPeerEnd(t *testing.T) {
 }
 
 // TestAcceptorResetSendingOnly: a stream refused for maxStreams is reset in
-// the acceptor's sending direction only (4.2 rule 5: RESET_STREAM, never
+// the acceptor's sending direction only (rule 5 of sparrow.streams.leasing: RESET_STREAM, never
 // STOP_SENDING), so the opener can still write until it has seen the reset
 // and ended its own direction; the refused stream is never counted.
 func TestAcceptorResetSendingOnly(t *testing.T) {
@@ -323,7 +323,7 @@ func TestAcceptorResetSendingOnly(t *testing.T) {
 
 // TestAcceptorResetUncountsAtOnce: an acceptor that resets a stream (here
 // for an oversized message) stops counting it as soon as it has sent its
-// end, before the opener has ended its own direction (4.2 rule 5), and it
+// end, before the opener has ended its own direction (rule 5 of sparrow.streams.leasing), and it
 // does not stop the opener's direction.
 func TestAcceptorResetUncountsAtOnce(t *testing.T) {
 	t.Parallel()
@@ -390,7 +390,7 @@ func (s *responseGateStream) WriteMessage(b []byte) error {
 
 // TestCalleeUncountsBeforeFinalMessage: with maxConcurrentCalls 1, a
 // caller that starts its next call as soon as it has the Response of the
-// previous one is within the limit (7.6): the callee must not still count
+// previous one is within the limit (sparrow.rpc.concurrency): the callee must not still count
 // the first call while it finishes writing that Response.
 func TestCalleeUncountsBeforeFinalMessage(t *testing.T) {
 	t.Parallel()

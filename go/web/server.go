@@ -1,10 +1,10 @@
-// Package web implements the hub side of the Sparrow Web Profile (core spec
-// section 9): POST /sparrow/connect with pluggable HTTP authentication and
-// single-use EdDSA JWT tickets (9.1, 9.2), the schema and module resources
-// (9.3) with their caching rules and hash checks, the web.* annotations a
-// hub publishes (9.4, 9.5), and a client (Client, Loader, Snapshot) that
+// Package web implements the hub side of the Sparrow Web Profile (
+// sparrow.web): POST /sparrow/connect with pluggable HTTP authentication and
+// single-use EdDSA JWT tickets (sparrow.web.connect and sparrow.web.tickets), the schema and module resources
+// (sparrow.web.resources) with their caching rules and hash checks, the web.* annotations a
+// hub publishes (sparrow.web.modules and sparrow.web.signing), and a client (Client, Loader, Snapshot) that
 // follows the browser rules: module signatures, rollback protection,
-// revocation and offline snapshots (9.5, 9.6).
+// revocation and offline snapshots (sparrow.web.signing and sparrow.web.snapshots).
 package web
 
 import (
@@ -49,7 +49,7 @@ type ModuleSource interface {
 }
 
 // Endpoints are the session endpoints /connect returns, WebTransport
-// first, WebSocket as the fallback (9.1).
+// first, WebSocket as the fallback (sparrow.web.connect).
 type Endpoints struct {
 	WebTransport string `json:"webtransport,omitempty"`
 	WebSocket    string `json:"websocket,omitempty"`
@@ -68,7 +68,7 @@ type ServerOptions struct {
 	// allows every origin. Requests from them get CORS headers.
 	AllowedOrigins []string
 	// MinHostAPI is the lowest client hostApi this host serves; an older
-	// client gets 426 (9.1).
+	// client gets 426 (sparrow.web.connect).
 	MinHostAPI string
 	// Modules is where module and asset files come from.
 	Modules ModuleSource
@@ -195,7 +195,7 @@ func (s *Server) cors(w http.ResponseWriter, r *http.Request) bool {
 }
 
 // ---------------------------------------------------------------------------
-// /sparrow/connect (9.1, 9.2)
+// /sparrow/connect (sparrow.web.connect and sparrow.web.tickets)
 // ---------------------------------------------------------------------------
 
 // ClientInfo describes the client in a connect request.
@@ -215,7 +215,7 @@ type ConnectRequest struct {
 	} `json:"refresh,omitempty"`
 }
 
-// ConnectResponse is the 200 answer to a connect request (9.1).
+// ConnectResponse is the 200 answer to a connect request (sparrow.web.connect).
 type ConnectResponse struct {
 	Ticket                  string    `json:"ticket"`
 	TicketExpiresAt         string    `json:"ticketExpiresAt"`
@@ -228,7 +228,7 @@ type ConnectResponse struct {
 }
 
 // RefreshResponse is the answer to the refresh form: only a new ticket
-// (9.2).
+// (sparrow.web.tickets).
 type RefreshResponse struct {
 	Ticket string `json:"ticket"`
 }
@@ -240,7 +240,7 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// CSRF-safe requests only: a JSON body with Content-Type
-	// application/json (9.1).
+	// application/json (sparrow.web.connect).
 	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mt != "application/json" {
 		http.Error(w, "Content-Type must be application/json", http.StatusUnsupportedMediaType)
@@ -252,7 +252,7 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if login.Cookie {
-		// A cookie login also needs an allowed Origin (9.1).
+		// A cookie login also needs an allowed Origin (sparrow.web.connect).
 		if o := r.Header.Get("Origin"); o == "" || !s.originAllowed(r, o) {
 			http.Error(w, "a cookie-authenticated request needs an allowed Origin", http.StatusForbidden)
 			return
@@ -365,7 +365,7 @@ func (s *Server) schemaFor(l *Login) (*schema.Schema, []byte, error) {
 }
 
 // ---------------------------------------------------------------------------
-// /sparrow/schema/{hash} and /sparrow/mods/{hash}.{ext} (9.3)
+// /sparrow/schema/{hash} and /sparrow/mods/{hash}.{ext} (sparrow.web.resources)
 // ---------------------------------------------------------------------------
 
 const immutable = "max-age=31536000, immutable"
@@ -402,7 +402,7 @@ func (s *Server) schema(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	// Schemas differ by permission here, so they are always private (9.3).
+	// Schemas differ by permission here, so they are always private (sparrow.web.resources).
 	w.Header().Set("Content-Type", "application/cbor")
 	w.Header().Set("Cache-Control", "private, "+immutable)
 	w.Header().Set("ETag", `"`+b64.EncodeToString(hash)+`"`)
@@ -550,7 +550,7 @@ func (m *ModuleDir) scanLocked() {
 func FileName(hash []byte, ext string) string { return ModsPath + b64.EncodeToString(hash) + "." + ext }
 
 // EncodeHash is the base64url (no padding) form of a hash used in JSON and
-// URLs (9.1).
+// URLs (sparrow.web.connect).
 func EncodeHash(h []byte) string { return b64.EncodeToString(h) }
 
 // DecodeHash parses EncodeHash's form.

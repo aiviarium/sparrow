@@ -4,8 +4,8 @@
   "vectors": [
     {
       "name": "admin/interface",
-      "description": "The canonical interface document of sparrow.hub.admin v1 (hub-admin section 5): types 64-86, enum sigils 64-73 (kind 0), service 0 Admin with methods 0-8. Method flags: 0x1 (idempotent) on get, validate, confirm, deleteSecret and listSecrets; 0x10 on watch, whose output is [3, Event]; no other flags. An optional field has flag 0x1 and its plain type. The interface document is named sparrow.hub.admin, version \"1.3.0\", carries no annotations, and its methods list no errors, since every error they use is a core code (hub-admin 5).",
-      "spec": "hub-admin 5, core 6.5, 6.6",
+      "description": "The canonical interface document of sparrow.hub.admin v1 (sparrow.hub_admin.interface): types 64-86, enum sigils 64-73 (kind 0), service 0 Admin with methods 0-8. Method flags: 0x1 (idempotent) on get, validate, confirm, deleteSecret and listSecrets; 0x10 on watch, whose output is [3, Event]; no other flags. An optional field has flag 0x1 and its plain type. The interface document is named sparrow.hub.admin, version \"1.3.0\", carries no annotations, and its methods list no errors, since every error they use is a core code (sparrow.hub_admin.interface).",
+      "spec": "hub_admin.interface, schema.interfaces, schema.canonical_form",
       "type": "interface",
       "input": [
         "sparrow.hub.admin",
@@ -1595,8 +1595,8 @@
     },
     {
       "name": "admin/facet",
-      "description": "A hub's sparrow.hub.admin facet, version 1.3.0, under facet ID 20 (the hub's choice). It implements admin/interface and adds the hint annotation \"sparrow.level\": \"manage\" to every method (hub-admin section 1); annotations are not part of wire shapes, so it conforms.",
-      "spec": "hub-admin 1, core 6.5",
+      "description": "A hub's sparrow.hub.admin facet, version 1.3.0, under facet ID 20 (the hub's choice). It implements admin/interface and adds the hint annotation \"sparrow.level\": \"manage\" to every method (sparrow.hub_admin.facet); annotations are not part of wire shapes, so it conforms.",
+      "spec": "hub_admin.facet, schema.interfaces",
       "type": "facet",
       "input": [
         20,
@@ -3238,7 +3238,7 @@
     {
       "name": "admin/value/config",
       "description": "A Config (type 64) with five nodes, each with its Link (field 0, a union): acme.charts dialing in (variant 1, the secret it presents); acme.notes dialed (variant 0, a Dial) at an https URL with a 32-byte pin and the credential secret the hub presents; acme.sensor dialing in; hub-b, a peer hub dialing in; acme.old, disabled. defaults maps the Renderer interface hash to acme.charts, and extensions carries the reference server's ref.policy as an embedded CBOR document. Absent optional fields are null and trailing nulls are omitted.",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 64,
@@ -3307,8 +3307,8 @@
     },
     {
       "name": "admin/value/config-empty",
-      "description": "The document of a hub that was never configured, revision 0: {nodes: {}}, i.e. [{}] (hub-admin 2).",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "description": "The document of a hub that was never configured, revision 0: {nodes: {}}, i.e. [{}] (sparrow.hub_admin.configuration).",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 64,
@@ -3323,7 +3323,7 @@
     {
       "name": "admin/value/commit-request",
       "description": "CommitRequest (type 69): base revision 6, the Config of admin/value/config, confirmWithinMs 30000.",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 69,
@@ -3397,7 +3397,7 @@
     {
       "name": "admin/value/snapshot",
       "description": "Snapshot (type 68) right after that commit: revision 7, pending (sigil 64), confirmInMs 24500.",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 68,
@@ -3472,7 +3472,7 @@
     {
       "name": "admin/value/event-snapshot",
       "description": "Event (type 75) variant 0: the Snapshot every watch starts with.",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 75,
@@ -3550,7 +3550,7 @@
     {
       "name": "admin/value/event-rolled-back",
       "description": "Event variant 1: RevisionEvent revision 7 rolledBack (66), confirmInMs absent.",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 75,
@@ -3568,8 +3568,8 @@
     },
     {
       "name": "admin/value/event-confirmed",
-      "description": "Event variant 1: RevisionEvent revision 8 confirmed (65): the rollback target applied as revision N+1 (hub-admin 2.3).",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "description": "Event variant 1: RevisionEvent revision 8 confirmed (65): the rollback target applied as revision N+1 (sparrow.hub_admin.configuration.confirmation).",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 75,
@@ -3588,7 +3588,7 @@
     {
       "name": "admin/value/event-node",
       "description": "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), no message or quarantined facets.",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 75,
@@ -3608,7 +3608,7 @@
     {
       "name": "admin/value/event-node-offline",
       "description": "Event variant 2: NodeEvent for acme.notes under revision 8, offline (68), with a message.",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 75,
@@ -3629,7 +3629,7 @@
     {
       "name": "admin/value/event-node-quarantined",
       "description": "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), message absent (null) and one quarantined facet.",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 75,
@@ -3656,7 +3656,7 @@
     {
       "name": "admin/value/event-node-quarantined-implements",
       "description": "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), message absent (null) and one quarantined facet that claims an interface (field 2): the 32-byte hash of an interface the hub holds no document for.",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 75,
@@ -3686,7 +3686,7 @@
     {
       "name": "admin/value/event-node-slice",
       "description": "Event variant 2: NodeEvent for host.1a2b under revision 3 of the slice rookery, connected (67), message and quarantined absent (null), slice \"rookery\" (field 5).",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 75,
@@ -3709,7 +3709,7 @@
     {
       "name": "admin/value/config-grants",
       "description": "A Config (type 64) with the fields of 1.3.0: one node; grants (field 3) of use, manage and view (Level sigils 72, 73 and 71) on a facet pattern, a slice facet and an imported pattern, for a person and a group of the issuer login.example.com and for everyone; slices (field 4) defining rookery, scope [rookery.*, host.*], and magpie, scope [magpie.*]. defaults and extensions are null.",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 64,
@@ -3763,7 +3763,7 @@
     {
       "name": "admin/value/config-mounts",
       "description": "A Config (type 64) with four mounts, each a Link (field 0) of variant 2 (mount) holding a Mount union (type 84): office, a key mount (variant 0, MountKey type 85) at a wss session endpoint with the secret office-key and no pin (trailing null omitted); depot, a key mount at an https endpoint with a 32-byte pin; home, a login mount (variant 1, MountLogin type 86) at a web origin with the credential source desktop, no pin, and enabled false; and lab, a login mount at an origin with a port and a 32-byte pin.",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 64,
@@ -3834,8 +3834,8 @@
     },
     {
       "name": "admin/value/problems",
-      "description": "Problems (type 72, alias of list<Problem>): each Problem.path lists the keys from the document root using the field names of hub-admin section 3, with a union's variant name as one more key (\"link\", then the Link variant \"credential\" or \"dial\", then \"pin\" inside Dial); byte-string map keys would be lowercase hex (hub-admin 5.1).",
-      "spec": "hub-admin 3, 5.1, core 3.4",
+      "description": "Problems (type 72, alias of list<Problem>): each Problem.path lists the keys from the document root using the field names of sparrow.hub_admin.document, with a union's variant name as one more key (\"link\", then the Link variant \"credential\" or \"dial\", then \"pin\" inside Dial); byte-string map keys would be lowercase hex (sparrow.hub_admin.interface.types).",
+      "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 72,
@@ -3867,8 +3867,8 @@
     },
     {
       "name": "admin/commit-invalid",
-      "description": "commit answered with Error(failed_precondition) (status 9) whose details are the dynamic value [72, problems] (hub-admin 5.2, core 8).",
-      "spec": "hub-admin 5.2, core 7.2, 8",
+      "description": "commit answered with Error(failed_precondition) (status 9) whose details are the dynamic value [72, problems] (sparrow.hub_admin.interface.methods and sparrow.status).",
+      "spec": "hub_admin.interface.methods, rpc.call_messages, status",
       "type": "message",
       "kind": 20,
       "kind_name": "Error",
@@ -3910,7 +3910,7 @@
     {
       "name": "admin/slice-validation",
       "description": "Problems of documents under slices (hub-admin slices, canonical cases). The hub's document defines the slices rookery, scope [rookery.*, host.*], and magpie, scope [magpie.*] (hub_slices). Each entry is a document in the JSON form of Config (a node's link names the secret it presents, which exists); document is hub or slice:<id>, the slice's document, which is validated against that slice's scope; problems are the paths of its problems, in no particular order, [] for none. The defaults entry is keyed by the hex interface hash of sparrow.hub.admin.",
-      "spec": "hub-admin slices",
+      "spec": "hub_admin.slices",
       "type": "slice_validation_table",
       "hub_slices": {
         "rookery": {
@@ -4424,7 +4424,7 @@
     {
       "name": "admin/mount-validation",
       "description": "Problems of a node office that is a mount (hub-admin document, valid_mounts and its canonical cases). The hub stores the secrets office-key of 32 bytes and short-key of 16 bytes (secrets, in hex), and has the credential source desktop (credential_sources); any other secret a link names is not stored. Each entry is a document with the node office in the JSON form of Config, where a pin is lowercase hex; problems are the paths of its problems, in no particular order, [] for none.",
-      "spec": "hub-admin document",
+      "spec": "hub_admin.document",
       "type": "mount_validation_table",
       "secrets": {
         "office-key": "1111111111111111111111111111111111111111111111111111111111111111",

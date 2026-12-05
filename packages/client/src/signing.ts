@@ -1,5 +1,5 @@
 // Sparrow Web Profile module signing, certificates, revocation lists, semver
-// 2.0 precedence, hostApi ranges, and rollback protection (spec 9.4, 9.5).
+// 2.0 precedence, hostApi ranges, and rollback protection (sparrow.web.modules and sparrow.web.signing).
 // Mirrors go/websign and go/web/modules.go range parsing.
 
 import { cbor, sha256 } from '@aiviarium/sparrow';
@@ -53,12 +53,12 @@ export async function verifyEd25519(publicKey: Uint8Array, message: Uint8Array, 
   }
 }
 
-/** First 16 bytes of SHA-256 of a raw 32-byte Ed25519 public key (9.5). */
+/** First 16 bytes of SHA-256 of a raw 32-byte Ed25519 public key (sparrow.web.signing). */
 export function keyId(pub: Uint8Array): Uint8Array {
   return sha256(pub).subarray(0, KEY_ID_LEN);
 }
 
-/** File hash in schema-hash format: 0x01 || SHA-256(data) (9.4). */
+/** File hash in schema-hash format: 0x01 || SHA-256(data) (sparrow.web.modules). */
 export function fileHash(data: Uint8Array): Uint8Array {
   const h = sha256(data);
   const out = new Uint8Array(1 + h.length);
@@ -67,7 +67,7 @@ export function fileHash(data: Uint8Array): Uint8Array {
   return out;
 }
 
-/** Canonical CBOR of [domain, value] that a signature covers (9.5). */
+/** Canonical CBOR of [domain, value] that a signature covers (sparrow.web.signing). */
 export function signedBytes(domain: string, unsignedRaw: Uint8Array): Uint8Array {
   const encoded = cbor.encode([domain, new cbor.Raw(unsignedRaw)]);
   return cbor.canonical(encoded, { noFloats: true });
@@ -92,7 +92,7 @@ export async function verifySignature(
 }
 
 // ---------------------------------------------------------------------------
-// Certificates and revocation lists (9.5)
+// Certificates and revocation lists (sparrow.web.signing)
 // ---------------------------------------------------------------------------
 
 /** [publisher_key, namespace, expires, root_key_id, root_sig] */
@@ -171,7 +171,7 @@ export function decodeRevocation(raw: Uint8Array): Revocation {
 }
 
 // ---------------------------------------------------------------------------
-// Module entries (9.4)
+// Module entries (sparrow.web.modules)
 // ---------------------------------------------------------------------------
 
 /** Signed web-module entry, preserving all raw CBOR fields for signature checking. */
@@ -239,7 +239,7 @@ export function encodeModuleRecord(m: ModuleRecord): Uint8Array {
 }
 
 // ---------------------------------------------------------------------------
-// Acceptance (9.5)
+// Acceptance (sparrow.web.signing)
 // ---------------------------------------------------------------------------
 
 /**
@@ -343,7 +343,7 @@ export class Verifier {
 }
 
 // ---------------------------------------------------------------------------
-// Semver 2.0, hostApi ranges, rollback, and facet web.* keys (9.4, 9.5)
+// Semver 2.0, hostApi ranges, rollback, and facet web.* keys (sparrow.web.modules and sparrow.web.signing)
 // ---------------------------------------------------------------------------
 
 export interface Semver {
@@ -595,7 +595,7 @@ export function rangeContains(range: SemverRange, version: string): boolean {
   return false;
 }
 
-/** Records the highest booted version of each module for rollback protection (9.5). */
+/** Records the highest booted version of each module for rollback protection (sparrow.web.signing). */
 export class Rollback {
   private readonly highest = new Map<string, Semver>();
 
@@ -630,7 +630,7 @@ export class Rollback {
   }
 }
 
-/** Splits a facet's web.* keys into honoured (only web.modules) and ignored (9.4). */
+/** Splits a facet's web.* keys into honoured (only web.modules) and ignored (sparrow.web.modules). */
 export function facetWebKeys(keys: readonly string[]): { honoured: string[]; ignored: string[] } {
   const honoured: string[] = [];
   const ignored: string[] = [];

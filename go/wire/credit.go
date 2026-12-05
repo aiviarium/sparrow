@@ -9,7 +9,7 @@ import (
 )
 
 // CountedBytes returns how many bytes a message counts against its call's
-// credit (section 7.4): an Item or Progress counts the length of its whole
+// credit (sparrow.rpc.flow_control): an Item or Progress counts the length of its whole
 // CBOR data item without the length prefix (encodedLen); a Bytes message
 // counts the length of its data; every other message counts nothing.
 func CountedBytes(m Message, encodedLen int) uint64 {
@@ -67,7 +67,7 @@ func InitialCredit(receiver Limits, leased bool, override *uint64) uint64 {
 
 // ErrNoCredit is returned when a message is sent or received while the
 // remaining credit is zero or negative; for a receiver this is a protocol
-// violation (section 7.4).
+// violation (sparrow.rpc.flow_control).
 var ErrNoCredit = errors.New("wire: no credit left")
 
 // CreditWindow tracks the credit of one direction of one call. The same
@@ -94,7 +94,7 @@ func (w *CreditWindow) CanSend() bool { return w.remaining > 0 }
 // CanSendCounted reports whether a message that counts n bytes may be sent
 // now: when the remaining credit is above zero, or always when n is zero
 // (an empty final Bytes chunk, End, Error and other messages that count
-// nothing are never held back, section 7.4).
+// nothing are never held back, sparrow.rpc.flow_control).
 func (w *CreditWindow) CanSendCounted(n uint64) bool { return n == 0 || w.remaining > 0 }
 
 // Consume accounts for a message of n counted bytes. It fails with

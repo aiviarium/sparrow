@@ -10,7 +10,7 @@ import (
 )
 
 // Key is a metadata or trailers key: a symbol, that is a sigil (uint) or a
-// text string (section 7.2).
+// text string (sparrow.rpc.call_messages).
 type Key struct {
 	Sigil  uint64
 	Text   string
@@ -37,7 +37,7 @@ func (k Key) append(dst []byte) []byte {
 	return cbor.AppendUint(dst, k.Sigil)
 }
 
-// Core metadata keys (section 7.2).
+// Core metadata keys (sparrow.rpc.call_messages).
 const (
 	KeyDeadline  uint64 = 32 // uint, milliseconds the caller will wait
 	KeyTrace     uint64 = 33 // bytes, packed traceparent (26 bytes)
@@ -266,7 +266,7 @@ func readMetadata(d *cbor.Decoder) (Metadata, error) {
 		if err != nil {
 			return nil, err
 		}
-		// Receivers accept any valid encoding (section 3.1) but keep the value in preferred form, so a
+		// Receivers accept any valid encoding (sparrow.encoding.allowed_cbor) but keep the value in preferred form, so a
 		// re-encoded message is the same in every implementation (TS decodes metadata values and
 		// re-encodes them).
 		v, err := cbor.Canonical(raw, cbor.Options{})
@@ -284,7 +284,7 @@ func readMetadata(d *cbor.Decoder) (Metadata, error) {
 }
 
 // checkSafeInt refuses an integer value beyond ±(2^53 - 1): the deadline
-// and credit keys are integers the protocol defines (section 3.1). A value
+// and credit keys are integers the protocol defines (sparrow.encoding.allowed_cbor). A value
 // of another type is left to the typed accessors.
 func checkSafeInt(v cbor.Raw) error {
 	d := cbor.NewDecoder(v)
