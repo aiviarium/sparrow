@@ -154,9 +154,12 @@ func TestSupersede(t *testing.T) {
 	testutil.Eventually(t, 5*time.Second, func() bool {
 		return cli.Session().PeerFacet("acme") == nil
 	}, "quarantined facet still listed")
-	if v, err := cli.Call(tctx(t), "acme.side", "ping", nil); err != nil || v != "pong 1.0.0" {
-		t.Fatalf("%v %v", v, err)
-	}
+	// acme.side may still be the superseded session's until its removal
+	// reaches the client; the call succeeds once the new node serves it.
+	testutil.Eventually(t, 5*time.Second, func() bool {
+		v, err := cli.Call(tctx(t), "acme.side", "ping", nil)
+		return err == nil && v == "pong 1.0.0"
+	}, "acme.side not served by the new node")
 	// A new major version is a new facet with a new ID and is admitted.
 	n3, err := dialInNode(t, f, "websocket", "acme", "cred-one", acmeFacet("acme", "2.0.0", false, true))
 	if err != nil {
