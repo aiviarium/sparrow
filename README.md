@@ -68,7 +68,7 @@ git diff --exit-code ../../test-vectors   # no output means the committed vector
 The generator is deterministic. It fails if its own checks fail, for example if the call example
 (sparrow.rpc.call_example) no longer encodes to the bytes printed in the spec.
 
-### Verify independently (Node 20+)
+### Verify independently (Node 24.7+)
 
 ```sh
 cd tools/verify-js
@@ -78,7 +78,7 @@ node verify.mjs ../../test-vectors
 
 The verifier also checks every scenario message. It re-encodes and decodes every CBOR item with cbor2 (a different CBOR implementation
 from the generator's fxamacker/cbor). It recomputes schema canonical forms, deltas and hashes from
-the inputs, re-derives keys, key_ids and Ed25519 signatures with `node:crypto`, and re-runs the
+the inputs, re-derives keys, key_ids and Ed25519 signatures with `node:crypto`, and verifies the ML-DSA-65 half of composite signatures with it (which is why it needs Node 24.7), and re-runs the
 module acceptance, interface conformance, compatibility and hub forwarding rules. It exits non-zero
 on any disagreement.
 

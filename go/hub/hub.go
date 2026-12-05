@@ -100,6 +100,11 @@ type Options struct {
 	// A bootstrap administrator may be a key principal with no Token.
 	Keys         bool
 	KeyAudiences []string
+	// ClassicalKeys is "accept" (the default, also when empty) or "refuse":
+	// whether Ed25519 keys may still sign in, besides mldsa65-ed25519 ones
+	// (sparrow.hub.identity.classical_keys). Accepting, the hub logs at info,
+	// at most once a day for each principal, when one does.
+	ClassicalKeys string
 	// TrustedIssuers are the issuer IDs of the identity providers the hub
 	// trusts (sparrow.hub.authorization). A peer hub's call that names a person of
 	// one of them acts as that person; anyone else it names is a guest.
@@ -235,6 +240,7 @@ type Hub struct {
 	enr        *enroller
 	enrH       session.Handler
 	replays    keyauth.Replays
+	classical  classicalLog
 	rejections int
 	dropped    int // notifications to offline nodes (sparrow.hub.offline)
 	closed     bool
@@ -290,6 +296,11 @@ func New(o Options) (*Hub, error) {
 		if !names.IsPrincipal(b.Principal) || (b.Token == "" && (!o.Keys || keyauth.FingerprintOf(b.Principal) == "")) {
 			return nil, fmt.Errorf("hub: bad bootstrap administrator %q", b.Principal)
 		}
+	}
+	switch o.ClassicalKeys {
+	case "", ClassicalKeysAccept, ClassicalKeysRefuse:
+	default:
+		return nil, fmt.Errorf("hub: ClassicalKeys is %q or %q, not %q", ClassicalKeysAccept, ClassicalKeysRefuse, o.ClassicalKeys)
 	}
 	if o.SchemaName == "" {
 		o.SchemaName = "sparrow-hub"
@@ -783,10 +794,17 @@ func (h *Hub) authenticate(ctx context.Context, hello *wire.Hello) (Actor, *node
 			if err != nil {
 				return Actor{}, nil, nil, &session.Error{Code: status.Unauthenticated, Message: err.Error()}
 			}
+			if c.Type == keyauth.Ed25519 && h.o.ClassicalKeys == ClassicalKeysRefuse {
+				return Actor{}, nil, nil, &session.Error{Code: status.Unauthenticated, Message: RefusedClassicalKey}
+			}
 			if !h.replays.Use(c, now) {
 				return Actor{}, nil, nil, &session.Error{Code: status.Unauthenticated, Message: "this key credential was already used; sign a new one"}
 			}
-			return Actor{Principal: keyauth.Principal(c.Fingerprint)}, nil, nil, nil
+			p := keyauth.Principal(c.Fingerprint)
+			if c.Type == keyauth.Ed25519 {
+				h.classical.note(h, p, now)
+			}
+			return Actor{Principal: p}, nil, nil, nil
 		}
 	case "bearer":
 		tok, ok := credentialBytes(hello.Auth.Credentials)

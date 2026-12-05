@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/hub"
+	"github.com/aiviarium/sparrow/go/hybridsig"
 	"github.com/aiviarium/sparrow/go/internal/vectors"
 	"github.com/aiviarium/sparrow/go/keyauth"
 	"github.com/aiviarium/sparrow/go/names"
@@ -506,7 +508,7 @@ func TestHub(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !bytes.Equal(k.Public(), pub) || k.Fingerprint() != v.String("fingerprint") || k.Principal() != v.String("principal") {
+		if !bytes.Equal(k.PublicBytes(), pub) || k.Fingerprint() != v.String("fingerprint") || k.Principal() != v.String("principal") {
 			t.Fatal("the key, its fingerprint or its principal differ")
 		}
 		// The signature is deterministic over signed_bytes, and signed_bytes
@@ -550,4 +552,58 @@ func TestHub(t *testing.T) {
 			}
 		}
 	}, "key_credential")
+
+	each(t, "hub.json", func(t *testing.T, v vectors.Vector) {
+		k, err := keyauth.FromSeed(v.Hex("seed"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pub := v.Hex("public_key")
+		if k.Type() != keyauth.KeyType(v.String("key_type")) || !bytes.Equal(k.PublicBytes(), pub) ||
+			k.Fingerprint() != v.String("fingerprint") || k.Principal() != v.String("principal") {
+			t.Fatal("the key type, the key, its fingerprint or its principal differ")
+		}
+		aud, at, nonce := v.String("audience"), uint64(v.Int("signed_at")), v.Hex("nonce")
+		want := append([]byte(aud+"\x00"), binary.BigEndian.AppendUint64(nil, at)...)
+		want = append(append(want, nonce...), pub...)
+		if !bytes.Equal(want, v.Hex("signed_bytes")) {
+			t.Fatal("signed_bytes")
+		}
+		// The library makes the same credential, byte for byte, with
+		// deterministic ML-DSA.
+		got := k.AuthDeterministic(aud, time.Unix(int64(at), 0), nonce)
+		if !bytes.Equal(got.Credentials, v.Hex("credential_cbor")) {
+			t.Fatal("the library's credential differs from credential_cbor")
+		}
+		p, err := hybridsig.ParsePublicKey(pub)
+		if err != nil || !hybridsig.Verify(p, want, v.Hex("signature"), v.String("context")) {
+			t.Fatal("the signature does not verify as a composite signature")
+		}
+		var checks []struct {
+			Name          string `json:"name"`
+			Credential    string `json:"credential"`
+			Audience      string `json:"audience"`
+			Now           int64  `json:"now"`
+			ClassicalKeys string `json:"classical_keys"`
+			Accepted      bool   `json:"accepted"`
+		}
+		v.Into("checks", &checks)
+		if len(checks) == 0 {
+			t.Fatal("no checks")
+		}
+		for _, c := range checks {
+			cred, err := hex.DecodeString(c.Credential)
+			if err != nil {
+				t.Fatal(err)
+			}
+			claims, err := keyauth.Verify(&wire.Auth{Scheme: keyauth.Scheme, Credentials: cred}, []string{c.Audience}, time.Unix(c.Now, 0))
+			// What a hub with classicalKeys "refuse" adds (hub.identity.classical_keys).
+			if err == nil && c.ClassicalKeys == "refuse" && claims.Type == keyauth.Ed25519 {
+				err = errors.New("refused: a classical key")
+			}
+			if (err == nil) != c.Accepted {
+				t.Errorf("%s: accepted = %v, %v", c.Name, err == nil, err)
+			}
+		}
+	}, "key_credential_v2")
 }

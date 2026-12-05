@@ -20,7 +20,8 @@ import {
 import { checkValue } from './lib/value.mjs';
 import { checkCompat } from './lib/compat.mjs';
 import {
-  DOMAIN, ed25519Sign, ed25519Verify, fileHash, keyId, moduleInFacet, privateKeyFromSeed, publicKeyRaw, sha256, signedBytes, verifyModule,
+  DOMAIN, compositePublicFromSeed, compositeRepresentative, compositeVerify, ed25519Sign, ed25519Verify, fileHash, hasMLDSA, keyId, moduleInFacet,
+  privateKeyFromSeed, publicKeyRaw, sha256, signedBytes, verifyModule,
 } from './lib/signing.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -952,6 +953,49 @@ function checkHub(v) {
           accepted = Math.abs(Number(at) - c.now) <= 120 && aud.toLowerCase() === c.audience.toLowerCase() && ed25519Verify(cpub, msg, sig);
         }
         checkEq(accepted, c.accepted, v, `key credential: ${c.name}`);
+      }
+      break;
+    }
+    case 'key_credential_v2': {
+      // ML-DSA-65 is in node:crypto from Node 24.7; the vectors job runs Node 24.
+      check(hasMLDSA(), v, 'this Node has no ML-DSA-65 (Node 24.7 or later)');
+      if (!hasMLDSA()) break;
+      const pub = unhex(v.public_key);
+      checkEq(v.key_type, 'mldsa65-ed25519', v, 'key type');
+      checkEq(hex(compositePublicFromSeed(unhex(v.seed))), v.public_key, v, 'public key of the seed');
+      checkEq(hex(sha256(pub)), v.fingerprint, v, 'fingerprint is the SHA-256 of the public key');
+      checkEq(v.principal, `key:${v.fingerprint}`, v, 'principal');
+      const signedAt = new Uint8Array(8);
+      new DataView(signedAt.buffer).setBigUint64(0, BigInt(v.signed_at));
+      const signed = concat(new TextEncoder().encode(v.audience), [0], signedAt, unhex(v.nonce), pub);
+      checkEq(hex(signed), v.signed_bytes, v, 'signed bytes');
+      checkEq(hex(compositeRepresentative(signed, v.context)), v.message_representative, v, "M'");
+      // Ed25519 is deterministic, so its half is reproduced; the ML-DSA half verifies.
+      checkEq(hex(ed25519Sign(unhex(v.seed).subarray(32), unhex(v.message_representative))), v.signature.slice(-128), v, 'the Ed25519 half');
+      check(compositeVerify(pub, signed, unhex(v.signature), v.context), v, 'the composite signature verifies');
+      const credential = encTJ([v.key_type, { $bytes: v.public_key }, v.signed_at, v.audience, { $bytes: v.nonce }, { $bytes: v.signature }]);
+      checkEq(hex(credential), v.credential_cbor, v, 'credential encoding');
+      check(v.checks.length > 0, v, 'checks');
+      for (const c of v.checks) {
+        // What a hub does: tell the formats apart by length, refuse an unknown type,
+        // check the time, the audience and the signature of the type.
+        const f = decode(unhex(c.credential));
+        let accepted = false;
+        if (Array.isArray(f) && f.length === 6 && f[0] === 'mldsa65-ed25519' && f[1].length === 1984 && f[4].length === 16) {
+          const [, cpub, at, aud, nonce, sig] = f;
+          const bytes = new Uint8Array(8);
+          new DataView(bytes.buffer).setBigUint64(0, BigInt(at));
+          const msg = concat(new TextEncoder().encode(aud), [0], bytes, nonce, cpub);
+          accepted = Math.abs(Number(at) - c.now) <= 120 && aud.toLowerCase() === c.audience.toLowerCase() && compositeVerify(cpub, msg, sig, 'sparrow-key-v2');
+        } else if (Array.isArray(f) && f.length === 5 && f[0].length === 32 && f[3].length === 16) {
+          const [cpub, at, aud, nonce, sig] = f;
+          const bytes = new Uint8Array(8);
+          new DataView(bytes.buffer).setBigUint64(0, BigInt(at));
+          const msg = concat(new TextEncoder().encode('sparrow-key-v1'), [0], new TextEncoder().encode(aud), [0], bytes, nonce, cpub);
+          accepted = (c.classical_keys ?? 'accept') !== 'refuse' && Math.abs(Number(at) - c.now) <= 120 &&
+            aud.toLowerCase() === c.audience.toLowerCase() && ed25519Verify(cpub, msg, sig);
+        }
+        checkEq(accepted, c.accepted, v, `key credential v2: ${c.name}`);
       }
       break;
     }

@@ -96,6 +96,9 @@ type Config struct {
 	// Keys accepts key sign-in (key:<fingerprint> principals); a bootstrap
 	// administrator may then be a key principal without a credential.
 	Keys bool `json:"keys"`
+	// ClassicalKeys is "accept" (the default) or "refuse": whether Ed25519
+	// keys may still sign in, besides mldsa65-ed25519 ones.
+	ClassicalKeys string `json:"classicalKeys"`
 	// Enroll publishes sparrow.hub.enroll, through which programs that
 	// signed in with a key ask to become nodes (turns on Keys).
 	Enroll bool `json:"enroll"`
@@ -501,6 +504,7 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		}
 	}
 	o.Keys = c.Keys || c.Enroll
+	o.ClassicalKeys = c.ClassicalKeys
 	o.Anonymous = c.Anonymous
 	if o.Keys {
 		for _, u := range []string{c.PublicURL, addrs.WebTransport, addrs.WebSocket} {

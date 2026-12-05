@@ -113,7 +113,8 @@ jobs:
           cache-dependency-path: tools/vectorgen-go/go.sum
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          # ML-DSA-65 in node:crypto, for the composite key credentials, is in Node 24.7 and later.
+          node-version: '24'
           cache: npm
           cache-dependency-path: tools/verify-js/package-lock.json
       - name: Regenerate vectors

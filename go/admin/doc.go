@@ -135,7 +135,8 @@ type Mount struct {
 	Unknown    cbor.Raw
 }
 
-// MountKey (type 85) signs in as the Ed25519 key whose seed a secret holds.
+// MountKey (type 85) signs in as the key whose seed a secret holds: 32 bytes
+// for an Ed25519 key, 64 for an mldsa65-ed25519 key.
 type MountKey struct {
 	URL    string
 	Secret string

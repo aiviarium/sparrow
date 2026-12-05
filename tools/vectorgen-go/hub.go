@@ -294,6 +294,7 @@ func hubVectors() O {
 		"spec", "hub.authorization", "type", "grant_decision_table", "grants", gdJSON, "entries", gd))
 	kc := keyCredentialVector()
 	add(kc.vector)
+	add(keyCredentialV2Vector(kc.credential))
 	kfp := kc.fingerprint
 	const trusted = "login.example.com"
 	peerRow := func(principal any, groups []string, note string, acting ...any) O {
