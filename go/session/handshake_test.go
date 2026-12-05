@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/compat"
 	"github.com/aiviarium/sparrow/go/internal/testutil"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
@@ -234,6 +235,21 @@ func TestHandshakeRejections(t *testing.T) {
 		_, err := NewClient(tctx(t), cc, Config{})
 		mustCode(t, err, status.UnsupportedVersion)
 		if !strings.Contains(err.Error(), "the server speaks [1], this client [2]") {
+			t.Fatalf("the client's error: %v", err)
+		}
+	})
+	t.Run("older-server-named-client", func(t *testing.T) {
+		// A client that says who it is gets the message for a person.
+		cc, scn := mem.Pipe(mem.Options{})
+		go func() {
+			lane, _ := scn.SharedLane(context.Background())
+			p := newRawPeer(t, scn, lane)
+			p.recv()
+			p.send(&wire.GoAway{Status: uint64(status.UnsupportedVersion), Reason: "no common protocol version", Versions: []uint64{1}})
+		}()
+		_, err := NewClient(tctx(t), cc, Config{Client: compat.Self{Name: "rookery", Version: "0.5.0"}})
+		mustCode(t, err, status.UnsupportedVersion)
+		if !strings.Contains(err.Error(), "The hub speaks Sparrow protocol 1, and Rookery 0.5.0 speaks 2. Upgrade the hub.") {
 			t.Fatalf("the client's error: %v", err)
 		}
 	})

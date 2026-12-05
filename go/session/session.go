@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/compat"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
 	"github.com/aiviarium/sparrow/go/transport"
@@ -1169,9 +1170,13 @@ func (s *Session) onGoAway(g *wire.GoAway) {
 		return
 	}
 	if s.role == wire.Client && !s.welcomeDone && status.Code(g.Status) == status.UnsupportedVersion {
-		// An older or newer server: say which versions each side speaks.
+		// An older or newer server: say which versions each side speaks,
+		// and which side to change when the client says who it is.
 		c := *g
 		c.Reason = fmt.Sprintf("%s: the server speaks %v, this client %v", g.Reason, g.Versions, s.hello.Versions)
+		if s.cfg.Client.Name != "" {
+			c.Reason = compat.ProtocolMessage(s.cfg.Client, g.Versions, s.hello.Versions)
+		}
 		g = &c
 	}
 	s.goAwayRecv = g
