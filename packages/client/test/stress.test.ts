@@ -280,7 +280,7 @@ window.__ready = true;
       docPath,
       JSON.stringify({
         nodes: { files: { link: { credential: 'files-sec' } } },
-        policy: [['user:alice', 'files', 'use']],
+        grants: [{ principal: 'user:alice', target: 'files', level: 'use' }],
       }),
     );
     runAdmin(['commit', docPath]);
