@@ -9,7 +9,6 @@ import (
 	"strconv"
 
 	"github.com/aiviarium/sparrow/go/session"
-	"github.com/aiviarium/sparrow/go/web"
 )
 
 // version is the release version, stamped by the release build with
@@ -66,7 +65,6 @@ func manifest() Manifest {
 		Commit:    vcsCommit(),
 		Provides: map[string]string{
 			"sparrow.protocol": strconv.Itoa(session.ProtocolVersion) + ".0.0",
-			"sparrow.host-api": web.HostAPIVersion,
 		},
 		Requires: map[string]string{},
 	}
