@@ -9,6 +9,8 @@ import (
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/sha512"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -107,7 +109,11 @@ type OIDCOptions struct {
 	ClockSkew time.Duration
 	// HTTPClient is used for discovery, JWKS, and introspection requests.
 	HTTPClient *http.Client
-	Now        func() time.Time
+	// RootCAs, when HTTPClient is nil, are the certificate authorities the
+	// issuer's TLS certificate is checked against instead of the system's,
+	// such as an issuer's own self-signed certificate.
+	RootCAs *x509.CertPool
+	Now     func() time.Time
 }
 
 // OIDCAuthenticator verifies OIDC Bearer tokens (JWT via Discovery/JWKS, plus
@@ -162,6 +168,11 @@ func NewOIDCAuthenticator(o OIDCOptions) (*OIDCAuthenticator, error) {
 	hc := o.HTTPClient
 	if hc == nil {
 		hc = &http.Client{Timeout: 10 * time.Second}
+		if o.RootCAs != nil {
+			tr := http.DefaultTransport.(*http.Transport).Clone()
+			tr.TLSClientConfig = &tls.Config{RootCAs: o.RootCAs, MinVersion: tls.VersionTLS12}
+			hc.Transport = tr
+		}
 	}
 	now := o.Now
 	if now == nil {
