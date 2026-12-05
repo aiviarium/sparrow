@@ -336,6 +336,12 @@ func newConn(sess *wt.Session, role wire.Role, linger, headerTimeout time.Durati
 	return c
 }
 
+// TLSState returns the state of the QUIC connection's TLS handshake.
+func (c *Conn) TLSState() *tls.ConnectionState {
+	st := c.sess.SessionState().ConnectionState.TLS
+	return &st
+}
+
 // Session returns the WebTransport session.
 func (c *Conn) Session() *wt.Session { return c.sess }
 

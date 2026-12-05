@@ -57,7 +57,7 @@ assumptions behind them.
 All keys in the vectors are **test-only** keys derived from trivial seeds. Never trust them in a
 real client.
 
-### Regenerate (Go 1.24+)
+### Regenerate (Go 1.27+)
 
 ```sh
 cd tools/vectorgen-go

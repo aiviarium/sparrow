@@ -9,6 +9,7 @@ package websocket
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -62,7 +63,9 @@ func Accept(w http.ResponseWriter, r *http.Request, o *AcceptOptions) (*Conn, er
 	if err != nil {
 		return nil, err
 	}
-	return newConn(c), nil
+	k := newConn(c)
+	k.tls = r.TLS
+	return k, nil
 }
 
 func offersSubprotocol(r *http.Request) bool {
@@ -90,7 +93,7 @@ func Dial(ctx context.Context, u string, o *DialOptions) (*Conn, error) {
 	if _, err := url.Parse(u); err != nil {
 		return nil, err
 	}
-	c, _, err := ws.Dial(ctx, u, &ws.DialOptions{
+	c, resp, err := ws.Dial(ctx, u, &ws.DialOptions{
 		HTTPClient:   o.HTTPClient,
 		HTTPHeader:   o.Header,
 		Subprotocols: []string{Subprotocol},
@@ -102,7 +105,11 @@ func Dial(ctx context.Context, u string, o *DialOptions) (*Conn, error) {
 		c.Close(ws.StatusProtocolError, "subprotocol "+Subprotocol+" required")
 		return nil, fmt.Errorf("websocket: server chose subprotocol %q, want %q", c.Subprotocol(), Subprotocol)
 	}
-	return newConn(c), nil
+	k := newConn(c)
+	if resp != nil {
+		k.tls = resp.TLS
+	}
+	return k, nil
 }
 
 // Conn is a Sparrow WebSocket connection.
@@ -112,6 +119,7 @@ type Conn struct {
 	cancel context.CancelFunc
 	limit  atomic.Uint64
 	lane   *stream
+	tls    *tls.ConnectionState
 
 	mu        sync.Mutex
 	err       error
@@ -130,6 +138,9 @@ func newConn(c *ws.Conn) *Conn {
 
 // Underlying returns the WebSocket connection.
 func (k *Conn) Underlying() *ws.Conn { return k.c }
+
+// TLSState returns the TLS state of a wss:// connection, or nil for ws://.
+func (k *Conn) TLSState() *tls.ConnectionState { return k.tls }
 
 // Leases is false: WebSocket has only the shared lane.
 func (k *Conn) Leases() bool { return false }

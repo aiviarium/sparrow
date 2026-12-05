@@ -1054,6 +1054,7 @@ func (s *dialer) dialOnce(d *admin.Dial) error {
 	if err != nil {
 		return err
 	}
+	h.logTLSGroup(conn, "dialed node", "node", n.id)
 	v := &viewer{h: h, node: n, kind: kindFor(n), synced: make(chan struct{})}
 	h.addViewer(v)
 	credRaw := cbor.AppendBytes(nil, cred)

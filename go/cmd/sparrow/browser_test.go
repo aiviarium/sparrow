@@ -6,8 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/aiviarium/sparrow/go/internal/testutil"
 )
 
 // TestBrowser runs e2e/browser/client.html in headless Chromium
@@ -73,4 +76,16 @@ func TestBrowser(t *testing.T) {
 	if !res.WebTransport.OK || res.WebTransport.Output != "hello from the browser" {
 		t.Errorf("WebTransport session (available %v): %+v\nhub log:\n%s", res.WebTransportAvailable, res.WebTransport, p.logText())
 	}
+	// Chromium negotiates hybrid post-quantum key exchange on both
+	// bindings (sparrow.security.key_exchange); the hub logs the group of
+	// each session.
+	testutil.Eventually(t, 10*time.Second, func() bool {
+		n := 0
+		for _, l := range strings.Split(p.logText(), "\n") {
+			if strings.Contains(l, "principal=user:alice") && strings.Contains(l, "tls_group=X25519MLKEM768") {
+				n++
+			}
+		}
+		return n >= 2
+	}, "the hub logged no hybrid group for both browser sessions:\n%s", p.logText())
 }

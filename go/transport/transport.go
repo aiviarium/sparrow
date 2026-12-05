@@ -18,6 +18,7 @@ package transport
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 
@@ -83,6 +84,22 @@ type Conn interface {
 	// Err returns why the connection ended (a *CloseError where the
 	// binding knows the code), or nil while it is open.
 	Err() error
+}
+
+// TLSStater is implemented by connections that run over TLS or QUIC
+// (WebTransport, and WebSocket over wss://). TLSState returns the state of
+// the handshake, or nil when the connection runs in the clear. The hub uses
+// it to record the negotiated key exchange group (sparrow.security).
+type TLSStater interface {
+	TLSState() *tls.ConnectionState
+}
+
+// TLSState returns c's TLS state when its binding reports one, else nil.
+func TLSState(c Conn) *tls.ConnectionState {
+	if t, ok := c.(TLSStater); ok {
+		return t.TLSState()
+	}
+	return nil
 }
 
 // ErrNoLeases is returned by OpenStream on a binding with no leased

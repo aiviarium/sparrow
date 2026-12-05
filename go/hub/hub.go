@@ -619,6 +619,7 @@ func (h *Hub) ServeConn(ctx context.Context, conn transport.Conn) {
 		return
 	}
 	v.setSession(s)
+	h.logTLSGroup(conn, "session", "principal", s.Principal())
 	close(v.hsDone)
 	v.refresh()
 	close(v.synced)
