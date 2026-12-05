@@ -372,7 +372,8 @@ People sign in through trusted issuers, a list in the static file (changing it n
 `"issuers": [{"issuer": "https://login.example.com", "clientId": "…", "audience": "…"}]`. Each has an
 issuer ID, by default the host name of its URL (`"id"` sets it, and must when two issuers share a host); a
 person it authenticates is `user:<subject>@<id>`, each group `group:<name>@<id>`, both
-encoded as the Hub Profile says. `GET /sparrow/auth` lists the issuers, `sparrow login -issuer ID URL`
+encoded as the Hub Profile says. `"caFile"` names a PEM file of the certificate authorities its TLS
+certificate is checked against, for an issuer with a certificate of its own. `GET /sparrow/auth` lists the issuers, `sparrow login -issuer ID URL`
 signs in to one, and a peer hub's call that names a person of a trusted issuer (or a key) acts as that
 person, bounded by the peer's own grants. The hub refuses to start when a bootstrap administrator or a
 static token names a principal with a trusted issuer's ID as its `@` suffix.

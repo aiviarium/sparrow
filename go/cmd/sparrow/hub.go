@@ -222,6 +222,11 @@ type IssuerConfig struct {
 	IntrospectionURL          string   `json:"introspectionUrl"`
 	IntrospectionClientID     string   `json:"introspectionClientId"`
 	IntrospectionClientSecret string   `json:"introspectionClientSecret"`
+	// CAFile is a PEM file of the certificate authorities the issuer's
+	// TLS certificate is checked against for discovery, JWKS and
+	// introspection, instead of the system's: for an issuer with a
+	// self-signed certificate.
+	CAFile string `json:"caFile"`
 }
 
 // UnmarshalJSON accepts true, false or an object.
@@ -555,7 +560,14 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		if len(c.Issuers) > 0 {
 			var oas []*web.OIDCAuthenticator
 			for _, is := range c.Issuers {
+				roots, rerr := issuerRoots(is.CAFile)
+				if rerr != nil {
+					h.Close(time.Second)
+					closeListeners()
+					return fmt.Errorf("issuers: %s: %w", is.ID, rerr)
+				}
 				oa, oerr := web.NewOIDCAuthenticator(web.OIDCOptions{
+					RootCAs:                   roots,
 					IssuerID:                  is.ID,
 					Issuer:                    is.Issuer,
 					ClientID:                  is.ClientID,
@@ -757,4 +769,21 @@ func staticDir(dir string) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		files.ServeHTTP(w, r)
 	})
+}
+
+// issuerRoots reads an issuer's caFile: nil, for the system's roots, when
+// it names none.
+func issuerRoots(path string) (*x509.CertPool, error) {
+	if path == "" {
+		return nil, nil
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("caFile: %w", err)
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(b) {
+		return nil, fmt.Errorf("caFile: %s holds no PEM certificate", path)
+	}
+	return pool, nil
 }
