@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"regexp"
 	"strings"
 )
@@ -40,7 +41,47 @@ func hubViewForNode() []any {
 }
 
 var nodeIDRe = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)*$`)
-var principalRe = regexp.MustCompile(`^(user|group|node):[A-Za-z0-9._@-]+$`)
+var principalRe = regexp.MustCompile(`^(user|group|node|key|anon):([A-Za-z0-9._@-]|%[0-9A-F]{2})+$`)
+var targetRe = regexp.MustCompile(`^(\*|([a-z0-9-]+(\.[a-z0-9-]+)*/)?(\*|[a-z0-9-]+(\.[a-z0-9-]+)*(\.\*)?))$`)
+
+// encodeName writes each byte outside A-Z, a-z, 0-9, . _ - as % and two
+// uppercase hex digits.
+func encodeName(s string) string {
+	var b strings.Builder
+	for _, c := range []byte(s) {
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == '-' {
+			b.WriteByte(c)
+		} else {
+			fmt.Fprintf(&b, "%%%02X", c)
+		}
+	}
+	return b.String()
+}
+
+func validTarget(t string) bool { return targetRe.MatchString(t) }
+
+func targetMatches(target, listed string) bool {
+	if target == "*" {
+		return true
+	}
+	tp, tn, tPeer := strings.Cut(target, "/")
+	lp, ln, lPeer := strings.Cut(listed, "/")
+	if tPeer != lPeer {
+		return false
+	}
+	if !tPeer {
+		tn, ln = target, listed
+	} else if tp != lp {
+		return false
+	}
+	if tn == "*" {
+		return true
+	}
+	if n, ok := strings.CutSuffix(tn, ".*"); ok {
+		return ln == n || strings.HasPrefix(ln, n+".")
+	}
+	return ln == tn
+}
 
 func validPrincipal(p string) bool {
 	if strings.HasPrefix(p, "peer:") {
@@ -49,9 +90,15 @@ func validPrincipal(p string) bool {
 		if i < 0 {
 			return false
 		}
-		return nodeIDRe.MatchString(rest[:i]) && principalRe.MatchString(rest[i+1:])
+		return nodeIDRe.MatchString(rest[:i]) && validLocalPrincipal(rest[i+1:])
 	}
-	return principalRe.MatchString(p)
+	return validLocalPrincipal(p)
+}
+
+// validLocalPrincipal adds to principalRe that the id holds "@" at most once.
+func validLocalPrincipal(p string) bool {
+	_, id, _ := strings.Cut(p, ":")
+	return principalRe.MatchString(p) && strings.Count(id, "@") <= 1
 }
 
 func facetOwnedBy(node, facet string) bool {
@@ -154,13 +201,39 @@ func hubVectors() O {
 		"spec", "10.2", "type", "facet_owner_table", "entries", owns))
 	add(o("name", "hub/imported-name", "description", "An importing hub lists a facet imported from peer hub-b as '<peer-id>/<name>'. Names are not hashed, so the facet hash is unchanged (see schema/facet-hash-invariance).",
 		"spec", "10.8", "type", "imported_name", "peer_id", "hub-b", "facet_name", "acme.notes", "imported_name", "hub-b/acme.notes"))
+	const fp = "0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0"
 	var ps []any
 	for _, p := range []string{"user:alice", "group:admins", "node:acme.charts", "user:alice@example.com", "user:a_b-c.d", "peer:hub-b/user:alice",
-		"peer:hub-b/peer:hub-c/user:x", "admin:root", "user:", "user:a b", "peer:hub-b/", "peer:Hub/user:a", "peer:user:alice", "user:j\u00fcrgen"} {
+		"peer:hub-b/peer:hub-c/user:x", "admin:root", "user:", "user:a b", "peer:hub-b/", "peer:Hub/user:a", "peer:user:alice", "user:j\u00fcrgen",
+		"user:248289761001@login.example.com", "user:auth0%7C5f3c@login.example.com", "group:ops@login.example.com", "key:" + fp,
+		"peer:hub-b/user:ada@login.example.com", "anon:public", "user:a|b@login.example.com", "user:a%2@login.example.com",
+		"user:a%2f@login.example.com", "user:a@b@login.example.com", "user:a%", "user:a%zz@login.example.com", "user:a%2G"} {
 		ps = append(ps, o("principal", p, "valid", validPrincipal(p)))
 	}
-	add(o("name", "hub/principals", "description", "Principal strings: kind:id with kind user, group or node and id of ASCII letters, digits and . _ - @; a peer principal is peer:<hub-id>/ followed by a non-peer principal, where <hub-id> follows the node-ID grammar (section 10.4).",
+	add(o("name", "hub/principals", "description", "Principal strings: kind:id with kind user, group, node, key or anon and id of ASCII letters, digits and . _ - @ %, holding @ at most once and following every % with two uppercase hex digits; a peer principal is peer:<hub-id>/ followed by a non-peer principal, where <hub-id> follows the node-ID grammar (section 10.4, hub.identity.principal).",
 		"spec", "10.4", "type", "principal_table", "entries", ps))
+	var encs []any
+	for _, c := range [][3]string{{"user", "248289761001", ""}, {"user", "auth0|5f3c", ""}, {"user", "ada@example.com", ""}, {"user", "50%", ""},
+		{"user", "j\u00fcrgen", ""}, {"group", "ops team", ""}, {"group", "ops", ""}, {"user", "a.b_c-D", ""}} {
+		enc := encodeName(c[1])
+		encs = append(encs, o("kind", c[0], "issuer_id", "login.example.com", "name", c[1], "encoded", enc,
+			"principal", c[0]+":"+enc+"@login.example.com"))
+	}
+	add(o("name", "hub/subject-encoding", "description", "A subject or group name is written into a principal with each UTF-8 byte outside A-Z, a-z, 0-9, . _ - as % and two uppercase hex digits; the principal is kind:<encoded>@<issuer-id> (hub.identity.encoded_name). Every principal is valid.",
+		"spec", "10.4", "type", "subject_encoding_table", "entries", encs))
+	var tg []any
+	for _, c := range [][2]string{{"*", "acme.notes"}, {"*", "office/acme.notes"}, {"acme.notes", "acme.notes"}, {"acme.notes", "acme.notes.v2"},
+		{"acme.*", "acme"}, {"acme.*", "acme.notes"}, {"acme.*", "acme-x.notes"}, {"acme.*", "acmes"}, {"acme.*", "office/acme.notes"},
+		{"office/*", "office/acme.notes"}, {"office/*", "acme.notes"}, {"office/acme.*", "office/acme.notes"}, {"office/acme.*", "office/acme"},
+		{"office/acme", "office/acme.notes"}, {"office/acme", "other/acme"}} {
+		tg = append(tg, o("target", c[0], "listed_name", c[1], "matches", targetMatches(c[0], c[1])))
+	}
+	var bad []any
+	for _, t := range []string{"acme*", "*.notes", "acme.*.x", "Acme", "office/", "a/b/c", "", "*/acme", "/acme", "acme."} {
+		bad = append(bad, t)
+	}
+	add(o("name", "hub/targets", "description", "Grant targets matched against a facet's listed name: * for every name, local or imported; a name; N.* for N and every name under N.; P/* for every name imported over link P; P/ followed by a name or N.*. A target without P/ matches only local names. invalid_targets are not valid targets (hub.authorization.target).",
+		"spec", "10.4", "type", "target_table", "entries", tg, "invalid_targets", bad))
 	acting := []any{
 		o("from", "client_session", "session_principal", "user:alice", "acting", []any{"user:alice"}),
 		o("from", "node", "node_id", "acme.charts", "context", nil, "acting", []any{"node:acme.charts"}),

@@ -372,7 +372,7 @@
     },
     {
       "name": "hub/principals",
-      "description": "Principal strings: kind:id with kind user, group or node and id of ASCII letters, digits and . _ - @; a peer principal is peer:<hub-id>/ followed by a non-peer principal, where <hub-id> follows the node-ID grammar (section 10.4).",
+      "description": "Principal strings: kind:id with kind user, group, node, key or anon and id of ASCII letters, digits and . _ - @ %, holding @ at most once and following every % with two uppercase hex digits; a peer principal is peer:<hub-id>/ followed by a non-peer principal, where <hub-id> follows the node-ID grammar (section 10.4, hub.identity.principal).",
       "spec": "10.4",
       "type": "principal_table",
       "entries": [
@@ -431,7 +431,218 @@
         {
           "principal": "user:jürgen",
           "valid": false
+        },
+        {
+          "principal": "user:248289761001@login.example.com",
+          "valid": true
+        },
+        {
+          "principal": "user:auth0%7C5f3c@login.example.com",
+          "valid": true
+        },
+        {
+          "principal": "group:ops@login.example.com",
+          "valid": true
+        },
+        {
+          "principal": "key:0f1e2d3c4b5a69788796a5b4c3d2e1f00f1e2d3c4b5a69788796a5b4c3d2e1f0",
+          "valid": true
+        },
+        {
+          "principal": "peer:hub-b/user:ada@login.example.com",
+          "valid": true
+        },
+        {
+          "principal": "anon:public",
+          "valid": true
+        },
+        {
+          "principal": "user:a|b@login.example.com",
+          "valid": false
+        },
+        {
+          "principal": "user:a%2@login.example.com",
+          "valid": false
+        },
+        {
+          "principal": "user:a%2f@login.example.com",
+          "valid": false
+        },
+        {
+          "principal": "user:a@b@login.example.com",
+          "valid": false
+        },
+        {
+          "principal": "user:a%",
+          "valid": false
+        },
+        {
+          "principal": "user:a%zz@login.example.com",
+          "valid": false
+        },
+        {
+          "principal": "user:a%2G",
+          "valid": false
         }
+      ]
+    },
+    {
+      "name": "hub/subject-encoding",
+      "description": "A subject or group name is written into a principal with each UTF-8 byte outside A-Z, a-z, 0-9, . _ - as % and two uppercase hex digits; the principal is kind:<encoded>@<issuer-id> (hub.identity.encoded_name). Every principal is valid.",
+      "spec": "10.4",
+      "type": "subject_encoding_table",
+      "entries": [
+        {
+          "kind": "user",
+          "issuer_id": "login.example.com",
+          "name": "248289761001",
+          "encoded": "248289761001",
+          "principal": "user:248289761001@login.example.com"
+        },
+        {
+          "kind": "user",
+          "issuer_id": "login.example.com",
+          "name": "auth0|5f3c",
+          "encoded": "auth0%7C5f3c",
+          "principal": "user:auth0%7C5f3c@login.example.com"
+        },
+        {
+          "kind": "user",
+          "issuer_id": "login.example.com",
+          "name": "ada@example.com",
+          "encoded": "ada%40example.com",
+          "principal": "user:ada%40example.com@login.example.com"
+        },
+        {
+          "kind": "user",
+          "issuer_id": "login.example.com",
+          "name": "50%",
+          "encoded": "50%25",
+          "principal": "user:50%25@login.example.com"
+        },
+        {
+          "kind": "user",
+          "issuer_id": "login.example.com",
+          "name": "jürgen",
+          "encoded": "j%C3%BCrgen",
+          "principal": "user:j%C3%BCrgen@login.example.com"
+        },
+        {
+          "kind": "group",
+          "issuer_id": "login.example.com",
+          "name": "ops team",
+          "encoded": "ops%20team",
+          "principal": "group:ops%20team@login.example.com"
+        },
+        {
+          "kind": "group",
+          "issuer_id": "login.example.com",
+          "name": "ops",
+          "encoded": "ops",
+          "principal": "group:ops@login.example.com"
+        },
+        {
+          "kind": "user",
+          "issuer_id": "login.example.com",
+          "name": "a.b_c-D",
+          "encoded": "a.b_c-D",
+          "principal": "user:a.b_c-D@login.example.com"
+        }
+      ]
+    },
+    {
+      "name": "hub/targets",
+      "description": "Grant targets matched against a facet's listed name: * for every name, local or imported; a name; N.* for N and every name under N.; P/* for every name imported over link P; P/ followed by a name or N.*. A target without P/ matches only local names. invalid_targets are not valid targets (hub.authorization.target).",
+      "spec": "10.4",
+      "type": "target_table",
+      "entries": [
+        {
+          "target": "*",
+          "listed_name": "acme.notes",
+          "matches": true
+        },
+        {
+          "target": "*",
+          "listed_name": "office/acme.notes",
+          "matches": true
+        },
+        {
+          "target": "acme.notes",
+          "listed_name": "acme.notes",
+          "matches": true
+        },
+        {
+          "target": "acme.notes",
+          "listed_name": "acme.notes.v2",
+          "matches": false
+        },
+        {
+          "target": "acme.*",
+          "listed_name": "acme",
+          "matches": true
+        },
+        {
+          "target": "acme.*",
+          "listed_name": "acme.notes",
+          "matches": true
+        },
+        {
+          "target": "acme.*",
+          "listed_name": "acme-x.notes",
+          "matches": false
+        },
+        {
+          "target": "acme.*",
+          "listed_name": "acmes",
+          "matches": false
+        },
+        {
+          "target": "acme.*",
+          "listed_name": "office/acme.notes",
+          "matches": false
+        },
+        {
+          "target": "office/*",
+          "listed_name": "office/acme.notes",
+          "matches": true
+        },
+        {
+          "target": "office/*",
+          "listed_name": "acme.notes",
+          "matches": false
+        },
+        {
+          "target": "office/acme.*",
+          "listed_name": "office/acme.notes",
+          "matches": true
+        },
+        {
+          "target": "office/acme.*",
+          "listed_name": "office/acme",
+          "matches": true
+        },
+        {
+          "target": "office/acme",
+          "listed_name": "office/acme.notes",
+          "matches": false
+        },
+        {
+          "target": "office/acme",
+          "listed_name": "other/acme",
+          "matches": false
+        }
+      ],
+      "invalid_targets": [
+        "acme*",
+        "*.notes",
+        "acme.*.x",
+        "Acme",
+        "office/",
+        "a/b/c",
+        "",
+        "*/acme",
+        "/acme",
+        "acme."
       ]
     },
     {

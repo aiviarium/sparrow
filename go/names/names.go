@@ -84,8 +84,10 @@ func IsASCII(s string) bool {
 var principalKinds = map[string]bool{"user": true, "group": true, "node": true, "key": true, "anon": true}
 
 // IsPrincipal reports whether s is a valid principal: "kind:id" with kind
-// user, group, node, key or anon and id of ASCII letters, digits and . _ - @; or a
-// peer principal "peer:<hub-id>/" followed by a non-peer principal.
+// user, group, node, key or anon and id of ASCII letters, digits and . _ - @ %,
+// holding @ at most once and following every % with two uppercase hex
+// digits; or a peer principal "peer:<hub-id>/" followed by a non-peer
+// principal.
 func IsPrincipal(s string) bool {
 	if rest, ok := strings.CutPrefix(s, "peer:"); ok {
 		hub, inner, found := strings.Cut(rest, "/")
@@ -94,19 +96,172 @@ func IsPrincipal(s string) bool {
 	return isLocalPrincipal(s)
 }
 
+func isUpperHex(c byte) bool { return c >= '0' && c <= '9' || c >= 'A' && c <= 'F' }
+
 func isLocalPrincipal(s string) bool {
 	kind, id, ok := strings.Cut(s, ":")
 	if !ok || !principalKinds[kind] || id == "" {
 		return false
 	}
+	ats := 0
 	for i := 0; i < len(id); i++ {
 		c := id[i]
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
-			c == '.' || c == '_' || c == '-' || c == '@') {
+		switch {
+		case c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
+			c == '.' || c == '_' || c == '-':
+		case c == '@':
+			if ats++; ats > 1 {
+				return false
+			}
+		case c == '%':
+			if i+2 >= len(id) || !isUpperHex(id[i+1]) || !isUpperHex(id[i+2]) {
+				return false
+			}
+			i += 2
+		default:
 			return false
 		}
 	}
 	return true
+}
+
+// EncodeName writes each byte of s outside A-Z, a-z, 0-9, . _ - as % and two
+// uppercase hex digits, so a subject or group name can be part of a principal.
+func EncodeName(s string) string {
+	const hex = "0123456789ABCDEF"
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
+			c == '.' || c == '_' || c == '-' {
+			b.WriteByte(c)
+			continue
+		}
+		b.WriteByte('%')
+		b.WriteByte(hex[c>>4])
+		b.WriteByte(hex[c&15])
+	}
+	return b.String()
+}
+
+// PersonPrincipal returns the principal of the person a trusted issuer
+// names subject: "user:<encoded subject>@<issuer ID>".
+func PersonPrincipal(issuerID, subject string) string {
+	return "user:" + EncodeName(subject) + "@" + issuerID
+}
+
+// IssuerGroup returns the principal of the group a trusted issuer names
+// name: "group:<encoded name>@<issuer ID>".
+func IssuerGroup(issuerID, name string) string {
+	return "group:" + EncodeName(name) + "@" + issuerID
+}
+
+// IssuerOf returns the issuer ID of a user or group principal whose id holds
+// exactly one "@" followed by a node ID.
+func IssuerOf(p string) (string, bool) {
+	kind, id, ok := strings.Cut(p, ":")
+	if !ok || (kind != "user" && kind != "group") || !isLocalPrincipal(p) {
+		return "", false
+	}
+	_, issuer, found := strings.Cut(id, "@")
+	if !found || !IsNodeID(issuer) {
+		return "", false
+	}
+	return issuer, true
+}
+
+// IsTarget reports whether t is a grant target: "*", N, "N.*", "P/*", "P/N"
+// or "P/N.*", where N and P follow the node-ID grammar.
+func IsTarget(t string) bool {
+	if t == "*" {
+		return true
+	}
+	if i := strings.IndexByte(t, '/'); i >= 0 {
+		if !IsNodeID(t[:i]) {
+			return false
+		}
+		t = t[i+1:]
+		if t == "*" {
+			return true
+		}
+	}
+	return IsNodeID(strings.TrimSuffix(t, ".*"))
+}
+
+// underName reports whether name is n or lies under it ("n.…").
+func underName(name, n string) bool {
+	return name == n || strings.HasPrefix(name, n+".")
+}
+
+// TargetMatches reports whether grant target t matches a listed facet name:
+// "*" matches everything, "N.*" matches N and N.…, and a target without
+// "P/" matches only local names. An invalid target matches nothing.
+func TargetMatches(target, listedName string) bool {
+	if !IsTarget(target) {
+		return false
+	}
+	if target == "*" {
+		return true
+	}
+	if strings.Contains(target, "/") != strings.Contains(listedName, "/") {
+		return false
+	}
+	tp, tn := SplitPeer(target)
+	lp, ln := SplitPeer(listedName)
+	if tp != lp {
+		return false
+	}
+	if tn == "*" {
+		return true
+	}
+	if n, ok := strings.CutSuffix(tn, ".*"); ok {
+		return underName(ln, n)
+	}
+	return ln == tn
+}
+
+// IsScopePattern reports whether p is a slice scope pattern "N.*" where N is
+// neither "sparrow" nor under it.
+func IsScopePattern(p string) bool {
+	n, ok := strings.CutSuffix(p, ".*")
+	return ok && IsNodeID(n) && !underName(n, "sparrow")
+}
+
+func patternCovers(scope []string, name string) bool {
+	for _, p := range scope {
+		if n, ok := strings.CutSuffix(p, ".*"); ok && underName(name, n) {
+			return true
+		}
+	}
+	return false
+}
+
+// InScope reports whether a node ID, facet name or "P/…" name lies in the
+// scope; for the last form it tests P.
+func InScope(scope []string, name string) bool {
+	if i := strings.IndexByte(name, '/'); i >= 0 {
+		name = name[:i]
+	}
+	return patternCovers(scope, name)
+}
+
+// TargetInScope reports whether grant target t lies in the scope: never "*";
+// for "P/…" it tests P, for N and "N.*" it tests N.
+func TargetInScope(scope []string, target string) bool {
+	if target == "*" || !IsTarget(target) {
+		return false
+	}
+	if i := strings.IndexByte(target, '/'); i >= 0 {
+		return patternCovers(scope, target[:i])
+	}
+	return patternCovers(scope, strings.TrimSuffix(target, ".*"))
+}
+
+// ScopesOverlap reports whether two scope patterns (or names) are equal or
+// one lies under the other.
+func ScopesOverlap(a, b string) bool {
+	a, b = strings.TrimSuffix(a, ".*"), strings.TrimSuffix(b, ".*")
+	return underName(a, b) || underName(b, a)
 }
 
 // PeerPrincipal returns the principal a receiving hub checks for a call

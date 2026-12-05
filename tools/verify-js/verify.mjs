@@ -653,12 +653,33 @@ function checkStatus(v) {
 // hub.json
 
 const NODE_ID = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/;
-const PRINCIPAL = /^(user|group|node):[A-Za-z0-9._@-]+$/;
+const PRINCIPAL = /^(user|group|node|key|anon):(?:[A-Za-z0-9._@-]|%[0-9A-F]{2})+$/;
+// The id holds "@" at most once.
+const localPrincipal = (p) => PRINCIPAL.test(p) && (p.split(':').slice(1).join(':').match(/@/g) || []).length <= 1;
 function validPrincipal(p) {
-  if (!p.startsWith('peer:')) return PRINCIPAL.test(p);
+  if (!p.startsWith('peer:')) return localPrincipal(p);
   const rest = p.slice(5);
   const i = rest.indexOf('/');
-  return i >= 0 && NODE_ID.test(rest.slice(0, i)) && PRINCIPAL.test(rest.slice(i + 1));
+  return i >= 0 && NODE_ID.test(rest.slice(0, i)) && localPrincipal(rest.slice(i + 1));
+}
+function encodeName(s) {
+  let out = '';
+  for (const b of new TextEncoder().encode(s)) {
+    const c = String.fromCharCode(b);
+    out += /[A-Za-z0-9._-]/.test(c) ? c : `%${b.toString(16).toUpperCase().padStart(2, '0')}`;
+  }
+  return out;
+}
+const TARGET = /^(\*|(?:[a-z0-9-]+(?:\.[a-z0-9-]+)*\/)?(?:\*|[a-z0-9-]+(?:\.[a-z0-9-]+)*(?:\.\*)?))$/;
+function targetMatches(target, listed) {
+  if (target === '*') return true;
+  const split = (s) => (s.includes('/') ? [s.slice(0, s.indexOf('/')), s.slice(s.indexOf('/') + 1)] : [null, s]);
+  const [tp, tn] = split(target);
+  const [lp, ln] = split(listed);
+  if (tp !== lp) return false;
+  if (tn === '*') return true;
+  if (tn.endsWith('.*')) return ln === tn.slice(0, -2) || ln.startsWith(tn.slice(0, -1));
+  return ln === tn;
 }
 function actingPrincipals(e) {
   if (e.from === 'client_session') return [e.session_principal];
@@ -777,6 +798,22 @@ function checkHub(v) {
     }
     case 'principal_table':
       for (const e of v.entries) checkEq(validPrincipal(e.principal), e.valid, v, `principal ${e.principal}`);
+      break;
+    case 'subject_encoding_table':
+      check(v.entries.length > 0, v, 'entries');
+      for (const e of v.entries) {
+        checkEq(encodeName(e.name), e.encoded, v, `encoded ${JSON.stringify(e.name)}`);
+        checkEq(`${e.kind}:${e.encoded}@${e.issuer_id}`, e.principal, v, `principal for ${JSON.stringify(e.name)}`);
+        check(validPrincipal(e.principal), v, `${e.principal} is valid`);
+      }
+      break;
+    case 'target_table':
+      check(v.entries.length > 0 && v.invalid_targets.length > 0, v, 'entries');
+      for (const e of v.entries) {
+        check(TARGET.test(e.target), v, `target ${e.target} is valid`);
+        checkEq(targetMatches(e.target, e.listed_name), e.matches, v, `${e.target} against ${e.listed_name}`);
+      }
+      for (const t of v.invalid_targets) check(!TARGET.test(t), v, `target ${JSON.stringify(t)} is invalid`);
       break;
     case 'acting_principals_table':
       for (const e of v.entries) check(eqTJ(actingPrincipals(e), e.acting), v, `acting principals for ${JSON.stringify(e)}`);

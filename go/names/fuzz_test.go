@@ -2,6 +2,7 @@ package names
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/aiviarium/sparrow/go/internal/fuzzseed"
@@ -11,8 +12,19 @@ import (
 var (
 	reNodeID    = regexp.MustCompile(`^[a-z0-9-]+(\.[a-z0-9-]+)*$`)
 	reFacet     = regexp.MustCompile(`^([a-z0-9-]+(\.[a-z0-9-]+)*/)?[a-z0-9-]+(\.[a-z0-9-]+)*$`)
-	rePrincipal = regexp.MustCompile(`^(peer:[a-z0-9-]+(\.[a-z0-9-]+)*/)?(user|group|node):[A-Za-z0-9._@-]+$`)
+	rePrincipal = regexp.MustCompile(`^(peer:[a-z0-9-]+(\.[a-z0-9-]+)*/)?(user|group|node|key|anon):([A-Za-z0-9._@-]|%[0-9A-F]{2})+$`)
+	reTarget    = regexp.MustCompile(`^(\*|([a-z0-9-]+(\.[a-z0-9-]+)*/)?(\*|[a-z0-9-]+(\.[a-z0-9-]+)*(\.\*)?))$`)
 )
+
+// modelPrincipal adds to rePrincipal the rule that "@" occurs at most once.
+func modelPrincipal(s string) bool {
+	_, id, _ := strings.Cut(s, ":")
+	if rest, ok := strings.CutPrefix(s, "peer:"); ok {
+		_, inner, _ := strings.Cut(rest, "/")
+		_, id, _ = strings.Cut(inner, ":")
+	}
+	return rePrincipal.MatchString(s) && strings.Count(id, "@") <= 1
+}
 
 // FuzzNames checks every name grammar against its regular expression and
 // the helpers that build names against the grammars.
@@ -34,8 +46,22 @@ func FuzzNames(f *testing.F) {
 		if IsFacetName(s) != reFacet.MatchString(s) {
 			t.Fatalf("IsFacetName(%q) = %v", s, IsFacetName(s))
 		}
-		if IsPrincipal(s) != rePrincipal.MatchString(s) {
+		if IsPrincipal(s) != modelPrincipal(s) {
 			t.Fatalf("IsPrincipal(%q) = %v", s, IsPrincipal(s))
+		}
+		if IsTarget(s) != (reTarget.MatchString(s) && s != "*.*") {
+			t.Fatalf("IsTarget(%q) = %v", s, IsTarget(s))
+		}
+		if IsTarget(s) {
+			if !TargetMatches(s, s) && !strings.HasSuffix(s, "*") {
+				t.Fatalf("target %q does not match itself", s)
+			}
+			if !TargetMatches("*", other) {
+				t.Fatal("* matches everything")
+			}
+		}
+		if enc := EncodeName(s); !isLocalPrincipal("user:"+enc+"@x") && s != "" || strings.ContainsAny(enc, "@|") {
+			t.Fatalf("EncodeName(%q) = %q", s, enc)
 		}
 		if p, ok := PeerPrincipal(other, s); ok {
 			if !IsPrincipal(p) || p != "peer:"+other+"/"+s {
