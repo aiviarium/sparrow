@@ -186,7 +186,11 @@ type conn struct {
 // connect opens a client session: with a key straight to the session
 // endpoint, otherwise through the hub's Web Profile with the token (or
 // straight to a session endpoint with it as a bearer credential).
-func (h *hubFlags) connect(ctx context.Context) (*conn, error) {
+func (h *hubFlags) connect(ctx context.Context) (*conn, error) { return h.connectWith(ctx, nil) }
+
+// connectWith is connect with a session configuration of the caller's, such
+// as a hook on the hub's schema updates.
+func (h *hubFlags) connectWith(ctx context.Context, cfg func(*session.Config)) (*conn, error) {
 	if h.hub == "" {
 		return nil, errors.New("which hub? Give -hub or set SPARROW_HUB")
 	}
@@ -196,7 +200,7 @@ func (h *hubFlags) connect(ctx context.Context) (*conn, error) {
 			return nil, err
 		}
 		ep := wsEndpoint(h.hub)
-		c, err := dialDirect(ctx, ep, k.Auth(keyauth.Audience(ep), time.Now()))
+		c, err := dialDirect(ctx, ep, k.Auth(keyauth.Audience(ep), time.Now()), cfg)
 		return c, explainKeyRefusal(k, err)
 	}
 	base := webBase(h.hub)
@@ -205,10 +209,13 @@ func (h *hubFlags) connect(ctx context.Context) (*conn, error) {
 		if h.token != "" {
 			auth = &wire.Auth{Scheme: "bearer", Credentials: cbor.AppendText(nil, h.token)}
 		}
-		return dialDirect(ctx, h.hub, auth)
+		return dialDirect(ctx, h.hub, auth, cfg)
 	}
-	c, err := client.Connect(ctx, client.Options{Base: base, Tokens: h.tokens(base),
-		Client: web.ClientInfo{Name: "sparrow", Version: buildVersion()}})
+	o := client.Options{Base: base, Tokens: h.tokens(base), Client: web.ClientInfo{Name: "sparrow", Version: buildVersion()}}
+	if cfg != nil {
+		cfg(&o.Session)
+	}
+	c, err := client.Connect(ctx, o)
 	if err != nil {
 		if client.IsAuth(err) {
 			return nil, fmt.Errorf("%w (sign in with: sparrow login %s)", err, base)
@@ -218,8 +225,8 @@ func (h *hubFlags) connect(ctx context.Context) (*conn, error) {
 	return &conn{s: c.Session, close: c.Close}, nil
 }
 
-func dialDirect(ctx context.Context, endpoint string, auth *wire.Auth) (*conn, error) {
-	n := node.New(node.Options{Auth: auth})
+func dialDirect(ctx context.Context, endpoint string, auth *wire.Auth, cfg func(*session.Config)) (*conn, error) {
+	n := node.New(node.Options{Auth: auth, Session: cfg})
 	if err := n.Dial(ctx, endpoint, node.DialOptions{}); err != nil {
 		return nil, err
 	}
@@ -559,7 +566,9 @@ func invoke(ctx context.Context, c *conn, facetName, method string, input any, i
 
 // callMain is "sparrow call FACET METHOD [INPUT]": INPUT is JSON (a bare
 // word is a string); for a stream input, standard input holds one JSON
-// value per line. Output is JSON, one line per stream item.
+// value per line. Output is JSON, one line per stream item, printed as it
+// comes: -timeout bounds connecting, and a stream is followed until it ends
+// or is interrupted.
 func callMain(args []string) {
 	fs := flag.NewFlagSet("sparrow call", flag.ExitOnError)
 	var h hubFlags
@@ -573,13 +582,23 @@ func callMain(args []string) {
 	if fs.NArg() == 3 {
 		input, _ = parseJSONArg(fs.Arg(2))
 	}
-	ctx, cancel := cmdContext(h.timeout)
+	ctx, cancel := cmdContext(0)
 	defer cancel()
-	c, err := h.connect(ctx)
+	dctx, dcancel := context.WithCancel(ctx)
+	if h.timeout > 0 {
+		dctx, dcancel = context.WithTimeout(ctx, h.timeout)
+	}
+	defer dcancel()
+	c, err := h.connect(dctx)
 	if err != nil {
 		die(err)
 	}
 	defer c.close()
+	if f, err := c.facet(fs.Arg(0)); err == nil {
+		if m, err := node.MethodByName(f, fs.Arg(1)); err == nil && !m.Output.IsStream() {
+			ctx = dctx
+		}
+	}
 	items := make(chan any)
 	go func() {
 		defer close(items)

@@ -6,7 +6,8 @@
 //	sparrow admin -url URL COMMAND        drive a hub's sparrow.hub.admin
 //	sparrow login https://hub.example     sign in and keep the sign-in
 //	sparrow facets | describe FACET       what the hub offers you
-//	sparrow call FACET METHOD [JSON]      call a method, JSON in and out
+//	sparrow call FACET METHOD [JSON]      call a method, JSON in and out (streams followed)
+//	sparrow watch                         the facets now, then each change as it happens
 //	sparrow rpc                           JSON-RPC over standard input and output
 //	sparrow key new | show | upgrade FILE  key files for key sign-in
 //	sparrow node init | run node.json     a node made of commands, joined by enrollment
@@ -39,6 +40,7 @@ func init() {
 		{"facets", "list the facets the hub offers you", facetsMain},
 		{"describe", "show a facet's methods and types", describeMain},
 		{"call", "call a method (call FACET METHOD [JSON])", callMain},
+		{"watch", "follow the facets the hub offers you as they change", watchMain},
 		{"rpc", "JSON-RPC 2.0 over standard input and output", rpcMain},
 		{"key", "make and upgrade key files (key new|show|upgrade)", keyMain},
 		{"node", "run a node made of commands (node init|check|run)", nodeMain},
