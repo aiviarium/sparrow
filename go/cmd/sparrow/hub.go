@@ -13,25 +13,23 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/ecdsa"
-	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/tls"
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
-	"encoding/pem"
 	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"os/signal"
 	"path"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -57,15 +55,22 @@ type Config struct {
 	// at /sparrow/ws; over TLS unless WebSocketPlain is set.
 	WebSocket      string `json:"websocket"`
 	WebSocketPlain bool   `json:"websocketPlain"`
-	// TLS certificate and key files; or SelfSigned for development (a
-	// 10-day certificate for Hosts, whose hash is logged and written to
-	// the address file for serverCertificateHashes pinning).
-	TLS struct {
-		Cert string `json:"cert"`
-		Key  string `json:"key"`
-	} `json:"tls"`
-	SelfSigned bool     `json:"selfSigned"`
-	Hosts      []string `json:"hosts"`
+	// Listen are addresses that each serve WebSocket, the Web Profile and
+	// the gateway on TCP and WebTransport on UDP, at the same port and over
+	// TLS: the form for a hub on several networks, instead of webtransport
+	// and websocket.
+	Listen []ListenConfig `json:"listen"`
+	// SignInFrom are source addresses whose sessions and gateway calls
+	// always bring a credential although anonymous is on: relays that
+	// forward clients from a public address to a private listener.
+	SignInFrom []string `json:"signInFrom"`
+	// TLS certificate and key files; or SelfSigned (a 10-day certificate
+	// for Hosts, whose hash is logged and written to the address file for
+	// serverCertificateHashes pinning). The files are read again when they
+	// change.
+	TLS        TLSConfig `json:"tls"`
+	SelfSigned bool      `json:"selfSigned"`
+	Hosts      []string  `json:"hosts"`
 	// DataDir holds the persisted state (sparrow.hub_admin.configuration.persistence).
 	DataDir string `json:"dataDir"`
 	// Bootstrap administrators, always allowed on sparrow.hub.admin; each
@@ -130,6 +135,37 @@ type Config struct {
 	CredentialSources map[string]CredentialSource `json:"credentialSources"`
 	// Log is the level: debug, info, warn or error.
 	Log string `json:"log"`
+}
+
+// ListenConfig is one of Config.Listen.
+type ListenConfig struct {
+	// Addr is host:port, on TCP and UDP.
+	Addr string `json:"addr"`
+	// Host names the hub in this listener's URLs (default: its address,
+	// or the first of hosts for an unspecified one).
+	Host string `json:"host"`
+	// SignIn makes every session and gateway call here bring a credential
+	// although anonymous is on.
+	SignIn bool `json:"signIn"`
+}
+
+// TLSConfig is the hub's certificates. With selfSigned, key (if set) is
+// the self-signed certificate's key, made when missing, and cert is served
+// instead while it is a current certificate for that key: one an
+// operator's certificate authority signed for the hub.
+type TLSConfig struct {
+	Cert string `json:"cert"`
+	Key  string `json:"key"`
+	// Names are further certificates, each served to clients that ask for
+	// its name (SNI), such as a public name's from an ACME client.
+	Names []NamedCert `json:"names"`
+}
+
+// NamedCert is a certificate for one name; Key defaults to tls.key.
+type NamedCert struct {
+	Name string `json:"name"`
+	Cert string `json:"cert"`
+	Key  string `json:"key"`
 }
 
 // CredentialSource is a source of bearer tokens for login mounts. The
@@ -216,6 +252,8 @@ type IssuerConfig struct {
 	IntrospectionURL          string   `json:"introspectionUrl"`
 	IntrospectionClientID     string   `json:"introspectionClientId"`
 	IntrospectionClientSecret string   `json:"introspectionClientSecret"`
+	// IntrospectionClientSecretFile reads the secret from a file instead.
+	IntrospectionClientSecretFile string `json:"introspectionClientSecretFile"`
 	// CAFile is a PEM file of the certificate authorities the issuer's
 	// TLS certificate is checked against for discovery, JWKS and
 	// introspection, instead of the system's: for an issuer with a
@@ -254,6 +292,17 @@ type Addrs struct {
 	// Web is the base URL of the Web Profile endpoints on the TCP
 	// listener (POST <web>/sparrow/connect), when web is on.
 	Web string `json:"web,omitempty"`
+	// Listeners are the endpoints of each of listen's addresses, in order;
+	// the fields above are then the advertised ones: publicUrl's, else the
+	// first listener's that is not on loopback, else the first.
+	Listeners []ListenerAddrs `json:"listeners,omitempty"`
+}
+
+// ListenerAddrs are one listener's endpoints.
+type ListenerAddrs struct {
+	WebTransport string `json:"webtransport"`
+	WebSocket    string `json:"websocket"`
+	Web          string `json:"web,omitempty"`
 }
 
 func hubMain(args []string) {
@@ -343,10 +392,38 @@ func LoadConfig(path string) (*Config, error) {
 			return nil, fmt.Errorf("credentialSources.%s: tokenFile is required", name)
 		}
 	}
-	if c.WebTransport == "" && c.WebSocket == "" {
+	if len(c.Listen) > 0 && (c.WebTransport != "" || c.WebSocket != "") {
+		return nil, errors.New("listen replaces webtransport and websocket: use one form")
+	}
+	for i, l := range c.Listen {
+		if _, _, err := net.SplitHostPort(l.Addr); err != nil {
+			return nil, fmt.Errorf("listen[%d].addr: %v", i, err)
+		}
+	}
+	for i, a := range c.SignInFrom {
+		if _, err := netip.ParseAddr(a); err != nil {
+			return nil, fmt.Errorf("signInFrom[%d]: %v", i, err)
+		}
+	}
+	for i, n := range c.TLS.Names {
+		if n.Name == "" || n.Cert == "" || (n.Key == "" && c.TLS.Key == "") {
+			return nil, fmt.Errorf("tls.names[%d]: name, cert and a key (its own or tls.key) are required", i)
+		}
+	}
+	for i := range c.Issuers {
+		is := &c.Issuers[i]
+		if is.IntrospectionClientSecretFile != "" {
+			v, err := os.ReadFile(is.IntrospectionClientSecretFile)
+			if err != nil {
+				return nil, fmt.Errorf("issuers[%d]: %v", i, err)
+			}
+			is.IntrospectionClientSecret = strings.TrimSpace(string(v))
+		}
+	}
+	if c.WebTransport == "" && c.WebSocket == "" && len(c.Listen) == 0 {
 		return nil, errors.New("listen on webtransport, websocket or both")
 	}
-	if !c.SelfSigned && (c.TLS.Cert == "" || c.TLS.Key == "") && (c.WebTransport != "" || !c.WebSocketPlain) {
+	if !c.SelfSigned && (c.TLS.Cert == "" || c.TLS.Key == "") && (c.WebTransport != "" || !c.WebSocketPlain || len(c.Listen) > 0) {
 		return nil, errors.New("tls.cert and tls.key are required (or selfSigned for development)")
 	}
 	return &c, nil
@@ -383,103 +460,26 @@ func (c *Config) normalizeIssuers() error {
 	return nil
 }
 
-// selfSignedKeyFile keeps the key of the self-signed certificate in the
-// data directory: the certificate is made anew at every start, but its SPKI
-// pin, which nodes dialing in may check, stays the same.
-const selfSignedKeyFile = "selfsigned.key"
-
-func selfSignedKey(store *admin.Store) (*ecdsa.PrivateKey, error) {
-	b, err := store.Read(selfSignedKeyFile)
-	if err == nil {
-		if blk, _ := pem.Decode(b); blk != nil {
-			return x509.ParseECPrivateKey(blk.Bytes)
-		}
-		return nil, fmt.Errorf("%s: no PEM block", selfSignedKeyFile)
-	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return nil, err
-	}
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return nil, err
-	}
-	der, err := x509.MarshalECPrivateKey(key)
-	if err != nil {
-		return nil, err
-	}
-	return key, store.Write(selfSignedKeyFile, pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der}))
-}
-
 // Run serves until ctx ends, then shuts down gracefully: GoAway to every
 // session and node, then the listeners close.
 func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) error {
-	var cert tls.Certificate
 	store, err := admin.OpenStore(c.DataDir)
 	if err != nil {
 		return err
 	}
-	if c.SelfSigned {
-		hosts := c.Hosts
-		if len(hosts) == 0 {
-			hosts = []string{"127.0.0.1", "localhost"}
-		}
-		var key *ecdsa.PrivateKey
-		if key, err = selfSignedKey(store); err == nil {
-			cert, _, err = webtransport.SelfSignedWithKey(key, hosts...)
-		}
-	} else if c.TLS.Cert != "" {
-		cert, err = tls.LoadX509KeyPair(c.TLS.Cert, c.TLS.Key)
-	}
+	certs, err := newCertificates(c, store, log)
 	if err != nil {
 		return err
 	}
-	var addrs Addrs
-	if len(cert.Certificate) > 0 {
-		leaf, err := x509.ParseCertificate(cert.Certificate[0])
-		if err != nil {
-			return err
-		}
-		sum := sha256.Sum256(cert.Certificate[0])
-		addrs.CertHash = hex.EncodeToString(sum[:])
-		addrs.Pin = hex.EncodeToString(hub.PinFor(leaf))
-	}
+	addrs := Addrs{CertHash: certs.hash, Pin: certs.pin}
 	// Listen first: the Web Profile needs the endpoints before serving.
-	var pc net.PacketConn
-	var ln net.Listener
-	if c.WebTransport != "" {
-		if pc, err = net.ListenPacket("udp", c.WebTransport); err != nil {
-			return err
-		}
-		addrs.WebTransport = "https://" + hostPort(pc.LocalAddr(), c.Hosts) + "/sparrow/wt"
-	}
-	if c.WebSocket != "" {
-		if ln, err = net.Listen("tcp", c.WebSocket); err != nil {
-			if pc != nil {
-				pc.Close()
-			}
-			return err
-		}
-		scheme, httpScheme := "wss://", "https://"
-		if c.WebSocketPlain {
-			scheme, httpScheme = "ws://", "http://"
-		}
-		addrs.WebSocket = scheme + hostPort(ln.Addr(), c.Hosts) + "/sparrow/ws"
-		if c.Web.Enabled {
-			addrs.Web = httpScheme + hostPort(ln.Addr(), c.Hosts)
-		}
-		if pub := strings.TrimRight(c.PublicURL, "/"); pub != "" {
-			addrs.WebSocket = "ws" + strings.TrimPrefix(pub, "http") + "/sparrow/ws"
-			if c.Web.Enabled {
-				addrs.Web = pub
-			}
-		}
+	ls, err := listen(c, &addrs)
+	if err != nil {
+		return err
 	}
 	closeListeners := func() {
-		if pc != nil {
-			pc.Close()
-		}
-		if ln != nil {
-			ln.Close()
+		for _, l := range ls {
+			l.close()
 		}
 	}
 	ms := func(v uint64) time.Duration { return time.Duration(v) * time.Millisecond }
@@ -505,9 +505,13 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 	o.ClassicalKeys = c.ClassicalKeys
 	o.Anonymous = c.Anonymous
 	if o.Keys {
-		for _, u := range []string{c.PublicURL, addrs.WebTransport, addrs.WebSocket} {
-			if u != "" {
-				o.KeyAudiences = append(o.KeyAudiences, keyauth.Audience(u))
+		us := []string{c.PublicURL, addrs.WebTransport, addrs.WebSocket}
+		for _, l := range addrs.Listeners {
+			us = append(us, l.WebTransport, l.WebSocket)
+		}
+		for _, u := range us {
+			if a := keyauth.Audience(u); u != "" && !slices.Contains(o.KeyAudiences, a) {
+				o.KeyAudiences = append(o.KeyAudiences, a)
 			}
 		}
 	}
@@ -585,8 +589,10 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		}
 		so.Auth = auths
 		so.AuthInfo = authInfo
-		if c.SelfSigned && len(cert.Certificate) > 0 {
-			sum := sha256.Sum256(cert.Certificate[0])
+		// Browsers pin by hash only a certificate of at most two weeks,
+		// the self-signed one; anything else they verify.
+		if certs.selfServed && c.PublicURL == "" {
+			sum := sha256.Sum256(certs.self.Certificate[0])
 			so.CertHashes = [][]byte{sum[:]}
 		}
 		var dir web.ModuleSource
@@ -614,44 +620,47 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		}
 	}
 	checkOrigin := originChecker(c.AllowedOrigins)
-	tlsConf := &tls.Config{Certificates: []tls.Certificate{cert}}
-	errc := make(chan error, 2)
+	tlsConf := certs.config()
+	errc := make(chan error, 2*len(ls))
 	var closers []func()
-	if pc != nil {
-		srv := webtransport.NewServer(webtransport.ServerOptions{TLSConfig: tlsConf, CheckOrigin: checkOrigin})
-		mux := http.NewServeMux()
-		mux.Handle("/sparrow/wt", h.WebTransportHandler(srv))
-		if webSrv != nil {
-			webSrv.Mount(mux)
-		}
-		srv.WT.H3.Handler = mux
-		go func() { errc <- srv.Serve(pc) }()
-		closers = append(closers, func() { _ = srv.Close() })
-	}
-	if ln != nil {
-		mux := http.NewServeMux()
-		mux.Handle("/sparrow/ws", h.WebSocketHandler(checkOrigin))
-		if webSrv != nil {
-			webSrv.Mount(mux)
-			if c.WebDir != "" {
-				mux.Handle("/", staticDir(c.WebDir))
+	for _, l := range ls {
+		wrap := signInWrapper(l.signIn, c.SignInFrom)
+		if l.pc != nil {
+			srv := webtransport.NewServer(webtransport.ServerOptions{TLSConfig: tlsConf, CheckOrigin: checkOrigin})
+			mux := http.NewServeMux()
+			mux.Handle("/sparrow/wt", h.WebTransportHandler(srv))
+			if webSrv != nil {
+				webSrv.Mount(mux)
 			}
+			srv.WT.H3.Handler = wrap(mux)
+			go func(pc net.PacketConn) { errc <- srv.Serve(pc) }(l.pc)
+			closers = append(closers, func() { _ = srv.Close() })
 		}
-		if gw != nil {
-			mux.Handle(gateway.Path, gw)
+		if l.ln != nil {
+			mux := http.NewServeMux()
+			mux.Handle("/sparrow/ws", h.WebSocketHandler(checkOrigin))
+			if webSrv != nil {
+				webSrv.Mount(mux)
+				if c.WebDir != "" {
+					mux.Handle("/", staticDir(c.WebDir))
+				}
+			}
+			if gw != nil {
+				mux.Handle(gateway.Path, gw)
+			}
+			hs := &http.Server{Handler: wrap(mux), ReadHeaderTimeout: 10 * time.Second}
+			if c.WebSocketPlain {
+				go func(ln net.Listener) { errc <- hs.Serve(ln) }(l.ln)
+			} else {
+				hs.TLSConfig = tlsConf.Clone()
+				go func(ln net.Listener) { errc <- hs.ServeTLS(ln, "", "") }(l.ln)
+			}
+			closers = append(closers, func() {
+				sctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				defer cancel()
+				_ = hs.Shutdown(sctx)
+			})
 		}
-		hs := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-		if c.WebSocketPlain {
-			go func() { errc <- hs.Serve(ln) }()
-		} else {
-			hs.TLSConfig = tlsConf.Clone()
-			go func() { errc <- hs.ServeTLS(ln, "", "") }()
-		}
-		closers = append(closers, func() {
-			sctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
-			_ = hs.Shutdown(sctx)
-		})
 	}
 	if ready != nil {
 		ready(addrs)
