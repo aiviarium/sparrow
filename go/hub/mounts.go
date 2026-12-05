@@ -285,6 +285,7 @@ func (s *dialer) openKeyMount(k *admin.MountKey, cfg session.Config) (*session.S
 	if err != nil {
 		return nil, "", err
 	}
+	h.logTLSGroup(conn, "mount", "url", k.URL)
 	// Signed with the wall clock: the upstream checks the time against its own.
 	cfg.Auth = key.Auth(keyauth.Audience(k.URL), time.Now())
 	sess, err := session.NewClient(s.ctx, conn, cfg)

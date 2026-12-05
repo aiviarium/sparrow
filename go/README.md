@@ -1,6 +1,6 @@
 # Sparrow: Go reference implementation
 
-Module `github.com/aiviarium/sparrow/go`, Go 1.24, implementing the Sparrow spec
+Module `github.com/aiviarium/sparrow/go`, Go 1.27, implementing the Sparrow spec
 ([aiviarium/specs](https://github.com/aiviarium/specs/tree/main/sparrow/spec), with `sparrow.hub.admin` v1 as `sparrow.hub_admin`): the encoding, wire format,
 schema model and web-profile signing (below); the sessions, transports and the node library
 (`session/README.md`); the hub, `sparrow.hub.admin` and the `sparrow hub` program (section "Hub"

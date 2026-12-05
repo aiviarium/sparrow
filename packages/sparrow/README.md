@@ -17,7 +17,7 @@ npm run typecheck # sources and tests
 SPARROW_FUZZ_ITERS=50000 npx vitest run test/fuzz.test.ts test/interop.test.ts   # a longer fuzz run
 ```
 
-`npm test` builds `../../go/cmd/sparrow-interop` with `go build` (Go 1.24); set `SPARROW_SKIP_GO=1` to
+`npm test` builds `../../go/cmd/sparrow-interop` with `go build` (Go 1.27); set `SPARROW_SKIP_GO=1` to
 skip the Go interop and differential tests when Go is not installed. `SPARROW_VECTORS` points the
 conformance tests at another vector directory; `SPARROW_FUZZ_SEED` changes the fuzzing seed.
 

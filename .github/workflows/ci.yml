@@ -52,6 +52,7 @@ jobs:
             go:
               - 'go/**'
               - 'test-vectors/**'
+              - 'scripts/check-key-exchange.sh'
               - '.github/workflows/ci.yml'
             vectors:
               - 'tools/**'
@@ -87,6 +88,8 @@ jobs:
           cache-dependency-path: go/go.sum
       - name: go vet
         run: go vet ./...
+      - name: Hybrid key exchange not restricted
+        run: ../scripts/check-key-exchange.sh
       - name: gofmt
         run: |
           unformatted=$(gofmt -l .)

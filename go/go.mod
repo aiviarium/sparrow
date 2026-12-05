@@ -1,6 +1,10 @@
 module github.com/aiviarium/sparrow/go
 
-go 1.24
+go 1.27.0
+
+// CI builds with the newest patch release; consumers need only 1.27.0, for
+// crypto/mldsa and the post-quantum TLS defaults.
+toolchain go1.27.4
 
 require (
 	github.com/coder/websocket v1.8.14

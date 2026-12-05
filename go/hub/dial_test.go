@@ -138,6 +138,11 @@ func TestHubDialsNode(t *testing.T) {
 			if nodeSession(t, n).PeerFacet("sparrow.hub.admin") != nil {
 				t.Fatal("the node sees the admin facet")
 			}
+			// The pinned link negotiates hybrid post-quantum key exchange
+			// (sparrow.security.key_exchange).
+			if st := transport.TLSState(nodeSession(t, n).Conn()); st == nil || st.CurveID != tls.X25519MLKEM768 {
+				t.Fatalf("the dialed link negotiated %v, want X25519MLKEM768", st)
+			}
 
 			// A wrong pin is refused on every connection: after a commit
 			// with another pin, no session reaches the node.
