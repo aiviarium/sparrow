@@ -1,31 +1,81 @@
 name: ci
 
+# Each job runs only for the paths it covers (the changes job), and the jobs run side by side. A pull request's CI
+# keeps under 5 minutes from push to result; the longer fuzzing runs nightly and on main.
 on:
+  # main only: a branch's pushes run as its pull request's.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+  # Nightly: every job, with the longer fuzzing.
+  schedule:
+    - cron: '29 3 * * *'
 
 permissions:
   contents: read
 
+# A pull request's newer push cancels its older run; every push to main runs to the end.
+concurrency:
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  # Plans go into the spec (aiviarium/specs) or an issue, never here.
-  plans:
-    name: no plan files
+  # Which areas the change touches; on main, nightly and by hand every area runs.
+  changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      go: ${{ github.event_name != 'pull_request' || steps.f.outputs.go == 'true' }}
+      vectors: ${{ github.event_name != 'pull_request' || steps.f.outputs.vectors == 'true' }}
+      browser: ${{ github.event_name != 'pull_request' || steps.f.outputs.browser == 'true' }}
+      js: ${{ github.event_name != 'pull_request' || steps.f.outputs.js == 'true' }}
     steps:
       - uses: actions/checkout@v4
-      - run: |
+      # Plans go into the spec (aiviarium/specs) or an issue, never here.
+      - name: No plan files
+        run: |
           plans=$(git ls-files | grep -iE '(^|/)(plans|roadmap)/|(^|/)(plan|roadmap)[^/]*\.md$|(^|/)status\.md$' || true)
           if [ -n "$plans" ]; then
             echo "::error::Plan files: write what they decide into the spec in aiviarium/specs, and open work as an issue"
             echo "$plans"
             exit 1
           fi
+      - uses: dorny/paths-filter@v3
+        if: github.event_name == 'pull_request'
+        id: f
+        with:
+          filters: |
+            go:
+              - 'go/**'
+              - 'test-vectors/**'
+              - '.github/workflows/ci.yml'
+            vectors:
+              - 'tools/**'
+              - 'test-vectors/**'
+              - '.github/workflows/ci.yml'
+            browser:
+              - 'go/**'
+              - 'e2e/**'
+              - '.github/workflows/ci.yml'
+            # The TypeScript tests run the Go side for interop.
+            js:
+              - 'packages/**'
+              - 'package.json'
+              - 'package-lock.json'
+              - 'test-vectors/**'
+              - 'go/**'
+              - '.github/workflows/ci.yml'
 
   go:
     name: go (vet, gofmt, race tests)
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     defaults:
       run:
         working-directory: go
@@ -48,7 +98,10 @@ jobs:
 
   vectors:
     name: vectors (regenerate, no drift, verify-js)
+    needs: changes
+    if: needs.changes.outputs.vectors == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -73,13 +126,18 @@ jobs:
           npm ci
           npm run -s verify
 
+  # Every fuzz target of the packages. A pull request runs them for 5 s each in two jobs of about 14 targets;
+  # main, the nightly run and a manual one for 15 s each, a job per package.
   fuzz:
     name: fuzz (${{ matrix.pkg }})
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
-        pkg: [admin, cbor, hub, names, schema, session, transport/pipe, value, web, websign, wire]
+        pkg: ${{ fromJSON(github.event_name == 'pull_request' && '["cbor web websign wire", "admin hub names schema session transport/pipe value"]' || '["admin", "cbor", "hub", "names", "schema", "session", "transport/pipe", "value", "web", "websign", "wire"]') }}
     defaults:
       run:
         working-directory: go
@@ -89,34 +147,44 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
-      - name: Fuzz every target of the package for 15 s
+      - name: Fuzz every target of the packages
         # go test -fuzz takes one target per run.
+        env:
+          PKGS: ${{ matrix.pkg }}
+          FUZZTIME: ${{ github.event_name == 'pull_request' && '5s' || '15s' }}
         run: |
           set -eu
-          targets=$(go test -list '^Fuzz' ./${{ matrix.pkg }} | grep '^Fuzz' || true)
-          [ -n "$targets" ] || { echo "no fuzz targets in ${{ matrix.pkg }}"; exit 1; }
-          for t in $targets; do
-            echo "::group::$t"
-            go test ./${{ matrix.pkg }} -run '^$' -fuzz "^$t\$" -fuzztime 15s
-            echo "::endgroup::"
+          for pkg in $PKGS; do
+            targets=$(go test -list '^Fuzz' "./$pkg" | grep '^Fuzz' || true)
+            [ -n "$targets" ] || { echo "no fuzz targets in $pkg"; exit 1; }
+            for t in $targets; do
+              echo "::group::$pkg $t"
+              go test "./$pkg" -run '^$' -fuzz "^$t\$" -fuzztime "$FUZZTIME"
+              echo "::endgroup::"
+            done
           done
       - name: Name the artifact
         if: failure()
         id: artifact
         env:
           PKG: ${{ matrix.pkg }}
-        run: echo "name=fuzz-crashers-${PKG//\//-}" >> "$GITHUB_OUTPUT"
+        run: |
+          name=${PKG//\//-}
+          echo "name=fuzz-crashers-${name// /-}" >> "$GITHUB_OUTPUT"
       - name: Keep the failing inputs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.artifact.outputs.name }}
-          path: go/${{ matrix.pkg }}/testdata/fuzz
+          path: go/**/testdata/fuzz
           if-no-files-found: ignore
 
   browser:
     name: browser (headless Chromium, Playwright)
+    needs: changes
+    if: needs.changes.outputs.browser == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -139,7 +207,10 @@ jobs:
 
   packages:
     name: client (typecheck, tests)
+    needs: changes
+    if: needs.changes.outputs.js == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -162,7 +233,10 @@ jobs:
 
   ts:
     name: sparrow (Node ${{ matrix.node-version }}, typecheck, tests, Go interop)
+    needs: changes
+    if: needs.changes.outputs.js == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -193,3 +267,19 @@ jobs:
           SPARROW_FUZZ_ITERS: '50000'
           SPARROW_FUZZ_SEED: ${{ github.run_number }}
         run: npx vitest run test/fuzz.test.ts test/interop.test.ts
+
+  # One status to require: it fails when a job that ran failed, and passes when the paths skipped them.
+  ci:
+    if: always()
+    needs: [changes, go, vectors, fuzz, browser, packages, ts]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: The jobs' results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do
+            case $r in success|skipped) ;; *) exit 1 ;; esac
+          done
