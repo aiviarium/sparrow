@@ -62,6 +62,23 @@ jobs:
       # linux/amd64 binary, and SHA256SUMS over all of them (scripts/dist.sh).
       - name: Build
         run: scripts/dist.sh "${{ needs.verify.outputs.version }}"
+      # SHA256SUMS.sig: a composite ML-DSA-65 and Ed25519 signature of
+      # SHA256SUMS with the org's release key (sparrow.compat.signatures). The
+      # key is the org secret AIVIARIUM_RELEASE_SIGNING_KEY, the file
+      # `relsign keygen` writes, and relsign reads it only from the
+      # environment. Until the secret exists, releases go out unsigned with a
+      # warning, and verifiers warn and check the sums alone.
+      - name: Sign
+        working-directory: go
+        env:
+          AIVIARIUM_RELEASE_SIGNING_KEY: ${{ secrets.AIVIARIUM_RELEASE_SIGNING_KEY }}
+        run: |
+          if [ -z "$AIVIARIUM_RELEASE_SIGNING_KEY" ]; then
+            echo "::warning::AIVIARIUM_RELEASE_SIGNING_KEY is not set; this release has no SHA256SUMS.sig"
+            exit 0
+          fi
+          go run ./cmd/relsign sign ../dist/SHA256SUMS
+          go run ./cmd/relsign verify ../dist/SHA256SUMS
       - name: Show the manifest
         run: cat dist/release.json
       - uses: actions/upload-artifact@v4
@@ -98,7 +115,7 @@ jobs:
             echo
             echo "Assets are raw binaries named \`sparrow-<os>-<arch>[.exe]\` and the JS packages as tarballs, \`sparrow-X.Y.Z.tgz\` and \`sparrow-client-X.Y.Z.tgz\`. \`SHA256SUMS\` covers every asset, and \`release.json\` lists what this release provides. The Go module is \`github.com/aiviarium/sparrow/go@go/$TAG\`."
             echo
-            echo "Verify a download with \`sha256sum -c SHA256SUMS\`, or with \`gh attestation verify FILE --repo $GITHUB_REPOSITORY\`."
+            echo "Verify a download with \`sha256sum -c SHA256SUMS\`, or with \`gh attestation verify FILE --repo $GITHUB_REPOSITORY\`. \`SHA256SUMS.sig\`, when present, signs \`SHA256SUMS\` with the release key; check it with \`go run github.com/aiviarium/sparrow/go/cmd/relsign@latest verify SHA256SUMS\`."
           } > notes-header.md
       - name: Release
         env:
