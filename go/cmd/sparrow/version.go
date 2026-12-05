@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"github.com/aiviarium/sparrow/go/adminiface"
 	"os"
 	"runtime/debug"
 
@@ -54,6 +55,9 @@ func manifest() compat.Manifest {
 		Commit:    vcsCommit(),
 		Provides: map[string]string{
 			"sparrow.protocol": compat.ProtocolVersion(session.ProtocolVersion),
+			// The hub serves the admin interface: a component that adds its
+			// slice to a hub's document checks it before it picks a release.
+			adminiface.Name: adminiface.Version,
 		},
 		Requires: map[string]string{},
 	}
