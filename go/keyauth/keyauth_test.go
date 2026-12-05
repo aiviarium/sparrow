@@ -131,7 +131,13 @@ func TestKeyFiles(t *testing.T) {
 			t.Fatalf("%s: loaded %v %v", typ, l, err)
 		}
 	}
-	// LoadOrCreate keeps an existing Ed25519 file as it is.
+	// LoadOrCreate makes a hybrid key where there is no file, and keeps an existing Ed25519 file as it is.
+	if c, err := LoadOrCreate(filepath.Join(dir, "created")); err != nil || c.Type() != MLDSA65Ed25519 {
+		t.Fatalf("LoadOrCreate of a missing file: %v %v", c, err)
+	}
+	if g, err := Generate(); err != nil || g.Type() != MLDSA65Ed25519 {
+		t.Fatalf("Generate: %v %v", g, err)
+	}
 	l, err := LoadOrCreate(filepath.Join(dir, string(Ed25519)))
 	if err != nil || l.Type() != Ed25519 {
 		t.Fatalf("LoadOrCreate: %v %v", l, err)
