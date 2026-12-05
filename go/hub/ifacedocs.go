@@ -26,19 +26,18 @@ type document struct {
 
 // docStore holds the interface documents the hub verifies `implements`
 // claims against (Hub Profile, interface documents): its own, the ones its
-// configuration gives it, and the gained ones, which nodes and peers brought
+// static configuration gives it, and the gained ones, which nodes and peers brought
 // on their links and which stay only while a listed facet claims them. It
 // has no lock: the hub's mutex guards it.
 type docStore struct {
 	builtin map[string]document // the interfaces of the hub's own facets
 	static  map[string]document // Options.Interfaces
-	config  map[string]document // Config.interfaces of the documents, until it goes (admin 1.3.0)
 	gained  map[string]document
 	dirty   bool // gained changed since it was last persisted
 }
 
 func newDocStore() *docStore {
-	d := &docStore{builtin: map[string]document{}, static: map[string]document{}, config: map[string]document{}, gained: map[string]document{}}
+	d := &docStore{builtin: map[string]document{}, static: map[string]document{}, gained: map[string]document{}}
 	for _, i := range []*schema.Interface{adminiface.Interface(), interfacesiface.Interface(), nodesiface.Interface()} {
 		if doc, h, err := newDocument(i); err == nil {
 			d.builtin[string(h)] = doc
@@ -78,7 +77,7 @@ func (d *docStore) lookup(hash []byte) *schema.Interface {
 }
 
 func (d *docStore) find(hash []byte) (document, bool) {
-	for _, m := range []map[string]document{d.builtin, d.static, d.config, d.gained} {
+	for _, m := range []map[string]document{d.builtin, d.static, d.gained} {
 		if doc, ok := m[string(hash)]; ok {
 			return doc, true
 		}
@@ -147,16 +146,6 @@ func (d *docStore) gainFrom(sc *schema.Schema, facets []*schema.Facet) bool {
 		}
 	}
 	return added
-}
-
-// setConfig replaces the documents the hub's configuration gives it.
-func (d *docStore) setConfig(raws [][]byte) {
-	d.config = map[string]document{}
-	for _, raw := range raws {
-		if doc, h, ok := decodeDocument(raw); ok {
-			d.config[string(h)] = doc
-		}
-	}
 }
 
 // verifyClaim checks a facet's `implements` claim against the held

@@ -318,7 +318,6 @@ func TestSliceDocumentRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = m.SetSecret("s2", []byte("v2"))
-	good, _ := adminiface.Interface().CanonicalBytes()
 	cases := []struct {
 		name string
 		cfg  *admin.Config
@@ -333,7 +332,6 @@ func TestSliceDocumentRules(t *testing.T) {
 		{"a grant outside", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("user:ada@login.example.com", "magpie.data", "use"))}, []string{"grants/0/target"}},
 		{"a grant on an import over a node's link", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("user:ada@login.example.com", "rookery.office/*", "use"))}, nil},
 		{"a grant on an import over another link", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("user:ada@login.example.com", "office/*", "use"))}, []string{"grants/0/target"}},
-		{"an interface document", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Interfaces: [][]byte{good}}, nil},
 		{"defaults", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Defaults: map[string]string{"x": "y"}}, []string{"defaults"}},
 		{"extensions", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Extensions: map[string][]byte{"ref.web": {0xa0}}}, []string{"extensions"}},
 		{"slices", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("x", []string{"x.*"})}, []string{"slices"}},
@@ -864,13 +862,11 @@ func stateBytes(rev uint64, doc *admin.Config) []byte {
 }
 
 // ---------------------------------------------------------------------------
-// Nodes, grants and interface documents merged across slices
+// Nodes and grants merged across slices
 // ---------------------------------------------------------------------------
 
 func TestMergedAcrossSlices(t *testing.T) {
 	t.Parallel()
-	r := renderer()
-	rb, _ := r.Encode()
 	h := sliceHub(t, t.TempDir(), nil)
 	_ = h.adm.SetSecret("acme-link", []byte("acme"))
 	hubRev := commitDoc(t, h.adm, &admin.Config{Nodes: nodesOf("acme", "acme-link"), Slices: sliceDefs("rookery", rookeryScope, "magpie", magpieScope),
@@ -879,7 +875,7 @@ func TestMergedAcrossSlices(t *testing.T) {
 	_ = a.SetSecret("l1", []byte("1"))
 	_ = a.SetSecret("l2", []byte("2"))
 	_ = b.SetSecret("l3", []byte("3"))
-	revA := commitDoc(t, a, &admin.Config{Nodes: nodesOf("rookery", "l1", "host.1", "l2"), Interfaces: [][]byte{rb},
+	revA := commitDoc(t, a, &admin.Config{Nodes: nodesOf("rookery", "l1", "host.1", "l2"),
 		Grants: policy(grant("user:alice", "rookery.*", "use"), grant("group:eng", "host.*", "use"))}, 0)
 	revB := commitDoc(t, b, &admin.Config{Nodes: nodesOf("magpie", "l3"), Grants: policy(grant("user:alice", "magpie", "use"))}, 0)
 	if revA != 1 || revB != 1 {
@@ -896,15 +892,13 @@ func TestMergedAcrossSlices(t *testing.T) {
 	if !reflect.DeepEqual(ids, []string{"acme", "host.1", "magpie", "rookery"}) {
 		t.Fatalf("nodes %v", ids)
 	}
-	// The interface document of a slice verifies a claim of a node of
-	// another.
-	if err := h.publish(t, "magpie", schemaOf(implFacet(16, "magpie", r))); err != nil {
+	if err := h.publish(t, "magpie", schemaOf(testFacet(16, "magpie", "1.0.0"))); err != nil {
 		t.Fatal(err)
 	}
 	if q := h.Admin().NodeStates()["magpie"].Quarantined; len(q) != 0 {
 		t.Fatalf("quarantined %v", q)
 	}
-	if err := h.publish(t, "rookery", schemaOf(testFacet(16, "rookery", "1.0.0"), implFacet(17, "rookery.png", r))); err != nil {
+	if err := h.publish(t, "rookery", schemaOf(testFacet(16, "rookery", "1.0.0"), testFacet(17, "rookery.png", "1.0.0"))); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.publish(t, "acme", schemaOf(testFacet(16, "acme", "1.0.0"))); err != nil {
@@ -946,22 +940,13 @@ func TestMergedAcrossSlices(t *testing.T) {
 	// A slice revision removing a node reports it removed, in the slice's
 	// revision.
 	aliceGrant := policy(grant("user:alice", "rookery.*", "use"))
-	revA2 := commitDoc(t, a, &admin.Config{Nodes: nodesOf("rookery", "l1"), Interfaces: [][]byte{rb}, Grants: aliceGrant}, 0)
+	revA2 := commitDoc(t, a, &admin.Config{Nodes: nodesOf("rookery", "l1"), Grants: aliceGrant}, 0)
 	testutil.Eventually(t, 5*time.Second, func() bool {
 		_, ok := h.Admin().NodeStates()["host.1"]
 		return !ok
 	}, "host.1 is still reported")
 	if h.Admin().NodeStates()["rookery"].Revision != revA2 {
 		t.Fatal("rookery does not reflect its slice's revision")
-	}
-	// A shrinking union quarantines nothing already admitted.
-	commitDoc(t, a, &admin.Config{Nodes: nodesOf("rookery", "l1"), Grants: aliceGrant}, 0)
-	alice = h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:alice"}})
-	if got := sortedNames(alice); !reflect.DeepEqual(got, []string{"acme", "magpie", "rookery", "rookery.png", "sparrow.interfaces", "sparrow.nodes"}) {
-		t.Fatalf("alice sees %v after the interface left the union", got)
-	}
-	if q := h.Admin().NodeStates()["magpie"].Quarantined; len(q) != 0 {
-		t.Fatalf("quarantined %v", q)
 	}
 }
 
@@ -1019,7 +1004,7 @@ func TestSliceFacetsAndDefaults(t *testing.T) {
 		t.Fatalf("admin sees %v", got)
 	}
 	for _, f := range withoutInterfaces(admView).Facets {
-		if f.Version != "1.2.0" || !bytes.Equal(f.Implements, adminiface.InterfaceHash()) {
+		if f.Version != "1.3.0" || !bytes.Equal(f.Implements, adminiface.InterfaceHash()) {
 			t.Fatalf("%s %s", f.Name, f.Version)
 		}
 		for _, m := range f.Services[0].Methods {

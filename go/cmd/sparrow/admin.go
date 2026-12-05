@@ -19,7 +19,7 @@
 // Documents use the JSON form of admin.Config; "grants" is a list of
 // {"principal", "target", "level"}. With -slice ID the commands drive the slice
 // ID of the hub, through the facet sparrow.hub.slice.ID, over its slice
-// document of nodes, grants and interfaces.
+// document of nodes and grants.
 // Revision and node states print as the value name alone (core 6.5): "state"
 // is "pending", "confirmed" or "rolledBack" for a revision, and
 // "connected", "offline", "disabled" or "removed" for a node.

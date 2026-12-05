@@ -248,7 +248,7 @@ Choices worth knowing (details in `spec/reference-server.md`):
   `AuthStatus` 60 s before the end and `GoAway(unauthenticated)` at the end; `AuthRefresh` for the same
   principal and login session extends them (`Actor.LoginSession`, `Actor.Expires`).
 - Interfaces: the hub verifies `implements` against the interface documents it holds: the built-in ones
-  (`sparrow.hub.admin`, `sparrow.interfaces`), `Options.Interfaces`, the document's `interfaces`, and
+  (`sparrow.hub.admin`, `sparrow.interfaces`), `Options.Interfaces`, and
   the ones it gained. A node, or a peer for the facets it exports, lists the canonical encodings of the
   documents its facets claim in the top-level schema annotation `sparrow.interfaceDocuments`
   (`schema.EncodeInterfaceDocuments`; `node` fills it from `FacetBuilder.Implements` and

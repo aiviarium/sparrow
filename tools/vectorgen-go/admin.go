@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"fmt"
 
@@ -30,6 +31,9 @@ const (
 	adGrant
 	adLevel
 	adSlice
+	adMount
+	adMountKey
+	adMountLogin
 )
 
 const (
@@ -45,7 +49,7 @@ const (
 	sgManage
 )
 
-// adminTypes are types 64-83 of section 5.1. An optional field has flag 0x1
+// adminTypes are types 64-86 of section 5.1. An optional field has flag 0x1
 // and its plain type (hub-admin 5).
 func adminTypes() []any {
 	of := func(tag int, name string, t any) []any { return field(tag, name, t, ffOptional, nil) }
@@ -57,7 +61,6 @@ func adminTypes() []any {
 			of(2, "extensions", tMap(tString, tBytes)),
 			of(3, "grants", tList(adGrant)),
 			of(4, "slices", tMap(tString, adSlice)),
-			of(5, "interfaces", tList(tBytes)),
 		), 0, nil),
 		structDef(adNodeConfig, "NodeConfig", list(
 			rf(0, "link", adLink),
@@ -68,6 +71,7 @@ func adminTypes() []any {
 		unionDef(adLink, "Link", list(
 			variant(0, "dial", adDial, 0, nil),
 			variant(1, "credential", tString, 0, nil),
+			variant(2, "mount", adMount, 0, nil),
 		), nil),
 		structDef(adDial, "Dial", list(rf(0, "url", tString), rf(1, "pin", tBytes), rf(2, "credential", tString)), 0, nil),
 		structDef(adSnapshot, "Snapshot", list(
@@ -92,6 +96,12 @@ func adminTypes() []any {
 		structDef(adGrant, "Grant", list(rf(0, "principal", tString), rf(1, "target", tString), rf(2, "level", adLevel)), 0, nil),
 		enumDef(adLevel, "Level", list(sgView, sgUse, sgManage), nil),
 		structDef(adSlice, "Slice", list(rf(0, "scope", tList(tString))), 0, nil),
+		unionDef(adMount, "Mount", list(
+			variant(0, "key", adMountKey, 0, nil),
+			variant(1, "login", adMountLogin, 0, nil),
+		), nil),
+		structDef(adMountKey, "MountKey", list(rf(0, "url", tString), rf(1, "secret", tString), of(2, "pin", tBytes)), 0, nil),
+		structDef(adMountLogin, "MountLogin", list(rf(0, "origin", tString), rf(1, "source", tString), of(2, "pin", tBytes)), 0, nil),
 	)
 }
 
@@ -128,12 +138,12 @@ func adminMethods(an ann) []any {
 // adminIface: the interface carries no annotations; the facet adds the
 // sparrow.level hint (section 1), which conformance ignores.
 func adminIface() []any {
-	return ifaceDoc("sparrow.hub.admin", "1.2.0", adminTypes(),
+	return ifaceDoc("sparrow.hub.admin", "1.3.0", adminTypes(),
 		list(service(0, "Admin", adminMethods(nil), nil)), adminSigils())
 }
 
 func adminFacet(id int) []any {
-	return facetDoc(id, "sparrow.hub.admin", "1.2.0", adminTypes(),
+	return facetDoc(id, "sparrow.hub.admin", "1.3.0", adminTypes(),
 		list(service(0, "Admin", adminMethods(ann{"sparrow.level": "manage"}), nil)), adminSigils(),
 		ifaceHash(adminIface()), nil, nil)
 }
@@ -168,7 +178,7 @@ func adminVectors() O {
 		panic(e)
 	}
 	ic := canonicalIface(iface)
-	add(o("name", "admin/interface", "description", "The canonical interface document of sparrow.hub.admin v1 (hub-admin section 5): types 64-83, enum sigils 64-73 (kind 0), service 0 Admin with methods 0-8. Method flags: 0x1 (idempotent) on get, validate, confirm, deleteSecret and listSecrets; 0x10 on watch, whose output is [3, Event]; no other flags. An optional field has flag 0x1 and its plain type. The interface document is named sparrow.hub.admin, version \"1.2.0\", carries no annotations, and its methods list no errors, since every error they use is a core code (hub-admin 5).",
+	add(o("name", "admin/interface", "description", "The canonical interface document of sparrow.hub.admin v1 (hub-admin section 5): types 64-86, enum sigils 64-73 (kind 0), service 0 Admin with methods 0-8. Method flags: 0x1 (idempotent) on get, validate, confirm, deleteSecret and listSecrets; 0x10 on watch, whose output is [3, Event]; no other flags. An optional field has flag 0x1 and its plain type. The interface document is named sparrow.hub.admin, version \"1.3.0\", carries no annotations, and its methods list no errors, since every error they use is a core code (hub-admin 5).",
 		"spec", "hub-admin 5, core 6.5, 6.6", "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
 		"hash", hx(ifaceHash(iface)), "expected_valid", true))
 
@@ -181,7 +191,7 @@ func adminVectors() O {
 	}
 	fc := canonicalFacet(f)
 	fhb := enc(facetHashInput(f))
-	add(o("name", "admin/facet", "description", "A hub's sparrow.hub.admin facet, version 1.2.0, under facet ID 20 (the hub's choice). It implements admin/interface and adds the hint annotation \"sparrow.level\": \"manage\" to every method (hub-admin section 1); annotations are not part of wire shapes, so it conforms.",
+	add(o("name", "admin/facet", "description", "A hub's sparrow.hub.admin facet, version 1.3.0, under facet ID 20 (the hub's choice). It implements admin/interface and adds the hint annotation \"sparrow.level\": \"manage\" to every method (hub-admin section 1); annotations are not part of wire shapes, so it conforms.",
 		"spec", "hub-admin 1, core 6.5", "type", "facet",
 		"input", tj(f), "canonical", tj(fc), "canonical_cbor", hx(enc(fc)),
 		"hash_input_diag", diag(fhb), "hash_input_cbor", hx(fhb), "facet_hash", hx(facetHash(f)),
@@ -217,8 +227,15 @@ func adminVectors() O {
 		[]any{"*", "office/*", sgView},
 	}
 	slices := map[string]any{"rookery": []any{[]any{"rookery.*", "host.*"}}, "magpie": []any{[]any{"magpie.*"}}}
-	cfgGrants := []any{map[string]any{"acme.charts": []any{[]any{1, "charts-link"}}}, nil, nil, grants, slices, []any{enc(canonicalIface(rendererIface()))}}
-	valueVec("admin/value/config-grants", "A Config (type 64) with the fields of 1.2.0: one node; grants (field 3) of use, manage and view (Level sigils 72, 73 and 71) on a facet pattern, a slice facet and an imported pattern, for a person and a group of the issuer login.example.com and for everyone; slices (field 4) defining rookery, scope [rookery.*, host.*], and magpie, scope [magpie.*]; and interfaces (field 5), here the canonical interface document of acme.charts' Renderer. defaults and extensions are null.", adConfig, "see description", cfgGrants)
+	cfgGrants := []any{map[string]any{"acme.charts": []any{[]any{1, "charts-link"}}}, nil, nil, grants, slices}
+	valueVec("admin/value/config-grants", "A Config (type 64) with the fields of 1.3.0: one node; grants (field 3) of use, manage and view (Level sigils 72, 73 and 71) on a facet pattern, a slice facet and an imported pattern, for a person and a group of the issuer login.example.com and for everyone; slices (field 4) defining rookery, scope [rookery.*, host.*], and magpie, scope [magpie.*]. defaults and extensions are null.", adConfig, "see description", cfgGrants)
+	mounts := []any{map[string]any{
+		"office": []any{[]any{2, []any{0, []any{"wss://hub.example.com/sparrow/ws", "office-key"}}}},
+		"depot":  []any{[]any{2, []any{0, []any{"https://depot.example.com/sparrow/wt", "depot-key", adminPin}}}},
+		"home":   []any{[]any{2, []any{1, []any{"https://home.example.com", "desktop"}}}, nil, false},
+		"lab":    []any{[]any{2, []any{1, []any{"https://lab.example.com:8443", "desktop", adminPin}}}},
+	}}
+	valueVec("admin/value/config-mounts", "A Config (type 64) with four mounts, each a Link (field 0) of variant 2 (mount) holding a Mount union (type 84): office, a key mount (variant 0, MountKey type 85) at a wss session endpoint with the secret office-key and no pin (trailing null omitted); depot, a key mount at an https endpoint with a 32-byte pin; home, a login mount (variant 1, MountLogin type 86) at a web origin with the credential source desktop, no pin, and enabled false; and lab, a login mount at an origin with a port and a 32-byte pin.", adConfig, "see description", mounts)
 	problems := []any{
 		[]any{[]any{"nodes", "acme.charts", "link", "credential"}, "secret \"charts-link\" is not stored"},
 		[]any{[]any{"nodes", "acme.notes", "link", "dial", "pin"}, "Dial.pin must be 32 bytes"},
@@ -231,6 +248,7 @@ func adminVectors() O {
 		"spec", "hub-admin 5.2, core 7.2, 8", "type", "message", "kind", 20, "kind_name", "Error", "message", tj(errMsg),
 		"diag", diag(eb), "cbor", hx(eb), "length", len(eb), "framed", hx(cat(varint(uint64(len(eb))), eb))))
 	add(sliceValidationVector())
+	add(mountValidationVector())
 	return o("area", "admin", "vectors", vs)
 }
 
@@ -256,7 +274,6 @@ func sliceValidationVector() O {
 	}
 	none := [][]any{}
 	adminHashHex := hx(ifaceHash(adminIface()))
-	ifaceHex := hx(enc(canonicalIface(adminIface())))
 	var es []any
 	hub := func(change string, cfg O, problems ...[]any) {
 		if problems == nil {
@@ -290,7 +307,8 @@ func sliceValidationVector() O {
 	slice("A grant [\""+ada+"\", \"magpie.data\", \"use\"]", sliceCfg("grants", []any{grant(ada, "magpie.data", "use")}), path("grants", "0", "target"))
 	slice("A grant [\""+ada+"\", \"rookery.office/*\", \"use\"]", sliceCfg("grants", []any{grant(ada, "rookery.office/*", "use")}))
 	slice("A grant [\""+ada+"\", \"office/*\", \"use\"]", sliceCfg("grants", []any{grant(ada, "office/*", "use")}), path("grants", "0", "target"))
-	slice("interfaces with one valid interface document", sliceCfg("interfaces", []any{ifaceHex}))
+	slice("A key mount office", o("nodes", o("office", keyMount("wss://hub.example.com/sparrow/ws", "office-key", nil))), path("nodes", "office"))
+	slice("A key mount rookery.office", o("nodes", o("rookery.office", keyMount("wss://hub.example.com/sparrow/ws", "office-key", nil))))
 	slice("defaults with one entry", sliceCfg("defaults", o(adminHashHex, "rookery.x")), path("defaults"))
 	slice("extensions with one entry", sliceCfg("extensions", o("ref.web", "a0")), path("extensions"))
 	slice("slices with one entry", sliceCfg("slices", o("x", o("scope", []any{"x.*"}))), path("slices"))
@@ -305,4 +323,65 @@ func typeName(iface []any, id int) string {
 		}
 	}
 	panic("no type")
+}
+
+// keyMount and loginMount are the JSON form of a node that mounts a hub; a
+// nil pin is left out.
+func keyMount(url, secret string, pin []byte) O {
+	k := o("url", url, "secret", secret)
+	if pin != nil {
+		k = append(k, o("pin", hx(pin))...)
+	}
+	return o("link", o("mount", o("key", k)))
+}
+
+func loginMount(origin, source string, pin []byte) O {
+	l := o("origin", origin, "source", source)
+	if pin != nil {
+		l = append(l, o("pin", hx(pin))...)
+	}
+	return o("link", o("mount", o("login", l)))
+}
+
+// mountValidationVector is the canonical cases of hub-admin's document
+// (valid_mounts): the problems of the node office, a mount.
+func mountValidationVector() O {
+	path := func(p ...string) []any {
+		out := []any{"nodes", "office"}
+		for _, x := range p {
+			out = append(out, x)
+		}
+		return out
+	}
+	none := [][]any{}
+	var es []any
+	add := func(change string, node O, problems ...[]any) {
+		if problems == nil {
+			problems = none
+		}
+		es = append(es, o("change", change, "config", o("nodes", o("office", node)), "problems", problems))
+	}
+	const wss = "wss://hub.example.com/sparrow/ws"
+	const origin = "https://hub.example.com"
+	pin := func(n int) []byte { return make([]byte, n) }
+	withPeer := func(n O) O { return append(n, o("peer", true)...) }
+	add("A key mount with url \""+wss+"\" and secret office-key", keyMount(wss, "office-key", nil))
+	add("A key mount with url \"http://hub.example.com/sparrow/ws\"", keyMount("http://hub.example.com/sparrow/ws", "office-key", nil), path("link", "mount", "key", "url"))
+	add("A key mount with secret short-key", keyMount(wss, "short-key", nil), path("link", "mount", "key", "secret"))
+	add("A key mount with a pin of 31 bytes", keyMount(wss, "office-key", pin(31)), path("link", "mount", "key", "pin"))
+	add("A login mount with origin \""+origin+"\" and source desktop", loginMount(origin, "desktop", nil))
+	add("A login mount with origin \""+origin+"/sparrow\"", loginMount(origin+"/sparrow", "desktop", nil), path("link", "mount", "login", "origin"))
+	add("A login mount with source laptop", loginMount(origin, "laptop", nil), path("link", "mount", "login", "source"))
+	add("A valid login mount with peer true", withPeer(loginMount(origin, "desktop", nil)), path("peer"))
+	add("A key mount with url \"https://hub.example.com\", secret office-key and a pin of 32 bytes", keyMount("https://hub.example.com", "office-key", pin(32)))
+	add("A key mount with a secret that is not stored", keyMount(wss, "missing-key", nil), path("link", "mount", "key", "secret"))
+	add("A login mount with origin \""+origin+"/\"", loginMount(origin+"/", "desktop", nil))
+	add("A login mount with origin \""+origin+"?a=b\"", loginMount(origin+"?a=b", "desktop", nil), path("link", "mount", "login", "origin"))
+	add("A login mount with origin \""+origin+"#a\"", loginMount(origin+"#a", "desktop", nil), path("link", "mount", "login", "origin"))
+	add("A login mount with origin \"http://hub.example.com\"", loginMount("http://hub.example.com", "desktop", nil), path("link", "mount", "login", "origin"))
+	add("A login mount with a pin of 31 bytes", loginMount(origin, "desktop", pin(31)), path("link", "mount", "login", "pin"))
+	return o("name", "admin/mount-validation", "description", "Problems of a node office that is a mount (hub-admin document, valid_mounts and its canonical cases). The hub stores the secrets office-key of 32 bytes and short-key of 16 bytes (secrets, in hex), and has the credential source desktop (credential_sources); any other secret a link names is not stored. Each entry is a document with the node office in the JSON form of Config, where a pin is lowercase hex; problems are the paths of its problems, in no particular order, [] for none.",
+		"spec", "hub-admin document", "type", "mount_validation_table",
+		"secrets", o("office-key", hx(bytes.Repeat([]byte{0x11}, 32)), "short-key", hx(bytes.Repeat([]byte{0x22}, 16))),
+		"credential_sources", []any{"desktop"}, "entries", es)
 }

@@ -16,7 +16,7 @@ by [`tools/verify-js`](../tools/verify-js) and by the Go library's conformance t
 | `signing.json` | TEST-ONLY Ed25519 keys and key_ids, certificates, revocation lists, web-module entries, acceptance cases, module-id scope rules | 9.4, 9.5 |
 | `status.json` | Core status codes and their WebTransport / WebSocket codes | 5.6, 8 |
 | `hub.json` | Forwarding (Request, Response, Error relay), node calls with a context, the hub's schema for a node, node IDs, facet ownership, principals, subject encoding, grant targets, acting principals, static principals, a key credential, gaining interface documents, offline facets | 10 |
-| `admin.json` | The `sparrow.hub.admin` v1 interface and its hash, an admin facet, Config / CommitRequest / Snapshot / Event / Problems values, a `commit` Error with Problems | hub-admin 2, 3, 5 |
+| `admin.json` | The `sparrow.hub.admin` v1 interface and its hash, an admin facet, Config (with mounts) / CommitRequest / Snapshot / Event / Problems values, a `commit` Error with Problems, the validation of slices and of mounts | hub-admin 2, 3, 5 |
 | `directory.json` | The `sparrow.directory` v1 interface and its hash | directory interface |
 | `hubfacets.json` | The `sparrow.interfaces` v1 and `sparrow.nodes` v1 interfaces, their hashes and facets | hub_facets |
 | `scenarios/` | Behaviour scenarios: scripted message sequences between two peers with expected outcomes (format in [`scenarios/README.md`](scenarios/README.md)) | 4–7 |
@@ -84,6 +84,7 @@ must also accept other key orders.
 | `target_table` | `entries`: grant `target`, `listed_name` and whether it `matches`; `invalid_targets`, strings that are not valid targets |
 | `grant_decision_table` | `grants`: `principal`, `target`, `level`; `entries`: `principal`, `groups`, `facet` (the listed name), `needs` (`use` or `manage`, what the method needs), and the expected `level`, `visible` and `allowed`. The fixed grant of `use` for everyone on `sparrow.web` counts |
 | `slice_validation_table` | `hub_slices` (the slices the hub's document defines), `admin_interface_hash` and `entries`: a `document` (`hub`, or `slice:<id>`, validated against that slice's scope), a `change` described in prose, the whole document as `config` in the JSON form of `Config`, and its `problems`, a list of paths (`[]` for none). Every secret a node's link names exists |
+| `mount_validation_table` | `secrets` (stored secrets, hex), `credential_sources` and `entries`: a `change` described in prose, the whole document, which holds the node `office`, as `config` in the JSON form of `Config`, and its `problems`, a list of paths (`[]` for none) |
 | `websocket` | `ws_messages`: one binary WebSocket message each |
 | `credit_count`, `credit_sequence` | `counted_bytes`; `initial_credit` and `steps` (`send`, `check`, `receive_credit`, and `violation` with the receiver's `answer`). A `send` that counts zero bytes is allowed at any remaining credit |
 | `facet` | `input` (unsorted), `canonical`, `canonical_cbor`, `hash_input_cbor` (canonical facet with id 0 and name ""), `facet_hash` |

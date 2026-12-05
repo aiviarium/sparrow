@@ -11,7 +11,6 @@ import (
 
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/names"
-	"github.com/aiviarium/sparrow/go/schema"
 )
 
 // ErrUnsupported is returned by the ValidateEnv extension hook for an
@@ -25,6 +24,14 @@ type ValidateEnv struct {
 	// SecretValue returns a stored secret's value, to check that the
 	// secrets links name have pairwise distinct values; nil skips that.
 	SecretValue func(name string) ([]byte, bool)
+	// CredentialSource reports whether the hub's static configuration has a
+	// credential source of that name, for login mounts. Nil means it has
+	// none, so every login mount is invalid.
+	CredentialSource func(name string) bool
+	// MountsRefused, when not empty, makes every mount link a problem at
+	// ["nodes", id, "link", "mount"] with this message: a hub that does not
+	// mount yet.
+	MountsRefused string
 	// Extension checks one extension: node is "" for the document's own
 	// extensions. It returns ErrUnsupported for an unknown key, or another
 	// error for invalid contents.
@@ -77,6 +84,7 @@ func ValidSecretName(name string) bool { return names.IsNodeID(name) }
 type linkSecret struct {
 	node, name string
 	path       []string
+	seed       bool // holds the 32-byte seed of a key mount
 }
 
 // Validate checks a document against every rule of section 3 and returns
@@ -106,9 +114,37 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 			if len(l.Dial.Pin) != 32 {
 				add(fmt.Sprintf("pin must be the 32-byte SHA-256 of the node's SubjectPublicKeyInfo, not %d bytes", len(l.Dial.Pin)), append(p, "pin")...)
 			}
-			named = append(named, linkSecret{id, l.Dial.Credential, append(p, "credential")})
+			named = append(named, linkSecret{id, l.Dial.Credential, append(p, "credential"), false})
 		case l.Credential != nil:
-			named = append(named, linkSecret{id, *l.Credential, append(lp, "credential")})
+			named = append(named, linkSecret{id, *l.Credential, append(lp, "credential"), false})
+		case l.Mount != nil:
+			if n.IsPeer() {
+				add("a mount is never a peer link", append(np, "peer")...)
+			}
+			mp := append(lp, "mount")
+			if env.MountsRefused != "" {
+				add(env.MountsRefused, mp...)
+			}
+			switch m := l.Mount; {
+			case m.Key != nil:
+				p := append(mp, "key")
+				if !validSessionURL(m.Key.URL) {
+					add("url must be an https (WebTransport) or wss (WebSocket) URL", append(p, "url")...)
+				}
+				validatePin(m.Key.Pin, p, add)
+				named = append(named, linkSecret{id, m.Key.Secret, append(p, "secret"), true})
+			case m.Login != nil:
+				p := append(mp, "login")
+				if !validOrigin(m.Login.Origin) {
+					add("origin must be an https URL with no path, query or fragment", append(p, "origin")...)
+				}
+				if env.CredentialSource == nil || !env.CredentialSource(m.Login.Source) {
+					add(fmt.Sprintf("credential source %q is not available", m.Login.Source), append(p, "source")...)
+				}
+				validatePin(m.Login.Pin, p, add)
+			default:
+				add(fmt.Sprintf("unknown mount variant %d", m.UnknownTag), mp...)
+			}
 		default:
 			add(fmt.Sprintf("unknown link variant %d", l.UnknownTag), lp...)
 		}
@@ -144,6 +180,10 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 			continue
 		}
 		if v, ok := env.SecretValue(ls.name); ok {
+			if ls.seed && len(v) != 32 {
+				add(fmt.Sprintf("secret %q holds %d bytes, and a key mount's seed has 32", ls.name, len(v)), ls.path...)
+				continue
+			}
 			if foreign[string(v)] {
 				add(fmt.Sprintf("secret %q has the same value as a secret another document names", ls.name), ls.path...)
 			} else if other, dup := values[string(v)]; dup {
@@ -161,7 +201,6 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 	} else {
 		validateSlices(c, env, add)
 	}
-	validateInterfaces(c, add)
 	adminHash := string(adminiface.InterfaceHash())
 	if env.Slice != nil {
 		if len(c.Defaults) > 0 {
@@ -289,15 +328,25 @@ func validScopes(scope []string) []string {
 	return out
 }
 
-func validateInterfaces(c *Config, add func(string, ...string)) {
-	for i, b := range c.Interfaces {
-		iface, err := schema.DecodeInterface(b)
-		if err == nil {
-			err = iface.Validate()
-		}
-		if err != nil {
-			add(fmt.Sprintf("not a valid interface document: %v", err), "interfaces", strconv.Itoa(i))
-		}
+// validSessionURL reports whether u is an https or wss URL with a host.
+func validSessionURL(u string) bool {
+	p, err := url.Parse(u)
+	return err == nil && (p.Scheme == "https" || p.Scheme == "wss") && p.Host != ""
+}
+
+// validOrigin reports whether o is https://host[:port], with an empty path
+// or "/", and no query or fragment.
+func validOrigin(o string) bool {
+	p, err := url.Parse(o)
+	if err != nil || p.Scheme != "https" || p.Host == "" || p.User != nil {
+		return false
+	}
+	return (p.Path == "" || p.Path == "/") && p.RawQuery == "" && !p.ForceQuery && p.Fragment == "" && !strings.Contains(o, "#")
+}
+
+func validatePin(pin []byte, path []string, add func(string, ...string)) {
+	if pin != nil && len(pin) != 32 {
+		add(fmt.Sprintf("pin must be the 32-byte SHA-256 of the upstream's SubjectPublicKeyInfo, not %d bytes", len(pin)), append(path, "pin")...)
 	}
 }
 
@@ -335,6 +384,9 @@ func References(c *Config) map[string]bool {
 		}
 		if n.Link.Credential != nil {
 			secrets[*n.Link.Credential] = true
+		}
+		if m := n.Link.Mount; m != nil && m.Key != nil {
+			secrets[m.Key.Secret] = true
 		}
 	}
 	return secrets

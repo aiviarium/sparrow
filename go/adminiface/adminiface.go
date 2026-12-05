@@ -16,7 +16,7 @@ import (
 // Name is the interface's and the facet's name; Version their version.
 const (
 	Name    = "sparrow.hub.admin"
-	Version = "1.2.0"
+	Version = "1.3.0"
 )
 
 // TypeIds (section 5.1).
@@ -41,16 +41,19 @@ const (
 	TypeGrant            uint64 = 81
 	TypeLevel            uint64 = 82
 	TypeSlice            uint64 = 83
+	TypeMount            uint64 = 84
+	TypeMountKey         uint64 = 85
+	TypeMountLogin       uint64 = 86
 )
 
 // Field tags of the structs and variant tags of the unions.
 const (
-	ConfigNodes, ConfigDefaults, ConfigExtensions, ConfigGrants, ConfigSlices, ConfigInterfaces uint64 = 0, 1, 2, 3, 4, 5
+	ConfigNodes, ConfigDefaults, ConfigExtensions, ConfigGrants, ConfigSlices uint64 = 0, 1, 2, 3, 4
 
 	NodeConfigLink, NodeConfigPeer, NodeConfigEnabled, NodeConfigExtensions uint64 = 0, 1, 2, 3
 
-	LinkDial, LinkCredential         uint64 = 0, 1
-	DialURL, DialPin, DialCredential uint64 = 0, 1, 2
+	LinkDial, LinkCredential, LinkMount uint64 = 0, 1, 2
+	DialURL, DialPin, DialCredential    uint64 = 0, 1, 2
 
 	SnapshotRevision, SnapshotConfig, SnapshotState, SnapshotConfirmInMs uint64 = 0, 1, 2, 3
 	CommitBase, CommitConfig, CommitConfirmWithinMs                      uint64 = 0, 1, 2
@@ -64,6 +67,10 @@ const (
 	QuarantinedFacetFacet, QuarantinedFacetReason, QuarantinedFacetImplements                                uint64 = 0, 1, 2
 	GrantPrincipal, GrantTarget, GrantLevel                                                                  uint64 = 0, 1, 2
 	SliceScope                                                                                               uint64 = 0
+
+	MountKey, MountLogin                              uint64 = 0, 1
+	MountKeyURL, MountKeySecret, MountKeyPin          uint64 = 0, 1, 2
+	MountLoginOrigin, MountLoginSource, MountLoginPin uint64 = 0, 1, 2
 )
 
 // Sigils: the enum values of RevisionState, NodeState and Level, all kind 0.
@@ -138,7 +145,7 @@ var (
 	tUnit   = named(schema.TypeUnit)
 )
 
-// Types returns types 64-83. An optional field has flag 0x1 and its plain
+// Types returns types 64-86. An optional field has flag 0x1 and its plain
 // type.
 func Types() []schema.TypeDef {
 	return []schema.TypeDef{
@@ -147,14 +154,13 @@ func Types() []schema.TypeDef {
 			opt(1, "defaults", mapOf(tBytes, tString)),
 			opt(2, "extensions", mapOf(tString, tBytes)),
 			opt(3, "grants", list(named(TypeGrant))),
-			opt(4, "slices", mapOf(tString, named(TypeSlice))),
-			opt(5, "interfaces", list(tBytes))),
+			opt(4, "slices", mapOf(tString, named(TypeSlice)))),
 		strct(TypeNodeConfig, "NodeConfig",
 			req(0, "link", named(TypeLink)),
 			opt(1, "peer", tBool),
 			opt(2, "enabled", tBool),
 			opt(3, "extensions", mapOf(tString, tBytes))),
-		union(TypeLink, "Link", req(0, "dial", named(TypeDial)), req(1, "credential", tString)),
+		union(TypeLink, "Link", req(0, "dial", named(TypeDial)), req(1, "credential", tString), req(2, "mount", named(TypeMount))),
 		strct(TypeDial, "Dial", req(0, "url", tString), req(1, "pin", tBytes), req(2, "credential", tString)),
 		strct(TypeSnapshot, "Snapshot", req(0, "revision", tUint), req(1, "config", named(TypeConfig)), req(2, "state", named(TypeRevisionState)), opt(3, "confirmInMs", tUint)),
 		strct(TypeCommitRequest, "CommitRequest", req(0, "base", tUint), req(1, "config", named(TypeConfig)), req(2, "confirmWithinMs", tUint)),
@@ -172,6 +178,9 @@ func Types() []schema.TypeDef {
 		strct(TypeGrant, "Grant", req(0, "principal", tString), req(1, "target", tString), req(2, "level", named(TypeLevel))),
 		enum(TypeLevel, "Level", SigilView, SigilUse, SigilManage),
 		strct(TypeSlice, "Slice", req(0, "scope", list(tString))),
+		union(TypeMount, "Mount", req(0, "key", named(TypeMountKey)), req(1, "login", named(TypeMountLogin))),
+		strct(TypeMountKey, "MountKey", req(0, "url", tString), req(1, "secret", tString), opt(2, "pin", tBytes)),
+		strct(TypeMountLogin, "MountLogin", req(0, "origin", tString), req(1, "source", tString), opt(2, "pin", tBytes)),
 	}
 }
 
@@ -215,7 +224,7 @@ func Methods(ann schema.Annotations) []schema.Method {
 	}
 }
 
-// Interface returns the interface document sparrow.hub.admin 1.2.0. It
+// Interface returns the interface document sparrow.hub.admin 1.3.0. It
 // carries no annotations; Facet adds the sparrow.level hint.
 func Interface() *schema.Interface {
 	return &schema.Interface{
@@ -249,7 +258,7 @@ var manage = []byte{0x66, 'm', 'a', 'n', 'a', 'g', 'e'}
 const SliceFacetPrefix = "sparrow.hub.slice."
 
 // Facet returns the facet a hub publishes under the given facet ID: name
-// sparrow.hub.admin, version 1.2.0, implementing Interface, with the hint
+// sparrow.hub.admin, version 1.3.0, implementing Interface, with the hint
 // annotation "sparrow.level": "manage" on every method (section 1).
 func Facet(id uint64) *schema.Facet { return facetNamed(id, Name) }
 

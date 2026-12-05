@@ -209,7 +209,7 @@ func TestSupersede(t *testing.T) {
 
 // TestUnknownInterfaceQuarantined: a claim to an interface the hub holds
 // no document for quarantines only that facet; once the document is
-// configured (the document's interfaces), the claim is verified and accepted.
+// held, the claim is verified and accepted.
 func TestUnknownInterfaceQuarantined(t *testing.T) {
 	t.Parallel()
 	r := renderer()
@@ -220,9 +220,7 @@ func TestUnknownInterfaceQuarantined(t *testing.T) {
 	if q := h.Admin().NodeStates()["acme"].Quarantined; len(q) != 1 || q[0].Facet != "acme.png" {
 		t.Fatalf("quarantined %+v", q)
 	}
-	rb, _ := r.Encode()
-	h.Apply(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": {Link: admin.DialIn("x")}},
-		Interfaces: [][]byte{rb}}, 2)
+	h.holdStatic(r)
 	if err := h.publish(t, "acme", schemaOf(implFacet(16, "acme.png", r))); err != nil {
 		t.Fatal(err)
 	}
@@ -659,8 +657,9 @@ func TestQuarantineDialInAndHeal(t *testing.T) {
 	r := renderer()
 	f := newFixture(t, nil)
 	f.secret("acme-1", "cred-one")
+	f.secret("beta-1", "cred-beta")
 	f.commit(&admin.Config{
-		Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")},
+		Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1"), "beta": dialInConfig("beta-1")},
 		Grants: policy(
 			grant("user:alice", "acme", "use"),
 			grant("user:alice", "acme.*", "use"),
@@ -725,16 +724,11 @@ func TestQuarantineDialInAndHeal(t *testing.T) {
 		t.Fatalf("admin watch initial node event: %+v", ev)
 	}
 
-	// Add the interface document without reconnecting acme: acme.png heals.
-	rb, _ := r.Encode()
-	f.commit(&admin.Config{
-		Nodes:      map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")},
-		Interfaces: [][]byte{rb},
-		Grants: policy(
-			grant("user:alice", "acme", "use"),
-			grant("user:alice", "acme.*", "use"),
-		),
-	})
+	// Another node brings the interface document, without acme reconnecting:
+	// acme.png heals.
+	if _, err := docNode(t, f, "beta", "cred-beta", "beta.charts", r, true); err != nil {
+		t.Fatal(err)
+	}
 
 	waitFacet(t, cli, "acme.png")
 	if v, err := cli.Call(tctx(t), "acme.png", "render", "hi"); err != nil || !bytes.Equal(v.([]byte), []byte("rendered:hi")) {
@@ -751,9 +745,9 @@ func TestQuarantineDialInAndHeal(t *testing.T) {
 
 	for {
 		ev = nextEv(t, aw)
-		if ev.Node != nil && ev.Node.Node == "acme" && ev.Node.Revision == 2 {
+		if ev.Node != nil && ev.Node.Node == "acme" && ev.Node.Revision == 1 {
 			if ev.Node.State != admin.Connected || len(ev.Node.Quarantined) != 0 {
-				t.Fatalf("expected healed NodeEvent at rev 2, got %+v", ev.Node)
+				t.Fatalf("expected healed NodeEvent at rev 1, got %+v", ev.Node)
 			}
 			break
 		}
@@ -769,7 +763,6 @@ func TestQuarantineDialInAndHeal(t *testing.T) {
 func TestQuarantineDialedAndLiveUpdate(t *testing.T) {
 	t.Parallel()
 	r := renderer()
-	rb, _ := r.Encode()
 	other := &schema.Interface{
 		Name: "acme.other", Version: "1.0.0", Types: []schema.TypeDef{}, Sigils: []schema.Sigil{},
 		Services: []schema.Service{{ID: 0, Name: "Other", Annotations: schema.Annotations{}, Methods: []schema.Method{
@@ -796,11 +789,10 @@ func TestQuarantineDialedAndLiveUpdate(t *testing.T) {
 	}
 	ln := serveNode(t, "websocket", n, "hub-secret")
 
-	f := newFixture(t, nil)
+	f := newFixture(t, func(o *Options) { o.Interfaces = []*schema.Interface{r} })
 	f.secret("to-remote", "hub-secret")
 	f.commit(&admin.Config{
-		Nodes:      map[string]*admin.NodeConfig{"remote": dialConfig(ln.url, ln.pin, "to-remote")},
-		Interfaces: [][]byte{rb},
+		Nodes: map[string]*admin.NodeConfig{"remote": dialConfig(ln.url, ln.pin, "to-remote")},
 		Grants: policy(
 			grant("user:alice", "remote", "use"),
 			grant("user:alice", "remote.*", "use"),

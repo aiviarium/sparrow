@@ -169,6 +169,18 @@ func unitHub(t *testing.T, cfg *admin.Config) *Hub {
 	return h
 }
 
+// holdStatic gives the hub an interface document as its static configuration
+// does.
+func (h *Hub) holdStatic(i *schema.Interface) {
+	doc, hash, err := newDocument(i)
+	if err != nil {
+		panic(err)
+	}
+	h.mu.Lock()
+	h.docs.static[string(hash)] = doc
+	h.mu.Unlock()
+}
+
 func (h *Hub) publish(t *testing.T, node string, sc *schema.Schema) error {
 	h.mu.Lock()
 	n := h.nodes[node]
@@ -210,14 +222,13 @@ func withoutInterfaces(s *schema.Schema) *schema.Schema {
 func TestComposition(t *testing.T) {
 	t.Parallel()
 	r := renderer()
-	rb, _ := r.Encode()
 	rh, _ := r.Hash()
 	cfg := &admin.Config{Nodes: map[string]*admin.NodeConfig{
 		"acme":   {Link: admin.DialIn("x")},
 		"charts": {Link: admin.DialIn("y")},
 		"hub-b":  {Link: admin.DialIn("z"), Peer: boolp(true)},
 		"off":    {Link: admin.DialIn("w"), Enabled: boolp(false)},
-	}, Defaults: map[string]string{string(rh): "charts.svg"}, Interfaces: [][]byte{rb},
+	}, Defaults: map[string]string{string(rh): "charts.svg"},
 		Grants: policy(
 			grant("user:alice", "acme", "use"), grant("user:alice", "acme.*", "use"), grant("user:alice", "charts.*", "use"), grant("user:alice", "hub-b/remote", "use"),
 			grant("node:acme", "acme", "view"), grant("node:acme", "charts.*", "view"), grant("node:acme", "hub-b/remote", "view"),
@@ -225,6 +236,7 @@ func TestComposition(t *testing.T) {
 			grant("user:bob", "acme", "view")),
 	}
 	h := unitHub(t, cfg)
+	h.holdStatic(r)
 	if err := h.publish(t, "acme", schemaOf(testFacet(16, "acme", "1.0.0"), implFacet(17, "acme.png", r))); err != nil {
 		t.Fatal(err)
 	}
