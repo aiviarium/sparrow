@@ -1,7 +1,9 @@
 package node
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -325,5 +327,70 @@ func TestRunDialReconnects(t *testing.T) {
 	cancel()
 	if err := <-done; err != context.Canceled {
 		t.Fatal(err)
+	}
+}
+
+func TestInterfaceDocumentsAnnotation(t *testing.T) {
+	iface := &schema.Interface{Name: "acme.render", Version: "1.0.0", Types: []schema.TypeDef{}, Sigils: []schema.Sigil{},
+		Services: []schema.Service{{ID: 0, Name: "R", Annotations: schema.Annotations{}, Methods: []schema.Method{
+			{ID: 0, Name: "render", Input: schema.Named(schema.TypeString), Output: schema.Named(schema.TypeString), Errors: []uint64{}, Annotations: schema.Annotations{}},
+		}}}}
+	hash, _ := iface.Hash()
+	want, _ := iface.CanonicalBytes()
+	docs := func(n *Node) [][]byte {
+		return schema.DecodeInterfaceDocuments(n.Schema().Annotations[schema.InterfaceDocumentsAnnotation])
+	}
+	ctx := context.Background()
+
+	// The builder keeps the document.
+	b := NewFacet("acme.charts", "1.0.0").Implements(iface)
+	svc := b.Service("R")
+	svc.Method("render", schema.Named(schema.TypeString), schema.Named(schema.TypeString), nil)
+	f, err := b.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(f.Def.Implements, hash) || f.Interface == nil {
+		t.Fatal("Implements did not set the claim and keep the document")
+	}
+	n := New(Options{ID: "acme"})
+	if got := docs(n); len(got) != 0 {
+		t.Fatalf("an empty node lists %d documents", len(got))
+	}
+	if _, ok := n.Schema().Annotations[schema.InterfaceDocumentsAnnotation]; ok {
+		t.Fatal("the annotation is not left out when empty")
+	}
+	if _, err := n.Add(ctx, f); err != nil {
+		t.Fatal(err)
+	}
+	if got := docs(n); len(got) != 1 || !bytes.Equal(got[0], want) {
+		t.Fatalf("documents %x", got)
+	}
+
+	// A raw facet takes its document from Options.Interfaces; a claim with
+	// no document leaves the annotation out and is logged once.
+	raw := &Facet{Def: *f.Def.Clone()}
+	raw.Def.Name = "acme.other"
+	raw.Interface = nil
+	var log bytes.Buffer
+	lg := slog.New(slog.NewTextHandler(&log, nil))
+	m := New(Options{ID: "acme", Logger: lg})
+	if _, err := m.Add(ctx, raw); err != nil {
+		t.Fatal(err)
+	}
+	m.Schema()
+	m.Schema()
+	if got := docs(m); len(got) != 0 {
+		t.Fatalf("documents %x for a claim without one", got)
+	}
+	if c := strings.Count(log.String(), "no document"); c != 1 {
+		t.Fatalf("logged %d times:\n%s", c, log.String())
+	}
+	p := New(Options{ID: "acme", Interfaces: []*schema.Interface{iface}})
+	if _, err := p.Add(ctx, raw); err != nil {
+		t.Fatal(err)
+	}
+	if got := docs(p); len(got) != 1 || !bytes.Equal(got[0], want) {
+		t.Fatalf("pool documents %x", got)
 	}
 }

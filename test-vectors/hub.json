@@ -1083,6 +1083,295 @@
           "accepted": true
         }
       ]
+    },
+    {
+      "name": "hub/interface-documents",
+      "description": "Gaining interface documents (hub.interface_documents.cases, annotation_documents, keep_while_claimed). In every row the node acme publishes one facet, acme.charts; its definition is the facet named by claims in facets: A conforms to interface A and implements H(A), none implements nothing, nonconforming implements H(A) but doesn't conform to A. annotation lists the entries of the schema annotation sparrow.interfaceDocuments as hex byte strings (null: the annotation is left out) and annotation_cbor is that array. held_before and held_after name the documents the hub holds as gained documents, by their name in interfaces, before the schema arrives and after the hub has checked it and dropped the documents no listed facet claims. acme_charts is admitted or quarantined; a quarantined facet reports its implements hash.",
+      "spec": "hub.interface_documents",
+      "type": "interface_documents_table",
+      "interfaces": [
+        {
+          "name": "A",
+          "input": [
+            "acme.renderer",
+            "1.0.0",
+            [],
+            [
+              [
+                0,
+                "Renderer",
+                [
+                  [
+                    0,
+                    "render",
+                    6,
+                    7,
+                    [],
+                    0,
+                    {}
+                  ]
+                ],
+                {}
+              ]
+            ],
+            []
+          ],
+          "canonical_cbor": "856d61636d652e72656e646572657265312e302e30808184006852656e64657265728187006672656e64657206078000a0a080",
+          "hash": "0171594aa648db9009775305f22ddd7c07638d43c1c0912b4462a82027faad3243"
+        },
+        {
+          "name": "B",
+          "input": [
+            "acme.printer",
+            "1.0.0",
+            [],
+            [
+              [
+                0,
+                "Printer",
+                [
+                  [
+                    0,
+                    "print",
+                    6,
+                    7,
+                    [],
+                    0,
+                    {}
+                  ]
+                ],
+                {}
+              ]
+            ],
+            []
+          ],
+          "canonical_cbor": "856c61636d652e7072696e74657265312e302e3080818400675072696e746572818700657072696e7406078000a0a080",
+          "hash": "0107c321b2e249a2270afe3212c8114fc373014ea53437b489d8ce747d50d2c57e"
+        }
+      ],
+      "facets": [
+        {
+          "name": "A",
+          "description": "conforms to A, implements H(A)",
+          "input": [
+            16,
+            "acme.charts",
+            "1.0.0",
+            [],
+            [
+              [
+                0,
+                "Renderer",
+                [
+                  [
+                    0,
+                    "render",
+                    6,
+                    7,
+                    [],
+                    0,
+                    {}
+                  ]
+                ],
+                {}
+              ]
+            ],
+            [],
+            {
+              "$bytes": "0171594aa648db9009775305f22ddd7c07638d43c1c0912b4462a82027faad3243"
+            },
+            [],
+            {}
+          ],
+          "canonical_cbor": "89106b61636d652e63686172747365312e302e30808184006852656e64657265728187006672656e64657206078000a0a08058210171594aa648db9009775305f22ddd7c07638d43c1c0912b4462a82027faad324380a0",
+          "implements": "0171594aa648db9009775305f22ddd7c07638d43c1c0912b4462a82027faad3243"
+        },
+        {
+          "name": "none",
+          "description": "implements nothing",
+          "input": [
+            16,
+            "acme.charts",
+            "1.0.0",
+            [],
+            [
+              [
+                0,
+                "Renderer",
+                [
+                  [
+                    0,
+                    "render",
+                    6,
+                    7,
+                    [],
+                    0,
+                    {}
+                  ]
+                ],
+                {}
+              ]
+            ],
+            [],
+            null,
+            [],
+            {}
+          ],
+          "canonical_cbor": "89106b61636d652e63686172747365312e302e30808184006852656e64657265728187006672656e64657206078000a0a080f680a0",
+          "implements": null
+        },
+        {
+          "name": "nonconforming",
+          "description": "implements H(A), its method takes an integer where A takes a string",
+          "input": [
+            16,
+            "acme.charts",
+            "1.0.0",
+            [],
+            [
+              [
+                0,
+                "Renderer",
+                [
+                  [
+                    0,
+                    "render",
+                    3,
+                    7,
+                    [],
+                    0,
+                    {}
+                  ]
+                ],
+                {}
+              ]
+            ],
+            [],
+            {
+              "$bytes": "0171594aa648db9009775305f22ddd7c07638d43c1c0912b4462a82027faad3243"
+            },
+            [],
+            {}
+          ],
+          "canonical_cbor": "89106b61636d652e63686172747365312e302e30808184006852656e64657265728187006672656e64657203078000a0a08058210171594aa648db9009775305f22ddd7c07638d43c1c0912b4462a82027faad324380a0",
+          "implements": "0171594aa648db9009775305f22ddd7c07638d43c1c0912b4462a82027faad3243"
+        }
+      ],
+      "entries": [
+        {
+          "claims": "A",
+          "annotation": [
+            "856d61636d652e72656e646572657265312e302e30808184006852656e64657265728187006672656e64657206078000a0a080"
+          ],
+          "annotation_cbor": "815833856d61636d652e72656e646572657265312e302e30808184006852656e64657265728187006672656e64657206078000a0a080",
+          "held_before": [],
+          "acme_charts": "admitted",
+          "implements": null,
+          "held_after": [
+            "A"
+          ],
+          "note": "the node brings the document"
+        },
+        {
+          "claims": "A",
+          "annotation": [
+            "856d61636d652e72656e646572657265312e302e30808184006852656e64657265728187006672656e64657206078000a0a080",
+            "856c61636d652e7072696e74657265312e302e3080818400675072696e746572818700657072696e7406078000a0a080"
+          ],
+          "annotation_cbor": "825833856d61636d652e72656e646572657265312e302e30808184006852656e64657265728187006672656e64657206078000a0a0805830856c61636d652e7072696e74657265312e302e3080818400675072696e746572818700657072696e7406078000a0a080",
+          "held_before": [],
+          "acme_charts": "admitted",
+          "implements": null,
+          "held_after": [
+            "A"
+          ],
+          "note": "an entry no facet claims is ignored"
+        },
+        {
+          "claims": "A",
+          "annotation": null,
+          "annotation_cbor": null,
+          "held_before": [
+            "A"
+          ],
+          "acme_charts": "admitted",
+          "implements": null,
+          "held_after": [
+            "A"
+          ],
+          "note": "the hub gained the document earlier"
+        },
+        {
+          "claims": "A",
+          "annotation": null,
+          "annotation_cbor": null,
+          "held_before": [],
+          "acme_charts": "quarantined",
+          "implements": "0171594aa648db9009775305f22ddd7c07638d43c1c0912b4462a82027faad3243",
+          "held_after": [],
+          "note": "no document anywhere"
+        },
+        {
+          "claims": "A",
+          "annotation": [
+            "856c61636d652e7072696e74657265312e302e3080818400675072696e746572818700657072696e7406078000a0a080"
+          ],
+          "annotation_cbor": "815830856c61636d652e7072696e74657265312e302e3080818400675072696e746572818700657072696e7406078000a0a080",
+          "held_before": [],
+          "acme_charts": "quarantined",
+          "implements": "0171594aa648db9009775305f22ddd7c07638d43c1c0912b4462a82027faad3243",
+          "held_after": [],
+          "note": "the document brought is another one"
+        },
+        {
+          "claims": "A",
+          "annotation": [
+            "00"
+          ],
+          "annotation_cbor": "814100",
+          "held_before": [],
+          "acme_charts": "quarantined",
+          "implements": "0171594aa648db9009775305f22ddd7c07638d43c1c0912b4462a82027faad3243",
+          "held_after": [],
+          "note": "an entry that isn't a valid document is ignored"
+        },
+        {
+          "claims": "none",
+          "annotation": [
+            "856d61636d652e72656e646572657265312e302e30808184006852656e64657265728187006672656e64657206078000a0a080"
+          ],
+          "annotation_cbor": "815833856d61636d652e72656e646572657265312e302e30808184006852656e64657265728187006672656e64657206078000a0a080",
+          "held_before": [],
+          "acme_charts": "admitted",
+          "implements": null,
+          "held_after": [],
+          "note": "no facet claims it, so the hub keeps nothing"
+        },
+        {
+          "claims": "nonconforming",
+          "annotation": [
+            "856d61636d652e72656e646572657265312e302e30808184006852656e64657265728187006672656e64657206078000a0a080"
+          ],
+          "annotation_cbor": "815833856d61636d652e72656e646572657265312e302e30808184006852656e64657265728187006672656e64657206078000a0a080",
+          "held_before": [],
+          "acme_charts": "quarantined",
+          "implements": "0171594aa648db9009775305f22ddd7c07638d43c1c0912b4462a82027faad3243",
+          "held_after": [],
+          "note": "the facet claims H(A) but doesn't conform: the hub doesn't keep A for it"
+        },
+        {
+          "claims": "nonconforming",
+          "annotation": null,
+          "annotation_cbor": null,
+          "held_before": [
+            "A"
+          ],
+          "acme_charts": "quarantined",
+          "implements": "0171594aa648db9009775305f22ddd7c07638d43c1c0912b4462a82027faad3243",
+          "held_after": [],
+          "note": "a document held before leaves when no listed facet claims it"
+        }
+      ]
     }
   ]
 }

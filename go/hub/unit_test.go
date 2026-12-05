@@ -9,6 +9,7 @@ import (
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/internal/testutil"
 	"github.com/aiviarium/sparrow/go/schema"
 )
@@ -178,6 +179,7 @@ func (h *Hub) publish(t *testing.T, node string, sc *schema.Schema) error {
 	n.quarantined = q
 	h.dropNodeViewsLocked(n)
 	h.commitNodeFacetsLocked(n, fs)
+	h.settleDocsLocked()
 	h.mu.Unlock()
 	n.setState(admin.Connected, "")
 	return nil
@@ -189,6 +191,19 @@ func facetNames(s *schema.Schema) []string {
 		out = append(out, f.Name)
 	}
 	return out
+}
+
+// withoutInterfaces is a view without sparrow.interfaces, which every
+// session sees: for tests of what the grants decide.
+func withoutInterfaces(s *schema.Schema) *schema.Schema {
+	c := *s
+	c.Facets = nil
+	for _, f := range s.Facets {
+		if f.Name != interfacesiface.FacetName {
+			c.Facets = append(c.Facets, f)
+		}
+	}
+	return &c
 }
 
 func TestComposition(t *testing.T) {
@@ -246,10 +261,10 @@ func TestComposition(t *testing.T) {
 	if err := h.publish(t, "acme", schemaOf(testFacet(16, "acme", "1.0.0"), implFacet(17, "acme.png", r), broken, orphan)); err != nil {
 		t.Fatal(err)
 	}
-	if q := h.Admin().NodeStates()["acme"].Quarantined; len(q) != 2 || q[1].Facet != "acme.orphan" || !bytes.Equal(q[1].Implements, orphanHash) || !strings.Contains(q[1].Reason, "no interface document") {
+	if q := h.Admin().NodeStates()["acme"].Quarantined; len(q) != 2 || q[1].Facet != "acme.orphan" || !bytes.Equal(q[1].Implements, orphanHash) || !strings.Contains(q[1].Reason, "has an interface document") {
 		t.Fatalf("quarantined %+v", q)
 	}
-	alice := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:alice"}})
+	alice := withoutInterfaces(h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:alice"}}))
 	want := []string{"acme", "acme.png", "charts.svg", "hub-b/remote"}
 	if got := facetNames(alice); len(got) != 4 || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] || got[3] != want[3] {
 		t.Fatalf("alice sees %v", got)
@@ -287,32 +302,41 @@ func TestComposition(t *testing.T) {
 	// A node's own facets are left out; it sees the rest that is visible
 	// to node:acme.
 	acme := h.viewFor(&viewer{h: h, kind: viewNode, node: h.nodes["acme"]})
-	if got := facetNames(acme); len(got) != 2 || got[0] != "charts.svg" || got[1] != "hub-b/remote" {
+	if got := facetNames(withoutInterfaces(acme)); len(got) != 2 || got[0] != "charts.svg" || got[1] != "hub-b/remote" {
 		t.Fatalf("acme sees %v", got)
 	}
 	// A peer never gets imported facets (no re-export).
 	peer := h.viewFor(&viewer{h: h, kind: viewPeer, node: h.nodes["hub-b"]})
-	if got := facetNames(peer); len(got) != 3 || got[2] != "charts.svg" {
+	if got := facetNames(withoutInterfaces(peer)); len(got) != 3 || got[2] != "charts.svg" {
 		t.Fatalf("hub-b sees %v", got)
 	}
 	// bob sees acme only; the interface has no visible implementation, so
 	// no defaults.
 	bob := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:bob"}})
-	if got := facetNames(bob); len(got) != 1 || got[0] != "acme" {
+	if got := facetNames(withoutInterfaces(bob)); len(got) != 1 || got[0] != "acme" {
 		t.Fatalf("bob sees %v", got)
 	}
-	if _, ok := bob.Annotations[DefaultsAnnotation]; ok {
-		t.Fatal("defaults without a visible implementation")
-	}
-	if _, ok := bob.Annotations[InterfacesAnnotation]; ok {
-		t.Fatal("an interface named without a visible implementation")
+	// Only the hub's own sparrow.interfaces is named and has a default.
+	for _, key := range []string{DefaultsAnnotation, InterfacesAnnotation} {
+		m, err := cbor.Decode(bob.Annotations[key], cbor.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		mp := m.(cbor.Map)
+		if len(mp) != 1 {
+			t.Fatalf("%s names %d interfaces without a visible implementation", key, len(mp))
+		}
+		if _, ok := mp.Get(interfacesiface.InterfaceHash()); !ok {
+			t.Fatalf("%s names an interface other than sparrow.interfaces", key)
+		}
 	}
 	// Without the preferred facet, the lowest ID wins.
 	cfg2 := cfg.Clone()
 	cfg2.Defaults = map[string]string{string(rh): "nope"}
 	h.Apply(cfg2, 2)
-	alice = h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:alice"}})
-	m, _ = cbor.Decode(alice.Annotations[DefaultsAnnotation], cbor.Options{})
+	full := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:alice"}})
+	alice = withoutInterfaces(full)
+	m, _ = cbor.Decode(full.Annotations[DefaultsAnnotation], cbor.Options{})
 	if v, _ := m.(cbor.Map).Get(rh); v != alice.Facets[1].ID {
 		t.Fatalf("defaults %v, want the lowest ID %d", m, alice.Facets[1].ID)
 	}
@@ -404,7 +428,7 @@ func TestSharedViews(t *testing.T) {
 	if c, _ := h.counters(); c-c0 != 1 || s1 != s2 {
 		t.Fatalf("two alice sessions composed %d views", c-c0)
 	}
-	if got := facetNames(h.viewFor(b)); len(got) != 1 || got[0] != "charts.svg" {
+	if got := facetNames(h.viewFor(b)); len(got) != 2 || got[0] != "sparrow.interfaces" || got[1] != "charts.svg" {
 		t.Fatalf("bob sees %v", got)
 	}
 	// acme changes: only alice's sessions are affected, and bob's view is
@@ -422,7 +446,7 @@ func TestSharedViews(t *testing.T) {
 	}
 	c1, _ := h.counters()
 	h.viewFor(b)
-	if got := facetNames(h.viewFor(a1)); len(got) != 4 || got[3] != "acme.extra" {
+	if got := facetNames(withoutInterfaces(h.viewFor(a1))); len(got) != 4 || got[3] != "acme.extra" {
 		t.Fatalf("alice sees %v", got)
 	}
 	if c, _ := h.counters(); c-c1 != 1 {

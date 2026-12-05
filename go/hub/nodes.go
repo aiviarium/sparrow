@@ -22,7 +22,6 @@ import (
 	"github.com/quic-go/quic-go"
 
 	"github.com/aiviarium/sparrow/go/admin"
-	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
@@ -155,15 +154,28 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 	peer := n.cfg.IsPeer()
 	out := make([]nodeFacet, 0, len(sc.Facets))
 	var quarantined []admin.QuarantinedFacet
+	// The facets the check goes on with, and the documents their claims
+	// need: gained before any facet is checked (interface documents).
+	checked := make([]*schema.Facet, 0, len(sc.Facets))
 	for i := range sc.Facets {
 		f := &sc.Facets[i]
 		if peer {
 			if strings.Contains(f.Name, "/") || !names.IsNodeID(f.Name) {
 				return nil, nil, &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("peer %s exports %q: imported facets are never re-exported (10.8)", n.id, f.Name)}
 			}
+			if f.Name == "sparrow" || strings.HasPrefix(f.Name, "sparrow.") {
+				continue // another hub's own facets are never listed (other_hubs_facets)
+			}
 		} else if !names.OwnedBy(n.id, f.Name) {
 			return nil, nil, &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("facet %q is not named after node %q (10.2)", f.Name, n.id)}
 		}
+		checked = append(checked, f)
+	}
+	if h.docs.gainFrom(sc, checked) {
+		h.invalidateViewsLocked()
+		h.docsGained = true
+	}
+	for _, f := range checked {
 		if err := web.CheckFacet(f); err != nil {
 			// Client modules in the facet's own scope only (9.4).
 			return nil, nil, &session.Error{Code: status.InvalidArgument, Message: err.Error()}
@@ -184,24 +196,9 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 				}
 			}
 		}
-		if f.Implements != nil {
-			if iface := h.ifaces[string(f.Implements)]; iface != nil {
-				if err := schema.VerifyImplements(f, iface); err != nil {
-					quarantined = append(quarantined, admin.QuarantinedFacet{
-						Facet:      f.Name,
-						Reason:     err.Error(),
-						Implements: f.Implements,
-					})
-					continue
-				}
-			} else {
-				quarantined = append(quarantined, admin.QuarantinedFacet{
-					Facet:      f.Name,
-					Reason:     fmt.Sprintf("claims interface %x, for which this hub holds no interface document", f.Implements),
-					Implements: f.Implements,
-				})
-				continue
-			}
+		if reason := h.docs.verifyClaim(f); reason != "" {
+			quarantined = append(quarantined, admin.QuarantinedFacet{Facet: f.Name, Reason: reason, Implements: f.Implements})
+			continue
 		}
 		out = append(out, nf)
 	}
@@ -282,6 +279,7 @@ func (h *Hub) attach(n *node, l *link) {
 	if err != nil {
 		// Refused facets: the new session goes, an old one is kept (10.2).
 		connected := n.link != nil
+		h.settleDocsLocked()
 		h.mu.Unlock()
 		n.switching.Unlock()
 		l.sess.Close(session.Code(err), err.Error())
@@ -291,6 +289,7 @@ func (h *Hub) attach(n *node, l *link) {
 		return
 	}
 	mapping, changed, affected := h.commitNodeFacetsLocked(n, fs)
+	heal := h.settleDocsLocked()
 	oldQ := n.quarantined
 	n.quarantined = q
 	l.v.setAttached()
@@ -302,6 +301,7 @@ func (h *Hub) attach(n *node, l *link) {
 	l.hubToLocal = mapping
 	l.mu.Unlock()
 	h.mu.Unlock()
+	h.healAfterGain(heal)
 	if changed {
 		h.refreshViewers(affected)
 	}
@@ -398,10 +398,12 @@ func (h *Hub) nodeSchemaUpdate(v *viewer, u *session.PeerSchemaUpdate) error {
 	}
 	fs, q, err := h.checkNodeFacetsLocked(n, u.New.Schema())
 	if err != nil {
+		h.settleDocsLocked()
 		h.mu.Unlock()
 		return err
 	}
 	mapping, changed, affected := h.commitNodeFacetsLocked(n, fs)
+	heal := h.settleDocsLocked()
 	qChanged := !slices.EqualFunc(n.quarantined, q, admin.QuarantinedFacet.Equal)
 	if qChanged {
 		n.quarantined = q
@@ -413,6 +415,7 @@ func (h *Hub) nodeSchemaUpdate(v *viewer, u *session.PeerSchemaUpdate) error {
 	l.hubToLocal = mapping
 	l.mu.Unlock()
 	h.mu.Unlock()
+	h.healAfterGain(heal)
 	if changed || qChanged {
 		targets := affected
 		if qChanged {
@@ -527,7 +530,7 @@ func (h *Hub) merge(origin string) {
 		grants = append(grants, s.cfg.Grants...)
 	}
 	h.decide = &decider{idx: newGrantIndex(grants), bootstrap: h.decide.bootstrap, enroll: h.decide.enroll}
-	h.loadInterfacesLocked()
+	h.loadConfigDocsLocked()
 	var removed, changed, added, heal []*node
 	moved := map[*node]bool{}
 	olds := map[*node]*admin.NodeConfig{}
@@ -576,6 +579,7 @@ func (h *Hub) merge(origin string) {
 		added = append(added, n)
 	}
 	_ = h.tab.save()
+	h.pruneDocsLocked()
 	h.invalidateViewsLocked()
 	h.mu.Unlock()
 
@@ -616,6 +620,35 @@ func (h *Hub) merge(origin string) {
 	}()
 }
 
+// settleDocsLocked ends a check of a node's facets: the gained documents no
+// listed facet claims are dropped and the rest persisted. It returns the
+// nodes with quarantined facets when the check gained a document the hub
+// kept, which may heal them.
+func (h *Hub) settleDocsLocked() []*node {
+	gained := h.docsGained
+	h.docsGained = false
+	h.pruneDocsLocked()
+	if !gained {
+		return nil
+	}
+	var heal []*node
+	for _, n := range h.nodes {
+		if n.link != nil && n.cfg.IsEnabled() && len(n.quarantined) > 0 {
+			heal = append(heal, n)
+		}
+	}
+	return heal
+}
+
+// healAfterGain re-evaluates the nodes that were quarantined while the hub
+// lacked a document it has gained since, as a change of the configuration's
+// documents does.
+func (h *Hub) healAfterGain(nodes []*node) {
+	for _, n := range nodes {
+		go h.recheckQuarantined(n)
+	}
+}
+
 // recheckQuarantined re-evaluates a connected node's full schema after the
 // hub's configuration (its interface documents) changed, admitting facets that
 // now pass so they heal without a reconnect (10.3).
@@ -636,11 +669,13 @@ func (h *Hub) recheckQuarantined(n *node) {
 	}
 	fs, q, err := h.checkNodeFacetsLocked(n, st.Schema())
 	if err != nil {
+		h.settleDocsLocked()
 		h.mu.Unlock()
 		n.switching.Unlock()
 		return
 	}
-	mapping, _, _ := h.commitNodeFacetsLocked(n, fs)
+	mapping, changed, affected := h.commitNodeFacetsLocked(n, fs)
+	h.settleDocsLocked()
 	oldQ := n.quarantined
 	qChanged := !slices.EqualFunc(oldQ, q, admin.QuarantinedFacet.Equal)
 	if qChanged {
@@ -652,6 +687,21 @@ func (h *Hub) recheckQuarantined(n *node) {
 	l.mu.Unlock()
 	h.mu.Unlock()
 	n.switching.Unlock()
+	if changed || qChanged {
+		targets := affected
+		if qChanged {
+			targets = append(append([]*viewer(nil), affected...), l.v)
+		}
+		h.refreshViewers(targets)
+	}
+	if qChanged {
+		h.mu.Lock()
+		stillRouted := n.link == l
+		h.mu.Unlock()
+		if stillRouted {
+			n.setState(admin.Connected, "") // the node's event reports what is quarantined
+		}
+	}
 }
 
 // reconfigure applies a changed NodeConfig (core 10.2, hub-admin 2.2):
@@ -694,34 +744,20 @@ func (h *Hub) validateExtension(nodeID, key string, v []byte) error {
 	return admin.ErrUnsupported
 }
 
-// loadInterfacesLocked builds the interface documents the hub verifies
-// against: those of its own document and of every slice document, besides
-// sparrow.hub.admin, which is built in.
-func (h *Hub) loadInterfacesLocked() {
-	for k := range h.ifaces {
-		delete(h.ifaces, k)
-	}
-	ai := adminiface.Interface()
-	ah, _ := ai.Hash()
-	h.ifaces[string(ah)] = ai
+// loadConfigDocsLocked takes the interface documents of the hub's own
+// document and of every slice document, until Config.interfaces goes.
+func (h *Hub) loadConfigDocsLocked() {
+	var raws [][]byte
 	docs := []*admin.Config{h.cfg}
 	for _, id := range sortedSliceIDs(h.slices) {
 		docs = append(docs, h.slices[id].cfg)
 	}
 	for _, d := range docs {
-		if d == nil {
-			continue
-		}
-		for _, b := range d.Interfaces {
-			i, err := schema.DecodeInterface(b)
-			if err != nil || i.Validate() != nil {
-				continue // the document was validated; this cannot happen
-			}
-			if hh, err := i.Hash(); err == nil {
-				h.ifaces[string(hh)] = i
-			}
+		if d != nil {
+			raws = append(raws, d.Interfaces...)
 		}
 	}
+	h.docs.setConfig(raws)
 }
 
 // begin starts a new or newly enabled node as its configuration says: a

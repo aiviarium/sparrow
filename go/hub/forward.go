@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/adminiface"
+	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
@@ -310,6 +311,10 @@ func (h *Hub) serveOwn(ctx context.Context, v *viewer, c *session.ServerCall, ac
 		if c.MethodID() == 0 {
 			h.moduleRejected(actors[0].Principal, c)
 		}
+		return
+	}
+	if lf.ref.Name == interfacesiface.FacetName {
+		h.ifacesH.ServeCall(ctx, c)
 		return
 	}
 	handler := h.admH

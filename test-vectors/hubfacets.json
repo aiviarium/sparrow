@@ -1,0 +1,135 @@
+{
+  "generator": "tools/vectorgen-go",
+  "area": "hubfacets",
+  "vectors": [
+    {
+      "name": "hubfacets/interfaces/interface",
+      "description": "The canonical interface document of sparrow.interfaces v1: no types, no sigils, service 0 Interfaces with one method, 0 get, which takes an interface hash as bytes (7), returns the canonical encoding of an interface document as bytes (7) and is idempotent (flag 0x1). The document is named sparrow.interfaces, version \"1.0.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code (not_found).",
+      "spec": "hub_facets.interfaces, core 6.5, 6.6",
+      "type": "interface",
+      "input": [
+        "sparrow.interfaces",
+        "1.0.0",
+        [],
+        [
+          [
+            0,
+            "Interfaces",
+            [
+              [
+                0,
+                "get",
+                7,
+                7,
+                [],
+                1,
+                {}
+              ]
+            ],
+            {}
+          ]
+        ],
+        []
+      ],
+      "canonical": [
+        "sparrow.interfaces",
+        "1.0.0",
+        [],
+        [
+          [
+            0,
+            "Interfaces",
+            [
+              [
+                0,
+                "get",
+                7,
+                7,
+                [],
+                1,
+                {}
+              ]
+            ],
+            {}
+          ]
+        ],
+        []
+      ],
+      "canonical_cbor": "857273706172726f772e696e746572666163657365312e302e30808184006a496e74657266616365738187006367657407078001a0a080",
+      "hash": "01b48f5eba4bf234eb0f38d9c89709351154f5d071b7a57036594aacd29c960a35",
+      "expected_valid": true
+    },
+    {
+      "name": "hubfacets/interfaces/facet",
+      "description": "A hub's sparrow.interfaces facet under facet ID 20 (the hub's choice): name sparrow.interfaces, version 1.0.0, the interface's service, and implements the interface hash. It implements hubfacets/interfaces/interface.",
+      "spec": "hub_facets.interfaces.interfaces_facet, core 6.5",
+      "type": "facet",
+      "input": [
+        20,
+        "sparrow.interfaces",
+        "1.0.0",
+        [],
+        [
+          [
+            0,
+            "Interfaces",
+            [
+              [
+                0,
+                "get",
+                7,
+                7,
+                [],
+                1,
+                {}
+              ]
+            ],
+            {}
+          ]
+        ],
+        [],
+        {
+          "$bytes": "01b48f5eba4bf234eb0f38d9c89709351154f5d071b7a57036594aacd29c960a35"
+        },
+        [],
+        {}
+      ],
+      "canonical": [
+        20,
+        "sparrow.interfaces",
+        "1.0.0",
+        [],
+        [
+          [
+            0,
+            "Interfaces",
+            [
+              [
+                0,
+                "get",
+                7,
+                7,
+                [],
+                1,
+                {}
+              ]
+            ],
+            {}
+          ]
+        ],
+        [],
+        {
+          "$bytes": "01b48f5eba4bf234eb0f38d9c89709351154f5d071b7a57036594aacd29c960a35"
+        },
+        [],
+        {}
+      ],
+      "canonical_cbor": "89147273706172726f772e696e746572666163657365312e302e30808184006a496e74657266616365738187006367657407078001a0a080582101b48f5eba4bf234eb0f38d9c89709351154f5d071b7a57036594aacd29c960a3580a0",
+      "hash_input_diag": "[0, \"\", \"1.0.0\", [], [[0, \"Interfaces\", [[0, \"get\", 7, 7, [], 1, {}]], {}]], [], h'01b48f5eba4bf234eb0f38d9c89709351154f5d071b7a57036594aacd29c960a35', [], {}]",
+      "hash_input_cbor": "89006065312e302e30808184006a496e74657266616365738187006367657407078001a0a080582101b48f5eba4bf234eb0f38d9c89709351154f5d071b7a57036594aacd29c960a3580a0",
+      "facet_hash": "010f131cfb13c2f6c9dc1d6104d245ff1d5cebd77edf3c896c4ed264ae85bdc153",
+      "interface": "hubfacets/interfaces/interface",
+      "expected_conforms": true
+    }
+  ]
+}

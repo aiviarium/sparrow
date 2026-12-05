@@ -15,9 +15,10 @@ by [`tools/verify-js`](../tools/verify-js) and by the Go library's conformance t
 | `schema.json` | Facets and facet hashes, interfaces and their hashes (references inside tombstones), conformance pass/fail, schemas and schema hashes, facet references, facet-hash invariance, valid and invalid deltas, the scenario schema | 6, 9.4 |
 | `signing.json` | TEST-ONLY Ed25519 keys and key_ids, certificates, revocation lists, web-module entries, acceptance cases, module-id scope rules | 9.4, 9.5 |
 | `status.json` | Core status codes and their WebTransport / WebSocket codes | 5.6, 8 |
-| `hub.json` | Forwarding (Request, Response, Error relay), node calls with a context, the hub's schema for a node, node IDs, facet ownership, principals, subject encoding, grant targets, acting principals, static principals, a key credential | 10 |
+| `hub.json` | Forwarding (Request, Response, Error relay), node calls with a context, the hub's schema for a node, node IDs, facet ownership, principals, subject encoding, grant targets, acting principals, static principals, a key credential, gaining interface documents | 10 |
 | `admin.json` | The `sparrow.hub.admin` v1 interface and its hash, an admin facet, Config / CommitRequest / Snapshot / Event / Problems values, a `commit` Error with Problems | hub-admin 2, 3, 5 |
 | `directory.json` | The `sparrow.directory` v1 interface and its hash | directory interface |
+| `hubfacets.json` | The `sparrow.interfaces` v1 interface, its hash and facet | hub_facets.interfaces |
 | `scenarios/` | Behaviour scenarios: scripted message sequences between two peers with expected outcomes (format in [`scenarios/README.md`](scenarios/README.md)) | 4–7 |
 
 ## File format
@@ -75,6 +76,7 @@ must also accept other key orders.
 | `stream` | `parts`, `bytes` (what one side writes), optional `reverse_bytes`; `decode_only: true` for a non-minimal prefix |
 | `stream_header_table`, `kind_range_table`, `status_table`, `node_id_table`, `facet_owner_table`, `principal_table` | `entries` |
 | `acting_principals_table` | `trusted_issuers` (the issuer IDs the hub trusts) and `entries`: `from` (`client_session`, `node` or `peer_hub`) with `session_principal`, `node_id`, `context`, or for a peer hub the `principal` and `groups` it names, and `acting`, the principals checked (`null` when the hub refuses the call); for a peer hub `acting_groups`, the groups of the last acting principal |
+| `interface_documents_table` | `interfaces` (documents `A` and `B`: `canonical_cbor`, `hash`), `facets` (the definitions of `acme.charts`: `canonical_cbor`, `implements`) and `entries`: the facet it `claims`, the `annotation` entries of `sparrow.interfaceDocuments` (hex; `null`: left out) and `annotation_cbor`, the documents `held_before`, the outcome for `acme_charts` (`admitted` or `quarantined`, with `implements`) and the documents `held_after` |
 | `static_principal_table` | `trusted_issuers` and `entries`: a `principal` the hub's configuration names, and whether the hub `accepted` it |
 | `key_credential` | `seed` (TEST ONLY), `public_key`, `fingerprint`, `principal`, the credential's fields `signed_at`, `audience` and `nonce`, `signed_bytes`, `signature`, `credential_cbor` (the `sparrow_key_credential` value), and `checks`: a `credential`, the `audience` the hub answers to, its clock `now` and whether it is `accepted` |
 | `subject_encoding_table` | `entries`: `kind` (`user` or `group`), `issuer_id`, `name` (the subject or group name), `encoded` (percent-encoded as the spec says) and `principal` |

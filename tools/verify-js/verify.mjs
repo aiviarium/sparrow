@@ -710,6 +710,56 @@ function actingPrincipals(e, trusted = []) {
 const msgTail = (msgHex, payloadHex) => msgHex.endsWith(payloadHex);
 const mdGet = (md, k) => md.$map?.find(([kk]) => kk === k)?.[1];
 
+// hub.interface_documents.cases, transcribed independently of the Go hub: the
+// documents a hub gains from a node's `sparrow.interfaceDocuments` and the
+// facet it admits.
+function checkInterfaceDocuments(v) {
+  const byHash = new Map(); // interface hash -> [name, interface]
+  for (const i of v.interfaces) {
+    const iface = decodeTJ(unhex(i.canonical_cbor));
+    expectOk(() => validateIface(iface), v, `interface ${i.name}`);
+    checkEq(hex(ifaceHash(iface)), i.hash, v, `hash of interface ${i.name}`);
+    byHash.set(i.hash, [i.name, iface]);
+  }
+  const facets = new Map();
+  for (const f of v.facets) {
+    const facet = decodeTJ(unhex(f.canonical_cbor));
+    expectOk(() => validateFacet(facet), v, `facet ${f.name}`);
+    checkEq(facet[P.implements]?.$bytes ?? null, f.implements, v, `implements of facet ${f.name}`);
+    facets.set(f.name, facet);
+  }
+  const named = new Map([...byHash].map(([h, [n]]) => [n, h]));
+  check(v.entries.length >= 7, v, 'the canonical cases');
+  for (const e of v.entries) {
+    const what = `${e.claims} (${e.note})`;
+    const facet = facets.get(e.claims);
+    const claim = facet[P.implements]?.$bytes ?? null;
+    const held = new Set(e.held_before.map((n) => named.get(n)));
+    // Entries are kept for a hash the facet claims, when they are valid documents.
+    const entries = e.annotation_cbor === null ? [] : decodeTJ(unhex(e.annotation_cbor));
+    check(e.annotation_cbor === null || Array.isArray(entries), v, `${what}: the annotation is an array`);
+    check(eqTJ(e.annotation === null ? null : e.annotation.map((h) => ({ $bytes: h })), e.annotation_cbor === null ? null : entries), v, `${what}: annotation entries`);
+    for (const entry of Array.isArray(entries) ? entries : []) {
+      if (entry === null || typeof entry !== 'object' || !('$bytes' in entry)) continue;
+      try {
+        const iface = decodeTJ(unhex(entry.$bytes));
+        validateIface(iface);
+        const h = hex(ifaceHash(iface));
+        if (h === claim) held.add(h);
+      } catch { /* not a valid document: ignored */ }
+    }
+    let admitted = true;
+    if (claim !== null) {
+      const doc = held.has(claim) ? byHash.get(claim)?.[1] : undefined;
+      admitted = doc !== undefined && conforms(facet, doc) === null;
+    }
+    checkEq(admitted ? 'admitted' : 'quarantined', e.acme_charts, v, `${what}: outcome`);
+    if (!admitted) checkEq(claim, e.implements, v, `${what}: implements`);
+    const after = [...held].filter((h) => admitted && h === claim).map((h) => byHash.get(h)[0]);
+    check(eqTJ(after, e.held_after), v, `${what}: held after ${JSON.stringify(after)}`);
+  }
+}
+
 function checkHub(v) {
   const msgOk = (m, label) => { roundTrip(v, m.message, m.cbor, label); checkMessageFields(v, m.message); };
   switch (v.type) {
@@ -864,6 +914,9 @@ function checkHub(v) {
         checkEq(!refused, e.accepted, v, `static principal ${e.principal}`);
       }
       break;
+    case 'interface_documents_table':
+      checkInterfaceDocuments(v);
+      break;
     case 'key_credential': {
       const pub = unhex(v.public_key);
       checkEq(hex(publicKeyRaw(privateKeyFromSeed(unhex(v.seed)))), v.public_key, v, 'public key of the seed');
@@ -910,6 +963,7 @@ const dispatch = {
   'hub.json': checkHub,
   'admin.json': checkAdmin,
   'directory.json': checkDirectory,
+  'hubfacets.json': checkHubfacets,
 };
 
 // ---------------------------------------------------------------------------
@@ -1084,6 +1138,28 @@ function sliceProblems(e, hubSlices, ifaceHex, adminHash) {
   if (Object.keys(c.extensions ?? {}).length) out.push('extensions');
   if (Object.keys(c.slices ?? {}).length) out.push('slices');
   return out;
+}
+
+// hubfacets.json (specs: sparrow/spec/hub_facets), transcribed independently of the generator.
+function checkHubfacets(v) {
+  checkSchema(v);
+  const iface = v.type === 'interface' ? v.input : byName.get(v.interface).input;
+  checkEq(iface[0], 'sparrow.interfaces', v, 'interface name');
+  checkEq(iface[1], '1.0.0', v, 'interface version');
+  const c = canonicalIface(iface);
+  check(eqTJ(c[2], []), v, 'no types');
+  check(eqTJ(c[4], []), v, 'no sigils');
+  checkEq(c[3].length, 1, v, 'one service');
+  checkEq(c[3][0][0], 0, v, 'service 0');
+  checkEq(c[3][0][1], 'Interfaces', v, 'service name');
+  check(eqTJ(c[3][0][2], [[0, 'get', 7, 7, [], IDEM, {}]]), v, 'method 0 get: bytes in, bytes out, idempotent, no errors');
+  check(eqTJ(c[3][0][3], {}), v, 'no annotations');
+  if (v.type === 'facet') {
+    check(conforms(v.input, iface) === null, v, 'the facet conforms to the interface');
+    checkEq(v.input[P.implements].$bytes, byName.get(v.interface).hash, v, 'implements = interface hash');
+    checkEq(v.input[P.name], 'sparrow.interfaces', v, 'facet name');
+    checkEq(v.input[P.version], '1.0.0', v, 'facet version');
+  }
 }
 
 function checkAdmin(v) {

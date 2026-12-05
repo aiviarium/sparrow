@@ -16,6 +16,7 @@ import (
 
 	"github.com/quic-go/quic-go"
 
+	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
@@ -48,7 +49,11 @@ type Options struct {
 	// this node (at Welcome when non-empty, or when a SchemaUpdate changes
 	// the quarantine report).
 	OnQuarantine func(map[string]string)
-	Logger       *slog.Logger
+	// Interfaces are interface documents for facets added with a raw
+	// schema.Facet whose `implements` names one of them. The node lists the
+	// documents that its facets claim in sparrow.interfaceDocuments.
+	Interfaces []*schema.Interface
+	Logger     *slog.Logger
 }
 
 // Node is a Sparrow peer that publishes facets and calls others.
@@ -70,6 +75,7 @@ type Node struct {
 	connErr error
 	lastGA  *wire.GoAway
 	ready   chan struct{}
+	warned  map[string]bool // claims without a document already logged
 }
 
 // New returns a node with no facets.
@@ -80,7 +86,7 @@ func New(o Options) *Node {
 	if o.Version == "" {
 		o.Version = "1"
 	}
-	return &Node{opts: o, mux: session.NewMux(), facets: map[uint64]*Facet{}, nextID: schema.FirstFreeFacetID, ready: make(chan struct{})}
+	return &Node{opts: o, mux: session.NewMux(), facets: map[uint64]*Facet{}, nextID: schema.FirstFreeFacetID, ready: make(chan struct{}), warned: map[string]bool{}}
 }
 
 // Schema returns the node's current schema document.
@@ -101,7 +107,59 @@ func (n *Node) schemaLocked() *schema.Schema {
 	for _, id := range ids {
 		s.Facets = append(s.Facets, n.facets[id].Def) // sealed: shares the definition
 	}
+	if docs := n.interfaceDocumentsLocked(ids); docs != nil {
+		s.Annotations[schema.InterfaceDocumentsAnnotation] = docs
+	}
 	return s
+}
+
+// interfaceDocumentsLocked builds sparrow.interfaceDocuments: the document
+// of every interface a published facet claims, from the facets' own
+// documents and then Options.Interfaces; nil when there is none. A claim
+// without a document is logged once: the hub will quarantine the facet,
+// unless it holds the document itself.
+func (n *Node) interfaceDocumentsLocked(ids []uint64) cbor.Raw {
+	have := map[string]*schema.Interface{}
+	add := func(i *schema.Interface) {
+		if i == nil {
+			return
+		}
+		if h, err := i.Hash(); err == nil && have[string(h)] == nil {
+			have[string(h)] = i
+		}
+	}
+	for _, id := range ids {
+		add(n.facets[id].Interface)
+	}
+	for _, i := range n.opts.Interfaces {
+		add(i)
+	}
+	var docs []*schema.Interface
+	used := map[string]bool{}
+	for _, id := range ids {
+		f := n.facets[id]
+		h := f.Def.Implements
+		if h == nil || used[string(h)] {
+			continue
+		}
+		used[string(h)] = true
+		if i := have[string(h)]; i != nil {
+			docs = append(docs, i)
+		} else if !n.warned[string(h)] {
+			n.warned[string(h)] = true
+			if n.opts.Logger != nil {
+				n.opts.Logger.Warn("facet claims an interface for which the node has no document", "facet", f.Def.Name, "implements", fmt.Sprintf("%x", h))
+			}
+		}
+	}
+	if len(docs) == 0 {
+		return nil
+	}
+	raw, err := schema.EncodeInterfaceDocuments(docs)
+	if err != nil {
+		return nil
+	}
+	return raw
 }
 
 func (n *Node) checkName(name string) error {
@@ -140,7 +198,7 @@ func (n *Node) Add(ctx context.Context, f *Facet) (uint64, error) {
 		return 0, fmt.Errorf("node: facet ID %d is taken", id)
 	}
 	old := n.facets[id]
-	nf := &Facet{Def: *f.Def.Canonical(), handlers: f.handlers}
+	nf := &Facet{Def: *f.Def.Canonical(), Interface: f.Interface, handlers: f.handlers}
 	nf.Def.ID = id
 	if err := nf.Def.Seal(); err != nil {
 		n.mu.Unlock()
