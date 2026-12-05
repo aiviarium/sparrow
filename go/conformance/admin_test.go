@@ -2,8 +2,13 @@ package conformance
 
 import (
 	"bytes"
+	"encoding/hex"
+	"encoding/json"
+	"sort"
+	"strings"
 	"testing"
 
+	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/directoryiface"
 	"github.com/aiviarium/sparrow/go/internal/vectors"
@@ -89,6 +94,57 @@ func TestAdmin(t *testing.T) {
 			t.Fatalf("details %+v are not dynamic Problems", d)
 		}
 	}, "message")
+}
+
+func TestSliceValidation(t *testing.T) {
+	each(t, "admin.json", func(t *testing.T, v vectors.Vector) {
+		if got := hex.EncodeToString(adminiface.InterfaceHash()); got != v.String("admin_interface_hash") {
+			t.Fatalf("admin_interface_hash %s, want %s", v.String("admin_interface_hash"), got)
+		}
+		var hubSlices map[string]*admin.Slice
+		v.Into("hub_slices", &hubSlices)
+		if len(hubSlices) == 0 {
+			t.Fatal("no hub_slices")
+		}
+		var es []struct {
+			Document string          `json:"document"`
+			Change   string          `json:"change"`
+			Config   json.RawMessage `json:"config"`
+			Problems [][]string      `json:"problems"`
+		}
+		v.Into("entries", &es)
+		if len(es) == 0 {
+			t.Fatal("no entries")
+		}
+		for _, e := range es {
+			var cfg admin.Config
+			if err := json.Unmarshal(e.Config, &cfg); err != nil {
+				t.Fatalf("%s: %v", e.Change, err)
+			}
+			env := admin.ValidateEnv{SecretExists: func(string) bool { return true }}
+			if id, ok := strings.CutPrefix(e.Document, "slice:"); ok {
+				sl := hubSlices[id]
+				if sl == nil {
+					t.Fatalf("%s: no slice %q", e.Change, id)
+				}
+				env.Slice = &admin.SliceEnv{ID: id, Scopes: [][]string{sl.Scope}}
+			} else if e.Document != "hub" {
+				t.Fatalf("%s: document %q", e.Change, e.Document)
+			}
+			var got, want []string
+			for _, p := range admin.Validate(&cfg, env) {
+				got = append(got, strings.Join(p.Path, "/"))
+			}
+			for _, p := range e.Problems {
+				want = append(want, strings.Join(p, "/"))
+			}
+			sort.Strings(got)
+			sort.Strings(want)
+			if strings.Join(got, ",") != strings.Join(want, ",") {
+				t.Errorf("%s: %s: problems %v, want %v", e.Document, e.Change, got, want)
+			}
+		}
+	}, "slice_validation_table")
 }
 
 func TestDirectory(t *testing.T) {

@@ -71,7 +71,10 @@ type node struct {
 	h   *Hub
 	id  string
 	cfg *admin.NodeConfig
-	rev uint64 // revision of the configuration it runs under
+	rev uint64 // revision of the document that configures it, that of its slice for a slice node
+	// slice is the slice whose document configures the node ("" for the hub's
+	// own), guarded by h.mu.
+	slice string
 
 	// Guarded by h.mu.
 	listed      []uint64                 // hub facet IDs of its last known facets (10.7)
@@ -104,17 +107,25 @@ func (n *node) setState(st admin.NodeState, msg string) {
 		return
 	}
 	n.state, n.message = st, msg
-	rev := h.rev // the revision applied when the event is sent (hub-admin 4)
+	rev := n.rev // the revision of its document applied when the event is sent (hub-admin 4)
+	slice := n.slice
+	var sm *admin.Manager
+	if sl := h.slices[slice]; sl != nil {
+		sm = sl.mgr
+	}
 	var q []admin.QuarantinedFacet
 	if st == admin.Connected && len(n.quarantined) > 0 {
 		q = append([]admin.QuarantinedFacet(nil), n.quarantined...)
 	}
 	h.mu.Unlock()
-	ev := admin.NodeEvent{Node: n.id, Revision: rev, State: st, Quarantined: q}
+	ev := admin.NodeEvent{Node: n.id, Revision: rev, State: st, Quarantined: q, Slice: slice}
 	if msg != "" {
 		ev.Message = &msg
 	}
 	h.adm.NodeEvent(ev)
+	if sm != nil {
+		sm.NodeEvent(ev)
+	}
 }
 
 // nodeFacet is a facet a node publishes, mapped to the hub.
@@ -462,45 +473,100 @@ func (h *Hub) waitLink(ctx context.Context, n *node, timeout time.Duration) (*li
 // Reconciliation (hub-admin 2.2)
 // ---------------------------------------------------------------------------
 
-// Apply implements admin.Applier: it switches to the document at once and
-// reconciles nodes in the background.
+// Apply implements admin.Applier for the hub's own document: it switches to
+// the document at once, creates, restores and removes the slices it defines,
+// and reconciles nodes in the background.
 func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 	h.reconcile.Lock()
-	defer h.reconcile.Unlock()
 	h.mu.Lock()
 	h.cfg, h.rev = cfg, rev
-	h.decide = &decider{idx: newGrantIndex(cfg.Grants), bootstrap: h.decide.bootstrap, enroll: h.decide.enroll}
-	h.loadInterfacesLocked(cfg)
+	h.mu.Unlock()
+	gone := h.syncSlices(cfg)
+	h.merge("")
+	start := h.unstartedSlices()
+	h.reconcile.Unlock()
+	h.endFacetCalls(gone)
+	for _, s := range start {
+		s.mgr.Start(&sliceApplier{h: h, s: s})
+	}
+}
+
+// merge switches the hub to the documents it holds: its own and every
+// slice's, whose nodes, grants and interface documents it merges. origin is
+// the slice whose revision caused it, or "" for the hub's own document. The
+// caller holds h.reconcile.
+func (h *Hub) merge(origin string) {
+	h.mu.Lock()
+	cfg := h.cfg
+	type want struct {
+		cfg   *admin.NodeConfig
+		slice string
+		rev   uint64
+	}
+	desired := map[string]want{}
+	grants := append([]admin.Grant(nil), cfg.Grants...)
+	for id, nc := range cfg.Nodes {
+		desired[id] = want{nc, "", h.rev}
+	}
+	originRev := h.rev
+	for _, sid := range sortedSliceIDs(h.slices) {
+		s := h.slices[sid]
+		if s.cfg == nil {
+			continue
+		}
+		if sid == origin {
+			originRev = s.rev
+		}
+		for id, nc := range s.cfg.Nodes {
+			if _, taken := desired[id]; !taken {
+				desired[id] = want{nc, sid, s.rev}
+			}
+		}
+		grants = append(grants, s.cfg.Grants...)
+	}
+	h.decide = &decider{idx: newGrantIndex(grants), bootstrap: h.decide.bootstrap, enroll: h.decide.enroll}
+	h.loadInterfacesLocked()
 	var removed, changed, added, heal []*node
+	moved := map[*node]bool{}
 	olds := map[*node]*admin.NodeConfig{}
 	for id, n := range h.nodes {
-		nc, ok := cfg.Nodes[id]
+		w, ok := desired[id]
 		if !ok {
-			n.rev = rev // its removal reflects this revision
+			n.rev = originRev // its removal reflects this revision
 			delete(h.nodes, id)
 			h.tab.retire(id) // a removed node's facet IDs are retired for good
 			n.quarantined = nil
 			removed = append(removed, n)
 			continue
 		}
-		if !bytes.Equal(nc.AppendTo(nil), n.cfg.AppendTo(nil)) {
+		if n.slice != w.slice {
+			moved[n] = true
+			n.slice = w.slice
+		}
+		if moved[n] || !bytes.Equal(w.cfg.AppendTo(nil), n.cfg.AppendTo(nil)) {
 			changed = append(changed, n)
 			olds[n] = n.cfg
-			n.cfg = nc
-			if !nc.IsEnabled() {
+			n.cfg = w.cfg
+			if !w.cfg.IsEnabled() {
 				n.quarantined = nil
 			}
 		}
-		n.rev = rev
-		if nc.IsEnabled() && n.link != nil && len(n.quarantined) > 0 {
+		n.rev = w.rev
+		if w.cfg.IsEnabled() && n.link != nil && len(n.quarantined) > 0 {
 			heal = append(heal, n)
 		}
 	}
-	for _, id := range cfg.NodeIDs() {
+	ids := make([]string, 0, len(desired))
+	for id := range desired {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
 		if _, ok := h.nodes[id]; ok {
 			continue
 		}
-		n := &node{h: h, id: id, cfg: cfg.Nodes[id], rev: rev, ready: make(chan struct{}), gone: make(chan struct{}), state: admin.Offline}
+		w := desired[id]
+		n := &node{h: h, id: id, cfg: w.cfg, slice: w.slice, rev: w.rev, ready: make(chan struct{}), gone: make(chan struct{}), state: admin.Offline}
 		if ids, ok := h.tab.known[id]; ok {
 			n.listed = ids // last known facets survive restarts (10.7)
 		}
@@ -517,7 +583,7 @@ func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 		n.setState(admin.Removed, "")
 	}
 	for _, n := range changed {
-		h.reconfigure(n, olds[n])
+		h.reconfigure(n, olds[n], moved[n])
 	}
 	for _, n := range added {
 		n.begin()
@@ -528,7 +594,10 @@ func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 	h.mu.Lock()
 	unchanged := make([]*node, 0, len(h.nodes))
 	for _, n := range h.nodes {
-		unchanged = append(unchanged, n)
+		// After a revision of a slice, only its nodes are reported again.
+		if origin == "" || n.slice == origin {
+			unchanged = append(unchanged, n)
+		}
 	}
 	h.mu.Unlock()
 	for _, n := range unchanged {
@@ -587,9 +656,11 @@ func (h *Hub) recheckQuarantined(n *node) {
 // a node that is disabled, or whose link or peer setting changed, has its
 // session ended at once, and is dialed anew or waited for only while it
 // is still enabled.
-func (h *Hub) reconfigure(n *node, old *admin.NodeConfig) {
+func (h *Hub) reconfigure(n *node, old *admin.NodeConfig, moved bool) {
 	nc := n.cfg
-	linkChanged := !bytes.Equal(old.Link.AppendTo(nil), nc.Link.AppendTo(nil)) || old.IsPeer() != nc.IsPeer()
+	// A node that moved to another document has its credential among
+	// another set of secrets.
+	linkChanged := moved || !bytes.Equal(old.Link.AppendTo(nil), nc.Link.AppendTo(nil)) || old.IsPeer() != nc.IsPeer()
 	switch {
 	case !nc.IsEnabled():
 		if old.IsEnabled() {
@@ -621,20 +692,32 @@ func (h *Hub) validateExtension(nodeID, key string, v []byte) error {
 	return admin.ErrUnsupported
 }
 
-func (h *Hub) loadInterfacesLocked(cfg *admin.Config) {
+// loadInterfacesLocked builds the interface documents the hub verifies
+// against: those of its own document and of every slice document, besides
+// sparrow.hub.admin, which is built in.
+func (h *Hub) loadInterfacesLocked() {
 	for k := range h.ifaces {
 		delete(h.ifaces, k)
 	}
 	ai := adminiface.Interface()
 	ah, _ := ai.Hash()
 	h.ifaces[string(ah)] = ai
-	for _, b := range cfg.Interfaces {
-		i, err := schema.DecodeInterface(b)
-		if err != nil || i.Validate() != nil {
-			continue // the document was validated; this cannot happen
+	docs := []*admin.Config{h.cfg}
+	for _, id := range sortedSliceIDs(h.slices) {
+		docs = append(docs, h.slices[id].cfg)
+	}
+	for _, d := range docs {
+		if d == nil {
+			continue
 		}
-		if hh, err := i.Hash(); err == nil {
-			h.ifaces[string(hh)] = i
+		for _, b := range d.Interfaces {
+			i, err := schema.DecodeInterface(b)
+			if err != nil || i.Validate() != nil {
+				continue // the document was validated; this cannot happen
+			}
+			if hh, err := i.Hash(); err == nil {
+				h.ifaces[string(hh)] = i
+			}
 		}
 	}
 }
@@ -867,7 +950,7 @@ func (s *dialer) run(d *admin.Dial) {
 func (s *dialer) dialOnce(d *admin.Dial) error {
 	n := s.n
 	h := n.h
-	cred, ok := h.adm.SecretValue(d.Credential)
+	cred, ok := h.nodeSecret(n, d.Credential)
 	if !ok {
 		return fmt.Errorf("secret %q is missing", d.Credential)
 	}

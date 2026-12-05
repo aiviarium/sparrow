@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
@@ -311,6 +312,13 @@ func (h *Hub) serveOwn(ctx context.Context, v *viewer, c *session.ServerCall, ac
 		}
 		return
 	}
+	handler := h.admH
+	if strings.HasPrefix(lf.ref.Name, adminiface.SliceFacetPrefix) {
+		if handler = h.sliceHandler(lf.ref.Name); handler == nil {
+			_ = c.Fail(&session.Error{Code: status.Unimplemented, Message: "the slice was removed"})
+			return
+		}
+	}
 	a := &activeCall{v: v, actors: actors, facet: lf.ref.ID, method: c.Method(), in: c, ctx: cc}
 	if !h.track(a) {
 		a.end(status.PermissionDenied, "the call context expired")
@@ -321,7 +329,7 @@ func (h *Hub) serveOwn(ctx context.Context, v *viewer, c *session.ServerCall, ac
 		h.enrH.ServeCall(context.WithValue(ctx, actorsKey{}, actors), c)
 		return
 	}
-	h.admH.ServeCall(ctx, c)
+	handler.ServeCall(ctx, c)
 }
 
 // moduleRejected handles the moduleRejected notification of facet 1

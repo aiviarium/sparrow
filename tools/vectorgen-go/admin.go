@@ -230,7 +230,72 @@ func adminVectors() O {
 	add(o("name", "admin/commit-invalid", "description", "commit answered with Error(failed_precondition) (status 9) whose details are the dynamic value [72, problems] (hub-admin 5.2, core 8).",
 		"spec", "hub-admin 5.2, core 7.2, 8", "type", "message", "kind", 20, "kind_name", "Error", "message", tj(errMsg),
 		"diag", diag(eb), "cbor", hx(eb), "length", len(eb), "framed", hx(cat(varint(uint64(len(eb))), eb))))
+	add(sliceValidationVector())
 	return o("area", "admin", "vectors", vs)
+}
+
+// sliceValidationVector is the canonical cases of hub-admin slices: the
+// problems a hub document or a slice document of the slice rookery has. The
+// hub's document defines the slices rookery, scope [rookery.*, host.*], and
+// magpie, scope [magpie.*].
+func sliceValidationVector() O {
+	hubSlices := func(extra ...any) O {
+		s := o("rookery", o("scope", []any{"rookery.*", "host.*"}), "magpie", o("scope", []any{"magpie.*"}))
+		return append(s, o(extra...)...)
+	}
+	node := func(secret string) O { return o("link", o("credential", secret)) }
+	grant := func(principal, target, level string) O {
+		return o("principal", principal, "target", target, "level", level)
+	}
+	path := func(p ...string) []any {
+		out := []any{}
+		for _, x := range p {
+			out = append(out, x)
+		}
+		return out
+	}
+	none := [][]any{}
+	adminHashHex := hx(ifaceHash(adminIface()))
+	ifaceHex := hx(enc(canonicalIface(adminIface())))
+	var es []any
+	hub := func(change string, cfg O, problems ...[]any) {
+		if problems == nil {
+			problems = none
+		}
+		es = append(es, o("document", "hub", "change", change, "config", cfg, "problems", problems))
+	}
+	slice := func(change string, cfg O, problems ...[]any) {
+		if problems == nil {
+			problems = none
+		}
+		es = append(es, o("document", "slice:rookery", "change", change, "config", cfg, "problems", problems))
+	}
+	hubCfg := func(kv ...any) O { return append(o("nodes", O{}), o(kv...)...) }
+	hub("A slice x with the scope [\"sparrow.*\"]", hubCfg("slices", hubSlices("x", o("scope", []any{"sparrow.*"}))), path("slices", "x", "scope", "0"))
+	hub("A slice x with the scope [\"rookery\"]", hubCfg("slices", hubSlices("x", o("scope", []any{"rookery"}))), path("slices", "x", "scope", "0"))
+	hub("A slice x with the scope []", hubCfg("slices", hubSlices("x", o("scope", []any{}))), path("slices", "x", "scope"))
+	hub("A slice x with the scope [\"host.lab.*\"]", hubCfg("slices", hubSlices("x", o("scope", []any{"host.lab.*"}))), path("slices", "x", "scope", "0"))
+	hub("A node host.1a2b in the hub's document", o("nodes", o("host.1a2b", node("s-host-1a2b")), "slices", hubSlices()), path("nodes", "host.1a2b"))
+	hub("A node hostess in the hub's document", o("nodes", o("hostess", node("s-hostess")), "slices", hubSlices()))
+	hub("A grant [\"node:rookery\", \"*\", \"use\"] in the hub's document", hubCfg("slices", hubSlices(), "grants", []any{grant("node:rookery", "*", "use")}))
+	hub("A defaults entry for the interface hash of sparrow.hub.admin", hubCfg("slices", hubSlices(), "defaults", o(adminHashHex, "rookery.x")), path("defaults", adminHashHex))
+	const ada = "user:ada@login.example.com"
+	sliceCfg := func(kv ...any) O { return append(o("nodes", O{}), o(kv...)...) }
+	slice("A node host.1a2b", o("nodes", o("host.1a2b", node("s-host-1a2b"))))
+	slice("A node rookery", o("nodes", o("rookery", node("s-rookery"))))
+	slice("A node magpie", o("nodes", o("magpie", node("s-magpie"))), path("nodes", "magpie"))
+	slice("A grant [\"group:ops@login.example.com\", \"host.*\", \"use\"]", sliceCfg("grants", []any{grant("group:ops@login.example.com", "host.*", "use")}))
+	slice("A grant [\"node:magpie\", \"rookery.hosts\", \"use\"]", sliceCfg("grants", []any{grant("node:magpie", "rookery.hosts", "use")}))
+	slice("A grant [\""+ada+"\", \"*\", \"view\"]", sliceCfg("grants", []any{grant(ada, "*", "view")}), path("grants", "0", "target"))
+	slice("A grant [\""+ada+"\", \"magpie.data\", \"use\"]", sliceCfg("grants", []any{grant(ada, "magpie.data", "use")}), path("grants", "0", "target"))
+	slice("A grant [\""+ada+"\", \"rookery.office/*\", \"use\"]", sliceCfg("grants", []any{grant(ada, "rookery.office/*", "use")}))
+	slice("A grant [\""+ada+"\", \"office/*\", \"use\"]", sliceCfg("grants", []any{grant(ada, "office/*", "use")}), path("grants", "0", "target"))
+	slice("interfaces with one valid interface document", sliceCfg("interfaces", []any{ifaceHex}))
+	slice("defaults with one entry", sliceCfg("defaults", o(adminHashHex, "rookery.x")), path("defaults"))
+	slice("extensions with one entry", sliceCfg("extensions", o("ref.web", "a0")), path("extensions"))
+	slice("slices with one entry", sliceCfg("slices", o("x", o("scope", []any{"x.*"}))), path("slices"))
+	return o("name", "admin/slice-validation", "description", "Problems of documents under slices (hub-admin slices, canonical cases). The hub's document defines the slices rookery, scope [rookery.*, host.*], and magpie, scope [magpie.*] (hub_slices). Each entry is a document in the JSON form of Config (a node's link names the secret it presents, which exists); document is hub or slice:<id>, the slice's document, which is validated against that slice's scope; problems are the paths of its problems, in no particular order, [] for none. The defaults entry is keyed by the hex interface hash of sparrow.hub.admin.",
+		"spec", "hub-admin slices", "type", "slice_validation_table", "hub_slices", hubSlices(), "admin_interface_hash", adminHashHex, "entries", es)
 }
 
 func typeName(iface []any, id int) string {
