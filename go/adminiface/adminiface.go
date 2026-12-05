@@ -61,7 +61,7 @@ const (
 	EventSnapshot, EventRevision, EventNode                                                                  uint64 = 0, 1, 2
 	RevisionEventRevision, RevisionEventState, RevisionEventConfirmInMs                                      uint64 = 0, 1, 2
 	NodeEventNode, NodeEventRevision, NodeEventState, NodeEventMessage, NodeEventQuarantined, NodeEventSlice uint64 = 0, 1, 2, 3, 4, 5
-	QuarantinedFacetFacet, QuarantinedFacetReason                                                            uint64 = 0, 1
+	QuarantinedFacetFacet, QuarantinedFacetReason, QuarantinedFacetImplements                                uint64 = 0, 1, 2
 	GrantPrincipal, GrantTarget, GrantLevel                                                                  uint64 = 0, 1, 2
 	SliceScope                                                                                               uint64 = 0
 )
@@ -168,7 +168,7 @@ func Types() []schema.TypeDef {
 		enum(TypeRevisionState, "RevisionState", SigilPending, SigilConfirmed, SigilRolledBack),
 		strct(TypeNodeEvent, "NodeEvent", req(0, "node", tString), req(1, "revision", tUint), req(2, "state", named(TypeNodeState)), opt(3, "message", tString), opt(4, "quarantined", list(named(TypeQuarantinedFacet))), opt(5, "slice", tString)),
 		enum(TypeNodeState, "NodeState", SigilConnected, SigilOffline, SigilDisabled, SigilRemoved),
-		strct(TypeQuarantinedFacet, "QuarantinedFacet", req(0, "facet", tString), req(1, "reason", tString)),
+		strct(TypeQuarantinedFacet, "QuarantinedFacet", req(0, "facet", tString), req(1, "reason", tString), opt(2, "implements", tBytes)),
 		strct(TypeGrant, "Grant", req(0, "principal", tString), req(1, "target", tString), req(2, "level", named(TypeLevel))),
 		enum(TypeLevel, "Level", SigilView, SigilUse, SigilManage),
 		strct(TypeSlice, "Slice", req(0, "scope", list(tString))),

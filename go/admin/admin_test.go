@@ -714,10 +714,10 @@ func TestNodeEventQuarantined(t *testing.T) {
 	if e := nextEvent(t, events); e.Snapshot == nil {
 		t.Fatal("expected snapshot")
 	}
-	qs := []QuarantinedFacet{{Facet: "acme.bad", Reason: "claims unknown interface"}}
+	qs := []QuarantinedFacet{{Facet: "acme.bad", Reason: "claims unknown interface", Implements: []byte{1, 2, 3}}}
 	m.NodeEvent(NodeEvent{Node: "acme", Revision: 1, State: Connected, Quarantined: qs})
 	e := nextEvent(t, events)
-	if e.Node == nil || len(e.Node.Quarantined) != 1 || e.Node.Quarantined[0] != qs[0] {
+	if e.Node == nil || len(e.Node.Quarantined) != 1 || !e.Node.Quarantined[0].Equal(qs[0]) {
 		t.Fatalf("got %+v", e.Node)
 	}
 	// Identical event is deduplicated; changing Quarantined emits a new event.
@@ -726,6 +726,22 @@ func TestNodeEventQuarantined(t *testing.T) {
 	e = nextEvent(t, events)
 	if e.Node == nil || len(e.Node.Quarantined) != 0 {
 		t.Fatalf("expected cleared quarantined event, got %+v", e.Node)
+	}
+}
+
+// A quarantined facet's implements claim survives the CBOR encoding, and
+// an event without one decodes with none.
+func TestQuarantinedFacetImplementsRoundTrip(t *testing.T) {
+	t.Parallel()
+	ev := &Event{Node: &NodeEvent{Node: "acme", Revision: 2, State: Connected, Quarantined: []QuarantinedFacet{
+		{Facet: "acme.a", Reason: "r", Implements: []byte{9, 8, 7}}, {Facet: "acme.b", Reason: "r"}}}}
+	got, err := DecodeEvent(ev.Encode())
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := got.Node.Quarantined
+	if len(q) != 2 || !bytes.Equal(q[0].Implements, []byte{9, 8, 7}) || q[1].Implements != nil {
+		t.Fatalf("got %+v", q)
 	}
 }
 

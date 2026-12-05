@@ -507,7 +507,7 @@ func (m *Manager) ListSecrets() []string {
 func (m *Manager) NodeEvent(ev NodeEvent) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if old, ok := m.nodes[ev.Node]; ok && old.State == ev.State && old.Revision == ev.Revision && strPtrEq(old.Message, ev.Message) && slices.Equal(old.Quarantined, ev.Quarantined) {
+	if old, ok := m.nodes[ev.Node]; ok && old.State == ev.State && old.Revision == ev.Revision && strPtrEq(old.Message, ev.Message) && slices.EqualFunc(old.Quarantined, ev.Quarantined, QuarantinedFacet.Equal) {
 		return
 	}
 	if ev.State == Removed {
