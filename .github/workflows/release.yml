@@ -134,7 +134,7 @@ jobs:
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          if have=$(git ls-remote origin "refs/tags/go/$TAG^{}" | cut -f1) && [ -n "$have" ]; then
+          if have=$(git ls-remote origin "refs/tags/go/$TAG" "refs/tags/go/$TAG^{}" | tail -1 | cut -f1) && [ -n "$have" ]; then
             if [ "$have" = "$GITHUB_SHA" ]; then echo "go/$TAG already tags $GITHUB_SHA"; exit 0; fi
             echo "::error::go/$TAG tags $have, not $GITHUB_SHA"; exit 1
           fi
