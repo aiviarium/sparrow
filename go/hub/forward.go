@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"container/heap"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -19,13 +20,30 @@ import (
 // callContext is a context the hub issued for a call it forwarded to a
 // node (10.6).
 type callContext struct {
-	key      string
-	link     *link // valid only on the link it was issued on
-	actor    Actor // the principal the call acts for
-	deadline time.Time
-	open     bool
-	endedAt  time.Time
-	nested   map[*activeCall]struct{} // calls the node made with it
+	key       string
+	link      *link // valid only on the link it was issued on
+	actor     Actor // the principal the call acts for
+	deadline  time.Time
+	expiresAt time.Time
+	open      bool
+	expired   bool // set under h.mu when grace/deadline ends or hub closes
+	endedAt   time.Time
+	nested    map[*activeCall]struct{} // calls the node made with it
+}
+
+type ctxHeap []*callContext
+
+func (h ctxHeap) Len() int           { return len(h) }
+func (h ctxHeap) Less(i, j int) bool { return h[i].expiresAt.Before(h[j].expiresAt) }
+func (h ctxHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
+func (h *ctxHeap) Push(x any)        { *h = append(*h, x.(*callContext)) }
+func (h *ctxHeap) Pop() any {
+	old := *h
+	n := len(old)
+	x := old[n-1]
+	old[n-1] = nil
+	*h = old[:n-1]
+	return x
 }
 
 // activeCall is a call the hub is handling: authorized for its acting
@@ -181,6 +199,9 @@ func (h *Hub) actingPrincipals(v *viewer, c *session.ServerCall) ([]Actor, *call
 }
 
 func (h *Hub) contextValidLocked(cc *callContext) bool {
+	if cc.expired {
+		return false
+	}
 	now := h.clock.Now()
 	if !cc.deadline.IsZero() && !now.Before(cc.deadline) {
 		return false
@@ -194,19 +215,24 @@ func (h *Hub) contextValidLocked(cc *callContext) bool {
 // itself. actingPrincipals puts it last.
 func forwardActor(actors []Actor) Actor { return actors[len(actors)-1] }
 
-func (h *Hub) track(a *activeCall) {
+func (h *Hub) track(a *activeCall) bool {
 	h.mu.Lock()
+	defer h.mu.Unlock()
+	if a.ctx != nil && !h.contextValidLocked(a.ctx) {
+		a.ctx.expired = true
+		return false
+	}
 	h.calls[a] = struct{}{}
 	if a.ctx != nil {
 		a.ctx.nested[a] = struct{}{}
 	}
-	h.mu.Unlock()
+	return true
 }
 
 func (h *Hub) untrack(a *activeCall) {
 	h.mu.Lock()
 	delete(h.calls, a)
-	if a.ctx != nil {
+	if a.ctx != nil && a.ctx.nested != nil {
 		delete(a.ctx.nested, a)
 	}
 	h.mu.Unlock()
@@ -222,7 +248,10 @@ func (h *Hub) serveOwn(ctx context.Context, v *viewer, c *session.ServerCall, ac
 		return
 	}
 	a := &activeCall{v: v, actors: actors, facet: lf.ref.ID, method: c.Method(), in: c, ctx: cc}
-	h.track(a)
+	if !h.track(a) {
+		a.end(status.PermissionDenied, "the call context expired")
+		return
+	}
 	defer h.untrack(a)
 	if lf.ref.Name == EnrollFacetName && h.enrH != nil {
 		h.enrH.ServeCall(context.WithValue(ctx, actorsKey{}, actors), c)
@@ -316,10 +345,18 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 		_, _ = rand.Read(key)
 		nc.key = string(key)
 		md.SetContext(key)
-		h.mu.Lock()
-		h.contexts[nc.key] = nc
-		h.mu.Unlock()
 	}
+	h.mu.Lock()
+	if cc != nil && !h.contextValidLocked(cc) {
+		cc.expired = true
+		h.mu.Unlock()
+		fail(status.PermissionDenied, "unknown or expired call context")
+		return
+	}
+	if !toPeer {
+		h.contexts[nc.key] = nc
+	}
+	h.mu.Unlock()
 	md.SetPrincipal(act.Principal)
 	if len(act.Groups) > 0 && !toPeer {
 		md.SetGroups(act.Groups)
@@ -341,7 +378,13 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 		return
 	}
 	a := &activeCall{v: v, actors: actors, facet: lf.ref.ID, method: c.Method(), in: c, out: out, link: l, ctx: cc}
-	h.track(a)
+	if !h.track(a) {
+		a.end(status.PermissionDenied, "the call context expired")
+		if !toPeer {
+			h.endContext(nc)
+		}
+		return
+	}
 	_ = session.Relay(ctx, c, out)
 	h.untrack(a)
 	if !toPeer {
@@ -351,24 +394,104 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 
 // endContext starts the grace period of a context (10.6): it stays valid
 // for Options.ContextGrace (2 s), then every call still open that carries
-// it is ended.
+// it is ended by the single context sweeper.
 func (h *Hub) endContext(cc *callContext) {
+	var nested []*activeCall
 	h.mu.Lock()
+	now := h.clock.Now()
 	cc.open = false
-	cc.endedAt = h.clock.Now()
+	cc.endedAt = now
+	exp := now.Add(h.o.ContextGrace)
+	if !cc.deadline.IsZero() && cc.deadline.Before(exp) {
+		exp = cc.deadline
+	}
+	cc.expiresAt = exp
+	if h.closed || !exp.After(now) {
+		nested = h.expireContextLocked(cc)
+	} else {
+		heap.Push(&h.ctxHeap, cc)
+		h.armCtxSweeperLocked(now)
+	}
 	h.mu.Unlock()
-	h.clock.AfterFunc(h.o.ContextGrace, func() {
-		h.mu.Lock()
-		delete(h.contexts, cc.key)
-		nested := make([]*activeCall, 0, len(cc.nested))
-		for a := range cc.nested {
-			nested = append(nested, a)
+	for _, a := range nested {
+		a.end(status.PermissionDenied, "the call context expired")
+	}
+}
+
+func (h *Hub) expireContextLocked(cc *callContext) []*activeCall {
+	cc.expired = true
+	delete(h.contexts, cc.key)
+	if len(cc.nested) == 0 {
+		return nil
+	}
+	nested := make([]*activeCall, 0, len(cc.nested))
+	for a := range cc.nested {
+		nested = append(nested, a)
+	}
+	cc.nested = nil
+	return nested
+}
+
+func (h *Hub) armCtxSweeperLocked(now time.Time) {
+	if h.closed || len(h.ctxHeap) == 0 {
+		if h.ctxTimer != nil {
+			h.ctxTimer.Stop()
+			h.ctxTimer = nil
+			h.ctxNext = time.Time{}
+			h.ctxGen++
 		}
+		return
+	}
+	earliest := h.ctxHeap[0].expiresAt
+	if h.ctxTimer != nil && !earliest.Before(h.ctxNext) {
+		return
+	}
+	if h.ctxTimer != nil {
+		h.ctxTimer.Stop()
+	}
+	delay := earliest.Sub(now)
+	if delay < 0 {
+		delay = 0
+	}
+	h.ctxGen++
+	gen := h.ctxGen
+	h.ctxNext = earliest
+	h.ctxTimer = h.clock.AfterFunc(delay, func() { h.sweepContexts(gen) })
+}
+
+func (h *Hub) sweepContexts(gen uint64) {
+	var nested []*activeCall
+	h.mu.Lock()
+	if h.closed || gen != h.ctxGen {
 		h.mu.Unlock()
-		for _, a := range nested {
-			a.end(status.PermissionDenied, "the call context expired")
-		}
-	})
+		return
+	}
+	now := h.clock.Now()
+	for len(h.ctxHeap) > 0 && !h.ctxHeap[0].expiresAt.After(now) {
+		cc := heap.Pop(&h.ctxHeap).(*callContext)
+		nested = append(nested, h.expireContextLocked(cc)...)
+	}
+	h.ctxTimer = nil
+	h.ctxNext = time.Time{}
+	h.armCtxSweeperLocked(now)
+	h.mu.Unlock()
+	for _, a := range nested {
+		a.end(status.PermissionDenied, "the call context expired")
+	}
+}
+
+func (h *Hub) stopContextsLocked() {
+	if h.ctxTimer != nil {
+		h.ctxTimer.Stop()
+		h.ctxTimer = nil
+		h.ctxNext = time.Time{}
+		h.ctxGen++
+	}
+	for _, cc := range h.contexts {
+		cc.expired = true
+	}
+	h.contexts = map[string]*callContext{}
+	h.ctxHeap = nil
 }
 
 // forwardNotification relays a notification best-effort (10.5): call ID 0

@@ -191,6 +191,10 @@ type Hub struct {
 	ifaces     map[string]*schema.Interface // interface hash -> interface
 	calls      map[*activeCall]struct{}
 	contexts   map[string]*callContext
+	ctxHeap    ctxHeap
+	ctxTimer   session.Timer
+	ctxNext    time.Time
+	ctxGen     uint64
 	adminID    uint64
 	enrollID   uint64
 	enr        *enroller
@@ -341,6 +345,7 @@ func (h *Hub) Close(timeout time.Duration) {
 		return
 	}
 	h.closed = true
+	h.stopContextsLocked()
 	vs := h.viewerListLocked()
 	conns := make([]transport.Conn, 0, len(h.conns))
 	for c := range h.conns {
