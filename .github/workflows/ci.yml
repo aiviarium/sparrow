@@ -96,6 +96,8 @@ jobs:
           if [ -n "$unformatted" ]; then
             echo "gofmt -l lists:"; echo "$unformatted"; exit 1
           fi
+      - name: sparrow.hub.admin from its Heron source
+        run: adminiface/heron/generate.sh --check
       - name: go test -race
         run: go test -race -count=1 ./...
 

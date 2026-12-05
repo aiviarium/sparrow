@@ -4,3 +4,4 @@ node_modules/
 go/sparrow
 packages/*/dist/
 /dist/
+.heron/
