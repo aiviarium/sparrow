@@ -507,8 +507,12 @@ func (h *Hub) ServeConn(ctx context.Context, conn transport.Conn) {
 			if v.node == nil {
 				return nil // client facets are scoped to the session (10.3)
 			}
-			_, err := h.checkNodeFacets(v.node, s)
-			return err
+			_, q, err := h.checkNodeFacets(v.node, s)
+			if err != nil {
+				return err
+			}
+			v.setInitQuarantined(q)
+			return nil
 		},
 		OnPeerSchemaUpdate: func(ctx context.Context, s *session.Session, u *session.PeerSchemaUpdate) error {
 			if v.node == nil {

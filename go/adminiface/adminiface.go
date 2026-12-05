@@ -16,27 +16,28 @@ import (
 // Name is the interface's and the facet's name; Version their version.
 const (
 	Name    = "sparrow.hub.admin"
-	Version = "1.0.0"
+	Version = "1.1.0"
 )
 
 // TypeIds (section 5.1).
 const (
-	TypeConfig          uint64 = 64
-	TypeNodeConfig      uint64 = 65
-	TypeLink            uint64 = 66
-	TypeDial            uint64 = 67
-	TypeSnapshot        uint64 = 68
-	TypeCommitRequest   uint64 = 69
-	TypeValidateRequest uint64 = 70
-	TypeProblem         uint64 = 71
-	TypeProblems        uint64 = 72
-	TypeSecret          uint64 = 73
-	TypeNames           uint64 = 74
-	TypeEvent           uint64 = 75
-	TypeRevisionEvent   uint64 = 76
-	TypeRevisionState   uint64 = 77
-	TypeNodeEvent       uint64 = 78
-	TypeNodeState       uint64 = 79
+	TypeConfig           uint64 = 64
+	TypeNodeConfig       uint64 = 65
+	TypeLink             uint64 = 66
+	TypeDial             uint64 = 67
+	TypeSnapshot         uint64 = 68
+	TypeCommitRequest    uint64 = 69
+	TypeValidateRequest  uint64 = 70
+	TypeProblem          uint64 = 71
+	TypeProblems         uint64 = 72
+	TypeSecret           uint64 = 73
+	TypeNames            uint64 = 74
+	TypeEvent            uint64 = 75
+	TypeRevisionEvent    uint64 = 76
+	TypeRevisionState    uint64 = 77
+	TypeNodeEvent        uint64 = 78
+	TypeNodeState        uint64 = 79
+	TypeQuarantinedFacet uint64 = 80
 )
 
 // Field tags of the structs and variant tags of the unions.
@@ -54,9 +55,10 @@ const (
 	ProblemPath, ProblemMessage                                          uint64 = 0, 1
 	SecretName, SecretValue                                              uint64 = 0, 1
 
-	EventSnapshot, EventRevision, EventNode                             uint64 = 0, 1, 2
-	RevisionEventRevision, RevisionEventState, RevisionEventConfirmInMs uint64 = 0, 1, 2
-	NodeEventNode, NodeEventRevision, NodeEventState, NodeEventMessage  uint64 = 0, 1, 2, 3
+	EventSnapshot, EventRevision, EventNode                                                  uint64 = 0, 1, 2
+	RevisionEventRevision, RevisionEventState, RevisionEventConfirmInMs                      uint64 = 0, 1, 2
+	NodeEventNode, NodeEventRevision, NodeEventState, NodeEventMessage, NodeEventQuarantined uint64 = 0, 1, 2, 3, 4
+	QuarantinedFacetFacet, QuarantinedFacetReason                                            uint64 = 0, 1
 )
 
 // Sigils: the enum values of RevisionState and NodeState, all kind 0.
@@ -128,7 +130,7 @@ var (
 	tUnit   = named(schema.TypeUnit)
 )
 
-// Types returns types 64-79. An optional field has flag 0x1 and its plain
+// Types returns types 64-80. An optional field has flag 0x1 and its plain
 // type.
 func Types() []schema.TypeDef {
 	return []schema.TypeDef{
@@ -153,8 +155,9 @@ func Types() []schema.TypeDef {
 		union(TypeEvent, "Event", req(0, "snapshot", named(TypeSnapshot)), req(1, "revision", named(TypeRevisionEvent)), req(2, "node", named(TypeNodeEvent))),
 		strct(TypeRevisionEvent, "RevisionEvent", req(0, "revision", tUint), req(1, "state", named(TypeRevisionState)), opt(2, "confirmInMs", tUint)),
 		enum(TypeRevisionState, "RevisionState", SigilPending, SigilConfirmed, SigilRolledBack),
-		strct(TypeNodeEvent, "NodeEvent", req(0, "node", tString), req(1, "revision", tUint), req(2, "state", named(TypeNodeState)), opt(3, "message", tString)),
+		strct(TypeNodeEvent, "NodeEvent", req(0, "node", tString), req(1, "revision", tUint), req(2, "state", named(TypeNodeState)), opt(3, "message", tString), opt(4, "quarantined", list(named(TypeQuarantinedFacet)))),
 		enum(TypeNodeState, "NodeState", SigilConnected, SigilOffline, SigilDisabled, SigilRemoved),
+		strct(TypeQuarantinedFacet, "QuarantinedFacet", req(0, "facet", tString), req(1, "reason", tString)),
 	}
 }
 
@@ -197,7 +200,7 @@ func Methods(ann schema.Annotations) []schema.Method {
 	}
 }
 
-// Interface returns the interface document sparrow.hub.admin 1.0.0. It
+// Interface returns the interface document sparrow.hub.admin 1.1.0. It
 // carries no annotations; Facet adds the sparrow.level hint.
 func Interface() *schema.Interface {
 	return &schema.Interface{
@@ -227,7 +230,7 @@ func InterfaceHash() []byte { return append([]byte{}, ifaceHash()...) }
 var manage = []byte{0x66, 'm', 'a', 'n', 'a', 'g', 'e'}
 
 // Facet returns the facet a hub publishes under the given facet ID: name
-// sparrow.hub.admin, version 1.0.0, implementing Interface, with the hint
+// sparrow.hub.admin, version 1.1.0, implementing Interface, with the hint
 // annotation "sparrow.level": "manage" on every method (section 1).
 func Facet(id uint64) *schema.Facet {
 	return &schema.Facet{

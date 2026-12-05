@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/http"
+	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -72,13 +74,14 @@ type node struct {
 	rev uint64 // revision of the configuration it runs under
 
 	// Guarded by h.mu.
-	listed  []uint64 // hub facet IDs of its last known facets (10.7)
-	link    *link    // the session calls are routed to
-	ready   chan struct{}
-	state   admin.NodeState
-	message string
-	dl      *dialer       // the dial loop of a dialed node
-	gone    chan struct{} // closed when the node is removed or disabled (10.7)
+	listed      []uint64                 // hub facet IDs of its last known facets (10.7)
+	quarantined []admin.QuarantinedFacet // failing facets kept out of schemas, sorted by facet name (10.3)
+	link        *link                    // the session calls are routed to
+	ready       chan struct{}
+	state       admin.NodeState
+	message     string
+	dl          *dialer       // the dial loop of a dialed node
+	gone        chan struct{} // closed when the node is removed or disabled (10.7)
 
 	switching sync.Mutex   // serializes supersedes and schema updates (10.2)
 	waiting   atomic.Int32 // calls waiting for the node to connect (10.7)
@@ -102,8 +105,12 @@ func (n *node) setState(st admin.NodeState, msg string) {
 	}
 	n.state, n.message = st, msg
 	rev := h.rev // the revision applied when the event is sent (hub-admin 4)
+	var q []admin.QuarantinedFacet
+	if st == admin.Connected && len(n.quarantined) > 0 {
+		q = append([]admin.QuarantinedFacet(nil), n.quarantined...)
+	}
 	h.mu.Unlock()
-	ev := admin.NodeEvent{Node: n.id, Revision: rev, State: st}
+	ev := admin.NodeEvent{Node: n.id, Revision: rev, State: st, Quarantined: q}
 	if msg != "" {
 		ev.Message = &msg
 	}
@@ -118,34 +125,35 @@ type nodeFacet struct {
 	hubID uint64        // 0 until allocated
 }
 
-// checkNodeFacets checks a node's schema (10.2, 10.3): every facet named
-// after the node (a peer's facets may have any local name, but none may
-// be imported, 10.8), compatible with the last version of its hub facet
-// ID, and with a verified implements claim. Errors carry the GoAway code.
-func (h *Hub) checkNodeFacets(n *node, sc *schema.Schema) ([]nodeFacet, error) {
+// checkNodeFacets checks a node's schema (10.2, 10.3): structural rules
+// (node-ID prefix, no re-exported imports, valid web.modules) return an error
+// carrying the GoAway code; per-facet compatibility and implements failures
+// quarantine only the offending facet rather than refusing the node.
+func (h *Hub) checkNodeFacets(n *node, sc *schema.Schema) ([]nodeFacet, []admin.QuarantinedFacet, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.checkNodeFacetsLocked(n, sc)
 }
 
-func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, error) {
+func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []admin.QuarantinedFacet, error) {
 	if sc == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	peer := n.cfg.IsPeer()
 	out := make([]nodeFacet, 0, len(sc.Facets))
+	var quarantined []admin.QuarantinedFacet
 	for i := range sc.Facets {
 		f := &sc.Facets[i]
 		if peer {
 			if strings.Contains(f.Name, "/") || !names.IsNodeID(f.Name) {
-				return nil, &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("peer %s exports %q: imported facets are never re-exported (10.8)", n.id, f.Name)}
+				return nil, nil, &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("peer %s exports %q: imported facets are never re-exported (10.8)", n.id, f.Name)}
 			}
 		} else if !names.OwnedBy(n.id, f.Name) {
-			return nil, &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("facet %q is not named after node %q (10.2)", f.Name, n.id)}
+			return nil, nil, &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("facet %q is not named after node %q (10.2)", f.Name, n.id)}
 		}
 		if err := web.CheckFacet(f); err != nil {
 			// Client modules in the facet's own scope only (9.4).
-			return nil, &session.Error{Code: status.InvalidArgument, Message: err.Error()}
+			return nil, nil, &session.Error{Code: status.InvalidArgument, Message: err.Error()}
 		}
 		k := facetKey{node: n.id, name: f.Name, major: schema.Major(f.Version)}
 		nf := nodeFacet{local: f.ID, key: k, def: sealed(f)}
@@ -154,24 +162,35 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, er
 			nf.def.ID = id
 			if old := h.tab.history[id]; old != nil {
 				if err := schema.Compatible(old, nf.def); err != nil {
-					return nil, &session.Error{Code: status.SchemaMismatch, Message: fmt.Sprintf("facet %q is not a compatible successor: %v", f.Name, err)}
+					quarantined = append(quarantined, admin.QuarantinedFacet{
+						Facet:  f.Name,
+						Reason: fmt.Sprintf("not a compatible successor: %v", err),
+					})
+					continue
 				}
 			}
 		}
 		if f.Implements != nil {
 			if iface := h.ifaces[string(f.Implements)]; iface != nil {
 				if err := schema.VerifyImplements(f, iface); err != nil {
-					return nil, &session.Error{Code: status.SchemaMismatch, Message: fmt.Sprintf("facet %q: %v", f.Name, err)}
+					quarantined = append(quarantined, admin.QuarantinedFacet{
+						Facet:  f.Name,
+						Reason: err.Error(),
+					})
+					continue
 				}
 			} else {
-				// A claim to an interface the hub holds no document for is
-				// refused like an incompatible update (10.3).
-				return nil, &session.Error{Code: status.SchemaMismatch, Message: fmt.Sprintf("facet %q claims interface %x, for which this hub holds no interface document", f.Name, f.Implements)}
+				quarantined = append(quarantined, admin.QuarantinedFacet{
+					Facet:  f.Name,
+					Reason: fmt.Sprintf("claims interface %x, for which this hub holds no interface document", f.Implements),
+				})
+				continue
 			}
 		}
 		out = append(out, nf)
 	}
-	return out, nil
+	sort.Slice(quarantined, func(i, j int) bool { return quarantined[i].Facet < quarantined[j].Facet })
+	return out, quarantined, nil
 }
 
 // commitNodeFacetsLocked allocates IDs, records the definitions and makes
@@ -244,7 +263,7 @@ func (h *Hub) attach(n *node, l *link) {
 	if st := l.sess.PeerSchema(); st != nil {
 		peerSchema = st.Schema()
 	}
-	fs, err := h.checkNodeFacetsLocked(n, peerSchema)
+	fs, q, err := h.checkNodeFacetsLocked(n, peerSchema)
 	if err != nil {
 		// Refused facets: the new session goes, an old one is kept (10.2).
 		connected := n.link != nil
@@ -257,6 +276,13 @@ func (h *Hub) attach(n *node, l *link) {
 		return
 	}
 	mapping, changed, affected := h.commitNodeFacetsLocked(n, fs)
+	oldQ := n.quarantined
+	n.quarantined = q
+	l.v.setAttached()
+	qChanged := !slices.Equal(oldQ, q)
+	if qChanged {
+		h.dropNodeViewsLocked(n)
+	}
 	l.mu.Lock()
 	l.hubToLocal = mapping
 	l.mu.Unlock()
@@ -289,8 +315,21 @@ func (h *Hub) attach(n *node, l *link) {
 	if old != nil && old != l {
 		old.sess.GoAway(status.GoingAway, "superseded by a new session of the node", nil)
 	}
-	go l.v.refresh(0) // the node's own view may have changed meanwhile
-	n.setState(admin.Connected, "")
+	if l.kind == linkDial && len(q) > 0 {
+		if u := l.v.refresh(h.relayTimeout(n)); u != nil {
+			rctx, cancel := context.WithTimeout(l.sess.Context(), h.relayTimeout(n)+time.Second)
+			_ = u.Wait(rctx)
+			cancel()
+		}
+	} else {
+		go l.v.refresh(0) // the node's own view may have changed meanwhile
+	}
+	h.mu.Lock()
+	stillRouted := n.link == l
+	h.mu.Unlock()
+	if stillRouted {
+		n.setState(admin.Connected, "")
+	}
 	go func() {
 		<-l.sess.Done()
 		h.detach(n, l)
@@ -307,6 +346,7 @@ func (h *Hub) detach(n *node, l *link) {
 	}
 	n.link = nil
 	n.ready = make(chan struct{})
+	n.quarantined = nil
 	enabled := h.nodes[n.id] == n && n.cfg.IsEnabled()
 	h.mu.Unlock()
 	if enabled && l.kind == linkDialIn {
@@ -345,20 +385,37 @@ func (h *Hub) nodeSchemaUpdate(v *viewer, u *session.PeerSchemaUpdate) error {
 		h.mu.Unlock()
 		return nil // a superseded or not yet routed session: nothing is listed from it
 	}
-	fs, err := h.checkNodeFacetsLocked(n, u.New.Schema())
+	fs, q, err := h.checkNodeFacetsLocked(n, u.New.Schema())
 	if err != nil {
 		h.mu.Unlock()
 		return err
 	}
 	mapping, changed, affected := h.commitNodeFacetsLocked(n, fs)
+	qChanged := !slices.Equal(n.quarantined, q)
+	if qChanged {
+		n.quarantined = q
+		h.dropNodeViewsLocked(n)
+	}
 	l.mu.Lock()
 	// Calls already forwarded keep their node-local IDs; new calls use the
 	// new mapping.
 	l.hubToLocal = mapping
 	l.mu.Unlock()
 	h.mu.Unlock()
-	if changed {
-		h.refreshViewers(affected, h.relayTimeout(n))
+	if changed || qChanged {
+		targets := affected
+		if qChanged {
+			targets = append(append([]*viewer(nil), affected...), l.v)
+		}
+		h.refreshViewers(targets, h.relayTimeout(n))
+	}
+	if qChanged {
+		h.mu.Lock()
+		stillRouted := n.link == l
+		h.mu.Unlock()
+		if stillRouted {
+			n.setState(admin.Connected, "")
+		}
 	}
 	return nil
 }
@@ -428,7 +485,7 @@ func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 		h.policy = &hubPolicy{inner: &GrantPolicy{Grants: gs}, bootstrap: h.policy.bootstrap}
 	}
 	h.loadInterfacesLocked(cfg)
-	var removed, changed, added []*node
+	var removed, changed, added, heal []*node
 	olds := map[*node]*admin.NodeConfig{}
 	for id, n := range h.nodes {
 		nc, ok := cfg.Nodes[id]
@@ -436,6 +493,7 @@ func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 			n.rev = rev // its removal reflects this revision
 			delete(h.nodes, id)
 			h.tab.retire(id) // a removed node's facet IDs are retired for good
+			n.quarantined = nil
 			removed = append(removed, n)
 			continue
 		}
@@ -443,8 +501,14 @@ func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 			changed = append(changed, n)
 			olds[n] = n.cfg
 			n.cfg = nc
+			if !nc.IsEnabled() {
+				n.quarantined = nil
+			}
 		}
 		n.rev = rev
+		if nc.IsEnabled() && n.link != nil && len(n.quarantined) > 0 {
+			heal = append(heal, n)
+		}
 	}
 	for _, id := range cfg.NodeIDs() {
 		if _, ok := h.nodes[id]; ok {
@@ -472,6 +536,9 @@ func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 	for _, n := range added {
 		n.begin()
 	}
+	for _, n := range heal {
+		h.recheckQuarantined(n)
+	}
 	h.mu.Lock()
 	unchanged := make([]*node, 0, len(h.nodes))
 	for _, n := range h.nodes {
@@ -490,6 +557,44 @@ func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 		h.refreshAll(0)
 		h.recheckCalls()
 	}()
+}
+
+// recheckQuarantined re-evaluates a connected node's full schema after the
+// hub's configuration (such as ref.interfaces) changed, admitting facets that
+// now pass so they heal without a reconnect (10.3).
+func (h *Hub) recheckQuarantined(n *node) {
+	n.switching.Lock()
+	h.mu.Lock()
+	l := n.link
+	if h.closed || h.nodes[n.id] != n || !n.cfg.IsEnabled() || l == nil || len(n.quarantined) == 0 {
+		h.mu.Unlock()
+		n.switching.Unlock()
+		return
+	}
+	st := l.sess.PeerSchema()
+	if st == nil {
+		h.mu.Unlock()
+		n.switching.Unlock()
+		return
+	}
+	fs, q, err := h.checkNodeFacetsLocked(n, st.Schema())
+	if err != nil {
+		h.mu.Unlock()
+		n.switching.Unlock()
+		return
+	}
+	mapping, _, _ := h.commitNodeFacetsLocked(n, fs)
+	oldQ := n.quarantined
+	qChanged := !slices.Equal(oldQ, q)
+	if qChanged {
+		n.quarantined = q
+		h.dropNodeViewsLocked(n)
+	}
+	l.mu.Lock()
+	l.hubToLocal = mapping
+	l.mu.Unlock()
+	h.mu.Unlock()
+	n.switching.Unlock()
 }
 
 // reconfigure applies a changed NodeConfig (core 10.2, hub-admin 2.2):

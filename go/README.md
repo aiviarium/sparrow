@@ -221,7 +221,9 @@ Choices worth knowing (details in `spec/reference-server.md`):
   imported facets towards a peer, plus `sparrow.defaults`. Facet IDs come from a persisted table keyed
   by (node ID, facet name, major); a counter that only grows means retired IDs are never handed out
   again. The last definition of every ID is persisted too: a node reconnecting (or updating) with a
-  facet that is not a compatible successor is refused with `schema_mismatch`, also across restarts.
+  facet that is not a compatible successor has that facet quarantined while keeping the rest of the node
+  online and keeping the last admitted definition in the table, also across restarts. Quarantined
+  facets are reported to the node in `sparrow.quarantined` and in `sparrow.hub.admin` node events.
 - A node's update, or the change any new session of a node brings (dialed or dial-in), is relayed to every session whose
   view changes (a session still in its handshake, or one whose unacknowledged update already
   carries the change, counts too); the node is acked only after each of them acked or was closed with
@@ -243,8 +245,9 @@ Choices worth knowing (details in `spec/reference-server.md`):
   `AuthStatus` 60 s before the end and `GoAway(unauthenticated)` at the end; `AuthRefresh` for the same
   principal and login session extends them (`Actor.LoginSession`, `Actor.Expires`).
 - Interfaces: the hub verifies `implements` against the interfaces it holds documents for (built in:
-  `sparrow.hub.admin`; more in the document extension `ref.interfaces`). A claim to any other
-  interface is refused with `schema_mismatch`, like an incompatible update.
+  `sparrow.hub.admin`; more in the document extension `ref.interfaces`). A claim that fails or names any
+  other interface quarantines only that facet, and heals without reconnect if the hub later gains the
+  interface document.
 - Contexts are 16 random bytes, bound to the node link they were issued on, valid while the call is
   open and 2 s after (never after its deadline); when the grace period ends the hub ends nested calls
   still carrying it with `permission_denied` (Error to the node, Cancel to the callee).

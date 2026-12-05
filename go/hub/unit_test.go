@@ -153,13 +153,17 @@ func unitHub(t *testing.T, cfg *admin.Config) *Hub {
 
 func (h *Hub) publish(t *testing.T, node string, sc *schema.Schema) error {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	n := h.nodes[node]
-	fs, err := h.checkNodeFacetsLocked(n, sc)
+	fs, q, err := h.checkNodeFacetsLocked(n, sc)
 	if err != nil {
+		h.mu.Unlock()
 		return err
 	}
+	n.quarantined = q
+	h.dropNodeViewsLocked(n)
 	h.commitNodeFacetsLocked(n, fs)
+	h.mu.Unlock()
+	n.setState(admin.Connected, "")
 	return nil
 }
 
@@ -211,11 +215,15 @@ func TestComposition(t *testing.T) {
 	if err := h.publish(t, "hub-b", schemaOf(testFacet(16, "x/y", "1.0.0"))); err == nil {
 		t.Fatal("re-exported import accepted")
 	}
-	// An implements claim that does not hold is refused.
+	// An implements claim that does not hold is quarantined rather than
+	// refusing the valid facets.
 	broken := implFacet(18, "acme.bad", r)
 	broken.Services[0].Methods[0].Input = schema.Named(schema.TypeUint)
-	if err := h.publish(t, "acme", schemaOf(testFacet(16, "acme", "1.0.0"), broken)); err == nil {
-		t.Fatal("broken implements claim accepted")
+	if err := h.publish(t, "acme", schemaOf(testFacet(16, "acme", "1.0.0"), implFacet(17, "acme.png", r), broken)); err != nil {
+		t.Fatal(err)
+	}
+	if q := h.Admin().NodeStates()["acme"].Quarantined; len(q) != 1 || q[0].Facet != "acme.bad" {
+		t.Fatalf("quarantined %+v", q)
 	}
 	alice := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:alice"}})
 	want := []string{"acme", "acme.png", "charts.svg", "hub-b/remote"}
@@ -285,11 +293,21 @@ func TestComposition(t *testing.T) {
 		t.Fatalf("defaults %v, want the lowest ID %d", m, alice.Facets[1].ID)
 	}
 	// Compatibility within a major version is checked against the last
-	// listed version, across sessions.
+	// listed version, across sessions: an incompatible successor is
+	// quarantined while keeping the previous definition in the table.
 	inc := testFacet(16, "acme", "1.1.0")
 	inc.Services[0].Methods[0].Output = schema.Named(schema.TypeUint)
-	if err := h.publish(t, "acme", schemaOf(inc)); err == nil {
-		t.Fatal("incompatible successor accepted")
+	if err := h.publish(t, "acme", schemaOf(inc)); err != nil {
+		t.Fatal(err)
+	}
+	if q := h.Admin().NodeStates()["acme"].Quarantined; len(q) != 1 || q[0].Facet != "acme" {
+		t.Fatalf("quarantined %+v", q)
+	}
+	if err := h.publish(t, "acme", schemaOf(testFacet(16, "acme", "1.2.0"))); err != nil {
+		t.Fatal(err)
+	}
+	if q := h.Admin().NodeStates()["acme"].Quarantined; len(q) != 0 {
+		t.Fatalf("expected acme to heal, got %+v", q)
 	}
 	if err := h.publish(t, "acme", schemaOf(testFacet(16, "acme", "2.0.0"))); err != nil {
 		t.Fatal(err)
@@ -368,7 +386,7 @@ func TestSharedViews(t *testing.T) {
 	// acme changes: only alice's sessions are affected, and bob's view is
 	// kept.
 	h.mu.Lock()
-	fs, err := h.checkNodeFacetsLocked(h.nodes["acme"], schemaOf(testFacet(16, "acme", "1.0.0"), testFacet(17, "acme.extra", "1.0.0")))
+	fs, _, err := h.checkNodeFacetsLocked(h.nodes["acme"], schemaOf(testFacet(16, "acme", "1.0.0"), testFacet(17, "acme.extra", "1.0.0")))
 	if err != nil {
 		h.mu.Unlock()
 		t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -497,7 +498,7 @@ func (m *Manager) ListSecrets() []string {
 func (m *Manager) NodeEvent(ev NodeEvent) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if old, ok := m.nodes[ev.Node]; ok && old.State == ev.State && old.Revision == ev.Revision && strPtrEq(old.Message, ev.Message) {
+	if old, ok := m.nodes[ev.Node]; ok && old.State == ev.State && old.Revision == ev.Revision && strPtrEq(old.Message, ev.Message) && slices.Equal(old.Quarantined, ev.Quarantined) {
 		return
 	}
 	if ev.State == Removed {
@@ -507,9 +508,12 @@ func (m *Manager) NodeEvent(ev NodeEvent) {
 		}
 		delete(m.nodes, ev.Node)
 	} else {
-		m.nodes[ev.Node] = ev
+		cp := ev
+		cp.Quarantined = append([]QuarantinedFacet(nil), ev.Quarantined...)
+		m.nodes[ev.Node] = cp
 	}
 	e := ev
+	e.Quarantined = append([]QuarantinedFacet(nil), ev.Quarantined...)
 	m.publishLocked(&Event{Node: &e})
 }
 
@@ -519,6 +523,7 @@ func (m *Manager) NodeStates() map[string]NodeEvent {
 	defer m.mu.Unlock()
 	out := make(map[string]NodeEvent, len(m.nodes))
 	for k, v := range m.nodes {
+		v.Quarantined = append([]QuarantinedFacet(nil), v.Quarantined...)
 		out[k] = v
 	}
 	return out

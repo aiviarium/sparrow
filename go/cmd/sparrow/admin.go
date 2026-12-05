@@ -385,6 +385,13 @@ func eventJSON(e *admin.Event) any {
 		if e.Node.Message != nil {
 			m["message"] = *e.Node.Message
 		}
+		if len(e.Node.Quarantined) > 0 {
+			qs := make([]map[string]string, 0, len(e.Node.Quarantined))
+			for _, q := range e.Node.Quarantined {
+				qs = append(qs, map[string]string{"facet": q.Facet, "reason": q.Reason})
+			}
+			m["quarantined"] = qs
+		}
 		return map[string]any{"node": m}
 	}
 }

@@ -833,7 +833,7 @@ const ADMIN_TYPES = [
   [64, 'Config', 'struct'], [65, 'NodeConfig', 'struct'], [66, 'Link', 'union'], [67, 'Dial', 'struct'], [68, 'Snapshot', 'struct'],
   [69, 'CommitRequest', 'struct'], [70, 'ValidateRequest', 'struct'], [71, 'Problem', 'struct'], [72, 'Problems', 'alias'], [73, 'Secret', 'struct'],
   [74, 'Names', 'alias'], [75, 'Event', 'union'], [76, 'RevisionEvent', 'struct'], [77, 'RevisionState', 'enum'], [78, 'NodeEvent', 'struct'],
-  [79, 'NodeState', 'enum'],
+  [79, 'NodeState', 'enum'], [80, 'QuarantinedFacet', 'struct'],
 ];
 const ADMIN_FIELDS = { // type -> [tag, name, type, optional]
   64: [[0, 'nodes', [1, 6, 65]], [1, 'defaults', [1, 7, 6], 1], [2, 'extensions', [1, 6, 7], 1]],
@@ -847,7 +847,8 @@ const ADMIN_FIELDS = { // type -> [tag, name, type, optional]
   73: [[0, 'name', 6], [1, 'value', 7]],
   75: [[0, 'snapshot', 68], [1, 'revision', 76], [2, 'node', 78]],
   76: [[0, 'revision', 3], [1, 'state', 77], [2, 'confirmInMs', 3, 1]],
-  78: [[0, 'node', 6], [1, 'revision', 3], [2, 'state', 79], [3, 'message', 6, 1]],
+  78: [[0, 'node', 6], [1, 'revision', 3], [2, 'state', 79], [3, 'message', 6, 1], [4, 'quarantined', [0, 80], 1]],
+  80: [[0, 'facet', 6], [1, 'reason', 6]],
 };
 const ADMIN_ALIASES = { 72: [0, 71], 74: [0, 6] };
 const ADMIN_ENUMS = { 77: [64, 65, 66], 79: [67, 68, 69, 70] };
@@ -863,9 +864,9 @@ const KIND_NAMES = ['struct', 'enum', 'union', 'alias'];
 
 function checkAdminInterface(v, iface) {
   checkEq(iface[0], 'sparrow.hub.admin', v, 'interface name');
-  checkEq(iface[1], '1.0.0', v, 'interface version');
+  checkEq(iface[1], '1.1.0', v, 'interface version');
   const types = canonicalIface(iface)[2];
-  check(eqTJ(types.map((t) => [t[1], t[2], KIND_NAMES[t[0]]]), ADMIN_TYPES), v, 'types 64-79 with names and kinds');
+  check(eqTJ(types.map((t) => [t[1], t[2], KIND_NAMES[t[0]]]), ADMIN_TYPES), v, 'types 64-80 with names and kinds');
   for (const t of types) {
     if (ADMIN_FIELDS[t[1]]) {
       const want = ADMIN_FIELDS[t[1]].map(([tag, name, ty, optional]) => [tag, name, ty, optional ? 1 : 0, {}]); // optional: flag 0x1, plain type
