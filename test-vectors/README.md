@@ -17,6 +17,7 @@ by [`tools/verify-js`](../tools/verify-js) and by the Go library's conformance t
 | `status.json` | Core status codes and their WebTransport / WebSocket codes | 5.6, 8 |
 | `hub.json` | Forwarding (Request, Response, Error relay), node calls with a context, the hub's schema for a node, node IDs, facet ownership, principals, subject encoding, grant targets, acting principals | 10 |
 | `admin.json` | The `sparrow.hub.admin` v1 interface and its hash, an admin facet, Config / CommitRequest / Snapshot / Event / Problems values, a `commit` Error with Problems | hub-admin 2, 3, 5 |
+| `directory.json` | The `sparrow.directory` v1 interface and its hash | directory interface |
 | `scenarios/` | Behaviour scenarios: scripted message sequences between two peers with expected outcomes (format in [`scenarios/README.md`](scenarios/README.md)) | 4–7 |
 
 ## File format
