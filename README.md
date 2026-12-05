@@ -81,7 +81,7 @@ on any disagreement.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push and pull request. Its jobs: **go** (`go vet`,
+`.github/workflows/ci.yml` runs on every push and pull request. Its jobs: **plans** (fails on a plan file such as `plans/`, `PLAN.md` or `STATUS.md`: what a change decides goes into the spec in aiviarium/specs, and open work into an issue), **go** (`go vet`,
 `gofmt -l`, `go test -race ./...` in `go/`), **vectors** (regenerate with `tools/vectorgen-go`,
 `git diff --exit-code test-vectors`, then `tools/verify-js`), **fuzz** (every Go fuzz target for
 15 s, one job per package; failing inputs are kept as an artifact), **browser** (`TestBrowser`
