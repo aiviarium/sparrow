@@ -68,6 +68,8 @@ export function buildTestServer(initialFacets: ReturnType<FacetBuilder['build']>
     transport?: () => void | Promise<void>;
     /** Serving a module file. */
     file?: () => void | Promise<void>;
+    /** The schema hash the claim advertises instead of the current one: a hub whose web endpoint is behind its sessions. */
+    advertiseHash?: Uint8Array;
   } = {};
   let transports = 0;
   let activeSrv: Session | undefined;
@@ -91,7 +93,7 @@ export function buildTestServer(initialFacets: ReturnType<FacetBuilder['build']>
           arrayBuffer: async () => new ArrayBuffer(0),
         };
       }
-      const scHash = spSchema.schemaHash(currentSchema);
+      const scHash = faults.advertiseHash ?? spSchema.schemaHash(currentSchema);
       return {
         ok: true,
         status: 200,
@@ -146,15 +148,23 @@ export function buildTestServer(initialFacets: ReturnType<FacetBuilder['build']>
         return Math.floor(Date.now() / 1000) + 3600;
       },
     });
-    void srvPromise.then((s) => {
-      activeSrv = s;
-    });
+    // The hub refuses an optimistic start over a stale schema: that accept rejects, which the client side reports.
+    void srvPromise.then(
+      (s) => {
+        activeSrv = s;
+      },
+      () => {},
+    );
     return { conn: cliConn, binding: 'websocket' as const, endpoint: 'wss://mock.local/sparrow/ws' };
   };
 
   return {
     files,
     faults,
+    /** The hash of the schema the hub serves now. */
+    get schemaHash(): Uint8Array {
+      return spSchema.schemaHash(currentSchema);
+    },
     /** How many transports the hull opened. */
     get transports() {
       return transports;

@@ -152,6 +152,68 @@ describe('session over mem', () => {
     expect(ran).toBe(false);
   });
 
+  it('optimistic start with a stale cache: the session drains at once, and the server schema reaches the cache after the close', async () => {
+    const f = facets(lib);
+    const stale = makeSchema('interop.server', '0.9.0', [f.server]);
+    const [a, b] = memPair();
+    Session.accept(b, { schema: f.serverSchema, handlers: serverHandlers(lib).handlers }).catch(() => {});
+    const learned: Uint8Array[] = [];
+    const cli = await Session.connect(a, { knownSchema: stale, optimistic: true, onServerSchema: (hash) => learned.push(hash) });
+    expect(await cli.welcomed).toBe(false); // the cached schema did not hold
+    // A call made after the Welcome was refused is not sent against that schema, whether or not the GoAway arrived.
+    const late = await errOf(cli.call('interop.test', 'echo', 'late'));
+    expect(late.status).toBe(Status.schema_mismatch);
+    expect(late.notDispatched).toBe(true);
+    await cli.closed;
+    // Learned even if the close raced the schema load: the next start must not be refused the same way.
+    expect(learned).toHaveLength(1);
+    expect(Array.from(learned[0])).toEqual(Array.from(lib.schema.schemaHash(f.serverSchema)));
+  });
+
+  it('optimistic start with a current cache: welcomed resolves true', async () => {
+    const f = facets(lib);
+    const [a, b] = memPair();
+    Session.accept(b, { schema: f.serverSchema, handlers: serverHandlers(lib).handlers }).catch(() => {});
+    const cli = await Session.connect(a, { knownSchema: f.serverSchema, optimistic: true });
+    expect(await cli.welcomed).toBe(true);
+    await cli.close();
+  });
+
+  it('a hub that never answers the Hello: the connect fails with deadline_exceeded at the handshake timeout (fake clock)', async () => {
+    const clock = new FakeClock();
+    const [a] = memPair(); // nobody accepts on the other end
+    let settled: unknown;
+    const p = Session.connect(a, { clock, helloTimeoutMs: 5_000 }).then(
+      () => (settled = 'connected'),
+      (e) => (settled = e),
+    );
+    await clock.advance(4_999);
+    expect(settled).toBeUndefined();
+    await clock.advance(1);
+    await p;
+    expect((settled as SparrowError).status).toBe(Status.deadline_exceeded);
+    expect((settled as SparrowError).notDispatched).toBe(true);
+  });
+
+  it('the handshake timeout does not close a session that was welcomed in time (fake clock)', async () => {
+    const clock = new FakeClock();
+    const { srv, cli } = await pair({ clock }, { clock, helloTimeoutMs: 5_000 });
+    await clock.advance(60_000);
+    expect(cli.isOpen).toBe(true);
+    await srv.close();
+  });
+
+  it('an optimistic connect that is never welcomed ends at the handshake timeout (fake clock)', async () => {
+    const clock = new FakeClock();
+    const f = facets(lib);
+    const [a] = memPair();
+    const cli = await Session.connect(a, { clock, helloTimeoutMs: 5_000, knownSchema: f.serverSchema, optimistic: true });
+    expect(await Promise.race([cli.welcomed, Promise.resolve('pending')])).toBe('pending');
+    await clock.advance(5_000);
+    expect(await cli.welcomed).toBe(false);
+    expect((await cli.closed).code).toBe(Status.deadline_exceeded);
+  });
+
   it('GoAway drains running calls and refuses new ones', async () => {
     const { srv, cli } = await pair();
     const slow = cli.call('interop.test', 'slow', 30);
@@ -281,6 +343,25 @@ describe('session over mem', () => {
     expect(n).toBe(300_000);
     await cc.result().catch(() => {});
     await eventually(() => srv.openCalls === 0 && cli.openCalls === 0, 'the calls to end');
+    await cli.close();
+  });
+
+  it('cancelling a call ends its byteChunks download at once', async () => {
+    const { srv, cli } = await pair();
+    const cc = cli.open('interop.test', 'slow', 1_000_000);
+    cc.result().catch(() => {});
+    await eventually(() => srv.openCalls === 1, 'the call to start');
+    const reading = (async () => {
+      for await (const _ of cc.byteChunks(0)) void _;
+    })();
+    const outcome = reading.then(
+      () => 'ended',
+      (e) => e as SparrowError,
+    );
+    cc.cancel();
+    const e = await outcome;
+    expect(e).toBeInstanceOf(SparrowError);
+    expect((e as SparrowError).status).toBe(Status.cancelled);
     await cli.close();
   });
 

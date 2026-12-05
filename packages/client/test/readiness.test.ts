@@ -370,3 +370,28 @@ describe('an offline boot', () => {
     await hull.stop();
   });
 });
+
+describe('the optimistic start', () => {
+  it('falls back to a plain handshake after two refused starts, and a refused start never resets the count', async () => {
+    const store = new MemorySnapshotStore();
+    const first = setup({ snapshotStore: store });
+    await first.hull.start();
+    await first.hull.stop();
+
+    // A hub whose claim still names the schema the snapshot holds while its sessions already run another one.
+    const second = setup({ snapshotStore: store });
+    const { shellFacet } = second;
+    const extra = new FacetBuilder('feat.extra', '1.0.0', { id: 17 }).build();
+    await second.srv.updateSchema([shellFacet, extra]);
+    second.srv.faults.advertiseHash = first.srv.schemaHash;
+    await second.hull.start();
+    await untilConnected(second.hull, second.clock);
+    // Two optimistic starts were refused (each ended by the hub's GoAway); the third waited for the Welcome.
+    expect(second.srv.transports).toBe(3);
+    expect(second.hull.schema.facets.map((f) => f.name)).toContain('feat.extra');
+    await second.clock.advance(60_000);
+    expect(second.hull.state.status).toBe('connected');
+    expect(second.srv.transports).toBe(3);
+    await second.hull.stop();
+  });
+});
