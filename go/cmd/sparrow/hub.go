@@ -38,6 +38,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/gateway"
 	"github.com/aiviarium/sparrow/go/hub"
 	"github.com/aiviarium/sparrow/go/keyauth"
@@ -122,8 +123,31 @@ type Config struct {
 	AllowedOrigins []string `json:"allowedOrigins"`
 	// ShutdownGraceMs bounds the drain at shutdown (default 10000).
 	ShutdownGraceMs uint64 `json:"shutdownGraceMs"`
+	// CredentialSources are the sources of the tokens that login mounts
+	// sign in with, by name.
+	CredentialSources map[string]CredentialSource `json:"credentialSources"`
 	// Log is the level: debug, info, warn or error.
 	Log string `json:"log"`
+}
+
+// CredentialSource is a source of bearer tokens for login mounts. The
+// reference server has one kind: TokenFile reads the token from a file, on
+// every request, so that replacing the file rotates it.
+type CredentialSource struct {
+	TokenFile string `json:"tokenFile"`
+}
+
+// Token implements client.TokenSource. Nothing is cached.
+func (s CredentialSource) Token(ctx context.Context, force bool) (string, error) {
+	b, err := os.ReadFile(s.TokenFile)
+	if err != nil {
+		return "", err
+	}
+	tok := strings.TrimSpace(string(b))
+	if tok == "" {
+		return "", fmt.Errorf("%s holds no token", s.TokenFile)
+	}
+	return tok, nil
 }
 
 // BootstrapAdmin is a bootstrap administrator: a principal and its bearer
@@ -313,6 +337,11 @@ func LoadConfig(path string) (*Config, error) {
 	if err := c.normalizeIssuers(); err != nil {
 		return nil, err
 	}
+	for name, cs := range c.CredentialSources {
+		if cs.TokenFile == "" {
+			return nil, fmt.Errorf("credentialSources.%s: tokenFile is required", name)
+		}
+	}
 	if c.WebTransport == "" && c.WebSocket == "" {
 		return nil, errors.New("listen on webtransport, websocket or both")
 	}
@@ -465,6 +494,12 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 	for _, is := range c.Issuers {
 		o.TrustedIssuers = append(o.TrustedIssuers, is.ID)
 	}
+	if len(c.CredentialSources) > 0 {
+		o.CredentialSources = func(name string) (client.TokenSource, bool) {
+			cs, ok := c.CredentialSources[name]
+			return cs, ok
+		}
+	}
 	o.Keys = c.Keys || c.Enroll
 	o.Anonymous = c.Anonymous
 	if o.Keys {
@@ -556,9 +591,11 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			sum := sha256.Sum256(cert.Certificate[0])
 			so.CertHashes = [][]byte{sum[:]}
 		}
+		var dir web.ModuleSource
 		if c.Web.ModulesDir != "" {
-			so.Modules = &web.ModuleDir{Dir: c.Web.ModulesDir}
+			dir = &web.ModuleDir{Dir: c.Web.ModulesDir}
 		}
+		so.Modules = h.ModuleSource(dir)
 		if webSrv, err = web.NewServer(so); err != nil {
 			h.Close(time.Second)
 			closeListeners()

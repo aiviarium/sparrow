@@ -279,6 +279,14 @@ Choices worth knowing (details in `spec/reference-server.md`):
   that came from a peer, or that a node makes with the context of one, is never forwarded over a mount,
   and mounted facets are never listed to a peer. `Hub.Redial(id)` makes a mount try again at once, and
   `Hub.LinkEndpoint(id)` names the endpoint its session uses.
+- Modules of mounted facets: `Hub.ModuleSource(next)` is a `web.ModuleSource` for the hub's Web Profile
+  server (`web.ServerOptions.Modules`). A hash that the `web.modules` of a listed mounted facet names (a
+  module or an asset) is fetched from `<origin>/sparrow/mods/<hash>.<ext>` of the upstream, with
+  `Authorization: Bearer` and a token of the credential source for a login mount (a refused token is
+  renewed once), and with no credential for a key mount, whose origin is its session URL's (so a key
+  mount serves public modules only). The bytes are served only when they have the hash. A fetch takes at
+  most 15 s and 16 MiB, verified files are kept in a 64 MiB LRU, and a failure is logged and makes the
+  file not found. Every other hash goes to `next`. `sparrow hub` wires it in front of `modulesDir`.
 - Contexts are 16 random bytes, bound to the node link they were issued on, valid while the call is
   open and 2 s after (never after its deadline); when the grace period ends the hub ends nested calls
   still carrying it with `permission_denied` (Error to the node, Cancel to the callee).
@@ -340,6 +348,12 @@ bin/sparrow hub -config hub.json -addr-file addrs.json     # addrs.json gets "we
 curl -k -H 'Authorization: Bearer alice' -H 'Content-Type: application/json' \
      -d '{"client": {"name": "x", "hostApi": "3.2.0"}}' https://127.0.0.1:4434/sparrow/connect
 ```
+
+A login mount's tokens come from a credential source of the static file,
+`"credentialSources": {"office": {"tokenFile": "/etc/sparrow/office.token"}}`: the file holds the bearer token
+and is read, trimmed, on every request, so replacing it rotates the token (nothing is cached). A node whose
+link is `{"mount": {"login": {"origin": "https://hub.example.com", "source": "office", "pin": "<hex>"}}}`
+then signs in with it; a commit that names an unknown source is invalid. Unknown keys are refused.
 
 `"web": true` turns the profile on with the defaults. Package `web` serves `POST /sparrow/connect`
 (static bearer tokens, or any `web.Authenticator`), `GET /sparrow/schema/{hash}` and
