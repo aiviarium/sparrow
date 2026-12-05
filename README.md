@@ -29,7 +29,7 @@ packages/                  The JavaScript packages, one npm workspace (npm ci at
 e2e/browser/               Browser end-to-end test: a minimal page in headless Chromium (Playwright)
 tools/vectorgen-go/        Go program that generates the vectors (canonical reference)
 tools/verify-js/           Independent Node.js verifier (cbor2 + node:crypto)
-.github/workflows/         ci.yml (every push), release.yml (the CLI on a tag)
+.github/workflows/         ci.yml (pull requests, main and nightly), release.yml (the CLI on a tag)
 ```
 
 The spec's bindings are WebTransport (sparrow.streams.webtransport), WebSocket (sparrow.streams.websocket) and
@@ -84,10 +84,14 @@ on any disagreement.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push and pull request. Its jobs: **plans** (fails on a plan file such as `plans/`, `PLAN.md` or `STATUS.md`: what a change decides goes into the spec in aiviarium/specs, and open work into an issue), **go** (`go vet`,
+A pull request's CI finishes within 5 minutes of the push, and a new job keeps to that: whatever takes
+longer runs nightly and on main. `.github/workflows/ci.yml` runs on pull requests, on main, nightly and by
+hand. Each job runs only when the change touches the paths it covers (on main, nightly and by hand all of
+them), and the jobs run side by side; **ci** is the one status to require. Its jobs: **changes** (the paths,
+and fails on a plan file such as `plans/`, `PLAN.md` or `STATUS.md`: what a change decides goes into the spec in aiviarium/specs, and open work into an issue), **go** (`go vet`,
 `gofmt -l`, `go test -race ./...` in `go/`), **vectors** (regenerate with `tools/vectorgen-go`,
-`git diff --exit-code test-vectors`, then `tools/verify-js`), **fuzz** (every Go fuzz target for
-15 s, one job per package; failing inputs are kept as an artifact), **browser** (`TestBrowser`
+`git diff --exit-code test-vectors`, then `tools/verify-js`), **fuzz** (every Go fuzz target: for
+5 s in two jobs on a pull request, for 15 s in a job per package otherwise; failing inputs are kept as an artifact), **browser** (`TestBrowser`
 in headless Chromium, installed with Playwright in that job; `SPARROW_CHROMIUM` picks another
 binary), **ts** (Node 20 and 22: `npm ci`, type check, `npm test` in `packages/sparrow` with the Go interop and
 differential tests; on Node 22 also a longer fuzz and differential run), and **client** (`packages/client`). See `go/README.md` for running the fuzzers
