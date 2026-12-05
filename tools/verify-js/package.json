@@ -5,7 +5,7 @@
   "description": "Independent JavaScript verifier for the Sparrow test vectors",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=24.7"
   },
   "scripts": {
     "verify": "node verify.mjs ../../test-vectors"

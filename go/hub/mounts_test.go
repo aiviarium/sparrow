@@ -335,6 +335,31 @@ func TestMountOverWebTransport(t *testing.T) {
 	}
 }
 
+// A key mount whose secret holds a 64-byte seed signs in to the upstream
+// with an mldsa65-ed25519 key (sparrow.hub.mounts.key_mount).
+func TestMountCompositeKey(t *testing.T) {
+	t.Parallel()
+	u := newUpstream(t, nil)
+	seed := bytes.Repeat([]byte{9}, 64) // test only
+	k, err := keyauth.FromSeed(seed)
+	if err != nil || k.Type() != keyauth.MLDSA65Ed25519 {
+		t.Fatalf("a 64-byte seed: %v %v", k, err)
+	}
+	u.f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")},
+		Grants: policy(grant(k.Principal(), "acme.*", "use"))})
+	m := mounting(t, nil, nil)
+	m.secret("composite-key", string(seed))
+	m.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"office": {Link: admin.Mounted(admin.Mount{
+		Key: &admin.MountKey{URL: u.wss, Secret: "composite-key", Pin: u.pin}})}},
+		Grants: policy(grant("user:alice", "office/*", "use"))})
+	officeConnected(t, m)
+	cli := m.client("websocket", aliceToken)
+	waitFacet(t, cli, "office/acme.notes")
+	if v, err := cli.Call(tctx(t), "office/acme.notes", "whoami", nil); err != nil || v != k.Principal() {
+		t.Fatalf("whoami: %v %v, want %s", v, err, k.Principal())
+	}
+}
+
 // TestMountWrongPin: the pin is checked at the session endpoint of a key
 // mount and at both /sparrow/connect and the session endpoint of a login
 // mount.

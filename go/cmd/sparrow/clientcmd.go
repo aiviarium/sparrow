@@ -196,7 +196,8 @@ func (h *hubFlags) connect(ctx context.Context) (*conn, error) {
 			return nil, err
 		}
 		ep := wsEndpoint(h.hub)
-		return dialDirect(ctx, ep, k.Auth(keyauth.Audience(ep), time.Now()))
+		c, err := dialDirect(ctx, ep, k.Auth(keyauth.Audience(ep), time.Now()))
+		return c, explainKeyRefusal(k, err)
 	}
 	base := webBase(h.hub)
 	if base == "" {

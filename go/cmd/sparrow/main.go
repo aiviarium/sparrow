@@ -8,6 +8,7 @@
 //	sparrow facets | describe FACET       what the hub offers you
 //	sparrow call FACET METHOD [JSON]      call a method, JSON in and out
 //	sparrow rpc                           JSON-RPC over standard input and output
+//	sparrow key new | show | upgrade FILE  key files for key sign-in
 //	sparrow node init | run node.json     a node made of commands, joined by enrollment
 //	sparrow echo -hub URL ...             an example node
 //	sparrow version [--json]             the version, or the release manifest
@@ -39,6 +40,7 @@ func init() {
 		{"describe", "show a facet's methods and types", describeMain},
 		{"call", "call a method (call FACET METHOD [JSON])", callMain},
 		{"rpc", "JSON-RPC 2.0 over standard input and output", rpcMain},
+		{"key", "make and upgrade key files (key new|show|upgrade)", keyMain},
 		{"node", "run a node made of commands (node init|check|run)", nodeMain},
 		{"echo", "run the example echo node", echoMain},
 		{"version", "print the version (version [--json] for the release manifest)", versionMain},

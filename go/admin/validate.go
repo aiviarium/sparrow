@@ -80,7 +80,7 @@ func ValidSecretName(name string) bool { return names.IsNodeID(name) }
 type linkSecret struct {
 	node, name string
 	path       []string
-	seed       bool // holds the 32-byte seed of a key mount
+	seed       bool // holds the seed of a key mount: 32 bytes (Ed25519) or 64 (mldsa65-ed25519)
 }
 
 // Validate checks a document against every rule of sparrow.hub_admin.document and returns
@@ -173,8 +173,8 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 			continue
 		}
 		if v, ok := env.SecretValue(ls.name); ok {
-			if ls.seed && len(v) != 32 {
-				add(fmt.Sprintf("secret %q holds %d bytes, and a key mount's seed has 32", ls.name, len(v)), ls.path...)
+			if ls.seed && len(v) != 32 && len(v) != 64 {
+				add(fmt.Sprintf("secret %q holds %d bytes, and a key mount's seed has 32 (Ed25519) or 64 (mldsa65-ed25519)", ls.name, len(v)), ls.path...)
 				continue
 			}
 			if foreign[string(v)] {
