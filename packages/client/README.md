@@ -7,6 +7,9 @@ Minimal, design-agnostic Web Profile client (spec section 9) built on top of `@a
 - **Offline Snapshots (`snapshot.ts`)**: Canonical CBOR snapshot encoding/verification, rollback state machine (`Snapshots`), `MemorySnapshotStore`, and `IndexedDBSnapshotStore`.
 - **Transport Selection (`transport.ts`)**: WebTransport by default with WebSocket fallback and per-origin preference caching (spec 4.8).
 - **Empty Hull & Glue (`hull.ts`)**: `createHull` / `Hull` and `ModuleHost` — connects to a Sparrow hub, verifies and topologically loads signed ESM modules (including a primary shell module and dynamically dialed-in feature modules), handles `SchemaUpdate` reconciliation (`web.apply`), `AuthStatus` / `AuthRefresh`, and exposes a framework-agnostic `shared` runtime bag and `CapabilityRegistry` without baking in UI components or CSS.
+
+**Connection states.** `hull.state.status` is `connecting` while a handshake or the schema reconcile runs, `connected` only once the session is ready (the hub's schema fetched, verified and applied, so `host.schema` is current; the modules load right after: `hull.session` and `host.session` are never a half-ready session), `offline` after a boot from a snapshot or a failed attempt with one cached, `disconnected` after a drop, and `stopped`. Modules that need the hub call `await host.waitReady({ timeoutMs, signal })` instead of reading `host.session` and throwing while it comes up; it rejects with `unavailable` (`notDispatched`) naming what it waited for. It never retries a call: whether to repeat a write is the caller's decision. Reconnects wait from `minDelayMs` doubling to `maxDelayMs`, each with jitter, and start over after a successful connect; a GoAway's `retryAfterMs` replaces the step.
+
 This package has no UI and no CSS: a client such as Crow brings its own, and mounts its own modules beside the hub's with `hull.mountLocal`.
 
 ```sh

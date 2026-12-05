@@ -89,6 +89,13 @@ export interface ModuleAssets {
   url(path: string): Promise<string>;
 }
 
+/** What waitReady waits under: an abort signal and/or a deadline, both ending the wait with an `unavailable` error. */
+export interface WaitReadyOptions {
+  signal?: AbortSignal;
+  /** How long to wait for the connection; default HullOptions.readyTimeoutMs (15 s). */
+  timeoutMs?: number;
+}
+
 export interface ModuleHost {
   readonly module: {
     readonly id: string;
@@ -96,7 +103,10 @@ export interface ModuleHost {
     readonly facet: string;
     readonly entry: ModuleEntry;
   };
+  /** The session, once it is ready (connected, with the schema reconciled); undefined while connecting, offline or down. */
   readonly session: Session | undefined;
+  /** Resolves the ready session, waiting for the connection up to the deadline instead of throwing while it comes up. */
+  waitReady(opts?: WaitReadyOptions): Promise<Session>;
   readonly schema: Schema;
   readonly props: Readonly<Record<string, unknown>>;
   readonly config: Readonly<Record<string, unknown>>;
@@ -193,7 +203,15 @@ export interface HullOptions {
   WebTransport?: BrowserTransportOptions['WebTransport'];
   webTransportTimeoutMs?: number;
   optimistic?: boolean;
+  /**
+   * Reconnect after a drop (default on). Delays grow from minDelayMs (default 500) by doubling to maxDelayMs
+   * (default 30 s), each with jitter, and start over after a successful connect.
+   */
   reconnect?: boolean | { minDelayMs?: number; maxDelayMs?: number };
+  /** The default deadline of waitReady; default 15 s. */
+  readyTimeoutMs?: number;
+  /** The jitter source of the reconnect delay, in [0, 1); default Math.random. */
+  random?: () => number;
   now?: () => number;
   clock?: Clock;
   verify?: SignatureVerifier;
@@ -359,7 +377,11 @@ export class Hull {
   private pendingUpdate?: PendingSnapshotUpdate;
 
   private connState: ConnectionState = { status: 'disconnected' };
+  /** The session of the current connection, set from the handshake on; `session` exposes it only once it is ready. */
   private activeSession?: Session;
+  private reconnectAttempts = 0;
+  /** An attempt failed and none is scheduled (reconnect is off). */
+  private gaveUp = false;
   private activeEndpoint?: string;
   private activeBinding?: 'webtransport' | 'websocket' | 'custom';
   private refreshInFlight = false;
@@ -402,8 +424,54 @@ export class Hull {
     return this.connState;
   }
 
+  /** The session once it is ready: connected, with the schema reconciled. Never a half-open one. */
   get session(): Session | undefined {
-    return this.activeSession;
+    return this.connState.status === 'connected' ? this.connState.session : undefined;
+  }
+
+  /**
+   * Resolves the ready session. Callers wait for the connection here instead of failing with `unavailable` while a
+   * link comes up or comes back. It rejects with `unavailable` once the deadline passes or the signal aborts (the
+   * message says what it waited for), at once when the hull is stopped, or when it is down for good (reconnect is off).
+   * It never retries a call: writes stay the caller's decision.
+   */
+  waitReady(opts: WaitReadyOptions = {}): Promise<Session> {
+    const ready = this.session;
+    if (ready) return Promise.resolve(ready);
+    const timeoutMs = opts.timeoutMs ?? this.opts.readyTimeoutMs ?? 15_000;
+    return new Promise<Session>((resolve, reject) => {
+      let timer: unknown;
+      let off = () => {};
+      const settle = (done: () => void) => {
+        this.clock.clearTimeout(timer);
+        off();
+        opts.signal?.removeEventListener('abort', onAbort);
+        done();
+      };
+      const fail = (why: string) => settle(() => reject(new SparrowError(Status.unavailable, why, undefined, { notDispatched: true })));
+      const onAbort = () => fail(`gave up waiting for the hub (${this.describeWait()}): aborted`);
+      off = this.onConnectionChange((st) => {
+        if (st.status === 'connected' && st.session) settle(() => resolve(st.session!));
+        else if (st.status === 'stopped') fail('the hull is stopped');
+        else if (this.isDownForGood()) fail(`not connected and not reconnecting (${this.describeWait()})`);
+      });
+      if (opts.signal?.aborted) return onAbort();
+      opts.signal?.addEventListener('abort', onAbort, { once: true });
+      if (this.stopped) return fail('the hull is stopped');
+      if (this.isDownForGood()) return fail(`not connected and not reconnecting (${this.describeWait()})`);
+      timer = this.clock.setTimeout(() => fail(`timed out after ${timeoutMs} ms waiting for the hub (${this.describeWait()})`), timeoutMs);
+    });
+  }
+
+  /** What a waiter is waiting for, for its error: the state and the last failure. */
+  private describeWait(): string {
+    const { status, error } = this.connState;
+    return error ? `${status}: ${error.message}` : status;
+  }
+
+  /** The link dropped or never came up and reconnect is off, so nothing will connect it. */
+  private isDownForGood(): boolean {
+    return this.gaveUp && !this.stopped;
   }
 
   get schema(): Schema {
@@ -645,8 +713,9 @@ export class Hull {
         const props = decodeSnapshotProps(snap);
         const top = extractTopLevelWeb(sc);
         const { accepted } = await this.loader.accept(sc);
-        await this.applyLoadedSet(sc, props, top.config, accepted, snap.files, false, true);
+        // Modules mount with no session. They see "offline" and wait (host.waitReady) rather than call into nothing.
         this.setConnState({ status: 'offline' });
+        await this.applyLoadedSet(sc, props, top.config, accepted, snap.files, false, true);
         return true;
       } catch {
         return false;
@@ -682,8 +751,10 @@ export class Hull {
 
   private async connectOnce(initial: boolean): Promise<void> {
     if (this.stopped) return;
+    this.gaveUp = false;
     this.setConnState({ status: 'connecting' });
 
+    let sess: Session | undefined;
     try {
       const cached = this.snapshots.current;
       const info: ClientInfo = {
@@ -722,7 +793,7 @@ export class Hull {
       let latestParams: Params | undefined;
       let latestSchema: Schema | undefined;
 
-      const sess = await Session.connect(tr.conn, {
+      sess = await Session.connect(tr.conn, {
         auth: { scheme: 'bearer', credentials: resp.ticket },
         knownSchema,
         knownParams: this.knownParams,
@@ -758,53 +829,73 @@ export class Hull {
       this.activeSession = sess;
       this.activeEndpoint = tr.endpoint;
       this.activeBinding = tr.binding;
+      this.watchClosed(sess);
 
       const sc = sess.peerSchema ?? latestSchema;
       const props = (sess.welcome?.props ?? this.currentProps) as Record<string, unknown>;
       if (latestParams) this.knownParams = latestParams;
 
-      this.setConnState({
-        status: 'connected',
-        binding: tr.binding,
-        endpoint: tr.endpoint,
-        session: sess,
-      });
-
+      // The session is ready once the schema is applied: host.schema current and the schema listeners told, which
+      // includes fetching and verifying the modules. Until then the state stays "connecting", so no listener or
+      // waiter sees a connected session over a stale schema. The modules load after that, and may wait for
+      // readiness themselves, so this does not wait for them; it flips the state in the same tick they start in.
+      const markReady = () => {
+        // The link may have dropped while the schema was fetched: watchClosed has already moved the state on.
+        if (this.stopped || this.activeSession !== sess || !sess!.isOpen) return;
+        this.reconnectAttempts = 0;
+        this.setConnState({ status: 'connected', binding: tr.binding, endpoint: tr.endpoint, session: sess });
+      };
       if (sc) {
-        await this.enqueueSchema(sc, props, !this.hasBootedSession);
+        const { applied, done } = this.reconcileUntilApplied(sc, props, !this.hasBootedSession, markReady);
+        await applied;
+        await done; // start() resolves with the modules loaded
         this.hasBootedSession = true;
+      } else {
+        markReady();
       }
-
-      void sess.closed.then((info) => {
-        if (this.activeSession === sess) {
-          this.activeSession = undefined;
-          this.activeEndpoint = undefined;
-        }
-        if (this.stopped) return;
-        const go = sess.goAwayReceived;
-        if (go && (go.status === Status.schema_mismatch || go.status === Status.failed_precondition)) {
-          this.consecutiveOptFailures++;
-        }
-        this.setConnState({
-          status: 'disconnected',
-          error: new SparrowError(info.code, info.reason, undefined, { remote: info.remote }),
-        });
-        this.scheduleReconnect(go?.retryAfterMs ?? undefined);
-      });
     } catch (err) {
       if (err instanceof SparrowError && err.notDispatched && err.status === Status.schema_mismatch) {
         this.consecutiveOptFailures++;
       }
       if (this.stopped) return;
+      if (sess) {
+        // Reconciling failed after the handshake: do not keep a session no module can use. If the session itself
+        // ended first, watchClosed has the reconnect in hand.
+        if (this.activeSession !== sess) return;
+        this.activeSession = undefined;
+        this.activeEndpoint = undefined;
+        void sess.close(Status.internal, 'schema reconcile failed').catch(() => {});
+      }
+      const fatal = initial && !this.opts.reconnect;
+      if (fatal) this.gaveUp = true;
+      else this.scheduleReconnect();
       this.setConnState({
         status: this.snapshots.current ? 'offline' : 'disconnected',
         error: err as Error,
       });
-      if (initial && !this.opts.reconnect) {
-        throw err;
-      }
-      this.scheduleReconnect();
+      if (fatal) throw err;
     }
+  }
+
+  /** Moves the state to "disconnected" when the session ends and schedules the reconnect. */
+  private watchClosed(sess: Session): void {
+    void sess.closed.then((info) => {
+      if (this.activeSession === sess) {
+        this.activeSession = undefined;
+        this.activeEndpoint = undefined;
+      }
+      if (this.stopped) return;
+      const go = sess.goAwayReceived;
+      if (go && (go.status === Status.schema_mismatch || go.status === Status.failed_precondition)) {
+        this.consecutiveOptFailures++;
+      }
+      // Schedule first, so a listener that asks for the connection in this very callback sees a reconnect coming.
+      this.scheduleReconnect(go?.retryAfterMs ?? undefined);
+      this.setConnState({
+        status: 'disconnected',
+        error: new SparrowError(info.code, info.reason, undefined, { remote: info.remote }),
+      });
+    });
   }
 
   private async refreshSessionAuth(sess: Session, endpoint: string): Promise<void> {
@@ -827,14 +918,24 @@ export class Hull {
     }
   }
 
+  /**
+   * Waits before the next attempt: doubling from the minimum to the maximum, each delay with jitter (half to all of
+   * the step), so clients of a restarted hub do not return together. A GoAway's retryAfterMs replaces the step.
+   * connectOnce resets the counter once a connection is ready.
+   */
   private scheduleReconnect(retryAfterMs?: number): void {
     if (this.stopped) return;
     const rc = this.opts.reconnect;
-    if (rc === false) return;
+    if (rc === false) {
+      this.gaveUp = true;
+      return;
+    }
     const min = typeof rc === 'object' && rc.minDelayMs !== undefined ? rc.minDelayMs : 500;
     const max = typeof rc === 'object' && rc.maxDelayMs !== undefined ? rc.maxDelayMs : 30_000;
-    const base = retryAfterMs !== undefined ? retryAfterMs : min + Math.floor(Math.random() * Math.min(min, max - min + 1));
-    const delay = Math.min(max, Math.max(0, base));
+    const attempt = this.reconnectAttempts++;
+    const step = Math.min(max, min * 2 ** Math.min(attempt, 30));
+    const jittered = Math.floor(step / 2 + (this.opts.random ?? Math.random)() * (step / 2));
+    const delay = Math.min(max, Math.max(0, retryAfterMs ?? jittered));
     if (this.reconnectTimer !== undefined) this.clock.clearTimeout(this.reconnectTimer);
     this.reconnectTimer = this.clock.setTimeout(() => {
       this.reconnectTimer = undefined;
@@ -846,15 +947,45 @@ export class Hull {
   // Schema reconciliation & module lifecycle (9.4, 9.6)
   // -------------------------------------------------------------------------
 
-  private enqueueSchema(sc: Schema, props: Record<string, unknown>, initialBoot: boolean): Promise<void> {
+  private enqueueSchema(sc: Schema, props: Record<string, unknown>, initialBoot: boolean, onApplied?: () => void): Promise<void> {
     this.reconcileChain = this.reconcileChain.then(
-      () => this.reconcileSchema(sc, props, initialBoot),
-      () => this.reconcileSchema(sc, props, initialBoot),
+      () => this.reconcileSchema(sc, props, initialBoot, onApplied),
+      () => this.reconcileSchema(sc, props, initialBoot, onApplied),
     );
     return this.reconcileChain;
   }
 
-  private async reconcileSchema(sc: Schema, props: Record<string, unknown>, initialBoot: boolean): Promise<void> {
+  /**
+   * Reconciles a new connection's schema. `applied` settles when the schema is applied (or queued as a pending
+   * update), and onApplied runs at that moment, before the modules load: from there host.schema is current and the
+   * session may be handed out. `done` settles when the modules have loaded too. A failure before the schema is
+   * applied rejects both.
+   */
+  private reconcileUntilApplied(
+    sc: Schema,
+    props: Record<string, unknown>,
+    initialBoot: boolean,
+    onApplied: () => void,
+  ): { applied: Promise<void>; done: Promise<void> } {
+    let markApplied = () => {};
+    const done = this.enqueueSchema(sc, props, initialBoot, () => markApplied());
+    const applied = new Promise<void>((resolve, reject) => {
+      markApplied = () => {
+        onApplied();
+        resolve();
+      };
+      done.then(resolve, reject);
+    });
+    done.catch(() => {}); // the caller awaits it; this only keeps a rejection of applied from also being unhandled
+    return { applied, done };
+  }
+
+  private async reconcileSchema(
+    sc: Schema,
+    props: Record<string, unknown>,
+    initialBoot: boolean,
+    onApplied?: () => void,
+  ): Promise<void> {
     if (this.stopped) return;
     const top = extractTopLevelWeb(sc);
     const { accepted, rejected } = await this.loader.accept(sc);
@@ -903,7 +1034,7 @@ export class Hull {
 
     if (initialBoot || top.apply === 'hot' || this.active.size === 0) {
       this.pendingUpdate = undefined;
-      await this.commitReconcile(update);
+      await this.commitReconcile(update, onApplied);
     } else {
       this.pendingUpdate = update;
       this.opts.onUpdateAvailable?.({
@@ -913,12 +1044,14 @@ export class Hull {
         accepted: validModules,
         rejected,
       });
+      // The hub's schema waits for the user's say (web.apply); the connection is as ready as it will get.
+      onApplied?.();
     }
   }
 
-  private async commitReconcile(u: PendingSnapshotUpdate): Promise<void> {
+  private async commitReconcile(u: PendingSnapshotUpdate, onApplied?: () => void): Promise<void> {
     const top = extractTopLevelWeb(u.schema);
-    await this.applyLoadedSet(u.schema, u.props, top.config, u.accepted, u.files, true);
+    await this.applyLoadedSet(u.schema, u.props, top.config, u.accepted, u.files, true, false, onApplied);
     this.snapshots.booted();
     await this.persistSnapshots();
   }
@@ -941,6 +1074,7 @@ export class Hull {
     files: Map<string, Uint8Array>,
     notifySchema: boolean,
     strict = false,
+    onApplied?: () => void,
   ): Promise<void> {
     this.currentSchema = sc;
     this.currentProps = { ...props };
@@ -993,6 +1127,7 @@ export class Hull {
       for (const cb of [...this.schemaListeners]) cb(sc);
       this.opts.onSchemaChange?.(sc);
     }
+    onApplied?.();
 
     // Load new/reloaded modules in topological order.
     for (const e of finalOrder) {
@@ -1099,8 +1234,9 @@ export class Hull {
     return {
       module: Object.freeze({ id: entry.id, version: entry.version, facet: entry.facet, entry }),
       get session() {
-        return hull.activeSession;
+        return hull.session;
       },
+      waitReady: (o) => hull.waitReady(o),
       get schema() {
         return hull.currentSchema;
       },
