@@ -92,8 +92,8 @@ func TestStressLargeFileAndConcurrentRPC(t *testing.T) {
 			f := newFixture(t, nil)
 			f.secret("files-1", "files-cred")
 			f.commit(&admin.Config{
-				Nodes:      map[string]*admin.NodeConfig{"files": dialInConfig("files-1")},
-				Extensions: policy(grant("user:alice", "files", "use")),
+				Nodes:  map[string]*admin.NodeConfig{"files": dialInConfig("files-1")},
+				Grants: policy(grant("user:alice", "files", "use")),
 			})
 			_ = newFileWorker(t, f, binding)
 			cli := f.client(binding, aliceToken)
@@ -251,8 +251,8 @@ func TestStressManyClientsAndSchemaChurn(t *testing.T) {
 	})
 	f.secret("files-1", "files-cred")
 	f.commit(&admin.Config{
-		Nodes:      map[string]*admin.NodeConfig{"files": dialInConfig("files-1")},
-		Extensions: policy(grant("group:users", "files", "use"), grant("group:users", "files.*", "use")),
+		Nodes:  map[string]*admin.NodeConfig{"files": dialInConfig("files-1")},
+		Grants: policy(grant("group:users", "files", "use"), grant("group:users", "files.*", "use")),
 	})
 	worker := newFileWorker(t, f, "webtransport")
 
@@ -384,8 +384,8 @@ func TestStressCancelAndDisconnectStorm(t *testing.T) {
 	f := newFixture(t, nil)
 	f.secret("files-1", "files-cred")
 	f.commit(&admin.Config{
-		Nodes:      map[string]*admin.NodeConfig{"files": dialInConfig("files-1")},
-		Extensions: policy(grant("user:alice", "files", "use")),
+		Nodes:  map[string]*admin.NodeConfig{"files": dialInConfig("files-1")},
+		Grants: policy(grant("user:alice", "files", "use")),
 	})
 	_ = newFileWorker(t, f, "webtransport")
 

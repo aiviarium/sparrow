@@ -71,9 +71,7 @@ func setup(t *testing.T) string {
 	snap := h.Admin().Get()
 	doc := snap.Config.Clone()
 	doc.Nodes = map[string]*admin.NodeConfig{"calc": {Link: admin.DialIn("calc-cred")}}
-	doc.Extensions = map[string][]byte{hub.PolicyExtension: hub.EncodeGrants([]hub.Grant{
-		{Principal: "*", Facet: "calc", Level: hub.LevelUse},
-	})}
+	doc.Grants = []admin.Grant{{Principal: "*", Target: "calc", Level: admin.LevelUse}}
 	if _, err := h.Admin().Commit(&admin.CommitRequest{Base: snap.Revision, Config: doc}); err != nil {
 		t.Fatal(err)
 	}

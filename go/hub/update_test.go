@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
-	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/internal/testutil"
 	nd "github.com/aiviarium/sparrow/go/node"
 	"github.com/aiviarium/sparrow/go/schema"
@@ -41,7 +40,7 @@ func acmeHub(t *testing.T) *fixture {
 	f := newFixture(t, nil)
 	f.secret("acme-1", "cred-one")
 	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")},
-		Extensions: policy(grant("user:alice", "acme", "use"), grant("user:alice", "acme.*", "use"))})
+		Grants: policy(grant("user:alice", "acme", "use"), grant("user:alice", "acme.*", "use"))})
 	return f
 }
 
@@ -210,7 +209,7 @@ func TestSupersede(t *testing.T) {
 
 // TestUnknownInterfaceQuarantined: a claim to an interface the hub holds
 // no document for quarantines only that facet; once the document is
-// configured (ref.interfaces), the claim is verified and accepted.
+// configured (the document's interfaces), the claim is verified and accepted.
 func TestUnknownInterfaceQuarantined(t *testing.T) {
 	t.Parallel()
 	r := renderer()
@@ -222,9 +221,8 @@ func TestUnknownInterfaceQuarantined(t *testing.T) {
 		t.Fatalf("quarantined %+v", q)
 	}
 	rb, _ := r.Encode()
-	ifaces := cbor.AppendBytes(cbor.AppendArrayHead(nil, 1), rb)
 	h.Apply(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": {Link: admin.DialIn("x")}},
-		Extensions: map[string][]byte{InterfacesExtension: ifaces}}, 2)
+		Interfaces: [][]byte{rb}}, 2)
 	if err := h.publish(t, "acme", schemaOf(implFacet(16, "acme.png", r))); err != nil {
 		t.Fatal(err)
 	}
@@ -251,8 +249,8 @@ func TestSlowViewerDoesNotBlockOrClose(t *testing.T) {
 	f.secret("acme-1", "cred-one")
 	f.secret("peer-1", "peer-cred")
 	f.commit(&admin.Config{
-		Nodes:      map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1"), "hub-b": peerDialIn("peer-1")},
-		Extensions: policy(grant("user:alice", "*", "use")),
+		Nodes:  map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1"), "hub-b": peerDialIn("peer-1")},
+		Grants: policy(grant("user:alice", "*", "use")),
 	})
 	n, err := dialInNode(t, f, "websocket", "acme", "cred-one",
 		acmeFacet("acme", "1.0.0", false, false),
@@ -486,8 +484,8 @@ func TestViewerHandshakeInterleavedWithNodeUpdate(t *testing.T) {
 	})
 	f.secret("acme-1", "cred-one")
 	f.commit(&admin.Config{
-		Nodes:      map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")},
-		Extensions: policy(grant("user:alice", "*", "use")),
+		Nodes:  map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")},
+		Grants: policy(grant("user:alice", "*", "use")),
 	})
 	n, err := dialInNode(t, f, "websocket", "acme", "cred-one",
 		acmeFacet("acme", "1.0.0", false, false),
@@ -663,7 +661,7 @@ func TestQuarantineDialInAndHeal(t *testing.T) {
 	f.secret("acme-1", "cred-one")
 	f.commit(&admin.Config{
 		Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")},
-		Extensions: policy(
+		Grants: policy(
 			grant("user:alice", "acme", "use"),
 			grant("user:alice", "acme.*", "use"),
 		),
@@ -729,16 +727,13 @@ func TestQuarantineDialInAndHeal(t *testing.T) {
 
 	// Add the interface document without reconnecting acme: acme.png heals.
 	rb, _ := r.Encode()
-	ifaces := cbor.AppendBytes(cbor.AppendArrayHead(nil, 1), rb)
 	f.commit(&admin.Config{
-		Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")},
-		Extensions: map[string][]byte{
-			InterfacesExtension: ifaces,
-			PolicyExtension: EncodeGrants([]Grant{
-				grant("user:alice", "acme", "use"),
-				grant("user:alice", "acme.*", "use"),
-			}),
-		},
+		Nodes:      map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")},
+		Interfaces: [][]byte{rb},
+		Grants: policy(
+			grant("user:alice", "acme", "use"),
+			grant("user:alice", "acme.*", "use"),
+		),
 	})
 
 	waitFacet(t, cli, "acme.png")
@@ -775,7 +770,6 @@ func TestQuarantineDialedAndLiveUpdate(t *testing.T) {
 	t.Parallel()
 	r := renderer()
 	rb, _ := r.Encode()
-	ifaces := cbor.AppendBytes(cbor.AppendArrayHead(nil, 1), rb)
 	other := &schema.Interface{
 		Name: "acme.other", Version: "1.0.0", Types: []schema.TypeDef{}, Sigils: []schema.Sigil{},
 		Services: []schema.Service{{ID: 0, Name: "Other", Annotations: schema.Annotations{}, Methods: []schema.Method{
@@ -805,14 +799,12 @@ func TestQuarantineDialedAndLiveUpdate(t *testing.T) {
 	f := newFixture(t, nil)
 	f.secret("to-remote", "hub-secret")
 	f.commit(&admin.Config{
-		Nodes: map[string]*admin.NodeConfig{"remote": dialConfig(ln.url, ln.pin, "to-remote")},
-		Extensions: map[string][]byte{
-			InterfacesExtension: ifaces,
-			PolicyExtension: EncodeGrants([]Grant{
-				grant("user:alice", "remote", "use"),
-				grant("user:alice", "remote.*", "use"),
-			}),
-		},
+		Nodes:      map[string]*admin.NodeConfig{"remote": dialConfig(ln.url, ln.pin, "to-remote")},
+		Interfaces: [][]byte{rb},
+		Grants: policy(
+			grant("user:alice", "remote", "use"),
+			grant("user:alice", "remote.*", "use"),
+		),
 	})
 	waitNode(t, f.h, "remote", true)
 	nodeSession(t, n)

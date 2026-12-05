@@ -207,9 +207,9 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
         nodes: {
           shell: { link: { credential: 'shell-cred' } },
         },
-        policy: [
-          ['group:all', 'shell', 'use'],
-          ['group:beta', 'feat', 'use'],
+        grants: [
+          { principal: 'group:all', target: 'shell', level: 'use' },
+          { principal: 'group:beta', target: 'feat', level: 'use' },
         ],
       }),
     );
@@ -268,9 +268,9 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
           shell: { link: { credential: 'shell-cred' } },
           feat: { link: { credential: 'feat-cred' } },
         },
-        policy: [
-          ['group:all', 'shell', 'use'],
-          ['group:beta', 'feat', 'use'],
+        grants: [
+          { principal: 'group:all', target: 'shell', level: 'use' },
+          { principal: 'group:beta', target: 'feat', level: 'use' },
         ],
       }),
     );
@@ -305,9 +305,9 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
           shell: { link: { credential: 'shell-cred' } },
           feat: { link: { credential: 'feat-cred' }, enabled: false },
         },
-        policy: [
-          ['group:all', 'shell', 'use'],
-          ['group:beta', 'feat', 'use'],
+        grants: [
+          { principal: 'group:all', target: 'shell', level: 'use' },
+          { principal: 'group:beta', target: 'feat', level: 'use' },
         ],
       }),
     );

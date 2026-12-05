@@ -234,6 +234,64 @@ func hubVectors() O {
 	}
 	add(o("name", "hub/targets", "description", "Grant targets matched against a facet's listed name: * for every name, local or imported; a name; N.* for N and every name under N.; P/* for every name imported over link P; P/ followed by a name or N.*. A target without P/ matches only local names. invalid_targets are not valid targets (hub.authorization.target).",
 		"spec", "10.4", "type", "target_table", "entries", tg, "invalid_targets", bad))
+	type gdGrant struct{ principal, target, level string }
+	gdGrants := []gdGrant{
+		{"user:ada@login.example.com", "acme.notes", "view"},
+		{"group:ops@login.example.com", "acme.*", "use"},
+		{"*", "acme.public", "use"},
+		{"user:bo@login.example.com", "acme.*", "manage"},
+		{"user:dee@login.example.com", "office/*", "view"},
+	}
+	var gdJSON []any
+	for _, g := range gdGrants {
+		gdJSON = append(gdJSON, o("principal", g.principal, "target", g.target, "level", g.level))
+	}
+	rank := map[string]int{"none": 0, "view": 1, "use": 2, "manage": 3}
+	names := []string{"none", "view", "use", "manage"}
+	var gd []any
+	for _, c := range []struct {
+		principal, groups, facet, needs string
+	}{
+		{"user:ada@login.example.com", "", "acme.notes", "use"},
+		{"user:ada@login.example.com", "group:ops@login.example.com", "acme.notes", "use"},
+		{"user:ada@login.example.com", "group:ops@login.example.com", "acme.notes", "manage"},
+		{"user:bo@login.example.com", "", "acme.notes", "manage"},
+		{"anon:public", "", "acme.public", "use"},
+		{"anon:public", "", "acme.notes", "use"},
+		{"user:cy@other.example.com", "group:ops@other.example.com", "acme.notes", "use"},
+		{"node:acme.charts", "", "sparrow.web", "use"},
+		{"user:bo@login.example.com", "", "acme", "manage"},
+		{"user:bo@login.example.com", "", "acme-x.notes", "use"},
+		{"user:bo@login.example.com", "", "office/acme.notes", "use"},
+		{"user:dee@login.example.com", "", "office/acme.notes", "use"},
+		{"user:dee@login.example.com", "", "acme.notes", "use"},
+		{"user:ada@login.example.com", "", "acme", "use"},
+	} {
+		var groups []string
+		if c.groups != "" {
+			groups = []string{c.groups}
+		}
+		best := 0
+		if c.facet == "sparrow.web" {
+			best = rank["use"] // the fixed grant: use for everyone
+		}
+		for _, g := range gdGrants {
+			if !targetMatches(g.target, c.facet) {
+				continue
+			}
+			if g.principal == "*" || g.principal == c.principal || (c.groups != "" && g.principal == c.groups) {
+				best = max(best, rank[g.level])
+			}
+		}
+		gj := []any{}
+		for _, g := range groups {
+			gj = append(gj, g)
+		}
+		gd = append(gd, o("principal", c.principal, "groups", gj, "facet", c.facet, "needs", c.needs,
+			"level", names[best], "visible", best >= 1, "allowed", best >= 1 && best >= rank[c.needs]))
+	}
+	add(o("name", "hub/grant-decisions", "description", "Decisions by grants (hub.authorization): the effective level is the highest among the grants that apply to the principal or one of its groups on the facet's listed name, plus the fixed grant of use for everyone on sparrow.web; visible is view or higher; allowed is visible and the level is at least what the method needs (use, or manage for a method marked for managers). N.* matches N itself.",
+		"spec", "10.4", "type", "grant_decision_table", "grants", gdJSON, "entries", gd))
 	acting := []any{
 		o("from", "client_session", "session_principal", "user:alice", "acting", []any{"user:alice"}),
 		o("from", "node", "node_id", "acme.charts", "context", nil, "acting", []any{"node:acme.charts"}),

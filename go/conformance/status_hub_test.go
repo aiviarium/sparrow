@@ -5,6 +5,10 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/adminiface"
+	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/hub"
 	"github.com/aiviarium/sparrow/go/internal/vectors"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
@@ -375,6 +379,46 @@ func TestHub(t *testing.T) {
 			}
 		}
 	}, "target_table")
+
+	each(t, "hub.json", func(t *testing.T, v vectors.Vector) {
+		var gs []admin.Grant
+		var raw []struct {
+			Principal string `json:"principal"`
+			Target    string `json:"target"`
+			Level     string `json:"level"`
+		}
+		v.Into("grants", &raw)
+		for _, g := range raw {
+			lv, err := admin.ParseLevel(g.Level)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gs = append(gs, admin.Grant{Principal: g.Principal, Target: g.Target, Level: lv})
+		}
+		var es []struct {
+			Principal string   `json:"principal"`
+			Groups    []string `json:"groups"`
+			Facet     string   `json:"facet"`
+			Needs     string   `json:"needs"`
+			Level     string   `json:"level"`
+			Visible   bool     `json:"visible"`
+			Allowed   bool     `json:"allowed"`
+		}
+		v.Into("entries", &es)
+		if len(gs) == 0 || len(es) == 0 {
+			t.Fatal("no entries")
+		}
+		for _, e := range es {
+			m := &schema.Method{Annotations: schema.Annotations{}}
+			if e.Needs == "manage" {
+				m.Annotations[adminiface.LevelAnnotation] = cbor.AppendText(nil, "manage")
+			}
+			lv, vis, ok := hub.DecideByGrants(gs, hub.Actor{Principal: e.Principal, Groups: e.Groups}, e.Facet, m)
+			if lv.String() != e.Level || vis != e.Visible || ok != e.Allowed {
+				t.Errorf("%s on %s needing %s: %s %v %v", e.Principal, e.Facet, e.Needs, lv, vis, ok)
+			}
+		}
+	}, "grant_decision_table")
 
 	each(t, "hub.json", func(t *testing.T, v vectors.Vector) {
 		var es []struct {

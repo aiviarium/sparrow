@@ -91,7 +91,7 @@ func FuzzDecode(f *testing.F) {
 func FuzzConfigJSON(f *testing.F) {
 	f.Add([]byte(`{"nodes": {"remote": {"link": {"dial": {"url": "https://r:1/x", "pin": "00ff", "credential": "s0"}}},
 		"acme": {"link": {"credential": "s1"}, "peer": false, "enabled": true, "extensions": {"ok": "f6"}}},
-		"defaults": {"0102": "acme.notes"}, "extensions": {"ref.policy": "80"}}`))
+		"defaults": {"0102": "acme.notes"}, "extensions": {"ref.test": "80"}}`))
 	f.Add([]byte(`{"nodes": {}}`))
 	f.Add([]byte(`{"nodes": {"a": {"link": {}}}}`))
 	f.Add([]byte(`{"nodes": {"a": null}}`))

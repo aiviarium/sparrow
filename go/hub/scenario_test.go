@@ -247,7 +247,7 @@ func runHubScenario(t *testing.T, binding string, sc *hscenario) {
 	f := r.f
 	f.secret("test-1", "test-cred")
 	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"test": dialInConfig("test-1")},
-		Extensions: policy(grant("user:scenario", "test.echo", "use"), grant("user:alice", "test.echo", "use"))})
+		Grants: policy(grant("user:scenario", "test.echo", "use"), grant("user:alice", "test.echo", "use"))})
 	r.host = &scenarioNode{events: make(chan cbor.Raw, 16)}
 	n := nd.New(nd.Options{ID: "test", Auth: linkAuth("test-cred"), Logger: testLogger(t)})
 	if _, err := n.Add(tctx(t), &nd.Facet{Def: *host.Facets[0].Clone()}); err != nil {

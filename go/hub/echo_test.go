@@ -129,7 +129,7 @@ func TestEchoAllShapes(t *testing.T) {
 		"echo":        f.echo("echo"),
 		"echo-wt":     f.echoWT("echo-wt"),
 		"echo-dialed": f.dialedEcho("echo-dialed"),
-	}, Extensions: policy(grant("user:alice", "echo", "use"), grant("user:alice", "echo-wt", "use"), grant("user:alice", "echo-dialed", "use"))})
+	}, Grants: policy(grant("user:alice", "echo", "use"), grant("user:alice", "echo-wt", "use"), grant("user:alice", "echo-dialed", "use"))})
 	for _, id := range ids {
 		waitNode(t, f.h, id, true)
 	}

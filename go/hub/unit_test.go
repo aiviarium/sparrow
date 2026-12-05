@@ -13,24 +13,24 @@ import (
 	"github.com/aiviarium/sparrow/go/schema"
 )
 
-func TestGrantPolicy(t *testing.T) {
+func TestGrantDecider(t *testing.T) {
 	t.Parallel()
-	gs, err := ParseGrants(EncodeGrants([]Grant{
+	gs := []admin.Grant{
 		grant("user:alice", "acme", "view"),
 		grant("group:eng", "acme", "use"),
 		grant("user:root", "*", "manage"),
 		grant("*", "public.*", "use"),
 		grant("peer:hub-b/user:bob", "hub-b/echo", "use"),
-	}))
-	if err != nil {
-		t.Fatal(err)
 	}
-	p := &hubPolicy{inner: &GrantPolicy{Grants: gs}, bootstrap: map[string]bool{"user:admin": true}}
+	p := &decider{idx: newGrantIndex(gs), bootstrap: map[string]bool{"user:admin": true}, enroll: true}
 	alice := Actor{Principal: "user:alice"}
 	eng := Actor{Principal: "user:carol", Groups: []string{"group:eng"}}
+	key := Actor{Principal: "key:" + strings.Repeat("ab", 32)}
 	acme := FacetRef{ID: 20, Name: "acme", Node: "acme"}
 	use := &schema.Method{Annotations: schema.Annotations{}}
-	manage := &schema.Method{Annotations: schema.Annotations{adminiface.LevelAnnotation: cbor.AppendText(nil, "manage")}}
+	manage := &schema.Method{Name: "m", Annotations: schema.Annotations{adminiface.LevelAnnotation: cbor.AppendText(nil, "manage")}}
+	request := &schema.Method{Name: "request", Annotations: schema.Annotations{}}
+	enroll := FacetRef{Name: EnrollFacetName}
 	cases := []struct {
 		a              Actor
 		f              FacetRef
@@ -42,14 +42,25 @@ func TestGrantPolicy(t *testing.T) {
 		{eng, acme, manage, true, false},
 		{Actor{Principal: "user:root"}, acme, manage, true, true},
 		{Actor{Principal: "user:x"}, FacetRef{Name: "public.a", Node: "public"}, use, true, true},
-		{Actor{Principal: "user:x"}, FacetRef{Name: "public", Node: "public"}, use, false, false},
+		// N.* matches N as well.
+		{Actor{Principal: "user:x"}, FacetRef{Name: "public", Node: "public"}, use, true, true},
+		{Actor{Principal: "user:x"}, FacetRef{Name: "publicity", Node: "publicity"}, use, false, false},
 		{Actor{Principal: "user:x"}, acme, use, false, false},
 		{Actor{Principal: "peer:hub-b/user:bob"}, FacetRef{Name: "hub-b/echo", Node: "hub-b", Imported: true}, use, true, true},
-		// Fixed rules: the bootstrap administrator and sparrow.web.
+		// A target without a link ID matches local names only.
+		{Actor{Principal: "peer:hub-b/user:bob"}, FacetRef{Name: "echo", Node: "echo"}, use, false, false},
+		// Fixed grants: the bootstrap administrator, sparrow.web and enrollment.
 		{Actor{Principal: "user:admin"}, FacetRef{Name: adminiface.Name}, manage, true, true},
+		{Actor{Principal: "user:admin"}, FacetRef{Name: adminiface.SliceFacetPrefix + "rookery"}, manage, true, true},
 		{Actor{Principal: "user:admin"}, acme, use, false, false},
 		{alice, FacetRef{ID: 1, Name: schema.WebFacetName}, use, true, true},
 		{alice, FacetRef{Name: adminiface.Name}, manage, false, false},
+		{Actor{Principal: "user:admin"}, enroll, manage, true, true},
+		{key, enroll, request, true, true},
+		{key, enroll, manage, true, false},
+		{alice, enroll, request, false, false},
+		// A node's facet named like a fixed one gets nothing from them.
+		{key, FacetRef{Name: EnrollFacetName, Node: "x"}, request, false, false},
 	}
 	for i, c := range cases {
 		if v := p.Visible(c.a, c.f); v != c.visible {
@@ -58,12 +69,16 @@ func TestGrantPolicy(t *testing.T) {
 		if v := p.Allowed(c.a, c.f, c.m); v != c.allow {
 			t.Errorf("case %d: allowed %v", i, v)
 		}
-	}
-	for _, bad := range [][]byte{{0x01}, EncodeGrants([]Grant{{Principal: "alice", Facet: "x", Level: LevelUse}}),
-		EncodeGrants([]Grant{{Principal: "user:a", Facet: "X Y", Level: LevelUse}}), cbor.AppendArrayHead(nil, 1)} {
-		if _, err := ParseGrants(bad); err == nil {
-			t.Errorf("%x parsed", bad)
+		// A decider narrowed to the actor decides the same.
+		f := p.For(c.a)
+		if f.Visible(c.a, c.f) != c.visible || f.Allowed(c.a, c.f, c.m) != c.allow {
+			t.Errorf("case %d: narrowed decider differs", i)
 		}
+	}
+	// Without an enrollment facet, nothing is fixed for it.
+	p.enroll = false
+	if p.Visible(key, enroll) {
+		t.Error("enrollment grants without the facet")
 	}
 }
 
@@ -180,22 +195,19 @@ func TestComposition(t *testing.T) {
 	t.Parallel()
 	r := renderer()
 	rb, _ := r.Encode()
-	ifaces := cbor.AppendArrayHead(nil, 1)
-	ifaces = cbor.AppendBytes(ifaces, rb)
 	rh, _ := r.Hash()
 	cfg := &admin.Config{Nodes: map[string]*admin.NodeConfig{
 		"acme":   {Link: admin.DialIn("x")},
 		"charts": {Link: admin.DialIn("y")},
 		"hub-b":  {Link: admin.DialIn("z"), Peer: boolp(true)},
 		"off":    {Link: admin.DialIn("w"), Enabled: boolp(false)},
-	}, Defaults: map[string]string{string(rh): "charts.svg"}, Extensions: map[string][]byte{
-		InterfacesExtension: ifaces,
-		PolicyExtension: EncodeGrants([]Grant{
+	}, Defaults: map[string]string{string(rh): "charts.svg"}, Interfaces: [][]byte{rb},
+		Grants: policy(
 			grant("user:alice", "acme", "use"), grant("user:alice", "acme.*", "use"), grant("user:alice", "charts.*", "use"), grant("user:alice", "hub-b/remote", "use"),
 			grant("node:acme", "acme", "view"), grant("node:acme", "charts.*", "view"), grant("node:acme", "hub-b/remote", "view"),
 			grant("node:hub-b", "acme", "view"), grant("node:hub-b", "acme.*", "view"), grant("node:hub-b", "charts.*", "view"), grant("node:hub-b", "hub-b/remote", "view"),
-			grant("user:bob", "acme", "view")}),
-	}}
+			grant("user:bob", "acme", "view")),
+	}
 	h := unitHub(t, cfg)
 	if err := h.publish(t, "acme", schemaOf(testFacet(16, "acme", "1.0.0"), implFacet(17, "acme.png", r))); err != nil {
 		t.Fatal(err)
@@ -371,9 +383,9 @@ func TestSharedViews(t *testing.T) {
 	cfg := &admin.Config{Nodes: map[string]*admin.NodeConfig{
 		"acme":   {Link: admin.DialIn("x")},
 		"charts": {Link: admin.DialIn("y")},
-	}, Extensions: map[string][]byte{PolicyExtension: EncodeGrants([]Grant{
+	}, Grants: policy(
 		grant("user:alice", "*", "use"), grant("user:bob", "charts.*", "use"),
-	})}}
+	)}
 	h := unitHub(t, cfg)
 	if err := h.publish(t, "acme", schemaOf(testFacet(16, "acme", "1.0.0"))); err != nil {
 		t.Fatal(err)

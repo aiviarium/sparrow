@@ -40,9 +40,9 @@ func TestWebFacet(t *testing.T) {
 		}
 	})
 	f.secret("acme-1", "cred-one")
-	ext := policy(grant("user:bob", "acme", "use"))
+	ext := map[string][]byte{}
 	ext[WebExtension] = webMap(web.AnnApply, cbor.AppendText(nil, "reload"), "web.layout", cbor.AppendText(nil, "wide"))
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Extensions: ext})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Extensions: ext, Grants: policy(grant("user:bob", "acme", "use"))})
 	cli := f.client("websocket", bobToken)
 	fc := cli.Session().PeerFacet(schema.WebFacetName)
 	if fc == nil || fc.ID != schema.WebFacetID {

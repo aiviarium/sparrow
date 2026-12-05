@@ -282,9 +282,9 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
             shell: { link: { credential: 'shell-cred' } },
             feat: { link: { credential: 'feat-cred' }, enabled: featEnabled },
           },
-          policy: [
-            ['group:all', 'shell', 'use'],
-            ['group:beta', 'feat', 'use'],
+          grants: [
+            { principal: 'group:all', target: 'shell', level: 'use' },
+            { principal: 'group:beta', target: 'feat', level: 'use' },
           ],
         }),
       );

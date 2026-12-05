@@ -112,9 +112,6 @@ type Options struct {
 	// the hub sends AuthStatus (5.5: at least 60 s); default 60 s. Expiry
 	// runs on Clock.
 	ExpiryWarning time.Duration
-	// Policy replaces the built-in grant policy (ref.policy). Call
-	// Hub.PolicyChanged when its decisions change.
-	Policy Policy
 	// Web publishes facet 1 sparrow.web (Web Profile 9.4) and the
 	// top-level web.* annotations of the document extension ref.web.
 	Web bool
@@ -187,7 +184,7 @@ type Hub struct {
 	rev        uint64
 	nodes      map[string]*node
 	viewers    map[*viewer]struct{}
-	policy     *hubPolicy
+	decide     *decider
 	ifaces     map[string]*schema.Interface // interface hash -> interface
 	calls      map[*activeCall]struct{}
 	contexts   map[string]*callContext
@@ -276,10 +273,7 @@ func New(o Options) (*Hub, error) {
 	for _, b := range o.Bootstrap {
 		boot[b.Principal] = true
 	}
-	h.policy = &hubPolicy{inner: o.Policy, bootstrap: boot}
-	if o.Policy == nil {
-		h.policy.inner = &GrantPolicy{}
-	}
+	h.decide = &decider{idx: newGrantIndex(nil), bootstrap: boot, enroll: o.Enroll != nil}
 	tab, err := newTable(o.Store)
 	if err != nil {
 		return nil, err
@@ -308,7 +302,8 @@ func New(o Options) (*Hub, error) {
 		return nil, err
 	}
 	h.adm, err = admin.NewManager(admin.Options{Store: o.Store, Clock: o.Clock, Logger: h.log,
-		Extension: h.validateExtension, Check: notApplied})
+		Extension: h.validateExtension,
+		NoSlices:  true}) // until the hub applies slices
 	if err != nil {
 		return nil, err
 	}
@@ -795,20 +790,4 @@ func (h *Hub) WebSocketHandler(checkOrigin func(*http.Request) bool) http.Handle
 // server's HTTP/3 handler at the session path.
 func (h *Hub) WebTransportHandler(s *webtransport.Server) http.Handler {
 	return s.Handler(func(c *webtransport.Conn, r *http.Request) { h.ServeConn(h.ctx, c) })
-}
-
-// notApplied refuses what the document may hold but this hub does not apply
-// yet: grants, slices and interface documents.
-func notApplied(c *admin.Config) []admin.Problem {
-	var ps []admin.Problem
-	if len(c.Grants) > 0 {
-		ps = append(ps, admin.Problem{Path: []string{"grants"}, Message: "not applied by this hub yet"})
-	}
-	if len(c.Slices) > 0 {
-		ps = append(ps, admin.Problem{Path: []string{"slices"}, Message: "not applied by this hub yet"})
-	}
-	if len(c.Interfaces) > 0 {
-		ps = append(ps, admin.Problem{Path: []string{"interfaces"}, Message: "not applied by this hub yet"})
-	}
-	return ps
 }

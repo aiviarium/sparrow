@@ -16,8 +16,8 @@
 //	list-secrets
 //	watch                            print events as JSON lines until interrupted
 //
-// Documents use the JSON form of admin.Config; a top-level "policy" list of
-// [principal, facet, level] is accepted as the reference hub's ref.policy.
+// Documents use the JSON form of admin.Config; "grants" is a list of
+// {"principal", "target", "level"}.
 // Revision and node states print as the value name alone (core 6.5): "state"
 // is "pending", "confirmed" or "rolledBack" for a revision, and
 // "connected", "offline", "disabled" or "removed" for a node.
@@ -44,7 +44,6 @@ import (
 
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/cbor"
-	"github.com/aiviarium/sparrow/go/hub"
 	"github.com/aiviarium/sparrow/go/node"
 	"github.com/aiviarium/sparrow/go/wire"
 )
@@ -292,42 +291,18 @@ func (o *opts) connect(ctx context.Context) (*admin.Client, func(), error) {
 	}, nil
 }
 
-// readDoc reads a document in the JSON form, with the "policy" shorthand.
+// readDoc reads a document in the JSON form of admin.Config.
 func readDoc(path string) (*admin.Config, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	var extra struct {
-		Policy [][3]string `json:"policy"`
-	}
-	if err := json.Unmarshal(b, &extra); err != nil {
-		return nil, err
-	}
-	var m map[string]json.RawMessage
-	_ = json.Unmarshal(b, &m)
-	delete(m, "policy")
-	b, _ = json.Marshal(m)
 	var c admin.Config
 	if err := json.Unmarshal(b, &c); err != nil {
 		return nil, err
 	}
 	if c.Nodes == nil {
 		c.Nodes = map[string]*admin.NodeConfig{}
-	}
-	if extra.Policy != nil {
-		gs := make([]hub.Grant, 0, len(extra.Policy))
-		for _, p := range extra.Policy {
-			l, err := hub.ParseLevel(p[2])
-			if err != nil {
-				return nil, err
-			}
-			gs = append(gs, hub.Grant{Principal: p[0], Facet: p[1], Level: l})
-		}
-		if c.Extensions == nil {
-			c.Extensions = map[string][]byte{}
-		}
-		c.Extensions[hub.PolicyExtension] = hub.EncodeGrants(gs)
 	}
 	return &c, nil
 }
@@ -336,21 +311,6 @@ func configJSON(c *admin.Config) any {
 	b, _ := json.Marshal(c)
 	var m map[string]any
 	_ = json.Unmarshal(b, &m)
-	if v, ok := c.Extensions[hub.PolicyExtension]; ok {
-		if gs, err := hub.ParseGrants(v); err == nil {
-			ps := make([][3]string, 0, len(gs))
-			for _, g := range gs {
-				ps = append(ps, [3]string{g.Principal, g.Facet, g.Level.String()})
-			}
-			m["policy"] = ps
-			if ex, ok := m["extensions"].(map[string]any); ok {
-				delete(ex, hub.PolicyExtension)
-				if len(ex) == 0 {
-					delete(m, "extensions")
-				}
-			}
-		}
-	}
 	return m
 }
 

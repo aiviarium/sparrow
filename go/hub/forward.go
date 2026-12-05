@@ -137,7 +137,7 @@ func (sh *sessHandler) ServeCall(ctx context.Context, c *session.ServerCall) {
 func (h *Hub) authorizeCall(facetID, methodID uint64, method *schema.Method, actors []Actor) (*listedFacet, *node, status.Code, string) {
 	h.mu.Lock()
 	lf, n := h.facetLocked(facetID)
-	pol := h.policy
+	pol := h.decide
 	h.mu.Unlock()
 	if lf == nil || method == nil {
 		return nil, nil, status.Unimplemented, fmt.Sprintf("facet %d is not listed", facetID)
@@ -526,7 +526,7 @@ func (h *Hub) forwardNotification(v *viewer, c *session.ServerCall, actors []Act
 // is no longer allowed to make (10.4).
 func (h *Hub) recheckCalls() {
 	h.mu.Lock()
-	pol := h.policy
+	pol := h.decide
 	var bad []*activeCall
 	for a := range h.calls {
 		if a.out == nil && a.method != nil && !a.method.InputEnds() && !a.method.OutputEnds() {
@@ -553,17 +553,6 @@ func (h *Hub) recheckCalls() {
 	for _, a := range bad {
 		a.end(status.PermissionDenied, "permission withdrawn")
 	}
-}
-
-// PolicyChanged re-evaluates a custom Policy (Options.Policy): dispatches
-// schema updates for sessions whose view changed, and ends running calls
-// that are no longer allowed (10.4).
-func (h *Hub) PolicyChanged() {
-	h.mu.Lock()
-	h.invalidateViewsLocked()
-	h.mu.Unlock()
-	h.refreshAll()
-	h.recheckCalls()
 }
 
 // Stats is a snapshot for tests and metrics.

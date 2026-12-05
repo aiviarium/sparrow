@@ -40,8 +40,8 @@ func TestBulkDownload(t *testing.T) {
 			f := newFixture(t, nil)
 			f.secret("bulk-1", "bulk-cred")
 			f.commit(&admin.Config{
-				Nodes:      map[string]*admin.NodeConfig{"bulk": dialInConfig("bulk-1")},
-				Extensions: policy(grant("user:alice", "bulk", "use")),
+				Nodes:  map[string]*admin.NodeConfig{"bulk": dialInConfig("bulk-1")},
+				Grants: policy(grant("user:alice", "bulk", "use")),
 			})
 			want := bulkNode(t, f, binding, chunkKiB<<10)
 			cli := f.client(binding, aliceToken)

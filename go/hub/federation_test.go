@@ -38,7 +38,7 @@ func TestFederation(t *testing.T) {
 	b.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{
 		"echo":  b.echo("echo"),
 		"hub-a": peerDialIn("from-a"),
-	}, Extensions: policy(
+	}, Grants: policy(
 		grant("node:hub-a", "echo", "use"), // both acting principals are checked
 		grant("peer:hub-a/user:alice", "echo", "use"),
 		grant("peer:hub-a/node:proxy", "echo", "use"),
@@ -53,7 +53,7 @@ func TestFederation(t *testing.T) {
 		"hub-b": peerDial(b, "to-b"),
 		"proxy": dialInConfig("proxy-1"),
 		"hub-c": peerDialIn("from-c"),
-	}, Extensions: policy(
+	}, Grants: policy(
 		grant("user:alice", "hub-b/echo", "use"),
 		grant("user:alice", "proxy", "use"),
 		grant("node:proxy", "hub-b/echo", "use"),
@@ -86,7 +86,7 @@ func TestFederation(t *testing.T) {
 	// hub-c dials hub-a.
 	c.secret("to-a", "c-to-a")
 	c.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"hub-a": peerDial(a, "to-a")},
-		Extensions: policy(grant("user:alice", "hub-a/proxy", "use"), grant("user:alice", "hub-a/echo", "use"))})
+		Grants: policy(grant("user:alice", "hub-a/proxy", "use"), grant("user:alice", "hub-a/echo", "use"))})
 	waitNode(t, c.h, "hub-a", true)
 	p := newProxyNodeOn(t, a)
 	carolish := c.client("websocket", aliceToken) // hub-c's alice
@@ -111,7 +111,7 @@ func TestFederation(t *testing.T) {
 		"hub-b": peerDial(b, "to-b"),
 		"proxy": dialInConfig("proxy-1"),
 		"hub-c": peerDialIn("from-c"),
-	}, Extensions: policy(
+	}, Grants: policy(
 		grant("node:proxy", "hub-b/echo", "use"),
 		grant("node:hub-c", "*", "use"),
 		grant("peer:hub-c/user:alice", "proxy", "use"),
@@ -196,7 +196,7 @@ func TestPeerPrincipalRules(t *testing.T) {
 	f.secret("c-1", "c-cred")
 	f.secret("proxy-1", "proxy-cred")
 	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"hub-b": peerDialIn("b-1"), "hub-c": peerDialIn("c-1"), "proxy": dialInConfig("proxy-1")},
-		Extensions: policy(grant("node:hub-c", "proxy", "use"), grant("peer:hub-c/user:carol", "proxy", "use"),
+		Grants: policy(grant("node:hub-c", "proxy", "use"), grant("peer:hub-c/user:carol", "proxy", "use"),
 			grant("peer:hub-c/user:carol", "hub-b/echo", "use"), grant("node:proxy", "hub-b/echo", "use"))})
 	var bCalls, cCalls atomic.Int32
 	fakePeer(t, f, "hub-b", "b-cred", &bCalls)
