@@ -13,7 +13,7 @@ func TestManifest(t *testing.T) {
 	if m.Schema != 1 || m.Component != "sparrow" {
 		t.Fatalf("manifest = %+v", m)
 	}
-	if m.Provides["sparrow.protocol"] != "2.0.0" || len(m.Provides) != 1 {
+	if m.Provides["sparrow.protocol"] != "2.0.0" || m.Provides["sparrow.hub.admin"] == "" || len(m.Provides) != 2 {
 		t.Fatalf("provides = %v", m.Provides)
 	}
 }
