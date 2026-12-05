@@ -53,8 +53,13 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.sum
-      # Five binaries, release.json from the built linux/amd64 binary, and
-      # SHA256SUMS over all of them (scripts/dist.sh).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      # Five binaries, the JS package tarballs, release.json from the built
+      # linux/amd64 binary, and SHA256SUMS over all of them (scripts/dist.sh).
       - name: Build
         run: scripts/dist.sh "${{ needs.verify.outputs.version }}"
       - name: Show the manifest
@@ -91,7 +96,7 @@ jobs:
           {
             echo "Sparrow $TAG."
             echo
-            echo "Assets are raw binaries named \`sparrow-<os>-<arch>[.exe]\`. \`SHA256SUMS\` covers every asset, and \`release.json\` lists what this release provides. The Go module is \`github.com/aiviarium/sparrow/go@go/$TAG\`."
+            echo "Assets are raw binaries named \`sparrow-<os>-<arch>[.exe]\` and the JS packages as tarballs, \`sparrow-X.Y.Z.tgz\` and \`sparrow-client-X.Y.Z.tgz\`. \`SHA256SUMS\` covers every asset, and \`release.json\` lists what this release provides. The Go module is \`github.com/aiviarium/sparrow/go@go/$TAG\`."
             echo
             echo "Verify a download with \`sha256sum -c SHA256SUMS\`, or with \`gh attestation verify FILE --repo $GITHUB_REPOSITORY\`."
           } > notes-header.md
