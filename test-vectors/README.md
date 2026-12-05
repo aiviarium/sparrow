@@ -76,6 +76,7 @@ must also accept other key orders.
 | `stream_header_table`, `kind_range_table`, `status_table`, `node_id_table`, `facet_owner_table`, `principal_table`, `acting_principals_table` | `entries` |
 | `subject_encoding_table` | `entries`: `kind` (`user` or `group`), `issuer_id`, `name` (the subject or group name), `encoded` (percent-encoded as the spec says) and `principal` |
 | `target_table` | `entries`: grant `target`, `listed_name` and whether it `matches`; `invalid_targets`, strings that are not valid targets |
+| `grant_decision_table` | `grants`: `principal`, `target`, `level`; `entries`: `principal`, `groups`, `facet` (the listed name), `needs` (`use` or `manage`, what the method needs), and the expected `level`, `visible` and `allowed`. The fixed grant of `use` for everyone on `sparrow.web` counts |
 | `websocket` | `ws_messages`: one binary WebSocket message each |
 | `credit_count`, `credit_sequence` | `counted_bytes`; `initial_credit` and `steps` (`send`, `check`, `receive_credit`, and `violation` with the receiver's `answer`). A `send` that counts zero bytes is allowed at any remaining credit |
 | `facet` | `input` (unsorted), `canonical`, `canonical_cbor`, `hash_input_cbor` (canonical facet with id 0 and name ""), `facet_hash` |

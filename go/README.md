@@ -95,7 +95,7 @@ string of `../test-vectors` (`internal/fuzzseed`) and from hand-written inputs:
 | `web` | `FuzzTicket` (JWT tickets), `FuzzEntry`, `FuzzTopLevel` (`ref.web`, the loader), `FuzzRange` (hostApi), `FuzzSnapshot` |
 | `names` | `FuzzNames` (every grammar against a regular expression) |
 | `admin` | `FuzzDecode` (document, CommitRequest, validation, JSON form), `FuzzConfigJSON` |
-| `hub` | `FuzzExtensions` (`ref.policy`, `ref.interfaces`) |
+| `hub` | `FuzzDecider` (arbitrary grants) |
 
 The properties: no panic, no hang (the session targets fail an iteration that runs 10 s), allocation
 bounded by the input (the frame reader grows its buffer with the bytes that arrive), and round trips
@@ -192,7 +192,8 @@ bin/sparrow echo -id notes -listen 127.0.0.1:5533 -credential hub-credential -ke
 cat > doc.json <<'JSON'
 { "nodes": {"echo":  {"link": {"credential": "echo-link"}},
             "notes": {"link": {"dial": {"url": "https://127.0.0.1:5533/sparrow/node", "pin": "<hex>", "credential": "notes-link"}}}},
-  "policy": [["user:alice", "echo", "use"], ["user:alice", "notes", "use"]] }
+  "grants": [{"principal": "user:alice", "target": "echo", "level": "use"},
+             {"principal": "user:alice", "target": "notes", "level": "use"}] }
 JSON
 $A commit -confirm-within 10000 -confirm doc.json
 bin/sparrow echo -id echo -hub https://127.0.0.1:4433/sparrow/wt -hub-pin <pin> -credential echo-credential &
@@ -205,14 +206,14 @@ credential, or registers a listening node's URL and SPKI pin in the document.
 The static file (`cmd/sparrow.Config`) holds listen addresses, TLS (or `selfSigned`), the data
 directory, bootstrap administrators and optional static bearer tokens; everything else is committed
 through `sparrow.hub.admin`. `spec/reference-server.md` describes the design and the hub-specific
-choices (policy grants, extensions, crash policy, persistence files).
+choices (grants, extensions, crash policy, persistence files).
 
 API: `hub.New(hub.Options{Store, Bootstrap, ...})` opens the state and applies the persisted document;
 `Hub.ServeConn(ctx, conn)` runs any accepted connection (a client, a dial-in node or peer hub);
 `WebTransportHandler` / `WebSocketHandler` mount it on listeners; `Close(grace)` sends `GoAway(going_away)`
 to every session (also those still in the handshake), stops the nodes and returns once the connections
-have finished closing. `hub.Policy` is pluggable (`Options.Policy`, then
-`Hub.PolicyChanged`); the built-in one reads `ref.policy` grants from the document.
+have finished closing. The hub decides every call by the `grants` of the document, plus the fixed
+grants (Hub Profile 10.4).
 
 Choices worth knowing (details in `spec/reference-server.md`):
 
@@ -245,7 +246,7 @@ Choices worth knowing (details in `spec/reference-server.md`):
   `AuthStatus` 60 s before the end and `GoAway(unauthenticated)` at the end; `AuthRefresh` for the same
   principal and login session extends them (`Actor.LoginSession`, `Actor.Expires`).
 - Interfaces: the hub verifies `implements` against the interfaces it holds documents for (built in:
-  `sparrow.hub.admin`; more in the document extension `ref.interfaces`). A claim that fails or names any
+  `sparrow.hub.admin`; more in the document's `interfaces`). A claim that fails or names any
   other interface quarantines only that facet, and heals without reconnect if the hub later gains the
   interface document.
 - Contexts are 16 random bytes, bound to the node link they were issued on, valid while the call is

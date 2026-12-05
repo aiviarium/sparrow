@@ -6,7 +6,6 @@ import (
 	"runtime"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -57,7 +56,7 @@ func TestAdminOverTheWire(t *testing.T) {
 		t.Fatalf("first event %+v", e)
 	}
 	// Commit with confirmation; confirm over a new session (2.3).
-	cfg := &admin.Config{Nodes: map[string]*admin.NodeConfig{"echo": f.echo("echo")}, Extensions: policy(grant("user:alice", "echo", "use"))}
+	cfg := &admin.Config{Nodes: map[string]*admin.NodeConfig{"echo": f.echo("echo")}, Grants: policy(grant("user:alice", "echo", "use"))}
 	rev, err := c.Commit(ctx, 0, cfg, 30000)
 	if err != nil || rev != 1 {
 		t.Fatalf("%d %v", rev, err)
@@ -137,8 +136,8 @@ func TestAdminOverTheWire(t *testing.T) {
 	if _, err := c.Validate(ctx, 0, bad); session.Code(err) != status.Aborted {
 		t.Fatalf("%v", err)
 	}
-	// Grants, slices and interfaces are valid documents this hub does not
-	// apply yet.
+	// Grants and interfaces apply; slices are valid documents this hub does
+	// not apply yet.
 	later := cfg.Clone()
 	later.Grants = []admin.Grant{{Principal: "*", Target: "echo", Level: admin.LevelView}}
 	later.Slices = map[string]*admin.Slice{"rookery": {Scope: []string{"rookery.*"}}}
@@ -148,7 +147,7 @@ func TestAdminOverTheWire(t *testing.T) {
 	for _, p := range ps {
 		paths = append(paths, strings.Join(p.Path, "/"))
 	}
-	if err != nil || strings.Join(paths, ",") != "interfaces/0,grants,slices,interfaces" {
+	if err != nil || strings.Join(paths, ",") != "slices,interfaces/0" {
 		t.Fatalf("%v %v", paths, err)
 	}
 	// Secrets.
@@ -179,7 +178,7 @@ func TestAdminOverTheWire(t *testing.T) {
 func TestBootstrapAdminAlwaysAllowed(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Extensions: policy(grant("user:alice", adminiface.Name, "manage"))})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("user:alice", adminiface.Name, "manage"))})
 	alice := f.client("websocket", aliceToken)
 	waitFacet(t, alice, adminiface.Name)
 	ac, err := admin.NewClient(alice.Session(), "")
@@ -204,7 +203,7 @@ func TestBootstrapAdminAlwaysAllowed(t *testing.T) {
 		t.Fatalf("%+v %v", s, err)
 	}
 	// "view" alone does not allow the manage methods.
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Extensions: policy(grant("user:bob", adminiface.Name, "use"))})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("user:bob", adminiface.Name, "use"))})
 	bob := f.client("webtransport", bobToken)
 	waitFacet(t, bob, adminiface.Name)
 	bc, _ := admin.NewClient(bob.Session(), "")
@@ -224,7 +223,7 @@ func TestRestartPersistence(t *testing.T) {
 	cfg := &admin.Config{Nodes: map[string]*admin.NodeConfig{
 		"echo": f.echo("echo"),
 		"acme": dialInConfig("acme-1"),
-	}, Extensions: policy(grant("user:alice", "*", "use"))}
+	}, Grants: policy(grant("user:alice", "*", "use"))}
 	rev := f.commit(cfg)
 	if _, err := dialInNode(t, f, "websocket", "acme", "cred-one", acmeFacet("acme", "1.0.0", true, false)); err != nil {
 		t.Fatal(err)
@@ -296,7 +295,7 @@ func TestRestartPersistence(t *testing.T) {
 		t.Fatalf("%v %v", v, err)
 	}
 	// A removed node's IDs are retired: added again, it gets new ones.
-	g.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"echo": g.echo("echo")}, Extensions: policy(grant("user:alice", "*", "use"))})
+	g.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"echo": g.echo("echo")}, Grants: policy(grant("user:alice", "*", "use"))})
 	g.commit(cfg)
 	if _, err := dialInNode(t, g, "websocket", "acme", "cred-one", acmeFacet("acme", "1.0.0", true, false)); err != nil {
 		t.Fatal(err)
@@ -309,15 +308,6 @@ func TestRestartPersistence(t *testing.T) {
 	_ = schema.Format
 }
 
-// flipPolicy allows everything except, while deny is set, alice on
-// sparrow.hub.admin.
-type flipPolicy struct{ deny atomic.Bool }
-
-func (p *flipPolicy) Visible(a Actor, f FacetRef) bool { return true }
-func (p *flipPolicy) Allowed(a Actor, f FacetRef, m *schema.Method) bool {
-	return !(p.deny.Load() && a.Principal == "user:alice" && f.Name == adminiface.Name)
-}
-
 // TestRecheckSparesUnaryOwnCalls: a decision change ends running calls that
 // are no longer allowed (10.4), but not a unary call to the hub's own facet
 // that was authorized when it arrived: it may be the call whose effect
@@ -325,8 +315,17 @@ func (p *flipPolicy) Allowed(a Actor, f FacetRef, m *schema.Method) bool {
 // and ending it would report that change as permission_denied.
 func TestRecheckSparesUnaryOwnCalls(t *testing.T) {
 	t.Parallel()
-	pol := &flipPolicy{}
-	f := newFixture(t, func(o *Options) { o.Policy = pol })
+	f := newFixture(t, nil)
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("user:alice", adminiface.Name, "manage"))})
+	f.h.mu.Lock()
+	granted := f.h.decide
+	f.h.mu.Unlock()
+	denied := &decider{idx: newGrantIndex(nil), bootstrap: granted.bootstrap, enroll: granted.enroll}
+	setDecider := func(d *decider) {
+		f.h.mu.Lock()
+		f.h.decide = d
+		f.h.mu.Unlock()
+	}
 	alice := f.client("websocket", aliceToken)
 	waitFacet(t, alice, adminiface.Name)
 	ac, err := admin.NewClient(alice.Session(), "")
@@ -345,9 +344,9 @@ func TestRecheckSparesUnaryOwnCalls(t *testing.T) {
 			default:
 			}
 			runtime.Gosched()
-			pol.deny.Store(true)
+			setDecider(denied)
 			f.h.recheckCalls()
-			pol.deny.Store(false)
+			setDecider(granted)
 		}
 	}()
 	var wg sync.WaitGroup

@@ -66,7 +66,7 @@ func TestDialInPayloadUnchanged(t *testing.T) {
 	f := newFixture(t, nil)
 	f.secret("acme-1", "cred-one")
 	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")},
-		Extensions: policy(grant("group:eng", "acme.*", "use"), grant("group:eng", "acme", "use"))})
+		Grants: policy(grant("group:eng", "acme.*", "use"), grant("group:eng", "acme", "use"))})
 	for _, b := range transports {
 		t.Run(b, func(t *testing.T) {
 			rec := &recorder{reply: []byte{0x44, 0xde, 0xad, 0xbe, 0xef}}
@@ -128,7 +128,7 @@ func TestDialInCredentials(t *testing.T) {
 	f := newFixture(t, nil)
 	f.secret("acme-1", "cred-one")
 	rev := f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")},
-		Extensions: policy(grant("user:alice", "acme", "use"))})
+		Grants: policy(grant("user:alice", "acme", "use"))})
 	rec := &recorder{reply: cbor.AppendBytes(nil, nil)}
 	// A wrong credential is refused.
 	_, err := dialInNode(t, f, "websocket", "acme", "wrong", rec.facet("acme"))
@@ -148,7 +148,7 @@ func TestDialInCredentials(t *testing.T) {
 	// session is closed with unauthenticated at once.
 	f.secret("acme-2", "cred-two")
 	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-2")},
-		Extensions: policy(grant("user:alice", "acme", "use"))})
+		Grants: policy(grant("user:alice", "acme", "use"))})
 	s1 := n1.Session()
 	if s1 != nil {
 		select {

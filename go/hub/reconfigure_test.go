@@ -68,14 +68,14 @@ func TestReconfigurationEndsSessionAtOnce(t *testing.T) {
 	f.secret("cred-old", "old-secret")
 	f.secret("cred-new", "new-secret")
 	grants := policy(grant("user:alice", "remote", "use"))
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"remote": dialConfig(ln.url, ln.pin, "cred-old")}, Extensions: grants})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"remote": dialConfig(ln.url, ln.pin, "cred-old")}, Grants: grants})
 	waitNode(t, f.h, "remote", true)
 	first := nodeSession(t, n)
 	cli := f.client("websocket", aliceToken)
 	waitFacet(t, cli, "remote")
 	call := runningCall(t, cli, "remote", started)
 	start := time.Now()
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"remote": dialConfig(ln.url, ln.pin, "cred-new")}, Extensions: grants})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"remote": dialConfig(ln.url, ln.pin, "cred-new")}, Grants: grants})
 	select {
 	case err := <-call:
 		mustCode(t, err, status.Unavailable)
@@ -111,7 +111,7 @@ func TestDisableDialInNode(t *testing.T) {
 	defer close(release)
 	f.secret("acme-1", "cred-one")
 	grants := policy(grant("user:alice", "acme", "use"))
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Extensions: grants})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Grants: grants})
 	n, err := dialInNode(t, f, "websocket", "acme", "cred-one", blocker("acme", started, release))
 	if err != nil {
 		t.Fatal(err)
@@ -122,7 +122,7 @@ func TestDisableDialInNode(t *testing.T) {
 	call := runningCall(t, cli, "acme", started)
 	disabled := dialInConfig("acme-1")
 	disabled.Enabled = boolp(false)
-	rev := f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": disabled}, Extensions: grants})
+	rev := f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": disabled}, Grants: grants})
 	mustCode(t, <-call, status.Unavailable)
 	s := n.Session()
 	if s != nil {
@@ -142,7 +142,7 @@ func TestDisableDialInNode(t *testing.T) {
 	if st := f.h.Admin().NodeStates()["acme"]; st.State != admin.Disabled || st.Revision != rev {
 		t.Fatalf("state %+v", st)
 	}
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Extensions: grants})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Grants: grants})
 	if _, err := dialInNode(t, f, "websocket", "acme", "cred-one", blocker("acme", started, release)); err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +164,7 @@ func TestWaitingCallsForRemovedNode(t *testing.T) {
 		f := newFixture(t, func(o *Options) { o.ConnectTimeout = 20 * time.Second })
 		f.secret("acme-1", "cred-one")
 		grants := policy(grant("user:alice", "acme", "use"))
-		f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Extensions: grants})
+		f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Grants: grants})
 		rec := &recorder{}
 		n, err := dialInNode(t, f, "websocket", "acme", "cred-one", rec.facet("acme"))
 		if err != nil {
@@ -182,7 +182,7 @@ func TestWaitingCallsForRemovedNode(t *testing.T) {
 		}()
 		waitWaiting(t, f.h, "acme", 1)
 		start := time.Now()
-		next := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Extensions: grants}
+		next := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: grants}
 		if !remove {
 			d := dialInConfig("acme-1")
 			d.Enabled = boolp(false)
@@ -208,7 +208,7 @@ func TestRemovedNodeDiscardsFacets(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
 	f.secret("acme-1", "cred-one")
-	cfg := &admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Extensions: policy(grant("user:alice", "acme", "use"))}
+	cfg := &admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Grants: policy(grant("user:alice", "acme", "use"))}
 	f.commit(cfg)
 	rec := &recorder{}
 	n, err := dialInNode(t, f, "websocket", "acme", "cred-one", rec.facet("acme"))
@@ -243,7 +243,7 @@ func TestNodeAtConcurrencyLimit(t *testing.T) {
 	started, release := make(chan struct{}, 4), make(chan struct{})
 	defer close(release)
 	f.secret("acme-1", "cred-one")
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Extensions: policy(grant("user:alice", "acme", "use"))})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Grants: policy(grant("user:alice", "acme", "use"))})
 	o := nd.Options{Auth: linkAuth("cred-one"), Logger: testLogger(t)}
 	o.Params.Set(wire.ParamMaxConcurrentCalls, 1)
 	n := nd.New(o)
@@ -273,7 +273,7 @@ func TestRefusedFacetsKeepOldSession(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
 	f.secret("acme-1", "cred-one")
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Extensions: policy(grant("user:alice", "acme", "use"))})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Grants: policy(grant("user:alice", "acme", "use"))})
 	rec := &recorder{}
 	if _, err := dialInNode(t, f, "websocket", "acme", "cred-one", rec.facet("acme")); err != nil {
 		t.Fatal(err)
@@ -331,7 +331,7 @@ func TestReconfigurationEndsCallsTheNodeMade(t *testing.T) {
 				acme = dialConfig(ln.url, ln.pin, "acme-1")
 			}
 			grants := policy(grant("node:acme", "work", "use"), grant("user:alice", "work", "use"))
-			f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"work": dialInConfig("work-1"), "acme": acme}, Extensions: grants})
+			f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"work": dialInConfig("work-1"), "acme": acme}, Grants: grants})
 			w := newWorker(t, f, "websocket", nil)
 			if !dialed {
 				if err := n.Dial(tctx(t), f.wsURL, nd.DialOptions{}); err != nil {
@@ -355,7 +355,7 @@ func TestReconfigurationEndsCallsTheNodeMade(t *testing.T) {
 			} else {
 				next.Enabled = boolp(false)
 			}
-			f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"work": dialInConfig("work-1"), "acme": next}, Extensions: grants})
+			f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"work": dialInConfig("work-1"), "acme": next}, Grants: grants})
 			select {
 			case cause := <-w.causes:
 				mustCode(t, cause, status.Unavailable)

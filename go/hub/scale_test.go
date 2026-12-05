@@ -280,20 +280,20 @@ func benchRun(t *testing.T, n int, facets func(id string) []*nd.Facet, budgets b
 			t.Fatal(err)
 		}
 	}
-	grants := func(alice int) []Grant {
-		g := []Grant{{Principal: "group:ops", Facet: "*", Level: LevelManage}}
+	grants := func(alice int) []admin.Grant {
+		g := []admin.Grant{{Principal: "group:ops", Target: "*", Level: admin.LevelManage}}
 		for _, id := range hosts[:alice] {
-			g = append(g, Grant{Principal: "user:alice", Facet: id, Level: LevelUse},
-				Grant{Principal: "user:alice", Facet: id + ".*", Level: LevelUse})
+			g = append(g, admin.Grant{Principal: "user:alice", Target: id, Level: admin.LevelUse},
+				admin.Grant{Principal: "user:alice", Target: id + ".*", Level: admin.LevelUse})
 		}
 		return g
 	}
-	doc := func(alice int, extra ...Grant) *admin.Config {
+	doc := func(alice int, extra ...admin.Grant) *admin.Config {
 		nodes := map[string]*admin.NodeConfig{}
 		for i, id := range hosts {
 			nodes[id] = &admin.NodeConfig{Link: admin.DialIn("node-" + strconv.Itoa(i))}
 		}
-		return &admin.Config{Nodes: nodes, Extensions: map[string][]byte{PolicyExtension: EncodeGrants(append(grants(alice), extra...))}}
+		return &admin.Config{Nodes: nodes, Grants: append(grants(alice), extra...)}
 	}
 	commit := func(cfg *admin.Config) time.Duration {
 		snap, err := ac.Get(ctx)
@@ -418,13 +418,13 @@ func benchRun(t *testing.T, n int, facets func(id string) []*nd.Facet, budgets b
 	}
 	timed("alice gets 10 more nodes", doc(20), seen(alice, probe(19), true))
 	timed("alice loses them again", doc(10), seen(alice, probe(19), false))
-	timed("a grant to bob, who has no session", doc(10, Grant{Principal: "user:bob", Facet: hosts[0], Level: LevelUse}), func() bool { return true })
+	timed("a grant to bob, who has no session", doc(10, admin.Grant{Principal: "user:bob", Target: hosts[0], Level: admin.LevelUse}), func() bool { return true })
 	everythingBut := doc(10)
-	var g []Grant
+	var g []admin.Grant
 	for _, id := range hosts[1:] {
-		g = append(g, Grant{Principal: "group:ops", Facet: id, Level: LevelManage}, Grant{Principal: "group:ops", Facet: id + ".*", Level: LevelManage})
+		g = append(g, admin.Grant{Principal: "group:ops", Target: id, Level: admin.LevelManage}, admin.Grant{Principal: "group:ops", Target: id + ".*", Level: admin.LevelManage})
 	}
-	everythingBut.Extensions[PolicyExtension] = EncodeGrants(append(g, grants(10)[1:]...))
+	everythingBut.Grants = append(g, grants(10)[1:]...)
 	timed(fmt.Sprintf("ops loses one node (%d grants)", len(g)+20), everythingBut, seen(ops, probe(0), false))
 	timed("ops gets it back (one '*' grant)", doc(10), seen(ops, probe(0), true))
 

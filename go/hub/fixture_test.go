@@ -450,16 +450,14 @@ func (f *fixture) listenEcho(e *echoNode, addr string) {
 
 func boolp(b bool) *bool { return &b }
 
-func policy(gs ...Grant) map[string][]byte {
-	return map[string][]byte{PolicyExtension: EncodeGrants(gs)}
-}
+func policy(gs ...admin.Grant) []admin.Grant { return gs }
 
-func grant(p, f, l string) Grant {
-	lv, err := ParseLevel(l)
+func grant(p, f, l string) admin.Grant {
+	lv, err := admin.ParseLevel(l)
 	if err != nil {
 		panic(err)
 	}
-	return Grant{Principal: p, Facet: f, Level: lv}
+	return admin.Grant{Principal: p, Target: f, Level: lv}
 }
 
 // waitFacet waits until a client's schema lists a facet.

@@ -127,7 +127,7 @@ func webHub(t *testing.T, extra map[string]any) (*hubProc, *webKeys, []byte) {
 			"echo":   map[string]any{"link": map[string]any{"credential": "echo-cred"}},
 			"dialed": map[string]any{"link": map[string]any{"dial": map[string]any{"url": url, "pin": pin, "credential": "dialed-cred"}}}},
 		"extensions": map[string]string{"ref.web": hex.EncodeToString(webExt)},
-		"policy":     [][3]string{{"group:eng", "echo", "use"}, {"group:eng", "dialed", "use"}},
+		"grants":     []map[string]string{{"principal": "group:eng", "target": "echo", "level": "use"}, {"principal": "group:eng", "target": "dialed", "level": "use"}},
 	}
 	db, _ := json.Marshal(doc)
 	docFile := filepath.Join(dir, "doc.json")

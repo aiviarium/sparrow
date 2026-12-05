@@ -125,7 +125,7 @@ func TestHubDialsNode(t *testing.T) {
 			ln := serveNode(t, b, n, "hub-secret")
 			f.secret("to-remote", "hub-secret")
 			f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"remote": dialConfig(ln.url, ln.pin, "to-remote")},
-				Extensions: policy(grant("user:alice", "remote", "use"))})
+				Grants: policy(grant("user:alice", "remote", "use"))})
 			waitNode(t, f.h, "remote", true)
 			cli := f.client(b, aliceToken)
 			waitFacet(t, cli, "remote")
@@ -146,7 +146,7 @@ func TestHubDialsNode(t *testing.T) {
 			bad := append([]byte{}, ln.pin...)
 			bad[0] ^= 0xff
 			f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"remote": dialConfig(ln.url, bad, "to-remote")},
-				Extensions: policy(grant("user:alice", "remote", "use"))})
+				Grants: policy(grant("user:alice", "remote", "use"))})
 			waitNode(t, f.h, "remote", false)
 			testutil.Eventually(t, 10*time.Second, func() bool {
 				st := f.h.Admin().NodeStates()["remote"]
@@ -208,7 +208,7 @@ func TestWaitingCallDialsAtOnce(t *testing.T) {
 	f := newFixture(t, func(o *Options) {
 		o.RedialBackoff, o.RedialBackoffMax, o.WaitingRedial = time.Hour, time.Hour, time.Hour
 	})
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"echo": f.dialedEcho("echo")}, Extensions: policy(grant("user:alice", "echo", "use"))})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"echo": f.dialedEcho("echo")}, Grants: policy(grant("user:alice", "echo", "use"))})
 	waitNode(t, f.h, "echo", true)
 	cli := f.client("websocket", aliceToken)
 	waitFacet(t, cli, "echo")
@@ -243,7 +243,7 @@ func TestWaitingCallDuringAttempt(t *testing.T) {
 	})
 	nc := f.dialedEcho("echo")
 	grants := policy(grant("user:alice", "echo", "use"))
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"echo": nc}, Extensions: grants})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"echo": nc}, Grants: grants})
 	waitNode(t, f.h, "echo", true)
 	cli := f.client("websocket", aliceToken)
 	waitFacet(t, cli, "echo")
@@ -256,7 +256,7 @@ func TestWaitingCallDuringAttempt(t *testing.T) {
 	t.Cleanup(func() { pc.Close() })
 	hole := nc.Clone()
 	hole.Link.Dial.URL = "https://" + pc.LocalAddr().String() + "/sparrow/node"
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"echo": hole}, Extensions: grants})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"echo": hole}, Grants: grants})
 	testutil.Eventually(t, 10*time.Second, func() bool {
 		f.h.mu.Lock()
 		defer f.h.mu.Unlock()

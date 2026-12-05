@@ -33,6 +33,9 @@ type ValidateEnv struct {
 	// and, while a commit of the slice is pending, its rollback target. Nil
 	// means no slice has content.
 	SliceDocs func(id string) []*Config
+	// NoSlices refuses every slice definition with the problem "not applied
+	// by this hub yet", for a hub that does not apply slices.
+	NoSlices bool
 }
 
 // IsReservedNodeID reports whether a node ID is reserved for the hub
@@ -149,6 +152,9 @@ func validateGrants(c *Config, add func(string, ...string)) {
 // validateSlices checks the slice definitions of the hub document and what
 // lies in their scopes.
 func validateSlices(c *Config, env ValidateEnv, add func(string, ...string)) {
+	if env.NoSlices && len(c.Slices) > 0 {
+		add("not applied by this hub yet", "slices")
+	}
 	ids := sortedKeys(c.Slices)
 	for i, id := range ids {
 		sl := c.Slices[id]

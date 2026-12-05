@@ -646,6 +646,173 @@
       ]
     },
     {
+      "name": "hub/grant-decisions",
+      "description": "Decisions by grants (hub.authorization): the effective level is the highest among the grants that apply to the principal or one of its groups on the facet's listed name, plus the fixed grant of use for everyone on sparrow.web; visible is view or higher; allowed is visible and the level is at least what the method needs (use, or manage for a method marked for managers). N.* matches N itself.",
+      "spec": "10.4",
+      "type": "grant_decision_table",
+      "grants": [
+        {
+          "principal": "user:ada@login.example.com",
+          "target": "acme.notes",
+          "level": "view"
+        },
+        {
+          "principal": "group:ops@login.example.com",
+          "target": "acme.*",
+          "level": "use"
+        },
+        {
+          "principal": "*",
+          "target": "acme.public",
+          "level": "use"
+        },
+        {
+          "principal": "user:bo@login.example.com",
+          "target": "acme.*",
+          "level": "manage"
+        },
+        {
+          "principal": "user:dee@login.example.com",
+          "target": "office/*",
+          "level": "view"
+        }
+      ],
+      "entries": [
+        {
+          "principal": "user:ada@login.example.com",
+          "groups": [],
+          "facet": "acme.notes",
+          "needs": "use",
+          "level": "view",
+          "visible": true,
+          "allowed": false
+        },
+        {
+          "principal": "user:ada@login.example.com",
+          "groups": [
+            "group:ops@login.example.com"
+          ],
+          "facet": "acme.notes",
+          "needs": "use",
+          "level": "use",
+          "visible": true,
+          "allowed": true
+        },
+        {
+          "principal": "user:ada@login.example.com",
+          "groups": [
+            "group:ops@login.example.com"
+          ],
+          "facet": "acme.notes",
+          "needs": "manage",
+          "level": "use",
+          "visible": true,
+          "allowed": false
+        },
+        {
+          "principal": "user:bo@login.example.com",
+          "groups": [],
+          "facet": "acme.notes",
+          "needs": "manage",
+          "level": "manage",
+          "visible": true,
+          "allowed": true
+        },
+        {
+          "principal": "anon:public",
+          "groups": [],
+          "facet": "acme.public",
+          "needs": "use",
+          "level": "use",
+          "visible": true,
+          "allowed": true
+        },
+        {
+          "principal": "anon:public",
+          "groups": [],
+          "facet": "acme.notes",
+          "needs": "use",
+          "level": "none",
+          "visible": false,
+          "allowed": false
+        },
+        {
+          "principal": "user:cy@other.example.com",
+          "groups": [
+            "group:ops@other.example.com"
+          ],
+          "facet": "acme.notes",
+          "needs": "use",
+          "level": "none",
+          "visible": false,
+          "allowed": false
+        },
+        {
+          "principal": "node:acme.charts",
+          "groups": [],
+          "facet": "sparrow.web",
+          "needs": "use",
+          "level": "use",
+          "visible": true,
+          "allowed": true
+        },
+        {
+          "principal": "user:bo@login.example.com",
+          "groups": [],
+          "facet": "acme",
+          "needs": "manage",
+          "level": "manage",
+          "visible": true,
+          "allowed": true
+        },
+        {
+          "principal": "user:bo@login.example.com",
+          "groups": [],
+          "facet": "acme-x.notes",
+          "needs": "use",
+          "level": "none",
+          "visible": false,
+          "allowed": false
+        },
+        {
+          "principal": "user:bo@login.example.com",
+          "groups": [],
+          "facet": "office/acme.notes",
+          "needs": "use",
+          "level": "none",
+          "visible": false,
+          "allowed": false
+        },
+        {
+          "principal": "user:dee@login.example.com",
+          "groups": [],
+          "facet": "office/acme.notes",
+          "needs": "use",
+          "level": "view",
+          "visible": true,
+          "allowed": false
+        },
+        {
+          "principal": "user:dee@login.example.com",
+          "groups": [],
+          "facet": "acme.notes",
+          "needs": "use",
+          "level": "none",
+          "visible": false,
+          "allowed": false
+        },
+        {
+          "principal": "user:ada@login.example.com",
+          "groups": [],
+          "facet": "acme",
+          "needs": "use",
+          "level": "none",
+          "visible": false,
+          "allowed": false
+        }
+      ]
+    },
+    {
       "name": "hub/acting-principals",
       "description": "Acting principals the hub checks for a call, by where it arrives from (section 10.4). acting null means the hub refuses the call.",
       "spec": "10.4, 10.8",

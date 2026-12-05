@@ -325,9 +325,9 @@ func (h *Hub) invalidateViewsLocked() {
 	h.views = map[string]*view{}
 }
 
-// policyFor returns the policy narrowed to one actor (ActorPolicy).
-func (h *Hub) policyFor(who Actor) Policy {
-	return h.policy.For(who)
+// decideFor returns the decider narrowed to one actor.
+func (h *Hub) decideFor(who Actor) *decider {
+	return h.decide.For(who)
 }
 
 // viewForLocked composes the schema of one session (10.3): the hub's own
@@ -338,7 +338,7 @@ func (h *Hub) policyFor(who Actor) Policy {
 func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 	h.nComposed.Add(1)
 	who := v.visibility()
-	pol := h.policyFor(who)
+	pol := h.decideFor(who)
 	var fs []listedFacet
 	for _, f := range h.hubFacetsLocked() {
 		if pol.Visible(who, f.ref) {
@@ -404,7 +404,7 @@ func (h *Hub) nodeChangedLocked(n *node, old []listedFacet) []*viewer {
 			return false
 		}
 		who := v.visibility()
-		pol := h.policyFor(who)
+		pol := h.decideFor(who)
 		for _, fs := range [][]listedFacet{old, cur} {
 			for _, f := range fs {
 				if pol.Visible(who, f.ref) {

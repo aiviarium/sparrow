@@ -67,7 +67,7 @@ func TestNodeRunAndCall(t *testing.T) {
 	defer h.Close(time.Second)
 	snap := h.Admin().Get()
 	doc := snap.Config.Clone()
-	doc.Extensions = map[string][]byte{hub.PolicyExtension: hub.EncodeGrants([]hub.Grant{{Principal: "user:alice", Facet: "cmd-tools", Level: hub.LevelUse}})}
+	doc.Grants = []admin.Grant{{Principal: "user:alice", Target: "cmd-tools", Level: admin.LevelUse}}
 	if _, err := h.Admin().Commit(&admin.CommitRequest{Base: snap.Revision, Config: doc}); err != nil {
 		t.Fatal(err)
 	}

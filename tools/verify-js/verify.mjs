@@ -815,6 +815,23 @@ function checkHub(v) {
       }
       for (const t of v.invalid_targets) check(!TARGET.test(t), v, `target ${JSON.stringify(t)} is invalid`);
       break;
+    case 'grant_decision_table': {
+      const rank = { none: 0, view: 1, use: 2, manage: 3 };
+      check(v.grants.length > 0 && v.entries.length > 0, v, 'entries');
+      for (const g of v.grants) check(TARGET.test(g.target) && g.level in rank && g.level !== 'none', v, `grant ${JSON.stringify(g)}`);
+      for (const e of v.entries) {
+        let best = e.facet === 'sparrow.web' ? rank.use : 0; // the fixed grant
+        for (const g of v.grants) {
+          if (!targetMatches(g.target, e.facet)) continue;
+          if (g.principal === '*' || g.principal === e.principal || e.groups.includes(g.principal)) best = Math.max(best, rank[g.level]);
+        }
+        const what = `${e.principal} on ${e.facet}`;
+        checkEq(Object.keys(rank)[best], e.level, v, `level of ${what}`);
+        checkEq(best >= 1, e.visible, v, `visible ${what}`);
+        checkEq(best >= 1 && best >= rank[e.needs], e.allowed, v, `allowed ${what}`);
+      }
+      break;
+    }
     case 'acting_principals_table':
       for (const e of v.entries) check(eqTJ(actingPrincipals(e), e.acting), v, `acting principals for ${JSON.stringify(e)}`);
       break;

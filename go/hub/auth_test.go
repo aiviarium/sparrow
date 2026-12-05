@@ -68,18 +68,18 @@ func (p *proxyNode) callWithContext(ctx context.Context, cc []byte) (any, error)
 	return call.Response(ctx)
 }
 
-func authHub(t *testing.T, tune func(*Options), grants ...Grant) *fixture {
+func authHub(t *testing.T, tune func(*Options), grants ...admin.Grant) *fixture {
 	f := newFixture(t, tune)
 	f.secret("proxy-1", "proxy-cred")
 	f.commitAuth(grants...)
 	return f
 }
 
-func (f *fixture) commitAuth(grants ...Grant) uint64 {
+func (f *fixture) commitAuth(grants ...admin.Grant) uint64 {
 	return f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{
 		"echo":  f.echo("echo"),
 		"proxy": dialInConfig("proxy-1"),
-	}, Extensions: policy(grants...)})
+	}, Grants: policy(grants...)})
 }
 
 func TestAuthorizationGrants(t *testing.T) {

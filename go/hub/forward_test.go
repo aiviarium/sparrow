@@ -79,7 +79,7 @@ func workHub(t *testing.T, tune func(*Options)) *fixture {
 	f := newFixture(t, tune)
 	f.secret("work-1", "work-cred")
 	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"work": dialInConfig("work-1")},
-		Extensions: policy(grant("user:alice", "work", "use"))})
+		Grants: policy(grant("user:alice", "work", "use"))})
 	return f
 }
 
@@ -215,7 +215,7 @@ func TestContextGraceCancelsNested(t *testing.T) {
 	f.secret("work-1", "work-cred")
 	f.secret("proxy-1", "proxy-cred")
 	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"work": dialInConfig("work-1"), "proxy": dialInConfig("proxy-1")},
-		Extensions: policy(grant("user:alice", "proxy", "use"), grant("user:alice", "work", "use"), grant("node:proxy", "work", "use"))})
+		Grants: policy(grant("user:alice", "proxy", "use"), grant("user:alice", "work", "use"), grant("node:proxy", "work", "use"))})
 	w := newWorker(t, f, "websocket", nil)
 	nested := make(chan error, 1)
 	b := nd.NewFacet("proxy", "1.0.0")
@@ -281,7 +281,7 @@ func TestForwardedGroups(t *testing.T) {
 	f.secret("work-1", "work-cred")
 	f.secret("proxy-1", "proxy-cred")
 	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"work": dialInConfig("work-1"), "proxy": dialInConfig("proxy-1")},
-		Extensions: policy(grant("user:alice", "proxy", "use"), grant("*", "work", "use"), grant("node:proxy", "work", "use"))})
+		Grants: policy(grant("user:alice", "proxy", "use"), grant("*", "work", "use"), grant("node:proxy", "work", "use"))})
 	w := newWorker(t, f, "websocket", nil)
 	var seen []string
 	var p *nd.Node
@@ -391,8 +391,8 @@ func TestContextExpiryRaceInTrack(t *testing.T) {
 	f.secret("work-1", "work-cred")
 	f.secret("proxy-1", "proxy-cred")
 	f.commit(&admin.Config{
-		Nodes:      map[string]*admin.NodeConfig{"work": dialInConfig("work-1"), "proxy": dialInConfig("proxy-1")},
-		Extensions: policy(grant("user:alice", "proxy", "use"), grant("user:alice", "work", "use"), grant("node:proxy", "work", "use")),
+		Nodes:  map[string]*admin.NodeConfig{"work": dialInConfig("work-1"), "proxy": dialInConfig("proxy-1")},
+		Grants: policy(grant("user:alice", "proxy", "use"), grant("user:alice", "work", "use"), grant("node:proxy", "work", "use")),
 	})
 	w1 := newWorker(t, f, "websocket", nil)
 	saved := make(chan []byte, 1)
@@ -461,8 +461,8 @@ func TestContextSweeperSingleTimerAndClose(t *testing.T) {
 	f := newFixture(t, func(o *Options) { o.Clock = clk })
 	f.secret("echo-1", "echo-cred")
 	f.commit(&admin.Config{
-		Nodes:      map[string]*admin.NodeConfig{"echo": dialInConfig("echo-1")},
-		Extensions: policy(grant("user:alice", "echo", "use")),
+		Nodes:  map[string]*admin.NodeConfig{"echo": dialInConfig("echo-1")},
+		Grants: policy(grant("user:alice", "echo", "use")),
 	})
 	b := nd.NewFacet("echo", "1.0.0")
 	b.Service("S").Method("m", nd.String, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) {

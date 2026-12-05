@@ -469,10 +469,7 @@ func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 	defer h.reconcile.Unlock()
 	h.mu.Lock()
 	h.cfg, h.rev = cfg, rev
-	if h.o.Policy == nil {
-		gs, _ := ParseGrants(cfg.Extensions[PolicyExtension])
-		h.policy = &hubPolicy{inner: &GrantPolicy{Grants: gs}, bootstrap: h.policy.bootstrap}
-	}
+	h.decide = &decider{idx: newGrantIndex(cfg.Grants), bootstrap: h.decide.bootstrap, enroll: h.decide.enroll}
 	h.loadInterfacesLocked(cfg)
 	var removed, changed, added, heal []*node
 	olds := map[*node]*admin.NodeConfig{}
@@ -549,7 +546,7 @@ func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 }
 
 // recheckQuarantined re-evaluates a connected node's full schema after the
-// hub's configuration (such as ref.interfaces) changed, admitting facets that
+// hub's configuration (its interface documents) changed, admitting facets that
 // now pass so they heal without a reconnect (10.3).
 func (h *Hub) recheckQuarantined(n *node) {
 	n.switching.Lock()
@@ -615,51 +612,13 @@ func (h *Hub) reconfigure(n *node, old *admin.NodeConfig) {
 // annotation key to value (9.4, 9.5).
 const WebExtension = "ref.web"
 
-// InterfacesExtension is the document extension listing interface
-// documents (a CBOR list of encoded interfaces) the hub verifies implements
-// claims against, besides those it knows (10.3).
-const InterfacesExtension = "ref.interfaces"
-
 func (h *Hub) validateExtension(nodeID, key string, v []byte) error {
 	switch {
-	case nodeID == "" && key == PolicyExtension:
-		if h.o.Policy != nil {
-			return errors.New("this hub uses its own policy; ref.policy is not used")
-		}
-		_, err := ParseGrants(v)
-		return err
-	case nodeID == "" && key == InterfacesExtension:
-		_, err := parseInterfaces(v)
-		return err
 	case nodeID == "" && key == WebExtension && h.o.Web:
 		_, err := web.ParseTopLevel(v, h.o.WebRoots)
 		return err
 	}
 	return admin.ErrUnsupported
-}
-
-func parseInterfaces(v []byte) ([]*schema.Interface, error) {
-	d := cbor.NewDecoder(v)
-	n, err := d.ArrayHead()
-	if err != nil {
-		return nil, errors.New("ref.interfaces is a list of encoded interface documents")
-	}
-	out := make([]*schema.Interface, 0, n)
-	for i := 0; i < n; i++ {
-		b, err := d.Bytes()
-		if err != nil {
-			return nil, fmt.Errorf("interface %d: want bytes", i)
-		}
-		iface, err := schema.DecodeInterface(b)
-		if err == nil {
-			err = iface.Validate()
-		}
-		if err != nil {
-			return nil, fmt.Errorf("interface %d: %v", i, err)
-		}
-		out = append(out, iface)
-	}
-	return out, nil
 }
 
 func (h *Hub) loadInterfacesLocked(cfg *admin.Config) {
@@ -669,12 +628,13 @@ func (h *Hub) loadInterfacesLocked(cfg *admin.Config) {
 	ai := adminiface.Interface()
 	ah, _ := ai.Hash()
 	h.ifaces[string(ah)] = ai
-	if v, ok := cfg.Extensions[InterfacesExtension]; ok {
-		list, _ := parseInterfaces(v)
-		for _, i := range list {
-			if hh, err := i.Hash(); err == nil {
-				h.ifaces[string(hh)] = i
-			}
+	for _, b := range cfg.Interfaces {
+		i, err := schema.DecodeInterface(b)
+		if err != nil || i.Validate() != nil {
+			continue // the document was validated; this cannot happen
+		}
+		if hh, err := i.Hash(); err == nil {
+			h.ifaces[string(hh)] = i
 		}
 	}
 }

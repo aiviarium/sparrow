@@ -26,7 +26,7 @@ func TestNeverSeenNodeHasNoFacets(t *testing.T) {
 	nc := f.echo("echo")
 	snap, _ := c.Get(ctx)
 	// Committed directly, so the echo process is not started yet.
-	if _, err := c.Commit(ctx, snap.Revision, &admin.Config{Nodes: map[string]*admin.NodeConfig{"echo": nc}, Extensions: policy(grant("user:alice", "echo", "use"))}, 0); err != nil {
+	if _, err := c.Commit(ctx, snap.Revision, &admin.Config{Nodes: map[string]*admin.NodeConfig{"echo": nc}, Grants: policy(grant("user:alice", "echo", "use"))}, 0); err != nil {
 		t.Fatal(err)
 	}
 	cli := f.client("webtransport", aliceToken)
@@ -53,7 +53,7 @@ func TestOfflineEchoProcesses(t *testing.T) {
 	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{
 		"echo":        f.echo("echo"),
 		"echo-dialed": f.dialedEcho("echo-dialed"),
-	}, Extensions: policy(grant("user:alice", "*", "use"))})
+	}, Grants: policy(grant("user:alice", "*", "use"))})
 	cli := f.client("websocket", aliceToken)
 	for _, c := range []struct {
 		id    string
@@ -170,7 +170,7 @@ func TestNotificationToOfflineNodeDropped(t *testing.T) {
 	}
 	f := newFixture(t, nil)
 	f.secret("acme-1", "cred-one")
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Extensions: policy(grant("user:alice", "acme", "use"))})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Grants: policy(grant("user:alice", "acme", "use"))})
 	first, err := dialInNode(t, f, "websocket", "acme", "cred-one", mk())
 	if err != nil {
 		t.Fatal(err)

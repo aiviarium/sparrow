@@ -32,9 +32,9 @@ type Options struct {
 	// Extension validates hub-specific extensions (see ValidateEnv); nil
 	// supports none.
 	Extension func(node, key string, value []byte) error
-	// Check adds problems of its own to those of every validation. The hub
-	// uses it to refuse what it does not apply yet.
-	Check func(c *Config) []Problem
+	// NoSlices refuses a document that defines slices, for a hub that does
+	// not apply them yet.
+	NoSlices bool
 	// WatchQueue is how many events a watcher may fall behind before it is
 	// ended with resource_exhausted (section 4); default 256.
 	WatchQueue int
@@ -231,16 +231,13 @@ func (m *Manager) env() ValidateEnv {
 		SecretExists: func(n string) bool { _, ok := m.SecretValue(n); return ok },
 		SecretValue:  m.SecretValue,
 		Extension:    m.o.Extension,
+		NoSlices:     m.o.NoSlices,
 	}
 }
 
 // ValidateDoc validates a document without the revision check.
 func (m *Manager) ValidateDoc(c *Config) []Problem {
-	ps := Validate(c, m.env())
-	if m.o.Check != nil {
-		ps = append(ps, m.o.Check(c)...)
-	}
-	return ps
+	return Validate(c, m.env())
 }
 
 func errAborted(msg string) error { return &session.Error{Code: status.Aborted, Message: msg} }

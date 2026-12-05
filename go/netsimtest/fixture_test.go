@@ -183,10 +183,10 @@ func (e *env) commit(nc *admin.NodeConfig) {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	grants := hub.EncodeGrants([]hub.Grant{{Principal: "user:alice", Facet: "work", Level: hub.LevelUse},
-		{Principal: "user:alice", Facet: "work.*", Level: hub.LevelUse}})
+	grants := []admin.Grant{{Principal: "user:alice", Target: "work", Level: admin.LevelUse},
+		{Principal: "user:alice", Target: "work.*", Level: admin.LevelUse}}
 	if _, err := ac.Commit(ctx, snap.Revision, &admin.Config{Nodes: map[string]*admin.NodeConfig{"work": nc},
-		Extensions: map[string][]byte{hub.PolicyExtension: grants}}, 0); err != nil {
+		Grants: grants}, 0); err != nil {
 		e.t.Fatalf("commit: %v %v", err, admin.ProblemsOf(err))
 	}
 }
