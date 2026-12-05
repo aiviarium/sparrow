@@ -15,7 +15,7 @@ This repository implements it. Comments and docs here cite the spec by node, suc
 
 **Status: draft.** The spec is a working draft and will change; so will the vectors.
 
-Dual-licensed under MIT (`LICENSE-MIT`) or Apache-2.0 (`LICENSE-APACHE`), at your option.
+Dual-licensed under MIT (`LICENSE-MIT`) or Apache-2.0 (`LICENSE-APACHE`), at your option. Third-party material and its notices are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ## Repository layout
 

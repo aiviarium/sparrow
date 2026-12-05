@@ -14,6 +14,7 @@ below); and the Web Profile server (section "Web Profile" below).
 | `schema` | The facet model (6): types, CBOR codec, canonical form and hashes, validation, compatibility (sparrow.schema.evolution), interface conformance on wire shapes (sparrow.schema.interfaces), deltas and per-session schema state (sparrow.schema.canonical_form), the built-in facet 1 `sparrow.web` (sparrow.web.modules). |
 | `value` | Schema-driven payload encoder/decoder: positional structs with trailing-null omission, sparse structs, enums, unions, `dynamic`, `symbol`, byte-stream tokens. |
 | `websign` | Module signing (sparrow.web.signing): key IDs, signature inputs, certificates, revocation lists, web-module entries, the acceptance verdict, semver precedence and rollback records. |
+| `hybridsig` | The composite signature `mldsa65-ed25519`, MLDSA65-Ed25519-SHA512 of RFC 10073 (sparrow.security.composite): ML-DSA-65 and Ed25519 over one message representative, valid only when both verify. Standard library only (`crypto/mldsa`). Tested against the RFC's published vectors (`testdata/`). |
 | `names` | Name grammars: facet names, node IDs, module ids, imported names, principals (sparrow.schema.ids, sparrow.web.modules and sparrow.hub). |
 | `compat` | Release compatibility (specs: `sparrow/spec/compat.heron`): the `release.json` manifest (`ParseManifest`, `Manifest.Validate`), `Check` of `requires` against `provides`, `Message` (and `ProtocolMessage`, `HostAPIMessage`) as the one function that words a problem, `ProvidesFromSchema` from a hub's `sparrow.interfaces` annotation, and `FacetsImplementing` by interface name and caret range. Shared vectors: `compat.json`; the TypeScript twin is `compat.ts`. |
 | `interfacesiface` | The `sparrow.interfaces` v1 interface, which serves interface documents by their hash: `Interface()`, `Facet(id)`, `InterfaceHash()`. |
@@ -96,6 +97,7 @@ string of `../test-vectors` (`internal/fuzzseed`) and from hand-written inputs:
 | `value` | `FuzzDecode` (a fixed facet), `FuzzDecodeWithFacet` (arbitrary facet, type and value) |
 | `websign` | `FuzzDecode` (certificates, revocation lists, module entries), `FuzzVerify` (the acceptance verdict), `FuzzVersion` (semver precedence) |
 | `web` | `FuzzTicket` (JWT tickets), `FuzzEntry`, `FuzzTopLevel` (`ref.web`, the loader), `FuzzRange` (hostApi), `FuzzSnapshot` |
+| `hybridsig` | `FuzzVerify` (public keys and signatures) |
 | `names` | `FuzzNames` (every grammar against a regular expression) |
 | `admin` | `FuzzDecode` (document, CommitRequest, validation, JSON form), `FuzzConfigJSON` |
 | `hub` | `FuzzDecider` (arbitrary grants) |
