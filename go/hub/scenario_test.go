@@ -23,6 +23,7 @@ import (
 	"github.com/aiviarium/sparrow/go/internal/testutil"
 	"github.com/aiviarium/sparrow/go/internal/vectors"
 	nd "github.com/aiviarium/sparrow/go/node"
+	"github.com/aiviarium/sparrow/go/nodesiface"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
 	"github.com/aiviarium/sparrow/go/status"
@@ -235,7 +236,8 @@ func runHubScenario(t *testing.T, binding string, sc *hscenario) {
 		o.SchemaName, o.SchemaVersion = host.Name, host.Version
 		o.AdminFacetID = 1000
 		o.interfacesFacetID = 1001
-		o.hideOwn = map[string]bool{interfacesiface.FacetName: true}
+		o.nodesFacetID = 1002
+		o.hideOwn = map[string]bool{interfacesiface.FacetName: true, nodesiface.FacetName: true}
 		o.Tokens = append(o.Tokens, Credential{Token: "v4.public.TEST-ONLY-TICKET", Principal: "user:scenario"})
 		params := sc.Given.ServerParams
 		o.Session = func(c *session.Config) {

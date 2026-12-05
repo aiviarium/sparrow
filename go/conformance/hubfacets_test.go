@@ -8,8 +8,28 @@ import (
 	"github.com/aiviarium/sparrow/go/hub"
 	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/internal/vectors"
+	"github.com/aiviarium/sparrow/go/nodesiface"
 	"github.com/aiviarium/sparrow/go/schema"
 )
+
+// hubFacet is how the library builds the interface and the facet of one of
+// the hub's own facets.
+type hubFacet struct {
+	iface func() *schema.Interface
+	hash  func() []byte
+	facet func(id uint64) *schema.Facet
+}
+
+func hubFacetLib(t *testing.T, name string) hubFacet {
+	switch name {
+	case interfacesiface.FacetName:
+		return hubFacet{interfacesiface.Interface, interfacesiface.InterfaceHash, interfacesiface.Facet}
+	case nodesiface.FacetName:
+		return hubFacet{nodesiface.Interface, nodesiface.InterfaceHash, nodesiface.Facet}
+	}
+	t.Fatalf("no library definition of %q", name)
+	return hubFacet{}
+}
 
 // hubfacets.json: the interfaces of the hub's own facets, as the library
 // builds them.
@@ -23,11 +43,12 @@ func TestHubFacets(t *testing.T) {
 		if !bytes.Equal(cb, v.Hex("canonical_cbor")) || !bytes.Equal(cb, v.CBOR("canonical")) {
 			t.Fatalf("canonical differs")
 		}
-		lb, err := interfacesiface.Interface().CanonicalBytes()
+		lib := hubFacetLib(t, i.Name)
+		lb, err := lib.iface().CanonicalBytes()
 		if err != nil || !bytes.Equal(lb, cb) {
-			t.Fatalf("interfacesiface.Interface() differs from the vector\n got %x\nwant %x", lb, cb)
+			t.Fatalf("the library's interface document differs from the vector\n got %x\nwant %x", lb, cb)
 		}
-		if h := interfacesiface.InterfaceHash(); !bytes.Equal(h, v.Hex("hash")) {
+		if h := lib.hash(); !bytes.Equal(h, v.Hex("hash")) {
 			t.Fatalf("interface hash %x, want %x", h, v.Hex("hash"))
 		}
 	}, "interface")
@@ -38,9 +59,9 @@ func TestHubFacets(t *testing.T) {
 			t.Fatal(err)
 		}
 		cb, _ := f.CanonicalBytes()
-		lb, _ := interfacesiface.Facet(f.ID).CanonicalBytes()
+		lb, _ := hubFacetLib(t, f.Name).facet(f.ID).CanonicalBytes()
 		if !bytes.Equal(cb, v.Hex("canonical_cbor")) || !bytes.Equal(lb, cb) {
-			t.Fatalf("interfacesiface.Facet differs from the vector")
+			t.Fatalf("the library's facet differs from the vector")
 		}
 		if h, _ := f.Hash(); !bytes.Equal(h, v.Hex("facet_hash")) {
 			t.Fatalf("facet hash %x", h)
@@ -132,4 +153,29 @@ func TestInterfaceDocuments(t *testing.T) {
 			}
 		}
 	}, "interface_documents_table")
+}
+
+// hub.offline.cases: which listed facets are offline.
+func TestOfflineFacets(t *testing.T) {
+	each(t, "hub.json", func(t *testing.T, v vectors.Vector) {
+		var entries []struct {
+			Facet     string `json:"facet"`
+			Situation string `json:"situation"`
+			Kind      string `json:"kind"`
+			LinkReady bool   `json:"link_ready"`
+			Upstream  string `json:"upstream"`
+			Offline   bool   `json:"offline"`
+		}
+		v.Into("entries", &entries)
+		if len(entries) < 9 {
+			t.Fatal("the canonical cases")
+		}
+		for _, e := range entries {
+			imported := e.Kind == "peer" || e.Kind == "mount"
+			got := hub.OfflineFacet(e.Kind == "own", e.LinkReady, imported, e.Upstream == "reports_offline")
+			if got != e.Offline {
+				t.Errorf("%s (%s): offline %v, want %v", e.Facet, e.Situation, got, e.Offline)
+			}
+		}
+	}, "offline_table")
 }

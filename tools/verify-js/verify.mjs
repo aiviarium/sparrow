@@ -917,6 +917,9 @@ function checkHub(v) {
     case 'interface_documents_table':
       checkInterfaceDocuments(v);
       break;
+    case 'offline_table':
+      checkOffline(v);
+      break;
     case 'key_credential': {
       const pub = unhex(v.public_key);
       checkEq(hex(publicKeyRaw(privateKeyFromSeed(unhex(v.seed)))), v.public_key, v, 'public key of the seed');
@@ -1141,24 +1144,53 @@ function sliceProblems(e, hubSlices, ifaceHex, adminHash) {
 }
 
 // hubfacets.json (specs: sparrow/spec/hub_facets), transcribed independently of the generator.
+// The type ids of the scalar types: 3 uint, 7 bytes, 0 unit.
+const HUB_FACETS = {
+  'sparrow.interfaces': {
+    types: [],
+    service: [0, 'Interfaces', [[0, 'get', 7, 7, [], IDEM, {}]], {}],
+  },
+  'sparrow.nodes': {
+    // 64 NodeStatus: struct, one field 0 offline, list of uint; watch has flag 0x10 (output end) only.
+    types: [[0, 64, 'NodeStatus', [[0, 'offline', [0, 3], 0, {}]], 0, {}]],
+    service: [0, 'Nodes', [[0, 'watch', 0, [3, 64], [], 0x10, {}]], {}],
+  },
+};
+
 function checkHubfacets(v) {
   checkSchema(v);
   const iface = v.type === 'interface' ? v.input : byName.get(v.interface).input;
-  checkEq(iface[0], 'sparrow.interfaces', v, 'interface name');
+  const name = iface[0];
+  const want = HUB_FACETS[name];
+  check(want !== undefined, v, `a known hub facet ${name}`);
   checkEq(iface[1], '1.0.0', v, 'interface version');
   const c = canonicalIface(iface);
-  check(eqTJ(c[2], []), v, 'no types');
+  check(eqTJ(c[2], want.types), v, 'types');
   check(eqTJ(c[4], []), v, 'no sigils');
   checkEq(c[3].length, 1, v, 'one service');
-  checkEq(c[3][0][0], 0, v, 'service 0');
-  checkEq(c[3][0][1], 'Interfaces', v, 'service name');
-  check(eqTJ(c[3][0][2], [[0, 'get', 7, 7, [], IDEM, {}]]), v, 'method 0 get: bytes in, bytes out, idempotent, no errors');
-  check(eqTJ(c[3][0][3], {}), v, 'no annotations');
+  check(eqTJ(c[3][0], want.service), v, `service 0 ${want.service[1]} and its methods, with no errors and no annotations`);
   if (v.type === 'facet') {
     check(conforms(v.input, iface) === null, v, 'the facet conforms to the interface');
     checkEq(v.input[P.implements].$bytes, byName.get(v.interface).hash, v, 'implements = interface hash');
-    checkEq(v.input[P.name], 'sparrow.interfaces', v, 'facet name');
+    checkEq(v.input[P.name], name, v, 'facet name');
     checkEq(v.input[P.version], '1.0.0', v, 'facet version');
+  }
+}
+
+// hub.offline.cases, transcribed independently of the Go hub: whether a
+// listed facet is offline.
+function checkOffline(v) {
+  check(v.entries.length >= 9, v, 'the canonical cases');
+  const kinds = new Set(['own', 'node', 'peer', 'mount']);
+  const upstream = new Set(['lists_none', 'reports_offline', 'reports_online']);
+  for (const e of v.entries) {
+    const what = `${e.facet} (${e.situation})`;
+    check(kinds.has(e.kind) && upstream.has(e.upstream), v, `${what}: known kind and upstream`);
+    let offline;
+    if (e.kind === 'own') offline = false;
+    else if (!e.link_ready) offline = true;
+    else offline = (e.kind === 'peer' || e.kind === 'mount') && e.upstream === 'reports_offline';
+    checkEq(offline, e.offline, v, `${what}: offline`);
   }
 }
 

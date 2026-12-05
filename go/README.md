@@ -16,6 +16,7 @@ below); and the Web Profile server (section "Web Profile" below).
 | `websign` | Module signing (9.5): key IDs, signature inputs, certificates, revocation lists, web-module entries, the acceptance verdict, semver precedence and rollback records. |
 | `names` | Name grammars: facet names, node IDs, module ids, imported names, principals (6.1, 9.4, 10.2-10.8). |
 | `interfacesiface` | The `sparrow.interfaces` v1 interface, which serves interface documents by their hash: `Interface()`, `Facet(id)`, `InterfaceHash()`. |
+| `nodesiface` | The `sparrow.nodes` v1 interface, which tells a session which of its facets are offline: `Interface()`, `Facet(id)`, `InterfaceHash()`, `EncodeNodeStatus`, `DecodeNodeStatus`. |
 | `adminiface` | The `sparrow.hub.admin` v1 interface (`../spec/hub-admin.md`): `Interface()`, `Facet(id)`, `InterfaceHash()`, type, method and sigil IDs. |
 | `session`, `transport/...`, `node`, `sparrow echo` | See `session/README.md`. The bindings are `transport/webtransport`, `transport/websocket`, `transport/pipe` (4.7: a process the program starts, or its own standard input and output; the hub does not use it) and `transport/mem` (tests). `sparrow echo` dials in to a hub (`-hub`) or waits to be dialed (`-listen`). |
 | `admin` | `sparrow.hub.admin` v1: the document (CBOR and JSON forms), validation, revisions, confirmation and rollback, stored secrets, watch, persistence in a data directory, the facet handler and a client. One `Manager` serves the hub's document and each slice's, which share a lock (`Options.Lock`), and take what depends on the other documents from `Options.Env`. Revision and node states are the sigils `RevisionState.*` and `NodeState.*`; their `String` methods, and the JSON output of `sparrow admin`, give the value name alone (`pending`, `connected`, ...). |
@@ -256,6 +257,12 @@ Choices worth knowing (details in `spec/reference-server.md`):
   fails or names a hash for which no document is held quarantines only that facet, and heals without
   reconnect when the hub gains the document. Every hub publishes `sparrow.interfaces` v1
   (`interfacesiface`): `get(hash)` answers the canonical encoding of a held document, to every principal.
+- Node status: every hub publishes `sparrow.nodes` v1 (`nodesiface`) to every principal. `watch` streams
+  the complete set of offline facet IDs of the caller's schema, in ascending order, at once and then
+  whenever it differs, after a delay of 250 ms on `Options.Clock` that merges quick changes. A facet is
+  offline when its node has no routed session; a facet imported from a peer also when the link is down
+  or when the peer reports it offline through its own `sparrow.nodes`, which the hub watches over every
+  peer link (restarting with a backoff of 1 s to 30 s). A status change never changes a schema.
 - Contexts are 16 random bytes, bound to the node link they were issued on, valid while the call is
   open and 2 s after (never after its deadline); when the grace period ends the hub ends nested calls
   still carrying it with `permission_denied` (Error to the node, Cancel to the callee).

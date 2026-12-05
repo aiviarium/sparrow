@@ -12,6 +12,7 @@ import (
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/names"
+	"github.com/aiviarium/sparrow/go/nodesiface"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
 	"github.com/aiviarium/sparrow/go/web"
@@ -185,6 +186,9 @@ func (h *Hub) hubFacetsLocked() []listedFacet {
 		xf := interfacesiface.Facet(h.ifacesID)
 		_ = xf.Seal()
 		h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: h.ifacesID, Name: xf.Name, Def: xf}, def: xf, verified: true})
+		nf := nodesiface.Facet(h.nodesID)
+		_ = nf.Seal()
+		h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: h.nodesID, Name: nf.Name, Def: nf}, def: nf, verified: true})
 		if h.enr != nil {
 			ef := h.enr.def.Clone()
 			ef.ID = h.enrollID
@@ -321,6 +325,7 @@ func (h *Hub) viewOf(v *viewer) *view {
 }
 
 func (h *Hub) dropNodeViewsLocked(n *node) {
+	h.statusChangedLocked()
 	for k, vw := range h.views {
 		if vw.v.node == n {
 			delete(h.views, k)
@@ -331,6 +336,7 @@ func (h *Hub) dropNodeViewsLocked(n *node) {
 // invalidateViewsLocked forgets every composed view, after a change that
 // may affect any of them: a new document, a policy change.
 func (h *Hub) invalidateViewsLocked() {
+	h.statusChangedLocked()
 	h.views = map[string]*view{}
 }
 
@@ -415,6 +421,7 @@ func (h *Hub) mayListLocked(v *viewer, n *node) bool {
 // the sessions that have them, the only ones whose schema can change.
 func (h *Hub) nodeChangedLocked(n *node, old []listedFacet) []*viewer {
 	cur := h.nodeFacetsLocked(n)
+	h.statusChangedLocked()
 	seen := map[string]bool{}
 	sees := func(v *viewer) bool {
 		if !h.mayListLocked(v, n) {

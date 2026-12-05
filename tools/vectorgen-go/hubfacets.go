@@ -1,7 +1,7 @@
 package main
 
 // The hub's own facets that every principal may call (specs:
-// sparrow/spec/hub_facets): sparrow.interfaces v1 here, and the interface
+// sparrow/spec/hub_facets): sparrow.interfaces v1 and sparrow.nodes v1 here, and the interface
 // documents a hub gains from `sparrow.interfaceDocuments`
 // (hub.interface_documents).
 
@@ -15,13 +15,27 @@ func interfacesFacet(id int) []any {
 	return facetDoc(id, "sparrow.interfaces", "1.0.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
 }
 
-func hubfacetsVectors() O {
-	iface := interfacesIface()
+// nodesIface is sparrow.nodes v1: type 64 NodeStatus, a struct with the one
+// field 0 offline (list of uint), and service 0 Nodes with method 0 watch,
+// whose output is [3, NodeStatus] and so sets flag 0x10.
+func nodesIface() []any {
+	status := structDef(64, "NodeStatus", list(field(0, "offline", tList(tUint), 0, nil)), 0, nil)
+	m := method(0, "watch", tUnit, tStream(64), nil, fOutputEnd, nil)
+	return ifaceDoc("sparrow.nodes", "1.0.0", list(status), list(service(0, "Nodes", list(m), nil)), nil)
+}
+
+func nodesFacet(id int) []any {
+	i := nodesIface()
+	return facetDoc(id, "sparrow.nodes", "1.0.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
+}
+
+// hubfacetVectors are the interface document and the facet of one of the
+// hub's own facets; the descriptions and spec references are given.
+func hubfacetVectors(key string, iface, facet []any, ifaceDesc, facetDesc, ifaceSpec, facetSpec string) []any {
 	if e := validateIface(iface); e != nil {
 		panic(e)
 	}
 	ic := canonicalIface(iface)
-	facet := interfacesFacet(20)
 	if _, e := validateFacet(facet); e != nil {
 		panic(e)
 	}
@@ -30,15 +44,27 @@ func hubfacetsVectors() O {
 	}
 	fc := canonicalFacet(facet)
 	fhb := enc(facetHashInput(facet))
-	return o("area", "hubfacets", "vectors", []any{
-		o("name", "hubfacets/interfaces/interface", "description", "The canonical interface document of sparrow.interfaces v1: no types, no sigils, service 0 Interfaces with one method, 0 get, which takes an interface hash as bytes (7), returns the canonical encoding of an interface document as bytes (7) and is idempotent (flag 0x1). The document is named sparrow.interfaces, version \"1.0.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code (not_found).",
-			"spec", "hub_facets.interfaces, core 6.5, 6.6", "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
+	return []any{
+		o("name", "hubfacets/"+key+"/interface", "description", ifaceDesc,
+			"spec", ifaceSpec, "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
 			"hash", hx(ifaceHash(iface)), "expected_valid", true),
-		o("name", "hubfacets/interfaces/facet", "description", "A hub's sparrow.interfaces facet under facet ID 20 (the hub's choice): name sparrow.interfaces, version 1.0.0, the interface's service, and implements the interface hash. It implements hubfacets/interfaces/interface.",
-			"spec", "hub_facets.interfaces.interfaces_facet, core 6.5", "type", "facet", "input", tj(facet), "canonical", tj(fc), "canonical_cbor", hx(enc(fc)),
+		o("name", "hubfacets/"+key+"/facet", "description", facetDesc,
+			"spec", facetSpec, "type", "facet", "input", tj(facet), "canonical", tj(fc), "canonical_cbor", hx(enc(fc)),
 			"hash_input_diag", diag(fhb), "hash_input_cbor", hx(fhb), "facet_hash", hx(facetHash(facet)),
-			"interface", "hubfacets/interfaces/interface", "expected_conforms", true),
-	})
+			"interface", "hubfacets/"+key+"/interface", "expected_conforms", true),
+	}
+}
+
+func hubfacetsVectors() O {
+	vs := hubfacetVectors("interfaces", interfacesIface(), interfacesFacet(20),
+		"The canonical interface document of sparrow.interfaces v1: no types, no sigils, service 0 Interfaces with one method, 0 get, which takes an interface hash as bytes (7), returns the canonical encoding of an interface document as bytes (7) and is idempotent (flag 0x1). The document is named sparrow.interfaces, version \"1.0.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code (not_found).",
+		"A hub's sparrow.interfaces facet under facet ID 20 (the hub's choice): name sparrow.interfaces, version 1.0.0, the interface's service, and implements the interface hash. It implements hubfacets/interfaces/interface.",
+		"hub_facets.interfaces, core 6.5, 6.6", "hub_facets.interfaces.interfaces_facet, core 6.5")
+	vs = append(vs, hubfacetVectors("nodes", nodesIface(), nodesFacet(21),
+		"The canonical interface document of sparrow.nodes v1: type 64 NodeStatus, a struct with the one field 0 offline, a list of uint (flags 0), no sigils, service 0 Nodes with one method, 0 watch, which takes unit (0) and returns a stream of NodeStatus ([3, 64]); its flags are 0x10 (output end) and no other. The document is named sparrow.nodes, version \"1.0.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code.",
+		"A hub's sparrow.nodes facet under facet ID 21 (the hub's choice): name sparrow.nodes, version 1.0.0, the interface's type and service, and implements the interface hash. It implements hubfacets/nodes/interface.",
+		"hub_facets.nodes, core 6.5, 6.6", "hub_facets.nodes.nodes_facet, core 6.5")...)
+	return o("area", "hubfacets", "vectors", vs)
 }
 
 // interfaceDocumentVectors are the canonical cases of
@@ -145,4 +171,29 @@ func strs(xs []string) []any {
 		out[i] = x
 	}
 	return out
+}
+
+// offlineVectors are the canonical cases of hub.offline.cases.
+func offlineVectors() O {
+	row := func(facet, kind string, linkReady bool, upstream string, offline bool, situation string) O {
+		return o("facet", facet, "situation", situation, "kind", kind, "link_ready", linkReady, "upstream", upstream, "offline", offline)
+	}
+	const (
+		none    = "lists_none"
+		reports = "reports_offline"
+		online  = "reports_online"
+	)
+	entries := []any{
+		row("sparrow.hub.admin", "own", true, none, false, "any"),
+		row("acme.notes", "node", true, none, false, "acme has a ready session"),
+		row("acme.notes", "node", false, none, true, "acme has none, and its last known facets are listed"),
+		row("hub-b/acme.notes", "peer", false, none, true, "the peer link has no ready session"),
+		row("hub-b/acme.notes", "peer", true, reports, true, "the link is ready, and hub-b reports acme.notes offline"),
+		row("hub-b/acme.notes", "peer", true, none, false, "the link is ready, and hub-b lists no sparrow.nodes on it"),
+		row("office/acme.notes", "mount", false, none, true, "the mount has no ready session"),
+		row("office/acme.notes", "mount", true, reports, true, "the mount is ready, and the upstream reports acme.notes offline"),
+		row("office/acme.notes", "mount", true, online, false, "the mount is ready, and the upstream reports it online"),
+	}
+	return o("name", "hub/offline", "description", "Offline facets (hub.offline.cases, offline_facet, imported_status). Every row is one facet a session sees: its listed name, the kind of what serves it (own: a facet of the hub itself; node: a configured node; peer: a facet imported over a peer link; mount: over a mount), whether the node's session or the link has a ready session, and, for an imported facet, what the hub at the other end of the link says over its sparrow.nodes: reports_offline (it reports the facet offline), reports_online (it reports every facet online) or lists_none (it lists no sparrow.nodes on the link). offline is the expected outcome.",
+		"spec", "hub.offline.offline_facet, hub.offline.imported_status", "type", "offline_table", "entries", entries)
 }

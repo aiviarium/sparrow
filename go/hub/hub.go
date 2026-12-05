@@ -30,6 +30,7 @@ import (
 	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/keyauth"
 	"github.com/aiviarium/sparrow/go/names"
+	"github.com/aiviarium/sparrow/go/nodesiface"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
 	"github.com/aiviarium/sparrow/go/status"
@@ -179,6 +180,7 @@ type Options struct {
 	// to the first node.
 	hideOwn           map[string]bool
 	interfacesFacetID uint64
+	nodesFacetID      uint64
 }
 
 // AnonymousPrincipal is the principal of a session without a credential
@@ -211,6 +213,10 @@ type Hub struct {
 	docsGained bool      // a check gained a document since the last settleDocs
 	ifacesH    session.Handler
 	ifacesID   uint64
+	nodesID    uint64
+	// statusCh is closed, and replaced, whenever the offline state of any
+	// facet may have changed: the watches of sparrow.nodes wait on it.
+	statusCh   chan struct{}
 	calls      map[*activeCall]struct{}
 	contexts   map[string]*callContext
 	ctxHeap    ctxHeap
@@ -306,7 +312,7 @@ func New(o Options) (*Hub, error) {
 		o.RedialBackoffMax = o.RedialBackoff
 	}
 	h := &Hub{o: o, log: o.Logger, clock: o.Clock, nodes: map[string]*node{}, viewers: map[*viewer]struct{}{}, views: map[string]*view{}, conns: map[transport.Conn]struct{}{},
-		trusted: trusted, docs: newDocStore(), calls: map[*activeCall]struct{}{},
+		trusted: trusted, docs: newDocStore(), statusCh: make(chan struct{}), calls: map[*activeCall]struct{}{},
 		contexts: map[string]*callContext{}}
 	if h.log == nil {
 		h.log = slog.New(slog.DiscardHandler)
@@ -348,6 +354,11 @@ func New(o Options) (*Hub, error) {
 	}
 	h.ifacesID = tab.allocate(ik)
 	h.ifacesH = interfacesHandler(h)
+	nk := facetKey{node: "", name: nodesiface.FacetName, major: schema.Major(nodesiface.Version)}
+	if o.nodesFacetID != 0 {
+		tab.fix(nk, o.nodesFacetID)
+	}
+	h.nodesID = tab.allocate(nk)
 	for _, i := range o.Interfaces {
 		if err := i.Validate(); err != nil {
 			return nil, fmt.Errorf("hub: Options.Interfaces: %q: %w", i.Name, err)

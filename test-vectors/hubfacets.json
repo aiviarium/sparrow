@@ -130,6 +130,227 @@
       "facet_hash": "010f131cfb13c2f6c9dc1d6104d245ff1d5cebd77edf3c896c4ed264ae85bdc153",
       "interface": "hubfacets/interfaces/interface",
       "expected_conforms": true
+    },
+    {
+      "name": "hubfacets/nodes/interface",
+      "description": "The canonical interface document of sparrow.nodes v1: type 64 NodeStatus, a struct with the one field 0 offline, a list of uint (flags 0), no sigils, service 0 Nodes with one method, 0 watch, which takes unit (0) and returns a stream of NodeStatus ([3, 64]); its flags are 0x10 (output end) and no other. The document is named sparrow.nodes, version \"1.0.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code.",
+      "spec": "hub_facets.nodes, core 6.5, 6.6",
+      "type": "interface",
+      "input": [
+        "sparrow.nodes",
+        "1.0.0",
+        [
+          [
+            0,
+            64,
+            "NodeStatus",
+            [
+              [
+                0,
+                "offline",
+                [
+                  0,
+                  3
+                ],
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ]
+        ],
+        [
+          [
+            0,
+            "Nodes",
+            [
+              [
+                0,
+                "watch",
+                0,
+                [
+                  3,
+                  64
+                ],
+                [],
+                16,
+                {}
+              ]
+            ],
+            {}
+          ]
+        ],
+        []
+      ],
+      "canonical": [
+        "sparrow.nodes",
+        "1.0.0",
+        [
+          [
+            0,
+            64,
+            "NodeStatus",
+            [
+              [
+                0,
+                "offline",
+                [
+                  0,
+                  3
+                ],
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ]
+        ],
+        [
+          [
+            0,
+            "Nodes",
+            [
+              [
+                0,
+                "watch",
+                0,
+                [
+                  3,
+                  64
+                ],
+                [],
+                16,
+                {}
+              ]
+            ],
+            {}
+          ]
+        ],
+        []
+      ],
+      "canonical_cbor": "856d73706172726f772e6e6f64657365312e302e3081860018406a4e6f6465537461747573818500676f66666c696e6582000300a000a0818400654e6f64657381870065776174636800820318408010a0a080",
+      "hash": "0152e31aef0c810f549bfe0410af7f5cf00f6ef3ef42339d321525b7b37d40e18a",
+      "expected_valid": true
+    },
+    {
+      "name": "hubfacets/nodes/facet",
+      "description": "A hub's sparrow.nodes facet under facet ID 21 (the hub's choice): name sparrow.nodes, version 1.0.0, the interface's type and service, and implements the interface hash. It implements hubfacets/nodes/interface.",
+      "spec": "hub_facets.nodes.nodes_facet, core 6.5",
+      "type": "facet",
+      "input": [
+        21,
+        "sparrow.nodes",
+        "1.0.0",
+        [
+          [
+            0,
+            64,
+            "NodeStatus",
+            [
+              [
+                0,
+                "offline",
+                [
+                  0,
+                  3
+                ],
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ]
+        ],
+        [
+          [
+            0,
+            "Nodes",
+            [
+              [
+                0,
+                "watch",
+                0,
+                [
+                  3,
+                  64
+                ],
+                [],
+                16,
+                {}
+              ]
+            ],
+            {}
+          ]
+        ],
+        [],
+        {
+          "$bytes": "0152e31aef0c810f549bfe0410af7f5cf00f6ef3ef42339d321525b7b37d40e18a"
+        },
+        [],
+        {}
+      ],
+      "canonical": [
+        21,
+        "sparrow.nodes",
+        "1.0.0",
+        [
+          [
+            0,
+            64,
+            "NodeStatus",
+            [
+              [
+                0,
+                "offline",
+                [
+                  0,
+                  3
+                ],
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ]
+        ],
+        [
+          [
+            0,
+            "Nodes",
+            [
+              [
+                0,
+                "watch",
+                0,
+                [
+                  3,
+                  64
+                ],
+                [],
+                16,
+                {}
+              ]
+            ],
+            {}
+          ]
+        ],
+        [],
+        {
+          "$bytes": "0152e31aef0c810f549bfe0410af7f5cf00f6ef3ef42339d321525b7b37d40e18a"
+        },
+        [],
+        {}
+      ],
+      "canonical_cbor": "89156d73706172726f772e6e6f64657365312e302e3081860018406a4e6f6465537461747573818500676f66666c696e6582000300a000a0818400654e6f64657381870065776174636800820318408010a0a08058210152e31aef0c810f549bfe0410af7f5cf00f6ef3ef42339d321525b7b37d40e18a80a0",
+      "hash_input_diag": "[0, \"\", \"1.0.0\", [[0, 64, \"NodeStatus\", [[0, \"offline\", [0, 3], 0, {}]], 0, {}]], [[0, \"Nodes\", [[0, \"watch\", 0, [3, 64], [], 16, {}]], {}]], [], h'0152e31aef0c810f549bfe0410af7f5cf00f6ef3ef42339d321525b7b37d40e18a', [], {}]",
+      "hash_input_cbor": "89006065312e302e3081860018406a4e6f6465537461747573818500676f66666c696e6582000300a000a0818400654e6f64657381870065776174636800820318408010a0a08058210152e31aef0c810f549bfe0410af7f5cf00f6ef3ef42339d321525b7b37d40e18a80a0",
+      "facet_hash": "0184648dde904689951af1c29400559377ab91fd053e3d2a851113eba75bf93d39",
+      "interface": "hubfacets/nodes/interface",
+      "expected_conforms": true
     }
   ]
 }

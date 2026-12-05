@@ -10,6 +10,7 @@ import (
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/interfacesiface"
+	"github.com/aiviarium/sparrow/go/nodesiface"
 	"github.com/aiviarium/sparrow/go/schema"
 )
 
@@ -38,7 +39,7 @@ type docStore struct {
 
 func newDocStore() *docStore {
 	d := &docStore{builtin: map[string]document{}, static: map[string]document{}, config: map[string]document{}, gained: map[string]document{}}
-	for _, i := range []*schema.Interface{adminiface.Interface(), interfacesiface.Interface()} {
+	for _, i := range []*schema.Interface{adminiface.Interface(), interfacesiface.Interface(), nodesiface.Interface()} {
 		if doc, h, err := newDocument(i); err == nil {
 			d.builtin[string(h)] = doc
 		}
