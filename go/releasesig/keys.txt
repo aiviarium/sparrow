@@ -1,0 +1,8 @@
+# The release keys verifiers trust (sparrow.compat.signatures): one per line,
+# "mldsa65-ed25519 " and the base64 of the public key, as `relsign keygen`
+# prints it. Keep the current key and, while it rotates, the next one: add the
+# next key here a release before CI signs with it, and drop the old one once
+# no supported verifier needs it.
+#
+# Empty until the release-signing key exists; until then verifiers warn and go
+# on with checksums alone.
