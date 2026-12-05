@@ -18,6 +18,7 @@ import {
   schemaHash, schemaHashInput, conforms, validateFacet, validateIface, validateSchema, validateSentSchema,
 } from './lib/schema.mjs';
 import { checkValue } from './lib/value.mjs';
+import { checkCompat } from './lib/compat.mjs';
 import {
   DOMAIN, ed25519Sign, ed25519Verify, fileHash, keyId, moduleInFacet, privateKeyFromSeed, publicKeyRaw, sha256, signedBytes, verifyModule,
 } from './lib/signing.mjs';
@@ -967,6 +968,7 @@ const dispatch = {
   'admin.json': checkAdmin,
   'directory.json': checkDirectory,
   'hubfacets.json': checkHubfacets,
+  'compat.json': (v) => checkCompat(v, { check, checkEq }),
 };
 
 // ---------------------------------------------------------------------------

@@ -1,0 +1,1850 @@
+{
+  "generator": "tools/vectorgen-go",
+  "area": "compat",
+  "vectors": [
+    {
+      "name": "compat/manifest/valid",
+      "description": "The manifest of the spec's example.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": true,
+      "manifest": {
+        "schema": 1,
+        "component": "gizmo",
+        "version": "0.4.0",
+        "commit": "4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0",
+        "provides": {
+          "sparrow.host-api": "3.2.0"
+        },
+        "requires": {
+          "acme.hosts": "^1.4.0",
+          "sparrow.protocol": "^2.0.0"
+        }
+      }
+    },
+    {
+      "name": "compat/manifest/valid-empty-maps",
+      "description": "provides and requires may be empty.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{},\"requires\":{}}",
+      "expected_valid": true,
+      "manifest": {
+        "schema": 1,
+        "component": "gizmo",
+        "version": "0.4.0",
+        "commit": "4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0",
+        "provides": {},
+        "requires": {}
+      }
+    },
+    {
+      "name": "compat/manifest/valid-unknown-field",
+      "description": "A field the reader does not know is ignored.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"homepage\":\"https://example.test\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": true,
+      "manifest": {
+        "schema": 1,
+        "component": "gizmo",
+        "version": "0.4.0",
+        "commit": "4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0",
+        "provides": {
+          "sparrow.host-api": "3.2.0"
+        },
+        "requires": {
+          "acme.hosts": "^1.4.0",
+          "sparrow.protocol": "^2.0.0"
+        }
+      }
+    },
+    {
+      "name": "compat/manifest/valid-prerelease-version",
+      "description": "The version of the release may carry a pre-release part (a release candidate).",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"1.0.0-rc.1\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": true,
+      "manifest": {
+        "schema": 1,
+        "component": "gizmo",
+        "version": "1.0.0-rc.1",
+        "commit": "4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0",
+        "provides": {
+          "sparrow.host-api": "3.2.0"
+        },
+        "requires": {
+          "acme.hosts": "^1.4.0",
+          "sparrow.protocol": "^2.0.0"
+        }
+      }
+    },
+    {
+      "name": "compat/manifest/unknown-schema",
+      "description": "An unknown schema is invalid, whatever else the manifest says.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":2,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "schema"
+    },
+    {
+      "name": "compat/manifest/schema-not-a-number",
+      "description": "A schema that is not a number is invalid.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":\"1\",\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "schema"
+    },
+    {
+      "name": "compat/manifest/missing-schema",
+      "description": "A missing schema.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "schema"
+    },
+    {
+      "name": "compat/manifest/missing-component",
+      "description": "A missing component.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "component"
+    },
+    {
+      "name": "compat/manifest/missing-version",
+      "description": "A missing version.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "version"
+    },
+    {
+      "name": "compat/manifest/missing-commit",
+      "description": "A missing commit.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "commit"
+    },
+    {
+      "name": "compat/manifest/missing-provides",
+      "description": "A missing provides is invalid, even though it may be empty.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "provides"
+    },
+    {
+      "name": "compat/manifest/missing-requires",
+      "description": "A missing requires.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"}}",
+      "expected_valid": false,
+      "error_field": "requires"
+    },
+    {
+      "name": "compat/manifest/component-upper-case",
+      "description": "A component name is lower case.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"Gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "component"
+    },
+    {
+      "name": "compat/manifest/component-empty",
+      "description": "A component name is not empty.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "component"
+    },
+    {
+      "name": "compat/manifest/component-not-a-string",
+      "description": "A component that is not a string.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":7,\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "component"
+    },
+    {
+      "name": "compat/manifest/version-leading-v",
+      "description": "The version has no leading v.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"v0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "version"
+    },
+    {
+      "name": "compat/manifest/version-two-numbers",
+      "description": "The version has three numbers.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "version"
+    },
+    {
+      "name": "compat/manifest/commit-short",
+      "description": "A commit has 40 digits.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "commit"
+    },
+    {
+      "name": "compat/manifest/commit-upper-case",
+      "description": "A commit is lower case.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4F1C9AB04F1C9AB04F1C9AB04F1C9AB04F1C9AB0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "commit"
+    },
+    {
+      "name": "compat/manifest/provides-range",
+      "description": "A provides value is one exact version, not a range.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"^3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "provides.sparrow.host-api"
+    },
+    {
+      "name": "compat/manifest/provides-prerelease",
+      "description": "A provides value has no pre-release part.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"acme.hosts\":\"1.4.0-rc.1\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "provides.acme.hosts"
+    },
+    {
+      "name": "compat/manifest/provides-two-numbers",
+      "description": "A provides value has three numbers.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"acme.hosts\":\"1.4\"},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "provides.acme.hosts"
+    },
+    {
+      "name": "compat/manifest/provides-not-a-string",
+      "description": "A provides value that is a number.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"acme.hosts\":1},\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "provides.acme.hosts"
+    },
+    {
+      "name": "compat/manifest/provides-not-an-object",
+      "description": "provides that is a list.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":[\"acme.hosts\"],\"requires\":{\"acme.hosts\":\"^1.4.0\",\"sparrow.protocol\":\"^2.0.0\"}}",
+      "expected_valid": false,
+      "error_field": "provides"
+    },
+    {
+      "name": "compat/manifest/requires-exact",
+      "description": "A requires value is a caret range, not an exact version.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"1.4.0\"}}",
+      "expected_valid": false,
+      "error_field": "requires.acme.hosts"
+    },
+    {
+      "name": "compat/manifest/requires-tilde",
+      "description": "A requires value is a caret range, not a tilde range.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"~1.4.0\"}}",
+      "expected_valid": false,
+      "error_field": "requires.acme.hosts"
+    },
+    {
+      "name": "compat/manifest/requires-two-numbers",
+      "description": "A requires value has three numbers.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4\"}}",
+      "expected_valid": false,
+      "error_field": "requires.acme.hosts"
+    },
+    {
+      "name": "compat/manifest/requires-prerelease",
+      "description": "A requires value has no pre-release part.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"^1.4.0-rc.1\"}}",
+      "expected_valid": false,
+      "error_field": "requires.acme.hosts"
+    },
+    {
+      "name": "compat/manifest/requires-first-bad-by-name",
+      "description": "The first malformed value by the byte order of the contract names is named.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":1,\"component\":\"gizmo\",\"version\":\"0.4.0\",\"commit\":\"4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0\",\"provides\":{\"sparrow.host-api\":\"3.2.0\"},\"requires\":{\"acme.hosts\":\"x\",\"acme.agents\":\"y\"}}",
+      "expected_valid": false,
+      "error_field": "requires.acme.agents"
+    },
+    {
+      "name": "compat/manifest/not-an-object",
+      "description": "A document that is not an object.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "[1]",
+      "expected_valid": false,
+      "error_field": ""
+    },
+    {
+      "name": "compat/manifest/not-json",
+      "description": "A document that is not JSON.",
+      "spec": "compat.manifest",
+      "type": "manifest",
+      "input": "{\"schema\":",
+      "expected_valid": false,
+      "error_field": ""
+    },
+    {
+      "name": "compat/check/same-version",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0"
+      },
+      "provides": {
+        "acme.hosts": "1.4.0"
+      },
+      "problems": []
+    },
+    {
+      "name": "compat/check/newer-patch",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0"
+      },
+      "provides": {
+        "acme.hosts": "1.4.7"
+      },
+      "problems": []
+    },
+    {
+      "name": "compat/check/newer-minor",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0"
+      },
+      "provides": {
+        "acme.hosts": "1.5.0"
+      },
+      "problems": []
+    },
+    {
+      "name": "compat/check/older-minor",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0"
+      },
+      "provides": {
+        "acme.hosts": "1.3.9"
+      },
+      "problems": [
+        {
+          "contract": "acme.hosts",
+          "have": "1.3.9",
+          "want": "^1.4.0",
+          "kind": "older-minor",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "compat/check/older-patch",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.2"
+      },
+      "provides": {
+        "acme.hosts": "1.4.1"
+      },
+      "problems": [
+        {
+          "contract": "acme.hosts",
+          "have": "1.4.1",
+          "want": "^1.4.2",
+          "kind": "older-minor",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "compat/check/newer-major",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0"
+      },
+      "provides": {
+        "acme.hosts": "2.0.0"
+      },
+      "problems": [
+        {
+          "contract": "acme.hosts",
+          "have": "2.0.0",
+          "want": "^1.4.0",
+          "kind": "newer-major",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/check/older-major",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0"
+      },
+      "provides": {
+        "acme.hosts": "0.9.0"
+      },
+      "problems": [
+        {
+          "contract": "acme.hosts",
+          "have": "0.9.0",
+          "want": "^1.4.0",
+          "kind": "older-major",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/check/missing-nothing",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0"
+      },
+      "provides": {},
+      "problems": [
+        {
+          "contract": "acme.hosts",
+          "have": "",
+          "want": "^1.4.0",
+          "kind": "missing",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/check/missing-other-name",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0"
+      },
+      "provides": {
+        "acme.other": "1.4.0"
+      },
+      "problems": [
+        {
+          "contract": "acme.hosts",
+          "have": "",
+          "want": "^1.4.0",
+          "kind": "missing",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/check/zero-major-newer-minor",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^0.3.0"
+      },
+      "provides": {
+        "acme.hosts": "0.4.0"
+      },
+      "problems": []
+    },
+    {
+      "name": "compat/check/zero-major-older-minor",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^0.3.0"
+      },
+      "provides": {
+        "acme.hosts": "0.2.0"
+      },
+      "problems": [
+        {
+          "contract": "acme.hosts",
+          "have": "0.2.0",
+          "want": "^0.3.0",
+          "kind": "older-minor",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "compat/check/zero-major-newer-major",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^0.3.0"
+      },
+      "provides": {
+        "acme.hosts": "1.0.0"
+      },
+      "problems": [
+        {
+          "contract": "acme.hosts",
+          "have": "1.0.0",
+          "want": "^0.3.0",
+          "kind": "newer-major",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/check/requires-nothing",
+      "description": "The component gizmo requires 0 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {},
+      "provides": {
+        "acme.hosts": "1.4.0"
+      },
+      "problems": []
+    },
+    {
+      "name": "compat/check/two-fine",
+      "description": "The component gizmo requires 2 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0",
+        "acme.agents": "^2.0.0"
+      },
+      "provides": {
+        "acme.hosts": "1.4.0",
+        "acme.agents": "2.1.0",
+        "acme.extra": "3.0.0"
+      },
+      "problems": []
+    },
+    {
+      "name": "compat/check/two-ordered-by-name",
+      "description": "The component gizmo requires 2 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0",
+        "acme.agents": "^2.0.0"
+      },
+      "provides": {
+        "acme.hosts": "1.3.0",
+        "acme.agents": "3.0.0"
+      },
+      "problems": [
+        {
+          "contract": "acme.agents",
+          "have": "3.0.0",
+          "want": "^2.0.0",
+          "kind": "newer-major",
+          "severity": "error"
+        },
+        {
+          "contract": "acme.hosts",
+          "have": "1.3.0",
+          "want": "^1.4.0",
+          "kind": "older-minor",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "compat/check/two-missing-ordered-by-name",
+      "description": "The component gizmo requires 2 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0",
+        "acme.agents": "^2.0.0"
+      },
+      "provides": {},
+      "problems": [
+        {
+          "contract": "acme.agents",
+          "have": "",
+          "want": "^2.0.0",
+          "kind": "missing",
+          "severity": "error"
+        },
+        {
+          "contract": "acme.hosts",
+          "have": "",
+          "want": "^1.4.0",
+          "kind": "missing",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/check/extra-prerelease-below-minimum",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0"
+      },
+      "provides": {
+        "acme.hosts": "1.4.0-rc.1"
+      },
+      "problems": [
+        {
+          "contract": "acme.hosts",
+          "have": "1.4.0-rc.1",
+          "want": "^1.4.0",
+          "kind": "older-minor",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "compat/check/extra-prerelease-above-minimum",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0"
+      },
+      "provides": {
+        "acme.hosts": "1.5.0-rc.1"
+      },
+      "problems": []
+    },
+    {
+      "name": "compat/check/extra-prerelease-newer-major",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0"
+      },
+      "provides": {
+        "acme.hosts": "2.0.0-rc.1"
+      },
+      "problems": [
+        {
+          "contract": "acme.hosts",
+          "have": "2.0.0-rc.1",
+          "want": "^1.4.0",
+          "kind": "newer-major",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/check/extra-byte-order",
+      "description": "The component gizmo requires 5 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "b.x": "^1.0.0",
+        "B.x": "^1.0.0",
+        "a.x": "^1.0.0",
+        "a-x": "^1.0.0",
+        "a.y": "^1.0.0"
+      },
+      "provides": {},
+      "problems": [
+        {
+          "contract": "B.x",
+          "have": "",
+          "want": "^1.0.0",
+          "kind": "missing",
+          "severity": "error"
+        },
+        {
+          "contract": "a-x",
+          "have": "",
+          "want": "^1.0.0",
+          "kind": "missing",
+          "severity": "error"
+        },
+        {
+          "contract": "a.x",
+          "have": "",
+          "want": "^1.0.0",
+          "kind": "missing",
+          "severity": "error"
+        },
+        {
+          "contract": "a.y",
+          "have": "",
+          "want": "^1.0.0",
+          "kind": "missing",
+          "severity": "error"
+        },
+        {
+          "contract": "b.x",
+          "have": "",
+          "want": "^1.0.0",
+          "kind": "missing",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/check/extra-large-numbers",
+      "description": "The component gizmo requires 1 contract(s); see the spec's table.",
+      "spec": "compat.check.cases",
+      "type": "check",
+      "requires": {
+        "acme.hosts": "^1.4.0"
+      },
+      "provides": {
+        "acme.hosts": "1.12345678901.0"
+      },
+      "problems": []
+    },
+    {
+      "name": "compat/message/newer-major",
+      "description": "The message of one problem, as gizmo 0.4.0 words it.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "contract": "acme.hosts",
+      "kind": "newer-major",
+      "have": "2.0.0",
+      "want": "^1.4.0",
+      "provider": "",
+      "message": "Acme serves acme.hosts 2.0.0, and Gizmo 0.4.0 needs ^1.4.0. Update Gizmo."
+    },
+    {
+      "name": "compat/message/older-major",
+      "description": "The message of one problem, as gizmo 0.4.0 words it.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "contract": "acme.hosts",
+      "kind": "older-major",
+      "have": "0.9.0",
+      "want": "^1.4.0",
+      "provider": "",
+      "message": "Acme serves acme.hosts 0.9.0, and Gizmo 0.4.0 needs ^1.4.0. Upgrade Acme."
+    },
+    {
+      "name": "compat/message/older-minor",
+      "description": "The message of one problem, as gizmo 0.4.0 words it.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "contract": "acme.hosts",
+      "kind": "older-minor",
+      "have": "1.3.0",
+      "want": "^1.4.0",
+      "provider": "",
+      "message": "Acme serves acme.hosts 1.3.0, older than the 1.4.0 Gizmo 0.4.0 is built for, so some actions are unavailable. Upgrade Acme."
+    },
+    {
+      "name": "compat/message/missing",
+      "description": "The message of one problem, as gizmo 0.4.0 words it.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "contract": "acme.hosts",
+      "kind": "missing",
+      "have": "",
+      "want": "^1.4.0",
+      "provider": "",
+      "message": "Acme serves no acme.hosts, and Gizmo 0.4.0 needs ^1.4.0."
+    },
+    {
+      "name": "compat/message/sparrow-protocol-newer-major",
+      "description": "The message of one problem, as gizmo 0.4.0 words it.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "contract": "sparrow.protocol",
+      "kind": "newer-major",
+      "have": "3.0.0",
+      "want": "^2.0.0",
+      "provider": "",
+      "message": "The hub serves sparrow.protocol 3.0.0, and Gizmo 0.4.0 needs ^2.0.0. Update Gizmo."
+    },
+    {
+      "name": "compat/message/sparrow-host-api-older-major",
+      "description": "The message of one problem, as gizmo 0.4.0 words it.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "contract": "sparrow.host-api",
+      "kind": "older-major",
+      "have": "2.0.0",
+      "want": "^3.0.0",
+      "provider": "",
+      "message": "The hub serves sparrow.host-api 2.0.0, and Gizmo 0.4.0 needs ^3.0.0. Upgrade the hub."
+    },
+    {
+      "name": "compat/message/extra-sparrow-older-minor",
+      "description": "The message of one problem, as gizmo 0.4.0 words it.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "contract": "sparrow.host-api",
+      "kind": "older-minor",
+      "have": "3.0.0",
+      "want": "^3.1.0",
+      "provider": "",
+      "message": "The hub serves sparrow.host-api 3.0.0, older than the 3.1.0 Gizmo 0.4.0 is built for, so some actions are unavailable. Upgrade the hub."
+    },
+    {
+      "name": "compat/message/extra-sparrow-missing",
+      "description": "The message of one problem, as gizmo 0.4.0 words it.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "contract": "sparrow.host-api",
+      "kind": "missing",
+      "have": "",
+      "want": "^3.1.0",
+      "provider": "",
+      "message": "The hub serves no sparrow.host-api, and Gizmo 0.4.0 needs ^3.1.0."
+    },
+    {
+      "name": "compat/message/extra-provider-named",
+      "description": "The message of one problem, as gizmo 0.4.0 words it.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "contract": "acme.hosts",
+      "kind": "older-major",
+      "have": "0.9.0",
+      "want": "^1.4.0",
+      "provider": "relay",
+      "message": "Relay serves acme.hosts 0.9.0, and Gizmo 0.4.0 needs ^1.4.0. Upgrade Relay."
+    },
+    {
+      "name": "compat/message/extra-provider-named-sparrow",
+      "description": "The message of one problem, as gizmo 0.4.0 words it.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "contract": "sparrow.protocol",
+      "kind": "older-major",
+      "have": "1.0.0",
+      "want": "^2.0.0",
+      "provider": "sparrow",
+      "message": "Sparrow serves sparrow.protocol 1.0.0, and Gizmo 0.4.0 needs ^2.0.0. Upgrade Sparrow."
+    },
+    {
+      "name": "compat/message/goaway-upgrade-hub",
+      "description": "A GoAway(unsupported_version) at Hello, worded for a person.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "protocol-message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "versions": [
+        1
+      ],
+      "offered": [
+        2
+      ],
+      "message": "The hub speaks Sparrow protocol 1, and Gizmo 0.4.0 speaks 2. Upgrade the hub."
+    },
+    {
+      "name": "compat/message/goaway-update-client",
+      "description": "A GoAway(unsupported_version) at Hello, worded for a person.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "protocol-message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "versions": [
+        3
+      ],
+      "offered": [
+        1,
+        2
+      ],
+      "message": "The hub speaks Sparrow protocol 3, and Gizmo 0.4.0 speaks 2. Update Gizmo."
+    },
+    {
+      "name": "compat/message/extra-goaway-hub-in-between",
+      "description": "A GoAway(unsupported_version) at Hello, worded for a person.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "protocol-message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "versions": [
+        2
+      ],
+      "offered": [
+        1,
+        3
+      ],
+      "message": "The hub speaks Sparrow protocol 2, and Gizmo 0.4.0 speaks 3. Update Gizmo."
+    },
+    {
+      "name": "compat/message/extra-goaway-highest-of-several",
+      "description": "A GoAway(unsupported_version) at Hello, worded for a person.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "protocol-message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "versions": [
+        1,
+        2
+      ],
+      "offered": [
+        3,
+        4
+      ],
+      "message": "The hub speaks Sparrow protocol 2, and Gizmo 0.4.0 speaks 4. Upgrade the hub."
+    },
+    {
+      "name": "compat/message/host-api-426",
+      "description": "A 426 of /connect, worded for a person.",
+      "spec": "compat.check.messages.message_cases",
+      "type": "host-api-message",
+      "component": "gizmo",
+      "version": "0.4.0",
+      "min": "3.1.0",
+      "have": "3.0.0",
+      "message": "The hub needs host API 3.1.0, and Gizmo 0.4.0 has 3.0.0. Update Gizmo."
+    },
+    {
+      "name": "compat/provides/one-each",
+      "description": "Each name with its version.",
+      "spec": "compat.check.provides_from_schema",
+      "type": "provides",
+      "entries": [
+        [
+          "012ab58c633b54edd9302f8e36d2f742fb7e0c36f2ee8713af38b1f14621224ea1",
+          "acme.agents",
+          "1.4.0"
+        ],
+        [
+          "01bb834ea79083a82a5f8dbed41cee62db6083c97ed4595d9326add6494504e5f2",
+          "acme.hosts",
+          "1.0.0"
+        ]
+      ],
+      "annotation_cbor": "a25821012ab58c633b54edd9302f8e36d2f742fb7e0c36f2ee8713af38b1f14621224ea1826b61636d652e6167656e747365312e342e30582101bb834ea79083a82a5f8dbed41cee62db6083c97ed4595d9326add6494504e5f2826a61636d652e686f73747365312e302e30",
+      "provides": {
+        "acme.agents": "1.4.0",
+        "acme.hosts": "1.0.0"
+      }
+    },
+    {
+      "name": "compat/provides/highest-of-several",
+      "description": "The highest version of a name, whatever the order.",
+      "spec": "compat.check.provides_from_schema",
+      "type": "provides",
+      "entries": [
+        [
+          "012ab58c633b54edd9302f8e36d2f742fb7e0c36f2ee8713af38b1f14621224ea1",
+          "acme.agents",
+          "1.4.0"
+        ],
+        [
+          "01455c61b194705c6554f704b92f61b8a854072b66ef24a8279b19f6cc9425a863",
+          "acme.agents",
+          "1.5.0"
+        ],
+        [
+          "016c28aabb74c600a2e2c238d957db387a961df1ff813dd2e14c19a5b571e577b3",
+          "acme.agents",
+          "1.3.0"
+        ]
+      ],
+      "annotation_cbor": "a35821012ab58c633b54edd9302f8e36d2f742fb7e0c36f2ee8713af38b1f14621224ea1826b61636d652e6167656e747365312e342e30582101455c61b194705c6554f704b92f61b8a854072b66ef24a8279b19f6cc9425a863826b61636d652e6167656e747365312e352e305821016c28aabb74c600a2e2c238d957db387a961df1ff813dd2e14c19a5b571e577b3826b61636d652e6167656e747365312e332e30",
+      "provides": {
+        "acme.agents": "1.5.0"
+      }
+    },
+    {
+      "name": "compat/provides/highest-across-majors",
+      "description": "The highest version of a name across majors.",
+      "spec": "compat.check.provides_from_schema",
+      "type": "provides",
+      "entries": [
+        [
+          "0158c25dbd1d486ca23af6647f19fa3df1dad318fe3f8fcd5672bba0a444f4d22a",
+          "acme.agents",
+          "1.5.0"
+        ],
+        [
+          "014e1deedb881e4091c647336aaf491c08714f482cdee0ebab4e5f44c92694e360",
+          "acme.agents",
+          "2.0.0"
+        ],
+        [
+          "0176afb45e8a2ec61554d869093b73fd01ba97cd3eefb4f05c3e5ac37e987ec6cc",
+          "acme.agents",
+          "0.9.0"
+        ]
+      ],
+      "annotation_cbor": "a35821014e1deedb881e4091c647336aaf491c08714f482cdee0ebab4e5f44c92694e360826b61636d652e6167656e747365322e302e3058210158c25dbd1d486ca23af6647f19fa3df1dad318fe3f8fcd5672bba0a444f4d22a826b61636d652e6167656e747365312e352e3058210176afb45e8a2ec61554d869093b73fd01ba97cd3eefb4f05c3e5ac37e987ec6cc826b61636d652e6167656e747365302e392e30",
+      "provides": {
+        "acme.agents": "2.0.0"
+      }
+    },
+    {
+      "name": "compat/provides/numeric-not-lexical",
+      "description": "Versions compare as numbers: 1.10.0 is above 1.9.0.",
+      "spec": "compat.check.provides_from_schema",
+      "type": "provides",
+      "entries": [
+        [
+          "01f2fedd3ec58c3f7033b0af98b87f0f78a5c8ae78c7c8b9224d2e3df5687eadb0",
+          "acme.agents",
+          "1.9.0"
+        ],
+        [
+          "015ef50b4892cc5d94af9d871ba2fd6a0194653fd02264fd57911fd4428349253b",
+          "acme.agents",
+          "1.10.0"
+        ]
+      ],
+      "annotation_cbor": "a25821015ef50b4892cc5d94af9d871ba2fd6a0194653fd02264fd57911fd4428349253b826b61636d652e6167656e747366312e31302e30582101f2fedd3ec58c3f7033b0af98b87f0f78a5c8ae78c7c8b9224d2e3df5687eadb0826b61636d652e6167656e747365312e392e30",
+      "provides": {
+        "acme.agents": "1.10.0"
+      }
+    },
+    {
+      "name": "compat/provides/prerelease-precedence",
+      "description": "A release is above its pre-releases, and pre-releases compare by their identifiers.",
+      "spec": "compat.check.provides_from_schema",
+      "type": "provides",
+      "entries": [
+        [
+          "01fe79550faab0971face83414d137c373cce2cfd0e4a2fc2931103a9a3894f264",
+          "acme.agents",
+          "1.5.0-rc.2"
+        ],
+        [
+          "01455c61b194705c6554f704b92f61b8a854072b66ef24a8279b19f6cc9425a863",
+          "acme.agents",
+          "1.5.0"
+        ],
+        [
+          "0168bbb1b7193d6ab4750aeafd0718ec3246114ed734a6f4e639daad0bdb10f1c3",
+          "acme.agents",
+          "1.5.0-rc.11"
+        ],
+        [
+          "01b1fc29b3bd956f3870ea7765f99e64de52a5e110a0bee6031e0539cf95514bf7",
+          "acme.hosts",
+          "1.0.0-rc.9"
+        ],
+        [
+          "015b3bc7dc2a05856022553cb4b7866de154996ff56b8fdfac00f30ede9f64b47d",
+          "acme.hosts",
+          "1.0.0-rc.10"
+        ],
+        [
+          "014c1985f7f8864b55fee9a45bb0b275f93ac0a82613f8dd92a7d3430c4ce5006b",
+          "acme.hosts",
+          "1.0.0-beta.99"
+        ]
+      ],
+      "annotation_cbor": "a6582101455c61b194705c6554f704b92f61b8a854072b66ef24a8279b19f6cc9425a863826b61636d652e6167656e747365312e352e305821014c1985f7f8864b55fee9a45bb0b275f93ac0a82613f8dd92a7d3430c4ce5006b826a61636d652e686f7374736d312e302e302d626574612e39395821015b3bc7dc2a05856022553cb4b7866de154996ff56b8fdfac00f30ede9f64b47d826a61636d652e686f7374736b312e302e302d72632e313058210168bbb1b7193d6ab4750aeafd0718ec3246114ed734a6f4e639daad0bdb10f1c3826b61636d652e6167656e74736b312e352e302d72632e3131582101b1fc29b3bd956f3870ea7765f99e64de52a5e110a0bee6031e0539cf95514bf7826a61636d652e686f7374736a312e302e302d72632e39582101fe79550faab0971face83414d137c373cce2cfd0e4a2fc2931103a9a3894f264826b61636d652e6167656e74736a312e352e302d72632e32",
+      "provides": {
+        "acme.agents": "1.5.0",
+        "acme.hosts": "1.0.0-rc.10"
+      }
+    },
+    {
+      "name": "compat/provides/none",
+      "description": "No entry gives no contract.",
+      "spec": "compat.check.provides_from_schema",
+      "type": "provides",
+      "entries": [],
+      "annotation_cbor": "a0",
+      "provides": {}
+    },
+    {
+      "name": "compat/facets/known",
+      "description": "The facet implements the document the client ships.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19"
+        }
+      ],
+      "annotation": [
+        [
+          "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "acme.agents",
+          "1.4.0"
+        ]
+      ],
+      "annotation_cbor": "a15821019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19826b61636d652e6167656e747365312e342e30",
+      "matches": [
+        16
+      ],
+      "problems": []
+    },
+    {
+      "name": "compat/facets/one-minor-newer",
+      "description": "One minor newer, an unknown hash that the hub annotated: matched by the hub's [name, version].",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "015a3b287410695eec1302c8b1bc3c30a1e3dd234bc469912f149a109c4fb0d24c"
+        }
+      ],
+      "annotation": [
+        [
+          "015a3b287410695eec1302c8b1bc3c30a1e3dd234bc469912f149a109c4fb0d24c",
+          "acme.agents",
+          "1.5.0"
+        ]
+      ],
+      "annotation_cbor": "a15821015a3b287410695eec1302c8b1bc3c30a1e3dd234bc469912f149a109c4fb0d24c826b61636d652e6167656e747365312e352e30",
+      "matches": [
+        16
+      ],
+      "problems": []
+    },
+    {
+      "name": "compat/facets/one-minor-older",
+      "description": "One minor older: matched, with the older-minor warning.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "017aae6fa0c63437fcd363000f1750d95363b538666f51dc61b184914a1ed20703"
+        }
+      ],
+      "annotation": [
+        [
+          "017aae6fa0c63437fcd363000f1750d95363b538666f51dc61b184914a1ed20703",
+          "acme.agents",
+          "1.3.0"
+        ]
+      ],
+      "annotation_cbor": "a15821017aae6fa0c63437fcd363000f1750d95363b538666f51dc61b184914a1ed20703826b61636d652e6167656e747365312e332e30",
+      "matches": [
+        16
+      ],
+      "problems": [
+        {
+          "contract": "acme.agents",
+          "have": "1.3.0",
+          "want": "^1.4.0",
+          "kind": "older-minor",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "compat/facets/one-major-newer",
+      "description": "One major away: not matched, reported as newer-major.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "01659aa63a92478e62f91fbeae94295399986c9ee3a65cc533750f1417e7161141"
+        }
+      ],
+      "annotation": [
+        [
+          "01659aa63a92478e62f91fbeae94295399986c9ee3a65cc533750f1417e7161141",
+          "acme.agents",
+          "2.0.0"
+        ]
+      ],
+      "annotation_cbor": "a1582101659aa63a92478e62f91fbeae94295399986c9ee3a65cc533750f1417e7161141826b61636d652e6167656e747365322e302e30",
+      "matches": [],
+      "problems": [
+        {
+          "contract": "acme.agents",
+          "have": "2.0.0",
+          "want": "^1.4.0",
+          "kind": "newer-major",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/facets/one-major-older",
+      "description": "An older major: not matched, reported as older-major.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "01b00a38a3b0e8f5614fd30926e917e0cdd6c6512eab14722816d9f224a8411d9b"
+        }
+      ],
+      "annotation": [
+        [
+          "01b00a38a3b0e8f5614fd30926e917e0cdd6c6512eab14722816d9f224a8411d9b",
+          "acme.agents",
+          "0.9.0"
+        ]
+      ],
+      "annotation_cbor": "a1582101b00a38a3b0e8f5614fd30926e917e0cdd6c6512eab14722816d9f224a8411d9b826b61636d652e6167656e747365302e392e30",
+      "matches": [],
+      "problems": [
+        {
+          "contract": "acme.agents",
+          "have": "0.9.0",
+          "want": "^1.4.0",
+          "kind": "older-major",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/facets/unannotated-hash",
+      "description": "A hash that is nobody's known document and has no annotation entry has no name: missing.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "015a3b287410695eec1302c8b1bc3c30a1e3dd234bc469912f149a109c4fb0d24c"
+        }
+      ],
+      "matches": [],
+      "problems": [
+        {
+          "contract": "acme.agents",
+          "have": "",
+          "want": "^1.4.0",
+          "kind": "missing",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/facets/other-interface",
+      "description": "A facet of another interface.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "01795ae1f36d2b93500553fd0ccf178b976aa88e602239477a1f57295eb134ef7a"
+        }
+      ],
+      "annotation": [
+        [
+          "01795ae1f36d2b93500553fd0ccf178b976aa88e602239477a1f57295eb134ef7a",
+          "acme.other",
+          "1.4.0"
+        ]
+      ],
+      "annotation_cbor": "a1582101795ae1f36d2b93500553fd0ccf178b976aa88e602239477a1f57295eb134ef7a826a61636d652e6f7468657265312e342e30",
+      "matches": [],
+      "problems": [
+        {
+          "contract": "acme.agents",
+          "have": "",
+          "want": "^1.4.0",
+          "kind": "missing",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/facets/no-facets",
+      "description": "A schema with no facet.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [],
+      "matches": [],
+      "problems": [
+        {
+          "contract": "acme.agents",
+          "have": "",
+          "want": "^1.4.0",
+          "kind": "missing",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/facets/two-meeting",
+      "description": "Two candidates in the range: both match, in facet ID order.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19"
+        },
+        {
+          "id": 17,
+          "implements": "015a3b287410695eec1302c8b1bc3c30a1e3dd234bc469912f149a109c4fb0d24c"
+        }
+      ],
+      "annotation": [
+        [
+          "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "acme.agents",
+          "1.4.0"
+        ],
+        [
+          "015a3b287410695eec1302c8b1bc3c30a1e3dd234bc469912f149a109c4fb0d24c",
+          "acme.agents",
+          "1.5.0"
+        ]
+      ],
+      "annotation_cbor": "a25821015a3b287410695eec1302c8b1bc3c30a1e3dd234bc469912f149a109c4fb0d24c826b61636d652e6167656e747365312e352e305821019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19826b61636d652e6167656e747365312e342e30",
+      "matches": [
+        16,
+        17
+      ],
+      "problems": []
+    },
+    {
+      "name": "compat/facets/older-beside-meeting",
+      "description": "A lower candidate beside one that meets the minimum is no problem.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "017aae6fa0c63437fcd363000f1750d95363b538666f51dc61b184914a1ed20703"
+        },
+        {
+          "id": 17,
+          "implements": "015a3b287410695eec1302c8b1bc3c30a1e3dd234bc469912f149a109c4fb0d24c"
+        }
+      ],
+      "annotation": [
+        [
+          "017aae6fa0c63437fcd363000f1750d95363b538666f51dc61b184914a1ed20703",
+          "acme.agents",
+          "1.3.0"
+        ],
+        [
+          "015a3b287410695eec1302c8b1bc3c30a1e3dd234bc469912f149a109c4fb0d24c",
+          "acme.agents",
+          "1.5.0"
+        ]
+      ],
+      "annotation_cbor": "a25821015a3b287410695eec1302c8b1bc3c30a1e3dd234bc469912f149a109c4fb0d24c826b61636d652e6167656e747365312e352e305821017aae6fa0c63437fcd363000f1750d95363b538666f51dc61b184914a1ed20703826b61636d652e6167656e747365312e332e30",
+      "matches": [
+        16,
+        17
+      ],
+      "problems": []
+    },
+    {
+      "name": "compat/facets/meeting-and-newer-major",
+      "description": "A usable facet and one of a newer major: the other major is still reported.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19"
+        },
+        {
+          "id": 17,
+          "implements": "01659aa63a92478e62f91fbeae94295399986c9ee3a65cc533750f1417e7161141"
+        }
+      ],
+      "annotation": [
+        [
+          "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "acme.agents",
+          "1.4.0"
+        ],
+        [
+          "01659aa63a92478e62f91fbeae94295399986c9ee3a65cc533750f1417e7161141",
+          "acme.agents",
+          "2.0.0"
+        ]
+      ],
+      "annotation_cbor": "a2582101659aa63a92478e62f91fbeae94295399986c9ee3a65cc533750f1417e7161141826b61636d652e6167656e747365322e302e305821019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19826b61636d652e6167656e747365312e342e30",
+      "matches": [
+        16
+      ],
+      "problems": [
+        {
+          "contract": "acme.agents",
+          "have": "2.0.0",
+          "want": "^1.4.0",
+          "kind": "newer-major",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/facets/older-and-newer-major",
+      "description": "Every candidate of the major is below the minimum, and another of a newer major.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "017aae6fa0c63437fcd363000f1750d95363b538666f51dc61b184914a1ed20703"
+        },
+        {
+          "id": 17,
+          "implements": "01659aa63a92478e62f91fbeae94295399986c9ee3a65cc533750f1417e7161141"
+        }
+      ],
+      "annotation": [
+        [
+          "017aae6fa0c63437fcd363000f1750d95363b538666f51dc61b184914a1ed20703",
+          "acme.agents",
+          "1.3.0"
+        ],
+        [
+          "01659aa63a92478e62f91fbeae94295399986c9ee3a65cc533750f1417e7161141",
+          "acme.agents",
+          "2.0.0"
+        ]
+      ],
+      "annotation_cbor": "a2582101659aa63a92478e62f91fbeae94295399986c9ee3a65cc533750f1417e7161141826b61636d652e6167656e747365322e302e305821017aae6fa0c63437fcd363000f1750d95363b538666f51dc61b184914a1ed20703826b61636d652e6167656e747365312e332e30",
+      "matches": [
+        16
+      ],
+      "problems": [
+        {
+          "contract": "acme.agents",
+          "have": "1.3.0",
+          "want": "^1.4.0",
+          "kind": "older-minor",
+          "severity": "warning"
+        },
+        {
+          "contract": "acme.agents",
+          "have": "2.0.0",
+          "want": "^1.4.0",
+          "kind": "newer-major",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/facets/extra-all-below-highest-reported",
+      "description": "Every candidate below the minimum: one older-minor problem, for the highest of them.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "01c71930dceae432f56296715733cee6caa71fb72d6c87c86ec7975f8855f82cc3"
+        },
+        {
+          "id": 17,
+          "implements": "017aae6fa0c63437fcd363000f1750d95363b538666f51dc61b184914a1ed20703"
+        },
+        {
+          "id": 18,
+          "implements": "01e3b053678432d30e82d9a3002d7258dfffd49a6f7e419820bf4f88b06e65161b"
+        }
+      ],
+      "annotation": [
+        [
+          "01c71930dceae432f56296715733cee6caa71fb72d6c87c86ec7975f8855f82cc3",
+          "acme.agents",
+          "1.2.0"
+        ],
+        [
+          "017aae6fa0c63437fcd363000f1750d95363b538666f51dc61b184914a1ed20703",
+          "acme.agents",
+          "1.3.0"
+        ],
+        [
+          "01e3b053678432d30e82d9a3002d7258dfffd49a6f7e419820bf4f88b06e65161b",
+          "acme.agents",
+          "1.1.0"
+        ]
+      ],
+      "annotation_cbor": "a35821017aae6fa0c63437fcd363000f1750d95363b538666f51dc61b184914a1ed20703826b61636d652e6167656e747365312e332e30582101c71930dceae432f56296715733cee6caa71fb72d6c87c86ec7975f8855f82cc3826b61636d652e6167656e747365312e322e30582101e3b053678432d30e82d9a3002d7258dfffd49a6f7e419820bf4f88b06e65161b826b61636d652e6167656e747365312e312e30",
+      "matches": [
+        16,
+        17,
+        18
+      ],
+      "problems": [
+        {
+          "contract": "acme.agents",
+          "have": "1.3.0",
+          "want": "^1.4.0",
+          "kind": "older-minor",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "compat/facets/extra-matches-by-facet-id",
+      "description": "The matches are ordered by facet ID, not by version.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "010f9632b7b4901363a3d87feb25ee0e9fa85cab3136be567a1cba085b8bc38fb7"
+        },
+        {
+          "id": 17,
+          "implements": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19"
+        },
+        {
+          "id": 18,
+          "implements": "015a3b287410695eec1302c8b1bc3c30a1e3dd234bc469912f149a109c4fb0d24c"
+        }
+      ],
+      "annotation": [
+        [
+          "010f9632b7b4901363a3d87feb25ee0e9fa85cab3136be567a1cba085b8bc38fb7",
+          "acme.agents",
+          "1.6.0"
+        ],
+        [
+          "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "acme.agents",
+          "1.4.0"
+        ],
+        [
+          "015a3b287410695eec1302c8b1bc3c30a1e3dd234bc469912f149a109c4fb0d24c",
+          "acme.agents",
+          "1.5.0"
+        ]
+      ],
+      "annotation_cbor": "a35821010f9632b7b4901363a3d87feb25ee0e9fa85cab3136be567a1cba085b8bc38fb7826b61636d652e6167656e747365312e362e305821015a3b287410695eec1302c8b1bc3c30a1e3dd234bc469912f149a109c4fb0d24c826b61636d652e6167656e747365312e352e305821019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19826b61636d652e6167656e747365312e342e30",
+      "matches": [
+        16,
+        17,
+        18
+      ],
+      "problems": []
+    },
+    {
+      "name": "compat/facets/extra-other-majors-by-facet-id",
+      "description": "Other majors are reported once for each version, in the order of the lowest facet ID that has the version.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "0163c243574e0e804c34339dff9bee244c5626297a34f0d7d0d703083c590155f2"
+        },
+        {
+          "id": 17,
+          "implements": "01b00a38a3b0e8f5614fd30926e917e0cdd6c6512eab14722816d9f224a8411d9b"
+        },
+        {
+          "id": 18,
+          "implements": "0163c243574e0e804c34339dff9bee244c5626297a34f0d7d0d703083c590155f2"
+        },
+        {
+          "id": 19,
+          "implements": "01659aa63a92478e62f91fbeae94295399986c9ee3a65cc533750f1417e7161141"
+        }
+      ],
+      "annotation": [
+        [
+          "0163c243574e0e804c34339dff9bee244c5626297a34f0d7d0d703083c590155f2",
+          "acme.agents",
+          "3.0.0"
+        ],
+        [
+          "01b00a38a3b0e8f5614fd30926e917e0cdd6c6512eab14722816d9f224a8411d9b",
+          "acme.agents",
+          "0.9.0"
+        ],
+        [
+          "01659aa63a92478e62f91fbeae94295399986c9ee3a65cc533750f1417e7161141",
+          "acme.agents",
+          "2.0.0"
+        ]
+      ],
+      "annotation_cbor": "a358210163c243574e0e804c34339dff9bee244c5626297a34f0d7d0d703083c590155f2826b61636d652e6167656e747365332e302e30582101659aa63a92478e62f91fbeae94295399986c9ee3a65cc533750f1417e7161141826b61636d652e6167656e747365322e302e30582101b00a38a3b0e8f5614fd30926e917e0cdd6c6512eab14722816d9f224a8411d9b826b61636d652e6167656e747365302e392e30",
+      "matches": [],
+      "problems": [
+        {
+          "contract": "acme.agents",
+          "have": "3.0.0",
+          "want": "^1.4.0",
+          "kind": "newer-major",
+          "severity": "error"
+        },
+        {
+          "contract": "acme.agents",
+          "have": "0.9.0",
+          "want": "^1.4.0",
+          "kind": "older-major",
+          "severity": "error"
+        },
+        {
+          "contract": "acme.agents",
+          "have": "2.0.0",
+          "want": "^1.4.0",
+          "kind": "newer-major",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "compat/facets/extra-known-first",
+      "description": "A hash that the client knows is taken as its known document, though the hub's annotation names it otherwise.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "name": "acme.agents",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19"
+        }
+      ],
+      "annotation": [
+        [
+          "019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19",
+          "acme.other",
+          "1.4.0"
+        ]
+      ],
+      "annotation_cbor": "a15821019c556593e9f566e4dc45065fd43d8b36bf09ec1d5e2c2518d46d4bba7e48ab19826a61636d652e6f7468657265312e342e30",
+      "matches": [
+        16
+      ],
+      "problems": []
+    },
+    {
+      "name": "compat/facets/extra-known-other-name",
+      "description": "A hash that the client knows under another name is not a candidate, whatever the annotation says.",
+      "spec": "compat.facets.cases",
+      "type": "facets",
+      "wants": "acme.agents",
+      "range": "^1.4.0",
+      "known": [
+        {
+          "hash": "01795ae1f36d2b93500553fd0ccf178b976aa88e602239477a1f57295eb134ef7a",
+          "name": "acme.other",
+          "version": "1.4.0"
+        }
+      ],
+      "facets": [
+        {
+          "id": 16,
+          "implements": "01795ae1f36d2b93500553fd0ccf178b976aa88e602239477a1f57295eb134ef7a"
+        }
+      ],
+      "annotation": [
+        [
+          "01795ae1f36d2b93500553fd0ccf178b976aa88e602239477a1f57295eb134ef7a",
+          "acme.other",
+          "1.4.0"
+        ]
+      ],
+      "annotation_cbor": "a1582101795ae1f36d2b93500553fd0ccf178b976aa88e602239477a1f57295eb134ef7a826a61636d652e6f7468657265312e342e30",
+      "matches": [],
+      "problems": [
+        {
+          "contract": "acme.agents",
+          "have": "",
+          "want": "^1.4.0",
+          "kind": "missing",
+          "severity": "error"
+        }
+      ]
+    }
+  ]
+}

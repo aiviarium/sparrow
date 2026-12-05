@@ -9,6 +9,7 @@ export { Float, Raw, Tag, CborError } from './cbor.js';
 export * as wire from './wire.js';
 export * from './status.js';
 export * as schema from './schema.js';
+export * as compat from './compat.js';
 export {
   FacetBuilder,
   ServiceBuilder,

@@ -19,6 +19,7 @@ by [`tools/verify-js`](../tools/verify-js) and by the Go library's conformance t
 | `admin.json` | The `sparrow.hub.admin` v1 interface and its hash, an admin facet, Config (with mounts) / CommitRequest / Snapshot / Event / Problems values, a `commit` Error with Problems, the validation of slices and of mounts | hub-admin 2, 3, 5 |
 | `directory.json` | The `sparrow.directory` v1 interface and its hash | directory interface |
 | `hubfacets.json` | The `sparrow.interfaces` v1 and `sparrow.nodes` v1 interfaces, their hashes and facets | hub_facets |
+| `compat.json` | The release manifest (`release.json`: valid, unknown schema, missing fields, malformed values), the check of `requires` against `provides` (every kind and severity, caret ranges of major 0, the order of problems), the messages of the problems and of the protocol and host API errors, `provides` read from the `sparrow.interfaces` annotation, and facets found by interface name and range | compat |
 | `scenarios/` | Behaviour scenarios: scripted message sequences between two peers with expected outcomes (format in [`scenarios/README.md`](scenarios/README.md)) | 4–7 |
 
 ## File format
