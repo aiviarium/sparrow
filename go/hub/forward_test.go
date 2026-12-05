@@ -355,3 +355,157 @@ func TestForwardedGroups(t *testing.T) {
 		t.Fatal("a principal with no groups got a groups key")
 	}
 }
+
+func TestContextExpiryRaceInTrack(t *testing.T) {
+	t.Parallel()
+	clk := testutil.NewFakeClock()
+	h := &Hub{
+		clock: clk,
+		o:     Options{ContextGrace: DefaultContextGrace},
+		calls: map[*activeCall]struct{}{},
+	}
+	cc := &callContext{open: false, endedAt: clk.Now(), nested: map[*activeCall]struct{}{}}
+	a1 := &activeCall{ctx: cc}
+	if !h.track(a1) {
+		t.Fatal("track failed within grace")
+	}
+	h.untrack(a1)
+
+	// Once expired (whether via flag or elapsed grace), track rejects the
+	// call and leaves no orphaned entry in cc.nested or h.calls.
+	clk.Advance(DefaultContextGrace)
+	a2 := &activeCall{ctx: cc}
+	if h.track(a2) {
+		t.Fatal("track accepted call after context grace elapsed")
+	}
+	if !cc.expired || len(cc.nested) != 0 || len(h.calls) != 0 {
+		t.Fatalf("unexpected state after rejected track: expired=%v nested=%d calls=%d", cc.expired, len(cc.nested), len(h.calls))
+	}
+
+	// End-to-end waitLink race: a nested call enters waitLink while the
+	// context is in its grace period, then grace expires before the node
+	// reconnects. When the node reconnects, forwarding fails cleanly
+	// instead of tracking and orphaning the nested call.
+	clk2 := testutil.NewFakeClock()
+	f := newFixture(t, func(o *Options) { o.Clock = clk2 })
+	f.secret("work-1", "work-cred")
+	f.secret("proxy-1", "proxy-cred")
+	f.commit(&admin.Config{
+		Nodes:      map[string]*admin.NodeConfig{"work": dialInConfig("work-1"), "proxy": dialInConfig("proxy-1")},
+		Extensions: policy(grant("user:alice", "proxy", "use"), grant("user:alice", "work", "use"), grant("node:proxy", "work", "use")),
+	})
+	w1 := newWorker(t, f, "websocket", nil)
+	saved := make(chan []byte, 1)
+	b := nd.NewFacet("proxy", "1.0.0")
+	b.Service("P").Method("save", nd.Unit, nd.Unit, func(ctx context.Context, c *session.ServerCall) (any, error) {
+		cc, _ := c.CallContext()
+		saved <- cc
+		return nil, nil
+	})
+	p, err := dialInNode(t, f, "websocket", "proxy", "proxy-cred", b.MustBuild())
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFacet(t, p, "work")
+	cli := f.client("websocket", aliceToken)
+	waitFacet(t, cli, "proxy")
+	if _, err := cli.Call(tctx(t), "proxy", "save", nil); err != nil {
+		t.Fatal(err)
+	}
+	ctxKey := <-saved
+	testutil.Eventually(t, 5*time.Second, func() bool {
+		f.h.mu.Lock()
+		defer f.h.mu.Unlock()
+		c := f.h.contexts[string(ctxKey)]
+		return c != nil && !c.open
+	}, "parent context did not enter grace")
+
+	// Take work offline, start the nested call so it blocks in waitLink.
+	w1.n.Close()
+	waitNode(t, f.h, "work", false)
+	nestedErr := make(chan error, 1)
+	go func() {
+		var md wire.Metadata
+		md.SetContext(ctxKey)
+		call, err := p.Open(tctx(t), "work", "block", nil, &session.CallOptions{Metadata: md})
+		if err != nil {
+			nestedErr <- err
+			return
+		}
+		_, err = call.Response(tctx(t))
+		nestedErr <- err
+	}()
+	testutil.Eventually(t, 5*time.Second, func() bool {
+		return f.h.nodes["work"].waiting.Load() == 1
+	}, "nested call never started waiting for offline work node")
+
+	// Expire grace while the nested call is waiting in waitLink.
+	clk2.Advance(DefaultContextGrace + 100*time.Millisecond)
+	w2 := newWorker(t, f, "websocket", nil)
+	select {
+	case err := <-nestedErr:
+		mustCode(t, err, status.PermissionDenied)
+	case <-time.After(5 * time.Second):
+		t.Fatal("nested call did not fail after context expired during waitLink")
+	}
+	select {
+	case <-w2.started:
+		t.Fatal("work received nested call after context expired")
+	default:
+	}
+}
+
+func TestContextSweeperSingleTimerAndClose(t *testing.T) {
+	t.Parallel()
+	clk := testutil.NewFakeClock()
+	f := newFixture(t, func(o *Options) { o.Clock = clk })
+	f.secret("echo-1", "echo-cred")
+	f.commit(&admin.Config{
+		Nodes:      map[string]*admin.NodeConfig{"echo": dialInConfig("echo-1")},
+		Extensions: policy(grant("user:alice", "echo", "use")),
+	})
+	b := nd.NewFacet("echo", "1.0.0")
+	b.Service("S").Method("m", nd.String, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) {
+		in, _ := c.Input()
+		return in, nil
+	})
+	if _, err := dialInNode(t, f, "websocket", "echo", "echo-cred", b.MustBuild()); err != nil {
+		t.Fatal(err)
+	}
+	cli := f.client("websocket", aliceToken)
+	waitFacet(t, cli, "echo")
+
+	// Five completed unary calls create 5 contexts but only 1 sweeper timer.
+	for i := 0; i < 5; i++ {
+		if _, err := cli.Call(tctx(t), "echo", "m", "hi"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	testutil.Eventually(t, 5*time.Second, func() bool {
+		f.h.mu.Lock()
+		defer f.h.mu.Unlock()
+		return len(f.h.contexts) == 5 && len(f.h.ctxHeap) == 5 && clk.Pending() == 1
+	}, "expected 5 ended contexts and 1 sweeper timer")
+
+	clk.Advance(DefaultContextGrace + 100*time.Millisecond)
+	testutil.Eventually(t, 5*time.Second, func() bool {
+		return f.h.Stats().Contexts == 0 && clk.Pending() == 0
+	}, "sweeper did not drain ended contexts")
+
+	// Hub.Close stops the sweeper timer and clears pending contexts.
+	for i := 0; i < 2; i++ {
+		if _, err := cli.Call(tctx(t), "echo", "m", "bye"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	testutil.Eventually(t, 5*time.Second, func() bool {
+		f.h.mu.Lock()
+		defer f.h.mu.Unlock()
+		return len(f.h.contexts) == 2 && len(f.h.ctxHeap) == 2 && clk.Pending() == 1
+	}, "expected 2 contexts and 1 sweeper timer before Close")
+
+	f.h.Close(time.Second)
+	if st := f.h.Stats(); st.Contexts != 0 || clk.Pending() != 0 {
+		t.Fatalf("after Hub.Close: contexts=%d pending=%d", st.Contexts, clk.Pending())
+	}
+}

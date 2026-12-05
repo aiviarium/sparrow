@@ -258,6 +258,7 @@ func TestSlowViewerDoesNotBlockOrClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	waitNode(t, f.h, "acme", true)
 	peer, err := dialInNode(t, f, "websocket", "hub-b", "peer-cred", acmeFacet("remote", "1.0.0", false, false))
 	if err != nil {
 		t.Fatal(err)
@@ -492,6 +493,7 @@ func TestViewerHandshakeInterleavedWithNodeUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	waitNode(t, f.h, "acme", true)
 
 	gotWelcome := make(chan uint64, 1)
 	resumeReady := make(chan struct{})
@@ -939,9 +941,9 @@ func TestQuarantineIncompatibleReturn(t *testing.T) {
 	if q := n2.Quarantined(); len(q) != 1 || q["acme"] == "" {
 		t.Fatalf("expected acme quarantined on reconnect, got %v", q)
 	}
-	if cli.Session().PeerFacet("acme") != nil {
-		t.Fatal("quarantined acme still listed")
-	}
+	testutil.Eventually(t, 5*time.Second, func() bool {
+		return cli.Session().PeerFacet("acme") == nil
+	}, "quarantined acme still listed")
 	if v, err := cli.Call(tctx(t), "acme.ok", "ping", nil); err != nil || v != "pong 1.0.0" {
 		t.Fatalf("valid sibling facet failed: %v %v", v, err)
 	}
