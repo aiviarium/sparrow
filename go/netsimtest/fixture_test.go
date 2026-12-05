@@ -655,7 +655,13 @@ func exercise(t *testing.T, cli *nd.Node, w *worker, size int) {
 	if session.Code(err) != status.DeadlineExceeded {
 		t.Fatalf("deadline: %v (%d)", err, session.Code(err))
 	}
-	<-w.started
+	// On a lossy link the call may not reach the node before its deadline, and the hub does not forward an expired
+	// call, so the handler may never start. If it did start, its deadline must reach it.
+	select {
+	case <-w.started:
+	case <-time.After(5 * time.Second):
+		return
+	}
 	select {
 	case err := <-w.ended:
 		if session.Code(err) != status.DeadlineExceeded {
