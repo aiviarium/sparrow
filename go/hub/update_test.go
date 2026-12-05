@@ -879,11 +879,14 @@ func TestQuarantineDialedAndLiveUpdate(t *testing.T) {
 	if ev := nextEv(t, aw); ev.Node == nil || ev.Node.Node != "remote" || ev.Node.State != admin.Connected || len(ev.Node.Quarantined) != 0 {
 		t.Fatalf("expected watch NodeEvent with 0 quarantined facets after Remove, got %+v", ev)
 	}
-	cbMu.Lock()
-	if len(reports) < 4 {
-		t.Fatalf("expected OnQuarantine callbacks for attach + 3 updates, got %+v", reports)
-	}
-	cbMu.Unlock()
+	// OnQuarantine runs from the session's async ackQ worker, so the fourth
+	// callback (clearing quarantine) can land just after n.Remove sees the
+	// hub's SchemaAck.
+	testutil.Eventually(t, 5*time.Second, func() bool {
+		cbMu.Lock()
+		defer cbMu.Unlock()
+		return len(reports) == 4 && len(reports[3]) == 0
+	}, "expected OnQuarantine callbacks for attach + 3 updates")
 
 	// Structural violation in live SchemaUpdate still closes the session.
 	f.secret("bad-1", "bad-cred")
