@@ -1,13 +1,15 @@
 // Package adminiface defines sparrow.hub.admin v1, the standard hub
-// administration interface (sparrow.hub_admin.interface), as schema
-// values: the interface document, the facet a hub publishes for it, its
-// type, method and sigil IDs.
+// administration interface (sparrow.hub_admin.interface): the interface
+// document, written in Heron in heron/index.heron and embedded as the
+// document heron/generate.sh writes, the facet a hub publishes for it, and
+// its type, method and sigil IDs.
 //
 // The definitions match the vectors in test-vectors/admin.json: every
 // constructor returns a fresh copy that callers may modify.
 package adminiface
 
 import (
+	_ "embed"
 	"sync"
 
 	"github.com/aiviarium/sparrow/go/schema"
@@ -106,137 +108,49 @@ const (
 // LevelAnnotation is the hint every method of the facet carries (sparrow.hub_admin.facet).
 const LevelAnnotation = "sparrow.level"
 
-var (
-	named = schema.Named
-	list  = schema.List
-	mapOf = schema.MapOf
-)
+// document is the interface's canonical document, generated from
+// heron/index.heron by heron/generate.sh.
+//
+//go:embed sparrow.hub.admin.sparrow
+var document []byte
 
-// opt is an optional field: flag 0x1 and its plain type (sparrow.hub_admin.interface).
-func opt(tag uint64, name string, t schema.TypeRef) schema.Field {
-	return schema.Field{Tag: tag, Name: name, Type: t, Flags: schema.FieldOptional, Annotations: schema.Annotations{}}
-}
-
-func req(tag uint64, name string, t schema.TypeRef) schema.Field {
-	return schema.Field{Tag: tag, Name: name, Type: t, Annotations: schema.Annotations{}}
-}
-
-func strct(id uint64, name string, fields ...schema.Field) schema.TypeDef {
-	return schema.TypeDef{Kind: schema.KindStruct, ID: id, Name: name, Fields: fields, Annotations: schema.Annotations{}}
-}
-
-func union(id uint64, name string, variants ...schema.Field) schema.TypeDef {
-	return schema.TypeDef{Kind: schema.KindUnion, ID: id, Name: name, Fields: variants, Annotations: schema.Annotations{}}
-}
-
-func alias(id uint64, name string, target schema.TypeRef) schema.TypeDef {
-	return schema.TypeDef{Kind: schema.KindAlias, ID: id, Name: name, Target: target, Annotations: schema.Annotations{}}
-}
-
-func enum(id uint64, name string, values ...uint64) schema.TypeDef {
-	return schema.TypeDef{Kind: schema.KindEnum, ID: id, Name: name, Values: values, Annotations: schema.Annotations{}}
-}
-
-var (
-	tString = named(schema.TypeString)
-	tBytes  = named(schema.TypeBytes)
-	tUint   = named(schema.TypeUint)
-	tBool   = named(schema.TypeBool)
-	tUnit   = named(schema.TypeUnit)
-)
+var decoded = sync.OnceValue(func() *schema.Interface {
+	i, err := schema.DecodeInterface(document)
+	if err != nil {
+		panic(err)
+	}
+	return i
+})
 
 // Types returns types 64-86. An optional field has flag 0x1 and its plain
 // type.
-func Types() []schema.TypeDef {
-	return []schema.TypeDef{
-		strct(TypeConfig, "Config",
-			req(0, "nodes", mapOf(tString, named(TypeNodeConfig))),
-			opt(1, "defaults", mapOf(tBytes, tString)),
-			opt(2, "extensions", mapOf(tString, tBytes)),
-			opt(3, "grants", list(named(TypeGrant))),
-			opt(4, "slices", mapOf(tString, named(TypeSlice)))),
-		strct(TypeNodeConfig, "NodeConfig",
-			req(0, "link", named(TypeLink)),
-			opt(1, "peer", tBool),
-			opt(2, "enabled", tBool),
-			opt(3, "extensions", mapOf(tString, tBytes))),
-		union(TypeLink, "Link", req(0, "dial", named(TypeDial)), req(1, "credential", tString), req(2, "mount", named(TypeMount))),
-		strct(TypeDial, "Dial", req(0, "url", tString), req(1, "pin", tBytes), req(2, "credential", tString)),
-		strct(TypeSnapshot, "Snapshot", req(0, "revision", tUint), req(1, "config", named(TypeConfig)), req(2, "state", named(TypeRevisionState)), opt(3, "confirmInMs", tUint)),
-		strct(TypeCommitRequest, "CommitRequest", req(0, "base", tUint), req(1, "config", named(TypeConfig)), req(2, "confirmWithinMs", tUint)),
-		strct(TypeValidateRequest, "ValidateRequest", req(0, "base", tUint), req(1, "config", named(TypeConfig))),
-		strct(TypeProblem, "Problem", req(0, "path", list(tString)), req(1, "message", tString)),
-		alias(TypeProblems, "Problems", list(named(TypeProblem))),
-		strct(TypeSecret, "Secret", req(0, "name", tString), req(1, "value", tBytes)),
-		alias(TypeNames, "Names", list(tString)),
-		union(TypeEvent, "Event", req(0, "snapshot", named(TypeSnapshot)), req(1, "revision", named(TypeRevisionEvent)), req(2, "node", named(TypeNodeEvent))),
-		strct(TypeRevisionEvent, "RevisionEvent", req(0, "revision", tUint), req(1, "state", named(TypeRevisionState)), opt(2, "confirmInMs", tUint)),
-		enum(TypeRevisionState, "RevisionState", SigilPending, SigilConfirmed, SigilRolledBack),
-		strct(TypeNodeEvent, "NodeEvent", req(0, "node", tString), req(1, "revision", tUint), req(2, "state", named(TypeNodeState)), opt(3, "message", tString), opt(4, "quarantined", list(named(TypeQuarantinedFacet))), opt(5, "slice", tString)),
-		enum(TypeNodeState, "NodeState", SigilConnected, SigilOffline, SigilDisabled, SigilRemoved),
-		strct(TypeQuarantinedFacet, "QuarantinedFacet", req(0, "facet", tString), req(1, "reason", tString), opt(2, "implements", tBytes)),
-		strct(TypeGrant, "Grant", req(0, "principal", tString), req(1, "target", tString), req(2, "level", named(TypeLevel))),
-		enum(TypeLevel, "Level", SigilView, SigilUse, SigilManage),
-		strct(TypeSlice, "Slice", req(0, "scope", list(tString))),
-		union(TypeMount, "Mount", req(0, "key", named(TypeMountKey)), req(1, "login", named(TypeMountLogin))),
-		strct(TypeMountKey, "MountKey", req(0, "url", tString), req(1, "secret", tString), opt(2, "pin", tBytes)),
-		strct(TypeMountLogin, "MountLogin", req(0, "origin", tString), req(1, "source", tString), opt(2, "pin", tBytes)),
-	}
-}
+func Types() []schema.TypeDef { return Interface().Types }
 
 // Sigils returns sigils 64-73, all kind 0 (enum values), each named after
 // its enum (sparrow.schema.interfaces).
-func Sigils() []schema.Sigil {
-	names := []string{
-		"RevisionState.pending", "RevisionState.confirmed", "RevisionState.rolledBack",
-		"NodeState.connected", "NodeState.offline", "NodeState.disabled", "NodeState.removed",
-		"Level.view", "Level.use", "Level.manage",
-	}
-	out := make([]schema.Sigil, len(names))
-	for i, n := range names {
-		out[i] = schema.Sigil{ID: SigilPending + uint64(i), Name: n, Kind: schema.SigilEnumValue, Annotations: schema.Annotations{}}
-	}
-	return out
-}
+func Sigils() []schema.Sigil { return Interface().Sigils }
 
 // Methods returns methods 0-8 of service 0, each with the given
 // annotations (nil for none). Every error the methods name is a core status
 // code, so every errors list is empty.
 func Methods(ann schema.Annotations) []schema.Method {
-	idem := schema.MethodIdempotent
-	m := func(id uint64, name string, in, out schema.TypeRef, flags uint64) schema.Method {
-		a := schema.Annotations{}
+	ms := Interface().Services[0].Methods
+	for i := range ms {
+		ms[i].Annotations = schema.Annotations{}
 		for k, v := range ann {
-			a[k] = v
+			ms[i].Annotations[k] = v
 		}
-		return schema.Method{ID: id, Name: name, Input: in, Output: out, Errors: []uint64{}, Flags: flags, Annotations: a}
+		if ms[i].Errors == nil {
+			ms[i].Errors = []uint64{}
+		}
 	}
-	return []schema.Method{
-		m(MethodGet, "get", tUnit, named(TypeSnapshot), idem),
-		m(MethodValidate, "validate", named(TypeValidateRequest), named(TypeProblems), idem),
-		m(MethodCommit, "commit", named(TypeCommitRequest), tUint, 0),
-		m(MethodConfirm, "confirm", tUint, tUnit, idem),
-		m(MethodRollback, "rollback", tUint, tUint, 0),
-		m(MethodSetSecret, "setSecret", named(TypeSecret), tUnit, 0),
-		m(MethodDeleteSecret, "deleteSecret", tString, tUnit, idem),
-		m(MethodListSecrets, "listSecrets", tUnit, named(TypeNames), idem),
-		m(MethodWatch, "watch", tUnit, schema.Stream(named(TypeEvent)), schema.MethodOutputEnd),
-	}
+	return ms
 }
 
-// Interface returns the interface document sparrow.hub.admin 1.3.0. It
-// carries no annotations; Facet adds the sparrow.level hint.
-func Interface() *schema.Interface {
-	return &schema.Interface{
-		Name:    Name,
-		Version: Version,
-		Types:   Types(),
-		Services: []schema.Service{{
-			ID: ServiceAdmin, Name: "Admin", Methods: Methods(nil), Annotations: schema.Annotations{},
-		}},
-		Sigils: Sigils(),
-	}
-}
+// Interface returns the interface document sparrow.hub.admin 1.3.0, written
+// in Heron in heron/index.heron. It carries no annotations; Facet adds the
+// sparrow.level hint.
+func Interface() *schema.Interface { return decoded().Clone() }
 
 var ifaceHash = sync.OnceValue(func() []byte {
 	h, err := Interface().Hash()

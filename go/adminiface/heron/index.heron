@@ -1,0 +1,186 @@
+// sparrow.hub.admin 1.3.0, generated from its document by heron's
+// scripts/sparrow-import; edit it as source.
+
+import("std/types@2", "std/sparrow@2")
+
+admin: service {
+  get(): call(Snapshot)
+  validate(request: ValidateRequest): call(Problems)
+  commit(request: CommitRequest): call(u64)
+  confirm(request: u64): call
+  rollback(request: u64): call(u64)
+  set_secret(request: Secret): call
+  delete_secret(request: String): call
+  list_secrets(): call(Names)
+  watch(): call(Stream(Event))
+}
+
+Config: type {
+  nodes: Map(String, NodeConfig)
+  defaults?: Map(Bytes, String)
+  extensions?: Map(String, Bytes)
+  grants?: List(Grant)
+  slices?: Map(String, Slice)
+}
+
+NodeConfig: type {
+  link: Link
+  peer?: Bool
+  enabled?: Bool
+  extensions?: Map(String, Bytes)
+}
+
+Link: union {
+  dial: Dial
+  credential: String
+  mount: Mount
+}
+
+Dial: type {
+  url: String
+  pin: Bytes
+  credential: String
+}
+
+Snapshot: type {
+  revision: u64
+  config: Config
+  state: RevisionState
+  confirm_in_ms?: u64
+}
+
+CommitRequest: type {
+  base: u64
+  config: Config
+  confirm_within_ms: u64
+}
+
+ValidateRequest: type {
+  base: u64
+  config: Config
+}
+
+Problem: type {
+  path: List(String)
+  message: String
+}
+
+Problems = List(Problem)
+
+Secret: type {
+  name: String
+  value: Bytes
+}
+
+Names = List(String)
+
+Event: union {
+  snapshot: Snapshot
+  revision: RevisionEvent
+  node: NodeEvent
+}
+
+RevisionEvent: type {
+  revision: u64
+  state: RevisionState
+  confirm_in_ms?: u64
+}
+
+RevisionState: enum {
+  pending: Self
+  confirmed: Self
+  rolled_back: Self
+}
+
+NodeEvent: type {
+  node: String
+  revision: u64
+  state: NodeState
+  message?: String
+  quarantined?: List(QuarantinedFacet)
+  slice?: String
+}
+
+NodeState: enum {
+  connected: Self
+  offline: Self
+  disabled: Self
+  removed: Self
+}
+
+QuarantinedFacet: type {
+  facet: String
+  reason: String
+  implements?: Bytes
+}
+
+Grant: type {
+  principal: String
+  target: String
+  level: Level
+}
+
+Level: enum {
+  view: Self
+  use: Self
+  manage: Self
+}
+
+Slice: type {
+  scope: List(String)
+}
+
+Mount: union {
+  key: MountKey
+  login: MountLogin
+}
+
+MountKey: type {
+  url: String
+  secret: String
+  pin?: Bytes
+}
+
+MountLogin: type {
+  origin: String
+  source: String
+  pin?: Bytes
+}
+
+sparrow_hub_admin_v1: sparrow.interface("sparrow.hub.admin", version = "1.3.0", case = camel, doc_key = "doc") {
+  service(admin, id = 0, name = "Admin") {
+    get = method<idempotent>(0)
+    validate = method<idempotent, unwrap>(1)
+    commit = method<unwrap>(2)
+    confirm = method<idempotent, unwrap>(3)
+    rollback = method<unwrap>(4)
+    set_secret = method<unwrap>(5)
+    delete_secret = method<idempotent, unwrap>(6)
+    list_secrets = method<idempotent>(7)
+    watch = method(8)
+  }
+
+  Config = struct(64)
+  NodeConfig = struct(65)
+  Link = union(66)
+  Dial = struct(67)
+  Snapshot = struct(68)
+  CommitRequest = struct(69)
+  ValidateRequest = struct(70)
+  Problem = struct(71)
+  Problems = alias(72)
+  Secret = struct(73)
+  Names = alias(74)
+  Event = union(75)
+  RevisionEvent = struct(76)
+  RevisionState = enum(77, sigils = [64, 65, 66])
+  NodeEvent = struct(78)
+  NodeState = enum(79, sigils = [67, 68, 69, 70])
+  QuarantinedFacet = struct(80)
+  Grant = struct(81)
+  Level = enum(82, sigils = [71, 72, 73])
+  Slice = struct(83)
+  Mount = union(84)
+  MountKey = struct(85)
+  MountLogin = struct(86)
+}
