@@ -1,171 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
   FacetBuilder,
-  Session,
   Status,
   T,
   cbor,
   makeSchema,
-  memPair,
-  schema as spSchema,
-  sha256,
 } from '@aiviarium/sparrow';
-import { createPrivateKey, createPublicKey, sign as nodeSign } from 'node:crypto';
 import {
   MemorySnapshotStore,
   createHull,
   createSnapshot,
   decodeModuleEntry,
-  encodeHash,
-  fileHash,
-  type FetchLike,
   type ModuleFactory,
   type ModuleHost,
   type ModuleImporter,
 } from '../src/index.js';
+import { buildTestServer, makeSignedModule, rootKeys } from './hub-fixtures.js';
 import { eventually } from './helpers.js';
-
-function rootKeys() {
-  const seed = new Uint8Array(32).fill(9);
-  const pkcs8 = Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), seed]);
-  const priv = createPrivateKey({ key: pkcs8, format: 'der', type: 'pkcs8' });
-  const spki = createPublicKey(priv).export({ format: 'der', type: 'spki' });
-  const pub = new Uint8Array(spki.subarray(spki.length - 32));
-  const kid = sha256(pub).subarray(0, 16);
-  return { priv, pub, kid };
-}
-
-function makeSignedModule(
-  id: string,
-  version: string,
-  deps: string[] = [],
-  extra: Record<string, unknown> = {},
-) {
-  const { priv, kid } = rootKeys();
-  const code = `// ${id}@${version}`;
-  const bytes = new TextEncoder().encode(code);
-  const hash = fileHash(bytes);
-  const unsigned = {
-    id,
-    version,
-    hash,
-    url: `/sparrow/mods/${encodeHash(hash)}.js`,
-    deps,
-    hostApi: '^3.1',
-    ...extra,
-  };
-  const sig = new Uint8Array(nodeSign(null, cbor.canonical(cbor.encode(['sparrow-module-v1', unsigned]), { noFloats: true }), priv));
-  return {
-    id,
-    version,
-    bytes,
-    hash,
-    rawEntry: { ...unsigned, sig: [kid, sig] },
-  };
-}
-
-function buildTestServer(initialFacets: ReturnType<FacetBuilder['build']>[], topAnn: Record<string, unknown> = {}) {
-  const webF = spSchema.webFacet();
-  let currentSchema = makeSchema('app', '1.0.0', [webF, ...initialFacets], topAnn);
-  const files = new Map<string, Uint8Array>();
-  const rejectedReports: Array<string[]> = [];
-  const authRefreshCalls: string[] = [];
-  let activeSrv: Session | undefined;
-  let ticketCounter = 0;
-
-  const fetchMock: FetchLike = async (url, init) => {
-    const headers = { get: () => null };
-    if (url.endsWith('/sparrow/connect')) {
-      const body = JSON.parse(init?.body ?? '{}');
-      if (body.refresh) {
-        return {
-          ok: true,
-          status: 200,
-          headers,
-          text: async () => '',
-          json: async () => ({ ticket: `refreshed-${++ticketCounter}` }),
-          arrayBuffer: async () => new ArrayBuffer(0),
-        };
-      }
-      const scHash = spSchema.schemaHash(currentSchema);
-      return {
-        ok: true,
-        status: 200,
-        headers,
-        text: async () => '',
-        json: async () => ({
-          ticket: `ticket-${++ticketCounter}`,
-          ticketExpiresAt: '2026-11-28T20:00:00Z',
-          sessionExpiresAt: '2026-11-29T04:00:00Z',
-          endpoints: { websocket: 'wss://mock.local/sparrow/ws' },
-          protocolVersions: [1],
-          schemaHash: encodeHash(scHash),
-          schemaUrl: `/sparrow/schema/${encodeHash(scHash)}`,
-          serverCertificateHashes: null,
-        }),
-        arrayBuffer: async () => new ArrayBuffer(0),
-      };
-    }
-    if (url.includes('/sparrow/mods/')) {
-      const name = url.split('/sparrow/mods/')[1];
-      const hs = name.split('.')[0];
-      const bytes = files.get(hs);
-      if (!bytes) {
-        return { ok: false, status: 404, headers, text: async () => 'not found', json: async () => ({}), arrayBuffer: async () => new ArrayBuffer(0) };
-      }
-      return { ok: true, status: 200, headers, text: async () => '', json: async () => ({}), arrayBuffer: async () => bytes.slice().buffer };
-    }
-    return { ok: false, status: 404, headers, text: async () => 'not found', json: async () => ({}), arrayBuffer: async () => new ArrayBuffer(0) };
-  };
-
-  // Helper so Session.accept runs concurrently with Session.connect:
-  const connectTransportConcurrent = async () => {
-    const [cliConn, srvConn] = memPair();
-    const srvPromise = Session.accept(srvConn, {
-      schema: currentSchema,
-      props: { appName: 'Sparrow Test' },
-      handlers: {
-        'sparrow.web': {
-          moduleRejected: (args: string[]) => {
-            rejectedReports.push(args);
-          },
-        },
-        'feat.notes': {
-          list: () => ['note-1', 'note-2'],
-        },
-      },
-      onAuthRefresh: (_s, auth) => {
-        authRefreshCalls.push(String(auth.credentials));
-        return Math.floor(Date.now() / 1000) + 3600;
-      },
-    });
-    void srvPromise.then((s) => {
-      activeSrv = s;
-    });
-    return { conn: cliConn, binding: 'websocket' as const, endpoint: 'wss://mock.local/sparrow/ws' };
-  };
-
-  return {
-    files,
-    rejectedReports,
-    authRefreshCalls,
-    fetchMock,
-    connectTransport: connectTransportConcurrent,
-    get session() {
-      return activeSrv;
-    },
-    async updateSchema(nextFacets: ReturnType<FacetBuilder['build']>[], nextTopAnn: Record<string, unknown> = {}) {
-      currentSchema = makeSchema('app', '1.0.0', [webF, ...nextFacets], nextTopAnn);
-      if (activeSrv) await activeSrv.updateSchema(currentSchema);
-    },
-    addFile(hash: Uint8Array, bytes: Uint8Array) {
-      files.set(encodeHash(hash), bytes);
-    },
-    async closeServer() {
-      if (activeSrv) await activeSrv.close();
-    },
-  };
-}
 
 describe('Hull empty shell & module lifecycle', () => {
   it('boots primary shell module + dependent feature modules, handles hot add/remove and RPC', async () => {
@@ -395,7 +246,9 @@ describe('Hull local modules', () => {
       connectTransport: srv.connectTransport,
       importer: async () => (host: ModuleHost) => {
         host.provide('shell.ui', { from: 'hub' });
-        return () => events.push('dispose:shell.app');
+        return () => {
+          events.push('dispose:shell.app');
+        };
       },
       reconnect: false,
     });
@@ -413,8 +266,12 @@ describe('Hull local modules', () => {
       register: (host) => {
         seen = host;
         expect(host.get('shell.ui')).toEqual({ from: 'hub' });
-        host.onSchemaChange(() => events.push('schema'));
-        return () => events.push('dispose:crow.acme');
+        host.onSchemaChange(() => {
+          events.push('schema');
+        });
+        return () => {
+          events.push('dispose:crow.acme');
+        };
       },
     });
     expect(seen!.module).toMatchObject({ id: 'crow.acme', version: '1.2.3', facet: 'peer/acme.other' });
@@ -456,7 +313,9 @@ describe('Hull local modules', () => {
           return {
             default: (h: ModuleHost) => {
               events.push(`boot:${h.module.id}:${h.module.facet}`);
-              return () => events.push('dispose:editor');
+              return () => {
+                events.push('dispose:editor');
+              };
             },
           };
         },
