@@ -465,6 +465,173 @@ func TestSlowViewerDoesNotBlockOrClose(t *testing.T) {
 	}
 }
 
+// TestViewerHandshakeInterleavedWithNodeUpdate verifies that if a node updates
+// a facet while a viewer is in its handshake (after Welcome was composed, before
+// the session starts serving calls), the viewer's corrective update and pending
+// facet state are installed before any call is served: unchanged facets keep
+// working, while calls on the changed facet wait for SchemaAck under their
+// deadline instead of forwarding and receiving undecodable replies.
+func TestViewerHandshakeInterleavedWithNodeUpdate(t *testing.T) {
+	t.Parallel()
+	sclk := testutil.NewFakeClock()
+	f := newFixture(t, func(o *Options) {
+		o.Session = func(c *session.Config) {
+			c.Clock = sclk
+			c.Params.Set(wire.ParamIdleTimeoutMs, 3600000)
+		}
+	})
+	f.secret("acme-1", "cred-one")
+	f.commit(&admin.Config{
+		Nodes:      map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")},
+		Extensions: policy(grant("user:alice", "*", "use")),
+	})
+	n, err := dialInNode(t, f, "websocket", "acme", "cred-one",
+		acmeFacet("acme", "1.0.0", false, false),
+		acmeFacet("acme.steady", "1.0.0", false, false),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	gotWelcome := make(chan uint64, 1)
+	resumeReady := make(chan struct{})
+	releaseAck := make(chan struct{})
+	var ackOnce sync.Once
+	release := func() { ackOnce.Do(func() { close(releaseAck) }) }
+	var acked sync.Mutex
+	var viewerAcked, called110AfterAck bool
+	defer release()
+
+	cliCh := make(chan *nd.Node, 1)
+	go func() {
+		cliCh <- f.client("websocket", aliceToken, func(o *nd.Options) {
+			o.Session = func(c *session.Config) {
+				c.OnServerSchema = func(hash []byte, sc *schema.Schema, params wire.Params) {
+					var id uint64
+					for i := range sc.Facets {
+						if sc.Facets[i].Name == "acme" {
+							id = sc.Facets[i].ID
+						}
+					}
+					gotWelcome <- id
+					<-resumeReady
+				}
+				c.OnPeerSchemaUpdate = func(ctx context.Context, s *session.Session, u *session.PeerSchemaUpdate) error {
+					for _, op := range u.Delta {
+						if op.Op == schema.OpPut && op.Facet.Name == "acme" && op.Facet.Version == "1.1.0" {
+							select {
+							case <-releaseAck:
+							case <-s.Done():
+							}
+							acked.Lock()
+							viewerAcked = true
+							acked.Unlock()
+						}
+					}
+					return nil
+				}
+			}
+		})
+	}()
+
+	acmeID := <-gotWelcome
+	if acmeID == 0 {
+		t.Fatal("acme facet missing from Welcome")
+	}
+
+	// Update acme while cli is between Welcome and Ready: returns right
+	// away without waiting on the handshaking viewer.
+	b := nd.NewFacet("acme", "1.1.0")
+	svc := b.Service("Acme")
+	svc.Method("ping", nd.Unit, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) {
+		acked.Lock()
+		ok := viewerAcked
+		if ok {
+			called110AfterAck = true
+		}
+		acked.Unlock()
+		if !ok {
+			t.Error("node 1.1.0 handler ran before viewer acknowledged SchemaUpdate")
+		}
+		return "pong 1.1.0", nil
+	})
+	svc.Method("hello", nd.String, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) {
+		v, _ := c.Input()
+		return "hello " + v.(string), nil
+	})
+	if _, err := n.Add(tctx(t), b.MustBuild()); err != nil {
+		t.Fatal(err)
+	}
+
+	// Let cli send Ready and run its first calls while SchemaAck is still held.
+	close(resumeReady)
+	cli := <-cliCh
+
+	if v, err := cli.Call(context.Background(), "acme.steady", "ping", nil); err != nil || v != "pong 1.0.0" {
+		t.Fatalf("unchanged facet during unacked update failed: %v %v", v, err)
+	}
+
+	// First call on changed facet acme with a 200 ms deadline waits for
+	// SchemaAck and fails at the deadline without reaching 1.1.0 handler.
+	timedCall := make(chan error, 1)
+	go func() {
+		var md wire.Metadata
+		md.SetDeadline(200)
+		cc, err := cli.Session().Call(tctx(t), acmeID, 0, nil, &session.CallOptions{Metadata: md})
+		if err != nil {
+			timedCall <- err
+			return
+		}
+		_, err = cc.Response(tctx(t))
+		timedCall <- err
+	}()
+	testutil.Eventually(t, 5*time.Second, func() bool { return sclk.HasTimer(200 * time.Millisecond) }, "no call deadline timer")
+	sclk.Advance(200 * time.Millisecond)
+	select {
+	case err := <-timedCall:
+		mustCode(t, err, status.DeadlineExceeded)
+	case <-time.After(5 * time.Second):
+		t.Fatal("call to changed facet did not fail at deadline")
+	}
+
+	// A call waiting on changed facet acme succeeds only after SchemaAck.
+	waitCall := make(chan error, 1)
+	go func() {
+		cc, err := cli.Session().Call(context.Background(), acmeID, 0, nil, nil)
+		if err != nil {
+			waitCall <- err
+			return
+		}
+		_, err = cc.Response(context.Background())
+		waitCall <- err
+	}()
+	testutil.Never(t, 20*time.Millisecond, func() bool { return len(waitCall) > 0 }, "call resolved before SchemaAck")
+
+	sclk.Advance(30 * time.Second)
+	if cli.Session().Stats().Closed || cli.Session().GoAwayReceived() != nil {
+		t.Fatalf("handshaking viewer closed on slow ack: err=%v goaway=%+v", cli.Session().Err(), cli.Session().GoAwayReceived())
+	}
+
+	release()
+	select {
+	case err := <-waitCall:
+		if err != nil {
+			t.Fatalf("waiting call after ack failed: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("waiting call did not complete after SchemaAck")
+	}
+	acked.Lock()
+	ran := called110AfterAck
+	acked.Unlock()
+	if !ran {
+		t.Fatal("1.1.0 handler did not run after SchemaAck")
+	}
+	if v, err := cli.Call(context.Background(), "acme", "hello", "ok"); err != nil || v != "hello ok" {
+		t.Fatalf("new 1.1.0 method after ack failed: %v %v", v, err)
+	}
+}
+
 func renderFacet(name string, iface *schema.Interface, broken bool) *nd.Facet {
 	b := nd.NewFacet(name, "1.0.0")
 	in := nd.String

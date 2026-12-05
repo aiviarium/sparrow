@@ -450,7 +450,7 @@ func (h *Hub) ServeConn(ctx context.Context, conn transport.Conn) {
 		delete(h.conns, conn)
 		h.mu.Unlock()
 	}()
-	v := &viewer{h: h, hsDone: make(chan struct{})}
+	v := &viewer{h: h, hsDone: make(chan struct{}), synced: make(chan struct{})}
 	var dialIn *node
 	var dialCred []byte
 	cfg := session.Config{
@@ -516,12 +516,15 @@ func (h *Hub) ServeConn(ctx context.Context, conn transport.Conn) {
 	s, err := session.NewServer(ctx, conn, cfg)
 	if err != nil {
 		close(v.hsDone)
+		close(v.synced)
 		h.removeViewer(v)
 		h.log.Debug("handshake failed", "err", err)
 		return
 	}
 	v.setSession(s)
 	close(v.hsDone)
+	v.refresh()
+	close(v.synced)
 	if h.closing() {
 		// Close began while the handshake ran (it waits for this session).
 		s.GoAway(status.GoingAway, "hub shutting down", nil)
@@ -531,7 +534,6 @@ func (h *Hub) ServeConn(ctx context.Context, conn transport.Conn) {
 		h.attach(dialIn, l)
 	} else {
 		h.armExpiry(v, s)
-		go v.refresh()
 	}
 	<-s.Done()
 	v.stopExpiry()

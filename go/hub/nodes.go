@@ -914,7 +914,7 @@ func (s *dialer) dialOnce(d *admin.Dial) error {
 	if err != nil {
 		return err
 	}
-	v := &viewer{h: h, node: n, kind: kindFor(n)}
+	v := &viewer{h: h, node: n, kind: kindFor(n), synced: make(chan struct{})}
 	h.addViewer(v)
 	credRaw := cbor.AppendBytes(nil, cred)
 	if utf8.Valid(cred) {
@@ -931,11 +931,14 @@ func (s *dialer) dialOnce(d *admin.Dial) error {
 	h.sessionConfig(&cfg)
 	sess, err := session.NewClient(s.ctx, conn, cfg)
 	if err != nil {
+		close(v.synced)
 		h.removeViewer(v)
 		return err
 	}
 	v.setSession(sess)
 	s.setSession(sess)
+	v.refresh()
+	close(v.synced)
 	l := &link{n: n, sess: sess, v: v, kind: linkDial}
 	h.attach(n, l)
 	select {

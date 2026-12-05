@@ -67,6 +67,14 @@ func (sh *sessHandler) ServeCall(ctx context.Context, c *session.ServerCall) {
 			_ = c.Fail(&session.Error{Code: code, Message: msg})
 		}
 	}
+	if v.synced != nil {
+		select {
+		case <-v.synced:
+		case <-ctx.Done():
+			deny(session.Code(ctx.Err()), ctx.Err().Error())
+			return
+		}
+	}
 	actors, cc, err := h.actingPrincipals(v, c)
 	if err != nil {
 		deny(status.PermissionDenied, err.Error())

@@ -40,6 +40,9 @@ type viewer struct {
 	// hsDone, for a session ServeConn accepts, is closed once its
 	// handshake has finished (sess is set if it succeeded).
 	hsDone chan struct{}
+	// synced is closed once sess is set and the post-handshake refresh
+	// has published any schema changes since Welcome / config schema.
+	synced chan struct{}
 
 	// initQuarantined holds the quarantined facets computed at Hello for a
 	// dial-in node before attach runs; cleared once attached.
