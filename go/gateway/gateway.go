@@ -286,7 +286,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		login = l
 	}
 	if login == nil {
-		if !g.o.Anonymous {
+		if !g.o.Anonymous || hub.SignInRequired(r.Context()) {
 			w.Header().Set("WWW-Authenticate", "Bearer")
 			fail(w, status.Unauthenticated, "this hub needs a bearer token")
 			return

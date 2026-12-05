@@ -770,7 +770,7 @@ func (h *Hub) EndLoginSession(sid string) int {
 
 // authenticate maps Hello.auth to a client actor or a dial-in node.
 func (h *Hub) authenticate(ctx context.Context, hello *wire.Hello) (Actor, *node, []byte, error) {
-	if hello.Auth == nil && h.o.Anonymous {
+	if hello.Auth == nil && h.o.Anonymous && !SignInRequired(ctx) {
 		return Actor{Principal: AnonymousPrincipal}, nil, nil, nil
 	}
 	if hello.Auth == nil {
@@ -923,12 +923,36 @@ func (h *Hub) WebSocketHandler(checkOrigin func(*http.Request) bool) http.Handle
 		if err != nil {
 			return
 		}
-		h.ServeConn(h.ctx, c)
+		h.ServeConn(h.connContext(r), c)
 	})
+}
+
+// signInKey marks the context of a connection whose session must sign in
+// (SignInOnly).
+type signInKey struct{}
+
+// SignInOnly marks the requests next serves, so that the sessions
+// WebSocketHandler or WebTransportHandler accepts from them must bring a
+// credential although Options.Anonymous is set: a public listener's, while
+// private ones may stay anonymous.
+func SignInOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), signInKey{}, true)))
+	})
+}
+
+// SignInRequired says whether SignInOnly marked ctx, a request's.
+func SignInRequired(ctx context.Context) bool { return ctx.Value(signInKey{}) != nil }
+
+func (h *Hub) connContext(r *http.Request) context.Context {
+	if SignInRequired(r.Context()) {
+		return context.WithValue(h.ctx, signInKey{}, true)
+	}
+	return h.ctx
 }
 
 // WebTransportHandler returns the handler to mount on a WebTransport
 // server's HTTP/3 handler at the session path.
 func (h *Hub) WebTransportHandler(s *webtransport.Server) http.Handler {
-	return s.Handler(func(c *webtransport.Conn, r *http.Request) { h.ServeConn(h.ctx, c) })
+	return s.Handler(func(c *webtransport.Conn, r *http.Request) { h.ServeConn(h.connContext(r), c) })
 }
