@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -91,8 +92,12 @@ type OIDCOptions struct {
 	// application of another project, which may ask for this project as
 	// audience, bring its own project's roles.
 	ZitadelProjectID string
-	// AllowedAlgs restricts accepted JWT signing algorithms. Defaults to
-	// ["EdDSA", "ES256", "ES384", "RS256"]. "none" and "HS*" are always rejected.
+	// AllowedAlgs restricts accepted JWT signing algorithms. Defaults to all
+	// that are supported: "EdDSA", "ES256", "ES384", "RS256", and ML-DSA
+	// ("ML-DSA-44", "ML-DSA-65", "ML-DSA-87", RFC 9964). "none" and "HS*"
+	// are always rejected. An issuer that signs with ML-DSA is held to it
+	// with ["ML-DSA-65"], so a forged classical signature gains nothing
+	// (sparrow.hub.identity.issuer_algorithms).
 	AllowedAlgs []string
 	// Optional RFC 7662 token introspection endpoint for opaque access tokens.
 	IntrospectionURL          string
@@ -143,12 +148,12 @@ func NewOIDCAuthenticator(o OIDCOptions) (*OIDCAuthenticator, error) {
 	}
 	algs := o.AllowedAlgs
 	if len(algs) == 0 {
-		algs = []string{"EdDSA", "ES256", "ES384", "RS256"}
+		algs = []string{"EdDSA", "ES256", "ES384", "RS256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87"}
 	}
 	allowed := map[string]bool{}
 	for _, a := range algs {
 		switch a {
-		case "EdDSA", "ES256", "ES384", "RS256":
+		case "EdDSA", "ES256", "ES384", "RS256", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87":
 			allowed[a] = true
 		default:
 			return nil, fmt.Errorf("web/oidc: unsupported or disallowed alg %q", a)
@@ -518,6 +523,23 @@ type jwkKey struct {
 	Y   string `json:"y"`
 	N   string `json:"n"`
 	E   string `json:"e"`
+	// Alg and Pub are those of an AKP key (RFC 9964): the ML-DSA
+	// parameter set, and the public key in base64url.
+	Alg string `json:"alg"`
+	Pub string `json:"pub"`
+}
+
+// mldsaParams returns the ML-DSA parameter set a JOSE algorithm names.
+func mldsaParams(alg string) (mldsa.Parameters, bool) {
+	switch alg {
+	case "ML-DSA-44":
+		return mldsa.MLDSA44(), true
+	case "ML-DSA-65":
+		return mldsa.MLDSA65(), true
+	case "ML-DSA-87":
+		return mldsa.MLDSA87(), true
+	}
+	return mldsa.Parameters{}, false
 }
 
 func parseJWK(k jwkKey) (crypto.PublicKey, error) {
@@ -554,6 +576,16 @@ func parseJWK(k jwkKey) (crypto.PublicKey, error) {
 			X:     new(big.Int).SetBytes(xb),
 			Y:     new(big.Int).SetBytes(yb),
 		}, nil
+	case "AKP":
+		params, ok := mldsaParams(k.Alg)
+		if !ok {
+			return nil, errors.New("unsupported AKP algorithm")
+		}
+		b, err := base64.RawURLEncoding.DecodeString(k.Pub)
+		if err != nil {
+			return nil, errors.New("bad AKP jwk")
+		}
+		return mldsa.NewPublicKey(params, b)
 	case "RSA":
 		nb, err := base64.RawURLEncoding.DecodeString(k.N)
 		if err != nil {
@@ -603,6 +635,12 @@ func verifySignature(alg string, pub crypto.PublicKey, input, sig []byte) bool {
 		}
 		h := sha256.Sum256(input)
 		return rsa.VerifyPKCS1v15(k, crypto.SHA256, h[:], sig) == nil
+	case "ML-DSA-44", "ML-DSA-65", "ML-DSA-87":
+		// JOSE signs with an empty context (RFC 9964), and the key's
+		// parameter set must be the one the algorithm names.
+		k, ok := pub.(*mldsa.PublicKey)
+		params, _ := mldsaParams(alg)
+		return ok && len(k.Bytes()) == params.PublicKeySize() && mldsa.Verify(k, input, sig, nil) == nil
 	default:
 		return false
 	}
