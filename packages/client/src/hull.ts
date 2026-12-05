@@ -1,6 +1,6 @@
 // The minimal, design-agnostic empty hull and glue kernel (sparrow.streams.selection,
-// sparrow.session.optimistic, sparrow.session.control, sparrow.web and sparrow.hub.composition). Connects to a Sparrow hub, verifies and topologically
-// loads signed ESM modules (including a primary shell module and dynamically
+// sparrow.session.optimistic, sparrow.session.control, sparrow.web and sparrow.hub.composition). Connects to a Sparrow hub, checks and topologically
+// loads its ESM modules (including a primary shell module and dynamically
 // dialed-in feature modules), reconciles live SchemaUpdates, and provides a
 // shared runtime bag + capability registry without imposing UI or CSS opinions.
 
@@ -10,6 +10,7 @@ import {
   Status,
   cbor,
   realClock,
+  schema as spSchema,
   type Clock,
   type Conn,
   type Facet,
@@ -17,16 +18,6 @@ import {
   type Schema,
 } from '@aiviarium/sparrow';
 import { NODES_FACET_NAME, watchNodeStatus } from './nodes.js';
-import { type SignatureVerifier } from './signing.js';
-import {
-  MemorySnapshotStore,
-  Snapshots,
-  createSnapshot,
-  decodeSnapshotProps,
-  verifySnapshot,
-  type Snapshot,
-  type SnapshotStore,
-} from './snapshot.js';
 import {
   connectBrowserTransport,
   type BrowserTransportOptions,
@@ -35,8 +26,8 @@ import {
 } from './transport.js';
 import {
   MODS_PATH,
-  ModuleLoader,
   WebClient,
+  acceptModules,
   decodeHash,
   encodeHash,
   extractTopLevelWeb,
@@ -44,13 +35,12 @@ import {
   type ApplyMode,
   type ClientInfo,
   type FetchLike,
-  type ScopedRoots,
   type ModuleEntry,
   type ModuleRejection,
   type WebClientOptions,
 } from './web.js';
 
-export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'offline' | 'stopped';
+export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'stopped';
 
 export interface ConnectionState {
   status: ConnectionStatus;
@@ -106,7 +96,7 @@ export interface ModuleHost {
     readonly facet: string;
     readonly entry: ModuleEntry;
   };
-  /** The session, once it is ready (connected, with the schema reconciled); undefined while connecting, offline or down. */
+  /** The session, once it is ready (connected, with the schema reconciled); undefined while connecting or down. */
   readonly session: Session | undefined;
   /** Resolves the ready session, waiting for the connection up to the deadline instead of throwing while it comes up. */
   waitReady(opts?: WaitReadyOptions): Promise<Session>;
@@ -197,15 +187,10 @@ export interface HullOptions {
   baseUrl: string;
   hostApi: string;
   client?: Omit<ClientInfo, 'hostApi'>;
-  rootKeys: readonly Uint8Array[];
-  /** Keys trusted only for modules whose facet starts with a prefix: one hub's publisher, not every hub's. */
-  scopedRootKeys?: readonly ScopedRoots[];
-  allowUnsigned?: boolean;
   shared?: Record<string, unknown>;
   authorize?: WebClientOptions['authorize'];
   credentials?: WebClientOptions['credentials'];
   fetch?: FetchLike;
-  snapshotStore?: SnapshotStore;
   importer?: ModuleImporter;
   connectTransport?: (endpoints: TransportEndpoints, opts: BrowserTransportOptions) => Promise<BrowserTransportResult>;
   serverCertificateHashes?: Uint8Array[];
@@ -224,7 +209,6 @@ export interface HullOptions {
   random?: () => number;
   now?: () => number;
   clock?: Clock;
-  verify?: SignatureVerifier;
   onUpdateAvailable?: (info: PendingUpdateInfo) => void;
   onModulesChanged?: (modules: LoadedModuleInfo[]) => void;
   onModuleError?: (err: { id: string; version: string; reason: string; error?: unknown }) => void;
@@ -250,7 +234,7 @@ function mimeForPath(p: string): string {
   return MIME_BY_EXT[ext] ?? 'application/octet-stream';
 }
 
-/** Default browser ESM importer using hash-verified blob: URLs (sparrow.web.snapshots). */
+/** Default browser ESM importer using hash-verified blob: URLs (sparrow.web.modules). */
 export const blobModuleImporter: ModuleImporter = async (_entry, bytes) => {
   const URLCtor = (globalThis as { URL?: { createObjectURL?: (b: unknown) => string; revokeObjectURL?: (u: string) => void } }).URL;
   const BlobCtor = (globalThis as { Blob?: new (parts: unknown[], opts?: { type?: string }) => unknown }).Blob;
@@ -267,7 +251,7 @@ export const blobModuleImporter: ModuleImporter = async (_entry, bytes) => {
 
 /**
  * A module the page brings with it rather than one the hub serves: the client app's own shell or an integration it
- * ships. It gets the same ModuleHost as a served module, without the signing, fetching or reconciling: a schema
+ * ships. It gets the same ModuleHost as a served module, without the fetching or reconciling: a schema
  * change never disposes it, and stop() does.
  */
 export interface LocalModule {
@@ -290,14 +274,13 @@ interface ActiveModule {
 /** A module's identity in the hull's one registry: its facet and its id. A hub's module and a local one meet here. */
 const moduleKey = (facet: string, id: string) => `${facet}\u0000${id}`;
 
-interface PendingSnapshotUpdate {
+interface PendingUpdate {
   apply: ApplyMode;
   schema: Schema;
   props: Record<string, unknown>;
   accepted: ModuleEntry[];
   rejected: ModuleRejection[];
   files: Map<string, Uint8Array>;
-  snapshot: Snapshot;
 }
 
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
@@ -370,15 +353,12 @@ export class Hull {
   readonly web: WebClient;
 
   private readonly opts: HullOptions;
-  private readonly store: SnapshotStore;
   private readonly importer: ModuleImporter;
   private readonly clock: Clock;
   private readonly nowMs: () => number;
   private readonly connectTransportFn: NonNullable<HullOptions['connectTransport']>;
   private readonly transportPref = new Map<string, 'webtransport' | 'websocket'>();
 
-  private snapshots = new Snapshots();
-  private loader: ModuleLoader;
   private rejected: ModuleRejection[] = [];
   private currentSchema: Schema = { format: 2, name: '', version: '', facets: [], annotations: {} };
   private currentProps: Record<string, unknown> = {};
@@ -393,7 +373,9 @@ export class Hull {
   /** The modules mounted with mountLocal, mounted now or replaced by the hub's, by identity. */
   private localSpecs = new Map<string, LocalModule>();
   private moduleListeners = new Set<(modules: LoadedModuleInfo[]) => void>();
-  private pendingUpdate?: PendingSnapshotUpdate;
+  private pendingUpdate?: PendingUpdate;
+  /** The last schema applied and its hash: an optimistic Hello on the next connection may name it. */
+  private known?: { hash: Uint8Array; schema: Schema };
 
   private connState: ConnectionState = { status: 'disconnected' };
   /** The session of the current connection, set from the handshake on; `session` exposes it only once it is ready. */
@@ -427,20 +409,10 @@ export class Hull {
       authorize: opts.authorize,
       credentials: opts.credentials,
     });
-    this.store = opts.snapshotStore ?? new MemorySnapshotStore();
     this.importer = opts.importer ?? blobModuleImporter;
     this.clock = opts.clock ?? realClock;
     this.nowMs = opts.now ?? (() => this.clock.now());
     this.connectTransportFn = opts.connectTransport ?? connectBrowserTransport;
-    this.loader = new ModuleLoader({
-      roots: opts.rootKeys,
-      scopedRoots: opts.scopedRootKeys,
-      hostApi: opts.hostApi,
-      state: { rollback: this.snapshots.rollback, revocation: this.snapshots.revocation },
-      nowSeconds: () => Math.floor(this.nowMs() / 1000),
-      allowUnsigned: opts.allowUnsigned,
-      verify: opts.verify,
-    });
   }
 
   get state(): ConnectionState {
@@ -509,10 +481,6 @@ export class Hull {
     return this.currentConfig;
   }
 
-  get snapshotState(): Snapshots {
-    return this.snapshots;
-  }
-
   /** The modules the last schema offered that the loader refused, with why (for example unknown_key). */
   rejectedModules(): ModuleRejection[] {
     return [...this.rejected];
@@ -547,13 +515,11 @@ export class Hull {
     return n;
   }
 
-  /** Starts the hull: boots from any verified offline snapshot, then connects online. */
+  /** Starts the hull and connects to the hub. */
   async start(): Promise<void> {
     if (this.started) return;
     this.started = true;
     this.stopped = false;
-    await this.bootOfflineSnapshot();
-    if (this.stopped) return;
     await this.connectOnce(true);
   }
 
@@ -706,7 +672,6 @@ export class Hull {
     if (typeof m.register !== 'function') throw new Error(`module ${m.id} has no register(host) function`);
     const entry: ModuleEntry = {
       facet: m.facet,
-      record: { id: m.id, version: m.version, hash: new Uint8Array(), keyId: new Uint8Array(), sig: new Uint8Array(), fields: new Map() },
       id: m.id,
       version: m.version,
       hash: new Uint8Array(),
@@ -806,64 +771,6 @@ export class Hull {
   }
 
   // -------------------------------------------------------------------------
-  // Offline snapshot boot (sparrow.web.snapshots)
-  // -------------------------------------------------------------------------
-
-  private async bootOfflineSnapshot(): Promise<void> {
-    const stored = await this.store.load();
-    if (!stored) return;
-    this.snapshots = Snapshots.fromStored(stored);
-    this.loader = new ModuleLoader({
-      roots: this.opts.rootKeys,
-      scopedRoots: this.opts.scopedRootKeys,
-      hostApi: this.opts.hostApi,
-      state: { rollback: this.snapshots.rollback, revocation: this.snapshots.revocation },
-      nowSeconds: () => Math.floor(this.nowMs() / 1000),
-      allowUnsigned: this.opts.allowUnsigned,
-      verify: this.opts.verify,
-    });
-    const cur = this.snapshots.current;
-    if (!cur) return;
-
-    const tryBoot = async (snap: Snapshot): Promise<boolean> => {
-      try {
-        const sc = verifySnapshot(snap);
-        const props = decodeSnapshotProps(snap);
-        const top = extractTopLevelWeb(sc);
-        const { accepted } = await this.loader.accept(sc);
-        // Modules mount with no session. They see "offline" and wait (host.waitReady) rather than call into nothing.
-        this.setConnState({ status: 'offline' });
-        await this.applyLoadedSet(sc, props, top.config, accepted, snap.files, true, true);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-
-    if (await tryBoot(cur)) {
-      if (!this.snapshots.bootedOnce) {
-        this.snapshots.booted();
-        await this.persistSnapshots();
-      }
-      return;
-    }
-
-    // Bad snapshot: roll back to the previous snapshot if present (9.6 step 5).
-    if (this.snapshots.previous) {
-      await this.disposeAllModules();
-      const prev = this.snapshots.rollBack();
-      if (await tryBoot(prev)) {
-        await this.persistSnapshots();
-      }
-    }
-  }
-
-  private async persistSnapshots(): Promise<void> {
-    this.snapshots.revocation = this.loader.state.revocation;
-    await this.store.save(this.snapshots.exportStored());
-  }
-
-  // -------------------------------------------------------------------------
   // Connection & auth lifecycle (sparrow.web.connect, sparrow.web.tickets, sparrow.session.handshake, sparrow.session.optimistic and sparrow.session.control)
   // -------------------------------------------------------------------------
 
@@ -874,17 +781,17 @@ export class Hull {
 
     let sess: Session | undefined;
     try {
-      const cached = this.snapshots.current;
+      const cached = this.known;
       const info: ClientInfo = {
         name: this.opts.client?.name ?? 'sparrow-hull',
         version: this.opts.client?.version ?? '0.1.0',
         hostApi: this.opts.hostApi,
       };
-      const resp = await this.web.connect(info, cached?.schemaHash);
+      const resp = await this.web.connect(info, cached?.hash);
       if (this.stopped) return;
 
       const remoteHash = decodeHash(resp.schemaHash);
-      const cachedMatches = Boolean(cached && sameBytes(cached.schemaHash, remoteHash));
+      const cachedMatches = Boolean(cached && sameBytes(cached.hash, remoteHash));
       const canOptimistic =
         (this.opts.optimistic ?? true) &&
         cachedMatches &&
@@ -907,7 +814,7 @@ export class Hull {
         return;
       }
 
-      const knownSchema = cached ? verifySnapshot(cached) : undefined;
+      const knownSchema = cached?.schema;
       let latestParams: Params | undefined;
       let latestSchema: Schema | undefined;
 
@@ -996,7 +903,7 @@ export class Hull {
       if (fatal) this.gaveUp = true;
       else this.scheduleReconnect();
       this.setConnState({
-        status: this.snapshots.current ? 'offline' : 'disconnected',
+        status: 'disconnected',
         error: err as Error,
       });
       if (fatal) throw err;
@@ -1070,7 +977,7 @@ export class Hull {
   }
 
   // -------------------------------------------------------------------------
-  // Schema reconciliation & module lifecycle (sparrow.web.modules and sparrow.web.snapshots)
+  // Schema reconciliation & module lifecycle (sparrow.web.modules)
   // -------------------------------------------------------------------------
 
   private enqueueSchema(sc: Schema, props: Record<string, unknown>, initialBoot: boolean, onApplied?: () => void): Promise<void> {
@@ -1114,18 +1021,13 @@ export class Hull {
   ): Promise<void> {
     if (this.stopped) return;
     const top = extractTopLevelWeb(sc);
-    const { accepted, rejected } = await this.loader.accept(sc);
+    const { accepted, rejected } = acceptModules(sc, this.opts.hostApi);
     this.reportRejections(rejected);
     this.rejected = rejected;
     this.opts.onModulesRejected?.(rejected);
 
-    // Ensure files for accepted modules (eager + assets, and keep existing snapshot files).
+    // Ensure files for accepted modules (eager + assets), keeping the ones already fetched.
     const files = new Map<string, Uint8Array>(this.currentFiles);
-    if (this.snapshots.current) {
-      for (const [k, v] of this.snapshots.current.files) {
-        if (!files.has(k)) files.set(k, v);
-      }
-    }
 
     const validModules: ModuleEntry[] = [];
     for (const entry of accepted) {
@@ -1144,19 +1046,7 @@ export class Hull {
       }
     }
 
-    // The snapshot becomes the one to boot from only once it is applied (commitReconcile): a deferred update that is
-    // never applied leaves the running one in place.
-    const snap = createSnapshot(sc, props, validModules, files, Math.floor(this.nowMs() / 1000));
-
-    const update: PendingSnapshotUpdate = {
-      apply: top.apply,
-      schema: sc,
-      props,
-      accepted: validModules,
-      rejected,
-      files,
-      snapshot: snap,
-    };
+    const update: PendingUpdate = { apply: top.apply, schema: sc, props, accepted: validModules, rejected, files };
 
     if (initialBoot || top.apply === 'hot' || this.hubModuleCount() === 0) {
       this.pendingUpdate = undefined;
@@ -1166,7 +1056,7 @@ export class Hull {
       this.opts.onUpdateAvailable?.({
         apply: top.apply,
         schema: sc,
-        hash: snap.schemaHash,
+        hash: spSchema.schemaHash(sc),
         accepted: validModules,
         rejected,
       });
@@ -1175,13 +1065,10 @@ export class Hull {
     }
   }
 
-  private async commitReconcile(u: PendingSnapshotUpdate, onApplied?: () => void): Promise<void> {
+  private async commitReconcile(u: PendingUpdate, onApplied?: () => void): Promise<void> {
     const top = extractTopLevelWeb(u.schema);
-    this.snapshots.install(u.snapshot);
-    await this.persistSnapshots();
-    await this.applyLoadedSet(u.schema, u.props, top.config, u.accepted, u.files, true, false, onApplied);
-    this.snapshots.booted();
-    await this.persistSnapshots();
+    this.known = { hash: spSchema.schemaHash(u.schema), schema: u.schema };
+    await this.applyLoadedSet(u.schema, u.props, top.config, u.accepted, u.files, onApplied);
   }
 
   private async ensureFiles(entries: readonly ModuleEntry[], files: Map<string, Uint8Array>): Promise<void> {
@@ -1200,8 +1087,6 @@ export class Hull {
     config: Record<string, unknown>,
     accepted: readonly ModuleEntry[],
     files: Map<string, Uint8Array>,
-    notifySchema: boolean,
-    strict = false,
     onApplied?: () => void,
   ): Promise<void> {
     this.currentSchema = sc;
@@ -1253,10 +1138,8 @@ export class Hull {
       }
     }
 
-    if (notifySchema) {
-      for (const cb of [...this.schemaListeners]) cb(sc);
-      this.opts.onSchemaChange?.(sc);
-    }
+    for (const cb of [...this.schemaListeners]) cb(sc);
+    this.opts.onSchemaChange?.(sc);
     onApplied?.();
 
     // Load new/reloaded modules in topological order.
@@ -1267,7 +1150,6 @@ export class Hull {
         } catch (err) {
           this.reportRejections([{ facet: e.facet, id: e.id, version: e.version, reason: `load_failed: ${(err as Error).message}` }]);
           this.opts.onModuleError?.({ id: e.id, version: e.version, reason: 'load_failed', error: err });
-          if (strict) throw err;
         }
       }
     }

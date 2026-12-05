@@ -129,10 +129,6 @@ type Options struct {
 	// Web publishes facet 1 sparrow.web (sparrow.web.modules) and the
 	// top-level web.* annotations of the document extension ref.web.
 	Web bool
-	// WebRoots are the root keys of the client build, if the operator
-	// gives them: ref.web certificates and revocation lists must then be
-	// signed by one of them.
-	WebRoots [][]byte
 	// OnModuleRejected is called for every moduleRejected notification a
 	// client sends (sparrow.web.modules), after it is logged.
 	OnModuleRejected func(principal, id, version, reason string)

@@ -189,14 +189,8 @@ type WebConfig struct {
 	// 8 h).
 	SessionLifetimeMs uint64 `json:"sessionLifetimeMs"`
 	// ModulesDir is a directory of module and asset files, found by the
-	// hash of their contents; the facets' web.modules entries sign them.
+	// hash of their contents, which the facets' web.modules entries name.
 	ModulesDir string `json:"modulesDir"`
-	// RootKeys (hex Ed25519 public keys) of the client build: ref.web
-	// certificates and revocation lists must be signed by one of them.
-	RootKeys []string `json:"rootKeys"`
-	// Publisher names who signs the modules, advertised with RootKeys in
-	// GET /sparrow/auth.
-	Publisher string `json:"publisher"`
 	// MinHostAPI is the lowest client hostApi served (426 below it).
 	MinHostAPI string `json:"minHostApi"`
 }
@@ -531,14 +525,6 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			closeListeners()
 			return err
 		}
-		for _, k := range c.Web.RootKeys {
-			b, err := hex.DecodeString(k)
-			if err != nil || len(b) != 32 {
-				closeListeners()
-				return fmt.Errorf("web.rootKeys: %q is not a hex Ed25519 public key", k)
-			}
-			o.WebRoots = append(o.WebRoots, b)
-		}
 		o.Authenticate = hub.TicketAuth(tickets)
 	}
 	h, err := hub.New(o)
@@ -596,9 +582,6 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		if len(st.Tokens) > 0 || len(auths) == 0 {
 			auths = append(auths, st)
 			authInfo.Modes = append(authInfo.Modes, "bearer")
-		}
-		if len(c.Web.RootKeys) > 0 {
-			authInfo.Modules = &web.ModulePublisher{Publisher: c.Web.Publisher, Keys: c.Web.RootKeys}
 		}
 		so.Auth = auths
 		so.AuthInfo = authInfo

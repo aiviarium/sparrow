@@ -13,7 +13,6 @@ import (
 	"github.com/aiviarium/sparrow/go/internal/fuzzseed"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
-	"github.com/aiviarium/sparrow/go/websign"
 )
 
 var fuzzKey = ed25519.NewKeyFromSeed(bytes.Repeat([]byte{7}, 32))
@@ -80,10 +79,10 @@ func checkClaims(t *testing.T, c *Claims, now time.Time) {
 	}
 }
 
-// FuzzEntry decodes web-module entries; an accepted entry re-encodes to
-// one that decodes the same, and its hostApi range parses.
+// FuzzEntry decodes web-module entries: an accepted entry has a module
+// id, a file hash and a hostApi range that parses.
 func FuzzEntry(f *testing.F) {
-	for _, b := range fuzzseed.Hex("signing.json") {
+	for _, b := range fuzzseed.Hex("web.json") {
 		f.Add(b)
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
@@ -91,58 +90,32 @@ func FuzzEntry(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if !names.IsModuleID(e.ID()) || len(e.Hash()) != 33 {
+		if !names.IsModuleID(e.ID) || len(e.Hash) != 33 {
 			t.Fatal("entry checks")
 		}
-		raw, err := e.Module.Encode()
-		if err != nil {
-			return // floats in unknown fields
-		}
-		e2, err := DecodeEntry(raw)
-		if err != nil {
-			t.Fatalf("re-encoded entry: %v", err)
-		}
-		if e2.ID() != e.ID() || e2.Version() != e.Version() || e2.HostAPI != e.HostAPI ||
-			len(e2.Deps) != len(e.Deps) || len(e2.Assets) != len(e.Assets) || e2.Load != e.Load {
-			t.Fatal("entry changed in the round trip")
+		if _, err := ParseRange(e.HostAPI); err != nil {
+			t.Fatalf("hostApi %q: %v", e.HostAPI, err)
 		}
 		_ = Files([]*Entry{e})
 	})
 }
 
-// FuzzTopLevel parses ref.web annotation maps with and without root keys,
-// and runs the loader over a schema carrying them: no panics, and what is
-// accepted with roots is accepted without.
+// FuzzTopLevel parses ref.web annotation maps and accepts the modules of a
+// schema carrying them: no panics.
 func FuzzTopLevel(f *testing.F) {
-	root := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{1}, 32))
-	pubk := root.Public().(ed25519.PublicKey)
-	cert, _ := websign.SignCertificate(root, pubk, "acme.", 2_000_000_000)
-	rev, _ := websign.SignRevocation(root, 1, [][]byte{{1, 2}})
-	m := cbor.AppendMapHead(nil, 3)
-	m = cbor.AppendRaw(cbor.AppendText(m, AnnKeys), cbor.AppendRaw(cbor.AppendArrayHead(nil, 1), cert.Encode()))
+	m := cbor.AppendMapHead(nil, 1)
 	m = cbor.AppendRaw(cbor.AppendText(m, AnnApply), cbor.AppendText(nil, "hot"))
-	m = cbor.AppendRaw(cbor.AppendText(m, AnnRevoked), rev.Encode())
-	c, _ := cbor.Canonical(m, cbor.Options{})
-	f.Add([]byte(c))
-	for _, b := range fuzzseed.Hex("signing.json") {
+	f.Add(m)
+	for _, b := range fuzzseed.Hex("web.json") {
 		f.Add(b)
 	}
-	roots := [][]byte{pubk}
 	f.Fuzz(func(t *testing.T, b []byte) {
-		withRoots, err := ParseTopLevel(b, roots)
-		without, err2 := ParseTopLevel(b, nil)
-		if err == nil && err2 != nil {
-			t.Fatalf("accepted with roots, refused without: %v", err2)
-		}
-		if err == nil && len(withRoots) != len(without) {
-			t.Fatal("annotations differ")
-		}
-		if err2 != nil {
+		anns, err := ParseTopLevel(b)
+		if err != nil {
 			return
 		}
-		sc := &schema.Schema{Format: schema.Format, Name: "t", Version: "1", Annotations: without}
-		l := &Loader{Roots: roots, HostAPI: "3.1.0", Now: func() time.Time { return time.Unix(1_900_000_000, 0) }}
-		_, _ = l.Accept(sc.Canonical())
+		sc := &schema.Schema{Format: schema.Format, Name: "t", Version: "1", Annotations: anns}
+		_, _ = Accept(sc.Canonical(), "3.1.0")
 	})
 }
 
@@ -161,7 +134,7 @@ func FuzzRange(f *testing.F) {
 			return
 		}
 		_ = rg.Contains(v)
-		ver, err := websign.ParseVersion(v)
+		ver, err := ParseVersion(v)
 		if err != nil {
 			return
 		}
@@ -176,39 +149,6 @@ func FuzzRange(f *testing.F) {
 			if !q.Contains(v) {
 				t.Fatalf("%q does not contain %q", op+v, v)
 			}
-		}
-	})
-}
-
-// FuzzSnapshot decodes offline snapshots: an accepted one verifies and
-// re-encodes to bytes that decode to the same snapshot.
-func FuzzSnapshot(f *testing.F) {
-	sc := schemaWith(nil, facetWith(16, "acme.app"))
-	s, err := NewSnapshot(sc, cbor.AppendMapHead(nil, 0), nil, nil, time.Unix(1_800_000_000, 0))
-	if err != nil {
-		f.Fatal(err)
-	}
-	b, err := s.Encode()
-	if err != nil {
-		f.Fatal(err)
-	}
-	f.Add(b)
-	f.Fuzz(func(t *testing.T, b []byte) {
-		s, err := DecodeSnapshot(b)
-		if err != nil {
-			return
-		}
-		e, err := s.Encode()
-		if err != nil {
-			return // floats in props
-		}
-		s2, err := DecodeSnapshot(e)
-		if err != nil {
-			t.Fatalf("re-encoded snapshot: %v", err)
-		}
-		e2, err := s2.Encode()
-		if err != nil || !bytes.Equal(e, e2) {
-			t.Fatalf("snapshot encoding not stable: %v", err)
 		}
 	})
 }

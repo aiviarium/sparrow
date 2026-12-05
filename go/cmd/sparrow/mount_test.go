@@ -22,7 +22,7 @@ import (
 // file is read on every request, so replacing it takes effect at once.
 func TestHubMountsWithTokenFile(t *testing.T) {
 	t.Parallel()
-	up, _, _ := webHub(t, map[string]any{"tokens": []map[string]any{
+	up, _ := webHub(t, map[string]any{"tokens": []map[string]any{
 		{"token": "alice-token", "principal": "user:alice", "groups": []string{"group:eng"}},
 		{"token": "mount-token", "principal": "user:mount", "groups": []string{"group:eng"}}}})
 
@@ -79,8 +79,8 @@ func TestHubMountsWithTokenFile(t *testing.T) {
 		}
 		es, _ := web.SchemaEntries(sc)
 		for _, e := range es {
-			if e.Facet == "office/echo" && e.ID() == "echo.ui" {
-				b, _, err := wc.File(ctx, e.URL, e.Hash())
+			if e.Facet == "office/echo" && e.ID == "echo.ui" {
+				b, _, err := wc.File(ctx, e.URL, e.Hash)
 				return b, err
 			}
 		}

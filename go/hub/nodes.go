@@ -773,15 +773,15 @@ func (h *Hub) reconfigure(n *node, old *admin.NodeConfig, moved bool) {
 }
 
 // WebExtension is the document extension holding the top-level web.*
-// schema annotations (web.keys, web.revoked, web.apply and client
-// configuration) a hub with the Web Profile publishes: a CBOR map from
-// annotation key to value (sparrow.web.modules and sparrow.web.signing).
+// schema annotations (web.apply and client configuration) a hub with the
+// Web Profile publishes: a CBOR map from annotation key to value
+// (sparrow.web.modules).
 const WebExtension = "ref.web"
 
 func (h *Hub) validateExtension(nodeID, key string, v []byte) error {
 	switch {
 	case nodeID == "" && key == WebExtension && h.o.Web:
-		_, err := web.ParseTopLevel(v, h.o.WebRoots)
+		_, err := web.ParseTopLevel(v)
 		return err
 	}
 	return admin.ErrUnsupported

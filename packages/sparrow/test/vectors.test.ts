@@ -1,7 +1,7 @@
 // Conformance: every vector of ../test-vectors in the areas this library
 // covers (encoding, framing, handshake, calls, credit, schema, status, admin
-// interface values, the interfaces of the hub facets). signing.json (Web
-// Profile module signing) and hub.json (Hub Profile forwarding, and the hub's
+// interface values, the interfaces of the hub facets). web.json (Web
+// Profile modules, tested in @aiviarium/sparrow-client) and hub.json (Hub Profile forwarding, and the hub's
 // gaining of interface documents, its offline facets and its mounts) are out of scope and skipped explicitly; the
 // coverage is printed at the end.
 import { afterAll, describe, expect, it } from 'vitest';
@@ -597,8 +597,8 @@ describe('hubfacets.json (interface documents of the hub facets; schema layer on
 });
 
 describe('out of scope', () => {
-  for (const f of ['signing.json', 'hub.json']) {
-    it(`${f} is skipped (Web Profile signing / Hub Profile forwarding are out of scope)`, () => {
+  for (const f of ['web.json', 'hub.json']) {
+    it(`${f} is skipped (Web Profile modules are the client package's; Hub Profile forwarding is out of scope)`, () => {
       for (const v of loadVectors(f).vectors) {
         void v;
         count(f, false);

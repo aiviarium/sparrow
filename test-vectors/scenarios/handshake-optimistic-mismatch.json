@@ -8,7 +8,7 @@
     "schema": "schema/scenario-host",
     "session": "none",
     "client_cache": {
-      "schema_hash": "01ba32c1de96b5b9be8568df192b68d37ed45d7166bec6ea1f536b32c082eeacbc",
+      "schema_hash": "014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c",
       "note": "the hash of schema/server-base, which this server does not serve"
     }
   },
@@ -31,14 +31,14 @@
           "v4.public.TEST-ONLY-TICKET"
         ],
         {
-          "$bytes": "01ba32c1de96b5b9be8568df192b68d37ed45d7166bec6ea1f536b32c082eeacbc"
+          "$bytes": "014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c"
         },
         null,
         {},
         true
       ],
-      "diag": "[0, [2], {}, [\"bearer\", \"v4.public.TEST-ONLY-TICKET\"], h'01ba32c1de96b5b9be8568df192b68d37ed45d7166bec6ea1f536b32c082eeacbc', null, {}, true]",
-      "cbor": "88008102a08266626561726572781a76342e7075626c69632e544553542d4f4e4c592d5449434b4554582101ba32c1de96b5b9be8568df192b68d37ed45d7166bec6ea1f536b32c082eeacbcf6a0f5"
+      "diag": "[0, [2], {}, [\"bearer\", \"v4.public.TEST-ONLY-TICKET\"], h'014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c', null, {}, true]",
+      "cbor": "88008102a08266626561726572781a76342e7075626c69632e544553542d4f4e4c592d5449434b45545821014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3cf6a0f5"
     },
     {
       "step": 2,
@@ -48,11 +48,11 @@
       "message": [
         2,
         {
-          "$bytes": "01ba32c1de96b5b9be8568df192b68d37ed45d7166bec6ea1f536b32c082eeacbc"
+          "$bytes": "014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c"
         }
       ],
-      "diag": "[2, h'01ba32c1de96b5b9be8568df192b68d37ed45d7166bec6ea1f536b32c082eeacbc']",
-      "cbor": "8202582101ba32c1de96b5b9be8568df192b68d37ed45d7166bec6ea1f536b32c082eeacbc"
+      "diag": "[2, h'014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c']",
+      "cbor": "82025821014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c"
     },
     {
       "step": 3,

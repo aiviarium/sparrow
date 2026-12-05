@@ -13,8 +13,8 @@ by [`tools/verify-js`](../tools/verify-js) and by the Go library's conformance t
 | `calls.json` | Every call message (kinds 16–25), every control message (kinds 3–9), `moduleRejected` | session.control, rpc, web.modules |
 | `credit.json` | Bytes each message counts against credit, and credit sequences: a small window, messages that count zero bytes, a violation | rpc.flow_control |
 | `schema.json` | Facets and facet hashes, interfaces and their hashes (references inside tombstones), conformance pass/fail, schemas and schema hashes, facet references, facet-hash invariance, valid and invalid deltas, the scenario schema | schema, web.modules |
-| `signing.json` | TEST-ONLY Ed25519 keys and key_ids, certificates, revocation lists, web-module entries, acceptance cases, module-id scope rules | web.modules, web.signing |
 | `status.json` | Core status codes and their WebTransport / WebSocket codes | session.shutdown, status |
+| `web.json` | Web-module entries and their file hashes, module-id scope rules, the `web.*` keys a facet may carry | web.modules |
 | `hub.json` | Forwarding (Request, Response, Error relay), node calls with a context, the hub's schema for a node, node IDs, facet ownership, principals, subject encoding, grant targets, acting principals, static principals, a key credential, gaining interface documents, offline facets, the facets a mount lists and the outcomes of calls through a mount | hub |
 | `admin.json` | The `sparrow.hub.admin` v1 interface and its hash, an admin facet, Config (with mounts) / CommitRequest / Snapshot / Event / Problems values, a `commit` Error with Problems, the validation of slices and of mounts | hub_admin.configuration, hub_admin.document, hub_admin.interface |
 | `directory.json` | The `sparrow.directory` v1 interface and its hash | directory.interface |
@@ -114,8 +114,7 @@ only, not part of the protocol.
 
 ## Test-only keys
 
-All keys in `signing.json` come from trivial seeds (32 × `0x01` … 32 × `0x08`) and are labelled
-`TEST-ONLY`. Never trust them in a real client build.
+Every key in the vectors comes from a trivial seed and is labelled `TEST-ONLY`.
 
 ## Spec decisions the vectors rely on
 

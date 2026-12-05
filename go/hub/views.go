@@ -396,7 +396,7 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 	}
 	if h.o.Web && h.cfg != nil {
 		if v, ok := h.cfg.Extensions[WebExtension]; ok {
-			if anns, err := web.ParseTopLevel(v, h.o.WebRoots); err == nil {
+			if anns, err := web.ParseTopLevel(v); err == nil {
 				for k, a := range anns {
 					sc.Annotations[k] = a
 				}

@@ -1,30 +1,15 @@
 // Shareable sparrow:// connection string parser & formatter.
 //
-// Supported forms:
-//   - sparrow://connect?url=<hub-http-url>[&rk=<hex-root-key>][&name=<label>][&auth=oidc|bearer][&tok=<token>]
+// Supported form:
+//   - sparrow://connect?url=<hub-http-url>[&name=<label>][&auth=oidc|bearer][&tok=<token>]
 
-export interface DirectConnectTarget {
+export interface ConnectTarget {
   kind: 'connect';
   url: string;
   name?: string;
-  rootKeys: string[];
   auth?: 'oidc' | 'bearer';
   token?: string;
 }
-
-export interface PeerConnectTarget {
-  kind: 'peer';
-  id: string;
-  url: string;
-  credential: string;
-  pin?: string;
-  webBaseUrl?: string;
-  rootKeys: string[];
-}
-
-export type ConnectTarget = DirectConnectTarget | PeerConnectTarget;
-
-const HEX64 = /^[0-9a-fA-F]{64}$/;
 
 export function parseConnectURI(raw: string): ConnectTarget {
   const trimmed = raw.trim();
@@ -33,13 +18,6 @@ export function parseConnectURI(raw: string): ConnectTarget {
   }
   const u = new URL(trimmed);
   const kind = u.hostname || u.pathname.replace(/^\/+/, '');
-  const rootKeys = u.searchParams
-    .getAll('rk')
-    .map((k) => k.trim().toLowerCase())
-    .filter(Boolean);
-  for (const rk of rootKeys) {
-    if (!HEX64.test(rk)) throw new Error(`invalid root key (expected 64 hex chars): ${rk}`);
-  }
 
   if (kind === 'connect') {
     const hubUrl = (u.searchParams.get('url') ?? '').trim().replace(/\/+$/, '');
@@ -56,7 +34,6 @@ export function parseConnectURI(raw: string): ConnectTarget {
       kind: 'connect',
       url: hubUrl,
       ...(name ? { name } : {}),
-      rootKeys,
       ...(authParam ? { auth: authParam as 'oidc' | 'bearer' } : {}),
       ...(token ? { token } : {}),
     };
@@ -71,19 +48,9 @@ export function parseConnectURI(raw: string): ConnectTarget {
 
 export function formatConnectURI(target: ConnectTarget): string {
   const params = new URLSearchParams();
-  if (target.kind === 'connect') {
-    params.set('url', target.url.replace(/\/+$/, ''));
-    if (target.name) params.set('name', target.name);
-    for (const rk of target.rootKeys) params.append('rk', rk.toLowerCase());
-    if (target.auth) params.set('auth', target.auth);
-    if (target.token) params.set('tok', target.token);
-    return `sparrow://connect?${params.toString()}`;
-  }
-  params.set('id', target.id);
-  params.set('url', target.url);
-  params.set('cred', target.credential);
-  if (target.pin) params.set('pin', target.pin.toLowerCase());
-  if (target.webBaseUrl) params.set('web', target.webBaseUrl.replace(/\/+$/, ''));
-  for (const rk of target.rootKeys) params.append('rk', rk.toLowerCase());
-  return `sparrow://peer?${params.toString()}`;
+  params.set('url', target.url.replace(/\/+$/, ''));
+  if (target.name) params.set('name', target.name);
+  if (target.auth) params.set('auth', target.auth);
+  if (target.token) params.set('tok', target.token);
+  return `sparrow://connect?${params.toString()}`;
 }

@@ -5,7 +5,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -18,56 +17,29 @@ import (
 	"github.com/aiviarium/sparrow/go/internal/vectors"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
-	"github.com/aiviarium/sparrow/go/websign"
 )
 
 // ---------------------------------------------------------------------------
-// Fixtures: the signing vectors (TEST-ONLY keys)
+// Fixtures: the web vectors
 // ---------------------------------------------------------------------------
 
-type signingFixture struct {
-	root      ed25519.PrivateKey
-	roots     [][]byte
-	now       time.Time
-	certs     []cbor.Raw
-	lists     map[string]cbor.Raw // revocation vectors
+type moduleFixture struct {
 	modules   map[string]cbor.Raw // module vectors: entry CBOR
-	files     map[string][]byte   // module vectors: file bytes
 	cssFile   []byte
 	cssHashed []byte
 }
 
-func loadSigning(t *testing.T) *signingFixture {
+func loadModules(t *testing.T) *moduleFixture {
 	t.Helper()
-	f, err := vectors.Load("signing.json")
+	f, err := vectors.Load("web.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ctx struct {
-		Roots []string `json:"root_public_keys"`
-		Now   int64    `json:"now"`
-	}
-	if err := json.Unmarshal(f.Header["verification_context"], &ctx); err != nil {
-		t.Fatal(err)
-	}
-	s := &signingFixture{now: time.Unix(ctx.Now, 0), lists: map[string]cbor.Raw{}, modules: map[string]cbor.Raw{}, files: map[string][]byte{}}
-	for _, r := range ctx.Roots {
-		b, _ := hex.DecodeString(r)
-		s.roots = append(s.roots, b)
-	}
+	s := &moduleFixture{modules: map[string]cbor.Raw{}}
 	for _, v := range f.Vectors {
 		switch v.Type {
-		case "key":
-			if v.Name == "key/root-01" {
-				s.root = ed25519.NewKeyFromSeed(v.Hex("seed"))
-			}
-		case "certificate":
-			s.certs = append(s.certs, v.Hex("certificate_cbor"))
-		case "revocation":
-			s.lists[v.Name] = v.Hex("revocation_cbor")
 		case "module":
 			s.modules[v.Name] = v.Hex("entry_cbor")
-			s.files[v.Name] = []byte(v.String("file_utf8"))
 		case "file_hash":
 			s.cssFile = []byte(v.String("file_utf8"))
 			s.cssHashed = v.Hex("hash")
@@ -104,22 +76,17 @@ func schemaWith(top schema.Annotations, fs ...schema.Facet) *schema.Schema {
 	return sc.Canonical()
 }
 
-// signedEntry signs a module entry for a file with key.
-func signedEntry(t *testing.T, id, version, hostAPI string, file []byte, key ed25519.PrivateKey) cbor.Raw {
-	t.Helper()
-	h := websign.FileHash(file)
-	m := &websign.Module{ID: id, Version: version, Hash: h, Fields: map[string]cbor.Raw{
-		"id": cbor.AppendText(nil, id), "version": cbor.AppendText(nil, version), "hash": cbor.AppendBytes(nil, h),
-		"url": cbor.AppendText(nil, FileName(h, "js")), "deps": cbor.AppendArrayHead(nil, 0), "hostApi": cbor.AppendText(nil, hostAPI),
-	}}
-	if err := websign.SignModule(m, key); err != nil {
-		t.Fatal(err)
-	}
-	raw, err := m.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return raw
+// moduleEntry is a module entry for a file.
+func moduleEntry(id, version, hostAPI string, file []byte) cbor.Raw {
+	h := FileHash(file)
+	b := cbor.AppendMapHead(nil, 6)
+	b = cbor.AppendText(cbor.AppendText(b, "id"), id)
+	b = cbor.AppendText(cbor.AppendText(b, "url"), FileName(h, "js"))
+	b = cbor.AppendArrayHead(cbor.AppendText(b, "deps"), 0)
+	b = cbor.AppendBytes(cbor.AppendText(b, "hash"), h)
+	b = cbor.AppendText(cbor.AppendText(b, "hostApi"), hostAPI)
+	b = cbor.AppendText(cbor.AppendText(b, "version"), version)
+	return b
 }
 
 // ---------------------------------------------------------------------------
@@ -291,19 +258,19 @@ type webFixture struct {
 }
 
 func newWebFixture(t *testing.T) *webFixture {
-	sf := loadSigning(t)
-	clk := &fakeClock{t: sf.now}
+	sf := loadModules(t)
+	clk := &fakeClock{t: time.Unix(1_795_737_600, 0)}
 	privFile := []byte("export default () => 'private'")
 	pubFile := []byte("export default () => 'public'")
-	priv := signedEntry(t, "acme.notes.ui", "1.0.0", "^3.1", privFile, sf.root)
-	pub := signedEntry(t, "acme.charts.ui", "1.0.0", "^3.1", pubFile, sf.root)
+	priv := moduleEntry("acme.notes.ui", "1.0.0", "^3.1", privFile)
+	pub := moduleEntry("acme.charts.ui", "1.0.0", "^3.1", pubFile)
 	everyone := schemaWith(nil, facetWith(16, "acme.charts", pub))
 	aliceSc := schemaWith(nil, facetWith(16, "acme.charts", pub, sf.modules["module/acme-charts"]), facetWith(17, "acme.notes", priv))
-	files := memModules{string(websign.FileHash(privFile)): privFile, string(websign.FileHash(pubFile)): pubFile,
+	files := memModules{string(FileHash(privFile)): privFile, string(FileHash(pubFile)): pubFile,
 		string(sf.cssHashed): sf.cssFile}
 	host := &fakeHost{byPrincipal: map[string]*schema.Schema{"": everyone, "user:alice": aliceSc}}
 	tk := newTickets(t, clk, "edge-1")
-	f := &webFixture{clk: clk, host: host, files: files, private: websign.FileHash(privFile), public: websign.FileHash(pubFile), asset: sf.cssHashed}
+	f := &webFixture{clk: clk, host: host, files: files, private: FileHash(privFile), public: FileHash(pubFile), asset: sf.cssHashed}
 	auth := &StaticTokens{Tokens: []StaticToken{{Token: "alice-token", Principal: "user:alice"}, {Token: "bob-token", Principal: "user:bob"}}, Now: clk.now}
 	srv, err := NewServer(ServerOptions{Tickets: tk, Auth: auth, Host: host, Modules: files, MinHostAPI: "3.0.0",
 		Endpoints:      Endpoints{WebTransport: "https://edge-1/sparrow/wt", WebSocket: "wss://edge-1/sparrow/ws"},
@@ -539,13 +506,13 @@ func TestModuleResources(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Accepting modules (sparrow.web.modules and sparrow.web.signing)
+// Accepting modules (sparrow.web.modules)
 // ---------------------------------------------------------------------------
 
 func entryNames(es []*Entry) string {
 	var s []string
 	for _, e := range es {
-		s = append(s, e.ID()+"@"+e.Version())
+		s = append(s, e.ID+"@"+e.Version)
 	}
 	return strings.Join(s, ",")
 }
@@ -558,39 +525,25 @@ func reasons(rs []Rejection) map[string]string {
 	return m
 }
 
-func TestLoaderVerdicts(t *testing.T) {
+func TestAccept(t *testing.T) {
 	t.Parallel()
-	sf := loadSigning(t)
-	top := schema.Annotations{AnnKeys: list(sf.certs...), AnnRevoked: sf.lists["revocation/list-3"]}
-	sc := schemaWith(top,
+	sf := loadModules(t)
+	sc := schemaWith(nil,
 		facetWith(16, "acme.charts", sf.modules["module/acme-charts"]),
 		facetWith(17, "acme.core", sf.modules["module/acme-core"]),
-		facetWith(18, "beta.tools", sf.modules["module/revoked-key"]),
-		facetWith(19, "gamma.reports", sf.modules["module/expired-cert"]),
 		facetWith(20, "acme.charts2"),
 	)
-	l := &Loader{Roots: sf.roots, HostAPI: "3.2.0", Now: func() time.Time { return sf.now }}
-	acc, rej := l.Accept(sc)
-	if entryNames(acc) != "acme.charts.ui@1.4.2,acme.core.boot@3.1.0" {
+	acc, rej := Accept(sc, "3.2.0")
+	if entryNames(acc) != "acme.charts.ui@1.4.2,acme.core.boot@3.1.0" || len(rej) != 0 {
 		t.Fatalf("accepted %s, rejected %v", entryNames(acc), rej)
 	}
-	rs := reasons(rej)
-	if rs["beta.tools"] != string(websign.ReasonKeyRevoked) || rs["gamma.reports"] != string(websign.ReasonCertificateExpired) {
-		t.Fatalf("rejected %v", rej)
-	}
-	// A tampered entry fails its signature.
-	sc2 := schemaWith(top, facetWith(16, "acme.charts", sf.modules["module/tampered"]))
-	if _, rej := l.Accept(sc2); reasons(rej)["acme.charts.ui"] != string(websign.ReasonBadModuleSignature) {
-		t.Fatalf("tampered: %v", rej)
-	}
 	// hostApi outside the module's range.
-	old := &Loader{Roots: sf.roots, HostAPI: "2.0.0", Now: l.Now}
-	if _, rej := old.Accept(sc); reasons(rej)["acme.charts.ui"] != ReasonHostAPI {
+	if _, rej := Accept(sc, "2.0.0"); reasons(rej)["acme.charts.ui"] != ReasonHostAPI {
 		t.Fatalf("hostApi: %v", rej)
 	}
 	// A module out of its facet's scope: the facet contributes nothing.
-	sc3 := schemaWith(top, facetWith(16, "acme.notes", sf.modules["module/acme-charts"]))
-	if acc, rej := l.Accept(sc3); len(acc) != 0 || len(rej) != 1 || !strings.Contains(rej[0].Reason, "invalid_modules") {
+	sc3 := schemaWith(nil, facetWith(16, "acme.notes", sf.modules["module/acme-charts"]))
+	if acc, rej := Accept(sc3, "3.2.0"); len(acc) != 0 || len(rej) != 1 || !strings.Contains(rej[0].Reason, "invalid_modules") {
 		t.Fatalf("scope: %s %v", entryNames(acc), rej)
 	}
 	if err := CheckFacet(&sc3.Facets[0]); err == nil {
@@ -598,105 +551,8 @@ func TestLoaderVerdicts(t *testing.T) {
 	}
 }
 
-func TestRevocationState(t *testing.T) {
-	t.Parallel()
-	sf := loadSigning(t)
-	certs := list(sf.certs...)
-	l := &Loader{Roots: sf.roots, HostAPI: "3.2.0", Now: func() time.Time { return sf.now }}
-	mods := []schema.Facet{facetWith(17, "acme.core", sf.modules["module/acme-core"]), facetWith(18, "beta.tools", sf.modules["module/revoked-key"])}
-	// Roots cannot be revoked: a list naming the root key still applies to
-	// the rest (beta), and the root-signed module stays accepted.
-	acc, rej := l.Accept(schemaWith(schema.Annotations{AnnKeys: certs, AnnRevoked: sf.lists["revocation/lists-root"]}, mods...))
-	if entryNames(acc) != "acme.core.boot@3.1.0" || reasons(rej)["beta.tools"] != string(websign.ReasonKeyRevoked) {
-		t.Fatalf("root list: %s %v", entryNames(acc), rej)
-	}
-	if l.State.Revocation.Seq != 4 {
-		t.Fatalf("seq %d", l.State.Revocation.Seq)
-	}
-	// The list with the highest seq is kept: a later schema without a
-	// list, or with an older one (seq 3), does not unrevoke beta.
-	for _, ann := range []schema.Annotations{{AnnKeys: certs}, {AnnKeys: certs, AnnRevoked: sf.lists["revocation/list-3"]}} {
-		_, rej := l.Accept(schemaWith(ann, mods...))
-		if reasons(rej)["beta.tools"] != string(websign.ReasonKeyRevoked) || l.State.Revocation.Seq != 4 {
-			t.Fatalf("revocation lost: %v seq %d", rej, l.State.Revocation.Seq)
-		}
-	}
-	// A forged list (not signed by a root) does not count.
-	fresh := &Loader{Roots: sf.roots, HostAPI: "3.2.0", Now: l.Now}
-	_, rej = fresh.Accept(schemaWith(schema.Annotations{AnnKeys: certs, AnnRevoked: sf.lists["revocation/forged"]}, mods...))
-	if _, revoked := reasons(rej)["beta.tools"]; revoked || fresh.State.Revocation != nil {
-		t.Fatalf("forged list counted: %v", rej)
-	}
-}
-
-func TestRollbackAndSnapshots(t *testing.T) {
-	t.Parallel()
-	sf := loadSigning(t)
-	at := sf.now
-	v1, v2 := []byte("export default () => 1"), []byte("export default () => 2")
-	e1 := signedEntry(t, "acme.core.app", "1.2.0", "^3", v1, sf.root)
-	e2 := signedEntry(t, "acme.core.app", "1.3.0", "^3", v2, sf.root)
-	sc1 := schemaWith(nil, facetWith(16, "acme.core", e1))
-	sc2 := schemaWith(nil, facetWith(16, "acme.core", e2))
-	files := map[string][]byte{string(websign.FileHash(v1)): v1, string(websign.FileHash(v2)): v2}
-	var store Snapshots
-	l := &Loader{Roots: sf.roots, HostAPI: "3.0.0", State: &store.State, Now: func() time.Time { return at }}
-	snap := func(sc *schema.Schema) *Snapshot {
-		acc, rej := l.Accept(sc)
-		if len(rej) != 0 {
-			t.Fatalf("rejected %v", rej)
-		}
-		s, err := NewSnapshot(sc, nil, acc, files, at)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return s
-	}
-	// Version 1.3.0 boots.
-	s2 := snap(sc2)
-	if err := store.Install(s2); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.Booted(); err != nil {
-		t.Fatal(err)
-	}
-	// Afterwards the lower version is rejected.
-	if acc, rej := l.Accept(sc1); len(acc) != 0 || reasons(rej)["acme.core.app"] != ReasonRollback {
-		t.Fatalf("rollback: %s %v", entryNames(acc), rej)
-	}
-	// A snapshot round-trips through its CBOR form and is verified.
-	b, err := s2.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	back, err := DecodeSnapshot(b)
-	if err != nil || !bytes.Equal(back.SchemaHash, s2.SchemaHash) || len(back.Modules) != 1 || back.CreatedAt != at.Unix() {
-		t.Fatalf("round trip: %v", err)
-	}
-	// A snapshot whose file bytes do not match is refused.
-	bad := *back
-	bad.Files = map[string][]byte{string(websign.FileHash(v2)): []byte("evil")}
-	if err := bad.Verify(); err == nil {
-		t.Fatal("tampered snapshot verified")
-	}
-	if err := store.Install(&bad); err == nil {
-		t.Fatal("tampered snapshot installed")
-	}
-	// The one previous snapshot is kept for rollback: install a newer
-	// one, and roll back to 1.3.0 before it boots.
-	e3 := signedEntry(t, "acme.core.app", "1.4.0", "^3", v1, sf.root)
-	s3 := snap(schemaWith(nil, facetWith(16, "acme.core", e3)))
-	if err := store.Install(s3); err != nil {
-		t.Fatal(err)
-	}
-	if err := store.RollBack(); err != nil || store.Current != s2 {
-		t.Fatalf("rollback to the previous snapshot: %v", err)
-	}
-}
-
 func TestParseTopLevel(t *testing.T) {
 	t.Parallel()
-	sf := loadSigning(t)
 	m := func(kv ...any) []byte {
 		b := cbor.AppendMapHead(nil, len(kv)/2)
 		for i := 0; i < len(kv); i += 2 {
@@ -704,19 +560,17 @@ func TestParseTopLevel(t *testing.T) {
 		}
 		return b
 	}
-	good := m(AnnKeys, list(sf.certs[0]), AnnRevoked, sf.lists["revocation/list-3"], AnnApply, cbor.Raw(cbor.AppendText(nil, "reload")), "web.layout", cbor.Raw(cbor.AppendUint(nil, 1)))
-	anns, err := ParseTopLevel(good, sf.roots)
-	if err != nil || len(anns) != 4 {
+	good := m(AnnApply, cbor.Raw(cbor.AppendText(nil, "reload")), "web.layout", cbor.Raw(cbor.AppendUint(nil, 1)))
+	anns, err := ParseTopLevel(good)
+	if err != nil || len(anns) != 2 {
 		t.Fatalf("%v %v", anns, err)
 	}
 	for _, bad := range [][]byte{
 		m("sparrow.x", cbor.Raw(cbor.AppendUint(nil, 1))),
 		m(AnnModules, list()),
 		m(AnnApply, cbor.Raw(cbor.AppendText(nil, "now"))),
-		m(AnnRevoked, sf.lists["revocation/forged"]),
-		m(AnnKeys, cbor.Raw(cbor.AppendUint(nil, 1))),
 	} {
-		if _, err := ParseTopLevel(bad, sf.roots); err == nil {
+		if _, err := ParseTopLevel(bad); err == nil {
 			t.Fatalf("accepted %x", bad)
 		}
 	}

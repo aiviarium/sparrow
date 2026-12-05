@@ -2,7 +2,7 @@
 
 Module `github.com/aiviarium/sparrow/go`, Go 1.27, implementing the Sparrow spec
 ([aiviarium/specs](https://github.com/aiviarium/specs/tree/main/sparrow/spec), with `sparrow.hub.admin` v1 as `sparrow.hub_admin`): the encoding, wire format,
-schema model and web-profile signing (below); the sessions, transports and the node library
+schema model (below); the sessions, transports and the node library
 (`session/README.md`); the hub, `sparrow.hub.admin` and the `sparrow hub` program (section "Hub"
 below); and the Web Profile server (section "Web Profile" below).
 
@@ -13,7 +13,6 @@ below); and the Web Profile server (section "Web Profile" below).
 | `status` | Status codes (8), WebTransport / WebSocket close-code mapping, reason truncation at a UTF-8 boundary. |
 | `schema` | The facet model (6): types, CBOR codec, canonical form and hashes, validation, compatibility (sparrow.schema.evolution), interface conformance on wire shapes (sparrow.schema.interfaces), deltas and per-session schema state (sparrow.schema.canonical_form), the built-in facet 1 `sparrow.web` (sparrow.web.modules). |
 | `value` | Schema-driven payload encoder/decoder: positional structs with trailing-null omission, sparse structs, enums, unions, `dynamic`, `symbol`, byte-stream tokens. |
-| `websign` | Module signing (sparrow.web.signing): key IDs, signature inputs, certificates, revocation lists, web-module entries, the acceptance verdict, semver precedence and rollback records. |
 | `hybridsig` | The composite signature `mldsa65-ed25519`, MLDSA65-Ed25519-SHA512 of RFC 10073 (sparrow.security.composite): ML-DSA-65 and Ed25519 over one message representative, valid only when both verify. Standard library only (`crypto/mldsa`). Tested against the RFC's published vectors (`testdata/`). |
 | `releasesig` | Release signatures (sparrow.compat.signatures): `SHA256SUMS.sig` is one line, `mldsa65-ed25519` and a `hybridsig` signature of `SHA256SUMS` with the context `aiviarium release SHA256SUMS`. `Check` passes a signature by a built-in key (`keys.txt`: the current key and, during a rotation, the next), fails a bad one with `ErrBadSignature`, and warns on a missing one. |
 | `names` | Name grammars: facet names, node IDs, module ids, imported names, principals (sparrow.schema.ids, sparrow.web.modules and sparrow.hub). |
@@ -97,8 +96,7 @@ string of `../test-vectors` (`internal/fuzzseed`) and from hand-written inputs:
 | `session` | `FuzzClientHandshake`, `FuzzServerHandshake` (arbitrary first messages each way), `FuzzServerMessages` (an established session) |
 | `schema` | `FuzzSchema` (schema, facet, interface, delta, type ref; canonical form and hashes), `FuzzDelta` (deltas applied to valid schemas), `FuzzFacetPair` (compatibility, conformance) |
 | `value` | `FuzzDecode` (a fixed facet), `FuzzDecodeWithFacet` (arbitrary facet, type and value) |
-| `websign` | `FuzzDecode` (certificates, revocation lists, module entries), `FuzzVerify` (the acceptance verdict), `FuzzVersion` (semver precedence) |
-| `web` | `FuzzTicket` (JWT tickets), `FuzzEntry`, `FuzzTopLevel` (`ref.web`, the loader), `FuzzRange` (hostApi), `FuzzSnapshot` |
+| `web` | `FuzzTicket` (JWT tickets), `FuzzEntry`, `FuzzTopLevel` (`ref.web`, acceptance), `FuzzRange` (hostApi) |
 | `hybridsig` | `FuzzVerify` (public keys and signatures) |
 | `names` | `FuzzNames` (every grammar against a regular expression) |
 | `admin` | `FuzzDecode` (document, CommitRequest, validation, JSON form), `FuzzConfigJSON` |
@@ -346,7 +344,7 @@ cat > hub.json <<'JSON'
 { "webtransport": "127.0.0.1:4433", "websocket": "127.0.0.1:4434", "selfSigned": true, "dataDir": "./data",
   "bootstrap": [{"principal": "user:admin", "credential": "change-me"}],
   "tokens": [{"token": "alice", "principal": "user:alice"}],
-  "web": {"modulesDir": "./mods", "rootKeys": ["<hex root key>"], "minHostApi": "3.0.0"} }
+  "web": {"modulesDir": "./mods", "minHostApi": "3.0.0"} }
 JSON
 bin/sparrow hub -config hub.json -addr-file addrs.json     # addrs.json gets "web": "https://127.0.0.1:4434"
 curl -k -H 'Authorization: Bearer alice' -H 'Content-Type: application/json' \
@@ -363,9 +361,9 @@ then signs in with it; a commit that names an unknown source is invalid. Unknown
 (static bearer tokens, or any `web.Authenticator`), `GET /sparrow/schema/{hash}` and
 `GET /sparrow/mods/{hash}.{ext}` on both listeners; tickets go in `Hello` and `AuthRefresh` as
 `["bearer", ticket]`. Module files live in `modulesDir` under any name and are found by content hash;
-the facets' `web.modules` entries sign them. The document extension `ref.web` (a CBOR map of `web.*`
-annotations) puts `web.keys`, `web.revoked`, `web.apply` and client configuration at the top level of
-every schema. `sparrow echo -web-modules file.cbor` ships a list of signed entries. Details:
+the facets' `web.modules` entries name them. The document extension `ref.web` (a CBOR map of `web.*`
+annotations) puts `web.apply` and client configuration at the top level of every schema.
+`sparrow echo -web-modules file.cbor` ships a list of entries. Details:
 sparrow.reference_server.web_profile.
 
 People sign in through trusted issuers, a list in the static file (changing it needs a restart):

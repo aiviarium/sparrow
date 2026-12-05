@@ -37,17 +37,6 @@ type AuthDiscovery struct {
 	// Issuers are the identity providers the hub trusts, each with the
 	// issuer ID its people's principals carry.
 	Issuers []OIDCDiscoveryInfo `json:"issuers,omitempty"`
-	// Modules says who signs this hub's web modules, so a client whose
-	// trusted keys are configurable (the desktop app) can offer to trust them
-	// for this hub's modules.
-	Modules *ModulePublisher `json:"modules,omitempty"`
-}
-
-// ModulePublisher is the publisher of a hub's web modules: a name to show and
-// the root keys (hex Ed25519 public keys) the hub vouches for.
-type ModulePublisher struct {
-	Publisher string   `json:"publisher,omitempty"`
-	Keys      []string `json:"keys"`
 }
 
 // OIDCDiscoveryInfo describes the public OIDC parameters a client needs to

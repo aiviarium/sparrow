@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { cbor, FacetBuilder, makeSchema, schema as spSchema, sha256 } from '@aiviarium/sparrow';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FacetBuilder, cbor, makeSchema, schema as spSchema } from '@aiviarium/sparrow';
 import {
+  HOST_API_MISMATCH,
   HttpError,
-  LoaderReason,
-  ModuleLoader,
   WebClient,
+  acceptModules,
+  decodeModuleEntry,
+  facetWebKeys,
+  moduleInFacet,
   decodeHash,
   encodeHash,
   extractSchemaModules,
@@ -14,42 +20,10 @@ import {
   rangeContains,
   type FetchLike,
 } from '../src/index.js';
-import { createPrivateKey, createPublicKey, sign as nodeSign } from 'node:crypto';
 
-function keyPairFromSeed(seedByte: number) {
-  const seed = new Uint8Array(32).fill(seedByte);
-  const pkcs8 = Buffer.concat([
-    Buffer.from('302e020100300506032b657004220420', 'hex'),
-    seed,
-  ]);
-  const priv = createPrivateKey({ key: pkcs8, format: 'der', type: 'pkcs8' });
-  const pubSpki = createPublicKey(priv).export({ format: 'der', type: 'spki' });
-  const pub = new Uint8Array(pubSpki.subarray(pubSpki.length - 32));
-  return { priv, pub };
-}
-
-function signEntry(
-  id: string,
-  version: string,
-  code: string,
-  priv: ReturnType<typeof createPrivateKey>,
-  _pub: Uint8Array,
-  extra: Record<string, unknown> = {},
-) {
-  const bytes = new TextEncoder().encode(code);
-  const hash = fileHash(bytes);
-  const unsigned = {
-    id,
-    version,
-    hash,
-    url: `/sparrow/mods/${encodeHash(hash)}.js`,
-    deps: [],
-    hostApi: '^3.1',
-    ...extra,
-  };
-  const signedInput = cbor.canonical(cbor.encode(['sparrow-module-v1', unsigned]), { noFloats: true });
-  const sig = new Uint8Array(nodeSign(null, signedInput, priv));
-  return { bytes, hash, unsigned, sig };
+function moduleEntry(id: string, version: string, code: string, extra: Record<string, unknown> = {}) {
+  const hash = fileHash(new TextEncoder().encode(code));
+  return { id, version, hash, url: `/sparrow/mods/${encodeHash(hash)}.js`, deps: [], hostApi: '^3.1', ...extra };
 }
 
 describe('hostApi semver ranges', () => {
@@ -174,30 +148,13 @@ describe('WebClient', () => {
   });
 });
 
-describe('ModuleLoader & scoping', () => {
-  it('accepts signed modules, rejects hostApi mismatch and out-of-scope modules', async () => {
-    const { priv, pub } = keyPairFromSeed(1);
-    const kid = sha256(pub).subarray(0, 16);
-
-    const m1 = signEntry('acme.notes.ui', '1.0.0', 'export default () => {}', priv, pub);
-    const m2 = signEntry('acme.notes.old', '1.0.0', 'export default () => {}', priv, pub, { hostApi: '^1.0' });
-    const m3 = signEntry('other.ui', '1.0.0', 'export default () => {}', priv, pub);
-
-    const fb1 = new FacetBuilder('acme.notes', '1.0.0', {
-      id: 16,
-      annotations: {
-        'web.modules': [
-          { ...m1.unsigned, sig: [kid, m1.sig] },
-          { ...m2.unsigned, sig: [kid, m2.sig] },
-        ],
-      },
-    });
-    const fb2 = new FacetBuilder('acme.bad', '1.0.0', {
-      id: 17,
-      annotations: {
-        'web.modules': [{ ...m3.unsigned, sig: [kid, m3.sig] }],
-      },
-    });
+describe('acceptModules & scoping', () => {
+  it('accepts modules, rejects hostApi mismatch and out-of-scope modules', () => {
+    const m1 = moduleEntry('acme.notes.ui', '1.0.0', 'export default () => {}');
+    const m2 = moduleEntry('acme.notes.old', '1.0.0', 'export default () => {}', { hostApi: '^1.0' });
+    const m3 = moduleEntry('other.ui', '1.0.0', 'export default () => {}');
+    const fb1 = new FacetBuilder('acme.notes', '1.0.0', { id: 16, annotations: { 'web.modules': [m1, m2] } });
+    const fb2 = new FacetBuilder('acme.bad', '1.0.0', { id: 17, annotations: { 'web.modules': [m3] } });
     const sc = spSchema.decodeSchema(
       spSchema.encodeSchema(makeSchema('app', '1.0.0', [fb1.build(), fb2.build()], { 'web.apply': 'prompt', 'web.title': 'Demo' })),
     );
@@ -210,30 +167,40 @@ describe('ModuleLoader & scoping', () => {
     expect(extracted.entries).toHaveLength(2);
     expect(extracted.rejected).toHaveLength(1);
 
-    const loader = new ModuleLoader({ roots: [pub], hostApi: '3.2.0' });
-    const res = await loader.accept(sc);
+    const res = acceptModules(sc, '3.2.0');
     expect(res.accepted.map((m) => m.id)).toEqual(['acme.notes.ui']);
-    expect(res.rejected.map((r) => r.reason)).toContain(LoaderReason.hostApiMismatch);
+    expect(res.rejected.map((r) => r.reason)).toContain(HOST_API_MISMATCH);
   });
 });
 
-describe('ModuleLoader scoped roots', () => {
-  it('trusts a hub\'s key for that hub\'s facets only, and names the key it refused', async () => {
-    const { priv, pub } = keyPairFromSeed(2);
-    const kid = sha256(pub).subarray(0, 16);
-    const linked = signEntry('acme.notes.ui', '1.0.0', 'export default () => {}', priv, pub);
-    const local = signEntry('acme.todo.ui', '1.0.0', 'export default () => {}', priv, pub);
-    const fb1 = new FacetBuilder('cloud/acme.notes', '1.0.0', { id: 16, annotations: { 'web.modules': [{ ...linked.unsigned, sig: [kid, linked.sig] }] } });
-    const fb2 = new FacetBuilder('acme.todo', '1.0.0', { id: 17, annotations: { 'web.modules': [{ ...local.unsigned, sig: [kid, local.sig] }] } });
-    const sc = spSchema.decodeSchema(spSchema.encodeSchema(makeSchema('app', '1.0.0', [fb1.build(), fb2.build()], {})));
-
-    const loader = new ModuleLoader({ roots: [], scopedRoots: [{ prefix: 'cloud/', keys: [pub] }], hostApi: '3.2.0' });
-    const res = await loader.accept(sc);
-    expect(res.accepted.map((m) => m.facet)).toEqual(['cloud/acme.notes']);
-    expect(res.rejected).toEqual([expect.objectContaining({ facet: 'acme.todo', reason: 'unknown_key', keyId: cbor.toHex(kid) })]);
-
-    // The hub in use (prefix '') covers every facet.
-    const all = await new ModuleLoader({ roots: [], scopedRoots: [{ prefix: '', keys: [pub] }], hostApi: '3.2.0' }).accept(sc);
-    expect(all.accepted).toHaveLength(2);
-  });
+describe('web.json vectors', () => {
+  const doc = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../test-vectors/web.json'), 'utf8')) as {
+    vectors: Array<Record<string, unknown> & { name: string; type: string }>;
+  };
+  for (const v of doc.vectors) {
+    it(v.name, () => {
+      switch (v.type) {
+        case 'module': {
+          const e = decodeModuleEntry(cbor.fromHex(v.entry_cbor as string), 'acme.charts');
+          expect(cbor.toHex(e.hash)).toBe(v.file_hash);
+          expect(cbor.toHex(fileHash(new TextEncoder().encode(v.file_utf8 as string)))).toBe(v.file_hash);
+          break;
+        }
+        case 'file_hash':
+          expect(cbor.toHex(fileHash(new TextEncoder().encode(v.file_utf8 as string)))).toBe(v.hash);
+          break;
+        case 'module_scope':
+          expect(moduleInFacet(v.facet_name as string, v.module_id as string)).toBe(v.expected_valid);
+          break;
+        case 'facet_web_keys': {
+          const r = facetWebKeys(Object.keys(v.facet_annotations as object));
+          expect(r.honoured.sort()).toEqual((v.honoured_web_keys as string[]).sort());
+          expect(r.ignored.sort()).toEqual((v.ignored_web_keys as string[]).sort());
+          break;
+        }
+        default:
+          throw new Error(`unknown vector type ${v.type}`);
+      }
+    });
+  }
 });

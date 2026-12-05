@@ -12,7 +12,7 @@
       "facet_map": {
         "hub_facet_id": 17,
         "node_facet_id": 16,
-        "facet_hash": "018c5d4c298597d22a8aff64f1e55c75ffe3040cc902ef6b9fd0e5427399e02799"
+        "facet_hash": "01b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400"
       },
       "elapsed_ms": 50,
       "caller_stream": "leased",
@@ -274,7 +274,7 @@
       "omitted_facet_ids": [
         17
       ],
-      "hash": "01946706ae8b354c38673532c8c13c0ca78777512b9b8469c15409f275453941b6"
+      "hash": "01b5f052ff0a4f833466a6b65c224478dc65dc82f566492dde8d55a42bdd5880f2"
     },
     {
       "name": "hub/node-ids",
