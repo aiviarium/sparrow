@@ -272,11 +272,11 @@ func (s *Server) connect(w http.ResponseWriter, r *http.Request) {
 		s.refresh(w, login, req.Refresh.Endpoint)
 		return
 	}
-	if s.o.MinHostAPI != "" {
-		api := ""
-		if req.Client != nil {
-			api = req.Client.HostAPI
-		}
+	// A request without client comes from a program that loads no modules,
+	// such as a hub opening a mount: the minimum hostApi is for clients that
+	// do (no_client_info).
+	if s.o.MinHostAPI != "" && req.Client != nil {
+		api := req.Client.HostAPI
 		v, err := websign.ParseVersion(api)
 		if err != nil {
 			http.Error(w, "client.hostApi must be a semver version", http.StatusBadRequest)

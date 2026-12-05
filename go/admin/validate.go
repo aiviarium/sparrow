@@ -28,10 +28,6 @@ type ValidateEnv struct {
 	// credential source of that name, for login mounts. Nil means it has
 	// none, so every login mount is invalid.
 	CredentialSource func(name string) bool
-	// MountsRefused, when not empty, makes every mount link a problem at
-	// ["nodes", id, "link", "mount"] with this message: a hub that does not
-	// mount yet.
-	MountsRefused string
 	// Extension checks one extension: node is "" for the document's own
 	// extensions. It returns ErrUnsupported for an unknown key, or another
 	// error for invalid contents.
@@ -122,9 +118,6 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 				add("a mount is never a peer link", append(np, "peer")...)
 			}
 			mp := append(lp, "mount")
-			if env.MountsRefused != "" {
-				add(env.MountsRefused, mp...)
-			}
 			switch m := l.Mount; {
 			case m.Key != nil:
 				p := append(mp, "key")

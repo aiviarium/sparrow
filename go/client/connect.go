@@ -7,7 +7,10 @@ package client
 
 import (
 	"context"
+	"crypto/sha256"
+	"crypto/subtle"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -46,6 +49,12 @@ type Options struct {
 	// TLSConfig is used for WebTransport when the hub names no
 	// certificate hashes.
 	TLSConfig *tls.Config
+	// Pin, when set, is the SHA-256 of the hub's SubjectPublicKeyInfo. It
+	// replaces the check of the certificate chain at the Web Profile
+	// endpoints and at the session endpoint, WebTransport or WebSocket,
+	// and the certificate hashes of the connect answer. HTTP and TLSConfig
+	// are then built from it unless set.
+	Pin []byte
 	// DialTimeout bounds each transport attempt; default 10 s.
 	DialTimeout time.Duration
 	// OnAuthError is called when the hub or the provider refused the
@@ -156,6 +165,17 @@ func IsAuth(err error) bool {
 // renewed once (force) before Connect gives up with an error IsAuth
 // recognises.
 func Connect(ctx context.Context, o Options) (*Conn, error) {
+	var wsHTTP *http.Client
+	if len(o.Pin) > 0 {
+		tc := PinnedTLS(o.Pin)
+		if o.TLSConfig == nil {
+			o.TLSConfig = tc
+		}
+		if o.HTTP == nil {
+			o.HTTP = &http.Client{Transport: &http.Transport{TLSClientConfig: tc}}
+		}
+		wsHTTP = &http.Client{Transport: &http.Transport{TLSClientConfig: tc, ForceAttemptHTTP2: false}}
+	}
 	hold := &tokenHolder{}
 	if err := hold.refresh(ctx, o.Tokens, false); err != nil {
 		return nil, err
@@ -178,7 +198,14 @@ func Connect(ctx context.Context, o Options) (*Conn, error) {
 		}
 		return nil, err
 	}
-	conn, endpoint, err := DialEndpoints(ctx, resp, o.TLSConfig, o.DialTimeout)
+	dial := resp
+	if len(o.Pin) > 0 {
+		// The pin is the only check: hashes the answer names would replace it.
+		c := *resp
+		c.ServerCertificateHashes = nil
+		dial = &c
+	}
+	conn, endpoint, err := dialEndpoints(ctx, dial, o.TLSConfig, wsHTTP, o.DialTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -221,6 +248,31 @@ func Connect(ctx context.Context, o Options) (*Conn, error) {
 // WebTransport first (pinned by the answer's certificate hashes when it
 // has them), WebSocket as the fallback. It returns the endpoint it used.
 func DialEndpoints(ctx context.Context, resp *web.ConnectResponse, tlsCfg *tls.Config, timeout time.Duration) (transport.Conn, string, error) {
+	return dialEndpoints(ctx, resp, tlsCfg, nil, timeout)
+}
+
+// PinFor returns the SHA-256 of a certificate's SubjectPublicKeyInfo, the
+// value of Options.Pin.
+func PinFor(cert *x509.Certificate) []byte {
+	sum := sha256.Sum256(cert.RawSubjectPublicKeyInfo)
+	return sum[:]
+}
+
+// PinnedTLS returns a TLS configuration that accepts a server whose
+// SubjectPublicKeyInfo has the SHA-256 pin, whatever its certificate chain.
+func PinnedTLS(pin []byte) *tls.Config {
+	return &tls.Config{InsecureSkipVerify: true, VerifyConnection: func(cs tls.ConnectionState) error {
+		if len(cs.PeerCertificates) == 0 {
+			return errors.New("client: the hub presented no certificate")
+		}
+		if subtle.ConstantTimeCompare(PinFor(cs.PeerCertificates[0]), pin) != 1 {
+			return errors.New("client: the hub's public key does not match the configured pin")
+		}
+		return nil
+	}}
+}
+
+func dialEndpoints(ctx context.Context, resp *web.ConnectResponse, tlsCfg *tls.Config, wsHTTP *http.Client, timeout time.Duration) (transport.Conn, string, error) {
 	if timeout <= 0 {
 		timeout = 10 * time.Second
 	}
@@ -242,7 +294,7 @@ func DialEndpoints(ctx context.Context, resp *web.ConnectResponse, tlsCfg *tls.C
 	}
 	if u := resp.Endpoints.WebSocket; u != "" {
 		dctx, cancel := context.WithTimeout(ctx, timeout)
-		c, err := websocket.Dial(dctx, u, nil)
+		c, err := websocket.Dial(dctx, u, &websocket.DialOptions{HTTPClient: wsHTTP})
 		cancel()
 		if err == nil {
 			return c, u, nil

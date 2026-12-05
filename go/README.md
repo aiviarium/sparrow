@@ -263,7 +263,22 @@ Choices worth knowing (details in `spec/reference-server.md`):
   whenever it differs, after a delay of 250 ms on `Options.Clock` that merges quick changes. A facet is
   offline when its node has no routed session; a facet imported from a peer also when the link is down
   or when the peer reports it offline through its own `sparrow.nodes`, which the hub watches over every
-  peer link (restarting with a backoff of 1 s to 30 s). A status change never changes a schema.
+  peer link and mount (restarting with a backoff of 1 s to 30 s). A status change never changes a schema.
+- Mounts: a node whose link is `mount` is dialed as a client of another hub, its upstream, which the hub
+  keeps connected like a dialed node (the backoff of a mount runs on `Options.Clock`). A key mount signs
+  in with the Ed25519 seed its secret holds, at an `https` or `wss` session endpoint. A login mount posts
+  to `/sparrow/connect` at its origin, with no `client`, and a token of the credential source its static
+  configuration names (`Options.CredentialSources`; `client.TokenSource`), and keeps the ticket fresh;
+  an upstream that refuses the token gets one more try at once with a forced token, then the usual
+  backoff. A `pin` replaces the check of the certificate chain at the session endpoint and at
+  `/sparrow/connect`. The hub sends no client schema, so the upstream cannot call through a mount. The
+  upstream's facets are listed as `<id>/<name>`, except those whose names hold `/` and its own `sparrow`
+  and `sparrow.*` facets; the interface documents they claim are fetched from the upstream's
+  `sparrow.interfaces` first. Calls go on without `context`, `principal` and `groups`, after the hub's
+  own grants (on the `<id>/...` names) allowed them; the upstream decides by the mount's principal. A call
+  that came from a peer, or that a node makes with the context of one, is never forwarded over a mount,
+  and mounted facets are never listed to a peer. `Hub.Redial(id)` makes a mount try again at once, and
+  `Hub.LinkEndpoint(id)` names the endpoint its session uses.
 - Contexts are 16 random bytes, bound to the node link they were issued on, valid while the call is
   open and 2 s after (never after its deadline); when the grace period ends the hub ends nested calls
   still carrying it with `permission_denied` (Error to the node, Cancel to the callee).

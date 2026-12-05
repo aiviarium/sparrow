@@ -1,4 +1,4 @@
-package client
+package client_test
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/hub"
 	"github.com/aiviarium/sparrow/go/web"
 )
@@ -52,7 +53,7 @@ func TestConnectKeepsSignInFresh(t *testing.T) {
 	base := testHub(t, life)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	c, err := Connect(ctx, Options{Base: base, Tokens: StaticToken("user-token"), Client: web.ClientInfo{Name: "test", Version: "1"}})
+	c, err := client.Connect(ctx, client.Options{Base: base, Tokens: client.StaticToken("user-token"), Client: web.ClientInfo{Name: "test", Version: "1"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,8 +68,8 @@ func TestConnectKeepsSignInFresh(t *testing.T) {
 // A refused token is an auth error.
 func TestConnectRefusedToken(t *testing.T) {
 	base := testHub(t, time.Minute)
-	_, err := Connect(context.Background(), Options{Base: base, Tokens: StaticToken("wrong"), Client: web.ClientInfo{Name: "test", Version: "1"}})
-	if !IsAuth(err) {
+	_, err := client.Connect(context.Background(), client.Options{Base: base, Tokens: client.StaticToken("wrong"), Client: web.ClientInfo{Name: "test", Version: "1"}})
+	if !client.IsAuth(err) {
 		t.Fatalf("got %v, want an auth error", err)
 	}
 }

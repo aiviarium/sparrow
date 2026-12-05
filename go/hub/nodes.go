@@ -41,14 +41,20 @@ type linkKind int
 const (
 	linkDialIn linkKind = iota // the node dialed in
 	linkDial                   // the hub dialed the node
+	linkMount                  // the hub is a client of its upstream (hub.mounts)
 )
 
 // link is one session with a node (10.2).
 type link struct {
 	n    *node
 	sess *session.Session
-	v    *viewer
+	v    *viewer // nil on a mount: no schema is published to the upstream
 	kind linkKind
+	// endpoint is the session endpoint a mount's session uses.
+	endpoint string
+	// asked holds the interface hashes a mount's session asked its upstream's
+	// sparrow.interfaces for, guarded by mu.
+	asked map[string]bool
 	// dial-in: the credential it presented and the secret it matched.
 	cred     []byte
 	credName string
@@ -91,6 +97,13 @@ type node struct {
 	switching sync.Mutex   // serializes supersedes and schema updates (10.2)
 	waiting   atomic.Int32 // calls waiting for the node to connect (10.7)
 }
+
+// mount returns the node's mount link, or nil.
+func (n *node) mount() *admin.Mount { return n.cfg.Link.Mount }
+
+// imported reports whether the node's facets are another hub's, imported
+// over a peer link or a mount: they are listed as <id>/<name>.
+func (n *node) imported() bool { return n.cfg.IsPeer() || n.cfg.Link.Mount != nil }
 
 func (n *node) credentialName() string {
 	if n.cfg == nil {
@@ -156,6 +169,7 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 		return nil, nil, nil
 	}
 	peer := n.cfg.IsPeer()
+	mount := n.cfg.Link.Mount != nil
 	out := make([]nodeFacet, 0, len(sc.Facets))
 	var quarantined []admin.QuarantinedFacet
 	// The facets the check goes on with, and the documents their claims
@@ -163,7 +177,13 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 	checked := make([]*schema.Facet, 0, len(sc.Facets))
 	for i := range sc.Facets {
 		f := &sc.Facets[i]
-		if peer {
+		if mount {
+			if reason := mountSkips(f.Name); reason != "" {
+				// Never a reason to close (mount_imports, other_hubs_facets).
+				h.log.Debug("a mount does not list a facet", "node", n.id, "facet", f.Name, "reason", reason)
+				continue
+			}
+		} else if peer {
 			if strings.Contains(f.Name, "/") || !names.IsNodeID(f.Name) {
 				return nil, nil, &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("peer %s exports %q: imported facets are never re-exported (10.8)", n.id, f.Name)}
 			}
@@ -268,7 +288,9 @@ func sameIDs(a, b []uint64) bool {
 func (h *Hub) attach(n *node, l *link) {
 	n.switching.Lock()
 	h.mu.Lock()
-	l.v.link = l
+	if l.v != nil {
+		l.v.link = l
+	}
 	if h.nodes[n.id] != n || h.closed {
 		h.mu.Unlock()
 		n.switching.Unlock()
@@ -296,7 +318,9 @@ func (h *Hub) attach(n *node, l *link) {
 	heal := h.settleDocsLocked()
 	oldQ := n.quarantined
 	n.quarantined = q
-	l.v.setAttached()
+	if l.v != nil {
+		l.v.setAttached()
+	}
 	qChanged := !slices.EqualFunc(oldQ, q, admin.QuarantinedFacet.Equal)
 	if qChanged {
 		h.dropNodeViewsLocked(n)
@@ -333,16 +357,18 @@ func (h *Hub) attach(n *node, l *link) {
 	}
 	h.mu.Unlock()
 	n.switching.Unlock()
-	if n.cfg.IsPeer() {
+	if n.imported() {
 		h.startUpstreamWatch(n, l)
 	}
 	if old != nil && old != l {
 		old.sess.GoAway(status.GoingAway, "superseded by a new session of the node", nil)
 	}
-	if l.kind == linkDial && len(q) > 0 {
-		l.v.refresh()
-	} else {
-		go l.v.refresh() // the node's own view may have changed meanwhile
+	if l.v != nil {
+		if l.kind == linkDial && len(q) > 0 {
+			l.v.refresh()
+		} else {
+			go l.v.refresh() // the node's own view may have changed meanwhile
+		}
 	}
 	h.mu.Lock()
 	stillRouted := n.link == l
@@ -358,7 +384,9 @@ func (h *Hub) attach(n *node, l *link) {
 
 // detach handles the end of a node session.
 func (h *Hub) detach(n *node, l *link) {
-	h.removeViewer(l.v)
+	if l.v != nil {
+		h.removeViewer(l.v)
+	}
 	h.mu.Lock()
 	if n.link != l {
 		h.mu.Unlock()
@@ -407,7 +435,14 @@ func (h *Hub) nodeSchemaUpdate(v *viewer, u *session.PeerSchemaUpdate) error {
 		h.mu.Unlock()
 		return nil // a superseded or not yet routed session: nothing is listed from it
 	}
-	fs, q, err := h.checkNodeFacetsLocked(n, u.New.Schema())
+	return h.commitSchemaUpdateLocked(n, l, u.New.Schema())
+}
+
+// commitSchemaUpdateLocked checks the schema sc of the routed session l of n
+// and lists its facets. The caller holds n.switching and h.mu; h.mu is
+// released.
+func (h *Hub) commitSchemaUpdateLocked(n *node, l *link, sc *schema.Schema) error {
+	fs, q, err := h.checkNodeFacetsLocked(n, sc)
 	if err != nil {
 		h.settleDocsLocked()
 		h.mu.Unlock()
@@ -429,7 +464,7 @@ func (h *Hub) nodeSchemaUpdate(v *viewer, u *session.PeerSchemaUpdate) error {
 	h.healAfterGain(heal)
 	if changed || qChanged {
 		targets := affected
-		if qChanged {
+		if qChanged && l.v != nil {
 			targets = append(append([]*viewer(nil), affected...), l.v)
 		}
 		h.refreshViewers(targets)
@@ -697,7 +732,7 @@ func (h *Hub) recheckQuarantined(n *node) {
 	n.switching.Unlock()
 	if changed || qChanged {
 		targets := affected
-		if qChanged {
+		if qChanged && l.v != nil {
 			targets = append(append([]*viewer(nil), affected...), l.v)
 		}
 		h.refreshViewers(targets)
@@ -759,7 +794,7 @@ func (n *node) begin() {
 	case !n.cfg.IsEnabled():
 		n.markGone()
 		n.setState(admin.Disabled, "")
-	case n.cfg.Link.Dial == nil:
+	case n.cfg.Link.Dial == nil && n.cfg.Link.Mount == nil:
 		n.setState(admin.Offline, "")
 	default:
 		n.setState(admin.Offline, "")
@@ -863,7 +898,7 @@ func (h *Hub) endLinkNow(l *link, why string) {
 // endLinkCode is the GoAway status of a node session the configuration
 // ended (10.2).
 func endLinkCode(k linkKind) status.Code {
-	if k == linkDial {
+	if k != linkDialIn {
 		return status.GoingAway
 	}
 	return status.Unauthenticated
@@ -875,7 +910,7 @@ func (n *node) redial() {
 	h := n.h
 	h.mu.Lock()
 	cfg := n.cfg
-	if h.nodes[n.id] != n || h.closed || cfg.Link.Dial == nil || !cfg.IsEnabled() || n.dl != nil {
+	if h.nodes[n.id] != n || h.closed || (cfg.Link.Dial == nil && cfg.Link.Mount == nil) || !cfg.IsEnabled() || n.dl != nil {
 		h.mu.Unlock()
 		return
 	}
@@ -883,7 +918,7 @@ func (n *node) redial() {
 	d.ctx, d.cancel = context.WithCancel(h.ctx)
 	n.dl = d
 	h.mu.Unlock()
-	go d.run(cfg.Link.Dial)
+	go d.run(cfg.Link)
 }
 
 // dialer keeps one dialed node connected (10.2), redialing with backoff.
@@ -932,10 +967,10 @@ func backoff(attempt int, first, max time.Duration) time.Duration {
 	return d/2 + time.Duration(rand.Int64N(int64(d/2)+1))
 }
 
-// run keeps a dialed node connected (10.2): WebTransport for https,
-// WebSocket for wss, the SPKI pin verified on every connection, and
-// ["link", credential] presented in Hello.
-func (s *dialer) run(d *admin.Dial) {
+// run keeps a dialed node or a mount connected (10.2): for a node WebTransport
+// for https, WebSocket for wss, the SPKI pin verified on every connection,
+// and ["link", credential] presented in Hello; for a mount see mountOnce.
+func (s *dialer) run(link admin.Link) {
 	defer close(s.done)
 	n := s.n
 	h := n.h
@@ -950,7 +985,15 @@ func (s *dialer) run(d *admin.Dial) {
 		case <-s.kick:
 		default:
 		}
-		err := s.dialOnce(d)
+		var err error
+		what, where := "a node", ""
+		if link.Mount != nil {
+			what, where = "a mount", mountTarget(link.Mount)
+			err = s.mountOnce(link.Mount)
+		} else {
+			where = link.Dial.URL
+			err = s.dialOnce(link.Dial)
+		}
 		s.attempting.Store(false)
 		if s.ctx.Err() != nil {
 			return
@@ -958,7 +1001,7 @@ func (s *dialer) run(d *admin.Dial) {
 		msg := "link ended"
 		if err != nil {
 			msg = err.Error()
-			h.log.Warn("dialing a node failed", "node", n.id, "url", d.URL, "err", err)
+			h.log.Warn("dialing "+what+" failed", "node", n.id, "url", where, "err", err)
 		} else {
 			attempt = 0
 		}
@@ -967,16 +1010,35 @@ func (s *dialer) run(d *admin.Dial) {
 		if n.waiting.Load() > 0 && wait > h.o.WaitingRedial {
 			wait = h.o.WaitingRedial
 		}
-		t := time.NewTimer(wait)
-		select {
-		case <-s.ctx.Done():
-			t.Stop()
+		if !s.waitRedial(wait, link.Mount != nil) {
 			return
-		case <-t.C:
-		case <-s.kick:
-			t.Stop()
 		}
 	}
+}
+
+// waitRedial waits out a backoff, until a kick, and reports false when the
+// loop was stopped. A mount waits on the hub's clock, so that its backoff is
+// under the control of whoever drives that clock; a dialed node on the wall
+// clock.
+func (s *dialer) waitRedial(wait time.Duration, onHubClock bool) bool {
+	fired := make(chan struct{})
+	var stop func() bool
+	if onHubClock {
+		t := s.n.h.clock.AfterFunc(wait, func() { close(fired) })
+		stop = t.Stop
+	} else {
+		t := time.AfterFunc(wait, func() { close(fired) })
+		stop = t.Stop
+	}
+	select {
+	case <-s.ctx.Done():
+		stop()
+		return false
+	case <-fired:
+	case <-s.kick:
+		stop()
+	}
+	return true
 }
 
 func (s *dialer) dialOnce(d *admin.Dial) error {
@@ -1058,12 +1120,20 @@ func pinVerifier(pin []byte) func(cs tls.ConnectionState) error {
 
 // dialPinned connects to a node and verifies its SPKI pin.
 func dialPinned(ctx context.Context, url string, pin []byte, linger time.Duration, qc *quic.Config) (transport.Conn, error) {
-	tc := &tls.Config{InsecureSkipVerify: true, VerifyConnection: pinVerifier(pin), NextProtos: nil}
+	return dialSession(ctx, url, &tls.Config{InsecureSkipVerify: true, VerifyConnection: pinVerifier(pin), NextProtos: nil}, linger, qc)
+}
+
+// dialSession opens a session endpoint: WebTransport for https, WebSocket for
+// wss, with the TLS configuration given (nil checks the system roots).
+func dialSession(ctx context.Context, url string, tc *tls.Config, linger time.Duration, qc *quic.Config) (transport.Conn, error) {
 	switch {
 	case strings.HasPrefix(url, "https://"):
 		return webtransport.Dial(ctx, url, &webtransport.DialOptions{TLSConfig: tc, Linger: linger, QUICConfig: qc})
 	case strings.HasPrefix(url, "wss://"):
-		hc := &http.Client{Transport: &http.Transport{TLSClientConfig: tc, ForceAttemptHTTP2: false}}
+		var hc *http.Client
+		if tc != nil {
+			hc = &http.Client{Transport: &http.Transport{TLSClientConfig: tc, ForceAttemptHTTP2: false}}
+		}
 		return websocket.Dial(ctx, url, &websocket.DialOptions{HTTPClient: hc})
 	}
 	return nil, fmt.Errorf("hub: cannot dial %q", url)

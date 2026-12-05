@@ -27,6 +27,7 @@ import (
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/keyauth"
 	"github.com/aiviarium/sparrow/go/names"
@@ -136,6 +137,12 @@ type Options struct {
 	// Interfaces are interface documents the hub's static configuration
 	// gives it, held beside the ones nodes and peers bring on their links.
 	Interfaces []*schema.Interface
+	// CredentialSources looks up the credential source a login mount names
+	// (hub.mounts.login_mount), the sources of the hub's static
+	// configuration: the source of the bearer token the mount presents at
+	// its upstream's /sparrow/connect. A document that names a source this
+	// returns false for is invalid. Nil means the hub has none.
+	CredentialSources func(name string) (client.TokenSource, bool)
 	// AdminFacetID fixes the facet ID of sparrow.hub.admin (0 allocates
 	// one from the facet-ID table, normally 16).
 	AdminFacetID uint64

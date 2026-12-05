@@ -12,6 +12,7 @@ import (
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/internal/testutil"
 	nd "github.com/aiviarium/sparrow/go/node"
 	"github.com/aiviarium/sparrow/go/schema"
@@ -421,11 +422,15 @@ func TestWatchReportsEveryNode(t *testing.T) {
 	}
 }
 
-// TestMountsNotYet: until the hub mounts other hubs, a document that holds a
-// mount link is invalid, at the link, whatever else is right with it.
-func TestMountsNotYet(t *testing.T) {
+// TestMountValidation: a key mount is valid with a stored seed, and a login
+// mount only with a credential source the hub's static configuration names.
+func TestMountValidation(t *testing.T) {
 	t.Parallel()
-	f := newFixture(t, nil)
+	f := newFixture(t, func(o *Options) {
+		o.CredentialSources = func(name string) (client.TokenSource, bool) {
+			return client.StaticToken("t"), name == "desktop"
+		}
+	})
 	f.secret("office-key", string(make([]byte, 32)))
 	c, _ := f.adminClient("websocket")
 	ctx := tctx(t)
@@ -433,10 +438,16 @@ func TestMountsNotYet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := &admin.Config{Nodes: map[string]*admin.NodeConfig{"office": {Link: admin.Mounted(admin.Mount{
-		Key: &admin.MountKey{URL: "wss://hub.example.com/sparrow/ws", Secret: "office-key"}})}}}
-	ps, err := c.Validate(ctx, snap.Revision, cfg)
-	if err != nil || len(ps) != 1 || strings.Join(ps[0].Path, "/") != "nodes/office/link/mount" || ps[0].Message != "this hub does not mount yet" {
+	key := &admin.NodeConfig{Link: admin.Mounted(admin.Mount{Key: &admin.MountKey{URL: "wss://hub.example.com/sparrow/ws", Secret: "office-key"}})}
+	login := func(source string) *admin.NodeConfig {
+		return &admin.NodeConfig{Link: admin.Mounted(admin.Mount{Login: &admin.MountLogin{Origin: "https://hub.example.com", Source: source}})}
+	}
+	ps, err := c.Validate(ctx, snap.Revision, &admin.Config{Nodes: map[string]*admin.NodeConfig{"office": key, "home": login("desktop")}})
+	if err != nil || len(ps) != 0 {
+		t.Fatalf("%+v %v", ps, err)
+	}
+	ps, err = c.Validate(ctx, snap.Revision, &admin.Config{Nodes: map[string]*admin.NodeConfig{"home": login("elsewhere")}})
+	if err != nil || len(ps) != 1 || strings.Join(ps[0].Path, "/") != "nodes/home/link/mount/login/source" {
 		t.Fatalf("%+v %v", ps, err)
 	}
 }

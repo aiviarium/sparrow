@@ -224,7 +224,7 @@ func (h *Hub) nodeFacetsLocked(n *node) []listedFacet {
 		}
 		name := f.Name
 		def := f
-		if n.cfg.IsPeer() {
+		if n.imported() {
 			name = names.Imported(n.id, f.Name)
 			c := *f
 			if !c.Sealed() {
@@ -233,7 +233,7 @@ func (h *Hub) nodeFacetsLocked(n *node) []listedFacet {
 			c.Name = name
 			def = &c
 		}
-		out = append(out, listedFacet{ref: FacetRef{ID: id, Name: name, Node: n.id, Imported: n.cfg.IsPeer(), Def: def}, def: def,
+		out = append(out, listedFacet{ref: FacetRef{ID: id, Name: name, Node: n.id, Imported: n.imported(), Def: def}, def: def,
 			verified: def.Implements != nil && h.docs.lookup(def.Implements) != nil})
 	}
 	return out
@@ -407,13 +407,13 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 }
 
 // mayListLocked reports whether node n's facets may appear in v's view at
-// all: n is enabled, is not v's own node, and is not a peer when v is one
-// (10.8: no re-export).
+// all: n is enabled, is not v's own node, and does not import its facets
+// (from a peer or over a mount) when v is a peer (10.8: no re-export).
 func (h *Hub) mayListLocked(v *viewer, n *node) bool {
 	if !n.cfg.IsEnabled() || (v.node != nil && v.node.id == n.id) {
 		return false
 	}
-	return v.kind != viewPeer || !n.cfg.IsPeer()
+	return v.kind != viewPeer || !n.imported()
 }
 
 // nodeChangedLocked handles a change of node n's listed facets from old

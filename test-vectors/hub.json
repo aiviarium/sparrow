@@ -1452,6 +1452,175 @@
           "offline": false
         }
       ]
+    },
+    {
+      "name": "hub/mount-imports",
+      "description": "The facets a mount lists (hub.mounts.cases, mount_imports, other_hubs_facets): every facet of the upstream's schema on the mount's session whose name holds no / and is neither sparrow nor starts with sparrow., listed as <link-id>/<name>. listed is null for a facet the mount skips.",
+      "spec": "hub.mounts.mount_imports, hub.federation.other_hubs_facets",
+      "type": "mount_imports_table",
+      "link_id": "office",
+      "entries": [
+        {
+          "upstream": "acme.notes",
+          "listed": "office/acme.notes"
+        },
+        {
+          "upstream": "acme",
+          "listed": "office/acme"
+        },
+        {
+          "upstream": "hub-c/acme.notes",
+          "listed": null
+        },
+        {
+          "upstream": "sparrow.hub.admin",
+          "listed": null
+        },
+        {
+          "upstream": "sparrow.interfaces",
+          "listed": null
+        },
+        {
+          "upstream": "sparrow",
+          "listed": null
+        },
+        {
+          "upstream": "sparrow.nodes",
+          "listed": null
+        },
+        {
+          "upstream": "sparrow.web",
+          "listed": null
+        },
+        {
+          "upstream": "sparrowx",
+          "listed": "office/sparrowx"
+        },
+        {
+          "upstream": "acme.sparrow",
+          "listed": "office/acme.sparrow"
+        }
+      ]
+    },
+    {
+      "name": "hub/mount-calls",
+      "description": "Calls to office/acme.notes over a mount that signs in to its upstream as mount_principal (hub.mounts.cases, mount_forwarding, no_peer_chains). The mounting hub checks every acting principal against its own grants first, on the listed name; a principal that arrived over a peer link (via_peer) is never forwarded over a mount. Then the upstream decides by the mount principal alone, on the facet's name there. needs is the level the method needs. outcome is mounting_hub_denies (Error(permission_denied) from the mounting hub, nothing forwarded), upstream_denies (forwarded, and Error(permission_denied) from the upstream) or upstream_answers (forwarded, and answered).",
+      "spec": "hub.mounts.cases, hub.federation.no_peer_chains",
+      "type": "mount_calls_table",
+      "mount_principal": "user:ada@login.example.com",
+      "facet": "office/acme.notes",
+      "upstream_facet": "acme.notes",
+      "grants": [
+        {
+          "principal": "user:bo@login.example.com",
+          "target": "office/*",
+          "level": "use"
+        },
+        {
+          "principal": "user:cy@login.example.com",
+          "target": "office/acme.*",
+          "level": "manage"
+        },
+        {
+          "principal": "node:proxy",
+          "target": "office/*",
+          "level": "use"
+        }
+      ],
+      "upstream_grants": [
+        {
+          "principal": "user:ada@login.example.com",
+          "target": "acme.*",
+          "level": "use"
+        }
+      ],
+      "entries": [
+        {
+          "caller": "user:bo@login.example.com",
+          "acting": [
+            {
+              "principal": "user:bo@login.example.com",
+              "via_peer": false
+            }
+          ],
+          "needs": "use",
+          "outcome": "upstream_answers"
+        },
+        {
+          "caller": "user:bo@login.example.com",
+          "acting": [
+            {
+              "principal": "user:bo@login.example.com",
+              "via_peer": false
+            }
+          ],
+          "needs": "manage",
+          "outcome": "mounting_hub_denies"
+        },
+        {
+          "caller": "user:cy@login.example.com",
+          "acting": [
+            {
+              "principal": "user:cy@login.example.com",
+              "via_peer": false
+            }
+          ],
+          "needs": "manage",
+          "outcome": "upstream_denies"
+        },
+        {
+          "caller": "user:cy@login.example.com",
+          "acting": [
+            {
+              "principal": "user:cy@login.example.com",
+              "via_peer": false
+            }
+          ],
+          "needs": "use",
+          "outcome": "upstream_answers"
+        },
+        {
+          "caller": "user:dee@login.example.com",
+          "acting": [
+            {
+              "principal": "user:dee@login.example.com",
+              "via_peer": false
+            }
+          ],
+          "needs": "use",
+          "outcome": "mounting_hub_denies"
+        },
+        {
+          "caller": "a node, with the context of a call from hub-b",
+          "acting": [
+            {
+              "principal": "node:proxy",
+              "via_peer": false
+            },
+            {
+              "principal": "user:bo@login.example.com",
+              "via_peer": true
+            }
+          ],
+          "needs": "use",
+          "outcome": "mounting_hub_denies"
+        },
+        {
+          "caller": "a node, with a context of its own",
+          "acting": [
+            {
+              "principal": "node:proxy",
+              "via_peer": false
+            },
+            {
+              "principal": "user:bo@login.example.com",
+              "via_peer": false
+            }
+          ],
+          "needs": "use",
+          "outcome": "upstream_answers"
+        }
+      ]
     }
   ]
 }

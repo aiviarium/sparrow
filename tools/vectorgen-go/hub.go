@@ -344,6 +344,9 @@ func hubVectors() O {
 		"spec", "10.4", "type", "static_principal_table", "trusted_issuers", []any{trusted}, "entries", static))
 	add(interfaceDocumentVectors())
 	add(offlineVectors())
+	for _, v := range mountVectors() {
+		add(v.(O))
+	}
 	_ = r
 	return o("area", "hub", "vectors", vs)
 }

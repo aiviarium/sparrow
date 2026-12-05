@@ -2,7 +2,7 @@
 // covers (encoding, framing, handshake, calls, credit, schema, status, admin
 // interface values, the interfaces of the hub facets). signing.json (Web
 // Profile module signing) and hub.json (Hub Profile forwarding, and the hub's
-// gaining of interface documents and its offline facets) are out of scope and skipped explicitly; the
+// gaining of interface documents, its offline facets and its mounts) are out of scope and skipped explicitly; the
 // coverage is printed at the end.
 import { afterAll, describe, expect, it } from 'vitest';
 import { Float, Writer, bytesEqual, decode, encode, isCanonical, Reader } from '../src/cbor.js';

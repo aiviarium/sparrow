@@ -921,6 +921,12 @@ function checkHub(v) {
     case 'offline_table':
       checkOffline(v);
       break;
+    case 'mount_imports_table':
+      checkMountImports(v);
+      break;
+    case 'mount_calls_table':
+      checkMountCalls(v);
+      break;
     case 'key_credential': {
       const pub = unhex(v.public_key);
       checkEq(hex(publicKeyRaw(privateKeyFromSeed(unhex(v.seed)))), v.public_key, v, 'public key of the seed');
@@ -1229,6 +1235,37 @@ function checkOffline(v) {
     else if (!e.link_ready) offline = true;
     else offline = (e.kind === 'peer' || e.kind === 'mount') && e.upstream === 'reports_offline';
     checkEq(offline, e.offline, v, `${what}: offline`);
+  }
+}
+
+// hub.mounts.cases, transcribed independently of the Go hub: the facets a
+// mount lists.
+function checkMountImports(v) {
+  check(v.entries.length >= 6, v, 'the canonical cases');
+  for (const e of v.entries) {
+    const skipped = e.upstream.includes('/') || e.upstream === 'sparrow' || e.upstream.startsWith('sparrow.');
+    checkEq(skipped ? null : `${v.link_id}/${e.upstream}`, e.listed, v, `${e.upstream}: listed as`);
+  }
+}
+
+// The outcomes of calls over a mount: the mounting hub's grants for every
+// acting principal, none of them over a peer link, then the upstream's for the
+// mount principal.
+function checkMountCalls(v) {
+  const rank = { none: 0, view: 1, use: 2, manage: 3 };
+  const level = (grants, principal, facet) => {
+    let best = 0;
+    for (const g of grants) {
+      if (targetMatches(g.target, facet) && (g.principal === '*' || g.principal === principal)) best = Math.max(best, rank[g.level]);
+    }
+    return best;
+  };
+  check(v.entries.length >= 6 && v.grants.length > 0 && v.upstream_grants.length > 0, v, 'the canonical cases');
+  for (const e of v.entries) {
+    const need = Math.max(rank.use, rank[e.needs]);
+    const forwarded = e.acting.every((a) => !a.via_peer && level(v.grants, a.principal, v.facet) >= need);
+    const outcome = !forwarded ? 'mounting_hub_denies' : level(v.upstream_grants, v.mount_principal, v.upstream_facet) >= rank[e.needs] ? 'upstream_answers' : 'upstream_denies';
+    checkEq(outcome, e.outcome, v, `${e.caller} needing ${e.needs}: outcome`);
   }
 }
 
