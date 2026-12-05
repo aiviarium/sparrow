@@ -79,11 +79,14 @@ type node struct {
 	listed      []uint64                 // hub facet IDs of its last known facets (10.7)
 	quarantined []admin.QuarantinedFacet // failing facets kept out of schemas, sorted by facet name (10.3)
 	link        *link                    // the session calls are routed to
-	ready       chan struct{}
-	state       admin.NodeState
-	message     string
-	dl          *dialer       // the dial loop of a dialed node
-	gone        chan struct{} // closed when the node is removed or disabled (10.7)
+	// upstreamOffline holds the IDs, in the other hub's schema, of the facets
+	// of a peer that the peer reports offline over link (node status).
+	upstreamOffline map[uint64]bool
+	ready           chan struct{}
+	state           admin.NodeState
+	message         string
+	dl              *dialer       // the dial loop of a dialed node
+	gone            chan struct{} // closed when the node is removed or disabled (10.7)
 
 	switching sync.Mutex   // serializes supersedes and schema updates (10.2)
 	waiting   atomic.Int32 // calls waiting for the node to connect (10.7)
@@ -106,6 +109,7 @@ func (n *node) setState(st admin.NodeState, msg string) {
 		return
 	}
 	n.state, n.message = st, msg
+	h.statusChangedLocked()
 	rev := n.rev // the revision of its document applied when the event is sent (hub-admin 4)
 	slice := n.slice
 	var sm *admin.Manager
@@ -317,6 +321,8 @@ func (h *Hub) attach(n *node, l *link) {
 	}
 	old := n.link
 	n.link = l
+	n.upstreamOffline = nil
+	h.statusChangedLocked()
 	l.mu.Lock()
 	l.routed = true
 	l.mu.Unlock()
@@ -327,6 +333,9 @@ func (h *Hub) attach(n *node, l *link) {
 	}
 	h.mu.Unlock()
 	n.switching.Unlock()
+	if n.cfg.IsPeer() {
+		h.startUpstreamWatch(n, l)
+	}
 	if old != nil && old != l {
 		old.sess.GoAway(status.GoingAway, "superseded by a new session of the node", nil)
 	}
@@ -356,6 +365,8 @@ func (h *Hub) detach(n *node, l *link) {
 		return
 	}
 	n.link = nil
+	n.upstreamOffline = nil
+	h.statusChangedLocked()
 	n.ready = make(chan struct{})
 	n.quarantined = nil
 	enabled := h.nodes[n.id] == n && n.cfg.IsEnabled()
@@ -834,6 +845,8 @@ func (n *node) stopLink(why string) {
 	l := n.link
 	if l != nil {
 		n.link = nil
+		n.upstreamOffline = nil
+		h.statusChangedLocked()
 		n.ready = make(chan struct{})
 	}
 	h.mu.Unlock()

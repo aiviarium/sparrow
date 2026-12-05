@@ -1372,6 +1372,86 @@
           "note": "a document held before leaves when no listed facet claims it"
         }
       ]
+    },
+    {
+      "name": "hub/offline",
+      "description": "Offline facets (hub.offline.cases, offline_facet, imported_status). Every row is one facet a session sees: its listed name, the kind of what serves it (own: a facet of the hub itself; node: a configured node; peer: a facet imported over a peer link; mount: over a mount), whether the node's session or the link has a ready session, and, for an imported facet, what the hub at the other end of the link says over its sparrow.nodes: reports_offline (it reports the facet offline), reports_online (it reports every facet online) or lists_none (it lists no sparrow.nodes on the link). offline is the expected outcome.",
+      "spec": "hub.offline.offline_facet, hub.offline.imported_status",
+      "type": "offline_table",
+      "entries": [
+        {
+          "facet": "sparrow.hub.admin",
+          "situation": "any",
+          "kind": "own",
+          "link_ready": true,
+          "upstream": "lists_none",
+          "offline": false
+        },
+        {
+          "facet": "acme.notes",
+          "situation": "acme has a ready session",
+          "kind": "node",
+          "link_ready": true,
+          "upstream": "lists_none",
+          "offline": false
+        },
+        {
+          "facet": "acme.notes",
+          "situation": "acme has none, and its last known facets are listed",
+          "kind": "node",
+          "link_ready": false,
+          "upstream": "lists_none",
+          "offline": true
+        },
+        {
+          "facet": "hub-b/acme.notes",
+          "situation": "the peer link has no ready session",
+          "kind": "peer",
+          "link_ready": false,
+          "upstream": "lists_none",
+          "offline": true
+        },
+        {
+          "facet": "hub-b/acme.notes",
+          "situation": "the link is ready, and hub-b reports acme.notes offline",
+          "kind": "peer",
+          "link_ready": true,
+          "upstream": "reports_offline",
+          "offline": true
+        },
+        {
+          "facet": "hub-b/acme.notes",
+          "situation": "the link is ready, and hub-b lists no sparrow.nodes on it",
+          "kind": "peer",
+          "link_ready": true,
+          "upstream": "lists_none",
+          "offline": false
+        },
+        {
+          "facet": "office/acme.notes",
+          "situation": "the mount has no ready session",
+          "kind": "mount",
+          "link_ready": false,
+          "upstream": "lists_none",
+          "offline": true
+        },
+        {
+          "facet": "office/acme.notes",
+          "situation": "the mount is ready, and the upstream reports acme.notes offline",
+          "kind": "mount",
+          "link_ready": true,
+          "upstream": "reports_offline",
+          "offline": true
+        },
+        {
+          "facet": "office/acme.notes",
+          "situation": "the mount is ready, and the upstream reports it online",
+          "kind": "mount",
+          "link_ready": true,
+          "upstream": "reports_online",
+          "offline": false
+        }
+      ]
     }
   ]
 }

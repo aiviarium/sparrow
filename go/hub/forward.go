@@ -14,6 +14,7 @@ import (
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/names"
+	"github.com/aiviarium/sparrow/go/nodesiface"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
 	"github.com/aiviarium/sparrow/go/status"
@@ -315,6 +316,10 @@ func (h *Hub) serveOwn(ctx context.Context, v *viewer, c *session.ServerCall, ac
 	}
 	if lf.ref.Name == interfacesiface.FacetName {
 		h.ifacesH.ServeCall(ctx, c)
+		return
+	}
+	if lf.ref.Name == nodesiface.FacetName {
+		h.serveNodes(ctx, v, c)
 		return
 	}
 	handler := h.admH
