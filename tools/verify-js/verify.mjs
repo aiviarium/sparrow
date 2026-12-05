@@ -886,7 +886,7 @@ const ADMIN_FIELDS = { // type -> [tag, name, type, optional]
   75: [[0, 'snapshot', 68], [1, 'revision', 76], [2, 'node', 78]],
   76: [[0, 'revision', 3], [1, 'state', 77], [2, 'confirmInMs', 3, 1]],
   78: [[0, 'node', 6], [1, 'revision', 3], [2, 'state', 79], [3, 'message', 6, 1], [4, 'quarantined', [0, 80], 1], [5, 'slice', 6, 1]],
-  80: [[0, 'facet', 6], [1, 'reason', 6]],
+  80: [[0, 'facet', 6], [1, 'reason', 6], [2, 'implements', 7, 1]],
   81: [[0, 'principal', 6], [1, 'target', 6], [2, 'level', 82]],
   83: [[0, 'scope', [0, 6]]],
 };

@@ -2,6 +2,7 @@ package hub
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 	"time"
 
@@ -222,7 +223,18 @@ func TestComposition(t *testing.T) {
 	if err := h.publish(t, "acme", schemaOf(testFacet(16, "acme", "1.0.0"), implFacet(17, "acme.png", r), broken)); err != nil {
 		t.Fatal(err)
 	}
-	if q := h.Admin().NodeStates()["acme"].Quarantined; len(q) != 1 || q[0].Facet != "acme.bad" {
+	if q := h.Admin().NodeStates()["acme"].Quarantined; len(q) != 1 || q[0].Facet != "acme.bad" || !bytes.Equal(q[0].Implements, rh) {
+		t.Fatalf("quarantined %+v", q)
+	}
+	// A claim of an interface the hub holds no document for is quarantined
+	// with its hash, so a controller can add the document.
+	orphan := implFacet(19, "acme.orphan", r)
+	orphanHash := append([]byte{0x01}, bytes.Repeat([]byte{0x7a}, 32)...)
+	orphan.Implements = orphanHash
+	if err := h.publish(t, "acme", schemaOf(testFacet(16, "acme", "1.0.0"), implFacet(17, "acme.png", r), broken, orphan)); err != nil {
+		t.Fatal(err)
+	}
+	if q := h.Admin().NodeStates()["acme"].Quarantined; len(q) != 2 || q[1].Facet != "acme.orphan" || !bytes.Equal(q[1].Implements, orphanHash) || !strings.Contains(q[1].Reason, "no interface document") {
 		t.Fatalf("quarantined %+v", q)
 	}
 	alice := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:alice"}})

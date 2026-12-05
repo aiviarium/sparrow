@@ -784,6 +784,14 @@ type RevisionEvent struct {
 type QuarantinedFacet struct {
 	Facet  string
 	Reason string
+	// Implements is the interface hash the facet claims, when it claims
+	// one.
+	Implements []byte
+}
+
+// Equal reports whether two quarantined facets are the same.
+func (q QuarantinedFacet) Equal(o QuarantinedFacet) bool {
+	return q.Facet == o.Facet && q.Reason == o.Reason && bytes.Equal(q.Implements, o.Implements)
 }
 
 // NodeEvent is type 78.
@@ -850,7 +858,11 @@ func (e *Event) Encode() []byte {
 func encodeQuarantinedFacets(qs []QuarantinedFacet) []byte {
 	dst := cbor.AppendArrayHead(nil, len(qs))
 	for _, q := range qs {
-		dst = appendStruct(dst, text(q.Facet), text(q.Reason))
+		var impl []byte
+		if q.Implements != nil {
+			impl = bstr(q.Implements)
+		}
+		dst = appendStruct(dst, text(q.Facet), text(q.Reason), impl)
 	}
 	return dst
 }
@@ -975,13 +987,17 @@ func (r *dec) quarantinedFacets() []QuarantinedFacet {
 	for i := 0; i < n && r.err == nil; i++ {
 		var q QuarantinedFacet
 		var seen int
-		r.structFields(2, func(j int) {
+		r.structFields(3, func(j int) {
 			seen++
 			switch j {
 			case 0:
 				q.Facet = r.text()
 			case 1:
 				q.Reason = r.text()
+			case 2:
+				if !r.null() {
+					q.Implements = r.bytes()
+				}
 			}
 		})
 		if seen < 2 && r.err == nil {

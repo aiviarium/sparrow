@@ -163,8 +163,9 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 			if old := h.tab.history[id]; old != nil {
 				if err := schema.Compatible(old, nf.def); err != nil {
 					quarantined = append(quarantined, admin.QuarantinedFacet{
-						Facet:  f.Name,
-						Reason: fmt.Sprintf("not a compatible successor: %v", err),
+						Facet:      f.Name,
+						Reason:     fmt.Sprintf("not a compatible successor: %v", err),
+						Implements: f.Implements,
 					})
 					continue
 				}
@@ -174,15 +175,17 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 			if iface := h.ifaces[string(f.Implements)]; iface != nil {
 				if err := schema.VerifyImplements(f, iface); err != nil {
 					quarantined = append(quarantined, admin.QuarantinedFacet{
-						Facet:  f.Name,
-						Reason: err.Error(),
+						Facet:      f.Name,
+						Reason:     err.Error(),
+						Implements: f.Implements,
 					})
 					continue
 				}
 			} else {
 				quarantined = append(quarantined, admin.QuarantinedFacet{
-					Facet:  f.Name,
-					Reason: fmt.Sprintf("claims interface %x, for which this hub holds no interface document", f.Implements),
+					Facet:      f.Name,
+					Reason:     fmt.Sprintf("claims interface %x, for which this hub holds no interface document", f.Implements),
+					Implements: f.Implements,
 				})
 				continue
 			}
@@ -278,7 +281,7 @@ func (h *Hub) attach(n *node, l *link) {
 	oldQ := n.quarantined
 	n.quarantined = q
 	l.v.setAttached()
-	qChanged := !slices.Equal(oldQ, q)
+	qChanged := !slices.EqualFunc(oldQ, q, admin.QuarantinedFacet.Equal)
 	if qChanged {
 		h.dropNodeViewsLocked(n)
 	}
@@ -386,7 +389,7 @@ func (h *Hub) nodeSchemaUpdate(v *viewer, u *session.PeerSchemaUpdate) error {
 		return err
 	}
 	mapping, changed, affected := h.commitNodeFacetsLocked(n, fs)
-	qChanged := !slices.Equal(n.quarantined, q)
+	qChanged := !slices.EqualFunc(n.quarantined, q, admin.QuarantinedFacet.Equal)
 	if qChanged {
 		n.quarantined = q
 		h.dropNodeViewsLocked(n)
@@ -571,7 +574,7 @@ func (h *Hub) recheckQuarantined(n *node) {
 	}
 	mapping, _, _ := h.commitNodeFacetsLocked(n, fs)
 	oldQ := n.quarantined
-	qChanged := !slices.Equal(oldQ, q)
+	qChanged := !slices.EqualFunc(oldQ, q, admin.QuarantinedFacet.Equal)
 	if qChanged {
 		n.quarantined = q
 		h.dropNodeViewsLocked(n)

@@ -88,7 +88,7 @@ func adminTypes() []any {
 		enumDef(adRevisionState, "RevisionState", list(sgPending, sgConfirmed, sgRolledBack), nil),
 		structDef(adNodeEvent, "NodeEvent", list(rf(0, "node", tString), rf(1, "revision", tUint), rf(2, "state", adNodeState), of(3, "message", tString), of(4, "quarantined", tList(adQuarantinedFacet)), of(5, "slice", tString)), 0, nil),
 		enumDef(adNodeState, "NodeState", list(sgConnected, sgOffline, sgDisabled, sgRemoved), nil),
-		structDef(adQuarantinedFacet, "QuarantinedFacet", list(rf(0, "facet", tString), rf(1, "reason", tString)), 0, nil),
+		structDef(adQuarantinedFacet, "QuarantinedFacet", list(rf(0, "facet", tString), rf(1, "reason", tString), of(2, "implements", tBytes)), 0, nil),
 		structDef(adGrant, "Grant", list(rf(0, "principal", tString), rf(1, "target", tString), rf(2, "level", adLevel)), 0, nil),
 		enumDef(adLevel, "Level", list(sgView, sgUse, sgManage), nil),
 		structDef(adSlice, "Slice", list(rf(0, "scope", tList(tString))), 0, nil),
@@ -208,6 +208,8 @@ func adminVectors() O {
 	valueVec("admin/value/event-node", "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), no message or quarantined facets.", adEvent, "acme.charts connected", []any{2, []any{"acme.charts", 8, sgConnected}})
 	valueVec("admin/value/event-node-offline", "Event variant 2: NodeEvent for acme.notes under revision 8, offline (68), with a message.", adEvent, "acme.notes offline", []any{2, []any{"acme.notes", 8, sgOffline, "dial failed: pinned key hash does not match"}})
 	valueVec("admin/value/event-node-quarantined", "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), message absent (null) and one quarantined facet.", adEvent, "acme.charts connected with quarantined facet", []any{2, []any{"acme.charts", 8, sgConnected, nil, []any{[]any{"acme.charts.svg", "claims interface with no document"}}}})
+	valueVec("admin/value/event-node-quarantined-implements", "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), message absent (null) and one quarantined facet that claims an interface (field 2): the 32-byte hash of an interface the hub holds no document for.",
+		adEvent, "acme.charts connected with quarantined facet that claims an interface", []any{2, []any{"acme.charts", 8, sgConnected, nil, []any{[]any{"acme.charts.svg", "claims interface with no document", adminPin}}}})
 	valueVec("admin/value/event-node-slice", "Event variant 2: NodeEvent for host.1a2b under revision 3 of the slice rookery, connected (67), message and quarantined absent (null), slice \"rookery\" (field 5).", adEvent, "host.1a2b connected in slice rookery", []any{2, []any{"host.1a2b", 3, sgConnected, nil, nil, "rookery"}})
 	grants := []any{
 		[]any{"user:ada@login.example.com", "acme.*", sgUse},
