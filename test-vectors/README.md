@@ -80,6 +80,7 @@ must also accept other key orders.
 | `subject_encoding_table` | `entries`: `kind` (`user` or `group`), `issuer_id`, `name` (the subject or group name), `encoded` (percent-encoded as the spec says) and `principal` |
 | `target_table` | `entries`: grant `target`, `listed_name` and whether it `matches`; `invalid_targets`, strings that are not valid targets |
 | `grant_decision_table` | `grants`: `principal`, `target`, `level`; `entries`: `principal`, `groups`, `facet` (the listed name), `needs` (`use` or `manage`, what the method needs), and the expected `level`, `visible` and `allowed`. The fixed grant of `use` for everyone on `sparrow.web` counts |
+| `slice_validation_table` | `hub_slices` (the slices the hub's document defines), `admin_interface_hash` and `entries`: a `document` (`hub`, or `slice:<id>`, validated against that slice's scope), a `change` described in prose, the whole document as `config` in the JSON form of `Config`, and its `problems`, a list of paths (`[]` for none). Every secret a node's link names exists |
 | `websocket` | `ws_messages`: one binary WebSocket message each |
 | `credit_count`, `credit_sequence` | `counted_bytes`; `initial_credit` and `steps` (`send`, `check`, `receive_credit`, and `violation` with the receiver's `answer`). A `send` that counts zero bytes is allowed at any remaining credit |
 | `facet` | `input` (unsorted), `canonical`, `canonical_cbor`, `hash_input_cbor` (canonical facet with id 0 and name ""), `facet_hash` |

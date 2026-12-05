@@ -3523,6 +3523,488 @@
       "cbor": "85140a0975696e76616c696420636f6e66696775726174696f6e821848828284656e6f6465736b61636d652e636861727473646c696e6b6a63726564656e7469616c782273656372657420226368617274732d6c696e6b22206973206e6f742073746f7265648285656e6f6465736a61636d652e6e6f746573646c696e6b646469616c6370696e78194469616c2e70696e206d757374206265203332206279746573",
       "length": 162,
       "framed": "40a285140a0975696e76616c696420636f6e66696775726174696f6e821848828284656e6f6465736b61636d652e636861727473646c696e6b6a63726564656e7469616c782273656372657420226368617274732d6c696e6b22206973206e6f742073746f7265648285656e6f6465736a61636d652e6e6f746573646c696e6b646469616c6370696e78194469616c2e70696e206d757374206265203332206279746573"
+    },
+    {
+      "name": "admin/slice-validation",
+      "description": "Problems of documents under slices (hub-admin slices, canonical cases). The hub's document defines the slices rookery, scope [rookery.*, host.*], and magpie, scope [magpie.*] (hub_slices). Each entry is a document in the JSON form of Config (a node's link names the secret it presents, which exists); document is hub or slice:<id>, the slice's document, which is validated against that slice's scope; problems are the paths of its problems, in no particular order, [] for none. The defaults entry is keyed by the hex interface hash of sparrow.hub.admin.",
+      "spec": "hub-admin slices",
+      "type": "slice_validation_table",
+      "hub_slices": {
+        "rookery": {
+          "scope": [
+            "rookery.*",
+            "host.*"
+          ]
+        },
+        "magpie": {
+          "scope": [
+            "magpie.*"
+          ]
+        }
+      },
+      "admin_interface_hash": "01b9ad268dede6c822ca1175cd7b34f20f8b4f13d857508bbb5c246404c539ed8d",
+      "entries": [
+        {
+          "document": "hub",
+          "change": "A slice x with the scope [\"sparrow.*\"]",
+          "config": {
+            "nodes": {},
+            "slices": {
+              "rookery": {
+                "scope": [
+                  "rookery.*",
+                  "host.*"
+                ]
+              },
+              "magpie": {
+                "scope": [
+                  "magpie.*"
+                ]
+              },
+              "x": {
+                "scope": [
+                  "sparrow.*"
+                ]
+              }
+            }
+          },
+          "problems": [
+            [
+              "slices",
+              "x",
+              "scope",
+              "0"
+            ]
+          ]
+        },
+        {
+          "document": "hub",
+          "change": "A slice x with the scope [\"rookery\"]",
+          "config": {
+            "nodes": {},
+            "slices": {
+              "rookery": {
+                "scope": [
+                  "rookery.*",
+                  "host.*"
+                ]
+              },
+              "magpie": {
+                "scope": [
+                  "magpie.*"
+                ]
+              },
+              "x": {
+                "scope": [
+                  "rookery"
+                ]
+              }
+            }
+          },
+          "problems": [
+            [
+              "slices",
+              "x",
+              "scope",
+              "0"
+            ]
+          ]
+        },
+        {
+          "document": "hub",
+          "change": "A slice x with the scope []",
+          "config": {
+            "nodes": {},
+            "slices": {
+              "rookery": {
+                "scope": [
+                  "rookery.*",
+                  "host.*"
+                ]
+              },
+              "magpie": {
+                "scope": [
+                  "magpie.*"
+                ]
+              },
+              "x": {
+                "scope": []
+              }
+            }
+          },
+          "problems": [
+            [
+              "slices",
+              "x",
+              "scope"
+            ]
+          ]
+        },
+        {
+          "document": "hub",
+          "change": "A slice x with the scope [\"host.lab.*\"]",
+          "config": {
+            "nodes": {},
+            "slices": {
+              "rookery": {
+                "scope": [
+                  "rookery.*",
+                  "host.*"
+                ]
+              },
+              "magpie": {
+                "scope": [
+                  "magpie.*"
+                ]
+              },
+              "x": {
+                "scope": [
+                  "host.lab.*"
+                ]
+              }
+            }
+          },
+          "problems": [
+            [
+              "slices",
+              "x",
+              "scope",
+              "0"
+            ]
+          ]
+        },
+        {
+          "document": "hub",
+          "change": "A node host.1a2b in the hub's document",
+          "config": {
+            "nodes": {
+              "host.1a2b": {
+                "link": {
+                  "credential": "s-host-1a2b"
+                }
+              }
+            },
+            "slices": {
+              "rookery": {
+                "scope": [
+                  "rookery.*",
+                  "host.*"
+                ]
+              },
+              "magpie": {
+                "scope": [
+                  "magpie.*"
+                ]
+              }
+            }
+          },
+          "problems": [
+            [
+              "nodes",
+              "host.1a2b"
+            ]
+          ]
+        },
+        {
+          "document": "hub",
+          "change": "A node hostess in the hub's document",
+          "config": {
+            "nodes": {
+              "hostess": {
+                "link": {
+                  "credential": "s-hostess"
+                }
+              }
+            },
+            "slices": {
+              "rookery": {
+                "scope": [
+                  "rookery.*",
+                  "host.*"
+                ]
+              },
+              "magpie": {
+                "scope": [
+                  "magpie.*"
+                ]
+              }
+            }
+          },
+          "problems": []
+        },
+        {
+          "document": "hub",
+          "change": "A grant [\"node:rookery\", \"*\", \"use\"] in the hub's document",
+          "config": {
+            "nodes": {},
+            "slices": {
+              "rookery": {
+                "scope": [
+                  "rookery.*",
+                  "host.*"
+                ]
+              },
+              "magpie": {
+                "scope": [
+                  "magpie.*"
+                ]
+              }
+            },
+            "grants": [
+              {
+                "principal": "node:rookery",
+                "target": "*",
+                "level": "use"
+              }
+            ]
+          },
+          "problems": []
+        },
+        {
+          "document": "hub",
+          "change": "A defaults entry for the interface hash of sparrow.hub.admin",
+          "config": {
+            "nodes": {},
+            "slices": {
+              "rookery": {
+                "scope": [
+                  "rookery.*",
+                  "host.*"
+                ]
+              },
+              "magpie": {
+                "scope": [
+                  "magpie.*"
+                ]
+              }
+            },
+            "defaults": {
+              "01b9ad268dede6c822ca1175cd7b34f20f8b4f13d857508bbb5c246404c539ed8d": "rookery.x"
+            }
+          },
+          "problems": [
+            [
+              "defaults",
+              "01b9ad268dede6c822ca1175cd7b34f20f8b4f13d857508bbb5c246404c539ed8d"
+            ]
+          ]
+        },
+        {
+          "document": "slice:rookery",
+          "change": "A node host.1a2b",
+          "config": {
+            "nodes": {
+              "host.1a2b": {
+                "link": {
+                  "credential": "s-host-1a2b"
+                }
+              }
+            }
+          },
+          "problems": []
+        },
+        {
+          "document": "slice:rookery",
+          "change": "A node rookery",
+          "config": {
+            "nodes": {
+              "rookery": {
+                "link": {
+                  "credential": "s-rookery"
+                }
+              }
+            }
+          },
+          "problems": []
+        },
+        {
+          "document": "slice:rookery",
+          "change": "A node magpie",
+          "config": {
+            "nodes": {
+              "magpie": {
+                "link": {
+                  "credential": "s-magpie"
+                }
+              }
+            }
+          },
+          "problems": [
+            [
+              "nodes",
+              "magpie"
+            ]
+          ]
+        },
+        {
+          "document": "slice:rookery",
+          "change": "A grant [\"group:ops@login.example.com\", \"host.*\", \"use\"]",
+          "config": {
+            "nodes": {},
+            "grants": [
+              {
+                "principal": "group:ops@login.example.com",
+                "target": "host.*",
+                "level": "use"
+              }
+            ]
+          },
+          "problems": []
+        },
+        {
+          "document": "slice:rookery",
+          "change": "A grant [\"node:magpie\", \"rookery.hosts\", \"use\"]",
+          "config": {
+            "nodes": {},
+            "grants": [
+              {
+                "principal": "node:magpie",
+                "target": "rookery.hosts",
+                "level": "use"
+              }
+            ]
+          },
+          "problems": []
+        },
+        {
+          "document": "slice:rookery",
+          "change": "A grant [\"user:ada@login.example.com\", \"*\", \"view\"]",
+          "config": {
+            "nodes": {},
+            "grants": [
+              {
+                "principal": "user:ada@login.example.com",
+                "target": "*",
+                "level": "view"
+              }
+            ]
+          },
+          "problems": [
+            [
+              "grants",
+              "0",
+              "target"
+            ]
+          ]
+        },
+        {
+          "document": "slice:rookery",
+          "change": "A grant [\"user:ada@login.example.com\", \"magpie.data\", \"use\"]",
+          "config": {
+            "nodes": {},
+            "grants": [
+              {
+                "principal": "user:ada@login.example.com",
+                "target": "magpie.data",
+                "level": "use"
+              }
+            ]
+          },
+          "problems": [
+            [
+              "grants",
+              "0",
+              "target"
+            ]
+          ]
+        },
+        {
+          "document": "slice:rookery",
+          "change": "A grant [\"user:ada@login.example.com\", \"rookery.office/*\", \"use\"]",
+          "config": {
+            "nodes": {},
+            "grants": [
+              {
+                "principal": "user:ada@login.example.com",
+                "target": "rookery.office/*",
+                "level": "use"
+              }
+            ]
+          },
+          "problems": []
+        },
+        {
+          "document": "slice:rookery",
+          "change": "A grant [\"user:ada@login.example.com\", \"office/*\", \"use\"]",
+          "config": {
+            "nodes": {},
+            "grants": [
+              {
+                "principal": "user:ada@login.example.com",
+                "target": "office/*",
+                "level": "use"
+              }
+            ]
+          },
+          "problems": [
+            [
+              "grants",
+              "0",
+              "target"
+            ]
+          ]
+        },
+        {
+          "document": "slice:rookery",
+          "change": "interfaces with one valid interface document",
+          "config": {
+            "nodes": {},
+            "interfaces": [
+              "857173706172726f772e6875622e61646d696e65312e322e30948600184066436f6e666967868500656e6f646573830106184100a085016864656661756c74738301070601a085026a657874656e73696f6e738301060701a08503666772616e74738200185101a0850466736c69636573830106185301a085056a696e746572666163657382000701a000a0860018416a4e6f6465436f6e666967848500646c696e6b184200a0850164706565720101a0850267656e61626c65640101a085036a657874656e73696f6e738301060701a000a085021842644c696e6b828500646469616c184300a085016a63726564656e7469616c0600a0a086001843644469616c8385006375726c0600a085016370696e0700a085026a63726564656e7469616c0600a000a08600184468536e617073686f74848500687265766973696f6e0300a0850166636f6e666967184000a08502657374617465184d00a085036b636f6e6669726d496e4d730301a000a0860018456d436f6d6d69745265717565737483850064626173650300a0850166636f6e666967184000a085026f636f6e6669726d57697468696e4d730300a000a0860018466f56616c69646174655265717565737482850064626173650300a0850166636f6e666967184000a000a0860018476750726f626c656d828500647061746882000600a08501676d6573736167650600a000a0850318486850726f626c656d7382001847a08600184966536563726574828500646e616d650600a085016576616c75650700a000a08503184a654e616d6573820006a08502184b654576656e7483850068736e617073686f74184400a08501687265766973696f6e184c00a08502646e6f6465184e00a0a08600184c6d5265766973696f6e4576656e74838500687265766973696f6e0300a08501657374617465184d00a085026b636f6e6669726d496e4d730301a000a08501184d6d5265766973696f6e537461746583184018411842a08600184e694e6f64654576656e74868500646e6f64650600a08501687265766973696f6e0300a08502657374617465184f00a08503676d6573736167650601a085046b71756172616e74696e65648200185001a0850565736c6963650601a000a08501184f694e6f64655374617465841843184418451846a0860018507051756172616e74696e656446616365748385006566616365740600a0850166726561736f6e0600a085026a696d706c656d656e74730701a000a086001851654772616e74838500697072696e636970616c0600a08501667461726765740600a08502656c6576656c185200a000a085011852654c6576656c83184718481849a08600185365536c6963658185006573636f706582000600a000a08184006541646d696e898700636765740018448001a087016876616c6964617465184618488001a0870266636f6d6d69741845038000a0870367636f6e6669726d03008001a0870468726f6c6c6261636b03038000a08705697365745365637265741849008000a087066c64656c65746553656372657406008001a087076b6c6973745365637265747300184a8001a08708657761746368008203184b8010a0a08a841840755265766973696f6e53746174652e70656e64696e6700a0841841775265766973696f6e53746174652e636f6e6669726d656400a084184278185265766973696f6e53746174652e726f6c6c65644261636b00a0841843734e6f646553746174652e636f6e6e656374656400a0841844714e6f646553746174652e6f66666c696e6500a0841845724e6f646553746174652e64697361626c656400a0841846714e6f646553746174652e72656d6f76656400a08418476a4c6576656c2e7669657700a0841848694c6576656c2e75736500a08418496c4c6576656c2e6d616e61676500a0"
+            ]
+          },
+          "problems": []
+        },
+        {
+          "document": "slice:rookery",
+          "change": "defaults with one entry",
+          "config": {
+            "nodes": {},
+            "defaults": {
+              "01b9ad268dede6c822ca1175cd7b34f20f8b4f13d857508bbb5c246404c539ed8d": "rookery.x"
+            }
+          },
+          "problems": [
+            [
+              "defaults"
+            ]
+          ]
+        },
+        {
+          "document": "slice:rookery",
+          "change": "extensions with one entry",
+          "config": {
+            "nodes": {},
+            "extensions": {
+              "ref.web": "a0"
+            }
+          },
+          "problems": [
+            [
+              "extensions"
+            ]
+          ]
+        },
+        {
+          "document": "slice:rookery",
+          "change": "slices with one entry",
+          "config": {
+            "nodes": {},
+            "slices": {
+              "x": {
+                "scope": [
+                  "x.*"
+                ]
+              }
+            }
+          },
+          "problems": [
+            [
+              "slices"
+            ]
+          ]
+        }
+      ]
     }
   ]
 }

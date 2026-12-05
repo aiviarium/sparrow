@@ -118,6 +118,9 @@ func (m *Manager) serveWatch(ctx context.Context, c *session.ServerCall) (any, e
 		select {
 		case b, ok := <-events:
 			if !ok {
+				if m.Stopped() {
+					return nil, errStopped()
+				}
 				if lagged() {
 					return nil, &session.Error{Code: status.ResourceExhausted, Message: "the watch fell too far behind; start a new one"}
 				}

@@ -17,7 +17,9 @@
 //	watch                            print events as JSON lines until interrupted
 //
 // Documents use the JSON form of admin.Config; "grants" is a list of
-// {"principal", "target", "level"}.
+// {"principal", "target", "level"}. With -slice ID the commands drive the slice
+// ID of the hub, through the facet sparrow.hub.slice.ID, over its slice
+// document of nodes, grants and interfaces.
 // Revision and node states print as the value name alone (core 6.5): "state"
 // is "pending", "confirmed" or "rolledBack" for a revision, and
 // "connected", "offline", "disabled" or "removed" for a node.
@@ -43,7 +45,9 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/node"
 	"github.com/aiviarium/sparrow/go/wire"
 )
@@ -74,15 +78,25 @@ func (e *exitError) Error() string { return "usage" }
 func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	fs := flag.NewFlagSet("sparrow admin", flag.ContinueOnError)
 	var o opts
-	var tokenFile, certHash string
+	var tokenFile, certHash, slice string
 	fs.StringVar(&o.url, "url", os.Getenv("SPARROW_URL"), "hub URL: https:// (WebTransport), ws:// or wss:// (WebSocket)")
 	fs.StringVar(&o.token, "token", os.Getenv("SPARROW_TOKEN"), "bearer credential")
 	fs.StringVar(&tokenFile, "token-file", "", "read the bearer credential from a file")
 	fs.StringVar(&certHash, "cert-hash", os.Getenv("SPARROW_CERT_HASH"), "pin the server certificate by its SHA-256 (hex), for self-signed development hubs")
 	fs.StringVar(&o.facet, "facet", "", "facet name (default sparrow.hub.admin; <peer>/sparrow.hub.admin for a peer's)")
+	fs.StringVar(&slice, "slice", "", "drive the slice with this ID: the facet "+adminiface.SliceFacetPrefix+"<ID>")
 	fs.DurationVar(&o.timeout, "timeout", 30*time.Second, "timeout per command (not for watch)")
 	if err := fs.Parse(args); err != nil {
 		return &exitError{2}
+	}
+	if slice != "" {
+		if o.facet != "" {
+			return errors.New("-slice and -facet are exclusive")
+		}
+		if !names.IsNodeID(slice) {
+			return fmt.Errorf("-slice: %q is not a slice ID", slice)
+		}
+		o.facet = adminiface.SliceFacetPrefix + slice
 	}
 	if tokenFile != "" {
 		b, err := os.ReadFile(tokenFile)

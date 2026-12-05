@@ -557,6 +557,9 @@ describe('admin.json (interface, facet and values; schema and value layers only)
           expect(hex(c.encode(v.type_id, val))).toBe(v.cbor);
           break;
         }
+        case 'slice_validation_table':
+          // Slice validation is the hub's job (Hub Profile), out of this client's layers.
+          break;
         case 'message': {
           checkMessageVector(v);
           const m = decodeMessage(unhex(v.cbor));

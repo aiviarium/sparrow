@@ -191,6 +191,13 @@ func (e *enroller) adopt(ctx context.Context, fp, nodeID string) error {
 	if !names.IsNodeID(nodeID) {
 		return &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("%q is not a valid node ID", nodeID)}
 	}
+	if e.o.Adopt == nil {
+		// A node of a slice's scope belongs in the slice's document, not in
+		// the hub's (hub-admin slices).
+		if id, in := e.h.inSliceScope(nodeID); in {
+			return &session.Error{Code: status.FailedPrecondition, Message: fmt.Sprintf("node %q lies in the scope of slice %q; its controller adds it (set EnrollOptions.Adopt to hand adopted nodes to a controller)", nodeID, id)}
+		}
+	}
 	sec := secretFor(fp)
 	if _, ok := e.h.adm.SecretValue(sec); !ok {
 		cred := make([]byte, 32)

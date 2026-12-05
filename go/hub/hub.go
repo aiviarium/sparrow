@@ -1,8 +1,8 @@
 // Package hub implements the Sparrow Hub Profile (core spec, section 10):
 // node links (nodes that dial in and nodes the hub dials; the hub never
 // starts nodes), composition of per-session schemas with stable facet IDs,
-// authorization with a pluggable Policy, forwarding by rewriting envelopes,
-// call contexts, offline nodes, federation with peer hubs, and the
+// authorization by grants, forwarding by rewriting envelopes, controller
+// slices, call contexts, offline nodes, federation with peer hubs, and the
 // sparrow.hub.admin facet (package admin) that configures all of it.
 //
 // A Hub serves any transport connection (ServeConn); package
@@ -183,8 +183,11 @@ type Hub struct {
 	clock session.Clock
 	adm   *admin.Manager
 	admH  session.Handler
-	ctx   context.Context
-	stop  context.CancelFunc
+	// commitMu is the lock all the managers share: one change of the hub's
+	// state at a time (hub-admin slices, one_commit_at_a_time).
+	commitMu sync.Mutex
+	ctx      context.Context
+	stop     context.CancelFunc
 
 	mu         sync.Mutex
 	tab        *table
@@ -210,9 +213,11 @@ type Hub struct {
 	closed     bool
 	conns      map[transport.Conn]struct{} // connections ServeConn runs
 	wg         sync.WaitGroup
-	reconcile  sync.Mutex       // serializes Apply
-	views      map[string]*view // composed views by viewer key
-	ownFacets  []listedFacet    // the hub's own facets, sealed
+	reconcile  sync.Mutex        // serializes Apply
+	slices     map[string]*slice // the slices of the applied document, by ID
+	retained   map[string]*slice // removed slices a rollback of the hub's document would bring back
+	views      map[string]*view  // composed views by viewer key
+	ownFacets  []listedFacet     // the hub's own facets, sealed
 
 	// Counters for tests and benchmarks: views composed, and schema
 	// updates sent to sessions.
@@ -300,6 +305,7 @@ func New(o Options) (*Hub, error) {
 	for _, b := range o.Bootstrap {
 		boot[b.Principal] = true
 	}
+	h.slices, h.retained = map[string]*slice{}, map[string]*slice{}
 	h.decide = &decider{idx: newGrantIndex(nil), bootstrap: boot, enroll: o.Enroll != nil}
 	tab, err := newTable(o.Store)
 	if err != nil {
@@ -329,9 +335,14 @@ func New(o Options) (*Hub, error) {
 		return nil, err
 	}
 	h.adm, err = admin.NewManager(admin.Options{Store: o.Store, Clock: o.Clock, Logger: h.log,
-		Extension: h.validateExtension,
-		NoSlices:  true}) // until the hub applies slices
+		Extension: h.validateExtension, Lock: &h.commitMu, Env: h.hubEnv, OnConfirm: h.onHubConfirm})
 	if err != nil {
+		return nil, err
+	}
+	// A slice the confirmed document doesn't name keeps only its highest
+	// revision (hub-admin slices, removed_slice_discarded).
+	h.discardStaleSlices()
+	if err := h.prepareSlices(); err != nil {
 		return nil, err
 	}
 	h.admH = h.adm.Handler()
@@ -431,6 +442,17 @@ func (h *Hub) Close(timeout time.Duration) {
 	}
 	for _, d := range dls {
 		d.wait(time.Until(deadline) + h.o.ShutdownSessionWait) // a dialed session gets its time after its GoAway
+	}
+	h.mu.Lock()
+	var ms []*admin.Manager
+	for _, m := range []map[string]*slice{h.slices, h.retained} {
+		for _, s := range m {
+			ms = append(ms, s.mgr)
+		}
+	}
+	h.mu.Unlock()
+	for _, m := range ms {
+		m.Stop()
 	}
 	h.stop()
 	h.wg.Wait()
@@ -798,7 +820,7 @@ func (h *Hub) nodeForCredential(cred []byte) (*node, error) {
 		if name == "" {
 			continue
 		}
-		v, ok := h.adm.SecretValue(name)
+		v, ok := h.nodeSecretLocked(n, name)
 		if ok && subtle.ConstantTimeCompare(v, cred) == 1 {
 			if !n.cfg.IsEnabled() {
 				// A disabled node's credential is refused like any unknown

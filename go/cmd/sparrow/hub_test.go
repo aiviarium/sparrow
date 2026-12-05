@@ -431,3 +431,78 @@ func TestRunInProcess(t *testing.T) {
 		}
 	}
 }
+
+// TestAdminSlice drives a slice of an in-process hub with -slice: the same
+// commands, over the slice facet's document and secrets.
+func TestAdminSlice(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	cfg := &Config{WebSocket: "127.0.0.1:0", WebSocketPlain: true, SelfSigned: true, DataDir: dir}
+	cfg.Bootstrap = []BootstrapAdmin{{Principal: "user:admin", Credential: "adm"}}
+	ctx, cancel := context.WithCancel(context.Background())
+	ready := make(chan Addrs, 1)
+	done := make(chan error, 1)
+	go func() { done <- Run(ctx, cfg, newLogger("error"), func(a Addrs) { ready <- a }) }()
+	var a Addrs
+	select {
+	case a = <-ready:
+	case err := <-done:
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	adm := func(args ...string) (string, error) {
+		var out strings.Builder
+		err := run(append([]string{"-url", a.WebSocket, "-token", "adm"}, args...), strings.NewReader(""), &out)
+		return out.String(), err
+	}
+	write := func(name, body string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	hubDoc := write("hub.json", `{"nodes": {}, "slices": {"rookery": {"scope": ["rookery.*", "host.*"]}}}`)
+	if out, err := adm("commit", hubDoc); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	if out, err := adm("-slice", "rookery", "set-secret", "rookery-link", "cred-1"); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	if out, err := adm("-slice", "rookery", "list-secrets"); err != nil || !strings.Contains(out, "rookery-link") {
+		t.Fatalf("%v %s", err, out)
+	}
+	if out, err := adm("list-secrets"); err != nil || strings.Contains(out, "rookery-link") {
+		t.Fatalf("the hub lists the slice's secret: %v %s", err, out)
+	}
+	sliceDoc := write("slice.json", `{"nodes": {"rookery": {"link": {"credential": "rookery-link"}}},
+		"grants": [{"principal": "group:ops", "target": "rookery.*", "level": "use"}]}`)
+	if out, err := adm("-slice", "rookery", "commit", sliceDoc); err != nil || !strings.Contains(out, `"revision": 1`) {
+		t.Fatalf("%v %s", err, out)
+	}
+	out, err := adm("-slice", "rookery", "get")
+	if err != nil || !strings.Contains(out, `"revision": 1`) || !strings.Contains(out, `"rookery"`) || !strings.Contains(out, "group:ops") {
+		t.Fatalf("%v %s", err, out)
+	}
+	// The hub's own document is untouched.
+	if out, err := adm("get"); err != nil || !strings.Contains(out, `"revision": 1`) || strings.Contains(out, "group:ops") {
+		t.Fatalf("%v %s", err, out)
+	}
+	bad := write("bad.json", `{"nodes": {"magpie": {"link": {"credential": "rookery-link"}}}}`)
+	// validate exits with a status, and prints the problems.
+	if out, _ := adm("-slice", "rookery", "validate", bad); !strings.Contains(out, `lies outside the scope`) {
+		t.Fatal(out)
+	}
+	if _, err := adm("-slice", "nobody", "get"); err == nil {
+		t.Fatal("a slice that does not exist")
+	}
+	if _, err := adm("-slice", "rookery", "-facet", "sparrow.hub.admin", "get"); err == nil {
+		t.Fatal("-slice with -facet")
+	}
+	if _, err := adm("-slice", "Not A Slice", "get"); err == nil {
+		t.Fatal("a bad slice ID")
+	}
+}

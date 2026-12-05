@@ -162,3 +162,48 @@ func (s *Store) List(sub string) ([]string, error) {
 	sort.Strings(out)
 	return out, nil
 }
+
+// Dirs returns the names of the subdirectories of a subdirectory, sorted;
+// none if it does not exist.
+func (s *Store) Dirs(sub string) ([]string, error) {
+	p, err := s.path(sub)
+	if err != nil {
+		return nil, err
+	}
+	es, err := os.ReadDir(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range es {
+		if e.IsDir() {
+			out = append(out, e.Name())
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// DiscardState removes every file of the store but the highest revision it
+// handed out, as a slice's removal does once it is confirmed (hub-admin
+// slices, removed_slice_discarded).
+func (s *Store) DiscardState() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	es, err := os.ReadDir(s.dir)
+	if err != nil {
+		return err
+	}
+	for _, e := range es {
+		if e.Name() == fileHighWater {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(s.dir, e.Name())); err != nil {
+			return err
+		}
+	}
+	return syncDir(s.dir)
+}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -519,13 +520,13 @@ func TestManagerHighWaterSurvivesCrash(t *testing.T) {
 	if _, err := m.Commit(&CommitRequest{Base: 0, Config: doc("a")}); code(err) != status.Internal {
 		t.Fatalf("got %v", err)
 	}
-	// After the crash: revision 0 applied, but revision 1 was handed out
-	// and is never handed out again.
+	// After the crash: no document was stored, but revision 1 was handed out
+	// and is never handed out again, so the manager starts empty at it.
 	m2, _ := newManager(t, dir, nil)
-	if s := m2.Get(); s.Revision != 0 {
+	if s := m2.Get(); s.Revision != 1 || s.State != Confirmed || len(s.Config.Nodes) != 0 {
 		t.Fatalf("%+v", s)
 	}
-	rev, err := m2.Commit(&CommitRequest{Base: 0, Config: doc("a")})
+	rev, err := m2.Commit(&CommitRequest{Base: 1, Config: doc("a")})
 	if err != nil || rev != 2 {
 		t.Fatalf("%d %v", rev, err)
 	}
@@ -854,5 +855,245 @@ func TestValidateGrantsSlices(t *testing.T) {
 				t.Fatalf("problems %v, want %v", got, c.want)
 			}
 		})
+	}
+}
+
+func newHookedManager(t *testing.T, dir string, clk session.Clock, o Options) (*Manager, *recApplier) {
+	t.Helper()
+	s, err := OpenStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Store, o.Clock = s, clk
+	m, err := NewManager(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &recApplier{}
+	m.Start(a)
+	for _, id := range []string{"a", "b", "c", "d", "e"} {
+		_ = m.SetSecret("cred-"+id, []byte("value of cred-"+id))
+	}
+	return m, a
+}
+
+// A manager with no state but a high-water mark starts empty and confirmed at
+// the mark, so a slice defined again never repeats a revision.
+func TestManagerHighWaterStart(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	s, _ := OpenStore(dir)
+	if err := s.Write(fileHighWater, cbor.AppendUint(nil, 7)); err != nil {
+		t.Fatal(err)
+	}
+	m, a := newManager(t, dir, nil)
+	if snap := m.Get(); snap.Revision != 7 || snap.State != Confirmed || len(snap.Config.Nodes) != 0 {
+		t.Fatalf("%+v", snap)
+	}
+	if r, d := a.last(); r != 7 || len(d.Nodes) != 0 {
+		t.Fatalf("applied %d %v", r, d)
+	}
+	if _, ok := m.RollbackTarget(); ok {
+		t.Fatal("a rollback target while confirmed")
+	}
+	if _, err := m.Commit(&CommitRequest{Base: 0, Config: doc("a")}); code(err) != status.Aborted {
+		t.Fatalf("%v", err)
+	}
+	if rev, err := m.Commit(&CommitRequest{Base: 7, Config: doc("a")}); err != nil || rev != 8 {
+		t.Fatalf("%d %v", rev, err)
+	}
+	// With no mark, and no state, it is revision 0.
+	m0, _ := newManager(t, t.TempDir(), nil)
+	if m0.Get().Revision != 0 {
+		t.Fatal(m0.Get().Revision)
+	}
+}
+
+// OnConfirm is called, after the lock is released, for each revision that
+// becomes confirmed: a commit without a window, a confirm, a rollback and
+// the rollback at a deadline; never for a pending one.
+func TestManagerOnConfirm(t *testing.T) {
+	t.Parallel()
+	clk := testutil.NewFakeClock()
+	var lock sync.Mutex
+	var mu sync.Mutex
+	var got []uint64
+	m, _ := newHookedManager(t, t.TempDir(), clk, Options{Lock: &lock, OnConfirm: func(rev uint64) {
+		if !lock.TryLock() {
+			t.Error("OnConfirm runs with the lock held")
+			return
+		}
+		lock.Unlock()
+		mu.Lock()
+		got = append(got, rev)
+		mu.Unlock()
+	}})
+	step := func(want ...uint64) {
+		t.Helper()
+		mu.Lock()
+		defer mu.Unlock()
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("confirmed %v, want %v", got, want)
+		}
+	}
+	r1, _ := m.Commit(&CommitRequest{Base: 0, Config: doc("a")})
+	step(r1)
+	if rev, _ := m.Commit(&CommitRequest{Base: r1, Config: doc("a")}); rev != r1 {
+		t.Fatal(rev)
+	}
+	step(r1) // an unchanged document is no new revision
+	r2, _ := m.Commit(&CommitRequest{Base: r1, Config: doc("a", "b"), ConfirmWithinMs: 1000})
+	step(r1)
+	if err := m.Confirm(r2); err != nil {
+		t.Fatal(err)
+	}
+	step(r1, r2)
+	if err := m.Confirm(r2); err != nil {
+		t.Fatal(err)
+	}
+	step(r1, r2) // already confirmed
+	r3, _ := m.Commit(&CommitRequest{Base: r2, Config: doc("a"), ConfirmWithinMs: 1000})
+	nr, err := m.Rollback(r3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	step(r1, r2, nr)
+	r4, _ := m.Commit(&CommitRequest{Base: nr, Config: doc("c"), ConfirmWithinMs: 1000})
+	clk.Advance(time.Second)
+	testutil.Eventually(t, 5*time.Second, func() bool { mu.Lock(); defer mu.Unlock(); return len(got) == 4 }, "no OnConfirm for the rollback at the deadline")
+	step(r1, r2, nr, r4+1)
+}
+
+// Env is evaluated under the lock at each validation, and supplies the hooks
+// that depend on the other documents; RollbackTarget is the confirmed document
+// while a revision is pending.
+func TestManagerEnvAndRollbackTarget(t *testing.T) {
+	t.Parallel()
+	var lock sync.Mutex
+	evals := 0
+	m, _ := newHookedManager(t, t.TempDir(), nil, Options{Lock: &lock, Env: func() ValidateEnv {
+		if lock.TryLock() {
+			lock.Unlock()
+			t.Error("Env runs without the lock")
+		}
+		evals++
+		return ValidateEnv{Slice: &SliceEnv{ID: "x", Scopes: [][]string{{"b.*"}}}}
+	}})
+	if _, ok := m.RollbackTarget(); ok {
+		t.Fatal("pending?")
+	}
+	_, err := m.Commit(&CommitRequest{Base: 0, Config: doc("a")})
+	if ps := ProblemsOf(err); len(ps) != 1 || ps[0].Path[1] != "a" {
+		t.Fatalf("a node outside the scope: %v %v", err, ps)
+	}
+	if _, err := m.Validate(0, doc()); err != nil {
+		t.Fatal(err)
+	}
+	if evals != 2 {
+		t.Fatalf("Env was evaluated %d times", evals)
+	}
+	m2, _ := newManager(t, t.TempDir(), nil)
+	r1, _ := m2.Commit(&CommitRequest{Base: 0, Config: doc("a")})
+	if _, err := m2.Commit(&CommitRequest{Base: r1, Config: doc("a", "b"), ConfirmWithinMs: 5000}); err != nil {
+		t.Fatal(err)
+	}
+	tgt, ok := m2.RollbackTarget()
+	if !ok || !tgt.Equal(doc("a")) {
+		t.Fatalf("%v %v", ok, tgt)
+	}
+	tgt.Nodes["z"] = &NodeConfig{}
+	if t2, _ := m2.RollbackTarget(); len(t2.Nodes) != 1 {
+		t.Fatal("RollbackTarget shares the document")
+	}
+}
+
+// Stop stops the timer and ends watches; a stopped manager changes nothing
+// more, and can still be read.
+func TestManagerStop(t *testing.T) {
+	t.Parallel()
+	clk := testutil.NewFakeClock()
+	m, a := newManager(t, t.TempDir(), clk)
+	r1, _ := m.Commit(&CommitRequest{Base: 0, Config: doc("a")})
+	r2, err := m.Commit(&CommitRequest{Base: r1, Config: doc("a", "b"), ConfirmWithinMs: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	events, _, cancel := m.Watch()
+	defer cancel()
+	m.Stop()
+	if !m.Stopped() {
+		t.Fatal("not stopped")
+	}
+	for range events {
+	}
+	clk.Advance(time.Hour)
+	if r, _ := a.last(); r != r2 || m.Get().State != Pending {
+		t.Fatalf("a stopped manager rolled back: %d %v", r, m.Get().State)
+	}
+	if code(m.Confirm(r2)) != status.Unimplemented {
+		t.Fatal("Confirm")
+	}
+	if _, err := m.Rollback(r2); code(err) != status.Unimplemented {
+		t.Fatal("Rollback")
+	}
+	if _, err := m.Commit(&CommitRequest{Base: r2, Config: doc("a")}); code(err) != status.Unimplemented {
+		t.Fatal("Commit")
+	}
+	if tgt, ok := m.RollbackTarget(); !ok || !tgt.Equal(doc("a")) {
+		t.Fatal("RollbackTarget")
+	}
+	if _, ok := m.SecretValue("cred-a"); !ok {
+		t.Fatal("SecretValue")
+	}
+	ev, _, c2 := m.Watch()
+	defer c2()
+	if _, ok := <-ev; ok {
+		t.Fatal("a watch of a stopped manager")
+	}
+}
+
+// Slice documents are validated against the scopes of the slice: with two
+// scopes (a pending revision of the hub's document), a node or a target must
+// lie in both; and a secret value another document names is refused.
+func TestValidateSliceEnv(t *testing.T) {
+	t.Parallel()
+	exists := func(string) bool { return true }
+	val := func(n string) ([]byte, bool) { return []byte("v-" + n), true }
+	env := func(scopes ...[]string) ValidateEnv {
+		return ValidateEnv{SecretExists: exists, SecretValue: val, Slice: &SliceEnv{ID: "rookery", Scopes: scopes}}
+	}
+	rookery := []string{"rookery.*", "host.*"}
+	paths := func(c *Config, e ValidateEnv) string {
+		var out []string
+		for _, p := range Validate(c, e) {
+			out = append(out, strings.Join(p.Path, "/"))
+		}
+		return strings.Join(out, ",")
+	}
+	node := func(id string) *NodeConfig { return &NodeConfig{Link: DialIn("s-" + id)} }
+	c := &Config{Nodes: map[string]*NodeConfig{"rookery": node("rookery"), "host.1": node("host1")},
+		Grants: []Grant{{"*", "rookery.x", LevelUse}, {"*", "host.*", LevelUse}}}
+	if got := paths(c, env(rookery)); got != "" {
+		t.Fatalf("%q", got)
+	}
+	// While a revision of the hub's document is pending, the narrower scope
+	// of the rollback target counts too.
+	if got := paths(c, env(rookery, []string{"rookery.*"})); got != "nodes/host.1,grants/1/target" {
+		t.Fatalf("%q", got)
+	}
+	if got := paths(c, env()); got != "nodes/host.1,nodes/rookery,grants/0/target,grants/1/target" {
+		t.Fatalf("no scope: %q", got)
+	}
+	// defaults, extensions and slices.
+	d := &Config{Nodes: map[string]*NodeConfig{}, Defaults: map[string]string{"k": "x"}, Extensions: map[string][]byte{"e": {0xa0}},
+		Slices: map[string]*Slice{"x": {Scope: []string{"x.*"}}}}
+	if got := paths(d, env(rookery)); got != "slices,defaults,extensions" {
+		t.Fatalf("%q", got)
+	}
+	// Foreign secret values.
+	foreign := env(rookery)
+	foreign.ForeignSecretValues = func() [][]byte { return [][]byte{[]byte("v-s-host1")} }
+	if got := paths(c, foreign); got != "nodes/host.1/link/credential" {
+		t.Fatalf("%q", got)
 	}
 }

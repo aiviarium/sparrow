@@ -29,13 +29,40 @@ type ValidateEnv struct {
 	// extensions. It returns ErrUnsupported for an unknown key, or another
 	// error for invalid contents.
 	Extension func(node, key string, value []byte) error
+	// Slice is nil for the hub document and describes the slice for a slice
+	// document, which is validated against the slice's scope.
+	Slice *SliceEnv
 	// SliceDocs returns, for the hub document, a slice's applied document
 	// and, while a commit of the slice is pending, its rollback target. Nil
 	// means no slice has content.
 	SliceDocs func(id string) []*Config
-	// NoSlices refuses every slice definition with the problem "not applied
-	// by this hub yet", for a hub that does not apply slices.
-	NoSlices bool
+	// ForeignSecretValues returns the values of the secrets that links name
+	// in every other document, applied documents and rollback targets
+	// alike. A secret of the document being validated with one of these
+	// values is a problem (hub-admin slices, distinct_across_slices).
+	ForeignSecretValues func() [][]byte
+}
+
+// SliceEnv describes the slice a slice document belongs to.
+type SliceEnv struct {
+	ID string
+	// Scopes holds the slice's scope in the applied hub document and, while
+	// a commit of that document is pending, in its rollback target. A node
+	// or grant target must lie in every one of them.
+	Scopes [][]string
+}
+
+// inScopes reports whether f holds for every scope.
+func (e *SliceEnv) inAll(f func(scope []string) bool) bool {
+	if len(e.Scopes) == 0 {
+		return false
+	}
+	for _, sc := range e.Scopes {
+		if !f(sc) {
+			return false
+		}
+	}
+	return true
 }
 
 // IsReservedNodeID reports whether a node ID is reserved for the hub
@@ -88,12 +115,21 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 		for _, k := range sortedKeys(n.Extensions) {
 			checkExtension(env, id, k, n.Extensions[k], append(np, "extensions", k), add)
 		}
+		if env.Slice != nil && !env.Slice.inAll(func(sc []string) bool { return names.InScope(sc, id) }) {
+			add(fmt.Sprintf("node %q lies outside the scope of slice %q", id, env.Slice.ID), np...)
+		}
 	}
 	// Every secret a link names exists, is named once in the document, and
 	// has a value no other such secret has: no credential presented to one
 	// party can be replayed to another (section 3).
 	first := map[string]string{}  // secret name -> first node naming it
 	values := map[string]string{} // secret value -> first secret with it
+	foreign := map[string]bool{}  // values of the secrets other documents name
+	if env.ForeignSecretValues != nil {
+		for _, v := range env.ForeignSecretValues() {
+			foreign[string(v)] = true
+		}
+	}
 	for _, ls := range named {
 		if env.SecretExists == nil || !env.SecretExists(ls.name) {
 			add(fmt.Sprintf("secret %q is not stored", ls.name), ls.path...)
@@ -108,17 +144,34 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 			continue
 		}
 		if v, ok := env.SecretValue(ls.name); ok {
-			if other, dup := values[string(v)]; dup {
+			if foreign[string(v)] {
+				add(fmt.Sprintf("secret %q has the same value as a secret another document names", ls.name), ls.path...)
+			} else if other, dup := values[string(v)]; dup {
 				add(fmt.Sprintf("secret %q has the same value as secret %q", ls.name, other), ls.path...)
 			} else {
 				values[string(v)] = ls.name
 			}
 		}
 	}
-	validateGrants(c, add)
-	validateSlices(c, env, add)
+	validateGrants(c, env.Slice, add)
+	if env.Slice != nil {
+		if len(c.Slices) > 0 {
+			add("a slice document defines no slices", "slices")
+		}
+	} else {
+		validateSlices(c, env, add)
+	}
 	validateInterfaces(c, add)
 	adminHash := string(adminiface.InterfaceHash())
+	if env.Slice != nil {
+		if len(c.Defaults) > 0 {
+			add("a slice document holds no defaults", "defaults")
+		}
+		if len(c.Extensions) > 0 {
+			add("a slice document holds no extensions", "extensions")
+		}
+		return ps
+	}
 	for _, k := range sortedKeys(c.Defaults) {
 		p := []string{"defaults", hex.EncodeToString([]byte(k))}
 		if k == adminHash {
@@ -137,7 +190,7 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 	return ps
 }
 
-func validateGrants(c *Config, add func(string, ...string)) {
+func validateGrants(c *Config, sl *SliceEnv, add func(string, ...string)) {
 	for i, g := range c.Grants {
 		p := []string{"grants", strconv.Itoa(i)}
 		if g.Principal != "*" && !names.IsPrincipal(g.Principal) {
@@ -145,6 +198,8 @@ func validateGrants(c *Config, add func(string, ...string)) {
 		}
 		if !names.IsTarget(g.Target) {
 			add(fmt.Sprintf("%q is not a grant target", g.Target), append(p, "target")...)
+		} else if sl != nil && !sl.inAll(func(sc []string) bool { return names.TargetInScope(sc, g.Target) }) {
+			add(fmt.Sprintf("the target %q is not a facet in the scope of slice %q", g.Target, sl.ID), append(p, "target")...)
 		}
 	}
 }
@@ -152,9 +207,6 @@ func validateGrants(c *Config, add func(string, ...string)) {
 // validateSlices checks the slice definitions of the hub document and what
 // lies in their scopes.
 func validateSlices(c *Config, env ValidateEnv, add func(string, ...string)) {
-	if env.NoSlices && len(c.Slices) > 0 {
-		add("not applied by this hub yet", "slices")
-	}
 	ids := sortedKeys(c.Slices)
 	for i, id := range ids {
 		sl := c.Slices[id]

@@ -261,3 +261,14 @@ func (t *table) retire(node string) {
 	}
 	delete(t.known, node)
 }
+
+// retireKey forgets the ID of one key, as retire does for a node's: the ID
+// is never handed out again. It leaves every other ID alone, where
+// retire("") would retire all the hub's own facets.
+func (t *table) retireKey(k facetKey) {
+	if id, ok := t.ids[k]; ok {
+		delete(t.ids, k)
+		delete(t.used, id)
+		delete(t.history, id)
+	}
+}

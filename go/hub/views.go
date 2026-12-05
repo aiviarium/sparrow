@@ -176,6 +176,11 @@ func (h *Hub) hubFacetsLocked() []listedFacet {
 		af := adminiface.Facet(h.adminID)
 		_ = af.Seal()
 		h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: h.adminID, Name: af.Name, Def: af}, def: af, verified: true})
+		for _, id := range sortedSliceIDs(h.slices) {
+			sf := adminiface.SliceFacet(h.slices[id].facetID, id)
+			_ = sf.Seal()
+			h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: sf.ID, Name: sf.Name, Def: sf}, def: sf, verified: true})
+		}
 		if h.enr != nil {
 			ef := h.enr.def.Clone()
 			ef.ID = h.enrollID
@@ -471,7 +476,15 @@ func (h *Hub) defaultsLocked(fs []listedFacet) cbor.Raw {
 	for _, k := range keys {
 		cands := impls[string(k)]
 		choice := cands[0].ref.ID
-		if h.cfg != nil && h.cfg.Defaults != nil {
+		if string(k) == string(adminiface.InterfaceHash()) {
+			// sparrow.hub.admin is always the default of its interface; the
+			// slice facets are implementations beside it.
+			for _, c := range cands {
+				if c.ref.Name == adminiface.Name {
+					choice = c.ref.ID
+				}
+			}
+		} else if h.cfg != nil && h.cfg.Defaults != nil {
 			if pref, ok := h.cfg.Defaults[string(k)]; ok {
 				for _, c := range cands {
 					if c.ref.Name == pref {

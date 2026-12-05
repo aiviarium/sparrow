@@ -1034,6 +1034,58 @@ function checkDirectory(v) {
   check(eqTJ(c[3][0][2], DIRECTORY_METHODS.map(([id, n, i, o, f]) => [id, n, i, o, [], f, {}])), v, 'methods 0-3 with inputs, outputs and flags');
 }
 
+// The problems of a document under slices (hub-admin slices), transcribed
+// independently of the Go implementation, as paths joined by "/".
+const SCOPE_PATTERN = /^([a-z0-9-]+(?:\.[a-z0-9-]+)*)\.\*$/;
+const scopeName = (p) => {
+  const m = SCOPE_PATTERN.exec(p);
+  return m && m[1] !== 'sparrow' && !m[1].startsWith('sparrow.') ? m[1] : null;
+};
+const under = (name, base) => name === base || name.startsWith(`${base}.`);
+// A node ID or facet name lies in a scope; "<link>/<name>" counts by its link.
+const inScope = (scope, name) => {
+  const n = name.includes('/') ? name.slice(0, name.indexOf('/')) : name;
+  return scope.some((p) => scopeName(p) !== null && under(n, scopeName(p)));
+};
+function sliceProblems(e, hubSlices, ifaceHex, adminHash) {
+  const out = [];
+  const c = e.config;
+  const nodes = Object.keys(c.nodes ?? {}).sort();
+  const grants = c.grants ?? [];
+  const targetOk = (t) => TARGET.test(t);
+  if (e.document === 'hub') {
+    const slices = c.slices ?? {};
+    const ids = Object.keys(slices).sort();
+    ids.forEach((id, i) => {
+      if (!NODE_ID.test(id)) out.push(`slices/${id}`);
+      const scope = slices[id].scope;
+      if (scope.length === 0) out.push(`slices/${id}/scope`);
+      scope.forEach((p, j) => {
+        const name = scopeName(p);
+        if (name === null) return out.push(`slices/${id}/scope/${j}`);
+        const clash = ids.slice(0, i).some((o) => slices[o].scope.some((q) => {
+          const other = scopeName(q);
+          return other !== null && (under(name, other) || under(other, name));
+        }));
+        if (clash) out.push(`slices/${id}/scope/${j}`);
+      });
+    });
+    for (const n of nodes) if (ids.some((id) => inScope(slices[id].scope, n))) out.push(`nodes/${n}`);
+    grants.forEach((g, i) => { if (!targetOk(g.target)) out.push(`grants/${i}/target`); });
+    for (const k of Object.keys(c.defaults ?? {})) if (k === adminHash) out.push(`defaults/${k}`);
+    return out;
+  }
+  const id = e.document.slice('slice:'.length);
+  const scope = hubSlices[id].scope;
+  for (const n of nodes) if (!inScope(scope, n)) out.push(`nodes/${n}`);
+  grants.forEach((g, i) => { if (!targetOk(g.target) || g.target === '*' || !inScope(scope, g.target)) out.push(`grants/${i}/target`); });
+  (c.interfaces ?? []).forEach((h, i) => { if (h !== ifaceHex) out.push(`interfaces/${i}`); });
+  if (Object.keys(c.defaults ?? {}).length) out.push('defaults');
+  if (Object.keys(c.extensions ?? {}).length) out.push('extensions');
+  if (Object.keys(c.slices ?? {}).length) out.push('slices');
+  return out;
+}
+
 function checkAdmin(v) {
   const iface = () => byName.get('admin/interface').input;
   const typeMap = () => new Map(canonicalIface(iface())[2].map((t) => [t[1], t]));
@@ -1059,6 +1111,16 @@ function checkAdmin(v) {
         check(Object.values(v.value[0]).every((n) => Array.isArray(n[0]) && (n[0][0] === 0 || n[0][0] === 1)), v, 'every node has a link: a Dial or a dial-in credential');
       }
       break;
+    case 'slice_validation_table': {
+      checkEq(v.admin_interface_hash, byName.get('admin/interface').hash, v, 'admin interface hash');
+      check(v.entries.length > 0, v, 'entries');
+      for (const e of v.entries) {
+        const got = sliceProblems(e, v.hub_slices, byName.get('admin/interface').canonical_cbor, v.admin_interface_hash).sort();
+        const want = e.problems.map((p) => p.join('/')).sort();
+        checkEq(got.join(','), want.join(','), v, `${e.document}: ${e.change}`);
+      }
+      break;
+    }
     case 'message': {
       checkMessage(v);
       const m = v.message;
