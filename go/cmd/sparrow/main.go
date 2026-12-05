@@ -10,7 +10,7 @@
 //	sparrow rpc                           JSON-RPC over standard input and output
 //	sparrow node init | run node.json     a node made of commands, joined by enrollment
 //	sparrow echo -hub URL ...             an example node
-//	sparrow version
+//	sparrow version [--json]             the version, or the release manifest
 //
 // Client commands find the hub in -hub or SPARROW_HUB.
 //
@@ -20,7 +20,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"runtime/debug"
 )
 
 type command struct {
@@ -42,21 +41,8 @@ func init() {
 		{"rpc", "JSON-RPC 2.0 over standard input and output", rpcMain},
 		{"node", "run a node made of commands (node init|check|run)", nodeMain},
 		{"echo", "run the example echo node", echoMain},
-		{"version", "print the version", func([]string) { fmt.Println(version()) }},
+		{"version", "print the version (version [--json] for the release manifest)", versionMain},
 	}
-}
-
-func version() string {
-	if bi, ok := debug.ReadBuildInfo(); ok {
-		v := bi.Main.Version
-		for _, s := range bi.Settings {
-			if s.Key == "vcs.revision" && len(s.Value) >= 12 {
-				v += " " + s.Value[:12]
-			}
-		}
-		return "sparrow " + v
-	}
-	return "sparrow (unknown version)"
 }
 
 func usage() {

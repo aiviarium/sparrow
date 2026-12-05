@@ -207,7 +207,7 @@ func (h *hubFlags) connect(ctx context.Context) (*conn, error) {
 		return dialDirect(ctx, h.hub, auth)
 	}
 	c, err := client.Connect(ctx, client.Options{Base: base, Tokens: h.tokens(base),
-		Client: web.ClientInfo{Name: "sparrow", Version: version()}})
+		Client: web.ClientInfo{Name: "sparrow", Version: buildVersion()}})
 	if err != nil {
 		if client.IsAuth(err) {
 			return nil, fmt.Errorf("%w (sign in with: sparrow login %s)", err, base)

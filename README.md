@@ -89,3 +89,7 @@ in headless Chromium, installed with Playwright in that job; `SPARROW_CHROMIUM` 
 binary), **ts** (Node 20 and 22: `npm ci`, type check, `npm test` in `packages/sparrow` with the Go interop and
 differential tests; on Node 22 also a longer fuzz and differential run), and **client** (`packages/client`). See `go/README.md` for running the fuzzers
 and the network-fault tests locally, and `packages/sparrow/README.md` for the TypeScript tests.
+
+## Releases
+
+A tag `vX.Y.Z` (or `vX.Y.Z-rc.N`, a pre-release) publishes `sparrow-<os>-<arch>[.exe]` for linux amd64 and arm64, darwin amd64 and arm64, and windows amd64, with `SHA256SUMS` and `release.json`, and pushes `go/vX.Y.Z` so `github.com/aiviarium/sparrow/go` resolves by version. `sparrow version` prints the stamped version (`0.0.0-dev+<commit>` for a build that isn't a release), and `sparrow version --json` prints the `release.json`. To rehearse without publishing, run `gh workflow run release.yml --ref BRANCH` and take the `dist` artifact, or run `scripts/dist.sh [VERSION]` locally.
