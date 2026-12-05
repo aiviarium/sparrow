@@ -25,7 +25,7 @@ conformance tests at another vector directory; `SPARROW_FUZZ_SEED` changes the f
 
 | Import | Contents |
 | --- | --- |
-| `@aiviarium/sparrow` | Everything below except the pipe binding. Browser-safe (no Node built-ins). Namespaces `cbor`, `wire`, `schema`; the main classes are also exported directly. |
+| `@aiviarium/sparrow` | Everything below except the pipe binding. Browser-safe (no Node built-ins). Namespaces `cbor`, `wire`, `schema`, `compat` (release compatibility: manifest, `check`, `message`, `facetsImplementing`); the main classes are also exported directly. |
 | `@aiviarium/sparrow/pipe` | `pipeConn`, `stdio`, `spawn` (Node only). |
 | `@aiviarium/sparrow/websocket` | `connectWebSocket`, `webSocketConn`, `SUBPROTOCOL`. |
 | `@aiviarium/sparrow/mem` | `memPair`. |

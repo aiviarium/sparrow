@@ -1,8 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/aiviarium/sparrow/go/compat"
 )
 
 func TestManifest(t *testing.T) {
@@ -25,5 +28,22 @@ func TestBuildVersion(t *testing.T) {
 	version = "1.2.3"
 	if v := buildVersion(); v != "1.2.3" {
 		t.Fatalf("stamped build reports %q", v)
+	}
+}
+
+func TestManifestIsValid(t *testing.T) {
+	oldV, oldC := version, commit
+	defer func() { version, commit = oldV, oldC }()
+	version, commit = "1.2.3", strings.Repeat("ab", 20)
+	data, err := json.Marshal(manifest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := compat.ParseManifest(data)
+	if err != nil {
+		t.Fatalf("the manifest of a release build is not valid: %v", err)
+	}
+	if m.Version != "1.2.3" {
+		t.Fatalf("version %q", m.Version)
 	}
 }

@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"os"
 	"runtime/debug"
-	"strconv"
 
+	"github.com/aiviarium/sparrow/go/compat"
 	"github.com/aiviarium/sparrow/go/session"
 )
 
@@ -21,17 +21,6 @@ var version string
 // commit is the full commit hash, stamped with -X main.commit=<hash>. Without
 // it the commit comes from the build's VCS information, when it has any.
 var commit string
-
-// Manifest is the release.json of a build: what it is, and the contracts it
-// provides and requires. Every value is generated from the code.
-type Manifest struct {
-	Schema    int               `json:"schema"`
-	Component string            `json:"component"`
-	Version   string            `json:"version"`
-	Commit    string            `json:"commit,omitempty"`
-	Provides  map[string]string `json:"provides"`
-	Requires  map[string]string `json:"requires"`
-}
 
 func vcsCommit() string {
 	if commit != "" {
@@ -57,14 +46,14 @@ func buildVersion() string {
 	return "0.0.0-dev"
 }
 
-func manifest() Manifest {
-	return Manifest{
-		Schema:    1,
+func manifest() compat.Manifest {
+	return compat.Manifest{
+		Schema:    compat.SchemaVersion,
 		Component: "sparrow",
 		Version:   buildVersion(),
 		Commit:    vcsCommit(),
 		Provides: map[string]string{
-			"sparrow.protocol": strconv.Itoa(session.ProtocolVersion) + ".0.0",
+			"sparrow.protocol": compat.ProtocolVersion(session.ProtocolVersion),
 		},
 		Requires: map[string]string{},
 	}
