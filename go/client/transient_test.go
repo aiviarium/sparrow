@@ -100,7 +100,7 @@ func TestKeeperRetriesTransientFailures(t *testing.T) {
 
 	var up atomic.Bool
 	var failed, later atomic.Int32
-	var authErrs atomic.Int32
+	var authErrs, retries atomic.Int32
 	src := TokenFunc(func(context.Context, bool) (string, error) {
 		if up.Load() {
 			if failed.Add(1) <= 3 {
@@ -111,7 +111,8 @@ func TestKeeperRetriesTransientFailures(t *testing.T) {
 		return "user-token", nil
 	})
 	c, err := Connect(ctx, Options{Base: base, Tokens: src, Client: web.ClientInfo{Name: "test", Version: "1"},
-		OnAuthError: func(error) { authErrs.Add(1) }})
+		OnAuthError:    func(error) { authErrs.Add(1) },
+		OnRefreshError: func(error) { retries.Add(1) }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,8 +126,51 @@ func TestKeeperRetriesTransientFailures(t *testing.T) {
 	if failed.Load() < 4 || later.Load() == 0 {
 		t.Fatalf("the keeper made %d token requests, %d of them after the outage", failed.Load(), later.Load())
 	}
-	if authErrs.Load() != 3 {
-		t.Fatalf("OnAuthError ran %d times, want once per failed refresh", authErrs.Load())
+	if authErrs.Load() != 0 {
+		t.Fatalf("OnAuthError ran %d times for transient failures", authErrs.Load())
+	}
+	if retries.Load() != 3 {
+		t.Fatalf("OnRefreshError ran %d times, want once per failed refresh", retries.Load())
+	}
+}
+
+// A status report that arrives while the keeper waits out a backoff does not cut the wait short, even when the
+// report says the sign-in is about to end.
+func TestKeeperBackoffSurvivesStatusReports(t *testing.T) {
+	oldBase := backoffBase
+	backoffBase = 400 * time.Millisecond
+	defer func() { backoffBase = oldBase }()
+	base := testHub(t, time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	c, err := Connect(ctx, Options{Base: base, Tokens: StaticToken("user-token"), Client: web.ClientInfo{Name: "test", Version: "1"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+
+	kctx, stop := context.WithCancel(ctx)
+	finished := make(chan struct{})
+	defer func() { stop(); <-finished }()
+	k := &keeper{statuses: make(chan time.Time, 4)}
+	calls := make(chan time.Time, 8)
+	go func() {
+		defer close(finished)
+		k.run(kctx, c.Session, func(context.Context, bool) (string, error) {
+			calls <- time.Now()
+			return "", timeoutErr{}
+		}, time.Now())
+	}()
+	first := <-calls
+	time.Sleep(20 * time.Millisecond)
+	k.statuses <- time.Now().Add(time.Second) // near its end: renews now unless a backoff is pending
+	select {
+	case second := <-calls:
+		if d := second.Sub(first); d < 150*time.Millisecond {
+			t.Fatalf("the keeper retried after %v, before its backoff of at least 200ms", d)
+		}
+	case <-ctx.Done():
+		t.Fatal("the keeper never retried")
 	}
 }
 

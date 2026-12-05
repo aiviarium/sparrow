@@ -48,10 +48,15 @@ type Options struct {
 	TLSConfig *tls.Config
 	// DialTimeout bounds each transport attempt; default 10 s.
 	DialTimeout time.Duration
-	// OnAuthError is called when keeping the session's sign-in fresh
-	// failed; the hub ends the session when the sign-in runs out.
+	// OnAuthError is called when the hub or the provider refused the
+	// session's sign-in for good, so keeping it fresh has ended; the hub
+	// ends the session when the sign-in runs out. A failure that is
+	// retried does not call it.
 	OnAuthError func(error)
-	Logger      *slog.Logger
+	// OnRefreshError is called for each refresh that failed for a
+	// transient reason and will be retried after a backoff.
+	OnRefreshError func(error)
+	Logger         *slog.Logger
 }
 
 // Conn is a client session with a hub whose sign-in is kept fresh.
@@ -178,7 +183,7 @@ func Connect(ctx context.Context, o Options) (*Conn, error) {
 		return nil, err
 	}
 	kctx, stop := context.WithCancel(context.Background())
-	k := &keeper{log: o.Logger, statuses: make(chan time.Time, 4), onErr: o.OnAuthError}
+	k := &keeper{log: o.Logger, statuses: make(chan time.Time, 4), onErr: o.OnAuthError, onRetry: o.OnRefreshError}
 	cfg := o.Session
 	cfg.Auth = &wire.Auth{Scheme: "bearer", Credentials: cbor.AppendText(nil, resp.Ticket)}
 	prev := cfg.OnAuthStatus
@@ -281,6 +286,7 @@ type keeper struct {
 	log      *slog.Logger
 	statuses chan time.Time
 	onErr    func(error)
+	onRetry  func(error)
 }
 
 func (k *keeper) logger() *slog.Logger {
@@ -300,14 +306,13 @@ func (k *keeper) logger() *slog.Logger {
 func (k *keeper) run(ctx context.Context, sess *session.Session, ticket func(context.Context, bool) (string, error), exp time.Time) {
 	defer func() { _ = recover() }()
 	fails := 0
-	var retry time.Duration // the wait after a transient failure, in place of the one the expiry gives
+	var retryAt time.Time // when to try again after a transient failure; kept across status reports
 	for {
 		var wake <-chan time.Time
 		var t *time.Timer
-		if retry > 0 {
-			t = time.NewTimer(retry)
+		if !retryAt.IsZero() {
+			t = time.NewTimer(max(time.Until(retryAt), 0))
 			wake = t.C
-			retry = 0
 		} else if !exp.IsZero() {
 			left := time.Until(exp)
 			d := left - renewBefore
@@ -335,24 +340,28 @@ func (k *keeper) run(ctx context.Context, sess *session.Session, ticket func(con
 				continue
 			}
 			exp = e
-			if time.Until(exp) > renewBefore {
+			if time.Until(exp) > renewBefore || time.Now().Before(retryAt) {
 				continue
 			}
 		case <-wake:
 		}
+		retryAt = time.Time{}
 		next, err := k.refresh(ctx, sess, ticket, exp, false)
 		if err == nil && !next.After(exp) {
 			next, err = k.refresh(ctx, sess, ticket, exp, true)
 		}
 		if err != nil {
 			k.logger().Info("sparrow: refreshing the session's sign-in failed", "err", err)
-			if k.onErr != nil {
-				k.onErr(err)
-			}
 			if IsAuth(err) {
+				if k.onErr != nil {
+					k.onErr(err)
+				}
 				return
 			}
-			retry = Backoff(fails)
+			if k.onRetry != nil {
+				k.onRetry(err)
+			}
+			retryAt = time.Now().Add(Backoff(fails))
 			fails++
 			continue
 		}
