@@ -21,6 +21,18 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The tree in index.heron: Sparrow's spec at the commit heron.lock pins,
+  # checked with heron.
+  spec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - run: scripts/spec-check.sh
   # Which areas the change touches; on main, nightly and by hand every area runs.
   changes:
     runs-on: ubuntu-latest
