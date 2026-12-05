@@ -74,9 +74,10 @@ type Key struct {
 	hy *hybridsig.PrivateKey // an mldsa65-ed25519 key
 }
 
-// Generate makes a new key of the default type, Ed25519. New keys become
-// mldsa65-ed25519 once the hubs that programs sign in to accept them.
-func Generate() (*Key, error) { return GenerateType(Ed25519) }
+// Generate makes a new key of the default type, mldsa65-ed25519. Hubs of
+// Sparrow v0.2.0 and later accept it; a key for an older hub is made with
+// GenerateType(Ed25519).
+func Generate() (*Key, error) { return GenerateType(MLDSA65Ed25519) }
 
 // GenerateType makes a new key of type t.
 func GenerateType(t KeyType) (*Key, error) {

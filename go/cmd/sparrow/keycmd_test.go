@@ -16,7 +16,14 @@ func TestKeyCommands(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "program.key")
 	var out bytes.Buffer
-	if err := runKey([]string{"new", p}, &out); err != nil {
+	// A key new without a type is hybrid; upgrade is for the Ed25519 files that exist.
+	if err := runKey([]string{"new", p}, &out); err != nil || !strings.HasPrefix(out.String(), "mldsa65-ed25519 key in ") {
+		t.Fatalf("key new: %q %v", out.String(), err)
+	}
+	if err := os.Remove(p); err != nil {
+		t.Fatal(err)
+	}
+	if err := runKey([]string{"new", "--type", "ed25519", p}, &out); err != nil {
 		t.Fatal(err)
 	}
 	old, err := keyauth.Load(p)
@@ -57,7 +64,7 @@ func TestKeyCommands(t *testing.T) {
 
 	h := filepath.Join(dir, "hybrid.key")
 	out.Reset()
-	if err := runKey([]string{"new", "--type", "mldsa65-ed25519", h}, &out); err != nil || !strings.HasPrefix(out.String(), "mldsa65-ed25519 key in ") {
+	if err := runKey([]string{"new", h}, &out); err != nil || !strings.HasPrefix(out.String(), "mldsa65-ed25519 key in ") {
 		t.Fatalf("key new --type: %q %v", out.String(), err)
 	}
 	if err := runKey([]string{"new", "--type", "rsa", filepath.Join(dir, "rsa.key")}, &out); err == nil {
@@ -72,7 +79,7 @@ func TestExplainKeyRefusal(t *testing.T) {
 	if err := explainKeyRefusal(hy, old); !strings.Contains(err.Error(), "sparrow key new --type ed25519") || !errors.Is(err, old) {
 		t.Fatalf("composite key on an old hub: %v", err)
 	}
-	ed, _ := keyauth.Generate()
+	ed, _ := keyauth.GenerateType(keyauth.Ed25519)
 	if err := explainKeyRefusal(ed, old); err != old {
 		t.Fatalf("an Ed25519 key's error changed: %v", err)
 	}

@@ -98,7 +98,7 @@ func TestHybridKeySignsIn(t *testing.T) {
 	}
 
 	// An Ed25519 key still signs in by default, and the hub says so once.
-	ed, _ := keyauth.Generate()
+	ed, _ := keyauth.GenerateType(keyauth.Ed25519)
 	for range 2 {
 		n, err := dialKey(t, f, ed)
 		if err != nil {
@@ -125,7 +125,7 @@ func TestClassicalKeysRefused(t *testing.T) {
 		o.Keys = true
 		o.ClassicalKeys = ClassicalKeysRefuse
 	})
-	ed, _ := keyauth.Generate()
+	ed, _ := keyauth.GenerateType(keyauth.Ed25519)
 	_, err := dialKey(t, f, ed)
 	if session.Code(err) != status.Unauthenticated || !strings.Contains(err.Error(), "sparrow key upgrade") {
 		t.Fatalf("an Ed25519 key on a hub that refuses them: %v", err)

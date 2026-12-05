@@ -21,7 +21,7 @@ func keyMain(args []string) {
 }
 
 const keyUsage = `usage:
-  sparrow key new [--type ed25519|mldsa65-ed25519] FILE   make a key
+  sparrow key new [--type mldsa65-ed25519|ed25519] FILE   make a key (mldsa65-ed25519 by default)
   sparrow key show FILE                                   its type and principal
   sparrow key upgrade FILE                                replace an Ed25519 key with an mldsa65-ed25519 one, keeping the old as FILE.ed25519`
 
@@ -32,7 +32,7 @@ func runKey(args []string, out io.Writer) error {
 	switch args[0] {
 	case "new":
 		fs := flag.NewFlagSet("key new", flag.ContinueOnError)
-		typ := fs.String("type", string(keyauth.Ed25519), "the key type: ed25519 or mldsa65-ed25519")
+		typ := fs.String("type", string(keyauth.MLDSA65Ed25519), "the key type: mldsa65-ed25519 or ed25519")
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}
