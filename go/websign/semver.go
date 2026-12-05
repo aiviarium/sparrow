@@ -155,7 +155,7 @@ func CompareVersions(a, b string) (int, error) {
 
 // Rollback records the highest version of each module seen in a snapshot
 // that booted successfully, and rejects lower versions afterwards
-// (section 9.5). The one previous snapshot kept for rollback is exempt;
+// (sparrow.web.signing). The one previous snapshot kept for rollback is exempt;
 // the caller does not consult Rollback for it.
 type Rollback struct {
 	highest map[string]Version
@@ -189,7 +189,7 @@ func (r *Rollback) Allowed(id, version string) (bool, error) {
 
 // FacetWebKeys splits the web.* keys of a facet's own annotations into the
 // ones a client honours (only web.modules) and the ones it ignores
-// (section 9.4); web.keys, web.revoked and client configuration are read
+// (sparrow.web.modules); web.keys, web.revoked and client configuration are read
 // from top-level schema annotations only. Non-web keys are not returned.
 func FacetWebKeys(keys []string) (honoured, ignored []string) {
 	for _, k := range keys {

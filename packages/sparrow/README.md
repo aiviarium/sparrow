@@ -1,8 +1,8 @@
 # Sparrow for TypeScript
 
-`@aiviarium/sparrow` is the TypeScript implementation of Sparrow (`../spec/core.md`,
-sections 3-8): an own CBOR codec, the wire format, the schema model, the schema-driven value codec
-and sessions in either role, over the **pipe** binding (4.7), the **WebSocket** binding (4.6) and an
+`@aiviarium/sparrow` is the TypeScript implementation of Sparrow (the spec's
+sparrow.encoding, sparrow.streams, sparrow.session, sparrow.schema, sparrow.rpc and sparrow.status): an own CBOR codec, the wire format, the schema model, the schema-driven value codec
+and sessions in either role, over the **pipe** binding (sparrow.streams.pipe), the **WebSocket** binding (sparrow.streams.websocket) and an
 **in-memory** pair. It mirrors the semantics of the Go reference implementation (`../go`) and is
 tested against the shared test vectors and against Go itself.
 
@@ -91,7 +91,7 @@ session.updateSchema(schema: Schema, { ackTimeoutMs }?): Promise<void>  // Schem
 session.goAway(status = going_away, reason = '', retryAfterMs = null): void  // drain
 session.close(status = going_away, reason = ''): Promise<CloseInfo>          // GoAway + close now
 session.ping(): void
-session.refreshAuth(auth) / session.sendAuthStatus(status, expiresAt)       // 5.5
+session.refreshAuth(auth) / session.sendAuthStatus(status, expiresAt)       // sparrow.session.control
 session.closed: Promise<CloseInfo>          // { code, reason, remote }; never rejects
 session.role, principal, sessionId, hello, welcome, peerSchema, peerEpoch, localSchema,
        limits ({ local, peer }), isOpen, isDraining, goAwayReceived, openCalls
@@ -99,7 +99,7 @@ session.peerFacet(name | id), session.peerCodec(name | id)
 ```
 
 Facets and methods are named by name (`'acme.ext'`, `'norm'` or `'Ext.norm'`) or by ID, resolved
-through the **peer's** schema (6.1: all IDs in a call belong to the callee's schema).
+through the **peer's** schema (sparrow.schema.ids: all IDs in a call belong to the callee's schema).
 
 `call` covers unary methods, client streams (input is an `Iterable` or `AsyncIterable` of items,
 sent with credit, then `End`), uploads (`[4]` input: a `Uint8Array` or an iterable of chunks) and
@@ -113,10 +113,10 @@ and resolves with `undefined`; use `stream` instead. `stream` covers server stre
 | --- | --- | --- |
 | `schema` | both | This peer's schema: `Welcome` (server) or `Hello.client_schema` (client). A client without one cannot be called and cannot publish one later. |
 | `handlers` | both | A `Router` or `{ [facetName]: { [methodName or 'Service.method']: Handler } }`. |
-| `params` | both | The limits this peer imposes on the other (5.4), e.g. `{ maxMessageSize: 4 << 20, idleTimeoutMs: 60000 }`. |
+| `params` | both | The limits this peer imposes on the other (sparrow.session.messages), e.g. `{ maxMessageSize: 4 << 20, idleTimeoutMs: 60000 }`. |
 | `caps`, `props` | both / server | `Hello`/`Welcome` caps, `Welcome.props`. |
 | `auth`, `versions` | client | `Hello.auth` (`{ scheme, credentials }`), offered versions (default `[1]`). |
-| `knownSchema`, `knownParams`, `optimistic` | client | A cached server schema (offered as `known_schema`) and optimistic start (5.3). |
+| `knownSchema`, `knownParams`, `optimistic` | client | A cached server schema (offered as `known_schema`) and optimistic start (sparrow.session.optimistic). |
 | `fetchSchema(location, hash)`, `onServerSchema(hash, schema, params)`, `onAuthStatus` | client | Out-of-band offers, cache updates, `AuthStatus`. |
 | `authenticate(hello) => principal` | server | A throw closes with `GoAway(unauthenticated)` (or the core status of a thrown `SparrowError`). |
 | `acceptClientSchema(principal, schema)`, `schemaByHash(hash)`, `offerLocation(hash)`, `maxClientSchemaSize`, `onAuthRefresh` | server | Client-schema policy (64 KiB and depth 32 by default), `Delta` and out-of-band offers, `AuthRefresh`. |
@@ -145,7 +145,7 @@ call.id
 ```
 
 Breaking out of a `for await` loop cancels the call. A cancelled call rejects at once; the session
-keeps counting it until the callee's final message arrives (7.5).
+keeps counting it until the callee's final message arrives (sparrow.rpc.cancellation).
 
 ### Handlers
 
@@ -196,7 +196,7 @@ in the peer's schema), `message_too_large`, `going_away` (draining), `unavailabl
 
 ### Schemas
 
-`schema.ts` models section 6 in its wire shape:
+`schema.ts` models sparrow.schema in its wire shape:
 
 ```ts
 type TypeRef = number | [0, T] | [1, K, V] | [2, T] | [3, T] | [4];   // list, map, optional, stream, byte stream
@@ -214,7 +214,7 @@ interface Schema { format: 2; name; version; facets: Facet[]; annotations }
 `T` holds the built-in TypeIds (`T.string`, ...); `list`, `mapOf`, `optional`, `stream`, `byteStream`
 build references. `FacetBuilder(name, version, { id })` mirrors `go/node.FacetBuilder`: `struct`,
 `sparseStruct`, `union` (with `variant(name, type)`), `alias`, `enum(name, values)` (returns `{ type,
-values: { name: sigil } }`; each value becomes a kind-0 sigil named `<enum>.<value>`, 6.5), `errorCode`, `symbol`,
+values: { name: sigil } }`; each value becomes a kind-0 sigil named `<enum>.<value>`, sparrow.schema.interfaces), `errorCode`, `symbol`,
 `service(name).method(name, in, out, { id, idempotent, shared, errors, annotations })` and
 `.notification(name, in)`; flags 0x8/0x10 follow from the types; `build()` validates. IDs are assigned
 in order (types and sigils from 64, services and methods from 0) unless fixed. `makeSchema(name,
@@ -222,13 +222,13 @@ version, facets)` wraps facets in a document.
 
 Also: `encodeSchema`/`decodeSchema` (and for facets, interfaces, deltas), `canonicalSchema`,
 `facetHash`, `interfaceHash`, `schemaHash` (`0x01 || SHA-256`, synchronous), `validateSchema`,
-`validateFacet`, `validateInterface`, `checkCompatible` (6.7), `conforms` / `verifyImplements` (6.5),
+`validateFacet`, `validateInterface`, `checkCompatible` (sparrow.schema.evolution), `conforms` / `verifyImplements` (sparrow.schema.interfaces),
 `SchemaState` (`create`, `apply(delta)`, `applyUpdate(epoch, hash, delta)`, `hash`, `epoch`,
 `removedFacetIds()`), `diff(old, new)`, `webFacet()`. Errors are `SchemaError` with the vectors'
 vocabulary in `code` (`incompatible_change`, `facets_not_sorted`, `duplicate_sigil_name`,
 `sigil_in_two_enums`, ...).
 
-### Values (schema-driven, 3.4)
+### Values (schema-driven, sparrow.encoding.values)
 
 | Schema type | JS value (decoded) | Also accepted when encoding |
 | --- | --- | --- |
@@ -238,7 +238,7 @@ vocabulary in `code` (`incompatible_change`, `facets_not_sorted`, `duplicate_sig
 | `float32`, `float64` | `number` (always encoded as a float, shortest exact width; float32 rounded) | `bigint` |
 | `string` | `string` | |
 | `bytes` | `Uint8Array` | |
-| `timestamp` | `Date` (tag 1; sent as integer seconds when there is no fraction, else float seconds; received float seconds are rounded to the nearest millisecond, halves toward the later time (6.3), as Go's `cbor.Time.UnixMilli`; NaN, infinities and times beyond `Date`'s ±8.64e12 s are refused) | epoch seconds as a `number` or `bigint` |
+| `timestamp` | `Date` (tag 1; sent as integer seconds when there is no fraction, else float seconds; received float seconds are rounded to the nearest millisecond, halves toward the later time (sparrow.schema.types), as Go's `cbor.Time.UnixMilli`; NaN, infinities and times beyond `Date`'s ±8.64e12 s are refused) | epoch seconds as a `number` or `bigint` |
 | `uuid` | `string`, lowercase `8-4-4-4-12` | `Uint8Array` of 16 bytes |
 | `dynamic` | `{ type: TypeId, value }` | `type` as a type name or built-in name |
 | `symbol` | `string` (a kind-2 sigil decodes to its name; another sigil to its number) | a sigil `number` |
@@ -266,14 +266,14 @@ wraps encoded bytes. Every encoding is Core Deterministic (preferred serializati
 `cbor.Reader` is a pull reader; `validate`, `isCanonical`, `canonical` help with untrusted and
 canonical data.
 
-`wire.encodeMessage(m)` / `wire.decodeMessage(bytes)` handle every message of 5.4, 5.5 and 7.2 as
+`wire.encodeMessage(m)` / `wire.decodeMessage(bytes)` handle every message of sparrow.session.messages, sparrow.session.control and sparrow.rpc.call_messages as
 plain objects tagged with `kind` (`{ kind: 16, callId, facetId, methodId, metadata, input }`, ...);
 payloads (`input`, `output`, `value`, `details`, schemas, deltas) stay encoded `Uint8Array` views.
 Also: `encodeVarint`, `decodeVarint`, `frame`, `FrameDecoder` (rejects a frame above
 `maxMessageSize` from its prefix), `kindRange`, `classifyStreamHeader`, `limitsOf`, `checkParams`,
 `DEFAULTS`, `MetaKeys`, `countedBytes`, `CreditWindow`. Every integer a message defines itself
 (IDs, counts, lengths, credit, `retry_after_ms`, deadlines, epochs, timestamps, metadata sigil keys,
-params) lies within ±(2^53 - 1) (3.1), so it is a JS `number`; a larger one makes the message
+params) lies within ±(2^53 - 1) (sparrow.encoding.allowed_cbor), so it is a JS `number`; a larger one makes the message
 malformed (`DecodeError`, answered as `protocol_error`). Schemas refuse larger IDs the same way, and
 the value codec refuses larger sigils, type IDs, variant and field tags and byte tokens, while
 `int` and `uint` values keep their 64-bit range.
@@ -299,7 +299,7 @@ A `Conn` moves whole messages on the shared lane: `start(handlers)`, `send(msg)`
 
 ## What is implemented, and what is not
 
-Implemented: everything of sections 3-8 that applies to a session on a shared lane: the handshake
+Implemented: everything of sparrow.encoding, sparrow.streams, sparrow.session, sparrow.schema, sparrow.rpc and sparrow.status that applies to a session on a shared lane: the handshake
 (version check, params and their minimums, credential hook, client schema limits, offers
 `Unchanged` / `Delta` / `Full` / out-of-band, optimistic start with its mismatch rules, the 64 KiB
 pre-authentication buffer), control messages (`SchemaUpdate`/`SchemaAck` with the rule-1 gate and the
@@ -312,16 +312,16 @@ kinds by range, notifications (dropped when unknown, best-effort with a cap of 6
 
 Not implemented:
 
-- **WebTransport and leased streams** (4.2, 4.5): every binding here has only the shared lane, so
+- **WebTransport and leased streams** (sparrow.streams.leasing and sparrow.streams.webtransport): every binding here has only the shared lane, so
   `maxStreams` and `leaseCredit` never apply and every call runs with `sharedCredit`.
 - Credit windows stay at the initial credit (no growth toward the bandwidth-delay product);
   `maxInlineBytes` is not enforced on values.
-- No client bookkeeping across sessions (the two-rejected-optimistic-starts rule of 5.3, the
-  transport per origin of 4.8); no reconnect loop. `spawn` does not restart a child.
-- The Web Profile (section 9: `/connect`, tickets, module signing, snapshots) and the Hub Profile
-  (section 10) are out of scope; the `context`/`principal` metadata keys are only passed through.
+- No client bookkeeping across sessions (the two-rejected-optimistic-starts rule of sparrow.session.optimistic, the
+  transport per origin of sparrow.streams.selection); no reconnect loop. `spawn` does not restart a child.
+- The Web Profile (sparrow.web: `/connect`, tickets, module signing, snapshots) and the Hub Profile
+  (sparrow.hub) are out of scope; the `context`/`principal` metadata keys are only passed through.
 
-Choices: byte chunks are at most 16 KiB (the shared-lane recommendation of 7.8); `GoAway` reasons
+Choices: byte chunks are at most 16 KiB (the shared-lane recommendation of sparrow.rpc.byte_streams); `GoAway` reasons
 are cut to 1024 bytes.
 
 ## Tests
@@ -330,8 +330,8 @@ are cut to 1024 bytes.
 | --- | --- |
 | `test/vectors.test.ts` | Every vector of `encoding`, `framing`, `handshake`, `calls`, `credit`, `schema`, `status` and `admin` (254 of 319, printed as "vector coverage"); `signing.json` (55, Web Profile) and `hub.json` (10, Hub Profile) are skipped as out of scope. Also every message of every scenario. |
 | `test/scenarios.test.ts` | All 14 behaviour scenarios of `test-vectors/scenarios`, run against a real server session by a scripted raw client (shared lane only, so `stream_idle` / `streams_open` do not apply). |
-| `test/session.test.ts`, `test/rawpeer.test.ts` | Sessions over the in-memory binding: the interop suite TS to TS, handshake failures, optimistic start, GoAway, limits, schema updates and rule 1 of 6.6, byte streams beyond the credit window, credit 0, protocol violations by raw peers; timeouts (idle and Ping, unanswered Cancel, schema ack, deadlines, linger) on a fake clock (`test/helpers/clock.ts`). |
-| `test/value.test.ts` | Enum value names, duplicate sigil names and sigils listed by two enums (6.5), the integer bounds of values (3.1), timestamps (the rounding table shared with `go/cbor`). |
+| `test/session.test.ts`, `test/rawpeer.test.ts` | Sessions over the in-memory binding: the interop suite TS to TS, handshake failures, optimistic start, GoAway, limits, schema updates and rule 1 of sparrow.schema.canonical_form, byte streams beyond the credit window, credit 0, protocol violations by raw peers; timeouts (idle and Ping, unanswered Cancel, schema ack, deadlines, linger) on a fake clock (`test/helpers/clock.ts`). |
+| `test/value.test.ts` | Enum value names, duplicate sigil names and sigils listed by two enums (sparrow.schema.interfaces), the integer bounds of values (sparrow.encoding.allowed_cbor), timestamps (the rounding table shared with `go/cbor`). |
 | `test/pipe.test.ts`, `test/websocket.test.ts` | The bindings: in-process streams, a child process on its stdio, a `ws` server. |
 | `test/pipefaults.test.ts` | The pipe binding with writes cut into 1-7 bytes, stalls, the stream ending mid-message and at every point of the handshake, a child process killed in the middle of a call and of a download: calls end with `unavailable`, no session counts a call. |
 | `test/fuzz.test.ts` | Property tests of every decoder (CBOR, messages, framing, schemas, facets, interfaces, deltas, values, the handshake of both roles) on the vectors' bytes and seeded mutations: only the library's error types, round trips, nothing held beyond the input. `SPARROW_FUZZ_ITERS` (default 2000), `SPARROW_FUZZ_SEED`; crashers stay in `test/helpers/fuzz.ts`. |

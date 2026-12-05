@@ -156,7 +156,7 @@ func TestHub(t *testing.T) {
 		if req.FacetID != pm.Hub {
 			t.Fatalf("caller facet %d", req.FacetID)
 		}
-		// Build the forwarded metadata as a hub does (10.5, 10.6).
+		// Build the forwarded metadata as a hub does (sparrow.hub.forwarding and sparrow.hub.context).
 		md := req.Metadata.Clone()
 		dl, ok, err := md.Deadline()
 		if err != nil || !ok {

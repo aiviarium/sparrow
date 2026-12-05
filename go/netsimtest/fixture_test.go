@@ -71,7 +71,7 @@ type env struct {
 	h        *hub.Hub
 	udpAddr  string // the hub's WebTransport listener
 	tcpAddr  string // the hub's WebSocket listener
-	pipeAddr string // a TCP listener whose connections the hub runs as pipe links (4.7)
+	pipeAddr string // a TCP listener whose connections the hub runs as pipe links (sparrow.streams.pipe)
 	certHash []byte
 }
 
@@ -691,7 +691,7 @@ func TestMain(m *testing.M) {
 }
 
 // childEnv makes the test binary run as node "work" on its standard input
-// and output (the started process is the client, 4.7), for the tests that
+// and output (the started process is the client, sparrow.streams.pipe), for the tests that
 // start it as a child process.
 const childEnv = "NETSIM_PIPE_CHILD"
 

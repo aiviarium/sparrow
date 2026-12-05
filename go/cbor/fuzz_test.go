@@ -15,7 +15,7 @@ func seedVectors(f *testing.F) {
 	for _, b := range fuzzseed.Hex() {
 		f.Add(b)
 	}
-	// nesting at and just past the limit (3.1)
+	// nesting at and just past the limit (sparrow.encoding.allowed_cbor)
 	deep := func(n int) []byte { return append(bytes.Repeat([]byte{0x81}, n), 0x00) }
 	f.Add(deep(DefaultMaxDepth))
 	f.Add(deep(DefaultMaxDepth + 1))

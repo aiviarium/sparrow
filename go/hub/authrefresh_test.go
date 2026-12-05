@@ -32,7 +32,7 @@ func ticketAuth(ctx context.Context, h *wire.Hello) (Actor, error) {
 	return Actor{Principal: parts[1] + ":" + parts[2], LoginSession: parts[3], Expires: time.Unix(exp, 0)}, nil
 }
 
-// TestAuthRefresh (5.5): a session whose authentication expires gets
+// TestAuthRefresh (sparrow.session.control): a session whose authentication expires gets
 // AuthStatus before the end and GoAway(unauthenticated) at the end; an
 // AuthRefresh for the same principal and login session extends it, and one
 // for another principal or login session closes the session.
@@ -118,7 +118,7 @@ func TestAuthRefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantGoAway(s)
-	// Logging out ends the login session's sessions (9.2).
+	// Logging out ends the login session's sessions (sparrow.web.tickets).
 	n = dial()
 	s = n.Session()
 	testutil.Eventually(t, 5*time.Second, func() bool { return f.h.EndLoginSession("sid-1") >= 1 }, "no session for sid-1")
@@ -127,7 +127,7 @@ func TestAuthRefresh(t *testing.T) {
 
 // TestAuthRefreshOnNodeLink: AuthRefresh is for client sessions; a hub
 // that receives one on a link from a node or a peer hub that dialed in
-// closes that session with GoAway(unauthenticated) (5.5).
+// closes that session with GoAway(unauthenticated) (sparrow.session.control).
 func TestAuthRefreshOnNodeLink(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)

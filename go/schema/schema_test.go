@@ -326,7 +326,7 @@ func TestDecodeErrors(t *testing.T) {
 		{[]byte{0x82, 0x01, 0x00}, CodeBadTypeRef},
 		{[]byte{0x61, 0x61}, CodeMalformed},
 		{[]byte{0x20}, CodeMalformed},
-		{[]byte{0x1b, 0, 0x20, 0, 0, 0, 0, 0, 0}, CodeMalformed}, // a TypeId beyond 2^53 - 1 (3.1)
+		{[]byte{0x1b, 0, 0x20, 0, 0, 0, 0, 0, 0}, CodeMalformed}, // a TypeId beyond 2^53 - 1 (sparrow.encoding.allowed_cbor)
 	}
 	for _, tc := range refs {
 		if _, err := DecodeTypeRef(tc.in); code(err) != tc.want {

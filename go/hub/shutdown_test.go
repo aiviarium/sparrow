@@ -45,7 +45,7 @@ func (s *readyGateStream) ReadMessage() ([]byte, error) {
 
 // TestCloseDuringHandshake: a client whose Ready has not been processed
 // when the hub starts shutting down still gets GoAway(going_away) and its
-// session ends; Close waits for it like for any other session (5.6).
+// session ends; Close waits for it like for any other session (sparrow.session.shutdown).
 func TestCloseDuringHandshake(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
@@ -73,7 +73,7 @@ func TestCloseDuringHandshake(t *testing.T) {
 // finished closing, so GoAway has reached the client: a program that exits
 // right after Close must not leave the client waiting for its idle timeout
 // (the WebTransport binding finishes the shared lane and waits for the
-// peer's finish after GoAway, 4.5 and 5.6).
+// peer's finish after GoAway, sparrow.streams.webtransport and sparrow.session.shutdown).
 func TestCloseWaitsForTransports(t *testing.T) {
 	t.Parallel()
 	for _, b := range []string{"webtransport", "websocket"} {

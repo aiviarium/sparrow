@@ -186,7 +186,7 @@ func (d *Decoder) Uint() (uint64, error) {
 
 // MaxSafeInt is 2^53 - 1, the largest integer a JavaScript number holds
 // exactly. Every integer a message defines itself (IDs, counts, lengths,
-// credit, durations, timestamps) lies within ±MaxSafeInt (section 3.1);
+// credit, durations, timestamps) lies within ±MaxSafeInt (sparrow.encoding.allowed_cbor);
 // application values of type int and uint keep their full 64-bit range.
 const MaxSafeInt = 1<<53 - 1
 
@@ -343,7 +343,7 @@ func (d *Decoder) IsFloat() bool {
 }
 
 // Float reads a float of any width. It also accepts an integer, as section
-// 3.1 requires where a float type is declared.
+// sparrow.encoding.allowed_cbor requires where a float type is declared.
 func (d *Decoder) Float() (float64, error) {
 	h, err := d.peek()
 	if err != nil {
@@ -446,7 +446,7 @@ func (d *Decoder) RawOrNull() (Raw, error) {
 	return d.Raw()
 }
 
-// Time is a tag-1 epoch timestamp (section 3.5): integer seconds, or float
+// Time is a tag-1 epoch timestamp (sparrow.encoding.tags): integer seconds, or float
 // seconds when IsFloat is set.
 type Time struct {
 	Sec     int64
@@ -477,7 +477,7 @@ func (t Time) Seconds() float64 {
 
 // UnixMilli returns the time in whole milliseconds: seconds*1000 (one
 // float64 multiplication) rounded to the nearest integer, halves toward the
-// later time (core 6.3), exactly as JavaScript's Math.round, which the
+// later time (sparrow.schema.types), exactly as JavaScript's Math.round, which the
 // TypeScript implementation uses to make a Date. ok is false for a float
 // that is not finite or a time outside the int64 range of milliseconds.
 func (t Time) UnixMilli() (ms int64, ok bool) {
@@ -521,9 +521,9 @@ func integral(f float64) (int64, bool) {
 }
 
 // AppendTime appends tag 1 and the time's seconds: an integer when there is
-// no fraction (core 6.3), also for a float Time such as 2.0, otherwise the
+// no fraction (sparrow.schema.types), also for a float Time such as 2.0, otherwise the
 // float in its shortest exact width. A float beyond ±MaxSafeInt stays a
-// float, since a message holds no larger integer (3.1).
+// float, since a message holds no larger integer (sparrow.encoding.allowed_cbor).
 func AppendTime(dst []byte, t Time) []byte {
 	dst = AppendTag(dst, TagEpochTime)
 	if t.IsFloat {
@@ -536,7 +536,7 @@ func AppendTime(dst []byte, t Time) []byte {
 }
 
 // Time reads a tag-1 timestamp holding an integer within ±MaxSafeInt
-// (section 3.1) or a float.
+// (sparrow.encoding.allowed_cbor) or a float.
 func (d *Decoder) Time() (Time, error) {
 	start := d.off
 	tag, err := d.Tag()

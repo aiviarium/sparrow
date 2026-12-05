@@ -7,14 +7,14 @@ import (
 )
 
 // Major returns the major version of a facet: the first number of its
-// version string, 0 included (section 6.7).
+// version string, 0 included (sparrow.schema.evolution).
 func Major(version string) string {
 	m, _, _ := strings.Cut(version, ".")
 	return m
 }
 
 // Compatible checks that nw may replace old in place, implementing the
-// table of section 6.7 together with rule 2 of 6.6:
+// table of sparrow.schema.evolution together with rule 2 of sparrow.schema.canonical_form:
 //
 //   - the name and the major version stay the same;
 //   - retired only grows, and every type, service, method and sigil ID the

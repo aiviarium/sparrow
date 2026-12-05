@@ -29,7 +29,7 @@ import (
 //
 // where pin is left out when absent.
 //
-// Struct fields are keys named as in the interface (hub-admin 5.1), a
+// Struct fields are keys named as in the interface (sparrow.hub_admin.interface.types), a
 // union is an object with its variant name as the only key, and byte
 // strings (values and map keys) are lowercase hex, the same keys
 // Problem.path uses. Unknown keys are refused.

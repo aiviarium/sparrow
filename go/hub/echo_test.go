@@ -118,7 +118,7 @@ func asErr(err error, e **session.Error) bool {
 }
 
 // TestEchoAllShapes: every call shape through the hub to sparrow echo
-// running as its own process, linked each way a node can be (10.2): dialing
+// running as its own process, linked each way a node can be (sparrow.hub.node_links): dialing
 // in over WebSocket, dialing in over WebTransport with the hub's key pinned,
 // and dialed by the hub over WebTransport at its URL and SPKI pin.
 func TestEchoAllShapes(t *testing.T) {

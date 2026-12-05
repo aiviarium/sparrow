@@ -2,8 +2,8 @@
   "format": 1,
   "generator": "tools/vectorgen-go",
   "name": "handshake-optimistic-mismatch",
-  "description": "Optimistic start with a stale cached schema hash. The server MUST NOT dispatch any call of the session: it sends Welcome with its current schema so the client can update its cache, then GoAway(schema_mismatch) with retry_after_ms 0, and closes. The client reconnects and resends its calls; none of them ran (5.3).",
-  "spec": "5.3, 5.6",
+  "description": "Optimistic start with a stale cached schema hash. The server MUST NOT dispatch any call of the session: it sends Welcome with its current schema so the client can update its cache, then GoAway(schema_mismatch) with retry_after_ms 0, and closes. The client reconnects and resends its calls; none of them ran (sparrow.session.optimistic).",
+  "spec": "session.optimistic, session.shutdown",
   "given": {
     "schema": "schema/scenario-host",
     "session": "none",

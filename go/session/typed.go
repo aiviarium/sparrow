@@ -203,7 +203,7 @@ func (cc *ClientCall) SendRawItem(ctx context.Context, raw cbor.Raw) error {
 // CloseSend finishes the caller's half with End (methods with flag 0x8).
 // When the callee finished first (an upload answered as soon as its last
 // chunk arrived), the session has already sent End on the caller's behalf
-// (7.1) and CloseSend returns nil: the half is finished either way.
+// (sparrow.rpc.call_lifetime) and CloseSend returns nil: the half is finished either way.
 func (cc *ClientCall) CloseSend(trailers wire.Metadata) error {
 	c := cc.c
 	b := (&wire.End{CallID: c.id, Trailers: trailers}).AppendTo(nil)
@@ -338,7 +338,7 @@ func (cc *ClientCall) Writer(ctx context.Context, token uint64) *ByteWriter {
 }
 
 // ---------------------------------------------------------------------------
-// Byte streams (7.8)
+// Byte streams (sparrow.rpc.byte_streams)
 // ---------------------------------------------------------------------------
 
 // ByteReader reads the data of one byte token. Read returns io.EOF after

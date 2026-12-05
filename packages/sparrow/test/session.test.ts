@@ -297,7 +297,7 @@ describe('session over mem', () => {
     call.cancel();
     expect((await errOf(res)).status).toBe(Status.cancelled);
     await clock.advance(4_000);
-    expect(cli.openCalls).toBe(1); // still counted (7.5: shared lane)
+    expect(cli.openCalls).toBe(1); // still counted (sparrow.rpc.cancellation: shared lane)
     await clock.advance(26_500);
     const info = await cli.closed;
     expect(info.code).toBe(Status.protocol_error);
@@ -388,7 +388,7 @@ describe('session over mem', () => {
     await cli.close();
   });
 
-  it('6.6 rule 1: answers that use IDs of an unacked epoch wait, even when the request used them', async () => {
+  it('rule 1 of sparrow.schema.canonical_form: answers that use IDs of an unacked epoch wait, even when the request used them', async () => {
     let release!: () => void;
     const acked = new Promise<void>((r) => (release = r));
     const { srv, cli, f } = await pair({}, { onPeerSchemaUpdate: () => acked });

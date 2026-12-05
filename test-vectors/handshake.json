@@ -5,7 +5,7 @@
     {
       "name": "hello/basic",
       "description": "Minimal Hello: protocol version 2, no capabilities, a bearer ticket (fake), no cached schema, no client schema, default params, not optimistic.",
-      "spec": "5.4",
+      "spec": "session.messages",
       "type": "message",
       "kind": 0,
       "kind_name": "Hello",
@@ -32,7 +32,7 @@
     {
       "name": "hello/full",
       "description": "Hello speaking versions 2 and 1 (2 preferred), datagrams capability, bearer ticket, the cached server schema hash, the client's own schema inline as [2, hash, schema], and params limiting the server to 2 leased streams and 64 concurrent calls.",
-      "spec": "5.4, 6.1",
+      "spec": "session.messages, schema.ids",
       "type": "message",
       "kind": 0,
       "kind_name": "Hello",
@@ -120,8 +120,8 @@
     },
     {
       "name": "hello/optimistic",
-      "description": "Optimistic Hello (section 5.3): exactly one protocol version, the cached schema hash, optimistic = true.",
-      "spec": "5.3, 5.4",
+      "description": "Optimistic Hello (sparrow.session.optimistic): exactly one protocol version, the cached schema hash, optimistic = true.",
+      "spec": "session.optimistic, session.messages",
       "type": "message",
       "kind": 0,
       "kind_name": "Hello",
@@ -153,7 +153,7 @@
     {
       "name": "welcome/unchanged",
       "description": "Welcome choosing version 2, datagrams, a fixed TEST session_id (00..0f), server props, schema offer [0, hash] (client's cached schema is current) and server params.",
-      "spec": "5.4",
+      "spec": "session.messages",
       "type": "message",
       "kind": 1,
       "kind_name": "Welcome",
@@ -194,7 +194,7 @@
     {
       "name": "welcome/delta",
       "description": "Welcome with schema offer [1, hash, from, delta]: the delta of vector schema/delta-1-replace-facet from the schema the client named.",
-      "spec": "5.4, 6.6",
+      "spec": "session.messages, schema.canonical_form",
       "type": "message",
       "kind": 1,
       "kind_name": "Welcome",
@@ -715,7 +715,7 @@
     {
       "name": "welcome/full",
       "description": "Welcome with the full canonical schema inline: [2, hash, schema].",
-      "spec": "5.4, 6.2",
+      "spec": "session.messages, schema.document",
       "type": "message",
       "kind": 1,
       "kind_name": "Welcome",
@@ -1477,7 +1477,7 @@
     {
       "name": "welcome/out-of-band",
       "description": "Welcome telling the client to fetch the schema over HTTP: [3, hash, location]. The location uses the web profile URL with the hash in base64url without padding.",
-      "spec": "5.4, 9.3",
+      "spec": "session.messages, web.resources",
       "type": "message",
       "kind": 1,
       "kind_name": "Welcome",
@@ -1517,7 +1517,7 @@
     {
       "name": "ready",
       "description": "Ready naming the server schema hash the client loaded.",
-      "spec": "5.4",
+      "spec": "session.messages",
       "type": "message",
       "kind": 2,
       "kind_name": "Ready",
@@ -1537,8 +1537,8 @@
     },
     {
       "name": "hello/node-dial-in",
-      "description": "Hello from node 'acme.charts', which dials in: it presents [\"link\", credential] (section 10.2), and its facets travel in client_schema.",
-      "spec": "10.2",
+      "description": "Hello from node 'acme.charts', which dials in: it presents [\"link\", credential] (sparrow.hub.node_links), and its facets travel in client_schema.",
+      "spec": "hub.node_links",
       "type": "message",
       "kind": 0,
       "kind_name": "Hello",
@@ -1801,8 +1801,8 @@
     },
     {
       "name": "welcome/node-dial-in",
-      "description": "The hub's Welcome to node 'acme.charts', which dialed in: the full schema of the hub's view the node may call, which leaves out the node's own facet (section 10.3).",
-      "spec": "10.2, 10.3",
+      "description": "The hub's Welcome to node 'acme.charts', which dialed in: the full schema of the hub's view the node may call, which leaves out the node's own facet (sparrow.hub.composition).",
+      "spec": "hub.node_links, hub.composition",
       "type": "message",
       "kind": 1,
       "kind_name": "Welcome",
@@ -2332,7 +2332,7 @@
     {
       "name": "goaway/unsupported-version",
       "description": "GoAway(unsupported_version) listing the server's versions.",
-      "spec": "5.4, 5.5",
+      "spec": "session.messages, session.control",
       "type": "message",
       "kind": 9,
       "kind_name": "GoAway",
@@ -2353,7 +2353,7 @@
     {
       "name": "goaway/unauthenticated",
       "description": "GoAway(unauthenticated) after a rejected credential.",
-      "spec": "5.4, 5.5",
+      "spec": "session.messages, session.control",
       "type": "message",
       "kind": 9,
       "kind_name": "GoAway",
@@ -2371,8 +2371,8 @@
     },
     {
       "name": "goaway/schema-mismatch",
-      "description": "GoAway(schema_mismatch) with retry_after_ms 0, as after a rejected optimistic start (section 5.3).",
-      "spec": "5.3, 5.5",
+      "description": "GoAway(schema_mismatch) with retry_after_ms 0, as after a rejected optimistic start (sparrow.session.optimistic).",
+      "spec": "session.optimistic, session.control",
       "type": "message",
       "kind": 9,
       "kind_name": "GoAway",
@@ -2391,7 +2391,7 @@
     {
       "name": "goaway/draining",
       "description": "GoAway(going_away) before a deploy, asking the client to reconnect after 15 s.",
-      "spec": "5.5, 5.6",
+      "spec": "session.control, session.shutdown",
       "type": "message",
       "kind": 9,
       "kind_name": "GoAway",
@@ -2409,8 +2409,8 @@
     },
     {
       "name": "params/validation",
-      "description": "Params as received in Hello or Welcome: a missing key means the default, unknown keys are ignored, and maxMessageSize, maxInlineBytes, sharedCredit and leaseCredit MUST be at least 16384 and maxConcurrentCalls at least 1. A peer that receives a smaller value closes the session with GoAway(invalid_argument) (5.4).",
-      "spec": "5.4",
+      "description": "Params as received in Hello or Welcome: a missing key means the default, unknown keys are ignored, and maxMessageSize, maxInlineBytes, sharedCredit and leaseCredit MUST be at least 16384 and maxConcurrentCalls at least 1. A peer that receives a smaller value closes the session with GoAway(invalid_argument) (sparrow.session.messages).",
+      "spec": "session.messages",
       "type": "params_table",
       "minimums": {
         "maxMessageSize": 16384,
@@ -2577,8 +2577,8 @@
     },
     {
       "name": "hello/unknown-params-key",
-      "description": "Hello whose params carry an unknown key 'x-future-limit' next to maxStreams 2. The server ignores the unknown key (5.4).",
-      "spec": "5.4",
+      "description": "Hello whose params carry an unknown key 'x-future-limit' next to maxStreams 2. The server ignores the unknown key (sparrow.session.messages).",
+      "spec": "session.messages",
       "type": "message",
       "kind": 0,
       "kind_name": "Hello",
@@ -2607,8 +2607,8 @@
     },
     {
       "name": "goaway/params-too-small",
-      "description": "GoAway(invalid_argument) from a client whose server sent sharedCredit 1024 in Welcome.params: below the minimum of 16384 (5.4).",
-      "spec": "5.4",
+      "description": "GoAway(invalid_argument) from a client whose server sent sharedCredit 1024 in Welcome.params: below the minimum of 16384 (sparrow.session.messages).",
+      "spec": "session.messages",
       "type": "message",
       "kind": 9,
       "kind_name": "GoAway",

@@ -30,17 +30,17 @@ import (
 // Options configure a Node.
 type Options struct {
 	// ID is the node ID. When set, every facet name must equal it or start
-	// with it and a dot (10.2).
+	// with it and a dot (sparrow.hub.node_links).
 	ID string
 	// SchemaName and Version name the node's schema document.
 	SchemaName, Version string
 	// Auth is sent in Hello when the node dials (["link", credential] for a
-	// hub, 10.2); on stdio it is usually nil.
+	// hub, sparrow.hub.node_links); on stdio it is usually nil.
 	Auth *wire.Auth
 	// Params are the limits the node imposes on its peer.
 	Params wire.Params
 	// TrustPeer marks the link as an authenticated link to the node's hub,
-	// so Principal and CallContext metadata are honoured (10.2).
+	// so Principal and CallContext metadata are honoured (sparrow.hub.node_links).
 	TrustPeer bool
 	// Session lets callers adjust the session configuration (timeouts,
 	// clock, hooks) before it is used.
@@ -167,13 +167,13 @@ func (n *Node) checkName(name string) error {
 		return nil
 	}
 	if !names.OwnedBy(n.opts.ID, name) {
-		return fmt.Errorf("node: facet %q must be named after node %q (10.2)", name, n.opts.ID)
+		return fmt.Errorf("node: facet %q must be named after node %q (sparrow.hub.node_links)", name, n.opts.ID)
 	}
 	return nil
 }
 
 // Add publishes a facet and returns its facet ID. A facet with the same
-// name replaces the existing one in place (a compatible change, 6.7) and
+// name replaces the existing one in place (a compatible change, sparrow.schema.evolution) and
 // keeps its ID. While connected, the change is sent as a SchemaUpdate;
 // Add returns once the peer acknowledged it.
 func (n *Node) Add(ctx context.Context, f *Facet) (uint64, error) {
@@ -291,7 +291,7 @@ func (n *Node) FacetID(name string) (uint64, bool) {
 }
 
 // Quarantined returns the facets the hub quarantined on the current
-// session and why, or nil if none or disconnected (10.3).
+// session and why, or nil if none or disconnected (sparrow.hub.composition).
 func (n *Node) Quarantined() map[string]string {
 	s := n.Session()
 	if s == nil {
@@ -313,7 +313,7 @@ func (n *Node) config() (session.Config, uint64) {
 		Handler: n.mux,
 		Auth:    n.opts.Auth,
 		Logger:  n.opts.Logger,
-		// A hub's schema can be large (10.2); the 64 KiB limit on client
+		// A hub's schema can be large (sparrow.hub.node_links); the 64 KiB limit on client
 		// schemas applies to clients, not to nodes.
 		MaxClientSchemaSize: -1,
 	}
@@ -347,14 +347,14 @@ func (n *Node) config() (session.Config, uint64) {
 	}
 	if cfg.SchemaAckTimeout < MinHubAckTimeout {
 		// A node gives its hub at least 10 s to ack, so the hub's limits
-		// for its downstream sessions run out first (10.3).
+		// for its downstream sessions run out first (sparrow.hub.composition).
 		cfg.SchemaAckTimeout = MinHubAckTimeout
 	}
 	return cfg, gen
 }
 
 // MinHubAckTimeout is the least time a node gives its hub to acknowledge a
-// SchemaUpdate (10.3).
+// SchemaUpdate (sparrow.hub.composition).
 const MinHubAckTimeout = 10 * time.Second
 
 // Connect runs the client side of a session on conn (the node is the
@@ -370,7 +370,7 @@ func (n *Node) Connect(ctx context.Context, conn transport.Conn, trusted bool) e
 }
 
 // Serve runs the server side of a session on conn, for a node that a hub
-// dials (10.2); the node's facets travel in Welcome. authenticate, if set,
+// dials (sparrow.hub.node_links); the node's facets travel in Welcome. authenticate, if set,
 // checks the hub's Hello.auth.
 func (n *Node) Serve(ctx context.Context, conn transport.Conn, authenticate func(*wire.Auth) error) error {
 	cfg, gen := n.config()
@@ -423,12 +423,12 @@ func (n *Node) attach(ctx context.Context, s *session.Session, trusted bool, gen
 // DialOptions configure Dial.
 type DialOptions struct {
 	// WebSocketURL is tried when WebTransport does not connect within
-	// FallbackAfter (4.7).
+	// FallbackAfter (sparrow.streams.pipe).
 	WebSocketURL string
 	// FallbackAfter defaults to 3 s.
 	FallbackAfter time.Duration
 	// Backoff is RunDial's first wait before reconnecting, doubling up to
-	// BackoffMax, with jitter; defaults 500 ms and 30 s (5.6).
+	// BackoffMax, with jitter; defaults 500 ms and 30 s (sparrow.session.shutdown).
 	Backoff, BackoffMax time.Duration
 	// AttemptTimeout bounds each of RunDial's attempts, up to the end of
 	// the handshake; default 10 s. A hub that went away in the middle of
@@ -490,7 +490,7 @@ func dialAny(ctx context.Context, url string, o DialOptions) (transport.Conn, er
 	return nil, fmt.Errorf("node: unsupported URL scheme in %q", url)
 }
 
-// Reconnection defaults of RunDial (5.6).
+// Reconnection defaults of RunDial (sparrow.session.shutdown).
 const (
 	DefaultBackoff        = 500 * time.Millisecond
 	DefaultBackoffMax     = 30 * time.Second
@@ -499,7 +499,7 @@ const (
 
 // RunDial keeps the node connected to url until ctx ends: after the session
 // ends it reconnects with exponential backoff and jitter, from about
-// 500 ms up to about 30 s (5.6; DialOptions.Backoff). It returns ctx's
+// 500 ms up to about 30 s (sparrow.session.shutdown; DialOptions.Backoff). It returns ctx's
 // error.
 func (n *Node) RunDial(ctx context.Context, url string, o DialOptions) error {
 	first, max := o.Backoff, o.BackoffMax
@@ -625,7 +625,7 @@ func (n *Node) session() (*session.Session, error) {
 }
 
 // Resolve finds a facet of the peer's schema by name and a method in it.
-// Names on a hub may carry a "<peer-id>/" prefix (10.8).
+// Names on a hub may carry a "<peer-id>/" prefix (sparrow.hub.federation).
 func (n *Node) Resolve(facet, method string) (uint64, *schema.Method, error) {
 	s, err := n.session()
 	if err != nil {
@@ -679,7 +679,7 @@ func (n *Node) Notify(ctx context.Context, facet, method string, input any) erro
 }
 
 // Principal returns the principal a call acts for, as named by the hub
-// (10.6). It is honoured only on a trusted link.
+// (sparrow.hub.context). It is honoured only on a trusted link.
 func (n *Node) Principal(call *session.ServerCall) (string, bool) {
 	n.mu.Lock()
 	trusted := n.trusted
@@ -695,7 +695,7 @@ func (n *Node) Principal(call *session.ServerCall) (string, bool) {
 }
 
 // Groups returns the groups of the principal a call acts for, as named
-// by the hub (10.6). Like Principal it is honoured only on a trusted link,
+// by the hub (sparrow.hub.context). Like Principal it is honoured only on a trusted link,
 // and only with a principal; each entry is a group principal.
 func (n *Node) Groups(call *session.ServerCall) []string {
 	if _, ok := n.Principal(call); !ok {
@@ -715,7 +715,7 @@ func (n *Node) Groups(call *session.ServerCall) []string {
 }
 
 // CallFor makes a call on behalf of the principal of an incoming call: it
-// carries the call's context (10.6), so the hub checks both that principal
+// carries the call's context (sparrow.hub.context), so the hub checks both that principal
 // and the node.
 func (n *Node) CallFor(ctx context.Context, in *session.ServerCall, facet, method string, input any) (any, error) {
 	o := &session.CallOptions{Metadata: wire.Metadata{}}

@@ -1,7 +1,7 @@
-// The Sparrow wire format: QUIC varints and length-prefixed framing (4.1),
-// the message envelope and kind ranges (3.3), typed messages for every kind
-// of sections 5.4, 5.5 and 7.2, metadata and params maps, and credit
-// accounting (7.4).
+// The Sparrow wire format: QUIC varints and length-prefixed framing (sparrow.streams.stream_kinds),
+// the message envelope and kind ranges (sparrow.encoding.envelope), typed messages for every kind
+// of sparrow.session.messages, sparrow.session.control and sparrow.rpc.call_messages, metadata and params maps, and credit
+// accounting (sparrow.rpc.flow_control).
 //
 // Payload fields (input, output, value, details, schemas, deltas) stay
 // encoded (Uint8Array views of the received message), so they can be decoded
@@ -23,7 +23,7 @@ import {
 import { isCoreStatus } from './status.js';
 
 // ---------------------------------------------------------------------------
-// Varints and framing (4.1)
+// Varints and framing (sparrow.streams.stream_kinds)
 // ---------------------------------------------------------------------------
 
 /** The largest value a QUIC varint holds (2^62 - 1). */
@@ -188,14 +188,14 @@ export class FrameDecoder {
   }
 }
 
-/** Stream header bytes (4.1); used by bindings with leased streams, not by pipe or WebSocket. */
+/** Stream header bytes (sparrow.streams.stream_kinds); used by bindings with leased streams, not by pipe or WebSocket. */
 export const HEADER_SHARED_LANE = 0x00;
 export const HEADER_LEASED = 0x01;
 
 export type Role = 'client' | 'server';
 
 /**
- * Classifies a stream header byte (4.1): 0x00 opens the shared lane (only
+ * Classifies a stream header byte (sparrow.streams.stream_kinds): 0x00 opens the shared lane (only
  * from the client, only once), 0x01 a leased stream, 0x40-0x7F are reserved
  * for profiles, anything else is a protocol_error.
  */
@@ -211,7 +211,7 @@ export function classifyStreamHeader(
 }
 
 // ---------------------------------------------------------------------------
-// Kinds (3.3)
+// Kinds (sparrow.encoding.envelope)
 // ---------------------------------------------------------------------------
 
 export const Kind = {
@@ -253,7 +253,7 @@ export function isCallKind(kind: number): boolean {
 
 /**
  * Who owns a range of kinds and what a receiver does with an unknown one
- * (3.3): 0-47 core / close, 48-63 core / ignore, 64-111 profile / close,
+ * (sparrow.encoding.envelope): 0-47 core / close, 48-63 core / ignore, 64-111 profile / close,
  * 112-127 profile / ignore, 128 and up invalid / close.
  */
 export function kindRange(kind: number): { owner: 'core' | 'profile' | 'invalid'; action: 'close_protocol_error' | 'ignore' } {
@@ -265,7 +265,7 @@ export function kindRange(kind: number): { owner: 'core' | 'profile' | 'invalid'
 }
 
 // ---------------------------------------------------------------------------
-// Params (5.4)
+// Params (sparrow.session.messages)
 // ---------------------------------------------------------------------------
 
 /** Limits with defaults applied. */
@@ -294,7 +294,7 @@ export type ParamKey = (typeof PARAM_KEYS)[number];
 /** A params map as sent: known keys hold uints, unknown keys are kept and ignored. */
 export type Params = { [K in ParamKey]?: number } & { [extra: string]: unknown };
 
-/** Defaults (4.1, 5.4); maxStreams is 16 in Welcome and 4 in Hello. */
+/** Defaults (sparrow.streams.stream_kinds and sparrow.session.messages); maxStreams is 16 in Welcome and 4 in Hello. */
 export const DEFAULTS = {
   maxMessageSize: 1 << 20,
   maxInlineBytes: 64 << 10,
@@ -306,7 +306,7 @@ export const DEFAULTS = {
   idleTimeoutMs: 30000,
 } as const;
 
-/** Minimums a received params map must respect (5.4). */
+/** Minimums a received params map must respect (sparrow.session.messages). */
 export const PARAM_MINIMUMS: Partial<Record<ParamKey, number>> = {
   maxMessageSize: 16384,
   maxInlineBytes: 16384,
@@ -338,7 +338,7 @@ export function limitsOf(p: Params, sender: Role): Limits {
   return l;
 }
 
-/** Reports whether any limit is below its default (5.3: no optimistic start then). */
+/** Reports whether any limit is below its default (sparrow.session.optimistic: no optimistic start then). */
 export function belowDefaults(l: Limits, sender: Role): boolean {
   const d = defaultLimits(sender);
   return PARAM_KEYS.some((k) => l[k] < d[k]);
@@ -356,7 +356,7 @@ export class ParamError extends Error {
   }
 }
 
-/** Checks received params against the minimums of 5.4, returning the first offending key in spec order. */
+/** Checks received params against the minimums of sparrow.session.messages, returning the first offending key in spec order. */
 export function checkParams(p: Params): ParamError | null {
   for (const k of PARAM_KEYS) {
     const min = PARAM_MINIMUMS[k];
@@ -367,7 +367,7 @@ export function checkParams(p: Params): ParamError | null {
 }
 
 // ---------------------------------------------------------------------------
-// Metadata (7.2)
+// Metadata (sparrow.rpc.call_messages)
 // ---------------------------------------------------------------------------
 
 /** A metadata or trailers key: a sigil (uint) or a text string. */
@@ -376,7 +376,7 @@ export type MetaKey = number | bigint | string;
 /** Metadata or trailers, {* symbol => any}, with values in the generic CBOR representation. */
 export type Metadata = Map<MetaKey, unknown>;
 
-/** Core metadata keys (7.2). */
+/** Core metadata keys (sparrow.rpc.call_messages). */
 export const MetaKeys = {
   deadline: 32,
   trace: 33,
@@ -422,7 +422,7 @@ export function metaContext(md: Metadata | null | undefined): Uint8Array | undef
 }
 
 // ---------------------------------------------------------------------------
-// Messages (5.4, 5.5, 7.2)
+// Messages (sparrow.session.messages, sparrow.session.control and sparrow.rpc.call_messages)
 // ---------------------------------------------------------------------------
 
 export type Int = number | bigint;
@@ -795,7 +795,7 @@ export class DecodeError extends Error {
   }
 }
 
-/** A message of a kind this revision does not define; action says what to do (3.3). */
+/** A message of a kind this revision does not define; action says what to do (sparrow.encoding.envelope). */
 export class UnknownKindError extends Error {
   readonly owner: 'core' | 'profile' | 'invalid';
   readonly action: 'close_protocol_error' | 'ignore';
@@ -836,7 +836,7 @@ class Fields {
     readonly r: Reader,
     readonly cbor: DecodeOptions,
   ) {}
-  /** A uint of at most 2^53 - 1: every integer a message defines itself (3.1). */
+  /** A uint of at most 2^53 - 1: every integer a message defines itself (sparrow.encoding.allowed_cbor). */
   uint(): number {
     return this.r.uintNumber();
   }
@@ -891,7 +891,7 @@ class Fields {
       else throw new CborError('metadata key is not a symbol', this.r.off);
       const at = this.r.off;
       const v = this.generic();
-      // The deadline and credit keys hold integers the protocol defines (3.1).
+      // The deadline and credit keys hold integers the protocol defines (sparrow.encoding.allowed_cbor).
       if (typeof v === 'bigint' && (k === MetaKeys.deadline || k === MetaKeys.credit)) throw new CborError(`metadata key ${k}: integer ${v} is beyond ±(2^53 - 1)`, at);
       out.set(k, v);
     }
@@ -907,7 +907,7 @@ class Fields {
     if (t !== TAG_EPOCH_TIME) throw new CborError('expected tag 1');
     const m = this.r.peekMajor();
     if (m === MAJOR_UINT || m === MAJOR_NEG) {
-      // Integer seconds lie within ±(2^53 - 1) (3.1), so a number holds them exactly.
+      // Integer seconds lie within ±(2^53 - 1) (sparrow.encoding.allowed_cbor), so a number holds them exactly.
       const at = this.r.off;
       const v = this.r.int();
       if (typeof v === 'bigint') throw new CborError(`integer ${v} is beyond ±(2^53 - 1)`, at);
@@ -937,7 +937,7 @@ class Fields {
 }
 
 /**
- * Decodes one message, validating it against 3.1 first. Payload fields are
+ * Decodes one message, validating it against sparrow.encoding.allowed_cbor first. Payload fields are
  * views into b. Throws DecodeError or UnknownKindError.
  */
 export function decodeMessage(b: Uint8Array, o: DecodeOptions = {}): Message {
@@ -1061,13 +1061,13 @@ export function epochTag(seconds: number): Tag {
 /** The ID of call notifications. */
 export const NOTIFICATION_ID = 0;
 
-/** The role that assigns a call ID: client IDs are even, server IDs odd (7.1). */
+/** The role that assigns a call ID: client IDs are even, server IDs odd (sparrow.rpc.call_lifetime). */
 export function callerOf(callId: number): Role {
   return callId % 2 === 0 ? 'client' : 'server';
 }
 
 // ---------------------------------------------------------------------------
-// Credit (7.4)
+// Credit (sparrow.rpc.flow_control)
 // ---------------------------------------------------------------------------
 
 /**
@@ -1081,7 +1081,7 @@ export function countedBytes(m: Message, encodedLength: number): number {
   return 0;
 }
 
-/** The credit one direction of a call starts with (7.4). */
+/** The credit one direction of a call starts with (sparrow.rpc.flow_control). */
 export function initialCredit(receiver: Limits, leased: boolean, override?: number): number {
   if (override !== undefined) return override;
   return leased ? receiver.leaseCredit : receiver.sharedCredit;

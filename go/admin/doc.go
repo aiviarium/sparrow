@@ -1,10 +1,10 @@
-// Package admin implements sparrow.hub.admin v1 (spec/hub-admin.md): the
+// Package admin implements sparrow.hub.admin v1 (sparrow.hub_admin): the
 // desired-state document and its CBOR encoding, validation, revisions with
 // confirmation and rollback, stored secrets and facets, watch, and the
-// persistence of section 2.4 in a data directory with atomic writes.
+// persistence of sparrow.hub_admin.configuration.persistence in a data directory with atomic writes.
 //
 // A Manager holds the state and serves the facet; a hub implements Applier
-// to switch to a committed document and reconcile its nodes (section 2.2),
+// to switch to a committed document and reconcile its nodes (sparrow.hub_admin.configuration.applying),
 // and reports node states back with Manager.NodeEvent. Client is a small
 // caller of the facet for controllers, tools and tests.
 package admin
@@ -20,7 +20,7 @@ import (
 	"github.com/aiviarium/sparrow/go/cbor"
 )
 
-// Config is the desired-state document (section 3). A nil map is an absent
+// Config is the desired-state document (sparrow.hub_admin.document). A nil map is an absent
 // optional field, an empty one a present empty map; both survive a round
 // trip, so two documents are equal exactly when their canonical encodings
 // are.
@@ -197,7 +197,7 @@ func (c *Config) NodeIDs() []string {
 
 // ---------------------------------------------------------------------------
 // Encoding (Core Deterministic: map keys sorted by their encoded bytes,
-// trailing nulls of structs omitted, section 3.4)
+// trailing nulls of structs omitted, sparrow.encoding.values)
 // ---------------------------------------------------------------------------
 
 type mapEntry struct{ k, v []byte }
@@ -365,7 +365,7 @@ func (d *Dial) AppendTo(dst []byte) []byte {
 }
 
 // ---------------------------------------------------------------------------
-// Decoding: tolerant as section 3.4 requires (extra struct elements and
+// Decoding: tolerant as sparrow.encoding.values requires (extra struct elements and
 // unknown union variants are kept or skipped), strict on types.
 // ---------------------------------------------------------------------------
 
@@ -489,7 +489,7 @@ func (r *dec) raw() cbor.Raw {
 }
 
 // structFields reads a positional struct: f is called for each element
-// index below known; later elements are skipped (3.4).
+// index below known; later elements are skipped (sparrow.encoding.values).
 func (r *dec) structFields(known int, f func(i int)) {
 	n := r.array()
 	for i := 0; i < n && r.err == nil; i++ {
@@ -817,7 +817,7 @@ func (r *dec) dial() *Dial {
 }
 
 // ---------------------------------------------------------------------------
-// The other types of section 5.1
+// The other types of sparrow.hub_admin.interface.types
 // ---------------------------------------------------------------------------
 
 // RevisionState is the state of a revision.
@@ -831,7 +831,7 @@ const (
 )
 
 // String returns the value name alone, the sigil name without its
-// "RevisionState." prefix (core 6.5 lets bindings show it so): pending,
+// "RevisionState." prefix (sparrow.schema.interfaces lets bindings show it so): pending,
 // confirmed or rolledBack. The JSON output of sparrow admin uses it.
 func (s RevisionState) String() string {
 	switch s {
@@ -989,7 +989,7 @@ func EncodeProblems(ps []Problem) []byte {
 }
 
 // ProblemsDetails returns Error.details for an invalid document: the
-// dynamic value [72, problems] (section 5.2).
+// dynamic value [72, problems] (sparrow.hub_admin.interface.methods).
 func ProblemsDetails(ps []Problem) cbor.Raw {
 	dst := cbor.AppendArrayHead(nil, 2)
 	dst = cbor.AppendUint(dst, adminiface.TypeProblems)

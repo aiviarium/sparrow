@@ -1,5 +1,5 @@
-// The minimal, design-agnostic empty hull and glue kernel (spec 4.8, 5.3,
-// 5.5, 9.1-9.6, 10.3). Connects to a Sparrow hub, verifies and topologically
+// The minimal, design-agnostic empty hull and glue kernel (sparrow.streams.selection,
+// sparrow.session.optimistic, sparrow.session.control, sparrow.web and sparrow.hub.composition). Connects to a Sparrow hub, verifies and topologically
 // loads signed ESM modules (including a primary shell module and dynamically
 // dialed-in feature modules), reconciles live SchemaUpdates, and provides a
 // shared runtime bag + capability registry without imposing UI or CSS opinions.
@@ -111,7 +111,7 @@ export interface ModuleHost {
   readonly schema: Schema;
   readonly props: Readonly<Record<string, unknown>>;
   readonly config: Readonly<Record<string, unknown>>;
-  /** Host-embedded shared runtimes (e.g. SolidJS), frozen so modules never bundle duplicates (9.4). */
+  /** Host-embedded shared runtimes (e.g. SolidJS), frozen so modules never bundle duplicates (sparrow.web.modules). */
   readonly shared: Readonly<Record<string, unknown>>;
   facets(): Facet[];
   facet(nameOrId: string | number): Facet | undefined;
@@ -248,7 +248,7 @@ function mimeForPath(p: string): string {
   return MIME_BY_EXT[ext] ?? 'application/octet-stream';
 }
 
-/** Default browser ESM importer using hash-verified blob: URLs (spec 9.6). */
+/** Default browser ESM importer using hash-verified blob: URLs (sparrow.web.snapshots). */
 export const blobModuleImporter: ModuleImporter = async (_entry, bytes) => {
   const URLCtor = (globalThis as { URL?: { createObjectURL?: (b: unknown) => string; revokeObjectURL?: (u: string) => void } }).URL;
   const BlobCtor = (globalThis as { Blob?: new (parts: unknown[], opts?: { type?: string }) => unknown }).Blob;
@@ -745,7 +745,7 @@ export class Hull {
   }
 
   // -------------------------------------------------------------------------
-  // Offline snapshot boot (9.6)
+  // Offline snapshot boot (sparrow.web.snapshots)
   // -------------------------------------------------------------------------
 
   private async bootOfflineSnapshot(): Promise<void> {
@@ -803,7 +803,7 @@ export class Hull {
   }
 
   // -------------------------------------------------------------------------
-  // Connection & auth lifecycle (9.1, 9.2, 5.2, 5.3, 5.5)
+  // Connection & auth lifecycle (sparrow.web.connect, sparrow.web.tickets, sparrow.session.handshake, sparrow.session.optimistic and sparrow.session.control)
   // -------------------------------------------------------------------------
 
   private async connectOnce(initial: boolean): Promise<void> {
@@ -866,7 +866,7 @@ export class Hull {
           this.knownParams = params;
         },
         onPeerSchemaUpdate: (_s, u) => {
-          // 6.6 rule 1 / 10.3: return immediately so SchemaAck goes out before module downloads.
+          // rule 1 of sparrow.schema.canonical_form / 10.3: return immediately so SchemaAck goes out before module downloads.
           this.enqueueSchema(u.schema, this.currentProps, false);
         },
         // A draining session closes once its calls end, so the open watch ends at the hub's GoAway.
@@ -1009,7 +1009,7 @@ export class Hull {
   }
 
   // -------------------------------------------------------------------------
-  // Schema reconciliation & module lifecycle (9.4, 9.6)
+  // Schema reconciliation & module lifecycle (sparrow.web.modules and sparrow.web.snapshots)
   // -------------------------------------------------------------------------
 
   private enqueueSchema(sc: Schema, props: Record<string, unknown>, initialBoot: boolean, onApplied?: () => void): Promise<void> {

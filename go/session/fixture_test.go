@@ -227,7 +227,7 @@ func (h *testHandlers) register(m *Mux, facet uint64) {
 	})
 	m.HandleFunc(facet, mFetch, func(ctx context.Context, c *ServerCall) (any, error) {
 		in, _ := c.Input()
-		// Bytes first, then the Response that mentions the token (7.8).
+		// Bytes first, then the Response that mentions the token (sparrow.rpc.byte_streams).
 		w := c.Writer(ctx, 7)
 		if err := w.WriteAll([]byte(strings.Repeat(in.(string), 1000))); err != nil {
 			return nil, err

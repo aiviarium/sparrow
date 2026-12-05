@@ -6,7 +6,7 @@
 //     (shortest heads, shortest exact float width, definite lengths);
 //   - a pull Decoder that returns views into the input and checks every
 //     length against the remaining bytes before allocating;
-//   - Validate, which enforces the Sparrow subset of CBOR (section 3.1):
+//   - Validate, which enforces the Sparrow subset of CBOR (sparrow.encoding.allowed_cbor):
 //     definite lengths, valid UTF-8, unique map keys, only the allowed tags,
 //     no undefined or other simple values, a nesting limit;
 //   - Canonical, which re-encodes an item with Core Deterministic Encoding
@@ -33,7 +33,7 @@ const (
 	MajorSimple byte = 7
 )
 
-// Tags Sparrow uses (section 3.5).
+// Tags Sparrow uses (sparrow.encoding.tags).
 const (
 	TagEpochTime      uint64 = 1
 	TagUUID           uint64 = 37

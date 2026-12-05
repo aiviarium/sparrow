@@ -619,7 +619,7 @@ describe('scenario messages', () => {
   }
 });
 
-describe('cbor rules (3.1)', () => {
+describe('cbor rules (sparrow.encoding.allowed_cbor)', () => {
   const bad: [string, string][] = [
     ['9f01ff', 'indefinite'],
     ['f7', 'undefined'],

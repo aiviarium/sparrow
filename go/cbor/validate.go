@@ -7,11 +7,11 @@ import (
 	"unicode/utf8"
 )
 
-// DefaultMaxDepth is the nesting limit of section 3.1.
+// DefaultMaxDepth is the nesting limit of sparrow.encoding.allowed_cbor.
 const DefaultMaxDepth = 64
 
 // Options select the rules Validate and Canonical enforce. The zero value is
-// the wire profile of section 3.1 with a depth limit of 64 and tags 1 and 37.
+// the wire profile of sparrow.encoding.allowed_cbor with a depth limit of 64 and tags 1 and 37.
 type Options struct {
 	// MaxDepth is the deepest allowed nesting level. Arrays, maps and tags
 	// count, the outermost one is level 1, and scalars add no level, so a
@@ -20,10 +20,10 @@ type Options struct {
 	MaxDepth int
 	// ExtraTags lists tags a profile registered beyond 1 and 37.
 	ExtraTags []uint64
-	// NoFloats rejects floats anywhere (canonical data, section 3.2).
+	// NoFloats rejects floats anywhere (canonical data, sparrow.encoding.canonical).
 	NoFloats bool
 	// RequirePreferred rejects integers, lengths and floats that are not in
-	// preferred serialization. Section 3.1 obliges senders; receivers need
+	// preferred serialization. sparrow.encoding.allowed_cbor obliges senders; receivers need
 	// not check, so this is off by default.
 	RequirePreferred bool
 }
@@ -48,7 +48,7 @@ func (o Options) tagAllowed(t uint64) bool {
 }
 
 // Validate checks that b is exactly one CBOR data item that follows the
-// Sparrow rules of section 3.1: well-formed, definite lengths, valid UTF-8,
+// Sparrow rules of sparrow.encoding.allowed_cbor: well-formed, definite lengths, valid UTF-8,
 // unique map keys, only allowed tags (tag 1 holding an integer or float,
 // tag 37 holding 16 bytes), simple values false/true/null only, and at most
 // MaxDepth levels of nesting.
@@ -90,7 +90,7 @@ func IsCanonical(b []byte, opt Options) bool {
 // uniqueness, so duplicate keys in non-preferred form are caught too.
 //
 // depth is the level the item would have if it is an array, map or tag:
-// only those count (section 3.1), so a scalar inside a level-64 array is
+// only those count (sparrow.encoding.allowed_cbor), so a scalar inside a level-64 array is
 // fine.
 func walk(d *Decoder, opt Options, depth int, emit bool) ([]byte, error) {
 	start := d.off
@@ -236,7 +236,7 @@ func checkTagContent(d *Decoder, tag uint64) error {
 }
 
 // StripSelfDescribed removes a leading tag 55799, which MAY prefix a stored
-// schema file (section 3.5) but MUST NOT appear on the wire.
+// schema file (sparrow.encoding.tags) but MUST NOT appear on the wire.
 func StripSelfDescribed(b []byte) []byte {
 	if len(b) >= 3 && b[0] == 0xd9 && b[1] == 0xd9 && b[2] == 0xf7 {
 		return b[3:]

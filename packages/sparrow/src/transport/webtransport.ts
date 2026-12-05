@@ -1,4 +1,4 @@
-// The WebTransport binding (spec 4.5): WebTransport over HTTP/3 with a
+// The WebTransport binding (sparrow.streams.webtransport): WebTransport over HTTP/3 with a
 // shared lane (header 0x00) and leased bidirectional streams (header 0x01).
 // Each message is length-prefixed with a QUIC varint (wire.frame /
 // wire.FrameDecoder). Stream resets carry a core status code (0-255); session

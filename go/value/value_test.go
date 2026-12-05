@@ -266,7 +266,7 @@ func TestDecodeErrors(t *testing.T) {
 		{"map from list", n(70), "80"},
 		{"map value type", n(70), "a1 6161 6161"},
 		{"undefined type", n(99), "00"},
-		// Integers the protocol defines lie within ±(2^53 - 1) (core 3.1).
+		// Integers the protocol defines lie within ±(2^53 - 1) (sparrow.encoding.allowed_cbor).
 		{"token beyond 2^53 - 1", n(69), "82 6161 1b0020000000000000"},
 		{"enum sigil beyond 2^53 - 1", n(66), "1b0020000000000000"},
 		{"symbol sigil beyond 2^53 - 1", n(11), "1b0020000000000000"},
@@ -324,7 +324,7 @@ func FuzzDecode(f *testing.F) {
 
 // TestIntegerBounds: application values of type int and uint keep their
 // 64-bit range, while the integers the protocol defines inside a value
-// (tokens, sigils, timestamps) lie within ±(2^53 - 1) (core 3.1).
+// (tokens, sigils, timestamps) lie within ±(2^53 - 1) (sparrow.encoding.allowed_cbor).
 func TestIntegerBounds(t *testing.T) {
 	c := codec(t)
 	n := schema.Named

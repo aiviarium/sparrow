@@ -14,7 +14,7 @@ import (
 )
 
 // How the hub applies a configuration change to a node's session and calls
-// (10.2, 10.5, 10.7), and node-link limits.
+// (sparrow.hub.node_links, sparrow.hub.forwarding and sparrow.hub.offline), and node-link limits.
 
 // blocker is a facet whose wait method runs until released or cancelled.
 func blocker(name string, started chan<- struct{}, release <-chan struct{}) *nd.Facet {
@@ -50,11 +50,11 @@ func runningCall(t *testing.T, cli *nd.Node, facet string, started <-chan struct
 }
 
 // TestReconfigurationEndsSessionAtOnce: a changed link ends the node's
-// session at once, without the grace period of 5.6: the running call ends
+// session at once, without the grace period of sparrow.session.shutdown: the running call ends
 // with Error(unavailable), the node gets GoAway(going_away) since the hub
 // dialed it (GoAway(unauthenticated) goes to a node that
 // dialed in), and the hub dials the node anew under the new configuration
-// (10.2).
+// (sparrow.hub.node_links).
 func TestReconfigurationEndsSessionAtOnce(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
@@ -157,7 +157,7 @@ func TestDisableDialInNode(t *testing.T) {
 
 // TestWaitingCallsForRemovedNode: calls waiting for an offline node fail
 // with Error(unimplemented) as soon as the node is removed or disabled
-// (10.7), not at the connect timeout.
+// (sparrow.hub.offline), not at the connect timeout.
 func TestWaitingCallsForRemovedNode(t *testing.T) {
 	t.Parallel()
 	for _, remove := range []bool{true, false} {
@@ -203,7 +203,7 @@ func TestWaitingCallsForRemovedNode(t *testing.T) {
 
 // TestRemovedNodeDiscardsFacets: removing a node discards its last known
 // facets; added again it has none until it connects, and gets new facet
-// IDs (10.3, 10.7).
+// IDs (sparrow.hub.composition and sparrow.hub.offline).
 func TestRemovedNodeDiscardsFacets(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
@@ -236,7 +236,7 @@ func TestRemovedNodeDiscardsFacets(t *testing.T) {
 
 // TestNodeAtConcurrencyLimit: when the node link is at the node's
 // maxConcurrentCalls, the hub answers further calls with
-// Error(resource_exhausted) at once and does not queue them (10.2).
+// Error(resource_exhausted) at once and does not queue them (sparrow.hub.node_links).
 func TestNodeAtConcurrencyLimit(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
@@ -268,7 +268,7 @@ func TestNodeAtConcurrencyLimit(t *testing.T) {
 
 // TestRefusedFacetsKeepOldSession: a node that dials in again with a
 // structural violation (such as a facet not named after the node) is
-// refused, and its old session is kept and keeps serving (10.2).
+// refused, and its old session is kept and keeps serving (sparrow.hub.node_links).
 func TestRefusedFacetsKeepOldSession(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
@@ -281,7 +281,7 @@ func TestRefusedFacetsKeepOldSession(t *testing.T) {
 	waitNode(t, f.h, "acme", true)
 	cli := f.client("websocket", aliceToken)
 	waitFacet(t, cli, "acme")
-	// Facet not named after node "acme": structural violation (10.2).
+	// Facet not named after node "acme": structural violation (sparrow.hub.node_links).
 	b := nd.NewFacet("other", "1.0.0")
 	b.Service("Raw").Method("ping", nd.Unit, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) { return "bad", nil })
 	second, err := dialInNode(t, f, "websocket", "acme", "cred-one", b.MustBuild())
@@ -303,7 +303,7 @@ func TestRefusedFacetsKeepOldSession(t *testing.T) {
 
 // TestReconfigurationEndsCallsTheNodeMade: when the configuration
 // disables a dial-in node or changes a dialed node's link, the hub ends
-// the node's session at once (10.2): the calls the node made through the
+// the node's session at once (sparrow.hub.node_links): the calls the node made through the
 // hub end too, cancelled downstream with unavailable, and the node gets
 // GoAway(unauthenticated) if it dialed in or GoAway(going_away) if the
 // hub dialed it.
@@ -383,7 +383,7 @@ func TestReconfigurationEndsCallsTheNodeMade(t *testing.T) {
 				t.Fatalf("the node got GoAway %v, want %v", g, want)
 			}
 			if dialed {
-				// Redialed under the new configuration (10.2).
+				// Redialed under the new configuration (sparrow.hub.node_links).
 				waitNode(t, f.h, "acme", true)
 			}
 		})

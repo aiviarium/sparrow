@@ -16,7 +16,7 @@ import (
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
-// openPanelFacet is a fixture facet with the section 7.7 OpenPanel struct.
+// openPanelFacet is a fixture facet with the OpenPanel struct of sparrow.rpc.call_example.
 func openPanelFacet() *schema.Facet {
 	return &schema.Facet{ID: 16, Name: "sparrow.ui", Version: "1.0.0", Types: []schema.TypeDef{{
 		Kind: schema.KindStruct, ID: 64, Name: "OpenPanel",

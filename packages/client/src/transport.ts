@@ -1,4 +1,4 @@
-// Browser transport selection (spec 4.8): tries WebTransport first with a
+// Browser transport selection (sparrow.streams.selection): tries WebTransport first with a
 // short timeout, falls back to WebSocket, and remembers the winner per origin.
 
 import {
@@ -15,7 +15,7 @@ export interface TransportEndpoints {
 }
 
 export interface BrowserTransportOptions {
-  /** Timeout for the WebTransport attempt before falling back to WebSocket; default 3000 ms (4.8). */
+  /** Timeout for the WebTransport attempt before falling back to WebSocket; default 3000 ms (sparrow.streams.selection). */
   webTransportTimeoutMs?: number;
   /** Timeout for the WebSocket attempt; default 10000 ms. */
   webSocketTimeoutMs?: number;
@@ -49,7 +49,7 @@ function originKey(endpoints: TransportEndpoints): string {
 
 /**
  * Connects over WebTransport first (unless the origin cache prefers WebSocket),
- * falling back to WebSocket on error or timeout (spec 4.8).
+ * falling back to WebSocket on error or timeout (sparrow.streams.selection).
  */
 export async function connectBrowserTransport(
   endpoints: TransportEndpoints,

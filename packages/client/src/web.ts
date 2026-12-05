@@ -1,5 +1,5 @@
 // Sparrow Web Profile HTTP client, schema module extraction, and module loader
-// (spec 9.1, 9.3, 9.4, 9.5). Mirrors go/web/client.go and go/web/modules.go.
+// (sparrow.web.connect, sparrow.web.resources, sparrow.web.modules and sparrow.web.signing). Mirrors go/web/client.go and go/web/modules.go.
 
 import { cbor, schema as spSchema, type Facet, type Schema } from '@aiviarium/sparrow';
 import {
@@ -51,10 +51,10 @@ export function decodeHash(s: string): Uint8Array {
 }
 
 // ---------------------------------------------------------------------------
-// Module scoping and schema extraction (9.4)
+// Module scoping and schema extraction (sparrow.web.modules)
 // ---------------------------------------------------------------------------
 
-/** Strips an optional "<peer-id>/" prefix from a federated facet name (10.8). */
+/** Strips an optional "<peer-id>/" prefix from a federated facet name (sparrow.hub.federation). */
 export function splitPeerFacet(name: string): { peer: string; local: string } {
   const i = name.indexOf('/');
   return i >= 0 ? { peer: name.slice(0, i), local: name.slice(i + 1) } : { peer: '', local: name };
@@ -66,7 +66,7 @@ export function isModuleId(s: string): boolean {
 }
 
 /**
- * Reports whether a facet may ship a module with moduleId in web.modules (9.4):
+ * Reports whether a facet may ship a module with moduleId in web.modules (sparrow.web.modules):
  * equals the unprefixed facet name or starts with it and a dot.
  */
 export function moduleInFacet(facetName: string, moduleId: string): boolean {
@@ -98,7 +98,7 @@ export interface ModuleRejection {
   id: string;
   version: string;
   reason: string;
-  /** Hex key id of the key that signed the module (9.5), when the module was read. Set for `unknown_key`. */
+  /** Hex key id of the key that signed the module (sparrow.web.signing), when the module was read. Set for `unknown_key`. */
   keyId?: string;
 }
 
@@ -194,7 +194,7 @@ export function decodeModuleEntry(input: Uint8Array | Map<unknown, unknown> | Re
   };
 }
 
-/** Extracts and scope-checks web.modules from a single facet (9.4). */
+/** Extracts and scope-checks web.modules from a single facet (sparrow.web.modules). */
 export function extractFacetModules(facet: Facet): ModuleEntry[] {
   const raw = facet.annotations[ANN_MODULES];
   if (raw === undefined) return [];
@@ -205,7 +205,7 @@ export function extractFacetModules(facet: Facet): ModuleEntry[] {
   for (let i = 0; i < raw.length; i++) {
     const entry = decodeModuleEntry(raw[i] as Uint8Array | Map<unknown, unknown> | Record<string, unknown>, facet.name);
     if (!moduleInFacet(facet.name, entry.id)) {
-      throw new Error(`web: facet ${facet.name} may not ship module ${JSON.stringify(entry.id)} (9.4)`);
+      throw new Error(`web: facet ${facet.name} may not ship module ${JSON.stringify(entry.id)} (sparrow.web.modules)`);
     }
     out.push(entry);
   }
@@ -263,7 +263,7 @@ export interface TopLevelWebAnnotations {
   config: Record<string, unknown>;
 }
 
-/** Reads top-level web.* annotations from a schema (9.4, 9.5, 9.6). */
+/** Reads top-level web.* annotations from a schema (sparrow.web.modules, sparrow.web.signing and sparrow.web.snapshots). */
 export function extractTopLevelWeb(sc: Schema): TopLevelWebAnnotations {
   const certificates: Certificate[] = [];
   let revocation: Revocation | undefined;
@@ -307,7 +307,7 @@ export function extractTopLevelWeb(sc: Schema): TopLevelWebAnnotations {
 }
 
 // ---------------------------------------------------------------------------
-// ModuleLoader (9.4, 9.5)
+// ModuleLoader (sparrow.web.modules and sparrow.web.signing)
 // ---------------------------------------------------------------------------
 
 export interface LoaderState {
@@ -410,7 +410,7 @@ export class ModuleLoader {
 }
 
 // ---------------------------------------------------------------------------
-// HTTP Client (9.1, 9.2, 9.3)
+// HTTP Client (sparrow.web.connect, sparrow.web.tickets and sparrow.web.resources)
 // ---------------------------------------------------------------------------
 
 export interface ClientInfo {

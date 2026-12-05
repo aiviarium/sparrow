@@ -22,7 +22,7 @@ type Msg struct {
 	counted uint64
 }
 
-// Counted returns the bytes the message counts against credit (7.4).
+// Counted returns the bytes the message counts against credit (sparrow.rpc.flow_control).
 func (m *Msg) Counted() uint64 { return m.counted }
 
 // call is one call, from either side.
@@ -69,8 +69,8 @@ type call struct {
 	autoAnswer     bool
 	cancelRecv     bool
 	cancelRecvCode status.Code
-	counted        bool // counts toward maxConcurrentCalls (7.6; s.mu)
-	forgetEarly    bool // callee: forgot the call at its final message, the caller's half still open (7.1)
+	counted        bool // counts toward maxConcurrentCalls (sparrow.rpc.concurrency; s.mu)
+	forgetEarly    bool // callee: forgot the call at its final message, the caller's half still open (sparrow.rpc.call_lifetime)
 	giveUpT        Timer
 	brokenT        Timer
 	deadlineT      Timer
@@ -117,7 +117,7 @@ func (c *call) deliver(m *Msg) {
 		c.mu.Unlock()
 		if forgot && (m.Kind == wire.KindEnd || m.Kind == wire.KindCancel) {
 			// The caller's half of a call this callee forgot ends: its
-			// stream is idle (7.1). The reader found the call just before
+			// stream is idle (sparrow.rpc.call_lifetime). The reader found the call just before
 			// it was forgotten.
 			c.s.mu.Lock()
 			if l := c.ln; l != nil && l.awaitCallerEnd == c.id {
@@ -179,7 +179,7 @@ func (c *call) deliver(m *Msg) {
 	switch {
 	case fromCaller && c.h.calleeDone:
 		// The callee finished first and is forgetting the call: its input
-		// is ignored and earns no more credit (7.1).
+		// is ignored and earns no more credit (sparrow.rpc.call_lifetime).
 	case !fromCaller && c.gaveUp:
 		// The application stopped listening after an unanswered Cancel.
 	default:
@@ -231,14 +231,14 @@ func (c *call) deliver(m *Msg) {
 }
 
 // autoEnd sends End on the caller's behalf after the callee finished first
-// (7.1: the caller MUST send End or Cancel next, with no further Item or
+// (sparrow.rpc.call_lifetime: the caller MUST send End or Cancel next, with no further Item or
 // Bytes).
 func (c *call) autoEnd() {
 	b := (&wire.End{CallID: c.id}).AppendTo(nil)
 	_ = c.send(context.Background(), wire.KindEnd, b, 0, false)
 }
 
-// violation ends the call after the peer broke a rule inside it (7.4, 8):
+// violation ends the call after the peer broke a rule inside it (sparrow.rpc.flow_control, 8):
 // the callee answers Error(protocol_error), the caller sends
 // Cancel(protocol_error).
 func (c *call) violation(why string) {
@@ -280,7 +280,7 @@ func (c *call) failLocal(e *Error) {
 }
 
 // send writes one message of this call. It enforces the half rules, the
-// schema-ack gate for the callee (6.6 rule 1) and credit (7.4): a counted
+// schema-ack gate for the callee (rule 1 of sparrow.schema.canonical_form) and credit (sparrow.rpc.flow_control): a counted
 // message waits while the remaining credit is zero or negative.
 func (c *call) send(ctx context.Context, k wire.Kind, b []byte, n uint64, gate bool) error {
 	c.sendMu.Lock()
@@ -349,7 +349,7 @@ func (c *call) send(ctx context.Context, k wire.Kind, b []byte, n uint64, gate b
 	} else if c.h.calleeMsg(k) {
 		// The callee counts a call only until it has sent its own final
 		// message, and then forgets it, whether or not the caller's half is
-		// still open (7.1, 7.6). It stops counting before the message goes
+		// still open (sparrow.rpc.call_lifetime and sparrow.rpc.concurrency). It stops counting before the message goes
 		// out: the caller frees its slot once it has seen the message (and
 		// finished its own half) and may start the next call at once,
 		// which can arrive before the old call's End.
@@ -436,7 +436,7 @@ func (c *call) grant(n uint64) {
 
 // consumedLocked records that the application took n counted bytes and
 // returns the credit to grant now, if any: more credit is granted once
-// about half of the window has been consumed (7.4).
+// about half of the window has been consumed (sparrow.rpc.flow_control).
 func (c *call) consumedLocked(n uint64) uint64 {
 	c.buffered -= min(n, c.buffered)
 	c.unacked += n
@@ -526,7 +526,7 @@ func (c *call) sendError(e *Error) error {
 	return c.send(context.Background(), wire.KindError, b, 0, gate)
 }
 
-// armGiveUp starts the 5 s timer after Cancel (7.5).
+// armGiveUp starts the 5 s timer after Cancel (sparrow.rpc.cancellation).
 func (c *call) armGiveUp() {
 	d := dur(c.s.cfg.CancelGiveUp, DefaultCancelGiveUp)
 	t := c.s.clock.AfterFunc(d, c.giveUp)
@@ -581,7 +581,7 @@ func (c *call) giveUp() {
 }
 
 // endCall forgets an ended call: its ID, its concurrency slot and its
-// leased stream, which becomes idle again (4.2 rule 3).
+// leased stream, which becomes idle again (rule 3 of sparrow.streams.leasing).
 func (s *Session) endCall(c *call) {
 	c.mu.Lock()
 	if c.removed {
@@ -611,7 +611,7 @@ func (s *Session) endCall(c *call) {
 // still open (c.mu held), before the final message goes out, so that the
 // caller's End, which may follow at once, finds the call gone: its ID is
 // no longer tracked, later messages for it are ignored, and a leased
-// stream is idle only once that End or Cancel has arrived (7.1).
+// stream is idle only once that End or Cancel has arrived (sparrow.rpc.call_lifetime).
 func (s *Session) forgetEarly(c *call) {
 	s.mu.Lock()
 	if s.calls[c.id] == c {

@@ -1,9 +1,9 @@
-// The Sparrow facet model (spec section 6): types for schemas, facets, type
+// The Sparrow facet model (sparrow.schema): types for schemas, facets, type
 // definitions, services, methods, sigils and interfaces; their CBOR codec;
-// canonical form and hashes (6.6); validation (6.1-6.6); the compatibility
-// check between versions of a facet (6.7); interface conformance on wire
-// shapes (6.5); deltas and per-session schema state (6.6); the built-in facet
-// 1, sparrow.web (9.4); and a facet builder.
+// canonical form and hashes (sparrow.schema.canonical_form); validation (sparrow.schema); the compatibility
+// check between versions of a facet (sparrow.schema.evolution); interface conformance on wire
+// shapes (sparrow.schema.interfaces); deltas and per-session schema state (sparrow.schema.canonical_form); the built-in facet
+// 1, sparrow.web (sparrow.web.modules); and a facet builder.
 
 import { CborError, bytesEqual, containsFloat, decode, encode, stripSelfDescribed, type DecodeOptions } from './cbor.js';
 import { sha256 } from './sha256.js';
@@ -14,7 +14,7 @@ import { sha256 } from './sha256.js';
 
 export const SCHEMA_FORMAT = 2;
 
-/** Built-in TypeIds (6.3). */
+/** Built-in TypeIds (sparrow.schema.types). */
 export const T = {
   unit: 0,
   bool: 1,
@@ -39,7 +39,7 @@ export const WEB_FACET_ID = 1;
 export const WEB_FACET_NAME = 'sparrow.web';
 
 /**
- * A type reference (6.3), in its wire shape: a TypeId, [0, T] list,
+ * A type reference (sparrow.schema.types), in its wire shape: a TypeId, [0, T] list,
  * [1, K, V] map, [2, T] optional, [3, T] stream (only as a method's whole
  * input or output) or [4] byte stream.
  */
@@ -233,7 +233,7 @@ export function typeIndex(types: TypeDef[]): Map<number, TypeDef> {
   return new Map(types.map((t) => [t.id, t]));
 }
 
-/** The major version: the first number of version, 0 included (6.7). */
+/** The major version: the first number of version, 0 included (sparrow.schema.evolution). */
 export function major(version: string): string {
   const i = version.indexOf('.');
   return i < 0 ? version : version.slice(0, i);
@@ -330,7 +330,7 @@ export function interfaceTree(i: Interface): unknown {
 }
 
 /**
- * A schema as it goes on the wire (6.2): a facet with the same definition
+ * A schema as it goes on the wire (sparrow.schema.document): a facet with the same definition
  * (facet hash) as one listed before it is written as a facet reference
  * [id, name, same_as] to the first such facet.
  */
@@ -383,7 +383,7 @@ class DefIndex {
 /**
  * A delta as it goes on the wire: a put whose facet has the definition of a
  * facet in the schema at that point (base, if given, with the delta's
- * earlier operations applied) is written as a facet reference (6.6).
+ * earlier operations applied) is written as a facet reference (sparrow.schema.canonical_form).
  */
 export function deltaTree(d: Delta, base?: Schema): unknown {
   const defs = new DefIndex(base);
@@ -567,7 +567,7 @@ export function interfaceOf(v: unknown): Interface {
   };
 }
 
-/** A facet or a facet reference [id, name, same_as] (6.2). */
+/** A facet or a facet reference [id, name, same_as] (sparrow.schema.document). */
 function facetOrRef(v: unknown): Facet | { id: number; name: string; same: number } {
   if (Array.isArray(v) && v.length === 3) {
     return { id: uintOf(v[0], 'facet id'), name: textOf(v[1], 'facet name'), same: uintOf(v[2], 'same_as') };
@@ -612,7 +612,7 @@ export function schemaOf(v: unknown): Schema {
 /**
  * Decodes a delta tree. A facet reference resolves against the schema as it
  * stands at that point: base (if given) with the delta's earlier operations
- * applied (6.6).
+ * applied (sparrow.schema.canonical_form).
  */
 export function deltaOf(v: unknown, base?: Schema): Delta {
   const cur: Facet[] = base ? base.facets.slice() : [];
@@ -686,7 +686,7 @@ export function decodeDelta(b: Uint8Array, base?: Schema): Delta {
 }
 
 // ---------------------------------------------------------------------------
-// Copies and canonical form (6.6)
+// Copies and canonical form (sparrow.schema.canonical_form)
 // ---------------------------------------------------------------------------
 
 function cloneRef(t: TypeRef): TypeRef {
@@ -809,7 +809,7 @@ export function sealFacet(f: Facet): Facet {
   return { ...b.def, id: f.id, name: f.name };
 }
 
-/** A sorted deep copy of the facet (6.6); for a sealed facet, a copy sharing its definition. */
+/** A sorted deep copy of the facet (sparrow.schema.canonical_form); for a sealed facet, a copy sharing its definition. */
 export function canonicalFacet(f: Facet): Facet {
   if (sealedBody(f)) return { ...f };
   const c = cloneFacet(f);
@@ -883,7 +883,7 @@ export function schemaHash(s: Schema): Uint8Array {
 }
 
 // ---------------------------------------------------------------------------
-// Names (6.1)
+// Names (sparrow.schema.ids)
 // ---------------------------------------------------------------------------
 
 const NODE_ID = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/;
@@ -893,7 +893,7 @@ export function isNodeId(s: string): boolean {
   return NODE_ID.test(s);
 }
 
-/** A facet name: the node-ID grammar, optionally prefixed with "<peer-id>/" by a hub (10.8). */
+/** A facet name: the node-ID grammar, optionally prefixed with "<peer-id>/" by a hub (sparrow.hub.federation). */
 export function isFacetName(s: string): boolean {
   const i = s.indexOf('/');
   if (i < 0) return isNodeId(s);
@@ -992,7 +992,7 @@ function validateDefs(where: string, types: TypeDef[], services: Service[], sigi
     if (s.kind > SigilKind.symbol) throw err('bad_sigil_kind', `${where}: sigil ${s.id} has kind ${s.kind}`);
     ix.sigils.set(s.id, s);
   }
-  // Sigil names are unique within a facet or interface (6.5).
+  // Sigil names are unique within a facet or interface (sparrow.schema.interfaces).
   const sigilNames = new Set<string>();
   for (const s of sigils) {
     if (sigilNames.has(s.name)) throw err('duplicate_sigil_name', `${where}: sigil ${s.id} is named ${JSON.stringify(s.name)} like another`);
@@ -1050,7 +1050,7 @@ function validateDefs(where: string, types: TypeDef[], services: Service[], sigi
         seen.add(v);
         const s = ix.sigils.get(v);
         if (!s || s.kind !== SigilKind.enumValue) throw err('dangling_reference', `${at} lists sigil ${v}, not a kind-0 sigil of this facet`);
-        // A kind-0 sigil is a value of exactly one enum (6.5).
+        // A kind-0 sigil is a value of exactly one enum (sparrow.schema.interfaces).
         const other = enumOf.get(v);
         if (other !== undefined) throw err('sigil_in_two_enums', `${at} lists sigil ${v}, a value of type ${other} too`);
         enumOf.set(v, t.id);
@@ -1111,7 +1111,7 @@ export function validateFacet(f: Facet): void {
   validateFacetIndex(f);
 }
 
-/** Checks an interface: its definitions, and that it holds exactly what its services reach (6.5). */
+/** Checks an interface: its definitions, and that it holds exactly what its services reach (sparrow.schema.interfaces). */
 export function validateInterface(i: Interface): void {
   if (defsHaveFloat(i.types, i.services, i.sigils)) throw err('float_in_canonical_data', 'interface contains a float');
   const ix = validateDefs('interface', i.types, i.services, i.sigils, []);
@@ -1145,7 +1145,7 @@ export function validateInterface(i: Interface): void {
 }
 
 /**
- * Checks a received schema document (6.6 rule 3, 6.1): the format, no floats,
+ * Checks a received schema document (rule 3 of sparrow.schema.canonical_form, sparrow.schema.ids): the format, no floats,
  * facets listed sorted by ID (unless allowUnsorted), unique facet IDs and
  * names, no reserved facet ID but 1, facet 1 matching sparrow.web, and every
  * facet valid.
@@ -1214,7 +1214,7 @@ export function schemaDepth(s: Schema): number {
 }
 
 // ---------------------------------------------------------------------------
-// sparrow.web (9.4)
+// sparrow.web (sparrow.web.modules)
 // ---------------------------------------------------------------------------
 
 /** A fresh copy of facet 1, sparrow.web. */
@@ -1251,14 +1251,14 @@ export function isWebFacet(f: Facet): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Compatibility (6.7)
+// Compatibility (sparrow.schema.evolution)
 // ---------------------------------------------------------------------------
 
 function refEqual(a: TypeRef, b: TypeRef): boolean {
   return bytesEqual(encodeTypeRef(a), encodeTypeRef(b));
 }
 
-/** Checks that nw may replace old in place (6.7 with 6.6 rule 2). Throws SchemaError. */
+/** Checks that nw may replace old in place (sparrow.schema.evolution with rule 2 of sparrow.schema.canonical_form). Throws SchemaError. */
 export function checkCompatible(old: Facet, nw: Facet): void {
   const id = old.id;
   if (old.name !== nw.name) throw err('facet_renamed', `facet ${id}: ${JSON.stringify(old.name)} -> ${JSON.stringify(nw.name)}`);
@@ -1347,7 +1347,7 @@ function typeCompatible(fid: number, ot: TypeDef, nt: TypeDef): void {
 }
 
 // ---------------------------------------------------------------------------
-// Interface conformance (6.5)
+// Interface conformance (sparrow.schema.interfaces)
 // ---------------------------------------------------------------------------
 
 function typeShape(t: TypeDef): Uint8Array {
@@ -1417,7 +1417,7 @@ export function verifyImplements(f: Facet, iface: Interface): void {
 }
 
 // ---------------------------------------------------------------------------
-// Schema state and deltas (6.6)
+// Schema state and deltas (sparrow.schema.canonical_form)
 // ---------------------------------------------------------------------------
 
 /**
@@ -1588,7 +1588,7 @@ export interface MethodOptions {
 /**
  * Builds a facet. IDs are assigned in order (types and sigils from 64,
  * services and methods from 0) unless fixed; keep the order stable, or fix
- * the IDs, so they stay stable across restarts (6.6).
+ * the IDs, so they stay stable across restarts (sparrow.schema.canonical_form).
  */
 export class FacetBuilder {
   private f: Facet;
@@ -1685,7 +1685,7 @@ export class FacetBuilder {
 
   /**
    * Defines an enum; each value becomes a kind-0 sigil named `<name>.<value>`
-   * (core 6.5), so two enums can both have a value `none`. Returns the TypeId
+   * (sparrow.schema.interfaces), so two enums can both have a value `none`. Returns the TypeId
    * and the sigils, keyed by value name.
    */
   enum(name: string, values: string[], opts: { id?: number; annotations?: Annotations } = {}): { type: number; values: Record<string, number> } {

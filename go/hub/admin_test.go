@@ -56,7 +56,7 @@ func TestAdminOverTheWire(t *testing.T) {
 	if e := nextEv(t, w); e.Snapshot == nil || e.Snapshot.Revision != 0 {
 		t.Fatalf("first event %+v", e)
 	}
-	// Commit with confirmation; confirm over a new session (2.3).
+	// Commit with confirmation; confirm over a new session (sparrow.hub_admin.configuration.confirmation).
 	cfg := &admin.Config{Nodes: map[string]*admin.NodeConfig{"echo": f.echo("echo")}, Grants: policy(grant("user:alice", "echo", "use"))}
 	rev, err := c.Commit(ctx, 0, cfg, 30000)
 	if err != nil || rev != 1 {
@@ -309,7 +309,7 @@ func TestRestartPersistence(t *testing.T) {
 }
 
 // TestRecheckSparesUnaryOwnCalls: a decision change ends running calls that
-// are no longer allowed (10.4), but not a unary call to the hub's own facet
+// are no longer allowed (sparrow.hub.authorization), but not a unary call to the hub's own facet
 // that was authorized when it arrived: it may be the call whose effect
 // changed the decision (a commit revoking its own grant, already applied),
 // and ending it would report that change as permission_denied.
@@ -377,7 +377,7 @@ func TestRecheckSparesUnaryOwnCalls(t *testing.T) {
 	}
 }
 
-// TestWatchReportsEveryNode (hub-admin 4): a new watch begins with the
+// TestWatchReportsEveryNode (sparrow.hub_admin.watching): a new watch begins with the
 // Snapshot and one NodeEvent per configured node, and after every applied
 // revision the hub sends a NodeEvent for every configured node, changed or
 // not, naming that revision.

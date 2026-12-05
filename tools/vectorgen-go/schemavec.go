@@ -29,7 +29,7 @@ const (
 	facetCharts = 17
 )
 
-// ---- facet 1, sparrow.web (section 9.4) ----
+// ---- facet 1, sparrow.web (sparrow.web.modules) ----
 
 func webFacet() []any {
 	return facetDoc(facetWeb, "sparrow.web", "1.0.0", nil,
@@ -257,7 +257,7 @@ func clientSchemaInput() []any {
 }
 
 // The schema a node 'acme.charts' publishes on its own link: the same facet
-// under node-local facet ID 16 (section 10.3).
+// under node-local facet ID 16 (sparrow.hub.composition).
 func nodeSchemaInput() []any {
 	p := chartsV1()
 	p[pID] = 16
@@ -356,36 +356,36 @@ func schemaVectors() O {
 		}
 		c := canonicalFacet(p)
 		hb := enc(facetHashInput(p))
-		add(o("name", name, "description", desc, "spec", "6.2, 6.6", "type", "facet",
+		add(o("name", name, "description", desc, "spec", "schema.document, schema.canonical_form", "type", "facet",
 			"input", tj(p), "canonical", tj(c), "canonical_cbor", hx(enc(c)),
 			"hash_input_diag", diag(hb), "hash_input_cbor", hx(hb), "facet_hash", hx(facetHash(p))))
 	}
-	facetVec("facet/sparrow-web", "Facet 1, sparrow.web (section 9.4): service 0 Client, notification method 0 moduleRejected with input [0, 6] and output unit. Every web-profile server includes it.", webFacet())
+	facetVec("facet/sparrow-web", "Facet 1, sparrow.web (sparrow.web.modules): service 0 Client, notification method 0 moduleRejected with input [0, 6] and output unit. Every web-profile server includes it.", webFacet())
 	facetVec("facet/acme-notes", "Facet 16 'acme.notes': a struct with a tombstoned field (tag 5, flag 0x4) and a deprecated field, a sparse struct, an enum, a union, an alias, two services, method flags incl. 0x8 and 0x10, sigils of all three kinds, retired IDs. Input unsorted.", notesV1())
 	facetVec("facet/acme-charts", "Facet 17 'acme.charts': implements interface acme.charts.Renderer under its own names and annotations, adds a type and a service of its own, and ships a signed web module in its web.modules annotation.", chartsV1())
 
 	iface := rendererIface()
 	ic := canonicalIface(iface)
 	add(o("name", "interface/acme-charts-renderer", "description", "Interface acme.charts.Renderer 1.0.0: one service and exactly the types and sigils it reaches. Its hash covers the canonical interface (names included).",
-		"spec", "6.5, 6.6", "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
+		"spec", "schema.interfaces, schema.canonical_form", "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
 		"hash", hx(ifaceHash(iface)), "expected_valid", true))
 	badIface := rendererIface()
 	badIface[2] = append(badIface[2].([]any), structDef(90, "Unused", list(field(0, "x", tString, 0, nil)), 0, nil))
 	if e := validateIface(badIface); e == nil || e.Code != "interface_not_closed" {
 		panic(fmt.Sprint("bad interface: ", e))
 	}
-	add(o("name", "interface/invalid-not-closed", "description", "An interface with a type its services never reach. An interface contains exactly the types and sigils its services reach (section 6.5).",
-		"spec", "6.5", "type", "interface", "input", tj(badIface), "expected_valid", false, "expected_error", "interface_not_closed"))
+	add(o("name", "interface/invalid-not-closed", "description", "An interface with a type its services never reach. An interface contains exactly the types and sigils its services reach (sparrow.schema.interfaces).",
+		"spec", "schema.interfaces", "type", "interface", "input", tj(badIface), "expected_valid", false, "expected_error", "interface_not_closed"))
 
 	dupIface := rendererIface()
 	dupIface[4].([]any)[0].([]any)[1] = "ChartKind.line"
 	if e := validateIface(dupIface); e == nil || e.Code != "duplicate_sigil_name" {
 		panic(fmt.Sprint("duplicate sigil name interface: ", e))
 	}
-	add(o("name", "interface/invalid-duplicate-sigil-name", "description", "acme.charts.Renderer with its error sigil 66 renamed 'ChartKind.line', the name of enum value sigil 64. Sigil names MUST be unique within a facet or interface (6.5).",
-		"spec", "6.5", "type", "interface", "input", tj(dupIface), "expected_valid", false, "expected_error", "duplicate_sigil_name"))
+	add(o("name", "interface/invalid-duplicate-sigil-name", "description", "acme.charts.Renderer with its error sigil 66 renamed 'ChartKind.line', the name of enum value sigil 64. Sigil names MUST be unique within a facet or interface (sparrow.schema.interfaces).",
+		"spec", "schema.interfaces", "type", "interface", "input", tj(dupIface), "expected_valid", false, "expected_error", "duplicate_sigil_name"))
 
-	// References inside tombstones do not count towards reachability (6.5).
+	// References inside tombstones do not count towards reachability (sparrow.schema.interfaces).
 	withTombstone := func(defineLegacy bool) []any {
 		i := rendererIface()
 		for _, t := range i[2].([]any) {
@@ -403,15 +403,15 @@ func schemaVectors() O {
 		panic(e)
 	}
 	tsc := canonicalIface(tsIface)
-	add(o("name", "interface/tombstone-reference-not-counted", "description", "acme.charts.Renderer with a tombstoned field ChartSpec.legacy (tag 3, flags 0x5) whose type 90 the interface does not contain. References inside tombstones are not checked (6.6 rule 3) and do not count when deciding what the services reach (6.5), so the interface is valid and closed without type 90.",
-		"spec", "6.5, 6.6", "type", "interface", "input", tj(tsIface), "canonical", tj(tsc), "canonical_cbor", hx(enc(tsc)),
+	add(o("name", "interface/tombstone-reference-not-counted", "description", "acme.charts.Renderer with a tombstoned field ChartSpec.legacy (tag 3, flags 0x5) whose type 90 the interface does not contain. References inside tombstones are not checked (rule 3 of sparrow.schema.canonical_form) and do not count when deciding what the services reach (sparrow.schema.interfaces), so the interface is valid and closed without type 90.",
+		"spec", "schema.interfaces, schema.canonical_form", "type", "interface", "input", tj(tsIface), "canonical", tj(tsc), "canonical_cbor", hx(enc(tsc)),
 		"hash", hx(ifaceHash(tsIface)), "expected_valid", true))
 	tsBad := withTombstone(true)
 	if e := validateIface(tsBad); e == nil || e.Code != "interface_not_closed" {
 		panic(fmt.Sprint("tombstone interface: ", e))
 	}
-	add(o("name", "interface/invalid-reached-only-through-tombstone", "description", "The same interface also defining type 90, which only the tombstone ChartSpec.legacy refers to. A reference inside a tombstone does not reach anything, so type 90 is not reached and the interface is not closed (6.5).",
-		"spec", "6.5", "type", "interface", "input", tj(tsBad), "expected_valid", false, "expected_error", "interface_not_closed"))
+	add(o("name", "interface/invalid-reached-only-through-tombstone", "description", "The same interface also defining type 90, which only the tombstone ChartSpec.legacy refers to. A reference inside a tombstone does not reach anything, so type 90 is not reached and the interface is not closed (sparrow.schema.interfaces).",
+		"spec", "schema.interfaces", "type", "interface", "input", tj(tsBad), "expected_valid", false, "expected_error", "interface_not_closed"))
 
 	// Conformance.
 	namesOnly := func() []any {
@@ -472,7 +472,7 @@ func schemaVectors() O {
 		if got != nil {
 			mismatch = got
 		}
-		add(o("name", c.name, "description", c.desc, "spec", "6.5", "type", "conformance",
+		add(o("name", c.name, "description", c.desc, "spec", "schema.interfaces", "type", "conformance",
 			"interface", "interface/acme-charts-renderer", "facet", tj(c.facet),
 			"expected_conforms", got == nil, "first_mismatch", mismatch))
 	}
@@ -484,17 +484,17 @@ func schemaVectors() O {
 		c := compactSchema(canonicalSchema(input))
 		hi := schemaHashInput(input)
 		hb := enc(hi)
-		add(o("name", name, "description", desc, "spec", "6.2, 6.6", "type", "schema",
+		add(o("name", name, "description", desc, "spec", "schema.document, schema.canonical_form", "type", "schema",
 			"input", tj(input), "canonical", tj(c), "canonical_cbor", hx(enc(c)), "canonical_length", len(enc(c)),
 			"facet_hashes", facetHashes(input),
 			"hash_input", tj(hi), "hash_input_diag", diag(hb), "hash_input_cbor", hx(hb), "hash", hx(schemaHash(input))))
 	}
-	schemaVec("schema/server-base", "Server schema 'acme.host' with facets 1 (sparrow.web), 16 (acme.notes) and 17 (acme.charts), listed by ID as 6.1 requires (their contents unsorted), and top-level web.* annotations (web.apply, web.keys with the acme certificate, web.revoked). The schema hash covers [format, name, version, [* [facet_id, facet_name, facet_hash]], annotations].", serverSchemaInput())
+	schemaVec("schema/server-base", "Server schema 'acme.host' with facets 1 (sparrow.web), 16 (acme.notes) and 17 (acme.charts), listed by ID as sparrow.schema.ids requires (their contents unsorted), and top-level web.* annotations (web.apply, web.keys with the acme certificate, web.revoked). The schema hash covers [format, name, version, [* [facet_id, facet_name, facet_hash]], annotations].", serverSchemaInput())
 	schemaVec("schema/client", "Client schema as sent in Hello.client_schema.", clientSchemaInput())
 	schemaVec("schema/node-acme-charts", "The schema node 'acme.charts' publishes on its own link: the acme.charts facet under node-local facet ID 16. Its facet hash equals that of facet 17 in schema/server-base.", nodeSchemaInput())
 
 	shared := func(id int64, name string) []any { p := notesV1(); p[pID], p[pName] = id, name; return p }
-	schemaVec("schema/shared-definitions", "A hub's schema listing the same definition three times: acme.notes (16), beta.notes (18) and gamma.notes (19) differ only in facet ID and name, so they have the same facet hash. On the wire the first is written in full and the others as facet references [id, name, same_as] to facet 16 (6.2); acme.charts (17) is written in full. The schema hash is computed over the full facets as always.",
+	schemaVec("schema/shared-definitions", "A hub's schema listing the same definition three times: acme.notes (16), beta.notes (18) and gamma.notes (19) differ only in facet ID and name, so they have the same facet hash. On the wire the first is written in full and the others as facet references [id, name, same_as] to facet 16 (sparrow.schema.document); acme.charts (17) is written in full. The schema hash is computed over the full facets as always.",
 		schemaDoc("acme.hub", "1.0.0", list(shared(16, "acme.notes"), chartsV1(), shared(18, "beta.notes"), shared(19, "gamma.notes")), nil))
 
 	scenarioSchemaVectors(add, schemaVec)
@@ -506,8 +506,8 @@ func schemaVectors() O {
 	if e == nil || e.Code != "facets_not_sorted" || validateSchema(unsorted) != nil {
 		panic(fmt.Sprint("facets order: ", e))
 	}
-	add(o("name", "schema/sent-facets-out-of-order", "description", "schema/server-base with its facets listed as 17, 16, 1. A schema lists its facets sorted by ID (6.1), and a receiver checks the rules of 6.1 (6.6 rule 3), so as a received document it is invalid. Its contents are otherwise valid, and canonicalisation for hashing would sort it (the hash equals schema/server-base's).",
-		"spec", "6.1, 6.6", "type", "schema_sent", "input", tj(unsorted), "expected_valid", false, "expected_error", "facets_not_sorted",
+	add(o("name", "schema/sent-facets-out-of-order", "description", "schema/server-base with its facets listed as 17, 16, 1. A schema lists its facets sorted by ID (sparrow.schema.ids), and a receiver checks the rules of sparrow.schema.ids (rule 3 of sparrow.schema.canonical_form), so as a received document it is invalid. Its contents are otherwise valid, and canonicalisation for hashing would sort it (the hash equals schema/server-base's).",
+		"spec", "schema.ids, schema.canonical_form", "type", "schema_sent", "input", tj(unsorted), "expected_valid", false, "expected_error", "facets_not_sorted",
 		"hash_if_canonicalised", hx(schemaHash(unsorted))))
 
 	renamedWeb := serverSchemaInput()
@@ -515,8 +515,8 @@ func schemaVectors() O {
 	if e := validateSentSchema(renamedWeb); e == nil || e.Code != "facet1_mismatch" || hx(facetHash(renamedWeb[3].([]any)[0].([]any))) != hx(facetHash(webFacet())) {
 		panic(fmt.Sprint("facet 1 renamed: ", e))
 	}
-	add(o("name", "schema/invalid-facet1-renamed", "description", "schema/server-base with facet 1 named 'acme.web' instead of 'sparrow.web'. Its facet hash still equals that of sparrow.web (names are not hashed), but facet 1 MUST match its definition by name and facet hash (6.1), so the schema is invalid.",
-		"spec", "6.1, 9.4", "type", "schema_invalid", "input", tj(renamedWeb), "facet_hash", hx(facetHash(webFacet())), "expected_valid", false, "expected_error", "facet1_mismatch"))
+	add(o("name", "schema/invalid-facet1-renamed", "description", "schema/server-base with facet 1 named 'acme.web' instead of 'sparrow.web'. Its facet hash still equals that of sparrow.web (names are not hashed), but facet 1 MUST match its definition by name and facet hash (sparrow.schema.ids), so the schema is invalid.",
+		"spec", "schema.ids, web.modules", "type", "schema_invalid", "input", tj(renamedWeb), "facet_hash", hx(facetHash(webFacet())), "expected_valid", false, "expected_error", "facet1_mismatch"))
 
 	// Facet hash invariance under rename and re-id.
 	pa := notesV1()
@@ -527,8 +527,8 @@ func schemaVectors() O {
 	if hx(facetHash(pa)) != hx(facetHash(pb)) || hx(schemaHash(sa)) == hx(schemaHash(sb)) {
 		panic("facet hash invariance")
 	}
-	add(o("name", "schema/facet-hash-invariance", "description", "The same facet listed as 16 'acme.notes' and as 42 'hub-b/acme.notes' (an imported name, section 10.8): identical facet hash, different schema hashes.",
-		"spec", "6.6, 10.8", "type", "facet_hash_invariance",
+	add(o("name", "schema/facet-hash-invariance", "description", "The same facet listed as 16 'acme.notes' and as 42 'hub-b/acme.notes' (an imported name, sparrow.hub.federation): identical facet hash, different schema hashes.",
+		"spec", "schema.canonical_form, hub.federation", "type", "facet_hash_invariance",
 		"schema_a", tj(sa), "schema_b", tj(sb),
 		"facet_hash", hx(facetHash(pa)), "schema_hash_a", hx(schemaHash(sa)), "schema_hash_b", hx(schemaHash(sb))))
 
@@ -544,9 +544,9 @@ func schemaVectors() O {
 			"schema/server-base", r.base, 1, deltaA()},
 		{"schema/delta-2-new-major", "Epoch 2: acme.charts moves to major version 2, which is a new facet: remove facet 17 and add facet 18 (no longer implements the interface). Replace top-level annotations.",
 			"schema/delta-1-replace-facet", r.a, 2, deltaB()},
-		{"schema/delta-3-readd-facet", "Epoch 3: remove facet 18 and bring facet 17 back as acme.charts 1.0.1, a compatible successor of the 1.0.0 the session last saw (allowed, section 6.1).",
+		{"schema/delta-3-readd-facet", "Epoch 3: remove facet 18 and bring facet 17 back as acme.charts 1.0.1, a compatible successor of the 1.0.0 the session last saw (allowed, sparrow.schema.ids).",
 			"schema/delta-2-new-major", r.b, 3, deltaC()},
-		{"schema/delta-4-facet-references", "Epoch 4: add facet 19 'beta.notes' as a facet reference to facet 16, and facet 20 'gamma.notes' as a reference to facet 19, which the same delta added. A reference names a facet of the schema as it stands at that point of the delta and stands for its definition under a new ID and name (6.6). After the delta, facets 19 and 20 are written as references to facet 16.",
+		{"schema/delta-4-facet-references", "Epoch 4: add facet 19 'beta.notes' as a facet reference to facet 16, and facet 20 'gamma.notes' as a reference to facet 19, which the same delta added. A reference names a facet of the schema as it stands at that point of the delta and stands for its definition under a new ID and name (sparrow.schema.canonical_form). After the delta, facets 19 and 20 are written as references to facet 16.",
 			"schema/delta-3-readd-facet", r.c, 4, []any{[]any{0, []any{19, "beta.notes", 16}}, []any{0, []any{20, "gamma.notes", 19}}}},
 	} {
 		res, e := d.st.apply(d.delta)
@@ -556,7 +556,7 @@ func schemaVectors() O {
 		h := schemaHash(res.doc)
 		upd := []any{3, d.epoch, h, d.delta}
 		ub := enc(upd)
-		add(o("name", d.name, "description", d.desc, "spec", "6.6", "type", "delta",
+		add(o("name", d.name, "description", d.desc, "spec", "schema.canonical_form", "type", "delta",
 			"from", d.from, "from_hash", hx(schemaHash(d.st.doc)), "epoch", d.epoch, "delta", tj(d.delta),
 			"expected_valid", true, "removed_facet_ids_after", res.removedIDs(),
 			"canonical_cbor", hx(enc(compactSchema(res.doc))), "facet_hashes", facetHashes(res.doc), "hash", hx(h),
@@ -597,7 +597,7 @@ func schemaVectors() O {
 		st                     *schemaState
 		delta                  []any
 	}{
-		{"schema/delta-invalid-incompatible-replace", "Replace facet 16 with 1.2.0 (same major) where Note.updated (tag 4) changes type from timestamp to uint. Not a compatible change (section 6.7).",
+		{"schema/delta-invalid-incompatible-replace", "Replace facet 16 with 1.2.0 (same major) where Note.updated (tag 4) changes type from timestamp to uint. Not a compatible change (sparrow.schema.evolution).",
 			"schema/delta-1-replace-facet", "incompatible_change", r.a, []any{[]any{0, mod(func(p []any) {
 				for _, t := range p[pTypes].([]any) {
 					if num(t.([]any)[1]) == tyNote {
@@ -614,11 +614,11 @@ func schemaVectors() O {
 				s := adminSvc(p)
 				s[2] = append(s[2].([]any), method(113, "touch", tUnit, tUnit, nil, fNotification, nil))
 			})}}},
-		{"schema/delta-invalid-cross-facet-reference", "Replace facet 16 with a version whose new struct references TypeId 80, which exists only in facet 17. No reference crosses a facet (section 6.1): dangling.",
+		{"schema/delta-invalid-cross-facet-reference", "Replace facet 16 with a version whose new struct references TypeId 80, which exists only in facet 17. No reference crosses a facet (sparrow.schema.ids): dangling.",
 			"schema/delta-1-replace-facet", "dangling_reference", r.a, []any{[]any{0, mod(func(p []any) {
 				p[pTypes] = append(p[pTypes].([]any), structDef(76, "Styled", list(field(0, "theme", 80, 0, nil)), 0, nil))
 			})}}},
-		{"schema/delta-invalid-dropped-not-retired", "Replace facet 16 with a version that drops method 105 without listing [2, 105] in retired (section 6.6 rule 2).",
+		{"schema/delta-invalid-dropped-not-retired", "Replace facet 16 with a version that drops method 105 without listing [2, 105] in retired (rule 2 of sparrow.schema.canonical_form).",
 			"schema/delta-1-replace-facet", "dropped_id_not_retired", r.a, []any{[]any{0, mod(func(p []any) {
 				s := notesSvc(p)
 				ms := []any{}
@@ -629,69 +629,69 @@ func schemaVectors() O {
 				}
 				s[2] = ms
 			})}}},
-		{"schema/delta-invalid-facet-renamed", "Replace facet 16 with a facet named 'acme.memos'. Renaming a facet is not allowed (section 6.7).",
+		{"schema/delta-invalid-facet-renamed", "Replace facet 16 with a facet named 'acme.memos'. Renaming a facet is not allowed (sparrow.schema.evolution).",
 			"schema/delta-1-replace-facet", "facet_renamed", r.a, []any{[]any{0, mod(func(p []any) { p[pName] = "acme.memos" })}}},
-		{"schema/delta-invalid-major-in-place", "Replace facet 16 in place with version 2.0.0. A new major version is a new facet (section 10.3), so an in-place replace across majors is rejected.",
+		{"schema/delta-invalid-major-in-place", "Replace facet 16 in place with version 2.0.0. A new major version is a new facet (sparrow.hub.composition), so an in-place replace across majors is rejected.",
 			"schema/delta-1-replace-facet", "major_version_changed", r.a, []any{[]any{0, mod(func(p []any) { p[pVersion] = "2.0.0" })}}},
-		{"schema/delta-invalid-float", "Top-level annotations containing a float. Canonical data MUST NOT contain floats (section 3.2).",
+		{"schema/delta-invalid-float", "Top-level annotations containing a float. Canonical data MUST NOT contain floats (sparrow.encoding.canonical).",
 			"schema/delta-1-replace-facet", "float_in_canonical_data", r.a, []any{[]any{2, ann{"web.apply": "hot", "ui.scale": 1.5}}}},
-		{"schema/delta-invalid-reserved-facet-id", "Add a facet with ID 5. Facet IDs 0 and 2-15 MUST NOT appear (6.1).",
+		{"schema/delta-invalid-reserved-facet-id", "Add a facet with ID 5. Facet IDs 0 and 2-15 MUST NOT appear (sparrow.schema.ids).",
 			"schema/delta-1-replace-facet", "reserved_facet_id", r.a, []any{[]any{0, facetDoc(5, "acme.extra", "1.0.0", nil, nil, nil, nil, nil, nil)}}},
-		{"schema/delta-invalid-facet-name-non-ascii", "Add a facet named 'acme.caf\u00e9'. Facet names match [a-z0-9-]+(\\.[a-z0-9-]+)*, ASCII only (6.1).",
+		{"schema/delta-invalid-facet-name-non-ascii", "Add a facet named 'acme.caf\u00e9'. Facet names match [a-z0-9-]+(\\.[a-z0-9-]+)*, ASCII only (sparrow.schema.ids).",
 			"schema/delta-1-replace-facet", "invalid_name", r.a, []any{[]any{0, facetDoc(19, "acme.caf\u00e9", "1.0.0", nil, nil, nil, nil, nil, nil)}}},
 		{"schema/delta-invalid-facet-name-uppercase", "Add a facet named 'Acme.Tools': upper case is outside the facet-name grammar.",
 			"schema/delta-1-replace-facet", "invalid_name", r.a, []any{[]any{0, facetDoc(19, "Acme.Tools", "1.0.0", nil, nil, nil, nil, nil, nil)}}},
-		{"schema/delta-invalid-type-name-non-ascii", "Add a facet whose struct is named 'Gr\u00fc\u00dfe'. Type names are ASCII (6.1).",
+		{"schema/delta-invalid-type-name-non-ascii", "Add a facet whose struct is named 'Gr\u00fc\u00dfe'. Type names are ASCII (sparrow.schema.ids).",
 			"schema/delta-1-replace-facet", "invalid_name", r.a, []any{[]any{0, facetDoc(19, "acme.greetings", "1.0.0", list(structDef(64, "Gr\u00fc\u00dfe", list(field(0, "text", tString, 0, nil)), 0, nil)), nil, nil, nil, nil, nil)}}},
-		{"schema/delta-invalid-variant-name-non-ascii", "Add a facet whose union has a variant named 'gel\u00f6scht'. Variant names are ASCII (6.1).",
+		{"schema/delta-invalid-variant-name-non-ascii", "Add a facet whose union has a variant named 'gel\u00f6scht'. Variant names are ASCII (sparrow.schema.ids).",
 			"schema/delta-1-replace-facet", "invalid_name", r.a, []any{[]any{0, facetDoc(19, "acme.events", "1.0.0", list(unionDef(64, "Event", list(variant(0, "gel\u00f6scht", tUnit, 0, nil)), nil)), nil, nil, nil, nil, nil)}}},
-		{"schema/delta-invalid-facet1-mismatch", "Replace facet 1 with sparrow.web version 1.0.1. Facet 1 MUST match its definition exactly, by facet hash (6.1).",
+		{"schema/delta-invalid-facet1-mismatch", "Replace facet 1 with sparrow.web version 1.0.1. Facet 1 MUST match its definition exactly, by facet hash (sparrow.schema.ids).",
 			"schema/delta-1-replace-facet", "facet1_mismatch", r.a, []any{[]any{0, func() []any { p := webFacet(); p[pVersion] = "1.0.1"; return p }()}}},
-		{"schema/delta-invalid-required-made-optional", "Replace facet 16 with 1.2.0 where the required field Note.title (tag 1) becomes optional (flag 0x1). Making a required field optional is not allowed: older readers still require it (6.7).",
+		{"schema/delta-invalid-required-made-optional", "Replace facet 16 with 1.2.0 where the required field Note.title (tag 1) becomes optional (flag 0x1). Making a required field optional is not allowed: older readers still require it (sparrow.schema.evolution).",
 			"schema/delta-1-replace-facet", "incompatible_change", r.a, []any{[]any{0, mod(func(p []any) {
 				noteField(p, tyNote, 1)[3] = ffOptional
 			})}}},
-		{"schema/delta-invalid-tombstone-changes-type", "Replace facet 16 with 1.2.0 where the optional field Note.color (tag 6) becomes a tombstone (flags 0x5) and at the same time changes its type from [2, 66] to [2, 6]. A tombstone keeps its last definition (6.7).",
+		{"schema/delta-invalid-tombstone-changes-type", "Replace facet 16 with 1.2.0 where the optional field Note.color (tag 6) becomes a tombstone (flags 0x5) and at the same time changes its type from [2, 66] to [2, 6]. A tombstone keeps its last definition (sparrow.schema.evolution).",
 			"schema/delta-1-replace-facet", "incompatible_change", r.a, []any{[]any{0, mod(func(p []any) {
 				f := noteField(p, tyNote, 6)
 				f[2], f[3] = tOpt(tString), ffOptional|ffRemoved
 			})}}},
-		{"schema/delta-invalid-existing-tombstone-changes-type", "Replace facet 16 with 1.2.0 where the variant Change.cleared (tag 2), already a tombstone in 1.1.0, changes its type from unit to string. A tombstone keeps its last definition and never changes again, apart from its name and annotations (6.7).",
+		{"schema/delta-invalid-existing-tombstone-changes-type", "Replace facet 16 with 1.2.0 where the variant Change.cleared (tag 2), already a tombstone in 1.1.0, changes its type from unit to string. A tombstone keeps its last definition and never changes again, apart from its name and annotations (sparrow.schema.evolution).",
 			"schema/delta-1-replace-facet", "incompatible_change", r.a, []any{[]any{0, mod(func(p []any) {
 				noteField(p, tyChange, 2)[2] = tString
 			})}}},
-		{"schema/delta-invalid-tombstone-flags-changed", "Replace facet 16 with 1.2.0 where the tombstone Note.legacyLabel (tag 5, flags 0x5) also gets the deprecated flag (flags 0x7). A tombstone never changes again, apart from its name and annotations (6.7).",
+		{"schema/delta-invalid-tombstone-flags-changed", "Replace facet 16 with 1.2.0 where the tombstone Note.legacyLabel (tag 5, flags 0x5) also gets the deprecated flag (flags 0x7). A tombstone never changes again, apart from its name and annotations (sparrow.schema.evolution).",
 			"schema/delta-1-replace-facet", "incompatible_change", r.a, []any{[]any{0, mod(func(p []any) {
 				noteField(p, tyNote, 5)[3] = ffOptional | ffRemoved | ffDeprecated
 			})}}},
-		{"schema/delta-invalid-notification-output", "Replace facet 16 with 1.2.0 that adds method 106 'ping' flagged notification (0x2) with output bool. A notification MUST have output unit (6.4).",
+		{"schema/delta-invalid-notification-output", "Replace facet 16 with 1.2.0 that adds method 106 'ping' flagged notification (0x2) with output bool. A notification MUST have output unit (sparrow.schema.services).",
 			"schema/delta-1-replace-facet", "invalid_notification", r.a, []any{[]any{0, mod(func(p []any) {
 				s := notesSvc(p)
 				s[2] = append(s[2].([]any), method(106, "ping", tUnit, tBool, nil, fNotification, nil))
 			})}}},
-		{"schema/delta-invalid-notification-byte-stream", "Replace facet 16 with 1.2.0 that adds method 106 'drop' flagged notification (0x2, and 0x8 as its input reaches [4]) whose input is an Attachment, which has a [4] field. A notification MUST NOT have [4] in its input (6.4, 7.3).",
+		{"schema/delta-invalid-notification-byte-stream", "Replace facet 16 with 1.2.0 that adds method 106 'drop' flagged notification (0x2, and 0x8 as its input reaches [4]) whose input is an Attachment, which has a [4] field. A notification MUST NOT have [4] in its input (sparrow.schema.services and sparrow.rpc.shapes).",
 			"schema/delta-1-replace-facet", "invalid_notification", r.a, []any{[]any{0, mod(func(p []any) {
 				s := notesSvc(p)
 				s[2] = append(s[2].([]any), method(106, "drop", tyAttachment, tUnit, nil, fNotification|fInputEnd, nil))
 			})}}},
-		{"schema/delta-invalid-reserved-type-id", "Replace facet 16 with 1.2.0 that adds a struct whose field has type 12. TypeIds 12-31 are reserved for built-ins of later core versions, so a schema that uses them is invalid (6.4).",
+		{"schema/delta-invalid-reserved-type-id", "Replace facet 16 with 1.2.0 that adds a struct whose field has type 12. TypeIds 12-31 are reserved for built-ins of later core versions, so a schema that uses them is invalid (sparrow.schema.services).",
 			"schema/delta-1-replace-facet", "reserved_type_id", r.a, []any{[]any{0, mod(func(p []any) {
 				p[pTypes] = append(p[pTypes].([]any), structDef(76, "Future", list(field(0, "x", 12, 0, nil)), 0, nil))
 			})}}},
-		{"schema/delta-invalid-duplicate-sigil-name", "Replace facet 16 with 1.2.0 that adds an enum Shade (type 76) whose one value, sigil 84, is named 'Color.red' like sigil 70. Sigil names MUST be unique within a facet; an enum value's sigil is named after its enum, so Shade's red would be 'Shade.red' (6.5).",
+		{"schema/delta-invalid-duplicate-sigil-name", "Replace facet 16 with 1.2.0 that adds an enum Shade (type 76) whose one value, sigil 84, is named 'Color.red' like sigil 70. Sigil names MUST be unique within a facet; an enum value's sigil is named after its enum, so Shade's red would be 'Shade.red' (sparrow.schema.interfaces).",
 			"schema/delta-1-replace-facet", "duplicate_sigil_name", r.a, []any{[]any{0, mod(func(p []any) {
 				p[pTypes] = append(p[pTypes].([]any), enumDef(76, "Shade", list(84), nil))
 				p[pSigils] = append(p[pSigils].([]any), sigil(84, "Color.red", 0, nil))
 			})}}},
-		{"schema/delta-invalid-sigil-in-two-enums", "Replace facet 16 with 1.2.0 that adds an enum Shade (type 76) whose one value is sigil 70, already the value Color.red of enum Color. A kind-0 sigil is a value of exactly one enum (6.5).",
+		{"schema/delta-invalid-sigil-in-two-enums", "Replace facet 16 with 1.2.0 that adds an enum Shade (type 76) whose one value is sigil 70, already the value Color.red of enum Color. A kind-0 sigil is a value of exactly one enum (sparrow.schema.interfaces).",
 			"schema/delta-1-replace-facet", "sigil_in_two_enums", r.a, []any{[]any{0, mod(func(p []any) {
 				p[pTypes] = append(p[pTypes].([]any), enumDef(76, "Shade", list(70), nil))
 			})}}},
-		{"schema/delta-invalid-facet-reference-unknown", "Add facet 19 as a facet reference to facet 99, which the schema does not list (6.6).",
+		{"schema/delta-invalid-facet-reference-unknown", "Add facet 19 as a facet reference to facet 99, which the schema does not list (sparrow.schema.canonical_form).",
 			"schema/delta-1-replace-facet", "unknown_facet", r.a, []any{[]any{0, []any{19, "beta.notes", 99}}}},
-		{"schema/delta-invalid-facet-reference-removed", "Remove facet 16, then add facet 19 as a facet reference to it. A reference resolves against the schema as it stands at that point of the delta, where facet 16 is gone (6.6).",
+		{"schema/delta-invalid-facet-reference-removed", "Remove facet 16, then add facet 19 as a facet reference to it. A reference resolves against the schema as it stands at that point of the delta, where facet 16 is gone (sparrow.schema.canonical_form).",
 			"schema/delta-1-replace-facet", "unknown_facet", r.a, []any{[]any{1, 16}, []any{0, []any{19, "beta.notes", 16}}}},
-		{"schema/delta-invalid-readd-renamed", "Facet 17 was removed in epoch 2. Bringing ID 17 back with a different name ('acme.maps') is not allowed (section 6.1).",
+		{"schema/delta-invalid-readd-renamed", "Facet 17 was removed in epoch 2. Bringing ID 17 back with a different name ('acme.maps') is not allowed (sparrow.schema.ids).",
 			"schema/delta-2-new-major", "removed_facet_mismatch", r.b, []any{[]any{0, chartsFacet(chartsOpts{id: facetCharts, name: "acme.maps", version: "1.0.0", noExtras: true})}}},
 	}
 	for _, d := range invalid {
@@ -699,7 +699,7 @@ func schemaVectors() O {
 		if e == nil || e.Code != d.code {
 			panic(fmt.Sprintf("%s: expected %s, got %v", d.name, d.code, e))
 		}
-		add(o("name", d.name, "description", d.desc, "spec", "6.1, 6.6, 6.7", "type", "delta",
+		add(o("name", d.name, "description", d.desc, "spec", "schema.ids, schema.canonical_form, schema.evolution", "type", "delta",
 			"from", d.from, "from_hash", hx(schemaHash(d.st.doc)), "delta", tj(d.delta),
 			"expected_valid", false, "expected_error", d.code, "error_detail", e.Detail))
 	}

@@ -1,9 +1,9 @@
-// Package schema implements the Sparrow facet model (section 6): Go types
+// Package schema implements the Sparrow facet model (sparrow.schema): Go types
 // for schemas, facets, type definitions, services, methods, sigils and
 // interfaces; their CBOR encoding; canonical form and hashes; validation;
-// the compatibility check between versions of a facet (6.7); interface
-// conformance on wire shapes (6.5); deltas (6.6); and the built-in facet 1,
-// sparrow.web (9.4).
+// the compatibility check between versions of a facet (sparrow.schema.evolution); interface
+// conformance on wire shapes (sparrow.schema.interfaces); deltas (sparrow.schema.canonical_form); and the built-in facet 1,
+// sparrow.web (sparrow.web.modules).
 package schema
 
 import (
@@ -13,7 +13,7 @@ import (
 // Format is the schema document format this package implements.
 const Format = 2
 
-// Built-in TypeIds (section 6.3).
+// Built-in TypeIds (sparrow.schema.types).
 const (
 	TypeUnit      uint64 = 0
 	TypeBool      uint64 = 1
@@ -31,7 +31,7 @@ const (
 	// MaxBuiltinType is the highest built-in TypeId this revision defines.
 	MaxBuiltinType = TypeSymbol
 	// FirstReservedBuiltinType and LastReservedBuiltinType bound the TypeIds
-	// reserved for built-ins of later core versions (section 6.4): a schema
+	// reserved for built-ins of later core versions (sparrow.schema.services): a schema
 	// that uses them is invalid under this version.
 	FirstReservedBuiltinType uint64 = 12
 	LastReservedBuiltinType  uint64 = 31
@@ -79,7 +79,7 @@ const (
 	FieldRemoved    uint64 = 0x4 // tombstone
 )
 
-// Method flags (section 6.4).
+// Method flags (sparrow.schema.services).
 const (
 	MethodIdempotent   uint64 = 0x1 // hint
 	MethodNotification uint64 = 0x2
@@ -140,7 +140,7 @@ const (
 	RefByteStream                // [4]
 )
 
-// TypeRef is a type reference (section 6.3).
+// TypeRef is a type reference (sparrow.schema.types).
 type TypeRef struct {
 	Kind RefKind
 	ID   uint64   // RefNamed

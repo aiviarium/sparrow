@@ -1,8 +1,8 @@
-// A small CBOR codec for the subset Sparrow uses (spec section 3).
+// A small CBOR codec for the subset Sparrow uses (sparrow.encoding).
 //
 // Encoding always uses preferred serialization and sorts map keys by the
 // bytewise order of their encoded form, so every encoding is also Core
-// Deterministic Encoding (3.2). Decoding validates the rules of 3.1:
+// Deterministic Encoding (sparrow.encoding.canonical). Decoding validates the rules of sparrow.encoding.allowed_cbor:
 // definite lengths, valid UTF-8, unique map keys, only tags 1 and 37 (tag 1
 // holding an integer or float, tag 37 holding 16 bytes), simple values
 // false/true/null only, and at most 64 levels of nesting (arrays, maps and
@@ -24,12 +24,12 @@
 //
 // Raw wraps an already encoded data item; encoders copy its bytes.
 
-/** CBOR tag numbers Sparrow uses (3.5). */
+/** CBOR tag numbers Sparrow uses (sparrow.encoding.tags). */
 export const TAG_EPOCH_TIME = 1;
 export const TAG_UUID = 37;
 export const TAG_SELF_DESCRIBED = 55799;
 
-/** The nesting limit of section 3.1. */
+/** The nesting limit of sparrow.encoding.allowed_cbor. */
 export const MAX_DEPTH = 64;
 
 /** A tagged data item. */
@@ -274,7 +274,7 @@ export class Writer {
         this.int(v);
         return;
       case 'undefined':
-        throw new CborError('undefined cannot be encoded (3.1)');
+        throw new CborError('undefined cannot be encoded (sparrow.encoding.allowed_cbor)');
       case 'object':
         break;
       default:
@@ -405,7 +405,7 @@ export interface DecodeOptions {
   maxDepth?: number;
   /** Tags a profile registered beyond 1 and 37. */
   extraTags?: number[];
-  /** Reject floats anywhere (canonical data, 3.2). */
+  /** Reject floats anywhere (canonical data, sparrow.encoding.canonical). */
   noFloats?: boolean;
   /** Reject integers, lengths and floats not in preferred serialization. */
   requirePreferred?: boolean;
@@ -466,7 +466,7 @@ export class Reader {
         return { major, info, arg: big <= MAX_SAFE ? Number(big) : big, size: 9 };
       }
       case 31:
-        if (major >= 2 && major <= 5) throw new CborError('indefinite length is not allowed (3.1)', off);
+        if (major >= 2 && major <= 5) throw new CborError('indefinite length is not allowed (sparrow.encoding.allowed_cbor)', off);
         if (major === 7) throw new CborError('break code outside an indefinite item', off);
         throw new CborError('malformed item', off);
       default:
@@ -497,7 +497,7 @@ export class Reader {
 
   /**
    * Reads an unsigned integer of at most 2^53 - 1, the bound of every integer
-   * a message defines itself (3.1).
+   * a message defines itself (sparrow.encoding.allowed_cbor).
    */
   uintNumber(): number {
     const at = this.off;
@@ -587,7 +587,7 @@ export class Reader {
     this.off++;
   }
 
-  /** Reads a float (any width) or an integer where a float is declared (3.1). */
+  /** Reads a float (any width) or an integer where a float is declared (sparrow.encoding.allowed_cbor). */
   float(): number {
     const b = this.buf[this.off];
     switch (b) {
@@ -674,7 +674,7 @@ function isPreferred(h: Head): boolean {
 
 const ALLOWED_TAGS = new Set([TAG_EPOCH_TIME, TAG_UUID]);
 
-/** Decodes one item with every 3.1 check; builds the generic value when build is set. */
+/** Decodes one item with every sparrow.encoding.allowed_cbor check; builds the generic value when build is set. */
 function item(r: Reader, depth: number, o: DecodeOptions, maxDepth: number, build: boolean): unknown {
   const start = r.off;
   const b = r.buf[start];
@@ -696,11 +696,11 @@ function item(r: Reader, depth: number, o: DecodeOptions, maxDepth: number, buil
         r.off++;
         return null;
       case 23:
-        throw new CborError('undefined is not allowed (3.1)', start);
+        throw new CborError('undefined is not allowed (sparrow.encoding.allowed_cbor)', start);
       case 25:
       case 26:
       case 27: {
-        if (o.noFloats) throw new CborError('float in canonical data (3.2)', start);
+        if (o.noFloats) throw new CborError('float in canonical data (sparrow.encoding.canonical)', start);
         const x = r.float();
         if (o.requirePreferred) {
           const w = new Writer(9);
@@ -713,7 +713,7 @@ function item(r: Reader, depth: number, o: DecodeOptions, maxDepth: number, buil
       default:
         if (info === 31) throw new CborError('break code outside an indefinite item', start);
         if (info >= 28) throw new CborError(`reserved additional information ${info}`, start);
-        throw new CborError('simple values other than false, true and null are not allowed (3.1)', start);
+        throw new CborError('simple values other than false, true and null are not allowed (sparrow.encoding.allowed_cbor)', start);
     }
   }
   const h = r.peekHead();
@@ -746,7 +746,7 @@ function item(r: Reader, depth: number, o: DecodeOptions, maxDepth: number, buil
         const koff = r.off;
         const k = item(r, depth + 1, o, maxDepth, true);
         const kb = hexKey(encode(k));
-        if (seen.has(kb)) throw new CborError('duplicate map key (3.1)', koff);
+        if (seen.has(kb)) throw new CborError('duplicate map key (sparrow.encoding.allowed_cbor)', koff);
         seen.add(kb);
         const v = item(r, depth + 1, o, maxDepth, build);
         if (out) out.set(k, v);
@@ -757,7 +757,7 @@ function item(r: Reader, depth: number, o: DecodeOptions, maxDepth: number, buil
       const t = r.tag();
       const tn = typeof t === 'bigint' ? -1 : t;
       if (!ALLOWED_TAGS.has(tn) && !(o.extraTags && o.extraTags.includes(tn))) {
-        throw new CborError(`tag ${t} is not allowed (3.5)`, start);
+        throw new CborError(`tag ${t} is not allowed (sparrow.encoding.tags)`, start);
       }
       const cstart = r.off;
       if (tn === TAG_EPOCH_TIME) {
@@ -784,7 +784,7 @@ function hexKey(b: Uint8Array): string {
   return s;
 }
 
-/** Checks that b is exactly one data item following the rules of 3.1. */
+/** Checks that b is exactly one data item following the rules of sparrow.encoding.allowed_cbor. */
 export function validate(b: Uint8Array, o: DecodeOptions = {}): void {
   const r = new Reader(b);
   item(r, 1, o, o.maxDepth ?? MAX_DEPTH, false);

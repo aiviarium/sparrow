@@ -15,7 +15,7 @@ import (
 )
 
 // TestCreditBackPressure: a fast sender and a slow reader; the receiver
-// never buffers more than its credit plus one message (7.4).
+// never buffers more than its credit plus one message (sparrow.rpc.flow_control).
 func TestCreditBackPressure(t *testing.T) {
 	t.Parallel()
 	forBindings(t, func(t *testing.T, b binding) {
@@ -249,7 +249,7 @@ func TestLeaseShrink(t *testing.T) {
 }
 
 // TestPoolExhausted: with every allowed stream leased, calls fall back to
-// the shared lane (4.2 rule 6), or wait with WaitForLease.
+// the shared lane (rule 6 of sparrow.streams.leasing), or wait with WaitForLease.
 func TestPoolExhausted(t *testing.T) {
 	t.Parallel()
 	for _, wait := range []bool{false, true} {
@@ -345,7 +345,7 @@ func TestMaxStreamsEnforced(t *testing.T) {
 }
 
 // TestGoAwayDrain: GoAway lets running calls finish, refuses new ones and
-// then closes the session (5.6).
+// then closes the session (sparrow.session.shutdown).
 func TestGoAwayDrain(t *testing.T) {
 	t.Parallel()
 	forBindings(t, func(t *testing.T, b binding) {

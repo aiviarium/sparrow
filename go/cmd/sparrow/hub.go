@@ -1,6 +1,6 @@
 // sparrow hub runs the Sparrow reference server: a hub (Hub Profile,
-// core spec section 10) configured at run time through sparrow.hub.admin
-// (spec/hub-admin.md), listening on WebTransport (HTTP/3) and WebSocket.
+// sparrow.hub) configured at run time through sparrow.hub.admin
+// (sparrow.hub_admin), listening on WebTransport (HTTP/3) and WebSocket.
 //
 //	sparrow hub -config hub.json [-addr-file addrs.json]
 //
@@ -67,14 +67,14 @@ type Config struct {
 	} `json:"tls"`
 	SelfSigned bool     `json:"selfSigned"`
 	Hosts      []string `json:"hosts"`
-	// DataDir holds the persisted state (hub-admin 2.4).
+	// DataDir holds the persisted state (sparrow.hub_admin.configuration.persistence).
 	DataDir string `json:"dataDir"`
 	// Bootstrap administrators, always allowed on sparrow.hub.admin; each
 	// authenticates with ["bearer", credential]. CredentialFile reads the
 	// credential from a file instead.
 	Bootstrap []BootstrapAdmin `json:"bootstrap"`
 	// Tokens are static bearer credentials for clients (development and
-	// tests; reference-server note, section 5).
+	// tests; sparrow.reference_server.web_profile).
 	Tokens []struct {
 		Token     string   `json:"token"`
 		Principal string   `json:"principal"`
@@ -110,7 +110,7 @@ type Config struct {
 	// unless disabled).
 	Gateway GatewayConfig `json:"gateway"`
 	// ConnectTimeoutMs bounds how long a call waits for a node that is not
-	// connected (core 10.7; default 10000).
+	// connected (sparrow.hub.offline; default 10000).
 	ConnectTimeoutMs uint64 `json:"connectTimeoutMs"`
 	// RedialBackoffMs and RedialBackoffMaxMs bound the wait before the hub
 	// redials a dialed node (defaults 500 and 30000), DialTimeoutMs one
@@ -170,7 +170,7 @@ type GatewayConfig struct {
 	TrustForwarded bool `json:"trustForwarded"`
 }
 
-// WebConfig configures the Web Profile (core spec section 9).
+// WebConfig configures the Web Profile (sparrow.web).
 type WebConfig struct {
 	Enabled bool `json:"-"`
 	// Audience names this edge instance in tickets (default: the
@@ -199,7 +199,7 @@ type WebConfig struct {
 	MinHostAPI string `json:"minHostApi"`
 }
 
-// IssuerConfig is a trusted issuer (Hub Profile 10.4): an OpenID Connect
+// IssuerConfig is a trusted issuer (sparrow.hub.authorization): an OpenID Connect
 // provider whose JWTs, or opaque tokens it introspects, the hub accepts for
 // people on Web Profile endpoints, and whose people a peer hub may name.
 // Changing the issuers needs a restart.
@@ -718,13 +718,13 @@ func newTickets(w *WebConfig, a Addrs) (*web.Tickets, error) {
 		}
 	}
 	if w.TicketLifetimeMs > 60000 {
-		return nil, errors.New("web.ticketLifetimeMs is at most 60000 (9.2)")
+		return nil, errors.New("web.ticketLifetimeMs is at most 60000 (sparrow.web.tickets)")
 	}
 	return &web.Tickets{Key: key, Audience: aud, Lifetime: time.Duration(w.TicketLifetimeMs) * time.Millisecond}, nil
 }
 
 // originChecker allows requests without Origin, the hub's own origin, and
-// the configured ones (4.6: servers MUST check Origin).
+// the configured ones (sparrow.streams.websocket: servers MUST check Origin).
 func originChecker(allowed []string) func(*http.Request) bool {
 	return func(r *http.Request) bool {
 		o := r.Header.Get("Origin")

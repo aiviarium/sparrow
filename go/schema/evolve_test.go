@@ -8,7 +8,7 @@ import (
 	"github.com/aiviarium/sparrow/go/internal/fuzzseed"
 )
 
-// TestCompatible walks the table of section 6.7 row by row.
+// TestCompatible walks the table of sparrow.schema.evolution row by row.
 func TestCompatible(t *testing.T) {
 	tests := []struct {
 		name   string

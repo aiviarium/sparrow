@@ -18,7 +18,7 @@ func (m *Mismatch) Error() string {
 	return fmt.Sprintf("schema: facet does not implement the interface: %v %d differs", m.Space, m.ID)
 }
 
-// Wire shapes (section 6.5): the canonical encoding of a definition with
+// Wire shapes (sparrow.schema.interfaces): the canonical encoding of a definition with
 // every name replaced by "", every annotations map by {}, the hint flags
 // cleared (method 0x1 and 0x4, field 0x2), and for a service its method
 // list left out.
@@ -62,7 +62,7 @@ func sigilShape(s *Sigil) []byte {
 	return w.b
 }
 
-// Conforms checks whether a facet implements an interface (section 6.5):
+// Conforms checks whether a facet implements an interface (sparrow.schema.interfaces):
 // every type, sigil and service of the interface appears in the facet with
 // the same ID and wire shape, and every method of each interface service
 // appears in the facet's service of the same ID with the same ID and wire

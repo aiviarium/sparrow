@@ -5,7 +5,7 @@
     {
       "name": "int/uint/0",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 3,
@@ -20,7 +20,7 @@
     {
       "name": "int/uint/23",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 3,
@@ -35,7 +35,7 @@
     {
       "name": "int/uint/24",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 3,
@@ -50,7 +50,7 @@
     {
       "name": "int/uint/255",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 3,
@@ -65,7 +65,7 @@
     {
       "name": "int/uint/256",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 3,
@@ -80,7 +80,7 @@
     {
       "name": "int/uint/65535",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 3,
@@ -95,7 +95,7 @@
     {
       "name": "int/uint/65536",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 3,
@@ -110,7 +110,7 @@
     {
       "name": "int/uint/4294967295",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 3,
@@ -125,7 +125,7 @@
     {
       "name": "int/uint/4294967296",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 3,
@@ -140,7 +140,7 @@
     {
       "name": "int/uint/9007199254740991",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 3,
@@ -155,7 +155,7 @@
     {
       "name": "int/uint/9007199254740992",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 3,
@@ -174,7 +174,7 @@
     {
       "name": "int/uint/18446744073709551615",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 3,
@@ -193,7 +193,7 @@
     {
       "name": "int/int/-1",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 2,
@@ -208,7 +208,7 @@
     {
       "name": "int/int/-24",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 2,
@@ -223,7 +223,7 @@
     {
       "name": "int/int/-25",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 2,
@@ -238,7 +238,7 @@
     {
       "name": "int/int/-256",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 2,
@@ -253,7 +253,7 @@
     {
       "name": "int/int/-257",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 2,
@@ -268,7 +268,7 @@
     {
       "name": "int/int/-9223372036854775808",
       "description": "Integers MUST use the shortest form.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "int",
       "schema_type": 2,
@@ -287,7 +287,7 @@
     {
       "name": "float/float64/1.5",
       "description": "Exact in half precision.",
-      "spec": "3.1, 3.2",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float64",
@@ -303,8 +303,8 @@
     },
     {
       "name": "float/float64/1",
-      "description": "Integral float value 1.0 declared float64: shortest exact width is half precision. A JavaScript sender may also send integer 0x01, which decoders MUST accept (section 3.1). Floats never appear in canonical data (section 3.2).",
-      "spec": "3.1, 3.2",
+      "description": "Integral float value 1.0 declared float64: shortest exact width is half precision. A JavaScript sender may also send integer 0x01, which decoders MUST accept (sparrow.encoding.allowed_cbor). Floats never appear in canonical data (sparrow.encoding.canonical).",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float64",
@@ -321,7 +321,7 @@
     {
       "name": "float/float64/100000",
       "description": "Integral float 100000.0: not exact in half, exact in single precision.",
-      "spec": "3.1, 3.2",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float64",
@@ -338,7 +338,7 @@
     {
       "name": "float/float64/65504",
       "description": "Largest finite half-precision value.",
-      "spec": "3.1, 3.2",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float64",
@@ -355,7 +355,7 @@
     {
       "name": "float/float64/5.960464477539063e-08",
       "description": "Smallest positive half-precision subnormal.",
-      "spec": "3.1, 3.2",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float64",
@@ -372,7 +372,7 @@
     {
       "name": "float/float64/0.1",
       "description": "Not exact in single precision: needs double.",
-      "spec": "3.1, 3.2",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float64",
@@ -389,7 +389,7 @@
     {
       "name": "float/float32/0.1",
       "description": "Declared float32: the float32 value nearest 0.1 (0.10000000149011612) is exact in single precision.",
-      "spec": "3.1, 3.2",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float32",
@@ -406,7 +406,7 @@
     {
       "name": "float/float32/3.4028234663852886e+38",
       "description": "Largest finite float32.",
-      "spec": "3.1, 3.2",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float32",
@@ -423,7 +423,7 @@
     {
       "name": "float/float64/1.0000000000000002",
       "description": "Needs all 53 bits of mantissa.",
-      "spec": "3.1, 3.2",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float64",
@@ -440,7 +440,7 @@
     {
       "name": "float/float64/1e+300",
       "description": "Out of single-precision range.",
-      "spec": "3.1, 3.2",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float64",
@@ -457,7 +457,7 @@
     {
       "name": "float/float64/-0",
       "description": "Negative zero is a distinct half-precision value.",
-      "spec": "3.1, 3.2",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float64",
@@ -474,7 +474,7 @@
     {
       "name": "float/float64/NaN",
       "description": "NaN in its canonical half-precision form 0xf97e00 (RFC 8949, section 4.2.1).",
-      "spec": "3.1, 3.2",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float64",
@@ -491,7 +491,7 @@
     {
       "name": "float/float64/Infinity",
       "description": "Positive infinity in half precision.",
-      "spec": "3.1, 3.2",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float64",
@@ -508,7 +508,7 @@
     {
       "name": "float/float64/-Infinity",
       "description": "Negative infinity in half precision.",
-      "spec": "3.1, 3.2",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "value",
       "rule": "float",
       "schema_type": "float64",
@@ -525,7 +525,7 @@
     {
       "name": "float/integer-on-wire",
       "description": "Decoders MUST accept an integer where a float type is declared (JavaScript cannot tell 3 from 3.0). The wire bytes 0x03 decode to float64 3.0; the canonical encoding of 3.0 is f94200.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "decode_only",
       "rule": "float_from_int",
       "schema_type": "float64",
@@ -536,7 +536,7 @@
     {
       "name": "struct/note",
       "description": "Note (type 64 of facet 16): tag 5 is a tombstoned field (flag 0x4), encoded as null so later fields do not shift; tag 7 'pinned' is absent, so the trailing null is omitted.",
-      "spec": "3.4",
+      "spec": "encoding.values",
       "type": "value",
       "rule": "struct",
       "schema_type": 64,
@@ -610,7 +610,7 @@
     {
       "name": "struct/note-trailing-nulls",
       "description": "Note with body and color absent: the null slot for body (tag 2) stays; tags 5 and 6 are trailing nulls and are omitted.",
-      "spec": "3.4",
+      "spec": "encoding.values",
       "type": "value",
       "rule": "struct",
       "schema_type": 64,
@@ -668,7 +668,7 @@
     {
       "name": "struct/note-pinned",
       "description": "Note with the deprecated field pinned (tag 7) set: slots 2, 5 and 6 are null.",
-      "spec": "3.4",
+      "spec": "encoding.values",
       "type": "value",
       "rule": "struct",
       "schema_type": 64,
@@ -733,8 +733,8 @@
     },
     {
       "name": "struct/7.7-input",
-      "description": "The input struct of the section 7.7 example.",
-      "spec": "3.4, 7.7",
+      "description": "The input struct of the call example (sparrow.rpc.call_example).",
+      "spec": "encoding.values, rpc.call_example",
       "type": "value",
       "rule": "struct",
       "schema_type": "OpenPanel (example, not in the test schema)",
@@ -763,7 +763,7 @@
     {
       "name": "struct/attachment-token",
       "description": "Attachment (type 69) with mime absent and the [4] field carrying byte token 1.",
-      "spec": "3.4, 7.8",
+      "spec": "encoding.values, rpc.byte_streams",
       "type": "value",
       "rule": "struct",
       "schema_type": 69,
@@ -793,7 +793,7 @@
     {
       "name": "sparse/filter-two",
       "description": "Sparse NoteFilter (type 65): a map from field tag to value, absent fields left out. Keys sorted (canonical order).",
-      "spec": "3.4",
+      "spec": "encoding.values",
       "type": "value",
       "rule": "sparse_struct",
       "schema_type": 65,
@@ -830,7 +830,7 @@
     {
       "name": "sparse/filter-empty",
       "description": "Sparse NoteFilter with every field absent: an empty map.",
-      "spec": "3.4",
+      "spec": "encoding.values",
       "type": "value",
       "rule": "sparse_struct",
       "schema_type": 65,
@@ -845,7 +845,7 @@
     {
       "name": "sparse/filter-three",
       "description": "Sparse NoteFilter with query, since and tags.",
-      "spec": "3.4",
+      "spec": "encoding.values",
       "type": "value",
       "rule": "sparse_struct",
       "schema_type": 65,
@@ -903,7 +903,7 @@
     {
       "name": "enum/color-green",
       "description": "Enum value: the sigil as a uint.",
-      "spec": "3.4, 6.5",
+      "spec": "encoding.values, schema.interfaces",
       "type": "value",
       "rule": "enum",
       "schema_type": 66,
@@ -919,7 +919,7 @@
     {
       "name": "union/change-upserted",
       "description": "Union Change (type 67), variant 0 'upserted' carrying a Note.",
-      "spec": "3.4",
+      "spec": "encoding.values",
       "type": "value",
       "rule": "union",
       "schema_type": 67,
@@ -975,7 +975,7 @@
     {
       "name": "union/change-deleted",
       "description": "Union Change, variant 1 'deleted' carrying a NoteId (uuid).",
-      "spec": "3.4",
+      "spec": "encoding.values",
       "type": "value",
       "rule": "union",
       "schema_type": 67,
@@ -1005,7 +1005,7 @@
     {
       "name": "union/change-cleared",
       "description": "Union Change, variant 2 'cleared' carrying unit (null).",
-      "spec": "3.4",
+      "spec": "encoding.values",
       "type": "value",
       "rule": "union",
       "schema_type": 67,
@@ -1025,7 +1025,7 @@
     {
       "name": "dynamic/note",
       "description": "dynamic: [type_id, value] for a Note (a named type of the same facet).",
-      "spec": "3.4, 6.3",
+      "spec": "encoding.values, schema.types",
       "type": "value",
       "rule": "dynamic",
       "schema_type": 10,
@@ -1079,7 +1079,7 @@
     {
       "name": "dynamic/string",
       "description": "dynamic carrying a built-in string (type 6).",
-      "spec": "3.4, 6.3",
+      "spec": "encoding.values, schema.types",
       "type": "value",
       "rule": "dynamic",
       "schema_type": 10,
@@ -1097,7 +1097,7 @@
     {
       "name": "symbol/with-sigil",
       "description": "symbol whose string has a sigil (note.updated = 80): the sigil is sent.",
-      "spec": "6.3",
+      "spec": "schema.types",
       "type": "value",
       "rule": "symbol",
       "schema_type": 11,
@@ -1112,7 +1112,7 @@
     {
       "name": "symbol/text",
       "description": "symbol without a sigil: the text is sent.",
-      "spec": "6.3",
+      "spec": "schema.types",
       "type": "value",
       "rule": "symbol",
       "schema_type": 11,
@@ -1127,7 +1127,7 @@
     {
       "name": "unit",
       "description": "unit is null.",
-      "spec": "6.3",
+      "spec": "schema.types",
       "type": "value",
       "rule": "literal",
       "schema_type": 0,
@@ -1141,7 +1141,7 @@
     {
       "name": "bool/true",
       "description": "bool true.",
-      "spec": "6.3",
+      "spec": "schema.types",
       "type": "value",
       "rule": "literal",
       "schema_type": 1,
@@ -1155,7 +1155,7 @@
     {
       "name": "bytes/empty",
       "description": "Empty byte string.",
-      "spec": "3.4, 6.3",
+      "spec": "encoding.values, schema.types",
       "type": "value",
       "rule": "literal",
       "schema_type": 7,
@@ -1173,7 +1173,7 @@
     {
       "name": "bytes/short",
       "description": "Byte string.",
-      "spec": "3.4, 6.3",
+      "spec": "encoding.values, schema.types",
       "type": "value",
       "rule": "literal",
       "schema_type": 7,
@@ -1191,7 +1191,7 @@
     {
       "name": "string/utf8",
       "description": "Text string with non-ASCII UTF-8.",
-      "spec": "3.1, 6.3",
+      "spec": "encoding.allowed_cbor, schema.types",
       "type": "value",
       "rule": "literal",
       "schema_type": 6,
@@ -1205,7 +1205,7 @@
     {
       "name": "timestamp/int",
       "description": "timestamp: tag 1 + integer seconds (2026-11-27T00:00:00Z).",
-      "spec": "3.5, 6.3",
+      "spec": "encoding.tags, schema.types",
       "type": "value",
       "rule": "literal",
       "schema_type": 8,
@@ -1225,7 +1225,7 @@
     {
       "name": "timestamp/float",
       "description": "timestamp: tag 1 + float seconds (needs double precision).",
-      "spec": "3.5, 6.3",
+      "spec": "encoding.tags, schema.types",
       "type": "value",
       "rule": "literal",
       "schema_type": 8,
@@ -1249,7 +1249,7 @@
     {
       "name": "timestamp/negative",
       "description": "timestamp before 1970: tag 1 + negative integer.",
-      "spec": "3.5, 6.3",
+      "spec": "encoding.tags, schema.types",
       "type": "value",
       "rule": "literal",
       "schema_type": 8,
@@ -1269,7 +1269,7 @@
     {
       "name": "uuid",
       "description": "uuid: tag 37 + 16-byte byte string.",
-      "spec": "3.5, 6.3",
+      "spec": "encoding.tags, schema.types",
       "type": "value",
       "rule": "literal",
       "schema_type": 9,
@@ -1293,7 +1293,7 @@
     {
       "name": "list/strings",
       "description": "List of strings ([0, 6]).",
-      "spec": "3.4, 6.3",
+      "spec": "encoding.values, schema.types",
       "type": "value",
       "rule": "literal",
       "schema_type": [
@@ -1316,7 +1316,7 @@
     {
       "name": "list/empty",
       "description": "Empty list.",
-      "spec": "3.4",
+      "spec": "encoding.values",
       "type": "value",
       "rule": "literal",
       "schema_type": [
@@ -1333,7 +1333,7 @@
     {
       "name": "map/text-keys",
       "description": "Map string => uint. Core Deterministic Encoding sorts keys by their encoded bytes, so \"b\" (61 62) sorts before \"aa\" (62 61 61): shorter strings first, unlike plain string order.",
-      "spec": "3.2, 3.4",
+      "spec": "encoding.canonical, encoding.values",
       "type": "value",
       "rule": "map",
       "schema_type": [
@@ -1373,7 +1373,7 @@
     {
       "name": "map/uint-keys",
       "description": "Map uint => string: 24 (18 18) sorts after 23 (17).",
-      "spec": "3.2, 3.4",
+      "spec": "encoding.canonical, encoding.values",
       "type": "value",
       "rule": "map",
       "schema_type": [
@@ -1426,8 +1426,8 @@
     },
     {
       "name": "map/metadata-hub",
-      "description": "Metadata with all core keys a hub sets when forwarding (section 10.6): deadline (32), context (36, bytes), principal (37, string), plus an application text key.",
-      "spec": "3.2, 3.4",
+      "description": "Metadata with all core keys a hub sets when forwarding (sparrow.hub.context): deadline (32), context (36, bytes), principal (37, string), plus an application text key.",
+      "spec": "encoding.canonical, encoding.values",
       "type": "value",
       "rule": "map",
       "schema_type": "metadata",
@@ -1481,7 +1481,7 @@
     {
       "name": "map/mixed-keys",
       "description": "A map with keys of mixed CBOR major types, as in a generic CBOR value (the CDDL `any` of an annotation value or of Error.details). These keys are not metadata symbols: -1 and -25 are not uints or text, and 1, 24 and 35 are not used as metadata keys here. Core Deterministic Encoding orders uints (major type 0) before negative ints (1) before text (3), bytewise, so 24 (18 18) sorts before -1 (20).",
-      "spec": "3.2, 3.4",
+      "spec": "encoding.canonical, encoding.values",
       "type": "value",
       "rule": "map",
       "schema_type": "any map",
@@ -1554,8 +1554,8 @@
     },
     {
       "name": "map/params",
-      "description": "A params map (section 5.4) in canonical order.",
-      "spec": "3.2, 3.4",
+      "description": "A params map (sparrow.session.messages) in canonical order.",
+      "spec": "encoding.canonical, encoding.values",
       "type": "value",
       "rule": "map",
       "schema_type": "params",
@@ -1605,8 +1605,8 @@
     },
     {
       "name": "depth/64-arrays",
-      "description": "Item whose value is 63 nested arrays around the uint 1. With the message's own array as level 1, the message is nested exactly 64 levels deep and MUST be accepted; the scalar inside adds no level (3.1).",
-      "spec": "3.1, 11",
+      "description": "Item whose value is 63 nested arrays around the uint 1. With the message's own array as level 1, the message is nested exactly 64 levels deep and MUST be accepted; the scalar inside adds no level (sparrow.encoding.allowed_cbor).",
+      "spec": "encoding.allowed_cbor, security",
       "type": "depth",
       "message": [
         18,
@@ -1746,8 +1746,8 @@
     },
     {
       "name": "depth/65-arrays",
-      "description": "The same Item with one more array: nested 65 levels deep, so a decoder MUST reject it (3.1).",
-      "spec": "3.1, 11",
+      "description": "The same Item with one more array: nested 65 levels deep, so a decoder MUST reject it (sparrow.encoding.allowed_cbor).",
+      "spec": "encoding.allowed_cbor, security",
       "type": "depth",
       "message": [
         18,
@@ -1889,8 +1889,8 @@
     },
     {
       "name": "depth/64-mixed",
-      "description": "Item whose value alternates arrays and maps {\"k\": ...}, with tag 1 (an integer timestamp) as the innermost level: arrays, maps and tags all count, and the message is nested exactly 64 levels deep. Accepted (3.1).",
-      "spec": "3.1, 11",
+      "description": "Item whose value alternates arrays and maps {\"k\": ...}, with tag 1 (an integer timestamp) as the innermost level: arrays, maps and tags all count, and the message is nested exactly 64 levels deep. Accepted (sparrow.encoding.allowed_cbor).",
+      "spec": "encoding.allowed_cbor, security",
       "type": "depth",
       "message": [
         18,
@@ -2031,8 +2031,8 @@
     },
     {
       "name": "depth/65-mixed",
-      "description": "The same with one more level: the tag is level 65, so a decoder MUST reject the message (3.1).",
-      "spec": "3.1, 11",
+      "description": "The same with one more level: the tag is level 65, so a decoder MUST reject the message (sparrow.encoding.allowed_cbor).",
+      "spec": "encoding.allowed_cbor, security",
       "type": "depth",
       "message": [
         18,
@@ -2175,8 +2175,8 @@
     },
     {
       "name": "non-shortest/credit",
-      "description": "Credit [24, 6, 100] with a one-byte array length (98 03) and every integer in a longer form than needed (kind 19 00 18, call ID 1a 00000006, amount 19 0064). Senders use the shortest form; a receiver MUST accept this one as the same message (3.1).",
-      "spec": "3.1, 3.2",
+      "description": "Credit [24, 6, 100] with a one-byte array length (98 03) and every integer in a longer form than needed (kind 19 00 18, call ID 1a 00000006, amount 19 0064). Senders use the shortest form; a receiver MUST accept this one as the same message (sparrow.encoding.allowed_cbor).",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "non_shortest",
       "message": [
         24,
@@ -2189,8 +2189,8 @@
     },
     {
       "name": "non-shortest/float-width",
-      "description": "Item [18, 6, 1.5] with the float sent as a 64-bit float (fb) although half precision is exact. Decoders MUST accept any float width (3.1).",
-      "spec": "3.1, 3.2",
+      "description": "Item [18, 6, 1.5] with the float sent as a 64-bit float (fb) although half precision is exact. Decoders MUST accept any float width (sparrow.encoding.allowed_cbor).",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "non_shortest",
       "message": [
         18,
@@ -2205,8 +2205,8 @@
     },
     {
       "name": "non-shortest/text-length",
-      "description": "Error [20, 2, 13, \"hello\", null] with the text length written as 78 05 instead of 65 (3.1).",
-      "spec": "3.1, 3.2",
+      "description": "Error [20, 2, 13, \"hello\", null] with the text length written as 78 05 instead of 65 (sparrow.encoding.allowed_cbor).",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "non_shortest",
       "message": [
         20,
@@ -2221,8 +2221,8 @@
     },
     {
       "name": "non-shortest/unsorted-metadata",
-      "description": "Request whose metadata lists the text key before sigil key 32. Ordinary messages need not sort map keys (3.2): this is another valid encoding of the same message.",
-      "spec": "3.1, 3.2",
+      "description": "Request whose metadata lists the text key before sigil key 32. Ordinary messages need not sort map keys (sparrow.encoding.canonical): this is another valid encoding of the same message.",
+      "spec": "encoding.allowed_cbor, encoding.canonical",
       "type": "non_shortest",
       "message": [
         16,
@@ -2255,7 +2255,7 @@
     {
       "name": "range/call-id-max",
       "description": "Request with call ID 2^53 - 2, the largest even (client) call ID within ±(2^53 - 1). Accepted.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         16,
@@ -2272,7 +2272,7 @@
     {
       "name": "range/call-id-2^53",
       "description": "Request with call ID 2^53. Every integer a message defines itself MUST lie within ±(2^53 - 1), so JavaScript holds it exactly; this message is a protocol_error.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         16,
@@ -2292,7 +2292,7 @@
     {
       "name": "range/facet-id",
       "description": "Request naming facet ID 2^53: a protocol_error.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         16,
@@ -2312,7 +2312,7 @@
     {
       "name": "range/credit-max",
       "description": "Credit granting 2^53 - 1 bytes. Accepted.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         24,
@@ -2326,7 +2326,7 @@
     {
       "name": "range/credit-2^53",
       "description": "Credit granting 2^53 bytes: a protocol_error, not a credit that saturates.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         24,
@@ -2343,7 +2343,7 @@
     {
       "name": "range/retry-after",
       "description": "GoAway(unavailable) with retry_after_ms 2^53: a protocol_error.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         9,
@@ -2362,7 +2362,7 @@
     {
       "name": "range/progress-done",
       "description": "Progress with done = 2^53: a protocol_error.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         21,
@@ -2381,7 +2381,7 @@
     {
       "name": "range/bytes-token",
       "description": "Bytes for token 2^53: a protocol_error.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         25,
@@ -2402,7 +2402,7 @@
     {
       "name": "range/ping-nonce",
       "description": "Ping with nonce 2^53: a protocol_error.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         7,
@@ -2418,7 +2418,7 @@
     {
       "name": "range/deadline-key",
       "description": "Request whose deadline metadata key (32) is 2^53 ms: a protocol_error.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         16,
@@ -2445,7 +2445,7 @@
     {
       "name": "range/metadata-sigil-key",
       "description": "Request with metadata sigil key 2^53: a protocol_error.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         16,
@@ -2472,7 +2472,7 @@
     {
       "name": "range/expires-at-min",
       "description": "AuthStatus(ok) whose expires_at is -(2^53 - 1) s. Accepted.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         6,
@@ -2489,7 +2489,7 @@
     {
       "name": "range/expires-at",
       "description": "AuthStatus(ok) whose expires_at is -(2^53) s: a protocol_error.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         6,
@@ -2509,7 +2509,7 @@
     {
       "name": "range/params",
       "description": "Hello whose params set maxMessageSize to 2^53: a protocol_error.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         0,
@@ -2535,7 +2535,7 @@
     {
       "name": "range/uint-input",
       "description": "Request whose input is the uint 2^64 - 1. Application values of type int or uint keep their full 64-bit range: the input is a payload, not an integer the message defines. Accepted.",
-      "spec": "3.1",
+      "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
         16,

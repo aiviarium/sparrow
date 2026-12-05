@@ -165,7 +165,7 @@ func TestCalleeDeadline(t *testing.T) {
 
 // TestCancelGiveUpLeased: a callee that never answers Cancel; after 5 s the
 // caller resets the leased stream, which fails the call and leaves the pool;
-// the call counts until the stream does not (7.5).
+// the call counts until the stream does not (sparrow.rpc.cancellation).
 func TestCancelGiveUpLeased(t *testing.T) {
 	t.Parallel()
 	clk := testutil.NewFakeClock()
@@ -191,7 +191,7 @@ func TestCancelGiveUpLeased(t *testing.T) {
 	testutil.Eventually(t, 5*time.Second, cc.Done, "call not failed after give-up")
 	_, err = cc.RecvRaw(ctx)
 	mustCode(t, err, status.Cancelled)
-	// The call counts as long as its reset stream does (7.5), never
+	// The call counts as long as its reset stream does (sparrow.rpc.cancellation), never
 	// longer; the stream never returns to the pool.
 	if st := cli.Stats(); st.OutgoingCalls > st.PoolOpen || st.PoolIdle != 0 {
 		t.Fatalf("stats after give-up: %+v", st)
@@ -199,7 +199,7 @@ func TestCancelGiveUpLeased(t *testing.T) {
 	// The server saw the reset and dropped the call and the stream.
 	testutil.Eventually(t, 5*time.Second, func() bool { st := srv.Stats(); return st.OpenCalls == 0 && st.PeerLeased == 0 }, "server: %+v", srv.Stats())
 	// The reset stream stays counted until the server has ended its own
-	// direction too (4.2 rule 5), then is released without waiting for
+	// direction too (rule 5 of sparrow.streams.leasing), then is released without waiting for
 	// ResetWait.
 	testutil.Eventually(t, 5*time.Second, func() bool { st := cli.Stats(); return st.PoolOpen == 0 && st.OutgoingCalls == 0 }, "pool: %+v", cli.Stats())
 }
@@ -273,7 +273,7 @@ func TestCancelAnsweredLate(t *testing.T) {
 }
 
 // TestCancelAfterCallerHalf: Cancel is valid while the callee's half is
-// open even when the caller's half is already finished (7.5); the callee
+// open even when the caller's half is already finished (sparrow.rpc.cancellation); the callee
 // answers Error(cancelled).
 func TestCancelAfterCallerHalf(t *testing.T) {
 	t.Parallel()

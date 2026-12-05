@@ -25,7 +25,7 @@ func webMap(kv ...any) []byte {
 }
 
 // TestWebFacet: facet 1 sparrow.web for everyone, the ref.web annotations
-// at the top level of every schema, moduleRejected reported (9.4), and a
+// at the top level of every schema, moduleRejected reported (sparrow.web.modules), and a
 // node's facet that ships modules outside its scope refused.
 func TestWebFacet(t *testing.T) {
 	t.Parallel()
@@ -66,7 +66,7 @@ func TestWebFacet(t *testing.T) {
 	if f.h.Stats().ModulesRejected != 1 || cli.Session().Err() != nil {
 		t.Fatal("stats or session")
 	}
-	// A facet that ships a module of another facet is refused (9.4).
+	// A facet that ships a module of another facet is refused (sparrow.web.modules).
 	entry := cbor.AppendMapHead(nil, 0) // malformed is refused too
 	b := nd.NewFacet("acme", "1.0.0").Annotation(web.AnnModules, cbor.AppendRaw(cbor.AppendArrayHead(nil, 1), entry))
 	b.Service("A").Method("ping", nd.Unit, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) { return "pong", nil })

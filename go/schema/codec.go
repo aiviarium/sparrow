@@ -16,7 +16,7 @@ type DecodeOptions struct {
 	MaxDepth int
 }
 
-// Client-side and server-side limits recommended by sections 5.4 and 11.
+// Client-side and server-side limits recommended by sparrow.session.messages and sparrow.security.
 var (
 	ServerSchemaLimits = DecodeOptions{MaxBytes: 8 << 20, MaxDepth: 64}
 	ClientSchemaLimits = DecodeOptions{MaxBytes: 64 << 10, MaxDepth: 32}
@@ -81,7 +81,7 @@ func DecodeInterface(b []byte) (*Interface, error) {
 // DecodeDeltaFor).
 func DecodeDelta(b []byte) (Delta, error) { return DecodeDeltaFor(nil, b) }
 
-// DecodeDeltaFor decodes a delta to be applied to base (6.6), against
+// DecodeDeltaFor decodes a delta to be applied to base (sparrow.schema.canonical_form), against
 // which its facet references resolve. The puts of a reference share the
 // referenced facet's definition.
 func DecodeDeltaFor(base *Schema, b []byte) (Delta, error) {
@@ -250,7 +250,7 @@ func (f *Facet) withName(id uint64, name string) *Facet {
 }
 
 // facetOrRef reads a facet or a facet reference [id, name, same_as]
-// (6.2). For a reference it returns a facet with only the ID and name,
+// (sparrow.schema.document). For a reference it returns a facet with only the ID and name,
 // and the referenced facet ID. A facet read in full is sealed.
 func (r *reader) facetOrRef() (*Facet, uint64, bool) {
 	n := r.array("facet", 9, 3)
@@ -798,7 +798,7 @@ func (w *writer) delta(d Delta, base *Schema) {
 // Encode encodes the schema as it is, in list order. Annotation maps are
 // written with sorted keys and their values as stored. A facet with the
 // same definition as one listed before it is written as a reference to
-// the first such facet (6.2).
+// the first such facet (sparrow.schema.document).
 func (s *Schema) Encode() ([]byte, error) {
 	w := &writer{}
 	w.schema(s)
@@ -821,7 +821,7 @@ func (i *Interface) Encode() ([]byte, error) {
 
 // Encode encodes the delta on its own. A put whose facet has the same
 // definition as one an earlier put of the delta added is written as a
-// facet reference (6.6); see EncodeFor.
+// facet reference (sparrow.schema.canonical_form); see EncodeFor.
 func (d Delta) Encode() ([]byte, error) { return d.EncodeFor(nil) }
 
 // EncodeFor encodes a delta to be applied to base: a put whose facet has

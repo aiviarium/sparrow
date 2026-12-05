@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // A started process that speaks Sparrow on its standard input and output
-// (the pipe binding, 4.7): it is the Sparrow client, publishes the
+// (the pipe binding, sparrow.streams.pipe): it is the Sparrow client, publishes the
 // interop.client facet and runs the interop check suite against its parent.
 // Exit code 0 when every check passed. Diagnostics go to standard error.
 import * as lib from '../../dist/index.js';

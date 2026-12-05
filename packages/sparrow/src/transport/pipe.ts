@@ -1,4 +1,4 @@
-// The pipe binding (spec 4.7): one ordered byte stream, such as a child
+// The pipe binding (sparrow.streams.pipe): one ordered byte stream, such as a child
 // process's standard input and output. There is a shared lane and nothing
 // else; each message is preceded by its length as a QUIC varint, with no
 // stream header. The side that speaks first with Hello is the client: a
@@ -15,7 +15,7 @@ import { ConnClosedError, type Conn, type ConnHandlers } from '../transport.js';
 import { DEFAULTS, FrameDecoder, frame } from '../wire.js';
 
 export interface PipeOptions {
-  /** How long close waits, after finishing this side's direction, for the peer to finish its own (5.6); default 2 s. */
+  /** How long close waits, after finishing this side's direction, for the peer to finish its own (sparrow.session.shutdown); default 2 s. */
   lingerMs?: number;
   /** Destroy the readable side on close (default true). */
   destroyOnClose?: boolean;
@@ -135,7 +135,7 @@ export function pipeConn(r: Readable, w: Writable, opts: PipeOptions = {}): Conn
 /**
  * The pipe connection on this process's standard input and output, for a
  * process whose parent speaks Sparrow to it: the started process is the
- * Sparrow client (4.7). Nothing else may write to standard output afterwards
+ * Sparrow client (sparrow.streams.pipe). Nothing else may write to standard output afterwards
  * (log to standard error).
  */
 export function stdio(opts: PipeOptions = {}): Conn {
@@ -156,7 +156,7 @@ export interface ChildExit {
 /**
  * Starts a process with a pipe connection on its standard input and output.
  * The returned connection is the starting side's end: the Sparrow server
- * (4.7). Standard error is inherited unless opts.stdio says otherwise. Once
+ * (sparrow.streams.pipe). Standard error is inherited unless opts.stdio says otherwise. Once
  * the connection has ended (closed, or the child closed its output or died),
  * a child that has not exited killAfterMs later is killed; exited resolves
  * with its exit code or signal.

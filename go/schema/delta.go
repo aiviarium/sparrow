@@ -10,7 +10,7 @@ import (
 // State is a peer's schema as tracked within one session: the current
 // canonical schema, its epoch, and the last version of every facet removed
 // during the session, so that a removed facet ID only comes back as a
-// compatible successor with the same name and major version (6.1).
+// compatible successor with the same name and major version (sparrow.schema.ids).
 //
 // A State is immutable; Apply returns a new one. Its facets are sealed
 // (Facet.Seal), so states that list the same definitions share them.
@@ -67,9 +67,9 @@ func (st *State) DecodeDelta(b []byte) (Delta, error) { return DecodeDeltaFor(st
 func (st *State) RemovedFacetIDs() []uint64 { return sortedKeys(st.removed) }
 
 // Apply applies a delta and returns the new state at the next epoch. It
-// checks every replacement for compatibility (6.6 rule 2), the re-add rule
-// for removed facet IDs (6.1), and then validates the whole resulting
-// schema (6.6 rule 3). A receiver that gets an error closes the session
+// checks every replacement for compatibility (rule 2 of sparrow.schema.canonical_form), the re-add rule
+// for removed facet IDs (sparrow.schema.ids), and then validates the whole resulting
+// schema (rule 3 of sparrow.schema.canonical_form). A receiver that gets an error closes the session
 // with schema_mismatch.
 func (st *State) Apply(d Delta) (*State, error) {
 	n := &State{schema: st.schema.shallow(), epoch: st.epoch + 1, removed: map[uint64]*Facet{}}
@@ -229,7 +229,7 @@ func annotationsEqual(a, b Annotations) bool {
 
 // View returns a copy of the schema without the given facets, as a hub
 // leaves a node's own facets out of the schema it sends to that node
-// (section 10.3).
+// (sparrow.hub.composition).
 func (s *Schema) View(omit ...uint64) *Schema {
 	c := s.Clone()
 	keep := c.Facets[:0]

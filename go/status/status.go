@@ -1,4 +1,4 @@
-// Package status holds the Sparrow status codes (section 8) and their
+// Package status holds the Sparrow status codes (sparrow.status) and their
 // mapping onto transport close and reset codes.
 //
 // Codes 0-16 match gRPC. Core codes are the reserved sigils 0-31; 23-31 are
@@ -136,7 +136,7 @@ func ByName(name string) (Code, bool) {
 	return 0, false
 }
 
-// Carrier is where a status is carried (section 8).
+// Carrier is where a status is carried (sparrow.status).
 type Carrier int
 
 const (

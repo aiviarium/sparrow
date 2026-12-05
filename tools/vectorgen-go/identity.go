@@ -54,7 +54,7 @@ func keyCredentialVector() keyCredentialResult {
 	}
 	v := o("name", "hub/key-credential",
 		"description", "The credential of the key scheme, presented as [\"key\", credential] in Hello and AuthRefresh (hub.identity.key_credential): a CBOR array of the public key, the signing time in Unix seconds, the audience, a 16-byte nonce and the Ed25519 signature over signed_bytes. The principal is key:<fingerprint>, the fingerprint the lowercase hex SHA-256 of the raw public key. A hub accepts it when the signature verifies, the audience names it and the signing time is within 120 s of its clock (a repeated signature is also refused, which needs state and is not a vector). TEST ONLY: the seed.",
-		"spec", "10.4", "type", "key_credential",
+		"spec", "hub.authorization", "type", "key_credential",
 		"seed", hx(k.seed), "public_key", hx(k.pub), "fingerprint", fp, "principal", "key:"+fp,
 		"signed_at", kcSignedAt, "audience", kcAudience, "nonce", hx(nonce),
 		"signed_bytes", hx(msg), "signature", hx(sig), "credential_cbor", hx(good),

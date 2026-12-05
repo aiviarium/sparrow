@@ -282,7 +282,7 @@ func TestBidirectional(t *testing.T) {
 
 // TestNotificationWithCallID: a Request with a nonzero call ID for a
 // notification method gets Error(invalid_argument); a call-ID-0 Request
-// for a method without flag 0x2 is dropped (7.1).
+// for a method without flag 0x2 is dropped (sparrow.rpc.call_lifetime).
 func TestNotificationWithCallID(t *testing.T) {
 	t.Parallel()
 	h := newTestHandlers()

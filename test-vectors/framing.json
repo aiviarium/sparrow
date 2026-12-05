@@ -5,7 +5,7 @@
     {
       "name": "varint/0",
       "description": "QUIC variable-length integer, shortest form.",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "value": 0,
       "encoded": "00"
@@ -13,7 +13,7 @@
     {
       "name": "varint/37",
       "description": "QUIC variable-length integer, shortest form.",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "value": 37,
       "encoded": "25"
@@ -21,7 +21,7 @@
     {
       "name": "varint/63",
       "description": "QUIC variable-length integer, shortest form.",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "value": 63,
       "encoded": "3f"
@@ -29,7 +29,7 @@
     {
       "name": "varint/64",
       "description": "QUIC variable-length integer, shortest form.",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "value": 64,
       "encoded": "4040"
@@ -37,7 +37,7 @@
     {
       "name": "varint/15293",
       "description": "QUIC variable-length integer, shortest form.",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "value": 15293,
       "encoded": "7bbd"
@@ -45,7 +45,7 @@
     {
       "name": "varint/16383",
       "description": "QUIC variable-length integer, shortest form.",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "value": 16383,
       "encoded": "7fff"
@@ -53,7 +53,7 @@
     {
       "name": "varint/16384",
       "description": "QUIC variable-length integer, shortest form.",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "value": 16384,
       "encoded": "80004000"
@@ -61,7 +61,7 @@
     {
       "name": "varint/494878333",
       "description": "QUIC variable-length integer, shortest form.",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "value": 494878333,
       "encoded": "9d7f3e7d"
@@ -69,7 +69,7 @@
     {
       "name": "varint/1073741823",
       "description": "QUIC variable-length integer, shortest form.",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "value": 1073741823,
       "encoded": "bfffffff"
@@ -77,7 +77,7 @@
     {
       "name": "varint/1073741824",
       "description": "QUIC variable-length integer, shortest form.",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "value": 1073741824,
       "encoded": "c000000040000000"
@@ -85,7 +85,7 @@
     {
       "name": "varint/151288809941952652",
       "description": "QUIC variable-length integer, shortest form.",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "value": {
         "$int": "151288809941952652"
@@ -95,7 +95,7 @@
     {
       "name": "varint/4611686018427387903",
       "description": "QUIC variable-length integer, shortest form.",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "value": {
         "$int": "4611686018427387903"
@@ -104,8 +104,8 @@
     },
     {
       "name": "varint/non-minimal-4025",
-      "description": "Two-byte encoding of 37 (RFC 9000, section A.1). Senders use the shortest form; receivers MUST accept any valid form (section 4.1).",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "description": "Two-byte encoding of 37 (RFC 9000, section A.1). Senders use the shortest form; receivers MUST accept any valid form (sparrow.streams.stream_kinds).",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "decode_only": true,
       "value": 37,
@@ -113,8 +113,8 @@
     },
     {
       "name": "varint/non-minimal-80000025",
-      "description": "Four-byte encoding of 37. Senders use the shortest form; receivers MUST accept any valid form (section 4.1).",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "description": "Four-byte encoding of 37. Senders use the shortest form; receivers MUST accept any valid form (sparrow.streams.stream_kinds).",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "decode_only": true,
       "value": 37,
@@ -122,8 +122,8 @@
     },
     {
       "name": "varint/non-minimal-c000000000000025",
-      "description": "Eight-byte encoding of 37. Senders use the shortest form; receivers MUST accept any valid form (section 4.1).",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "description": "Eight-byte encoding of 37. Senders use the shortest form; receivers MUST accept any valid form (sparrow.streams.stream_kinds).",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "decode_only": true,
       "value": 37,
@@ -131,8 +131,8 @@
     },
     {
       "name": "varint/non-minimal-4000",
-      "description": "Two-byte encoding of 0. Senders use the shortest form; receivers MUST accept any valid form (section 4.1).",
-      "spec": "4.1 (RFC 9000, section 16)",
+      "description": "Two-byte encoding of 0. Senders use the shortest form; receivers MUST accept any valid form (sparrow.streams.stream_kinds).",
+      "spec": "streams.stream_kinds (RFC 9000, section 16)",
       "type": "quic_varint",
       "decode_only": true,
       "value": 0,
@@ -141,7 +141,7 @@
     {
       "name": "stream-header/table",
       "description": "Meaning of the first byte the opener of a stream sends. The other direction has no header.",
-      "spec": "4.1",
+      "spec": "streams.stream_kinds",
       "type": "stream_header_table",
       "entries": [
         {
@@ -218,7 +218,7 @@
     {
       "name": "envelope/kind-ranges",
       "description": "What a receiver does with a message whose kind it does not know. Kinds 0-9 and 16-25 are defined by this revision; every other kind in 0-47 is unknown.",
-      "spec": "3.3",
+      "spec": "encoding.envelope",
       "type": "kind_range_table",
       "entries": [
         {
@@ -285,8 +285,8 @@
     },
     {
       "name": "example-7.7/request",
-      "description": "Section 7.7 example: unary Request, call ID 2, facet 16, method 1042 (Panels.open), empty metadata, input struct [\"settings\", true]: 19 bytes. Confirms the spec bytes exactly.",
-      "spec": "7.7",
+      "description": "The call example (sparrow.rpc.call_example): unary Request, call ID 2, facet 16, method 1042 (Panels.open), empty metadata, input struct [\"settings\", true]: 19 bytes. Confirms the spec bytes exactly.",
+      "spec": "rpc.call_example",
       "type": "message",
       "kind": 16,
       "kind_name": "Request",
@@ -310,8 +310,8 @@
     },
     {
       "name": "example-7.7/response",
-      "description": "Section 7.7 example: Response [17, 2, null] on the same leased stream. Confirms the spec bytes exactly.",
-      "spec": "7.7",
+      "description": "The call example (sparrow.rpc.call_example): Response [17, 2, null] on the same leased stream. Confirms the spec bytes exactly.",
+      "spec": "rpc.call_example",
       "type": "message",
       "kind": 17,
       "kind_name": "Response",
@@ -330,7 +330,7 @@
     {
       "name": "framing/two-byte-prefix",
       "description": "Item whose CBOR is longer than 63 bytes, so the length prefix takes two bytes.",
-      "spec": "4.1, 7.2",
+      "spec": "streams.stream_kinds, rpc.call_messages",
       "type": "message",
       "kind": 18,
       "kind_name": "Item",
@@ -347,7 +347,7 @@
     {
       "name": "framing/non-minimal-prefix",
       "description": "The 7.7 Request with its length 19 written as a two-byte varint (40 13). A receiver MUST accept it and read the same message; a sender would write 13.",
-      "spec": "4.1",
+      "spec": "streams.stream_kinds",
       "type": "stream",
       "decode_only": true,
       "parts": [
@@ -366,7 +366,7 @@
     {
       "name": "stream/shared-lane-open",
       "description": "First bytes the client writes on the shared lane: header 0x00, then the length-prefixed Hello (handshake vector hello/basic).",
-      "spec": "4.1, 5.2",
+      "spec": "streams.stream_kinds, session.handshake",
       "type": "stream",
       "parts": [
         {
@@ -387,8 +387,8 @@
     },
     {
       "name": "stream/leased-open-7.7",
-      "description": "The caller's direction of the leased stream in section 7.7 when it is newly opened: header 0x01, then the framed Request. The callee's direction carries only the framed Response (no header).",
-      "spec": "4.1, 7.7",
+      "description": "The caller's direction of the leased stream in sparrow.rpc.call_example when it is newly opened: header 0x01, then the framed Request. The callee's direction carries only the framed Response (no header).",
+      "spec": "streams.stream_kinds, rpc.call_example",
       "type": "stream",
       "parts": [
         {
@@ -407,7 +407,7 @@
     {
       "name": "websocket/7.7",
       "description": "WebSocket binding: each binary WebSocket message carries exactly one Sparrow message, with no length prefix and no stream header.",
-      "spec": "4.6",
+      "spec": "streams.websocket",
       "type": "websocket",
       "ws_messages": [
         "86100210190412a0826873657474696e6773f5",

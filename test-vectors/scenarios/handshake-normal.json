@@ -3,7 +3,7 @@
   "generator": "tools/vectorgen-go",
   "name": "handshake-normal",
   "description": "A normal session start: Hello, then Welcome with the full schema inline, then Ready. The client then makes one unary call on a new leased stream.",
-  "spec": "4.1, 5.2, 5.4, 7.3",
+  "spec": "streams.stream_kinds, session.handshake, session.messages, rpc.shapes",
   "given": {
     "schema": "schema/scenario-host",
     "session": "none: the client has just opened the transport",
@@ -204,7 +204,7 @@
     {
       "step": 4,
       "expect": "session_ready",
-      "note": "the server dispatches calls only after Ready (5.2)"
+      "note": "the server dispatches calls only after Ready (sparrow.session.handshake)"
     },
     {
       "step": 5,

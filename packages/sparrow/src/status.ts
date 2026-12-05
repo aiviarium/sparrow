@@ -1,4 +1,4 @@
-// Status codes (spec section 8) and their transport mappings.
+// Status codes (sparrow.status) and their transport mappings.
 
 /** Core status codes. Codes 0-16 match gRPC. */
 export const Status = {
@@ -34,7 +34,7 @@ export const MAX_CORE_STATUS = 31;
 
 const NAMES: string[] = Object.keys(Status);
 
-/** Retry advice from the table of section 8. */
+/** Retry advice from the table of sparrow.status. */
 export const RETRY: Record<StatusName, string> = {
   ok: '-',
   cancelled: 'no',

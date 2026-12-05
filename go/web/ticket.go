@@ -17,10 +17,10 @@ import (
 )
 
 // MaxTicketLifetime is the longest a ticket may be presented after issue
-// (9.2: exp within 60 s of issue).
+// (sparrow.web.tickets: exp within 60 s of issue).
 const MaxTicketLifetime = 60 * time.Second
 
-// Claims are the claims of a ticket (9.2). Groups is not one of the claims
+// Claims are the claims of a ticket (sparrow.web.tickets). Groups is not one of the claims
 // the spec lists; the reference hub adds it, when the login has groups, so
 // the edge can authorize without calling the host.
 type Claims struct {
@@ -41,7 +41,7 @@ func (c *Claims) ExpiresAt() time.Time { return time.Unix(c.Expires, 0) }
 func (c *Claims) SessionExpiresAt() time.Time { return time.Unix(c.SessionExpires, 0) }
 
 // JTIStore records ticket IDs until they expire, so each ticket is used
-// once (9.2). Edges that share one hostname share one store.
+// once (sparrow.web.tickets). Edges that share one hostname share one store.
 type JTIStore interface {
 	// Use records jti until the given time and reports whether it was
 	// new.
@@ -76,7 +76,7 @@ func (s *MemoryJTIStore) Use(jti string, until, now time.Time) bool {
 }
 
 // Tickets issues and verifies tickets: JWTs signed with EdDSA (Ed25519),
-// bound to one edge instance (aud), single-use (9.2).
+// bound to one edge instance (aud), single-use (sparrow.web.tickets).
 type Tickets struct {
 	// Key signs tickets; Public verifies them (an edge that only verifies
 	// needs Public alone).

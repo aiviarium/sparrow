@@ -1,4 +1,4 @@
-// Independent Ed25519 / key_id / module acceptance logic (section 9.5),
+// Independent Ed25519 / key_id / module acceptance logic (sparrow.web.signing),
 // using Node's crypto only.
 
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
@@ -39,7 +39,7 @@ export const sha256 = (b) => new Uint8Array(createHash('sha256').update(b).diges
 export const keyId = (pub) => sha256(pub).subarray(0, 16);
 export const fileHash = (b) => concat([0x01], sha256(b));
 
-/** Canonical CBOR of the two-element array [domain, value] (section 9.5). */
+/** Canonical CBOR of the two-element array [domain, value] (sparrow.web.signing). */
 export const signedBytes = (domain, unsignedTJ) => encTJ([domain, unsignedTJ]);
 
 export const ed25519Sign = (seed, msg) => new Uint8Array(sign(null, Buffer.from(msg), privateKeyFromSeed(seed)));

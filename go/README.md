@@ -1,28 +1,28 @@
 # Sparrow: Go reference implementation
 
-Module `github.com/aiviarium/sparrow/go`, Go 1.24, implementing the core specification
-(`../spec/core.md`) and `sparrow.hub.admin` v1 (`../spec/hub-admin.md`): the encoding, wire format,
+Module `github.com/aiviarium/sparrow/go`, Go 1.24, implementing the Sparrow spec
+([aiviarium/specs](https://github.com/aiviarium/specs/tree/main/sparrow/spec), with `sparrow.hub.admin` v1 as `sparrow.hub_admin`): the encoding, wire format,
 schema model and web-profile signing (below); the sessions, transports and the node library
 (`session/README.md`); the hub, `sparrow.hub.admin` and the `sparrow hub` program (section "Hub"
 below); and the Web Profile server (section "Web Profile" below).
 
 | Package | Purpose |
 | --- | --- |
-| `cbor` | Minimal CBOR layer: preferred-serialization encoders, a zero-copy pull decoder, `Validate` for the Sparrow subset (3.1: definite lengths, UTF-8, unique keys, tags 1/37 only, no `undefined`, depth 64), `Canonical` (Core Deterministic Encoding), a generic value tree. |
-| `wire` | QUIC varints, length-prefixed framing with `maxMessageSize`, stream header byte (4.1), kind ranges (3.3), typed messages for every kind of 5.4, 5.5 and 7.2 with payloads kept as raw CBOR, metadata (sigil keys 32-37), params with defaults, credit accounting (7.4), hub relay helpers (call-ID rewrite, request forwarding). |
+| `cbor` | Minimal CBOR layer: preferred-serialization encoders, a zero-copy pull decoder, `Validate` for the Sparrow subset (sparrow.encoding.allowed_cbor: definite lengths, UTF-8, unique keys, tags 1/37 only, no `undefined`, depth 64), `Canonical` (Core Deterministic Encoding), a generic value tree. |
+| `wire` | QUIC varints, length-prefixed framing with `maxMessageSize`, stream header byte (sparrow.streams.stream_kinds), kind ranges (sparrow.encoding.envelope), typed messages for every kind of sparrow.session.messages, sparrow.session.control and sparrow.rpc.call_messages with payloads kept as raw CBOR, metadata (sigil keys 32-37), params with defaults, credit accounting (sparrow.rpc.flow_control), hub relay helpers (call-ID rewrite, request forwarding). |
 | `status` | Status codes (8), WebTransport / WebSocket close-code mapping, reason truncation at a UTF-8 boundary. |
-| `schema` | The facet model (6): types, CBOR codec, canonical form and hashes, validation, compatibility (6.7), interface conformance on wire shapes (6.5), deltas and per-session schema state (6.6), the built-in facet 1 `sparrow.web` (9.4). |
+| `schema` | The facet model (6): types, CBOR codec, canonical form and hashes, validation, compatibility (sparrow.schema.evolution), interface conformance on wire shapes (sparrow.schema.interfaces), deltas and per-session schema state (sparrow.schema.canonical_form), the built-in facet 1 `sparrow.web` (sparrow.web.modules). |
 | `value` | Schema-driven payload encoder/decoder: positional structs with trailing-null omission, sparse structs, enums, unions, `dynamic`, `symbol`, byte-stream tokens. |
-| `websign` | Module signing (9.5): key IDs, signature inputs, certificates, revocation lists, web-module entries, the acceptance verdict, semver precedence and rollback records. |
-| `names` | Name grammars: facet names, node IDs, module ids, imported names, principals (6.1, 9.4, 10.2-10.8). |
+| `websign` | Module signing (sparrow.web.signing): key IDs, signature inputs, certificates, revocation lists, web-module entries, the acceptance verdict, semver precedence and rollback records. |
+| `names` | Name grammars: facet names, node IDs, module ids, imported names, principals (sparrow.schema.ids, sparrow.web.modules and sparrow.hub). |
 | `compat` | Release compatibility (specs: `sparrow/spec/compat.heron`): the `release.json` manifest (`ParseManifest`, `Manifest.Validate`), `Check` of `requires` against `provides`, `Message` (and `ProtocolMessage`, `HostAPIMessage`) as the one function that words a problem, `ProvidesFromSchema` from a hub's `sparrow.interfaces` annotation, and `FacetsImplementing` by interface name and caret range. Shared vectors: `compat.json`; the TypeScript twin is `compat.ts`. |
 | `interfacesiface` | The `sparrow.interfaces` v1 interface, which serves interface documents by their hash: `Interface()`, `Facet(id)`, `InterfaceHash()`. |
 | `nodesiface` | The `sparrow.nodes` v1 interface, which tells a session which of its facets are offline: `Interface()`, `Facet(id)`, `InterfaceHash()`, `EncodeNodeStatus`, `DecodeNodeStatus`. |
-| `adminiface` | The `sparrow.hub.admin` v1 interface (`../spec/hub-admin.md`): `Interface()`, `Facet(id)`, `InterfaceHash()`, type, method and sigil IDs. |
-| `session`, `transport/...`, `node`, `sparrow echo` | See `session/README.md`. The bindings are `transport/webtransport`, `transport/websocket`, `transport/pipe` (4.7: a process the program starts, or its own standard input and output; the hub does not use it) and `transport/mem` (tests). `sparrow echo` dials in to a hub (`-hub`) or waits to be dialed (`-listen`). |
+| `adminiface` | The `sparrow.hub.admin` v1 interface (sparrow.hub_admin): `Interface()`, `Facet(id)`, `InterfaceHash()`, type, method and sigil IDs. |
+| `session`, `transport/...`, `node`, `sparrow echo` | See `session/README.md`. The bindings are `transport/webtransport`, `transport/websocket`, `transport/pipe` (sparrow.streams.pipe: a process the program starts, or its own standard input and output; the hub does not use it) and `transport/mem` (tests). `sparrow echo` dials in to a hub (`-hub`) or waits to be dialed (`-listen`). |
 | `admin` | `sparrow.hub.admin` v1: the document (CBOR and JSON forms), validation, revisions, confirmation and rollback, stored secrets, watch, persistence in a data directory, the facet handler and a client. One `Manager` serves the hub's document and each slice's, which share a lock (`Options.Lock`), and take what depends on the other documents from `Options.Env`. Revision and node states are the sigils `RevisionState.*` and `NodeState.*`; their `String` methods, and the JSON output of `sparrow admin`, give the value name alone (`pending`, `connected`, ...). |
-| `hub` | The Hub Profile (core section 10): node links (nodes dial in, or the hub dials them; it never starts nodes), composition, authorization, forwarding, call contexts, offline nodes, federation, and the controller slices of its document (a manager and the facet `sparrow.hub.slice.<id>` each, state in `slices/<id>/` of the data directory). |
-| `web` | The Web Profile (core section 9): `/sparrow/connect`, tickets, schema and module resources, the `web.*` annotations, and a client that follows the browser rules (signatures, rollback, revocation, snapshots). |
+| `hub` | The Hub Profile (sparrow.hub): node links (nodes dial in, or the hub dials them; it never starts nodes), composition, authorization, forwarding, call contexts, offline nodes, federation, and the controller slices of its document (a manager and the facet `sparrow.hub.slice.<id>` each, state in `slices/<id>/` of the data directory). |
+| `web` | The Web Profile (sparrow.web): `/sparrow/connect`, tickets, schema and module resources, the `web.*` annotations, and a client that follows the browser rules (signatures, rollback, revocation, snapshots). |
 | `cmd/sparrow` | The `sparrow` program: `sparrow hub` (the reference server), `sparrow admin` (a controller for `sparrow.hub.admin`), `sparrow echo` (an example node) and the client commands. |
 | `cmd/sparrow-interop` | Tests only: the Go side of the TypeScript interop tests (`../packages/sparrow/test/interop.test.ts`) over the pipe binding, as the started client (`client`) or the starting server (`server CMD...`). |
 | `conformance` | Tests only: checks the library against every vector in `../test-vectors`, and the messages of every behaviour scenario in `../test-vectors/scenarios`. |
@@ -120,7 +120,7 @@ generated corpus stays in `$(go env GOCACHE)/fuzz`. CI fuzzes every target for 1
 one or both directions, NAT rebinding) and a TCP proxy (writes cut into tiny pieces, delays, stalls,
 resets after n bytes). `netsimtest` puts them between an in-process hub, a client and a node on real
 WebTransport and WebSocket listeners: every kind of call over lossy QUIC links, dead links of a
-dial-in node and of a dialed node (offline rules of 10.7, reconnection), NAT rebinding, choppy TCP,
+dial-in node and of a dialed node (offline rules of sparrow.hub.offline, reconnection), NAT rebinding, choppy TCP,
 resets mid-message and mid-handshake, stalls. The pipe binding gets the same faults: the hub serves
 pipe links on a TCP listener (as it would a unix socket), and node "work" also runs as a child
 process on its standard input and output that is killed in the middle of a call and of a download
@@ -137,10 +137,10 @@ NETSIM_SEED=123 go test ./netsimtest -run TestLossyWebTransport -v
 
 ## Choices worth knowing
 
-- Receivers accept integers and lengths that are not in shortest form (3.1 binds senders);
+- Receivers accept integers and lengths that are not in shortest form (sparrow.encoding.allowed_cbor binds senders);
   `cbor.Options.RequirePreferred` turns on strict checking. Senders always write preferred form,
   and map keys in deterministic order.
-- Every integer a message defines itself lies within ±(2^53 - 1) (3.1, `cbor.MaxSafeInt`):
+- Every integer a message defines itself lies within ±(2^53 - 1) (sparrow.encoding.allowed_cbor, `cbor.MaxSafeInt`):
   `wire.Decode` refuses a larger kind, call ID, facet, method or sigil ID, token, credit amount,
   count, epoch, nonce, `retry_after_ms`, version, params value, metadata sigil key, deadline or
   credit value, or `AuthStatus` timestamp as malformed (`protocol_error`); the schema codec refuses
@@ -149,7 +149,7 @@ NETSIM_SEED=123 go test ./netsimtest -run TestLossyWebTransport -v
   64-bit range. Web Profile tickets with a time claim beyond the bound are refused.
 - The 64-level nesting limit applies to the whole message: arrays, maps and tags count, the outermost
   array is level 1, and scalars add no level (so 64 nested arrays holding a uint are accepted).
-- Received `params` are checked with `wire.Params.Validate` (minimums of 5.4); unknown keys are kept
+- Received `params` are checked with `wire.Params.Validate` (minimums of sparrow.session.messages); unknown keys are kept
   in `Params.Extra` and otherwise ignored.
 - Facet 1 must match `sparrow.web` by facet hash and be named `sparrow.web`.
 - A notification must have output unit and no `[4]` in its input; TypeIds 12-31 are reserved
@@ -161,12 +161,12 @@ NETSIM_SEED=123 go test ./netsimtest -run TestLossyWebTransport -v
 - A message that counts zero bytes of credit (an empty `Bytes` chunk, `End`) is never held back
   (`CreditWindow.CanSendCounted`) and never a credit violation.
 - `node.FacetBuilder.Enum` names value sigils `<Enum>.<value>`; validation refuses two sigils of one
-  name in a facet or interface (`duplicate_sigil_name`, core 6.5) and a kind-0 sigil listed by two
+  name in a facet or interface (`duplicate_sigil_name`, sparrow.schema.interfaces) and a kind-0 sigil listed by two
   enums (`sigil_in_two_enums`).
 - Timestamps (`cbor.Time`) are written as integer seconds whenever there is no fraction, also for
   a float `Time` such as 2.0; `cbor.FromTime` converts a `time.Time`, `Time.Time` and
   `Time.UnixMilli` convert back (`UnixMilli` rounds to the nearest millisecond, halves toward the
-  later time, as core 6.3 asks of an implementation that keeps exactly milliseconds and as the
+  later time, as sparrow.schema.types asks of an implementation that keeps exactly milliseconds and as the
   TypeScript implementation does). The value codec refuses NaN and infinite timestamps.
 - `transport/pipe`: `Spawn` reaps the child it starts (killed `Options.KillAfter` after the
   connection ended if it has not exited; `Conn.Wait` returns its exit status); `Close` finishes this
@@ -208,7 +208,7 @@ credential, or registers a listening node's URL and SPKI pin in the document.
 
 The static file (`cmd/sparrow.Config`) holds listen addresses, TLS (or `selfSigned`), the data
 directory, bootstrap administrators and optional static bearer tokens; everything else is committed
-through `sparrow.hub.admin`. `spec/reference-server.md` describes the design and the hub-specific
+through `sparrow.hub.admin`. The spec's sparrow.reference_server describes the design and the hub-specific
 choices (grants, extensions, crash policy, persistence files).
 
 API: `hub.New(hub.Options{Store, Bootstrap, ...})` opens the state and applies the persisted document;
@@ -216,9 +216,9 @@ API: `hub.New(hub.Options{Store, Bootstrap, ...})` opens the state and applies t
 `WebTransportHandler` / `WebSocketHandler` mount it on listeners; `Close(grace)` sends `GoAway(going_away)`
 to every session (also those still in the handshake), stops the nodes and returns once the connections
 have finished closing. The hub decides every call by the `grants` of the document, plus the fixed
-grants (Hub Profile 10.4).
+grants (sparrow.hub.authorization).
 
-Choices worth knowing (details in `spec/reference-server.md`):
+Choices worth knowing (details in sparrow.reference_server):
 
 - Each session gets its own schema (`session.Config.SchemaFor`): the hub's facets and the node facets
   visible to its principal (`node:<id>` for nodes and peers), never the session's own facets, never
@@ -300,7 +300,7 @@ Choices worth knowing (details in `spec/reference-server.md`):
   attempt is under way, and then every 250 ms or sooner while calls wait.
 - With `selfSigned`, the certificate's key is kept in the data directory, so the SPKI pin that
   dial-in nodes may check (`sparrow echo -hub-pin`) survives restarts.
-- Calls (7.1, 7.6): as callee a session stops counting and forgets a call at its own final message,
+- Calls (sparrow.rpc.call_lifetime and sparrow.rpc.concurrency): as callee a session stops counting and forgets a call at its own final message,
   also while the caller's half is still open; the caller counts it until it has seen that message.
 
 Timers: every one is an option, with the spec's or this hub's default. `hub.Options`:
@@ -362,7 +362,7 @@ then signs in with it; a commit that names an unknown source is invalid. Unknown
 the facets' `web.modules` entries sign them. The document extension `ref.web` (a CBOR map of `web.*`
 annotations) puts `web.keys`, `web.revoked`, `web.apply` and client configuration at the top level of
 every schema. `sparrow echo -web-modules file.cbor` ships a list of signed entries. Details:
-`spec/reference-server.md`, section 5.
+sparrow.reference_server.web_profile.
 
 People sign in through trusted issuers, a list in the static file (changing it needs a restart):
 `"issuers": [{"issuer": "https://login.example.com", "clientId": "…", "audience": "…"}]`. Each has an

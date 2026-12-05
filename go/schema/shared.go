@@ -10,7 +10,7 @@ import (
 )
 
 // body is the definition of sealed facets: everything a facet hash covers
-// (6.6), held once for every sealed facet with that hash. Sealed facets
+// (sparrow.schema.canonical_form), held once for every sealed facet with that hash. Sealed facets
 // share its slices and maps and differ only in ID and name.
 type body struct {
 	hash []byte
@@ -54,7 +54,7 @@ func intern(hash []byte, def *Facet) *body {
 
 // Seal makes f canonical and its definition immutable, and shares the
 // definition with every other sealed facet that has the same facet hash
-// (6.6): a hub that lists one feature on a hundred nodes, or a client
+// (sparrow.schema.canonical_form): a hub that lists one feature on a hundred nodes, or a client
 // whose schema lists it a hundred times, holds it once. The facet hash,
 // validity and values cached with Derived are computed once per
 // definition.
@@ -220,7 +220,7 @@ func (s *Schema) shallow() *Schema {
 }
 
 // inCanonicalOrder reports whether the facet's lists are sorted as the
-// canonical form sorts them (6.6).
+// canonical form sorts them (sparrow.schema.canonical_form).
 func (f *Facet) inCanonicalOrder() bool {
 	asc := func(n int, key func(int) uint64) bool {
 		for i := 1; i < n; i++ {

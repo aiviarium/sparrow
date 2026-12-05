@@ -1,7 +1,7 @@
 // The transport abstraction a session runs on. Every binding of this
-// library has only the shared lane (pipe 4.7, WebSocket 4.6, in-memory), so
+// library has only the shared lane (pipe, sparrow.streams.pipe, WebSocket, sparrow.streams.websocket, in-memory), so
 // a Conn moves whole messages on one ordered, bidirectional stream. Leased
-// streams (WebTransport, 4.5) are not implemented.
+// streams (WebTransport, sparrow.streams.webtransport) are not implemented.
 
 /** How a connection ended. */
 export interface CloseInfo {
@@ -45,7 +45,7 @@ export interface StreamHandlers {
   close(info: StreamCloseInfo): void;
 }
 
-/** One bidirectional leased stream (4.1, 4.2). */
+/** One bidirectional leased stream (sparrow.streams.stream_kinds and sparrow.streams.leasing). */
 export interface Stream {
   /** Starts delivering messages. Called once, by the session. */
   start(h: StreamHandlers): void;
@@ -55,7 +55,7 @@ export interface Stream {
   setReadLimit(n: number): void;
   /** Finishes the local sending direction cleanly after queued writes. */
   closeWrite(): void;
-  /** Aborts only the local sending direction with a core status code (4.2 rule 5). */
+  /** Aborts only the local sending direction with a core status code (rule 5 of sparrow.streams.leasing). */
   resetWrite(code: number): void;
   /** Aborts both directions with a core status code. */
   reset(code: number): void;
@@ -67,7 +67,7 @@ export interface Stream {
 export interface Conn {
   /** The binding's name, for logs: "pipe", "websocket", "webtransport", "mem". */
   readonly binding: string;
-  /** True when the binding supports leased streams (4.2). */
+  /** True when the binding supports leased streams (sparrow.streams.leasing). */
   readonly leases?: boolean;
   /** Starts delivering messages. Called once, by the session. */
   start(h: ConnHandlers): void;
@@ -82,7 +82,7 @@ export interface Conn {
   /**
    * Ends the connection. Graceful bindings first finish their own direction
    * and wait briefly for the peer to finish its own, so messages in flight are
-   * not lost (5.6). WebSocket carries code and reason in the close frame; the
+   * not lost (sparrow.session.shutdown). WebSocket carries code and reason in the close frame; the
    * pipe binding carries neither. Idempotent.
    */
   close(code: number, reason: string): Promise<void>;

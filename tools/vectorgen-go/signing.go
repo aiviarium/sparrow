@@ -10,7 +10,7 @@ import (
 	"github.com/fxamacker/cbor/v2"
 )
 
-// Sections 9.4 and 9.5.
+// sparrow.web.modules and sparrow.web.signing.
 //
 // ALL KEYS IN THIS FILE ARE TEST-ONLY. Their seeds are trivial byte
 // patterns (32 x 0x01, 32 x 0x02, ...). Never use them for anything real.
@@ -50,7 +50,7 @@ func fileHash(b []byte) []byte { return h33(b) }
 func b64url(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
 // signedBytes: the canonical CBOR of the two-element array [domain, value]
-// (section 9.5), where value is the signed array or map without its
+// (sparrow.web.signing), where value is the signed array or map without its
 // signature element.
 func signedBytes(domain string, unsigned any) []byte {
 	return enc([]any{domain, unsigned})
@@ -132,7 +132,7 @@ func mkRevocation(name, desc string, seq int, ids [][]byte, signer *testKey) *re
 
 var revocations = []*revocation{
 	mkRevocation("revocation/list-3", "Revocation list seq 3 revoking key 'beta', signed by the root key. Used by the default verification context.", 3, [][]byte{kBeta.id}, kRoot),
-	mkRevocation("revocation/lists-root", "Root-signed list (seq 4) naming the root key's own key_id and publisher key 'beta'. The entry naming a root key is ignored and the rest of the list applies (9.5): the root stays trusted, 'beta' is revoked.", 4, [][]byte{kRoot.id, kBeta.id}, kRoot),
+	mkRevocation("revocation/lists-root", "Root-signed list (seq 4) naming the root key's own key_id and publisher key 'beta'. The entry naming a root key is ignored and the rest of the list applies (sparrow.web.signing): the root stays trusted, 'beta' is revoked.", 4, [][]byte{kRoot.id, kBeta.id}, kRoot),
 	mkRevocation("revocation/forged", "List claiming root_key_id of the root key but signed by publisher key 'acme', revoking 'acme'. Only a list signed by a root key counts, so it is ignored.", 9, [][]byte{kAcme.id}, kAcme),
 }
 
@@ -213,7 +213,7 @@ func moduleByName(n string) *module {
 	panic(n)
 }
 
-// verifyModule implements the acceptance check of section 9.5 in the order
+// verifyModule implements the acceptance check of sparrow.web.signing in the order
 // documented in test-vectors/README.md.
 func verifyModule(entry map[string]any, roots []*testKey, webKeys [][]any, revoked []any, now uint64) string {
 	rootByID := map[string][]byte{}
@@ -296,7 +296,7 @@ func signingVectors() O {
 		vs = append(vs, o(
 			"name", "key/"+strings.Fields(strings.TrimPrefix(k.label, "TEST-ONLY "))[0]+"-"+hx(k.seed[:1]),
 			"description", k.label+". key_id = first 16 bytes of SHA-256 of the raw 32-byte public key.",
-			"spec", "9.5",
+			"spec", "web.signing",
 			"type", "key",
 			"test_only", true,
 			"seed", hx(k.seed),
@@ -308,7 +308,7 @@ func signingVectors() O {
 	var webKeys [][]any
 	for _, c := range certs {
 		vs = append(vs, o(
-			"name", c.name, "description", c.desc, "spec", "9.5", "type", "certificate",
+			"name", c.name, "description", c.desc, "spec", "web.signing", "type", "certificate",
 			"signer_seed", hx(kRoot.seed), "domain", c.domain,
 			"unsigned", tj(c.unsigned),
 			"signed_value", tj([]any{c.domain, c.unsigned}),
@@ -322,7 +322,7 @@ func signingVectors() O {
 	}
 	for _, r := range revocations {
 		vs = append(vs, o(
-			"name", r.name, "description", r.desc, "spec", "9.5", "type", "revocation",
+			"name", r.name, "description", r.desc, "spec", "web.signing", "type", "revocation",
 			"signer_seed", hx(r.signer.seed), "domain", domainRevoked,
 			"unsigned", tj(r.unsigned),
 			"signed_value", tj([]any{domainRevoked, r.unsigned}),
@@ -335,7 +335,7 @@ func signingVectors() O {
 	}
 	for _, m := range modules {
 		vs = append(vs, o(
-			"name", m.name, "description", m.desc, "spec", "9.4, 9.5", "type", "module",
+			"name", m.name, "description", m.desc, "spec", "web.modules, web.signing", "type", "module",
 			"file_utf8", m.file, "file_hash", hx(fileHash([]byte(m.file))),
 			"signer_seed", hx(m.signer.seed), "domain", m.domain,
 			"unsigned", tj(m.entry),
@@ -348,7 +348,7 @@ func signingVectors() O {
 	}
 	vs = append(vs, o(
 		"name", "file-hash/charts-css", "description", "Asset file hash in schema-hash format: 0x01 || SHA-256(file bytes).",
-		"spec", "9.4", "type", "file_hash", "file_utf8", string(cssAsset), "hash", hx(fileHash(cssAsset)),
+		"spec", "web.modules", "type", "file_hash", "file_utf8", string(cssAsset), "hash", hx(fileHash(cssAsset)),
 	))
 	addVerify := func(name, desc, mod, rev string) {
 		m := moduleByName(mod)
@@ -361,7 +361,7 @@ func signingVectors() O {
 			panic(name + ": verify gave " + got + ", expected " + want)
 		}
 		vs = append(vs, o(
-			"name", name, "description", desc, "spec", "9.5", "type", "verify",
+			"name", name, "description", desc, "spec", "web.signing", "type", "verify",
 			"context", "verification_context", "module", mod, "revocation", rev,
 			"expected_valid", got == "ok", "expected_reason", got,
 		))
@@ -373,13 +373,13 @@ func signingVectors() O {
 	addVerify("verify/publisher-revoked-by-list-naming-root", "module/revoked-key (signed by 'beta') with revocation/lists-root in effect: the list also names the root key, whose entry is ignored, but the rest applies, so 'beta' is revoked.", "module/revoked-key", "revocation/lists-root")
 	addVerify("verify/forged-revocation-ignored", "module/acme-charts with revocation/forged in effect: that list is not signed by a root key, so it does not count and 'acme' is not revoked.", "module/acme-charts", "revocation/forged")
 
-	// Module ids against facet names (section 9.4).
+	// Module ids against facet names (sparrow.web.modules).
 	scope := []struct {
 		facet, id, desc string
 	}{
 		{"acme.charts", "acme.charts.ui", "Starts with the facet name and a dot."},
 		{"acme.charts", "acme.charts.ui.extra", "Deeper ids are fine."},
-		{"acme.charts", "acme.charts", "Equal to the facet name: allowed (9.4)."},
+		{"acme.charts", "acme.charts", "Equal to the facet name: allowed (sparrow.web.modules)."},
 		{"acme.charts", "acme.chartsx.ui", "Shares a string prefix but not the facet name followed by a dot."},
 		{"acme.charts", "acme.notes.ui", "Another facet's name: a facet cannot ship modules under another facet's name."},
 		{"acme.charts", "acme.charts.Ui", "Upper case: module ids follow the ASCII facet-name grammar."},
@@ -392,14 +392,14 @@ func signingVectors() O {
 	for _, s := range scope {
 		vs = append(vs, o(
 			"name", "module-scope/"+strings.ReplaceAll(s.facet, "/", "_")+"/"+s.id, "description", s.desc,
-			"spec", "9.4, 10.8", "type", "module_scope",
+			"spec", "web.modules, hub.federation", "type", "module_scope",
 			"facet_name", s.facet, "module_id", s.id, "expected_valid", moduleInFacet(s.facet, s.id),
 		))
 	}
 	facetAnn := map[string]any{"web.modules": []any{}, "web.apply": "hot", "web.keys": []any{}, "web.title": "Hijacked", "doc": "A facet's annotations."}
 	vs = append(vs, o(
-		"name", "module-scope/facet-web-keys", "description", "A facet's own annotations may carry only web.modules; a client ignores any other web.* key in a facet, and reads web.keys, web.revoked and client configuration from top-level schema annotations only (section 9.4). Non-web keys are untouched.",
-		"spec", "9.4", "type", "facet_web_keys",
+		"name", "module-scope/facet-web-keys", "description", "A facet's own annotations may carry only web.modules; a client ignores any other web.* key in a facet, and reads web.keys, web.revoked and client configuration from top-level schema annotations only (sparrow.web.modules). Non-web keys are untouched.",
+		"spec", "web.modules", "type", "facet_web_keys",
 		"facet_annotations", tj(facetAnn), "honoured_web_keys", []any{"web.modules"}, "ignored_web_keys", []any{"web.apply", "web.keys", "web.title"},
 	))
 	return o("area", "signing",

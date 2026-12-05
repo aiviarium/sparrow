@@ -11,12 +11,12 @@ import (
 )
 
 // ProtocolVersion is the protocol version this implementation speaks.
-// Version 2 added facet references to schemas and deltas (section 6.2),
+// Version 2 added facet references to schemas and deltas (sparrow.schema.document),
 // which a version 1 peer would misread, so a peer that offers only 1 is
 // refused with GoAway(unsupported_version) listing 2.
 const ProtocolVersion = 2
 
-// Timing defaults (sections 5.2, 5.5, 5.6, 6.6, 7.5, 4.2).
+// Timing defaults (sparrow.session.handshake, sparrow.session.control, sparrow.session.shutdown, sparrow.schema.canonical_form, sparrow.rpc.cancellation and sparrow.streams.leasing).
 const (
 	DefaultHelloTimeout     = 10 * time.Second
 	DefaultSchemaAckTimeout = 10 * time.Second
@@ -31,7 +31,7 @@ const (
 
 	// PreAuthLimit bounds the shared-lane data the server buffers after
 	// Hello until the credential is verified, and the data an optimistic
-	// client sends before Welcome (5.2, 5.3).
+	// client sends before Welcome (sparrow.session.handshake and sparrow.session.optimistic).
 	PreAuthLimit = 64 << 10
 	// MaxClientSchemaSize is the default limit on Hello.client_schema.
 	MaxClientSchemaSize = 64 << 10
@@ -45,7 +45,7 @@ const (
 	// bounded by the peer's maxMessageSize).
 	LeaseChunk = 256 << 10
 	// MaxNotificationHandlers bounds notifications handled at once; more
-	// are dropped (7.3: best-effort).
+	// are dropped (sparrow.rpc.shapes: best-effort).
 	MaxNotificationHandlers = 64
 )
 
@@ -57,7 +57,7 @@ type Config struct {
 	// publishes an empty one. A client with a nil Schema publishes none and
 	// cannot publish one later.
 	Schema *schema.Schema
-	// Params are the limits this peer imposes on the other (5.4).
+	// Params are the limits this peer imposes on the other (sparrow.session.messages).
 	Params wire.Params
 	// Handler serves calls to this peer's facets. Nil answers every call
 	// with Error(unimplemented).
@@ -83,7 +83,7 @@ type Config struct {
 	// optimistic start is refused locally if they are below the defaults.
 	KnownParams *wire.Params
 	// Optimistic sends Hello, Ready and the first calls in one flight
-	// (5.3). It needs KnownSchema.
+	// (sparrow.session.optimistic). It needs KnownSchema.
 	Optimistic bool
 	// FetchSchema loads a schema offered out of band ([3, hash, location]).
 	// It must return a schema whose hash is hash.
@@ -117,15 +117,15 @@ type Config struct {
 	// replace those of Props.
 	PropsFor func(principal string) wire.TextMap
 	// MaxClientSchemaSize limits Hello.client_schema; 0 means 64 KiB and a
-	// negative value means no limit (between a hub and its nodes, 10.2).
+	// negative value means no limit (between a hub and its nodes, sparrow.hub.node_links).
 	MaxClientSchemaSize int
 	// ClientSchemaLimit, if set, replaces MaxClientSchemaSize per session,
 	// once the principal is known: a hub lifts the limit for its nodes
-	// (10.2) and keeps it for clients on the same listener.
+	// (sparrow.hub.node_links) and keeps it for clients on the same listener.
 	ClientSchemaLimit func(principal string) int
 	// SchemaFor, if set, chooses the server's schema once the credential is
 	// verified, before Welcome: a hub sends each principal the facets
-	// visible to it (10.3). It replaces Schema.
+	// visible to it (sparrow.hub.composition). It replaces Schema.
 	SchemaFor func(ctx context.Context, principal string, hello *wire.Hello) (*schema.Schema, error)
 	// HelloTimeout defaults to 10 s.
 	HelloTimeout time.Duration
@@ -139,7 +139,7 @@ type Config struct {
 	// OnPeerSchemaUpdate runs after a peer SchemaUpdate has been applied
 	// and before SchemaAck is sent; updates are handled one at a time, in
 	// order. A hub uses it to relay the change and ack only once every
-	// downstream session has (10.3). An error closes the session with
+	// downstream session has (sparrow.hub.composition). An error closes the session with
 	// GoAway(schema_mismatch) or the code of an *Error.
 	OnPeerSchemaUpdate func(ctx context.Context, s *Session, u *PeerSchemaUpdate) error
 	// OnGoAway is called when the peer sends GoAway.
@@ -155,14 +155,14 @@ type Config struct {
 	LeaseIdle time.Duration
 	KeepIdle  int
 	// WaitForLease makes calls wait for a leased stream when the pool is
-	// exhausted, instead of falling back to the shared lane (4.2 rule 6).
+	// exhausted, instead of falling back to the shared lane (rule 6 of sparrow.streams.leasing).
 	WaitForLease bool
 	// Linger bounds how long the session waits for open calls to finish
 	// after the peer finished the shared lane; default 1 s.
 	Linger time.Duration
 	// ResetWait bounds how long a leased stream this side reset stays
 	// counted toward maxStreams while it waits for the peer to end its own
-	// direction (4.2 rule 5); default 5 s. On a binding that cannot reset
+	// direction (rule 5 of sparrow.streams.leasing); default 5 s. On a binding that cannot reset
 	// one direction alone, the stream stays counted for this long.
 	ResetWait time.Duration
 	// GoAwayWait bounds how long the session waits for a GoAway it is

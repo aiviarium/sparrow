@@ -2,8 +2,8 @@
   "format": 1,
   "generator": "tools/vectorgen-go",
   "name": "handshake-optimistic-match",
-  "description": "Optimistic start (5.3) with a cached schema the server still serves: Hello, Ready and a call to an idempotent method go out in one flight on the shared lane, before Welcome. The server's schema matches, so it dispatches the call after Ready.",
-  "spec": "5.2, 5.3",
+  "description": "Optimistic start (sparrow.session.optimistic) with a cached schema the server still serves: Hello, Ready and a call to an idempotent method go out in one flight on the shared lane, before Welcome. The server's schema matches, so it dispatches the call after Ready.",
+  "spec": "session.handshake, session.optimistic",
   "given": {
     "schema": "schema/scenario-host",
     "session": "none",

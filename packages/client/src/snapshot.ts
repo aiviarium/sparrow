@@ -1,4 +1,4 @@
-// Offline snapshots (spec 9.6): canonical CBOR snapshot encoding,
+// Offline snapshots (sparrow.web.snapshots): canonical CBOR snapshot encoding,
 // verification, rollback state machine, and storage adapters.
 // Mirrors go/web/client.go Snapshot / Snapshots.
 
@@ -59,7 +59,7 @@ export function createSnapshot(
   return snap;
 }
 
-/** Verifies schema hash and every referenced module/asset file hash (9.6 boot step 1). */
+/** Verifies schema hash and every referenced module/asset file hash (sparrow.web.snapshots boot step 1). */
 export function verifySnapshot(s: Snapshot): Schema {
   const sc = spSchema.decodeSchema(s.schema, { maxBytes: 8 << 20 });
   const h = spSchema.schemaHash(sc);
@@ -177,7 +177,7 @@ export function decodeSnapshot(bytes: Uint8Array): Snapshot {
 }
 
 // ---------------------------------------------------------------------------
-// Rollback state machine (9.5, 9.6)
+// Rollback state machine (sparrow.web.signing and sparrow.web.snapshots)
 // ---------------------------------------------------------------------------
 
 export interface StoredSnapshots {
@@ -314,7 +314,7 @@ type IDBFactoryLike = {
 };
 
 /**
- * Browser IndexedDB snapshot store (spec 9.6: atomic single-transaction writes).
+ * Browser IndexedDB snapshot store (sparrow.web.snapshots: atomic single-transaction writes).
  */
 export class IndexedDBSnapshotStore implements SnapshotStore {
   constructor(

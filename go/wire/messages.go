@@ -36,7 +36,7 @@ type InlineSchema struct {
 	Schema cbor.Raw
 }
 
-// OfferKind selects a schema offer (section 5.4).
+// OfferKind selects a schema offer (sparrow.session.messages).
 type OfferKind uint64
 
 const (
@@ -408,7 +408,7 @@ func (e *DecodeError) Unwrap() error { return e.Err }
 
 // UnknownKindError is returned for a kind this revision does not define.
 // Action says whether to ignore the message or close the session with
-// protocol_error (section 3.3). Raw is the whole message.
+// protocol_error (sparrow.encoding.envelope). Raw is the whole message.
 type UnknownKindError struct {
 	Kind   uint64
 	Owner  Owner
@@ -430,11 +430,11 @@ func IsIgnorable(err error) bool {
 // DecodeOptions tune Decode.
 type DecodeOptions struct {
 	// CBOR selects the CBOR rules (depth limit, extra profile tags, strict
-	// preferred serialization). The zero value is the section 3.1 profile.
+	// preferred serialization). The zero value is the sparrow.encoding.allowed_cbor profile.
 	CBOR cbor.Options
 }
 
-// Decode validates b against the CBOR rules of section 3.1 and decodes it.
+// Decode validates b against the CBOR rules of sparrow.encoding.allowed_cbor and decodes it.
 // Raw fields of the result are views into b.
 func Decode(b []byte) (Message, error) { return DecodeOptions{}.Decode(b) }
 

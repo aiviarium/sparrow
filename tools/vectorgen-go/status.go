@@ -9,7 +9,7 @@ var statusNames = []string{
 	"protocol_error", "schema_mismatch", "unsupported_version", "not_ready", "going_away", "message_too_large",
 }
 
-// Section 8: stream resets and transport closes carry core codes only.
+// sparrow.status: stream resets and transport closes carry core codes only.
 // WebSocket: 1000 for ok, otherwise 4000 + the core status code.
 func wsClose(status int) int {
 	if status == 0 {
@@ -29,13 +29,13 @@ func statusVectors() O {
 	var reserved []any
 	for i := 23; i <= 31; i++ {
 		reserved = append(reserved, o("status", i, "name", "(reserved)", "websocket_close_code", wsClose(i),
-			"note", "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (section 8)."))
+			"note", "Reserved for later core versions; the WebSocket mapping covers all core codes 0-31 (sparrow.status)."))
 	}
 	return o("area", "status", "vectors", []any{
 		o(
 			"name", "status/close-codes",
-			"description", "Core status codes (section 8) and how each is carried by a WebTransport stream reset, a WebTransport session close and a WebSocket close.",
-			"spec", "5.6, 8",
+			"description", "Core status codes (sparrow.status) and how each is carried by a WebTransport stream reset, a WebTransport session close and a WebSocket close.",
+			"spec", "session.shutdown, status",
 			"type", "status_table",
 			"websocket_reason_max_bytes", 123,
 			"webtransport_reason_max_bytes", 1024,
@@ -44,14 +44,14 @@ func statusVectors() O {
 		o(
 			"name", "status/reserved-23-31",
 			"description", "Codes 23-31 are reserved for later core versions.",
-			"spec", "8",
+			"spec", "status",
 			"type", "status_reserved",
 			"entries", reserved,
 		),
 		o(
 			"name", "status/close-reason-truncation",
-			"description", "A sender shortens a close reason that is too long at a character boundary (section 8): the longest UTF-8 prefix that fits and ends on a character boundary. The reason here mixes 1-, 2- and 3-byte characters.",
-			"spec", "8",
+			"description", "A sender shortens a close reason that is too long at a character boundary (sparrow.status): the longest UTF-8 prefix that fits and ends on a character boundary. The reason here mixes 1-, 2- and 3-byte characters.",
+			"spec", "status",
 			"type", "reason_truncation",
 			"cases", []any{
 				truncCase("websocket", 123, "x"+longReason),
@@ -61,7 +61,7 @@ func statusVectors() O {
 		o(
 			"name", "status/application-error-not-transport",
 			"description", "An application error sigil (here conflict, 65, of facet 16) travels only in an Error message; stream resets and transport closes carry core codes only, and Cancel, GoAway and AuthStatus carry core codes only.",
-			"spec", "8",
+			"spec", "status",
 			"type", "status_scope",
 			"status", sgConflct,
 			"allowed_in", []any{"Error"},

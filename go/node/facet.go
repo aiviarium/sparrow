@@ -15,7 +15,7 @@ import (
 	"github.com/aiviarium/sparrow/go/status"
 )
 
-// Type references for the built-in types (6.3) and constructors.
+// Type references for the built-in types (sparrow.schema.types) and constructors.
 var (
 	Unit      = schema.Named(schema.TypeUnit)
 	Bool      = schema.Named(schema.TypeBool)
@@ -90,7 +90,7 @@ func Annotate(key string, v []byte) MethodOption {
 // FacetBuilder builds a facet and its handlers. IDs are assigned in order
 // (types and sigils from 64, services and methods from 0) unless fixed;
 // keep the order stable, or fix the IDs, so they stay stable across
-// restarts (6.6).
+// restarts (sparrow.schema.canonical_form).
 type FacetBuilder struct {
 	f         schema.Facet
 	id        uint64
@@ -104,7 +104,7 @@ type FacetBuilder struct {
 }
 
 // NewFacet starts a facet. Its name must follow the facet-name grammar and,
-// on a hub, start with the node ID (10.2).
+// on a hub, start with the node ID (sparrow.hub.node_links).
 func NewFacet(name, version string) *FacetBuilder {
 	return &FacetBuilder{
 		f: schema.Facet{Name: name, Version: version, Types: []schema.TypeDef{}, Services: []schema.Service{},
@@ -125,7 +125,7 @@ func (b *FacetBuilder) Annotation(key string, v []byte) *FacetBuilder {
 // Implements sets the facet's `implements` to the hash of iface and keeps
 // the document, which the node lists in the schema annotation
 // sparrow.interfaceDocuments so that its hub can verify the claim without
-// being given the document. The facet must conform to iface (6.5).
+// being given the document. The facet must conform to iface (sparrow.schema.interfaces).
 func (b *FacetBuilder) Implements(iface *schema.Interface) *FacetBuilder {
 	h, err := iface.Hash()
 	if err != nil {
@@ -201,7 +201,7 @@ func (b *FacetBuilder) sigil(name string, kind uint64) uint64 {
 
 // Enum defines an enum; it returns the type and the sigil of each value,
 // keyed by the value name. Each value's sigil is named after the enum,
-// "<name>.<value>" (core 6.5), so two enums can both have a value "none".
+// "<name>.<value>" (sparrow.schema.interfaces), so two enums can both have a value "none".
 func (b *FacetBuilder) Enum(name string, values ...string) (schema.TypeRef, map[string]uint64) {
 	m := map[string]uint64{}
 	ids := make([]uint64, 0, len(values))

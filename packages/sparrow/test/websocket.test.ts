@@ -18,7 +18,7 @@ beforeAll(async () => {
   wss = new WebSocketServer({
     port: 0,
     handleProtocols: (protocols) => (protocols.has(SUBPROTOCOL) ? SUBPROTOCOL : false),
-    verifyClient: (info: { origin?: string }) => !info.origin || info.origin === 'http://localhost', // 4.6: check Origin
+    verifyClient: (info: { origin?: string }) => !info.origin || info.origin === 'http://localhost', // sparrow.streams.websocket: check Origin
   });
   wss.on('connection', (ws) => {
     const conn = webSocketConn(ws as unknown as WebSocketLike);

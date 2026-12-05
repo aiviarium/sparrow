@@ -476,7 +476,7 @@ func TestTime(t *testing.T) {
 			t.Errorf("UnixMilli(%+v) ok", bad)
 		}
 	}
-	// Integer seconds whenever there is no fraction (core 6.3).
+	// Integer seconds whenever there is no fraction (sparrow.schema.types).
 	enc := []struct {
 		t    Time
 		want string
@@ -508,7 +508,7 @@ func TestTime(t *testing.T) {
 }
 
 // TestSafeInts: SafeUint, SafeInt and Time refuse integers beyond
-// ±(2^53 - 1), the bound of every integer a message defines (core 3.1),
+// ±(2^53 - 1), the bound of every integer a message defines (sparrow.encoding.allowed_cbor),
 // and consume nothing then.
 func TestSafeInts(t *testing.T) {
 	ok := []struct {

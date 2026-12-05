@@ -1,5 +1,5 @@
 // Schema-driven check of a value in typed JSON against a type reference
-// (sections 3.4 and 6.3), written independently of the Go generator.
+// (sparrow.encoding.values and sparrow.schema.types), written independently of the Go generator.
 
 const REMOVED = 0x4;
 const OPTIONAL = 0x1;
@@ -86,7 +86,7 @@ export function checkValue(types, ref, v, path = '$') {
         }
         checkValue(types, f[2], x, at);
       }
-      return; // elements beyond the known fields are skipped (3.4)
+      return; // elements beyond the known fields are skipped (sparrow.encoding.values)
     }
     case 1: if (!t[3].includes(v)) fail(`not a value of enum ${t[2]}`); return;
     case 2: {
