@@ -266,9 +266,9 @@ func TestNodeAtConcurrencyLimit(t *testing.T) {
 	}
 }
 
-// TestRefusedFacetsKeepOldSession: a node that dials in again with facets
-// that are not a compatible successor is refused, and its old session is
-// kept and keeps serving (10.2).
+// TestRefusedFacetsKeepOldSession: a node that dials in again with a
+// structural violation (such as a facet not named after the node) is
+// refused, and its old session is kept and keeps serving (10.2).
 func TestRefusedFacetsKeepOldSession(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, nil)
@@ -281,15 +281,16 @@ func TestRefusedFacetsKeepOldSession(t *testing.T) {
 	waitNode(t, f.h, "acme", true)
 	cli := f.client("websocket", aliceToken)
 	waitFacet(t, cli, "acme")
-	// Same name and major, ping now returns a uint: incompatible (6.7).
-	b := nd.NewFacet("acme", "1.1.0")
-	b.Service("Raw").Method("ping", nd.Unit, nd.Uint, func(ctx context.Context, c *session.ServerCall) (any, error) { return uint64(1), nil })
-	second, _ := dialInNode(t, f, "websocket", "acme", "cred-one", b.MustBuild())
+	// Facet not named after node "acme": structural violation (10.2).
+	b := nd.NewFacet("other", "1.0.0")
+	b.Service("Raw").Method("ping", nd.Unit, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) { return "bad", nil })
+	second, err := dialInNode(t, f, "websocket", "acme", "cred-one", b.MustBuild())
+	mustCode(t, err, status.InvalidArgument)
 	if s := second.Session(); s != nil {
 		select {
 		case <-s.Done():
 		case <-time.After(10 * time.Second):
-			t.Fatal("the incompatible session was not refused")
+			t.Fatal("the invalid session was not refused")
 		}
 	}
 	if v, err := cli.Call(tctx(t), "acme", "ping", nil); err != nil || v != "pong" {

@@ -26,6 +26,7 @@ const (
 	adRevisionState
 	adNodeEvent
 	adNodeState
+	adQuarantinedFacet
 )
 
 const (
@@ -38,7 +39,7 @@ const (
 	sgRemoved
 )
 
-// adminTypes are types 64-79 of section 5.1. An optional field has flag 0x1
+// adminTypes are types 64-80 of section 5.1. An optional field has flag 0x1
 // and its plain type (hub-admin 5).
 func adminTypes() []any {
 	of := func(tag int, name string, t any) []any { return field(tag, name, t, ffOptional, nil) }
@@ -76,8 +77,9 @@ func adminTypes() []any {
 		), nil),
 		structDef(adRevisionEvent, "RevisionEvent", list(rf(0, "revision", tUint), rf(1, "state", adRevisionState), of(2, "confirmInMs", tUint)), 0, nil),
 		enumDef(adRevisionState, "RevisionState", list(sgPending, sgConfirmed, sgRolledBack), nil),
-		structDef(adNodeEvent, "NodeEvent", list(rf(0, "node", tString), rf(1, "revision", tUint), rf(2, "state", adNodeState), of(3, "message", tString)), 0, nil),
+		structDef(adNodeEvent, "NodeEvent", list(rf(0, "node", tString), rf(1, "revision", tUint), rf(2, "state", adNodeState), of(3, "message", tString), of(4, "quarantined", tList(adQuarantinedFacet))), 0, nil),
 		enumDef(adNodeState, "NodeState", list(sgConnected, sgOffline, sgDisabled, sgRemoved), nil),
+		structDef(adQuarantinedFacet, "QuarantinedFacet", list(rf(0, "facet", tString), rf(1, "reason", tString)), 0, nil),
 	)
 }
 
@@ -113,12 +115,12 @@ func adminMethods(an ann) []any {
 // adminIface: the interface carries no annotations; the facet adds the
 // sparrow.level hint (section 1), which conformance ignores.
 func adminIface() []any {
-	return ifaceDoc("sparrow.hub.admin", "1.0.0", adminTypes(),
+	return ifaceDoc("sparrow.hub.admin", "1.1.0", adminTypes(),
 		list(service(0, "Admin", adminMethods(nil), nil)), adminSigils())
 }
 
 func adminFacet(id int) []any {
-	return facetDoc(id, "sparrow.hub.admin", "1.0.0", adminTypes(),
+	return facetDoc(id, "sparrow.hub.admin", "1.1.0", adminTypes(),
 		list(service(0, "Admin", adminMethods(ann{"sparrow.level": "manage"}), nil)), adminSigils(),
 		ifaceHash(adminIface()), nil, nil)
 }
@@ -153,7 +155,7 @@ func adminVectors() O {
 		panic(e)
 	}
 	ic := canonicalIface(iface)
-	add(o("name", "admin/interface", "description", "The canonical interface document of sparrow.hub.admin v1 (hub-admin section 5): types 64-79, enum sigils 64-70 (kind 0), service 0 Admin with methods 0-8. Method flags: 0x1 (idempotent) on get, validate, confirm, deleteSecret and listSecrets; 0x10 on watch, whose output is [3, Event]; no other flags. An optional field has flag 0x1 and its plain type. The interface document is named sparrow.hub.admin, version \"1.0.0\", carries no annotations, and its methods list no errors, since every error they use is a core code (hub-admin 5).",
+	add(o("name", "admin/interface", "description", "The canonical interface document of sparrow.hub.admin v1 (hub-admin section 5): types 64-80, enum sigils 64-70 (kind 0), service 0 Admin with methods 0-8. Method flags: 0x1 (idempotent) on get, validate, confirm, deleteSecret and listSecrets; 0x10 on watch, whose output is [3, Event]; no other flags. An optional field has flag 0x1 and its plain type. The interface document is named sparrow.hub.admin, version \"1.1.0\", carries no annotations, and its methods list no errors, since every error they use is a core code (hub-admin 5).",
 		"spec", "hub-admin 5, core 6.5, 6.6", "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
 		"hash", hx(ifaceHash(iface)), "expected_valid", true))
 
@@ -166,7 +168,7 @@ func adminVectors() O {
 	}
 	fc := canonicalFacet(f)
 	fhb := enc(facetHashInput(f))
-	add(o("name", "admin/facet", "description", "A hub's sparrow.hub.admin facet, version 1.0.0, under facet ID 20 (the hub's choice). It implements admin/interface and adds the hint annotation \"sparrow.level\": \"manage\" to every method (hub-admin section 1); annotations are not part of wire shapes, so it conforms.",
+	add(o("name", "admin/facet", "description", "A hub's sparrow.hub.admin facet, version 1.1.0, under facet ID 20 (the hub's choice). It implements admin/interface and adds the hint annotation \"sparrow.level\": \"manage\" to every method (hub-admin section 1); annotations are not part of wire shapes, so it conforms.",
 		"spec", "hub-admin 1, core 6.5", "type", "facet",
 		"input", tj(f), "canonical", tj(fc), "canonical_cbor", hx(enc(fc)),
 		"hash_input_diag", diag(fhb), "hash_input_cbor", hx(fhb), "facet_hash", hx(facetHash(f)),
@@ -190,8 +192,9 @@ func adminVectors() O {
 	valueVec("admin/value/event-snapshot", "Event (type 75) variant 0: the Snapshot every watch starts with.", adEvent, "snapshot", []any{0, snap})
 	valueVec("admin/value/event-rolled-back", "Event variant 1: RevisionEvent revision 7 rolledBack (66), confirmInMs absent.", adEvent, "revision 7 rolledBack", []any{1, []any{7, sgRolledBack}})
 	valueVec("admin/value/event-confirmed", "Event variant 1: RevisionEvent revision 8 confirmed (65): the rollback target applied as revision N+1 (hub-admin 2.3).", adEvent, "revision 8 confirmed", []any{1, []any{8, sgConfirmed}})
-	valueVec("admin/value/event-node", "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), no message.", adEvent, "acme.charts connected", []any{2, []any{"acme.charts", 8, sgConnected}})
+	valueVec("admin/value/event-node", "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), no message or quarantined facets.", adEvent, "acme.charts connected", []any{2, []any{"acme.charts", 8, sgConnected}})
 	valueVec("admin/value/event-node-offline", "Event variant 2: NodeEvent for acme.notes under revision 8, offline (68), with a message.", adEvent, "acme.notes offline", []any{2, []any{"acme.notes", 8, sgOffline, "dial failed: pinned key hash does not match"}})
+	valueVec("admin/value/event-node-quarantined", "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), message absent (null) and one quarantined facet.", adEvent, "acme.charts connected with quarantined facet", []any{2, []any{"acme.charts", 8, sgConnected, nil, []any{[]any{"acme.charts.svg", "claims interface with no document"}}}})
 	problems := []any{
 		[]any{[]any{"nodes", "acme.charts", "link", "credential"}, "secret \"charts-link\" is not stored"},
 		[]any{[]any{"nodes", "acme.notes", "link", "dial", "pin"}, "Dial.pin must be 32 bytes"},

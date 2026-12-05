@@ -704,3 +704,26 @@ func TestJSONForm(t *testing.T) {
 		}
 	}
 }
+
+func TestNodeEventQuarantined(t *testing.T) {
+	t.Parallel()
+	m, _ := newManager(t, t.TempDir(), nil)
+	events, _, cancel := m.Watch()
+	defer cancel()
+	if e := nextEvent(t, events); e.Snapshot == nil {
+		t.Fatal("expected snapshot")
+	}
+	qs := []QuarantinedFacet{{Facet: "acme.bad", Reason: "claims unknown interface"}}
+	m.NodeEvent(NodeEvent{Node: "acme", Revision: 1, State: Connected, Quarantined: qs})
+	e := nextEvent(t, events)
+	if e.Node == nil || len(e.Node.Quarantined) != 1 || e.Node.Quarantined[0] != qs[0] {
+		t.Fatalf("got %+v", e.Node)
+	}
+	// Identical event is deduplicated; changing Quarantined emits a new event.
+	m.NodeEvent(NodeEvent{Node: "acme", Revision: 1, State: Connected, Quarantined: qs})
+	m.NodeEvent(NodeEvent{Node: "acme", Revision: 1, State: Connected})
+	e = nextEvent(t, events)
+	if e.Node == nil || len(e.Node.Quarantined) != 0 {
+		t.Fatalf("expected cleared quarantined event, got %+v", e.Node)
+	}
+}

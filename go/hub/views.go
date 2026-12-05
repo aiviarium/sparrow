@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/names"
@@ -41,6 +42,41 @@ type viewer struct {
 	// hsDone, for a session ServeConn accepts, is closed once its
 	// handshake has finished (sess is set if it succeeded).
 	hsDone chan struct{}
+
+	// initQuarantined holds the quarantined facets computed at Hello for a
+	// dial-in node before attach runs; cleared once attached.
+	initQuarantined []admin.QuarantinedFacet
+	attached        bool
+}
+
+func (v *viewer) setInitQuarantined(q []admin.QuarantinedFacet) {
+	v.smu.Lock()
+	v.initQuarantined = append([]admin.QuarantinedFacet(nil), q...)
+	v.smu.Unlock()
+}
+
+func (v *viewer) setAttached() {
+	v.smu.Lock()
+	v.attached = true
+	v.initQuarantined = nil
+	v.smu.Unlock()
+}
+
+// quarantinedLocked returns the quarantined facets for v's node, either the
+// node's current quarantine state once attached or the Hello check result
+// before attach runs. Caller holds h.mu.
+func (v *viewer) quarantinedLocked() []admin.QuarantinedFacet {
+	if v.node == nil {
+		return nil
+	}
+	v.smu.Lock()
+	attached := v.attached
+	initQ := v.initQuarantined
+	v.smu.Unlock()
+	if attached {
+		return v.node.quarantined
+	}
+	return initQ
 }
 
 func (v *viewer) stopExpiry() {
@@ -224,8 +260,8 @@ type view struct {
 	err  error
 }
 
-// key identifies the sessions that get the same view.
-func (v *viewer) key() string {
+// keyLocked identifies the sessions that get the same view. Caller holds h.mu.
+func (v *viewer) keyLocked() string {
 	who := v.visibility()
 	own := ""
 	if v.node != nil {
@@ -233,7 +269,14 @@ func (v *viewer) key() string {
 	}
 	groups := append([]string(nil), who.Groups...)
 	sort.Strings(groups)
-	return fmt.Sprintf("%d\x00%s\x00%s\x00%s", v.kind, own, who.Principal, strings.Join(groups, "\x00"))
+	var qb strings.Builder
+	for _, q := range v.quarantinedLocked() {
+		qb.WriteByte('\x00')
+		qb.WriteString(q.Facet)
+		qb.WriteByte('=')
+		qb.WriteString(q.Reason)
+	}
+	return fmt.Sprintf("%d\x00%s\x00%s\x00%s%s", v.kind, own, who.Principal, strings.Join(groups, "\x00"), qb.String())
 }
 
 // viewFor returns the schema of one session (10.3), composed once for
@@ -247,8 +290,11 @@ func (h *Hub) viewFor(v *viewer) *schema.Schema {
 
 func (h *Hub) viewOf(v *viewer) *view {
 	snap := &viewer{h: h, kind: v.kind, actor: v.clientActor(), node: v.node}
-	k := snap.key()
 	h.mu.Lock()
+	if v.node != nil {
+		snap.initQuarantined = append([]admin.QuarantinedFacet(nil), v.quarantinedLocked()...)
+	}
+	k := snap.keyLocked()
 	vw := h.views[k]
 	if vw == nil {
 		vw = &view{v: snap}
@@ -262,6 +308,14 @@ func (h *Hub) viewOf(v *viewer) *view {
 		vw.hash, vw.err = vw.sc.Hash()
 	})
 	return vw
+}
+
+func (h *Hub) dropNodeViewsLocked(n *node) {
+	for k, vw := range h.views {
+		if vw.v.node == n {
+			delete(h.views, k)
+		}
+	}
 }
 
 // invalidateViewsLocked forgets every composed view, after a change that
@@ -312,6 +366,9 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 	}
 	if n := h.interfaceNamesLocked(fs); n != nil {
 		sc.Annotations[InterfacesAnnotation] = n
+	}
+	if q := v.quarantinedLocked(); len(q) > 0 {
+		sc.Annotations[session.QuarantinedAnnotation] = quarantinedAnnotation(q)
 	}
 	if h.o.Web && h.cfg != nil {
 		if v, ok := h.cfg.Extensions[WebExtension]; ok {
@@ -365,7 +422,7 @@ func (h *Hub) nodeChangedLocked(n *node, old []listedFacet) []*viewer {
 	}
 	var out []*viewer
 	for v := range h.viewers {
-		k := v.key()
+		k := v.keyLocked()
 		s, ok := seen[k]
 		if !ok {
 			s = sees(v)
@@ -463,6 +520,25 @@ func (h *Hub) interfaceNamesLocked(fs []listedFacet) cbor.Raw {
 		b = cbor.AppendArrayHead(b, 2)
 		b = cbor.AppendText(b, i.Name)
 		b = cbor.AppendText(b, i.Version)
+	}
+	return b
+}
+
+func quarantinedAnnotation(qs []admin.QuarantinedFacet) cbor.Raw {
+	if len(qs) == 0 {
+		return nil
+	}
+	keys := make([]string, len(qs))
+	byName := make(map[string]string, len(qs))
+	for i, q := range qs {
+		keys[i] = q.Facet
+		byName[q.Facet] = q.Reason
+	}
+	cbor.SortTextKeys(keys)
+	b := cbor.AppendMapHead(nil, len(keys))
+	for _, k := range keys {
+		b = cbor.AppendText(b, k)
+		b = cbor.AppendText(b, byName[k])
 	}
 	return b
 }

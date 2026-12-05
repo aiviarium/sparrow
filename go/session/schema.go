@@ -5,11 +5,17 @@ import (
 	"errors"
 	"time"
 
+	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
 	"github.com/aiviarium/sparrow/go/value"
 	"github.com/aiviarium/sparrow/go/wire"
 )
+
+// QuarantinedAnnotation is the top-level schema annotation on a node's
+// hub schema naming the node's quarantined facets and why each was not
+// admitted (Hub Profile 10.3).
+const QuarantinedAnnotation = "sparrow.quarantined"
 
 // setLocal installs this side's schema state and records the flags of every
 // method in it. Flags 0x2, 0x8 and 0x10 never change for a method, so the
@@ -331,4 +337,47 @@ func (s *Session) PeerFacet(name string) *schema.Facet {
 		}
 	}
 	return nil
+}
+
+// Quarantined returns the facets the peer (a hub) quarantined and why, as
+// reported in the top-level schema annotation sparrow.quarantined (10.3).
+// Returns nil when none are quarantined or before the peer's schema is known.
+func (s *Session) Quarantined() map[string]string {
+	s.mu.Lock()
+	sc := s.peerSc
+	s.mu.Unlock()
+	return QuarantinedFromSchema(sc)
+}
+
+// QuarantinedFromSchema decodes the sparrow.quarantined top-level schema
+// annotation into a facet-name to reason map, or returns nil if absent.
+func QuarantinedFromSchema(sc *schema.Schema) map[string]string {
+	if sc == nil || sc.Annotations == nil {
+		return nil
+	}
+	raw, ok := sc.Annotations[QuarantinedAnnotation]
+	if !ok || len(raw) == 0 {
+		return nil
+	}
+	d := cbor.NewDecoder(raw)
+	n, err := d.MapHead()
+	if err != nil || n <= 0 {
+		return nil
+	}
+	out := make(map[string]string, n)
+	for i := 0; i < n; i++ {
+		k, err := d.Text()
+		if err != nil {
+			return nil
+		}
+		v, err := d.Text()
+		if err != nil {
+			return nil
+		}
+		out[k] = v
+	}
+	if !d.Done() {
+		return nil
+	}
+	return out
 }

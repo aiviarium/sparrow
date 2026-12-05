@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"net/http"
 	"sort"
@@ -43,7 +44,11 @@ type Options struct {
 	// Session lets callers adjust the session configuration (timeouts,
 	// clock, hooks) before it is used.
 	Session func(*session.Config)
-	Logger  *slog.Logger
+	// OnQuarantine is called when the hub reports quarantined facets for
+	// this node (at Welcome when non-empty, or when a SchemaUpdate changes
+	// the quarantine report).
+	OnQuarantine func(map[string]string)
+	Logger       *slog.Logger
 }
 
 // Node is a Sparrow peer that publishes facets and calls others.
@@ -227,6 +232,16 @@ func (n *Node) FacetID(name string) (uint64, bool) {
 	return 0, false
 }
 
+// Quarantined returns the facets the hub quarantined on the current
+// session and why, or nil if none or disconnected (10.3).
+func (n *Node) Quarantined() map[string]string {
+	s := n.Session()
+	if s == nil {
+		return nil
+	}
+	return s.Quarantined()
+}
+
 // Mux returns the node's call router, for raw handlers.
 func (n *Node) Mux() *session.Mux { return n.mux }
 
@@ -246,6 +261,31 @@ func (n *Node) config() (session.Config, uint64) {
 	}
 	if n.opts.Session != nil {
 		n.opts.Session(&cfg)
+	}
+	if cb := n.opts.OnQuarantine; cb != nil {
+		prevWelcome := cfg.OnServerSchema
+		cfg.OnServerSchema = func(hash []byte, s *schema.Schema, params wire.Params) {
+			if prevWelcome != nil {
+				prevWelcome(hash, s, params)
+			}
+			if q := session.QuarantinedFromSchema(s); len(q) > 0 {
+				cb(q)
+			}
+		}
+		prevUpd := cfg.OnPeerSchemaUpdate
+		cfg.OnPeerSchemaUpdate = func(ctx context.Context, s *session.Session, u *session.PeerSchemaUpdate) error {
+			if prevUpd != nil {
+				if err := prevUpd(ctx, s, u); err != nil {
+					return err
+				}
+			}
+			oldQ := session.QuarantinedFromSchema(u.Old.Schema())
+			newQ := session.QuarantinedFromSchema(u.New.Schema())
+			if !maps.Equal(oldQ, newQ) {
+				cb(newQ)
+			}
+			return nil
+		}
 	}
 	if cfg.SchemaAckTimeout < MinHubAckTimeout {
 		// A node gives its hub at least 10 s to ack, so the hub's limits

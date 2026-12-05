@@ -74,6 +74,10 @@ func (c *Conn) Close() {
 // the current token.
 func (c *Conn) Web() *web.Client { return c.web }
 
+// Quarantined returns the facets the hub quarantined on this session and
+// why, or nil if none.
+func (c *Conn) Quarantined() map[string]string { return c.Session.Quarantined() }
+
 // AuthHeader returns "Bearer <token>" for the source's current token, or "".
 func AuthHeader(ctx context.Context, src TokenSource, force bool) (string, error) {
 	if src == nil {

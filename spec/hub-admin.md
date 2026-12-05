@@ -6,7 +6,7 @@ A hub that implements this interface can be configured entirely at run time by a
 
 ## 1. The facet
 
-- The hub publishes a facet named `sparrow.hub.admin`, version `1.0.0`, that implements the interface of section 5. Its facet ID is the hub's choice and stays stable (Hub Profile, section 10.3).
+- The hub publishes a facet named `sparrow.hub.admin`, version `1.1.0`, that implements the interface of section 5. Its facet ID is the hub's choice and stays stable (Hub Profile, section 10.3).
 - Every method is authorized like any other call (Hub Profile, section 10.4); every method carries the hint annotation `"sparrow.level": "manage"`.
 - **Bootstrap administrator:** the hub's static configuration names at least one principal that is always allowed every method of this facet. No configuration document can take that away.
 - Authorization policy (who may call what) is hub-specific. It lives in the document's `extensions`, so confirmation and rollback cover it like everything else.
@@ -91,12 +91,12 @@ Defaults are preferences, not checked against live facets: where the named facet
 
 1. The first event is a full `Snapshot`, followed by one `NodeEvent` for each configured node with its current state.
 2. Then every `RevisionEvent` and `NodeEvent`, in the order they happen. A `NodeEvent`'s `revision` is the revision applied when it was sent; since every change to a node's configuration ends its session at once, a `connected` event with revision R shows the node is up under R. After each applied revision R the hub sends a `NodeEvent` for every configured node, and a node that R disables is reported `disabled` until it is enabled again.
-3. A node that R removes gets one `NodeEvent` with state `removed` and is not reported again. An `offline` event's `message` gives the last connection failure, such as a pin mismatch or a refused facet.
+3. A node that R removes gets one `NodeEvent` with state `removed` and is not reported again. An `offline` event's `message` gives the last connection failure, such as a pin mismatch or a refused facet. Every `connected` `NodeEvent` carries the node's quarantined facets in `quarantined` (omitted when none), and the hub sends a new `NodeEvent` for the node whenever its quarantined set changes (quarantine, heal, or a node update).
 4. A hub MAY end a watch that falls too far behind with `Error(resource_exhausted)`; the controller starts a new one, which begins with a snapshot again.
 
 ## 5. The interface
 
-The types and methods below make up the interface `sparrow.hub.admin` v1. The interface document is named `sparrow.hub.admin` with version `1.0.0` and carries no annotations, and its methods list no errors, since every error they use is a core code. An `optional` field has flag 0x1 and its plain type; `list<T>` is `[0, T]` and `map<K, V>` is `[1, K, V]`. Test vectors published with the spec give its canonical encoding and interface hash.
+The types and methods below make up the interface `sparrow.hub.admin` v1. The interface document is named `sparrow.hub.admin` with version `1.1.0` and carries no annotations, and its methods list no errors, since every error they use is a core code. An `optional` field has flag 0x1 and its plain type; `list<T>` is `[0, T]` and `map<K, V>` is `[1, K, V]`. Test vectors published with the spec give its canonical encoding and interface hash.
 
 ### 5.1 Types
 
@@ -116,8 +116,9 @@ The types and methods below make up the interface `sparrow.hub.admin` v1. The in
 | 75 | `Event` | union | 0: snapshot `Snapshot`; 1: revision `RevisionEvent`; 2: node `NodeEvent` |
 | 76 | `RevisionEvent` | struct | 0: revision `uint`; 1: state `RevisionState`; 2: confirmInMs `optional uint` |
 | 77 | `RevisionState` | enum | sigils 64 `RevisionState.pending`, 65 `RevisionState.confirmed`, 66 `RevisionState.rolledBack` |
-| 78 | `NodeEvent` | struct | 0: node `string`; 1: revision `uint`; 2: state `NodeState`; 3: message `optional string` |
+| 78 | `NodeEvent` | struct | 0: node `string`; 1: revision `uint`; 2: state `NodeState`; 3: message `optional string`; 4: quarantined `optional list<QuarantinedFacet>` |
 | 79 | `NodeState` | enum | sigils 67 `NodeState.connected`, 68 `NodeState.offline`, 69 `NodeState.disabled`, 70 `NodeState.removed` |
+| 80 | `QuarantinedFacet` | struct | 0: facet `string`; 1: reason `string` |
 
 Sigils 64–70 are kind 0 (enum values). `confirmInMs` is the time left before the deadline, measured by the hub when it sent the message, so clocks need not agree. A `Problem.path` lists the keys from the document root to the problem, using the field names of section 3 and a union's variant name as one more key, with byte-string map keys as lowercase hex, such as `["nodes", "acme.charts", "link", "dial", "pin"]`.
 

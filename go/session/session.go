@@ -573,23 +573,6 @@ func (s *Session) serverHandshake(ctx context.Context) error {
 		}
 		principal = p
 	}
-	if s.cfg.SchemaFor != nil {
-		sc, err := s.cfg.SchemaFor(ctx, principal, h)
-		if err == nil {
-			var st *schema.State
-			if st, err = schema.NewState(sc.Canonical()); err == nil {
-				s.setLocal(st)
-			}
-		}
-		if err != nil {
-			code := status.Internal
-			var e *Error
-			if errors.As(err, &e) {
-				code = e.Code
-			}
-			return reject(code, err.Error(), nil)
-		}
-	}
 	var clientState *schema.State
 	if h.ClientSchema != nil {
 		max := s.cfg.MaxClientSchemaSize
@@ -627,6 +610,23 @@ func (s *Session) serverHandshake(ctx context.Context) error {
 		}
 		if err != nil {
 			return reject(status.InvalidArgument, "invalid client schema: "+err.Error(), nil)
+		}
+	}
+	if s.cfg.SchemaFor != nil {
+		sc, err := s.cfg.SchemaFor(ctx, principal, h)
+		if err == nil {
+			var st *schema.State
+			if st, err = schema.NewState(sc.Canonical()); err == nil {
+				s.setLocal(st)
+			}
+		}
+		if err != nil {
+			code := status.Internal
+			var e *Error
+			if errors.As(err, &e) {
+				code = e.Code
+			}
+			return reject(code, err.Error(), nil)
 		}
 	}
 

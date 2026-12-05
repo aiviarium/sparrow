@@ -597,12 +597,20 @@ type RevisionEvent struct {
 	ConfirmInMs *uint64
 }
 
+// QuarantinedFacet is type 80: a node facet the hub quarantined rather
+// than admitting, and why.
+type QuarantinedFacet struct {
+	Facet  string
+	Reason string
+}
+
 // NodeEvent is type 78.
 type NodeEvent struct {
-	Node     string
-	Revision uint64
-	State    NodeState
-	Message  *string
+	Node        string
+	Revision    uint64
+	State       NodeState
+	Message     *string
+	Quarantined []QuarantinedFacet
 }
 
 // Event is type 75: exactly one of its fields is set.
@@ -646,8 +654,20 @@ func (e *Event) Encode() []byte {
 	default:
 		dst = cbor.AppendUint(dst, adminiface.EventNode)
 		n := e.Node
-		return appendStruct(dst, text(n.Node), uintv(n.Revision), uintv(uint64(n.State)), optText(n.Message))
+		var q []byte
+		if len(n.Quarantined) > 0 {
+			q = encodeQuarantinedFacets(n.Quarantined)
+		}
+		return appendStruct(dst, text(n.Node), uintv(n.Revision), uintv(uint64(n.State)), optText(n.Message), q)
 	}
+}
+
+func encodeQuarantinedFacets(qs []QuarantinedFacet) []byte {
+	dst := cbor.AppendArrayHead(nil, len(qs))
+	for _, q := range qs {
+		dst = appendStruct(dst, text(q.Facet), text(q.Reason))
+	}
+	return dst
 }
 
 // EncodeProblems encodes a Problems list (type 72).
@@ -732,7 +752,7 @@ func DecodeEvent(b []byte) (*Event, error) {
 			e.Revision = ev
 		case adminiface.EventNode:
 			ev := &NodeEvent{}
-			r.structFields(4, func(i int) {
+			r.structFields(5, func(i int) {
 				switch i {
 				case 0:
 					ev.Node = r.text()
@@ -745,6 +765,10 @@ func DecodeEvent(b []byte) (*Event, error) {
 						m := r.text()
 						ev.Message = &m
 					}
+				case 4:
+					if !r.null() {
+						ev.Quarantined = r.quarantinedFacets()
+					}
 				}
 			})
 			e.Node = ev
@@ -754,6 +778,29 @@ func DecodeEvent(b []byte) (*Event, error) {
 		}
 	})
 	return e, err
+}
+
+func (r *dec) quarantinedFacets() []QuarantinedFacet {
+	n := r.array()
+	out := make([]QuarantinedFacet, 0, n)
+	for i := 0; i < n && r.err == nil; i++ {
+		var q QuarantinedFacet
+		var seen int
+		r.structFields(2, func(j int) {
+			seen++
+			switch j {
+			case 0:
+				q.Facet = r.text()
+			case 1:
+				q.Reason = r.text()
+			}
+		})
+		if seen < 2 && r.err == nil {
+			r.fail("facet and reason are required")
+		}
+		out = append(out, q)
+	}
+	return out
 }
 
 // DecodeProblems decodes type 73, or the dynamic [72, problems].
