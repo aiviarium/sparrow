@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/compat"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/wire"
 )
@@ -85,6 +86,11 @@ type Config struct {
 	// Optimistic sends Hello, Ready and the first calls in one flight
 	// (sparrow.session.optimistic). It needs KnownSchema.
 	Optimistic bool
+	// Client names this program and its version, such as rookery 0.5.0,
+	// for the message a refused protocol version gives a person
+	// (compat.ProtocolMessage). Without a name the message says only the
+	// versions.
+	Client compat.Self
 	// FetchSchema loads a schema offered out of band ([3, hash, location]).
 	// It must return a schema whose hash is hash.
 	FetchSchema func(ctx context.Context, location string, hash []byte) (*schema.Schema, error)
