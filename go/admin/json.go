@@ -19,9 +19,15 @@ import (
 //	  "defaults":   {"<hex interface hash>": "facet.name"},
 //	  "extensions": {"key": "<hex CBOR>"},
 //	  "grants":     [{"principal": "user:ada@login.example.com", "target": "acme.*", "level": "use"}],
-//	  "slices":     {"rookery": {"scope": ["rookery.*", "host.*"]}},
-//	  "interfaces": ["<hex interface document>"]
+//	  "slices":     {"rookery": {"scope": ["rookery.*", "host.*"]}}
 //	}
+//
+// A node's link may also be a mount of another hub:
+//
+//	{"link": {"mount": {"key": {"url": "wss://...", "secret": "secret-name", "pin": "<hex>"}}}}
+//	{"link": {"mount": {"login": {"origin": "https://...", "source": "source-name", "pin": "<hex>"}}}}
+//
+// where pin is left out when absent.
 //
 // Struct fields are keys named as in the interface (hub-admin 5.1), a
 // union is an object with its variant name as the only key, and byte
@@ -34,7 +40,6 @@ type jsonConfig struct {
 	Extensions *map[string]string    `json:"extensions,omitempty"`
 	Grants     []jsonGrant           `json:"grants,omitempty"`
 	Slices     map[string]*jsonSlice `json:"slices,omitempty"`
-	Interfaces []string              `json:"interfaces,omitempty"`
 }
 
 type jsonGrant struct {
@@ -58,8 +63,41 @@ type jsonNode struct {
 // and {} an empty map, two different documents.
 
 type jsonLink struct {
-	Dial       *jsonDial `json:"dial,omitempty"`
-	Credential *string   `json:"credential,omitempty"`
+	Dial       *jsonDial  `json:"dial,omitempty"`
+	Credential *string    `json:"credential,omitempty"`
+	Mount      *jsonMount `json:"mount,omitempty"`
+}
+
+type jsonMount struct {
+	Key   *jsonMountKey   `json:"key,omitempty"`
+	Login *jsonMountLogin `json:"login,omitempty"`
+}
+
+type jsonMountKey struct {
+	URL    string  `json:"url"`
+	Secret string  `json:"secret"`
+	Pin    *string `json:"pin,omitempty"`
+}
+
+type jsonMountLogin struct {
+	Origin string  `json:"origin"`
+	Source string  `json:"source"`
+	Pin    *string `json:"pin,omitempty"`
+}
+
+func hexPin(b []byte) *string {
+	if b == nil {
+		return nil
+	}
+	h := hex.EncodeToString(b)
+	return &h
+}
+
+func unhexPin(p *string) ([]byte, error) {
+	if p == nil {
+		return nil, nil
+	}
+	return hex.DecodeString(*p)
 }
 
 type jsonDial struct {
@@ -121,15 +159,24 @@ func (c *Config) MarshalJSON() ([]byte, error) {
 		}
 		j.Slices[id] = &jsonSlice{Scope: scope}
 	}
-	for _, b := range c.Interfaces {
-		j.Interfaces = append(j.Interfaces, hex.EncodeToString(b))
-	}
 	for id, n := range c.Nodes {
 		jn := &jsonNode{Link: &jsonLink{Credential: n.Link.Credential}, Peer: n.Peer, Enabled: n.Enabled, Extensions: hexMap(n.Extensions)}
 		if d := n.Link.Dial; d != nil {
 			jn.Link.Dial = &jsonDial{URL: d.URL, Pin: hex.EncodeToString(d.Pin), Credential: d.Credential}
 		}
-		if n.Link.Dial == nil && n.Link.Credential == nil {
+		if m := n.Link.Mount; m != nil {
+			jm := &jsonMount{}
+			switch {
+			case m.Key != nil:
+				jm.Key = &jsonMountKey{URL: m.Key.URL, Secret: m.Key.Secret, Pin: hexPin(m.Key.Pin)}
+			case m.Login != nil:
+				jm.Login = &jsonMountLogin{Origin: m.Login.Origin, Source: m.Login.Source, Pin: hexPin(m.Login.Pin)}
+			default:
+				return nil, fmt.Errorf("node %s: mount variant %d has no JSON form", id, m.UnknownTag)
+			}
+			jn.Link.Mount = jm
+		}
+		if n.Link.Dial == nil && n.Link.Credential == nil && n.Link.Mount == nil {
 			return nil, fmt.Errorf("node %s: link variant %d has no JSON form", id, n.Link.UnknownTag)
 		}
 		j.Nodes[id] = jn
@@ -176,13 +223,6 @@ func (c *Config) UnmarshalJSON(b []byte) error {
 		}
 		out.Slices[id] = &Slice{Scope: append([]string{}, sl.Scope...)}
 	}
-	for i, h := range j.Interfaces {
-		b, err := hex.DecodeString(h)
-		if err != nil {
-			return fmt.Errorf("interface %d: %v", i, err)
-		}
-		out.Interfaces = append(out.Interfaces, b)
-	}
 	ids := make([]string, 0, len(j.Nodes))
 	for id := range j.Nodes {
 		ids = append(ids, id)
@@ -197,9 +237,21 @@ func (c *Config) UnmarshalJSON(b []byte) error {
 		if n.Extensions, err = unhexMap(jn.Extensions, "extension"); err != nil {
 			return fmt.Errorf("node %s: %v", id, err)
 		}
+		set := 0
+		for _, ok := range []bool{jn.Link.Dial != nil, jn.Link.Credential != nil, jn.Link.Mount != nil} {
+			if ok {
+				set++
+			}
+		}
 		switch l := jn.Link; {
-		case l.Dial != nil && l.Credential != nil, l.Dial == nil && l.Credential == nil:
-			return fmt.Errorf("node %s: link is one of {\"dial\": ...} and {\"credential\": ...}", id)
+		case set != 1:
+			return fmt.Errorf("node %s: link is one of {\"dial\": ...}, {\"credential\": ...} and {\"mount\": ...}", id)
+		case l.Mount != nil:
+			m, err := l.Mount.toMount()
+			if err != nil {
+				return fmt.Errorf("node %s: %v", id, err)
+			}
+			n.Link = Mounted(m)
 		case l.Dial != nil:
 			pin, err := hex.DecodeString(l.Dial.Pin)
 			if err != nil {
@@ -213,4 +265,22 @@ func (c *Config) UnmarshalJSON(b []byte) error {
 	}
 	*c = out
 	return nil
+}
+
+func (jm *jsonMount) toMount() (Mount, error) {
+	switch {
+	case jm.Key != nil && jm.Login == nil:
+		pin, err := unhexPin(jm.Key.Pin)
+		if err != nil {
+			return Mount{}, fmt.Errorf("mount pin: %v", err)
+		}
+		return Mount{Key: &MountKey{URL: jm.Key.URL, Secret: jm.Key.Secret, Pin: pin}}, nil
+	case jm.Login != nil && jm.Key == nil:
+		pin, err := unhexPin(jm.Login.Pin)
+		if err != nil {
+			return Mount{}, fmt.Errorf("mount pin: %v", err)
+		}
+		return Mount{Login: &MountLogin{Origin: jm.Login.Origin, Source: jm.Login.Source, Pin: pin}}, nil
+	}
+	return Mount{}, fmt.Errorf("mount is one of {\"key\": ...} and {\"login\": ...}")
 }

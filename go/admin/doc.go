@@ -35,8 +35,6 @@ type Config struct {
 	// Slices defines the slices other controllers manage, by slice ID. An
 	// empty map is absent.
 	Slices map[string]*Slice
-	// Interfaces holds encoded interface documents. An empty list is absent.
-	Interfaces [][]byte
 }
 
 // Level is the level of a grant. Its encoding is that of its sigil, as for
@@ -108,11 +106,13 @@ func (n *NodeConfig) IsEnabled() bool { return n.Enabled == nil || *n.Enabled }
 func (n *NodeConfig) IsPeer() bool { return n.Peer != nil && *n.Peer }
 
 // Link is the Link union (type 66): exactly one of Dial (the hub dials
-// the node) or Credential (the secret a node that dials in presents), or
-// a variant this hub does not know (UnknownTag, kept as Unknown).
+// the node), Credential (the secret a node that dials in presents) or Mount
+// (the hub is a client of another hub), or a variant this hub does not know
+// (UnknownTag, kept as Unknown).
 type Link struct {
 	Dial       *Dial
 	Credential *string
+	Mount      *Mount
 	UnknownTag uint64
 	Unknown    cbor.Raw
 }
@@ -122,6 +122,33 @@ func DialIn(secret string) Link { return Link{Credential: &secret} }
 
 // Dialed returns a Link for a node the hub dials.
 func Dialed(d Dial) Link { return Link{Dial: &d} }
+
+// Mounted returns a Link that mounts another hub.
+func Mounted(m Mount) Link { return Link{Mount: &m} }
+
+// Mount is the Mount union (type 84): exactly one of Key or Login, or a
+// variant this hub does not know (UnknownTag, kept as Unknown).
+type Mount struct {
+	Key        *MountKey
+	Login      *MountLogin
+	UnknownTag uint64
+	Unknown    cbor.Raw
+}
+
+// MountKey (type 85) signs in as the Ed25519 key whose seed a secret holds.
+type MountKey struct {
+	URL    string
+	Secret string
+	Pin    []byte // nil when absent
+}
+
+// MountLogin (type 86) signs in at a web origin with the tokens of a
+// credential source of the hub's static configuration.
+type MountLogin struct {
+	Origin string
+	Source string
+	Pin    []byte // nil when absent
+}
 
 // CredentialName returns the dial-in credential's secret name, or "".
 func (n *NodeConfig) CredentialName() string {
@@ -252,7 +279,7 @@ func (c *Config) AppendTo(dst []byte) []byte {
 		}
 		defaults = appendMap(nil, es)
 	}
-	var grants, slices, ifaces []byte
+	var grants, slices []byte
 	if len(c.Grants) > 0 {
 		grants = cbor.AppendArrayHead(nil, len(c.Grants))
 		for _, g := range c.Grants {
@@ -270,13 +297,7 @@ func (c *Config) AppendTo(dst []byte) []byte {
 		}
 		slices = appendMap(nil, es)
 	}
-	if len(c.Interfaces) > 0 {
-		ifaces = cbor.AppendArrayHead(nil, len(c.Interfaces))
-		for _, b := range c.Interfaces {
-			ifaces = cbor.AppendBytes(ifaces, b)
-		}
-	}
-	return appendStruct(dst, appendMap(nil, nodes), defaults, encStringBytesMap(c.Extensions), grants, slices, ifaces)
+	return appendStruct(dst, appendMap(nil, nodes), defaults, encStringBytesMap(c.Extensions), grants, slices)
 }
 
 // AppendTo appends the canonical encoding of a NodeConfig (type 65).
@@ -301,12 +322,41 @@ func (l *Link) AppendTo(dst []byte) []byte {
 	case l.Credential != nil:
 		dst = cbor.AppendUint(dst, adminiface.LinkCredential)
 		return cbor.AppendText(dst, *l.Credential)
+	case l.Mount != nil:
+		dst = cbor.AppendUint(dst, adminiface.LinkMount)
+		return l.Mount.AppendTo(dst)
 	}
 	dst = cbor.AppendUint(dst, l.UnknownTag)
 	if l.Unknown == nil {
 		return cbor.AppendNull(dst)
 	}
 	return append(dst, l.Unknown...)
+}
+
+// AppendTo appends the Mount union (type 84).
+func (m *Mount) AppendTo(dst []byte) []byte {
+	dst = cbor.AppendArrayHead(dst, 2)
+	switch {
+	case m.Key != nil:
+		dst = cbor.AppendUint(dst, adminiface.MountKey)
+		return appendStruct(dst, text(m.Key.URL), text(m.Key.Secret), optBytes(m.Key.Pin))
+	case m.Login != nil:
+		dst = cbor.AppendUint(dst, adminiface.MountLogin)
+		return appendStruct(dst, text(m.Login.Origin), text(m.Login.Source), optBytes(m.Login.Pin))
+	}
+	dst = cbor.AppendUint(dst, m.UnknownTag)
+	if m.Unknown == nil {
+		return cbor.AppendNull(dst)
+	}
+	return append(dst, m.Unknown...)
+}
+
+// optBytes is an optional byte string, absent when nil.
+func optBytes(b []byte) []byte {
+	if b == nil {
+		return nil
+	}
+	return bstr(b)
 }
 
 // AppendTo appends the canonical encoding of a Dial (type 67).
@@ -490,7 +540,7 @@ func DecodeConfig(b []byte) (*Config, error) {
 
 func (r *dec) config() *Config {
 	c := &Config{}
-	r.structFields(6, func(i int) {
+	r.structFields(5, func(i int) {
 		switch i {
 		case 0:
 			r.push("nodes")
@@ -551,15 +601,6 @@ func (r *dec) config() *Config {
 					}
 					c.Slices[id] = r.slice()
 					r.pop()
-				}
-			}
-			r.pop()
-		case 5:
-			r.push("interfaces")
-			if !r.null() {
-				n := r.array()
-				for j := 0; j < n && r.err == nil; j++ {
-					c.Interfaces = append(c.Interfaces, r.bytes())
 				}
 			}
 			r.pop()
@@ -677,11 +718,78 @@ func (r *dec) link() Link {
 		c := r.text()
 		l.Credential = &c
 		r.pop()
+	case adminiface.LinkMount:
+		r.push("mount")
+		l.Mount = r.mount()
+		r.pop()
 	default:
 		l.UnknownTag = tag
 		l.Unknown = r.raw()
 	}
 	return l
+}
+
+func (r *dec) mount() *Mount {
+	m := &Mount{}
+	if n := r.array(); n != 2 && r.err == nil {
+		r.fail("a union is [tag, value]")
+		return m
+	}
+	switch tag := r.uint(); tag {
+	case adminiface.MountKey:
+		r.push("key")
+		k := &MountKey{}
+		m.Key = k
+		r.mountFields([]string{"url", "secret", "pin"}, func(i int) {
+			switch i {
+			case 0:
+				k.URL = r.text()
+			case 1:
+				k.Secret = r.text()
+			case 2:
+				if !r.null() {
+					k.Pin = r.bytes()
+				}
+			}
+		})
+		r.pop()
+	case adminiface.MountLogin:
+		r.push("login")
+		l := &MountLogin{}
+		m.Login = l
+		r.mountFields([]string{"origin", "source", "pin"}, func(i int) {
+			switch i {
+			case 0:
+				l.Origin = r.text()
+			case 1:
+				l.Source = r.text()
+			case 2:
+				if !r.null() {
+					l.Pin = r.bytes()
+				}
+			}
+		})
+		r.pop()
+	default:
+		m.UnknownTag = tag
+		m.Unknown = r.raw()
+	}
+	return m
+}
+
+// mountFields reads a mount struct whose first two fields are required and
+// whose third is optional.
+func (r *dec) mountFields(names []string, f func(i int)) {
+	seen := 0
+	r.structFields(3, func(i int) {
+		seen++
+		r.push(names[i])
+		f(i)
+		r.pop()
+	})
+	if seen < 2 && r.err == nil {
+		r.fail("%s and %s are required", names[0], names[1])
+	}
 }
 
 func (r *dec) dial() *Dial {

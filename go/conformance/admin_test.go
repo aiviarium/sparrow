@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -145,6 +146,59 @@ func TestSliceValidation(t *testing.T) {
 			}
 		}
 	}, "slice_validation_table")
+}
+
+func TestMountValidation(t *testing.T) {
+	each(t, "admin.json", func(t *testing.T, v vectors.Vector) {
+		var secrets map[string]string
+		v.Into("secrets", &secrets)
+		var sources []string
+		v.Into("credential_sources", &sources)
+		var es []struct {
+			Change   string          `json:"change"`
+			Config   json.RawMessage `json:"config"`
+			Problems [][]string      `json:"problems"`
+		}
+		v.Into("entries", &es)
+		if len(es) < 8 {
+			t.Fatalf("%d entries", len(es))
+		}
+		env := admin.ValidateEnv{
+			SecretExists: func(n string) bool { _, ok := secrets[n]; return ok },
+			SecretValue: func(n string) ([]byte, bool) {
+				s, ok := secrets[n]
+				b, _ := hex.DecodeString(s)
+				return b, ok
+			},
+			CredentialSource: func(n string) bool { return slices.Contains(sources, n) },
+		}
+		for _, e := range es {
+			var cfg admin.Config
+			if err := json.Unmarshal(e.Config, &cfg); err != nil {
+				t.Fatalf("%s: %v", e.Change, err)
+			}
+			if again, err := json.Marshal(&cfg); err != nil {
+				t.Fatalf("%s: %v", e.Change, err)
+			} else {
+				var back admin.Config
+				if err := json.Unmarshal(again, &back); err != nil || !back.Equal(&cfg) {
+					t.Errorf("%s: the JSON form does not round-trip: %v", e.Change, err)
+				}
+			}
+			var got, want []string
+			for _, p := range admin.Validate(&cfg, env) {
+				got = append(got, strings.Join(p.Path, "/"))
+			}
+			for _, p := range e.Problems {
+				want = append(want, strings.Join(p, "/"))
+			}
+			sort.Strings(got)
+			sort.Strings(want)
+			if strings.Join(got, ",") != strings.Join(want, ",") {
+				t.Errorf("%s: problems %v, want %v", e.Change, got, want)
+			}
+		}
+	}, "mount_validation_table")
 }
 
 func TestDirectory(t *testing.T) {

@@ -541,7 +541,6 @@ func (h *Hub) merge(origin string) {
 		grants = append(grants, s.cfg.Grants...)
 	}
 	h.decide = &decider{idx: newGrantIndex(grants), bootstrap: h.decide.bootstrap, enroll: h.decide.enroll}
-	h.loadConfigDocsLocked()
 	var removed, changed, added, heal []*node
 	moved := map[*node]bool{}
 	olds := map[*node]*admin.NodeConfig{}
@@ -652,8 +651,7 @@ func (h *Hub) settleDocsLocked() []*node {
 }
 
 // healAfterGain re-evaluates the nodes that were quarantined while the hub
-// lacked a document it has gained since, as a change of the configuration's
-// documents does.
+// lacked a document it has gained since.
 func (h *Hub) healAfterGain(nodes []*node) {
 	for _, n := range nodes {
 		go h.recheckQuarantined(n)
@@ -661,8 +659,7 @@ func (h *Hub) healAfterGain(nodes []*node) {
 }
 
 // recheckQuarantined re-evaluates a connected node's full schema after the
-// hub's configuration (its interface documents) changed, admitting facets that
-// now pass so they heal without a reconnect (10.3).
+// hub gained an interface document, admitting facets that now pass so they heal without a reconnect (10.3).
 func (h *Hub) recheckQuarantined(n *node) {
 	n.switching.Lock()
 	h.mu.Lock()
@@ -753,22 +750,6 @@ func (h *Hub) validateExtension(nodeID, key string, v []byte) error {
 		return err
 	}
 	return admin.ErrUnsupported
-}
-
-// loadConfigDocsLocked takes the interface documents of the hub's own
-// document and of every slice document, until Config.interfaces goes.
-func (h *Hub) loadConfigDocsLocked() {
-	var raws [][]byte
-	docs := []*admin.Config{h.cfg}
-	for _, id := range sortedSliceIDs(h.slices) {
-		docs = append(docs, h.slices[id].cfg)
-	}
-	for _, d := range docs {
-		if d != nil {
-			raws = append(raws, d.Interfaces...)
-		}
-	}
-	h.docs.setConfig(raws)
 }
 
 // begin starts a new or newly enabled node as its configuration says: a

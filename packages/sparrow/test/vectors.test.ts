@@ -559,7 +559,8 @@ describe('admin.json (interface, facet and values; schema and value layers only)
           break;
         }
         case 'slice_validation_table':
-          // Slice validation is the hub's job (Hub Profile), out of this client's layers.
+        case 'mount_validation_table':
+          // Slice and mount validation are the hub's job (Hub Profile), out of this client's layers.
           break;
         case 'message': {
           checkMessageVector(v);

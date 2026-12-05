@@ -55,7 +55,7 @@ The hub decides by the `grants` of the document and the fixed grants, as the Hub
 
 *(implementation)* A principal's groups are taken from its credential. Each acting principal of a call is checked on its own. Grants change with the document, and every session whose view changed gets a schema update, while calls no longer allowed end with `Error(permission_denied)` and `Cancel(permission_denied)`. The hub also states fixed grants for its own facet `sparrow.hub.enroll`, when it publishes one: every `key:` principal sees it and may call `request`, and the bootstrap administrators have `manage`.
 
-*(implementation)* Further hub-specific extensions: the document's `interfaces` (encoded interface documents) add interfaces the hub verifies `implements` claims against; `sparrow.hub.admin` is built in. A claim naming an interface the hub holds no document for, or failing conformance, is quarantined rather than taking the node offline (10.3). With the Web Profile on, the document extension `ref.web` holds the top-level `web.*` annotations (section 5). Every other extension key, of the document or of a node, is a validation problem.
+*(implementation)* Further hub-specific extensions: `sparrow.hub.admin` is built in, and interface documents come from nodes, upstreams and `Options.Interfaces`, not from the document. A claim naming an interface the hub holds no document for, or failing conformance, is quarantined rather than taking the node offline (10.3). With the Web Profile on, the document extension `ref.web` holds the top-level `web.*` annotations (section 5). Every other extension key, of the document or of a node, is a validation problem.
 
 ## 4b. Key sign-in and enrollment *(implementation)*
 

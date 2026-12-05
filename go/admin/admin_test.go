@@ -746,18 +746,16 @@ func TestQuarantinedFacetImplementsRoundTrip(t *testing.T) {
 	}
 }
 
-func TestGrantsSlicesInterfaces(t *testing.T) {
+func TestGrantsSlicesMounts(t *testing.T) {
 	t.Parallel()
-	iface := adminiface.Interface()
-	ib, err := iface.CanonicalBytes()
-	if err != nil {
-		t.Fatal(err)
-	}
+	pin := bytes.Repeat([]byte{7}, 32)
 	c := &Config{
-		Nodes:      map[string]*NodeConfig{},
-		Grants:     []Grant{{"user:ada@login.example.com", "acme.*", LevelUse}, {"*", "office/*", LevelView}, {"group:ops@login.example.com", "x", LevelManage}},
-		Slices:     map[string]*Slice{"rookery": {Scope: []string{"rookery.*", "host.*"}}},
-		Interfaces: [][]byte{ib},
+		Nodes: map[string]*NodeConfig{
+			"office": {Link: Mounted(Mount{Key: &MountKey{URL: "wss://hub.example.com/sparrow/ws", Secret: "office-key", Pin: pin}})},
+			"home":   {Link: Mounted(Mount{Login: &MountLogin{Origin: "https://hub.example.com", Source: "desktop"}})},
+		},
+		Grants: []Grant{{"user:ada@login.example.com", "acme.*", LevelUse}, {"*", "office/*", LevelView}, {"group:ops@login.example.com", "x", LevelManage}},
+		Slices: map[string]*Slice{"rookery": {Scope: []string{"rookery.*", "host.*"}}},
 	}
 	b := c.Encode()
 	if !cbor.IsCanonical(b, cbor.Options{}) {
@@ -783,7 +781,11 @@ func TestGrantsSlicesInterfaces(t *testing.T) {
 		`{"nodes": {}, "grants": [{"principal": "*", "target": "*", "level": "root"}]}`,
 		`{"nodes": {}, "grants": [{"principal": "*", "target": "*"}]}`,
 		`{"nodes": {}, "slices": {"x": null}}`,
-		`{"nodes": {}, "interfaces": ["zz"]}`,
+		`{"nodes": {}, "interfaces": []}`,
+		`{"nodes": {"a": {"link": {"mount": {}}}}}`,
+		`{"nodes": {"a": {"link": {"mount": {"key": {"url": "u", "secret": "s"}, "login": {"origin": "o", "source": "s"}}}}}}`,
+		`{"nodes": {"a": {"link": {"mount": {"key": {"url": "u", "secret": "s", "pin": "zz"}}}}}}`,
+		`{"nodes": {"a": {"link": {"mount": {"key": {"url": "u", "secret": "s"}}, "credential": "c"}}}}`,
 		`{"nodes": {}, "policy": []}`,
 	} {
 		if err := json.Unmarshal([]byte(bad), new(Config)); err == nil {
@@ -791,7 +793,7 @@ func TestGrantsSlicesInterfaces(t *testing.T) {
 		}
 	}
 	// Empty lists and maps are absent.
-	if e := (&Config{Nodes: map[string]*NodeConfig{}, Grants: []Grant{}, Slices: map[string]*Slice{}, Interfaces: [][]byte{}}); !bytes.Equal(e.Encode(), EmptyConfig().Encode()) {
+	if e := (&Config{Nodes: map[string]*NodeConfig{}, Grants: []Grant{}, Slices: map[string]*Slice{}}); !bytes.Equal(e.Encode(), EmptyConfig().Encode()) {
 		t.Error("empty fields are encoded")
 	}
 	// An unknown level does not decode.
@@ -807,9 +809,6 @@ func TestGrantsSlicesInterfaces(t *testing.T) {
 
 func TestValidateGrantsSlices(t *testing.T) {
 	t.Parallel()
-	pin := make([]byte, 32)
-	_ = pin
-	good, _ := adminiface.Interface().CanonicalBytes()
 	two := map[string]*Slice{"rookery": {Scope: []string{"rookery.*", "host.*"}}, "magpie": {Scope: []string{"magpie.*"}}}
 	adminHash := string(adminiface.InterfaceHash())
 	cases := []struct {
@@ -837,7 +836,6 @@ func TestValidateGrantsSlices(t *testing.T) {
 				{Nodes: map[string]*NodeConfig{"host.1": {}}},
 			}}, []string{"slices/rookery/scope", "slices/rookery/scope"}},
 		{"no admin default", &Config{Nodes: map[string]*NodeConfig{}, Defaults: map[string]string{adminHash: "x"}}, nil, []string{"defaults/" + hex.EncodeToString([]byte(adminHash))}},
-		{"interfaces", &Config{Nodes: map[string]*NodeConfig{}, Interfaces: [][]byte{good, {0x01}, good[:5]}}, nil, []string{"interfaces/1", "interfaces/2"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

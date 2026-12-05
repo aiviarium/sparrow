@@ -136,17 +136,17 @@ func TestAdminOverTheWire(t *testing.T) {
 	if _, err := c.Validate(ctx, 0, bad); session.Code(err) != status.Aborted {
 		t.Fatalf("%v", err)
 	}
-	// Grants and slices are valid; an interface document that is none is not.
+	// Grants and slices are valid; a grant to a principal that is none is not.
 	later := cfg.Clone()
 	later.Grants = []admin.Grant{{Principal: "*", Target: "echo", Level: admin.LevelView}}
 	later.Slices = map[string]*admin.Slice{"rookery": {Scope: []string{"rookery.*"}}}
-	later.Interfaces = [][]byte{{0x01}}
+	later.Grants = append(later.Grants, admin.Grant{Principal: "nobody", Target: "echo", Level: admin.LevelView})
 	ps, err = c.Validate(ctx, nrev, later)
 	var paths []string
 	for _, p := range ps {
 		paths = append(paths, strings.Join(p.Path, "/"))
 	}
-	if err != nil || strings.Join(paths, ",") != "interfaces/0" {
+	if err != nil || strings.Join(paths, ",") != "grants/1/principal" {
 		t.Fatalf("%v %v", paths, err)
 	}
 	// Secrets.
@@ -418,5 +418,25 @@ func TestWatchReportsEveryNode(t *testing.T) {
 	}
 	if !got["a"] || !got["b"] {
 		t.Fatalf("node events for revision 2: %v", got)
+	}
+}
+
+// TestMountsNotYet: until the hub mounts other hubs, a document that holds a
+// mount link is invalid, at the link, whatever else is right with it.
+func TestMountsNotYet(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, nil)
+	f.secret("office-key", string(make([]byte, 32)))
+	c, _ := f.adminClient("websocket")
+	ctx := tctx(t)
+	snap, err := c.Get(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &admin.Config{Nodes: map[string]*admin.NodeConfig{"office": {Link: admin.Mounted(admin.Mount{
+		Key: &admin.MountKey{URL: "wss://hub.example.com/sparrow/ws", Secret: "office-key"}})}}}
+	ps, err := c.Validate(ctx, snap.Revision, cfg)
+	if err != nil || len(ps) != 1 || strings.Join(ps[0].Path, "/") != "nodes/office/link/mount" || ps[0].Message != "this hub does not mount yet" {
+		t.Fatalf("%+v %v", ps, err)
 	}
 }

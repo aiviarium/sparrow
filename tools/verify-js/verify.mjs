@@ -1003,11 +1003,12 @@ const ADMIN_TYPES = [
   [69, 'CommitRequest', 'struct'], [70, 'ValidateRequest', 'struct'], [71, 'Problem', 'struct'], [72, 'Problems', 'alias'], [73, 'Secret', 'struct'],
   [74, 'Names', 'alias'], [75, 'Event', 'union'], [76, 'RevisionEvent', 'struct'], [77, 'RevisionState', 'enum'], [78, 'NodeEvent', 'struct'],
   [79, 'NodeState', 'enum'], [80, 'QuarantinedFacet', 'struct'], [81, 'Grant', 'struct'], [82, 'Level', 'enum'], [83, 'Slice', 'struct'],
+  [84, 'Mount', 'union'], [85, 'MountKey', 'struct'], [86, 'MountLogin', 'struct'],
 ];
 const ADMIN_FIELDS = { // type -> [tag, name, type, optional]
-  64: [[0, 'nodes', [1, 6, 65]], [1, 'defaults', [1, 7, 6], 1], [2, 'extensions', [1, 6, 7], 1], [3, 'grants', [0, 81], 1], [4, 'slices', [1, 6, 83], 1], [5, 'interfaces', [0, 7], 1]],
+  64: [[0, 'nodes', [1, 6, 65]], [1, 'defaults', [1, 7, 6], 1], [2, 'extensions', [1, 6, 7], 1], [3, 'grants', [0, 81], 1], [4, 'slices', [1, 6, 83], 1]],
   65: [[0, 'link', 66], [1, 'peer', 1, 1], [2, 'enabled', 1, 1], [3, 'extensions', [1, 6, 7], 1]],
-  66: [[0, 'dial', 67], [1, 'credential', 6]],
+  66: [[0, 'dial', 67], [1, 'credential', 6], [2, 'mount', 84]],
   67: [[0, 'url', 6], [1, 'pin', 7], [2, 'credential', 6]],
   68: [[0, 'revision', 3], [1, 'config', 64], [2, 'state', 77], [3, 'confirmInMs', 3, 1]],
   69: [[0, 'base', 3], [1, 'config', 64], [2, 'confirmWithinMs', 3]],
@@ -1020,6 +1021,9 @@ const ADMIN_FIELDS = { // type -> [tag, name, type, optional]
   80: [[0, 'facet', 6], [1, 'reason', 6], [2, 'implements', 7, 1]],
   81: [[0, 'principal', 6], [1, 'target', 6], [2, 'level', 82]],
   83: [[0, 'scope', [0, 6]]],
+  84: [[0, 'key', 85], [1, 'login', 86]],
+  85: [[0, 'url', 6], [1, 'secret', 6], [2, 'pin', 7, 1]],
+  86: [[0, 'origin', 6], [1, 'source', 6], [2, 'pin', 7, 1]],
 };
 const ADMIN_ALIASES = { 72: [0, 71], 74: [0, 6] };
 const ADMIN_ENUMS = { 77: [64, 65, 66], 79: [67, 68, 69, 70], 82: [71, 72, 73] };
@@ -1035,9 +1039,9 @@ const KIND_NAMES = ['struct', 'enum', 'union', 'alias'];
 
 function checkAdminInterface(v, iface) {
   checkEq(iface[0], 'sparrow.hub.admin', v, 'interface name');
-  checkEq(iface[1], '1.2.0', v, 'interface version');
+  checkEq(iface[1], '1.3.0', v, 'interface version');
   const types = canonicalIface(iface)[2];
-  check(eqTJ(types.map((t) => [t[1], t[2], KIND_NAMES[t[0]]]), ADMIN_TYPES), v, 'types 64-83 with names and kinds');
+  check(eqTJ(types.map((t) => [t[1], t[2], KIND_NAMES[t[0]]]), ADMIN_TYPES), v, 'types 64-86 with names and kinds');
   for (const t of types) {
     if (ADMIN_FIELDS[t[1]]) {
       const want = ADMIN_FIELDS[t[1]].map(([tag, name, ty, optional]) => [tag, name, ty, optional ? 1 : 0, {}]); // optional: flag 0x1, plain type
@@ -1104,7 +1108,7 @@ const inScope = (scope, name) => {
   const n = name.includes('/') ? name.slice(0, name.indexOf('/')) : name;
   return scope.some((p) => scopeName(p) !== null && under(n, scopeName(p)));
 };
-function sliceProblems(e, hubSlices, ifaceHex, adminHash) {
+function sliceProblems(e, hubSlices, adminHash) {
   const out = [];
   const c = e.config;
   const nodes = Object.keys(c.nodes ?? {}).sort();
@@ -1136,10 +1140,42 @@ function sliceProblems(e, hubSlices, ifaceHex, adminHash) {
   const scope = hubSlices[id].scope;
   for (const n of nodes) if (!inScope(scope, n)) out.push(`nodes/${n}`);
   grants.forEach((g, i) => { if (!targetOk(g.target) || g.target === '*' || !inScope(scope, g.target)) out.push(`grants/${i}/target`); });
-  (c.interfaces ?? []).forEach((h, i) => { if (h !== ifaceHex) out.push(`interfaces/${i}`); });
   if (Object.keys(c.defaults ?? {}).length) out.push('defaults');
   if (Object.keys(c.extensions ?? {}).length) out.push('extensions');
   if (Object.keys(c.slices ?? {}).length) out.push('slices');
+  return out;
+}
+
+// The problems of the node office, a mount (hub-admin document, valid_mounts),
+// transcribed independently of the Go implementation, as paths joined by "/".
+function mountProblems(e, secrets, sources) {
+  const out = [];
+  const n = e.config.nodes.office;
+  const at = (...p) => out.push(['nodes', 'office', ...p].join('/'));
+  const hexLen = (h) => h.length / 2;
+  const sessionUrl = (u) => {
+    try {
+      const p = new URL(u);
+      return (p.protocol === 'https:' || p.protocol === 'wss:') && p.host !== '';
+    } catch { return false; }
+  };
+  const originOk = (o) => {
+    try {
+      const p = new URL(o);
+      return p.protocol === 'https:' && p.host !== '' && (p.pathname === '/' || p.pathname === '') && p.search === '' && p.hash === '' && !o.includes('#') && !o.includes('?');
+    } catch { return false; }
+  };
+  if (n.peer === true) at('peer');
+  const m = n.link.mount;
+  if (m.key) {
+    if (!sessionUrl(m.key.url)) at('link', 'mount', 'key', 'url');
+    if (m.key.pin !== undefined && hexLen(m.key.pin) !== 32) at('link', 'mount', 'key', 'pin');
+    if (!(m.key.secret in secrets) || hexLen(secrets[m.key.secret]) !== 32) at('link', 'mount', 'key', 'secret');
+  } else {
+    if (!originOk(m.login.origin)) at('link', 'mount', 'login', 'origin');
+    if (!sources.includes(m.login.source)) at('link', 'mount', 'login', 'source');
+    if (m.login.pin !== undefined && hexLen(m.login.pin) !== 32) at('link', 'mount', 'login', 'pin');
+  }
   return out;
 }
 
@@ -1223,9 +1259,18 @@ function checkAdmin(v) {
       checkEq(v.admin_interface_hash, byName.get('admin/interface').hash, v, 'admin interface hash');
       check(v.entries.length > 0, v, 'entries');
       for (const e of v.entries) {
-        const got = sliceProblems(e, v.hub_slices, byName.get('admin/interface').canonical_cbor, v.admin_interface_hash).sort();
+        const got = sliceProblems(e, v.hub_slices, v.admin_interface_hash).sort();
         const want = e.problems.map((p) => p.join('/')).sort();
         checkEq(got.join(','), want.join(','), v, `${e.document}: ${e.change}`);
+      }
+      break;
+    }
+    case 'mount_validation_table': {
+      check(v.entries.length > 0, v, 'entries');
+      for (const e of v.entries) {
+        const got = mountProblems(e, v.secrets, v.credential_sources).sort();
+        const want = e.problems.map((p) => p.join('/')).sort();
+        checkEq(got.join(','), want.join(','), v, e.change);
       }
       break;
     }

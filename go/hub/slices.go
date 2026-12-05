@@ -320,10 +320,13 @@ func documentsOf(m *admin.Manager) []*admin.Config {
 	return docs
 }
 
+// mountsRefused is the problem every mount link is, until the hub mounts.
+const mountsRefused = "this hub does not mount yet"
+
 // sliceEnv is the validation environment of a slice's document (h.commitMu
 // is held).
 func (h *Hub) sliceEnv(id string) admin.ValidateEnv {
-	env := admin.ValidateEnv{ForeignSecretValues: func() [][]byte { return h.foreignSecrets(id, true) }}
+	env := admin.ValidateEnv{ForeignSecretValues: func() [][]byte { return h.foreignSecrets(id, true) }, MountsRefused: mountsRefused}
 	se := &admin.SliceEnv{ID: id}
 	for _, d := range documentsOf(h.adm) {
 		if sl := d.Slices[id]; sl != nil {
@@ -338,6 +341,7 @@ func (h *Hub) sliceEnv(id string) admin.ValidateEnv {
 // held).
 func (h *Hub) hubEnv() admin.ValidateEnv {
 	return admin.ValidateEnv{
+		MountsRefused: mountsRefused,
 		SliceDocs: func(id string) []*admin.Config {
 			h.mu.Lock()
 			s := h.sliceByIDLocked(id)
