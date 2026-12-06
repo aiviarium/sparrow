@@ -542,6 +542,19 @@ export class Hull {
     this.setConnState({ status: 'stopped' });
   }
 
+  /**
+   * Reconnects at once when one is waiting, instead of waiting out the doubling delay. A client calls it when the
+   * device comes back online or the page becomes visible. Nothing happens while connected, connecting, stopped, or
+   * when reconnecting is off: only a scheduled attempt is brought forward, and the delays start over from the first.
+   */
+  wake(): void {
+    if (this.stopped || this.connState.status !== 'disconnected' || this.reconnectTimer === undefined) return;
+    this.clock.clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = undefined;
+    this.reconnectAttempts = 0;
+    void this.connectOnce(false);
+  }
+
   /** Applies a queued update when web.apply is "prompt" or "reload". */
   async applyPendingUpdate(): Promise<void> {
     const p = this.pendingUpdate;

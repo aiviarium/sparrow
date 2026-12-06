@@ -188,6 +188,56 @@ describe('reconnect backoff', () => {
   });
 });
 
+describe('wake', () => {
+  it('reconnects at once and starts the delays over from the first', async () => {
+    const clock = new FakeClock();
+    const { hull, srv } = setup({ random: () => 0 }, clock);
+    // The first three transports fail, so the hull is down and has already backed off when wake() is called.
+    const at = watchAttempts(srv, clock, (n) => n <= 3);
+    void hull.start();
+    await flush();
+    await clock.advance(50); // the second attempt fails, and 100 ms is now scheduled
+    await flush();
+    expect(hull.state.status).toBe('disconnected');
+    expect(at.times).toHaveLength(2);
+
+    const wokeAt = clock.now();
+    hull.wake();
+    await flush();
+    expect(at.times).toHaveLength(3);
+    expect(at.times[2]).toBe(wokeAt);
+
+    // The counter started over: the next attempt is the first delay (50 ms at random() = 0), not the third.
+    await clock.advance(49);
+    expect(at.times).toHaveLength(3);
+    await clock.advance(1);
+    await eventually(() => hull.state.status === 'connected', 'connected');
+    expect(at.times).toHaveLength(4);
+    await hull.stop();
+  });
+
+  it('does nothing while connected, and after stop', async () => {
+    const clock = new FakeClock();
+    const { hull, srv } = setup({}, clock);
+    await hull.start();
+    const connected = srv.transports;
+    hull.wake();
+    await flush();
+    expect(srv.transports).toBe(connected);
+    expect(hull.state.status).toBe('connected');
+
+    await srv.dropLink();
+    await flush();
+    expect(hull.state.status).toBe('disconnected');
+    await hull.stop();
+    const stopped = srv.transports;
+    hull.wake();
+    await clock.advance(5000);
+    expect(srv.transports).toBe(stopped);
+    expect(hull.state.status).toBe('stopped');
+  });
+});
+
 describe('waitReady', () => {
   it('resolves at once when connected and after the link comes back when it dropped', async () => {
     const { hull, srv, clock } = setup();
