@@ -997,6 +997,14 @@ func TestMountSourceErrors(t *testing.T) {
 	srcs.set("desktop", nil)
 	dropLink(m.h, "office")
 	waitNode(t, m.h, "office", false)
+	// Redial is dropped while an attempt is under way: the link ends before
+	// the loop's attempt returns, so wait for it to idle.
+	testutil.Eventually(t, 15*time.Second, func() bool {
+		m.h.mu.Lock()
+		defer m.h.mu.Unlock()
+		d := m.h.nodes["office"].dl
+		return d != nil && !d.attempting.Load()
+	}, "the attempt is still under way")
 	m.h.Redial("office")
 	testutil.Eventually(t, 15*time.Second, func() bool { return msg() == `credential source "desktop" is not available` }, "message %q", msg())
 }

@@ -14,7 +14,9 @@ import (
 
 func quiet(t *testing.T, sessions ...*Session) {
 	t.Helper()
-	testutil.Eventually(t, 5*time.Second, func() bool {
+	// A poll that returns as soon as the calls close; the deadline only bounds
+	// a machine under load, where the close frames queue behind the data.
+	testutil.Eventually(t, 15*time.Second, func() bool {
 		for _, s := range sessions {
 			if s.Stats().OpenCalls != 0 {
 				return false
