@@ -1,0 +1,87 @@
+name: dev
+
+# Every push to main publishes the release files, stamped with the commit
+# (<name>-<sha12>), to one rolling prerelease named dev
+# (scripts/dev-release.sh), so a sibling can pin a dev build by its stamped
+# tarball URL between releases. Run by hand
+# (gh workflow run dev.yml --ref BRANCH) it is a dry run on any branch but
+# main: it builds and stamps the same files and prints the commands it would
+# run, publishing nothing. A vX.Y.Z tag still publishes a real release
+# (release.yml); the dev tag this moves triggers nothing.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  dev:
+    name: dev prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    concurrency:
+      group: dev-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The prune keeps the assets of the last 20 commits of main.
+          fetch-depth: 50
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      # The stamp: in every file name, and in the packages' dev versions and
+      # sibling URLs (scripts/dist.sh).
+      - name: The stamp
+        run: |
+          echo "DEV_SHA=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_ENV"
+          # A dispatch on a branch is a dry run; one on main publishes again.
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "DEV_DRY=1" >> "$GITHUB_ENV"
+          fi
+      # Five binaries, the JS package tarballs, release.json and SHA256SUMS,
+      # the tarballs stamped with the commit (scripts/dist.sh with DEV_SHA).
+      - name: Build
+        run: scripts/dist.sh
+      - name: Show the manifest
+        run: cat dist/release.json
+      - name: The dev prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "${DEV_DRY:-}" ]; then
+            scripts/dev-release.sh --dry-run dist "$DEV_SHA"
+          else
+            scripts/dev-release.sh dist "$DEV_SHA"
+          fi
+      # SHA256SUMS-<sha>.sig: a composite ML-DSA-65 and Ed25519 signature of
+      # the stamped sums with the org's release key, as release.yml signs
+      # SHA256SUMS. Until the secret exists, builds go out unsigned with a
+      # warning, and verifiers warn and check the sums alone.
+      - name: Sign
+        if: env.DEV_DRY == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AIVIARIUM_RELEASE_SIGNING_KEY: ${{ secrets.AIVIARIUM_RELEASE_SIGNING_KEY }}
+        working-directory: go
+        run: |
+          if [ -z "$AIVIARIUM_RELEASE_SIGNING_KEY" ]; then
+            echo "::warning::AIVIARIUM_RELEASE_SIGNING_KEY is not set; this build has no SHA256SUMS-$DEV_SHA.sig"
+            exit 0
+          fi
+          go run ./cmd/relsign sign "../dist/SHA256SUMS-$DEV_SHA"
+          go run ./cmd/relsign verify "../dist/SHA256SUMS-$DEV_SHA"
+          gh release upload dev "../dist/SHA256SUMS-$DEV_SHA.sig" --clobber
+      - uses: actions/attest-build-provenance@v2
+        if: env.DEV_DRY == ''
+        with:
+          subject-path: dist/*
