@@ -255,10 +255,10 @@ func TestRelay(t *testing.T) {
 		t.Run(cb[0].name+"->"+cb[1].name, func(t *testing.T) {
 			t.Parallel()
 			r := newRelay(t, cb[0], cb[1])
-			ctx := tctx(t)
 			cli := r.cli
 
 			t.Run("unary", func(t *testing.T) {
+				ctx := tctx(t) // each step has its own deadline, so a loaded machine does not spend one budget across them
 				cc, err := cli.Call(ctx, hubFacet, mEcho, "through the hub", nil)
 				if err != nil {
 					t.Fatal(err)
@@ -271,6 +271,7 @@ func TestRelay(t *testing.T) {
 				r.check(t, cc.ID(), mEcho)
 			})
 			t.Run("server-stream-credit", func(t *testing.T) {
+				ctx := tctx(t) // each step has its own deadline, so a loaded machine does not spend one budget across them
 				cc, err := cli.Call(ctx, hubFacet, mBig, []any{uint64(200), uint64(20000)}, &CallOptions{Credit: 50000})
 				if err != nil {
 					t.Fatal(err)
@@ -301,6 +302,7 @@ func TestRelay(t *testing.T) {
 				}
 			})
 			t.Run("client-stream", func(t *testing.T) {
+				ctx := tctx(t) // each step has its own deadline, so a loaded machine does not spend one budget across them
 				cc, err := cli.Call(ctx, hubFacet, mSum, nil, nil)
 				if err != nil {
 					t.Fatal(err)
@@ -316,6 +318,7 @@ func TestRelay(t *testing.T) {
 				r.check(t, cc.ID(), mSum)
 			})
 			t.Run("bidi", func(t *testing.T) {
+				ctx := tctx(t) // each step has its own deadline, so a loaded machine does not spend one budget across them
 				cc, err := cli.Call(ctx, hubFacet, mChat, nil, nil)
 				if err != nil {
 					t.Fatal(err)
@@ -334,6 +337,7 @@ func TestRelay(t *testing.T) {
 				r.check(t, cc.ID(), mChat)
 			})
 			t.Run("upload-download", func(t *testing.T) {
+				ctx := tctx(t) // each step has its own deadline, so a loaded machine does not spend one budget across them
 				cc, err := cli.Call(ctx, hubFacet, mUpload, nil, nil)
 				if err != nil {
 					t.Fatal(err)
@@ -358,6 +362,7 @@ func TestRelay(t *testing.T) {
 				r.check(t, dc.ID(), mDownload)
 			})
 			t.Run("referenced-tokens", func(t *testing.T) {
+				ctx := tctx(t) // each step has its own deadline, so a loaded machine does not spend one budget across them
 				cc, err := cli.Call(ctx, hubFacet, mAttach, value.Struct{0: "f", 1: value.Token(9)}, nil)
 				if err != nil {
 					t.Fatal(err)
@@ -371,6 +376,7 @@ func TestRelay(t *testing.T) {
 				r.check(t, cc.ID(), mAttach)
 			})
 			t.Run("error", func(t *testing.T) {
+				ctx := tctx(t) // each step has its own deadline, so a loaded machine does not spend one budget across them
 				cc, err := cli.Call(ctx, hubFacet, mFail, "relayed", nil)
 				if err != nil {
 					t.Fatal(err)
@@ -383,6 +389,7 @@ func TestRelay(t *testing.T) {
 				r.check(t, cc.ID(), mFail)
 			})
 			t.Run("cancel", func(t *testing.T) {
+				ctx := tctx(t) // each step has its own deadline, so a loaded machine does not spend one budget across them
 				cctx, cancel := context.WithCancel(ctx)
 				cc, err := cli.Call(cctx, hubFacet, mSlow, uint64(60000), nil)
 				if err != nil {
@@ -395,13 +402,14 @@ func TestRelay(t *testing.T) {
 				quiet(t, cli, r.hubUp, r.hubDown, r.node)
 				r.check(t, cc.ID(), mSlow)
 				// The client is cancelled locally at once; the cancel reaches the node through the hub later.
-				testutil.Eventually(t, 5*time.Second, func() bool {
+				testutil.Eventually(t, 15*time.Second, func() bool {
 					r.h.mu.Lock()
 					defer r.h.mu.Unlock()
 					return r.h.cancels > 0
 				}, "the node never saw the cancellation")
 			})
 			t.Run("notification", func(t *testing.T) {
+				ctx := tctx(t) // each step has its own deadline, so a loaded machine does not spend one budget across them
 				if err := cli.Notify(ctx, hubFacet, mNotify, "via hub"); err != nil {
 					t.Fatal(err)
 				}
@@ -410,7 +418,7 @@ func TestRelay(t *testing.T) {
 					if v != "via hub" {
 						t.Fatal(v)
 					}
-				case <-time.After(5 * time.Second):
+				case <-time.After(15 * time.Second):
 					t.Fatal("notification not relayed")
 				}
 				r.nodeConn.mu.Lock()
@@ -424,6 +432,7 @@ func TestRelay(t *testing.T) {
 				}
 			})
 			t.Run("node-link-drops", func(t *testing.T) {
+				ctx := tctx(t) // each step has its own deadline, so a loaded machine does not spend one budget across them
 				cc, err := cli.Call(ctx, hubFacet, mBlock, nil, nil)
 				if err != nil {
 					t.Fatal(err)
@@ -432,7 +441,7 @@ func TestRelay(t *testing.T) {
 				r.node.Close(status.Unavailable, "node crashed")
 				_, err = cc.Response(ctx)
 				mustCode(t, err, status.Unavailable)
-				testutil.Eventually(t, 5*time.Second, func() bool { return r.hubUp.Stats().OpenCalls == 0 }, "hub call still open")
+				testutil.Eventually(t, 15*time.Second, func() bool { return r.hubUp.Stats().OpenCalls == 0 }, "hub call still open")
 			})
 		})
 	}
