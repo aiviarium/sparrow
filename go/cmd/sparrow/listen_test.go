@@ -514,3 +514,47 @@ func TestProxyHeaderBeatsForwardedFor(t *testing.T) {
 		t.Fatalf("the third call with X-Forwarded-For: %d, want 429", s)
 	}
 }
+
+// A proxyProtocol listener takes a PROXY header on TCP only: the UDP
+// side, which serves WebTransport, is the plain socket, so a header sent
+// there arrives as payload
+// (sparrow.reference_server.proxy_protocol_tcp_only).
+func TestProxyProtocolTCPOnly(t *testing.T) {
+	t.Parallel()
+	cfg := &Config{Listen: []ListenConfig{{Addr: "127.0.0.1:0", ProxyProtocol: true}}}
+	var a Addrs
+	ls, err := listen(cfg, &a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		for _, l := range ls {
+			l.close()
+		}
+	}()
+	if _, ok := ls[0].ln.(*proxyproto.Listener); !ok {
+		t.Fatalf("the TCP listener takes no PROXY header: %T", ls[0].ln)
+	}
+	c, err := net.Dial("udp", ls[0].pc.LocalAddr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	h := proxyproto.HeaderProxyFromAddrs(2, &net.UDPAddr{IP: net.IPv4(203, 0, 113, 7), Port: 4711}, c.LocalAddr())
+	want, err := h.Format()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.WriteTo(c); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, len(want))
+	_ = ls[0].pc.SetReadDeadline(time.Now().Add(10 * time.Second))
+	n, _, err := ls[0].pc.ReadFrom(buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(buf[:n]) != string(want) {
+		t.Fatalf("the UDP side took the header: read %q, want %q", buf[:n], want)
+	}
+}
