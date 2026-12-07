@@ -92,6 +92,7 @@ export function decodeManifest(bytes: Uint8Array): AssetManifest {
     const meta = field(raw, 'meta');
     if (meta !== undefined) {
       if (!(meta instanceof Map)) throw new Error(`${at}: meta must be a map`);
+      for (const k of meta.keys()) if (typeof k !== 'string') throw new Error(`${at}: meta keys must be text`);
       entry.meta = meta;
     }
     assets.push(entry);

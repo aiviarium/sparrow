@@ -173,6 +173,7 @@ describe('manifests', () => {
     expect(() => decodeManifest(bytesOf(entry({ hash: new Uint8Array(33) })))).toThrow(/hash/);
     expect(() => decodeManifest(bytesOf(entry({ kind: 'Web.File' })))).toThrow(/kind/);
     expect(() => decodeManifest(bytesOf(entry({ size: '1' })))).toThrow(/size/);
+    expect(() => decodeManifest(bytesOf(entry({ meta: new Map([[1, 'x']]) })))).toThrow(/meta keys/);
     expect(() => decodeManifest(bytesOf(entry({ mediaType: 5 })))).toThrow(/mediaType/);
     expect(() => decodeManifest(cbor.encode({ other: [] }))).toThrow(/assets/);
     expect(() => decodeManifest(cbor.encode([]))).toThrow();
