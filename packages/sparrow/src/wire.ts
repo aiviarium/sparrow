@@ -29,6 +29,9 @@ import { isCoreStatus } from './status.js';
 /** The largest value a QUIC varint holds (2^62 - 1). */
 export const MAX_VARINT = (1n << 62n) - 1n;
 
+/** The largest magnitude of a timestamp's seconds: the range of an ECMAScript Date, ±8.64e15 ms (sparrow.schema.types). */
+export const MAX_TIME_SECONDS = 8_640_000_000_000;
+
 /** Encodes v as the shortest QUIC variable-length integer (RFC 9000, 16). */
 export function encodeVarint(v: number | bigint): Uint8Array {
   if (typeof v === 'number') {
@@ -905,15 +908,21 @@ class Fields {
   time(): number {
     const t = this.r.tag();
     if (t !== TAG_EPOCH_TIME) throw new CborError('expected tag 1');
+    const at = this.r.off;
     const m = this.r.peekMajor();
+    let s: number;
     if (m === MAJOR_UINT || m === MAJOR_NEG) {
       // Integer seconds lie within ±(2^53 - 1) (sparrow.encoding.allowed_cbor), so a number holds them exactly.
-      const at = this.r.off;
       const v = this.r.int();
       if (typeof v === 'bigint') throw new CborError(`integer ${v} is beyond ±(2^53 - 1)`, at);
-      return v;
+      s = v;
+    } else {
+      s = this.r.float();
     }
-    return this.r.float();
+    // A timestamp is a Date's seconds: NaN, infinity and seconds outside
+    // ±8.64e12 are invalid (sparrow.schema.types).
+    if (!Number.isFinite(s) || Math.abs(s) > MAX_TIME_SECONDS) throw new CborError(`timestamp ${s} is not finite or outside the range of Date`, at);
+    return s;
   }
   offer(): SchemaOffer {
     const n = this.r.arrayHead();

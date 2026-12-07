@@ -2471,7 +2471,7 @@
     },
     {
       "name": "range/expires-at-min",
-      "description": "AuthStatus(ok) whose expires_at is -(2^53 - 1) s. Accepted.",
+      "description": "AuthStatus(ok) whose expires_at is -8,640,000,000,000 s, the earliest a Date holds. Accepted.",
       "spec": "encoding.allowed_cbor",
       "type": "integer_range",
       "message": [
@@ -2479,12 +2479,30 @@
         0,
         {
           "$tag": 1,
-          "value": -9007199254740991
+          "value": -8640000000000
         }
       ],
-      "diag": "[6, 0, 1(-9007199254740991)]",
-      "cbor": "830600c13b001ffffffffffffe",
+      "diag": "[6, 0, 1(-8640000000000)]",
+      "cbor": "830600c13b000007dba8217fff",
       "expected_valid": true
+    },
+    {
+      "name": "range/expires-at-date",
+      "description": "AuthStatus(ok) whose expires_at is -8,640,000,000,001 s, one second outside the range of a Date (sparrow.schema.types): a protocol_error.",
+      "spec": "encoding.allowed_cbor",
+      "type": "integer_range",
+      "message": [
+        6,
+        0,
+        {
+          "$tag": 1,
+          "value": -8640000000001
+        }
+      ],
+      "diag": "[6, 0, 1(-8640000000001)]",
+      "cbor": "830600c13b000007dba8218000",
+      "expected_valid": false,
+      "expected_error": "protocol_error"
     },
     {
       "name": "range/expires-at",

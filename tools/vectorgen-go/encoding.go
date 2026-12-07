@@ -371,6 +371,32 @@ func definedInts(m []any) []any {
 	return out
 }
 
+// definedTimes returns the seconds of every tag-1 timestamp a message holds,
+// integer or float.
+func definedTimes(v any) []any {
+	var out []any
+	var walk func(v any)
+	walk = func(v any) {
+		switch x := v.(type) {
+		case cbor.Tag:
+			if x.Number == 1 {
+				out = append(out, x.Content)
+			}
+			walk(x.Content)
+		case []any:
+			for _, e := range x {
+				walk(e)
+			}
+		case map[any]any:
+			for _, e := range x {
+				walk(e)
+			}
+		}
+	}
+	walk(v)
+	return out
+}
+
 // asInt returns an integer of the vector values as an int64 (ok false for
 // a non-integer, and for one beyond int64, given as uint64).
 func asInt(v any) (int64, bool) {
@@ -416,8 +442,10 @@ func integerRangeVectors(add func(O)) {
 			[]any{16, 2, 16, 0, map[any]any{32: big}, nil}},
 		{"range/metadata-sigil-key", "Request with metadata sigil key 2^53: a protocol_error.",
 			[]any{16, 2, 16, 0, map[any]any{big: 0}, nil}},
-		{"range/expires-at-min", "AuthStatus(ok) whose expires_at is -(2^53 - 1) s. Accepted.",
-			[]any{6, 0, cbor.Tag{Number: 1, Content: int64(-maxSafe)}}},
+		{"range/expires-at-min", "AuthStatus(ok) whose expires_at is -8,640,000,000,000 s, the earliest a Date holds. Accepted.",
+			[]any{6, 0, cbor.Tag{Number: 1, Content: int64(-8640000000000)}}},
+		{"range/expires-at-date", "AuthStatus(ok) whose expires_at is -8,640,000,000,001 s, one second outside the range of a Date (sparrow.schema.types): a protocol_error.",
+			[]any{6, 0, cbor.Tag{Number: 1, Content: int64(-8640000000001)}}},
 		{"range/expires-at", "AuthStatus(ok) whose expires_at is -(2^53) s: a protocol_error.",
 			[]any{6, 0, cbor.Tag{Number: 1, Content: int64(-maxSafe - 1)}}},
 		{"range/params", "Hello whose params set maxMessageSize to 2^53: a protocol_error.",
@@ -433,6 +461,18 @@ func integerRangeVectors(add func(O)) {
 				valid = valid && v <= maxSafe
 			case int64:
 				valid = valid && v <= maxSafe && v >= -maxSafe
+			}
+		}
+		// A timestamp is held to the range of a Date as well
+		// (sparrow.schema.types), for integer and float forms.
+		for _, x := range definedTimes(c.msg) {
+			switch v := x.(type) {
+			case uint64:
+				valid = valid && v <= 8_640_000_000_000
+			case int64:
+				valid = valid && v <= 8_640_000_000_000 && v >= -8_640_000_000_000
+			case float64:
+				valid = valid && !math.IsNaN(v) && !math.IsInf(v, 0) && math.Abs(v) <= 8_640_000_000_000
 			}
 		}
 		if valid != !strings.Contains(c.desc, "protocol_error") {

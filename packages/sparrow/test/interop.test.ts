@@ -142,17 +142,19 @@ describe.skipIf(skip)('interop with Go over the pipe binding', () => {
       stamps.push(w.finish());
     }
     for (const b of stamps) add('timestamp', b, () => `ok ${(codec.decode(T.timestamp, b) as Date).getTime()}`);
+    // Pinned: AuthStatus (kind 6) whose expires_at is tag 1 wrapping float32
+    // 0x6b091f80 (~1.66e26 s), outside the range of a Date: invalid in both
+    // Go and TS, so neither decodes it.
+    const pinned = fromHex('830600c1fa6b091f80');
+    add('message', pinned, () => `ok ${toHex(encodeMessage(decodeMessage(pinned)))}`);
     const res = spawnSync(bin, ['decode'], { input: lines.join('\n') + '\n', encoding: 'utf8', maxBuffer: 256 << 20, timeout: 120_000 });
     expect(res.status, res.stderr).toBe(0);
     const got = res.stdout.trimEnd().split('\n');
     expect(got.length).toBe(lines.length);
     const diffs: string[] = [];
-    // The known differences: a time outside Date's range (±8.64e15 ms), which Go keeps and TS refuses, and the
-    // order of map keys in a message, which need not be sorted (sparrow.encoding.allowed_cbor).
-    const outOfDate = (g: string) => g.startsWith('ok ') && Math.abs(Number(g.slice(3))) > 8.64e15;
-    const known = (i: number) =>
-      (want[i] === 'err' && lines[i].startsWith('timestamp') && outOfDate(got[i])) ||
-      (lines[i].startsWith('message') && sameButMapOrder(got[i], want[i]));
+    // The known difference: the order of map keys in a message, which need not be sorted
+    // (sparrow.encoding.allowed_cbor).
+    const known = (i: number) => lines[i].startsWith('message') && sameButMapOrder(got[i], want[i]);
     for (let i = 0; i < lines.length; i++) if (got[i] !== want[i] && !known(i)) diffs.push(`${lines[i]}\n  go: ${got[i]}\n  ts: ${want[i]}`);
     expect(diffs.slice(0, 10).join('\n')).toBe('');
   });

@@ -379,9 +379,14 @@ func TestIntegerBounds(t *testing.T) {
 		"83 18 18 06 " + max,                             // Credit amount
 		"86 10 02 10 00 a0 1bffffffffffffffff",           // a uint input: a payload
 		"86 10 02 10 00 a1 1820 " + max + " f6",          // deadline key
-		"83 06 00 c1 3b001ffffffffffffe",                 // AuthStatus at -(2^53 - 1) s
+		"83 06 00 c1 1b000007dba8218000",                 // AuthStatus at 8.64e12 s
+		"83 06 00 c1 3b000007dba8217fff",                 // AuthStatus at -8.64e12 s
 	}
 	invalid := map[string]string{
+		"expires_at range":  "83 06 00 c1 1b000007dba8218001",
+		"expires_at float":  "83 06 00 c1 fa6b091f80",
+		"expires_at inf":    "83 06 00 c1 f97c00",
+		"expires_at NaN":    "83 06 00 c1 f97e00",
 		"kind":              "82 1b0020000000000000 00",
 		"call ID":           "86 10 " + big + " 10 00 a0 f6",
 		"facet ID":          "86 10 02 " + big + " 00 a0 f6",
