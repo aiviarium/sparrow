@@ -10,8 +10,11 @@ import (
 )
 
 // SchemaVersion is the newest schema this package knows. A database with a
-// newer one is refused (storage.newer_schema).
-const SchemaVersion = 1
+// newer one is refused (storage.newer_schema). Version 2 lets the embedder
+// declare the roles: accounts.role has no list of its own, and accounts
+// keep the subject they were imported with, until the first credential
+// they are given (import_pending).
+const SchemaVersion = 2
 
 // migrateLockKey serializes the migrations of one database between servers.
 const migrateLockKey int64 = 0x7369676e696e6d67 // "signinmg"
@@ -34,12 +37,14 @@ CREATE TABLE IF NOT EXISTS {schema}.users (
 CREATE TABLE IF NOT EXISTS {schema}.accounts (
     id uuid PRIMARY KEY REFERENCES {schema}.users(id) ON DELETE CASCADE,
     login text UNIQUE,
-    role text NOT NULL CHECK (role IN ('admin', 'member')),
+    role text NOT NULL,
     active boolean NOT NULL DEFAULT false,
     created_at timestamp with time zone NOT NULL DEFAULT now(),
     last_sign_in timestamp with time zone,
     failures integer NOT NULL DEFAULT 0,
-    locked_until timestamp with time zone
+    locked_until timestamp with time zone,
+    subject text,
+    import_pending boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE IF NOT EXISTS {schema}.passwords (
@@ -65,7 +70,8 @@ CREATE TABLE IF NOT EXISTS {schema}.invites (
     kind text NOT NULL CHECK (kind IN ('invite', 'reset', 'credential')),
     created_by text NOT NULL,
     created_at timestamp with time zone NOT NULL DEFAULT now(),
-    expires_at timestamp with time zone NOT NULL
+    expires_at timestamp with time zone NOT NULL,
+    first_admin boolean NOT NULL DEFAULT false
 );
 CREATE INDEX IF NOT EXISTS invites_account ON {schema}.invites (account);
 
@@ -124,7 +130,8 @@ CREATE TABLE IF NOT EXISTS {schema}.signing_keys (
 
 // Migrate makes the store's tables in the schema and records its version
 // under the signin key. It is idempotent: a database that already has the
-// tables is unchanged.
+// tables is unchanged, and one with the tables of version 1 gets the
+// changes of version 2 with its rows kept.
 func (s Storage) Migrate(ctx context.Context) error {
 	conn, err := s.Pool.Acquire(ctx)
 	if err != nil {
@@ -163,8 +170,39 @@ func (s Storage) Migrate(ctx context.Context) error {
 		if _, err := tx.Exec(ctx, strings.ReplaceAll(ddl, "{schema}", pgx.Identifier{s.schema()}.Sanitize())); err != nil {
 			return fmt.Errorf("pgstore: the migrations: %w", err)
 		}
+		if err := s.upgrade(ctx, tx); err != nil {
+			return fmt.Errorf("pgstore: the migrations: %w", err)
+		}
 		_, err := tx.Exec(ctx, `INSERT INTO `+s.tbl("signin_schema")+` (name, version) VALUES ('signin', $1)
 			ON CONFLICT (name) DO UPDATE SET version = excluded.version`, SchemaVersion)
 		return err
 	})
+}
+
+// upgrade changes the tables of version 1 to version 2: accounts lose the
+// CHECK on their role, which the embedder declares, and get the subject and import_pending,
+// and invites get first_admin. Each step does nothing to a table that has
+// it done already.
+func (s Storage) upgrade(ctx context.Context, tx pgx.Tx) error {
+	rows, err := tx.Query(ctx, `SELECT conname FROM pg_constraint WHERE conrelid = $1::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%role%'`, s.tbl("accounts"))
+	if err != nil {
+		return err
+	}
+	checks, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	for _, c := range checks {
+		if _, err := tx.Exec(ctx, `ALTER TABLE `+s.tbl("accounts")+` DROP CONSTRAINT `+pgx.Identifier{c}.Sanitize()); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(ctx, `ALTER TABLE `+s.tbl("accounts")+` ADD COLUMN IF NOT EXISTS subject text`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `ALTER TABLE `+s.tbl("accounts")+` ADD COLUMN IF NOT EXISTS import_pending boolean NOT NULL DEFAULT false`); err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `ALTER TABLE `+s.tbl("invites")+` ADD COLUMN IF NOT EXISTS first_admin boolean NOT NULL DEFAULT false`)
+	return err
 }

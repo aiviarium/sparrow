@@ -2,7 +2,7 @@
 // zitadel/oidc's op, with accounts, invites, passkeys (go-webauthn),
 // argon2id passwords, browser sessions, rate limits and lockout.
 // A hub trusts it as it trusts any issuer: a person is
-// user:<account id>@<issuer id>, in group:admin and group:member of it.
+// user:<subject>@<issuer id>, in the groups of the account's role at it.
 package signin
 
 import (
@@ -45,6 +45,8 @@ type Options struct {
 	// IssuerID is the name the hub gives the issuer: a person is
 	// user:<account id>@<IssuerID>.
 	IssuerID string
+	// Roles are the roles of the accounts, each with its groups.
+	Roles Roles
 	// ClientID is the one client the provider knows: a native public
 	// client, PKCE required, loopback redirects on any port. The
 	// embedder registers it with the programs that sign in.
@@ -94,6 +96,9 @@ func New(ctx context.Context, o Options) (*Issuer, error) {
 	}
 	if !names.IsNodeID(o.IssuerID) {
 		return nil, fmt.Errorf("signin: the issuer id %q is not a node id", o.IssuerID)
+	}
+	if err := o.Roles.check(); err != nil {
+		return nil, fmt.Errorf("signin: Options.Roles: %w", err)
 	}
 	if o.ClientID == "" {
 		return nil, fmt.Errorf("signin: no client id")
@@ -150,8 +155,8 @@ func New(ctx context.Context, o Options) (*Issuer, error) {
 }
 
 // Principal is the hub's principal of an account.
-func (i *Issuer) Principal(id [16]byte) string {
-	return names.PersonPrincipal(i.o.IssuerID, subject(id, true))
+func (i *Issuer) Principal(a Account) string {
+	return names.PersonPrincipal(i.o.IssuerID, a.Subject())
 }
 
 // Run does the issuer's background work until ctx ends: it drops expired
@@ -186,7 +191,8 @@ const (
 // Invitation is an invite to make.
 type Invitation struct {
 	Name, Email string
-	Role        Role
+	// Role defaults to Roles.Default.
+	Role Role
 	// Lifetime defaults to InviteLifetime.
 	Lifetime time.Duration
 	// By is who invites, for the audit.
@@ -206,8 +212,11 @@ var ErrInvalid = errors.New("invalid")
 
 // Invite makes an account, inactive, and the link that activates it.
 func (i *Issuer) Invite(ctx context.Context, in Invitation) (Invited, error) {
-	if in.Role != Admin && in.Role != Member {
-		return Invited{}, fmt.Errorf("the role %q is not admin or member: %w", in.Role, ErrInvalid)
+	if in.Role == "" {
+		in.Role = i.o.Roles.Default
+	}
+	if !i.o.Roles.has(in.Role) {
+		return Invited{}, fmt.Errorf("the role %q is not declared: %w", in.Role, ErrInvalid)
 	}
 	if in.Lifetime <= 0 {
 		in.Lifetime = InviteLifetime
@@ -221,9 +230,19 @@ func (i *Issuer) Reset(ctx context.Context, account [16]byte, by string) (Invite
 	return i.invite(ctx, NewInvite{Kind: KindReset, Account: account, By: by}, ResetLifetime)
 }
 
+// FirstAdministrator makes the invite of the first administrator, an
+// account of the administering role, and answers its link, for the
+// embedder to hand to its operator once. It ends the earlier invite made
+// so, and answers ErrPrecondition while an account of the role is active
+// (sign_in.accounts.invites.first_administrator).
+func (i *Issuer) FirstAdministrator(ctx context.Context) (link string, err error) {
+	in, err := i.invite(ctx, NewInvite{Kind: KindInvite, Role: i.o.Roles.Administrator, First: true, By: "local"}, InviteLifetime)
+	return in.Link, err
+}
+
 func (i *Issuer) invite(ctx context.Context, n NewInvite, lifetime time.Duration) (Invited, error) {
 	token := randomToken()
-	n.Hash, n.Expires, n.Principal = hash(token), i.now().Add(lifetime), i.Principal
+	n.Hash, n.Expires, n.Principal = hash(token), i.now().Add(lifetime), func(id [16]byte) string { return i.Principal(Account{ID: id}) }
 	a, err := i.store.CreateInvite(ctx, n)
 	if errors.Is(err, ErrNotFound) {
 		return Invited{}, ErrNotFound
@@ -284,7 +303,7 @@ func (i *Issuer) checkPassword(ctx context.Context, login, password string) (Acc
 	if err := i.store.SignedIn(ctx, a.ID, now); err != nil {
 		return Account{}, err
 	}
-	i.audit(ctx, i.Principal(a.ID), "signin.succeeded", "user://"+a.Subject(), Values{"method": "password"}, false)
+	i.audit(ctx, i.Principal(a), "signin.succeeded", "user://"+a.Subject(), Values{"method": "password"}, false)
 	return a, nil
 }
 

@@ -18,7 +18,7 @@ func TestBrand(t *testing.T) {
 	if want := `<p class="brand">Example</p>`; res.StatusCode != 200 || !strings.Contains(page, want) {
 		t.Fatalf("the page does not carry the brand: %d %s", res.StatusCode, page)
 	}
-	in := e.invite(signin.Member)
+	in := e.invite(member)
 	token, form := b.openLink(in.Link)
 	body, _ := json.Marshal(map[string]string{"token": token, "name": "Ada Example"})
 	code, opts := b.call("/passkey/register/begin", form, string(body))
@@ -43,7 +43,7 @@ func TestBrand(t *testing.T) {
 // The cookie prefix names the session and CSRF cookies.
 func TestCookiePrefix(t *testing.T) {
 	e := newEnvWith(t, func(o *signin.Options) { o.CookiePrefix = "example" })
-	e.account(signin.Member, "Cy Example", "another long secret")
+	e.account(member, "Cy Example", "another long secret")
 	b := e.browser()
 	res, page := b.get("/device")
 	if c := cookie(res, "__Host-example-csrf"); c == nil {

@@ -84,7 +84,7 @@ func newEnvWith(t *testing.T, edit func(*signin.Options)) *env {
 	}
 	e.http = &http.Client{Transport: tr}
 	o := signin.Options{Storage: sqlitestore.Storage{DB: db}, Sealer: newSealer(t), Audit: e.audit,
-		Issuer: e.base, IssuerID: issuerID, ClientID: clientID,
+		Issuer: e.base, IssuerID: issuerID, Roles: testRoles, ClientID: clientID,
 		Passwords: true, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, Now: e.clock.Now}
 	if edit != nil {
 		edit(&o)
@@ -223,7 +223,7 @@ func (e *env) hubLogin(a *web.OIDCAuthenticator, token string) (*web.Login, erro
 // token used twice revokes its sign-in.
 func TestCodeFlowAndRefresh(t *testing.T) {
 	e := newEnv(t)
-	in := e.invite(signin.Admin)
+	in := e.invite(admin)
 	b := e.browser()
 	if res, body := b.redeem(in.Link, "Ada Example", "correct horse battery"); res.StatusCode != 200 || !strings.Contains(body, "signed in as Ada Example") {
 		t.Fatalf("redeeming: %d %s", res.StatusCode, body)
@@ -243,7 +243,7 @@ func TestCodeFlowAndRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the hub refuses the token: %v", err)
 	}
-	if l.Principal != e.iss.Principal(in.Account.ID) || l.Principal != names.PersonPrincipal(issuerID, in.Account.Subject()) ||
+	if l.Principal != e.iss.Principal(in.Account) || l.Principal != names.PersonPrincipal(issuerID, in.Account.Subject()) ||
 		!slices.Equal(l.Groups, []string{names.IssuerGroup(issuerID, "admin"), names.IssuerGroup(issuerID, "member")}) {
 		t.Fatalf("the hub's login: %+v", l)
 	}
@@ -292,7 +292,7 @@ func TestCodeFlowAndRefresh(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if l, err := e.hubLogin(hub, tok2.AccessToken); err != nil || l.Principal != e.iss.Principal(in.Account.ID) {
+	if l, err := e.hubLogin(hub, tok2.AccessToken); err != nil || l.Principal != e.iss.Principal(in.Account) {
 		t.Fatalf("after a password sign-in: %+v %v", l, err)
 	}
 	<-done
@@ -327,7 +327,7 @@ const wrongAnswer = "The name or password is wrong, or sign-in is paused."
 // minutes, a further failure doubles it, and the answer never says which.
 func TestLockout(t *testing.T) {
 	e := newEnv(t)
-	e.account(signin.Member, "Mo Example", "a long enough secret")
+	e.account(member, "Mo Example", "a long enough secret")
 	try := func(pw string) (int, string) {
 		res, body := signInPost(e.browser(), "mo example", pw)
 		return res.StatusCode, body
@@ -431,7 +431,7 @@ func TestCSRF(t *testing.T) {
 // and every page carries the security headers.
 func TestCookiesAndHeaders(t *testing.T) {
 	e := newEnv(t)
-	e.account(signin.Member, "Cy Example", "another long secret")
+	e.account(member, "Cy Example", "another long secret")
 	b := e.browser()
 	res, page := b.get("/device")
 	for k, v := range map[string]string{
@@ -476,7 +476,7 @@ func cookie(res *http.Response, name string) *http.Cookie {
 // An invite works once and expires; a reset replaces the password.
 func TestInvites(t *testing.T) {
 	e := newEnv(t)
-	in := e.invite(signin.Member)
+	in := e.invite(member)
 	if in.Account.Active || !strings.HasPrefix(in.Link, e.base+"/invite#") || !in.Expires.Equal(e.clock.Now().Add(signin.InviteLifetime)) {
 		t.Fatalf("the invite: %+v", in)
 	}
@@ -489,11 +489,11 @@ func TestInvites(t *testing.T) {
 	if res, _ := e.browser().redeem(in.Link, "Di Again", "yet another secret"); res.StatusCode != 404 {
 		t.Fatalf("a second use: %d", res.StatusCode)
 	}
-	if res, body := e.browser().redeem(e.invite(signin.Member).Link, "di example", "a different secret"); res.StatusCode != 400 ||
+	if res, body := e.browser().redeem(e.invite(member).Link, "di example", "a different secret"); res.StatusCode != 400 ||
 		!strings.Contains(body, "already uses that name") {
 		t.Fatalf("a taken name: %d", res.StatusCode)
 	}
-	late := e.invite(signin.Member)
+	late := e.invite(member)
 	e.clock.Add(signin.InviteLifetime + time.Second)
 	if res, _ := e.browser().redeem(late.Link, "Ed Example", "too late for this"); res.StatusCode != 404 {
 		t.Fatalf("an expired invite: %d", res.StatusCode)
@@ -521,7 +521,7 @@ func TestInvites(t *testing.T) {
 // faster than the interval answers slow_down.
 func TestDeviceFlow(t *testing.T) {
 	e := newEnv(t)
-	e.account(signin.Member, "Flo Example", "the device secret")
+	e.account(member, "Flo Example", "the device secret")
 	post := func(path string, f url.Values) map[string]any {
 		res, err := e.http.PostForm(e.base+path, f)
 		if err != nil {

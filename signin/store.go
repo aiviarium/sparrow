@@ -5,45 +5,43 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 )
 
-// Role is an account's role, which is also its groups claim.
+// Role is the name of one of the roles the embedder declares in
+// Options.Roles. An account has exactly one.
 type Role string
-
-const (
-	Admin  Role = "admin"
-	Member Role = "member"
-)
-
-// Groups is what the groups claim says for a role.
-func (r Role) Groups() []string {
-	if r == Admin {
-		return []string{"admin", "member"}
-	}
-	return []string{"member"}
-}
 
 // Account is a person the issuer signs in. Its id is the embedder's record
 // of the person's.
 type Account struct {
-	ID          [16]byte
-	Name        string
-	Login       string
-	Email       string
-	Role        Role
-	Active      bool
-	Disabled    bool
-	CreatedAt   time.Time
-	LastSignIn  *time.Time
-	Failures    int
-	LockedUntil *time.Time
+	ID    [16]byte
+	Name  string
+	Login string
+	Email string
+	Role  Role
+	// ImportedSubject is the subject an imported account had at its
+	// earlier issuer. It is empty when the subject is the id's hex.
+	ImportedSubject string
+	Active          bool
+	Disabled        bool
+	CreatedAt       time.Time
+	LastSignIn      *time.Time
+	Failures        int
+	LockedUntil     *time.Time
 }
 
-// Subject is the account's id as the tokens' sub claim.
-func (a Account) Subject() string { return hex.EncodeToString(a.ID[:]) }
+// Subject is what the tokens' sub claim says: the account's id in
+// lowercase hex, or the subject it was imported with.
+func (a Account) Subject() string {
+	if a.ImportedSubject != "" {
+		return a.ImportedSubject
+	}
+	return hex.EncodeToString(a.ID[:])
+}
 
 // InviteKind is what an invite lets its holder do.
 type InviteKind string
@@ -65,6 +63,10 @@ var (
 	ErrPrecondition = errors.New("failed precondition")
 )
 
+// ErrSubjectTaken is the ErrTaken of a subject that an account has, or
+// had before it was removed.
+var ErrSubjectTaken = fmt.Errorf("the subject is taken: %w", ErrTaken)
+
 // NewInvite is an invite to make.
 type NewInvite struct {
 	Kind InviteKind
@@ -74,6 +76,29 @@ type NewInvite struct {
 	Email     string
 	Role      Role
 	Principal func(id [16]byte) string
+	// First makes the invite the first administrator's: an invite, whose
+	// Role is the one that administers accounts. It is refused
+	// (ErrPrecondition) while an account of that role is active, and
+	// ends the earlier invite made so, with its account.
+	First   bool
+	Hash    []byte
+	By      string
+	Expires time.Time
+}
+
+// NewImport is an account made at another issuer, to keep with the
+// invite that sets its first credential.
+type NewImport struct {
+	// ID is what the subject gives (ids.OfSubject). ImportedSubject is
+	// the subject, empty when it is the id's hex.
+	ID              [16]byte
+	ImportedSubject string
+	// Principal is the hub's principal of the account.
+	Principal string
+	Name      string
+	Login     string
+	Email     string
+	Role      Role
 	Hash      []byte
 	By        string
 	Expires   time.Time
@@ -142,8 +167,17 @@ type Storage interface {
 	// refresh tokens. A reset or credential link drops the account's
 	// earlier ones of its kind.
 	CreateInvite(ctx context.Context, n NewInvite) (Account, error)
+	// ImportAccount keeps an account made at another issuer, inactive
+	// and without a credential, with a reset invite that sets its first
+	// credential, which also activates it. It refuses a login that
+	// another account has (ErrTaken) and a subject that any account has
+	// had, removed ones too (ErrSubjectTaken).
+	ImportAccount(ctx context.Context, n NewImport) (Account, error)
 	Invite(ctx context.Context, h []byte, now time.Time) (InviteKind, Account, error)
-	// Redeem uses an invite once (ErrTaken for a login in use).
+	// Redeem uses an invite once (ErrTaken for a login in use). A reset
+	// that gives an imported account its first credential also activates
+	// it, unless an administrator has activated or deactivated the account
+	// since the import.
 	Redeem(ctx context.Context, h []byte, now time.Time, r Redemption) (InviteKind, Account, error)
 	SetFailures(ctx context.Context, id [16]byte, failures int, until *time.Time) error
 	SignedIn(ctx context.Context, id [16]byte, now time.Time) error
@@ -186,12 +220,13 @@ type Storage interface {
 	Passkeys(ctx context.Context, account [16]byte) ([]Passkey, error)
 	UsePasskey(ctx context.Context, account [16]byte, c webauthn.Credential, now time.Time) error
 	Accounts(ctx context.Context, q AccountQuery) ([]Account, string, error)
-	// SetRole, SetActive and Remove keep the last active administrator
-	// (ErrPrecondition); SetActive needs a credential to activate.
-	SetRole(ctx context.Context, id [16]byte, role Role) (Account, error)
-	SetActive(ctx context.Context, id [16]byte, active bool) (Account, error)
+	// SetRole, SetActive and Remove keep the last active account of the
+	// role admin, which administers accounts (ErrPrecondition); SetActive
+	// needs a credential to activate.
+	SetRole(ctx context.Context, id [16]byte, role, admin Role) (Account, error)
+	SetActive(ctx context.Context, id [16]byte, active bool, admin Role) (Account, error)
 	Unlock(ctx context.Context, id [16]byte) (Account, error)
-	Remove(ctx context.Context, id [16]byte) error
+	Remove(ctx context.Context, id [16]byte, admin Role) error
 	Credentials(ctx context.Context, account [16]byte) ([]Credential, error)
 	// RemoveCredential keeps the last one (ErrPrecondition).
 	RemoveCredential(ctx context.Context, account [16]byte, id string) error

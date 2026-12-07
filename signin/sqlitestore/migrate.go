@@ -5,11 +5,30 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // SchemaVersion is the newest schema this package knows. A database with a
-// newer one is refused (storage.newer_schema).
-const SchemaVersion = 1
+// newer one is refused (storage.newer_schema). Version 2 lets the embedder
+// declare the roles: accounts.role has no list of its own, and accounts
+// keep the subject they were imported with, until the first credential
+// they are given (import_pending).
+const SchemaVersion = 2
+
+// accountsDef is the accounts table's columns, which a migration of
+// version 1 makes again.
+const accountsDef = `(
+    id           BLOB PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    login        TEXT UNIQUE,
+    role         TEXT NOT NULL,
+    active       INTEGER NOT NULL DEFAULT 0,
+    created_at   INTEGER NOT NULL,
+    last_sign_in INTEGER,
+    failures     INTEGER NOT NULL DEFAULT 0,
+    locked_until INTEGER,
+    subject      TEXT,
+    import_pending INTEGER NOT NULL DEFAULT 0
+)`
 
 // schema is the store's tables, as the embedder's database has them: the
 // same names and columns as the sign-in tables an earlier embedder made, so
@@ -26,16 +45,7 @@ CREATE TABLE IF NOT EXISTS users (
     created_at INTEGER NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS accounts (
-    id           BLOB PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
-    login        TEXT UNIQUE,
-    role         TEXT NOT NULL CHECK (role IN ('admin', 'member')),
-    active       INTEGER NOT NULL DEFAULT 0,
-    created_at   INTEGER NOT NULL,
-    last_sign_in INTEGER,
-    failures     INTEGER NOT NULL DEFAULT 0,
-    locked_until INTEGER
-);
+CREATE TABLE IF NOT EXISTS accounts ` + accountsDef + `;
 
 CREATE TABLE IF NOT EXISTS passwords (
     account    BLOB PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
@@ -60,7 +70,8 @@ CREATE TABLE IF NOT EXISTS invites (
     kind       TEXT NOT NULL CHECK (kind IN ('invite', 'reset', 'credential')),
     created_by TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    expires_at INTEGER NOT NULL
+    expires_at INTEGER NOT NULL,
+    first_admin INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS invites_account ON invites (account);
 
@@ -119,16 +130,22 @@ CREATE TABLE IF NOT EXISTS signing_keys (
 
 // Migrate makes the store's tables in db and records its schema version
 // under the signin key. It is idempotent: a database that already has the
-// tables is unchanged.
+// tables is unchanged, and one with the tables of version 1 gets the
+// changes of version 2 with its rows kept.
 func Migrate(ctx context.Context, db *sql.DB) error {
-	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS signin_schema (
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS signin_schema (
 		name    TEXT PRIMARY KEY,
 		version INTEGER NOT NULL
 	)`); err != nil {
 		return fmt.Errorf("sqlitestore: the schema version table: %w", err)
 	}
 	var have int
-	err := db.QueryRowContext(ctx, `SELECT version FROM signin_schema WHERE name = 'signin'`).Scan(&have)
+	err = conn.QueryRowContext(ctx, `SELECT version FROM signin_schema WHERE name = 'signin'`).Scan(&have)
 	if errors.Is(err, sql.ErrNoRows) {
 		have, err = 0, nil
 	}
@@ -141,11 +158,31 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 	if have == SchemaVersion {
 		return nil
 	}
-	tx, err := db.BeginTx(ctx, nil)
+	// SQLite changes a CHECK only by making the table again, and the
+	// tables that refer to it must not follow it to the grave: foreign
+	// keys are off while that goes on, which no transaction may change.
+	var def sql.NullString
+	if err := conn.QueryRowContext(ctx, `SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'accounts'`).Scan(&def); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	rebuild := strings.Contains(strings.ToUpper(def.String), "CHECK")
+	if rebuild {
+		var on int
+		if err := conn.QueryRowContext(ctx, `PRAGMA foreign_keys`).Scan(&on); err != nil {
+			return err
+		}
+		if on != 0 {
+			if _, err := conn.ExecContext(ctx, `PRAGMA foreign_keys = OFF`); err != nil {
+				return err
+			}
+			defer func() { _, _ = conn.ExecContext(context.WithoutCancel(ctx), `PRAGMA foreign_keys = ON`) }()
+		}
+	}
+	tx, err := conn.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, schema); err != nil {
+	if err := upgrade(ctx, tx, rebuild); err != nil {
 		_ = tx.Rollback()
 		return fmt.Errorf("sqlitestore: the migrations: %w", err)
 	}
@@ -155,6 +192,47 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 	return tx.Commit()
+}
+
+// upgrade makes the tables that are missing, and changes those of version
+// 1: accounts, which rebuild says has its role's CHECK, and invites.
+func upgrade(ctx context.Context, tx *sql.Tx, rebuild bool) error {
+	if rebuild {
+		// The steps SQLite documents for changing a table: make the new one
+		// under another name, copy the rows, drop the old one and rename the
+		// new. Renaming the old one first would move the tables that refer
+		// to it along.
+		for _, q := range []string{
+			`CREATE TABLE accounts_v2 ` + accountsDef,
+			`INSERT INTO accounts_v2 (id, login, role, active, created_at, last_sign_in, failures, locked_until)
+				SELECT id, login, role, active, created_at, last_sign_in, failures, locked_until FROM accounts`,
+			`DROP TABLE accounts`,
+			`ALTER TABLE accounts_v2 RENAME TO accounts`,
+		} {
+			if _, err := tx.ExecContext(ctx, q); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := tx.ExecContext(ctx, schema); err != nil {
+		return err
+	}
+	for _, c := range []struct{ table, column, def string }{
+		{"accounts", "subject", "TEXT"},
+		{"accounts", "import_pending", "INTEGER NOT NULL DEFAULT 0"},
+		{"invites", "first_admin", "INTEGER NOT NULL DEFAULT 0"},
+	} {
+		var has bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pragma_table_info(?) WHERE name = ?)`, c.table, c.column).Scan(&has); err != nil {
+			return err
+		}
+		if !has {
+			if _, err := tx.ExecContext(ctx, fmt.Sprintf(`ALTER TABLE %s ADD COLUMN %s %s`, c.table, c.column, c.def)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // Migrate makes the store's tables in its database and records its schema

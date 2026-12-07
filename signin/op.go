@@ -43,9 +43,11 @@ type authParams struct {
 
 // authRequest is an authorization request as kept, an op.AuthRequest.
 type authRequest struct {
-	ID       [16]byte
-	Request  authParams
-	Account  [16]byte
+	ID      [16]byte
+	Request authParams
+	Account [16]byte
+	// Sub is the subject of Account, once the request is done.
+	Sub      string
 	IsDone   bool
 	AuthTime time.Time
 	AMR      []string
@@ -62,7 +64,7 @@ func (r *authRequest) GetRedirectURI() string { return r.Request.RedirectURI }
 func (r *authRequest) GetScopes() []string    { return r.Request.Scopes }
 func (r *authRequest) GetState() string       { return r.Request.State }
 func (r *authRequest) Done() bool             { return r.IsDone }
-func (r *authRequest) GetSubject() string     { return subject(r.Account, r.IsDone) }
+func (r *authRequest) GetSubject() string     { return r.Sub }
 func (r *authRequest) GetResponseType() oidc.ResponseType {
 	return oidc.ResponseType(r.Request.ResponseType)
 }
@@ -81,16 +83,10 @@ func authTime(req op.TokenRequest) time.Time {
 	return time.Time{}
 }
 
-func subject(id [16]byte, ok bool) string {
-	if !ok {
-		return ""
-	}
-	return hex.EncodeToString(id[:])
-}
-
 // refreshRequest is a refresh token's grant, an op.RefreshTokenRequest.
 type refreshRequest struct {
 	t      RefreshToken
+	sub    string
 	token  string
 	scopes []string
 }
@@ -100,7 +96,7 @@ func (r *refreshRequest) GetAudience() []string       { return []string{r.t.Clie
 func (r *refreshRequest) GetAuthTime() time.Time      { return r.t.AuthTime }
 func (r *refreshRequest) GetClientID() string         { return r.t.ClientID }
 func (r *refreshRequest) GetScopes() []string         { return r.scopes }
-func (r *refreshRequest) GetSubject() string          { return subject(r.t.Account, true) }
+func (r *refreshRequest) GetSubject() string          { return r.sub }
 func (r *refreshRequest) SetCurrentScopes(s []string) { r.scopes = s }
 
 // client is the issuer's one client.
@@ -153,6 +149,23 @@ func parseID(s string) ([16]byte, error) {
 	return id, nil
 }
 
+// parseSubject is the account a sub claim names.
+func parseSubject(s string) ([16]byte, error) {
+	if s == "" {
+		return [16]byte{}, ErrNotFound
+	}
+	return ids.OfSubject(s), nil
+}
+
+// subjectOf is the subject of the account with the id, which is the id's
+// hex for an account that is gone.
+func (i *Issuer) subjectOf(ctx context.Context, id [16]byte) string {
+	if a, err := i.store.Account(ctx, id); err == nil {
+		return a.Subject()
+	}
+	return ids.Hex(id)
+}
+
 func (s storage) CreateAuthRequest(ctx context.Context, r *oidc.AuthRequest, _ string) (op.AuthRequest, error) {
 	if r.CodeChallenge == "" || r.CodeChallengeMethod != oidc.CodeChallengeMethodS256 {
 		return nil, oidc.ErrInvalidRequest().WithDescription("PKCE with S256 is required")
@@ -177,11 +190,13 @@ func (s storage) AuthRequestByID(ctx context.Context, id string) (op.AuthRequest
 	if err != nil {
 		return nil, err
 	}
-	return authRequestOf(s.i.store.AuthRequest(ctx, rid, s.i.now()))
+	rec, err := s.i.store.AuthRequest(ctx, rid, s.i.now())
+	return s.i.authRequestOf(ctx, rec, err)
 }
 
 func (s storage) AuthRequestByCode(ctx context.Context, code string) (op.AuthRequest, error) {
-	return authRequestOf(s.i.store.AuthRequestByCode(ctx, hash(code), s.i.now()))
+	rec, err := s.i.store.AuthRequestByCode(ctx, hash(code), s.i.now())
+	return s.i.authRequestOf(ctx, rec, err)
 }
 
 func (s storage) SaveAuthCode(ctx context.Context, id, code string) error {
@@ -210,7 +225,7 @@ func (s storage) CreateAccessAndRefreshTokens(ctx context.Context, req op.TokenR
 	t := RefreshToken{Family: ids.New(), ClientID: s.i.o.ClientID, Scopes: req.GetScopes(), AuthTime: authTime(req), CreatedAt: now,
 		Expires: now.Add(RefreshLifetime)}
 	var err error
-	if t.Account, err = parseID(req.GetSubject()); err != nil {
+	if t.Account, err = parseSubject(req.GetSubject()); err != nil {
 		return "", "", time.Time{}, err
 	}
 	if a, ok := req.(interface{ GetAMR() []string }); ok {
@@ -235,18 +250,19 @@ func (s storage) CreateAccessAndRefreshTokens(ctx context.Context, req op.TokenR
 func (s storage) TokenRequestByRefreshToken(ctx context.Context, token string) (op.RefreshTokenRequest, error) {
 	t, err := s.i.store.Refresh(ctx, hash(token), s.i.now())
 	if errors.Is(err, ErrReused) {
-		s.i.log.Warn("a refresh token was used again; its sign-in is revoked", "account", subject(t.Account, true))
-		s.i.audit(ctx, "", "signin.refreshReused", "user://"+subject(t.Account, true), nil, true)
+		sub := s.i.subjectOf(ctx, t.Account)
+		s.i.log.Warn("a refresh token was used again; its sign-in is revoked", "account", sub)
+		s.i.audit(ctx, "", "signin.refreshReused", "user://"+sub, nil, true)
 		return nil, oidc.ErrInvalidGrant().WithDescription("the refresh token was used already")
 	}
 	if err != nil {
 		return nil, op.ErrInvalidRefreshToken
 	}
-	return &refreshRequest{t: t, token: token, scopes: t.Scopes}, nil
+	return &refreshRequest{t: t, sub: s.i.subjectOf(ctx, t.Account), token: token, scopes: t.Scopes}, nil
 }
 
 func (s storage) TerminateSession(ctx context.Context, userID, clientID string) error {
-	id, err := parseID(userID)
+	id, err := parseSubject(userID)
 	if err != nil {
 		return nil
 	}
@@ -258,7 +274,7 @@ func (s storage) GetRefreshTokenInfo(ctx context.Context, clientID, token string
 	if err != nil || t.ClientID != clientID {
 		return "", "", op.ErrInvalidRefreshToken
 	}
-	return subject(t.Account, true), hex.EncodeToString(t.Hash), nil
+	return s.i.subjectOf(ctx, t.Account), hex.EncodeToString(t.Hash), nil
 }
 
 // RevokeToken revokes a refresh token's whole sign-in. Access tokens are
@@ -302,7 +318,7 @@ func (s storage) SetUserinfoFromToken(ctx context.Context, ui *oidc.UserInfo, _,
 }
 
 func (s storage) userinfo(ctx context.Context, ui *oidc.UserInfo, userID string, scopes []string) error {
-	id, err := parseID(userID)
+	id, err := parseSubject(userID)
 	if err != nil {
 		return err
 	}
@@ -317,7 +333,7 @@ func (s storage) userinfo(ctx context.Context, ui *oidc.UserInfo, userID string,
 	if slices.Contains(scopes, oidc.ScopeEmail) && a.Email != "" {
 		ui.Email = a.Email
 	}
-	ui.AppendClaims("groups", a.Role.Groups())
+	ui.AppendClaims("groups", s.i.o.Roles.Groups(a.Role))
 	return nil
 }
 
@@ -333,7 +349,7 @@ func (s storage) GetPrivateClaimsFromScopes(context.Context, string, string, []s
 // access tokens. The id ("sid") stays the same across refreshes, so the
 // hub keeps a session whose token is renewed.
 func (s storage) GetPrivateClaimsFromRequest(ctx context.Context, req op.TokenRequest, _ []string) (map[string]any, error) {
-	id, err := parseID(req.GetSubject())
+	id, err := parseSubject(req.GetSubject())
 	if err != nil {
 		return nil, err
 	}
@@ -342,7 +358,7 @@ func (s storage) GetPrivateClaimsFromRequest(ctx context.Context, req op.TokenRe
 		return nil, err
 	}
 	sid := sha256.Sum256(fmt.Appendf(nil, "%s %d", req.GetSubject(), authTime(req).Unix()))
-	return map[string]any{"groups": a.Role.Groups(), "sid": hex.EncodeToString(sid[:16])}, nil
+	return map[string]any{"groups": s.i.o.Roles.Groups(a.Role), "sid": hex.EncodeToString(sid[:16])}, nil
 }
 
 func (s storage) GetKeyByIDAndClientID(context.Context, string, string) (*jose.JSONWebKey, error) {
@@ -378,7 +394,7 @@ func (s storage) GetDeviceAuthorizatonState(ctx context.Context, clientID, devic
 	}
 	st := &op.DeviceAuthorizationState{ClientID: d.ClientID, Scopes: d.Scopes, Expires: d.Expires, Denied: d.Denied}
 	if d.Account != nil {
-		st.Done, st.Subject, st.AMR = true, subject(*d.Account, true), []string{"pwd"}
+		st.Done, st.Subject, st.AMR = true, s.i.subjectOf(ctx, *d.Account), []string{"pwd"}
 		if d.AuthTime != nil {
 			st.AuthTime = *d.AuthTime
 		}
@@ -387,13 +403,13 @@ func (s storage) GetDeviceAuthorizatonState(ctx context.Context, clientID, devic
 }
 
 // authRequestOf reads a kept authorization request.
-func authRequestOf(rec AuthRecord, err error) (*authRequest, error) {
+func (i *Issuer) authRequestOf(ctx context.Context, rec AuthRecord, err error) (*authRequest, error) {
 	if err != nil {
 		return nil, err
 	}
 	r := &authRequest{ID: rec.ID, AMR: rec.AMR}
 	if rec.Account != nil {
-		r.Account, r.IsDone = *rec.Account, true
+		r.Account, r.IsDone, r.Sub = *rec.Account, true, i.subjectOf(ctx, *rec.Account)
 	}
 	if rec.AuthTime != nil {
 		r.AuthTime = *rec.AuthTime
