@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"net"
 	"net/http"
 	"net/netip"
@@ -67,10 +68,17 @@ func listen(c *Config, a *Addrs) ([]listener, error) {
 			// Only the TCP listener: WebTransport takes no header
 			// (sparrow.reference_server.proxy_protocol_tcp_only). USE takes a
 			// header when one is sent and otherwise serves the socket peer,
-			// since not every local proxy sends one.
+			// since not every local proxy sends one. Only version 2 is
+			// taken.
 			ln = &proxyproto.Listener{Listener: ln, ReadHeaderTimeout: 10 * time.Second,
 				ConnPolicy: func(proxyproto.ConnPolicyOptions) (proxyproto.Policy, error) {
 					return proxyproto.USE, nil
+				},
+				ValidateHeader: func(h *proxyproto.Header) error {
+					if h.Version != 2 {
+						return errors.New("the hub takes PROXY protocol version 2 only")
+					}
+					return nil
 				}}
 		}
 		ls = append(ls, listener{pc: pc, ln: ln, signIn: lc.SignIn, proxy: lc.ProxyProtocol})
@@ -168,6 +176,19 @@ func peerContext(ctx context.Context, c net.Conn) context.Context {
 		c = pc.Raw()
 	}
 	return context.WithValue(ctx, peerKey{}, c.RemoteAddr().String())
+}
+
+// proxiedSource marks the requests whose address a PROXY protocol header
+// named, so that the gateway's X-Forwarded-For does not replace it. A
+// header naming the same address as the socket peer is indistinguishable
+// from none, and keeps X-Forwarded-For.
+func proxiedSource(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.RemoteAddr != peerAddr(r) {
+			r = r.WithContext(hub.WithProxySource(r.Context()))
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // signInWrapper marks the requests whose sessions and gateway calls must

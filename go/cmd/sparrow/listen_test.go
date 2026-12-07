@@ -223,9 +223,9 @@ func clientTLS(hash []byte) *tls.Config {
 	return pinnedClient(hash).Transport.(*http.Transport).TLSClientConfig
 }
 
-// proxyTransport dials with a PROXY protocol v2 header naming src, then TLS
-// pinned to the hub's certificate.
-func proxyTransport(src netip.AddrPort, hash []byte) *http.Transport {
+// headerTransport dials with the PROXY header header makes for the
+// destination, then TLS pinned to the hub's certificate.
+func headerTransport(header func(dst net.Addr) *proxyproto.Header, hash []byte) *http.Transport {
 	return &http.Transport{
 		TLSClientConfig: clientTLS(hash),
 		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -239,14 +239,20 @@ func proxyTransport(src netip.AddrPort, hash []byte) *http.Transport {
 				conn.Close()
 				return nil, err
 			}
-			h := proxyproto.HeaderProxyFromAddrs(2, net.TCPAddrFromAddrPort(src), dst)
-			if _, err := h.WriteTo(conn); err != nil {
+			if _, err := header(dst).WriteTo(conn); err != nil {
 				conn.Close()
 				return nil, err
 			}
 			return conn, nil
 		},
 	}
+}
+
+// proxyTransport dials with a PROXY protocol v2 header naming src.
+func proxyTransport(src netip.AddrPort, hash []byte) *http.Transport {
+	return headerTransport(func(dst net.Addr) *proxyproto.Header {
+		return proxyproto.HeaderProxyFromAddrs(2, net.TCPAddrFromAddrPort(src), dst)
+	}, hash)
 }
 
 // gatewayCall posts one anonymous gateway call and returns its status; the
@@ -398,5 +404,113 @@ func TestSignInFromUsesPeer(t *testing.T) {
 	defer cancel()
 	if err := n.Dial(ctx, a.WebSocket, node.DialOptions{HTTPClient: c}); err == nil {
 		t.Fatal("an anonymous session signed in although its peer is a signInFrom address")
+	}
+}
+
+// A proxyProtocol listener takes version 2 only: a version 1 header ends
+// the connection (sparrow.reference_server.listen_proxy_protocol).
+func TestProxyHeaderVersion2Only(t *testing.T) {
+	t.Parallel()
+	cfg := &Config{Listen: []ListenConfig{{Addr: "127.0.0.1:0", ProxyProtocol: true}}, SelfSigned: true, Anonymous: true,
+		DataDir: t.TempDir(), Bootstrap: []BootstrapAdmin{{Principal: "user:admin", Credential: "adm"}}}
+	a := runHub(t, cfg)
+	hash, _ := hex.DecodeString(a.CertHash)
+	conn, err := net.Dial("tcp", "127.0.0.1:"+port(a.WebSocket))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	h := proxyproto.HeaderProxyFromAddrs(1, &net.TCPAddr{IP: net.IPv4(203, 0, 113, 7), Port: 4711}, conn.RemoteAddr())
+	if _, err := h.WriteTo(conn); err != nil {
+		t.Fatal(err)
+	}
+	tc := tls.Client(conn, clientTLS(hash))
+	if err := tc.Handshake(); err == nil {
+		t.Fatal("the handshake took a PROXY protocol version 1 header")
+	}
+	// The listener still serves version 2 and headerless connections.
+	if err := dialAnonymous(a.WebSocket, a.CertHash); err != nil {
+		t.Fatalf("a headerless connection after the refused header: %v", err)
+	}
+}
+
+// A version 2 LOCAL command with AF_UNSPEC names no source, so the
+// session keeps its socket peer
+// (sparrow.reference_server.listen_proxy_protocol).
+func TestProxyHeaderWithoutSourceKeepsPeer(t *testing.T) {
+	t.Parallel()
+	var buf syncBuffer
+	log := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	cfg := &Config{Listen: []ListenConfig{{Addr: "127.0.0.1:0", ProxyProtocol: true}}, SelfSigned: true, Anonymous: true,
+		DataDir: t.TempDir(), Bootstrap: []BootstrapAdmin{{Principal: "user:admin", Credential: "adm"}}}
+	a := runHub(t, cfg, log)
+	hash, _ := hex.DecodeString(a.CertHash)
+	h := &proxyproto.Header{Version: 2, Command: proxyproto.LOCAL, TransportProtocol: proxyproto.UNSPEC}
+	c := &http.Client{Transport: headerTransport(func(net.Addr) *proxyproto.Header { return h }, hash)}
+	n := node.New(node.Options{})
+	defer n.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := n.Dial(ctx, a.WebSocket, node.DialOptions{HTTPClient: c}); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !strings.Contains(buf.String(), "remote=127.0.0.1:") {
+		if time.Now().After(deadline) {
+			t.Fatalf("the session log names no socket peer:\n%s", buf.String())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// X-Forwarded-For is the gateway's source only when no PROXY header named
+// one (sparrow.reference_server.listen_proxy_protocol).
+func TestProxyHeaderBeatsForwardedFor(t *testing.T) {
+	t.Parallel()
+	cfg := &Config{
+		Listen:     []ListenConfig{{Addr: "127.0.0.1:0", ProxyProtocol: true}},
+		Web:        WebConfig{Enabled: true},
+		Gateway:    GatewayConfig{AnonymousRate: 2, TrustForwarded: true},
+		SelfSigned: true, Anonymous: true, DataDir: t.TempDir(),
+		Bootstrap: []BootstrapAdmin{{Principal: "user:admin", Credential: "adm"}},
+	}
+	a := runHub(t, cfg)
+	hash, _ := hex.DecodeString(a.CertHash)
+	call := func(c *http.Client, forwarded string) int {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodPost, a.Web+"/sparrow/call/sparrow.nodes/watch", strings.NewReader(""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Forwarded-For", forwarded)
+		resp, err := c.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	// The header names the source, so a new X-Forwarded-For each time does
+	// not open a new rate limit.
+	proxied := &http.Client{Transport: proxyTransport(netip.MustParseAddrPort("203.0.113.7:4711"), hash)}
+	for i, forwarded := range []string{"198.51.100.1", "198.51.100.2"} {
+		if s := call(proxied, forwarded); s != http.StatusOK {
+			t.Fatalf("anonymous call %d through the PROXY header: %d", i+1, s)
+		}
+	}
+	if s := call(proxied, "198.51.100.3"); s != http.StatusTooManyRequests {
+		t.Fatalf("the third call through the PROXY header: %d, want 429: X-Forwarded-For must not replace it", s)
+	}
+	// Without a header the socket peer is 127.0.0.1, and X-Forwarded-For
+	// is the source.
+	plain := &http.Client{Transport: &http.Transport{TLSClientConfig: clientTLS(hash)}}
+	for i := 0; i < 2; i++ {
+		if s := call(plain, "198.51.100.9"); s != http.StatusOK {
+			t.Fatalf("anonymous call %d with X-Forwarded-For: %d", i+1, s)
+		}
+	}
+	if s := call(plain, "198.51.100.9"); s != http.StatusTooManyRequests {
+		t.Fatalf("the third call with X-Forwarded-For: %d, want 429", s)
 	}
 }

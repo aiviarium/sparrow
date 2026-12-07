@@ -147,8 +147,8 @@ type ListenConfig struct {
 	// SignIn makes every session and gateway call here bring a credential
 	// although anonymous is on.
 	SignIn bool `json:"signIn"`
-	// ProxyProtocol takes a PROXY protocol header, version 1 or 2, at the
-	// start of each TCP connection as the connection's source, for a local
+	// ProxyProtocol takes a PROXY protocol version 2 header at the start
+	// of each TCP connection as the connection's source, for a local
 	// relay such as a relay's link end (sparrow.reference_server). Off by
 	// default, and allowed only on a loopback address: only a program on the
 	// hub's machine may name the source of a connection. UDP (WebTransport)
@@ -663,9 +663,11 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			if gw != nil {
 				mux.Handle(gateway.Path, gw)
 			}
-			hs := &http.Server{Handler: wrap(mux), ReadHeaderTimeout: 10 * time.Second}
+			handler := wrap(mux)
+			hs := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 			if l.proxy {
 				hs.ConnContext = peerContext
+				hs.Handler = proxiedSource(handler)
 			}
 			if c.WebSocketPlain {
 				go func(ln net.Listener) { errc <- hs.Serve(ln) }(l.ln)

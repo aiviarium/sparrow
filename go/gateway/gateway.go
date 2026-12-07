@@ -156,7 +156,9 @@ func (g *Gateway) sweep() {
 }
 
 func (g *Gateway) source(r *http.Request) string {
-	if g.o.TrustForwarded {
+	// A PROXY protocol header named the source; X-Forwarded-For is only
+	// for a proxy that cannot (sparrow.reference_server).
+	if g.o.TrustForwarded && !hub.ProxySource(r.Context()) {
 		if f := r.Header.Get("X-Forwarded-For"); f != "" {
 			return strings.TrimSpace(strings.Split(f, ",")[0])
 		}

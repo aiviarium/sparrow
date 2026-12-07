@@ -949,6 +949,19 @@ func SignInOnly(next http.Handler) http.Handler {
 // SignInRequired says whether SignInOnly marked ctx, a request's.
 func SignInRequired(ctx context.Context) bool { return ctx.Value(signInKey{}) != nil }
 
+// proxySourceKey marks a request whose address a PROXY protocol header
+// named, so that X-Forwarded-For does not replace it.
+type proxySourceKey struct{}
+
+// WithProxySource marks ctx as a request whose source address came from a
+// PROXY protocol header.
+func WithProxySource(ctx context.Context) context.Context {
+	return context.WithValue(ctx, proxySourceKey{}, true)
+}
+
+// ProxySource says whether WithProxySource marked ctx.
+func ProxySource(ctx context.Context) bool { return ctx.Value(proxySourceKey{}) != nil }
+
 // sourceKey marks a connection's context with the source address its logs
 // name (sparrow.reference_server.session_source).
 type sourceKey struct{}
