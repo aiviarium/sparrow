@@ -43,6 +43,7 @@ jobs:
     outputs:
       go: ${{ github.event_name != 'pull_request' || steps.f.outputs.go == 'true' }}
       signin: ${{ github.event_name != 'pull_request' || steps.f.outputs.signin == 'true' }}
+      upgrade: ${{ github.event_name != 'pull_request' || steps.f.outputs.upgrade == 'true' }}
       vectors: ${{ github.event_name != 'pull_request' || steps.f.outputs.vectors == 'true' }}
       browser: ${{ github.event_name != 'pull_request' || steps.f.outputs.browser == 'true' }}
       js: ${{ github.event_name != 'pull_request' || steps.f.outputs.js == 'true' }}
@@ -69,6 +70,9 @@ jobs:
               - '.github/workflows/ci.yml'
             signin:
               - 'signin/**'
+              - '.github/workflows/ci.yml'
+            upgrade:
+              - 'upgrade/**'
               - '.github/workflows/ci.yml'
             vectors:
               - 'tools/**'
@@ -157,6 +161,34 @@ jobs:
       - name: go test -race
         env:
           SIGNIN_TEST_POSTGRES: postgres://test:test@127.0.0.1:5432/postgres?sslmode=disable
+        run: go test -race -count=1 ./...
+
+  # The upgrade module at the repository root, with its own go.mod: the go job's ./... does not reach it. It has no
+  # dependencies, so there is nothing to cache.
+  upgrade:
+    name: upgrade (vet, gofmt, race tests)
+    needs: changes
+    if: needs.changes.outputs.upgrade == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: upgrade
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: upgrade/go.mod
+          cache: false
+      - name: go vet
+        run: go vet ./...
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "gofmt -l lists:"; echo "$unformatted"; exit 1
+          fi
+      - name: go test -race
         run: go test -race -count=1 ./...
 
   vectors:
@@ -335,7 +367,7 @@ jobs:
   # One status to require: it fails when a job that ran failed, and passes when the paths skipped them.
   ci:
     if: always()
-    needs: [changes, go, signin, vectors, fuzz, browser, packages, ts]
+    needs: [changes, go, signin, upgrade, vectors, fuzz, browser, packages, ts]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

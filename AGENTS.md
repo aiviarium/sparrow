@@ -6,7 +6,7 @@ The spec is the source of truth: index.heron. Find and read it with the heron MC
 
 The protocol, the Go hub, and the Go and TypeScript clients.
 
-Go is in `go/`, the JS and TS packages in `packages/`, and the wire vectors in `test-vectors/`, regenerated with `tools/vectorgen-go`. The shared sign-in provider module is `signin/`: it has its own go.mod, and the `signin` CI job tests it.
+Go is in `go/`, the JS and TS packages in `packages/`, and the wire vectors in `test-vectors/`, regenerated with `tools/vectorgen-go`. The shared sign-in provider module is `signin/` and the shared server upgrade module is `upgrade/`: each has its own go.mod, and the `signin` and `upgrade` CI jobs test them.
 
 What Sparrow does is specified in aiviarium/specs `sparrow/spec/`. Name the spec rules a pull request implements as `sparrow.<section>.<rule>`; after a spec change merges, move the pin with `heron run setup --update`.
 
