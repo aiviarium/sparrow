@@ -42,6 +42,7 @@ jobs:
       pull-requests: read
     outputs:
       go: ${{ github.event_name != 'pull_request' || steps.f.outputs.go == 'true' }}
+      signin: ${{ github.event_name != 'pull_request' || steps.f.outputs.signin == 'true' }}
       vectors: ${{ github.event_name != 'pull_request' || steps.f.outputs.vectors == 'true' }}
       browser: ${{ github.event_name != 'pull_request' || steps.f.outputs.browser == 'true' }}
       js: ${{ github.event_name != 'pull_request' || steps.f.outputs.js == 'true' }}
@@ -65,6 +66,9 @@ jobs:
               - 'go/**'
               - 'test-vectors/**'
               - 'scripts/check-key-exchange.sh'
+              - '.github/workflows/ci.yml'
+            signin:
+              - 'signin/**'
               - '.github/workflows/ci.yml'
             vectors:
               - 'tools/**'
@@ -113,11 +117,11 @@ jobs:
       - name: go test -race
         run: go test -race -count=1 ./...
 
-  # The nested go/signin module: the go job's ./... does not reach it.
+  # The signin module at the repository root, with its own go.mod: the go job's ./... does not reach it.
   signin:
-    name: go/signin (vet, gofmt, race tests, Postgres)
+    name: signin (vet, gofmt, race tests, Postgres)
     needs: changes
-    if: needs.changes.outputs.go == 'true'
+    if: needs.changes.outputs.signin == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     services:
@@ -135,13 +139,13 @@ jobs:
           --health-retries 10
     defaults:
       run:
-        working-directory: go/signin
+        working-directory: signin
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go/signin/go.mod
-          cache-dependency-path: go/signin/go.sum
+          go-version-file: signin/go.mod
+          cache-dependency-path: signin/go.sum
       - name: go vet
         run: go vet ./...
       - name: gofmt

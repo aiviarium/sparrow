@@ -10,9 +10,9 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/aiviarium/sparrow/go/signin"
-	"github.com/aiviarium/sparrow/go/signin/signintest"
-	"github.com/aiviarium/sparrow/go/signin/sqlitestore"
+	"github.com/aiviarium/sparrow/signin"
+	"github.com/aiviarium/sparrow/signin/signintest"
+	"github.com/aiviarium/sparrow/signin/sqlitestore"
 )
 
 // open opens path, one writer as the store wants

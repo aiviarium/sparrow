@@ -16,7 +16,7 @@ import (
 
 	"github.com/zitadel/oidc/v3/pkg/op"
 
-	"github.com/aiviarium/sparrow/go/signin/web"
+	"github.com/aiviarium/sparrow/signin/web"
 )
 
 // The issuer's cookies. The session's is Lax, because a client's redirect

@@ -16,9 +16,9 @@ import (
 
 	"github.com/go-webauthn/webauthn/webauthn"
 
-	"github.com/aiviarium/sparrow/go/signin"
-	"github.com/aiviarium/sparrow/go/signin/internal/ids"
-	"github.com/aiviarium/sparrow/go/signin/internal/sqlx"
+	"github.com/aiviarium/sparrow/signin"
+	"github.com/aiviarium/sparrow/signin/internal/ids"
+	"github.com/aiviarium/sparrow/signin/internal/sqlx"
 )
 
 // Storage keeps the sign-in's state in DB.

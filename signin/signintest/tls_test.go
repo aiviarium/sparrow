@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aiviarium/sparrow/go/signin"
+	"github.com/aiviarium/sparrow/signin"
 )
 
 // The provider's own CA issues the listener's certificate and renews it; a

@@ -14,7 +14,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/aiviarium/sparrow/go/signin"
+	"github.com/aiviarium/sparrow/signin"
 )
 
 // openDB opens a fresh SQLite database, one writer as the store wants

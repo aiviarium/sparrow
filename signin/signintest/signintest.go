@@ -13,7 +13,7 @@ import (
 
 	"github.com/go-webauthn/webauthn/webauthn"
 
-	"github.com/aiviarium/sparrow/go/signin"
+	"github.com/aiviarium/sparrow/signin"
 )
 
 // Backing makes a fresh, migrated, empty backend for one check and returns

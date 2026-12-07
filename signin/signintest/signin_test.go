@@ -22,9 +22,9 @@ import (
 
 	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/names"
-	"github.com/aiviarium/sparrow/go/signin"
-	"github.com/aiviarium/sparrow/go/signin/sqlitestore"
 	"github.com/aiviarium/sparrow/go/web"
+	"github.com/aiviarium/sparrow/signin"
+	"github.com/aiviarium/sparrow/signin/sqlitestore"
 )
 
 const (
