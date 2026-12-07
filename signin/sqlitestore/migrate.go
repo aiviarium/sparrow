@@ -11,7 +11,8 @@ import (
 // SchemaVersion is the newest schema this package knows. A database with a
 // newer one is refused (storage.newer_schema). Version 2 lets the embedder
 // declare the roles: accounts.role has no list of its own, and accounts
-// keep the subject they were imported with.
+// keep the subject they were imported with, until the first credential
+// they are given (import_pending).
 const SchemaVersion = 2
 
 // accountsDef is the accounts table's columns, which a migration of
@@ -25,7 +26,8 @@ const accountsDef = `(
     last_sign_in INTEGER,
     failures     INTEGER NOT NULL DEFAULT 0,
     locked_until INTEGER,
-    subject      TEXT
+    subject      TEXT,
+    import_pending INTEGER NOT NULL DEFAULT 0
 )`
 
 // schema is the store's tables, as the embedder's database has them: the
@@ -217,6 +219,7 @@ func upgrade(ctx context.Context, tx *sql.Tx, rebuild bool) error {
 	}
 	for _, c := range []struct{ table, column, def string }{
 		{"accounts", "subject", "TEXT"},
+		{"accounts", "import_pending", "INTEGER NOT NULL DEFAULT 0"},
 		{"invites", "first_admin", "INTEGER NOT NULL DEFAULT 0"},
 	} {
 		var has bool

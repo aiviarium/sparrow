@@ -203,7 +203,7 @@ func (s Storage) ImportAccount(ctx context.Context, n signin.NewImport) (signin.
 			n.ID[:], n.Principal, n.Name, n.Email, now); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO accounts (id, login, role, subject, created_at) VALUES (?, ?, ?, nullif(?, ''), ?)`,
+		if _, err := tx.ExecContext(ctx, `INSERT INTO accounts (id, login, role, subject, import_pending, created_at) VALUES (?, ?, ?, nullif(?, ''), 1, ?)`,
 			n.ID[:], n.Login, string(n.Role), n.ImportedSubject, now); err != nil {
 			return err
 		}
@@ -271,8 +271,9 @@ func (s Storage) Redeem(ctx context.Context, h []byte, now time.Time, r signin.R
 				return err
 			}
 		case signin.KindReset:
-			// An imported account has a login and no credential.
-			if err := tx.QueryRowContext(ctx, `SELECT a.login IS NOT NULL AND NOT EXISTS (SELECT 1 FROM passwords WHERE account = a.id)
+			// Only an imported account that has had no credential and that an
+			// administrator has not deactivated is activated by its first one.
+			if err := tx.QueryRowContext(ctx, `SELECT import_pending <> 0 AND NOT EXISTS (SELECT 1 FROM passwords WHERE account = a.id)
 				AND NOT EXISTS (SELECT 1 FROM passkeys WHERE account = a.id) FROM accounts a WHERE a.id = ?`, id[:]).Scan(&first); err != nil {
 				return err
 			}
@@ -291,7 +292,7 @@ func (s Storage) Redeem(ctx context.Context, h []byte, now time.Time, r signin.R
 			ON CONFLICT (account) DO UPDATE SET hash = excluded.hash, created_at = excluded.created_at, last_used = NULL`, id[:], r.PasswordHash, sqlx.Micros(now)); err != nil {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE accounts SET failures = 0, locked_until = NULL, active = active OR ? WHERE id = ?`, sqlx.Bool(first), id[:]); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE accounts SET failures = 0, locked_until = NULL, active = active OR ?, import_pending = 0 WHERE id = ?`, sqlx.Bool(first), id[:]); err != nil {
 			return err
 		}
 		out, err = s.account(ctx, tx, id)
@@ -830,7 +831,7 @@ func (s Storage) SetActive(ctx context.Context, id [16]byte, active bool, admin 
 				return err
 			}
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE accounts SET active = ? WHERE id = ?`, sqlx.Bool(active), id[:])
+		_, err := tx.ExecContext(ctx, `UPDATE accounts SET active = ?, import_pending = 0 WHERE id = ?`, sqlx.Bool(active), id[:])
 		return err
 	})
 }

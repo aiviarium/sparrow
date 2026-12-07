@@ -204,7 +204,7 @@ func (s Storage) ImportAccount(ctx context.Context, n signin.NewImport) (signin.
 			n.ID, n.Principal, n.Name, n.Email); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO `+s.tbl("accounts")+` (id, login, role, subject) VALUES ($1, $2, $3, nullif($4, ''))`,
+		if _, err := tx.Exec(ctx, `INSERT INTO `+s.tbl("accounts")+` (id, login, role, subject, import_pending) VALUES ($1, $2, $3, nullif($4, ''), true)`,
 			n.ID, n.Login, string(n.Role), n.ImportedSubject); err != nil {
 			return err
 		}
@@ -276,8 +276,9 @@ func (s Storage) Redeem(ctx context.Context, h []byte, now time.Time, r signin.R
 				return err
 			}
 		case signin.KindReset:
-			// An imported account has a login and no credential.
-			if err := tx.QueryRow(ctx, `SELECT a.login IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `+s.tbl("passwords")+` WHERE account = a.id)
+			// Only an imported account that has had no credential and that an
+			// administrator has not deactivated is activated by its first one.
+			if err := tx.QueryRow(ctx, `SELECT a.import_pending AND NOT EXISTS (SELECT 1 FROM `+s.tbl("passwords")+` WHERE account = a.id)
 				AND NOT EXISTS (SELECT 1 FROM `+s.tbl("passkeys")+` WHERE account = a.id) FROM `+s.tbl("accounts")+` a WHERE a.id = $1`, id).Scan(&first); err != nil {
 				return err
 			}
@@ -296,7 +297,7 @@ func (s Storage) Redeem(ctx context.Context, h []byte, now time.Time, r signin.R
 			ON CONFLICT (account) DO UPDATE SET hash = $2, created_at = $3, last_used = NULL`, id, r.PasswordHash, now); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE `+s.tbl("accounts")+` SET failures = 0, locked_until = NULL, active = active OR $2 WHERE id = $1`, id, first); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE `+s.tbl("accounts")+` SET failures = 0, locked_until = NULL, active = active OR $2, import_pending = false WHERE id = $1`, id, first); err != nil {
 			return err
 		}
 		out, err = s.account(ctx, tx, id)
@@ -705,7 +706,7 @@ func (s Storage) SetActive(ctx context.Context, id [16]byte, active bool, admin 
 				return err
 			}
 		}
-		_, err := tx.Exec(ctx, `UPDATE `+s.tbl("accounts")+` SET active = $2 WHERE id = $1`, id, active)
+		_, err := tx.Exec(ctx, `UPDATE `+s.tbl("accounts")+` SET active = $2, import_pending = false WHERE id = $1`, id, active)
 		return err
 	})
 }

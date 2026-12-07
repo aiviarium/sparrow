@@ -12,7 +12,8 @@ import (
 // SchemaVersion is the newest schema this package knows. A database with a
 // newer one is refused (storage.newer_schema). Version 2 lets the embedder
 // declare the roles: accounts.role has no list of its own, and accounts
-// keep the subject they were imported with.
+// keep the subject they were imported with, until the first credential
+// they are given (import_pending).
 const SchemaVersion = 2
 
 // migrateLockKey serializes the migrations of one database between servers.
@@ -42,7 +43,8 @@ CREATE TABLE IF NOT EXISTS {schema}.accounts (
     last_sign_in timestamp with time zone,
     failures integer NOT NULL DEFAULT 0,
     locked_until timestamp with time zone,
-    subject text
+    subject text,
+    import_pending boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE IF NOT EXISTS {schema}.passwords (
@@ -178,7 +180,7 @@ func (s Storage) Migrate(ctx context.Context) error {
 }
 
 // upgrade changes the tables of version 1 to version 2: accounts lose the
-// CHECK on their role, which the embedder declares, and get the subject,
+// CHECK on their role, which the embedder declares, and get the subject and import_pending,
 // and invites get first_admin. Each step does nothing to a table that has
 // it done already.
 func (s Storage) upgrade(ctx context.Context, tx pgx.Tx) error {
@@ -196,6 +198,9 @@ func (s Storage) upgrade(ctx context.Context, tx pgx.Tx) error {
 		}
 	}
 	if _, err := tx.Exec(ctx, `ALTER TABLE `+s.tbl("accounts")+` ADD COLUMN IF NOT EXISTS subject text`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `ALTER TABLE `+s.tbl("accounts")+` ADD COLUMN IF NOT EXISTS import_pending boolean NOT NULL DEFAULT false`); err != nil {
 		return err
 	}
 	_, err = tx.Exec(ctx, `ALTER TABLE `+s.tbl("invites")+` ADD COLUMN IF NOT EXISTS first_admin boolean NOT NULL DEFAULT false`)

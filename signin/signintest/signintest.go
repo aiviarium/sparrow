@@ -642,6 +642,28 @@ func importAccount(t *testing.T, s signin.Storage) {
 	if again.Active {
 		t.Fatalf("a reset activated an account an administrator stopped: %+v", again)
 	}
+	// An imported account that an administrator stopped before its first
+	// credential stays stopped when a reset gives it one; one they did not
+	// stop is activated by the link that re-issues a lost invite.
+	cy := signin.NewImport{ID: ids.OfSubject("1005"), ImportedSubject: "1005", Principal: "user:1005", Name: "Cy", Login: "cy", Role: member, Hash: hash("cy"), By: "local", Expires: now.Add(time.Hour)}
+	di := signin.NewImport{ID: ids.OfSubject("1006"), ImportedSubject: "1006", Principal: "user:1006", Name: "Di", Login: "di", Role: member, Hash: hash("di"), By: "local", Expires: now.Add(time.Hour)}
+	for _, n := range []signin.NewImport{cy, di} {
+		mustv[signin.Account](t)(s.ImportAccount(c, n))
+	}
+	mustv[signin.Account](t)(s.SetActive(c, cy.ID, false, admin))
+	for _, n := range []signin.NewImport{cy, di} {
+		mustv[signin.Account](t)(s.CreateInvite(c, signin.NewInvite{Kind: signin.KindReset, Account: n.ID, Hash: hash("reissue-" + n.Login), By: "user:root", Expires: now.Add(time.Hour)}))
+	}
+	_, stopped, err := s.Redeem(c, hash("reissue-cy"), now, signin.Redemption{PasswordHash: "pw"})
+	must(t, err)
+	if stopped.Active {
+		t.Fatalf("a reset activated an imported account an administrator stopped: %+v", stopped)
+	}
+	_, reissued, err := s.Redeem(c, hash("reissue-di"), now, signin.Redemption{PasswordHash: "pw"})
+	must(t, err)
+	if !reissued.Active {
+		t.Fatalf("a reset did not activate an imported account that had no credential: %+v", reissued)
+	}
 	// A subject that is an id's hex needs no column: it is the id.
 	const hexSub = "00112233445566778899aabbccddeeff"
 	h := signin.NewImport{ID: ids.OfSubject(hexSub), Principal: "user:" + hexSub, Name: "Bo", Login: "bo", Role: member, Hash: hash("hex"), By: "local", Expires: now.Add(time.Hour)}

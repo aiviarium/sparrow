@@ -175,8 +175,9 @@ type Storage interface {
 	ImportAccount(ctx context.Context, n NewImport) (Account, error)
 	Invite(ctx context.Context, h []byte, now time.Time) (InviteKind, Account, error)
 	// Redeem uses an invite once (ErrTaken for a login in use). A reset
-	// that gives an account with a login and no credential, an imported
-	// one, its first credential also activates it.
+	// that gives an imported account its first credential also activates
+	// it, unless an administrator has activated or deactivated the account
+	// since the import.
 	Redeem(ctx context.Context, h []byte, now time.Time, r Redemption) (InviteKind, Account, error)
 	SetFailures(ctx context.Context, id [16]byte, failures int, until *time.Time) error
 	SignedIn(ctx context.Context, id [16]byte, now time.Time) error

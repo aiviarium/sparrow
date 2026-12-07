@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/signin"
+	"github.com/aiviarium/sparrow/signin/internal/ids"
 	"github.com/aiviarium/sparrow/signin/internal/pgtest"
 	"github.com/aiviarium/sparrow/signin/pgstore"
 	"github.com/aiviarium/sparrow/signin/signintest"
@@ -82,5 +83,14 @@ func TestMigrateFromVersion1(t *testing.T) {
 		Hash: []byte("h"), By: "local", Expires: time.Now().Add(time.Hour)})
 	if err != nil || in.Role != "ops" {
 		t.Fatalf("an invite of a role of the embedder's: %+v %v", in, err)
+	}
+	// The migrated accounts take an import, which is pending until its first credential.
+	imp, err := s.ImportAccount(ctx, signin.NewImport{ID: ids.OfSubject("281474976710656"), ImportedSubject: "281474976710656", Principal: "user:281474976710656",
+		Name: "Bo", Login: "bo", Role: "member", Hash: []byte("imp"), By: "local", Expires: time.Now().Add(time.Hour)})
+	if err != nil || imp.Active {
+		t.Fatalf("an import into a migrated database: %+v %v", imp, err)
+	}
+	if _, done, err := s.Redeem(ctx, []byte("imp"), time.Now(), signin.Redemption{PasswordHash: "pw"}); err != nil || !done.Active {
+		t.Fatalf("redeeming it: %+v %v", done, err)
 	}
 }
