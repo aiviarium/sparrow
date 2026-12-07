@@ -156,3 +156,7 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 	}
 	return tx.Commit()
 }
+
+// Migrate makes the store's tables in its database and records its schema
+// version.
+func (s Storage) Migrate(ctx context.Context) error { return Migrate(ctx, s.DB) }
