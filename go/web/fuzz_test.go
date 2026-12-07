@@ -79,24 +79,45 @@ func checkClaims(t *testing.T, c *Claims, now time.Time) {
 	}
 }
 
-// FuzzEntry decodes web-module entries: an accepted entry has a module
-// id, a file hash and a hostApi range that parses.
-func FuzzEntry(f *testing.F) {
-	for _, b := range fuzzseed.Hex("web.json") {
+// FuzzManifest decodes manifests: an accepted manifest is in Core
+// Deterministic Encoding, every hash is in the hash format and every kind
+// follows the grammar of kinds.
+func FuzzManifest(f *testing.F) {
+	f.Add(EncodeManifest(&Manifest{Assets: []AssetEntry{}}))
+	f.Add(EncodeManifest(&Manifest{Assets: []AssetEntry{
+		moduleAsset("acme.charts.ui", "1.4.2", "^3.1", []byte("// module")),
+	}}))
+	for _, b := range fuzzseed.Hex("assets.json") {
 		f.Add(b)
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
-		e, err := DecodeEntry(b)
+		m, err := DecodeManifest(b)
 		if err != nil {
 			return
 		}
-		if !names.IsModuleID(e.ID) || len(e.Hash) != 33 {
-			t.Fatal("entry checks")
+		if !cbor.IsCanonical(b, cbor.Options{NoFloats: true}) {
+			t.Fatal("accepted a manifest that is not in Core Deterministic Encoding")
 		}
-		if _, err := ParseRange(e.HostAPI); err != nil {
-			t.Fatalf("hostApi %q: %v", e.HostAPI, err)
+		for i := range m.Assets {
+			e := &m.Assets[i]
+			if !isAssetHash(e.Hash) || !names.IsNodeID(e.Kind) {
+				t.Fatalf("entry checks: %+v", e)
+			}
 		}
-		_ = Files([]*Entry{e})
+		// Re-encoding is deterministic, itself a valid manifest, and
+		// idempotent (unknown keys the format does not name are dropped
+		// once and stay dropped).
+		out := EncodeManifest(m)
+		if !cbor.IsCanonical(out, cbor.Options{NoFloats: true}) {
+			t.Fatal("the manifest encoder is not deterministic")
+		}
+		m2, err := DecodeManifest(out)
+		if err != nil {
+			t.Fatalf("a re-encoded manifest is not valid: %v", err)
+		}
+		if !bytes.Equal(EncodeManifest(m2), out) {
+			t.Fatal("re-encoding is not idempotent")
+		}
 	})
 }
 
@@ -106,7 +127,7 @@ func FuzzTopLevel(f *testing.F) {
 	m := cbor.AppendMapHead(nil, 1)
 	m = cbor.AppendRaw(cbor.AppendText(m, AnnApply), cbor.AppendText(nil, "hot"))
 	f.Add(m)
-	for _, b := range fuzzseed.Hex("web.json") {
+	for _, b := range fuzzseed.Hex("assets.json") {
 		f.Add(b)
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
@@ -115,7 +136,7 @@ func FuzzTopLevel(f *testing.F) {
 			return
 		}
 		sc := &schema.Schema{Format: schema.Format, Name: "t", Version: "1", Annotations: anns}
-		_, _ = Accept(sc.Canonical(), "3.1.0")
+		_, _ = Accept(sc.Canonical(), map[string]*Manifest{}, "3.1.0")
 	})
 }
 

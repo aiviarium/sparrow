@@ -170,11 +170,6 @@ type listedFacet struct {
 // hubFacetsLocked returns the hub's own facets.
 func (h *Hub) hubFacetsLocked() []listedFacet {
 	if h.ownFacets == nil {
-		if h.o.Web {
-			f := schema.WebFacet()
-			_ = f.Seal()
-			h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: f.ID, Name: f.Name, Def: f}, def: f})
-		}
 		af := adminiface.Facet(h.adminID)
 		_ = af.Seal()
 		h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: h.adminID, Name: af.Name, Def: af}, def: af, verified: true})

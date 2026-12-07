@@ -173,8 +173,6 @@ function checkNames(where, types, services, sigils) {
   for (const s of sigils) if (!isAscii(s[1])) bad(s[1]);
 }
 
-// Facet 1 as sparrow.web.modules defines it.
-export const WEB_FACET = [1, 'sparrow.web', '1.0.0', [], [[0, 'Client', [[0, 'moduleRejected', [0, 6], 0, [], 0x2, {}]], {}]], [], null, [], {}];
 
 function validateDefs(where, types, services, sigils, retired) {
   checkNames(where, types, services, sigils);
@@ -290,8 +288,12 @@ export function validateSchema(doc) {
     if (names.has(p[P.name])) throw new DeltaError('duplicate_facet_name', p[P.name]);
     ids.add(p[P.id]);
     names.add(p[P.name]);
-    if (p[P.id] < 16 && p[P.id] !== 1) throw new DeltaError('reserved_facet_id', String(p[P.id]));
-    if (p[P.id] === 1 && (p[P.name] !== 'sparrow.web' || hex(facetHash(p)) !== hex(facetHash(WEB_FACET)))) throw new DeltaError('facet1_mismatch', 'facet 1');
+    if (p[P.id] < 16) {
+      // A reserved facet this spec does not define is ignored, not refused:
+      // its checks are skipped, and the schema hash still covers it
+      // (schema.ids.unknown_reserved_facets).
+      continue;
+    }
     validateFacet(p);
   }
 }

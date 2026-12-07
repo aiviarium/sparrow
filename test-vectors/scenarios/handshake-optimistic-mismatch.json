@@ -8,7 +8,7 @@
     "schema": "schema/scenario-host",
     "session": "none",
     "client_cache": {
-      "schema_hash": "014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c",
+      "schema_hash": "011006ec21dba1ed568703fd3687d002aaf99189b9aec0b856ecbab59e1feee9ae",
       "note": "the hash of schema/server-base, which this server does not serve"
     }
   },
@@ -31,14 +31,14 @@
           "v4.public.TEST-ONLY-TICKET"
         ],
         {
-          "$bytes": "014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c"
+          "$bytes": "011006ec21dba1ed568703fd3687d002aaf99189b9aec0b856ecbab59e1feee9ae"
         },
         null,
         {},
         true
       ],
-      "diag": "[0, [2], {}, [\"bearer\", \"v4.public.TEST-ONLY-TICKET\"], h'014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c', null, {}, true]",
-      "cbor": "88008102a08266626561726572781a76342e7075626c69632e544553542d4f4e4c592d5449434b45545821014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3cf6a0f5"
+      "diag": "[0, [2], {}, [\"bearer\", \"v4.public.TEST-ONLY-TICKET\"], h'011006ec21dba1ed568703fd3687d002aaf99189b9aec0b856ecbab59e1feee9ae', null, {}, true]",
+      "cbor": "88008102a08266626561726572781a76342e7075626c69632e544553542d4f4e4c592d5449434b45545821011006ec21dba1ed568703fd3687d002aaf99189b9aec0b856ecbab59e1feee9aef6a0f5"
     },
     {
       "step": 2,
@@ -48,11 +48,11 @@
       "message": [
         2,
         {
-          "$bytes": "014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c"
+          "$bytes": "011006ec21dba1ed568703fd3687d002aaf99189b9aec0b856ecbab59e1feee9ae"
         }
       ],
-      "diag": "[2, h'014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c']",
-      "cbor": "82025821014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c"
+      "diag": "[2, h'011006ec21dba1ed568703fd3687d002aaf99189b9aec0b856ecbab59e1feee9ae']",
+      "cbor": "82025821011006ec21dba1ed568703fd3687d002aaf99189b9aec0b856ecbab59e1feee9ae"
     },
     {
       "step": 3,

@@ -10,11 +10,11 @@ by [`tools/verify-js`](../tools/verify-js) and by the Go library's conformance t
 | `encoding.json` | Integers, float widths (messages only), structs (null slots, tombstones, trailing nulls), sparse structs, enums, unions, `dynamic`, `symbol`, built-ins, map key order, hub metadata keys, the 64-level nesting limit, non-shortest encodings a receiver accepts, the ±(2^53 − 1) bound of the integers a message defines | encoding, schema.types, rpc.call_messages |
 | `framing.json` | QUIC varints (shortest and non-minimal forms), stream header byte, message-kind ranges, the call example (sparrow.rpc.call_example), stream openings, a non-minimal length prefix, WebSocket | encoding.envelope, streams.stream_kinds, streams.websocket, rpc.call_example |
 | `handshake.json` | `Hello`, `Welcome` (all four schema offers), `Ready`, `GoAway`, the handshake of a node that dials in, `params` defaults, unknown keys and minimums | session, hub.node_links |
-| `calls.json` | Every call message (kinds 16–25), every control message (kinds 3–9), `moduleRejected` | session.control, rpc, web.modules |
+| `calls.json` | Every call message (kinds 16–25), every control message (kinds 3–9) | session.control, rpc |
 | `credit.json` | Bytes each message counts against credit, and credit sequences: a small window, messages that count zero bytes, a violation | rpc.flow_control |
-| `schema.json` | Facets and facet hashes, interfaces and their hashes (references inside tombstones), conformance pass/fail, schemas and schema hashes, facet references, facet-hash invariance, valid and invalid deltas, the scenario schema | schema, web.modules |
+| `schema.json` | Facets and facet hashes, interfaces and their hashes (references inside tombstones), conformance pass/fail, schemas and schema hashes, facet references, facet-hash invariance, valid and invalid deltas, a reserved facet a peer ignores, the scenario schema | schema |
 | `status.json` | Core status codes and their WebTransport / WebSocket codes | session.shutdown, status |
-| `web.json` | Web-module entries and their file hashes, module-id scope rules, the `web.*` keys a facet may carry | web.modules |
+| `assets.json` | The canonical manifest cases (assets.cases): manifests and their hashes, what a client uses and skips; the facet's `sparrow.assets` reference and its malformed forms; module-id scope rules; the `web.*` keys a facet may carry | assets, web.modules |
 | `hub.json` | Forwarding (Request, Response, Error relay), node calls with a context, the hub's schema for a node, node IDs, facet ownership, principals, subject encoding, grant targets, acting principals, static principals, a key credential, gaining interface documents, offline facets, the facets a mount lists and the outcomes of calls through a mount | hub |
 | `admin.json` | The `sparrow.hub.admin` v1 interface and its hash, an admin facet, Config (with mounts) / CommitRequest / Snapshot / Event / Problems values, a `commit` Error with Problems, the validation of slices and of mounts | hub_admin.configuration, hub_admin.document, hub_admin.interface |
 | `directory.json` | The `sparrow.directory` v1 interface and its hash | directory.interface |
@@ -95,7 +95,6 @@ must also accept other key orders.
 | `interface` | `input`, `canonical`, `canonical_cbor`, `hash`, or `expected_valid: false` with `expected_error` |
 | `conformance` | `interface` (vector name), `facet`, `expected_conforms`, `first_mismatch` (`[space, id]` with spaces as in `retired`, 2 for a method, or null) |
 | `schema` | `input`, `canonical`, `canonical_cbor`, `facet_hashes`, `hash_input` (`[format, name, version, [* [id, name, facet_hash]], annotations]`), `hash_input_cbor`, `hash` |
-| `schema_invalid` | A received schema that is invalid as a whole (`expected_error`) |
 | `facet_hash_invariance` | `schema_a`, `schema_b`, `facet_hash` (equal in both), `schema_hash_a`, `schema_hash_b` (different) |
 | `delta` | `from` (vector name), `from_hash`, `delta`, `expected_valid`. Valid: `epoch`, `removed_facet_ids_after`, `canonical_cbor`, `facet_hashes`, `hash`, `schema_update`. Invalid: `expected_error`, `error_detail` |
 | `key` | `seed` (TEST ONLY), `public_key`, `sha256_public_key`, `key_id` |
@@ -103,6 +102,8 @@ must also accept other key orders.
 | `verify` | `module`, `revocation` (the list in effect), `expected_valid`, `expected_reason`, against the file's `verification_context` |
 | `module_scope` | `facet_name`, `module_id`, `expected_valid` |
 | `facet_web_keys` | `facet_annotations`, `honoured_web_keys`, `ignored_web_keys` |
+| `manifest_case` | `facet_name`, `manifest_cbor` (or `manifest` as typed JSON), `manifest_length`, `manifest_hash`, `asset_url`, `valid`, `client_uses`, `skipped_modules` |
+| `asset_reference` | `annotation_cbor`, `hash`, `expected_ok` |
 | `schema_sent` | a schema as received that must be rejected (`expected_error`) |
 | `unimplemented` | a `request` naming a missing facet or method and the `error` answering it |
 | `reason_truncation` | `cases`: reason, limit and the truncated reason |

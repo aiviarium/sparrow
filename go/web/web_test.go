@@ -14,56 +14,56 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/cbor"
-	"github.com/aiviarium/sparrow/go/internal/vectors"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
 )
 
 // ---------------------------------------------------------------------------
-// Fixtures: the web vectors
+// Fixtures
 // ---------------------------------------------------------------------------
 
-type moduleFixture struct {
-	modules   map[string]cbor.Raw // module vectors: entry CBOR
-	cssFile   []byte
-	cssHashed []byte
+// moduleAsset is a web.module manifest entry for a module file under the id.
+func moduleAsset(id, version, hostAPI string, file []byte) AssetEntry {
+	meta := cbor.AppendMapHead(nil, 3)
+	meta = cbor.AppendText(cbor.AppendText(meta, "version"), version)
+	meta = cbor.AppendArrayHead(cbor.AppendText(meta, "deps"), 0)
+	meta = cbor.AppendText(cbor.AppendText(meta, "hostApi"), hostAPI)
+	return AssetEntry{Hash: AssetHash(file), Kind: KindModule, MediaType: "text/javascript",
+		Size: uint64(len(file)), Name: id, Meta: meta}
 }
 
-func loadModules(t *testing.T) *moduleFixture {
-	t.Helper()
-	f, err := vectors.Load("web.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := &moduleFixture{modules: map[string]cbor.Raw{}}
-	for _, v := range f.Vectors {
-		switch v.Type {
-		case "module":
-			s.modules[v.Name] = v.Hex("entry_cbor")
-		case "file_hash":
-			s.cssFile = []byte(v.String("file_utf8"))
-			s.cssHashed = v.Hex("hash")
-		}
-	}
-	return s
+// fileAsset is a web.file manifest entry for a file's bytes.
+func fileAsset(name string, file []byte) AssetEntry {
+	return AssetEntry{Hash: AssetHash(file), Kind: KindFile, MediaType: "text/css",
+		Size: uint64(len(file)), Name: name}
 }
 
-func list(items ...cbor.Raw) cbor.Raw {
-	b := cbor.AppendArrayHead(nil, len(items))
-	for _, i := range items {
-		b = cbor.AppendRaw(b, i)
+// moduleWithFiles is a web.module entry whose meta names the given files.
+func moduleWithFiles(id, version, hostAPI string, file []byte, files map[string][]byte) AssetEntry {
+	e := moduleAsset(id, version, hostAPI, file)
+	meta := cbor.AppendMapHead(nil, 4)
+	meta = cbor.AppendText(cbor.AppendText(meta, "version"), version)
+	meta = cbor.AppendArrayHead(cbor.AppendText(meta, "deps"), 0)
+	meta = cbor.AppendText(cbor.AppendText(meta, "hostApi"), hostAPI)
+	encoded := cbor.AppendMapHead(nil, len(files))
+	for path, b := range files {
+		encoded = cbor.AppendBytes(cbor.AppendText(encoded, path), AssetHash(b))
 	}
-	return b
+	meta = cbor.AppendRaw(cbor.AppendText(meta, "files"), encoded)
+	e.Meta = meta
+	return e
 }
 
-func facetWith(id uint64, name string, modules ...cbor.Raw) schema.Facet {
+// facetWithAssets is a facet that names the given manifest bytes, when
+// manifest is not nil, in its sparrow.assets annotation.
+func facetWithAssets(id uint64, name string, manifest []byte) schema.Facet {
 	f := schema.Facet{ID: id, Name: name, Version: "1.0.0", Types: []schema.TypeDef{}, Sigils: []schema.Sigil{},
 		Retired: []schema.Retired{}, Annotations: schema.Annotations{},
 		Services: []schema.Service{{ID: 0, Name: "S", Annotations: schema.Annotations{}, Methods: []schema.Method{
 			{ID: 0, Name: "m", Input: schema.Named(schema.TypeUnit), Output: schema.Named(schema.TypeString), Errors: []uint64{}, Annotations: schema.Annotations{}},
 		}}}}
-	if len(modules) > 0 {
-		f.Annotations[AnnModules] = list(modules...)
+	if manifest != nil {
+		f.Annotations[AnnAssets] = cbor.AppendBytes(nil, AssetHash(manifest))
 	}
 	return f
 }
@@ -74,19 +74,6 @@ func schemaWith(top schema.Annotations, fs ...schema.Facet) *schema.Schema {
 		sc.Annotations[k] = v
 	}
 	return sc.Canonical()
-}
-
-// moduleEntry is a module entry for a file.
-func moduleEntry(id, version, hostAPI string, file []byte) cbor.Raw {
-	h := FileHash(file)
-	b := cbor.AppendMapHead(nil, 6)
-	b = cbor.AppendText(cbor.AppendText(b, "id"), id)
-	b = cbor.AppendText(cbor.AppendText(b, "url"), FileName(h, "js"))
-	b = cbor.AppendArrayHead(cbor.AppendText(b, "deps"), 0)
-	b = cbor.AppendBytes(cbor.AppendText(b, "hash"), h)
-	b = cbor.AppendText(cbor.AppendText(b, "hostApi"), hostAPI)
-	b = cbor.AppendText(cbor.AppendText(b, "version"), version)
-	return b
 }
 
 // ---------------------------------------------------------------------------
@@ -192,8 +179,8 @@ func signClaims(secret []byte, c Claims) string {
 
 // An EdDSA ticket from before HS256 is refused; a caller that still sets
 // the Ed25519 Key gets a secret derived from its seed, so its tickets verify
-// where the same seed is configured; and a 32-byte seed always gives the
-// same secret.
+// where the same seed is configured; and a 32-byte seed always gives
+// the same secret.
 func TestTicketsHS256(t *testing.T) {
 	t.Parallel()
 	clk := &fakeClock{t: time.Unix(1_800_000_000, 0)}
@@ -228,7 +215,7 @@ func TestTicketsHS256(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// The HTTP server (sparrow.web.connect and sparrow.web.resources)
+// The HTTP server (sparrow.web.connect, sparrow.web.resources and sparrow.assets.endpoint)
 // ---------------------------------------------------------------------------
 
 type fakeHost struct {
@@ -242,37 +229,71 @@ func (h *fakeHost) SchemaFor(p string, groups []string) (*schema.Schema, error) 
 	return h.byPrincipal[""], nil
 }
 
-type memModules map[string][]byte
+// memAssets is an AssetSource over assets by hash.
+type memAssets map[string][]byte
 
-func (m memModules) Open(h []byte) ([]byte, bool) { b, ok := m[string(h)]; return b, ok }
+func (m memAssets) Open(ctx context.Context, hash []byte) ([]byte, bool) {
+	b, ok := m[string(hash)]
+	return b, ok
+}
 
 type webFixture struct {
-	srv     *Server
-	ts      *httptest.Server
-	clk     *fakeClock
-	host    *fakeHost
-	files   memModules
-	private []byte // a module only alice sees
-	public  []byte // a module everyone sees
-	asset   []byte
+	srv   *Server
+	ts    *httptest.Server
+	clk   *fakeClock
+	host  *fakeHost
+	files memAssets
+
+	private      []byte // a module only alice sees
+	public       []byte // a module everyone sees
+	asset        []byte // a css file of the private module, by its own kind
+	privFacet    uint64 // the facet ID of alice's private facet
+	unobtainable []byte // a manifest hash no store holds
+	invalid      []byte // a manifest that is not a valid one, served by its hash
+	invalidEntry []byte // an entry of the invalid manifest
 }
 
 func newWebFixture(t *testing.T) *webFixture {
-	sf := loadModules(t)
+	t.Helper()
 	clk := &fakeClock{t: time.Unix(1_795_737_600, 0)}
 	privFile := []byte("export default () => 'private'")
 	pubFile := []byte("export default () => 'public'")
-	priv := moduleEntry("acme.notes.ui", "1.0.0", "^3.1", privFile)
-	pub := moduleEntry("acme.charts.ui", "1.0.0", "^3.1", pubFile)
-	everyone := schemaWith(nil, facetWith(16, "acme.charts", pub))
-	aliceSc := schemaWith(nil, facetWith(16, "acme.charts", pub, sf.modules["module/acme-charts"]), facetWith(17, "acme.notes", priv))
-	files := memModules{string(FileHash(privFile)): privFile, string(FileHash(pubFile)): pubFile,
-		string(sf.cssHashed): sf.cssFile}
+	cssFile := []byte(".acme-notes { color: red; }")
+	pubEntry := moduleAsset("acme.charts.ui", "1.0.0", "^3.1", pubFile)
+	privEntry := moduleWithFiles("acme.notes.ui", "1.0.0", "^3.1", privFile, map[string][]byte{"notes.css": cssFile})
+	cssEntry := AssetEntry{Hash: AssetHash(cssFile), Kind: "acme.css", MediaType: "text/css", Size: uint64(len(cssFile)), Name: "notes.css"}
+	pubManifest := EncodeManifest(&Manifest{Assets: []AssetEntry{pubEntry}})
+	privManifest := EncodeManifest(&Manifest{Assets: []AssetEntry{privEntry, cssEntry}})
+	// A manifest that is present but not valid: its own bytes hash to its
+	// name, so it is served, but its entries reach nothing.
+	h := AssetHash([]byte("entry of an invalid manifest"))
+	entry := cbor.AppendMapHead(nil, 3)
+	entry = cbor.AppendText(cbor.AppendText(entry, "kind"), "acme.file") // keys not in canonical order
+	entry = cbor.AppendBytes(cbor.AppendText(entry, "hash"), h)
+	entry = cbor.AppendUint(cbor.AppendText(entry, "size"), 4)
+	invalid := cbor.AppendMapHead(nil, 1)
+	invalid = cbor.AppendRaw(cbor.AppendText(invalid, "assets"), cbor.AppendRaw(cbor.AppendArrayHead(nil, 1), entry))
+	entryHash := AssetHash([]byte("the invalid manifest's asset"))
+
+	everyone := schemaWith(nil, facetWithAssets(16, "acme.charts", pubManifest))
+	aliceSc := schemaWith(nil,
+		facetWithAssets(16, "acme.charts", pubManifest),
+		facetWithAssets(17, "acme.notes", privManifest),
+		facetWithAssets(19, "acme.broken", invalid),
+	)
+	files := memAssets{
+		string(AssetHash(pubManifest)): pubManifest, string(AssetHash(privManifest)): privManifest,
+		string(AssetHash(privFile)): privFile, string(AssetHash(pubFile)): pubFile,
+		string(AssetHash(cssFile)): cssFile, string(AssetHash(invalid)): invalid,
+		string(entryHash): []byte("the invalid manifest's asset"),
+	}
 	host := &fakeHost{byPrincipal: map[string]*schema.Schema{"": everyone, "user:alice": aliceSc}}
 	tk := newTickets(t, clk, "edge-1")
-	f := &webFixture{clk: clk, host: host, files: files, private: FileHash(privFile), public: FileHash(pubFile), asset: sf.cssHashed}
+	f := &webFixture{clk: clk, host: host, files: files,
+		private: AssetHash(privFile), public: AssetHash(pubFile), asset: AssetHash(cssFile),
+		invalid: AssetHash(invalid), invalidEntry: entryHash}
 	auth := &StaticTokens{Tokens: []StaticToken{{Token: "alice-token", Principal: "user:alice"}, {Token: "bob-token", Principal: "user:bob"}}, Now: clk.now}
-	srv, err := NewServer(ServerOptions{Tickets: tk, Auth: auth, Host: host, Modules: files, MinHostAPI: "3.0.0",
+	srv, err := NewServer(ServerOptions{Tickets: tk, Auth: auth, Host: host, Assets: files, MinHostAPI: "3.0.0",
 		Endpoints:      Endpoints{WebTransport: "https://edge-1/sparrow/wt", WebSocket: "wss://edge-1/sparrow/ws"},
 		AllowedOrigins: []string{"https://app.example"}, CertHashes: [][]byte{bytes.Repeat([]byte{7}, 32)}})
 	if err != nil {
@@ -325,9 +346,10 @@ func TestConnect(t *testing.T) {
 	if r := f.do(t, "POST", ConnectPath, "alice-token", js, "", old); r.StatusCode != 426 {
 		t.Fatalf("old hostApi: %d", r.StatusCode)
 	}
-	// A request without client, such as a hub's mount sends, is served
-	// without the minimum hostApi (no_client_info); one that names a client
-	// without a hostApi is still held to it.
+	// A request without client comes from a program that loads no modules,
+	// such as a hub's mount sends, is served without the minimum hostApi
+	// (no_client_info); one that names a client without a hostApi is still
+	// held to it.
 	if r := f.do(t, "POST", ConnectPath, "alice-token", js, "", `{}`); r.StatusCode != 200 {
 		t.Fatalf("no client: %d", r.StatusCode)
 	}
@@ -461,58 +483,314 @@ func TestSchemaResource(t *testing.T) {
 	}
 }
 
-func TestModuleResources(t *testing.T) {
+func TestAssetResources(t *testing.T) {
 	t.Parallel()
 	f := newWebFixture(t)
-	pub := FileName(f.public, "js")
-	priv := FileName(f.private, "js")
-	// A module every user may load is public, and needs no login.
+	pub := AssetURL(f.public)
+	priv := AssetURL(f.private)
+	css := AssetURL(f.asset)
+	// Public: an asset the anonymous view reaches, no login.
 	r := f.do(t, "GET", pub, "", "", "", "")
 	if r.StatusCode != 200 || r.Header.Get("Cache-Control") != "public, max-age=31536000, immutable" || r.Header.Get("Content-Type") != "text/javascript" {
 		t.Fatalf("public: %d %v", r.StatusCode, r.Header)
 	}
-	// A module only alice sees is private, and needs her login.
+	if r.Header.Get("X-Content-Type-Options") != "nosniff" || r.Header.Get("Content-Security-Policy") != "sandbox" ||
+		r.Header.Get("ETag") != `"`+EncodeHash(f.public)+`"` {
+		t.Fatalf("headers %v", r.Header)
+	}
+	// A hash only alice sees needs her login, whatever the hash: an
+	// unauthenticated request learns nothing about which hashes the host
+	// holds (asset_authentication).
 	if r := f.do(t, "GET", priv, "", "", "", ""); r.StatusCode != 401 {
 		t.Fatalf("private without login: %d", r.StatusCode)
 	}
-	if r := f.do(t, "GET", priv, "bob-token", "", "", ""); r.StatusCode != 404 {
-		t.Fatalf("private for bob: %d", r.StatusCode)
+	unknown := AssetURL(append([]byte{1}, make([]byte, 32)...))
+	if r := f.do(t, "GET", unknown, "", "", "", ""); r.StatusCode != 401 {
+		t.Fatalf("unknown without login: %d", r.StatusCode)
 	}
+	// Authenticated, but no facet the requester sees reaches it: 404 with
+	// no-store (unreachable_not_found).
+	if r := f.do(t, "GET", priv, "bob-token", "", "", ""); r.StatusCode != 404 || r.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("private for bob: %d %v", r.StatusCode, r.Header)
+	}
+	if r := f.do(t, "GET", unknown, "alice-token", "", "", ""); r.StatusCode != 404 || r.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("unknown for alice: %d %v", r.StatusCode, r.Header)
+	}
+	// Private: an asset a facet of alice's schema reaches.
 	r = f.do(t, "GET", priv, "alice-token", "", "", "")
-	if r.StatusCode != 200 || r.Header.Get("Cache-Control") != "private, max-age=31536000, immutable" {
+	if r.StatusCode != 200 || r.Header.Get("Cache-Control") != "private, max-age=31536000, immutable" || r.Header.Get("Content-Type") != "text/javascript" {
 		t.Fatalf("private for alice: %d %v", r.StatusCode, r.Header)
 	}
-	// An asset, by its own extension; a wrong extension is 404.
-	r = f.do(t, "GET", FileName(f.asset, "css"), "alice-token", "", "", "")
-	if r.StatusCode != 200 || r.Header.Get("Content-Type") != "text/css" {
-		t.Fatalf("asset: %d %v", r.StatusCode, r.Header)
+	// A css asset of its own kind, through the manifest.
+	if r := f.do(t, "GET", css, "alice-token", "", "", ""); r.StatusCode != 200 || r.Header.Get("Content-Type") != "text/css" {
+		t.Fatalf("css: %d %v", r.StatusCode, r.Header)
 	}
-	if r := f.do(t, "GET", FileName(f.private, "css"), "alice-token", "", "", ""); r.StatusCode != 404 {
-		t.Fatalf("wrong extension: %d", r.StatusCode)
+	// The manifest itself, served by its own hash as application/cbor.
+	if r := f.do(t, "GET", AssetURL(f.invalid), "alice-token", "", "", ""); r.StatusCode != 200 || r.Header.Get("Content-Type") != "application/cbor" {
+		t.Fatalf("invalid manifest's own bytes: %d %v", r.StatusCode, r.Header)
 	}
-	// A store whose bytes do not match the hash is never served.
+	// An invalid manifest's entries reach nothing: 404 (not 503), while the
+	// manifest's own bytes are served by its hash.
+	if r := f.do(t, "GET", AssetURL(f.invalidEntry), "alice-token", "", "", ""); r.StatusCode != 404 || r.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("an invalid manifest's entry: %d %v", r.StatusCode, r.Header)
+	}
+	// Bytes that do not match the hash are never served: 503, no-store
+	// (check_before_serving).
 	f.files[string(f.private)] = []byte("tampered")
-	if r := f.do(t, "GET", priv, "alice-token", "", "", ""); r.StatusCode != 500 {
-		t.Fatalf("hash mismatch served: %d", r.StatusCode)
+	if r := f.do(t, "GET", priv, "alice-token", "", "", ""); r.StatusCode != 503 || r.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("hash mismatch: %d %v", r.StatusCode, r.Header)
 	}
+	delete(f.files, string(f.private))
 	// The client checks too.
-	cl := &Client{Base: f.ts.URL}
-	if _, hdr, err := cl.File(context.Background(), pub, f.public); err != nil || hdr.Get("Cache-Control") == "" {
+	cl := &Client{Base: f.ts.URL, Authorize: func(r *http.Request) { r.Header.Set("Authorization", "Bearer alice-token") }}
+	if _, hdr, err := cl.Asset(context.Background(), f.public); err != nil || hdr.Get("Cache-Control") == "" {
 		t.Fatal(err)
 	}
-	if _, _, err := cl.File(context.Background(), pub, f.private); err == nil {
-		t.Fatal("client accepted bytes that do not match the signed hash")
+}
+
+// TestAssetMediaTypes: an asset is served with the media type the entries
+// reaching it give, application/cbor for a manifest that no entry lists,
+// and application/octet-stream when they disagree.
+func TestAssetMediaTypes(t *testing.T) {
+	t.Parallel()
+	clk := &fakeClock{t: time.Unix(1_795_737_600, 0)}
+	one := []byte("an asset one facet reaches")
+	two := []byte("an asset two facets disagree about")
+	cssOne := AssetEntry{Hash: AssetHash(one), Kind: "acme.css", MediaType: "text/css", Size: uint64(len(one)), Name: "a.css"}
+	cssTwo := AssetEntry{Hash: AssetHash(two), Kind: "acme.css", MediaType: "text/css", Size: uint64(len(two)), Name: "b.css"}
+	textTwo := AssetEntry{Hash: AssetHash(two), Kind: "acme.text", MediaType: "text/plain", Size: uint64(len(two)), Name: "b.txt"}
+	mOne := EncodeManifest(&Manifest{Assets: []AssetEntry{cssOne, cssTwo}})
+	mTwo := EncodeManifest(&Manifest{Assets: []AssetEntry{textTwo}})
+	files := memAssets{string(AssetHash(one)): one, string(AssetHash(two)): two, string(AssetHash(mOne)): mOne, string(AssetHash(mTwo)): mTwo}
+	host := &fakeHost{byPrincipal: map[string]*schema.Schema{
+		// The anonymous view reaches nothing: every asset below is private.
+		"":           schemaWith(nil, facetWithAssets(16, "acme.plain", nil)),
+		"user:alice": schemaWith(nil, facetWithAssets(16, "acme.one", mOne), facetWithAssets(17, "acme.two", mTwo)),
+	}}
+	auth := &StaticTokens{Tokens: []StaticToken{{Token: "alice-token", Principal: "user:alice"}}, Now: clk.now}
+	srv, err := NewServer(ServerOptions{Tickets: newTickets(t, clk, "edge-1"), Auth: auth, Host: host, Assets: files,
+		Endpoints: Endpoints{WebSocket: "wss://edge-1/sparrow/ws"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(srv)
+	defer ts.Close()
+	get := func(path string) *http.Response {
+		req, _ := http.NewRequest("GET", ts.URL+path, nil)
+		req.Header.Set("Authorization", "Bearer alice-token")
+		r, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { r.Body.Close() })
+		return r
+	}
+	if r := get(AssetURL(AssetHash(one))); r.StatusCode != 200 || r.Header.Get("Content-Type") != "text/css" {
+		t.Fatalf("one entry: %d %v", r.StatusCode, r.Header)
+	}
+	// Entries that disagree about the media type.
+	if r := get(AssetURL(AssetHash(two))); r.StatusCode != 200 || r.Header.Get("Content-Type") != "application/octet-stream" {
+		t.Fatalf("disagreeing entries: %d %v", r.StatusCode, r.Header)
+	}
+	// A manifest that no entry lists.
+	if r := get(AssetURL(AssetHash(mOne))); r.StatusCode != 200 || r.Header.Get("Content-Type") != "application/cbor" {
+		t.Fatalf("a manifest's own bytes: %d %v", r.StatusCode, r.Header)
+	}
+}
+
+// TestAssetUnavailableManifest: while a manifest the schema needs is
+// unobtainable, no hash it could have reached can be decided, and the host
+// answers 503 rather than guessing (unavailable_asset).
+func TestAssetUnavailableManifest(t *testing.T) {
+	t.Parallel()
+	clk := &fakeClock{t: time.Unix(1_795_737_600, 0)}
+	missing := EncodeManifest(&Manifest{Assets: []AssetEntry{}})
+	files := memAssets{}
+	host := &fakeHost{byPrincipal: map[string]*schema.Schema{
+		"user:alice": schemaWith(nil, facetWithAssets(16, "acme.missing", missing)),
+	}}
+	auth := &StaticTokens{Tokens: []StaticToken{{Token: "alice-token", Principal: "user:alice"}}, Now: clk.now}
+	srv, err := NewServer(ServerOptions{Tickets: newTickets(t, clk, "edge-1"), Auth: auth, Host: host, Assets: files,
+		Endpoints: Endpoints{WebSocket: "wss://edge-1/sparrow/ws"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(srv)
+	defer ts.Close()
+	get := func(path, token string) *http.Response {
+		req, _ := http.NewRequest("GET", ts.URL+path, nil)
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		r, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { r.Body.Close() })
+		return r
+	}
+	// The manifest's own hash: its bytes are unobtainable.
+	if r := get(AssetURL(AssetHash(missing)), "alice-token"); r.StatusCode != 503 || r.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("the manifest itself: %d %v", r.StatusCode, r.Header)
+	}
+	// Any other hash: the host cannot decide without the manifest.
+	if r := get(AssetURL(AssetHash([]byte("an entry the manifest may name"))), "alice-token"); r.StatusCode != 503 || r.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("an entry of a missing manifest: %d %v", r.StatusCode, r.Header)
+	}
+	// Without a login the answer is still LoginRequired, whatever the hash.
+	if r := get(AssetURL(AssetHash(missing)), ""); r.StatusCode != 401 {
+		t.Fatalf("no login: %d", r.StatusCode)
+	}
+	// No cache keeps the failure: once the bytes are obtainable they are served.
+	files[string(AssetHash(missing))] = missing
+	if r := get(AssetURL(AssetHash(missing)), "alice-token"); r.StatusCode != 200 {
+		t.Fatalf("after the manifest became obtainable: %d", r.StatusCode)
+	}
+}
+
+// TestAssetSizeLimits: an asset whose bytes do not have the size its entry
+// names, and one over 16 MiB, are refused (check_before_serving,
+// large_assets).
+func TestAssetSizeLimits(t *testing.T) {
+	t.Parallel()
+	clk := &fakeClock{t: time.Unix(1_795_737_600, 0)}
+	small := []byte("five")
+	wrongSize := AssetEntry{Hash: AssetHash(small), Kind: "acme.css", MediaType: "text/css", Size: 999, Name: "a.css"}
+	huge := bytes.Repeat([]byte{7}, MaxAsset+1)
+	hugeEntry := AssetEntry{Hash: AssetHash(huge), Kind: "acme.blob", MediaType: "application/octet-stream", Size: uint64(len(huge)), Name: "a.bin"}
+	manifest := EncodeManifest(&Manifest{Assets: []AssetEntry{wrongSize, hugeEntry}})
+	files := memAssets{string(AssetHash(small)): small, string(AssetHash(huge)): huge, string(AssetHash(manifest)): manifest}
+	host := &fakeHost{byPrincipal: map[string]*schema.Schema{"": schemaWith(nil, facetWithAssets(16, "acme.one", manifest))}}
+	auth := &StaticTokens{Tokens: []StaticToken{{Token: "alice-token", Principal: "user:alice"}}, Now: clk.now}
+	srv, err := NewServer(ServerOptions{Tickets: newTickets(t, clk, "edge-1"), Auth: auth, Host: host, Assets: files,
+		Endpoints: Endpoints{WebSocket: "wss://edge-1/sparrow/ws"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(srv)
+	defer ts.Close()
+	get := func(path string) *http.Response {
+		req, _ := http.NewRequest("GET", ts.URL+path, nil)
+		r, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { r.Body.Close() })
+		return r
+	}
+	// A wrong size serves like a hash mismatch.
+	if r := get(AssetURL(AssetHash(small))); r.StatusCode != 503 || r.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("wrong size: %d %v", r.StatusCode, r.Header)
+	}
+	// Over 16 MiB.
+	if r := get(AssetURL(AssetHash(huge))); r.StatusCode != 503 || r.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("huge: %d %v", r.StatusCode, r.Header)
 	}
 }
 
 // ---------------------------------------------------------------------------
-// Accepting modules (sparrow.web.modules)
+// Manifests (sparrow.assets.valid_manifest)
 // ---------------------------------------------------------------------------
 
-func entryNames(es []*Entry) string {
+func TestManifestDecode(t *testing.T) {
+	t.Parallel()
+	// A canonical round trip.
+	css := []byte(".acme-chart { display: block; }\n")
+	m := &Manifest{Assets: []AssetEntry{
+		{Hash: AssetHash(css), Kind: "acme.css", MediaType: "text/css", Size: uint64(len(css)), Name: "charts.css"},
+		moduleWithFiles("acme.charts.ui", "1.4.2", "^3.1", []byte("// module"), map[string][]byte{"charts.css": css}),
+	}}
+	b := EncodeManifest(m)
+	got, err := DecodeManifest(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(EncodeManifest(got), b) {
+		t.Fatalf("round trip: %x\nwant %x", EncodeManifest(got), b)
+	}
+	if len(got.Assets) != 2 || got.Assets[0].Kind != "acme.css" || got.Assets[0].Name != "charts.css" ||
+		got.Assets[1].Kind != KindModule || got.Assets[1].Name != "acme.charts.ui" || len(got.Assets[1].Meta) == 0 {
+		t.Fatalf("decoded %+v", got.Assets)
+	}
+	// An empty manifest.
+	if empty, err := DecodeManifest(EncodeManifest(&Manifest{Assets: []AssetEntry{}})); err != nil || len(empty.Assets) != 0 {
+		t.Fatalf("empty: %v", err)
+	}
+	// Unknown keys are ignored, in the manifest and in its entries.
+	unknown := cbor.AppendMapHead(nil, 2)
+	unknown = cbor.AppendRaw(cbor.AppendText(unknown, "extra"), cbor.AppendUint(nil, 1))
+	unknown = cbor.AppendRaw(cbor.AppendText(unknown, "assets"), cbor.AppendRaw(cbor.AppendArrayHead(nil, 1), func() cbor.Raw {
+		e := cbor.AppendMapHead(nil, 5)
+		e = cbor.AppendRaw(cbor.AppendText(e, "acme"), cbor.AppendUint(nil, 1))
+		e = cbor.AppendBytes(cbor.AppendText(e, "hash"), AssetHash(css))
+		e = cbor.AppendText(cbor.AppendText(e, "kind"), "acme.css")
+		e = cbor.AppendUint(cbor.AppendText(e, "size"), uint64(len(css)))
+		e = cbor.AppendText(cbor.AppendText(e, "mediaType"), "text/css")
+		return e
+	}()))
+	if m, err := DecodeManifest(unknown); err != nil || len(m.Assets) != 1 || m.Assets[0].Name != "" {
+		t.Fatalf("unknown keys: %v %+v", err, m)
+	}
+	// Not in Core Deterministic Encoding.
+	nc := cbor.AppendMapHead(nil, 1)
+	ncEntry := cbor.AppendMapHead(nil, 3)
+	ncEntry = cbor.AppendText(cbor.AppendText(ncEntry, "kind"), "acme.file") // "kind" before "hash": not canonical
+	ncEntry = cbor.AppendBytes(cbor.AppendText(ncEntry, "hash"), AssetHash(css))
+	ncEntry = cbor.AppendUint(cbor.AppendText(ncEntry, "size"), 4)
+	nc = cbor.AppendRaw(cbor.AppendText(nc, "assets"), cbor.AppendRaw(cbor.AppendArrayHead(nil, 1), ncEntry))
+	if _, err := DecodeManifest(nc); err == nil {
+		t.Fatal("a non-canonical manifest was accepted")
+	}
+	// Over 1 MiB.
+	big := bytes.Repeat([]byte{0x61}, MaxManifest+1)
+	if _, err := DecodeManifest(big); err == nil {
+		t.Fatal("a manifest over 1 MiB was accepted")
+	}
+	// A bad hash: 32 bytes, no 0x01.
+	entry4 := func(hash []byte, kind string, size func(cbor.Raw) cbor.Raw, media string) cbor.Raw {
+		e := cbor.AppendMapHead(nil, 4)
+		e = cbor.AppendBytes(cbor.AppendText(e, "hash"), hash)
+		e = cbor.AppendText(cbor.AppendText(e, "kind"), kind)
+		e = size(cbor.AppendText(e, "size"))
+		e = cbor.AppendText(cbor.AppendText(e, "mediaType"), media)
+		return e
+	}
+	withAssets := func(e cbor.Raw) []byte {
+		b := cbor.AppendMapHead(nil, 1)
+		b = cbor.AppendRaw(cbor.AppendText(b, "assets"), cbor.AppendRaw(cbor.AppendArrayHead(nil, 1), e))
+		return b
+	}
+	if _, err := DecodeManifest(withAssets(entry4(make([]byte, 32), "acme.css", func(k cbor.Raw) cbor.Raw { return cbor.AppendUint(k, 4) }, "text/css"))); err == nil {
+		t.Fatal("a 32-byte hash was accepted")
+	}
+	// A bad kind: outside the grammar of kinds.
+	if _, err := DecodeManifest(withAssets(entry4(AssetHash(css), "Acme.Icons", func(k cbor.Raw) cbor.Raw { return cbor.AppendUint(k, 4) }, "image/svg+xml"))); err == nil {
+		t.Fatal("a bad kind was accepted")
+	}
+	// A size that is text.
+	if _, err := DecodeManifest(withAssets(entry4(AssetHash(css), "acme.css", func(k cbor.Raw) cbor.Raw { return cbor.AppendText(k, "4") }, "text/css"))); err == nil {
+		t.Fatal("a text size was accepted")
+	}
+	// A required key missing.
+	missing := cbor.AppendMapHead(nil, 1)
+	missingEntry := cbor.AppendMapHead(nil, 3)
+	missingEntry = cbor.AppendBytes(cbor.AppendText(missingEntry, "hash"), AssetHash(css))
+	missingEntry = cbor.AppendText(cbor.AppendText(missingEntry, "kind"), "acme.css")
+	missingEntry = cbor.AppendUint(cbor.AppendText(missingEntry, "size"), 4)
+	missing = cbor.AppendRaw(cbor.AppendText(missing, "assets"), cbor.AppendRaw(cbor.AppendArrayHead(nil, 1), missingEntry))
+	if _, err := DecodeManifest(missing); err == nil {
+		t.Fatal("an entry without mediaType was accepted")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Web modules (sparrow.web.modules)
+// ---------------------------------------------------------------------------
+
+func moduleNames(ms []*Module) string {
 	var s []string
-	for _, e := range es {
-		s = append(s, e.ID+"@"+e.Version)
+	for _, m := range ms {
+		s = append(s, m.ID+"@"+m.Version)
 	}
 	return strings.Join(s, ",")
 }
@@ -525,29 +803,104 @@ func reasons(rs []Rejection) map[string]string {
 	return m
 }
 
+func TestModulesOf(t *testing.T) {
+	t.Parallel()
+	file := []byte("// module")
+	css := []byte(".x {}")
+	m := &Manifest{Assets: []AssetEntry{
+		moduleWithFiles("acme.charts.ui", "1.4.2", "^3.1", file, map[string][]byte{"charts.css": css}),
+		fileAsset("charts.css", css),
+		// Out of its facet's scope: skipped, not an error.
+		moduleAsset("other.ui", "1.0.0", "^3.1", file),
+		// A module whose files name no web.file entry of the manifest.
+		moduleWithFiles("acme.charts.duo", "1.0.0", "^3.1", file, map[string][]byte{"duo.css": []byte("missing")}),
+		// A kind the client does not know: ignored.
+		AssetEntry{Hash: AssetHash(css), Kind: "acme.icon", MediaType: "image/svg+xml", Size: uint64(len(css))},
+	}}
+	mods, rej := ModulesOf("acme.charts", m)
+	if moduleNames(mods) != "acme.charts.ui@1.4.2" {
+		t.Fatalf("modules %s", moduleNames(mods))
+	}
+	if len(mods[0].Files) != 1 || !bytes.Equal(mods[0].Files["charts.css"], AssetHash(css)) {
+		t.Fatalf("files %v", mods[0].Files)
+	}
+	if reasons(rej)["other.ui"] == "" || reasons(rej)["acme.charts.duo"] == "" {
+		t.Fatalf("rejections %v", rej)
+	}
+	if len(rej) != 2 {
+		t.Fatalf("rejections %v", rej)
+	}
+}
+
 func TestAccept(t *testing.T) {
 	t.Parallel()
-	sf := loadModules(t)
+	file := []byte("// module")
+	charts := EncodeManifest(&Manifest{Assets: []AssetEntry{moduleAsset("acme.charts.ui", "1.4.2", "^3.1", file)}})
+	core := EncodeManifest(&Manifest{Assets: []AssetEntry{moduleAsset("acme.core.boot", "3.1.0", "^3.1", []byte("// core"))}})
+	other := EncodeManifest(&Manifest{Assets: []AssetEntry{moduleAsset("other.ui", "1.0.0", "^3.1", []byte("// other"))}})
+	missing := EncodeManifest(&Manifest{Assets: []AssetEntry{}})
 	sc := schemaWith(nil,
-		facetWith(16, "acme.charts", sf.modules["module/acme-charts"]),
-		facetWith(17, "acme.core", sf.modules["module/acme-core"]),
-		facetWith(20, "acme.charts2"),
+		facetWithAssets(16, "acme.charts", charts),
+		facetWithAssets(17, "acme.core", core),
+		facetWithAssets(18, "acme.third", other),
+		facetWithAssets(19, "acme.none", missing),
+		facetWithAssets(20, "acme.plain", nil),
+		facetWithAssets(1, "sparrow.reserved", charts), // ignored: a reserved ID
 	)
-	acc, rej := Accept(sc, "3.2.0")
-	if entryNames(acc) != "acme.charts.ui@1.4.2,acme.core.boot@3.1.0" || len(rej) != 0 {
-		t.Fatalf("accepted %s, rejected %v", entryNames(acc), rej)
+	manifests := map[string]*Manifest{}
+	for _, b := range [][]byte{charts, core, other, missing} {
+		m, err := DecodeManifest(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		manifests[EncodeHash(AssetHash(b))] = m
 	}
-	// hostApi outside the module's range.
-	if _, rej := Accept(sc, "2.0.0"); reasons(rej)["acme.charts.ui"] != ReasonHostAPI {
+	acc, rej := Accept(sc, manifests, "3.2.0")
+	if moduleNames(acc) != "acme.charts.ui@1.4.2,acme.core.boot@3.1.0" || len(rej) != 1 || reasons(rej)["other.ui"] == "" {
+		t.Fatalf("accepted %s, rejected %v", moduleNames(acc), rej)
+	}
+	// hostApi outside the modules' ranges.
+	if _, rej := Accept(sc, manifests, "2.0.0"); len(rej) != 3 ||
+		reasons(rej)["acme.charts.ui"] != ReasonHostAPI || reasons(rej)["other.ui"] == ReasonHostAPI {
 		t.Fatalf("hostApi: %v", rej)
 	}
-	// A module out of its facet's scope: the facet contributes nothing.
-	sc3 := schemaWith(nil, facetWith(16, "acme.notes", sf.modules["module/acme-charts"]))
-	if acc, rej := Accept(sc3, "3.2.0"); len(acc) != 0 || len(rej) != 1 || !strings.Contains(rej[0].Reason, "invalid_modules") {
-		t.Fatalf("scope: %s %v", entryNames(acc), rej)
+	// A facet whose manifest the client does not hold contributes nothing
+	// (and does not report its modules).
+	delete(manifests, EncodeHash(AssetHash(charts)))
+	acc, rej = Accept(sc, manifests, "3.2.0")
+	if moduleNames(acc) != "acme.core.boot@3.1.0" || len(rej) != 1 || reasons(rej)["other.ui"] == "" {
+		t.Fatalf("without the manifest: %s %v", moduleNames(acc), rej)
 	}
-	if err := CheckFacet(&sc3.Facets[0]); err == nil {
-		t.Fatal("the hub accepted a module outside the facet's scope")
+}
+
+func TestCheckFacet(t *testing.T) {
+	t.Parallel()
+	f := facetWithAssets(16, "acme.notes", []byte("manifest"))
+	if err := CheckFacet(&f); err != nil {
+		t.Fatal(err)
+	}
+	plain := facetWithAssets(16, "acme.notes", nil)
+	if err := CheckFacet(&plain); err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range [][]byte{
+		cbor.AppendText(nil, "a hash as text"),
+		cbor.AppendBytes(nil, make([]byte, 32)),
+		cbor.AppendBytes(nil, append([]byte{2}, make([]byte, 32)...)),
+	} {
+		bad := facetWithAssets(16, "acme.notes", nil)
+		bad.Annotations[AnnAssets] = raw
+		if err := CheckFacet(&bad); err == nil {
+			t.Fatalf("accepted %x", raw)
+		}
+		// ManifestHash reports the same shape.
+		if _, ok, err := ManifestHash(&bad); ok || err == nil {
+			t.Fatalf("ManifestHash accepted %x", raw)
+		}
+	}
+	// A facet with no annotation names no manifest.
+	if h, ok, err := ManifestHash(&plain); ok || h != nil || err != nil {
+		t.Fatalf("no annotation: %x %v %v", h, ok, err)
 	}
 }
 
@@ -567,7 +920,6 @@ func TestParseTopLevel(t *testing.T) {
 	}
 	for _, bad := range [][]byte{
 		m("sparrow.x", cbor.Raw(cbor.AppendUint(nil, 1))),
-		m(AnnModules, list()),
 		m(AnnApply, cbor.Raw(cbor.AppendText(nil, "now"))),
 	} {
 		if _, err := ParseTopLevel(bad); err == nil {

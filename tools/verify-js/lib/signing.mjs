@@ -30,7 +30,8 @@ const publicKeyObject = (raw) =>
   createPublicKey({ key: Buffer.from(concat(SPKI_ED25519_PREFIX, raw)), format: 'der', type: 'spki' });
 
 export const sha256 = (b) => new Uint8Array(createHash('sha256').update(b).digest());
-export const fileHash = (b) => concat([0x01], sha256(b));
+/** The hash of an asset's bytes in schema-hash format: 0x01 || SHA-256. */
+export const assetHash = (b) => concat([0x01], sha256(b));
 
 export const ed25519Sign = (seed, msg) => new Uint8Array(sign(null, Buffer.from(msg), privateKeyFromSeed(seed)));
 export const ed25519Verify = (pub, msg, sig) => verify(null, Buffer.from(msg), publicKeyObject(pub), Buffer.from(sig));

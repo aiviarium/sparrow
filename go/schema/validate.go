@@ -1,7 +1,6 @@
 package schema
 
 import (
-	"bytes"
 	"fmt"
 
 	"github.com/aiviarium/sparrow/go/cbor"
@@ -494,29 +493,16 @@ func (s *Schema) ValidateWith(o ValidateOptions) error {
 			return errorf(CodeDuplicateFacetName, "%q", f.Name)
 		}
 		ids[f.ID], nameSeen[f.Name] = true, true
-		if f.ID < FirstFreeFacetID && f.ID != WebFacetID {
-			return errorf(CodeReservedFacetID, "facet %d (%q): IDs 0 and 2-15 MUST NOT appear", f.ID, f.Name)
-		}
-		if f.ID == WebFacetID {
-			if ok, err := IsWebFacet(f); err != nil {
-				return err
-			} else if !ok {
-				return errorf(CodeFacet1Mismatch, "facet 1 does not match the definition of sparrow.web by name and facet hash")
-			}
+		if f.ID < FirstFreeFacetID {
+			// A facet with an ID this spec does not define is ignored, not
+			// refused: its checks are skipped and nothing is called on it,
+			// and the schema hash still covers it
+			// (schema.ids.unknown_reserved_facets).
+			continue
 		}
 		if err := f.Validate(); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-// IsWebFacet reports whether f matches the built-in sparrow.web facet by
-// facet hash and is named sparrow.web.
-func IsWebFacet(f *Facet) (bool, error) {
-	h, err := f.Hash()
-	if err != nil {
-		return false, err
-	}
-	return bytes.Equal(h, WebFacetHash()) && f.Name == WebFacetName, nil
 }

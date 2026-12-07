@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -141,17 +142,214 @@ func (v Version) Compare(o Version) int {
 }
 
 // FacetWebKeys splits the web.* keys of a facet's own annotations into the
-// ones a client honours (only web.modules) and the ones it ignores
-// (sparrow.web.modules); web.apply and client configuration are read
-// from top-level schema annotations only. Non-web keys are not returned.
+// ones a client honours and the ones it ignores. A facet carries no web.*
+// annotation (sparrow.web.modules.no_facet_web_annotations), so none is
+// honoured: a client ignores every web.* key in a facet, and reads web.apply
+// and client configuration from top-level schema annotations only
+// (sparrow.web.modules.other_web_keys). Non-web keys are not returned.
 func FacetWebKeys(keys []string) (honoured, ignored []string) {
 	for _, k := range keys {
-		switch {
-		case k == "web.modules":
-			honoured = append(honoured, k)
-		case strings.HasPrefix(k, "web."):
+		if strings.HasPrefix(k, "web.") {
 			ignored = append(ignored, k)
 		}
 	}
-	return honoured, ignored
+	return nil, ignored
+}
+
+// ---------------------------------------------------------------------------
+// Semver ranges (the hostApi field of a web module, sparrow.web.modules)
+// ---------------------------------------------------------------------------
+
+// Range is a semver range as used in hostApi: comparators (=, >, >=, <,
+// <=, ^, ~ and bare versions, partial ones allowed, x and * wildcards)
+// joined by spaces (all must hold) and "||" (any set may hold).
+type Range struct{ sets [][]comparator }
+
+type comparator struct {
+	op string
+	v  Version
+}
+
+// ParseRange parses a hostApi range such as "^3.1".
+func ParseRange(s string) (*Range, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil, fmt.Errorf("web: empty range")
+	}
+	r := &Range{}
+	for _, alt := range strings.Split(s, "||") {
+		var set []comparator
+		for _, f := range strings.Fields(alt) {
+			cs, err := parseComparator(f)
+			if err != nil {
+				return nil, err
+			}
+			set = append(set, cs...)
+		}
+		if len(set) == 0 {
+			return nil, fmt.Errorf("web: empty alternative in %q", s)
+		}
+		r.sets = append(r.sets, set)
+	}
+	return r, nil
+}
+
+// partial parses "3", "3.1", "3.1.4", "3.x", "*" into a version and the
+// number of parts given.
+func partial(s string) (Version, int, error) {
+	var v Version
+	if s == "*" || s == "x" || s == "X" {
+		return v, 0, nil
+	}
+	core, pre, hasPre := strings.Cut(s, "-")
+	parts := strings.Split(core, ".")
+	if len(parts) > 3 {
+		return v, 0, fmt.Errorf("web: bad version %q", s)
+	}
+	nums := []*uint64{&v.Major, &v.Minor, &v.Patch}
+	given := 0
+	for i, p := range parts {
+		if p == "x" || p == "X" || p == "*" {
+			break
+		}
+		n, err := strconv.ParseUint(p, 10, 64)
+		if err != nil {
+			return v, 0, fmt.Errorf("web: bad version %q", s)
+		}
+		*nums[i] = n
+		given++
+	}
+	if hasPre {
+		if given != 3 {
+			return v, 0, fmt.Errorf("web: bad version %q", s)
+		}
+		full, err := ParseVersion(core + "-" + pre)
+		if err != nil {
+			return v, 0, err
+		}
+		return full, 3, nil
+	}
+	return v, given, nil
+}
+
+// bump returns the lowest version above every version that keeps the
+// parts before part: 3.1 bumped at part 1 is 3.2.0. ok is false when that
+// part is already the largest number, and no version is above them.
+func bump(v Version, part int) (_ Version, ok bool) {
+	switch part {
+	case 0:
+		return Version{Major: v.Major + 1}, v.Major != math.MaxUint64
+	case 1:
+		return Version{Major: v.Major, Minor: v.Minor + 1}, v.Minor != math.MaxUint64
+	}
+	return Version{Major: v.Major, Minor: v.Minor, Patch: v.Patch + 1}, v.Patch != math.MaxUint64
+}
+
+func parseComparator(f string) ([]comparator, error) {
+	op := ""
+	for _, p := range []string{">=", "<=", ">", "<", "=", "^", "~"} {
+		if strings.HasPrefix(f, p) {
+			op, f = p, f[len(p):]
+			break
+		}
+	}
+	v, given, err := partial(f)
+	if err != nil {
+		return nil, err
+	}
+	lower := func(v Version) comparator { return comparator{">=", v} }
+	// between is v up to (not including) v bumped at part: no upper bound
+	// when the bump overflows.
+	between := func(v Version, part int) []comparator {
+		if u, ok := bump(v, part); ok {
+			return []comparator{lower(v), {"<", u}}
+		}
+		return []comparator{lower(v)}
+	}
+	switch op {
+	case "", "=":
+		if given == 0 {
+			return []comparator{{">=", Version{}}}, nil
+		}
+		if given == 3 {
+			return []comparator{{"=", v}}, nil
+		}
+		return between(v, given-1), nil
+	case "^":
+		if given == 0 {
+			return []comparator{{">=", Version{}}}, nil
+		}
+		// The first non-zero part given is fixed.
+		switch {
+		case v.Major > 0 || given == 1:
+			return between(v, 0), nil
+		case v.Minor > 0 || given == 2:
+			return between(v, 1), nil
+		}
+		return between(v, 2), nil
+	case "~":
+		if given == 0 {
+			return []comparator{{">=", Version{}}}, nil
+		}
+		if given == 1 {
+			return between(v, 0), nil
+		}
+		return between(v, 1), nil
+	case ">=", "<":
+		return []comparator{{op, v}}, nil
+	case ">":
+		if given < 3 && given > 0 {
+			if u, ok := bump(v, given-1); ok {
+				return []comparator{{">=", u}}, nil
+			}
+			max := Version{Major: math.MaxUint64, Minor: math.MaxUint64, Patch: math.MaxUint64}
+			return []comparator{{">", max}}, nil // nothing is above
+		}
+		return []comparator{{">", v}}, nil
+	case "<=":
+		if given < 3 && given > 0 {
+			if u, ok := bump(v, given-1); ok {
+				return []comparator{{"<", u}}, nil
+			}
+			return []comparator{{">=", Version{}}}, nil // everything is below
+		}
+		return []comparator{{"<=", v}}, nil
+	}
+	return nil, fmt.Errorf("web: bad comparator %q", f)
+}
+
+// Contains reports whether a version satisfies the range. A pre-release
+// version only satisfies comparators that name a pre-release of the same
+// MAJOR.MINOR.PATCH, as in common semver range semantics.
+func (r *Range) Contains(version string) bool {
+	v, err := ParseVersion(version)
+	if err != nil {
+		return false
+	}
+	for _, set := range r.sets {
+		ok := true
+		preAllowed := len(v.Pre) == 0
+		for _, c := range set {
+			k := v.Compare(c.v)
+			switch c.op {
+			case "=":
+				ok = ok && k == 0
+			case ">":
+				ok = ok && k > 0
+			case ">=":
+				ok = ok && k >= 0
+			case "<":
+				ok = ok && k < 0
+			case "<=":
+				ok = ok && k <= 0
+			}
+			if len(c.v.Pre) > 0 && c.v.Major == v.Major && c.v.Minor == v.Minor && c.v.Patch == v.Patch {
+				preAllowed = true
+			}
+		}
+		if ok && preAllowed {
+			return true
+		}
+	}
+	return false
 }

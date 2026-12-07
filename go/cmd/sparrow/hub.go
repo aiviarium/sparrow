@@ -231,9 +231,9 @@ type WebConfig struct {
 	// SessionLifetimeMs is the login session of a static token (default
 	// 8 h).
 	SessionLifetimeMs uint64 `json:"sessionLifetimeMs"`
-	// ModulesDir is a directory of module and asset files, found by the
-	// hash of their contents, which the facets' web.modules entries name.
-	ModulesDir string `json:"modulesDir"`
+	// AssetsDir is a directory of asset files, found by the hash of their
+	// contents, which the facets' manifests name.
+	AssetsDir string `json:"assetsDir"`
 	// MinHostAPI is the lowest client hostApi served (426 below it).
 	MinHostAPI string `json:"minHostApi"`
 }
@@ -610,11 +610,11 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			sum := sha256.Sum256(certs.self.Certificate[0])
 			so.CertHashes = [][]byte{sum[:]}
 		}
-		var dir web.ModuleSource
-		if c.Web.ModulesDir != "" {
-			dir = &web.ModuleDir{Dir: c.Web.ModulesDir}
+		var dir web.AssetSource
+		if c.Web.AssetsDir != "" {
+			dir = &web.AssetDir{Dir: c.Web.AssetsDir}
 		}
-		so.Modules = h.ModuleSource(dir)
+		so.Assets = h.AssetSource(dir)
 		if webSrv, err = web.NewServer(so); err != nil {
 			h.Close(time.Second)
 			closeListeners()

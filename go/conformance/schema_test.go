@@ -106,12 +106,6 @@ func TestSchema(t *testing.T) {
 		if b, _ := g.Encode(); !bytes.Equal(b, cb) {
 			t.Fatalf("canonical facet does not round-trip")
 		}
-		if f.ID == schema.WebFacetID {
-			wb, _ := schema.WebFacet().CanonicalBytes()
-			if !bytes.Equal(wb, cb) || !bytes.Equal(schema.WebFacetHash(), h) {
-				t.Fatalf("built-in sparrow.web differs from the vector")
-			}
-		}
 	}, "facet")
 
 	each(t, "schema.json", func(t *testing.T, v vectors.Vector) {
@@ -198,20 +192,6 @@ func TestSchema(t *testing.T) {
 			t.Fatalf("hash %x", h)
 		}
 	}, "schema_sent")
-
-	each(t, "schema.json", func(t *testing.T, v vectors.Vector) {
-		s := decodeSchemaField(t, v, "input")
-		err := s.Validate()
-		if v.Bool("expected_valid") || err == nil {
-			t.Fatalf("Validate = %v", err)
-		}
-		if c := codeOf(t, err); c != facetCode(v.String("expected_error")) {
-			t.Fatalf("error %v, want %s", err, v.String("expected_error"))
-		}
-		if h, _ := s.Facets[0].Hash(); !bytes.Equal(h, v.Hex("facet_hash")) || !bytes.Equal(h, schema.WebFacetHash()) {
-			t.Fatalf("facet 1 hash %x", h)
-		}
-	}, "schema_invalid")
 
 	each(t, "schema.json", func(t *testing.T, v vectors.Vector) {
 		a := decodeSchemaField(t, v, "schema_a")

@@ -41,8 +41,6 @@ const (
 	CodeFacetsNotSorted       Code = "facets_not_sorted"
 	CodeDuplicateFacetID      Code = "duplicate_facet_id"
 	CodeDuplicateFacetName    Code = "duplicate_facet_name"
-	CodeReservedFacetID       Code = "reserved_facet_id"
-	CodeFacet1Mismatch        Code = "facet1_mismatch"
 	CodeFacetRenamed          Code = "facet_renamed"
 	CodeMajorVersionChanged   Code = "major_version_changed"
 	CodeRetiredNotCarriedOver Code = "retired_not_carried_over"

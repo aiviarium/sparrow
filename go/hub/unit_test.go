@@ -51,11 +51,12 @@ func TestGrantDecider(t *testing.T) {
 		{Actor{Principal: "peer:hub-b/user:bob"}, FacetRef{Name: "hub-b/echo", Node: "hub-b", Imported: true}, use, true, true},
 		// A target without a link ID matches local names only.
 		{Actor{Principal: "peer:hub-b/user:bob"}, FacetRef{Name: "echo", Node: "echo"}, use, false, false},
-		// Fixed grants: the bootstrap administrator, sparrow.web and enrollment.
+		// Fixed grants: the bootstrap administrator and enrollment
+		// (hub.authorization.fixed_grants).
 		{Actor{Principal: "user:admin"}, FacetRef{Name: adminiface.Name}, manage, true, true},
 		{Actor{Principal: "user:admin"}, FacetRef{Name: adminiface.SliceFacetPrefix + "rookery"}, manage, true, true},
 		{Actor{Principal: "user:admin"}, acme, use, false, false},
-		{alice, FacetRef{ID: 1, Name: schema.WebFacetName}, use, true, true},
+		{alice, FacetRef{Name: interfacesiface.FacetName}, use, true, true},
 		{alice, FacetRef{Name: adminiface.Name}, manage, false, false},
 		{Actor{Principal: "user:admin"}, enroll, manage, true, true},
 		{key, enroll, request, true, true},

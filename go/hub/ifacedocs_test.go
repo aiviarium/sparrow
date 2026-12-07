@@ -231,7 +231,7 @@ func TestInterfaceDocumentsFromPeer(t *testing.T) {
 	}
 	// Another hub's own facets are never listed (other_hubs_facets).
 	for _, fc := range cli.Session().PeerSchema().Schema().Facets {
-		if fc.Name == "hub-b/"+interfacesiface.FacetName || fc.Name == "hub-b/"+schema.WebFacetName {
+		if fc.Name == "hub-b/"+interfacesiface.FacetName {
 			t.Fatalf("hub-a lists %q", fc.Name)
 		}
 	}

@@ -11,7 +11,7 @@ below); and the Web Profile server (section "Web Profile" below).
 | `cbor` | Minimal CBOR layer: preferred-serialization encoders, a zero-copy pull decoder, `Validate` for the Sparrow subset (sparrow.encoding.allowed_cbor: definite lengths, UTF-8, unique keys, tags 1/37 only, no `undefined`, depth 64), `Canonical` (Core Deterministic Encoding), a generic value tree. |
 | `wire` | QUIC varints, length-prefixed framing with `maxMessageSize`, stream header byte (sparrow.streams.stream_kinds), kind ranges (sparrow.encoding.envelope), typed messages for every kind of sparrow.session.messages, sparrow.session.control and sparrow.rpc.call_messages with payloads kept as raw CBOR, metadata (sigil keys 32-37), params with defaults, credit accounting (sparrow.rpc.flow_control), hub relay helpers (call-ID rewrite, request forwarding). |
 | `status` | Status codes (8), WebTransport / WebSocket close-code mapping, reason truncation at a UTF-8 boundary. |
-| `schema` | The facet model (6): types, CBOR codec, canonical form and hashes, validation, compatibility (sparrow.schema.evolution), interface conformance on wire shapes (sparrow.schema.interfaces), deltas and per-session schema state (sparrow.schema.canonical_form), the built-in facet 1 `sparrow.web` (sparrow.web.modules). |
+| `schema` | The facet model (6): types, CBOR codec, canonical form and hashes, validation (a reserved facet this spec does not define is ignored, sparrow.schema.ids.unknown_reserved_facets), compatibility (sparrow.schema.evolution), interface conformance on wire shapes (sparrow.schema.interfaces), deltas and per-session schema state (sparrow.schema.canonical_form). |
 | `value` | Schema-driven payload encoder/decoder: positional structs with trailing-null omission, sparse structs, enums, unions, `dynamic`, `symbol`, byte-stream tokens. |
 | `hybridsig` | The composite signature `mldsa65-ed25519`, MLDSA65-Ed25519-SHA512 of RFC 10073 (sparrow.security.composite): ML-DSA-65 and Ed25519 over one message representative, valid only when both verify. Standard library only (`crypto/mldsa`). Tested against the RFC's published vectors (`testdata/`). |
 | `releasesig` | Release signatures (sparrow.compat.signatures): `SHA256SUMS.sig` is one line, `mldsa65-ed25519` and a `hybridsig` signature of `SHA256SUMS` with the context `aiviarium release SHA256SUMS`. `Check` passes a signature by a built-in key (`keys.txt`: the current key and, during a rotation, the next), fails a bad one with `ErrBadSignature`, and warns on a missing one. |
@@ -23,7 +23,7 @@ below); and the Web Profile server (section "Web Profile" below).
 | `session`, `transport/...`, `node`, `sparrow echo` | See `session/README.md`. The bindings are `transport/webtransport`, `transport/websocket`, `transport/pipe` (sparrow.streams.pipe: a process the program starts, or its own standard input and output; the hub does not use it) and `transport/mem` (tests). `sparrow echo` dials in to a hub (`-hub`) or waits to be dialed (`-listen`). |
 | `admin` | `sparrow.hub.admin` v1: the document (CBOR and JSON forms), validation, revisions, confirmation and rollback, stored secrets, watch, persistence in a data directory, the facet handler and a client. One `Manager` serves the hub's document and each slice's, which share a lock (`Options.Lock`), and take what depends on the other documents from `Options.Env`. Revision and node states are the sigils `RevisionState.*` and `NodeState.*`; their `String` methods, and the JSON output of `sparrow admin`, give the value name alone (`pending`, `connected`, ...). |
 | `hub` | The Hub Profile (sparrow.hub): node links (nodes dial in, or the hub dials them; it never starts nodes), composition, authorization, forwarding, call contexts, offline nodes, federation, and the controller slices of its document (a manager and the facet `sparrow.hub.slice.<id>` each, state in `slices/<id>/` of the data directory). |
-| `web` | The Web Profile (sparrow.web): `/sparrow/connect`, tickets, schema and module resources, the `web.*` annotations, and a client that follows the browser rules (signatures, rollback, revocation, snapshots). |
+| `web` | The Web Profile (sparrow.web): `/sparrow/connect`, tickets, the schema resource and the asset endpoint (sparrow.assets), the `web.*` annotations, web modules as manifest entries (sparrow.web.modules), and a client that checks what it fetches against its hash. |
 | `cmd/sparrow` | The `sparrow` program: `sparrow hub` (the reference server), `sparrow admin` (a controller for `sparrow.hub.admin`), `sparrow echo` (an example node) and the client commands. |
 | `cmd/relsign` | Release signing in CI. `relsign keygen FILE` makes the release key: it writes the private key to FILE (mode 0600) and prints the line for `releasesig/keys.txt`. `relsign sign SHA256SUMS` signs with the key in `$AIVIARIUM_RELEASE_SIGNING_KEY` (never an argument), and refuses a key that `keys.txt` doesn't list. `relsign verify SHA256SUMS` checks a release. |
 | `cmd/sparrow-interop` | Tests only: the Go side of the TypeScript interop tests (`../packages/sparrow/test/interop.test.ts`) over the pipe binding, as the started client (`client`) or the starting server (`server CMD...`). |
@@ -153,7 +153,7 @@ NETSIM_SEED=123 go test ./netsimtest -run TestLossyWebTransport -v
   array is level 1, and scalars add no level (so 64 nested arrays holding a uint are accepted).
 - Received `params` are checked with `wire.Params.Validate` (minimums of sparrow.session.messages); unknown keys are kept
   in `Params.Extra` and otherwise ignored.
-- Facet 1 must match `sparrow.web` by facet hash and be named `sparrow.web`.
+- A facet with a reserved ID (below 16) is skipped, not refused: its checks do not run, and the schema hash still covers it.
 - A notification must have output unit and no `[4]` in its input; TypeIds 12-31 are reserved
   (`reserved_type_id`); an interface's reachability ignores references inside tombstones.
 - `Compatible` rejects making a required field optional and changing the type of a field or variant
@@ -290,14 +290,15 @@ Choices worth knowing (details in sparrow.reference_server):
   that came from a peer, or that a node makes with the context of one, is never forwarded over a mount,
   and mounted facets are never listed to a peer. `Hub.Redial(id)` makes a mount try again at once, and
   `Hub.LinkEndpoint(id)` names the endpoint its session uses.
-- Modules of mounted facets: `Hub.ModuleSource(next)` is a `web.ModuleSource` for the hub's Web Profile
-  server (`web.ServerOptions.Modules`). A hash that the `web.modules` of a listed mounted facet names (a
-  module or an asset) is fetched from `<origin>/sparrow/mods/<hash>.<ext>` of the upstream, with
-  `Authorization: Bearer` and a token of the credential source for a login mount (a refused token is
-  renewed once), and with no credential for a key mount, whose origin is its session URL's (so a key
-  mount serves public modules only). The bytes are served only when they have the hash. A fetch takes at
-  most 15 s and 16 MiB, verified files are kept in a 64 MiB LRU, and a failure is logged and makes the
-  file not found. Every other hash goes to `next`. `sparrow hub` wires it in front of `modulesDir`.
+- Assets of mounted facets: `Hub.AssetSource(next)` is a `web.AssetSource` for the hub's Web Profile
+  server (`web.ServerOptions.Assets`). A hash a listed mounted facet reaches (its manifest, or an entry
+  of it) is fetched from `<origin>/sparrow/assets/<hash>` of the upstream, with `Authorization: Bearer`
+  and a token of the credential source for a login mount (a refused token is renewed once), and with no
+  credential for a key mount, whose origin is its session URL's (so a key mount serves public assets
+  only). The facet's manifest is fetched the same way and kept decoded by its hash. The bytes are served
+  only when they have the hash and the size their entry names. A fetch takes at most 15 s and 16 MiB,
+  verified assets are kept in a 64 MiB LRU, and a failure is logged and makes the asset not found. Every
+  other hash goes to `next`. `sparrow hub` wires it in front of `assetsDir`.
 - Contexts are 16 random bytes, bound to the node link they were issued on, valid while the call is
   open and 2 s after (never after its deadline); when the grace period ends the hub ends nested calls
   still carrying it with `permission_denied` (Error to the node, Cancel to the callee).
@@ -353,7 +354,7 @@ cat > hub.json <<'JSON'
 { "webtransport": "127.0.0.1:4433", "websocket": "127.0.0.1:4434", "selfSigned": true, "dataDir": "./data",
   "bootstrap": [{"principal": "user:admin", "credential": "change-me"}],
   "tokens": [{"token": "alice", "principal": "user:alice"}],
-  "web": {"modulesDir": "./mods", "minHostApi": "3.0.0"} }
+  "web": {"assetsDir": "./assets", "minHostApi": "3.0.0"} }
 JSON
 bin/sparrow hub -config hub.json -addr-file addrs.json     # addrs.json gets "web": "https://127.0.0.1:4434"
 curl -k -H 'Authorization: Bearer alice' -H 'Content-Type: application/json' \
@@ -368,12 +369,12 @@ then signs in with it; a commit that names an unknown source is invalid. Unknown
 
 `"web": true` turns the profile on with the defaults. Package `web` serves `POST /sparrow/connect`
 (static bearer tokens, or any `web.Authenticator`), `GET /sparrow/schema/{hash}` and
-`GET /sparrow/mods/{hash}.{ext}` on both listeners; tickets go in `Hello` and `AuthRefresh` as
-`["bearer", ticket]`. Module files live in `modulesDir` under any name and are found by content hash;
-the facets' `web.modules` entries name them. The document extension `ref.web` (a CBOR map of `web.*`
-annotations) puts `web.apply` and client configuration at the top level of every schema.
-`sparrow echo -web-modules file.cbor` ships a list of entries. Details:
-sparrow.reference_server.web_profile.
+`GET /sparrow/assets/{hash}` on both listeners; tickets go in `Hello` and `AuthRefresh` as
+`["bearer", ticket]`. Asset files live in `assetsDir` under any name and are found by content hash;
+the facets' manifests name them, and a facet names its manifest by its hash in `sparrow.assets`. The
+document extension `ref.web` (a CBOR map of `web.*` annotations) puts `web.apply` and client
+configuration at the top level of every schema. `sparrow echo -asset-manifest file.cbor` names a
+manifest. Details: sparrow.reference_server.web_profile.
 
 People sign in through trusted issuers, a list in the static file (changing it needs a restart):
 `"issuers": [{"issuer": "https://login.example.com", "clientId": "…", "audience": "…"}]`. Each has an
