@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/keyauth"
 	"github.com/aiviarium/sparrow/go/names"
 	nd "github.com/aiviarium/sparrow/go/node"
@@ -26,10 +27,11 @@ import (
 
 // EnrollFacetName is the hub's enrollment facet: a program that signed in
 // with a key asks to become a node, and an administrator adopts it, or an
-// enrollment token adopts it at once.
+// enrollment token adopts it at once. A slice's controller mints tokens for
+// its own scope, and a node enrolled with one is added to the slice.
 const (
 	EnrollFacetName = "sparrow.hub.enroll"
-	EnrollVersion   = "1.0.0"
+	EnrollVersion   = "1.1.0"
 )
 
 // EnrollSecretPrefix starts the name of every hub secret enrollment
@@ -73,6 +75,9 @@ type enrollToken struct {
 	Facets  []string  `json:"facets,omitempty"`
 	Uses    int       `json:"uses"`
 	Expires time.Time `json:"expires"`
+	// Slice is the slice a node enrolled with the token is added to, ""
+	// for the hub's own document.
+	Slice string `json:"slice,omitempty"`
 }
 
 type enrollState struct {
@@ -80,6 +85,9 @@ type enrollState struct {
 	Adopted  map[string]string         `json:"adopted"`  // fingerprint -> node ID
 	Rejected map[string]string         `json:"rejected"` // fingerprint -> reason
 	Tokens   map[string]*enrollToken   `json:"tokens"`   // SHA-256 of the token -> rule
+	// InSlice names the slice whose secrets hold an adopted node's
+	// credential: fingerprint -> slice ID, for nodes a slice token added.
+	InSlice map[string]string `json:"inSlice,omitempty"`
 }
 
 type enroller struct {
@@ -128,6 +136,9 @@ func newEnroller(h *Hub, o EnrollOptions) (*enroller, error) {
 	}
 	if e.st.Tokens == nil {
 		e.st.Tokens = map[string]*enrollToken{}
+	}
+	if e.st.InSlice == nil {
+		e.st.InSlice = map[string]string{}
 	}
 	return e, nil
 }
@@ -195,7 +206,7 @@ func (e *enroller) adopt(ctx context.Context, fp, nodeID string) error {
 		// A node of a slice's scope belongs in the slice's document, not in
 		// the hub's (hub-admin slices).
 		if id, in := e.h.inSliceScope(nodeID); in {
-			return &session.Error{Code: status.FailedPrecondition, Message: fmt.Sprintf("node %q lies in the scope of slice %q; its controller adds it (set EnrollOptions.Adopt to hand adopted nodes to a controller)", nodeID, id)}
+			return &session.Error{Code: status.FailedPrecondition, Message: fmt.Sprintf("node %q lies in the scope of slice %q; its controller adds it (set EnrollOptions.Adopt to hand adopted nodes to a controller, or have the controller mint a slice token)", nodeID, id)}
 		}
 	}
 	sec := secretFor(fp)
@@ -215,13 +226,112 @@ func (e *enroller) adopt(ctx context.Context, fp, nodeID string) error {
 	if err := add(ctx, nodeID, sec); err != nil {
 		return err
 	}
+	return e.adopted(fp, nodeID, "")
+}
+
+// adopted records that fp is node nodeID, with its credential in the
+// slice's secrets when slice is set, and wakes its waiting requests.
+func (e *enroller) adopted(fp, nodeID, slice string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	delete(e.st.Pending, fp)
 	delete(e.st.Rejected, fp)
 	e.st.Adopted[fp] = nodeID
+	if slice != "" {
+		e.st.InSlice[fp] = slice
+	} else {
+		delete(e.st.InSlice, fp)
+	}
 	e.notifyLocked(fp)
 	return e.saveLocked()
+}
+
+// credential returns the link credential of the node fp was adopted as.
+func (e *enroller) credential(fp string) ([]byte, bool) {
+	e.mu.Lock()
+	slice := e.st.InSlice[fp]
+	e.mu.Unlock()
+	if slice == "" {
+		return e.h.adm.SecretValue(secretFor(fp))
+	}
+	e.h.mu.Lock()
+	s := e.h.sliceByIDLocked(slice)
+	e.h.mu.Unlock()
+	if s == nil {
+		return nil, false
+	}
+	return s.mgr.SecretValue(secretFor(fp))
+}
+
+// adoptInSlice adds the node fp asked to be to a slice's document as a
+// dial-in node, with a new credential stored as a secret of the slice: a
+// new revision, confirmed at once, made after any pending commit of the
+// slice has ended. The slice's controller sees it on its watch.
+func (e *enroller) adoptInSlice(ctx context.Context, fp, nodeID, sliceID string) error {
+	if !names.IsNodeID(nodeID) {
+		return &session.Error{Code: status.InvalidArgument, Message: fmt.Sprintf("%q is not a valid node ID", nodeID)}
+	}
+	sec := secretFor(fp)
+	for {
+		e.h.mu.Lock()
+		s := e.h.slices[sliceID]
+		e.h.mu.Unlock()
+		if s == nil {
+			return &session.Error{Code: status.FailedPrecondition, Message: fmt.Sprintf("the hub has no slice %q", sliceID)}
+		}
+		if id, in := e.h.inSliceScope(nodeID); !in || id != sliceID {
+			return &session.Error{Code: status.FailedPrecondition, Message: fmt.Sprintf("node %q is not in the scope of slice %q", nodeID, sliceID)}
+		}
+		if _, ok := s.mgr.SecretValue(sec); !ok {
+			cred := make([]byte, 32)
+			if _, err := rand.Read(cred); err != nil {
+				return err
+			}
+			if err := s.mgr.SetSecret(sec, []byte(hex.EncodeToString(cred))); err != nil && session.Code(err) != status.AlreadyExists {
+				return err
+			}
+		}
+		snap := s.mgr.Get()
+		if snap.State == admin.Pending {
+			// Wait for the controller's pending commit to be confirmed or
+			// rolled back.
+			if err := e.wait(ctx); err != nil {
+				return err
+			}
+			continue
+		}
+		doc := snap.Config
+		if n := doc.Nodes[nodeID]; n != nil {
+			if n.CredentialName() == sec {
+				return e.adopted(fp, nodeID, sliceID)
+			}
+			return &session.Error{Code: status.AlreadyExists, Message: fmt.Sprintf("node %q is already configured", nodeID)}
+		}
+		if doc.Nodes == nil {
+			doc.Nodes = map[string]*admin.NodeConfig{}
+		}
+		doc.Nodes[nodeID] = &admin.NodeConfig{Link: admin.DialIn(sec)}
+		_, err := s.mgr.Commit(&admin.CommitRequest{Base: snap.Revision, Config: doc})
+		if err == nil {
+			return e.adopted(fp, nodeID, sliceID)
+		}
+		if session.Code(err) != status.Aborted {
+			return err
+		}
+		if err := e.wait(ctx); err != nil {
+			return err
+		}
+	}
+}
+
+// wait pauses before an enrollment retries a commit.
+func (e *enroller) wait(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(100 * time.Millisecond):
+		return nil
+	}
 }
 
 // adoptInDocument adds a dial-in node to the hub's own document.
@@ -294,7 +404,7 @@ func (e *enroller) facet() *nd.Facet {
 	adoptT := b.Struct("AdoptRequest", nd.Field("fingerprint", nd.String), nd.OptionalField("nodeId", nd.String))
 	rejectT := b.Struct("RejectRequest", nd.Field("fingerprint", nd.String), nd.OptionalField("reason", nd.String))
 	tokReqT := b.Struct("TokenRequest", nd.Field("nodePrefix", nd.String), nd.OptionalField("facets", nd.List(nd.String)),
-		nd.OptionalField("uses", nd.Uint), nd.OptionalField("ttlSeconds", nd.Uint))
+		nd.OptionalField("uses", nd.Uint), nd.OptionalField("ttlSeconds", nd.Uint), nd.OptionalField("slice", nd.String))
 	tokT := b.Struct("Token", nd.Field("token", nd.String), nd.Field("expiresAt", nd.Uint))
 	manage := nd.Annotate("sparrow.level", []byte("\x66manage"))
 	svc := b.Service("Enroll")
@@ -369,13 +479,17 @@ func (e *enroller) facet() *nd.Facet {
 		prefix, _ := s[0].(string)
 		uses, _ := s[2].(uint64)
 		ttl, _ := s[3].(uint64)
+		slice, _ := s[4].(string)
 		if uses == 0 {
 			uses = 1
 		}
 		if ttl == 0 {
 			ttl = 24 * 3600
 		}
-		tok, exp, err := e.mint(prefix, strList(s[1]), int(uses), time.Duration(ttl)*time.Second)
+		if err := e.mayMint(callActors(ctx), prefix, slice); err != nil {
+			return nil, err
+		}
+		tok, exp, err := e.mint(prefix, strList(s[1]), int(uses), time.Duration(ttl)*time.Second, slice)
 		if err != nil {
 			return nil, err
 		}
@@ -384,8 +498,51 @@ func (e *enroller) facet() *nd.Facet {
 	return b.MustBuild()
 }
 
+// mayMint checks who may mint a token: manage on sparrow.hub.enroll for
+// the hub's document, or manage on the slice's facet for a slice, with a
+// node ID prefix inside the slice's scope.
+func (e *enroller) mayMint(actors []Actor, prefix, slice string) error {
+	h := e.h
+	h.mu.Lock()
+	pol := h.decide
+	s := h.slices[slice]
+	h.mu.Unlock()
+	if slice == "" {
+		for _, a := range actors {
+			if pol.Level(a, FacetRef{Name: EnrollFacetName}) < admin.LevelManage {
+				return &session.Error{Code: status.PermissionDenied, Message: fmt.Sprintf("%s may mint tokens only for a slice it controls (set slice)", a.Principal)}
+			}
+		}
+		return nil
+	}
+	if s == nil {
+		return &session.Error{Code: status.NotFound, Message: fmt.Sprintf("the hub has no slice %q", slice)}
+	}
+	for _, a := range actors {
+		if pol.Level(a, FacetRef{Name: adminiface.SliceFacetPrefix + slice}) < admin.LevelManage {
+			return &session.Error{Code: status.PermissionDenied, Message: fmt.Sprintf("%s does not control slice %q", a.Principal, slice)}
+		}
+	}
+	_, doc, _ := h.adm.Applied()
+	if sl := doc.Slices[slice]; sl == nil || !prefixInScope(sl.Scope, prefix) {
+		return badInput(fmt.Sprintf("the node ID prefix %q is not inside the scope of slice %q", prefix, slice))
+	}
+	return nil
+}
+
+// prefixInScope reports whether every node ID that starts with prefix lies
+// in the scope: the prefix starts with N. for a pattern N.*.
+func prefixInScope(scope []string, prefix string) bool {
+	for _, p := range scope {
+		if n, ok := strings.CutSuffix(p, ".*"); ok && strings.HasPrefix(prefix, n+".") {
+			return true
+		}
+	}
+	return false
+}
+
 // mint makes an enrollment token.
-func (e *enroller) mint(prefix string, facets []string, uses int, ttl time.Duration) (string, time.Time, error) {
+func (e *enroller) mint(prefix string, facets []string, uses int, ttl time.Duration, slice string) (string, time.Time, error) {
 	raw := make([]byte, 24)
 	if _, err := rand.Read(raw); err != nil {
 		return "", time.Time{}, err
@@ -394,7 +551,7 @@ func (e *enroller) mint(prefix string, facets []string, uses int, ttl time.Durat
 	exp := e.h.clock.Now().Add(ttl)
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.st.Tokens[tokenHash(tok)] = &enrollToken{Prefix: prefix, Facets: facets, Uses: uses, Expires: exp}
+	e.st.Tokens[tokenHash(tok)] = &enrollToken{Prefix: prefix, Facets: facets, Uses: uses, Expires: exp, Slice: slice}
 	return tok, exp, e.saveLocked()
 }
 
@@ -408,7 +565,7 @@ func (h *Hub) MintEnrollToken(prefix string, facets []string, uses int, ttl time
 	if uses <= 0 {
 		uses = 1
 	}
-	return h.enr.mint(prefix, facets, uses, ttl)
+	return h.enr.mint(prefix, facets, uses, ttl, "")
 }
 
 // EnrolledNodes returns the nodes enrollment adopted: node ID -> the name of
@@ -460,7 +617,7 @@ func (e *enroller) request(ctx context.Context, c *session.ServerCall) (any, err
 			id := e.st.Adopted[fp]
 			e.mu.Unlock()
 			u[1] = id
-			cred, ok := e.h.adm.SecretValue(secretFor(fp))
+			cred, ok := e.credential(fp)
 			if !ok {
 				return &session.Error{Code: status.Internal, Message: "the adopted node's credential is missing"}
 			}
@@ -493,9 +650,14 @@ func (e *enroller) request(ctx context.Context, c *session.ServerCall) (any, err
 			return nil, send(EnrollRejected, "the enrollment token does not cover those facets")
 		}
 		t.Uses--
+		slice := t.Slice
 		_ = e.saveLocked()
 		e.mu.Unlock()
-		if err := e.adopt(ctx, fp, nodeID); err != nil {
+		adopt := func() error { return e.adopt(ctx, fp, nodeID) }
+		if slice != "" {
+			adopt = func() error { return e.adoptInSlice(ctx, fp, nodeID, slice) }
+		}
+		if err := adopt(); err != nil {
 			return nil, send(EnrollRejected, err.Error())
 		}
 		return nil, send(EnrollApproved, "")

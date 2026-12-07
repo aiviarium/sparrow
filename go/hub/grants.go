@@ -111,13 +111,27 @@ func MethodLevel(m *schema.Method) string {
 // The standard fixed grants are use for everyone on sparrow.web and
 // sparrow.interfaces and sparrow.nodes, and manage
 // for the bootstrap administrators on sparrow.hub.admin and on every slice
-// facet. The hub states two more for its own facet sparrow.hub.enroll (rule
+// facet. The hub states more for its own facet sparrow.hub.enroll (rule
 // own_fixed_grants), when it publishes one: every key principal sees it and
-// may call request, and the bootstrap administrators have manage.
+// may call request, the bootstrap administrators have manage, and a
+// principal with manage on a slice facet sees it and may call mintToken
+// (for that slice, which the method checks).
 type decider struct {
 	idx       *grantIndex
 	bootstrap map[string]bool
 	enroll    bool
+	// slices are the IDs of the live slices.
+	slices []string
+}
+
+// controlsSlice reports whether a has manage on the facet of a live slice.
+func (d *decider) controlsSlice(a Actor) bool {
+	for _, id := range d.slices {
+		if d.idx.level(a, FacetRef{Name: adminiface.SliceFacetPrefix + id}) >= admin.LevelManage {
+			return true
+		}
+	}
+	return false
 }
 
 // fixedLevel is the level the fixed grants give a on f.
@@ -136,7 +150,7 @@ func (d *decider) fixedLevel(a Actor, f FacetRef) admin.Level {
 		switch {
 		case d.bootstrap[a.Principal]:
 			return admin.LevelManage
-		case strings.HasPrefix(a.Principal, "key:"):
+		case strings.HasPrefix(a.Principal, "key:"), d.controlsSlice(a):
 			return admin.LevelView
 		}
 	}
@@ -151,7 +165,7 @@ func (d *decider) Level(a Actor, f FacetRef) admin.Level {
 // For returns a decider that decides as d does for a, from only the grants
 // that apply to a.
 func (d *decider) For(a Actor) *decider {
-	return &decider{idx: d.idx.forActor(a), bootstrap: d.bootstrap, enroll: d.enroll}
+	return &decider{idx: d.idx.forActor(a), bootstrap: d.bootstrap, enroll: d.enroll, slices: d.slices}
 }
 
 // Visible needs view.
@@ -159,7 +173,8 @@ func (d *decider) Visible(a Actor, f FacetRef) bool { return d.Level(a, f) >= ad
 
 // Allowed is only asked for visible facets: it needs manage, or use for a
 // method without the annotation "sparrow.level": "manage". A key principal
-// may also call request on sparrow.hub.enroll.
+// may also call request on sparrow.hub.enroll, and a slice's controller
+// mintToken.
 func (d *decider) Allowed(a Actor, f FacetRef, m *schema.Method) bool {
 	need := admin.LevelUse
 	if MethodLevel(m) == "manage" {
@@ -172,8 +187,10 @@ func (d *decider) Allowed(a Actor, f FacetRef, m *schema.Method) bool {
 	if lvl >= need {
 		return true
 	}
-	return d.enroll && f.Node == "" && !f.Imported && f.Name == EnrollFacetName &&
-		strings.HasPrefix(a.Principal, "key:") && m != nil && m.Name == "request"
+	if !d.enroll || f.Node != "" || f.Imported || f.Name != EnrollFacetName || m == nil {
+		return false
+	}
+	return (m.Name == "request" && strings.HasPrefix(a.Principal, "key:")) || (m.Name == "mintToken" && d.controlsSlice(a))
 }
 
 // DecideByGrants applies the grants alone, with the fixed grant of use for

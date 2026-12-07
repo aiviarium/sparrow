@@ -575,7 +575,7 @@ func (h *Hub) merge(origin string) {
 		}
 		grants = append(grants, s.cfg.Grants...)
 	}
-	h.decide = &decider{idx: newGrantIndex(grants), bootstrap: h.decide.bootstrap, enroll: h.decide.enroll}
+	h.decide = &decider{idx: newGrantIndex(grants), bootstrap: h.decide.bootstrap, enroll: h.decide.enroll, slices: sortedSliceIDs(h.slices)}
 	var removed, changed, added, heal []*node
 	moved := map[*node]bool{}
 	olds := map[*node]*admin.NodeConfig{}
