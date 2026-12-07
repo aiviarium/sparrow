@@ -359,7 +359,8 @@ func (s *Server) schemaFor(l *Login) (*schema.Schema, []byte, error) {
 }
 
 // ---------------------------------------------------------------------------
-// /sparrow/schema/{hash} and /sparrow/mods/{hash}.{ext} (sparrow.web.resources)
+// /sparrow/schema/{hash} (sparrow.web.resources) and /sparrow/assets/{hash}
+// (sparrow.assets.endpoint)
 // ---------------------------------------------------------------------------
 
 const immutable = "max-age=31536000, immutable"
@@ -612,10 +613,9 @@ func (s *Server) serveAsset(ctx context.Context, w http.ResponseWriter, hash []b
 		}
 	}
 	ct := "application/octet-stream"
-	switch {
-	case len(mediaTypes) == 1:
-		ct = mediaTypes[0]
-	case len(mediaTypes) == 0 && isManifest:
+	if mt, ok := commonMediaType(mediaTypes); ok {
+		ct = mt
+	} else if len(mediaTypes) == 0 && isManifest {
 		ct = "application/cbor"
 	}
 	h := w.Header()
@@ -629,6 +629,21 @@ func (s *Server) serveAsset(ctx context.Context, w http.ResponseWriter, hash []b
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Content-Security-Policy", "sandbox")
 	_, _ = w.Write(b)
+}
+
+// commonMediaType returns the media type every reaching entry gives, and
+// false when there are none or they disagree
+// (sparrow.assets.endpoint.asset_media_type).
+func commonMediaType(types []string) (string, bool) {
+	if len(types) == 0 {
+		return "", false
+	}
+	for _, t := range types[1:] {
+		if t != types[0] {
+			return "", false
+		}
+	}
+	return types[0], true
 }
 
 // unavailable answers AssetUnavailable, with nothing cached

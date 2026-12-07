@@ -167,6 +167,10 @@ var assetCases = []struct {
 		nil, nonCanonicalManifest(), false, nil, nil},
 	{"assets/case/size-as-text", "An entry whose size is a text string: not a valid manifest.", "acme.charts",
 		nil, sizeAsTextManifest(), false, nil, nil},
+	{"assets/case/meta-not-a-map", "An entry whose meta is not a map: not a valid manifest (assets.valid_manifest).", "acme.charts",
+		map[string]any{"assets": []any{map[string]any{
+			"hash": assetHashOf(cssAsset), "kind": "acme.css", "mediaType": "text/css", "size": len(cssAsset), "meta": 5,
+		}}}, nil, false, nil, nil},
 }
 
 func assetVectors() O {

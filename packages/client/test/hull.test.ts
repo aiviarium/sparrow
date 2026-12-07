@@ -14,7 +14,7 @@ import {
 } from '../src/index.js';
 import { buildTestServer, makeModule } from './hub-fixtures.js';
 import { eventually } from './helpers.js';
-import { assetHash, encodeHash } from '../src/index.js';
+import { assetHash, encodeHash, encodeManifest, type AssetEntry } from '../src/index.js';
 
 describe('Hull empty shell & module lifecycle', () => {
   it('boots primary shell module + dependent feature modules, handles hot add/remove and RPC', async () => {
@@ -426,6 +426,26 @@ describe('Hull assets', () => {
     });
     await hull.start();
     expect(got).toEqual([['text', 'a { color: red }']]);
+    await hull.stop();
+    await srv.closeServer();
+  });
+
+  it('refuses bytes that do not have the size its entry names', async () => {
+    const mod = makeModule('shell.app', '1.0.0');
+    const wrong: AssetEntry = { ...mod.entry, size: mod.entry.size + 1 };
+    const manifest = encodeManifest({ assets: [wrong] });
+    const facet = new FacetBuilder('shell.app', '1.0.0', {
+      id: 16,
+      annotations: { 'sparrow.assets': assetHash(manifest) },
+    }).build();
+    const srv = buildTestServer([facet]);
+    srv.serveRaw(manifest);
+    srv.serve(mod);
+    const errors: string[] = [];
+    const hull = start(srv, { onModuleError: (e) => errors.push(e.reason) });
+    await hull.start();
+    expect(hull.loadedModules()).toEqual([]);
+    expect(errors.some((r) => r.startsWith('fetch_failed'))).toBe(true);
     await hull.stop();
     await srv.closeServer();
   });

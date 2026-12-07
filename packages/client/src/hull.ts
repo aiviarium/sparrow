@@ -65,7 +65,7 @@ export interface LoadedModuleInfo {
   facet: string;
   hash: Uint8Array;
   load: 'eager' | 'lazy';
-  /** Where the module came from: the hub's schema (web.modules), or the page itself (mountLocal). */
+  /** Where the module came from: the hub's schema (sparrow.web.modules), or the page itself (mountLocal). */
   source: 'hub' | 'local';
 }
 
@@ -676,6 +676,7 @@ export class Hull {
       id: m.id,
       version: m.version,
       hash: new Uint8Array(),
+      size: 0,
       deps: [],
       hostApi: this.opts.hostApi,
       load,
@@ -1120,10 +1121,17 @@ export class Hull {
 
   private async ensureFiles(entries: readonly ModuleEntry[], files: Map<string, Uint8Array>): Promise<void> {
     for (const entry of entries) {
-      for (const hash of [entry.hash, ...[...entry.files.values()].map((f) => f.hash)]) {
+      const wanted: Array<[Uint8Array, number]> = [
+        [entry.hash, entry.size],
+        ...[...entry.files.values()].map((f) => [f.hash, f.size] as [Uint8Array, number]),
+      ];
+      for (const [hash, size] of wanted) {
         const hex = cbor.toHex(hash);
         if (files.has(hex)) continue;
         const res = await this.web.fetchAsset(hash);
+        // The bytes must also have the length the entry names
+        // (sparrow.assets.using.check_before_use).
+        if (res.bytes.length !== size) throw new Error(`web: asset ${hex} is ${res.bytes.length} bytes, its entry says ${size}`);
         files.set(hex, res.bytes);
       }
     }
@@ -1224,6 +1232,7 @@ export class Hull {
         const existing = this.currentFiles.get(hex) ?? files.get(hex);
         if (existing) return existing;
         const fetched = await this.web.fetchAsset(ref.hash);
+        if (fetched.bytes.length !== ref.size) throw new Error(`web: asset ${hex} is ${fetched.bytes.length} bytes, its entry says ${ref.size}`);
         this.currentFiles.set(hex, fetched.bytes);
         return fetched.bytes;
       },

@@ -171,7 +171,9 @@ func decodeAssetEntry(d *cbor.Decoder) (AssetEntry, error) {
 			e.Name, err = d.Text()
 		case "meta":
 			var raw cbor.Raw
-			raw, err = d.Raw()
+			if raw, err = d.Raw(); err == nil {
+				err = checkMeta(raw)
+			}
 			e.Meta = raw
 		default:
 			err = d.Skip()
@@ -186,6 +188,28 @@ func decodeAssetEntry(d *cbor.Decoder) (AssetEntry, error) {
 		}
 	}
 	return e, nil
+}
+
+// checkMeta checks the type the asset_manifest format gives meta,
+// Map(String, Any): a CBOR map whose keys are text.
+func checkMeta(raw cbor.Raw) error {
+	d := cbor.NewDecoder(raw)
+	n, err := d.MapHead()
+	if err != nil {
+		return errors.New("meta must be a map")
+	}
+	for i := 0; i < n; i++ {
+		if _, err := d.Text(); err != nil {
+			return errors.New("meta keys must be text")
+		}
+		if err := d.Skip(); err != nil {
+			return err
+		}
+	}
+	if !d.Done() {
+		return errors.New("meta must be a map")
+	}
+	return nil
 }
 
 // EncodeManifest encodes a manifest in Core Deterministic Encoding

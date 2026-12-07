@@ -334,6 +334,34 @@
       "manifest_diag": "{\"assets\": [{\"hash\": h'014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987', \"kind\": \"web.file\", \"size\": \"32\", \"mediaType\": \"text/css\"}]}"
     },
     {
+      "name": "assets/case/meta-not-a-map",
+      "description": "An entry whose meta is not a map: not a valid manifest (assets.valid_manifest).",
+      "spec": "assets.cases, web.modules",
+      "type": "manifest_case",
+      "facet_name": "acme.charts",
+      "valid": false,
+      "client_uses": [],
+      "skipped_modules": [],
+      "manifest_cbor": "a16661737365747381a564686173685821014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987646b696e646861636d652e637373646d657461056473697a651820696d656469615479706568746578742f637373",
+      "manifest_length": 96,
+      "manifest_hash": "013c30dd66d85d7f6a849a8c8fe9b3003c8c5a9ae34cd7c3ba2ec72f26cf1e39a7",
+      "asset_url": "/sparrow/assets/ATww3WbYXX9qhJqMj-mzADyMWprjTNfDui7HLybPHjmn",
+      "manifest": {
+        "assets": [
+          {
+            "hash": {
+              "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
+            },
+            "kind": "acme.css",
+            "meta": 5,
+            "size": 32,
+            "mediaType": "text/css"
+          }
+        ]
+      },
+      "manifest_diag": "{\"assets\": [{\"hash\": h'014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987', \"kind\": \"acme.css\", \"meta\": 5, \"size\": 32, \"mediaType\": \"text/css\"}]}"
+    },
+    {
       "name": "assets/reference/manifest-hash",
       "description": "A facet's sparrow.assets annotation: a byte string holding the hash of its manifest (assets.reference.manifest_reference).",
       "spec": "assets.reference",

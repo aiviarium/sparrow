@@ -409,8 +409,17 @@ func TestReservedFacetIgnored(t *testing.T) {
 		t.Fatal("a duplicate reserved ID is accepted")
 	}
 	// The hash still covers it: hashing uses the definitions as written.
-	h, _ := s.Hash()
-	_ = h
+	h, err := s.Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := baseSchema().Hash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Equal(h, plain) {
+		t.Fatal("the schema hash does not cover a reserved facet")
+	}
 }
 
 func TestAccessors(t *testing.T) {

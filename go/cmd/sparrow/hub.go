@@ -88,9 +88,9 @@ type Config struct {
 	// OpenID Connect sign-in is on the Web Profile endpoints, so it needs
 	// web; a peer hub may name their people either way.
 	Issuers []IssuerConfig `json:"issuers"`
-	// Web turns on the Web Profile: facet 1 sparrow.web, POST
-	// /sparrow/connect, /sparrow/schema/{hash} and /sparrow/mods/{hash}.{ext}
-	// on both listeners. `true` or an object (WebConfig).
+	// Web turns on the Web Profile: POST /sparrow/connect,
+	// /sparrow/schema/{hash} and /sparrow/assets/{hash} on both listeners.
+	// `true` or an object (WebConfig).
 	Web WebConfig `json:"web"`
 	// PublicURL is the hub's origin as people and programs reach it, such as
 	// "https://hub.example.com" behind a proxy that terminates TLS: the

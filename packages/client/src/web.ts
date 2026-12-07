@@ -61,6 +61,8 @@ export interface ModuleEntry {
   id: string;
   version: string;
   hash: Uint8Array;
+  /** The length of the module's bytes, as its manifest entry gives it. */
+  size: number;
   deps: string[];
   hostApi: string;
   load: 'eager' | 'lazy';
@@ -136,7 +138,7 @@ function moduleOf(facet: string, e: AssetEntry, fileEntries: ReadonlyMap<string,
       files.set(path, fe);
     }
   }
-  return { facet, id: name, version, hash: e.hash, deps, hostApi, load, files };
+  return { facet, id: name, version, hash: e.hash, size: e.size, deps, hostApi, load, files };
 }
 
 /**
@@ -343,7 +345,7 @@ export class WebClient {
     return { schema: sc, raw };
   }
 
-  /** Fetches an asset by its hash and checks its bytes against the hash (sparrow.assets.using.verify). */
+  /** Fetches an asset by its hash and checks its bytes against the hash (sparrow.assets.using.check_before_use). */
   async fetchAsset(hash: Uint8Array, signal?: AbortSignal): Promise<{ bytes: Uint8Array; mediaType: string | null }> {
     const res = await this.request('GET', assetUrl(hash), undefined, signal);
     const bytes = new Uint8Array(await res.arrayBuffer());

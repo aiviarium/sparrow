@@ -556,12 +556,15 @@ func TestAssetMediaTypes(t *testing.T) {
 	clk := &fakeClock{t: time.Unix(1_795_737_600, 0)}
 	one := []byte("an asset one facet reaches")
 	two := []byte("an asset two facets disagree about")
+	agree := []byte("an asset two facets agree about")
 	cssOne := AssetEntry{Hash: AssetHash(one), Kind: "acme.css", MediaType: "text/css", Size: uint64(len(one)), Name: "a.css"}
 	cssTwo := AssetEntry{Hash: AssetHash(two), Kind: "acme.css", MediaType: "text/css", Size: uint64(len(two)), Name: "b.css"}
 	textTwo := AssetEntry{Hash: AssetHash(two), Kind: "acme.text", MediaType: "text/plain", Size: uint64(len(two)), Name: "b.txt"}
-	mOne := EncodeManifest(&Manifest{Assets: []AssetEntry{cssOne, cssTwo}})
-	mTwo := EncodeManifest(&Manifest{Assets: []AssetEntry{textTwo}})
-	files := memAssets{string(AssetHash(one)): one, string(AssetHash(two)): two, string(AssetHash(mOne)): mOne, string(AssetHash(mTwo)): mTwo}
+	cssAgreeOne := AssetEntry{Hash: AssetHash(agree), Kind: "acme.css", MediaType: "text/css", Size: uint64(len(agree)), Name: "c.css"}
+	cssAgreeTwo := AssetEntry{Hash: AssetHash(agree), Kind: "acme.css", MediaType: "text/css", Size: uint64(len(agree)), Name: "d.css"}
+	mOne := EncodeManifest(&Manifest{Assets: []AssetEntry{cssOne, cssTwo, cssAgreeOne}})
+	mTwo := EncodeManifest(&Manifest{Assets: []AssetEntry{textTwo, cssAgreeTwo}})
+	files := memAssets{string(AssetHash(one)): one, string(AssetHash(two)): two, string(AssetHash(agree)): agree, string(AssetHash(mOne)): mOne, string(AssetHash(mTwo)): mTwo}
 	host := &fakeHost{byPrincipal: map[string]*schema.Schema{
 		// The anonymous view reaches nothing: every asset below is private.
 		"":           schemaWith(nil, facetWithAssets(16, "acme.plain", nil)),
@@ -591,6 +594,10 @@ func TestAssetMediaTypes(t *testing.T) {
 	// Entries that disagree about the media type.
 	if r := get(AssetURL(AssetHash(two))); r.StatusCode != 200 || r.Header.Get("Content-Type") != "application/octet-stream" {
 		t.Fatalf("disagreeing entries: %d %v", r.StatusCode, r.Header)
+	}
+	// Entries that agree: their common media type.
+	if r := get(AssetURL(AssetHash(agree))); r.StatusCode != 200 || r.Header.Get("Content-Type") != "text/css" {
+		t.Fatalf("agreeing entries: %d %v", r.StatusCode, r.Header)
 	}
 	// A manifest that no entry lists.
 	if r := get(AssetURL(AssetHash(mOne))); r.StatusCode != 200 || r.Header.Get("Content-Type") != "application/cbor" {
@@ -780,6 +787,31 @@ func TestManifestDecode(t *testing.T) {
 	missing = cbor.AppendRaw(cbor.AppendText(missing, "assets"), cbor.AppendRaw(cbor.AppendArrayHead(nil, 1), missingEntry))
 	if _, err := DecodeManifest(missing); err == nil {
 		t.Fatal("an entry without mediaType was accepted")
+	}
+	// meta is Map(String, Any): a map with text keys.
+	withMeta := func(meta cbor.Raw) []byte {
+		e := cbor.AppendMapHead(nil, 5)
+		e = cbor.AppendBytes(cbor.AppendText(e, "hash"), AssetHash(css))
+		e = cbor.AppendText(cbor.AppendText(e, "kind"), "acme.css")
+		e = cbor.AppendRaw(cbor.AppendText(e, "meta"), meta)
+		e = cbor.AppendUint(cbor.AppendText(e, "size"), uint64(len(css)))
+		e = cbor.AppendText(cbor.AppendText(e, "mediaType"), "text/css")
+		return withAssets(e)
+	}
+	if _, err := DecodeManifest(withMeta(cbor.AppendUint(nil, 5))); err == nil {
+		t.Fatal("a meta that is not a map was accepted")
+	}
+	nonTextKey := cbor.AppendMapHead(nil, 1)
+	nonTextKey = cbor.AppendUint(nonTextKey, 1)
+	nonTextKey = cbor.AppendUint(nonTextKey, 0)
+	if _, err := DecodeManifest(withMeta(nonTextKey)); err == nil {
+		t.Fatal("a meta with a key that is not text was accepted")
+	}
+	textKey := cbor.AppendMapHead(nil, 1)
+	textKey = cbor.AppendText(textKey, "k")
+	textKey = cbor.AppendUint(textKey, 1)
+	if _, err := DecodeManifest(withMeta(textKey)); err != nil {
+		t.Fatalf("a meta map was refused: %v", err)
 	}
 }
 

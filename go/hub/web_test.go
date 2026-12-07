@@ -20,11 +20,11 @@ func webMap(kv ...any) []byte {
 	return b
 }
 
-// TestNoWebFacet: the hub publishes no facet 1, the ref.web annotations
+// TestNoFacetOne: the hub publishes no facet 1, the ref.web annotations
 // stay at the top level of every schema, and a node's facet with a
 // malformed sparrow.assets reference is refused
 // (sparrow.assets.reference.malformed_reference).
-func TestNoWebFacet(t *testing.T) {
+func TestNoFacetOne(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, func(o *Options) { o.Web = true })
 	f.secret("acme-1", "cred-one")
@@ -45,6 +45,14 @@ func TestNoWebFacet(t *testing.T) {
 	b.Service("A").Method("ping", nd.Unit, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) { return "pong", nil })
 	_, err := dialInNode(t, f, "websocket", "acme", "cred-one", b.MustBuild())
 	mustCode(t, err, status.InvalidArgument)
+	// A facet with a reserved ID is ignored: its checks are skipped, so a
+	// malformed sparrow.assets reference there is not refused
+	// (schema.ids.unknown_reserved_facets).
+	reserved := nd.NewFacet("acme", "1.0.0").ID(1).Annotation(web.AnnAssets, cbor.AppendText(nil, "not a hash"))
+	reserved.Service("A").Method("ping", nd.Unit, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) { return "pong", nil })
+	if _, err := dialInNode(t, f, "websocket", "acme", "cred-one", reserved.MustBuild()); err != nil {
+		t.Fatalf("a reserved facet was not ignored: %v", err)
+	}
 	// ref.web with invalid contents is a validation problem.
 	c, _ := f.adminClient("websocket")
 	snap, _ := c.Get(tctx(t))

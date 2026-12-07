@@ -200,10 +200,16 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 		h.docsGained = true
 	}
 	for _, f := range checked {
-		if err := web.CheckFacet(f); err != nil {
-			// A facet's manifest reference must be well formed
-			// (sparrow.assets.reference.malformed_reference).
-			return nil, nil, &session.Error{Code: status.InvalidArgument, Message: err.Error()}
+		// A facet with a reserved ID this spec does not define is ignored:
+		// its checks are skipped and nothing is called on it
+		// (schema.ids.unknown_reserved_facets).
+		reserved := f.ID < schema.FirstFreeFacetID
+		if !reserved {
+			if err := web.CheckFacet(f); err != nil {
+				// A facet's manifest reference must be well formed
+				// (sparrow.assets.reference.malformed_reference).
+				return nil, nil, &session.Error{Code: status.InvalidArgument, Message: err.Error()}
+			}
 		}
 		k := facetKey{node: n.id, name: f.Name, major: schema.Major(f.Version)}
 		nf := nodeFacet{local: f.ID, key: k, def: sealed(f)}
@@ -221,9 +227,11 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 				}
 			}
 		}
-		if reason := h.docs.verifyClaim(f); reason != "" {
-			quarantined = append(quarantined, admin.QuarantinedFacet{Facet: f.Name, Reason: reason, Implements: f.Implements})
-			continue
+		if !reserved {
+			if reason := h.docs.verifyClaim(f); reason != "" {
+				quarantined = append(quarantined, admin.QuarantinedFacet{Facet: f.Name, Reason: reason, Implements: f.Implements})
+				continue
+			}
 		}
 		out = append(out, nf)
 	}

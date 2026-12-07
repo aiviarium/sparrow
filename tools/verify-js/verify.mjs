@@ -520,6 +520,12 @@ const field = (m, k) => (m instanceof Map ? m.get(k) : m?.[k]);
 const hasField = (m, k) => (m instanceof Map ? m.has(k) : m !== null && typeof m === 'object' && k in m);
 const mapValues = (m) => (m instanceof Map ? [...m.values()] : Object.values(m ?? {}));
 
+/** A CBOR map with text keys (Map(String, Any)), however the decoder represents it. */
+function textKeyedMap(v) {
+  if (v instanceof Map) return [...v.keys()].every((k) => typeof k === 'string');
+  return v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Uint8Array);
+}
+
 /** Reads the meta of a web.module entry (web_module): a semver version, a
  * hostApi range, deps of module ids, load, and files naming web.file
  * entries of the same manifest. */
@@ -571,7 +577,8 @@ function checkAssets(v) {
             && field(e, 'hash') instanceof Uint8Array && field(e, 'hash').length === 33 && field(e, 'hash')[0] === 1
             && typeof field(e, 'kind') === 'string' && ASSET_KIND.test(field(e, 'kind'))
             && typeof field(e, 'mediaType') === 'string'
-            && Number.isInteger(field(e, 'size')),
+            && Number.isInteger(field(e, 'size'))
+            && (field(e, 'meta') === undefined || textKeyedMap(field(e, 'meta'))),
         );
       }
       checkEq(valid, v.valid, v, 'manifest validity');
