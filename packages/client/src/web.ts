@@ -1,14 +1,13 @@
 // Sparrow Web Profile HTTP client, schema module extraction, and module loader
 // (sparrow.web.connect, sparrow.web.resources and sparrow.web.modules). Mirrors go/web/client.go and go/web/modules.go.
 
-import { cbor, schema as spSchema, type Facet, type Schema } from '@aiviarium/sparrow';
-import { fileHash, parseRange, parseVersion, rangeContains } from './semver.js';
+import { cbor, schema as spSchema, type Schema } from '@aiviarium/sparrow';
+import { assetHash, assetUrl, decodeManifest, facetManifestHash, isAssetHash, MAX_ASSET, MAX_MANIFEST, type AssetEntry, type AssetManifest } from './assets.js';
+import { parseRange, parseVersion, rangeContains } from './semver.js';
 
 export const CONNECT_PATH = '/sparrow/connect';
 export const SCHEMA_PATH = '/sparrow/schema/';
-export const MODS_PATH = '/sparrow/mods/';
 
-export const ANN_MODULES = 'web.modules';
 export const ANN_APPLY = 'web.apply';
 
 export type ApplyMode = 'hot' | 'reload' | 'prompt';
@@ -57,21 +56,16 @@ export function moduleInFacet(facetName: string, moduleId: string): boolean {
   return moduleId === local || moduleId.startsWith(`${local}.`);
 }
 
-export interface AssetRef {
-  path: string;
-  hash: Uint8Array;
-}
-
 export interface ModuleEntry {
   facet: string;
   id: string;
   version: string;
   hash: Uint8Array;
-  url: string;
   deps: string[];
   hostApi: string;
-  assets: AssetRef[];
   load: 'eager' | 'lazy';
+  /** The files the module asks the host API for, by path: web.file entries of the module's manifest. */
+  files: ReadonlyMap<string, AssetEntry>;
 }
 
 export interface ModuleRejection {
@@ -81,153 +75,86 @@ export interface ModuleRejection {
   reason: string;
 }
 
-function asString(v: unknown, what: string): string {
-  if (typeof v !== 'string') throw new Error(`web: ${what} must be a string`);
-  return v;
+/** The kinds of the web assets (sparrow.web.modules.module_entries). */
+export const KIND_MODULE = 'web.module';
+export const KIND_FILE = 'web.file';
+
+function hex(b: Uint8Array): string {
+  return cbor.toHex(b);
 }
 
-function asBytes(v: unknown, what: string): Uint8Array {
-  if (!(v instanceof Uint8Array)) throw new Error(`web: ${what} must be bytes`);
-  return v;
-}
-
-function getField(obj: unknown, key: string): unknown {
-  if (obj instanceof Map) return obj.get(key);
-  if (obj && typeof obj === 'object') return (obj as Record<string, unknown>)[key];
-  return undefined;
-}
-
-function hasField(obj: unknown, key: string): boolean {
-  if (obj instanceof Map) return obj.has(key);
-  if (obj && typeof obj === 'object') return Object.prototype.hasOwnProperty.call(obj, key);
-  return false;
-}
-
-/** Decodes a single web-module entry from raw CBOR bytes or a decoded CBOR map. */
-export function decodeModuleEntry(input: Uint8Array | Map<unknown, unknown> | Record<string, unknown>, facet = ''): ModuleEntry {
-  const decoded = input instanceof Uint8Array ? cbor.decode(input, { noFloats: true }) : input;
-  if (!(decoded instanceof Map) && (decoded === null || typeof decoded !== 'object' || Array.isArray(decoded))) {
-    throw new Error('web: a web-module entry is a map');
+/**
+ * Reads one web.module entry: the module, or the reason the client skips it (sparrow.web.modules.skipped_modules).
+ */
+function moduleOf(facet: string, e: AssetEntry, fileEntries: ReadonlyMap<string, AssetEntry>): ModuleEntry | string {
+  const bad = (m: string) => `invalid_module: ${m}`;
+  const name = e.name ?? '';
+  if (e.mediaType !== 'text/javascript') {
+    return bad(`module ${name}: media type is ${JSON.stringify(e.mediaType)}, want "text/javascript"`);
   }
-  const record = {
-    id: asString(getField(decoded, 'id'), 'id'),
-    version: asString(getField(decoded, 'version'), 'version'),
-    hash: asBytes(getField(decoded, 'hash'), 'hash'),
-  };
-  if (!isModuleId(record.id)) throw new Error(`web: module id ${JSON.stringify(record.id)} does not follow the module-id grammar`);
-  parseVersion(record.version);
-  if (record.hash.length !== 33 || record.hash[0] !== 0x01) {
-    throw new Error(`web: module ${record.id}: hash must be 0x01 || SHA-256`);
+  if (name === '') return bad('a web.module entry has no name');
+  if (!moduleInFacet(facet, name)) return bad(`facet ${facet} may not ship module ${JSON.stringify(name)}`);
+  const meta = e.meta;
+  if (!meta) return bad(`module ${name} has no meta`);
+  const version = meta.get('version');
+  if (typeof version !== 'string' || version === '') return bad(`module ${name} has no version`);
+  try {
+    parseVersion(version);
+  } catch (err) {
+    return bad(`module ${name}: ${(err as Error).message}`);
   }
-
-  const url = asString(getField(decoded, 'url'), 'url');
-  const hostApi = asString(getField(decoded, 'hostApi'), 'hostApi');
-  parseRange(hostApi);
-
-  const rawDeps = getField(decoded, 'deps');
-  if (!Array.isArray(rawDeps)) throw new Error(`web: module ${record.id}: deps must be a list of module ids`);
+  const hostApi = meta.get('hostApi');
+  if (typeof hostApi !== 'string' || hostApi === '') return bad(`module ${name} has no hostApi`);
+  try {
+    parseRange(hostApi);
+  } catch (err) {
+    return bad(`module ${name}: hostApi: ${(err as Error).message}`);
+  }
+  const rawDeps = meta.get('deps');
   const deps: string[] = [];
-  for (const d of rawDeps) {
-    if (typeof d !== 'string' || !isModuleId(d)) {
-      throw new Error(`web: module ${record.id}: deps must be a list of module ids`);
-    }
-    deps.push(d);
-  }
-
-  const assets: AssetRef[] = [];
-  if (hasField(decoded, 'assets')) {
-    const rawAssets = getField(decoded, 'assets');
-    if (!Array.isArray(rawAssets)) throw new Error(`web: module ${record.id}: assets must be a list`);
-    for (const a of rawAssets) {
-      const p = asString(getField(a, 'path'), 'asset.path');
-      const h = asBytes(getField(a, 'hash'), 'asset.hash');
-      if (!p || h.length !== 33 || h[0] !== 0x01) {
-        throw new Error(`web: module ${record.id}: asset must have path and 0x01||SHA-256 hash`);
-      }
-      assets.push({ path: p, hash: h });
+  if (rawDeps !== undefined) {
+    if (!Array.isArray(rawDeps)) return bad(`module ${name}: deps must be a list of module ids`);
+    for (const d of rawDeps) {
+      if (typeof d !== 'string' || !isModuleId(d)) return bad(`module ${name}: deps must be a list of module ids`);
+      deps.push(d);
     }
   }
-
   let load: 'eager' | 'lazy' = 'eager';
-  if (hasField(decoded, 'load')) {
-    const l = getField(decoded, 'load');
-    if (l !== 'eager' && l !== 'lazy') throw new Error(`web: module ${record.id}: load must be "eager" or "lazy"`);
-    load = l;
+  const rawLoad = meta.get('load');
+  if (rawLoad !== undefined) {
+    if (rawLoad !== 'eager' && rawLoad !== 'lazy') return bad(`module ${name}: load must be "eager" or "lazy"`);
+    load = rawLoad;
   }
-
-  return {
-    facet,
-    id: record.id,
-    version: record.version,
-    hash: record.hash,
-    url,
-    deps,
-    hostApi,
-    assets,
-    load,
-  };
-}
-
-/** Extracts and scope-checks web.modules from a single facet (sparrow.web.modules). */
-export function extractFacetModules(facet: Facet): ModuleEntry[] {
-  const raw = facet.annotations[ANN_MODULES];
-  if (raw === undefined) return [];
-  if (!Array.isArray(raw)) {
-    throw new Error(`web: facet ${facet.name}: web.modules must be a list of web-module entries`);
-  }
-  const out: ModuleEntry[] = [];
-  for (let i = 0; i < raw.length; i++) {
-    const entry = decodeModuleEntry(raw[i] as Uint8Array | Map<unknown, unknown> | Record<string, unknown>, facet.name);
-    if (!moduleInFacet(facet.name, entry.id)) {
-      throw new Error(`web: facet ${facet.name} may not ship module ${JSON.stringify(entry.id)} (sparrow.web.modules)`);
+  const files = new Map<string, AssetEntry>();
+  const rawFiles = meta.get('files');
+  if (rawFiles !== undefined) {
+    if (!(rawFiles instanceof Map)) return bad(`module ${name}: files must be a map of path to hash`);
+    for (const [path, h] of rawFiles) {
+      if (typeof path !== 'string' || !isAssetHash(h)) return bad(`module ${name}: files must map paths to hashes in the hash format`);
+      const fe = fileEntries.get(hex(h));
+      if (!fe) return bad(`module ${name}: file ${JSON.stringify(path)} names no web.file entry of the manifest`);
+      files.set(path, fe);
     }
-    out.push(entry);
   }
-  return out;
+  return { facet, id: name, version, hash: e.hash, deps, hostApi, load, files };
 }
 
-/** Gathers modules from all facets of a schema, reporting malformed or out-of-scope entries. */
-export function extractSchemaModules(sc: Schema): { entries: ModuleEntry[]; rejected: ModuleRejection[] } {
-  const entries: ModuleEntry[] = [];
+/**
+ * The web modules of a facet's manifest (its web.module entries): the modules whose fields and name follow their
+ * rules, and the ones it skips with why. Entries of other kinds are ignored (sparrow.assets.manifests.unknown_kinds).
+ */
+export function modulesOf(facet: string, manifest: AssetManifest): { modules: ModuleEntry[]; rejected: ModuleRejection[] } {
+  const fileEntries = new Map<string, AssetEntry>();
+  for (const e of manifest.assets) if (e.kind === KIND_FILE) fileEntries.set(hex(e.hash), e);
+  const modules: ModuleEntry[] = [];
   const rejected: ModuleRejection[] = [];
-  for (const f of sc.facets) {
-    try {
-      entries.push(...extractFacetModules(f));
-    } catch (e) {
-      rejected.push({
-        facet: f.name,
-        id: f.name,
-        version: f.version,
-        reason: `invalid_modules: ${(e as Error).message}`,
-      });
-    }
+  for (const e of manifest.assets) {
+    if (e.kind !== KIND_MODULE) continue;
+    const r = moduleOf(facet, e, fileEntries);
+    if (typeof r === 'string') rejected.push({ facet, id: e.name ?? '', version: '', reason: r });
+    else modules.push(r);
   }
-  return { entries, rejected };
-}
-
-export interface FileRef {
-  hash: Uint8Array;
-  ext: string;
-  entry: ModuleEntry;
-}
-
-function extOf(p: string): string {
-  const clean = p.split('?')[0].split('#')[0];
-  const slash = clean.lastIndexOf('/');
-  const base = slash >= 0 ? clean.slice(slash + 1) : clean;
-  const dot = base.lastIndexOf('.');
-  return dot > 0 ? base.slice(dot + 1) : '';
-}
-
-export function moduleFiles(entries: readonly ModuleEntry[]): FileRef[] {
-  const out: FileRef[] = [];
-  for (const entry of entries) {
-    out.push({ hash: entry.hash, ext: extOf(entry.url) || 'js', entry });
-    for (const a of entry.assets) {
-      out.push({ hash: a.hash, ext: extOf(a.path), entry });
-    }
-  }
-  return out;
+  return { modules, rejected };
 }
 
 export interface TopLevelWebAnnotations {
@@ -244,7 +171,7 @@ export function extractTopLevelWeb(sc: Schema): TopLevelWebAnnotations {
     apply = rawApply;
   }
   for (const [k, v] of Object.entries(sc.annotations)) {
-    if (k.startsWith('web.') && k !== ANN_APPLY && k !== ANN_MODULES) {
+    if (k.startsWith('web.') && k !== ANN_APPLY) {
       config[k] = v;
     }
   }
@@ -254,19 +181,41 @@ export function extractTopLevelWeb(sc: Schema): TopLevelWebAnnotations {
 /** Why a client rejects a module whose hostApi range does not contain its host API version. */
 export const HOST_API_MISMATCH = 'host_api_mismatch';
 
-/** The modules of a schema a client with host API version hostApi loads, and the ones it rejects with why (sparrow.web.modules). */
-export function acceptModules(sc: Schema, hostApi: string): { accepted: ModuleEntry[]; rejected: ModuleRejection[] } {
-  const { entries, rejected } = extractSchemaModules(sc);
+/**
+ * The modules a client with host API version hostApi loads from a schema's manifests, and the ones it rejects with
+ * why (sparrow.web.modules). manifests holds the manifests the client fetched, by the hex of their hashes; a facet
+ * whose manifest the client does not hold contributes nothing. A facet with a reserved ID is ignored
+ * (sparrow.schema.ids.unknown_reserved_facets).
+ */
+export function acceptModules(
+  sc: Schema,
+  manifests: ReadonlyMap<string, AssetManifest>,
+  hostApi: string,
+): { accepted: ModuleEntry[]; rejected: ModuleRejection[] } {
   const accepted: ModuleEntry[] = [];
-  for (const e of entries) {
-    let ok = false;
+  const rejected: ModuleRejection[] = [];
+  for (const f of sc.facets) {
+    if (f.id < spSchema.FIRST_FREE_FACET_ID) continue;
+    let h: Uint8Array | undefined;
     try {
-      ok = rangeContains(parseRange(e.hostApi), hostApi);
+      h = facetManifestHash(f);
     } catch {
-      ok = false;
+      continue; // a malformed reference reaches nothing
     }
-    if (ok) accepted.push(e);
-    else rejected.push({ facet: e.facet, id: e.id, version: e.version, reason: HOST_API_MISMATCH });
+    const m = h && manifests.get(hex(h));
+    if (!m) continue;
+    const r = modulesOf(f.name, m);
+    rejected.push(...r.rejected);
+    for (const e of r.modules) {
+      let ok = false;
+      try {
+        ok = rangeContains(parseRange(e.hostApi), hostApi);
+      } catch {
+        ok = false;
+      }
+      if (ok) accepted.push(e);
+      else rejected.push({ facet: e.facet, id: e.id, version: e.version, reason: HOST_API_MISMATCH });
+    }
   }
   return { accepted, rejected };
 }
@@ -394,16 +343,35 @@ export class WebClient {
     return { schema: sc, raw };
   }
 
-  async fetchFile(
-    ref: string,
-    expectedHash: Uint8Array,
-    signal?: AbortSignal,
-  ): Promise<{ bytes: Uint8Array; cacheControl: string | null }> {
-    const res = await this.request('GET', ref, undefined, signal);
+  /** Fetches an asset by its hash and checks its bytes against the hash (sparrow.assets.using.verify). */
+  async fetchAsset(hash: Uint8Array, signal?: AbortSignal): Promise<{ bytes: Uint8Array; mediaType: string | null }> {
+    const res = await this.request('GET', assetUrl(hash), undefined, signal);
     const bytes = new Uint8Array(await res.arrayBuffer());
-    if (!cbor.bytesEqual(fileHash(bytes), expectedHash)) {
-      throw new Error(`web: file ${ref} does not match its hash`);
+    if (bytes.length > MAX_ASSET || !cbor.bytesEqual(assetHash(bytes), hash)) {
+      throw new Error(`web: asset ${encodeHash(hash)} does not match its hash`);
     }
-    return { bytes, cacheControl: res.headers.get('cache-control') };
+    return { bytes, mediaType: res.headers.get('content-type') };
+  }
+
+  /**
+   * Fetches a facet's manifest by its hash. The bytes must have the hash. A manifest that is not valid throws
+   * InvalidManifestError, which a caller tells apart from a fetch failure (sparrow.assets.using.invalid_manifest).
+   */
+  async fetchManifest(hash: Uint8Array, signal?: AbortSignal): Promise<AssetManifest> {
+    const { bytes } = await this.fetchAsset(hash, signal);
+    if (bytes.length > MAX_MANIFEST) throw new InvalidManifestError('the manifest is over 1 MiB');
+    try {
+      return decodeManifest(bytes);
+    } catch (err) {
+      throw new InvalidManifestError((err as Error).message);
+    }
+  }
+}
+
+/** A manifest whose bytes have their hash but are not a valid manifest: the facet's assets are not used. */
+export class InvalidManifestError extends Error {
+  constructor(reason: string) {
+    super(reason);
+    this.name = 'InvalidManifestError';
   }
 }

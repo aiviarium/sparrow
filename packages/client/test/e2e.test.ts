@@ -13,38 +13,16 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { cbor } from '@aiviarium/sparrow';
 import {
   createHull,
-  encodeHash,
-  fileHash,
   type ModuleEntry,
   type ModuleImporter,
 } from '../src/index.js';
-import { eventually } from './helpers.js';
+import { eventually, writeModuleBundle } from './helpers.js';
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const GO_DIR = join(ROOT_DIR, 'go');
 const skip = Boolean(process.env.SPARROW_SKIP_GO);
-
-function buildModule(
-  id: string,
-  version: string,
-  deps: string[],
-  code: string,
-) {
-  const bytes = new TextEncoder().encode(code);
-  const hash = fileHash(bytes);
-  const unsigned = {
-    id,
-    version,
-    hash,
-    url: `/sparrow/mods/${encodeHash(hash)}.js`,
-    deps,
-    hostApi: '^3.1',
-  };
-  return { bytes, hash, entry: unsigned };
-}
 
 const dataUrlImporter: ModuleImporter = async (_entry: ModuleEntry, bytes: Uint8Array) => {
   const url = `data:text/javascript;base64,${Buffer.from(bytes).toString('base64')}`;
@@ -120,10 +98,8 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
         host.provide('shell.ui', registry);
       }
     `;
-    const shellMod = buildModule('shell.app', '1.0.0', [], shellCode);
-    writeFileSync(join(modsDir, 'shell.app.js'), shellMod.bytes);
-    const shellCborPath = join(workDir, 'shell-modules.cbor');
-    writeFileSync(shellCborPath, cbor.encode([shellMod.entry]));
+    const shellCborPath = join(workDir, 'shell-manifest.cbor');
+    writeModuleBundle(modsDir, shellCborPath, 'shell.app', '1.0.0', [], shellCode);
 
     // 2. Feature module ("feat.ui"): depends on "shell.app", calls its own backend facet ("feat:echo"),
     //    and registers a contribution into "shell.ui".
@@ -136,10 +112,8 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
         host.onDispose(() => remove());
       }
     `;
-    const featMod = buildModule('feat.ui', '1.0.0', ['shell.app'], featCode);
-    writeFileSync(join(modsDir, 'feat.ui.js'), featMod.bytes);
-    const featCborPath = join(workDir, 'feat-modules.cbor');
-    writeFileSync(featCborPath, cbor.encode([featMod.entry]));
+    const featCborPath = join(workDir, 'feat-manifest.cbor');
+    writeModuleBundle(modsDir, featCborPath, 'feat.ui', '1.0.0', ['shell.app'], featCode);
 
     // 3. Start sparrow hub with plain HTTP/WebSocket listener and Web Profile enabled.
     const hubCfgPath = join(workDir, 'hub.json');
@@ -156,7 +130,7 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
           { token: 'bob-token', principal: 'user:bob', groups: ['group:all'] },
         ],
         web: {
-          modulesDir: modsDir,
+          assetsDir: modsDir,
           minHostApi: '3.0.0',
         },
         allowedOrigins: ['*'],
@@ -204,7 +178,7 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
       '-id', 'shell',
       '-hub', addrs.websocket,
       '-credential', 'shell-secret',
-      '-web-modules', shellCborPath,
+      '-asset-manifest', shellCborPath,
       '-backoff', '50ms',
       '-backoff-max', '200ms',
     ]);
@@ -263,7 +237,7 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
       '-id', 'feat',
       '-hub', addrs.websocket,
       '-credential', 'feat-secret',
-      '-web-modules', featCborPath,
+      '-asset-manifest', featCborPath,
       '-backoff', '50ms',
       '-backoff-max', '200ms',
     ];

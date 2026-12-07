@@ -14,6 +14,7 @@ import {
 } from '../src/index.js';
 import { buildTestServer, makeModule } from './hub-fixtures.js';
 import { eventually } from './helpers.js';
+import { assetHash, encodeHash } from '../src/index.js';
 
 describe('Hull empty shell & module lifecycle', () => {
   it('boots primary shell module + dependent feature modules, handles hot add/remove and RPC', async () => {
@@ -22,19 +23,19 @@ describe('Hull empty shell & module lifecycle', () => {
 
     const shellFacet = new FacetBuilder('shell.app', '1.0.0', {
       id: 16,
-      annotations: { 'web.modules': [shellMod.rawEntry] },
+      annotations: { 'sparrow.assets': shellMod.ref },
     }).build();
 
     const notesFb = new FacetBuilder('feat.notes', '1.0.0', {
       id: 17,
-      annotations: { 'web.modules': [notesMod.rawEntry] },
+      annotations: { 'sparrow.assets': notesMod.ref },
     });
     notesFb.service('Notes').method('list', T.unit, [0, T.string]);
     const notesFacet = notesFb.build();
 
     const srv = buildTestServer([shellFacet]);
-    srv.addFile(shellMod.hash, shellMod.bytes);
-    srv.addFile(notesMod.hash, notesMod.bytes);
+    srv.serve(shellMod);
+    srv.serve(notesMod);
 
     const events: string[] = [];
     const contributions = new Map<string, { items: string[] }>();
@@ -105,30 +106,31 @@ describe('Hull empty shell & module lifecycle', () => {
     await srv.closeServer();
   });
 
-  it('reports rejected modules via sparrow.web:moduleRejected and honors web.apply="prompt"', async () => {
+  it('reports rejected modules through onModulesRejected and honors web.apply="prompt"', async () => {
     const shellMod = makeModule('shell.app', '1.0.0');
     const badHostMod = makeModule('feat.bad.ui', '1.0.0', [], { hostApi: '^9.0' });
     const goodMod = makeModule('feat.good.ui', '1.0.0', ['shell.app']);
 
     const shellFacet = new FacetBuilder('shell.app', '1.0.0', {
       id: 16,
-      annotations: { 'web.modules': [shellMod.rawEntry] },
+      annotations: { 'sparrow.assets': shellMod.ref },
     }).build();
     const badFacet = new FacetBuilder('feat.bad', '1.0.0', {
       id: 17,
-      annotations: { 'web.modules': [badHostMod.rawEntry] },
+      annotations: { 'sparrow.assets': badHostMod.ref },
     }).build();
     const goodFacet = new FacetBuilder('feat.good', '1.0.0', {
       id: 18,
-      annotations: { 'web.modules': [goodMod.rawEntry] },
+      annotations: { 'sparrow.assets': goodMod.ref },
     }).build();
 
     const srv = buildTestServer([shellFacet, badFacet], { 'web.apply': 'prompt' });
-    srv.addFile(shellMod.hash, shellMod.bytes);
-    srv.addFile(badHostMod.hash, badHostMod.bytes);
-    srv.addFile(goodMod.hash, goodMod.bytes);
+    srv.serve(shellMod);
+    srv.serve(badHostMod);
+    srv.serve(goodMod);
 
     let pendingCount = 0;
+    const rejections: string[] = [];
     const hull = createHull({
       baseUrl: 'https://mock.local',
       hostApi: '3.2.0',
@@ -136,6 +138,7 @@ describe('Hull empty shell & module lifecycle', () => {
       connectTransport: srv.connectTransport,
       importer: async () => () => {},
       reconnect: false,
+      onModulesRejected: (r) => rejections.push(...r.map((x) => `${x.id}:${x.reason}`)),
       onUpdateAvailable: () => {
         pendingCount++;
       },
@@ -143,8 +146,7 @@ describe('Hull empty shell & module lifecycle', () => {
 
     await hull.start();
     expect(hull.loadedModules().map((m) => m.id)).toEqual(['shell.app']);
-    await eventually(() => srv.rejectedReports.length === 1, 'moduleRejected notification sent');
-    expect(srv.rejectedReports[0]).toEqual(['feat.bad.ui', '1.0.0', 'host_api_mismatch']);
+    expect(rejections).toEqual(['feat.bad.ui:host_api_mismatch']);
 
     // Update schema while web.apply == 'prompt': new module waits until applyPendingUpdate().
     const running = hull.schema;
@@ -168,11 +170,11 @@ describe('Hull local modules', () => {
     const shellMod = makeModule('shell.app', '1.0.0');
     const shellFacet = new FacetBuilder('shell.app', '1.0.0', {
       id: 16,
-      annotations: { 'web.modules': [shellMod.rawEntry] },
+      annotations: { 'sparrow.assets': shellMod.ref },
     }).build();
     const otherFacet = new FacetBuilder('acme.other', '1.0.0', { id: 18 }).build();
     const srv = buildTestServer([shellFacet]);
-    srv.addFile(shellMod.hash, shellMod.bytes);
+    srv.serve(shellMod);
     const events: string[] = [];
     const hull = createHull({
       baseUrl: 'https://mock.local',
@@ -392,6 +394,96 @@ describe('Hull local modules', () => {
     await expect(loading).rejects.toThrow(/unmounted while crow\.acme\.editor loaded/);
     expect(events).not.toContain('boot:editor');
     expect(hull.localModules()).toEqual([]);
+    await hull.stop();
+    await srv.closeServer();
+  });
+});
+
+describe('Hull assets', () => {
+  function start(srv: ReturnType<typeof buildTestServer>, extra: Partial<Parameters<typeof createHull>[0]> = {}) {
+    return createHull({
+      baseUrl: 'https://mock.local',
+      hostApi: '3.2.0',
+      fetch: srv.fetchMock,
+      connectTransport: srv.connectTransport,
+      importer: async () => () => {},
+      reconnect: false,
+      ...extra,
+    });
+  }
+
+  it('gives a module the files its manifest names, with their media types', async () => {
+    const mod = makeModule('shell.app', '1.0.0', [], {}, { 'a.css': { text: 'a { color: red }', mediaType: 'text/css' } });
+    const facet = new FacetBuilder('shell.app', '1.0.0', { id: 16, annotations: { 'sparrow.assets': mod.ref } }).build();
+    const srv = buildTestServer([facet]);
+    srv.serve(mod);
+    const got: Array<[string, string]> = [];
+    const hull = start(srv, {
+      importer: async () => async (host: ModuleHost) => {
+        got.push(['text', new TextDecoder().decode(await host.assets.get('a.css'))]);
+        await expect(host.assets.get('missing.css')).rejects.toThrow(/unknown asset/);
+      },
+    });
+    await hull.start();
+    expect(got).toEqual([['text', 'a { color: red }']]);
+    await hull.stop();
+    await srv.closeServer();
+  });
+
+  it('rejects a facet whose manifest is not valid, and loads the others', async () => {
+    const good = makeModule('shell.app', '1.0.0');
+    const goodFacet = new FacetBuilder('shell.app', '1.0.0', { id: 16, annotations: { 'sparrow.assets': good.ref } }).build();
+    const notManifest = new TextEncoder().encode('not a manifest');
+    const badRef = assetHash(notManifest);
+    const badFacet = new FacetBuilder('feat.bad', '1.0.0', { id: 17, annotations: { 'sparrow.assets': badRef } }).build();
+    const srv = buildTestServer([goodFacet, badFacet]);
+    srv.serve(good);
+    srv.serveRaw(notManifest);
+    const rejections: string[] = [];
+    const hull = start(srv, { onModulesRejected: (r) => rejections.push(...r.map((x) => `${x.facet}:${x.reason.split(':')[0]}`)) });
+    await hull.start();
+    expect(hull.loadedModules().map((m) => m.id)).toEqual(['shell.app']);
+    expect(rejections).toEqual(['feat.bad:invalid_manifest']);
+    await hull.stop();
+    await srv.closeServer();
+  });
+
+  it('fetches only the hashes a schema update brings', async () => {
+    const shell = makeModule('shell.app', '1.0.0');
+    const feat = makeModule('feat.ui', '1.0.0', ['shell.app']);
+    const shellFacet = new FacetBuilder('shell.app', '1.0.0', { id: 16, annotations: { 'sparrow.assets': shell.ref } }).build();
+    const featFacet = new FacetBuilder('feat.ui', '1.0.0', { id: 17, annotations: { 'sparrow.assets': feat.ref } }).build();
+    const srv = buildTestServer([shellFacet]);
+    srv.serve(shell);
+    srv.serve(feat);
+    const hull = start(srv);
+    await hull.start();
+    expect(srv.assetFetches.length).toBe(2); // shell's manifest and module
+    srv.assetFetches.length = 0;
+    await srv.updateSchema([shellFacet, featFacet]);
+    await eventually(() => hull.loadedModules().length === 2, 'feat.ui loaded');
+    expect(srv.assetFetches.sort()).toEqual([encodeHash(feat.ref), encodeHash(feat.hash)].sort());
+    await hull.stop();
+    await srv.closeServer();
+  });
+
+  it('ignores a facet 1 an old hub still lists', async () => {
+    const mod = makeModule('shell.app', '1.0.0');
+    const shellFacet = new FacetBuilder('shell.app', '1.0.0', { id: 16, annotations: { 'sparrow.assets': mod.ref } }).build();
+    const old = new FacetBuilder('sparrow.web', '1.0.0', { id: 1 }).build();
+    const srv = buildTestServer([old, shellFacet]);
+    srv.serve(mod);
+    let seen: string[] = [];
+    const hull = start(srv, {
+      importer: async () => async (host: ModuleHost) => {
+        seen = host.facets().map((f) => f.name);
+        expect(host.facet('sparrow.web')).toBeUndefined();
+        expect(host.facet(1)).toBeUndefined();
+      },
+    });
+    await hull.start();
+    expect(seen).toEqual(['shell.app']);
+    expect(hull.schema.facets.map((f) => f.name)).toEqual(['sparrow.web', 'shell.app']);
     await hull.stop();
     await srv.closeServer();
   });

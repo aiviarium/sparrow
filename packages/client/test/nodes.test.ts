@@ -25,9 +25,9 @@ function featFacet(id: number, name: string) {
 
 function setup(facets = [featFacet(17, 'feat.a'), featFacet(18, 'feat.b'), nodesFacet(21)]) {
   const mod = makeModule('shell.app', '1.0.0');
-  const shell = new FacetBuilder('shell.app', '1.0.0', { id: 16, annotations: { 'web.modules': [mod.rawEntry] } }).build();
+  const shell = new FacetBuilder('shell.app', '1.0.0', { id: 16, annotations: { 'sparrow.assets': mod.ref } }).build();
   const srv = buildTestServer([shell, ...facets]);
-  srv.addFile(mod.hash, mod.bytes);
+  srv.serve(mod);
   const hosts: ModuleHost[] = [];
   const clock = new FakeClock();
   const hull: Hull = createHull({

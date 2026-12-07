@@ -18,6 +18,7 @@ import {
   diff,
   encodeDelta,
   encodeSchema,
+  FIRST_FREE_FACET_ID,
   findMethod,
   findMethodByName,
   isByteStream,
@@ -913,11 +914,11 @@ export class Session {
     return this.calls.size;
   }
 
-  /** Finds a facet of the peer's schema by name or ID. */
+  /** Finds a facet of the peer's schema by name or ID. A facet with a reserved ID is not found by name (sparrow.schema.ids.unknown_reserved_facets). */
   peerFacet(facet: string | number): Facet | undefined {
     const s = this.peer?.schema;
     if (!s) return undefined;
-    return typeof facet === 'number' ? s.facets.find((f) => f.id === facet) : s.facets.find((f) => f.name === facet);
+    return typeof facet === 'number' ? s.facets.find((f) => f.id === facet) : s.facets.find((f) => f.name === facet && f.id >= FIRST_FREE_FACET_ID);
   }
 
   /** The value codec of a facet of the peer's schema (to encode or decode values by hand). */

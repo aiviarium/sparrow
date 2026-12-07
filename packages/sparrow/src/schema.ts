@@ -35,8 +35,6 @@ export const MAX_BUILTIN_TYPE = 11;
 export const FIRST_FREE_TYPE_ID = 64;
 export const FIRST_FREE_SIGIL = 64;
 export const FIRST_FREE_FACET_ID = 16;
-export const WEB_FACET_ID = 1;
-export const WEB_FACET_NAME = 'sparrow.web';
 
 /**
  * A type reference (sparrow.schema.types), in its wire shape: a TypeId, [0, T] list,
@@ -1147,8 +1145,8 @@ export function validateInterface(i: Interface): void {
 /**
  * Checks a received schema document (rule 3 of sparrow.schema.canonical_form, sparrow.schema.ids): the format, no floats,
  * facets listed sorted by ID (unless allowUnsorted), unique facet IDs and
- * names, no reserved facet ID but 1, facet 1 matching sparrow.web, and every
- * facet valid.
+ * names, and every facet with an ID of 16 or more valid. A facet with a
+ * reserved ID is skipped, not refused (sparrow.schema.ids.unknown_reserved_facets).
  */
 function checkOrder(s: Schema): void {
   for (let i = 1; i < s.facets.length; i++) {
@@ -1181,12 +1179,9 @@ export function validateSchema(s: Schema, o: { allowUnsorted?: boolean } = {}): 
     if (names.has(f.name)) throw err('duplicate_facet_name', JSON.stringify(f.name));
     ids.add(f.id);
     names.add(f.name);
-    if (f.id < FIRST_FREE_FACET_ID && f.id !== WEB_FACET_ID) {
-      throw err('reserved_facet_id', `facet ${f.id} (${JSON.stringify(f.name)}): IDs 0 and 2-15 MUST NOT appear`);
-    }
-    if (f.id === WEB_FACET_ID && !isWebFacet(f)) {
-      throw err('facet1_mismatch', 'facet 1 does not match the definition of sparrow.web by name and facet hash');
-    }
+    // A facet with a reserved ID is ignored: no checks, and the hash still
+    // covers it (sparrow.schema.ids.unknown_reserved_facets).
+    if (f.id < FIRST_FREE_FACET_ID) continue;
     validateFacet(f);
   }
 }
@@ -1211,43 +1206,6 @@ export function schemaDepth(s: Schema): number {
     }
   }
   return max;
-}
-
-// ---------------------------------------------------------------------------
-// sparrow.web (sparrow.web.modules)
-// ---------------------------------------------------------------------------
-
-/** A fresh copy of facet 1, sparrow.web. */
-export function webFacet(): Facet {
-  return {
-    id: WEB_FACET_ID,
-    name: WEB_FACET_NAME,
-    version: '1.0.0',
-    types: [],
-    services: [
-      {
-        id: 0,
-        name: 'Client',
-        methods: [{ id: 0, name: 'moduleRejected', input: [0, T.string], output: T.unit, errors: [], flags: MethodFlags.notification, annotations: {} }],
-        annotations: {},
-      },
-    ],
-    sigils: [],
-    implements: null,
-    retired: [],
-    annotations: {},
-  };
-}
-
-let webHash: Uint8Array | undefined;
-
-export function webFacetHash(): Uint8Array {
-  webHash ??= facetHash(webFacet());
-  return webHash.slice();
-}
-
-export function isWebFacet(f: Facet): boolean {
-  return f.name === WEB_FACET_NAME && bytesEqual(facetHash(f), webFacetHash());
 }
 
 // ---------------------------------------------------------------------------

@@ -14,9 +14,8 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cbor } from '@aiviarium/sparrow';
-import { encodeHash, fileHash } from '../src/index.js';
-import { eventually } from './helpers.js';
+
+import { eventually, writeModuleBundle } from './helpers.js';
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const GO_DIR = join(ROOT_DIR, 'go');
@@ -40,27 +39,6 @@ function findChromium(): string | undefined {
 
 const chromeBin = findChromium();
 const runBrowser = Boolean(process.env.SPARROW_BROWSER) && Boolean(chromeBin) && !process.env.SPARROW_SKIP_GO;
-
-function buildModule(
-  id: string,
-  version: string,
-  deps: string[],
-  code: string,
-  assets: Array<{ path: string; hash: Uint8Array }> = [],
-) {
-  const bytes = new TextEncoder().encode(code);
-  const hash = fileHash(bytes);
-  const unsigned = {
-    id,
-    version,
-    hash,
-    url: `/sparrow/mods/${encodeHash(hash)}.js`,
-    deps,
-    hostApi: '^3.1',
-    ...(assets.length ? { assets } : {}),
-  };
-  return { bytes, hash, entry: unsigned };
-}
 
 async function launchCDP(bin: string, profileDir: string) {
   const proc = spawn(
@@ -180,8 +158,6 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
     mkdirSync(dataDir, { recursive: true });
 
     const cssBytes = new TextEncoder().encode('.feat-badge { color: rgb(52, 211, 153); }\n');
-    const cssHash = fileHash(cssBytes);
-    writeFileSync(join(modsDir, 'feat.css'), cssBytes);
 
     const shellCode = `
       export default function register(host) {
@@ -217,14 +193,10 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
       }
     `;
 
-    const shellMod = buildModule('shell.app', '1.0.0', [], shellCode);
-    const featMod = buildModule('feat.ui', '1.0.0', ['shell.app'], featCode, [{ path: 'feat.css', hash: cssHash }]);
-    writeFileSync(join(modsDir, 'shell.app.js'), shellMod.bytes);
-    writeFileSync(join(modsDir, 'feat.ui.js'), featMod.bytes);
     const shellCbor = join(workDir, 'shell.cbor');
     const featCbor = join(workDir, 'feat.cbor');
-    writeFileSync(shellCbor, cbor.encode([shellMod.entry]));
-    writeFileSync(featCbor, cbor.encode([featMod.entry]));
+    writeModuleBundle(modsDir, shellCbor, 'shell.app', '1.0.0', [], shellCode);
+    writeModuleBundle(modsDir, featCbor, 'feat.ui', '1.0.0', ['shell.app'], featCode, { 'feat.css': { bytes: cssBytes, mediaType: 'text/css' } });
 
     const hubCfg = join(workDir, 'hub.json');
     const addrFile = join(workDir, 'addrs.json');
@@ -241,7 +213,7 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
           { token: 'alice-token', principal: 'user:alice', groups: ['group:all', 'group:beta'] },
           { token: 'bob-token', principal: 'user:bob', groups: ['group:all'] },
         ],
-        web: { modulesDir: modsDir, minHostApi: '3.0.0' },
+        web: { assetsDir: modsDir, minHostApi: '3.0.0' },
         allowedOrigins: ['*'],
         log: 'warn',
       }),
@@ -275,8 +247,8 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
     };
     commit(true);
 
-    procs.push(spawn(echoBin, ['echo', '-id', 'shell', '-hub', addrs.websocket, '-credential', 'shell-secret', '-web-modules', shellCbor, '-backoff', '50ms'], { stdio: 'ignore' }));
-    const featArgs = ['echo', '-id', 'feat', '-hub', addrs.websocket, '-credential', 'feat-secret', '-web-modules', featCbor, '-backoff', '50ms'];
+    procs.push(spawn(echoBin, ['echo', '-id', 'shell', '-hub', addrs.websocket, '-credential', 'shell-secret', '-asset-manifest', shellCbor, '-backoff', '50ms'], { stdio: 'ignore' }));
+    const featArgs = ['echo', '-id', 'feat', '-hub', addrs.websocket, '-credential', 'feat-secret', '-asset-manifest', featCbor, '-backoff', '50ms'];
     const featNode = spawn(echoBin, featArgs, { stdio: 'ignore' });
     procs.push(featNode);
 
