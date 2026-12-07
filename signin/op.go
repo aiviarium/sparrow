@@ -14,7 +14,7 @@ import (
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
 
-	"github.com/aiviarium/sparrow/go/signin/internal/ids"
+	"github.com/aiviarium/sparrow/signin/internal/ids"
 )
 
 // The issuer's lifetimes.

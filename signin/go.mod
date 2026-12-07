@@ -1,4 +1,4 @@
-module github.com/aiviarium/sparrow/go/signin
+module github.com/aiviarium/sparrow/signin
 
 go 1.27.0
 

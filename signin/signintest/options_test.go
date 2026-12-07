@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aiviarium/sparrow/go/signin"
+	"github.com/aiviarium/sparrow/signin"
 )
 
 // The brand names the pages and the passkey prompt.

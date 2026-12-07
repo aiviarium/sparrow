@@ -18,8 +18,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/aiviarium/sparrow/go/signin"
-	"github.com/aiviarium/sparrow/go/signin/internal/ids"
+	"github.com/aiviarium/sparrow/signin"
+	"github.com/aiviarium/sparrow/signin/internal/ids"
 )
 
 // Storage keeps the sign-in's state in Pool. Schema is the Postgres schema

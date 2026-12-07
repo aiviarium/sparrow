@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/aiviarium/sparrow/go/client"
-	"github.com/aiviarium/sparrow/go/signin"
+	"github.com/aiviarium/sparrow/signin"
 	"github.com/descope/virtualwebauthn"
 )
 
