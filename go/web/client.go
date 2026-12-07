@@ -183,40 +183,26 @@ func (c *Client) Schema(ctx context.Context, ref string, hash []byte) (*schema.S
 	return sc, b, nil
 }
 
-// File fetches a module or asset file and checks its bytes against the
-// hash its entry names (sparrow.web.modules: before running any module). It also returns the
-// response headers (Cache-Control).
-func (c *Client) File(ctx context.Context, ref string, hash []byte) ([]byte, http.Header, error) {
-	b, hdr, err := c.do(ctx, http.MethodGet, ref, nil)
+// Asset fetches an asset by its hash and checks its bytes against that hash
+// before anything uses them (sparrow.assets.using.check_before_use). It also
+// returns the response headers (Cache-Control).
+func (c *Client) Asset(ctx context.Context, hash []byte) ([]byte, http.Header, error) {
+	b, hdr, err := c.do(ctx, http.MethodGet, AssetURL(hash), nil)
 	if err != nil {
 		return nil, hdr, err
 	}
-	if !bytes.Equal(FileHash(b), hash) {
-		return nil, hdr, errors.New("web: the file does not match its signed hash")
+	if !bytes.Equal(AssetHash(b), hash) {
+		return nil, hdr, errors.New("web: the asset does not match its hash")
 	}
 	return b, hdr, nil
 }
 
-// ---------------------------------------------------------------------------
-// Accepting modules (sparrow.web.modules)
-// ---------------------------------------------------------------------------
-
-// ReasonHostAPI is why a client rejects a module whose hostApi range does
-// not contain its host API version.
-const ReasonHostAPI = "host_api_mismatch"
-
-// Accept returns the modules of a schema a client with host API version
-// hostAPI loads and the ones it rejects, with the reason each rejection
-// reports in moduleRejected.
-func Accept(sc *schema.Schema, hostAPI string) (accepted []*Entry, rejected []Rejection) {
-	entries, bad := SchemaEntries(sc)
-	rejected = append(rejected, bad...)
-	for _, e := range entries {
-		if r, err := ParseRange(e.HostAPI); err != nil || !r.Contains(hostAPI) {
-			rejected = append(rejected, Rejection{Facet: e.Facet, ID: e.ID, Version: e.Version, Reason: ReasonHostAPI})
-			continue
-		}
-		accepted = append(accepted, e)
+// Manifest fetches and checks the manifest a facet names, from the same
+// asset endpoint as any other asset (sparrow.assets.using.own_host).
+func (c *Client) Manifest(ctx context.Context, hash []byte) (*Manifest, error) {
+	b, _, err := c.Asset(ctx, hash)
+	if err != nil {
+		return nil, err
 	}
-	return accepted, rejected
+	return DecodeManifest(b)
 }

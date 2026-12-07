@@ -174,8 +174,23 @@ func TestValidateFacet(t *testing.T) {
 	}
 }
 
+// reservedFacet is a facet with a reserved ID this spec does not define,
+// which a peer ignores rather than refuses, while the schema hash still
+// covers it (schema.ids.unknown_reserved_facets).
+func reservedFacet() *Facet {
+	return &Facet{
+		ID: 1, Name: "sparrow.future", Version: "9.9.9",
+		Types: []TypeDef{}, Services: []Service{{
+			ID: 0, Name: "Future", Methods: []Method{
+				// A method that would fail Validate: checks are skipped.
+				{ID: 0, Name: "ping", Input: Named(999), Output: Named(TypeUnit)},
+			},
+		}}, Sigils: []Sigil{}, Retired: []Retired{}, Annotations: Annotations{},
+	}
+}
+
 func baseSchema() *Schema {
-	return &Schema{Format: 2, Name: "acme.host", Version: "1", Facets: []Facet{*WebFacet(), *base()},
+	return &Schema{Format: 2, Name: "acme.host", Version: "1", Facets: []Facet{*reservedFacet(), *base()},
 		Annotations: Annotations{"web.apply": cbor.AppendText(nil, "hot")}}
 }
 
@@ -198,20 +213,15 @@ func TestValidateSchema(t *testing.T) {
 			f.Name = "acme.notes"
 			s.Facets = append(s.Facets, f)
 		}, CodeDuplicateFacetName},
-		{"facet 0", func(s *Schema) { s.Facets[1].ID = 0; s.Facets = []Facet{s.Facets[1], s.Facets[0]} }, CodeReservedFacetID},
-		{"facet 15", func(s *Schema) { s.Facets[1].ID = 15 }, CodeReservedFacetID},
-		{"facet 2", func(s *Schema) { s.Facets[1].ID = 2 }, CodeReservedFacetID},
-		{"facet 1 altered", func(s *Schema) { s.Facets[0].Services[0].Methods[0].Flags = 0 }, CodeFacet1Mismatch},
-		{"facet 1 renamed", func(s *Schema) { s.Facets[0].Name = "other.web" }, CodeFacet1Mismatch},
-		{"facet 1 annotated", func(s *Schema) { s.Facets[0].Annotations = Annotations{"doc": cbor.Null} }, CodeFacet1Mismatch},
 		{"float in schema annotations", func(s *Schema) { s.Annotations["x"] = cbor.AppendFloat(nil, 2.5) }, CodeFloat},
 		{"invalid facet", func(s *Schema) { s.Facets[1].Types[0].ID = 1 }, CodeReservedID},
 		// accepted
-		{"no facet 1", func(s *Schema) { s.Facets = s.Facets[1:] }, ""},
-		{"facet 1 with unsorted content", func(s *Schema) {
-			s.Facets[0].Services[0].Annotations = Annotations{}
-		}, ""},
+		{"no reserved facet", func(s *Schema) { s.Facets = s.Facets[1:] }, ""},
 		{"two facets", func(s *Schema) { s.Facets = append(s.Facets, *other) }, ""},
+		{"reserved facet kept as written", func(s *Schema) {
+			s.Facets[0].Name = "other.web"
+			s.Facets[0].Annotations = Annotations{"doc": cbor.Null}
+		}, ""},
 	}
 	for _, tc := range tests {
 		s := baseSchema()
@@ -281,13 +291,20 @@ func TestCodecRoundTrip(t *testing.T) {
 		t.Fatal("annotation array order ignored")
 	}
 	// the facet hash ignores the facet's ID and name
-	w := WebFacet()
+	w := base()
 	w.ID, w.Name = 42, "renamed"
-	if h, _ := w.Hash(); !bytes.Equal(h, WebFacetHash()) {
+	hb0, _ := base().Hash()
+	if h, _ := w.Hash(); !bytes.Equal(h, hb0) {
 		t.Fatal("facet hash depends on id or name")
 	}
-	if ok, _ := IsWebFacet(w); ok {
-		t.Fatal("renamed web facet accepted as sparrow.web")
+	// a reserved facet is ignored by validation, but the schema hash still
+	// covers it (schema.ids.unknown_reserved_facets)
+	without := baseSchema()
+	without.Facets = without.Facets[1:]
+	hwith, _ := baseSchema().Hash()
+	hwithout, _ := without.Hash()
+	if bytes.Equal(hwith, hwithout) {
+		t.Fatal("the schema hash ignores a reserved facet")
 	}
 }
 
@@ -374,23 +391,34 @@ func TestDecodeErrors(t *testing.T) {
 	}
 }
 
-func TestWebFacet(t *testing.T) {
-	w := WebFacet()
-	if err := w.Validate(); err != nil {
+func TestReservedFacetIgnored(t *testing.T) {
+	// A facet with an ID this spec does not define is never validated, so
+	// one that breaks every rule passes (schema.ids.unknown_reserved_facets).
+	s := baseSchema()
+	if err := s.Validate(); err != nil {
+		t.Fatalf("a reserved facet is not ignored: %v", err)
+	}
+	s.Facets[0].Types = append(s.Facets[0].Types, TypeDef{Kind: KindStruct, ID: 1, Name: "X"})
+	if err := s.Validate(); err != nil {
+		t.Fatalf("a reserved facet's checks are not skipped: %v", err)
+	}
+	// A duplicate of a reserved ID is still a duplicate.
+	s2 := baseSchema()
+	s2.Facets = append([]Facet{s2.Facets[0], s2.Facets[0]}, s2.Facets[1:]...)
+	if code(s2.Validate()) != CodeDuplicateFacetID {
+		t.Fatal("a duplicate reserved ID is accepted")
+	}
+	// The hash still covers it: hashing uses the definitions as written.
+	h, err := s.Hash()
+	if err != nil {
 		t.Fatal(err)
 	}
-	m, s := w.Method(WebMethodModuleRejected)
-	if m == nil || s.ID != WebServiceClient || !m.IsNotification() || m.Name != "moduleRejected" ||
-		!m.Input.Equal(List(Named(TypeString))) || !m.Output.Equal(Named(TypeUnit)) {
-		t.Fatalf("moduleRejected = %+v", m)
+	plain, err := baseSchema().Hash()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if ok, err := IsWebFacet(w); !ok || err != nil {
-		t.Fatal("IsWebFacet")
-	}
-	h := WebFacetHash()
-	h[0] = 0
-	if WebFacetHash()[0] != HashAlgSHA256 {
-		t.Fatal("WebFacetHash returns shared memory")
+	if bytes.Equal(h, plain) {
+		t.Fatal("the schema hash does not cover a reserved facet")
 	}
 }
 

@@ -88,9 +88,9 @@ type Config struct {
 	// OpenID Connect sign-in is on the Web Profile endpoints, so it needs
 	// web; a peer hub may name their people either way.
 	Issuers []IssuerConfig `json:"issuers"`
-	// Web turns on the Web Profile: facet 1 sparrow.web, POST
-	// /sparrow/connect, /sparrow/schema/{hash} and /sparrow/mods/{hash}.{ext}
-	// on both listeners. `true` or an object (WebConfig).
+	// Web turns on the Web Profile: POST /sparrow/connect,
+	// /sparrow/schema/{hash} and /sparrow/assets/{hash} on both listeners.
+	// `true` or an object (WebConfig).
 	Web WebConfig `json:"web"`
 	// PublicURL is the hub's origin as people and programs reach it, such as
 	// "https://hub.example.com" behind a proxy that terminates TLS: the
@@ -231,9 +231,9 @@ type WebConfig struct {
 	// SessionLifetimeMs is the login session of a static token (default
 	// 8 h).
 	SessionLifetimeMs uint64 `json:"sessionLifetimeMs"`
-	// ModulesDir is a directory of module and asset files, found by the
-	// hash of their contents, which the facets' web.modules entries name.
-	ModulesDir string `json:"modulesDir"`
+	// AssetsDir is a directory of asset files, found by the hash of their
+	// contents, which the facets' manifests name.
+	AssetsDir string `json:"assetsDir"`
 	// MinHostAPI is the lowest client hostApi served (426 below it).
 	MinHostAPI string `json:"minHostApi"`
 }
@@ -610,11 +610,11 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			sum := sha256.Sum256(certs.self.Certificate[0])
 			so.CertHashes = [][]byte{sum[:]}
 		}
-		var dir web.ModuleSource
-		if c.Web.ModulesDir != "" {
-			dir = &web.ModuleDir{Dir: c.Web.ModulesDir}
+		var dir web.AssetSource
+		if c.Web.AssetsDir != "" {
+			dir = &web.AssetDir{Dir: c.Web.AssetsDir}
 		}
-		so.Modules = h.ModuleSource(dir)
+		so.Assets = h.AssetSource(dir)
 		if webSrv, err = web.NewServer(so); err != nil {
 			h.Close(time.Second)
 			closeListeners()

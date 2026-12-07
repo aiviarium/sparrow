@@ -20,8 +20,9 @@
 // 30 s), -attempt-timeout bounds one attempt (10 s), -shutdown-wait how long SIGTERM waits for the transport after
 // GoAway (5 s), and -linger the session linger; tests make them short.
 //
-// Logs go to standard error. With -web-modules it ships client modules
-// (sparrow.web.modules) in its facet.
+// Logs go to standard error. With -asset-manifest it names an asset
+// manifest (sparrow.assets) in its facet: the file's hash, published as the
+// facet's sparrow.assets annotation.
 //
 // It publishes one facet named after the node ID (default "echo") with a
 // service Echo:
@@ -70,6 +71,7 @@ import (
 	"github.com/aiviarium/sparrow/go/transport"
 	"github.com/aiviarium/sparrow/go/transport/websocket"
 	"github.com/aiviarium/sparrow/go/transport/webtransport"
+	"github.com/aiviarium/sparrow/go/web"
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
@@ -85,7 +87,7 @@ func echoMain(args []string) {
 	listen := fs.String("listen", "", "serve WebTransport on this UDP address, for a hub that dials the node")
 	listenWSS := fs.String("listen-wss", "", "serve WebSocket over TLS on this TCP address, for a hub that dials the node")
 	keyFile := fs.String("key-file", "", "with -listen: PEM file holding the node's ECDSA key, made if missing")
-	webModules := fs.String("web-modules", "", "file holding a CBOR list of signed web-module entries, published as the facet's web.modules annotation (sparrow.web.modules)")
+	assetManifest := fs.String("asset-manifest", "", "file holding a CBOR asset manifest, named by its hash in the facet's sparrow.assets annotation (sparrow.assets)")
 	backoff := fs.Duration("backoff", node.DefaultBackoff, "with -hub: first wait before dialing in again, doubling up to -backoff-max")
 	backoffMax := fs.Duration("backoff-max", node.DefaultBackoffMax, "with -hub: longest wait before dialing in again")
 	attemptTimeout := fs.Duration("attempt-timeout", node.DefaultAttemptTimeout, "with -hub: how long one attempt to dial in may take, up to the end of the handshake")
@@ -119,15 +121,18 @@ func echoMain(args []string) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	f := echoFacet(*id, n, log)
-	if *webModules != "" {
-		b, err := os.ReadFile(*webModules)
+	if *assetManifest != "" {
+		b, err := os.ReadFile(*assetManifest)
 		if err == nil {
-			err = cbor.Validate(b, cbor.Options{})
+			// The file is the facet's manifest: named by its hash, and
+			// served by the hub from its assetsDir (sparrow.assets).
+			if _, err = web.DecodeManifest(b); err == nil {
+				f.Def.Annotations[web.AnnAssets] = cbor.AppendBytes(nil, web.AssetHash(b))
+			}
 		}
 		if err != nil {
-			fail("web modules", err)
+			fail("asset manifest", err)
 		}
-		f.Def.Annotations["web.modules"] = b
 	}
 	if _, err := n.Add(ctx, f); err != nil {
 		fail("add facet", err)

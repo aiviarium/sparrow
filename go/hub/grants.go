@@ -108,7 +108,7 @@ func MethodLevel(m *schema.Method) string {
 // decider makes the two decisions of sparrow.hub.authorization by the grants of the
 // documents and the fixed grants, and by nothing else.
 //
-// The standard fixed grants are use for everyone on sparrow.web and
+// The standard fixed grants are use for everyone on
 // sparrow.interfaces and sparrow.nodes, and manage
 // for the bootstrap administrators on sparrow.hub.admin and on every slice
 // facet. The hub states more for its own facet sparrow.hub.enroll (rule
@@ -140,7 +140,7 @@ func (d *decider) fixedLevel(a Actor, f FacetRef) admin.Level {
 		return admin.LevelNone
 	}
 	switch {
-	case f.Name == schema.WebFacetName, f.Name == interfacesiface.FacetName, f.Name == nodesiface.FacetName:
+	case f.Name == interfacesiface.FacetName, f.Name == nodesiface.FacetName:
 		return admin.LevelUse
 	case f.Name == adminiface.Name || strings.HasPrefix(f.Name, adminiface.SliceFacetPrefix):
 		if d.bootstrap[a.Principal] {
@@ -193,15 +193,12 @@ func (d *decider) Allowed(a Actor, f FacetRef, m *schema.Method) bool {
 	return (m.Name == "request" && strings.HasPrefix(a.Principal, "key:")) || (m.Name == "mintToken" && d.controlsSlice(a))
 }
 
-// DecideByGrants applies the grants alone, with the fixed grant of use for
-// everyone on sparrow.web, to a local facet of a node: the effective level,
-// whether the facet is visible and whether the method is allowed. The
+// DecideByGrants applies the grants alone, with the fixed grants
+// (hub.authorization.fixed_grants), to a local facet of a node: the effective
+// level, whether the facet is visible and whether the method is allowed. The
 // conformance vectors use it.
 func DecideByGrants(grants []admin.Grant, a Actor, facet string, m *schema.Method) (lv admin.Level, visible, allowed bool) {
 	d := &decider{idx: newGrantIndex(grants)}
 	f := FacetRef{Name: facet, Node: facet}
-	if facet == schema.WebFacetName {
-		f.Node = ""
-	}
 	return d.Level(a, f), d.Visible(a, f), d.Visible(a, f) && d.Allowed(a, f, m)
 }

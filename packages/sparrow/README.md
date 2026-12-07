@@ -224,7 +224,7 @@ Also: `encodeSchema`/`decodeSchema` (and for facets, interfaces, deltas), `canon
 `facetHash`, `interfaceHash`, `schemaHash` (`0x01 || SHA-256`, synchronous), `validateSchema`,
 `validateFacet`, `validateInterface`, `checkCompatible` (sparrow.schema.evolution), `conforms` / `verifyImplements` (sparrow.schema.interfaces),
 `SchemaState` (`create`, `apply(delta)`, `applyUpdate(epoch, hash, delta)`, `hash`, `epoch`,
-`removedFacetIds()`), `diff(old, new)`, `webFacet()`. Errors are `SchemaError` with the vectors'
+`removedFacetIds()`), `diff(old, new)`. Errors are `SchemaError` with the vectors'
 vocabulary in `code` (`incompatible_change`, `facets_not_sorted`, `duplicate_sigil_name`,
 `sigil_in_two_enums`, ...).
 

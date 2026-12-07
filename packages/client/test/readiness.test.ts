@@ -35,9 +35,9 @@ function gate() {
 
 function setup(over: Partial<HullOptions> = {}, clock: FakeClock = new FakeClock()) {
   const shellMod = makeModule('shell.app', '1.0.0');
-  const shellFacet = new FacetBuilder('shell.app', '1.0.0', { id: 16, annotations: { 'web.modules': [shellMod.rawEntry] } }).build();
+  const shellFacet = new FacetBuilder('shell.app', '1.0.0', { id: 16, annotations: { 'sparrow.assets': shellMod.ref } }).build();
   const srv = buildTestServer([shellFacet]);
-  srv.addFile(shellMod.hash, shellMod.bytes);
+  srv.serve(shellMod);
   const registered: ModuleHost[] = [];
   const hull: Hull = createHull({
     baseUrl: 'https://mock.local',
@@ -99,7 +99,7 @@ describe('a session is ready only with its schema reconciled', () => {
     });
     const seenByModule: Array<{ status: string; same: boolean; facets: number }> = [];
     await hull.start();
-    expect(seenByModule).toEqual([{ status: 'connected', same: true, facets: 2 }]);
+    expect(seenByModule).toEqual([{ status: 'connected', same: true, facets: 1 }]);
     expect(srv.transports).toBe(1);
     await hull.stop();
   });
@@ -109,8 +109,8 @@ describe('a session is ready only with its schema reconciled', () => {
     await hull.start();
 
     const featMod = makeModule('feat.ui', '1.0.0', ['shell.app']);
-    srv.addFile(featMod.hash, featMod.bytes);
-    const featFacet = new FacetBuilder('feat.ui', '1.0.0', { id: 17, annotations: { 'web.modules': [featMod.rawEntry] } }).build();
+    srv.serve(featMod);
+    const featFacet = new FacetBuilder('feat.ui', '1.0.0', { id: 17, annotations: { 'sparrow.assets': featMod.ref } }).build();
     const download = gate();
     srv.faults.file = () => download.promise;
     const atConnected: number[] = [];
@@ -126,7 +126,7 @@ describe('a session is ready only with its schema reconciled', () => {
 
     download.open();
     await untilConnected(hull, clock);
-    expect(atConnected).toEqual([3]); // web, shell and feat: never the old two
+    expect(atConnected).toEqual([2]); // shell and feat: never the old one
     await hull.stop();
   });
 });
@@ -351,8 +351,8 @@ describe('a link that drops', () => {
     const { hull, srv, shellFacet, clock } = setup();
     await hull.start();
     const featMod = makeModule('feat.ui', '1.0.0', ['shell.app']);
-    srv.addFile(featMod.hash, featMod.bytes);
-    const featFacet = new FacetBuilder('feat.ui', '1.0.0', { id: 17, annotations: { 'web.modules': [featMod.rawEntry] } }).build();
+    srv.serve(featMod);
+    const featFacet = new FacetBuilder('feat.ui', '1.0.0', { id: 17, annotations: { 'sparrow.assets': featMod.ref } }).build();
     const download = gate();
     srv.faults.file = () => download.promise;
     await srv.dropLink();

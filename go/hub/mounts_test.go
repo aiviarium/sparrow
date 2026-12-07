@@ -65,12 +65,13 @@ type upstream struct {
 	web    *web.Server
 
 	acme *nd.Node
-	// modules, when set before the node dials in, are the web.modules
-	// entries of acme.notes, and files what the upstream serves by hash.
-	modules []cbor.Raw
-	files   fileMap
-	public  bool // the anonymous view lists acme.notes
-	// override answers /sparrow/mods requests instead of the Web Profile; modAuth
+	// manifest, when set before the node dials in, is the asset manifest
+	// acme.notes names in sparrow.assets, and files what the upstream
+	// serves by hash (the manifest's own bytes included).
+	manifest *web.Manifest
+	files    fileMap
+	public   bool // the anonymous view lists acme.notes
+	// override answers /sparrow/assets requests instead of the Web Profile; modAuth
 	// records each one's Authorization header.
 	override http.HandlerFunc
 	modMu    sync.Mutex
@@ -115,9 +116,13 @@ func newUpstreamSetup(t *testing.T, tune func(*Options), split bool, setup func(
 	if setup != nil {
 		setup(u)
 	}
+	if u.manifest != nil {
+		mb := web.EncodeManifest(u.manifest)
+		u.files[string(web.AssetHash(mb))] = mb
+	}
 	mux := http.NewServeMux()
 	u.srv = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, web.ModsPath) {
+		if strings.HasPrefix(r.URL.Path, web.AssetsPath) {
 			u.modMu.Lock()
 			u.modAuth = append(u.modAuth, r.Header.Get("Authorization"))
 			u.modMu.Unlock()
@@ -137,7 +142,7 @@ func newUpstreamSetup(t *testing.T, tune func(*Options), split bool, setup func(
 	mux.Handle("/sparrow/ws", f.h.WebSocketHandler(func(*http.Request) bool { return true }))
 	auth := &web.StaticTokens{Tokens: []web.StaticToken{{Token: "ada-token", Principal: ada}}, SessionLifetime: time.Hour}
 	var err error
-	u.web, err = web.NewServer(web.ServerOptions{Tickets: issuer, Auth: auth, Host: f.h, Modules: u.files, MinHostAPI: "3.0.0", Endpoints: web.Endpoints{WebSocket: u.wss}})
+	u.web, err = web.NewServer(web.ServerOptions{Tickets: issuer, Auth: auth, Host: f.h, Assets: u.files, MinHostAPI: "3.0.0", Endpoints: web.Endpoints{WebSocket: u.wss}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,12 +166,8 @@ func newUpstreamSetup(t *testing.T, tune func(*Options), split bool, setup func(
 // caller is, and danger needs manage.
 func (u *upstream) notesFacet() *nd.Facet {
 	b := nd.NewFacet("acme.notes", "1.0.0")
-	if len(u.modules) > 0 {
-		list := cbor.AppendArrayHead(nil, len(u.modules))
-		for _, e := range u.modules {
-			list = cbor.AppendRaw(list, e)
-		}
-		b.Annotation(web.AnnModules, list)
+	if u.manifest != nil {
+		b.Annotation(web.AnnAssets, cbor.AppendBytes(nil, web.AssetHash(web.EncodeManifest(u.manifest))))
 	}
 	svc := b.Service("Notes")
 	svc.Method("ping", nd.Unit, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) {

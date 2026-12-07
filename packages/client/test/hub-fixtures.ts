@@ -13,19 +13,67 @@ import {
   memPair,
   schema as spSchema,
 } from '@aiviarium/sparrow';
-import { NODES_INTERFACE_HASH, encodeHash, fileHash, type FetchLike } from '../src/index.js';
+import {
+  KIND_FILE,
+  KIND_MODULE,
+  NODES_INTERFACE_HASH,
+  assetHash,
+  encodeHash,
+  encodeManifest,
+  type AssetEntry,
+  type FetchLike,
+} from '../src/index.js';
 
-export function makeModule(id: string, version: string, deps: string[] = [], extra: Record<string, unknown> = {}) {
-  const code = `// ${id}@${version}`;
-  const bytes = new TextEncoder().encode(code);
-  const hash = fileHash(bytes);
-  return {
-    id,
-    version,
-    bytes,
-    hash,
-    rawEntry: { id, version, hash, url: `/sparrow/mods/${encodeHash(hash)}.js`, deps, hostApi: '^3.1', ...extra },
+/** A file a hub serves by its hash: its manifest entry and its bytes. */
+export interface TestAsset {
+  entry: AssetEntry;
+  bytes: Uint8Array;
+}
+
+export function makeAsset(kind: string, mediaType: string, text: string, name?: string, meta?: Record<string, unknown>): TestAsset {
+  const bytes = new TextEncoder().encode(text);
+  const entry: AssetEntry = { hash: assetHash(bytes), kind, mediaType, size: bytes.length };
+  if (name) entry.name = name;
+  if (meta) entry.meta = new Map(Object.entries(meta));
+  return { entry, bytes };
+}
+
+/**
+ * A web module of a manifest. `extra` goes into the entry's meta (hostApi, load, ...); `files` are the web.file
+ * entries the module reaches by path, and `assets` lists them all with the module (what a manifest holds).
+ */
+export function makeModule(
+  id: string,
+  version: string,
+  deps: string[] = [],
+  extra: Record<string, unknown> = {},
+  files: Record<string, { text: string; mediaType: string }> = {},
+) {
+  const bytes = new TextEncoder().encode(`// ${id}@${version}`);
+  const fileAssets = Object.entries(files).map(([path, f]) => [path, makeAsset(KIND_FILE, f.mediaType, f.text)] as const);
+  const meta: Record<string, unknown> = { version, deps, hostApi: '^3.1', ...extra };
+  if (fileAssets.length > 0) meta.files = new Map(fileAssets.map(([path, a]) => [path, a.entry.hash]));
+  const entry: AssetEntry = {
+    hash: assetHash(bytes),
+    kind: KIND_MODULE,
+    mediaType: 'text/javascript',
+    size: bytes.length,
+    name: id,
+    meta: new Map(Object.entries(meta)),
   };
+  const assets: TestAsset[] = [{ entry, bytes }, ...fileAssets.map(([, a]) => a)];
+  return { id, version, bytes, hash: entry.hash, entry, ...makeBundle(assets) };
+}
+
+/**
+ * A manifest of assets: `ref` is the sparrow.assets annotation value of a facet that brings them, and `serve` is
+ * everything a hub serves for it (the assets and the manifest itself).
+ */
+export function makeBundle(assets: readonly TestAsset[]) {
+  const manifest = encodeManifest({ assets: assets.map((a) => a.entry) });
+  const ref = assetHash(manifest);
+  const serve: TestAsset[] = [...assets, { entry: { hash: ref, kind: 'sparrow.manifest', mediaType: 'application/cbor', size: manifest.length }, bytes: manifest }];
+  return { assets, ref, manifest, serve };
 }
 
 /** The facet a hub publishes for sparrow.nodes 1.0.0 under `id`, as the Go hub builds it. */
@@ -83,11 +131,11 @@ export function nodeStatusSource() {
 }
 
 export function buildTestServer(initialFacets: ReturnType<FacetBuilder['build']>[], topAnn: Record<string, unknown> = {}) {
-  const webF = spSchema.webFacet();
-  let currentSchema = makeSchema('app', '1.0.0', [webF, ...initialFacets], topAnn);
+  let currentSchema = makeSchema('app', '1.0.0', initialFacets, topAnn);
   const files = new Map<string, Uint8Array>();
+  /** The asset hashes fetched, in order, as base64url. */
+  const assetFetches: string[] = [];
   const nodes = nodeStatusSource();
-  const rejectedReports: Array<string[]> = [];
   const authRefreshCalls: string[] = [];
   /** Fault hooks: each runs at its point in the connect and may wait on a gate or throw. */
   const faults: {
@@ -97,7 +145,7 @@ export function buildTestServer(initialFacets: ReturnType<FacetBuilder['build']>
     refuseClaim?: number;
     /** Opening the transport. */
     transport?: () => void | Promise<void>;
-    /** Serving a module file. */
+    /** Serving an asset. */
     file?: () => void | Promise<void>;
     /** The schema hash the claim advertises instead of the current one: a hub whose web endpoint is behind its sessions. */
     advertiseHash?: Uint8Array;
@@ -143,11 +191,10 @@ export function buildTestServer(initialFacets: ReturnType<FacetBuilder['build']>
         arrayBuffer: async () => new ArrayBuffer(0),
       };
     }
-    if (url.includes('/sparrow/mods/')) {
+    if (url.includes('/sparrow/assets/')) {
       await faults.file?.();
-      const name = url.split('/sparrow/mods/')[1];
-      const hs = name.split('.')[0];
-      const bytes = files.get(hs);
+      assetFetches.push(url.split('/sparrow/assets/')[1]);
+      const bytes = files.get(url.split('/sparrow/assets/')[1]);
       if (!bytes) {
         return { ok: false, status: 404, headers, text: async () => 'not found', json: async () => ({}), arrayBuffer: async () => new ArrayBuffer(0) };
       }
@@ -165,11 +212,6 @@ export function buildTestServer(initialFacets: ReturnType<FacetBuilder['build']>
       schema: currentSchema,
       props: { appName: 'Sparrow Test' },
       handlers: {
-        'sparrow.web': {
-          moduleRejected: (args: string[]) => {
-            rejectedReports.push(args);
-          },
-        },
         'sparrow.nodes': { watch: nodes.handler },
         'feat.notes': {
           list: () => ['note-1', 'note-2'],
@@ -203,7 +245,17 @@ export function buildTestServer(initialFacets: ReturnType<FacetBuilder['build']>
     get transports() {
       return transports;
     },
-    rejectedReports,
+    assetFetches,
+    /** Serves what a bundle or module brings (makeBundle, makeModule). */
+    serve(b: { serve: readonly TestAsset[] }): void {
+      for (const a of b.serve) files.set(encodeHash(a.entry.hash), a.bytes);
+    },
+    /** Serves raw bytes as the manifest of a hash, whatever they are (to test manifests that are not valid). */
+    serveRaw(bytes: Uint8Array): Uint8Array {
+      const h = assetHash(bytes);
+      files.set(encodeHash(h), bytes);
+      return h;
+    },
     authRefreshCalls,
     fetchMock,
     connectTransport: connectTransportConcurrent,
@@ -211,11 +263,8 @@ export function buildTestServer(initialFacets: ReturnType<FacetBuilder['build']>
       return activeSrv;
     },
     async updateSchema(nextFacets: ReturnType<FacetBuilder['build']>[], nextTopAnn: Record<string, unknown> = {}) {
-      currentSchema = makeSchema('app', '1.0.0', [webF, ...nextFacets], nextTopAnn);
+      currentSchema = makeSchema('app', '1.0.0', nextFacets, nextTopAnn);
       if (activeSrv) await activeSrv.updateSchema(currentSchema);
-    },
-    addFile(hash: Uint8Array, bytes: Uint8Array) {
-      files.set(encodeHash(hash), bytes);
     },
     /** Ends the hub's side of the current session, as a dropped link does. */
     async dropLink() {

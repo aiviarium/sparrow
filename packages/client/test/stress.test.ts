@@ -13,9 +13,8 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cbor } from '@aiviarium/sparrow';
-import { encodeHash, fileHash } from '../src/index.js';
-import { eventually } from './helpers.js';
+
+import { eventually, writeModuleBundle } from './helpers.js';
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const GO_DIR = join(ROOT_DIR, 'go');
@@ -39,24 +38,6 @@ function findChromium(): string | undefined {
 
 const chromeBin = findChromium();
 const runStress = Boolean(process.env.SPARROW_STRESS) && Boolean(chromeBin) && !process.env.SPARROW_SKIP_GO;
-
-function buildModule(
-  id: string,
-  version: string,
-  code: string,
-) {
-  const bytes = new TextEncoder().encode(code);
-  const hash = fileHash(bytes);
-  const unsigned = {
-    id,
-    version,
-    hash,
-    url: `/sparrow/mods/${encodeHash(hash)}.js`,
-    deps: [],
-    hostApi: '^3.1',
-  };
-  return { bytes, hash, entry: unsigned };
-}
 
 async function launchCDP(bin: string, profileDir: string) {
   const proc = spawn(
@@ -167,16 +148,17 @@ describe.skipIf(!runStress)('real Chromium browser stress test (file transfers +
     const echoBin = join(binDir, 'sparrow');
     execFileSync('go', ['build', '-o', hubBin, './cmd/sparrow'], { cwd: GO_DIR, stdio: 'pipe' });
 
-    const stressMod = buildModule(
+    writeModuleBundle(
+      modsDir,
+      join(tmp, 'files-manifest.cbor'),
       'files.app',
       '1.0.0',
+      [],
       `export default function register(host) {
         window.__stressHost = host;
         host.onDispose(() => { window.__stressHost = null; });
       }`,
     );
-    writeFileSync(join(modsDir, `${encodeHash(stressMod.hash)}.js`), stressMod.bytes);
-    writeFileSync(join(tmp, 'files-mods.cbor'), cbor.encode([stressMod.entry]));
 
     // Start static server for the hull page + dist bundles.
     httpSrv = http.createServer((req, res) => {
@@ -237,7 +219,7 @@ window.__ready = true;
       dataDir: storeDir,
       bootstrap: [{ principal: 'user:admin', credential: 'admin-tok' }],
       tokens: [{ token: 'alice-tok', principal: 'user:alice' }],
-      web: { modulesDir: modsDir, minHostApi: '3.0.0' },
+      web: { assetsDir: modsDir, minHostApi: '3.0.0' },
       allowedOrigins: ['*'],
       log: 'warn',
     };
@@ -264,7 +246,7 @@ window.__ready = true;
 
     filesProc = spawn(
       echoBin,
-      ['echo', '-id', 'files', '-hub', addrs.websocket, '-credential', 'files-cred', '-web-modules', join(tmp, 'files-mods.cbor'), '-backoff', '50ms'],
+      ['echo', '-id', 'files', '-hub', addrs.websocket, '-credential', 'files-cred', '-asset-manifest', join(tmp, 'files-manifest.cbor'), '-backoff', '50ms'],
       { stdio: ['ignore', 'ignore', 'pipe'] },
     );
     let filesErr = '';

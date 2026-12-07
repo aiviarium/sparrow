@@ -2,8 +2,7 @@
 // for schemas, facets, type definitions, services, methods, sigils and
 // interfaces; their CBOR encoding; canonical form and hashes; validation;
 // the compatibility check between versions of a facet (sparrow.schema.evolution); interface
-// conformance on wire shapes (sparrow.schema.interfaces); deltas (sparrow.schema.canonical_form); and the built-in facet 1,
-// sparrow.web (sparrow.web.modules).
+// conformance on wire shapes (sparrow.schema.interfaces); and deltas (sparrow.schema.canonical_form).
 package schema
 
 import (
@@ -39,10 +38,10 @@ const (
 	FirstFreeTypeID uint64 = 64
 	// FirstFreeSigil is the first sigil a facet may define.
 	FirstFreeSigil uint64 = 64
-	// FirstFreeFacetID is the first facet ID outside the reserved range.
+	// FirstFreeFacetID is the first facet ID outside the reserved range
+	// (sparrow.schema.ids). Facets this spec does not define may not use
+	// IDs below it, and a peer ignores a facet that lists one.
 	FirstFreeFacetID uint64 = 16
-	// WebFacetID is the ID of the built-in facet sparrow.web.
-	WebFacetID uint64 = 1
 )
 
 // TypeKind is the kind of a user-defined type.

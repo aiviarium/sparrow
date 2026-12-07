@@ -12,7 +12,7 @@
       "facet_map": {
         "hub_facet_id": 17,
         "node_facet_id": 16,
-        "facet_hash": "01b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400"
+        "facet_hash": "017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257"
       },
       "elapsed_ms": 50,
       "caller_stream": "leased",
@@ -274,7 +274,7 @@
       "omitted_facet_ids": [
         17
       ],
-      "hash": "01b5f052ff0a4f833466a6b65c224478dc65dc82f566492dde8d55a42bdd5880f2"
+      "hash": "01fe43339c8bf0223d42a05bb670d89ff737f59a58a91777c4293e7c48e8586e9c"
     },
     {
       "name": "hub/node-ids",
@@ -647,7 +647,7 @@
     },
     {
       "name": "hub/grant-decisions",
-      "description": "Decisions by grants (hub.authorization): the effective level is the highest among the grants that apply to the principal or one of its groups on the facet's listed name, plus the fixed grant of use for everyone on sparrow.web; visible is view or higher; allowed is visible and the level is at least what the method needs (use, or manage for a method marked for managers). N.* matches N itself.",
+      "description": "Decisions by grants (hub.authorization): the effective level is the highest among the grants that apply to the principal or one of its groups on the facet's listed name; visible is view or higher; allowed is visible and the level is at least what the method needs (use, or manage for a method marked for managers). N.* matches N itself. A hub's own facets, such as sparrow.nodes, get nothing from a document's grants.",
       "spec": "hub.authorization",
       "type": "grant_decision_table",
       "grants": [
@@ -750,11 +750,11 @@
         {
           "principal": "node:acme.charts",
           "groups": [],
-          "facet": "sparrow.web",
+          "facet": "sparrow.nodes",
           "needs": "use",
-          "level": "use",
-          "visible": true,
-          "allowed": true
+          "level": "none",
+          "visible": false,
+          "allowed": false
         },
         {
           "principal": "user:bo@login.example.com",

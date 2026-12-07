@@ -1,17 +1,6 @@
 // Semver 2.0 precedence, hostApi ranges, file hashes and facet web.* keys (sparrow.web.modules).
 // Mirrors go/web/semver.go and go/web/modules.go.
 
-import { sha256 } from '@aiviarium/sparrow';
-
-/** File hash in schema-hash format: 0x01 || SHA-256(data) (sparrow.web.modules). */
-export function fileHash(data: Uint8Array): Uint8Array {
-  const h = sha256(data);
-  const out = new Uint8Array(1 + h.length);
-  out[0] = 0x01;
-  out.set(h, 1);
-  return out;
-}
-
 export interface Semver {
   major: bigint;
   minor: bigint;
@@ -261,13 +250,7 @@ export function rangeContains(range: SemverRange, version: string): boolean {
   return false;
 }
 
-/** Splits a facet's web.* keys into honoured (only web.modules) and ignored (sparrow.web.modules). */
+/** Splits a facet's web.* keys into honoured and ignored: a facet carries no web.* key a client honours (sparrow.web.modules). */
 export function facetWebKeys(keys: readonly string[]): { honoured: string[]; ignored: string[] } {
-  const honoured: string[] = [];
-  const ignored: string[] = [];
-  for (const k of keys) {
-    if (k === 'web.modules') honoured.push(k);
-    else if (k.startsWith('web.')) ignored.push(k);
-  }
-  return { honoured, ignored };
+  return { honoured: [], ignored: keys.filter((k) => k.startsWith('web.')) };
 }

@@ -3,78 +3,6 @@
   "area": "schema",
   "vectors": [
     {
-      "name": "facet/sparrow-web",
-      "description": "Facet 1, sparrow.web (sparrow.web.modules): service 0 Client, notification method 0 moduleRejected with input [0, 6] and output unit. Every web-profile server includes it.",
-      "spec": "schema.document, schema.canonical_form",
-      "type": "facet",
-      "input": [
-        1,
-        "sparrow.web",
-        "1.0.0",
-        [],
-        [
-          [
-            0,
-            "Client",
-            [
-              [
-                0,
-                "moduleRejected",
-                [
-                  0,
-                  6
-                ],
-                0,
-                [],
-                2,
-                {}
-              ]
-            ],
-            {}
-          ]
-        ],
-        [],
-        null,
-        [],
-        {}
-      ],
-      "canonical": [
-        1,
-        "sparrow.web",
-        "1.0.0",
-        [],
-        [
-          [
-            0,
-            "Client",
-            [
-              [
-                0,
-                "moduleRejected",
-                [
-                  0,
-                  6
-                ],
-                0,
-                [],
-                2,
-                {}
-              ]
-            ],
-            {}
-          ]
-        ],
-        [],
-        null,
-        [],
-        {}
-      ],
-      "canonical_cbor": "89016b73706172726f772e77656265312e302e308081840066436c69656e748187006e6d6f64756c6552656a6563746564820006008002a0a080f680a0",
-      "hash_input_diag": "[0, \"\", \"1.0.0\", [], [[0, \"Client\", [[0, \"moduleRejected\", [0, 6], 0, [], 2, {}]], {}]], [], null, [], {}]",
-      "hash_input_cbor": "89006065312e302e308081840066436c69656e748187006e6d6f64756c6552656a6563746564820006008002a0a080f680a0",
-      "facet_hash": "01e85d06f6da94d5dbf3e1a36b217f94aee8c187967b5732e91d72a444c0248bbf"
-    },
-    {
       "name": "facet/acme-notes",
       "description": "Facet 16 'acme.notes': a struct with a tombstoned field (tag 5, flag 0x4) and a deprecated field, a sparse struct, an enum, a union, an alias, two services, method flags incl. 0x8 and 0x10, sigils of all three kinds, retired IDs. Input unsorted.",
       "spec": "schema.document, schema.canonical_form",
@@ -944,7 +872,7 @@
     },
     {
       "name": "facet/acme-charts",
-      "description": "Facet 17 'acme.charts': implements interface acme.charts.Renderer under its own names and annotations, adds a type and a service of its own, and ships a signed web module in its web.modules annotation.",
+      "description": "Facet 17 'acme.charts': implements interface acme.charts.Renderer under its own names and annotations, adds a type and a service of its own, and names its asset manifest in sparrow.assets.",
       "spec": "schema.document, schema.canonical_form",
       "type": "facet",
       "input": [
@@ -1135,29 +1063,9 @@
         [],
         {
           "doc": "Chart rendering.",
-          "web.modules": [
-            {
-              "id": "acme.charts.ui",
-              "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-              "deps": [
-                "acme.core.boot"
-              ],
-              "hash": {
-                "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-              },
-              "load": "lazy",
-              "assets": [
-                {
-                  "hash": {
-                    "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                  },
-                  "path": "charts.css"
-                }
-              ],
-              "hostApi": "^3.1",
-              "version": "1.4.2"
-            }
-          ]
+          "sparrow.assets": {
+            "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+          }
         }
       ],
       "canonical": [
@@ -1348,35 +1256,15 @@
         [],
         {
           "doc": "Chart rendering.",
-          "web.modules": [
-            {
-              "id": "acme.charts.ui",
-              "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-              "deps": [
-                "acme.core.boot"
-              ],
-              "hash": {
-                "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-              },
-              "load": "lazy",
-              "assets": [
-                {
-                  "hash": {
-                    "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                  },
-                  "path": "charts.css"
-                }
-              ],
-              "hostApi": "^3.1",
-              "version": "1.4.2"
-            }
-          ]
+          "sparrow.assets": {
+            "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+          }
         }
       ],
-      "canonical_cbor": "89116b61636d652e63686172747365312e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6b7765622e6d6f64756c657381a86269646e61636d652e6368617274732e75696375726c783d2f73706172726f772f6d6f64732f415841447148327736374c6a48496f55796c6f6443465653386a314b5442346652325532626d7834692d386e2e6a736464657073816e61636d652e636f72652e626f6f7464686173685821017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27646c6f6164646c617a796661737365747381a264686173685821014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db65498764706174686a6368617274732e63737367686f7374417069645e332e316776657273696f6e65312e342e32",
-      "hash_input_diag": "[0, \"\", \"1.0.0\", [[0, 64, \"Chart\", [[0, \"type\", 65, 0, {}], [1, \"heading\", [2, 6], 1, {\"ui.placeholder\": \"Untitled\"}], [2, \"data\", [0, 66], 0, {}]], 0, {\"doc\": \"What to draw.\"}], [1, 65, \"Kind\", [64, 65], {}], [0, 66, \"DataSeries\", [[0, \"name\", 6, 0, {}], [1, \"values\", [0, 2], 0, {}]], 0, {}], [0, 80, \"Theme\", [[0, \"name\", 6, 0, {}], [1, \"dark\", [2, 1], 1, {}]], 0, {}]], [[0, \"ChartRenderer\", [[0, \"draw\", 64, 7, [66], 1, {\"doc\": \"Returns SVG bytes.\"}]], {\"auth.hint\": \"public\"}], [1, \"Themes\", [[1, \"listThemes\", 0, [0, 80], [], 1, {}], [3, \"setTheme\", 6, 0, [], 2, {}]], {}]], [[64, \"Kind.line\", 0, {}], [65, \"Kind.bar\", 0, {}], [66, \"chart.unsupported\", 1, {\"http.status\": 422}]], h'016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b1', [], {\"doc\": \"Chart rendering.\", \"web.modules\": [{\"id\": \"acme.charts.ui\", \"url\": \"/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js\", \"deps\": [\"acme.core.boot\"], \"hash\": h'017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27', \"load\": \"lazy\", \"assets\": [{\"hash\": h'014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987', \"path\": \"charts.css\"}], \"hostApi\": \"^3.1\", \"version\": \"1.4.2\"}]}]",
-      "hash_input_cbor": "89006065312e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6b7765622e6d6f64756c657381a86269646e61636d652e6368617274732e75696375726c783d2f73706172726f772f6d6f64732f415841447148327736374c6a48496f55796c6f6443465653386a314b5442346652325532626d7834692d386e2e6a736464657073816e61636d652e636f72652e626f6f7464686173685821017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27646c6f6164646c617a796661737365747381a264686173685821014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db65498764706174686a6368617274732e63737367686f7374417069645e332e316776657273696f6e65312e342e32",
-      "facet_hash": "01b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400"
+      "canonical_cbor": "89116b61636d652e63686172747365312e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6e73706172726f772e617373657473582101dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5",
+      "hash_input_diag": "[0, \"\", \"1.0.0\", [[0, 64, \"Chart\", [[0, \"type\", 65, 0, {}], [1, \"heading\", [2, 6], 1, {\"ui.placeholder\": \"Untitled\"}], [2, \"data\", [0, 66], 0, {}]], 0, {\"doc\": \"What to draw.\"}], [1, 65, \"Kind\", [64, 65], {}], [0, 66, \"DataSeries\", [[0, \"name\", 6, 0, {}], [1, \"values\", [0, 2], 0, {}]], 0, {}], [0, 80, \"Theme\", [[0, \"name\", 6, 0, {}], [1, \"dark\", [2, 1], 1, {}]], 0, {}]], [[0, \"ChartRenderer\", [[0, \"draw\", 64, 7, [66], 1, {\"doc\": \"Returns SVG bytes.\"}]], {\"auth.hint\": \"public\"}], [1, \"Themes\", [[1, \"listThemes\", 0, [0, 80], [], 1, {}], [3, \"setTheme\", 6, 0, [], 2, {}]], {}]], [[64, \"Kind.line\", 0, {}], [65, \"Kind.bar\", 0, {}], [66, \"chart.unsupported\", 1, {\"http.status\": 422}]], h'016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b1', [], {\"doc\": \"Chart rendering.\", \"sparrow.assets\": h'01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5'}]",
+      "hash_input_cbor": "89006065312e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6e73706172726f772e617373657473582101dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5",
+      "facet_hash": "017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257"
     },
     {
       "name": "interface/acme-charts-renderer",
@@ -2493,29 +2381,9 @@
         [],
         {
           "doc": "Chart rendering.",
-          "web.modules": [
-            {
-              "id": "acme.charts.ui",
-              "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-              "deps": [
-                "acme.core.boot"
-              ],
-              "hash": {
-                "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-              },
-              "load": "lazy",
-              "assets": [
-                {
-                  "hash": {
-                    "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                  },
-                  "path": "charts.css"
-                }
-              ],
-              "hostApi": "^3.1",
-              "version": "1.4.2"
-            }
-          ]
+          "sparrow.assets": {
+            "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+          }
         }
       ],
       "expected_conforms": true,
@@ -2858,29 +2726,9 @@
         [],
         {
           "doc": "Chart rendering.",
-          "web.modules": [
-            {
-              "id": "acme.charts.ui",
-              "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-              "deps": [
-                "acme.core.boot"
-              ],
-              "hash": {
-                "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-              },
-              "load": "lazy",
-              "assets": [
-                {
-                  "hash": {
-                    "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                  },
-                  "path": "charts.css"
-                }
-              ],
-              "hostApi": "^3.1",
-              "version": "1.4.2"
-            }
-          ]
+          "sparrow.assets": {
+            "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+          }
         }
       ],
       "expected_conforms": false,
@@ -3094,29 +2942,9 @@
         [],
         {
           "doc": "Chart rendering.",
-          "web.modules": [
-            {
-              "id": "acme.charts.ui",
-              "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-              "deps": [
-                "acme.core.boot"
-              ],
-              "hash": {
-                "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-              },
-              "load": "lazy",
-              "assets": [
-                {
-                  "hash": {
-                    "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                  },
-                  "path": "charts.css"
-                }
-              ],
-              "hostApi": "^3.1",
-              "version": "1.4.2"
-            }
-          ]
+          "sparrow.assets": {
+            "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+          }
         }
       ],
       "expected_conforms": true,
@@ -3316,29 +3144,9 @@
         [],
         {
           "doc": "Chart rendering.",
-          "web.modules": [
-            {
-              "id": "acme.charts.ui",
-              "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-              "deps": [
-                "acme.core.boot"
-              ],
-              "hash": {
-                "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-              },
-              "load": "lazy",
-              "assets": [
-                {
-                  "hash": {
-                    "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                  },
-                  "path": "charts.css"
-                }
-              ],
-              "hostApi": "^3.1",
-              "version": "1.4.2"
-            }
-          ]
+          "sparrow.assets": {
+            "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+          }
         }
       ],
       "expected_conforms": true,
@@ -3538,29 +3346,9 @@
         [],
         {
           "doc": "Chart rendering.",
-          "web.modules": [
-            {
-              "id": "acme.charts.ui",
-              "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-              "deps": [
-                "acme.core.boot"
-              ],
-              "hash": {
-                "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-              },
-              "load": "lazy",
-              "assets": [
-                {
-                  "hash": {
-                    "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                  },
-                  "path": "charts.css"
-                }
-              ],
-              "hostApi": "^3.1",
-              "version": "1.4.2"
-            }
-          ]
+          "sparrow.assets": {
+            "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+          }
         }
       ],
       "expected_conforms": false,
@@ -3762,29 +3550,9 @@
         [],
         {
           "doc": "Chart rendering.",
-          "web.modules": [
-            {
-              "id": "acme.charts.ui",
-              "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-              "deps": [
-                "acme.core.boot"
-              ],
-              "hash": {
-                "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-              },
-              "load": "lazy",
-              "assets": [
-                {
-                  "hash": {
-                    "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                  },
-                  "path": "charts.css"
-                }
-              ],
-              "hostApi": "^3.1",
-              "version": "1.4.2"
-            }
-          ]
+          "sparrow.assets": {
+            "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+          }
         }
       ],
       "expected_conforms": false,
@@ -3795,7 +3563,1318 @@
     },
     {
       "name": "schema/server-base",
-      "description": "Server schema 'acme.host' with facets 1 (sparrow.web), 16 (acme.notes) and 17 (acme.charts), listed by ID as sparrow.schema.ids requires (their contents unsorted), and top-level web.* annotations (web.apply, web.keys with the acme certificate, web.revoked). The schema hash covers [format, name, version, [* [facet_id, facet_name, facet_hash]], annotations].",
+      "description": "Server schema 'acme.host' with facets 16 (acme.notes) and 17 (acme.charts), listed by ID as sparrow.schema.ids requires (their contents unsorted), and top-level web.* annotations (web.apply, web.keys with the acme certificate, web.revoked). The schema hash covers [format, name, version, [* [facet_id, facet_name, facet_hash]], annotations].",
+      "spec": "schema.document, schema.canonical_form",
+      "type": "schema",
+      "input": [
+        2,
+        "acme.host",
+        "2026.12.1",
+        [
+          [
+            16,
+            "acme.notes",
+            "1.0.0",
+            [
+              [
+                1,
+                66,
+                "Color",
+                [
+                  72,
+                  70,
+                  71
+                ],
+                {}
+              ],
+              [
+                0,
+                64,
+                "Note",
+                [
+                  [
+                    3,
+                    "tags",
+                    [
+                      0,
+                      6
+                    ],
+                    0,
+                    {}
+                  ],
+                  [
+                    0,
+                    "id",
+                    68,
+                    0,
+                    {}
+                  ],
+                  [
+                    7,
+                    "pinned",
+                    1,
+                    3,
+                    {
+                      "deprecated.use": "color"
+                    }
+                  ],
+                  [
+                    5,
+                    "legacyLabel",
+                    6,
+                    5,
+                    {}
+                  ],
+                  [
+                    2,
+                    "body",
+                    [
+                      2,
+                      6
+                    ],
+                    1,
+                    {
+                      "ui.maxLength": 20000,
+                      "ui.multiline": true
+                    }
+                  ],
+                  [
+                    1,
+                    "title",
+                    6,
+                    0,
+                    {}
+                  ],
+                  [
+                    6,
+                    "color",
+                    [
+                      2,
+                      66
+                    ],
+                    1,
+                    {}
+                  ],
+                  [
+                    4,
+                    "updated",
+                    8,
+                    0,
+                    {}
+                  ]
+                ],
+                0,
+                {
+                  "ui.icon": "sticky-note",
+                  "ui.label": "Note"
+                }
+              ],
+              [
+                0,
+                69,
+                "Attachment",
+                [
+                  [
+                    2,
+                    "data",
+                    [
+                      4
+                    ],
+                    0,
+                    {}
+                  ],
+                  [
+                    0,
+                    "name",
+                    6,
+                    0,
+                    {}
+                  ],
+                  [
+                    1,
+                    "mime",
+                    [
+                      2,
+                      6
+                    ],
+                    1,
+                    {}
+                  ]
+                ],
+                0,
+                {}
+              ],
+              [
+                2,
+                67,
+                "Change",
+                [
+                  [
+                    1,
+                    "deleted",
+                    68,
+                    0,
+                    {}
+                  ],
+                  [
+                    2,
+                    "cleared",
+                    0,
+                    0,
+                    {}
+                  ],
+                  [
+                    0,
+                    "upserted",
+                    64,
+                    0,
+                    {}
+                  ]
+                ],
+                {}
+              ],
+              [
+                0,
+                65,
+                "NoteFilter",
+                [
+                  [
+                    2,
+                    "limit",
+                    [
+                      2,
+                      3
+                    ],
+                    1,
+                    {}
+                  ],
+                  [
+                    0,
+                    "query",
+                    [
+                      2,
+                      6
+                    ],
+                    1,
+                    {}
+                  ],
+                  [
+                    4,
+                    "tags",
+                    [
+                      2,
+                      [
+                        0,
+                        6
+                      ]
+                    ],
+                    1,
+                    {}
+                  ],
+                  [
+                    1,
+                    "color",
+                    [
+                      2,
+                      66
+                    ],
+                    1,
+                    {}
+                  ],
+                  [
+                    3,
+                    "since",
+                    [
+                      2,
+                      8
+                    ],
+                    1,
+                    {}
+                  ]
+                ],
+                1,
+                {}
+              ],
+              [
+                3,
+                68,
+                "NoteId",
+                9,
+                {}
+              ]
+            ],
+            [
+              [
+                1,
+                "Admin",
+                [
+                  [
+                    113,
+                    "touch",
+                    0,
+                    0,
+                    [],
+                    2,
+                    {}
+                  ],
+                  [
+                    111,
+                    "sync",
+                    [
+                      3,
+                      67
+                    ],
+                    [
+                      3,
+                      67
+                    ],
+                    [
+                      65
+                    ],
+                    24,
+                    {}
+                  ],
+                  [
+                    110,
+                    "import",
+                    [
+                      3,
+                      64
+                    ],
+                    3,
+                    [
+                      64
+                    ],
+                    8,
+                    {}
+                  ],
+                  [
+                    112,
+                    "restore",
+                    [
+                      4
+                    ],
+                    3,
+                    [],
+                    8,
+                    {
+                      "auth.role": "admin"
+                    }
+                  ]
+                ],
+                {
+                  "auth.role": "admin"
+                }
+              ],
+              [
+                0,
+                "Notes",
+                [
+                  [
+                    103,
+                    "attach",
+                    69,
+                    0,
+                    [
+                      64
+                    ],
+                    8,
+                    {
+                      "doc": "Attach a file to a note; the data travels as a byte token."
+                    }
+                  ],
+                  [
+                    101,
+                    "put",
+                    64,
+                    68,
+                    [
+                      65,
+                      64
+                    ],
+                    0,
+                    {}
+                  ],
+                  [
+                    104,
+                    "export",
+                    65,
+                    [
+                      4
+                    ],
+                    [],
+                    17,
+                    {
+                      "http.contentType": "application/zip"
+                    }
+                  ],
+                  [
+                    100,
+                    "get",
+                    68,
+                    64,
+                    [],
+                    1,
+                    {
+                      "doc": "Fetch one note by id."
+                    }
+                  ],
+                  [
+                    102,
+                    "watch",
+                    65,
+                    [
+                      3,
+                      67
+                    ],
+                    [],
+                    20,
+                    {}
+                  ]
+                ],
+                {
+                  "doc": "Personal notes."
+                }
+              ]
+            ],
+            [
+              [
+                80,
+                "note.updated",
+                2,
+                {}
+              ],
+              [
+                71,
+                "Color.green",
+                0,
+                {}
+              ],
+              [
+                65,
+                "conflict",
+                1,
+                {
+                  "http.status": 409
+                }
+              ],
+              [
+                70,
+                "Color.red",
+                0,
+                {}
+              ],
+              [
+                64,
+                "quota_exceeded",
+                1,
+                {
+                  "http.status": 429
+                }
+              ],
+              [
+                72,
+                "Color.blue",
+                0,
+                {}
+              ],
+              [
+                81,
+                "note.deleted",
+                2,
+                {}
+              ]
+            ],
+            null,
+            [
+              [
+                3,
+                82
+              ],
+              [
+                0,
+                70
+              ]
+            ],
+            {
+              "acme.owner": "notes-team"
+            }
+          ],
+          [
+            17,
+            "acme.charts",
+            "1.0.0",
+            [
+              [
+                0,
+                64,
+                "Chart",
+                [
+                  [
+                    1,
+                    "heading",
+                    [
+                      2,
+                      6
+                    ],
+                    1,
+                    {
+                      "ui.placeholder": "Untitled"
+                    }
+                  ],
+                  [
+                    0,
+                    "type",
+                    65,
+                    0,
+                    {}
+                  ],
+                  [
+                    2,
+                    "data",
+                    [
+                      0,
+                      66
+                    ],
+                    0,
+                    {}
+                  ]
+                ],
+                0,
+                {
+                  "doc": "What to draw."
+                }
+              ],
+              [
+                1,
+                65,
+                "Kind",
+                [
+                  64,
+                  65
+                ],
+                {}
+              ],
+              [
+                0,
+                66,
+                "DataSeries",
+                [
+                  [
+                    0,
+                    "name",
+                    6,
+                    0,
+                    {}
+                  ],
+                  [
+                    1,
+                    "values",
+                    [
+                      0,
+                      2
+                    ],
+                    0,
+                    {}
+                  ]
+                ],
+                0,
+                {}
+              ],
+              [
+                0,
+                80,
+                "Theme",
+                [
+                  [
+                    1,
+                    "dark",
+                    [
+                      2,
+                      1
+                    ],
+                    1,
+                    {}
+                  ],
+                  [
+                    0,
+                    "name",
+                    6,
+                    0,
+                    {}
+                  ]
+                ],
+                0,
+                {}
+              ]
+            ],
+            [
+              [
+                0,
+                "ChartRenderer",
+                [
+                  [
+                    0,
+                    "draw",
+                    64,
+                    7,
+                    [
+                      66
+                    ],
+                    1,
+                    {
+                      "doc": "Returns SVG bytes."
+                    }
+                  ]
+                ],
+                {
+                  "auth.hint": "public"
+                }
+              ],
+              [
+                1,
+                "Themes",
+                [
+                  [
+                    1,
+                    "listThemes",
+                    0,
+                    [
+                      0,
+                      80
+                    ],
+                    [],
+                    1,
+                    {}
+                  ],
+                  [
+                    3,
+                    "setTheme",
+                    6,
+                    0,
+                    [],
+                    2,
+                    {}
+                  ]
+                ],
+                {}
+              ]
+            ],
+            [
+              [
+                66,
+                "chart.unsupported",
+                1,
+                {
+                  "http.status": 422
+                }
+              ],
+              [
+                64,
+                "Kind.line",
+                0,
+                {}
+              ],
+              [
+                65,
+                "Kind.bar",
+                0,
+                {}
+              ]
+            ],
+            {
+              "$bytes": "016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b1"
+            },
+            [],
+            {
+              "doc": "Chart rendering.",
+              "sparrow.assets": {
+                "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+              }
+            }
+          ]
+        ],
+        {
+          "web.apply": "reload"
+        }
+      ],
+      "canonical": [
+        2,
+        "acme.host",
+        "2026.12.1",
+        [
+          [
+            16,
+            "acme.notes",
+            "1.0.0",
+            [
+              [
+                0,
+                64,
+                "Note",
+                [
+                  [
+                    0,
+                    "id",
+                    68,
+                    0,
+                    {}
+                  ],
+                  [
+                    1,
+                    "title",
+                    6,
+                    0,
+                    {}
+                  ],
+                  [
+                    2,
+                    "body",
+                    [
+                      2,
+                      6
+                    ],
+                    1,
+                    {
+                      "ui.maxLength": 20000,
+                      "ui.multiline": true
+                    }
+                  ],
+                  [
+                    3,
+                    "tags",
+                    [
+                      0,
+                      6
+                    ],
+                    0,
+                    {}
+                  ],
+                  [
+                    4,
+                    "updated",
+                    8,
+                    0,
+                    {}
+                  ],
+                  [
+                    5,
+                    "legacyLabel",
+                    6,
+                    5,
+                    {}
+                  ],
+                  [
+                    6,
+                    "color",
+                    [
+                      2,
+                      66
+                    ],
+                    1,
+                    {}
+                  ],
+                  [
+                    7,
+                    "pinned",
+                    1,
+                    3,
+                    {
+                      "deprecated.use": "color"
+                    }
+                  ]
+                ],
+                0,
+                {
+                  "ui.icon": "sticky-note",
+                  "ui.label": "Note"
+                }
+              ],
+              [
+                0,
+                65,
+                "NoteFilter",
+                [
+                  [
+                    0,
+                    "query",
+                    [
+                      2,
+                      6
+                    ],
+                    1,
+                    {}
+                  ],
+                  [
+                    1,
+                    "color",
+                    [
+                      2,
+                      66
+                    ],
+                    1,
+                    {}
+                  ],
+                  [
+                    2,
+                    "limit",
+                    [
+                      2,
+                      3
+                    ],
+                    1,
+                    {}
+                  ],
+                  [
+                    3,
+                    "since",
+                    [
+                      2,
+                      8
+                    ],
+                    1,
+                    {}
+                  ],
+                  [
+                    4,
+                    "tags",
+                    [
+                      2,
+                      [
+                        0,
+                        6
+                      ]
+                    ],
+                    1,
+                    {}
+                  ]
+                ],
+                1,
+                {}
+              ],
+              [
+                1,
+                66,
+                "Color",
+                [
+                  70,
+                  71,
+                  72
+                ],
+                {}
+              ],
+              [
+                2,
+                67,
+                "Change",
+                [
+                  [
+                    0,
+                    "upserted",
+                    64,
+                    0,
+                    {}
+                  ],
+                  [
+                    1,
+                    "deleted",
+                    68,
+                    0,
+                    {}
+                  ],
+                  [
+                    2,
+                    "cleared",
+                    0,
+                    0,
+                    {}
+                  ]
+                ],
+                {}
+              ],
+              [
+                3,
+                68,
+                "NoteId",
+                9,
+                {}
+              ],
+              [
+                0,
+                69,
+                "Attachment",
+                [
+                  [
+                    0,
+                    "name",
+                    6,
+                    0,
+                    {}
+                  ],
+                  [
+                    1,
+                    "mime",
+                    [
+                      2,
+                      6
+                    ],
+                    1,
+                    {}
+                  ],
+                  [
+                    2,
+                    "data",
+                    [
+                      4
+                    ],
+                    0,
+                    {}
+                  ]
+                ],
+                0,
+                {}
+              ]
+            ],
+            [
+              [
+                0,
+                "Notes",
+                [
+                  [
+                    100,
+                    "get",
+                    68,
+                    64,
+                    [],
+                    1,
+                    {
+                      "doc": "Fetch one note by id."
+                    }
+                  ],
+                  [
+                    101,
+                    "put",
+                    64,
+                    68,
+                    [
+                      64,
+                      65
+                    ],
+                    0,
+                    {}
+                  ],
+                  [
+                    102,
+                    "watch",
+                    65,
+                    [
+                      3,
+                      67
+                    ],
+                    [],
+                    20,
+                    {}
+                  ],
+                  [
+                    103,
+                    "attach",
+                    69,
+                    0,
+                    [
+                      64
+                    ],
+                    8,
+                    {
+                      "doc": "Attach a file to a note; the data travels as a byte token."
+                    }
+                  ],
+                  [
+                    104,
+                    "export",
+                    65,
+                    [
+                      4
+                    ],
+                    [],
+                    17,
+                    {
+                      "http.contentType": "application/zip"
+                    }
+                  ]
+                ],
+                {
+                  "doc": "Personal notes."
+                }
+              ],
+              [
+                1,
+                "Admin",
+                [
+                  [
+                    110,
+                    "import",
+                    [
+                      3,
+                      64
+                    ],
+                    3,
+                    [
+                      64
+                    ],
+                    8,
+                    {}
+                  ],
+                  [
+                    111,
+                    "sync",
+                    [
+                      3,
+                      67
+                    ],
+                    [
+                      3,
+                      67
+                    ],
+                    [
+                      65
+                    ],
+                    24,
+                    {}
+                  ],
+                  [
+                    112,
+                    "restore",
+                    [
+                      4
+                    ],
+                    3,
+                    [],
+                    8,
+                    {
+                      "auth.role": "admin"
+                    }
+                  ],
+                  [
+                    113,
+                    "touch",
+                    0,
+                    0,
+                    [],
+                    2,
+                    {}
+                  ]
+                ],
+                {
+                  "auth.role": "admin"
+                }
+              ]
+            ],
+            [
+              [
+                64,
+                "quota_exceeded",
+                1,
+                {
+                  "http.status": 429
+                }
+              ],
+              [
+                65,
+                "conflict",
+                1,
+                {
+                  "http.status": 409
+                }
+              ],
+              [
+                70,
+                "Color.red",
+                0,
+                {}
+              ],
+              [
+                71,
+                "Color.green",
+                0,
+                {}
+              ],
+              [
+                72,
+                "Color.blue",
+                0,
+                {}
+              ],
+              [
+                80,
+                "note.updated",
+                2,
+                {}
+              ],
+              [
+                81,
+                "note.deleted",
+                2,
+                {}
+              ]
+            ],
+            null,
+            [
+              [
+                0,
+                70
+              ],
+              [
+                3,
+                82
+              ]
+            ],
+            {
+              "acme.owner": "notes-team"
+            }
+          ],
+          [
+            17,
+            "acme.charts",
+            "1.0.0",
+            [
+              [
+                0,
+                64,
+                "Chart",
+                [
+                  [
+                    0,
+                    "type",
+                    65,
+                    0,
+                    {}
+                  ],
+                  [
+                    1,
+                    "heading",
+                    [
+                      2,
+                      6
+                    ],
+                    1,
+                    {
+                      "ui.placeholder": "Untitled"
+                    }
+                  ],
+                  [
+                    2,
+                    "data",
+                    [
+                      0,
+                      66
+                    ],
+                    0,
+                    {}
+                  ]
+                ],
+                0,
+                {
+                  "doc": "What to draw."
+                }
+              ],
+              [
+                1,
+                65,
+                "Kind",
+                [
+                  64,
+                  65
+                ],
+                {}
+              ],
+              [
+                0,
+                66,
+                "DataSeries",
+                [
+                  [
+                    0,
+                    "name",
+                    6,
+                    0,
+                    {}
+                  ],
+                  [
+                    1,
+                    "values",
+                    [
+                      0,
+                      2
+                    ],
+                    0,
+                    {}
+                  ]
+                ],
+                0,
+                {}
+              ],
+              [
+                0,
+                80,
+                "Theme",
+                [
+                  [
+                    0,
+                    "name",
+                    6,
+                    0,
+                    {}
+                  ],
+                  [
+                    1,
+                    "dark",
+                    [
+                      2,
+                      1
+                    ],
+                    1,
+                    {}
+                  ]
+                ],
+                0,
+                {}
+              ]
+            ],
+            [
+              [
+                0,
+                "ChartRenderer",
+                [
+                  [
+                    0,
+                    "draw",
+                    64,
+                    7,
+                    [
+                      66
+                    ],
+                    1,
+                    {
+                      "doc": "Returns SVG bytes."
+                    }
+                  ]
+                ],
+                {
+                  "auth.hint": "public"
+                }
+              ],
+              [
+                1,
+                "Themes",
+                [
+                  [
+                    1,
+                    "listThemes",
+                    0,
+                    [
+                      0,
+                      80
+                    ],
+                    [],
+                    1,
+                    {}
+                  ],
+                  [
+                    3,
+                    "setTheme",
+                    6,
+                    0,
+                    [],
+                    2,
+                    {}
+                  ]
+                ],
+                {}
+              ]
+            ],
+            [
+              [
+                64,
+                "Kind.line",
+                0,
+                {}
+              ],
+              [
+                65,
+                "Kind.bar",
+                0,
+                {}
+              ],
+              [
+                66,
+                "chart.unsupported",
+                1,
+                {
+                  "http.status": 422
+                }
+              ]
+            ],
+            {
+              "$bytes": "016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b1"
+            },
+            [],
+            {
+              "doc": "Chart rendering.",
+              "sparrow.assets": {
+                "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+              }
+            }
+          ]
+        ],
+        {
+          "web.apply": "reload"
+        }
+      ],
+      "canonical_cbor": "85026961636d652e686f737469323032362e31322e318289106a61636d652e6e6f74657365312e302e308686001840644e6f7465888500626964184400a08501657469746c650600a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58503647461677382000600a0850467757064617465640800a085056b6c65676163794c6162656c0605a0850665636f6c6f728202184201a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f7200a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018416a4e6f746546696c74657285850065717565727982020601a0850165636f6c6f728202184201a08502656c696d697482020301a085036573696e636582020801a085046474616773820282000601a001a08501184265436f6c6f7283184618471848a085021843664368616e6765838500687570736572746564184000a085016764656c65746564184400a0850267636c65617265640000a0a085031844664e6f7465496409a0860018456a4174746163686d656e74838500646e616d650600a08501646d696d6582020601a085026464617461810400a000a0828400654e6f7465738587186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718656370757418401844821840184100a08718666577617463681841820318438014a08718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a6970a163646f636f506572736f6e616c206e6f7465732e84016541646d696e8487186e66696d706f7274820318400381184008a087186f6473796e6382031843820318438118411818a087187067726573746f72658104038008a169617574682e726f6c656561646d696e87187165746f75636800008002a0a169617574682e726f6c656561646d696e878418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad84184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418476b436f6c6f722e677265656e00a08418486a436f6c6f722e626c756500a08418506c6e6f74652e7570646174656402a08418516c6e6f74652e64656c6574656402a0f6828200184682031852a16a61636d652e6f776e65726a6e6f7465732d7465616d89116b61636d652e63686172747365312e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6e73706172726f772e617373657473582101dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5a1697765622e6170706c796672656c6f6164",
+      "canonical_length": 1521,
+      "facet_hashes": [
+        {
+          "facet_id": 16,
+          "facet_name": "acme.notes",
+          "facet_hash": "013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f46"
+        },
+        {
+          "facet_id": 17,
+          "facet_name": "acme.charts",
+          "facet_hash": "017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257"
+        }
+      ],
+      "hash_input": [
+        2,
+        "acme.host",
+        "2026.12.1",
+        [
+          [
+            16,
+            "acme.notes",
+            {
+              "$bytes": "013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f46"
+            }
+          ],
+          [
+            17,
+            "acme.charts",
+            {
+              "$bytes": "017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257"
+            }
+          ]
+        ],
+        {
+          "web.apply": "reload"
+        }
+      ],
+      "hash_input_diag": "[2, \"acme.host\", \"2026.12.1\", [[16, \"acme.notes\", h'013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f46'], [17, \"acme.charts\", h'017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257']], {\"web.apply\": \"reload\"}]",
+      "hash_input_cbor": "85026961636d652e686f737469323032362e31322e318283106a61636d652e6e6f7465735821013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f4683116b61636d652e6368617274735821017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257a1697765622e6170706c796672656c6f6164",
+      "hash": "011006ec21dba1ed568703fd3687d002aaf99189b9aec0b856ecbab59e1feee9ae"
+    },
+    {
+      "name": "schema/reserved-facet-ignored",
+      "description": "Server schema 'acme.host' with facets 1 (sparrow.future, an ID this spec does not define), 16 and 17. A peer ignores a reserved facet it does not know, skipping its checks and calling nothing on it: facet 1 references type 999, which its own definitions never define, and the schema is still valid. The schema hash covers it like any other facet (schema.ids.unknown_reserved_facets).",
       "spec": "schema.document, schema.canonical_form",
       "type": "schema",
       "input": [
@@ -3805,9 +4884,26 @@
         [
           [
             1,
-            "sparrow.web",
+            "sparrow.future",
             "1.0.0",
-            [],
+            [
+              [
+                0,
+                64,
+                "Later",
+                [
+                  [
+                    0,
+                    "note",
+                    999,
+                    0,
+                    {}
+                  ]
+                ],
+                0,
+                {}
+              ]
+            ],
             [
               [
                 0,
@@ -3815,7 +4911,7 @@
                 [
                   [
                     0,
-                    "moduleRejected",
+                    "later",
                     [
                       0,
                       6
@@ -4451,35 +5547,13 @@
             [],
             {
               "doc": "Chart rendering.",
-              "web.modules": [
-                {
-                  "id": "acme.charts.ui",
-                  "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-                  "deps": [
-                    "acme.core.boot"
-                  ],
-                  "hash": {
-                    "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-                  },
-                  "load": "lazy",
-                  "assets": [
-                    {
-                      "hash": {
-                        "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                      },
-                      "path": "charts.css"
-                    }
-                  ],
-                  "hostApi": "^3.1",
-                  "version": "1.4.2"
-                }
-              ]
+              "sparrow.assets": {
+                "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+              }
             }
           ]
         ],
-        {
-          "web.apply": "reload"
-        }
+        {}
       ],
       "canonical": [
         2,
@@ -4488,9 +5562,26 @@
         [
           [
             1,
-            "sparrow.web",
+            "sparrow.future",
             "1.0.0",
-            [],
+            [
+              [
+                0,
+                64,
+                "Later",
+                [
+                  [
+                    0,
+                    "note",
+                    999,
+                    0,
+                    {}
+                  ]
+                ],
+                0,
+                {}
+              ]
+            ],
             [
               [
                 0,
@@ -4498,7 +5589,7 @@
                 [
                   [
                     0,
-                    "moduleRejected",
+                    "later",
                     [
                       0,
                       6
@@ -5134,43 +6225,21 @@
             [],
             {
               "doc": "Chart rendering.",
-              "web.modules": [
-                {
-                  "id": "acme.charts.ui",
-                  "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-                  "deps": [
-                    "acme.core.boot"
-                  ],
-                  "hash": {
-                    "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-                  },
-                  "load": "lazy",
-                  "assets": [
-                    {
-                      "hash": {
-                        "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                      },
-                      "path": "charts.css"
-                    }
-                  ],
-                  "hostApi": "^3.1",
-                  "version": "1.4.2"
-                }
-              ]
+              "sparrow.assets": {
+                "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+              }
             }
           ]
         ],
-        {
-          "web.apply": "reload"
-        }
+        {}
       ],
-      "canonical_cbor": "85026961636d652e686f737469323032362e31322e318389016b73706172726f772e77656265312e302e308081840066436c69656e748187006e6d6f64756c6552656a6563746564820006008002a0a080f680a089106a61636d652e6e6f74657365312e302e308686001840644e6f7465888500626964184400a08501657469746c650600a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58503647461677382000600a0850467757064617465640800a085056b6c65676163794c6162656c0605a0850665636f6c6f728202184201a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f7200a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018416a4e6f746546696c74657285850065717565727982020601a0850165636f6c6f728202184201a08502656c696d697482020301a085036573696e636582020801a085046474616773820282000601a001a08501184265436f6c6f7283184618471848a085021843664368616e6765838500687570736572746564184000a085016764656c65746564184400a0850267636c65617265640000a0a085031844664e6f7465496409a0860018456a4174746163686d656e74838500646e616d650600a08501646d696d6582020601a085026464617461810400a000a0828400654e6f7465738587186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718656370757418401844821840184100a08718666577617463681841820318438014a08718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a6970a163646f636f506572736f6e616c206e6f7465732e84016541646d696e8487186e66696d706f7274820318400381184008a087186f6473796e6382031843820318438118411818a087187067726573746f72658104038008a169617574682e726f6c656561646d696e87187165746f75636800008002a0a169617574682e726f6c656561646d696e878418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad84184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418476b436f6c6f722e677265656e00a08418486a436f6c6f722e626c756500a08418506c6e6f74652e7570646174656402a08418516c6e6f74652e64656c6574656402a0f6828200184682031852a16a61636d652e6f776e65726a6e6f7465732d7465616d89116b61636d652e63686172747365312e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6b7765622e6d6f64756c657381a86269646e61636d652e6368617274732e75696375726c783d2f73706172726f772f6d6f64732f415841447148327736374c6a48496f55796c6f6443465653386a314b5442346652325532626d7834692d386e2e6a736464657073816e61636d652e636f72652e626f6f7464686173685821017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27646c6f6164646c617a796661737365747381a264686173685821014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db65498764706174686a6368617274732e63737367686f7374417069645e332e316776657273696f6e65312e342e32a1697765622e6170706c796672656c6f6164",
-      "canonical_length": 1794,
+      "canonical_cbor": "85026961636d652e686f737469323032362e31322e318389016e73706172726f772e66757475726565312e302e308186001840654c61746572818500646e6f74651903e700a000a081840066436c69656e74818700656c61746572820006008002a0a080f680a089106a61636d652e6e6f74657365312e302e308686001840644e6f7465888500626964184400a08501657469746c650600a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58503647461677382000600a0850467757064617465640800a085056b6c65676163794c6162656c0605a0850665636f6c6f728202184201a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f7200a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018416a4e6f746546696c74657285850065717565727982020601a0850165636f6c6f728202184201a08502656c696d697482020301a085036573696e636582020801a085046474616773820282000601a001a08501184265436f6c6f7283184618471848a085021843664368616e6765838500687570736572746564184000a085016764656c65746564184400a0850267636c65617265640000a0a085031844664e6f7465496409a0860018456a4174746163686d656e74838500646e616d650600a08501646d696d6582020601a085026464617461810400a000a0828400654e6f7465738587186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718656370757418401844821840184100a08718666577617463681841820318438014a08718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a6970a163646f636f506572736f6e616c206e6f7465732e84016541646d696e8487186e66696d706f7274820318400381184008a087186f6473796e6382031843820318438118411818a087187067726573746f72658104038008a169617574682e726f6c656561646d696e87187165746f75636800008002a0a169617574682e726f6c656561646d696e878418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad84184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418476b436f6c6f722e677265656e00a08418486a436f6c6f722e626c756500a08418506c6e6f74652e7570646174656402a08418516c6e6f74652e64656c6574656402a0f6828200184682031852a16a61636d652e6f776e65726a6e6f7465732d7465616d89116b61636d652e63686172747365312e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6e73706172726f772e617373657473582101dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5a0",
+      "canonical_length": 1584,
       "facet_hashes": [
         {
           "facet_id": 1,
-          "facet_name": "sparrow.web",
-          "facet_hash": "01e85d06f6da94d5dbf3e1a36b217f94aee8c187967b5732e91d72a444c0248bbf"
+          "facet_name": "sparrow.future",
+          "facet_hash": "01a12896c5e19723989228c46f8a8be1d8471ce9b87cab8ea51fbce9bb7e645373"
         },
         {
           "facet_id": 16,
@@ -5180,7 +6249,7 @@
         {
           "facet_id": 17,
           "facet_name": "acme.charts",
-          "facet_hash": "01b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400"
+          "facet_hash": "017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257"
         }
       ],
       "hash_input": [
@@ -5190,9 +6259,9 @@
         [
           [
             1,
-            "sparrow.web",
+            "sparrow.future",
             {
-              "$bytes": "01e85d06f6da94d5dbf3e1a36b217f94aee8c187967b5732e91d72a444c0248bbf"
+              "$bytes": "01a12896c5e19723989228c46f8a8be1d8471ce9b87cab8ea51fbce9bb7e645373"
             }
           ],
           [
@@ -5206,17 +6275,15 @@
             17,
             "acme.charts",
             {
-              "$bytes": "01b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400"
+              "$bytes": "017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257"
             }
           ]
         ],
-        {
-          "web.apply": "reload"
-        }
+        {}
       ],
-      "hash_input_diag": "[2, \"acme.host\", \"2026.12.1\", [[1, \"sparrow.web\", h'01e85d06f6da94d5dbf3e1a36b217f94aee8c187967b5732e91d72a444c0248bbf'], [16, \"acme.notes\", h'013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f46'], [17, \"acme.charts\", h'01b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400']], {\"web.apply\": \"reload\"}]",
-      "hash_input_cbor": "85026961636d652e686f737469323032362e31322e318383016b73706172726f772e776562582101e85d06f6da94d5dbf3e1a36b217f94aee8c187967b5732e91d72a444c0248bbf83106a61636d652e6e6f7465735821013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f4683116b61636d652e636861727473582101b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400a1697765622e6170706c796672656c6f6164",
-      "hash": "014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c"
+      "hash_input_diag": "[2, \"acme.host\", \"2026.12.1\", [[1, \"sparrow.future\", h'01a12896c5e19723989228c46f8a8be1d8471ce9b87cab8ea51fbce9bb7e645373'], [16, \"acme.notes\", h'013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f46'], [17, \"acme.charts\", h'017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257']], {}]",
+      "hash_input_cbor": "85026961636d652e686f737469323032362e31322e318383016e73706172726f772e667574757265582101a12896c5e19723989228c46f8a8be1d8471ce9b87cab8ea51fbce9bb7e64537383106a61636d652e6e6f7465735821013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f4683116b61636d652e6368617274735821017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257a0",
+      "hash": "019cc4d020f4cb7732089c2e5fdf5ab2ef671aab8b07ac8e57f680711a8baee523"
     },
     {
       "name": "schema/client",
@@ -5539,29 +6606,9 @@
             [],
             {
               "doc": "Chart rendering.",
-              "web.modules": [
-                {
-                  "id": "acme.charts.ui",
-                  "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-                  "deps": [
-                    "acme.core.boot"
-                  ],
-                  "hash": {
-                    "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-                  },
-                  "load": "lazy",
-                  "assets": [
-                    {
-                      "hash": {
-                        "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                      },
-                      "path": "charts.css"
-                    }
-                  ],
-                  "hostApi": "^3.1",
-                  "version": "1.4.2"
-                }
-              ]
+              "sparrow.assets": {
+                "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+              }
             }
           ]
         ],
@@ -5760,41 +6807,21 @@
             [],
             {
               "doc": "Chart rendering.",
-              "web.modules": [
-                {
-                  "id": "acme.charts.ui",
-                  "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-                  "deps": [
-                    "acme.core.boot"
-                  ],
-                  "hash": {
-                    "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-                  },
-                  "load": "lazy",
-                  "assets": [
-                    {
-                      "hash": {
-                        "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                      },
-                      "path": "charts.css"
-                    }
-                  ],
-                  "hostApi": "^3.1",
-                  "version": "1.4.2"
-                }
-              ]
+              "sparrow.assets": {
+                "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+              }
             }
           ]
         ],
         {}
       ],
-      "canonical_cbor": "85026b61636d652e63686172747365312e302e308189106b61636d652e63686172747365312e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6b7765622e6d6f64756c657381a86269646e61636d652e6368617274732e75696375726c783d2f73706172726f772f6d6f64732f415841447148327736374c6a48496f55796c6f6443465653386a314b5442346652325532626d7834692d386e2e6a736464657073816e61636d652e636f72652e626f6f7464686173685821017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27646c6f6164646c617a796661737365747381a264686173685821014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db65498764706174686a6368617274732e63737367686f7374417069645e332e316776657273696f6e65312e342e32a0",
-      "canonical_length": 739,
+      "canonical_cbor": "85026b61636d652e63686172747365312e302e308189106b61636d652e63686172747365312e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6e73706172726f772e617373657473582101dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5a0",
+      "canonical_length": 527,
       "facet_hashes": [
         {
           "facet_id": 16,
           "facet_name": "acme.charts",
-          "facet_hash": "01b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400"
+          "facet_hash": "017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257"
         }
       ],
       "hash_input": [
@@ -5806,15 +6833,15 @@
             16,
             "acme.charts",
             {
-              "$bytes": "01b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400"
+              "$bytes": "017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257"
             }
           ]
         ],
         {}
       ],
-      "hash_input_diag": "[2, \"acme.charts\", \"1.0.0\", [[16, \"acme.charts\", h'01b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400']], {}]",
-      "hash_input_cbor": "85026b61636d652e63686172747365312e302e308183106b61636d652e636861727473582101b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400a0",
-      "hash": "01025f51ccbcd7d283bfa179dcb554a12b589bf808426772bc0106face9f9d1a39"
+      "hash_input_diag": "[2, \"acme.charts\", \"1.0.0\", [[16, \"acme.charts\", h'017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257']], {}]",
+      "hash_input_cbor": "85026b61636d652e63686172747365312e302e308183106b61636d652e6368617274735821017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257a0",
+      "hash": "01d32d54693e92b4737fc58835d94bcc278bbb984ed5eb8c499367519a1d0ee62f"
     },
     {
       "name": "schema/shared-definitions",
@@ -6443,29 +7470,9 @@
             [],
             {
               "doc": "Chart rendering.",
-              "web.modules": [
-                {
-                  "id": "acme.charts.ui",
-                  "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-                  "deps": [
-                    "acme.core.boot"
-                  ],
-                  "hash": {
-                    "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-                  },
-                  "load": "lazy",
-                  "assets": [
-                    {
-                      "hash": {
-                        "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                      },
-                      "path": "charts.css"
-                    }
-                  ],
-                  "hostApi": "^3.1",
-                  "version": "1.4.2"
-                }
-              ]
+              "sparrow.assets": {
+                "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+              }
             }
           ],
           [
@@ -7951,29 +8958,9 @@
             [],
             {
               "doc": "Chart rendering.",
-              "web.modules": [
-                {
-                  "id": "acme.charts.ui",
-                  "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-                  "deps": [
-                    "acme.core.boot"
-                  ],
-                  "hash": {
-                    "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-                  },
-                  "load": "lazy",
-                  "assets": [
-                    {
-                      "hash": {
-                        "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                      },
-                      "path": "charts.css"
-                    }
-                  ],
-                  "hostApi": "^3.1",
-                  "version": "1.4.2"
-                }
-              ]
+              "sparrow.assets": {
+                "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+              }
             }
           ],
           [
@@ -7989,8 +8976,8 @@
         ],
         {}
       ],
-      "canonical_cbor": "85026861636d652e68756265312e302e308489106a61636d652e6e6f74657365312e302e308686001840644e6f7465888500626964184400a08501657469746c650600a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58503647461677382000600a0850467757064617465640800a085056b6c65676163794c6162656c0605a0850665636f6c6f728202184201a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f7200a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018416a4e6f746546696c74657285850065717565727982020601a0850165636f6c6f728202184201a08502656c696d697482020301a085036573696e636582020801a085046474616773820282000601a001a08501184265436f6c6f7283184618471848a085021843664368616e6765838500687570736572746564184000a085016764656c65746564184400a0850267636c65617265640000a0a085031844664e6f7465496409a0860018456a4174746163686d656e74838500646e616d650600a08501646d696d6582020601a085026464617461810400a000a0828400654e6f7465738587186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718656370757418401844821840184100a08718666577617463681841820318438014a08718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a6970a163646f636f506572736f6e616c206e6f7465732e84016541646d696e8487186e66696d706f7274820318400381184008a087186f6473796e6382031843820318438118411818a087187067726573746f72658104038008a169617574682e726f6c656561646d696e87187165746f75636800008002a0a169617574682e726f6c656561646d696e878418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad84184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418476b436f6c6f722e677265656e00a08418486a436f6c6f722e626c756500a08418506c6e6f74652e7570646174656402a08418516c6e6f74652e64656c6574656402a0f6828200184682031852a16a61636d652e6f776e65726a6e6f7465732d7465616d89116b61636d652e63686172747365312e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6b7765622e6d6f64756c657381a86269646e61636d652e6368617274732e75696375726c783d2f73706172726f772f6d6f64732f415841447148327736374c6a48496f55796c6f6443465653386a314b5442346652325532626d7834692d386e2e6a736464657073816e61636d652e636f72652e626f6f7464686173685821017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27646c6f6164646c617a796661737365747381a264686173685821014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db65498764706174686a6368617274732e63737367686f7374417069645e332e316776657273696f6e65312e342e3283126a626574612e6e6f7465731083136b67616d6d612e6e6f74657310a0",
-      "canonical_length": 1740,
+      "canonical_cbor": "85026861636d652e68756265312e302e308489106a61636d652e6e6f74657365312e302e308686001840644e6f7465888500626964184400a08501657469746c650600a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58503647461677382000600a0850467757064617465640800a085056b6c65676163794c6162656c0605a0850665636f6c6f728202184201a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f7200a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018416a4e6f746546696c74657285850065717565727982020601a0850165636f6c6f728202184201a08502656c696d697482020301a085036573696e636582020801a085046474616773820282000601a001a08501184265436f6c6f7283184618471848a085021843664368616e6765838500687570736572746564184000a085016764656c65746564184400a0850267636c65617265640000a0a085031844664e6f7465496409a0860018456a4174746163686d656e74838500646e616d650600a08501646d696d6582020601a085026464617461810400a000a0828400654e6f7465738587186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718656370757418401844821840184100a08718666577617463681841820318438014a08718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a6970a163646f636f506572736f6e616c206e6f7465732e84016541646d696e8487186e66696d706f7274820318400381184008a087186f6473796e6382031843820318438118411818a087187067726573746f72658104038008a169617574682e726f6c656561646d696e87187165746f75636800008002a0a169617574682e726f6c656561646d696e878418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad84184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418476b436f6c6f722e677265656e00a08418486a436f6c6f722e626c756500a08418506c6e6f74652e7570646174656402a08418516c6e6f74652e64656c6574656402a0f6828200184682031852a16a61636d652e6f776e65726a6e6f7465732d7465616d89116b61636d652e63686172747365312e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6e73706172726f772e617373657473582101dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f583126a626574612e6e6f7465731083136b67616d6d612e6e6f74657310a0",
+      "canonical_length": 1528,
       "facet_hashes": [
         {
           "facet_id": 16,
@@ -8000,7 +8987,7 @@
         {
           "facet_id": 17,
           "facet_name": "acme.charts",
-          "facet_hash": "01b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400"
+          "facet_hash": "017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257"
         },
         {
           "facet_id": 18,
@@ -8029,7 +9016,7 @@
             17,
             "acme.charts",
             {
-              "$bytes": "01b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400"
+              "$bytes": "017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257"
             }
           ],
           [
@@ -8049,9 +9036,9 @@
         ],
         {}
       ],
-      "hash_input_diag": "[2, \"acme.hub\", \"1.0.0\", [[16, \"acme.notes\", h'013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f46'], [17, \"acme.charts\", h'01b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400'], [18, \"beta.notes\", h'013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f46'], [19, \"gamma.notes\", h'013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f46']], {}]",
-      "hash_input_cbor": "85026861636d652e68756265312e302e308483106a61636d652e6e6f7465735821013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f4683116b61636d652e636861727473582101b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b40083126a626574612e6e6f7465735821013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f4683136b67616d6d612e6e6f7465735821013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f46a0",
-      "hash": "01250518156b60a2be4584950ee7b6440f1ece807e6cda29493969ffa5ca265812"
+      "hash_input_diag": "[2, \"acme.hub\", \"1.0.0\", [[16, \"acme.notes\", h'013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f46'], [17, \"acme.charts\", h'017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257'], [18, \"beta.notes\", h'013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f46'], [19, \"gamma.notes\", h'013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f46']], {}]",
+      "hash_input_cbor": "85026861636d652e68756265312e302e308483106a61636d652e6e6f7465735821013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f4683116b61636d652e6368617274735821017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae6125783126a626574612e6e6f7465735821013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f4683136b67616d6d612e6e6f7465735821013e36a508a2987b02940e9efd890312c7db7d840acf5e8427c55e32547ccc2f46a0",
+      "hash": "01665d412593e96fef143e014607b6ca1b28ea5fcb9335e3f49724ffbfa847997f"
     },
     {
       "name": "schema/scenario-host",
@@ -8679,7 +9666,7 @@
     },
     {
       "name": "schema/sent-facets-out-of-order",
-      "description": "schema/server-base with its facets listed as 17, 16, 1. A schema lists its facets sorted by ID (sparrow.schema.ids), and a receiver checks the rules of sparrow.schema.ids (rule 3 of sparrow.schema.canonical_form), so as a received document it is invalid. Its contents are otherwise valid, and canonicalisation for hashing would sort it (the hash equals schema/server-base's).",
+      "description": "schema/server-base with its facets listed as 17, 16. A schema lists its facets sorted by ID (sparrow.schema.ids), and a receiver checks the rules of sparrow.schema.ids (rule 3 of sparrow.schema.canonical_form), so as a received document it is invalid. Its contents are otherwise valid, and canonicalisation for hashing would sort it (the hash equals schema/server-base's).",
       "spec": "schema.ids, schema.canonical_form",
       "type": "schema_sent",
       "input": [
@@ -8875,29 +9862,9 @@
             [],
             {
               "doc": "Chart rendering.",
-              "web.modules": [
-                {
-                  "id": "acme.charts.ui",
-                  "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-                  "deps": [
-                    "acme.core.boot"
-                  ],
-                  "hash": {
-                    "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-                  },
-                  "load": "lazy",
-                  "assets": [
-                    {
-                      "hash": {
-                        "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                      },
-                      "path": "charts.css"
-                    }
-                  ],
-                  "hostApi": "^3.1",
-                  "version": "1.4.2"
-                }
-              ]
+              "sparrow.assets": {
+                "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+              }
             }
           ],
           [
@@ -9328,37 +10295,6 @@
             {
               "acme.owner": "notes-team"
             }
-          ],
-          [
-            1,
-            "sparrow.web",
-            "1.0.0",
-            [],
-            [
-              [
-                0,
-                "Client",
-                [
-                  [
-                    0,
-                    "moduleRejected",
-                    [
-                      0,
-                      6
-                    ],
-                    0,
-                    [],
-                    2,
-                    {}
-                  ]
-                ],
-                {}
-              ]
-            ],
-            [],
-            null,
-            [],
-            {}
           ]
         ],
         {
@@ -9367,699 +10303,7 @@
       ],
       "expected_valid": false,
       "expected_error": "facets_not_sorted",
-      "hash_if_canonicalised": "014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c"
-    },
-    {
-      "name": "schema/invalid-facet1-renamed",
-      "description": "schema/server-base with facet 1 named 'acme.web' instead of 'sparrow.web'. Its facet hash still equals that of sparrow.web (names are not hashed), but facet 1 MUST match its definition by name and facet hash (sparrow.schema.ids), so the schema is invalid.",
-      "spec": "schema.ids, web.modules",
-      "type": "schema_invalid",
-      "input": [
-        2,
-        "acme.host",
-        "2026.12.1",
-        [
-          [
-            1,
-            "acme.web",
-            "1.0.0",
-            [],
-            [
-              [
-                0,
-                "Client",
-                [
-                  [
-                    0,
-                    "moduleRejected",
-                    [
-                      0,
-                      6
-                    ],
-                    0,
-                    [],
-                    2,
-                    {}
-                  ]
-                ],
-                {}
-              ]
-            ],
-            [],
-            null,
-            [],
-            {}
-          ],
-          [
-            16,
-            "acme.notes",
-            "1.0.0",
-            [
-              [
-                1,
-                66,
-                "Color",
-                [
-                  72,
-                  70,
-                  71
-                ],
-                {}
-              ],
-              [
-                0,
-                64,
-                "Note",
-                [
-                  [
-                    3,
-                    "tags",
-                    [
-                      0,
-                      6
-                    ],
-                    0,
-                    {}
-                  ],
-                  [
-                    0,
-                    "id",
-                    68,
-                    0,
-                    {}
-                  ],
-                  [
-                    7,
-                    "pinned",
-                    1,
-                    3,
-                    {
-                      "deprecated.use": "color"
-                    }
-                  ],
-                  [
-                    5,
-                    "legacyLabel",
-                    6,
-                    5,
-                    {}
-                  ],
-                  [
-                    2,
-                    "body",
-                    [
-                      2,
-                      6
-                    ],
-                    1,
-                    {
-                      "ui.maxLength": 20000,
-                      "ui.multiline": true
-                    }
-                  ],
-                  [
-                    1,
-                    "title",
-                    6,
-                    0,
-                    {}
-                  ],
-                  [
-                    6,
-                    "color",
-                    [
-                      2,
-                      66
-                    ],
-                    1,
-                    {}
-                  ],
-                  [
-                    4,
-                    "updated",
-                    8,
-                    0,
-                    {}
-                  ]
-                ],
-                0,
-                {
-                  "ui.icon": "sticky-note",
-                  "ui.label": "Note"
-                }
-              ],
-              [
-                0,
-                69,
-                "Attachment",
-                [
-                  [
-                    2,
-                    "data",
-                    [
-                      4
-                    ],
-                    0,
-                    {}
-                  ],
-                  [
-                    0,
-                    "name",
-                    6,
-                    0,
-                    {}
-                  ],
-                  [
-                    1,
-                    "mime",
-                    [
-                      2,
-                      6
-                    ],
-                    1,
-                    {}
-                  ]
-                ],
-                0,
-                {}
-              ],
-              [
-                2,
-                67,
-                "Change",
-                [
-                  [
-                    1,
-                    "deleted",
-                    68,
-                    0,
-                    {}
-                  ],
-                  [
-                    2,
-                    "cleared",
-                    0,
-                    0,
-                    {}
-                  ],
-                  [
-                    0,
-                    "upserted",
-                    64,
-                    0,
-                    {}
-                  ]
-                ],
-                {}
-              ],
-              [
-                0,
-                65,
-                "NoteFilter",
-                [
-                  [
-                    2,
-                    "limit",
-                    [
-                      2,
-                      3
-                    ],
-                    1,
-                    {}
-                  ],
-                  [
-                    0,
-                    "query",
-                    [
-                      2,
-                      6
-                    ],
-                    1,
-                    {}
-                  ],
-                  [
-                    4,
-                    "tags",
-                    [
-                      2,
-                      [
-                        0,
-                        6
-                      ]
-                    ],
-                    1,
-                    {}
-                  ],
-                  [
-                    1,
-                    "color",
-                    [
-                      2,
-                      66
-                    ],
-                    1,
-                    {}
-                  ],
-                  [
-                    3,
-                    "since",
-                    [
-                      2,
-                      8
-                    ],
-                    1,
-                    {}
-                  ]
-                ],
-                1,
-                {}
-              ],
-              [
-                3,
-                68,
-                "NoteId",
-                9,
-                {}
-              ]
-            ],
-            [
-              [
-                1,
-                "Admin",
-                [
-                  [
-                    113,
-                    "touch",
-                    0,
-                    0,
-                    [],
-                    2,
-                    {}
-                  ],
-                  [
-                    111,
-                    "sync",
-                    [
-                      3,
-                      67
-                    ],
-                    [
-                      3,
-                      67
-                    ],
-                    [
-                      65
-                    ],
-                    24,
-                    {}
-                  ],
-                  [
-                    110,
-                    "import",
-                    [
-                      3,
-                      64
-                    ],
-                    3,
-                    [
-                      64
-                    ],
-                    8,
-                    {}
-                  ],
-                  [
-                    112,
-                    "restore",
-                    [
-                      4
-                    ],
-                    3,
-                    [],
-                    8,
-                    {
-                      "auth.role": "admin"
-                    }
-                  ]
-                ],
-                {
-                  "auth.role": "admin"
-                }
-              ],
-              [
-                0,
-                "Notes",
-                [
-                  [
-                    103,
-                    "attach",
-                    69,
-                    0,
-                    [
-                      64
-                    ],
-                    8,
-                    {
-                      "doc": "Attach a file to a note; the data travels as a byte token."
-                    }
-                  ],
-                  [
-                    101,
-                    "put",
-                    64,
-                    68,
-                    [
-                      65,
-                      64
-                    ],
-                    0,
-                    {}
-                  ],
-                  [
-                    104,
-                    "export",
-                    65,
-                    [
-                      4
-                    ],
-                    [],
-                    17,
-                    {
-                      "http.contentType": "application/zip"
-                    }
-                  ],
-                  [
-                    100,
-                    "get",
-                    68,
-                    64,
-                    [],
-                    1,
-                    {
-                      "doc": "Fetch one note by id."
-                    }
-                  ],
-                  [
-                    102,
-                    "watch",
-                    65,
-                    [
-                      3,
-                      67
-                    ],
-                    [],
-                    20,
-                    {}
-                  ]
-                ],
-                {
-                  "doc": "Personal notes."
-                }
-              ]
-            ],
-            [
-              [
-                80,
-                "note.updated",
-                2,
-                {}
-              ],
-              [
-                71,
-                "Color.green",
-                0,
-                {}
-              ],
-              [
-                65,
-                "conflict",
-                1,
-                {
-                  "http.status": 409
-                }
-              ],
-              [
-                70,
-                "Color.red",
-                0,
-                {}
-              ],
-              [
-                64,
-                "quota_exceeded",
-                1,
-                {
-                  "http.status": 429
-                }
-              ],
-              [
-                72,
-                "Color.blue",
-                0,
-                {}
-              ],
-              [
-                81,
-                "note.deleted",
-                2,
-                {}
-              ]
-            ],
-            null,
-            [
-              [
-                3,
-                82
-              ],
-              [
-                0,
-                70
-              ]
-            ],
-            {
-              "acme.owner": "notes-team"
-            }
-          ],
-          [
-            17,
-            "acme.charts",
-            "1.0.0",
-            [
-              [
-                0,
-                64,
-                "Chart",
-                [
-                  [
-                    1,
-                    "heading",
-                    [
-                      2,
-                      6
-                    ],
-                    1,
-                    {
-                      "ui.placeholder": "Untitled"
-                    }
-                  ],
-                  [
-                    0,
-                    "type",
-                    65,
-                    0,
-                    {}
-                  ],
-                  [
-                    2,
-                    "data",
-                    [
-                      0,
-                      66
-                    ],
-                    0,
-                    {}
-                  ]
-                ],
-                0,
-                {
-                  "doc": "What to draw."
-                }
-              ],
-              [
-                1,
-                65,
-                "Kind",
-                [
-                  64,
-                  65
-                ],
-                {}
-              ],
-              [
-                0,
-                66,
-                "DataSeries",
-                [
-                  [
-                    0,
-                    "name",
-                    6,
-                    0,
-                    {}
-                  ],
-                  [
-                    1,
-                    "values",
-                    [
-                      0,
-                      2
-                    ],
-                    0,
-                    {}
-                  ]
-                ],
-                0,
-                {}
-              ],
-              [
-                0,
-                80,
-                "Theme",
-                [
-                  [
-                    1,
-                    "dark",
-                    [
-                      2,
-                      1
-                    ],
-                    1,
-                    {}
-                  ],
-                  [
-                    0,
-                    "name",
-                    6,
-                    0,
-                    {}
-                  ]
-                ],
-                0,
-                {}
-              ]
-            ],
-            [
-              [
-                0,
-                "ChartRenderer",
-                [
-                  [
-                    0,
-                    "draw",
-                    64,
-                    7,
-                    [
-                      66
-                    ],
-                    1,
-                    {
-                      "doc": "Returns SVG bytes."
-                    }
-                  ]
-                ],
-                {
-                  "auth.hint": "public"
-                }
-              ],
-              [
-                1,
-                "Themes",
-                [
-                  [
-                    1,
-                    "listThemes",
-                    0,
-                    [
-                      0,
-                      80
-                    ],
-                    [],
-                    1,
-                    {}
-                  ],
-                  [
-                    3,
-                    "setTheme",
-                    6,
-                    0,
-                    [],
-                    2,
-                    {}
-                  ]
-                ],
-                {}
-              ]
-            ],
-            [
-              [
-                66,
-                "chart.unsupported",
-                1,
-                {
-                  "http.status": 422
-                }
-              ],
-              [
-                64,
-                "Kind.line",
-                0,
-                {}
-              ],
-              [
-                65,
-                "Kind.bar",
-                0,
-                {}
-              ]
-            ],
-            {
-              "$bytes": "016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b1"
-            },
-            [],
-            {
-              "doc": "Chart rendering.",
-              "web.modules": [
-                {
-                  "id": "acme.charts.ui",
-                  "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-                  "deps": [
-                    "acme.core.boot"
-                  ],
-                  "hash": {
-                    "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-                  },
-                  "load": "lazy",
-                  "assets": [
-                    {
-                      "hash": {
-                        "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                      },
-                      "path": "charts.css"
-                    }
-                  ],
-                  "hostApi": "^3.1",
-                  "version": "1.4.2"
-                }
-              ]
-            }
-          ]
-        ],
-        {
-          "web.apply": "reload"
-        }
-      ],
-      "facet_hash": "01e85d06f6da94d5dbf3e1a36b217f94aee8c187967b5732e91d72a444c0248bbf",
-      "expected_valid": false,
-      "expected_error": "facet1_mismatch"
+      "hash_if_canonicalised": "011006ec21dba1ed568703fd3687d002aaf99189b9aec0b856ecbab59e1feee9ae"
     },
     {
       "name": "schema/facet-hash-invariance",
@@ -10950,7 +11194,7 @@
       "spec": "schema.canonical_form",
       "type": "delta",
       "from": "schema/server-base",
-      "from_hash": "014327a8966085142f3f8e99bcdc08258fa68ef70b3c313269073ea798d46c4a3c",
+      "from_hash": "011006ec21dba1ed568703fd3687d002aaf99189b9aec0b856ecbab59e1feee9ae",
       "epoch": 1,
       "delta": [
         [
@@ -11437,13 +11681,8 @@
       ],
       "expected_valid": true,
       "removed_facet_ids_after": [],
-      "canonical_cbor": "85026961636d652e686f737469323032362e31322e328389016b73706172726f772e77656265312e302e308081840066436c69656e748187006e6d6f64756c6552656a6563746564820006008002a0a080f680a089106a61636d652e6e6f74657365312e312e308786001840644e6f7465898500626964184400a08501657469746c650600a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58503647461677382000600a0850467757064617465640800a085056b6c65676163794c6162656c0605a0850665636f6c6f728202184201a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f72850868617263686976656482020101a000a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018416a4e6f746546696c74657285850065717565727982020601a0850165636f6c6f728202184201a08502656c696d697482020301a085036573696e636582020801a085046474616773820282000601a001a08501184265436f6c6f72841846184718481849a085021843664368616e6765838500687570736572746564184000a085016764656c65746564184400a0850267636c65617265640004a0a085031844664e6f7465496409a0860018456a4174746163686d656e74838500646e616d650600a08501646d696d6582020601a085026464617461810400a000a08600184b68546167436f756e74828500637461670600a0850165636f756e740300a000a0828400654e6f7465738687186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718656370757418401844821840184100a08718666577617463681841820318438014a08718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a697087186969746167436f756e7473008200184b8001a0a163646f636f506572736f6e616c206e6f7465732e84016541646d696e8387186e66696d706f7274820318400381184008a087186f6473796e6382031843820318438118411818a087187067726573746f72658104038008a169617574682e726f6c656561646d696ea169617574682e726f6c656561646d696e878418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad84184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418476b436f6c6f722e677265656e00a08418486a436f6c6f722e626c756500a08418496c436f6c6f722e79656c6c6f7700a08418506c6e6f74652e7570646174656402a0f68482001846820218718203185182031852a16a61636d652e6f776e65726a6e6f7465732d7465616d89116b61636d652e63686172747365312e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6b7765622e6d6f64756c657381a86269646e61636d652e6368617274732e75696375726c783d2f73706172726f772f6d6f64732f415841447148327736374c6a48496f55796c6f6443465653386a314b5442346652325532626d7834692d386e2e6a736464657073816e61636d652e636f72652e626f6f7464686173685821017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27646c6f6164646c617a796661737365747381a264686173685821014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db65498764706174686a6368617274732e63737367686f7374417069645e332e316776657273696f6e65312e342e32a1697765622e6170706c796672656c6f6164",
+      "canonical_cbor": "85026961636d652e686f737469323032362e31322e328289106a61636d652e6e6f74657365312e312e308786001840644e6f7465898500626964184400a08501657469746c650600a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58503647461677382000600a0850467757064617465640800a085056b6c65676163794c6162656c0605a0850665636f6c6f728202184201a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f72850868617263686976656482020101a000a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018416a4e6f746546696c74657285850065717565727982020601a0850165636f6c6f728202184201a08502656c696d697482020301a085036573696e636582020801a085046474616773820282000601a001a08501184265436f6c6f72841846184718481849a085021843664368616e6765838500687570736572746564184000a085016764656c65746564184400a0850267636c65617265640004a0a085031844664e6f7465496409a0860018456a4174746163686d656e74838500646e616d650600a08501646d696d6582020601a085026464617461810400a000a08600184b68546167436f756e74828500637461670600a0850165636f756e740300a000a0828400654e6f7465738687186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718656370757418401844821840184100a08718666577617463681841820318438014a08718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a697087186969746167436f756e7473008200184b8001a0a163646f636f506572736f6e616c206e6f7465732e84016541646d696e8387186e66696d706f7274820318400381184008a087186f6473796e6382031843820318438118411818a087187067726573746f72658104038008a169617574682e726f6c656561646d696ea169617574682e726f6c656561646d696e878418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad84184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418476b436f6c6f722e677265656e00a08418486a436f6c6f722e626c756500a08418496c436f6c6f722e79656c6c6f7700a08418506c6e6f74652e7570646174656402a0f68482001846820218718203185182031852a16a61636d652e6f776e65726a6e6f7465732d7465616d89116b61636d652e63686172747365312e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6e73706172726f772e617373657473582101dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5a1697765622e6170706c796672656c6f6164",
       "facet_hashes": [
-        {
-          "facet_id": 1,
-          "facet_name": "sparrow.web",
-          "facet_hash": "01e85d06f6da94d5dbf3e1a36b217f94aee8c187967b5732e91d72a444c0248bbf"
-        },
         {
           "facet_id": 16,
           "facet_name": "acme.notes",
@@ -11452,16 +11691,16 @@
         {
           "facet_id": 17,
           "facet_name": "acme.charts",
-          "facet_hash": "01b5a617c5d6527585154c22a8bdec6b80f0d0e72c2f9d11dea1587e890b36b400"
+          "facet_hash": "017b34f643fa566a39c211f3c2fdb3d610191881cae135309b33d50e844ae61257"
         }
       ],
-      "hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "schema_update": {
         "message": [
           3,
           1,
           {
-            "$bytes": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170"
+            "$bytes": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1"
           },
           [
             [
@@ -11947,8 +12186,8 @@
             ]
           ]
         ],
-        "diag": "[3, 1, h'0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170', [[0, [16, \"acme.notes\", \"1.1.0\", [[1, 66, \"Color\", [73, 72, 70, 71], {}], [0, 64, \"Note\", [[3, \"tags\", [0, 6], 0, {}], [0, \"id\", 68, 0, {}], [7, \"pinned\", 1, 3, {\"deprecated.use\": \"color\"}], [5, \"legacyLabel\", 6, 5, {}], [2, \"body\", [2, 6], 1, {\"ui.maxLength\": 20000, \"ui.multiline\": true}], [1, \"title\", 6, 0, {}], [6, \"color\", [2, 66], 1, {}], [4, \"updated\", 8, 0, {}], [8, \"archived\", [2, 1], 1, {}]], 0, {\"ui.icon\": \"sticky-note\", \"ui.label\": \"Note\"}], [0, 69, \"Attachment\", [[2, \"data\", [4], 0, {}], [0, \"name\", 6, 0, {}], [1, \"mime\", [2, 6], 1, {}]], 0, {}], [2, 67, \"Change\", [[1, \"deleted\", 68, 0, {}], [2, \"cleared\", 0, 4, {}], [0, \"upserted\", 64, 0, {}]], {}], [0, 65, \"NoteFilter\", [[2, \"limit\", [2, 3], 1, {}], [0, \"query\", [2, 6], 1, {}], [4, \"tags\", [2, [0, 6]], 1, {}], [1, \"color\", [2, 66], 1, {}], [3, \"since\", [2, 8], 1, {}]], 1, {}], [3, 68, \"NoteId\", 9, {}], [0, 75, \"TagCount\", [[1, \"count\", 3, 0, {}], [0, \"tag\", 6, 0, {}]], 0, {}]], [[1, \"Admin\", [[111, \"sync\", [3, 67], [3, 67], [65], 24, {}], [110, \"import\", [3, 64], 3, [64], 8, {}], [112, \"restore\", [4], 3, [], 8, {\"auth.role\": \"admin\"}]], {\"auth.role\": \"admin\"}], [0, \"Notes\", [[103, \"attach\", 69, 0, [64], 8, {\"doc\": \"Attach a file to a note; the data travels as a byte token.\"}], [101, \"put\", 64, 68, [65, 64], 0, {}], [104, \"export\", 65, [4], [], 17, {\"http.contentType\": \"application/zip\"}], [100, \"get\", 68, 64, [], 1, {\"doc\": \"Fetch one note by id.\"}], [102, \"watch\", 65, [3, 67], [], 20, {}], [105, \"tagCounts\", 0, [0, 75], [], 1, {}]], {\"doc\": \"Personal notes.\"}]], [[80, \"note.updated\", 2, {}], [71, \"Color.green\", 0, {}], [65, \"conflict\", 1, {\"http.status\": 409}], [70, \"Color.red\", 0, {}], [64, \"quota_exceeded\", 1, {\"http.status\": 429}], [72, \"Color.blue\", 0, {}], [73, \"Color.yellow\", 0, {}]], null, [[3, 82], [2, 113], [0, 70], [3, 81]], {\"acme.owner\": \"notes-team\"}]], [3, \"2026.12.2\"]]]",
-        "cbor": "84030158210178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d3317082820089106a61636d652e6e6f74657365312e312e30878501184265436f6c6f72841849184818461847a086001840644e6f7465898503647461677382000600a08500626964184400a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f7285056b6c65676163794c6162656c0605a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58501657469746c650600a0850665636f6c6f728202184201a0850467757064617465640800a0850868617263686976656482020101a000a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018456a4174746163686d656e748385026464617461810400a08500646e616d650600a08501646d696d6582020601a000a085021843664368616e67658385016764656c65746564184400a0850267636c65617265640004a08500687570736572746564184000a0a0860018416a4e6f746546696c746572858502656c696d697482020301a0850065717565727982020601a085046474616773820282000601a0850165636f6c6f728202184201a085036573696e636582020801a001a085031844664e6f7465496409a08600184b68546167436f756e7482850165636f756e740300a08500637461670600a000a08284016541646d696e8387186f6473796e6382031843820318438118411818a087186e66696d706f7274820318400381184008a087187067726573746f72658104038008a169617574682e726f6c656561646d696ea169617574682e726f6c656561646d696e8400654e6f746573868718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e8718656370757418401844821841184000a0871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a697087186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718666577617463681841820318438014a087186969746167436f756e7473008200184b8001a0a163646f636f506572736f6e616c206e6f7465732e878418506c6e6f74652e7570646174656402a08418476b436f6c6f722e677265656e00a084184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad8418486a436f6c6f722e626c756500a08418496c436f6c6f722e79656c6c6f7700a0f68482031852820218718200184682031851a16a61636d652e6f776e65726a6e6f7465732d7465616d820369323032362e31322e32"
+        "diag": "[3, 1, h'013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1', [[0, [16, \"acme.notes\", \"1.1.0\", [[1, 66, \"Color\", [73, 72, 70, 71], {}], [0, 64, \"Note\", [[3, \"tags\", [0, 6], 0, {}], [0, \"id\", 68, 0, {}], [7, \"pinned\", 1, 3, {\"deprecated.use\": \"color\"}], [5, \"legacyLabel\", 6, 5, {}], [2, \"body\", [2, 6], 1, {\"ui.maxLength\": 20000, \"ui.multiline\": true}], [1, \"title\", 6, 0, {}], [6, \"color\", [2, 66], 1, {}], [4, \"updated\", 8, 0, {}], [8, \"archived\", [2, 1], 1, {}]], 0, {\"ui.icon\": \"sticky-note\", \"ui.label\": \"Note\"}], [0, 69, \"Attachment\", [[2, \"data\", [4], 0, {}], [0, \"name\", 6, 0, {}], [1, \"mime\", [2, 6], 1, {}]], 0, {}], [2, 67, \"Change\", [[1, \"deleted\", 68, 0, {}], [2, \"cleared\", 0, 4, {}], [0, \"upserted\", 64, 0, {}]], {}], [0, 65, \"NoteFilter\", [[2, \"limit\", [2, 3], 1, {}], [0, \"query\", [2, 6], 1, {}], [4, \"tags\", [2, [0, 6]], 1, {}], [1, \"color\", [2, 66], 1, {}], [3, \"since\", [2, 8], 1, {}]], 1, {}], [3, 68, \"NoteId\", 9, {}], [0, 75, \"TagCount\", [[1, \"count\", 3, 0, {}], [0, \"tag\", 6, 0, {}]], 0, {}]], [[1, \"Admin\", [[111, \"sync\", [3, 67], [3, 67], [65], 24, {}], [110, \"import\", [3, 64], 3, [64], 8, {}], [112, \"restore\", [4], 3, [], 8, {\"auth.role\": \"admin\"}]], {\"auth.role\": \"admin\"}], [0, \"Notes\", [[103, \"attach\", 69, 0, [64], 8, {\"doc\": \"Attach a file to a note; the data travels as a byte token.\"}], [101, \"put\", 64, 68, [65, 64], 0, {}], [104, \"export\", 65, [4], [], 17, {\"http.contentType\": \"application/zip\"}], [100, \"get\", 68, 64, [], 1, {\"doc\": \"Fetch one note by id.\"}], [102, \"watch\", 65, [3, 67], [], 20, {}], [105, \"tagCounts\", 0, [0, 75], [], 1, {}]], {\"doc\": \"Personal notes.\"}]], [[80, \"note.updated\", 2, {}], [71, \"Color.green\", 0, {}], [65, \"conflict\", 1, {\"http.status\": 409}], [70, \"Color.red\", 0, {}], [64, \"quota_exceeded\", 1, {\"http.status\": 429}], [72, \"Color.blue\", 0, {}], [73, \"Color.yellow\", 0, {}]], null, [[3, 82], [2, 113], [0, 70], [3, 81]], {\"acme.owner\": \"notes-team\"}]], [3, \"2026.12.2\"]]]",
+        "cbor": "8403015821013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e182820089106a61636d652e6e6f74657365312e312e30878501184265436f6c6f72841849184818461847a086001840644e6f7465898503647461677382000600a08500626964184400a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f7285056b6c65676163794c6162656c0605a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58501657469746c650600a0850665636f6c6f728202184201a0850467757064617465640800a0850868617263686976656482020101a000a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018456a4174746163686d656e748385026464617461810400a08500646e616d650600a08501646d696d6582020601a000a085021843664368616e67658385016764656c65746564184400a0850267636c65617265640004a08500687570736572746564184000a0a0860018416a4e6f746546696c746572858502656c696d697482020301a0850065717565727982020601a085046474616773820282000601a0850165636f6c6f728202184201a085036573696e636582020801a001a085031844664e6f7465496409a08600184b68546167436f756e7482850165636f756e740300a08500637461670600a000a08284016541646d696e8387186f6473796e6382031843820318438118411818a087186e66696d706f7274820318400381184008a087187067726573746f72658104038008a169617574682e726f6c656561646d696ea169617574682e726f6c656561646d696e8400654e6f746573868718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e8718656370757418401844821841184000a0871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a697087186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718666577617463681841820318438014a087186969746167436f756e7473008200184b8001a0a163646f636f506572736f6e616c206e6f7465732e878418506c6e6f74652e7570646174656402a08418476b436f6c6f722e677265656e00a084184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad8418486a436f6c6f722e626c756500a08418496c436f6c6f722e79656c6c6f7700a0f68482031852820218718200184682031851a16a61636d652e6f776e65726a6e6f7465732d7465616d820369323032362e31322e32"
       }
     },
     {
@@ -11957,7 +12196,7 @@
       "spec": "schema.canonical_form",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "epoch": 2,
       "delta": [
         [
@@ -12152,29 +12391,9 @@
             [],
             {
               "doc": "Chart rendering.",
-              "web.modules": [
-                {
-                  "id": "acme.charts.ui",
-                  "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-                  "deps": [
-                    "acme.core.boot"
-                  ],
-                  "hash": {
-                    "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-                  },
-                  "load": "lazy",
-                  "assets": [
-                    {
-                      "hash": {
-                        "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                      },
-                      "path": "charts.css"
-                    }
-                  ],
-                  "hostApi": "^3.1",
-                  "version": "1.4.2"
-                }
-              ]
+              "sparrow.assets": {
+                "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+              }
             }
           ]
         ],
@@ -12189,13 +12408,8 @@
       "removed_facet_ids_after": [
         17
       ],
-      "canonical_cbor": "85026961636d652e686f737469323032362e31322e328389016b73706172726f772e77656265312e302e308081840066436c69656e748187006e6d6f64756c6552656a6563746564820006008002a0a080f680a089106a61636d652e6e6f74657365312e312e308786001840644e6f7465898500626964184400a08501657469746c650600a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58503647461677382000600a0850467757064617465640800a085056b6c65676163794c6162656c0605a0850665636f6c6f728202184201a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f72850868617263686976656482020101a000a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018416a4e6f746546696c74657285850065717565727982020601a0850165636f6c6f728202184201a08502656c696d697482020301a085036573696e636582020801a085046474616773820282000601a001a08501184265436f6c6f72841846184718481849a085021843664368616e6765838500687570736572746564184000a085016764656c65746564184400a0850267636c65617265640004a0a085031844664e6f7465496409a0860018456a4174746163686d656e74838500646e616d650600a08501646d696d6582020601a085026464617461810400a000a08600184b68546167436f756e74828500637461670600a0850165636f756e740300a000a0828400654e6f7465738687186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718656370757418401844821840184100a08718666577617463681841820318438014a08718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a697087186969746167436f756e7473008200184b8001a0a163646f636f506572736f6e616c206e6f7465732e84016541646d696e8387186e66696d706f7274820318400381184008a087186f6473796e6382031843820318438118411818a087187067726573746f72658104038008a169617574682e726f6c656561646d696ea169617574682e726f6c656561646d696e878418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad84184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418476b436f6c6f722e677265656e00a08418486a436f6c6f722e626c756500a08418496c436f6c6f722e79656c6c6f7700a08418506c6e6f74652e7570646174656402a0f68482001846820218718203185182031852a16a61636d652e6f776e65726a6e6f7465732d7465616d89126b61636d652e63686172747365322e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000300a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a6f680a263646f637043686172742072656e646572696e672e6b7765622e6d6f64756c657381a86269646e61636d652e6368617274732e75696375726c783d2f73706172726f772f6d6f64732f415841447148327736374c6a48496f55796c6f6443465653386a314b5442346652325532626d7834692d386e2e6a736464657073816e61636d652e636f72652e626f6f7464686173685821017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27646c6f6164646c617a796661737365747381a264686173685821014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db65498764706174686a6368617274732e63737367686f7374417069645e332e316776657273696f6e65312e342e32a1697765622e6170706c7963686f74",
+      "canonical_cbor": "85026961636d652e686f737469323032362e31322e328289106a61636d652e6e6f74657365312e312e308786001840644e6f7465898500626964184400a08501657469746c650600a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58503647461677382000600a0850467757064617465640800a085056b6c65676163794c6162656c0605a0850665636f6c6f728202184201a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f72850868617263686976656482020101a000a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018416a4e6f746546696c74657285850065717565727982020601a0850165636f6c6f728202184201a08502656c696d697482020301a085036573696e636582020801a085046474616773820282000601a001a08501184265436f6c6f72841846184718481849a085021843664368616e6765838500687570736572746564184000a085016764656c65746564184400a0850267636c65617265640004a0a085031844664e6f7465496409a0860018456a4174746163686d656e74838500646e616d650600a08501646d696d6582020601a085026464617461810400a000a08600184b68546167436f756e74828500637461670600a0850165636f756e740300a000a0828400654e6f7465738687186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718656370757418401844821840184100a08718666577617463681841820318438014a08718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a697087186969746167436f756e7473008200184b8001a0a163646f636f506572736f6e616c206e6f7465732e84016541646d696e8387186e66696d706f7274820318400381184008a087186f6473796e6382031843820318438118411818a087187067726573746f72658104038008a169617574682e726f6c656561646d696ea169617574682e726f6c656561646d696e878418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad84184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418476b436f6c6f722e677265656e00a08418486a436f6c6f722e626c756500a08418496c436f6c6f722e79656c6c6f7700a08418506c6e6f74652e7570646174656402a0f68482001846820218718203185182031852a16a61636d652e6f776e65726a6e6f7465732d7465616d89126b61636d652e63686172747365322e302e3084860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000300a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a6f680a263646f637043686172742072656e646572696e672e6e73706172726f772e617373657473582101dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5a1697765622e6170706c7963686f74",
       "facet_hashes": [
-        {
-          "facet_id": 1,
-          "facet_name": "sparrow.web",
-          "facet_hash": "01e85d06f6da94d5dbf3e1a36b217f94aee8c187967b5732e91d72a444c0248bbf"
-        },
         {
           "facet_id": 16,
           "facet_name": "acme.notes",
@@ -12204,16 +12418,16 @@
         {
           "facet_id": 18,
           "facet_name": "acme.charts",
-          "facet_hash": "017d50d45349d9e7ef094bd5f530a8567e21465b9de0dc0bfe4c6d9e1226918e75"
+          "facet_hash": "01a321a5b6cc739fa082446ca8054843d5c6da36694465035529cabefd3ceff2d2"
         }
       ],
-      "hash": "01183a6506de8c6bcf8e67792f7ab17fef323ae5a7b8fd6e8e9be83c19e5f0b882",
+      "hash": "01c3353bd9b931538bf616c77edf89642db6088da3b954bf3bc18dadf652716794",
       "schema_update": {
         "message": [
           3,
           2,
           {
-            "$bytes": "01183a6506de8c6bcf8e67792f7ab17fef323ae5a7b8fd6e8e9be83c19e5f0b882"
+            "$bytes": "01c3353bd9b931538bf616c77edf89642db6088da3b954bf3bc18dadf652716794"
           },
           [
             [
@@ -12408,29 +12622,9 @@
                 [],
                 {
                   "doc": "Chart rendering.",
-                  "web.modules": [
-                    {
-                      "id": "acme.charts.ui",
-                      "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-                      "deps": [
-                        "acme.core.boot"
-                      ],
-                      "hash": {
-                        "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-                      },
-                      "load": "lazy",
-                      "assets": [
-                        {
-                          "hash": {
-                            "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                          },
-                          "path": "charts.css"
-                        }
-                      ],
-                      "hostApi": "^3.1",
-                      "version": "1.4.2"
-                    }
-                  ]
+                  "sparrow.assets": {
+                    "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+                  }
                 }
               ]
             ],
@@ -12442,8 +12636,8 @@
             ]
           ]
         ],
-        "diag": "[3, 2, h'01183a6506de8c6bcf8e67792f7ab17fef323ae5a7b8fd6e8e9be83c19e5f0b882', [[1, 17], [0, [18, \"acme.charts\", \"2.0.0\", [[0, 64, \"Chart\", [[1, \"heading\", [2, 6], 1, {\"ui.placeholder\": \"Untitled\"}], [0, \"type\", 65, 0, {}], [2, \"data\", [0, 66], 0, {}]], 0, {\"doc\": \"What to draw.\"}], [1, 65, \"Kind\", [64, 65], {}], [0, 66, \"DataSeries\", [[0, \"name\", 6, 0, {}], [1, \"values\", [0, 3], 0, {}]], 0, {}], [0, 80, \"Theme\", [[1, \"dark\", [2, 1], 1, {}], [0, \"name\", 6, 0, {}]], 0, {}]], [[0, \"ChartRenderer\", [[0, \"draw\", 64, 7, [66], 1, {\"doc\": \"Returns SVG bytes.\"}]], {\"auth.hint\": \"public\"}], [1, \"Themes\", [[1, \"listThemes\", 0, [0, 80], [], 1, {}], [3, \"setTheme\", 6, 0, [], 2, {}]], {}]], [[66, \"chart.unsupported\", 1, {\"http.status\": 422}], [64, \"Kind.line\", 0, {}], [65, \"Kind.bar\", 0, {}]], null, [], {\"doc\": \"Chart rendering.\", \"web.modules\": [{\"id\": \"acme.charts.ui\", \"url\": \"/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js\", \"deps\": [\"acme.core.boot\"], \"hash\": h'017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27', \"load\": \"lazy\", \"assets\": [{\"hash\": h'014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987', \"path\": \"charts.css\"}], \"hostApi\": \"^3.1\", \"version\": \"1.4.2\"}]}]], [2, {\"web.apply\": \"hot\"}]]]",
-        "cbor": "840302582101183a6506de8c6bcf8e67792f7ab17fef323ae5a7b8fd6e8e9be83c19e5f0b88283820111820089126b61636d652e63686172747365322e302e3084860018406543686172748385016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c656485006474797065184100a0850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000300a000a086001850655468656d65828501646461726b82020101a08500646e616d650600a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a0838418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a6841840694b696e642e6c696e6500a0841841684b696e642e62617200a0f680a263646f637043686172742072656e646572696e672e6b7765622e6d6f64756c657381a86269646e61636d652e6368617274732e75696375726c783d2f73706172726f772f6d6f64732f415841447148327736374c6a48496f55796c6f6443465653386a314b5442346652325532626d7834692d386e2e6a736464657073816e61636d652e636f72652e626f6f7464686173685821017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27646c6f6164646c617a796661737365747381a264686173685821014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db65498764706174686a6368617274732e63737367686f7374417069645e332e316776657273696f6e65312e342e328202a1697765622e6170706c7963686f74"
+        "diag": "[3, 2, h'01c3353bd9b931538bf616c77edf89642db6088da3b954bf3bc18dadf652716794', [[1, 17], [0, [18, \"acme.charts\", \"2.0.0\", [[0, 64, \"Chart\", [[1, \"heading\", [2, 6], 1, {\"ui.placeholder\": \"Untitled\"}], [0, \"type\", 65, 0, {}], [2, \"data\", [0, 66], 0, {}]], 0, {\"doc\": \"What to draw.\"}], [1, 65, \"Kind\", [64, 65], {}], [0, 66, \"DataSeries\", [[0, \"name\", 6, 0, {}], [1, \"values\", [0, 3], 0, {}]], 0, {}], [0, 80, \"Theme\", [[1, \"dark\", [2, 1], 1, {}], [0, \"name\", 6, 0, {}]], 0, {}]], [[0, \"ChartRenderer\", [[0, \"draw\", 64, 7, [66], 1, {\"doc\": \"Returns SVG bytes.\"}]], {\"auth.hint\": \"public\"}], [1, \"Themes\", [[1, \"listThemes\", 0, [0, 80], [], 1, {}], [3, \"setTheme\", 6, 0, [], 2, {}]], {}]], [[66, \"chart.unsupported\", 1, {\"http.status\": 422}], [64, \"Kind.line\", 0, {}], [65, \"Kind.bar\", 0, {}]], null, [], {\"doc\": \"Chart rendering.\", \"sparrow.assets\": h'01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5'}]], [2, {\"web.apply\": \"hot\"}]]]",
+        "cbor": "840302582101c3353bd9b931538bf616c77edf89642db6088da3b954bf3bc18dadf65271679483820111820089126b61636d652e63686172747365322e302e3084860018406543686172748385016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c656485006474797065184100a0850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000300a000a086001850655468656d65828501646461726b82020101a08500646e616d650600a000a08284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a0838418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a6841840694b696e642e6c696e6500a0841841684b696e642e62617200a0f680a263646f637043686172742072656e646572696e672e6e73706172726f772e617373657473582101dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f58202a1697765622e6170706c7963686f74"
       }
     },
     {
@@ -12452,7 +12646,7 @@
       "spec": "schema.canonical_form",
       "type": "delta",
       "from": "schema/delta-2-new-major",
-      "from_hash": "01183a6506de8c6bcf8e67792f7ab17fef323ae5a7b8fd6e8e9be83c19e5f0b882",
+      "from_hash": "01c3353bd9b931538bf616c77edf89642db6088da3b954bf3bc18dadf652716794",
       "epoch": 3,
       "delta": [
         [
@@ -12651,29 +12845,9 @@
             [],
             {
               "doc": "Chart rendering.",
-              "web.modules": [
-                {
-                  "id": "acme.charts.ui",
-                  "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-                  "deps": [
-                    "acme.core.boot"
-                  ],
-                  "hash": {
-                    "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-                  },
-                  "load": "lazy",
-                  "assets": [
-                    {
-                      "hash": {
-                        "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                      },
-                      "path": "charts.css"
-                    }
-                  ],
-                  "hostApi": "^3.1",
-                  "version": "1.4.2"
-                }
-              ]
+              "sparrow.assets": {
+                "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+              }
             }
           ]
         ],
@@ -12686,13 +12860,8 @@
       "removed_facet_ids_after": [
         18
       ],
-      "canonical_cbor": "85026961636d652e686f737469323032362e31322e338389016b73706172726f772e77656265312e302e308081840066436c69656e748187006e6d6f64756c6552656a6563746564820006008002a0a080f680a089106a61636d652e6e6f74657365312e312e308786001840644e6f7465898500626964184400a08501657469746c650600a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58503647461677382000600a0850467757064617465640800a085056b6c65676163794c6162656c0605a0850665636f6c6f728202184201a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f72850868617263686976656482020101a000a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018416a4e6f746546696c74657285850065717565727982020601a0850165636f6c6f728202184201a08502656c696d697482020301a085036573696e636582020801a085046474616773820282000601a001a08501184265436f6c6f72841846184718481849a085021843664368616e6765838500687570736572746564184000a085016764656c65746564184400a0850267636c65617265640004a0a085031844664e6f7465496409a0860018456a4174746163686d656e74838500646e616d650600a08501646d696d6582020601a085026464617461810400a000a08600184b68546167436f756e74828500637461670600a0850165636f756e740300a000a0828400654e6f7465738687186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718656370757418401844821840184100a08718666577617463681841820318438014a08718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a697087186969746167436f756e7473008200184b8001a0a163646f636f506572736f6e616c206e6f7465732e84016541646d696e8387186e66696d706f7274820318400381184008a087186f6473796e6382031843820318438118411818a087187067726573746f72658104038008a169617574682e726f6c656561646d696ea169617574682e726f6c656561646d696e878418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad84184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418476b436f6c6f722e677265656e00a08418486a436f6c6f722e626c756500a08418496c436f6c6f722e79656c6c6f7700a08418506c6e6f74652e7570646174656402a0f68482001846820218718203185182031852a16a61636d652e6f776e65726a6e6f7465732d7465616d89116b61636d652e63686172747365312e302e3184860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a163646f636f4120636f6c6f7572207468656d652e8284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6b7765622e6d6f64756c657381a86269646e61636d652e6368617274732e75696375726c783d2f73706172726f772f6d6f64732f415841447148327736374c6a48496f55796c6f6443465653386a314b5442346652325532626d7834692d386e2e6a736464657073816e61636d652e636f72652e626f6f7464686173685821017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27646c6f6164646c617a796661737365747381a264686173685821014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db65498764706174686a6368617274732e63737367686f7374417069645e332e316776657273696f6e65312e342e32a1697765622e6170706c7963686f74",
+      "canonical_cbor": "85026961636d652e686f737469323032362e31322e338289106a61636d652e6e6f74657365312e312e308786001840644e6f7465898500626964184400a08501657469746c650600a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58503647461677382000600a0850467757064617465640800a085056b6c65676163794c6162656c0605a0850665636f6c6f728202184201a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f72850868617263686976656482020101a000a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018416a4e6f746546696c74657285850065717565727982020601a0850165636f6c6f728202184201a08502656c696d697482020301a085036573696e636582020801a085046474616773820282000601a001a08501184265436f6c6f72841846184718481849a085021843664368616e6765838500687570736572746564184000a085016764656c65746564184400a0850267636c65617265640004a0a085031844664e6f7465496409a0860018456a4174746163686d656e74838500646e616d650600a08501646d696d6582020601a085026464617461810400a000a08600184b68546167436f756e74828500637461670600a0850165636f756e740300a000a0828400654e6f7465738687186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718656370757418401844821840184100a08718666577617463681841820318438014a08718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a697087186969746167436f756e7473008200184b8001a0a163646f636f506572736f6e616c206e6f7465732e84016541646d696e8387186e66696d706f7274820318400381184008a087186f6473796e6382031843820318438118411818a087187067726573746f72658104038008a169617574682e726f6c656561646d696ea169617574682e726f6c656561646d696e878418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad84184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418476b436f6c6f722e677265656e00a08418486a436f6c6f722e626c756500a08418496c436f6c6f722e79656c6c6f7700a08418506c6e6f74652e7570646174656402a0f68482001846820218718203185182031852a16a61636d652e6f776e65726a6e6f7465732d7465616d89116b61636d652e63686172747365312e302e3184860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a163646f636f4120636f6c6f7572207468656d652e8284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6e73706172726f772e617373657473582101dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5a1697765622e6170706c7963686f74",
       "facet_hashes": [
-        {
-          "facet_id": 1,
-          "facet_name": "sparrow.web",
-          "facet_hash": "01e85d06f6da94d5dbf3e1a36b217f94aee8c187967b5732e91d72a444c0248bbf"
-        },
         {
           "facet_id": 16,
           "facet_name": "acme.notes",
@@ -12701,16 +12870,16 @@
         {
           "facet_id": 17,
           "facet_name": "acme.charts",
-          "facet_hash": "0101da08451273606f3e0e94c5f4727b81e442e6acca733601bc3781812217d5f4"
+          "facet_hash": "010b9d05df7813c9aec016d10946ee5cfbec12fd8166561caa2eb6035c4db41955"
         }
       ],
-      "hash": "01f26c7abd1cb0959fa2e36b6c2a02987448d35d361d55412f23da82de67dd5c62",
+      "hash": "01b980d157af5372f2dfed6da70712e5b269a05947a91ea4deb8eb699ae9016af4",
       "schema_update": {
         "message": [
           3,
           3,
           {
-            "$bytes": "01f26c7abd1cb0959fa2e36b6c2a02987448d35d361d55412f23da82de67dd5c62"
+            "$bytes": "01b980d157af5372f2dfed6da70712e5b269a05947a91ea4deb8eb699ae9016af4"
           },
           [
             [
@@ -12909,29 +13078,9 @@
                 [],
                 {
                   "doc": "Chart rendering.",
-                  "web.modules": [
-                    {
-                      "id": "acme.charts.ui",
-                      "url": "/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js",
-                      "deps": [
-                        "acme.core.boot"
-                      ],
-                      "hash": {
-                        "$bytes": "017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27"
-                      },
-                      "load": "lazy",
-                      "assets": [
-                        {
-                          "hash": {
-                            "$bytes": "014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987"
-                          },
-                          "path": "charts.css"
-                        }
-                      ],
-                      "hostApi": "^3.1",
-                      "version": "1.4.2"
-                    }
-                  ]
+                  "sparrow.assets": {
+                    "$bytes": "01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5"
+                  }
                 }
               ]
             ],
@@ -12941,8 +13090,8 @@
             ]
           ]
         ],
-        "diag": "[3, 3, h'01f26c7abd1cb0959fa2e36b6c2a02987448d35d361d55412f23da82de67dd5c62', [[1, 18], [0, [17, \"acme.charts\", \"1.0.1\", [[0, 64, \"Chart\", [[1, \"heading\", [2, 6], 1, {\"ui.placeholder\": \"Untitled\"}], [0, \"type\", 65, 0, {}], [2, \"data\", [0, 66], 0, {}]], 0, {\"doc\": \"What to draw.\"}], [1, 65, \"Kind\", [64, 65], {}], [0, 66, \"DataSeries\", [[0, \"name\", 6, 0, {}], [1, \"values\", [0, 2], 0, {}]], 0, {}], [0, 80, \"Theme\", [[1, \"dark\", [2, 1], 1, {}], [0, \"name\", 6, 0, {}]], 0, {\"doc\": \"A colour theme.\"}]], [[0, \"ChartRenderer\", [[0, \"draw\", 64, 7, [66], 1, {\"doc\": \"Returns SVG bytes.\"}]], {\"auth.hint\": \"public\"}], [1, \"Themes\", [[1, \"listThemes\", 0, [0, 80], [], 1, {}], [3, \"setTheme\", 6, 0, [], 2, {}]], {}]], [[66, \"chart.unsupported\", 1, {\"http.status\": 422}], [64, \"Kind.line\", 0, {}], [65, \"Kind.bar\", 0, {}]], h'016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b1', [], {\"doc\": \"Chart rendering.\", \"web.modules\": [{\"id\": \"acme.charts.ui\", \"url\": \"/sparrow/mods/AXADqH2w67LjHIoUylodCFVS8j1KTB4fR2U2bmx4i-8n.js\", \"deps\": [\"acme.core.boot\"], \"hash\": h'017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27', \"load\": \"lazy\", \"assets\": [{\"hash\": h'014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db654987', \"path\": \"charts.css\"}], \"hostApi\": \"^3.1\", \"version\": \"1.4.2\"}]}]], [3, \"2026.12.3\"]]]",
-        "cbor": "840303582101f26c7abd1cb0959fa2e36b6c2a02987448d35d361d55412f23da82de67dd5c6283820112820089116b61636d652e63686172747365312e302e3184860018406543686172748385016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c656485006474797065184100a0850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828501646461726b82020101a08500646e616d650600a000a163646f636f4120636f6c6f7572207468656d652e8284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a0838418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a6841840694b696e642e6c696e6500a0841841684b696e642e62617200a05821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6b7765622e6d6f64756c657381a86269646e61636d652e6368617274732e75696375726c783d2f73706172726f772f6d6f64732f415841447148327736374c6a48496f55796c6f6443465653386a314b5442346652325532626d7834692d386e2e6a736464657073816e61636d652e636f72652e626f6f7464686173685821017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27646c6f6164646c617a796661737365747381a264686173685821014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db65498764706174686a6368617274732e63737367686f7374417069645e332e316776657273696f6e65312e342e32820369323032362e31322e33"
+        "diag": "[3, 3, h'01b980d157af5372f2dfed6da70712e5b269a05947a91ea4deb8eb699ae9016af4', [[1, 18], [0, [17, \"acme.charts\", \"1.0.1\", [[0, 64, \"Chart\", [[1, \"heading\", [2, 6], 1, {\"ui.placeholder\": \"Untitled\"}], [0, \"type\", 65, 0, {}], [2, \"data\", [0, 66], 0, {}]], 0, {\"doc\": \"What to draw.\"}], [1, 65, \"Kind\", [64, 65], {}], [0, 66, \"DataSeries\", [[0, \"name\", 6, 0, {}], [1, \"values\", [0, 2], 0, {}]], 0, {}], [0, 80, \"Theme\", [[1, \"dark\", [2, 1], 1, {}], [0, \"name\", 6, 0, {}]], 0, {\"doc\": \"A colour theme.\"}]], [[0, \"ChartRenderer\", [[0, \"draw\", 64, 7, [66], 1, {\"doc\": \"Returns SVG bytes.\"}]], {\"auth.hint\": \"public\"}], [1, \"Themes\", [[1, \"listThemes\", 0, [0, 80], [], 1, {}], [3, \"setTheme\", 6, 0, [], 2, {}]], {}]], [[66, \"chart.unsupported\", 1, {\"http.status\": 422}], [64, \"Kind.line\", 0, {}], [65, \"Kind.bar\", 0, {}]], h'016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b1', [], {\"doc\": \"Chart rendering.\", \"sparrow.assets\": h'01dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5'}]], [3, \"2026.12.3\"]]]",
+        "cbor": "840303582101b980d157af5372f2dfed6da70712e5b269a05947a91ea4deb8eb699ae9016af483820112820089116b61636d652e63686172747365312e302e3184860018406543686172748385016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c656485006474797065184100a0850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828501646461726b82020101a08500646e616d650600a000a163646f636f4120636f6c6f7572207468656d652e8284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a0838418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a6841840694b696e642e6c696e6500a0841841684b696e642e62617200a05821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6e73706172726f772e617373657473582101dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f5820369323032362e31322e33"
       }
     },
     {
@@ -12951,7 +13100,7 @@
       "spec": "schema.canonical_form",
       "type": "delta",
       "from": "schema/delta-3-readd-facet",
-      "from_hash": "01f26c7abd1cb0959fa2e36b6c2a02987448d35d361d55412f23da82de67dd5c62",
+      "from_hash": "01b980d157af5372f2dfed6da70712e5b269a05947a91ea4deb8eb699ae9016af4",
       "epoch": 4,
       "delta": [
         [
@@ -12975,13 +13124,8 @@
       "removed_facet_ids_after": [
         18
       ],
-      "canonical_cbor": "85026961636d652e686f737469323032362e31322e338589016b73706172726f772e77656265312e302e308081840066436c69656e748187006e6d6f64756c6552656a6563746564820006008002a0a080f680a089106a61636d652e6e6f74657365312e312e308786001840644e6f7465898500626964184400a08501657469746c650600a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58503647461677382000600a0850467757064617465640800a085056b6c65676163794c6162656c0605a0850665636f6c6f728202184201a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f72850868617263686976656482020101a000a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018416a4e6f746546696c74657285850065717565727982020601a0850165636f6c6f728202184201a08502656c696d697482020301a085036573696e636582020801a085046474616773820282000601a001a08501184265436f6c6f72841846184718481849a085021843664368616e6765838500687570736572746564184000a085016764656c65746564184400a0850267636c65617265640004a0a085031844664e6f7465496409a0860018456a4174746163686d656e74838500646e616d650600a08501646d696d6582020601a085026464617461810400a000a08600184b68546167436f756e74828500637461670600a0850165636f756e740300a000a0828400654e6f7465738687186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718656370757418401844821840184100a08718666577617463681841820318438014a08718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a697087186969746167436f756e7473008200184b8001a0a163646f636f506572736f6e616c206e6f7465732e84016541646d696e8387186e66696d706f7274820318400381184008a087186f6473796e6382031843820318438118411818a087187067726573746f72658104038008a169617574682e726f6c656561646d696ea169617574682e726f6c656561646d696e878418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad84184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418476b436f6c6f722e677265656e00a08418486a436f6c6f722e626c756500a08418496c436f6c6f722e79656c6c6f7700a08418506c6e6f74652e7570646174656402a0f68482001846820218718203185182031852a16a61636d652e6f776e65726a6e6f7465732d7465616d89116b61636d652e63686172747365312e302e3184860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a163646f636f4120636f6c6f7572207468656d652e8284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6b7765622e6d6f64756c657381a86269646e61636d652e6368617274732e75696375726c783d2f73706172726f772f6d6f64732f415841447148327736374c6a48496f55796c6f6443465653386a314b5442346652325532626d7834692d386e2e6a736464657073816e61636d652e636f72652e626f6f7464686173685821017003a87db0ebb2e31c8a14ca5a1d085552f23d4a4c1e1f4765366e6c788bef27646c6f6164646c617a796661737365747381a264686173685821014445cd20605ecce32be04e34f556e88d3c97ea971bab1a4dcc3b9d69db65498764706174686a6368617274732e63737367686f7374417069645e332e316776657273696f6e65312e342e3283136a626574612e6e6f7465731083146b67616d6d612e6e6f74657310a1697765622e6170706c7963686f74",
+      "canonical_cbor": "85026961636d652e686f737469323032362e31322e338489106a61636d652e6e6f74657365312e312e308786001840644e6f7465898500626964184400a08501657469746c650600a0850264626f647982020601a26c75692e6d61784c656e677468194e206c75692e6d756c74696c696e65f58503647461677382000600a0850467757064617465640800a085056b6c65676163794c6162656c0605a0850665636f6c6f728202184201a085076670696e6e65640103a16e646570726563617465642e75736565636f6c6f72850868617263686976656482020101a000a26775692e69636f6e6b737469636b792d6e6f74656875692e6c6162656c644e6f7465860018416a4e6f746546696c74657285850065717565727982020601a0850165636f6c6f728202184201a08502656c696d697482020301a085036573696e636582020801a085046474616773820282000601a001a08501184265436f6c6f72841846184718481849a085021843664368616e6765838500687570736572746564184000a085016764656c65746564184400a0850267636c65617265640004a0a085031844664e6f7465496409a0860018456a4174746163686d656e74838500646e616d650600a08501646d696d6582020601a085026464617461810400a000a08600184b68546167436f756e74828500637461670600a0850165636f756e740300a000a0828400654e6f7465738687186463676574184418408001a163646f63754665746368206f6e65206e6f74652062792069642e8718656370757418401844821840184100a08718666577617463681841820318438014a08718676661747461636818450081184008a163646f63783a41747461636820612066696c6520746f2061206e6f74653b2074686520646174612074726176656c732061732061206279746520746f6b656e2e871868666578706f7274184181048011a170687474702e636f6e74656e74547970656f6170706c69636174696f6e2f7a697087186969746167436f756e7473008200184b8001a0a163646f636f506572736f6e616c206e6f7465732e84016541646d696e8387186e66696d706f7274820318400381184008a087186f6473796e6382031843820318438118411818a087187067726573746f72658104038008a169617574682e726f6c656561646d696ea169617574682e726f6c656561646d696e878418406e71756f74615f657863656564656401a16b687474702e7374617475731901ad84184168636f6e666c69637401a16b687474702e73746174757319019984184669436f6c6f722e72656400a08418476b436f6c6f722e677265656e00a08418486a436f6c6f722e626c756500a08418496c436f6c6f722e79656c6c6f7700a08418506c6e6f74652e7570646174656402a0f68482001846820218718203185182031852a16a61636d652e6f776e65726a6e6f7465732d7465616d89116b61636d652e63686172747365312e302e3184860018406543686172748385006474797065184100a085016768656164696e6782020601a16e75692e706c616365686f6c64657268556e7469746c6564850264646174618200184200a000a163646f636d5768617420746f20647261772e85011841644b696e648218401841a0860018426a44617461536572696573828500646e616d650600a085016676616c75657382000200a000a086001850655468656d65828500646e616d650600a08501646461726b82020101a000a163646f636f4120636f6c6f7572207468656d652e8284006d436861727452656e6465726572818700646472617718400781184201a163646f637252657475726e73205356472062797465732ea169617574682e68696e74667075626c69638401665468656d65738287016a6c6973745468656d657300820018508001a08703687365745468656d6506008002a0a083841840694b696e642e6c696e6500a0841841684b696e642e62617200a08418427163686172742e756e737570706f7274656401a16b687474702e7374617475731901a65821016da496791b88848dd066b1d09eb0ae9461e46d53fa64a3e4afba4abb16a9b2b180a263646f637043686172742072656e646572696e672e6e73706172726f772e617373657473582101dd6da3afdf3f869aa586596ce13bb132eef724b92264ab71bc137c60b8f303f583136a626574612e6e6f7465731083146b67616d6d612e6e6f74657310a1697765622e6170706c7963686f74",
       "facet_hashes": [
-        {
-          "facet_id": 1,
-          "facet_name": "sparrow.web",
-          "facet_hash": "01e85d06f6da94d5dbf3e1a36b217f94aee8c187967b5732e91d72a444c0248bbf"
-        },
         {
           "facet_id": 16,
           "facet_name": "acme.notes",
@@ -12990,7 +13134,7 @@
         {
           "facet_id": 17,
           "facet_name": "acme.charts",
-          "facet_hash": "0101da08451273606f3e0e94c5f4727b81e442e6acca733601bc3781812217d5f4"
+          "facet_hash": "010b9d05df7813c9aec016d10946ee5cfbec12fd8166561caa2eb6035c4db41955"
         },
         {
           "facet_id": 19,
@@ -13003,13 +13147,13 @@
           "facet_hash": "016ca60ae2163c9629464d5a4ea779ad6a7275775a79dfb0e25d3a9a1e9bd35158"
         }
       ],
-      "hash": "012e404f846a012a898977e3d300a36c6a7fcb7a6dc7a05f9e0fdde797685849b9",
+      "hash": "0165a5a7e4478607e6c8ae7576da77c379d12aed15bc21c8ffae24192282298d4f",
       "schema_update": {
         "message": [
           3,
           4,
           {
-            "$bytes": "012e404f846a012a898977e3d300a36c6a7fcb7a6dc7a05f9e0fdde797685849b9"
+            "$bytes": "0165a5a7e4478607e6c8ae7576da77c379d12aed15bc21c8ffae24192282298d4f"
           },
           [
             [
@@ -13030,8 +13174,8 @@
             ]
           ]
         ],
-        "diag": "[3, 4, h'012e404f846a012a898977e3d300a36c6a7fcb7a6dc7a05f9e0fdde797685849b9', [[0, [19, \"beta.notes\", 16]], [0, [20, \"gamma.notes\", 19]]]]",
-        "cbor": "8403045821012e404f846a012a898977e3d300a36c6a7fcb7a6dc7a05f9e0fdde797685849b982820083136a626574612e6e6f74657310820083146b67616d6d612e6e6f74657313"
+        "diag": "[3, 4, h'0165a5a7e4478607e6c8ae7576da77c379d12aed15bc21c8ffae24192282298d4f', [[0, [19, \"beta.notes\", 16]], [0, [20, \"gamma.notes\", 19]]]]",
+        "cbor": "84030458210165a5a7e4478607e6c8ae7576da77c379d12aed15bc21c8ffae24192282298d4f82820083136a626574612e6e6f74657310820083146b67616d6d612e6e6f74657313"
       }
     },
     {
@@ -13040,7 +13184,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -13530,7 +13674,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -14029,7 +14173,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -14535,7 +14679,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -15013,7 +15157,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -15503,7 +15647,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -15993,7 +16137,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           2,
@@ -16010,39 +16154,12 @@
       "error_detail": "schema contains a float"
     },
     {
-      "name": "schema/delta-invalid-reserved-facet-id",
-      "description": "Add a facet with ID 5. Facet IDs 0 and 2-15 MUST NOT appear (sparrow.schema.ids).",
-      "spec": "schema.ids, schema.canonical_form, schema.evolution",
-      "type": "delta",
-      "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
-      "delta": [
-        [
-          0,
-          [
-            5,
-            "acme.extra",
-            "1.0.0",
-            [],
-            [],
-            [],
-            null,
-            [],
-            {}
-          ]
-        ]
-      ],
-      "expected_valid": false,
-      "expected_error": "reserved_facet_id",
-      "error_detail": "facet 5 (\"acme.extra\"): IDs 0 and 2-15 MUST NOT appear"
-    },
-    {
       "name": "schema/delta-invalid-facet-name-non-ascii",
       "description": "Add a facet named 'acme.café'. Facet names match [a-z0-9-]+(\\.[a-z0-9-]+)*, ASCII only (sparrow.schema.ids).",
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -16069,7 +16186,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -16096,7 +16213,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -16140,7 +16257,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -16178,59 +16295,12 @@
       "error_detail": "facet 19: field or variant name \"gelöscht\" is not ASCII"
     },
     {
-      "name": "schema/delta-invalid-facet1-mismatch",
-      "description": "Replace facet 1 with sparrow.web version 1.0.1. Facet 1 MUST match its definition exactly, by facet hash (sparrow.schema.ids).",
-      "spec": "schema.ids, schema.canonical_form, schema.evolution",
-      "type": "delta",
-      "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
-      "delta": [
-        [
-          0,
-          [
-            1,
-            "sparrow.web",
-            "1.0.1",
-            [],
-            [
-              [
-                0,
-                "Client",
-                [
-                  [
-                    0,
-                    "moduleRejected",
-                    [
-                      0,
-                      6
-                    ],
-                    0,
-                    [],
-                    2,
-                    {}
-                  ]
-                ],
-                {}
-              ]
-            ],
-            [],
-            null,
-            [],
-            {}
-          ]
-        ]
-      ],
-      "expected_valid": false,
-      "expected_error": "facet1_mismatch",
-      "error_detail": "facet 1 does not match the spec's definition of sparrow.web by name and facet hash"
-    },
-    {
       "name": "schema/delta-invalid-required-made-optional",
       "description": "Replace facet 16 with 1.2.0 where the required field Note.title (tag 1) becomes optional (flag 0x1). Making a required field optional is not allowed: older readers still require it (sparrow.schema.evolution).",
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -16720,7 +16790,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -17210,7 +17280,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -17700,7 +17770,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -18190,7 +18260,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -18689,7 +18759,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -19188,7 +19258,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -19694,7 +19764,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -20199,7 +20269,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -20698,7 +20768,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           0,
@@ -20719,7 +20789,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-1-replace-facet",
-      "from_hash": "0178afb89ff6cdd86512ab5c4775845466efebaece5016796a938edc0805d33170",
+      "from_hash": "013b302a5f17bcebe9e7e87f165465b62aa1c2aa89ab8925217304e54833c744e1",
       "delta": [
         [
           1,
@@ -20744,7 +20814,7 @@
       "spec": "schema.ids, schema.canonical_form, schema.evolution",
       "type": "delta",
       "from": "schema/delta-2-new-major",
-      "from_hash": "01183a6506de8c6bcf8e67792f7ab17fef323ae5a7b8fd6e8e9be83c19e5f0b882",
+      "from_hash": "01c3353bd9b931538bf616c77edf89642db6088da3b954bf3bc18dadf652716794",
       "delta": [
         [
           0,

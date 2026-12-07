@@ -312,8 +312,6 @@ func callVectors() O {
 	add("request/notification", "Notification: Request with call ID 0 to touch (113, flag 0x2), input unit. Sent on the shared lane, no reply.",
 		"rpc.call_lifetime, rpc.shapes", []any{16, 0, facetNotes, 113, map[string]any{}, nil})
 
-	add("request/module-rejected", "Client to server: notification moduleRejected (facet 1 sparrow.web, service 0, method 0) with [id, version, reason] for a module whose hostApi range excludes the client's host API.",
-		"web.modules", []any{16, 0, facetWeb, 0, map[string]any{}, []any{"acme.charts.ui", "1.4.2", "hostApi ^4.0 does not include 3.2.0"}})
 	add("request/render", "Request (call 14) to facet 17 (acme.charts), method draw (0) of the Renderer interface, with a Chart struct.",
 		"rpc.call_messages, schema.interfaces", []any{16, 14, facetCharts, 0, map[string]any{}, chartValue()})
 	add("control/schema-update", "SchemaUpdate epoch 1 with the new hash and the delta of vector schema/delta-1-replace-facet.",

@@ -155,7 +155,7 @@ type nodeFacet struct {
 }
 
 // checkNodeFacets checks a node's schema (sparrow.hub.node_links and sparrow.hub.composition): structural rules
-// (node-ID prefix, no re-exported imports, valid web.modules) return an error
+// (node-ID prefix, no re-exported imports, a valid sparrow.assets reference) return an error
 // carrying the GoAway code; per-facet compatibility and implements failures
 // quarantine only the offending facet rather than refusing the node.
 func (h *Hub) checkNodeFacets(n *node, sc *schema.Schema) ([]nodeFacet, []admin.QuarantinedFacet, error) {
@@ -200,9 +200,16 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 		h.docsGained = true
 	}
 	for _, f := range checked {
-		if err := web.CheckFacet(f); err != nil {
-			// Client modules in the facet's own scope only (sparrow.web.modules).
-			return nil, nil, &session.Error{Code: status.InvalidArgument, Message: err.Error()}
+		// A facet with a reserved ID this spec does not define is ignored:
+		// its checks are skipped and nothing is called on it
+		// (schema.ids.unknown_reserved_facets).
+		reserved := f.ID < schema.FirstFreeFacetID
+		if !reserved {
+			if err := web.CheckFacet(f); err != nil {
+				// A facet's manifest reference must be well formed
+				// (sparrow.assets.reference.malformed_reference).
+				return nil, nil, &session.Error{Code: status.InvalidArgument, Message: err.Error()}
+			}
 		}
 		k := facetKey{node: n.id, name: f.Name, major: schema.Major(f.Version)}
 		nf := nodeFacet{local: f.ID, key: k, def: sealed(f)}
@@ -220,9 +227,11 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 				}
 			}
 		}
-		if reason := h.docs.verifyClaim(f); reason != "" {
-			quarantined = append(quarantined, admin.QuarantinedFacet{Facet: f.Name, Reason: reason, Implements: f.Implements})
-			continue
+		if !reserved {
+			if reason := h.docs.verifyClaim(f); reason != "" {
+				quarantined = append(quarantined, admin.QuarantinedFacet{Facet: f.Name, Reason: reason, Implements: f.Implements})
+				continue
+			}
 		}
 		out = append(out, nf)
 	}
@@ -775,7 +784,7 @@ func (h *Hub) reconfigure(n *node, old *admin.NodeConfig, moved bool) {
 // WebExtension is the document extension holding the top-level web.*
 // schema annotations (web.apply and client configuration) a hub with the
 // Web Profile publishes: a CBOR map from annotation key to value
-// (sparrow.web.modules).
+// (sparrow.web.modules.client_configuration).
 const WebExtension = "ref.web"
 
 func (h *Hub) validateExtension(nodeID, key string, v []byte) error {

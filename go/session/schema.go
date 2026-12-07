@@ -380,7 +380,9 @@ func (s *Session) onSchemaUpdate(u *wire.SchemaUpdate) {
 	}
 }
 
-// PeerFacet returns the peer's facet with the given name.
+// PeerFacet returns the peer's facet with the given name. A facet with a
+// reserved ID this spec does not define is never returned: the peer skips
+// its checks and calls nothing on it (schema.ids.unknown_reserved_facets).
 func (s *Session) PeerFacet(name string) *schema.Facet {
 	s.mu.Lock()
 	sc := s.peerSc
@@ -389,8 +391,8 @@ func (s *Session) PeerFacet(name string) *schema.Facet {
 		return nil
 	}
 	for i := range sc.Facets {
-		if sc.Facets[i].Name == name {
-			return &sc.Facets[i]
+		if f := &sc.Facets[i]; f.Name == name && f.ID >= schema.FirstFreeFacetID {
+			return f
 		}
 	}
 	return nil

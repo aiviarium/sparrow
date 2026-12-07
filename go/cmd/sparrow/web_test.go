@@ -22,42 +22,44 @@ import (
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
-func moduleEntry(id, version, hostAPI string, file []byte) cbor.Raw {
-	h := web.FileHash(file)
-	b := cbor.AppendMapHead(nil, 6)
-	b = cbor.AppendText(cbor.AppendText(b, "id"), id)
-	b = cbor.AppendText(cbor.AppendText(b, "url"), web.FileName(h, "js"))
-	b = cbor.AppendArrayHead(cbor.AppendText(b, "deps"), 0)
-	b = cbor.AppendBytes(cbor.AppendText(b, "hash"), h)
-	b = cbor.AppendText(cbor.AppendText(b, "hostApi"), hostAPI)
-	b = cbor.AppendText(cbor.AppendText(b, "version"), version)
-	return b
+// manifestModule is a web.module manifest entry for a module file under the id.
+func manifestModule(id, hostAPI string, file []byte) web.AssetEntry {
+	meta := cbor.AppendMapHead(nil, 3)
+	meta = cbor.AppendText(cbor.AppendText(meta, "version"), "1.0.0")
+	meta = cbor.AppendArrayHead(cbor.AppendText(meta, "deps"), 0)
+	meta = cbor.AppendText(cbor.AppendText(meta, "hostApi"), hostAPI)
+	return web.AssetEntry{Hash: web.AssetHash(file), Kind: web.KindModule, MediaType: "text/javascript",
+		Size: uint64(len(file)), Name: id, Meta: meta}
 }
 
 // webHub starts the sparrow-hub binary with the Web Profile on and two
-// examples/echo-node processes: echo, which dials in and ships two client
-// modules (one for host API 3, one for host API 9), and dialed, which the
-// hub dials.
+// examples/echo-node processes: echo, which dials in and ships an asset
+// manifest with two client modules (one for host API 3, one for host API
+// 9), and dialed, which the hub dials.
 func webHub(t *testing.T, extra map[string]any) (*hubProc, []byte) {
 	dir := t.TempDir()
-	mods := filepath.Join(dir, "mods")
-	_ = os.MkdirAll(mods, 0o755)
+	assets := filepath.Join(dir, "assets")
+	_ = os.MkdirAll(assets, 0o755)
 	app := []byte("export default function register(host) { return { id: 'echo.ui' }; }\n")
 	stray := []byte("export default function register(host) { return { id: 'echo.stray' }; }\n")
-	_ = os.WriteFile(filepath.Join(mods, "echo-ui.js"), app, 0o644)
-	_ = os.WriteFile(filepath.Join(mods, "echo-stray.js"), stray, 0o644)
-	entries := cbor.AppendArrayHead(nil, 2)
-	entries = cbor.AppendRaw(entries, moduleEntry("echo.ui", "1.0.0", "^3.1", app))
-	entries = cbor.AppendRaw(entries, moduleEntry("echo.stray", "1.0.0", "^9", stray))
-	entriesFile := filepath.Join(dir, "echo-modules.cbor")
-	_ = os.WriteFile(entriesFile, entries, 0o644)
+	_ = os.WriteFile(filepath.Join(assets, "echo-ui.js"), app, 0o644)
+	_ = os.WriteFile(filepath.Join(assets, "echo-stray.js"), stray, 0o644)
+	manifest := web.EncodeManifest(&web.Manifest{Assets: []web.AssetEntry{
+		manifestModule("echo.ui", "^3.1", app),
+		manifestModule("echo.stray", "^9", stray),
+	}})
+	manifestFile := filepath.Join(dir, "echo-manifest.cbor")
+	_ = os.WriteFile(manifestFile, manifest, 0o644)
+	// The manifest is an asset like any other: the hub's asset store holds
+	// its bytes as well.
+	_ = os.WriteFile(filepath.Join(assets, "echo-manifest.cbor"), manifest, 0o644)
 
 	cfg := map[string]any{
 		"webtransport": "127.0.0.1:0", "websocket": "127.0.0.1:0", "selfSigned": true,
 		"dataDir":   filepath.Join(dir, "data"),
 		"bootstrap": []map[string]string{{"principal": "user:admin", "credential": "admin-secret"}},
 		"tokens":    []map[string]any{{"token": "alice-token", "principal": "user:alice", "groups": []string{"group:eng"}}},
-		"web":       map[string]any{"modulesDir": mods, "minHostApi": "3.0.0"},
+		"web":       map[string]any{"assetsDir": assets, "minHostApi": "3.0.0"},
 		"log":       "debug", "shutdownGraceMs": 3000, "connectTimeoutMs": 5000,
 	}
 	for k, v := range extra {
@@ -89,7 +91,7 @@ func webHub(t *testing.T, extra map[string]any) (*hubProc, []byte) {
 	if out := p.admin(t, p.addrs.WebSocket, "commit", "-confirm-within", "10000", "-confirm", docFile); !strings.Contains(out, `"revision": 1`) {
 		t.Fatalf("commit: %s", out)
 	}
-	p.echoDialIn(t, "echo", "echo-secret", "-web-modules", entriesFile)
+	p.echoDialIn(t, "echo", "echo-secret", "-asset-manifest", manifestFile)
 	// Wait until both nodes are connected, so the schema stays put.
 	probe := p.client(t, p.addrs.WebSocket, "alice-token", nil)
 	testutil.Eventually(t, 20*time.Second, func() bool {
@@ -205,14 +207,27 @@ func TestWebEndToEnd(t *testing.T) {
 			if !bytes.Equal(hh, ch) {
 				t.Fatalf("the schema resource differs from the session's schema")
 			}
-			// Modules: echo.ui accepted, echo.stray (another host API)
-			// rejected and reported.
-			acc, rej := web.Accept(sc, "3.2.0")
+			// Modules: the manifests are fetched, echo.ui accepted, echo.stray
+			// (another host API) skipped and reported to the client.
+			manifests := map[string]*web.Manifest{}
+			for i := range sc.Facets {
+				f := &sc.Facets[i]
+				mh, ok, err := web.ManifestHash(f)
+				if err != nil || !ok {
+					continue
+				}
+				m, err := wc.Manifest(ctx, mh)
+				if err != nil {
+					t.Fatalf("manifest: %v", err)
+				}
+				manifests[web.EncodeHash(mh)] = m
+			}
+			acc, rej := web.Accept(sc, manifests, "3.2.0")
 			if len(acc) != 1 || acc[0].ID != "echo.ui" || len(rej) != 1 || rej[0].ID != "echo.stray" || rej[0].Reason != web.ReasonHostAPI {
 				t.Fatalf("accepted %v rejected %v", acc, rej)
 			}
-			for _, e := range acc {
-				b, hdr, err := wc.File(ctx, e.URL, e.Hash)
+			for _, mod := range acc {
+				b, hdr, err := wc.Asset(ctx, mod.Hash)
 				if err != nil {
 					t.Fatalf("module: %v", err)
 				}
@@ -221,18 +236,10 @@ func TestWebEndToEnd(t *testing.T) {
 				}
 				_ = b
 			}
-			// A module of another hash is not served.
-			if _, _, err := wc.File(ctx, web.FileName(append([]byte{1}, make([]byte, 32)...), "js"), nil); err == nil {
-				t.Fatal("unknown module served")
+			// An asset no facet reaches is not served.
+			if _, _, err := wc.Asset(ctx, append([]byte{1}, make([]byte, 32)...)); err == nil {
+				t.Fatal("unknown asset served")
 			}
-			for _, r := range rej {
-				if err := c.Notify(ctx, "sparrow.web", "moduleRejected", []any{r.ID, r.Version, r.Reason}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			testutil.Eventually(t, 10*time.Second, func() bool {
-				return strings.Contains(p.logText(), "a client rejected a module")
-			}, "moduleRejected not logged")
 		})
 	}
 	// A ticket presented to a hub instance it was not issued for is

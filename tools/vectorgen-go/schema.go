@@ -724,11 +724,12 @@ func validateSchema(doc []any) *deltaError {
 			return derr("duplicate_facet_name", "%q", name)
 		}
 		ids[id], names[name] = true, true
-		if id < 16 && id != 1 {
-			return derr("reserved_facet_id", "facet %d (%q): IDs 0 and 2-15 MUST NOT appear", id, name)
-		}
-		if id == 1 && (name != "sparrow.web" || !bytes.Equal(facetHash(p), facetHash(webFacet()))) {
-			return derr("facet1_mismatch", "facet 1 does not match the spec's definition of sparrow.web by name and facet hash")
+		if id < 16 {
+			// A reserved facet this spec does not define is ignored, not
+			// refused: its checks are skipped and nothing is called on it,
+			// and the schema hash still covers it
+			// (schema.ids.unknown_reserved_facets).
+			continue
 		}
 		if _, e := validateFacet(p); e != nil {
 			return e

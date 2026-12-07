@@ -91,7 +91,7 @@ describe.skipIf(skip)('interop with Go over the pipe binding', () => {
   });
 
   it('a Hello whose extension params hold an unsorted map: Go relays it as it came, TS sorts it, and both are the same message', () => {
-    // From the differential below (CI job 142239143968): a mutation left web.modules with a key out of order.
+    // From the differential below (CI job 142239143968): a mutation left sparrow.web.modules with a key out of order.
     const hex = readFileSync(new URL('./fixture/unsorted-params.hex', import.meta.url), 'utf8').trim();
     const res = spawnSync(bin, ['decode'], { input: `message ${hex}\n`, encoding: 'utf8', timeout: 60_000 });
     expect(res.status, res.stderr).toBe(0);

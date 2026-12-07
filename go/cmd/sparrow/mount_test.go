@@ -77,14 +77,27 @@ func TestHubMountsWithTokenFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		es, _ := web.SchemaEntries(sc)
-		for _, e := range es {
-			if e.Facet == "office/echo" && e.ID == "echo.ui" {
-				b, _, err := wc.File(ctx, e.URL, e.Hash)
+		manifests := map[string]*web.Manifest{}
+		for i := range sc.Facets {
+			f := &sc.Facets[i]
+			mh, ok, err := web.ManifestHash(f)
+			if err != nil || !ok {
+				continue
+			}
+			m, err := wc.Manifest(ctx, mh)
+			if err != nil {
+				return nil, err
+			}
+			manifests[web.EncodeHash(mh)] = m
+		}
+		acc, _ := web.Accept(sc, manifests, "3.2.0")
+		for _, mod := range acc {
+			if mod.Facet == "office/echo" && mod.ID == "echo.ui" {
+				b, _, err := wc.Asset(ctx, mod.Hash)
 				return b, err
 			}
 		}
-		t.Fatalf("no module echo.ui of office/echo: %v", es)
+		t.Fatalf("no module echo.ui of office/echo: %v", acc)
 		return nil, nil
 	}
 	// The token is read now: a wrong one is refused by the upstream.

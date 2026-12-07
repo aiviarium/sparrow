@@ -24,14 +24,14 @@ import {
   type BrowserTransportResult,
   type TransportEndpoints,
 } from './transport.js';
+import { facetManifestHash, type AssetManifest } from './assets.js';
 import {
-  MODS_PATH,
+  InvalidManifestError,
   WebClient,
   acceptModules,
   decodeHash,
   encodeHash,
   extractTopLevelWeb,
-  moduleFiles,
   type ApplyMode,
   type ClientInfo,
   type FetchLike,
@@ -65,7 +65,7 @@ export interface LoadedModuleInfo {
   facet: string;
   hash: Uint8Array;
   load: 'eager' | 'lazy';
-  /** Where the module came from: the hub's schema (web.modules), or the page itself (mountLocal). */
+  /** Where the module came from: the hub's schema (sparrow.web.modules), or the page itself (mountLocal). */
   source: 'hub' | 'local';
 }
 
@@ -218,22 +218,6 @@ export interface HullOptions {
   onSchemaChange?: (schema: Schema) => void;
 }
 
-const MIME_BY_EXT: Record<string, string> = {
-  js: 'text/javascript',
-  mjs: 'text/javascript',
-  css: 'text/css',
-  json: 'application/json',
-  svg: 'image/svg+xml',
-  wasm: 'application/wasm',
-};
-
-function mimeForPath(p: string): string {
-  const clean = p.split('?')[0].split('#')[0];
-  const dot = clean.lastIndexOf('.');
-  const ext = dot > 0 ? clean.slice(dot + 1).toLowerCase() : '';
-  return MIME_BY_EXT[ext] ?? 'application/octet-stream';
-}
-
 /** Default browser ESM importer using hash-verified blob: URLs (sparrow.web.modules). */
 export const blobModuleImporter: ModuleImporter = async (_entry, bytes) => {
   const URLCtor = (globalThis as { URL?: { createObjectURL?: (b: unknown) => string; revokeObjectURL?: (u: string) => void } }).URL;
@@ -364,6 +348,10 @@ export class Hull {
   private currentProps: Record<string, unknown> = {};
   private currentConfig: Record<string, unknown> = {};
   private currentAccepted = new Map<string, ModuleEntry>();
+  /** The manifests fetched so far, by the hex of their hashes, across schemas (sparrow.assets.using.keep_by_hash). */
+  private readonly manifests = new Map<string, AssetManifest>();
+  /** Why a manifest that was fetched is not valid, by hash: its facet gets no assets. */
+  private readonly invalidManifests = new Map<string, string>();
   private currentFiles = new Map<string, Uint8Array>();
   /**
    * Every mounted module, the hub's and the page's, by identity (moduleKey), in mount order. A hub module with the
@@ -688,11 +676,11 @@ export class Hull {
       id: m.id,
       version: m.version,
       hash: new Uint8Array(),
-      url: '',
+      size: 0,
       deps: [],
       hostApi: this.opts.hostApi,
-      assets: [],
       load,
+      files: new Map(),
     };
     const assets: ModuleAssets = {
       get: async (path) => {
@@ -954,8 +942,8 @@ export class Hull {
       }
     } catch (err) {
       this.opts.onModuleError?.({
-        id: 'sparrow.web',
-        version: '1.0.0',
+        id: 'sparrow.connect',
+        version: '',
         reason: 'auth_refresh_failed',
         error: err,
       });
@@ -1034,8 +1022,9 @@ export class Hull {
   ): Promise<void> {
     if (this.stopped) return;
     const top = extractTopLevelWeb(sc);
-    const { accepted, rejected } = acceptModules(sc, this.opts.hostApi);
-    this.reportRejections(rejected);
+    const { manifests, rejected: manifestRejected } = await this.fetchManifests(sc);
+    const { accepted, rejected: modRejected } = acceptModules(sc, manifests, this.opts.hostApi);
+    const rejected = [...manifestRejected, ...modRejected];
     this.rejected = rejected;
     this.opts.onModulesRejected?.(rejected);
 
@@ -1054,7 +1043,6 @@ export class Hull {
           version: entry.version,
           reason: `fetch_failed: ${(err as Error).message}`,
         };
-        this.reportRejections([rej]);
         this.opts.onModuleError?.({ id: entry.id, version: entry.version, reason: rej.reason, error: err });
       }
     }
@@ -1084,13 +1072,68 @@ export class Hull {
     await this.applyLoadedSet(u.schema, u.props, top.config, u.accepted, u.files, onApplied);
   }
 
+  /**
+   * The manifests of a schema's facets, fetched by hash: the ones already held are not fetched again
+   * (sparrow.assets.using.keep_by_hash). A manifest that is not valid gives its facet no assets and a rejection; one
+   * that cannot be fetched is tried again with the next schema.
+   */
+  private async fetchManifests(sc: Schema): Promise<{ manifests: Map<string, AssetManifest>; rejected: ModuleRejection[] }> {
+    const manifests = new Map<string, AssetManifest>();
+    const rejected: ModuleRejection[] = [];
+    for (const f of sc.facets) {
+      if (f.id < spSchema.FIRST_FREE_FACET_ID) continue;
+      const invalid = (reason: string) => rejected.push({ facet: f.name, id: f.name, version: f.version, reason: `invalid_manifest: ${reason}` });
+      let h: Uint8Array | undefined;
+      try {
+        h = facetManifestHash(f);
+      } catch (err) {
+        invalid((err as Error).message);
+        continue;
+      }
+      if (!h) continue;
+      const hex = cbor.toHex(h);
+      const bad = this.invalidManifests.get(hex);
+      if (bad !== undefined) {
+        invalid(bad);
+        continue;
+      }
+      const have = this.manifests.get(hex);
+      if (have) {
+        manifests.set(hex, have);
+        continue;
+      }
+      try {
+        const m = await this.web.fetchManifest(h);
+        this.manifests.set(hex, m);
+        manifests.set(hex, m);
+      } catch (err) {
+        if (err instanceof InvalidManifestError) {
+          this.invalidManifests.set(hex, err.message);
+          invalid(err.message);
+        } else {
+          rejected.push({ facet: f.name, id: f.name, version: f.version, reason: `fetch_failed: ${(err as Error).message}` });
+          this.opts.onModuleError?.({ id: f.name, version: f.version, reason: 'fetch_failed', error: err });
+        }
+      }
+    }
+    return { manifests, rejected };
+  }
+
   private async ensureFiles(entries: readonly ModuleEntry[], files: Map<string, Uint8Array>): Promise<void> {
-    for (const f of moduleFiles(entries)) {
-      const hex = cbor.toHex(f.hash);
-      if (files.has(hex)) continue;
-      const ref = f.entry.hash === f.hash ? f.entry.url : `${MODS_PATH}${encodeHash(f.hash)}${f.ext ? '.' + f.ext : ''}`;
-      const res = await this.web.fetchFile(ref, f.hash);
-      files.set(hex, res.bytes);
+    for (const entry of entries) {
+      const wanted: Array<[Uint8Array, number]> = [
+        [entry.hash, entry.size],
+        ...[...entry.files.values()].map((f) => [f.hash, f.size] as [Uint8Array, number]),
+      ];
+      for (const [hash, size] of wanted) {
+        const hex = cbor.toHex(hash);
+        if (files.has(hex)) continue;
+        const res = await this.web.fetchAsset(hash);
+        // The bytes must also have the length the entry names
+        // (sparrow.assets.using.check_before_use).
+        if (res.bytes.length !== size) throw new Error(`web: asset ${hex} is ${res.bytes.length} bytes, its entry says ${size}`);
+        files.set(hex, res.bytes);
+      }
     }
   }
 
@@ -1111,11 +1154,6 @@ export class Hull {
 
     const eagerEntries = accepted.filter((e) => e.load === 'eager');
     const { ordered, bad } = topoOrder(eagerEntries);
-    if (bad.length > 0) {
-      this.reportRejections(
-        bad.map((b) => ({ facet: b.entry.facet, id: b.entry.id, version: b.entry.version, reason: b.reason })),
-      );
-    }
 
     // Also keep any already-loaded lazy modules if still accepted & unchanged.
     const desired = new Map<string, ModuleEntry>(ordered.map((e) => [e.id, e]));
@@ -1161,7 +1199,6 @@ export class Hull {
         try {
           await this.loadOneModule(e, files);
         } catch (err) {
-          this.reportRejections([{ facet: e.facet, id: e.id, version: e.version, reason: `load_failed: ${(err as Error).message}` }]);
           this.opts.onModuleError?.({ id: e.id, version: e.version, reason: 'load_failed', error: err });
         }
       }
@@ -1189,15 +1226,13 @@ export class Hull {
 
     const assets: ModuleAssets = {
       get: async (assetPath) => {
-        const ref = entry.assets.find((a) => a.path === assetPath);
+        const ref = entry.files.get(assetPath);
         if (!ref) throw new Error(`module ${entry.id}: unknown asset ${JSON.stringify(assetPath)}`);
         const hex = cbor.toHex(ref.hash);
         const existing = this.currentFiles.get(hex) ?? files.get(hex);
         if (existing) return existing;
-        const clean = assetPath.split('?')[0].split('#')[0];
-        const dot = clean.lastIndexOf('.');
-        const ext = dot > 0 ? clean.slice(dot + 1) : 'bin';
-        const fetched = await this.web.fetchFile(`${MODS_PATH}${encodeHash(ref.hash)}.${ext}`, ref.hash);
+        const fetched = await this.web.fetchAsset(ref.hash);
+        if (fetched.bytes.length !== ref.size) throw new Error(`web: asset ${hex} is ${fetched.bytes.length} bytes, its entry says ${ref.size}`);
         this.currentFiles.set(hex, fetched.bytes);
         return fetched.bytes;
       },
@@ -1208,7 +1243,7 @@ export class Hull {
         if (!URLCtor?.createObjectURL || !BlobCtor) {
           throw new Error('hull: URL.createObjectURL is unavailable in this environment');
         }
-        const u = URLCtor.createObjectURL(new BlobCtor([data], { type: mimeForPath(assetPath) }));
+        const u = URLCtor.createObjectURL(new BlobCtor([data], { type: entry.files.get(assetPath)?.mediaType ?? 'application/octet-stream' }));
         blobUrls.push(u);
         return u;
       },
@@ -1285,16 +1320,16 @@ export class Hull {
       },
       shared: hull.shared,
       facets() {
-        return hull.currentSchema.facets;
+        return hull.currentSchema.facets.filter(usable);
       },
       facet(nameOrId) {
         return typeof nameOrId === 'number'
-          ? hull.currentSchema.facets.find((f) => f.id === nameOrId)
-          : hull.currentSchema.facets.find((f) => f.name === nameOrId);
+          ? hull.currentSchema.facets.find((f) => usable(f) && f.id === nameOrId)
+          : hull.currentSchema.facets.find((f) => usable(f) && f.name === nameOrId);
       },
       implementationsOf(interfaceHash) {
         return hull.currentSchema.facets.filter(
-          (f) => f.implements !== null && sameBytes(f.implements, interfaceHash),
+          (f) => usable(f) && f.implements !== null && sameBytes(f.implements, interfaceHash),
         );
       },
       defaultFor(interfaceHash) {
@@ -1308,7 +1343,7 @@ export class Hull {
             }
           }
         }
-        return facetId !== undefined ? hull.currentSchema.facets.find((f) => f.id === facetId) : undefined;
+        return facetId !== undefined ? hull.currentSchema.facets.find((f) => usable(f) && f.id === facetId) : undefined;
       },
       provide<T>(key: string, value: T) {
         const stop = hull.capabilities.provide(key, value);
@@ -1351,24 +1386,17 @@ export class Hull {
     };
   }
 
-  private reportRejections(rejs: readonly ModuleRejection[]): void {
-    const s = this.activeSession;
-    if (!s || !s.isOpen || s.isDraining || !s.peerFacet('sparrow.web')) return;
-    for (const r of rejs) {
-      try {
-        s.notify('sparrow.web', 'moduleRejected', [r.id, r.version, r.reason]);
-      } catch {
-        // best-effort notification
-      }
-    }
-  }
-
   private setConnState(st: ConnectionState): void {
     this.connState = st;
     this.syncNodeWatch();
     for (const cb of [...this.connListeners]) cb(st);
     this.opts.onConnectionChange?.(st);
   }
+}
+
+/** A facet a module may use: one with a reserved ID is ignored (sparrow.schema.ids.unknown_reserved_facets). */
+function usable(f: Facet): boolean {
+  return f.id >= spSchema.FIRST_FREE_FACET_ID;
 }
 
 function belowServerDefaults(p: Params): boolean {

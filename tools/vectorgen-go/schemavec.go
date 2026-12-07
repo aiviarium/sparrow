@@ -1,6 +1,9 @@
 package main
 
-import "fmt"
+import (
+	"bytes"
+	"fmt"
+)
 
 // Example data. Inputs are deliberately UNSORTED (types, services, methods,
 // fields, variants, enum values, errors, sigils, retired, facets) so the
@@ -24,19 +27,9 @@ const (
 	sgUpdated = 80
 	sgDeleted = 81
 
-	facetWeb    = 1
 	facetNotes  = 16
 	facetCharts = 17
 )
-
-// ---- facet 1, sparrow.web (sparrow.web.modules) ----
-
-func webFacet() []any {
-	return facetDoc(facetWeb, "sparrow.web", "1.0.0", nil,
-		list(service(0, "Client", list(
-			method(0, "moduleRejected", tList(tString), tUnit, nil, fNotification, nil),
-		), nil)), nil, nil, nil, nil)
-}
 
 // ---- facet 16, acme.notes ----
 
@@ -225,7 +218,7 @@ func chartsFacet(o chartsOpts) []any {
 			themeMethods = append(themeMethods, draw)
 		}
 		services = append(services, service(1, "Themes", themeMethods, nil))
-		an = ann{"doc": "Chart rendering.", "web.modules": []any{webModules[0].entry()}}
+		an = ann{"doc": "Chart rendering.", "sparrow.assets": chartsManifestHash()}
 	}
 	var impl []byte
 	if o.implements {
@@ -241,7 +234,7 @@ func chartsV1() []any {
 // ---- schemas ----
 
 func serverSchemaInput() []any {
-	return schemaDoc("acme.host", "2026.12.1", list(webFacet(), notesV1(), chartsV1()),
+	return schemaDoc("acme.host", "2026.12.1", list(notesV1(), chartsV1()),
 		ann{"web.apply": "reload"})
 }
 
@@ -360,9 +353,8 @@ func schemaVectors() O {
 			"input", tj(p), "canonical", tj(c), "canonical_cbor", hx(enc(c)),
 			"hash_input_diag", diag(hb), "hash_input_cbor", hx(hb), "facet_hash", hx(facetHash(p))))
 	}
-	facetVec("facet/sparrow-web", "Facet 1, sparrow.web (sparrow.web.modules): service 0 Client, notification method 0 moduleRejected with input [0, 6] and output unit. Every web-profile server includes it.", webFacet())
 	facetVec("facet/acme-notes", "Facet 16 'acme.notes': a struct with a tombstoned field (tag 5, flag 0x4) and a deprecated field, a sparse struct, an enum, a union, an alias, two services, method flags incl. 0x8 and 0x10, sigils of all three kinds, retired IDs. Input unsorted.", notesV1())
-	facetVec("facet/acme-charts", "Facet 17 'acme.charts': implements interface acme.charts.Renderer under its own names and annotations, adds a type and a service of its own, and ships a signed web module in its web.modules annotation.", chartsV1())
+	facetVec("facet/acme-charts", "Facet 17 'acme.charts': implements interface acme.charts.Renderer under its own names and annotations, adds a type and a service of its own, and names its asset manifest in sparrow.assets.", chartsV1())
 
 	iface := rendererIface()
 	ic := canonicalIface(iface)
@@ -489,7 +481,23 @@ func schemaVectors() O {
 			"facet_hashes", facetHashes(input),
 			"hash_input", tj(hi), "hash_input_diag", diag(hb), "hash_input_cbor", hx(hb), "hash", hx(schemaHash(input))))
 	}
-	schemaVec("schema/server-base", "Server schema 'acme.host' with facets 1 (sparrow.web), 16 (acme.notes) and 17 (acme.charts), listed by ID as sparrow.schema.ids requires (their contents unsorted), and top-level web.* annotations (web.apply, web.keys with the acme certificate, web.revoked). The schema hash covers [format, name, version, [* [facet_id, facet_name, facet_hash]], annotations].", serverSchemaInput())
+	schemaVec("schema/server-base", "Server schema 'acme.host' with facets 16 (acme.notes) and 17 (acme.charts), listed by ID as sparrow.schema.ids requires (their contents unsorted), and top-level web.* annotations (web.apply, web.keys with the acme certificate, web.revoked). The schema hash covers [format, name, version, [* [facet_id, facet_name, facet_hash]], annotations].", serverSchemaInput())
+	// A facet with an ID this spec does not define: ignored by every
+	// check, but the schema hash still covers it
+	// (schema.ids.unknown_reserved_facets).
+	reserved := facetDoc(1, "sparrow.future", "1.0.0", nil,
+		list(service(0, "Client", list(
+			method(0, "later", tList(tString), tUnit, nil, fNotification, nil),
+		), nil)), nil, nil, nil, nil)
+	// The method's input [0, 6] is fine, but a facet that broke the rules
+	// would be skipped just the same: give it a dangling reference.
+	reserved[pTypes] = list(structDef(64, "Later", list(field(0, "note", 999, 0, nil)), 0, nil))
+	withReserved := schemaDoc("acme.host", "2026.12.1", list(reserved, notesV1(), chartsV1()), nil)
+	schemaVec("schema/reserved-facet-ignored", "Server schema 'acme.host' with facets 1 (sparrow.future, an ID this spec does not define), 16 and 17. A peer ignores a reserved facet it does not know, skipping its checks and calling nothing on it: facet 1 references type 999, which its own definitions never define, and the schema is still valid. The schema hash covers it like any other facet (schema.ids.unknown_reserved_facets).", withReserved)
+	if bytes.Equal(schemaHash(withReserved), schemaHash(serverSchemaInput())) {
+		panic("the schema hash ignores a reserved facet")
+	}
+
 	schemaVec("schema/client", "Client schema as sent in Hello.client_schema.", clientSchemaInput())
 	schemaVec("schema/node-acme-charts", "The schema node 'acme.charts' publishes on its own link: the acme.charts facet under node-local facet ID 16. Its facet hash equals that of facet 17 in schema/server-base.", nodeSchemaInput())
 
@@ -501,22 +509,14 @@ func schemaVectors() O {
 
 	unsorted := serverSchemaInput()
 	ps := unsorted[3].([]any)
-	unsorted[3] = list(ps[2], ps[1], ps[0])
+	unsorted[3] = list(ps[1], ps[0])
 	e := validateSentSchema(unsorted)
 	if e == nil || e.Code != "facets_not_sorted" || validateSchema(unsorted) != nil {
 		panic(fmt.Sprint("facets order: ", e))
 	}
-	add(o("name", "schema/sent-facets-out-of-order", "description", "schema/server-base with its facets listed as 17, 16, 1. A schema lists its facets sorted by ID (sparrow.schema.ids), and a receiver checks the rules of sparrow.schema.ids (rule 3 of sparrow.schema.canonical_form), so as a received document it is invalid. Its contents are otherwise valid, and canonicalisation for hashing would sort it (the hash equals schema/server-base's).",
+	add(o("name", "schema/sent-facets-out-of-order", "description", "schema/server-base with its facets listed as 17, 16. A schema lists its facets sorted by ID (sparrow.schema.ids), and a receiver checks the rules of sparrow.schema.ids (rule 3 of sparrow.schema.canonical_form), so as a received document it is invalid. Its contents are otherwise valid, and canonicalisation for hashing would sort it (the hash equals schema/server-base's).",
 		"spec", "schema.ids, schema.canonical_form", "type", "schema_sent", "input", tj(unsorted), "expected_valid", false, "expected_error", "facets_not_sorted",
 		"hash_if_canonicalised", hx(schemaHash(unsorted))))
-
-	renamedWeb := serverSchemaInput()
-	renamedWeb[3].([]any)[0].([]any)[pName] = "acme.web"
-	if e := validateSentSchema(renamedWeb); e == nil || e.Code != "facet1_mismatch" || hx(facetHash(renamedWeb[3].([]any)[0].([]any))) != hx(facetHash(webFacet())) {
-		panic(fmt.Sprint("facet 1 renamed: ", e))
-	}
-	add(o("name", "schema/invalid-facet1-renamed", "description", "schema/server-base with facet 1 named 'acme.web' instead of 'sparrow.web'. Its facet hash still equals that of sparrow.web (names are not hashed), but facet 1 MUST match its definition by name and facet hash (sparrow.schema.ids), so the schema is invalid.",
-		"spec", "schema.ids, web.modules", "type", "schema_invalid", "input", tj(renamedWeb), "facet_hash", hx(facetHash(webFacet())), "expected_valid", false, "expected_error", "facet1_mismatch"))
 
 	// Facet hash invariance under rename and re-id.
 	pa := notesV1()
@@ -635,8 +635,6 @@ func schemaVectors() O {
 			"schema/delta-1-replace-facet", "major_version_changed", r.a, []any{[]any{0, mod(func(p []any) { p[pVersion] = "2.0.0" })}}},
 		{"schema/delta-invalid-float", "Top-level annotations containing a float. Canonical data MUST NOT contain floats (sparrow.encoding.canonical).",
 			"schema/delta-1-replace-facet", "float_in_canonical_data", r.a, []any{[]any{2, ann{"web.apply": "hot", "ui.scale": 1.5}}}},
-		{"schema/delta-invalid-reserved-facet-id", "Add a facet with ID 5. Facet IDs 0 and 2-15 MUST NOT appear (sparrow.schema.ids).",
-			"schema/delta-1-replace-facet", "reserved_facet_id", r.a, []any{[]any{0, facetDoc(5, "acme.extra", "1.0.0", nil, nil, nil, nil, nil, nil)}}},
 		{"schema/delta-invalid-facet-name-non-ascii", "Add a facet named 'acme.caf\u00e9'. Facet names match [a-z0-9-]+(\\.[a-z0-9-]+)*, ASCII only (sparrow.schema.ids).",
 			"schema/delta-1-replace-facet", "invalid_name", r.a, []any{[]any{0, facetDoc(19, "acme.caf\u00e9", "1.0.0", nil, nil, nil, nil, nil, nil)}}},
 		{"schema/delta-invalid-facet-name-uppercase", "Add a facet named 'Acme.Tools': upper case is outside the facet-name grammar.",
@@ -645,8 +643,6 @@ func schemaVectors() O {
 			"schema/delta-1-replace-facet", "invalid_name", r.a, []any{[]any{0, facetDoc(19, "acme.greetings", "1.0.0", list(structDef(64, "Gr\u00fc\u00dfe", list(field(0, "text", tString, 0, nil)), 0, nil)), nil, nil, nil, nil, nil)}}},
 		{"schema/delta-invalid-variant-name-non-ascii", "Add a facet whose union has a variant named 'gel\u00f6scht'. Variant names are ASCII (sparrow.schema.ids).",
 			"schema/delta-1-replace-facet", "invalid_name", r.a, []any{[]any{0, facetDoc(19, "acme.events", "1.0.0", list(unionDef(64, "Event", list(variant(0, "gel\u00f6scht", tUnit, 0, nil)), nil)), nil, nil, nil, nil, nil)}}},
-		{"schema/delta-invalid-facet1-mismatch", "Replace facet 1 with sparrow.web version 1.0.1. Facet 1 MUST match its definition exactly, by facet hash (sparrow.schema.ids).",
-			"schema/delta-1-replace-facet", "facet1_mismatch", r.a, []any{[]any{0, func() []any { p := webFacet(); p[pVersion] = "1.0.1"; return p }()}}},
 		{"schema/delta-invalid-required-made-optional", "Replace facet 16 with 1.2.0 where the required field Note.title (tag 1) becomes optional (flag 0x1). Making a required field optional is not allowed: older readers still require it (sparrow.schema.evolution).",
 			"schema/delta-1-replace-facet", "incompatible_change", r.a, []any{[]any{0, mod(func(p []any) {
 				noteField(p, tyNote, 1)[3] = ffOptional

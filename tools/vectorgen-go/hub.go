@@ -259,7 +259,7 @@ func hubVectors() O {
 		{"anon:public", "", "acme.public", "use"},
 		{"anon:public", "", "acme.notes", "use"},
 		{"user:cy@other.example.com", "group:ops@other.example.com", "acme.notes", "use"},
-		{"node:acme.charts", "", "sparrow.web", "use"},
+		{"node:acme.charts", "", "sparrow.nodes", "use"},
 		{"user:bo@login.example.com", "", "acme", "manage"},
 		{"user:bo@login.example.com", "", "acme-x.notes", "use"},
 		{"user:bo@login.example.com", "", "office/acme.notes", "use"},
@@ -272,9 +272,6 @@ func hubVectors() O {
 			groups = []string{c.groups}
 		}
 		best := 0
-		if c.facet == "sparrow.web" {
-			best = rank["use"] // the fixed grant: use for everyone
-		}
 		for _, g := range gdGrants {
 			if !targetMatches(g.target, c.facet) {
 				continue
@@ -290,7 +287,7 @@ func hubVectors() O {
 		gd = append(gd, o("principal", c.principal, "groups", gj, "facet", c.facet, "needs", c.needs,
 			"level", names[best], "visible", best >= 1, "allowed", best >= 1 && best >= rank[c.needs]))
 	}
-	add(o("name", "hub/grant-decisions", "description", "Decisions by grants (hub.authorization): the effective level is the highest among the grants that apply to the principal or one of its groups on the facet's listed name, plus the fixed grant of use for everyone on sparrow.web; visible is view or higher; allowed is visible and the level is at least what the method needs (use, or manage for a method marked for managers). N.* matches N itself.",
+	add(o("name", "hub/grant-decisions", "description", "Decisions by grants (hub.authorization): the effective level is the highest among the grants that apply to the principal or one of its groups on the facet's listed name; visible is view or higher; allowed is visible and the level is at least what the method needs (use, or manage for a method marked for managers). N.* matches N itself. A hub's own facets, such as sparrow.nodes, get nothing from a document's grants.",
 		"spec", "hub.authorization", "type", "grant_decision_table", "grants", gdJSON, "entries", gd))
 	kc := keyCredentialVector()
 	add(kc.vector)

@@ -308,13 +308,6 @@ func (h *Hub) untrack(a *activeCall) {
 
 // serveOwn serves a call to one of the hub's own facets.
 func (h *Hub) serveOwn(ctx context.Context, v *viewer, c *session.ServerCall, actors []Actor, cc *callContext, lf *listedFacet) {
-	switch lf.ref.Name {
-	case schema.WebFacetName:
-		if c.MethodID() == 0 {
-			h.moduleRejected(actors[0].Principal, c)
-		}
-		return
-	}
 	if lf.ref.Name == interfacesiface.FacetName {
 		h.ifacesH.ServeCall(ctx, c)
 		return
@@ -341,33 +334,6 @@ func (h *Hub) serveOwn(ctx context.Context, v *viewer, c *session.ServerCall, ac
 		return
 	}
 	handler.ServeCall(ctx, c)
-}
-
-// moduleRejected handles the moduleRejected notification of facet 1
-// (sparrow.web.modules): [id, version, reason], logged and passed to
-// Options.OnModuleRejected. Anything else is dropped like a malformed
-// notification.
-func (h *Hub) moduleRejected(principal string, c *session.ServerCall) {
-	in, err := c.Input()
-	list, ok := in.([]any)
-	if err != nil || !ok || len(list) != 3 {
-		h.log.Debug("malformed moduleRejected dropped", "principal", principal)
-		return
-	}
-	var s [3]string
-	for i, v := range list {
-		if s[i], ok = v.(string); !ok {
-			h.log.Debug("malformed moduleRejected dropped", "principal", principal)
-			return
-		}
-	}
-	h.mu.Lock()
-	h.rejections++
-	h.mu.Unlock()
-	h.log.Warn("a client rejected a module", "principal", principal, "module", s[0], "version", s[1], "reason", s[2])
-	if f := h.o.OnModuleRejected; f != nil {
-		f(principal, s[0], s[1], s[2])
-	}
 }
 
 // forward forwards a call to the node that owns the facet (sparrow.hub.forwarding).
@@ -648,8 +614,6 @@ func (h *Hub) recheckCalls() {
 type Stats struct {
 	Sessions    int
 	ActiveCalls int
-	// ModulesRejected counts moduleRejected notifications (sparrow.web.modules).
-	ModulesRejected int
 	// NotificationsDropped counts notifications to nodes that were not
 	// connected (sparrow.hub.offline).
 	NotificationsDropped int
@@ -668,7 +632,7 @@ type NodeStat struct {
 func (h *Hub) Stats() Stats {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	st := Stats{Sessions: len(h.viewers), ActiveCalls: len(h.calls), Contexts: len(h.contexts), ModulesRejected: h.rejections, NotificationsDropped: h.dropped, Nodes: map[string]NodeStat{}}
+	st := Stats{Sessions: len(h.viewers), ActiveCalls: len(h.calls), Contexts: len(h.contexts), NotificationsDropped: h.dropped, Nodes: map[string]NodeStat{}}
 	for id, n := range h.nodes {
 		st.Nodes[id] = NodeStat{State: n.state.String(), Connected: n.link != nil, Listed: append([]uint64{}, n.listed...)}
 	}

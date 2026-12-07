@@ -313,7 +313,7 @@ func TestDelta(t *testing.T) {
 			return f
 		}()}}, ""},
 		{"remove unknown facet", Delta{{Op: OpRemove, FacetID: 99}}, CodeUnknownFacet},
-		{"reserved facet id", Delta{{Op: OpPut, Facet: &Facet{ID: 3, Name: "x", Version: "1"}}}, CodeReservedFacetID},
+		{"reserved facet id ignored", Delta{{Op: OpPut, Facet: &Facet{ID: 3, Name: "x", Version: "1"}}}, ""},
 		{"duplicate facet name", Delta{{Op: OpPut, Facet: func() *Facet { f := base(); f.ID = 30; return f }()},
 			{Op: OpPut, Facet: func() *Facet { f := base(); f.ID = 31; return f }()}}, CodeDuplicateFacetName},
 		{"float annotations", Delta{{Op: OpAnnotations, Annotations: Annotations{"x": cbor.AppendFloat(nil, 1.5)}}}, CodeFloat},

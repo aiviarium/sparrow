@@ -126,12 +126,9 @@ type Options struct {
 	// the hub sends AuthStatus (sparrow.session.control: at least 60 s); default 60 s. Expiry
 	// runs on Clock.
 	ExpiryWarning time.Duration
-	// Web publishes facet 1 sparrow.web (sparrow.web.modules) and the
-	// top-level web.* annotations of the document extension ref.web.
+	// Web publishes the top-level web.* annotations of the document
+	// extension ref.web (sparrow.web.modules.client_configuration).
 	Web bool
-	// OnModuleRejected is called for every moduleRejected notification a
-	// client sends (sparrow.web.modules), after it is logged.
-	OnModuleRejected func(principal, id, version, reason string)
 	// ConnectTimeout bounds how long a call waits for a node that is not
 	// connected (sparrow.hub.offline); default 10 s. It runs on Clock.
 	ConnectTimeout time.Duration
@@ -224,29 +221,28 @@ type Hub struct {
 	nodesID    uint64
 	// statusCh is closed, and replaced, whenever the offline state of any
 	// facet may have changed: the watches of sparrow.nodes wait on it.
-	statusCh   chan struct{}
-	calls      map[*activeCall]struct{}
-	contexts   map[string]*callContext
-	ctxHeap    ctxHeap
-	ctxTimer   session.Timer
-	ctxNext    time.Time
-	ctxGen     uint64
-	adminID    uint64
-	enrollID   uint64
-	enr        *enroller
-	enrH       session.Handler
-	replays    keyauth.Replays
-	classical  classicalLog
-	rejections int
-	dropped    int // notifications to offline nodes (sparrow.hub.offline)
-	closed     bool
-	conns      map[transport.Conn]struct{} // connections ServeConn runs
-	wg         sync.WaitGroup
-	reconcile  sync.Mutex        // serializes Apply
-	slices     map[string]*slice // the slices of the applied document, by ID
-	retained   map[string]*slice // removed slices a rollback of the hub's document would bring back
-	views      map[string]*view  // composed views by viewer key
-	ownFacets  []listedFacet     // the hub's own facets, sealed
+	statusCh  chan struct{}
+	calls     map[*activeCall]struct{}
+	contexts  map[string]*callContext
+	ctxHeap   ctxHeap
+	ctxTimer  session.Timer
+	ctxNext   time.Time
+	ctxGen    uint64
+	adminID   uint64
+	enrollID  uint64
+	enr       *enroller
+	enrH      session.Handler
+	replays   keyauth.Replays
+	classical classicalLog
+	dropped   int // notifications to offline nodes (sparrow.hub.offline)
+	closed    bool
+	conns     map[transport.Conn]struct{} // connections ServeConn runs
+	wg        sync.WaitGroup
+	reconcile sync.Mutex        // serializes Apply
+	slices    map[string]*slice // the slices of the applied document, by ID
+	retained  map[string]*slice // removed slices a rollback of the hub's document would bring back
+	views     map[string]*view  // composed views by viewer key
+	ownFacets []listedFacet     // the hub's own facets, sealed
 
 	// Counters for tests and benchmarks: views composed, and schema
 	// updates sent to sessions.
