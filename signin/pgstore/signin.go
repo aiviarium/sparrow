@@ -45,12 +45,12 @@ func (s Storage) tbl(name string) string {
 var _ signin.Storage = Storage{}
 
 const accountCols = `a.id, u.name, coalesce(a.login, ''), coalesce(u.email, ''), a.role, a.active, u.disabled, a.created_at,
-	a.last_sign_in, a.failures, a.locked_until`
+	a.last_sign_in, a.failures, a.locked_until, coalesce(a.subject, '')`
 
 func scanAccount(row pgx.Row) (signin.Account, error) {
 	var a signin.Account
 	var role string
-	err := row.Scan(&a.ID, &a.Name, &a.Login, &a.Email, &role, &a.Active, &a.Disabled, &a.CreatedAt, &a.LastSignIn, &a.Failures, &a.LockedUntil)
+	err := row.Scan(&a.ID, &a.Name, &a.Login, &a.Email, &role, &a.Active, &a.Disabled, &a.CreatedAt, &a.LastSignIn, &a.Failures, &a.LockedUntil, &a.ImportedSubject)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, signin.ErrNotFound
 	}
@@ -84,7 +84,7 @@ func (s Storage) AccountByLogin(ctx context.Context, login string) (signin.Accou
 	err := s.Pool.QueryRow(ctx, `SELECT `+accountCols+`, p.hash FROM `+s.tbl("accounts")+` a JOIN `+s.tbl("users")+` u ON u.id = a.id
 		LEFT JOIN `+s.tbl("passwords")+` p ON p.account = a.id
 		WHERE a.active AND NOT u.disabled AND (a.login = $1 OR lower(u.email) = $1) ORDER BY a.login = $1 DESC LIMIT 1`, login).
-		Scan(&a.ID, &a.Name, &a.Login, &a.Email, &role, &a.Active, &a.Disabled, &a.CreatedAt, &a.LastSignIn, &a.Failures, &a.LockedUntil, &pw)
+		Scan(&a.ID, &a.Name, &a.Login, &a.Email, &role, &a.Active, &a.Disabled, &a.CreatedAt, &a.LastSignIn, &a.Failures, &a.LockedUntil, &a.ImportedSubject, &pw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, "", signin.ErrNotFound
 	}
@@ -104,6 +104,11 @@ func (s Storage) CreateInvite(ctx context.Context, n signin.NewInvite) (signin.A
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		id := n.Account
 		if n.Kind == signin.KindInvite {
+			if n.First {
+				if err := s.endFirstAdministrator(ctx, tx, n.Role); err != nil {
+					return err
+				}
+			}
 			id = ids.New()
 			name := n.Name
 			if name == "" {
@@ -129,14 +134,92 @@ func (s Storage) CreateInvite(ctx context.Context, n signin.NewInvite) (signin.A
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO `+s.tbl("invites")+` (hash, account, kind, created_by, expires_at) VALUES ($1, $2, $3, $4, $5)`,
-			n.Hash, id, string(n.Kind), n.By, n.Expires); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO `+s.tbl("invites")+` (hash, account, kind, created_by, expires_at, first_admin) VALUES ($1, $2, $3, $4, $5, $6)`,
+			n.Hash, id, string(n.Kind), n.By, n.Expires, n.First); err != nil {
 			return err
 		}
 		var err error
 		out, err = s.account(ctx, tx, id)
 		return err
 	})
+	return out, err
+}
+
+// firstAdminLockKey makes first administrator's invites take turns.
+const firstAdminLockKey int64 = 0x7369676e696e6661 // "signinfa"
+
+// endFirstAdministrator refuses, with signin.ErrPrecondition, while an
+// account of the role admin is active, and ends the earlier first
+// administrator's invites, each with its account.
+func (s Storage) endFirstAdministrator(ctx context.Context, tx pgx.Tx, admin signin.Role) error {
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, firstAdminLockKey); err != nil {
+		return err
+	}
+	var active bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM `+s.tbl("accounts")+` a JOIN `+s.tbl("users")+` u ON u.id = a.id
+		WHERE a.role = $1 AND a.active AND NOT u.disabled)`, string(admin)).Scan(&active); err != nil {
+		return err
+	}
+	if active {
+		return fmt.Errorf("an administrator is active; the first administrator's invite is for when none is: %w", signin.ErrPrecondition)
+	}
+	rows, err := tx.Query(ctx, `SELECT account FROM `+s.tbl("invites")+` WHERE first_admin`)
+	if err != nil {
+		return err
+	}
+	earlier, err := pgx.CollectRows(rows, pgx.RowTo[[16]byte])
+	if err != nil {
+		return err
+	}
+	for _, id := range earlier {
+		if err := s.drop(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ImportAccount keeps an account made at another issuer, inactive and
+// without a credential, with a reset invite that sets its first one.
+func (s Storage) ImportAccount(ctx context.Context, n signin.NewImport) (signin.Account, error) {
+	var out signin.Account
+	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		// A removed account keeps its user record, so its subject stays
+		// taken. Two imports at once of one subject or login pass these
+		// checks together and meet at the unique keys.
+		var taken bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM `+s.tbl("users")+` WHERE id = $1 OR principal = $2)`, n.ID, n.Principal).Scan(&taken); err != nil {
+			return err
+		}
+		if taken {
+			return signin.ErrSubjectTaken
+		}
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM `+s.tbl("accounts")+` WHERE login = $1)`, n.Login).Scan(&taken); err != nil {
+			return err
+		}
+		if taken {
+			return fmt.Errorf("the login %q is taken: %w", n.Login, signin.ErrTaken)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO `+s.tbl("users")+` (id, principal, name, email) VALUES ($1, $2, $3, nullif($4, ''))`,
+			n.ID, n.Principal, n.Name, n.Email); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO `+s.tbl("accounts")+` (id, login, role, subject) VALUES ($1, $2, $3, nullif($4, ''))`,
+			n.ID, n.Login, string(n.Role), n.ImportedSubject); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO `+s.tbl("invites")+` (hash, account, kind, created_by, expires_at) VALUES ($1, $2, $3, $4, $5)`,
+			n.Hash, n.ID, string(signin.KindReset), n.By, n.Expires); err != nil {
+			return err
+		}
+		var err error
+		out, err = s.account(ctx, tx, n.ID)
+		return err
+	})
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) && pe.Code == "23505" {
+		err = fmt.Errorf("%v: %w", err, signin.ErrTaken)
+	}
 	return out, err
 }
 
@@ -179,6 +262,7 @@ func (s Storage) Redeem(ctx context.Context, h []byte, now time.Time, r signin.R
 		if err != nil {
 			return err
 		}
+		var first bool
 		switch signin.InviteKind(kind) {
 		case signin.KindInvite:
 			if _, err := tx.Exec(ctx, `UPDATE `+s.tbl("users")+` SET name = $2 WHERE id = $1`, id, r.Name); err != nil {
@@ -192,6 +276,11 @@ func (s Storage) Redeem(ctx context.Context, h []byte, now time.Time, r signin.R
 				return err
 			}
 		case signin.KindReset:
+			// An imported account has a login and no credential.
+			if err := tx.QueryRow(ctx, `SELECT a.login IS NOT NULL AND NOT EXISTS (SELECT 1 FROM `+s.tbl("passwords")+` WHERE account = a.id)
+				AND NOT EXISTS (SELECT 1 FROM `+s.tbl("passkeys")+` WHERE account = a.id) FROM `+s.tbl("accounts")+` a WHERE a.id = $1`, id).Scan(&first); err != nil {
+				return err
+			}
 			if _, err := tx.Exec(ctx, `DELETE FROM `+s.tbl("passkeys")+` WHERE account = $1`, id); err != nil {
 				return err
 			}
@@ -207,7 +296,7 @@ func (s Storage) Redeem(ctx context.Context, h []byte, now time.Time, r signin.R
 			ON CONFLICT (account) DO UPDATE SET hash = $2, created_at = $3, last_used = NULL`, id, r.PasswordHash, now); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE `+s.tbl("accounts")+` SET failures = 0, locked_until = NULL WHERE id = $1`, id); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE `+s.tbl("accounts")+` SET failures = 0, locked_until = NULL, active = active OR $2 WHERE id = $1`, id, first); err != nil {
 			return err
 		}
 		out, err = s.account(ctx, tx, id)
@@ -545,11 +634,11 @@ func (s Storage) Accounts(ctx context.Context, q signin.AccountQuery) ([]signin.
 }
 
 // keepAdmin refuses, with signin.ErrPrecondition, a change that leaves no
-// active administrator: id stops being one. It locks the administrators'
-// rows, so two such changes take turns.
-func (s Storage) keepAdmin(ctx context.Context, tx pgx.Tx, id [16]byte) error {
+// active account of the role admin, which administers accounts: id stops
+// being one. It locks those rows, so two such changes take turns.
+func (s Storage) keepAdmin(ctx context.Context, tx pgx.Tx, id [16]byte, admin signin.Role) error {
 	rows, err := tx.Query(ctx, `SELECT a.id FROM `+s.tbl("accounts")+` a JOIN `+s.tbl("users")+` u ON u.id = a.id
-		WHERE a.role = 'admin' AND a.active AND NOT u.disabled FOR UPDATE OF a`)
+		WHERE a.role = $1 AND a.active AND NOT u.disabled FOR UPDATE OF a`, string(admin))
 	if err != nil {
 		return err
 	}
@@ -580,12 +669,12 @@ func (s Storage) change(ctx context.Context, id [16]byte, f func(tx pgx.Tx, a si
 	return out, err
 }
 
-// SetRole changes an account's role; the last active administrator stays
-// one.
-func (s Storage) SetRole(ctx context.Context, id [16]byte, role signin.Role) (signin.Account, error) {
+// SetRole changes an account's role; the last active account of the role
+// admin stays one.
+func (s Storage) SetRole(ctx context.Context, id [16]byte, role, admin signin.Role) (signin.Account, error) {
 	return s.change(ctx, id, func(tx pgx.Tx, a signin.Account) error {
-		if role != signin.Admin {
-			if err := s.keepAdmin(ctx, tx, id); err != nil {
+		if role != admin {
+			if err := s.keepAdmin(ctx, tx, id, admin); err != nil {
 				return err
 			}
 		}
@@ -595,8 +684,9 @@ func (s Storage) SetRole(ctx context.Context, id [16]byte, role signin.Role) (si
 }
 
 // SetActive lets an account sign in, which needs a credential, or stops
-// it and ends its sessions; the last active administrator stays active.
-func (s Storage) SetActive(ctx context.Context, id [16]byte, active bool) (signin.Account, error) {
+// it and ends its sessions; the last active account of the role admin stays
+// active.
+func (s Storage) SetActive(ctx context.Context, id [16]byte, active bool, admin signin.Role) (signin.Account, error) {
 	return s.change(ctx, id, func(tx pgx.Tx, a signin.Account) error {
 		if active {
 			var has bool
@@ -608,7 +698,7 @@ func (s Storage) SetActive(ctx context.Context, id [16]byte, active bool) (signi
 				return fmt.Errorf("the account has no way to sign in yet; its invite makes one: %w", signin.ErrPrecondition)
 			}
 		} else {
-			if err := s.keepAdmin(ctx, tx, id); err != nil {
+			if err := s.keepAdmin(ctx, tx, id, admin); err != nil {
 				return err
 			}
 			if err := s.endSessions(ctx, tx, id); err != nil {
@@ -630,20 +720,26 @@ func (s Storage) Unlock(ctx context.Context, id [16]byte) (signin.Account, error
 
 // Remove deletes an account with its credentials, sessions and links, and
 // disables its user record, which stays for history.
-func (s Storage) Remove(ctx context.Context, id [16]byte) error {
+func (s Storage) Remove(ctx context.Context, id [16]byte, admin signin.Role) error {
 	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		if _, err := s.account(ctx, tx, id); err != nil {
 			return err
 		}
-		if err := s.keepAdmin(ctx, tx, id); err != nil {
+		if err := s.keepAdmin(ctx, tx, id, admin); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM `+s.tbl("accounts")+` WHERE id = $1`, id); err != nil {
-			return err
-		}
-		_, err := tx.Exec(ctx, `UPDATE `+s.tbl("users")+` SET disabled = true WHERE id = $1`, id)
-		return err
+		return s.drop(ctx, tx, id)
 	})
+}
+
+// drop deletes an account with what hangs on it and disables its user
+// record, which stays, so that a principal never names another person.
+func (s Storage) drop(ctx context.Context, tx pgx.Tx, id [16]byte) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM `+s.tbl("accounts")+` WHERE id = $1`, id); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `UPDATE `+s.tbl("users")+` SET disabled = true WHERE id = $1`, id)
+	return err
 }
 
 // Credentials returns an account's ways to sign in.

@@ -2,13 +2,18 @@ package signin
 
 import (
 	"context"
-	"encoding/hex"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/go-webauthn/webauthn/webauthn"
+
+	"github.com/aiviarium/sparrow/go/names"
+	"github.com/aiviarium/sparrow/signin/internal/ids"
 )
 
 // Passkey is a passkey an account signs in with.
@@ -53,15 +58,16 @@ func apiErr(err error) error {
 	return err
 }
 
-// AccountOf is the account a principal of this issuer names.
+// AccountOf is the account a principal of this issuer names. It does not
+// say that the account exists.
 func (i *Issuer) AccountOf(principal string) ([16]byte, bool) {
-	sub, ok := strings.CutPrefix(principal, "user:")
-	sub, ok2 := strings.CutSuffix(sub, "@"+i.o.IssuerID)
-	b, err := hex.DecodeString(sub)
-	if !ok || !ok2 || err != nil || len(b) != 16 {
+	enc, ok := strings.CutPrefix(principal, "user:")
+	enc, ok2 := strings.CutSuffix(enc, "@"+i.o.IssuerID)
+	sub, err := url.PathUnescape(enc)
+	if !ok || !ok2 || err != nil || sub == "" || names.EncodeName(sub) != enc {
 		return [16]byte{}, false
 	}
-	return [16]byte(b), true
+	return ids.OfSubject(sub), true
 }
 
 // Account returns an account.
@@ -77,16 +83,16 @@ func (i *Issuer) Accounts(ctx context.Context, q AccountQuery) ([]Account, strin
 
 // SetRole changes an account's role.
 func (i *Issuer) SetRole(ctx context.Context, id [16]byte, role Role) (Account, error) {
-	if role != Admin && role != Member {
-		return Account{}, fmt.Errorf("the role %q is not admin or member: %w", role, ErrInvalid)
+	if !i.o.Roles.has(role) {
+		return Account{}, fmt.Errorf("the role %q is not declared: %w", role, ErrInvalid)
 	}
-	a, err := i.store.SetRole(ctx, id, role)
+	a, err := i.store.SetRole(ctx, id, role, i.o.Roles.Administrator)
 	return a, apiErr(err)
 }
 
 // SetActive lets an account sign in, or stops it.
 func (i *Issuer) SetActive(ctx context.Context, id [16]byte, active bool) (Account, error) {
-	a, err := i.store.SetActive(ctx, id, active)
+	a, err := i.store.SetActive(ctx, id, active, i.o.Roles.Administrator)
 	return a, apiErr(err)
 }
 
@@ -98,7 +104,7 @@ func (i *Issuer) Unlock(ctx context.Context, id [16]byte) (Account, error) {
 
 // Remove deletes an account; its user record stays, disabled.
 func (i *Issuer) Remove(ctx context.Context, id [16]byte) error {
-	return apiErr(i.store.Remove(ctx, id))
+	return apiErr(i.store.Remove(ctx, id, i.o.Roles.Administrator))
 }
 
 // Credentials returns an account's ways to sign in.
@@ -115,4 +121,52 @@ func (i *Issuer) RemoveCredential(ctx context.Context, account [16]byte, id stri
 // credential to an account.
 func (i *Issuer) CredentialLink(ctx context.Context, account [16]byte, by string) (Invited, error) {
 	return i.invite(ctx, NewInvite{Kind: KindCredential, Account: account, By: by}, CredentialLifetime)
+}
+
+// ImportedAccount is an account made at another issuer.
+type ImportedAccount struct {
+	// Subject is what the earlier issuer put in sub, which stays the
+	// account's subject.
+	Subject, Name, Login, Email string
+	Role                        Role
+	// By is who imports, for the audit.
+	By string
+}
+
+// Import keeps an account made at another issuer with its subject, name,
+// login, e-mail address and role, inactive and without a credential. It
+// answers the invite that sets its first credential and activates it,
+// which lasts InviteLifetime. An embedder that serves the issuer under the
+// earlier issuer's ID keeps every principal unchanged
+// (sign_in.accounts.life.import_keeps_subject). It refuses, with ErrTaken,
+// a login that another account has, and, with ErrSubjectTaken, a subject
+// that any account has had (sign_in.accounts.life.unique_logins).
+func (i *Issuer) Import(ctx context.Context, in ImportedAccount) (Invited, error) {
+	in.Login, in.Name, in.Email = strings.ToLower(strings.TrimSpace(in.Login)), strings.TrimSpace(in.Name), strings.TrimSpace(in.Email)
+	if in.Name == "" {
+		in.Name = in.Login
+	}
+	switch {
+	case in.Subject == "" || len(in.Subject) > 255 || !utf8.ValidString(in.Subject) || strings.ContainsFunc(in.Subject, unicode.IsControl):
+		return Invited{}, fmt.Errorf("the subject %q is not 1 to 255 characters without control characters: %w", in.Subject, ErrInvalid)
+	case in.Login == "" || utf8.RuneCountInString(in.Login) > 100:
+		return Invited{}, fmt.Errorf("the login of %q is not 1 to 100 characters: %w", in.Subject, ErrInvalid)
+	case utf8.RuneCountInString(in.Name) > 100:
+		return Invited{}, fmt.Errorf("the name of %q is longer than 100 characters: %w", in.Subject, ErrInvalid)
+	case !i.o.Roles.has(in.Role):
+		return Invited{}, fmt.Errorf("the role %q is not declared: %w", in.Role, ErrInvalid)
+	}
+	n := NewImport{ID: ids.OfSubject(in.Subject), Principal: names.PersonPrincipal(i.o.IssuerID, in.Subject),
+		Name: in.Name, Login: in.Login, Email: in.Email, Role: in.Role, By: in.By}
+	if ids.Hex(n.ID) != in.Subject {
+		n.ImportedSubject = in.Subject
+	}
+	token := randomToken()
+	n.Hash, n.Expires = hash(token), i.now().Add(InviteLifetime)
+	a, err := i.store.ImportAccount(ctx, n)
+	if err != nil {
+		return Invited{}, err
+	}
+	i.audit(ctx, n.By, "signin.import", "user://"+a.Subject(), Values{"role": string(a.Role)}, false)
+	return Invited{Account: a, Link: i.o.Issuer + "/invite#" + token, Expires: n.Expires}, nil
 }

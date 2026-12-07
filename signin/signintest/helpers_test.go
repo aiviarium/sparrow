@@ -17,6 +17,24 @@ import (
 	"github.com/aiviarium/sparrow/signin"
 )
 
+// The roles the tests declare: the administrator and the default member,
+// and ops, a role of its own.
+const (
+	admin  signin.Role = "admin"
+	member signin.Role = "member"
+	ops    signin.Role = "ops"
+)
+
+var testRoles = signin.Roles{
+	Defs: []signin.RoleDef{
+		{Name: admin, Groups: []string{"admin", "member"}},
+		{Name: ops, Groups: []string{"ops", "member"}},
+		{Name: member, Groups: []string{"member"}},
+	},
+	Administrator: admin,
+	Default:       member,
+}
+
 // openDB opens a fresh SQLite database, one writer as the store wants
 // (storage.backend.one_writer).
 func openDB(t *testing.T) *sql.DB {

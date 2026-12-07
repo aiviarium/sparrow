@@ -236,7 +236,8 @@ func (p *pages) request(ctx context.Context, id string) (*authRequest, error) {
 	if err != nil {
 		return nil, err
 	}
-	return authRequestOf(p.i.store.AuthRequest(ctx, rid, p.i.now()))
+	rec, err := p.i.store.AuthRequest(ctx, rid, p.i.now())
+	return p.i.authRequestOf(ctx, rec, err)
 }
 
 const requestExpired = "This sign-in has expired. Start again from the app."
@@ -402,7 +403,7 @@ func (p *pages) redeem(w http.ResponseWriter, r *http.Request) {
 		p.unavailable(w, r, err)
 		return
 	}
-	p.i.audit(ctx, p.i.Principal(a.ID), "signin.redeemed", "user://"+a.Subject(), map[string]any{"kind": string(kind)}, false)
+	p.i.audit(ctx, p.i.Principal(a), "signin.redeemed", "user://"+a.Subject(), map[string]any{"kind": string(kind)}, false)
 	if err := p.startSession(w, r, a); err != nil {
 		p.unavailable(w, r, err)
 		return
@@ -463,6 +464,6 @@ func (p *pages) device(w http.ResponseWriter, r *http.Request) {
 		p.render(w, r, http.StatusOK, "message", page{Title: "Refused", Message: "The device was not signed in. You can close this page."})
 		return
 	}
-	p.i.audit(r.Context(), p.i.Principal(a.ID), "signin.succeeded", "user://"+a.Subject(), map[string]any{"method": "device"}, false)
+	p.i.audit(r.Context(), p.i.Principal(a), "signin.succeeded", "user://"+a.Subject(), map[string]any{"method": "device"}, false)
 	p.render(w, r, http.StatusOK, "message", page{Title: "Device signed in", Message: "Your device is signed in. You can close this page."})
 }

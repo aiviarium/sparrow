@@ -200,7 +200,7 @@ func (p *pages) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 		p.unavailableJSON(w, err)
 		return
 	}
-	p.i.audit(ctx, p.i.Principal(a.ID), "signin.succeeded", "user://"+a.Subject(), Values{"method": "passkey"}, false)
+	p.i.audit(ctx, p.i.Principal(a), "signin.succeeded", "user://"+a.Subject(), Values{"method": "passkey"}, false)
 	if err := p.startSession(w, r, a); err != nil {
 		p.unavailableJSON(w, err)
 		return
@@ -343,7 +343,7 @@ func (p *pages) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request) {
 		p.unavailableJSON(w, err)
 		return
 	}
-	p.i.audit(ctx, p.i.Principal(a.ID), "signin.redeemed", "user://"+a.Subject(), Values{"kind": string(kind), "method": "passkey"}, false)
+	p.i.audit(ctx, p.i.Principal(a), "signin.redeemed", "user://"+a.Subject(), Values{"kind": string(kind), "method": "passkey"}, false)
 	if err := p.startSession(w, r, a); err != nil {
 		p.unavailableJSON(w, err)
 		return

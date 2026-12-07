@@ -114,7 +114,7 @@ func (a *authenticator) signIn(b *browser, page string) (int, string) {
 // replaces both with a new passkey.
 func TestPasskeys(t *testing.T) {
 	e := newEnv(t)
-	in := e.invite(signin.Member)
+	in := e.invite(member)
 	key := e.authenticator()
 	b := e.browser()
 	if code, body := key.register(b, in.Link, "Bo Example"); location(t, code, body) != "/done" {
@@ -162,7 +162,7 @@ func TestPasskeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	l, err := e.hubLogin(e.hubAuth(), tok.AccessToken)
-	if err != nil || l.Principal != e.iss.Principal(in.Account.ID) {
+	if err != nil || l.Principal != e.iss.Principal(in.Account) {
 		t.Fatalf("the hub's login: %+v %v", l, err)
 	}
 
@@ -174,7 +174,7 @@ func TestPasskeys(t *testing.T) {
 	}
 
 	// A credential link adds a password and keeps the passkey.
-	link, err := e.iss.CredentialLink(e.ctx, in.Account.ID, e.iss.Principal(in.Account.ID))
+	link, err := e.iss.CredentialLink(e.ctx, in.Account.ID, e.iss.Principal(in.Account))
 	if err != nil || !link.Expires.Equal(e.clock.Now().Add(signin.CredentialLifetime)) {
 		t.Fatalf("the link: %+v %v", link, err)
 	}
@@ -216,7 +216,7 @@ func TestPasskeys(t *testing.T) {
 // Without user verification a passkey does not sign in.
 func TestPasskeyNeedsVerification(t *testing.T) {
 	e := newEnv(t)
-	in := e.invite(signin.Member)
+	in := e.invite(member)
 	key := e.authenticator()
 	key.auth.Options.UserNotVerified = true
 	if code, _ := key.register(e.browser(), in.Link, "Cy Example"); code != 400 {
