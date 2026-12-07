@@ -113,6 +113,48 @@ jobs:
       - name: go test -race
         run: go test -race -count=1 ./...
 
+  # The nested go/signin module: the go job's ./... does not reach it.
+  signin:
+    name: go/signin (vet, gofmt, race tests, Postgres)
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: go/signin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/signin/go.mod
+          cache-dependency-path: go/signin/go.sum
+      - name: go vet
+        run: go vet ./...
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "gofmt -l lists:"; echo "$unformatted"; exit 1
+          fi
+      - name: go test -race
+        env:
+          SIGNIN_TEST_POSTGRES: postgres://test:test@127.0.0.1:5432/postgres?sslmode=disable
+        run: go test -race -count=1 ./...
+
   vectors:
     name: vectors (regenerate, no drift, verify-js)
     needs: changes
@@ -289,7 +331,7 @@ jobs:
   # One status to require: it fails when a job that ran failed, and passes when the paths skipped them.
   ci:
     if: always()
-    needs: [changes, go, vectors, fuzz, browser, packages, ts]
+    needs: [changes, go, signin, vectors, fuzz, browser, packages, ts]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
