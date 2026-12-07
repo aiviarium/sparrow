@@ -138,7 +138,7 @@ function checkEncoding(v) {
   if (v.type === 'integer_range') {
     roundTrip(v, v.message, v.cbor);
     checkMessageFields(v, v.message);
-    checkEq(v.expected_valid, withinBound(v.message), v, 'verdict: every integer the message defines within ±(2^53 - 1)');
+    checkEq(v.expected_valid, withinBound(v.message) && withinTime(v.message), v, 'verdict: every integer within ±(2^53 - 1) and every timestamp in the Date range');
     if (!v.expected_valid) checkEq(v.expected_error, 'protocol_error', v, 'error');
     return;
   }
@@ -274,6 +274,19 @@ function definedInts(m) {
 }
 
 const withinBound = (m) => definedInts(m).every((x) => x <= MAX_SAFE && x >= -MAX_SAFE);
+
+/** The seconds of every tag-1 timestamp in a TJ message. */
+const definedTimes = (v, out = []) => {
+  if (Array.isArray(v)) for (const e of v) definedTimes(e, out);
+  else if (v && typeof v === 'object') {
+    if (v.$tag === 1) out.push(v.value);
+    for (const e of Object.values(v)) definedTimes(e, out);
+  }
+  return out;
+};
+
+/** Every timestamp's seconds are a Date's (sparrow.schema.types). */
+const withinTime = (m) => definedTimes(m).every((s) => Number.isFinite(Number(s)) && Math.abs(Number(s)) <= 8.64e12);
 
 function checkMessageFields(v, m) {
   const lay = LAYOUT[m[0]];
