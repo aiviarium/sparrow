@@ -49,6 +49,12 @@ type Options struct {
 	// client, PKCE required, loopback redirects on any port. The
 	// embedder registers it with the programs that sign in.
 	ClientID string
+	// Brand is the provider's name on its pages and in the passkey
+	// prompt (default "Sign in").
+	Brand string
+	// CookiePrefix is the prefix of its __Host- cookies (default
+	// "signin", giving __Host-signin-session and __Host-signin-csrf).
+	CookiePrefix string
 	// Passwords allows passwords; without them only passkeys sign in.
 	Passwords bool
 	// Redirects are redirects besides loopback ones that the client
@@ -92,6 +98,12 @@ func New(ctx context.Context, o Options) (*Issuer, error) {
 	if o.ClientID == "" {
 		return nil, fmt.Errorf("signin: no client id")
 	}
+	if o.Brand == "" {
+		o.Brand = "Sign in"
+	}
+	if o.CookiePrefix == "" {
+		o.CookiePrefix = "signin"
+	}
 	o.Issuer = strings.TrimSuffix(o.Issuer, "/")
 	i := &Issuer{o: o, store: o.Storage, now: o.Now, log: o.Log, addr: clientAddr(o.TrustedProxies)}
 	if i.now == nil {
@@ -122,7 +134,7 @@ func New(ctx context.Context, o Options) (*Issuer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("signin: %w", err)
 	}
-	if i.webauthn, err = newWebAuthn(o.Issuer); err != nil {
+	if i.webauthn, err = newWebAuthn(o.Issuer, o.Brand); err != nil {
 		return nil, fmt.Errorf("signin: passkeys: %w", err)
 	}
 	if i.webauthn == nil {

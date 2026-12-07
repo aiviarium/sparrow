@@ -22,7 +22,7 @@ const challengeLifetime = 5 * time.Minute
 // newWebAuthn is the passkeys' relying party, bound to the issuer's host
 // and origin; nil when the host is an IP address, which WebAuthn does not
 // allow.
-func newWebAuthn(issuer string) (*webauthn.WebAuthn, error) {
+func newWebAuthn(issuer, brand string) (*webauthn.WebAuthn, error) {
 	u, err := url.Parse(issuer)
 	if err != nil {
 		return nil, err
@@ -33,7 +33,7 @@ func newWebAuthn(issuer string) (*webauthn.WebAuthn, error) {
 	t := webauthn.TimeoutConfig{Enforce: true, Timeout: challengeLifetime, TimeoutUVD: challengeLifetime}
 	return webauthn.New(&webauthn.Config{
 		RPID:          u.Hostname(),
-		RPDisplayName: "Sign in",
+		RPDisplayName: brand,
 		RPOrigins:     []string{issuer},
 		Timeouts:      webauthn.TimeoutsConfig{Login: t, Registration: t},
 	})
@@ -96,8 +96,8 @@ func (c *challenges) take(key string, now time.Time) (challenge, bool) {
 
 // challengeKey is the pre-session's key for one kind of ceremony; post
 // has checked that the cookie is there.
-func challengeKey(r *http.Request, kind string) string {
-	c, _ := r.Cookie(csrfCookie)
+func (p *pages) challengeKey(r *http.Request, kind string) string {
+	c, _ := r.Cookie(p.i.csrfCookie())
 	return kind + ":" + c.Value
 }
 
@@ -136,7 +136,7 @@ func (p *pages) passkeyLoginBegin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := p.i.now()
-	p.i.challenges.put(challengeKey(r, "login"), challenge{data: *data, expires: now.Add(challengeLifetime), request: in.ID, next: in.Next}, now)
+	p.i.challenges.put(p.challengeKey(r, "login"), challenge{data: *data, expires: now.Add(challengeLifetime), request: in.ID, next: in.Next}, now)
 	writeJSON(w, http.StatusOK, opts)
 }
 
@@ -144,7 +144,7 @@ func (p *pages) passkeyLoginBegin(w http.ResponseWriter, r *http.Request) {
 // session and answers where to go: the client, or the device page.
 func (p *pages) passkeyLoginFinish(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	ch, ok := p.i.challenges.take(challengeKey(r, "login"), p.i.now())
+	ch, ok := p.i.challenges.take(p.challengeKey(r, "login"), p.i.now())
 	if !ok {
 		jsonError(w, http.StatusBadRequest, "This sign-in took too long. Try again.")
 		return
@@ -301,7 +301,7 @@ func (p *pages) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := p.i.now()
-	p.i.challenges.put(challengeKey(r, "register"), challenge{data: *data, expires: now.Add(challengeLifetime), token: in.Token, name: in.Name}, now)
+	p.i.challenges.put(p.challengeKey(r, "register"), challenge{data: *data, expires: now.Add(challengeLifetime), token: in.Token, name: in.Name}, now)
 	writeJSON(w, http.StatusOK, opts)
 }
 
@@ -309,7 +309,7 @@ func (p *pages) passkeyRegisterBegin(w http.ResponseWriter, r *http.Request) {
 // and signs the browser in.
 func (p *pages) passkeyRegisterFinish(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	ch, ok := p.i.challenges.take(challengeKey(r, "register"), p.i.now())
+	ch, ok := p.i.challenges.take(p.challengeKey(r, "register"), p.i.now())
 	if !ok {
 		jsonError(w, http.StatusBadRequest, "Making the passkey took too long. Try again.")
 		return

@@ -21,10 +21,8 @@ import (
 
 // The issuer's cookies. The session's is Lax, because a client's redirect
 // to authorize is a cross-site navigation; the CSRF one is Strict.
-const (
-	sessionCookie = "__Host-signin-session"
-	csrfCookie    = "__Host-signin-csrf"
-)
+func (i *Issuer) sessionCookie() string { return "__Host-" + i.o.CookiePrefix + "-session" }
+func (i *Issuer) csrfCookie() string    { return "__Host-" + i.o.CookiePrefix + "-csrf" }
 
 const csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; " +
 	"form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
@@ -45,6 +43,7 @@ func newPages(i *Issuer) (*pages, error) {
 // page is what a page template is given.
 type page struct {
 	Title   string
+	Brand   string
 	CSRF    string
 	Error   string
 	Message string
@@ -112,11 +111,11 @@ func headers(hsts bool, h http.Handler) http.Handler {
 // cookie when there is none.
 func (p *pages) csrf(w http.ResponseWriter, r *http.Request) string {
 	pre := ""
-	if c, err := r.Cookie(csrfCookie); err == nil && c.Value != "" {
+	if c, err := r.Cookie(p.i.csrfCookie()); err == nil && c.Value != "" {
 		pre = c.Value
 	} else {
 		pre = randomToken()
-		http.SetCookie(w, &http.Cookie{Name: csrfCookie, Value: pre, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		http.SetCookie(w, &http.Cookie{Name: p.i.csrfCookie(), Value: pre, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 	}
 	return p.formToken(pre)
 }
@@ -134,7 +133,7 @@ func (p *pages) post(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		site := r.Header.Get("Sec-Fetch-Site")
 		sameOrigin := site == "same-origin" || site == "none" || site == "" && r.Header.Get("Origin") == p.i.o.Issuer
-		c, err := r.Cookie(csrfCookie)
+		c, err := r.Cookie(p.i.csrfCookie())
 		token := r.Header.Get("X-CSRF-Token")
 		if err == nil && token == "" && r.ParseForm() == nil {
 			token = r.PostForm.Get("csrf")
@@ -149,6 +148,7 @@ func (p *pages) post(h http.Handler) http.Handler {
 }
 
 func (p *pages) render(w http.ResponseWriter, r *http.Request, code int, name string, pg page) {
+	pg.Brand = p.i.o.Brand
 	if pg.CSRF == "" {
 		pg.CSRF = p.csrf(w, r)
 	}
@@ -174,7 +174,7 @@ func (p *pages) expired(w http.ResponseWriter, r *http.Request, what string) {
 
 // session is the account of the request's browser session, if any.
 func (p *pages) session(r *http.Request) (Account, bool, error) {
-	c, err := r.Cookie(sessionCookie)
+	c, err := r.Cookie(p.i.sessionCookie())
 	if err != nil || c.Value == "" {
 		return Account{}, false, nil
 	}
@@ -188,7 +188,7 @@ func (p *pages) session(r *http.Request) (Account, bool, error) {
 // startSession replaces the request's browser session with a new one.
 func (p *pages) startSession(w http.ResponseWriter, r *http.Request, a Account) error {
 	ctx := r.Context()
-	if c, err := r.Cookie(sessionCookie); err == nil {
+	if c, err := r.Cookie(p.i.sessionCookie()); err == nil {
 		if err := p.i.store.DeleteSession(ctx, hash(c.Value)); err != nil {
 			return err
 		}
@@ -197,18 +197,18 @@ func (p *pages) startSession(w http.ResponseWriter, r *http.Request, a Account) 
 	if err := p.i.store.CreateSession(ctx, hash(id), a.ID, now, now.Add(SessionMax)); err != nil {
 		return err
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: id, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
+	http.SetCookie(w, &http.Cookie{Name: p.i.sessionCookie(), Value: id, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		MaxAge: int(SessionMax / time.Second)})
 	return nil
 }
 
 func (p *pages) endSession(w http.ResponseWriter, r *http.Request) {
-	if c, err := r.Cookie(sessionCookie); err == nil {
+	if c, err := r.Cookie(p.i.sessionCookie()); err == nil {
 		if err := p.i.store.DeleteSession(r.Context(), hash(c.Value)); err != nil {
 			p.i.log.Warn("ending a browser session failed", "err", err)
 		}
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+	http.SetCookie(w, &http.Cookie{Name: p.i.sessionCookie(), Value: "", Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
 }
 
 // finish completes an authorization request for an account and sends the

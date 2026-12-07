@@ -59,7 +59,10 @@ type env struct {
 	db    *sql.DB
 }
 
-func newEnv(t *testing.T) *env {
+func newEnv(t *testing.T) *env { return newEnvWith(t, nil) }
+
+// newEnvWith makes the environment, after edit has changed the options.
+func newEnvWith(t *testing.T, edit func(*signin.Options)) *env {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	t.Cleanup(cancel)
@@ -80,10 +83,14 @@ func newEnv(t *testing.T) *env {
 		return (&net.Dialer{}).DialContext(ctx, network, addr)
 	}
 	e.http = &http.Client{Transport: tr}
-	var err error
-	e.iss, err = signin.New(ctx, signin.Options{Storage: sqlitestore.Storage{DB: db}, Sealer: newSealer(t), Audit: e.audit,
+	o := signin.Options{Storage: sqlitestore.Storage{DB: db}, Sealer: newSealer(t), Audit: e.audit,
 		Issuer: e.base, IssuerID: issuerID, ClientID: clientID,
-		Passwords: true, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, Now: e.clock.Now})
+		Passwords: true, TrustedProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, Now: e.clock.Now}
+	if edit != nil {
+		edit(&o)
+	}
+	var err error
+	e.iss, err = signin.New(ctx, o)
 	if err != nil {
 		t.Fatal(err)
 	}
