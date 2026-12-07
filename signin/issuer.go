@@ -232,11 +232,12 @@ func (i *Issuer) Reset(ctx context.Context, account [16]byte, by string) (Invite
 
 // FirstAdministrator makes the invite of the first administrator, an
 // account of the administering role, and answers its link, for the
-// embedder to hand to its operator once. It ends the earlier invite made
-// so, and answers ErrPrecondition while an account of the role is active
-// (sign_in.accounts.invites.first_administrator).
-func (i *Issuer) FirstAdministrator(ctx context.Context) (link string, err error) {
-	in, err := i.invite(ctx, NewInvite{Kind: KindInvite, Role: i.o.Roles.Administrator, First: true, By: "local"}, InviteLifetime)
+// embedder to hand to its operator once. The account has the e-mail
+// address given, if any, which signs in as its login does. It ends the
+// earlier invite made so, and answers ErrPrecondition while an account of
+// the role is active (sign_in.accounts.invites.first_administrator).
+func (i *Issuer) FirstAdministrator(ctx context.Context, email string) (link string, err error) {
+	in, err := i.invite(ctx, NewInvite{Kind: KindInvite, Email: email, Role: i.o.Roles.Administrator, First: true, By: "local"}, InviteLifetime)
 	return in.Link, err
 }
 
