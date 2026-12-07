@@ -75,6 +75,9 @@ export const MAX_VALUE_DEPTH = 64;
 /** The largest magnitude of a Date's time value, in milliseconds (ECMA-262 21.4.1.1). */
 const MAX_DATE_MS = 8.64e15;
 
+/** The largest magnitude of a timestamp's seconds: MAX_DATE_MS in seconds. */
+const MAX_DATE_SECONDS = MAX_DATE_MS / 1000;
+
 const I64_MIN = -(1n << 63n);
 const I64_MAX = (1n << 63n) - 1n;
 const U64_MAX = (1n << 64n) - 1n;
@@ -532,7 +535,7 @@ export class Codec {
         const s = this.wrap(path, () => r.float());
         // new Date(s * 1000) would truncate: 1.001 s is 1000.9999999999999 ms.
         const ms = Math.round(s * 1000);
-        if (!Number.isFinite(ms) || Math.abs(ms) > MAX_DATE_MS) throw new ValueError(path, `timestamp ${s} is not finite or outside the range of Date`);
+        if (!Number.isFinite(s) || Math.abs(s) > MAX_DATE_SECONDS) throw new ValueError(path, `timestamp ${s} is not finite or outside the range of Date`);
         return new Date(ms === 0 ? 0 : ms);
       }
       case T.uuid: {

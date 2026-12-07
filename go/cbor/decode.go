@@ -535,8 +535,14 @@ func AppendTime(dst []byte, t Time) []byte {
 	return AppendInt(dst, t.Sec)
 }
 
+// MaxTimeSeconds is the largest magnitude of a timestamp's seconds: the
+// range of an ECMAScript Date, ±8.64e15 milliseconds
+// (sparrow.schema.types).
+const MaxTimeSeconds = 8_640_000_000_000
+
 // Time reads a tag-1 timestamp holding an integer within ±MaxSafeInt
-// (sparrow.encoding.allowed_cbor) or a float.
+// (sparrow.encoding.allowed_cbor) or a float. Seconds that are NaN, infinite
+// or outside ±MaxTimeSeconds are invalid (sparrow.schema.types).
 func (d *Decoder) Time() (Time, error) {
 	start := d.off
 	tag, err := d.Tag()
@@ -551,12 +557,22 @@ func (d *Decoder) Time() (Time, error) {
 		f, err := d.Float()
 		if err != nil {
 			d.off = start
+			return Time{}, err
 		}
-		return Time{Float: f, IsFloat: true}, err
+		if math.IsNaN(f) || math.IsInf(f, 0) || math.Abs(f) > MaxTimeSeconds {
+			d.off = start
+			return Time{}, errAt(start, "timestamp %v is not finite or outside ±%d seconds", f, int64(MaxTimeSeconds))
+		}
+		return Time{Float: f, IsFloat: true}, nil
 	}
 	s, err := d.SafeInt()
 	if err != nil {
 		d.off = start
+		return Time{}, err
 	}
-	return Time{Sec: s}, err
+	if s > MaxTimeSeconds || s < -MaxTimeSeconds {
+		d.off = start
+		return Time{}, errAt(start, "timestamp %d s is outside ±%d seconds", s, int64(MaxTimeSeconds))
+	}
+	return Time{Sec: s}, nil
 }

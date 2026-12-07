@@ -658,10 +658,9 @@ func (c *Codec) decodeNamed(d *cbor.Decoder, id uint64, path string, depth int, 
 		v, err := d.Bytes()
 		return append([]byte{}, v...), wrap(err)
 	case schema.TypeTimestamp:
+		// NaN, infinity and seconds outside the Date range are refused by
+		// cbor.Time (sparrow.schema.types).
 		v, err := d.Time()
-		if err == nil && v.IsFloat && (math.IsNaN(v.Float) || math.IsInf(v.Float, 0)) {
-			return nil, verr(path, "timestamp %v is not finite", v.Float)
-		}
 		return v, wrap(err)
 	case schema.TypeUUID:
 		tag, err := d.Tag()

@@ -335,8 +335,8 @@ func TestIntegerBounds(t *testing.T) {
 	}{
 		{n(schema.TypeUint), uint64(math.MaxUint64), "1bffffffffffffffff"},
 		{n(schema.TypeInt), int64(math.MinInt64), "3b7fffffffffffffff"},
-		{n(schema.TypeTimestamp), cbor.Unix(cbor.MaxSafeInt), "c1 1b001fffffffffffff"},
-		{n(schema.TypeTimestamp), cbor.Unix(-cbor.MaxSafeInt), "c1 3b001ffffffffffffe"},
+		{n(schema.TypeTimestamp), cbor.Unix(cbor.MaxTimeSeconds), "c1 1b000007dba8218000"},
+		{n(schema.TypeTimestamp), cbor.Unix(-cbor.MaxTimeSeconds), "c1 3b000007dba8217fff"},
 		{n(69), Struct{0: "a", 1: Token(cbor.MaxSafeInt)}, "82 6161 1b001fffffffffffff"},
 	} {
 		got, err := c.Decode(tc.t, unhex(tc.in))
@@ -358,6 +358,19 @@ func TestIntegerBounds(t *testing.T) {
 	} {
 		if b, err := c.Encode(tc.t, tc.v); err == nil {
 			t.Errorf("Encode(%v) = %x", tc.v, b)
+		}
+	}
+	// A timestamp outside the range of a Date is invalid, for integer and
+	// float forms, and for NaN and infinity (sparrow.schema.types).
+	for _, in := range []string{
+		"c1 1b000007dba8218001", // 8.64e12 + 1 s
+		"c1 3b000007dba8218000", // -8.64e12 - 1 s
+		"c1 fa6b091f80",         // float32 ~1.66e26 s
+		"c1 f97c00",             // +Infinity
+		"c1 f97e00",             // NaN
+	} {
+		if v, err := c.Decode(n(schema.TypeTimestamp), unhex(in)); err == nil {
+			t.Errorf("Decode(%s) = %v, want an error", in, v)
 		}
 	}
 	// An integral float beyond the bound is sent as a float.

@@ -135,7 +135,7 @@ describe('timestamps (sparrow.schema.types)', () => {
   });
 
   it('refuses what a Date cannot hold', () => {
-    for (const h of ['c1f97e00', 'c1f97c00', 'c1f9fc00', 'c11b0000080000000001', 'c13b0000080000000001', 'c1fb7e37e43c8800759c']) {
+    for (const h of ['c1f97e00', 'c1f97c00', 'c1f9fc00', 'c11b0000080000000001', 'c13b0000080000000001', 'c1fb7e37e43c8800759c', 'c1fa6b091f80']) {
       expect(() => c.decode(T.timestamp, unhex(h)), h).toThrow(ValueError);
     }
     expect(() => c.encode(T.timestamp, new Date(NaN))).toThrow(ValueError);
