@@ -12,10 +12,10 @@ import (
 const SchemaVersion = 1
 
 // schema is the store's tables, as the embedder's database has them: the
-// same names and columns as the sign-in tables an earlier embedder made
-// package existed, so its database migrates as a no-op
-// (storage.own_tables). users is the embedder's record of a person; one
-// that already has the table keeps it, with its own columns.
+// same names and columns as the sign-in tables an earlier embedder made, so
+// its database migrates as a no-op (storage.own_tables). users is the
+// embedder's record of a person; one that already has the table keeps it,
+// with its own columns.
 const schema = `
 CREATE TABLE IF NOT EXISTS users (
     id         BLOB PRIMARY KEY,
