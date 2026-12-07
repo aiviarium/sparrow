@@ -650,6 +650,32 @@ func importAccount(t *testing.T, s signin.Storage) {
 	if b.Subject() != hexSub || b.ImportedSubject != "" {
 		t.Fatalf("the account with a hex subject: %+v", b)
 	}
+	// A page that ends on an imported account has the next one: its cursor
+	// is the account's id, not the subject it had at the earlier issuer.
+	zed, err := s.ImportAccount(c, signin.NewImport{ID: ids.OfSubject("auth0|z"), ImportedSubject: "auth0|z", Principal: "user:auth0|z",
+		Name: "Zed", Login: "zed", Role: member, Hash: hash("zed"), By: "local", Expires: now.Add(time.Hour)})
+	must(t, err)
+	first, seen := a, zed
+	if bytes.Compare(seen.ID[:], first.ID[:]) < 0 {
+		first, seen = seen, first
+	}
+	all, _, err := s.Accounts(c, signin.AccountQuery{IncludeInactive: true})
+	must(t, err)
+	before := ""
+	for _, x := range all {
+		if x.ID == first.ID {
+			break
+		}
+		before = ids.Hex(x.ID)
+	}
+	_, next, err := s.Accounts(c, signin.AccountQuery{IncludeInactive: true, After: before, Limit: 1})
+	must(t, err)
+	if next == "" {
+		t.Fatalf("no page after the imported account %+v, which %+v follows", first, seen)
+	}
+	if _, _, err := s.Accounts(c, signin.AccountQuery{IncludeInactive: true, After: next}); err != nil {
+		t.Fatalf("the page after the imported account %s: %v", first.Subject(), err)
+	}
 }
 
 // uniqueSubjects refuses a login that another account has and a subject

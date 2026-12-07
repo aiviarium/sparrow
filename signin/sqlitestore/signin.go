@@ -750,7 +750,7 @@ func (s Storage) Accounts(ctx context.Context, q signin.AccountQuery) ([]signin.
 	if len(out) <= limit {
 		return out, "", nil
 	}
-	return out[:limit], out[limit-1].Subject(), nil
+	return out[:limit], ids.Hex(out[limit-1].ID), nil
 }
 
 // keepAdmin refuses a change that leaves no active account of the role

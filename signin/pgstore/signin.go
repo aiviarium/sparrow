@@ -630,7 +630,7 @@ func (s Storage) Accounts(ctx context.Context, q signin.AccountQuery) ([]signin.
 	if err != nil || len(as) <= limit {
 		return as, "", err
 	}
-	return as[:limit], as[limit-1].Subject(), nil
+	return as[:limit], ids.Hex(as[limit-1].ID), nil
 }
 
 // keepAdmin refuses, with signin.ErrPrecondition, a change that leaves no
