@@ -2,5 +2,5 @@
 // sources its projects name, pinned. Commit it.
 packages.{
   "github.com/aiviarium/specs/sparrow/spec" = { version = "2.0.0-draft", checksum = "sha256:7b3a837d29f24bdd8686d51be483815d320fd28707e898258b875e3959f12b73", url = "https://github.com/aiviarium/specs", path = "sparrow/spec", ref = "main", commit = "ab36bc9423053db491a84f980ac94e268fead326" }
-  "std/impl" = { version = "1.0", checksum = "sha256:d8052108515e3490b18ece683222cb8bb31b267251e1a254bc7ddfdc62e5ff49" }
+  "std/impl" = { version = "1.0", checksum = "sha256:e4d49c1d615ba37291e2ed075dfa513a1b6f9027d65afae62d70c680e42e3f16" }
 }
