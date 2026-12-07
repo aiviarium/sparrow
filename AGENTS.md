@@ -1,0 +1,20 @@
+<!-- heron:begin -->
+The spec is the source of truth: index.heron. Find and read it with the heron MCP tools (search, read, impact) or heron query; check it with heron check.
+<!-- heron:end -->
+
+# Sparrow
+
+The protocol, the Go hub, and the Go and TypeScript clients.
+
+Go is in `go/`, the JS and TS packages in `packages/`, and the wire vectors in `test-vectors/`, regenerated with `tools/vectorgen-go`.
+
+What Sparrow does is specified in aiviarium/specs `sparrow/spec/`. Name the spec rules a pull request implements as `sparrow.<section>.<rule>`; after a spec change merges, move the pin with `heron run setup --update`.
+
+## Checks
+
+```bash
+cd go && go vet ./... && go test -race ./...
+npm ci && npm test
+```
+
+Detail: .github/CONTRIBUTING.md.
