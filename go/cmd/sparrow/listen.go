@@ -1,13 +1,17 @@
 package main
 
 import (
+	"context"
+	"crypto/tls"
 	"net"
 	"net/http"
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/aiviarium/sparrow/go/hub"
+	"github.com/pires/go-proxyproto"
 )
 
 // listener is a TCP listener (WebSocket, the Web Profile, the gateway) and
@@ -17,6 +21,9 @@ type listener struct {
 	pc     net.PacketConn
 	ln     net.Listener
 	signIn bool
+	// proxy says ln takes PROXY protocol headers on TCP
+	// (sparrow.reference_server.listen_proxy_protocol).
+	proxy bool
 }
 
 func (l listener) close() {
@@ -56,7 +63,17 @@ func listen(c *Config, a *Addrs) ([]listener, error) {
 			ln.Close()
 			return fail(err)
 		}
-		ls = append(ls, listener{pc: pc, ln: ln, signIn: lc.SignIn})
+		if lc.ProxyProtocol {
+			// Only the TCP listener: WebTransport takes no header
+			// (sparrow.reference_server.proxy_protocol_tcp_only). USE takes a
+			// header when one is sent and otherwise serves the socket peer,
+			// since not every local proxy sends one.
+			ln = &proxyproto.Listener{Listener: ln, ReadHeaderTimeout: 10 * time.Second,
+				ConnPolicy: func(proxyproto.ConnPolicyOptions) (proxyproto.Policy, error) {
+					return proxyproto.USE, nil
+				}}
+		}
+		ls = append(ls, listener{pc: pc, ln: ln, signIn: lc.SignIn, proxy: lc.ProxyProtocol})
 		hp := hostPort(ln.Addr(), c.Hosts)
 		if lc.Host != "" {
 			_, port, _ := net.SplitHostPort(hp)
@@ -127,6 +144,32 @@ func isLoopback(h string) bool {
 	return err == nil && ip.IsLoopback()
 }
 
+// peerKey marks a connection's context with its socket peer, before any
+// PROXY protocol header is taken into account.
+type peerKey struct{}
+
+// peerAddr returns r's socket peer: the address signInFrom matches, not one
+// a PROXY protocol header named (sparrow.reference_server.sign_in_from_peer).
+func peerAddr(r *http.Request) string {
+	if p, ok := r.Context().Value(peerKey{}).(string); ok {
+		return p
+	}
+	return r.RemoteAddr
+}
+
+// peerContext stores c's socket peer in ctx. A PROXY protocol wrapper, and
+// TLS over it, report the header's source through RemoteAddr; the raw
+// connection under both is the peer.
+func peerContext(ctx context.Context, c net.Conn) context.Context {
+	if tc, ok := c.(*tls.Conn); ok {
+		c = tc.NetConn()
+	}
+	if pc, ok := c.(*proxyproto.Conn); ok {
+		c = pc.Raw()
+	}
+	return context.WithValue(ctx, peerKey{}, c.RemoteAddr().String())
+}
+
 // signInWrapper marks the requests whose sessions and gateway calls must
 // sign in (hub.SignInOnly): all of a sign-in listener's, and those from
 // one of from on any other.
@@ -146,7 +189,7 @@ func signInWrapper(all bool, from []string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		marked := hub.SignInOnly(next)
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if ap, err := netip.ParseAddrPort(r.RemoteAddr); err == nil && slices.Contains(addrs, ap.Addr().Unmap()) {
+			if ap, err := netip.ParseAddrPort(peerAddr(r)); err == nil && slices.Contains(addrs, ap.Addr().Unmap()) {
 				marked.ServeHTTP(w, r)
 				return
 			}

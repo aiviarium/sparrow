@@ -617,16 +617,25 @@ func (h *Hub) ServeConn(ctx context.Context, conn transport.Conn) {
 		},
 	}
 	h.sessionConfig(&cfg)
+	src := sourceOf(ctx)
 	s, err := session.NewServer(ctx, conn, cfg)
 	if err != nil {
 		close(v.hsDone)
 		close(v.synced)
 		h.removeViewer(v)
-		h.log.Debug("handshake failed", "err", err)
+		if src != "" {
+			h.log.Debug("handshake failed", "err", err, "remote", src)
+		} else {
+			h.log.Debug("handshake failed", "err", err)
+		}
 		return
 	}
 	v.setSession(s)
-	h.logTLSGroup(conn, "session", "principal", s.Principal())
+	args := []any{"principal", s.Principal()}
+	if src != "" {
+		args = append(args, "remote", src)
+	}
+	h.logTLSGroup(conn, "session", args...)
 	close(v.hsDone)
 	v.refresh()
 	close(v.synced)
@@ -940,11 +949,28 @@ func SignInOnly(next http.Handler) http.Handler {
 // SignInRequired says whether SignInOnly marked ctx, a request's.
 func SignInRequired(ctx context.Context) bool { return ctx.Value(signInKey{}) != nil }
 
+// sourceKey marks a connection's context with the source address its logs
+// name (sparrow.reference_server.session_source).
+type sourceKey struct{}
+
+// WithSource returns ctx carrying addr as the source of the connection
+// serving it: its socket peer, or the address a PROXY protocol header named.
+func WithSource(ctx context.Context, addr string) context.Context {
+	return context.WithValue(ctx, sourceKey{}, addr)
+}
+
+// sourceOf returns the source WithSource stored in ctx, or "" without one.
+func sourceOf(ctx context.Context) string {
+	s, _ := ctx.Value(sourceKey{}).(string)
+	return s
+}
+
 func (h *Hub) connContext(r *http.Request) context.Context {
+	ctx := WithSource(h.ctx, r.RemoteAddr)
 	if SignInRequired(r.Context()) {
-		return context.WithValue(h.ctx, signInKey{}, true)
+		return context.WithValue(ctx, signInKey{}, true)
 	}
-	return h.ctx
+	return ctx
 }
 
 // WebTransportHandler returns the handler to mount on a WebTransport
