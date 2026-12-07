@@ -57,10 +57,10 @@ func (r Roles) has(role Role) bool {
 	return slices.ContainsFunc(r.Defs, func(d RoleDef) bool { return d.Name == role })
 }
 
-// groups are what the groups claim says for role. A role that is not
+// Groups are what the groups claim says for role. A role that is not
 // declared, such as one an embedder dropped after accounts had it, puts
 // its accounts in no group.
-func (r Roles) groups(role Role) []string {
+func (r Roles) Groups(role Role) []string {
 	for _, d := range r.Defs {
 		if d.Name == role {
 			return append([]string{}, d.Groups...)

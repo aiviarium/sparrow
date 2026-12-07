@@ -333,7 +333,7 @@ func (s storage) userinfo(ctx context.Context, ui *oidc.UserInfo, userID string,
 	if slices.Contains(scopes, oidc.ScopeEmail) && a.Email != "" {
 		ui.Email = a.Email
 	}
-	ui.AppendClaims("groups", s.i.o.Roles.groups(a.Role))
+	ui.AppendClaims("groups", s.i.o.Roles.Groups(a.Role))
 	return nil
 }
 
@@ -358,7 +358,7 @@ func (s storage) GetPrivateClaimsFromRequest(ctx context.Context, req op.TokenRe
 		return nil, err
 	}
 	sid := sha256.Sum256(fmt.Appendf(nil, "%s %d", req.GetSubject(), authTime(req).Unix()))
-	return map[string]any{"groups": s.i.o.Roles.groups(a.Role), "sid": hex.EncodeToString(sid[:16])}, nil
+	return map[string]any{"groups": s.i.o.Roles.Groups(a.Role), "sid": hex.EncodeToString(sid[:16])}, nil
 }
 
 func (s storage) GetKeyByIDAndClientID(context.Context, string, string) (*jose.JSONWebKey, error) {

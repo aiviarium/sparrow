@@ -320,3 +320,18 @@ func TestResetOfAnImportedAccount(t *testing.T) {
 		t.Fatalf("the login after the reset: %+v", l)
 	}
 }
+
+// Roles answers the groups of a role, none for a role it does not declare.
+func TestRolesGroups(t *testing.T) {
+	if got := testRoles.Groups(ops); !slices.Equal(got, []string{"ops", "member"}) {
+		t.Fatalf("the groups of ops: %v", got)
+	}
+	got := testRoles.Groups("root")
+	if got == nil || len(got) != 0 {
+		t.Fatalf("the groups of a role that is not declared: %#v", got)
+	}
+	testRoles.Groups(ops)[0] = "changed"
+	if testRoles.Groups(ops)[0] != "ops" {
+		t.Fatal("the groups share the declaration's memory")
+	}
+}
