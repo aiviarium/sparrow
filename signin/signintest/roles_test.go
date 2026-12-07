@@ -147,11 +147,11 @@ func TestLastAdministratorIsDeclared(t *testing.T) {
 // (sign_in.accounts.invites.first_administrator).
 func TestFirstAdministrator(t *testing.T) {
 	e := newEnv(t)
-	first, err := e.iss.FirstAdministrator(e.ctx)
+	first, err := e.iss.FirstAdministrator(e.ctx, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := e.iss.FirstAdministrator(e.ctx)
+	second, err := e.iss.FirstAdministrator(e.ctx, "ada@example.test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,14 @@ func TestFirstAdministrator(t *testing.T) {
 	if !slices.Contains(l.Groups, names.IssuerGroup(issuerID, "admin")) {
 		t.Fatalf("the first administrator's groups: %v", l.Groups)
 	}
-	if _, err := e.iss.FirstAdministrator(e.ctx); !errors.Is(err, signin.ErrPrecondition) {
+	// The e-mail address the embedder gave signs in as the login does.
+	if list, _, _ := e.iss.Accounts(e.ctx, signin.AccountQuery{}); len(list) != 1 || list[0].Email != "ada@example.test" {
+		t.Fatalf("the first administrator: %+v", list)
+	}
+	if _, body := signInPost(e.browser(), "ada@example.test", "a long enough secret"); !strings.Contains(body, "Signed in") {
+		t.Fatalf("signing in with the e-mail address: %s", body)
+	}
+	if _, err := e.iss.FirstAdministrator(e.ctx, ""); !errors.Is(err, signin.ErrPrecondition) {
 		t.Fatalf("asking while an administrator is active: %v", err)
 	}
 	if list, _, _ := e.iss.Accounts(e.ctx, signin.AccountQuery{IncludeInactive: true}); len(list) != 1 {
