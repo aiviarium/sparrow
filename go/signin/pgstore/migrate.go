@@ -1,0 +1,170 @@
+package pgstore
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// SchemaVersion is the newest schema this package knows. A database with a
+// newer one is refused (storage.newer_schema).
+const SchemaVersion = 1
+
+// migrateLockKey serializes the migrations of one database between servers.
+const migrateLockKey int64 = 0x7369676e696e6d67 // "signinmg"
+
+// ddl is the store's tables, as the embedder's database has them: the same
+// names and columns as the sign-in tables an earlier embedder made, so its
+// database migrates as a no-op (storage.own_tables). users is the embedder's
+// record of a person; one that already has the table keeps it, with its own
+// columns. {schema} is the schema's (quoted) name.
+const ddl = `
+CREATE TABLE IF NOT EXISTS {schema}.users (
+    id         uuid PRIMARY KEY,
+    principal  text NOT NULL UNIQUE,
+    name       text NOT NULL,
+    email      text,
+    disabled   boolean NOT NULL DEFAULT false,
+    created_at timestamp with time zone NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS {schema}.accounts (
+    id uuid PRIMARY KEY REFERENCES {schema}.users(id) ON DELETE CASCADE,
+    login text UNIQUE,
+    role text NOT NULL CHECK (role IN ('admin', 'member')),
+    active boolean NOT NULL DEFAULT false,
+    created_at timestamp with time zone NOT NULL DEFAULT now(),
+    last_sign_in timestamp with time zone,
+    failures integer NOT NULL DEFAULT 0,
+    locked_until timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS {schema}.passwords (
+    account uuid PRIMARY KEY REFERENCES {schema}.accounts(id) ON DELETE CASCADE,
+    hash text NOT NULL,
+    created_at timestamp with time zone NOT NULL DEFAULT now(),
+    last_used timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS {schema}.passkeys (
+    id bytea PRIMARY KEY,
+    account uuid NOT NULL REFERENCES {schema}.accounts(id) ON DELETE CASCADE,
+    name text NOT NULL,
+    credential jsonb NOT NULL,
+    created_at timestamp with time zone NOT NULL DEFAULT now(),
+    last_used timestamp with time zone
+);
+CREATE INDEX IF NOT EXISTS passkeys_account ON {schema}.passkeys (account);
+
+CREATE TABLE IF NOT EXISTS {schema}.invites (
+    hash bytea PRIMARY KEY,
+    account uuid NOT NULL REFERENCES {schema}.accounts(id) ON DELETE CASCADE,
+    kind text NOT NULL CHECK (kind IN ('invite', 'reset', 'credential')),
+    created_by text NOT NULL,
+    created_at timestamp with time zone NOT NULL DEFAULT now(),
+    expires_at timestamp with time zone NOT NULL
+);
+CREATE INDEX IF NOT EXISTS invites_account ON {schema}.invites (account);
+
+CREATE TABLE IF NOT EXISTS {schema}.signin_sessions (
+    hash bytea PRIMARY KEY,
+    account uuid NOT NULL REFERENCES {schema}.accounts(id) ON DELETE CASCADE,
+    created_at timestamp with time zone NOT NULL,
+    seen_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL
+);
+CREATE INDEX IF NOT EXISTS signin_sessions_account ON {schema}.signin_sessions (account);
+
+CREATE TABLE IF NOT EXISTS {schema}.auth_requests (
+    id uuid PRIMARY KEY,
+    request jsonb NOT NULL,
+    account uuid REFERENCES {schema}.accounts(id) ON DELETE CASCADE,
+    auth_time timestamp with time zone,
+    amr text[] NOT NULL DEFAULT '{}',
+    code_hash bytea UNIQUE,
+    expires_at timestamp with time zone NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS {schema}.refresh_tokens (
+    hash bytea PRIMARY KEY,
+    family uuid NOT NULL,
+    account uuid NOT NULL REFERENCES {schema}.accounts(id) ON DELETE CASCADE,
+    client_id text NOT NULL,
+    scopes text[] NOT NULL,
+    amr text[] NOT NULL DEFAULT '{}',
+    auth_time timestamp with time zone NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    replaced_at timestamp with time zone
+);
+CREATE INDEX IF NOT EXISTS refresh_tokens_family ON {schema}.refresh_tokens (family);
+CREATE INDEX IF NOT EXISTS refresh_tokens_account ON {schema}.refresh_tokens (account);
+
+CREATE TABLE IF NOT EXISTS {schema}.device_codes (
+    hash bytea PRIMARY KEY,
+    user_code text NOT NULL UNIQUE,
+    client_id text NOT NULL,
+    scopes text[] NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    polled_at timestamp with time zone,
+    account uuid REFERENCES {schema}.accounts(id) ON DELETE CASCADE,
+    auth_time timestamp with time zone,
+    denied boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE IF NOT EXISTS {schema}.signing_keys (
+    id text PRIMARY KEY,
+    sealed bytea NOT NULL,
+    created_at timestamp with time zone NOT NULL
+);
+`
+
+// Migrate makes the store's tables in the schema and records its version
+// under the signin key. It is idempotent: a database that already has the
+// tables is unchanged.
+func (s Storage) Migrate(ctx context.Context) error {
+	conn, err := s.Pool.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrateLockKey); err != nil {
+		return err
+	}
+	defer func() {
+		_, _ = conn.Exec(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock($1)", migrateLockKey)
+	}()
+	if _, err := conn.Exec(ctx, "CREATE SCHEMA IF NOT EXISTS "+pgx.Identifier{s.schema()}.Sanitize()); err != nil {
+		return err
+	}
+	if _, err := conn.Exec(ctx, `CREATE TABLE IF NOT EXISTS `+s.tbl("signin_schema")+` (
+		name    text PRIMARY KEY,
+		version integer NOT NULL)`); err != nil {
+		return fmt.Errorf("pgstore: the schema version table: %w", err)
+	}
+	var have int
+	err = conn.QueryRow(ctx, `SELECT version FROM `+s.tbl("signin_schema")+` WHERE name = 'signin'`).Scan(&have)
+	if errors.Is(err, pgx.ErrNoRows) {
+		have, err = 0, nil
+	}
+	if err != nil {
+		return err
+	}
+	if have > SchemaVersion {
+		return fmt.Errorf("pgstore: the database's sign-in schema is version %d, newer than this program's %d", have, SchemaVersion)
+	}
+	if have == SchemaVersion {
+		return nil
+	}
+	return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, strings.ReplaceAll(ddl, "{schema}", pgx.Identifier{s.schema()}.Sanitize())); err != nil {
+			return fmt.Errorf("pgstore: the migrations: %w", err)
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO `+s.tbl("signin_schema")+` (name, version) VALUES ('signin', $1)
+			ON CONFLICT (name) DO UPDATE SET version = excluded.version`, SchemaVersion)
+		return err
+	})
+}
