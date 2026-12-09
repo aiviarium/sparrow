@@ -1,7 +1,7 @@
 import(
   "std/schema@1",
   "std/site@1",
-  "../spec/",
+  "../../spec/heron/",
 )
 
 heron_docs: package(version = "0.6.0") {
@@ -18,7 +18,7 @@ heron_docs: package(version = "0.6.0") {
 site {
   subject = heron
   urls = "clean"
-  url = "https://ovh-dev-1.tail11f3ff.ts.net:8443/heron/"
+  url = "https://aiviarium.github.io/sparrow/heron/"
   depth = 3
   theme = "./theme"
   schema = ["std/*"]
