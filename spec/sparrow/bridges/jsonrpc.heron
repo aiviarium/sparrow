@@ -1,0 +1,88 @@
+@display("JSON-RPC")
+jsonrpc: section {
+  | JSON-RPC 2.0 carries unary methods and notifications. The hub hosts two endpoints: one
+  | for every facet the caller sees, whose method names are `<facet>/<method>`, and one at
+  | each [facet's endpoint](#bridges.jsonrpc.facet_endpoint), whose names are the facet's
+  | own, so a facet described with a JSON-RPC binding answers as that binding says. Values
+  | are the [JSON form](#bridges.json) with the `sparrow.jsonrpc` names.
+
+  @display("JSON-RPC name")
+  jsonrpc_name: term {{
+    A method's name on JSON-RPC: its `sparrow.jsonrpc` `name`, or the Sparrow method's own.
+  }}
+
+  @display("Facet endpoint")
+  facet_endpoint: term {{
+    `/sparrow/jsonrpc/<facet>`, with the facet's listed name: the JSON-RPC endpoint of one
+    facet, whose methods are named by their [JSON-RPC names](#bridges.jsonrpc.jsonrpc_name).
+  }}
+
+  @display("Hosting")
+  host: section {
+    jsonrpc_endpoints: rule(parts.hub) {
+      while {{ its document's `host.protocols` lists `jsonrpc` }}
+      must {{ serve JSON-RPC 2.0 on every TCP listener that serves the Web Profile at `/sparrow/jsonrpc`, naming each method of every facet the caller sees `<facet>/<method>`, with the facet's listed name and the [JSON-RPC name](#bridges.jsonrpc.jsonrpc_name), and at each [facet endpoint](#bridges.jsonrpc.facet_endpoint) }}
+    }
+
+    jsonrpc_transports: rule(parts.hub) {
+      must {{ take at each endpoint a request, a notification or a batch as the body of a `POST`, answered in the response, `204` with no body when nothing is answered, and over a WebSocket that a `GET` with an upgrade opens at the same path, one message to a text frame, signing each in as the [HTTP bridge](#bridges.http.calls) does, at the upgrade for a WebSocket }}
+    }
+
+    params_placement: rule(parts.hub) {
+      must {{ read a method's params as its `sparrow.jsonrpc` `params` says: `by_name`, the default, an object of a struct input's fields by JSON name; `by_position`, an array of its fields in tag order, with trailing optional fields left out; and `field:<name>`, the value of that one field; and an input that isn't a struct as the params itself, or as the one item of an array for an input that is neither a struct nor a list }}
+    }
+
+    jsonrpc_results: rule(parts.hub) {
+      must {{ answer a method with its output's JSON form as `result`, `null` for `unit`, and make a notification's call, or a request's without an `id`, without answering it }}
+    }
+
+    jsonrpc_not_carried: rule(parts.hub) {
+      must {{ answer a method name it doesn't serve, or a method it doesn't carry, with -32601, params it can't read with -32602, a message that isn't JSON with -32700, and one that isn't a request with -32600 }}
+    }
+
+    jsonrpc_error_objects: rule(parts.hub) {
+      must {{ answer an `Error` with an error object of its code ([errors](#bridges.errors)), its message, and as `data` an object of its `sparrow.error` id, or else its [status name](#bridges.errors.status_name), as `id`, and the JSON form of its details' value as `details` where it has any }}
+      example {{ `ParcelNotFound` is `{"code": -32004, "message": "No parcel has the id p_0000.", "data": {"id": "parcels.ParcelNotFound", "details": {"id": "p_0000"}}}` }}
+      rationale {{ Members beside `id` would clash with a member named `id`, as `ParcelNotFound` has. }}
+    }
+
+    rpc_discover: rule(parts.hub) {
+      must {{ answer `rpc.discover` at each endpoint with an OpenRPC 1.3 document of the methods it serves the caller there, with their params as their placement reads them, their results, their errors by code, their [titles](#views.descriptions.title), `sparrow.doc` and `sparrow.examples`, and their types' [JSON Schema](#bridges.json.json_schema) }}
+    }
+  }
+
+  @display("Standard input and output")
+  stdio: section {
+    stdio_host: rule(parts.client) {
+      must {{ serve, as `sparrow rpc`, the hub-wide endpoint, or with `-facet <name>` that facet's, on its standard input and output over one session signed in as the `sparrow` command signs in }}
+    }
+
+    stdio_framing: rule(parts.client) {
+      must {{ frame messages as newline-delimited JSON where the first byte it reads, after white space, is `{` or `[`, and otherwise each with a `Content-Length` header and a blank line before it, as the language server protocol frames them, and answer in the framing it reads }}
+    }
+  }
+
+  @display("Calling a JSON-RPC server")
+  client: section {
+    client_endpoints: rule(parts.hub) {
+      must {{ reach a JSON-RPC [client bridge](#bridges.configuration.client_bridge)'s server by a `POST` for each message to an `https` `url`, over one WebSocket to a `wss` `url`, or, for a `command`, over the standard input and output of the program the hub starts, framed by `Content-Length` }}
+    }
+
+    client_calls: rule(parts.hub) {
+      must {{ send a method's call as a request named by its JSON-RPC name, with its params placed as hosting reads them, and a notification's as a notification }}
+    }
+
+    server_notifications: rule(parts.hub) {
+      must {{ yield, for each open call of a server stream with a `unit` input whose `sparrow.jsonrpc` sets `notifications`, every notification its server sends of that method's JSON-RPC name, its params read as an item, sending nothing to the server for the call }}
+      then {{ a language server's diagnostics are a stream a caller subscribes to }}
+    }
+
+    server_requests: rule(parts.hub) {
+      must {{ answer a request its server sends with -32601, and drop a notification no open call takes }}
+    }
+
+    client_error_objects: rule(parts.hub) {
+      must {{ read a failure's status from the `id` of its error object's `data`, and its details from its `details` ([errors from a server](#bridges.errors.inverse)) }}
+    }
+  }
+}

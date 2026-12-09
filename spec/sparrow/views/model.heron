@@ -6,7 +6,7 @@ model: section {
   | variant's tag. So a view needs no copy of the schema, and a renderer reads it against the
   | facet's definition in its current schema.
   |
-  | A JSON form of a view, as the HTTP bridge carries it, for a facet whose
+  | A JSON form of a view, as the [HTTP bridge](#bridges.http) carries it, for a facet whose
   | method 0 lists parcels and whose method 1 cancels one:
   |
   | ```json
@@ -95,7 +95,7 @@ model: section {
     }
 
     literal_conversion: rule(parts.renderer) {
-      must {{ convert a `Literal` to the type of the part it sets as the JSON form reads the JSON value of the same kind: `bool` as a JSON boolean, `int` as a JSON number and `text` as a JSON string, and count the element as unresolved where that reading fails }}
+      must {{ convert a `Literal` to the type of the part it sets as the [JSON form](#bridges.json) reads the JSON value of the same kind: `bool` as a JSON boolean, `int` as a JSON number and `text` as a JSON string, and count the element as unresolved where that reading fails }}
       example {{ `{"text": "IN_TRANSIT"}` sets an enum to its value `IN_TRANSIT`, and `{"text": "2.5"}` a `float64` to 2.5 }}
     }
 

@@ -6,9 +6,9 @@ rendering: section {
   | by the messages it exchanges: given a schema, a view and what a person does, the calls it
   | makes and what it draws from their results.
   |
-  | A renderer that works in JSON, over a bridge, may draw a form with a stock
+  | A renderer that works in JSON, over a [bridge](#bridges), may draw a form with a stock
   | JSON Schema form library from the JSON Schema the bridge's self-description gives for the
-  | method's input (JSON form), with the fields the view sets left out.
+  | method's input ([JSON form](#bridges.json)), with the fields the view sets left out.
 
   @display("Elements")
   elements: section {
@@ -98,7 +98,7 @@ rendering: section {
   cases: section {
     | The published test vectors cover these cases at least, each a schema, a view, what the
     | person does, and the calls the renderer makes, each with its input in the
-    | JSON form. The facet is the `parcels` example's `acme.parcels`.
+    | [JSON form](#bridges.json). The facet is the `parcels` example's `acme.parcels`.
     |
     | | View                                                                                   | The person              | Calls                                               |
     | | -------------------------------------------------------------------------------------- | ----------------------- | --------------------------------------------------- |

@@ -1,0 +1,84 @@
+@display("gRPC, gRPC-Web and Connect")
+grpc: section {
+  | One handler serves gRPC, gRPC-Web and Connect for every facet a caller sees, each facet as
+  | one protobuf package with a gRPC service for each of its services, derived from its schema
+  | and its `sparrow.proto` annotations. Connect's JSON is protobuf's JSON mapping of the same
+  | messages. The mapping follows the language's gRPC binding, so a facet described with a
+  | `proto.service` answers as that binding says.
+
+  @display("Derived package")
+  derived_package: term {{
+    A facet's protobuf package where its `sparrow.proto` names none: its name, as the hub
+    lists it to the caller or as a client bridge's facet has it, with `/` written `.`, `-`
+    written `_` and `_` put before a segment that starts with a digit, followed by `.v` and
+    the facet's major version.
+  }}
+
+  @display("The messages")
+  messages: section {
+    package_and_service: rule(parts.hub) {
+      must {{ name a facet's package by its `sparrow.proto` `package` or its [derived package](#bridges.grpc.derived_package), each service by its `sparrow.proto` `name` or its name in upper camel case followed by `Service`, unless it ends in `Service` already, and each method by its `sparrow.proto` `name` or its name in upper camel case, called at `/<package>.<Service>/<Method>` }}
+      example {{ `getParcel` of `acme.parcels` 1.0.0, in its service `Parcels`, is `/acme.parcels.v1.ParcelsService/GetParcel` }}
+    }
+
+    clashing_packages: rule(parts.hub) {
+      if {{ two facets a caller sees would have one fully qualified service name }}
+      must {{ serve each of them under its derived package }}
+    }
+
+    request_message: rule(parts.hub) {
+      must {{ make a method's request message `<Method>Request` of its struct input's fields but those its `metadata` sends, or, where its `request` names a field or the input isn't a struct, of one field numbered 1 holding the whole input, named by `request` or `value`, and `google.protobuf.Empty` for a `unit` input }}
+    }
+
+    response_message: rule(parts.hub) {
+      must {{ make a method's response message `<Method>Response` of one field numbered 1 holding its output, or its stream's item, named after a struct's, union's or enum's type in snake case, `items` for a list, `entries` for a map and `value` for anything else, and `google.protobuf.Empty` for a `unit` output, putting the service's name first where a type of the facet already has the message's name }}
+    }
+
+    type_messages: rule(parts.hub) {
+      must {{ map a struct to a message of its name with `.` written `_`, its fields named in snake case and numbered by their `sparrow.proto` `number` or their tag plus one; a union to a message with one `oneof` named after it in snake case, its variants numbered alike; and an enum to an enum whose first value is `<ENUM>_UNSPECIFIED` = 0, each value named `<ENUM>_<VALUE>` in upper snake case and numbered by its sigil's `sparrow.proto` `number` or its place from 1, with every number a `reserved` lists reserved }}
+    }
+
+    scalars: rule(parts.hub) {
+      must {{ map `bool`, `string` and `bytes` to themselves, `int` to `int64` and `uint` to `uint64` unless the field's `sparrow.proto` `type` names another, `float32` to `float`, `float64` to `double`, `timestamp` to `google.protobuf.Timestamp`, `uuid` and `symbol` to `string`, `dynamic` to `google.protobuf.Any` with the type URL `type.googleapis.com/<package>.<message>`, a list to a repeated field, a map whose keys are strings, integers or booleans to a map, an alias to its target, and an optional field or an `optional<T>` field to a field with presence }}
+    }
+
+    unmappable: rule(parts.hub) {
+      must {{ count as not [carried](#bridges.annotations.carried_method) a method that reaches a list or map of lists or maps, a map with other keys, an `optional<T>` that isn't a field's whole type, or a list or map as a variant }}
+    }
+  }
+
+  @display("Hosting")
+  host: section {
+    grpc_listeners: rule(parts.hub) {
+      while {{ its document's `host.protocols` lists `grpc`, `grpc_web` or `connect` }}
+      must {{ serve those protocols on every TCP listener that serves the Web Profile, gRPC over HTTP/2 with TLS, and gRPC-Web and Connect over HTTP/1.1 and HTTP/2 }}
+    }
+
+    grpc_calls: rule(parts.hub) {
+      must {{ run a call as its `authorization` metadata signs it in, as the [HTTP bridge](#bridges.http.calls) does, take its `grpc-timeout` or `Connect-Timeout-Ms` as its deadline, its method's `timeoutMs` where it has none, and read each input field its `metadata` names from that metadata }}
+    }
+
+    connect_get: rule(parts.hub) {
+      must {{ serve a unary method whose `idempotency` is `no_side_effects` over Connect by `GET` too }}
+    }
+
+    grpc_status: rule(parts.hub) {
+      must {{ answer an `Error` with its gRPC code ([errors](#bridges.errors)), its message, and as details a `google.rpc.ErrorInfo` whose `reason` is its [status name](#bridges.errors.status_name) and whose `domain` is the facet's package, followed by its details as a `google.protobuf.Any` where it has any }}
+    }
+
+    reflection: rule(parts.hub) {
+      must {{ serve gRPC server reflection, `grpc.reflection.v1.ServerReflection` and `grpc.reflection.v1alpha.ServerReflection`, listing the services the caller sees, with a file descriptor for each facet, `<package as a path>/facet.proto`, holding its messages, enums and services and carrying each definition's `sparrow.doc` as its comment }}
+    }
+  }
+
+  @display("Calling a gRPC server")
+  client: section {
+    client_protocol: rule(parts.hub) {
+      must {{ call a method of a gRPC, gRPC-Web or Connect [client bridge](#bridges.configuration.client_bridge) at its `url` followed by `/<package>.<Service>/<Method>`, by the bridge's protocol, with the messages and metadata hosting maps, its deadline as the protocol's timeout }}
+    }
+
+    client_status: rule(parts.hub) {
+      must {{ read a failure's status from the `reason` of its `google.rpc.ErrorInfo`, its details from the `google.protobuf.Any` that follows it, and otherwise from its code ([errors from a server](#bridges.errors.inverse)) }}
+    }
+  }
+}

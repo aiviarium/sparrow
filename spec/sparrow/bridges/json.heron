@@ -1,0 +1,63 @@
+@display("JSON form")
+json: section {
+  | Every bridge that writes values in JSON, HTTP and JSON-RPC, writes the
+  | [JSON form](#bridges.json.json_form), and so do the `sparrow` command and the
+  | [views](#views) a JSON host reads. Connect's JSON is protobuf's, which
+  | [gRPC](#bridges.grpc) maps.
+  |
+  | | Type                     | JSON                                                                                               |
+  | | ------------------------ | -------------------------------------------------------------------------------------------------- |
+  | | `unit`                   | `null`                                                                                             |
+  | | `bool`, `string`         | a boolean, a string                                                                                |
+  | | `int`, `uint`            | a number; also read from a string of decimal digits                                               |
+  | | `float32`, `float64`     | a number, or `"NaN"`, `"Infinity"` or `"-Infinity"`; also read from a string of a decimal number    |
+  | | `bytes`                  | base64 with padding (RFC 4648 section 4); also read from base64url, padded or not                  |
+  | | `timestamp`              | an RFC 3339 time in UTC with `Z`, fractional seconds only as far as they aren't zero; also read from any RFC 3339 time or a number of seconds |
+  | | `uuid`                   | its 36 characters in lower case                                                                    |
+  | | `symbol`                 | its sigil's name, or its text                                                                      |
+  | | `dynamic`                | `{"type": <TypeId>, "value": <the value's JSON form by that type>}`                                |
+  | | an enum                  | its value's name, its sigil's after the enum's name and a dot; also read from the whole sigil name |
+  | | a struct                 | an object of its fields by [JSON name](#bridges.json.json_name), absent optional fields left out   |
+  | | a union                  | an object with one member, its variant's JSON name, holding the variant's value                    |
+  | | an alias                 | its target's form                                                                                  |
+  | | `list<T>`                | an array                                                                                           |
+  | | `map<string, V>`         | an object                                                                                          |
+  | | any other map            | an array of `[key, value]` arrays                                                                  |
+  | | `optional<T>`            | `null`, or the form of `T`                                                                         |
+
+  @display("JSON form")
+  json_form: term {{
+    The JSON of a Sparrow value, by its type, as the table gives it, with each field and
+    variant under its [JSON name](#bridges.json.json_name) for the protocol it's written for.
+  }}
+
+  @display("JSON name")
+  json_name: term {{
+    A field's or variant's name in the JSON form for a protocol: the `name` of its annotation
+    for that protocol, `sparrow.http` or `sparrow.jsonrpc`, and its Sparrow name otherwise and
+    in views, examples and the `sparrow` command.
+  }}
+
+  json_writing: rule {
+    must {{ write a value in the JSON form its type gives, leaving out [tombstones](#schema.types.tombstone) and fields its schema doesn't know }}
+  }
+
+  json_reading: rule {
+    must {{ read a value from the JSON its type gives, also in the forms the table reads, and refuse with `invalid_argument`, naming the path to the value, a member a struct doesn't have, a required field that's absent, a union object with other than one member, and a value of another form }}
+  }
+
+  @display("JSON Schema")
+  json_schema: section {
+    | The self-descriptions of the bridges describe values by the JSON Schema (2020-12) of
+    | their JSON form, which OpenAPI 3.1 and OpenRPC embed. A renderer working in JSON draws
+    | forms from it.
+
+    schema_by_type: rule(parts.hub) {
+      must {{ describe each type by the JSON Schema of its JSON form: `unit` as `{"type": "null"}`, `int` and `uint` as an `integer`, `uint` with `"minimum": 0`, floats as a `number`, `bytes` as a `string` with `"contentEncoding": "base64"`, `timestamp` as a `string` with `"format": "date-time"`, `uuid` as a `string` with `"format": "uuid"`, an enum as a `string` with `enum` listing its values' names, a struct as an `object` with its fields as `properties`, its required fields as `required` and `"additionalProperties": false`, a union as a `oneOf` of one object for each variant with that one member required, a list as an `array`, a string-keyed map as an `object` with `additionalProperties`, any other map as an `array` of two-item `prefixItems` arrays, `optional<T>` as an `anyOf` of `T` and `null`, and each named type as a `$ref` to its own schema }}
+    }
+
+    schema_descriptions: rule(parts.hub) {
+      must {{ write each definition's `sparrow.title` as `title`, its `sparrow.doc` as `description`, a deprecated field as `"deprecated": true`, and its `sparrow.constraints` as `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems` and `format`, a decimal-text bound as a number }}
+    }
+  }
+}

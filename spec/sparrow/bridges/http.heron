@@ -1,0 +1,145 @@
+@display("HTTP")
+http: section {
+  | Every method a caller sees has a default route, `POST /sparrow/call/<facet>/<method>`, with
+  | its input and output in the [JSON form](#bridges.json); a method with a `sparrow.http`
+  | annotation also has its own route under its facet's [root](#bridges.http.facet_root), so a
+  | facet described with an HTTP binding answers as that binding says. These rules replace
+  | the gateway rules of the [reference server](#reference_server.watch_listen_gateway), from
+  | `gateway_path` to `gateway_errors` and their table.
+  |
+  | An error is answered as `application/problem+json` (RFC 9457):
+  |
+  | ```json
+  | {
+  |   "type": "about:blank",
+  |   "status": 404,
+  |   "title": "Not Found",
+  |   "detail": "No parcel has the id p_0000.",
+  |   "code": "not_found",
+  |   "details": {"type": 72, "value": {"id": "p_0000"}}
+  | }
+  | ```
+
+  @display("Facet root")
+  facet_root: term {{
+    `/sparrow/http/<facet>`, with the facet's listed name: the path under which the hub
+    serves a facet as if it were a server of its own, its routes after it.
+  }}
+
+  @display("Hosting")
+  host: section {
+    http_listeners: rule(parts.hub) {
+      while {{ its document's `host.protocols` lists `http` }}
+      must {{ serve the HTTP bridge on every TCP listener that serves the Web Profile, for every facet the caller's schema lists }}
+    }
+
+    default_route: rule(parts.hub) {
+      must {{ serve, for each method of a facet the caller sees, `POST /sparrow/call/<facet>/<method>` at the hub's root and at the facet's root, taking the facet's listed name, `<link-id>/<name>` for an import, and the method's name, or its service's name, a dot and its name }}
+    }
+
+    annotated_routes: rule(parts.hub) {
+      must {{ serve, for each method whose `sparrow.http` gives a route, that route's method at the facet's [root](#bridges.http.facet_root), followed by the facet's `basePath` and the route's `path` }}
+      example {{ `getParcel` of `acme.parcels`, with the base path `/v1` and the route `GET /parcels/:id`, is `GET /sparrow/http/acme.parcels/v1/parcels/p_1042` }}
+    }
+
+    negotiated_routes: rule(parts.hub) {
+      must {{ serve the methods of one facet whose routes have the same method and path as one route, choosing the method whose `accepts` holds the request's `Content-Type` and then whose `produces` the request's `Accept` takes, the lower MethodId first, and answering `415` when none takes the content type and `406` when none produces what's accepted }}
+    }
+
+    input_placement: rule(parts.hub) {
+      must {{ read a struct input's fields from where its route's `in` places them, a field named in the path as `:name` from that path segment, and every other field, for `GET` and `DELETE`, from the query parameter of its JSON name, and for other methods from the body: as the body itself where only one such field is left and it is a struct, and otherwise as one object of those fields }}
+      example {{ `create_label(request: LabelRequest)` takes the `LabelRequest` as its body }}
+    }
+
+    whole_input: rule(parts.hub) {
+      must {{ read an input that isn't a struct as the body, and not serve a `GET` or `DELETE` route of a method whose input is neither a struct nor `unit` }}
+    }
+
+    text_values: rule(parts.hub) {
+      must {{ read a path segment, a query parameter or a header as the JSON form of a value whose JSON is that text as a string for a `string`, an enum, `bytes`, `timestamp`, `uuid` or `symbol`, and as that text itself otherwise, a list from a query parameter repeated, and not serve a route that places any other value there }}
+    }
+
+    output_placement: rule(parts.hub) {
+      must {{ answer with the output as the body, or, where its route's `out` places fields, each in the header it names and the field it names `body` as the body, the other fields as one object when none is named `body` }}
+    }
+
+    raw_bodies: rule(parts.hub) {
+      must {{ send a `bytes` body as its raw bytes under the media type its route's `produces` gives, and read one under a media type its `accepts` lists, where that media type isn't `application/json` }}
+    }
+
+    route_status: rule(parts.hub) {
+      must {{ answer a success with the route's `status`, or 200, 204 for a `unit` output and 202 with no body for a notification }}
+    }
+
+    stream_input: rule(parts.hub) {
+      must {{ read a client stream's items on its default route from a JSON array or from newline-delimited JSON, `application/x-ndjson` }}
+    }
+
+    stream_output: rule(parts.hub) {
+      must {{ answer a server stream as server-sent events, each item an event whose `data` is its JSON, where the request's `Accept` names `text/event-stream`, and otherwise as `application/x-ndjson`, one item a line, and end the response when the stream ends }}
+    }
+
+    stream_error: rule(parts.hub) {
+      when {{ a stream ends with an `Error` after the response has begun }}
+      must {{ send it as a last line `{"error": <problem>}` in newline-delimited JSON, or as an event `error` whose `data` is the problem }}
+    }
+
+    content_types: rule(parts.hub) {
+      must {{ refuse on a default route a method other than `POST` with `405` and `Allow: POST`, and a request whose content type is neither absent nor `application/json`, `application/x-ndjson` or `text/plain` with `415` }}
+    }
+
+    unknown_routes: rule(parts.hub) {
+      must {{ answer a path naming no facet the caller's schema lists, or no method or route of it, with `not_found`, and a request while the caller's session has no schema yet with `unavailable` }}
+    }
+
+    problems: rule(parts.hub) {
+      must {{ answer every error as `application/problem+json` with `type` `about:blank`, `status` the HTTP status, `title` that status's reason phrase, `detail` the message, `code` the [status name](#bridges.errors.status_name), and `details` the JSON form of the details where it has any }}
+    }
+  }
+
+  @display("Calls")
+  calls: section {
+    | Every hosted protocol runs a call as the caller, the way the gateway did, so the hub's
+    | grants decide as for any client.
+
+    sign_in: rule(parts.hub) {
+      must {{ run a hosted call as the login of the `Authorization: Bearer` credential it carries, by the Web Profile's authentication, or, without one, as `anon:public` where anonymous calls are allowed and the listener doesn't require sign-in, and refuse it otherwise, and a credential that doesn't authenticate, with `unauthenticated` and `WWW-Authenticate: Bearer` }}
+    }
+
+    anonymous_rate: rule(parts.hub) {
+      must {{ limit the anonymous calls one source starts over all hosted protocols to the document's `host.anonymousRate` a minute, 60 when it's left out, refusing the rest with `resource_exhausted` and `Retry-After: 1`, and take the source from the first entry of `X-Forwarded-For` only with `host.trustForwarded` and where no PROXY protocol header named it }}
+    }
+
+    request_limits: rule(parts.hub) {
+      must {{ refuse a request body over 1 MiB with `message_too_large`, and end a call whose output isn't a stream after 60 s or the deadline its protocol gives, whichever is sooner }}
+    }
+  }
+
+  @display("OpenAPI")
+  openapi: section {
+    openapi_document: rule(parts.hub) {
+      must {{ answer `GET /sparrow/openapi.json` with an OpenAPI 3.1 document of every route it serves the caller, a tag for each facet, each operation's `operationId` the facet's listed name, a slash and the method's name, its summary the method's [title](#views.descriptions.title), its description its `sparrow.doc`, its examples its `sparrow.examples`, its error responses those of the errors it lists, and its schemas the [JSON Schema](#bridges.json.json_schema) of its types under `<facet>.<Type>`, the facet's `/` written `_` }}
+    }
+
+    openapi_private: rule(parts.hub) {
+      must {{ serve the document `private` and `no-cache`, authenticated as a hosted call is }}
+      then {{ the document follows the caller's schema as it changes }}
+    }
+  }
+
+  @display("Calling an HTTP server")
+  client: section {
+    client_requests: rule(parts.hub) {
+      must {{ make each call of a method of an HTTP [client bridge](#bridges.configuration.client_bridge) as one request to its route, as the hosting rules place its input, after the bridge's `url`, its facet's `basePath` and the route's `path`, or, without a route, `POST` after the `url`, `/sparrow/call/`, the facet's own name, `/` and the method's name }}
+      then {{ a bridge whose `url` is another hub's facet root calls that hub's facet through its HTTP bridge }}
+    }
+
+    client_responses: rule(parts.hub) {
+      must {{ read a success as the hosting rules place its output, a server stream from newline-delimited JSON or server-sent events, asking for both with `Accept`, and send a client stream's items as newline-delimited JSON }}
+    }
+
+    client_problems: rule(parts.hub) {
+      must {{ read a failure's status from the `code` of an `application/problem+json` body and its details from its `details`, its message from its `detail`, or otherwise from at most the first 1 KiB of the body as text ([errors from a server](#bridges.errors.inverse)) }}
+    }
+  }
+}

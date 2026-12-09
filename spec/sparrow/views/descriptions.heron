@@ -1,7 +1,7 @@
 @display("Descriptions")
 descriptions: section {
   | A facet describes itself for people in annotations of its definitions. Renderers draw
-  | labels, help, icons and checks from them, and the bridges write them into the
+  | labels, help, icons and checks from them, and the [bridges](#bridges) write them into the
   | documents explorers read. Every one of them is optional, and a renderer draws a facet
   | that has none.
   |
@@ -16,7 +16,7 @@ descriptions: section {
   | The [`description_annotations`](#views.description_annotations) format states the shapes.
   | A facet holds no float anywhere ([live updates](#schema.canonical_form.live_updates)), so
   | a bound that isn't an integer is written as decimal text, and an example's values as the
-  | JSON form of the method's values, in text.
+  | [JSON form](#bridges.json) of the method's values, in text.
 
   @display("Title")
   title: term {{
@@ -47,7 +47,7 @@ descriptions: section {
   }
 
   example_values: rule(parts.owner) {
-    must {{ write each value of an `Example` as the text of the JSON form of the method's input or output, with Sparrow's names (JSON form), and the items of a stream as one JSON array }}
+    must {{ write each value of an `Example` as the text of the JSON form of the method's input or output, with Sparrow's names ([JSON form](#bridges.json)), and the items of a stream as one JSON array }}
   }
 
   @display("Constraints")

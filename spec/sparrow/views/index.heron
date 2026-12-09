@@ -50,7 +50,7 @@ no_ui_modules: nongoal {{
 | none gets a view [derived](#views.derived) from its schema. A facet that builds its views
 | as it runs implements `sparrow.views` itself. Either way a view arrives over one streaming
 | call, at once and again whenever it changes, so it is the same value over Sparrow, over
-| every bridge and to every renderer.
+| every [bridge](#bridges) and to every renderer.
 |
 | Views replace the [web modules](#web.modules) of the Web Profile, and with them the last
 | kind of [asset](#assets) this spec defines. A static view is no asset: it is part of its

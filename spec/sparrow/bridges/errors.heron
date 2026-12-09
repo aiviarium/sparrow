@@ -1,0 +1,69 @@
+@display("Errors and status codes")
+errors: section {
+  | A Sparrow `Error` carries a status, a core code or a sigil of the facet's own, a message,
+  | and details, a `dynamic` value whose type is the [error struct](#bridges.annotations).
+  | Each protocol answers it with its own code. An error's `sparrow.error` annotation, on its
+  | sigil or its error struct, gives its HTTP status, which its other codes derive from as
+  | the language's derived codes say; a core code
+  | without one answers by the table. Every hosted protocol takes the HTTP statuses of
+  | Connect for gRPC's codes.
+  |
+  | | Core code                                         | HTTP status | gRPC code             |
+  | | ------------------------------------------------- | ----------- | --------------------- |
+  | | `cancelled`                                       | 499         | `CANCELLED`           |
+  | | `unknown`, `internal`, `data_loss`                | 500         | the same              |
+  | | `invalid_argument`, `out_of_range`, `failed_precondition` | 400 | the same              |
+  | | `deadline_exceeded`                               | 504         | `DEADLINE_EXCEEDED`   |
+  | | `not_found`                                       | 404         | `NOT_FOUND`           |
+  | | `already_exists`, `aborted`                       | 409         | the same              |
+  | | `permission_denied`                               | 403         | `PERMISSION_DENIED`   |
+  | | `resource_exhausted`                              | 429         | `RESOURCE_EXHAUSTED`  |
+  | | `unimplemented`                                   | 501         | `UNIMPLEMENTED`       |
+  | | `unavailable`                                     | 503         | `UNAVAILABLE`         |
+  | | `unauthenticated`                                 | 401         | `UNAUTHENTICATED`     |
+  | | `protocol_error`, `schema_mismatch`               | 400         | `INTERNAL`, `FAILED_PRECONDITION` |
+  | | `unsupported_version`                             | 400         | `UNIMPLEMENTED`       |
+  | | `not_ready`, `going_away`                         | 503         | `UNAVAILABLE`         |
+  | | `message_too_large`                               | 413         | `RESOURCE_EXHAUSTED`  |
+
+  @display("Error status")
+  error_status: term {{
+    The HTTP status an `Error` is answered with: the `status` of the `sparrow.error`
+    annotation of its sigil, or, for a core code, of the struct of its details, and
+    otherwise the status the table gives its core code, 500 for a sigil without one.
+  }}
+
+  @display("Status name")
+  status_name: term {{
+    The name of an `Error`'s status: the core code's name in snake case, as `not_found`, or
+    the facet's sigil's name.
+  }}
+
+  hosted_status: rule(parts.hub) {
+    must {{ answer an `Error` over HTTP with its [error status](#bridges.errors.error_status) }}
+  }
+
+  hosted_grpc_code: rule(parts.hub) {
+    must {{ answer an `Error` over gRPC, gRPC-Web and Connect with the code the `sparrow.proto` annotation of its sigil or error struct names, or else, for a core code, the code the table gives it, and for a sigil the code its error status derives }}
+  }
+
+  hosted_jsonrpc_code: rule(parts.hub) {
+    must {{ answer an `Error` over JSON-RPC with the code the `sparrow.jsonrpc` annotation of its sigil or error struct gives, or else -32601 for `unimplemented` and otherwise the code its error status derives }}
+    example {{ `not_found` is -32004, `cancelled` -32099, `unavailable` -32603 and `unimplemented` -32601 }}
+  }
+
+  @display("Errors from a server")
+  inverse: section {
+    | A [client bridge](#bridges.configuration.client_bridge) reads each protocol's failure back
+    | as an `Error` of the bridged facet, with the server's message as its message.
+
+    named_status: rule(parts.hub) {
+      must {{ take as the status of a failure the one its answer names, by a [status name](#bridges.errors.status_name) or an `ErrorInfo` id of the facet, as each protocol's section says, and the details it carries as a value of that error's struct }}
+    }
+
+    status_from_code: rule(parts.hub) {
+      if {{ a failure names no status }}
+      must {{ take the sigil of the one error the method lists whose `sparrow.error` status or protocol code equals the failure's, and where there is none or more than one, the core code its status derives, or its gRPC code with the same number }}
+    }
+  }
+}

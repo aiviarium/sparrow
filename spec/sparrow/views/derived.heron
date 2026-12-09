@@ -62,7 +62,7 @@ derived: section {
     | | annotated `"sparrow.level": "manage"`, caller with `use`        | none                                |
     | | annotated `"sparrow.level": "manage"`, caller with `manage`     | `form` or `show`, as without it     |
     |
-    | And for the `parcels` example's facet `acme.parcels` (JSON form):
+    | And for the `parcels` example's facet `acme.parcels` ([JSON form](#bridges.json)):
     |
     | ```json
     | {"body": [

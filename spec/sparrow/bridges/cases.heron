@@ -1,0 +1,53 @@
+@display("Conformance")
+cases: section {
+  | A bridge is proved by the `parcels` example: its facet `acme.parcels`, served by a node,
+  | called over each protocol a hub hosts, and called again through a second hub whose
+  | client bridge speaks that protocol to the first. The facet's annotations are those its
+  | Heron bindings write: the base path `/v1`; `getParcel` at `GET /parcels/:id` with
+  | `tenant` in the header `Tenant`, named `parcels.get` on JSON-RPC and `no_side_effects`
+  | with `tenant` as metadata on gRPC; `ParcelNotFound` with the status 404; and
+  | `InvalidAddress` a sigil with the status 422, the JSON-RPC code -32010 and the gRPC code
+  | `INVALID_ARGUMENT`.
+  |
+  | | Protocol | Request                                                                       | Answer                                                                     |
+  | | -------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+  | | HTTP     | `GET /sparrow/http/acme.parcels/v1/parcels/p_1042`, `Tenant: acme`              | 200, the parcel                                                            |
+  | | HTTP     | `POST /sparrow/call/acme.parcels/getParcel`, `{"id": "p_1042"}`                 | 200, the same parcel                                                       |
+  | | HTTP     | `GET /sparrow/http/acme.parcels/v1/parcels/p_0000`                              | 404, a problem with `code` `not_found` and the `ParcelNotFound` details    |
+  | | HTTP     | `POST /sparrow/http/acme.parcels/v1/parcels`, an address that can't be delivered to | 422, a problem with `code` `InvalidAddress`                          |
+  | | HTTP     | `GET /sparrow/http/acme.parcels/v1/parcels/p_1042/events`, `Accept: text/event-stream` | 200, three events, then the end                                     |
+  | | HTTP     | `POST /sparrow/call/acme.parcels/uploadScans`, two lines of NDJSON               | 200, `{"accepted": 2}`                                                     |
+  | | HTTP     | `POST /sparrow/call/acme.parcels/navigate`                                       | 501, a problem with `code` `unimplemented`                                 |
+  | | JSON-RPC | `parcels.get` at `/sparrow/jsonrpc/acme.parcels`                                | the parcel                                                                 |
+  | | JSON-RPC | `acme.parcels/parcels.get` at `/sparrow/jsonrpc`                                | the parcel                                                                 |
+  | | JSON-RPC | `parcels.get` for `p_0000`                                                      | -32004, `data.id` the error's id                                           |
+  | | JSON-RPC | `createLabel` that can't be delivered                                           | -32010                                                                     |
+  | | JSON-RPC | `watchParcel`                                                                   | -32601                                                                     |
+  | | gRPC     | `/acme.parcels.v1.ParcelsService/GetParcel`, metadata `tenant: acme`            | the parcel in `GetParcelResponse.parcel`                                   |
+  | | gRPC     | `GetParcel` for `p_0000`                                                        | `NOT_FOUND`, an `ErrorInfo` with `reason` `not_found`                      |
+  | | gRPC     | `CreateLabel` that can't be delivered                                           | `INVALID_ARGUMENT`, an `ErrorInfo` with `reason` `InvalidAddress`          |
+  | | gRPC     | `WatchParcel`, `UploadScans` and `Navigate`                                     | a server stream, a client stream and a bidi stream, as over Sparrow        |
+  | | Connect  | `GET /acme.parcels.v1.ParcelsService/GetParcel` with `encoding=json`            | 200, the parcel in protobuf's JSON                                         |
+  | | gRPC-Web | `Navigate`                                                                      | `UNIMPLEMENTED`                                                            |
+  | | gRPC     | server reflection                                                               | the file `acme/parcels/v1/facet.proto`, with `ParcelsService`              |
+
+  @display("A loop")
+  loop: term {{
+    Two hubs, one hosting a protocol for a facet a node serves it, the other with a client
+    bridge of that protocol to the first whose `facet` is the same facet's definition.
+  }}
+
+  loop_answers: rule(parts.hub) {
+    must {{ answer each call of a [carried method](#bridges.annotations.carried_method) through a [loop](#bridges.cases.loop) with the same output, or the same status, message and details, as the facet answers over Sparrow }}
+  }
+
+  loop_case: scenario(bridges.cases.loop_answers) {
+    given {{ hub A hosting `http` with the node's facet `acme.parcels`, and hub B with the node `office`, a client bridge of protocol `http` whose `url` is `https://a.example.com/sparrow/http/acme.parcels`, whose `facet` is the definition of `acme.parcels` and whose `secret` holds a token A signs in as `user:ada@login.example.com` }}
+    when {{ a caller of hub B calls `getParcel` of `office/acme.parcels` for `p_0000` }}
+    then {{ B sends `GET /sparrow/http/acme.parcels/v1/parcels/p_0000` to A, and the caller gets `Error(not_found)` with the message and the `ParcelNotFound` details the node sent }}
+  }
+
+  published_cases: rule {
+    must {{ publish, as a reference implementation, test vectors of the requests and answers of the [canonical cases](#bridges.cases) and of the JSON form of every value they carry, and run the loop for each protocol in its tests }}
+  }
+}

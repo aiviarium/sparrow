@@ -1,0 +1,104 @@
+@display("Configuration")
+configuration: section {
+  | Bridges are configured in the hub's [administration document](#hub_admin.document), so
+  | confirmation and rollback cover them. The document's `host` turns hosted protocols on; a
+  | node whose `link` is `bridge` is a [client bridge](#bridges.configuration.client_bridge).
+  | The types below join `sparrow.hub.admin`: `Config` gains the field 5: host
+  | `optional Hosting`, and `Link` the variant 3: bridge `Bridge`.
+  |
+  | Problem paths follow [the document](#hub_admin.document)'s, as
+  | `["host", "protocols", "1"]` or `["nodes", "office", "link", "bridge", "facet"]`.
+
+  @display("Client bridge")
+  client_bridge: term {{
+    A configured node whose link is `bridge`: the hub serves one facet, whose definition the
+    link holds, by calling a server of another protocol for each call of it.
+  }}
+
+  @display("Bridge command")
+  bridge_command: term {{
+    A program, with its arguments, that the hub's static configuration names, for a JSON-RPC
+    client bridge to start and speak to over its standard input and output.
+  }}
+
+  hosting_off: rule(parts.hub) {
+    must {{ host no protocol the document's `host.protocols` doesn't list }}
+    then {{ a hub hosts nothing beyond Sparrow until its administrator turns it on }}
+  }
+
+  valid_hosting: rule(parts.hub) {
+    must {{ count a document valid only when it lists each hosted protocol once, and lists one only where the hub serves the Web Profile }}
+  }
+
+  valid_bridges: rule(parts.hub) {
+    must {{ count a document valid only when, for every client bridge, its `facet` is the canonical encoding of a valid facet whose name follows the facet-name grammar without `/` and is neither `sparrow` nor starts with `sparrow.`; a `url` is an `https` URL, or a `wss` URL for `jsonrpc`; a `command` is used only with `jsonrpc`, names a [bridge command](#bridges.configuration.bridge_command) the hub has, and has no `secret`; a `pin` is 32 bytes; a `header` is an HTTP field name; and the node doesn't set `peer` to true }}
+  }
+
+  bridge_listing: rule(parts.hub) {
+    must {{ list a client bridge's facet as `<link-id>/<name>`, as it lists a mount's ([mounts](#hub.mounts)), while the node is enabled, with a facet ID stable for the node, the name and the major version, and check its `implements` as for any node's facet ([composition](#hub.composition)) }}
+    then {{ grants name it as a mount's facets, and no other hub's link passes it on }}
+  }
+
+  bridge_forwarding: rule(parts.hub) {
+    must {{ make each call of a client bridge's facet as one call of its protocol, as that protocol's section says, presenting the bridge's `secret` in its `header` as the whole value, or as `Authorization: Bearer` and the secret where it names none, and passing on no `context`, `principal` or `groups` }}
+    then {{ the server acts for the bridge's credential alone, as an upstream acts for a mount's }}
+  }
+
+  bridge_certificates: rule(parts.hub) {
+    must {{ check the server's certificate chain, or, with a `pin`, that the SHA-256 of its SubjectPublicKeyInfo equals the pin }}
+  }
+
+  bridge_cancel: rule(parts.hub) {
+    must {{ end a call's request, stream or wait when its caller cancels it or its deadline passes }}
+  }
+
+  per_request_bridges: rule(parts.hub) {
+    must {{ count a client bridge whose `url` is `https` as never offline, and fail a call whose request it can't send or gets no answer to with `Error(unavailable)` }}
+  }
+
+  connected_bridges: rule(parts.hub) {
+    must {{ treat a client bridge over a WebSocket or a command as a node it dials: connect when it's configured or enabled, keep its connection open, connect again with backoff when it ends, and let calls wait while it's offline, as [offline nodes](#hub.offline) describe }}
+  }
+
+  bridge_commands: rule(parts.hub) {
+    must {{ start a bridge command, with no arguments but its own and nothing secret in them, when its bridge connects, log its standard error, and end it, first with a request to stop and after the shutdown grace by force, when the node is removed, disabled or its link changes }}
+  }
+}
+
+/// What the hub hosts besides Sparrow.
+Hosting: type {
+  /// The protocols hosted; none when empty.
+  protocols: List(Protocol)
+  /// Anonymous calls one source may start a minute, over every hosted
+  /// protocol: 60 when left out.
+  anonymous_rate?: u64
+  /// Take a call's source from the first entry of X-Forwarded-For.
+  trust_forwarded?: Bool
+}
+
+Protocol: enum("http", "jsonrpc", "grpc", "grpc_web", "connect")
+
+/// A link on which the hub serves one facet by calling a server of another
+/// protocol.
+Bridge: type {
+  protocol: Protocol
+  at: Endpoint
+  /// The canonical encoding of the facet the bridge serves.
+  facet: Bytes
+  /// The stored secret presented as the bridge's credential.
+  secret?: String
+  /// The request header the secret is sent in as its whole value;
+  /// `Authorization` with `Bearer ` before it when left out.
+  header?: String
+  /// SHA-256 of the server's SubjectPublicKeyInfo, checked instead of its
+  /// certificate chain.
+  pin?: Bytes
+}
+
+/// Where the server is.
+Endpoint: union {
+  /// An `https` URL, or a `wss` URL for JSON-RPC.
+  url: String
+  /// A bridge command of the hub's static configuration, by name.
+  command: String
+}
