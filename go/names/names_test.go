@@ -115,21 +115,21 @@ func TestTargets(t *testing.T) {
 }
 
 func TestScopes(t *testing.T) {
-	for p, want := range map[string]bool{"rookery.*": true, "host.*": true, "sparrow.*": false, "sparrow.hub.*": false,
-		"sparrowx.*": true, "rookery": false, "*": false, "a.*.*": false, ".*": false, "Rookery.*": false} {
+	for p, want := range map[string]bool{"fleet.*": true, "host.*": true, "sparrow.*": false, "sparrow.hub.*": false,
+		"sparrowx.*": true, "fleet": false, "*": false, "a.*.*": false, ".*": false, "Fleet.*": false} {
 		if IsScopePattern(p) != want {
 			t.Errorf("IsScopePattern(%q) != %v", p, want)
 		}
 	}
-	scope := []string{"rookery.*", "host.*"}
-	for name, want := range map[string]bool{"rookery": true, "rookery.hub": true, "host.ab": true, "hostx": false,
-		"magpie": false, "host/x": true, "other/rookery": false, "rookery/x": true} {
+	scope := []string{"fleet.*", "host.*"}
+	for name, want := range map[string]bool{"fleet": true, "fleet.hub": true, "host.ab": true, "hostx": false,
+		"store": false, "host/x": true, "other/fleet": false, "fleet/x": true} {
 		if InScope(scope, name) != want {
 			t.Errorf("InScope(%q) != %v", name, want)
 		}
 	}
-	for tg, want := range map[string]bool{"*": false, "rookery.*": true, "rookery": true, "host.ab.*": true,
-		"host/*": true, "x/y": false, "magpie.*": false, "acme*": false} {
+	for tg, want := range map[string]bool{"*": false, "fleet.*": true, "fleet": true, "host.ab.*": true,
+		"host/*": true, "x/y": false, "store.*": false, "acme*": false} {
 		if TargetInScope(scope, tg) != want {
 			t.Errorf("TargetInScope(%q) != %v", tg, want)
 		}

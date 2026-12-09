@@ -140,7 +140,7 @@ func TestAdminOverTheWire(t *testing.T) {
 	// Grants and slices are valid; a grant to a principal that is none is not.
 	later := cfg.Clone()
 	later.Grants = []admin.Grant{{Principal: "*", Target: "echo", Level: admin.LevelView}}
-	later.Slices = map[string]*admin.Slice{"rookery": {Scope: []string{"rookery.*"}}}
+	later.Slices = map[string]*admin.Slice{"fleet": {Scope: []string{"fleet.*"}}}
 	later.Grants = append(later.Grants, admin.Grant{Principal: "nobody", Target: "echo", Level: admin.LevelView})
 	ps, err = c.Validate(ctx, nrev, later)
 	var paths []string

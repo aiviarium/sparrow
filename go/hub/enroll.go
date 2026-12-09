@@ -49,7 +49,7 @@ const (
 type EnrollOptions struct {
 	// Adopt adds an adopted node with its link credential, already stored
 	// as the hub secret secretName. Nil commits it to the hub's own
-	// document; a controller that owns the document (such as Rookery) adds
+	// document; a controller that owns the document (such as a fleet manager) adds
 	// it there instead.
 	Adopt func(ctx context.Context, nodeID, secretName string) error
 	// MaxPending caps waiting requests (default 256); PendingTTL drops

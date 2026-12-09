@@ -167,21 +167,21 @@ func TestEnrollSliceToken(t *testing.T) {
 	f := enrollFixture(t)
 	ctx := tctx(t)
 	ck, _ := keyauth.Generate()
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope),
-		Grants: policy(grant(ck.Principal(), sliceFacetName("rookery"), "manage"))})
-	ac, cn := controller(t, f, ck, "rookery")
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope),
+		Grants: policy(grant(ck.Principal(), sliceFacetName("fleet"), "manage"))})
+	ac, cn := controller(t, f, ck, "fleet")
 	waitFacet(t, cn, EnrollFacetName)
 
 	// Only for a slice it controls, and only inside its scope.
 	_, err := cn.Call(ctx, EnrollFacetName, "mintToken", value.Struct{0: "host.1"})
 	mustCode(t, err, status.PermissionDenied)
-	_, err = cn.Call(ctx, EnrollFacetName, "mintToken", value.Struct{0: "magpie.1", 4: "rookery"})
+	_, err = cn.Call(ctx, EnrollFacetName, "mintToken", value.Struct{0: "store.1", 4: "fleet"})
 	mustCode(t, err, status.InvalidArgument)
-	_, err = cn.Call(ctx, EnrollFacetName, "mintToken", value.Struct{0: "host", 4: "rookery"})
+	_, err = cn.Call(ctx, EnrollFacetName, "mintToken", value.Struct{0: "host", 4: "fleet"})
 	mustCode(t, err, status.InvalidArgument)
 	_, err = cn.Call(ctx, EnrollFacetName, "mintToken", value.Struct{0: "host.1", 4: "other"})
 	mustCode(t, err, status.NotFound)
-	out, err := cn.Call(ctx, EnrollFacetName, "mintToken", value.Struct{0: "host.1", 4: "rookery"})
+	out, err := cn.Call(ctx, EnrollFacetName, "mintToken", value.Struct{0: "host.1", 4: "fleet"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,13 +190,13 @@ func TestEnrollSliceToken(t *testing.T) {
 	// Another key client sees the facet but may not mint.
 	hk, _ := keyauth.Generate()
 	hn := keyClient(t, f, hk)
-	_, err = hn.Call(ctx, EnrollFacetName, "mintToken", value.Struct{0: "host.2", 4: "rookery"})
+	_, err = hn.Call(ctx, EnrollFacetName, "mintToken", value.Struct{0: "host.2", 4: "fleet"})
 	mustCode(t, err, status.PermissionDenied)
 
-	if err := ac.SetSecret(ctx, "rookery-link", []byte("rookery-cred")); err != nil {
+	if err := ac.SetSecret(ctx, "fleet-link", []byte("fleet-cred")); err != nil {
 		t.Fatal(err)
 	}
-	pending := sliceCommit(t, ac, &admin.Config{Nodes: nodesOf("rookery", "rookery-link")}, 60_000)
+	pending := sliceCommit(t, ac, &admin.Config{Nodes: nodesOf("fleet", "fleet-link")}, 60_000)
 	c, err := hn.Open(ctx, EnrollFacetName, "request", value.Struct{0: "host.1", 2: tok}, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -231,13 +231,13 @@ func TestEnrollSliceToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := snap.Config.Nodes["host.1"]
-	if snap.Revision <= pending || snap.State != admin.Confirmed || n == nil || n.CredentialName() != secretFor(hk.Fingerprint()) || snap.Config.Nodes["rookery"] == nil {
+	if snap.Revision <= pending || snap.State != admin.Confirmed || n == nil || n.CredentialName() != secretFor(hk.Fingerprint()) || snap.Config.Nodes["fleet"] == nil {
 		t.Fatalf("slice document %+v at %d", snap.Config.Nodes, snap.Revision)
 	}
 	if f.h.Admin().Get().Config.Nodes["host.1"] != nil {
 		t.Fatal("the node went into the hub's document")
 	}
-	_, err = ac.Commit(ctx, pending, &admin.Config{Nodes: nodesOf("rookery", "rookery-link")}, 0)
+	_, err = ac.Commit(ctx, pending, &admin.Config{Nodes: nodesOf("fleet", "fleet-link")}, 0)
 	mustCode(t, err, status.Aborted)
 	node := nd.New(nd.Options{Auth: linkAuth(cred), Logger: testLogger(t), Session: fastSession(nil)})
 	dctx, cancel := context.WithTimeout(ctx, 10*time.Second)

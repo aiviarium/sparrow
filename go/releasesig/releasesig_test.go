@@ -57,7 +57,7 @@ func TestSignCheck(t *testing.T) {
 	bad("untrusted key", sums, sig3)
 	// A signature over the same bytes with another context (such as a
 	// plugin digest's) doesn't count.
-	raw, _ := cur.Sign(sums, "rookery plugin digest")
+	raw, _ := cur.Sign(sums, "fleet plugin digest")
 	bad("other context", sums, []byte("mldsa65-ed25519 "+base64.StdEncoding.EncodeToString(raw)+"\n"))
 	bad("empty", sums, []byte{})
 	bad("no type", sums, sig[len("mldsa65-ed25519 "):])

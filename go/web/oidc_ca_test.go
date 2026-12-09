@@ -29,12 +29,12 @@ func TestOIDCRootCAs(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	tok := makeJWT(t, "EdDSA", "k1", map[string]any{"iss": srv.URL, "sub": "ada", "aud": "magpie-client",
+	tok := makeJWT(t, "EdDSA", "k1", map[string]any{"iss": srv.URL, "sub": "ada", "aud": "store-client",
 		"exp": time.Now().Add(time.Hour).Unix()}, func(in []byte) []byte { return ed25519.Sign(priv, in) })
 
 	roots := x509.NewCertPool()
 	roots.AddCert(srv.Certificate())
-	a, err := NewOIDCAuthenticator(OIDCOptions{Issuer: srv.URL, IssuerID: "login.example.test", ClientID: "magpie-client", RootCAs: roots})
+	a, err := NewOIDCAuthenticator(OIDCOptions{Issuer: srv.URL, IssuerID: "login.example.test", ClientID: "store-client", RootCAs: roots})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestOIDCRootCAs(t *testing.T) {
 		t.Fatalf("principal %q", l.Principal)
 	}
 
-	b, err := NewOIDCAuthenticator(OIDCOptions{Issuer: srv.URL, IssuerID: "login.example.test", ClientID: "magpie-client"})
+	b, err := NewOIDCAuthenticator(OIDCOptions{Issuer: srv.URL, IssuerID: "login.example.test", ClientID: "store-client"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -247,9 +247,9 @@ func TestHandshakeRejections(t *testing.T) {
 			p.recv()
 			p.send(&wire.GoAway{Status: uint64(status.UnsupportedVersion), Reason: "no common protocol version", Versions: []uint64{1}})
 		}()
-		_, err := NewClient(tctx(t), cc, Config{Client: compat.Self{Name: "rookery", Version: "0.5.0"}})
+		_, err := NewClient(tctx(t), cc, Config{Client: compat.Self{Name: "fleet", Version: "0.5.0"}})
 		mustCode(t, err, status.UnsupportedVersion)
-		if !strings.Contains(err.Error(), "The hub speaks Sparrow protocol 1, and Rookery 0.5.0 speaks 2. Upgrade the hub.") {
+		if !strings.Contains(err.Error(), "The hub speaks Sparrow protocol 1, and Fleet 0.5.0 speaks 2. Upgrade the hub.") {
 			t.Fatalf("the client's error: %v", err)
 		}
 	})

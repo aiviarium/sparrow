@@ -11,12 +11,12 @@ Minimal, design-agnostic Web Profile client (sparrow.web) built on top of `@aivi
 
 **Offline facets.** When the hub lists `sparrow.nodes`, the hull watches it whenever the state is `connected`. `host.isOffline(facet)` (an ID or a name) says whether the hub reports that facet's node as down, and `host.onNodeStatusChange(cb)` gets the set of offline IDs each time it changes. IDs that the schema doesn't list yet are kept. A dropped connection clears the set, so a facet is never shown offline over a link that is itself down: read `hull.state` for that. `watchNodeStatus` and `decodeNodeStatus` are exported for code that holds a session without a hull.
 
-This package has no UI and no CSS: a client such as Crow brings its own, and mounts its own modules beside the hub's with `hull.mountLocal`.
+This package has no UI and no CSS: an application brings its own, and mounts its own modules beside the hub's with `hull.mountLocal`.
 
 **Modules.** The hull keeps one registry of modules, the hub's (web.module entries of a facet's asset manifest, `sparrow.assets`) and the page's (`mountLocal`), by identity: a module's facet and id. `hull.loadedModules()` lists every module mounted now with its `source` (`hub` or `local`), in mount order, and `hull.onModulesChange(cb)` (or `onModulesChanged` in the options) gets the list each time a module mounts or goes. A hub module with the identity of a page module replaces it while the hub offers it, and the page's runs again once the hub's goes. A module unmounted while one of its lazy parts loads leaves nothing mounted, and `loadLazy` rejects. A schema update that waits for the user (`web.apply` `prompt` or `reload`) becomes the hull's schema only once it is applied. The hull keeps nothing between page loads: each start fetches the hub's schema, manifests and modules, which the browser caches by hash.
 
 ```sh
-npm ci            # at the repository root, once
+bun install       # at the repository root, once
 npm run typecheck
 npm test
 

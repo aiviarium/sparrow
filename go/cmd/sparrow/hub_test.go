@@ -465,41 +465,41 @@ func TestAdminSlice(t *testing.T) {
 		}
 		return p
 	}
-	hubDoc := write("hub.json", `{"nodes": {}, "slices": {"rookery": {"scope": ["rookery.*", "host.*"]}}}`)
+	hubDoc := write("hub.json", `{"nodes": {}, "slices": {"fleet": {"scope": ["fleet.*", "host.*"]}}}`)
 	if out, err := adm("commit", hubDoc); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
-	if out, err := adm("-slice", "rookery", "set-secret", "rookery-link", "cred-1"); err != nil {
+	if out, err := adm("-slice", "fleet", "set-secret", "fleet-link", "cred-1"); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
-	if out, err := adm("-slice", "rookery", "list-secrets"); err != nil || !strings.Contains(out, "rookery-link") {
+	if out, err := adm("-slice", "fleet", "list-secrets"); err != nil || !strings.Contains(out, "fleet-link") {
 		t.Fatalf("%v %s", err, out)
 	}
-	if out, err := adm("list-secrets"); err != nil || strings.Contains(out, "rookery-link") {
+	if out, err := adm("list-secrets"); err != nil || strings.Contains(out, "fleet-link") {
 		t.Fatalf("the hub lists the slice's secret: %v %s", err, out)
 	}
-	sliceDoc := write("slice.json", `{"nodes": {"rookery": {"link": {"credential": "rookery-link"}}},
-		"grants": [{"principal": "group:ops", "target": "rookery.*", "level": "use"}]}`)
-	if out, err := adm("-slice", "rookery", "commit", sliceDoc); err != nil || !strings.Contains(out, `"revision": 1`) {
+	sliceDoc := write("slice.json", `{"nodes": {"fleet": {"link": {"credential": "fleet-link"}}},
+		"grants": [{"principal": "group:ops", "target": "fleet.*", "level": "use"}]}`)
+	if out, err := adm("-slice", "fleet", "commit", sliceDoc); err != nil || !strings.Contains(out, `"revision": 1`) {
 		t.Fatalf("%v %s", err, out)
 	}
-	out, err := adm("-slice", "rookery", "get")
-	if err != nil || !strings.Contains(out, `"revision": 1`) || !strings.Contains(out, `"rookery"`) || !strings.Contains(out, "group:ops") {
+	out, err := adm("-slice", "fleet", "get")
+	if err != nil || !strings.Contains(out, `"revision": 1`) || !strings.Contains(out, `"fleet"`) || !strings.Contains(out, "group:ops") {
 		t.Fatalf("%v %s", err, out)
 	}
 	// The hub's own document is untouched.
 	if out, err := adm("get"); err != nil || !strings.Contains(out, `"revision": 1`) || strings.Contains(out, "group:ops") {
 		t.Fatalf("%v %s", err, out)
 	}
-	bad := write("bad.json", `{"nodes": {"magpie": {"link": {"credential": "rookery-link"}}}}`)
+	bad := write("bad.json", `{"nodes": {"store": {"link": {"credential": "fleet-link"}}}}`)
 	// validate exits with a status, and prints the problems.
-	if out, _ := adm("-slice", "rookery", "validate", bad); !strings.Contains(out, `lies outside the scope`) {
+	if out, _ := adm("-slice", "fleet", "validate", bad); !strings.Contains(out, `lies outside the scope`) {
 		t.Fatal(out)
 	}
 	if _, err := adm("-slice", "nobody", "get"); err == nil {
 		t.Fatal("a slice that does not exist")
 	}
-	if _, err := adm("-slice", "rookery", "-facet", "sparrow.hub.admin", "get"); err == nil {
+	if _, err := adm("-slice", "fleet", "-facet", "sparrow.hub.admin", "get"); err == nil {
 		t.Fatal("-slice with -facet")
 	}
 	if _, err := adm("-slice", "Not A Slice", "get"); err == nil {

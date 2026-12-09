@@ -29,8 +29,8 @@ import (
 // ---------------------------------------------------------------------------
 
 var (
-	rookeryScope = []string{"rookery.*", "host.*"}
-	magpieScope  = []string{"magpie.*"}
+	fleetScope = []string{"fleet.*", "host.*"}
+	storeScope = []string{"store.*"}
 )
 
 func sliceDefs(kv ...any) map[string]*admin.Slice {
@@ -153,47 +153,47 @@ func TestControllerBootstrap(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, keyOptions)
 	k, _ := keyauth.Generate()
-	hubRev := f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope),
-		Grants: policy(grant(k.Principal(), sliceFacetName("rookery"), "manage"))})
-	c, kn := controller(t, f, k, "rookery")
+	hubRev := f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope),
+		Grants: policy(grant(k.Principal(), sliceFacetName("fleet"), "manage"))})
+	c, kn := controller(t, f, k, "fleet")
 	// The controller sees its slice facet and nothing of the hub's own.
 	if kn.Session().PeerFacet(adminiface.Name) != nil {
 		t.Fatal("the controller sees sparrow.hub.admin")
 	}
 	ctx := tctx(t)
-	if err := c.SetSecret(ctx, "rookery-link", []byte("rookery-cred")); err != nil {
+	if err := c.SetSecret(ctx, "fleet-link", []byte("fleet-cred")); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.SetSecret(ctx, "host-1-link", []byte("host-cred")); err != nil {
 		t.Fatal(err)
 	}
-	doc := &admin.Config{Nodes: nodesOf("rookery", "rookery-link", "host.1", "host-1-link"),
-		Grants: policy(grant("group:eng", "rookery.*", "use"), grant("user:alice", "host.*", "use"))}
+	doc := &admin.Config{Nodes: nodesOf("fleet", "fleet-link", "host.1", "host-1-link"),
+		Grants: policy(grant("group:eng", "fleet.*", "use"), grant("user:alice", "host.*", "use"))}
 	// What lies outside the slice is refused with the problem at its path.
-	if err := c.SetSecret(ctx, "magpie-link", []byte("magpie-cred")); err != nil {
+	if err := c.SetSecret(ctx, "store-link", []byte("store-cred")); err != nil {
 		t.Fatal(err)
 	}
 	bad := doc.Clone()
-	bad.Nodes["magpie"] = dialInConfig("magpie-link")
+	bad.Nodes["store"] = dialInConfig("store-link")
 	snap, err := c.Get(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, err = c.Commit(ctx, snap.Revision, bad, 0)
 	mustCode(t, err, status.FailedPrecondition)
-	if got := problemPaths(err); !reflect.DeepEqual(got, []string{"nodes/magpie"}) {
+	if got := problemPaths(err); !reflect.DeepEqual(got, []string{"nodes/store"}) {
 		t.Fatalf("problems %v", got)
 	}
 	rev := sliceCommit(t, c, doc, 0)
 	rec := &recorder{reply: []byte{0x41, 1}}
-	if _, err := dialInNode(t, f, "websocket", "rookery", "rookery-cred", rec.facet("rookery")); err != nil {
+	if _, err := dialInNode(t, f, "websocket", "fleet", "fleet-cred", rec.facet("fleet")); err != nil {
 		t.Fatal(err)
 	}
-	waitNode(t, f.h, "rookery", true)
+	waitNode(t, f.h, "fleet", true)
 	alice := f.client("websocket", aliceToken)
-	waitFacet(t, alice, "rookery")
+	waitFacet(t, alice, "fleet")
 	// Controlling a slice is an ordinary grant: nobody else sees its facet.
-	if alice.Session().PeerFacet(sliceFacetName("rookery")) != nil {
+	if alice.Session().PeerFacet(sliceFacetName("fleet")) != nil {
 		t.Fatal("alice sees the slice facet")
 	}
 	// The hub's own document did not change, and its watch reports the
@@ -201,8 +201,8 @@ func TestControllerBootstrap(t *testing.T) {
 	if snap := f.h.Admin().Get(); snap.Revision != hubRev || len(snap.Config.Nodes) != 0 {
 		t.Fatalf("the hub's document changed: %+v", snap)
 	}
-	ev := f.h.Admin().NodeStates()["rookery"]
-	if ev.Slice != "rookery" || ev.Revision != rev || ev.State != admin.Connected {
+	ev := f.h.Admin().NodeStates()["fleet"]
+	if ev.Slice != "fleet" || ev.Revision != rev || ev.State != admin.Connected {
 		t.Fatalf("event %+v, slice revision %d", ev, rev)
 	}
 	// The controller's secrets are its own: the hub's list has none of them.
@@ -227,20 +227,20 @@ func TestControllersCommitConcurrently(t *testing.T) {
 	f := newFixture(t, keyOptions)
 	ka, _ := keyauth.Generate()
 	kb, _ := keyauth.Generate()
-	hubRev := f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope, "magpie", magpieScope),
-		Grants: policy(grant(ka.Principal(), sliceFacetName("rookery"), "manage"), grant(kb.Principal(), sliceFacetName("magpie"), "manage"))})
-	ca, _ := controller(t, f, ka, "rookery")
-	cb, _ := controller(t, f, kb, "magpie")
+	hubRev := f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope, "store", storeScope),
+		Grants: policy(grant(ka.Principal(), sliceFacetName("fleet"), "manage"), grant(kb.Principal(), sliceFacetName("store"), "manage"))})
+	ca, _ := controller(t, f, ka, "fleet")
+	cb, _ := controller(t, f, kb, "store")
 	adm, _ := f.adminClient("websocket")
 	ctx := tctx(t)
 
 	// A commit pending in one slice blocks a commit in none of the others.
-	pendA := sliceCommit(t, ca, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("*", "rookery.x", "view"))}, 60000)
+	pendA := sliceCommit(t, ca, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("*", "fleet.x", "view"))}, 60000)
 	snapA, _ := ca.Get(ctx)
 	if snapA.State != admin.Pending || snapA.Revision != pendA {
 		t.Fatalf("%+v", snapA)
 	}
-	_ = sliceCommit(t, cb, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("*", "magpie.x", "view"))}, 0)
+	_ = sliceCommit(t, cb, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("*", "store.x", "view"))}, 0)
 	hubDoc := f.h.Admin().Get().Config.Clone()
 	hubDoc.Grants = append(hubDoc.Grants, grant("user:bob", "echo.*", "view"))
 	hubRev, err := adm.Commit(ctx, hubRev, hubDoc, 0)
@@ -282,8 +282,8 @@ func TestControllersCommitConcurrently(t *testing.T) {
 		}
 	}
 	wg.Add(3)
-	go run(viaClient(ca, "rookery."))
-	go run(viaClient(cb, "magpie."))
+	go run(viaClient(ca, "fleet."))
+	go run(viaClient(cb, "store."))
 	go run(func(i int) error {
 		snap, err := adm.Get(ctx)
 		if err != nil {
@@ -312,8 +312,8 @@ func TestControllersCommitConcurrently(t *testing.T) {
 func TestSliceDocumentRules(t *testing.T) {
 	t.Parallel()
 	h := sliceHub(t, t.TempDir(), nil)
-	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope, "magpie", magpieScope)}, 0)
-	m := sliceMgr(t, h, "rookery")
+	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope, "store", storeScope)}, 0)
+	m := sliceMgr(t, h, "fleet")
 	if err := m.SetSecret("s1", []byte("v1")); err != nil {
 		t.Fatal(err)
 	}
@@ -323,14 +323,14 @@ func TestSliceDocumentRules(t *testing.T) {
 		cfg  *admin.Config
 		want []string
 	}{
-		{"a node of the slice", &admin.Config{Nodes: nodesOf("host.1a2b", "s1", "rookery", "s2")}, nil},
-		{"a node of another slice", &admin.Config{Nodes: nodesOf("magpie", "s1")}, []string{"nodes/magpie"}},
+		{"a node of the slice", &admin.Config{Nodes: nodesOf("host.1a2b", "s1", "fleet", "s2")}, nil},
+		{"a node of another slice", &admin.Config{Nodes: nodesOf("store", "s1")}, []string{"nodes/store"}},
 		{"a node of the hub", &admin.Config{Nodes: nodesOf("hostess", "s1")}, []string{"nodes/hostess"}},
 		{"a grant for a group", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("group:ops@login.example.com", "host.*", "use"))}, nil},
-		{"a grant for another node's facet", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("node:magpie", "rookery.hosts", "use"))}, nil},
+		{"a grant for another node's facet", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("node:store", "fleet.hosts", "use"))}, nil},
 		{"a grant on everything", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("user:ada@login.example.com", "*", "view"))}, []string{"grants/0/target"}},
-		{"a grant outside", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("user:ada@login.example.com", "magpie.data", "use"))}, []string{"grants/0/target"}},
-		{"a grant on an import over a node's link", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("user:ada@login.example.com", "rookery.office/*", "use"))}, nil},
+		{"a grant outside", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("user:ada@login.example.com", "store.data", "use"))}, []string{"grants/0/target"}},
+		{"a grant on an import over a node's link", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("user:ada@login.example.com", "fleet.office/*", "use"))}, nil},
 		{"a grant on an import over another link", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("user:ada@login.example.com", "office/*", "use"))}, []string{"grants/0/target"}},
 		{"defaults", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Defaults: map[string]string{"x": "y"}}, []string{"defaults"}},
 		{"extensions", &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Extensions: map[string][]byte{"ref.web": {0xa0}}}, []string{"extensions"}},
@@ -379,17 +379,17 @@ func mustRev(m *admin.Manager) uint64 { r, _, _ := m.Applied(); return r }
 func TestSliceScopeUnderPendingHubRevision(t *testing.T) {
 	t.Parallel()
 	h := sliceHub(t, t.TempDir(), nil)
-	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", []string{"rookery.*"})}, 0)
-	m := sliceMgr(t, h, "rookery")
+	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", []string{"fleet.*"})}, 0)
+	m := sliceMgr(t, h, "fleet")
 	_ = m.SetSecret("s1", []byte("v1"))
 	_ = m.SetSecret("s2", []byte("v2"))
-	commitDoc(t, m, &admin.Config{Nodes: nodesOf("rookery", "s1"), Grants: policy(grant("*", "rookery", "view"))}, 0)
+	commitDoc(t, m, &admin.Config{Nodes: nodesOf("fleet", "s1"), Grants: policy(grant("*", "fleet", "view"))}, 0)
 
 	// Widening the scope is pending: the slice can't use the new part yet.
-	wide := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope)}
+	wide := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope)}
 	pending := commitDoc(t, h.adm, wide, 60000)
 	rev := mustRev(m)
-	_, err := m.Commit(&admin.CommitRequest{Base: rev, Config: &admin.Config{Nodes: nodesOf("rookery", "s1", "host.1", "s2"),
+	_, err := m.Commit(&admin.CommitRequest{Base: rev, Config: &admin.Config{Nodes: nodesOf("fleet", "s1", "host.1", "s2"),
 		Grants: policy(grant("*", "host.*", "use"))}})
 	mustCode(t, err, status.FailedPrecondition)
 	if got := problemPaths(err); !reflect.DeepEqual(got, []string{"grants/0/target", "nodes/host.1"}) {
@@ -400,7 +400,7 @@ func TestSliceScopeUnderPendingHubRevision(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, doc, _ := m.Applied()
-	if len(doc.Nodes) != 1 || doc.Nodes["rookery"] == nil {
+	if len(doc.Nodes) != 1 || doc.Nodes["fleet"] == nil {
 		t.Fatalf("slice holds %v", doc.NodeIDs())
 	}
 	// Confirmed, the wider scope is the slice's.
@@ -408,22 +408,22 @@ func TestSliceScopeUnderPendingHubRevision(t *testing.T) {
 	if err := h.adm.Confirm(pending); err != nil {
 		t.Fatal(err)
 	}
-	commitDoc(t, m, &admin.Config{Nodes: nodesOf("rookery", "s1", "host.1", "s2")}, 0)
+	commitDoc(t, m, &admin.Config{Nodes: nodesOf("fleet", "s1", "host.1", "s2")}, 0)
 
 	// Narrowing it below the slice's content is refused, naming what lies
 	// outside.
-	narrow := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", []string{"rookery.*"})}
+	narrow := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", []string{"fleet.*"})}
 	_, err = h.adm.Commit(&admin.CommitRequest{Base: mustRev(h.adm), Config: narrow})
 	mustCode(t, err, status.FailedPrecondition)
 	ps := admin.ProblemsOf(err)
-	if len(ps) != 1 || strings.Join(ps[0].Path, "/") != "slices/rookery/scope" || !strings.Contains(ps[0].Message, "host.1") {
+	if len(ps) != 1 || strings.Join(ps[0].Path, "/") != "slices/fleet/scope" || !strings.Contains(ps[0].Message, "host.1") {
 		t.Fatalf("problems %v", ps)
 	}
 	// Also while a commit of the slice is pending: its rollback target counts.
-	commitDoc(t, m, &admin.Config{Nodes: nodesOf("rookery", "s1")}, 60000)
+	commitDoc(t, m, &admin.Config{Nodes: nodesOf("fleet", "s1")}, 60000)
 	_, err = h.adm.Commit(&admin.CommitRequest{Base: mustRev(h.adm), Config: narrow})
 	mustCode(t, err, status.FailedPrecondition)
-	if got := problemPaths(err); !reflect.DeepEqual(got, []string{"slices/rookery/scope"}) {
+	if got := problemPaths(err); !reflect.DeepEqual(got, []string{"slices/fleet/scope"}) {
 		t.Fatalf("problems %v", got)
 	}
 	// A hub node inside a slice's scope.
@@ -440,12 +440,12 @@ func TestSliceScopeUnderPendingHubRevision(t *testing.T) {
 func TestSliceSecrets(t *testing.T) {
 	t.Parallel()
 	h := sliceHub(t, t.TempDir(), nil)
-	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope, "magpie", magpieScope)}, 0)
-	a, b := sliceMgr(t, h, "rookery"), sliceMgr(t, h, "magpie")
+	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope, "store", storeScope)}, 0)
+	a, b := sliceMgr(t, h, "fleet"), sliceMgr(t, h, "store")
 	_ = a.SetSecret("link", []byte("va"))
 	// The names are resolved among the slice's own secrets only.
-	_, err := b.Commit(&admin.CommitRequest{Base: 0, Config: &admin.Config{Nodes: nodesOf("magpie", "link")}})
-	if got := problemPaths(err); !reflect.DeepEqual(got, []string{"nodes/magpie/link/credential"}) {
+	_, err := b.Commit(&admin.CommitRequest{Base: 0, Config: &admin.Config{Nodes: nodesOf("store", "link")}})
+	if got := problemPaths(err); !reflect.DeepEqual(got, []string{"nodes/store/link/credential"}) {
 		t.Fatalf("problems %v", got)
 	}
 	_, err = h.adm.Commit(&admin.CommitRequest{Base: mustRev(h.adm), Config: &admin.Config{Nodes: nodesOf("acme", "link"), Slices: h.adm.Get().Config.Slices}})
@@ -459,13 +459,13 @@ func TestSliceSecrets(t *testing.T) {
 	if err := b.SetSecret("link", []byte("vb")); err != nil {
 		t.Fatal(err)
 	}
-	commitDoc(t, a, &admin.Config{Nodes: nodesOf("rookery", "link")}, 0)
-	commitDoc(t, b, &admin.Config{Nodes: nodesOf("magpie", "link")}, 0)
+	commitDoc(t, a, &admin.Config{Nodes: nodesOf("fleet", "link")}, 0)
+	commitDoc(t, b, &admin.Config{Nodes: nodesOf("store", "link")}, 0)
 	// Each node's credential is looked up in its own slice.
-	if n, err := h.nodeForCredential([]byte("va")); err != nil || n.id != "rookery" {
+	if n, err := h.nodeForCredential([]byte("va")); err != nil || n.id != "fleet" {
 		t.Fatalf("%v %v", n, err)
 	}
-	if n, err := h.nodeForCredential([]byte("vb")); err != nil || n.id != "magpie" {
+	if n, err := h.nodeForCredential([]byte("vb")); err != nil || n.id != "store" {
 		t.Fatalf("%v %v", n, err)
 	}
 }
@@ -473,28 +473,28 @@ func TestSliceSecrets(t *testing.T) {
 func TestSecretValuesDistinctAcrossDocuments(t *testing.T) {
 	t.Parallel()
 	h := sliceHub(t, t.TempDir(), nil)
-	slices := sliceDefs("rookery", rookeryScope, "magpie", magpieScope)
+	slices := sliceDefs("fleet", fleetScope, "store", storeScope)
 	_ = h.adm.SetSecret("hub-link", []byte("same"))
 	_ = h.adm.SetSecret("hub-link-2", []byte("other"))
 	commitDoc(t, h.adm, &admin.Config{Nodes: nodesOf("acme", "hub-link"), Slices: slices}, 0)
-	a, b := sliceMgr(t, h, "rookery"), sliceMgr(t, h, "magpie")
+	a, b := sliceMgr(t, h, "fleet"), sliceMgr(t, h, "store")
 	_ = a.SetSecret("a-link", []byte("same"))
 	_ = a.SetSecret("a-link-2", []byte("a2"))
 	_ = b.SetSecret("b-link", []byte("b1"))
 	_ = b.SetSecret("b-link-2", []byte("a2"))
 	// A slice reusing a value of the hub's document is refused at its node.
-	_, err := a.Commit(&admin.CommitRequest{Base: 0, Config: &admin.Config{Nodes: nodesOf("rookery", "a-link")}})
+	_, err := a.Commit(&admin.CommitRequest{Base: 0, Config: &admin.Config{Nodes: nodesOf("fleet", "a-link")}})
 	mustCode(t, err, status.FailedPrecondition)
-	if got := problemPaths(err); !reflect.DeepEqual(got, []string{"nodes/rookery/link/credential"}) {
+	if got := problemPaths(err); !reflect.DeepEqual(got, []string{"nodes/fleet/link/credential"}) {
 		t.Fatalf("problems %v", got)
 	}
-	commitDoc(t, a, &admin.Config{Nodes: nodesOf("rookery", "a-link-2")}, 0)
+	commitDoc(t, a, &admin.Config{Nodes: nodesOf("fleet", "a-link-2")}, 0)
 	// And so is another slice's.
-	_, err = b.Commit(&admin.CommitRequest{Base: 0, Config: &admin.Config{Nodes: nodesOf("magpie", "b-link-2")}})
-	if got := problemPaths(err); !reflect.DeepEqual(got, []string{"nodes/magpie/link/credential"}) {
+	_, err = b.Commit(&admin.CommitRequest{Base: 0, Config: &admin.Config{Nodes: nodesOf("store", "b-link-2")}})
+	if got := problemPaths(err); !reflect.DeepEqual(got, []string{"nodes/store/link/credential"}) {
 		t.Fatalf("problems %v", got)
 	}
-	commitDoc(t, b, &admin.Config{Nodes: nodesOf("magpie", "b-link")}, 0)
+	commitDoc(t, b, &admin.Config{Nodes: nodesOf("store", "b-link")}, 0)
 	// The hub's document reusing a slice's value is refused in the hub's.
 	_, err = h.adm.Commit(&admin.CommitRequest{Base: mustRev(h.adm), Config: &admin.Config{Nodes: nodesOf("acme", "hub-link", "acme2", "hub-link-2"), Slices: slices}})
 	if err != nil {
@@ -507,9 +507,9 @@ func TestSecretValuesDistinctAcrossDocuments(t *testing.T) {
 	}
 	// A rollback target counts: the value a pending slice commit gave up
 	// comes back if it is rolled back.
-	pend := commitDoc(t, a, &admin.Config{Nodes: nodesOf("rookery", "a-link-2")}, 0)
+	pend := commitDoc(t, a, &admin.Config{Nodes: nodesOf("fleet", "a-link-2")}, 0)
 	_ = a.SetSecret("a-link-3", []byte("a3"))
-	pend = commitDoc(t, a, &admin.Config{Nodes: nodesOf("rookery", "a-link-3")}, 60000)
+	pend = commitDoc(t, a, &admin.Config{Nodes: nodesOf("fleet", "a-link-3")}, 60000)
 	_ = pend
 	_ = h.adm.SetSecret("hub-link-4", []byte("a2"))
 	_, err = h.adm.Commit(&admin.CommitRequest{Base: mustRev(h.adm), Config: &admin.Config{Nodes: nodesOf("acme", "hub-link", "acme2", "hub-link-4"), Slices: slices}})
@@ -526,11 +526,11 @@ func TestSliceDeadlineRollbackAndWatch(t *testing.T) {
 	t.Parallel()
 	clk := testutil.NewFakeClock()
 	h := sliceHub(t, t.TempDir(), func(o *Options) { o.Clock = clk })
-	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope)}, 0)
-	m := sliceMgr(t, h, "rookery")
+	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope)}, 0)
+	m := sliceMgr(t, h, "fleet")
 	_ = m.SetSecret("s1", []byte("v1"))
-	confirmed := commitDoc(t, m, &admin.Config{Nodes: nodesOf("rookery", "s1")}, 0)
-	waitState(t, h, "rookery", admin.Offline)
+	confirmed := commitDoc(t, m, &admin.Config{Nodes: nodesOf("fleet", "s1")}, 0)
+	waitState(t, h, "fleet", admin.Offline)
 	events, _, cancel := m.Watch()
 	defer cancel()
 	snap := func() *admin.Event {
@@ -552,13 +552,13 @@ func TestSliceDeadlineRollbackAndWatch(t *testing.T) {
 	if e := snap(); e.Snapshot == nil || e.Snapshot.Revision != confirmed {
 		t.Fatalf("first event %+v", e)
 	}
-	if e := snap(); e.Node == nil || e.Node.Node != "rookery" || e.Node.Slice != "" || e.Node.Revision != confirmed {
+	if e := snap(); e.Node == nil || e.Node.Node != "fleet" || e.Node.Slice != "" || e.Node.Revision != confirmed {
 		t.Fatalf("node event %+v", e.Node)
 	}
 	// A commit with a window is applied, and rolled back at its deadline
 	// with the next revision of the slice, whatever the hub's own is.
 	hubRev := mustRev(h.adm)
-	pend := commitDoc(t, m, &admin.Config{Nodes: nodesOf("rookery", "s1"), Grants: policy(grant("user:alice", "rookery", "use"))}, 1000)
+	pend := commitDoc(t, m, &admin.Config{Nodes: nodesOf("fleet", "s1"), Grants: policy(grant("user:alice", "fleet", "use"))}, 1000)
 	if e := revision(); e.Revision == nil || e.Revision.Revision != pend || e.Revision.State != admin.Pending {
 		t.Fatalf("%+v", e.Revision)
 	}
@@ -611,20 +611,20 @@ func TestSliceRemovalRolledBackRestoresSlice(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	h := sliceHub(t, dir, nil)
-	with := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope)}
+	with := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope)}
 	commitDoc(t, h.adm, with, 0)
-	m := sliceMgr(t, h, "rookery")
+	m := sliceMgr(t, h, "fleet")
 	_ = m.SetSecret("s1", []byte("v1"))
-	doc := &admin.Config{Nodes: nodesOf("rookery", "s1"), Grants: policy(grant("user:alice", "rookery", "use"))}
+	doc := &admin.Config{Nodes: nodesOf("fleet", "s1"), Grants: policy(grant("user:alice", "fleet", "use"))}
 	rev := commitDoc(t, m, doc, 0)
-	waitState(t, h, "rookery", admin.Offline)
-	oldID := h.slices["rookery"].facetID
+	waitState(t, h, "fleet", admin.Offline)
+	oldID := h.slices["fleet"].facetID
 
 	// Removed, pending: the slice stops applying and its facet is gone.
 	pend := commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}}, 60000)
 	h.mu.Lock()
-	_, live := h.slices["rookery"]
-	_, kept := h.retained["rookery"]
+	_, live := h.slices["fleet"]
+	_, kept := h.retained["fleet"]
 	nNodes, nGrants := len(h.nodes), len(h.decide.idx.grants)
 	h.mu.Unlock()
 	if live || !kept || nNodes != 0 || nGrants != 0 {
@@ -636,11 +636,11 @@ func TestSliceRemovalRolledBackRestoresSlice(t *testing.T) {
 	if _, err := m.Commit(&admin.CommitRequest{Base: rev, Config: doc}); session.Code(err) != status.Unimplemented {
 		t.Fatalf("commit on a removed slice: %v", err)
 	}
-	if h.facetIDOf(sliceFacetName("rookery")) != 0 {
+	if h.facetIDOf(sliceFacetName("fleet")) != 0 {
 		t.Fatal("the facet of a removed slice is listed")
 	}
 	// Its files stay, with its secrets.
-	if got := dirEntries(t, filepath.Join(dir, "slices", "rookery")); !contains(got, "state.cbor") || !contains(got, "secrets") {
+	if got := dirEntries(t, filepath.Join(dir, "slices", "fleet")); !contains(got, "state.cbor") || !contains(got, "secrets") {
 		t.Fatalf("files %v", got)
 	}
 	// Rolling the removal back restores the slice: document, revision and
@@ -648,7 +648,7 @@ func TestSliceRemovalRolledBackRestoresSlice(t *testing.T) {
 	if _, err := h.adm.Rollback(pend); err != nil {
 		t.Fatal(err)
 	}
-	m2 := sliceMgr(t, h, "rookery")
+	m2 := sliceMgr(t, h, "fleet")
 	r2, d2, st := m2.Applied()
 	if r2 != rev || !d2.Equal(doc) || st != admin.Confirmed {
 		t.Fatalf("restored at %d %v: %v", r2, st, d2)
@@ -656,9 +656,9 @@ func TestSliceRemovalRolledBackRestoresSlice(t *testing.T) {
 	if v, ok := m2.SecretValue("s1"); !ok || string(v) != "v1" {
 		t.Fatal("the secret was not restored")
 	}
-	waitState(t, h, "rookery", admin.Offline)
+	waitState(t, h, "fleet", admin.Offline)
 	h.mu.Lock()
-	newID, grants := h.slices["rookery"].facetID, len(h.decide.idx.grants)
+	newID, grants := h.slices["fleet"].facetID, len(h.decide.idx.grants)
 	h.mu.Unlock()
 	if grants != 1 {
 		t.Fatalf("grants %d", grants)
@@ -667,7 +667,7 @@ func TestSliceRemovalRolledBackRestoresSlice(t *testing.T) {
 		t.Fatalf("the facet ID was %d, is %d: a retired ID is never reused", oldID, newID)
 	}
 	// The restored slice works.
-	commitDoc(t, m2, &admin.Config{Nodes: nodesOf("rookery", "s1")}, 0)
+	commitDoc(t, m2, &admin.Config{Nodes: nodesOf("fleet", "s1")}, 0)
 }
 
 func (h *Hub) facetIDOf(name string) uint64 {
@@ -694,12 +694,12 @@ func TestSliceRemovalConfirmedKeepsRevisionsMonotonic(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	h := sliceHub(t, dir, nil)
-	with := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope)}
+	with := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope)}
 	commitDoc(t, h.adm, with, 0)
-	m := sliceMgr(t, h, "rookery")
+	m := sliceMgr(t, h, "fleet")
 	_ = m.SetSecret("s1", []byte("v1"))
-	commitDoc(t, m, &admin.Config{Nodes: nodesOf("rookery", "s1")}, 0)
-	commitDoc(t, m, &admin.Config{Nodes: nodesOf("rookery", "s1"), Grants: policy(grant("*", "rookery", "view"))}, 0)
+	commitDoc(t, m, &admin.Config{Nodes: nodesOf("fleet", "s1")}, 0)
+	commitDoc(t, m, &admin.Config{Nodes: nodesOf("fleet", "s1"), Grants: policy(grant("*", "fleet", "view"))}, 0)
 	highest := m.HighWater()
 	if highest != 2 {
 		t.Fatalf("highwater %d", highest)
@@ -709,11 +709,11 @@ func TestSliceRemovalConfirmedKeepsRevisionsMonotonic(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Only the highest revision stays.
-	if got := dirEntries(t, filepath.Join(dir, "slices", "rookery")); !reflect.DeepEqual(got, []string{"highwater"}) {
+	if got := dirEntries(t, filepath.Join(dir, "slices", "fleet")); !reflect.DeepEqual(got, []string{"highwater"}) {
 		t.Fatalf("files %v", got)
 	}
 	h.mu.Lock()
-	_, kept := h.retained["rookery"]
+	_, kept := h.retained["fleet"]
 	h.mu.Unlock()
 	if kept {
 		t.Fatal("the confirmed removal is still kept")
@@ -721,7 +721,7 @@ func TestSliceRemovalConfirmedKeepsRevisionsMonotonic(t *testing.T) {
 	// A slice with the same ID starts empty and confirmed at that revision;
 	// its old secret is gone.
 	commitDoc(t, h.adm, with, 0)
-	m2 := sliceMgr(t, h, "rookery")
+	m2 := sliceMgr(t, h, "fleet")
 	rev, doc, st := m2.Applied()
 	if rev != highest || st != admin.Confirmed || len(doc.Nodes) != 0 || len(doc.Grants) != 0 {
 		t.Fatalf("new slice at %d %v %v", rev, st, doc)
@@ -729,18 +729,18 @@ func TestSliceRemovalConfirmedKeepsRevisionsMonotonic(t *testing.T) {
 	if names := m2.ListSecrets(); len(names) != 0 {
 		t.Fatalf("secrets %v", names)
 	}
-	if got := commitDoc(t, m2, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("*", "rookery", "view"))}, 0); got != highest+1 {
+	if got := commitDoc(t, m2, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("*", "fleet", "view"))}, 0); got != highest+1 {
 		t.Fatalf("next revision %d, want %d", got, highest+1)
 	}
 	// The same holds for a removal confirmed at once, and across restarts.
 	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}}, 0)
-	if got := dirEntries(t, filepath.Join(dir, "slices", "rookery")); !reflect.DeepEqual(got, []string{"highwater"}) {
+	if got := dirEntries(t, filepath.Join(dir, "slices", "fleet")); !reflect.DeepEqual(got, []string{"highwater"}) {
 		t.Fatalf("files %v", got)
 	}
 	h.Close(time.Second)
 	h2 := sliceHub(t, dir, nil)
 	commitDoc(t, h2.adm, with, 0)
-	if rev, _, _ := sliceMgr(t, h2, "rookery").Applied(); rev != highest+1 {
+	if rev, _, _ := sliceMgr(t, h2, "fleet").Applied(); rev != highest+1 {
 		t.Fatalf("after a restart the slice starts at %d, want %d", rev, highest+1)
 	}
 }
@@ -751,20 +751,20 @@ func TestRestartPendingSliceRemoval(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	h := sliceHub(t, dir, nil)
-	with := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope)}
+	with := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope)}
 	commitDoc(t, h.adm, with, 0)
-	m := sliceMgr(t, h, "rookery")
+	m := sliceMgr(t, h, "fleet")
 	_ = m.SetSecret("s1", []byte("v1"))
-	doc := &admin.Config{Nodes: nodesOf("rookery", "s1")}
+	doc := &admin.Config{Nodes: nodesOf("fleet", "s1")}
 	rev := commitDoc(t, m, doc, 0)
 	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}}, 60000)
 	h.Close(time.Second)
 	h2 := sliceHub(t, dir, nil)
-	r2, d2, _ := sliceMgr(t, h2, "rookery").Applied()
+	r2, d2, _ := sliceMgr(t, h2, "fleet").Applied()
 	if r2 != rev || !d2.Equal(doc) {
 		t.Fatalf("slice at %d: %v", r2, d2)
 	}
-	if v, ok := sliceMgr(t, h2, "rookery").SecretValue("s1"); !ok || string(v) != "v1" {
+	if v, ok := sliceMgr(t, h2, "fleet").SecretValue("s1"); !ok || string(v) != "v1" {
 		t.Fatal("secret lost")
 	}
 }
@@ -775,18 +775,18 @@ func TestRestartPendingSliceCommit(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	h := sliceHub(t, dir, nil)
-	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope)}, 0)
+	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope)}, 0)
 	hubRev := mustRev(h.adm)
-	m := sliceMgr(t, h, "rookery")
+	m := sliceMgr(t, h, "fleet")
 	_ = m.SetSecret("s1", []byte("v1"))
 	_ = m.SetSecret("s2", []byte("v2"))
-	good := &admin.Config{Nodes: nodesOf("rookery", "s1")}
+	good := &admin.Config{Nodes: nodesOf("fleet", "s1")}
 	rev := commitDoc(t, m, good, 0)
-	pend := commitDoc(t, m, &admin.Config{Nodes: nodesOf("rookery", "s1", "host.1", "s2")}, 60000)
+	pend := commitDoc(t, m, &admin.Config{Nodes: nodesOf("fleet", "s1", "host.1", "s2")}, 60000)
 	h.Close(time.Second)
 
 	h2 := sliceHub(t, dir, nil)
-	m2 := sliceMgr(t, h2, "rookery")
+	m2 := sliceMgr(t, h2, "fleet")
 	snap := m2.Get()
 	if snap.Revision != pend+1 || snap.State != admin.Confirmed || !snap.Config.Equal(good) {
 		t.Fatalf("after the restart: %d %v (pending %d, confirmed %d) %v", snap.Revision, snap.State, pend, rev, snap.Config.NodeIDs())
@@ -794,7 +794,7 @@ func TestRestartPendingSliceCommit(t *testing.T) {
 	if mustRev(h2.adm) != hubRev {
 		t.Fatalf("the hub's own revision is %d, was %d", mustRev(h2.adm), hubRev)
 	}
-	waitState(t, h2, "rookery", admin.Offline)
+	waitState(t, h2, "fleet", admin.Offline)
 	h2.mu.Lock()
 	_, other := h2.nodes["host.1"]
 	h2.mu.Unlock()
@@ -807,15 +807,15 @@ func TestCorruptSliceStateStopsTheHub(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	h := sliceHub(t, dir, nil)
-	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope)}, 0)
-	commitDoc(t, sliceMgr(t, h, "rookery"), &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("*", "rookery", "view"))}, 0)
+	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope)}, 0)
+	commitDoc(t, sliceMgr(t, h, "fleet"), &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Grants: policy(grant("*", "fleet", "view"))}, 0)
 	h.Close(time.Second)
-	if err := os.WriteFile(filepath.Join(dir, "slices", "rookery", "state.cbor"), []byte{0xff, 0x00}, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "slices", "fleet", "state.cbor"), []byte{0xff, 0x00}, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	store, _ := admin.OpenStore(dir)
 	_, err := New(Options{Store: store, Bootstrap: []Credential{{Token: "t", Principal: "user:admin"}}})
-	if err == nil || !strings.Contains(err.Error(), "rookery") {
+	if err == nil || !strings.Contains(err.Error(), "fleet") {
 		t.Fatalf("New: %v", err)
 	}
 }
@@ -825,10 +825,10 @@ func TestStaleSliceStoresDiscardedAtStart(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	h := sliceHub(t, dir, nil)
-	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope)}, 0)
-	m := sliceMgr(t, h, "rookery")
+	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope)}, 0)
+	m := sliceMgr(t, h, "fleet")
 	_ = m.SetSecret("s1", []byte("v1"))
-	commitDoc(t, m, &admin.Config{Nodes: nodesOf("rookery", "s1")}, 0)
+	commitDoc(t, m, &admin.Config{Nodes: nodesOf("fleet", "s1")}, 0)
 	h.Close(time.Second)
 	// The hub's document is changed behind its back, as a crash between the
 	// confirmation of a removal and its cleanup leaves it.
@@ -840,7 +840,7 @@ func TestStaleSliceStoresDiscardedAtStart(t *testing.T) {
 	}
 	h2 := sliceHub(t, dir, nil)
 	_ = h2
-	if got := dirEntries(t, filepath.Join(dir, "slices", "rookery")); !reflect.DeepEqual(got, []string{"highwater"}) {
+	if got := dirEntries(t, filepath.Join(dir, "slices", "fleet")); !reflect.DeepEqual(got, []string{"highwater"}) {
 		t.Fatalf("files %v", got)
 	}
 }
@@ -869,15 +869,15 @@ func TestMergedAcrossSlices(t *testing.T) {
 	t.Parallel()
 	h := sliceHub(t, t.TempDir(), nil)
 	_ = h.adm.SetSecret("acme-link", []byte("acme"))
-	hubRev := commitDoc(t, h.adm, &admin.Config{Nodes: nodesOf("acme", "acme-link"), Slices: sliceDefs("rookery", rookeryScope, "magpie", magpieScope),
+	hubRev := commitDoc(t, h.adm, &admin.Config{Nodes: nodesOf("acme", "acme-link"), Slices: sliceDefs("fleet", fleetScope, "store", storeScope),
 		Grants: policy(grant("user:alice", "acme", "view"))}, 0)
-	a, b := sliceMgr(t, h, "rookery"), sliceMgr(t, h, "magpie")
+	a, b := sliceMgr(t, h, "fleet"), sliceMgr(t, h, "store")
 	_ = a.SetSecret("l1", []byte("1"))
 	_ = a.SetSecret("l2", []byte("2"))
 	_ = b.SetSecret("l3", []byte("3"))
-	revA := commitDoc(t, a, &admin.Config{Nodes: nodesOf("rookery", "l1", "host.1", "l2"),
-		Grants: policy(grant("user:alice", "rookery.*", "use"), grant("group:eng", "host.*", "use"))}, 0)
-	revB := commitDoc(t, b, &admin.Config{Nodes: nodesOf("magpie", "l3"), Grants: policy(grant("user:alice", "magpie", "use"))}, 0)
+	revA := commitDoc(t, a, &admin.Config{Nodes: nodesOf("fleet", "l1", "host.1", "l2"),
+		Grants: policy(grant("user:alice", "fleet.*", "use"), grant("group:eng", "host.*", "use"))}, 0)
+	revB := commitDoc(t, b, &admin.Config{Nodes: nodesOf("store", "l3"), Grants: policy(grant("user:alice", "store", "use"))}, 0)
 	if revA != 1 || revB != 1 {
 		t.Fatalf("revisions %d %d", revA, revB)
 	}
@@ -889,16 +889,16 @@ func TestMergedAcrossSlices(t *testing.T) {
 	}
 	h.mu.Unlock()
 	sort.Strings(ids)
-	if !reflect.DeepEqual(ids, []string{"acme", "host.1", "magpie", "rookery"}) {
+	if !reflect.DeepEqual(ids, []string{"acme", "fleet", "host.1", "store"}) {
 		t.Fatalf("nodes %v", ids)
 	}
-	if err := h.publish(t, "magpie", schemaOf(testFacet(16, "magpie", "1.0.0"))); err != nil {
+	if err := h.publish(t, "store", schemaOf(testFacet(16, "store", "1.0.0"))); err != nil {
 		t.Fatal(err)
 	}
-	if q := h.Admin().NodeStates()["magpie"].Quarantined; len(q) != 0 {
+	if q := h.Admin().NodeStates()["store"].Quarantined; len(q) != 0 {
 		t.Fatalf("quarantined %v", q)
 	}
-	if err := h.publish(t, "rookery", schemaOf(testFacet(16, "rookery", "1.0.0"), testFacet(17, "rookery.png", "1.0.0"))); err != nil {
+	if err := h.publish(t, "fleet", schemaOf(testFacet(16, "fleet", "1.0.0"), testFacet(17, "fleet.png", "1.0.0"))); err != nil {
 		t.Fatal(err)
 	}
 	if err := h.publish(t, "acme", schemaOf(testFacet(16, "acme", "1.0.0"))); err != nil {
@@ -906,7 +906,7 @@ func TestMergedAcrossSlices(t *testing.T) {
 	}
 	// The grants of every document apply.
 	alice := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:alice"}})
-	if got := sortedNames(alice); !reflect.DeepEqual(got, []string{"acme", "magpie", "rookery", "rookery.png", "sparrow.interfaces", "sparrow.nodes"}) {
+	if got := sortedNames(alice); !reflect.DeepEqual(got, []string{"acme", "fleet", "fleet.png", "sparrow.interfaces", "sparrow.nodes", "store"}) {
 		t.Fatalf("alice sees %v", got)
 	}
 	eng := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:carol", Groups: []string{"group:eng"}}})
@@ -917,36 +917,36 @@ func TestMergedAcrossSlices(t *testing.T) {
 	// node, a slice's only its own.
 	states := h.Admin().NodeStates()
 	for id, want := range map[string]admin.NodeEvent{
-		"acme": {Slice: "", Revision: hubRev}, "rookery": {Slice: "rookery", Revision: revA},
-		"host.1": {Slice: "rookery", Revision: revA}, "magpie": {Slice: "magpie", Revision: revB},
+		"acme": {Slice: "", Revision: hubRev}, "fleet": {Slice: "fleet", Revision: revA},
+		"host.1": {Slice: "fleet", Revision: revA}, "store": {Slice: "store", Revision: revB},
 	} {
 		if got := states[id]; got.Slice != want.Slice || got.Revision != want.Revision {
 			t.Errorf("hub event of %s: slice %q revision %d, want %q %d", id, got.Slice, got.Revision, want.Slice, want.Revision)
 		}
 	}
-	if got := a.NodeStates(); len(got) != 2 || got["rookery"].Slice != "" || got["host.1"].Revision != revA {
-		t.Fatalf("rookery's events %v", got)
+	if got := a.NodeStates(); len(got) != 2 || got["fleet"].Slice != "" || got["host.1"].Revision != revA {
+		t.Fatalf("fleet's events %v", got)
 	}
 	if got := b.NodeStates(); len(got) != 1 {
-		t.Fatalf("magpie's events %v", got)
+		t.Fatalf("store's events %v", got)
 	}
 	// A revision of the hub's document leaves a slice node's revision alone.
 	hubRev2 := commitDoc(t, h.adm, &admin.Config{Nodes: nodesOf("acme", "acme-link"), Slices: h.adm.Get().Config.Slices,
 		Grants: policy(grant("user:alice", "acme", "view"), grant("user:bob", "acme", "view"))}, 0)
 	states = h.Admin().NodeStates()
-	if states["acme"].Revision != hubRev2 || states["rookery"].Revision != revA {
-		t.Fatalf("after the hub's revision: acme %d (want %d), rookery %d (want %d)", states["acme"].Revision, hubRev2, states["rookery"].Revision, revA)
+	if states["acme"].Revision != hubRev2 || states["fleet"].Revision != revA {
+		t.Fatalf("after the hub's revision: acme %d (want %d), fleet %d (want %d)", states["acme"].Revision, hubRev2, states["fleet"].Revision, revA)
 	}
 	// A slice revision removing a node reports it removed, in the slice's
 	// revision.
-	aliceGrant := policy(grant("user:alice", "rookery.*", "use"))
-	revA2 := commitDoc(t, a, &admin.Config{Nodes: nodesOf("rookery", "l1"), Grants: aliceGrant}, 0)
+	aliceGrant := policy(grant("user:alice", "fleet.*", "use"))
+	revA2 := commitDoc(t, a, &admin.Config{Nodes: nodesOf("fleet", "l1"), Grants: aliceGrant}, 0)
 	testutil.Eventually(t, 5*time.Second, func() bool {
 		_, ok := h.Admin().NodeStates()["host.1"]
 		return !ok
 	}, "host.1 is still reported")
-	if h.Admin().NodeStates()["rookery"].Revision != revA2 {
-		t.Fatal("rookery does not reflect its slice's revision")
+	if h.Admin().NodeStates()["fleet"].Revision != revA2 {
+		t.Fatal("fleet does not reflect its slice's revision")
 	}
 }
 
@@ -955,11 +955,11 @@ func TestMergedAcrossSlices(t *testing.T) {
 func TestSliceRemovalReportsNodesRemoved(t *testing.T) {
 	t.Parallel()
 	h := sliceHub(t, t.TempDir(), nil)
-	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope)}, 0)
-	m := sliceMgr(t, h, "rookery")
+	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope)}, 0)
+	m := sliceMgr(t, h, "fleet")
 	_ = m.SetSecret("l1", []byte("1"))
-	commitDoc(t, m, &admin.Config{Nodes: nodesOf("rookery", "l1")}, 0)
-	waitState(t, h, "rookery", admin.Offline)
+	commitDoc(t, m, &admin.Config{Nodes: nodesOf("fleet", "l1")}, 0)
+	waitState(t, h, "fleet", admin.Offline)
 	events, _, cancel := h.adm.Watch()
 	defer cancel()
 	rev := commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}}, 0)
@@ -972,7 +972,7 @@ func TestSliceRemovalReportsNodesRemoved(t *testing.T) {
 				t.Fatal(err)
 			}
 			if e.Node != nil && e.Node.State == admin.Removed {
-				if e.Node.Node != "rookery" || e.Node.Slice != "rookery" || e.Node.Revision != rev {
+				if e.Node.Node != "fleet" || e.Node.Slice != "fleet" || e.Node.Revision != rev {
 					t.Fatalf("%+v", e.Node)
 				}
 				return
@@ -991,16 +991,16 @@ func TestSliceFacetsAndDefaults(t *testing.T) {
 	t.Parallel()
 	// The admin facet gets a high ID so that the slice facets sort before it.
 	h := sliceHub(t, t.TempDir(), func(o *Options) { o.AdminFacetID = 100 })
-	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope, "magpie", magpieScope)}, 0)
+	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope, "store", storeScope)}, 0)
 	h.mu.Lock()
-	ids := map[string]uint64{"rookery": h.slices["rookery"].facetID, "magpie": h.slices["magpie"].facetID}
+	ids := map[string]uint64{"fleet": h.slices["fleet"].facetID, "store": h.slices["store"].facetID}
 	h.mu.Unlock()
-	if ids["rookery"] == 0 || ids["magpie"] == 0 || ids["rookery"] == ids["magpie"] || ids["rookery"] >= 100 {
+	if ids["fleet"] == 0 || ids["store"] == 0 || ids["fleet"] == ids["store"] || ids["fleet"] >= 100 {
 		t.Fatalf("ids %v", ids)
 	}
 	// The bootstrap administrator has manage on every slice facet.
 	admView := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:admin"}})
-	if got := facetNames(admView); !reflect.DeepEqual(got, []string{"sparrow.interfaces", "sparrow.nodes", "sparrow.hub.slice.magpie", "sparrow.hub.slice.rookery", "sparrow.hub.admin"}) && !reflect.DeepEqual(got, []string{"sparrow.interfaces", "sparrow.nodes", "sparrow.hub.slice.rookery", "sparrow.hub.slice.magpie", "sparrow.hub.admin"}) {
+	if got := facetNames(admView); !reflect.DeepEqual(got, []string{"sparrow.interfaces", "sparrow.nodes", "sparrow.hub.slice.store", "sparrow.hub.slice.fleet", "sparrow.hub.admin"}) && !reflect.DeepEqual(got, []string{"sparrow.interfaces", "sparrow.nodes", "sparrow.hub.slice.fleet", "sparrow.hub.slice.store", "sparrow.hub.admin"}) {
 		t.Fatalf("admin sees %v", got)
 	}
 	for _, f := range withoutInterfaces(admView).Facets {
@@ -1025,7 +1025,7 @@ func TestSliceFacetsAndDefaults(t *testing.T) {
 	// Facet IDs stay while the slice exists, across hub revisions.
 	commitDoc(t, h.adm, &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: h.adm.Get().Config.Slices, Grants: policy(grant("user:bob", "acme", "view"))}, 0)
 	h.mu.Lock()
-	same := h.slices["rookery"].facetID == ids["rookery"]
+	same := h.slices["fleet"].facetID == ids["fleet"]
 	h.mu.Unlock()
 	if !same {
 		t.Fatal("the facet ID of a slice changed")
@@ -1055,23 +1055,23 @@ func TestSliceRemovalEndsCallsAndRollbackRestores(t *testing.T) {
 	k, _ := keyauth.Generate()
 	adm, _ := f.adminClient("websocket")
 	ctx := tctx(t)
-	with := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope),
-		Grants: policy(grant(k.Principal(), sliceFacetName("rookery"), "manage"))}
+	with := &admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope),
+		Grants: policy(grant(k.Principal(), sliceFacetName("fleet"), "manage"))}
 	hubRev := f.commit(with)
-	c, kn := controller(t, f, k, "rookery")
-	if err := c.SetSecret(ctx, "rookery-link", []byte("rookery-cred")); err != nil {
+	c, kn := controller(t, f, k, "fleet")
+	if err := c.SetSecret(ctx, "fleet-link", []byte("fleet-cred")); err != nil {
 		t.Fatal(err)
 	}
-	doc := &admin.Config{Nodes: nodesOf("rookery", "rookery-link"), Grants: policy(grant("user:alice", "rookery", "use"))}
+	doc := &admin.Config{Nodes: nodesOf("fleet", "fleet-link"), Grants: policy(grant("user:alice", "fleet", "use"))}
 	rev := sliceCommit(t, c, doc, 0)
 	rec := &recorder{reply: []byte{0x41, 1}}
-	if _, err := dialInNode(t, f, "websocket", "rookery", "rookery-cred", rec.facet("rookery")); err != nil {
+	if _, err := dialInNode(t, f, "websocket", "fleet", "fleet-cred", rec.facet("fleet")); err != nil {
 		t.Fatal(err)
 	}
-	waitNode(t, f.h, "rookery", true)
+	waitNode(t, f.h, "fleet", true)
 	alice := f.client("websocket", aliceToken)
-	waitFacet(t, alice, "rookery")
-	oldID := kn.Session().PeerFacet(sliceFacetName("rookery")).ID
+	waitFacet(t, alice, "fleet")
+	oldID := kn.Session().PeerFacet(sliceFacetName("fleet")).ID
 	w, err := c.Watch(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -1082,7 +1082,7 @@ func TestSliceRemovalEndsCallsAndRollbackRestores(t *testing.T) {
 
 	// Remove the slice, pending.
 	pend, err := adm.Commit(ctx, hubRev, &admin.Config{Nodes: map[string]*admin.NodeConfig{},
-		Grants: policy(grant(k.Principal(), sliceFacetName("rookery"), "manage"))}, 60000)
+		Grants: policy(grant(k.Principal(), sliceFacetName("fleet"), "manage"))}, 60000)
 	if err != nil {
 		t.Fatalf("%v %v", err, problemPaths(err))
 	}
@@ -1097,12 +1097,12 @@ func TestSliceRemovalEndsCallsAndRollbackRestores(t *testing.T) {
 	}
 	// ...the facet is gone, so new calls fail, the node's session ended and
 	// its grants no longer apply.
-	waitNoFacet(t, kn, sliceFacetName("rookery"))
+	waitNoFacet(t, kn, sliceFacetName("fleet"))
 	_, err = c.Get(ctx)
 	mustCode(t, err, status.Unimplemented)
-	waitNodeGone(t, f.h, "rookery")
-	waitNoFacet(t, alice, "rookery")
-	if st := f.h.Admin().NodeStates()["rookery"]; st.State == admin.Connected {
+	waitNodeGone(t, f.h, "fleet")
+	waitNoFacet(t, alice, "fleet")
+	if st := f.h.Admin().NodeStates()["fleet"]; st.State == admin.Connected {
 		t.Fatalf("node state %+v", st)
 	}
 
@@ -1110,11 +1110,11 @@ func TestSliceRemovalEndsCallsAndRollbackRestores(t *testing.T) {
 	if _, err := adm.Rollback(ctx, pend); err != nil {
 		t.Fatal(err)
 	}
-	newID := waitFacet(t, kn, sliceFacetName("rookery"))
+	newID := waitFacet(t, kn, sliceFacetName("fleet"))
 	if newID == oldID {
 		t.Fatal("a retired facet ID came back")
 	}
-	c2, err := admin.NewClient(kn.Session(), sliceFacetName("rookery"))
+	c2, err := admin.NewClient(kn.Session(), sliceFacetName("fleet"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1122,15 +1122,15 @@ func TestSliceRemovalEndsCallsAndRollbackRestores(t *testing.T) {
 	if err != nil || snap.Revision != rev || !snap.Config.Equal(doc) {
 		t.Fatalf("restored slice: %+v %v", snap, err)
 	}
-	if names, _ := c2.ListSecrets(ctx); !reflect.DeepEqual(names, []string{"rookery-link"}) {
+	if names, _ := c2.ListSecrets(ctx); !reflect.DeepEqual(names, []string{"fleet-link"}) {
 		t.Fatalf("secrets %v", names)
 	}
 	rec2 := &recorder{reply: []byte{0x41, 1}}
-	if _, err := dialInNode(t, f, "websocket", "rookery", "rookery-cred", rec2.facet("rookery")); err != nil {
+	if _, err := dialInNode(t, f, "websocket", "fleet", "fleet-cred", rec2.facet("fleet")); err != nil {
 		t.Fatal(err)
 	}
-	waitNode(t, f.h, "rookery", true)
-	waitFacet(t, alice, "rookery")
+	waitNode(t, f.h, "fleet", true)
+	waitFacet(t, alice, "fleet")
 }
 
 // ---------------------------------------------------------------------------
@@ -1140,11 +1140,11 @@ func TestSliceRemovalEndsCallsAndRollbackRestores(t *testing.T) {
 func TestEnrollRefusedInSliceScope(t *testing.T) {
 	t.Parallel()
 	f := enrollFixture(t)
-	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope)})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope)})
 	k, _ := keyauth.Generate()
 	n := keyClient(t, f, k)
 	ctx := tctx(t)
-	for _, id := range []string{"host.9", "rookery"} {
+	for _, id := range []string{"host.9", "fleet"} {
 		c, err := n.Open(ctx, EnrollFacetName, "request", value.Struct{0: id}, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -1164,7 +1164,7 @@ func TestEnrollRefusedInSliceScope(t *testing.T) {
 		o.Keys = true
 		o.Enroll = &EnrollOptions{Adopt: func(ctx context.Context, nodeID, secret string) error { got = append(got, nodeID); return nil }}
 	})
-	g.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("rookery", rookeryScope)})
+	g.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{}, Slices: sliceDefs("fleet", fleetScope)})
 	n2 := keyClient(t, g, k)
 	c, err := n2.Open(ctx, EnrollFacetName, "request", value.Struct{0: "host.9"}, nil)
 	if err != nil {

@@ -1,5 +1,5 @@
 // Package directoryiface defines sparrow.directory v1, the standard
-// directory interface (specs: sparrow/spec/directory/interface.heron), as
+// directory interface (spec: spec/sparrow/directory/interface.heron), as
 // schema values: the interface document, its type, service and method IDs.
 // A directory is a node facet; the hub implements none.
 //

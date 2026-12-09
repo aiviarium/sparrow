@@ -10,7 +10,7 @@ ESM, TypeScript 5.9, Node 20+ (and browsers for everything except the pipe bindi
 dependencies.
 
 ```sh
-npm ci            # at the repository root, once
+bun install       # at the repository root, once
 npm test          # builds dist/, then vitest (about 3 s): vectors, scenarios, sessions, bindings,
                   # faults, fuzzing, Go interop and differential checks
 npm run typecheck # sources and tests

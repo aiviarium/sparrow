@@ -54,7 +54,7 @@ func TestGrantDecider(t *testing.T) {
 		// Fixed grants: the bootstrap administrator and enrollment
 		// (hub.authorization.fixed_grants).
 		{Actor{Principal: "user:admin"}, FacetRef{Name: adminiface.Name}, manage, true, true},
-		{Actor{Principal: "user:admin"}, FacetRef{Name: adminiface.SliceFacetPrefix + "rookery"}, manage, true, true},
+		{Actor{Principal: "user:admin"}, FacetRef{Name: adminiface.SliceFacetPrefix + "fleet"}, manage, true, true},
 		{Actor{Principal: "user:admin"}, acme, use, false, false},
 		{alice, FacetRef{Name: interfacesiface.FacetName}, use, true, true},
 		{alice, FacetRef{Name: adminiface.Name}, manage, false, false},

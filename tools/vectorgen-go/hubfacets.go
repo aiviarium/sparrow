@@ -1,7 +1,7 @@
 package main
 
-// The hub's own facets that every principal may call (specs:
-// sparrow/spec/hub_facets): sparrow.interfaces v1 and sparrow.nodes v1 here, and the interface
+// The hub's own facets that every principal may call (spec:
+// spec/sparrow/hub_facets): sparrow.interfaces v1 and sparrow.nodes v1 here, and the interface
 // documents a hub gains from `sparrow.interfaceDocuments`
 // (hub.interface_documents).
 

@@ -755,7 +755,7 @@ func TestGrantsSlicesMounts(t *testing.T) {
 			"home":   {Link: Mounted(Mount{Login: &MountLogin{Origin: "https://hub.example.com", Source: "desktop"}})},
 		},
 		Grants: []Grant{{"user:ada@login.example.com", "acme.*", LevelUse}, {"*", "office/*", LevelView}, {"group:ops@login.example.com", "x", LevelManage}},
-		Slices: map[string]*Slice{"rookery": {Scope: []string{"rookery.*", "host.*"}}},
+		Slices: map[string]*Slice{"fleet": {Scope: []string{"fleet.*", "host.*"}}},
 	}
 	b := c.Encode()
 	if !cbor.IsCanonical(b, cbor.Options{}) {
@@ -801,15 +801,15 @@ func TestGrantsSlicesMounts(t *testing.T) {
 		t.Error("level 99 decoded")
 	}
 	// A NodeEvent carries its slice.
-	ev := &Event{Node: &NodeEvent{Node: "host.1", Revision: 3, State: Connected, Slice: "rookery"}}
-	if e2, err := DecodeEvent(ev.Encode()); err != nil || e2.Node.Slice != "rookery" {
+	ev := &Event{Node: &NodeEvent{Node: "host.1", Revision: 3, State: Connected, Slice: "fleet"}}
+	if e2, err := DecodeEvent(ev.Encode()); err != nil || e2.Node.Slice != "fleet" {
 		t.Fatalf("node event slice: %v", err)
 	}
 }
 
 func TestValidateGrantsSlices(t *testing.T) {
 	t.Parallel()
-	two := map[string]*Slice{"rookery": {Scope: []string{"rookery.*", "host.*"}}, "magpie": {Scope: []string{"magpie.*"}}}
+	two := map[string]*Slice{"fleet": {Scope: []string{"fleet.*", "host.*"}}, "store": {Scope: []string{"store.*"}}}
 	adminHash := string(adminiface.InterfaceHash())
 	cases := []struct {
 		name string
@@ -818,11 +818,11 @@ func TestValidateGrantsSlices(t *testing.T) {
 		want []string // problem paths, joined by "/"
 	}{
 		{"grants", &Config{Nodes: map[string]*NodeConfig{}, Grants: []Grant{
-			{"user:ada@login.example.com", "acme.*", LevelUse}, {"*", "office/*", LevelView}, {"node:rookery", "*", LevelUse},
+			{"user:ada@login.example.com", "acme.*", LevelUse}, {"*", "office/*", LevelView}, {"node:fleet", "*", LevelUse},
 			{"user:a|b", "x", LevelUse}, {"nobody", "x", LevelUse}, {"user:a@b@c", "acme*", LevelUse},
 		}}, nil, []string{"grants/3/principal", "grants/4/principal", "grants/5/principal", "grants/5/target"}},
 		{"slice scopes", &Config{Nodes: map[string]*NodeConfig{}, Slices: map[string]*Slice{
-			"a": {Scope: []string{"sparrow.*"}}, "b": {Scope: []string{"rookery"}}, "c": {Scope: []string{}}, "d": {Scope: []string{"host.lab.*"}},
+			"a": {Scope: []string{"sparrow.*"}}, "b": {Scope: []string{"fleet"}}, "c": {Scope: []string{}}, "d": {Scope: []string{"host.lab.*"}},
 			"Bad": {Scope: []string{"x.*"}},
 		}}, nil, []string{"slices/Bad", "slices/a/scope/0", "slices/b/scope/0", "slices/c/scope"}},
 		{"overlap at the later slice", &Config{Nodes: map[string]*NodeConfig{}, Slices: map[string]*Slice{
@@ -830,11 +830,11 @@ func TestValidateGrantsSlices(t *testing.T) {
 		}}, nil, []string{"slices/b/scope/1"}},
 		{"nodes in a scope", &Config{Nodes: map[string]*NodeConfig{"host.1a2b": {Link: DialIn("s1")}, "hostess": {Link: DialIn("s2")}}, Slices: two}, nil,
 			[]string{"nodes/host.1a2b"}},
-		{"scope holds content", &Config{Nodes: map[string]*NodeConfig{}, Slices: map[string]*Slice{"rookery": {Scope: []string{"rookery.*"}}}},
-			map[string][]*Config{"rookery": {
-				{Nodes: map[string]*NodeConfig{"rookery": {}, "host.1": {}}, Grants: []Grant{{"*", "rookery.x", LevelUse}, {"*", "*", LevelUse}}},
+		{"scope holds content", &Config{Nodes: map[string]*NodeConfig{}, Slices: map[string]*Slice{"fleet": {Scope: []string{"fleet.*"}}}},
+			map[string][]*Config{"fleet": {
+				{Nodes: map[string]*NodeConfig{"fleet": {}, "host.1": {}}, Grants: []Grant{{"*", "fleet.x", LevelUse}, {"*", "*", LevelUse}}},
 				{Nodes: map[string]*NodeConfig{"host.1": {}}},
-			}}, []string{"slices/rookery/scope", "slices/rookery/scope"}},
+			}}, []string{"slices/fleet/scope", "slices/fleet/scope"}},
 		{"no admin default", &Config{Nodes: map[string]*NodeConfig{}, Defaults: map[string]string{adminHash: "x"}}, nil, []string{"defaults/" + hex.EncodeToString([]byte(adminHash))}},
 	}
 	for _, c := range cases {
@@ -1058,9 +1058,9 @@ func TestValidateSliceEnv(t *testing.T) {
 	exists := func(string) bool { return true }
 	val := func(n string) ([]byte, bool) { return []byte("v-" + n), true }
 	env := func(scopes ...[]string) ValidateEnv {
-		return ValidateEnv{SecretExists: exists, SecretValue: val, Slice: &SliceEnv{ID: "rookery", Scopes: scopes}}
+		return ValidateEnv{SecretExists: exists, SecretValue: val, Slice: &SliceEnv{ID: "fleet", Scopes: scopes}}
 	}
-	rookery := []string{"rookery.*", "host.*"}
+	fleet := []string{"fleet.*", "host.*"}
 	paths := func(c *Config, e ValidateEnv) string {
 		var out []string
 		for _, p := range Validate(c, e) {
@@ -1069,27 +1069,27 @@ func TestValidateSliceEnv(t *testing.T) {
 		return strings.Join(out, ",")
 	}
 	node := func(id string) *NodeConfig { return &NodeConfig{Link: DialIn("s-" + id)} }
-	c := &Config{Nodes: map[string]*NodeConfig{"rookery": node("rookery"), "host.1": node("host1")},
-		Grants: []Grant{{"*", "rookery.x", LevelUse}, {"*", "host.*", LevelUse}}}
-	if got := paths(c, env(rookery)); got != "" {
+	c := &Config{Nodes: map[string]*NodeConfig{"fleet": node("fleet"), "host.1": node("host1")},
+		Grants: []Grant{{"*", "fleet.x", LevelUse}, {"*", "host.*", LevelUse}}}
+	if got := paths(c, env(fleet)); got != "" {
 		t.Fatalf("%q", got)
 	}
 	// While a revision of the hub's document is pending, the narrower scope
 	// of the rollback target counts too.
-	if got := paths(c, env(rookery, []string{"rookery.*"})); got != "nodes/host.1,grants/1/target" {
+	if got := paths(c, env(fleet, []string{"fleet.*"})); got != "nodes/host.1,grants/1/target" {
 		t.Fatalf("%q", got)
 	}
-	if got := paths(c, env()); got != "nodes/host.1,nodes/rookery,grants/0/target,grants/1/target" {
+	if got := paths(c, env()); got != "nodes/fleet,nodes/host.1,grants/0/target,grants/1/target" {
 		t.Fatalf("no scope: %q", got)
 	}
 	// defaults, extensions and slices.
 	d := &Config{Nodes: map[string]*NodeConfig{}, Defaults: map[string]string{"k": "x"}, Extensions: map[string][]byte{"e": {0xa0}},
 		Slices: map[string]*Slice{"x": {Scope: []string{"x.*"}}}}
-	if got := paths(d, env(rookery)); got != "slices,defaults,extensions" {
+	if got := paths(d, env(fleet)); got != "slices,defaults,extensions" {
 		t.Fatalf("%q", got)
 	}
 	// Foreign secret values.
-	foreign := env(rookery)
+	foreign := env(fleet)
 	foreign.ForeignSecretValues = func() [][]byte { return [][]byte{[]byte("v-s-host1")} }
 	if got := paths(c, foreign); got != "nodes/host.1/link/credential" {
 		t.Fatalf("%q", got)

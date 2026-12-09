@@ -284,7 +284,7 @@ func TestOIDCSourceTransientAndPermanentRefusals(t *testing.T) {
 	stored := &client.Tokens{AccessToken: "old", RefreshToken: "refresh", Expiry: time.Now().Add(-time.Minute)}
 	newSource := func() *client.OIDCSource {
 		return &client.OIDCSource{
-			OIDC: &client.OIDC{Issuer: p.srv.URL, ClientID: "crow"},
+			OIDC: &client.OIDC{Issuer: p.srv.URL, ClientID: "webapp"},
 			Load: func() (*client.Tokens, error) { c := *stored; return &c, nil },
 			Save: func(n *client.Tokens) error { stored = n; return nil },
 		}

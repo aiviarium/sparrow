@@ -1,6 +1,6 @@
 package main
 
-// The sparrow.directory v1 interface (specs: sparrow/spec/directory/interface.heron).
+// The sparrow.directory v1 interface (spec: spec/sparrow/directory/interface.heron).
 
 const (
 	dirEntry = 64 + iota

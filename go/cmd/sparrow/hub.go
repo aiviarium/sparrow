@@ -110,7 +110,7 @@ type Config struct {
 	// anon:public; grants to "*" include them.
 	Anonymous bool `json:"anonymous"`
 	// WebDir is a directory served at / when web is on: a client's web
-	// build, such as Crow's, for people who open the hub in a browser.
+	// build, for people who open the hub in a browser.
 	// Sparrow has no client of its own; "" serves nothing there.
 	WebDir string `json:"webDir"`
 	// Gateway is the HTTP gateway at /sparrow/call/ (on when web is on,

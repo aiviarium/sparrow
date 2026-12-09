@@ -3685,13 +3685,13 @@
     },
     {
       "name": "admin/value/event-node-slice",
-      "description": "Event variant 2: NodeEvent for host.1a2b under revision 3 of the slice rookery, connected (67), message and quarantined absent (null), slice \"rookery\" (field 5).",
+      "description": "Event variant 2: NodeEvent for host.1a2b under revision 3 of the slice fleet, connected (67), message and quarantined absent (null), slice \"fleet\" (field 5).",
       "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
       "type_id": 75,
       "type_name": "Event",
-      "logical": "host.1a2b connected in slice rookery",
+      "logical": "host.1a2b connected in slice fleet",
       "value": [
         2,
         [
@@ -3700,15 +3700,15 @@
           67,
           null,
           null,
-          "rookery"
+          "fleet"
         ]
       ],
-      "diag": "[2, [\"host.1a2b\", 3, 67, null, null, \"rookery\"]]",
-      "cbor": "82028669686f73742e31613262031843f6f667726f6f6b657279"
+      "diag": "[2, [\"host.1a2b\", 3, 67, null, null, \"fleet\"]]",
+      "cbor": "82028669686f73742e31613262031843f6f665666c656574"
     },
     {
       "name": "admin/value/config-grants",
-      "description": "A Config (type 64) with the fields of 1.3.0: one node; grants (field 3) of use, manage and view (Level sigils 72, 73 and 71) on a facet pattern, a slice facet and an imported pattern, for a person and a group of the issuer login.example.com and for everyone; slices (field 4) defining rookery, scope [rookery.*, host.*], and magpie, scope [magpie.*]. defaults and extensions are null.",
+      "description": "A Config (type 64) with the fields of 1.3.0: one node; grants (field 3) of use, manage and view (Level sigils 72, 73 and 71) on a facet pattern, a slice facet and an imported pattern, for a person and a group of the issuer login.example.com and for everyone; slices (field 4) defining fleet, scope [fleet.*, host.*], and store, scope [store.*]. defaults and extensions are null.",
       "spec": "hub_admin.document, hub_admin.interface.types, encoding.values",
       "type": "admin_value",
       "interface": "admin/interface",
@@ -3734,7 +3734,7 @@
           ],
           [
             "group:ops@login.example.com",
-            "sparrow.hub.slice.rookery",
+            "sparrow.hub.slice.fleet",
             73
           ],
           [
@@ -3744,21 +3744,21 @@
           ]
         ],
         {
-          "magpie": [
+          "fleet": [
             [
-              "magpie.*"
+              "fleet.*",
+              "host.*"
             ]
           ],
-          "rookery": [
+          "store": [
             [
-              "rookery.*",
-              "host.*"
+              "store.*"
             ]
           ]
         }
       ],
-      "diag": "[{\"acme.charts\": [[1, \"charts-link\"]]}, null, null, [[\"user:ada@login.example.com\", \"acme.*\", 72], [\"group:ops@login.example.com\", \"sparrow.hub.slice.rookery\", 73], [\"*\", \"office/*\", 71]], {\"magpie\": [[\"magpie.*\"]], \"rookery\": [[\"rookery.*\", \"host.*\"]]}]",
-      "cbor": "85a16b61636d652e6368617274738182016b6368617274732d6c696e6bf6f68383781a757365723a616461406c6f67696e2e6578616d706c652e636f6d6661636d652e2a184883781b67726f75703a6f7073406c6f67696e2e6578616d706c652e636f6d781973706172726f772e6875622e736c6963652e726f6f6b657279184983612a686f66666963652f2a1847a2666d61677069658181686d61677069652e2a67726f6f6b657279818269726f6f6b6572792e2a66686f73742e2a"
+      "diag": "[{\"acme.charts\": [[1, \"charts-link\"]]}, null, null, [[\"user:ada@login.example.com\", \"acme.*\", 72], [\"group:ops@login.example.com\", \"sparrow.hub.slice.fleet\", 73], [\"*\", \"office/*\", 71]], {\"fleet\": [[\"fleet.*\", \"host.*\"]], \"store\": [[\"store.*\"]]}]",
+      "cbor": "85a16b61636d652e6368617274738182016b6368617274732d6c696e6bf6f68383781a757365723a616461406c6f67696e2e6578616d706c652e636f6d6661636d652e2a184883781b67726f75703a6f7073406c6f67696e2e6578616d706c652e636f6d7773706172726f772e6875622e736c6963652e666c656574184983612a686f66666963652f2a1847a265666c656574818267666c6565742e2a66686f73742e2a6573746f726581816773746f72652e2a"
     },
     {
       "name": "admin/value/config-mounts",
@@ -3909,19 +3909,19 @@
     },
     {
       "name": "admin/slice-validation",
-      "description": "Problems of documents under slices (hub-admin slices, canonical cases). The hub's document defines the slices rookery, scope [rookery.*, host.*], and magpie, scope [magpie.*] (hub_slices). Each entry is a document in the JSON form of Config (a node's link names the secret it presents, which exists); document is hub or slice:<id>, the slice's document, which is validated against that slice's scope; problems are the paths of its problems, in no particular order, [] for none. The defaults entry is keyed by the hex interface hash of sparrow.hub.admin.",
+      "description": "Problems of documents under slices (hub-admin slices, canonical cases). The hub's document defines the slices fleet, scope [fleet.*, host.*], and store, scope [store.*] (hub_slices). Each entry is a document in the JSON form of Config (a node's link names the secret it presents, which exists); document is hub or slice:<id>, the slice's document, which is validated against that slice's scope; problems are the paths of its problems, in no particular order, [] for none. The defaults entry is keyed by the hex interface hash of sparrow.hub.admin.",
       "spec": "hub_admin.slices",
       "type": "slice_validation_table",
       "hub_slices": {
-        "rookery": {
+        "fleet": {
           "scope": [
-            "rookery.*",
+            "fleet.*",
             "host.*"
           ]
         },
-        "magpie": {
+        "store": {
           "scope": [
-            "magpie.*"
+            "store.*"
           ]
         }
       },
@@ -3933,15 +3933,15 @@
           "config": {
             "nodes": {},
             "slices": {
-              "rookery": {
+              "fleet": {
                 "scope": [
-                  "rookery.*",
+                  "fleet.*",
                   "host.*"
                 ]
               },
-              "magpie": {
+              "store": {
                 "scope": [
-                  "magpie.*"
+                  "store.*"
                 ]
               },
               "x": {
@@ -3962,24 +3962,24 @@
         },
         {
           "document": "hub",
-          "change": "A slice x with the scope [\"rookery\"]",
+          "change": "A slice x with the scope [\"fleet\"]",
           "config": {
             "nodes": {},
             "slices": {
-              "rookery": {
+              "fleet": {
                 "scope": [
-                  "rookery.*",
+                  "fleet.*",
                   "host.*"
                 ]
               },
-              "magpie": {
+              "store": {
                 "scope": [
-                  "magpie.*"
+                  "store.*"
                 ]
               },
               "x": {
                 "scope": [
-                  "rookery"
+                  "fleet"
                 ]
               }
             }
@@ -3999,15 +3999,15 @@
           "config": {
             "nodes": {},
             "slices": {
-              "rookery": {
+              "fleet": {
                 "scope": [
-                  "rookery.*",
+                  "fleet.*",
                   "host.*"
                 ]
               },
-              "magpie": {
+              "store": {
                 "scope": [
-                  "magpie.*"
+                  "store.*"
                 ]
               },
               "x": {
@@ -4029,15 +4029,15 @@
           "config": {
             "nodes": {},
             "slices": {
-              "rookery": {
+              "fleet": {
                 "scope": [
-                  "rookery.*",
+                  "fleet.*",
                   "host.*"
                 ]
               },
-              "magpie": {
+              "store": {
                 "scope": [
-                  "magpie.*"
+                  "store.*"
                 ]
               },
               "x": {
@@ -4068,15 +4068,15 @@
               }
             },
             "slices": {
-              "rookery": {
+              "fleet": {
                 "scope": [
-                  "rookery.*",
+                  "fleet.*",
                   "host.*"
                 ]
               },
-              "magpie": {
+              "store": {
                 "scope": [
-                  "magpie.*"
+                  "store.*"
                 ]
               }
             }
@@ -4100,15 +4100,15 @@
               }
             },
             "slices": {
-              "rookery": {
+              "fleet": {
                 "scope": [
-                  "rookery.*",
+                  "fleet.*",
                   "host.*"
                 ]
               },
-              "magpie": {
+              "store": {
                 "scope": [
-                  "magpie.*"
+                  "store.*"
                 ]
               }
             }
@@ -4117,25 +4117,25 @@
         },
         {
           "document": "hub",
-          "change": "A grant [\"node:rookery\", \"*\", \"use\"] in the hub's document",
+          "change": "A grant [\"node:fleet\", \"*\", \"use\"] in the hub's document",
           "config": {
             "nodes": {},
             "slices": {
-              "rookery": {
+              "fleet": {
                 "scope": [
-                  "rookery.*",
+                  "fleet.*",
                   "host.*"
                 ]
               },
-              "magpie": {
+              "store": {
                 "scope": [
-                  "magpie.*"
+                  "store.*"
                 ]
               }
             },
             "grants": [
               {
-                "principal": "node:rookery",
+                "principal": "node:fleet",
                 "target": "*",
                 "level": "use"
               }
@@ -4149,20 +4149,20 @@
           "config": {
             "nodes": {},
             "slices": {
-              "rookery": {
+              "fleet": {
                 "scope": [
-                  "rookery.*",
+                  "fleet.*",
                   "host.*"
                 ]
               },
-              "magpie": {
+              "store": {
                 "scope": [
-                  "magpie.*"
+                  "store.*"
                 ]
               }
             },
             "defaults": {
-              "01e443e31f75ecb6bd3f173aa6abe9fbba7c2c477ed5570ad88dee3707f331939f": "rookery.x"
+              "01e443e31f75ecb6bd3f173aa6abe9fbba7c2c477ed5570ad88dee3707f331939f": "fleet.x"
             }
           },
           "problems": [
@@ -4173,7 +4173,7 @@
           ]
         },
         {
-          "document": "slice:rookery",
+          "document": "slice:fleet",
           "change": "A node host.1a2b",
           "config": {
             "nodes": {
@@ -4187,13 +4187,13 @@
           "problems": []
         },
         {
-          "document": "slice:rookery",
-          "change": "A node rookery",
+          "document": "slice:fleet",
+          "change": "A node fleet",
           "config": {
             "nodes": {
-              "rookery": {
+              "fleet": {
                 "link": {
-                  "credential": "s-rookery"
+                  "credential": "s-fleet"
                 }
               }
             }
@@ -4201,13 +4201,13 @@
           "problems": []
         },
         {
-          "document": "slice:rookery",
-          "change": "A node magpie",
+          "document": "slice:fleet",
+          "change": "A node store",
           "config": {
             "nodes": {
-              "magpie": {
+              "store": {
                 "link": {
-                  "credential": "s-magpie"
+                  "credential": "s-store"
                 }
               }
             }
@@ -4215,12 +4215,12 @@
           "problems": [
             [
               "nodes",
-              "magpie"
+              "store"
             ]
           ]
         },
         {
-          "document": "slice:rookery",
+          "document": "slice:fleet",
           "change": "A grant [\"group:ops@login.example.com\", \"host.*\", \"use\"]",
           "config": {
             "nodes": {},
@@ -4235,14 +4235,14 @@
           "problems": []
         },
         {
-          "document": "slice:rookery",
-          "change": "A grant [\"node:magpie\", \"rookery.hosts\", \"use\"]",
+          "document": "slice:fleet",
+          "change": "A grant [\"node:store\", \"fleet.hosts\", \"use\"]",
           "config": {
             "nodes": {},
             "grants": [
               {
-                "principal": "node:magpie",
-                "target": "rookery.hosts",
+                "principal": "node:store",
+                "target": "fleet.hosts",
                 "level": "use"
               }
             ]
@@ -4250,7 +4250,7 @@
           "problems": []
         },
         {
-          "document": "slice:rookery",
+          "document": "slice:fleet",
           "change": "A grant [\"user:ada@login.example.com\", \"*\", \"view\"]",
           "config": {
             "nodes": {},
@@ -4271,14 +4271,14 @@
           ]
         },
         {
-          "document": "slice:rookery",
-          "change": "A grant [\"user:ada@login.example.com\", \"magpie.data\", \"use\"]",
+          "document": "slice:fleet",
+          "change": "A grant [\"user:ada@login.example.com\", \"store.data\", \"use\"]",
           "config": {
             "nodes": {},
             "grants": [
               {
                 "principal": "user:ada@login.example.com",
-                "target": "magpie.data",
+                "target": "store.data",
                 "level": "use"
               }
             ]
@@ -4292,14 +4292,14 @@
           ]
         },
         {
-          "document": "slice:rookery",
-          "change": "A grant [\"user:ada@login.example.com\", \"rookery.office/*\", \"use\"]",
+          "document": "slice:fleet",
+          "change": "A grant [\"user:ada@login.example.com\", \"fleet.office/*\", \"use\"]",
           "config": {
             "nodes": {},
             "grants": [
               {
                 "principal": "user:ada@login.example.com",
-                "target": "rookery.office/*",
+                "target": "fleet.office/*",
                 "level": "use"
               }
             ]
@@ -4307,7 +4307,7 @@
           "problems": []
         },
         {
-          "document": "slice:rookery",
+          "document": "slice:fleet",
           "change": "A grant [\"user:ada@login.example.com\", \"office/*\", \"use\"]",
           "config": {
             "nodes": {},
@@ -4328,7 +4328,7 @@
           ]
         },
         {
-          "document": "slice:rookery",
+          "document": "slice:fleet",
           "change": "A key mount office",
           "config": {
             "nodes": {
@@ -4352,11 +4352,11 @@
           ]
         },
         {
-          "document": "slice:rookery",
-          "change": "A key mount rookery.office",
+          "document": "slice:fleet",
+          "change": "A key mount fleet.office",
           "config": {
             "nodes": {
-              "rookery.office": {
+              "fleet.office": {
                 "link": {
                   "mount": {
                     "key": {
@@ -4371,12 +4371,12 @@
           "problems": []
         },
         {
-          "document": "slice:rookery",
+          "document": "slice:fleet",
           "change": "defaults with one entry",
           "config": {
             "nodes": {},
             "defaults": {
-              "01e443e31f75ecb6bd3f173aa6abe9fbba7c2c477ed5570ad88dee3707f331939f": "rookery.x"
+              "01e443e31f75ecb6bd3f173aa6abe9fbba7c2c477ed5570ad88dee3707f331939f": "fleet.x"
             }
           },
           "problems": [
@@ -4386,7 +4386,7 @@
           ]
         },
         {
-          "document": "slice:rookery",
+          "document": "slice:fleet",
           "change": "extensions with one entry",
           "config": {
             "nodes": {},
@@ -4401,7 +4401,7 @@
           ]
         },
         {
-          "document": "slice:rookery",
+          "document": "slice:fleet",
           "change": "slices with one entry",
           "config": {
             "nodes": {},

@@ -1,7 +1,7 @@
 # Sparrow: Go reference implementation
 
 Module `github.com/aiviarium/sparrow/go`, Go 1.27, implementing the Sparrow spec
-([aiviarium/specs](https://github.com/aiviarium/specs/tree/main/sparrow/spec), with `sparrow.hub.admin` v1 as `sparrow.hub_admin`): the encoding, wire format,
+([`spec/sparrow`](../spec/sparrow), with `sparrow.hub.admin` v1 as `sparrow.hub_admin`): the encoding, wire format,
 schema model (below); the sessions, transports and the node library
 (`session/README.md`); the hub, `sparrow.hub.admin` and the `sparrow hub` program (section "Hub"
 below); and the Web Profile server (section "Web Profile" below).
@@ -16,7 +16,7 @@ below); and the Web Profile server (section "Web Profile" below).
 | `hybridsig` | The composite signature `mldsa65-ed25519`, MLDSA65-Ed25519-SHA512 of RFC 10073 (sparrow.security.composite): ML-DSA-65 and Ed25519 over one message representative, valid only when both verify. Standard library only (`crypto/mldsa`). Tested against the RFC's published vectors (`testdata/`). |
 | `releasesig` | Release signatures (sparrow.compat.signatures): `SHA256SUMS.sig` is one line, `mldsa65-ed25519` and a `hybridsig` signature of `SHA256SUMS` with the context `aiviarium release SHA256SUMS`. `Check` passes a signature by a built-in key (`keys.txt`: the current key and, during a rotation, the next), fails a bad one with `ErrBadSignature`, and warns on a missing one. |
 | `names` | Name grammars: facet names, node IDs, module ids, imported names, principals (sparrow.schema.ids, sparrow.web.modules and sparrow.hub). |
-| `compat` | Release compatibility (specs: `sparrow/spec/compat.heron`): the `release.json` manifest (`ParseManifest`, `Manifest.Validate`), `Check` of `requires` against `provides`, `Message` (and `ProtocolMessage`, `HostAPIMessage`) as the one function that words a problem, `ProvidesFromSchema` from a hub's `sparrow.interfaces` annotation, and `FacetsImplementing` by interface name and caret range. Shared vectors: `compat.json`; the TypeScript twin is `compat.ts`. |
+| `compat` | Release compatibility (`spec/sparrow/compat.heron`): the `release.json` manifest (`ParseManifest`, `Manifest.Validate`), `Check` of `requires` against `provides`, `Message` (and `ProtocolMessage`, `HostAPIMessage`) as the one function that words a problem, `ProvidesFromSchema` from a hub's `sparrow.interfaces` annotation, and `FacetsImplementing` by interface name and caret range. Shared vectors: `compat.json`; the TypeScript twin is `compat.ts`. |
 | `interfacesiface` | The `sparrow.interfaces` v1 interface, which serves interface documents by their hash: `Interface()`, `Facet(id)`, `InterfaceHash()`. |
 | `nodesiface` | The `sparrow.nodes` v1 interface, which tells a session which of its facets are offline: `Interface()`, `Facet(id)`, `InterfaceHash()`, `EncodeNodeStatus`, `DecodeNodeStatus`. |
 | `adminiface` | The `sparrow.hub.admin` v1 interface (sparrow.hub_admin): `Interface()`, `Facet(id)`, `InterfaceHash()`, type, method and sigil IDs. |
@@ -43,14 +43,7 @@ go get github.com/aiviarium/sparrow/go@latest     # or @<commit>
 import "github.com/aiviarium/sparrow/go/session"
 ```
 
-The module lives in the `go/` directory of `github.com/aiviarium/sparrow`, so its release tags are named `go/vX.Y.Z`. While that repository is
-private, tell Go not to use the public proxy and checksum database for it, and give git credentials
-for GitHub (a token in `~/.netrc`, or `git config --global url."git@github.com:".insteadOf
-"https://github.com/"` with an SSH key):
-
-```sh
-go env -w GOPRIVATE='github.com/aiviarium/*'
-```
+The module lives in the `go/` directory of `github.com/aiviarium/sparrow`, so its release tags are named `go/vX.Y.Z`.
 
 ## Testing
 

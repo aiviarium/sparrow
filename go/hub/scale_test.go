@@ -12,8 +12,7 @@
 //     facets each (100), the same HUBBENCH_FACETS definitions on every
 //     node, differing only in name and facet ID.
 //   - hosts: HUBBENCH_HOSTS nodes (300) with three facets each that carry
-//     the host's ID in an annotation, so no two are alike (the shape of
-//     rookery spike 5).
+//     the host's ID in an annotation, so no two are alike.
 //
 // HUBBENCH_SHAPES picks the shapes (features,hosts).
 package hub
@@ -91,17 +90,17 @@ func featureFacet(id string, k int) *nd.Facet {
 	return b.MustBuild()
 }
 
-// hostFacets are the facets of rookery spike 5: host.<id> with about 23
+// hostFacets are the facets of a host: host.<id> with about 23
 // methods and two service facets, each annotated with the host ID.
 func hostFacets(id string) []*nd.Facet {
 	hid := strings.TrimPrefix(id, "host.")
-	b := nd.NewFacet(id, "1.0.0").Annotation("rookery.host.id", cbor.AppendText(nil, hid))
+	b := nd.NewFacet(id, "1.0.0").Annotation("fleet.host.id", cbor.AppendText(nil, hid))
 	state, _ := b.Enum("HostState", "ready", "applying", "degraded", "offline")
 	status := b.Struct("Status",
 		nd.Field("state", state), nd.Field("hostname", nd.String), nd.Field("os", nd.String),
 		nd.Field("kernel", nd.String), nd.Field("arch", nd.String), nd.Field("uptimeS", nd.Uint),
 		nd.Field("load", nd.List(nd.Float64)), nd.Field("memTotal", nd.Uint), nd.Field("memFree", nd.Uint),
-		nd.Field("diskTotal", nd.Uint), nd.Field("diskFree", nd.Uint), nd.Field("rookeryd", nd.String),
+		nd.Field("diskTotal", nd.Uint), nd.Field("diskFree", nd.Uint), nd.Field("fleetd", nd.String),
 		nd.OptionalField("lastApply", nd.Timestamp), nd.Field("features", nd.List(nd.String)))
 	action := b.Struct("Action", nd.Field("name", nd.String), nd.Field("title", nd.String),
 		nd.OptionalField("description", nd.String), nd.Field("params", nd.Map(nd.String, nd.String)), nd.Field("level", nd.String))
@@ -162,7 +161,7 @@ func hostFacets(id string) []*nd.Facet {
 	s.Method("services", nd.Unit, nd.List(svcInfo), benchNop, benchUse)
 	out := []*nd.Facet{b.MustBuild()}
 	for _, svc := range []string{"postgres-main", "caddy-web"} {
-		sb := nd.NewFacet(id+".svc."+svc, "1.0.0").Annotation("rookery.host.id", cbor.AppendText(nil, hid))
+		sb := nd.NewFacet(id+".svc."+svc, "1.0.0").Annotation("fleet.host.id", cbor.AppendText(nil, hid))
 		st := sb.Struct("ServiceStatus", nd.Field("state", nd.String), nd.Field("version", nd.String),
 			nd.Field("since", nd.Timestamp), nd.Field("endpoints", nd.List(nd.String)))
 		q := sb.Struct("Query", nd.Field("text", nd.String), nd.Field("params", nd.List(nd.Dynamic)))

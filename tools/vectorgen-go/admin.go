@@ -220,15 +220,15 @@ func adminVectors() O {
 	valueVec("admin/value/event-node-quarantined", "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), message absent (null) and one quarantined facet.", adEvent, "acme.charts connected with quarantined facet", []any{2, []any{"acme.charts", 8, sgConnected, nil, []any{[]any{"acme.charts.svg", "claims interface with no document"}}}})
 	valueVec("admin/value/event-node-quarantined-implements", "Event variant 2: NodeEvent for acme.charts under revision 8, connected (67), message absent (null) and one quarantined facet that claims an interface (field 2): the 32-byte hash of an interface the hub holds no document for.",
 		adEvent, "acme.charts connected with quarantined facet that claims an interface", []any{2, []any{"acme.charts", 8, sgConnected, nil, []any{[]any{"acme.charts.svg", "claims interface with no document", adminPin}}}})
-	valueVec("admin/value/event-node-slice", "Event variant 2: NodeEvent for host.1a2b under revision 3 of the slice rookery, connected (67), message and quarantined absent (null), slice \"rookery\" (field 5).", adEvent, "host.1a2b connected in slice rookery", []any{2, []any{"host.1a2b", 3, sgConnected, nil, nil, "rookery"}})
+	valueVec("admin/value/event-node-slice", "Event variant 2: NodeEvent for host.1a2b under revision 3 of the slice fleet, connected (67), message and quarantined absent (null), slice \"fleet\" (field 5).", adEvent, "host.1a2b connected in slice fleet", []any{2, []any{"host.1a2b", 3, sgConnected, nil, nil, "fleet"}})
 	grants := []any{
 		[]any{"user:ada@login.example.com", "acme.*", sgUse},
-		[]any{"group:ops@login.example.com", "sparrow.hub.slice.rookery", sgManage},
+		[]any{"group:ops@login.example.com", "sparrow.hub.slice.fleet", sgManage},
 		[]any{"*", "office/*", sgView},
 	}
-	slices := map[string]any{"rookery": []any{[]any{"rookery.*", "host.*"}}, "magpie": []any{[]any{"magpie.*"}}}
+	slices := map[string]any{"fleet": []any{[]any{"fleet.*", "host.*"}}, "store": []any{[]any{"store.*"}}}
 	cfgGrants := []any{map[string]any{"acme.charts": []any{[]any{1, "charts-link"}}}, nil, nil, grants, slices}
-	valueVec("admin/value/config-grants", "A Config (type 64) with the fields of 1.3.0: one node; grants (field 3) of use, manage and view (Level sigils 72, 73 and 71) on a facet pattern, a slice facet and an imported pattern, for a person and a group of the issuer login.example.com and for everyone; slices (field 4) defining rookery, scope [rookery.*, host.*], and magpie, scope [magpie.*]. defaults and extensions are null.", adConfig, "see description", cfgGrants)
+	valueVec("admin/value/config-grants", "A Config (type 64) with the fields of 1.3.0: one node; grants (field 3) of use, manage and view (Level sigils 72, 73 and 71) on a facet pattern, a slice facet and an imported pattern, for a person and a group of the issuer login.example.com and for everyone; slices (field 4) defining fleet, scope [fleet.*, host.*], and store, scope [store.*]. defaults and extensions are null.", adConfig, "see description", cfgGrants)
 	mounts := []any{map[string]any{
 		"office": []any{[]any{2, []any{0, []any{"wss://hub.example.com/sparrow/ws", "office-key"}}}},
 		"depot":  []any{[]any{2, []any{0, []any{"https://depot.example.com/sparrow/wt", "depot-key", adminPin}}}},
@@ -253,12 +253,12 @@ func adminVectors() O {
 }
 
 // sliceValidationVector is the canonical cases of hub-admin slices: the
-// problems a hub document or a slice document of the slice rookery has. The
-// hub's document defines the slices rookery, scope [rookery.*, host.*], and
-// magpie, scope [magpie.*].
+// problems a hub document or a slice document of the slice fleet has. The
+// hub's document defines the slices fleet, scope [fleet.*, host.*], and
+// store, scope [store.*].
 func sliceValidationVector() O {
 	hubSlices := func(extra ...any) O {
-		s := o("rookery", o("scope", []any{"rookery.*", "host.*"}), "magpie", o("scope", []any{"magpie.*"}))
+		s := o("fleet", o("scope", []any{"fleet.*", "host.*"}), "store", o("scope", []any{"store.*"}))
 		return append(s, o(extra...)...)
 	}
 	node := func(secret string) O { return o("link", o("credential", secret)) }
@@ -285,34 +285,34 @@ func sliceValidationVector() O {
 		if problems == nil {
 			problems = none
 		}
-		es = append(es, o("document", "slice:rookery", "change", change, "config", cfg, "problems", problems))
+		es = append(es, o("document", "slice:fleet", "change", change, "config", cfg, "problems", problems))
 	}
 	hubCfg := func(kv ...any) O { return append(o("nodes", O{}), o(kv...)...) }
 	hub("A slice x with the scope [\"sparrow.*\"]", hubCfg("slices", hubSlices("x", o("scope", []any{"sparrow.*"}))), path("slices", "x", "scope", "0"))
-	hub("A slice x with the scope [\"rookery\"]", hubCfg("slices", hubSlices("x", o("scope", []any{"rookery"}))), path("slices", "x", "scope", "0"))
+	hub("A slice x with the scope [\"fleet\"]", hubCfg("slices", hubSlices("x", o("scope", []any{"fleet"}))), path("slices", "x", "scope", "0"))
 	hub("A slice x with the scope []", hubCfg("slices", hubSlices("x", o("scope", []any{}))), path("slices", "x", "scope"))
 	hub("A slice x with the scope [\"host.lab.*\"]", hubCfg("slices", hubSlices("x", o("scope", []any{"host.lab.*"}))), path("slices", "x", "scope", "0"))
 	hub("A node host.1a2b in the hub's document", o("nodes", o("host.1a2b", node("s-host-1a2b")), "slices", hubSlices()), path("nodes", "host.1a2b"))
 	hub("A node hostess in the hub's document", o("nodes", o("hostess", node("s-hostess")), "slices", hubSlices()))
-	hub("A grant [\"node:rookery\", \"*\", \"use\"] in the hub's document", hubCfg("slices", hubSlices(), "grants", []any{grant("node:rookery", "*", "use")}))
-	hub("A defaults entry for the interface hash of sparrow.hub.admin", hubCfg("slices", hubSlices(), "defaults", o(adminHashHex, "rookery.x")), path("defaults", adminHashHex))
+	hub("A grant [\"node:fleet\", \"*\", \"use\"] in the hub's document", hubCfg("slices", hubSlices(), "grants", []any{grant("node:fleet", "*", "use")}))
+	hub("A defaults entry for the interface hash of sparrow.hub.admin", hubCfg("slices", hubSlices(), "defaults", o(adminHashHex, "fleet.x")), path("defaults", adminHashHex))
 	const ada = "user:ada@login.example.com"
 	sliceCfg := func(kv ...any) O { return append(o("nodes", O{}), o(kv...)...) }
 	slice("A node host.1a2b", o("nodes", o("host.1a2b", node("s-host-1a2b"))))
-	slice("A node rookery", o("nodes", o("rookery", node("s-rookery"))))
-	slice("A node magpie", o("nodes", o("magpie", node("s-magpie"))), path("nodes", "magpie"))
+	slice("A node fleet", o("nodes", o("fleet", node("s-fleet"))))
+	slice("A node store", o("nodes", o("store", node("s-store"))), path("nodes", "store"))
 	slice("A grant [\"group:ops@login.example.com\", \"host.*\", \"use\"]", sliceCfg("grants", []any{grant("group:ops@login.example.com", "host.*", "use")}))
-	slice("A grant [\"node:magpie\", \"rookery.hosts\", \"use\"]", sliceCfg("grants", []any{grant("node:magpie", "rookery.hosts", "use")}))
+	slice("A grant [\"node:store\", \"fleet.hosts\", \"use\"]", sliceCfg("grants", []any{grant("node:store", "fleet.hosts", "use")}))
 	slice("A grant [\""+ada+"\", \"*\", \"view\"]", sliceCfg("grants", []any{grant(ada, "*", "view")}), path("grants", "0", "target"))
-	slice("A grant [\""+ada+"\", \"magpie.data\", \"use\"]", sliceCfg("grants", []any{grant(ada, "magpie.data", "use")}), path("grants", "0", "target"))
-	slice("A grant [\""+ada+"\", \"rookery.office/*\", \"use\"]", sliceCfg("grants", []any{grant(ada, "rookery.office/*", "use")}))
+	slice("A grant [\""+ada+"\", \"store.data\", \"use\"]", sliceCfg("grants", []any{grant(ada, "store.data", "use")}), path("grants", "0", "target"))
+	slice("A grant [\""+ada+"\", \"fleet.office/*\", \"use\"]", sliceCfg("grants", []any{grant(ada, "fleet.office/*", "use")}))
 	slice("A grant [\""+ada+"\", \"office/*\", \"use\"]", sliceCfg("grants", []any{grant(ada, "office/*", "use")}), path("grants", "0", "target"))
 	slice("A key mount office", o("nodes", o("office", keyMount("wss://hub.example.com/sparrow/ws", "office-key", nil))), path("nodes", "office"))
-	slice("A key mount rookery.office", o("nodes", o("rookery.office", keyMount("wss://hub.example.com/sparrow/ws", "office-key", nil))))
-	slice("defaults with one entry", sliceCfg("defaults", o(adminHashHex, "rookery.x")), path("defaults"))
+	slice("A key mount fleet.office", o("nodes", o("fleet.office", keyMount("wss://hub.example.com/sparrow/ws", "office-key", nil))))
+	slice("defaults with one entry", sliceCfg("defaults", o(adminHashHex, "fleet.x")), path("defaults"))
 	slice("extensions with one entry", sliceCfg("extensions", o("ref.web", "a0")), path("extensions"))
 	slice("slices with one entry", sliceCfg("slices", o("x", o("scope", []any{"x.*"}))), path("slices"))
-	return o("name", "admin/slice-validation", "description", "Problems of documents under slices (hub-admin slices, canonical cases). The hub's document defines the slices rookery, scope [rookery.*, host.*], and magpie, scope [magpie.*] (hub_slices). Each entry is a document in the JSON form of Config (a node's link names the secret it presents, which exists); document is hub or slice:<id>, the slice's document, which is validated against that slice's scope; problems are the paths of its problems, in no particular order, [] for none. The defaults entry is keyed by the hex interface hash of sparrow.hub.admin.",
+	return o("name", "admin/slice-validation", "description", "Problems of documents under slices (hub-admin slices, canonical cases). The hub's document defines the slices fleet, scope [fleet.*, host.*], and store, scope [store.*] (hub_slices). Each entry is a document in the JSON form of Config (a node's link names the secret it presents, which exists); document is hub or slice:<id>, the slice's document, which is validated against that slice's scope; problems are the paths of its problems, in no particular order, [] for none. The defaults entry is keyed by the hex interface hash of sparrow.hub.admin.",
 		"spec", "hub_admin.slices", "type", "slice_validation_table", "hub_slices", hubSlices(), "admin_interface_hash", adminHashHex, "entries", es)
 }
 

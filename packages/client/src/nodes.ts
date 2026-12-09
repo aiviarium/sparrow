@@ -1,4 +1,4 @@
-// sparrow.nodes v1 (specs: sparrow/spec/hub_facets/nodes.heron): a hub's way of telling a session which facets of
+// sparrow.nodes v1 (spec: spec/sparrow/hub_facets/nodes.heron): a hub's way of telling a session which facets of
 // its schema are offline. The watch streams complete statuses, so a client keeps only the last one.
 
 import { cbor, type Schema, type Session } from '@aiviarium/sparrow';

@@ -125,10 +125,10 @@ func sizeAsTextManifest() []byte {
 var assetCases = []struct {
 	name, desc, facet string
 	manifest          map[string]any // nil when raw holds the bytes
-	raw              []byte          // hand-built manifest bytes
-	valid            bool
-	uses             []any
-	skipped          []any
+	raw               []byte         // hand-built manifest bytes
+	valid             bool
+	uses              []any
+	skipped           []any
 }{
 	{"assets/case/empty-manifest", `{"assets": []}: a valid manifest with no entries.`, "acme.charts",
 		map[string]any{"assets": []any{}}, nil, true, nil, nil},
@@ -194,7 +194,7 @@ func assetVectors() O {
 			"name", c.name, "description", c.desc, "spec", "assets.cases, web.modules", "type", "manifest_case",
 			"facet_name", c.facet, "valid", c.valid, "client_uses", uses, "skipped_modules", skipped,
 			"manifest_cbor", hx(b), "manifest_length", len(b), "manifest_hash", hx(h33(b)),
-			"asset_url", "/sparrow/assets/" + b64url(h33(b)),
+			"asset_url", "/sparrow/assets/"+b64url(h33(b)),
 		)
 		if tree != nil {
 			row = append(row, kv{"manifest", tree}, kv{"manifest_diag", diag(b)})
@@ -221,7 +221,7 @@ func assetVectors() O {
 		{"assets/reference/wrong-alg", "A byte string of 33 bytes starting 0x02: not the hash format.", append([]byte{0x02}, cssAsset[:32]...)},
 	} {
 		vs = append(vs, o(
-			"name", bad.name, "description", bad.desc + " A hub refuses the facet (assets.reference.malformed_reference).",
+			"name", bad.name, "description", bad.desc+" A hub refuses the facet (assets.reference.malformed_reference).",
 			"spec", "assets.reference", "type", "asset_reference",
 			"annotation_cbor", hx(enc(bad.value)), "annotation_diag", diag(enc(bad.value)),
 			"expected_ok", false,

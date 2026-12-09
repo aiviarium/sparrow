@@ -1,6 +1,6 @@
 // Package interfacesiface defines sparrow.interfaces v1, the interface by
-// which a hub serves the interface documents it holds by their hash (specs:
-// sparrow/spec/hub_facets/interfaces.heron), as schema values: the interface
+// which a hub serves the interface documents it holds by their hash (spec:
+// spec/sparrow/hub_facets/interfaces.heron), as schema values: the interface
 // document and the facet a hub publishes for it.
 //
 // The definitions match the vectors in test-vectors/hubfacets.json: every

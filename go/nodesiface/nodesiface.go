@@ -1,6 +1,6 @@
 // Package nodesiface defines sparrow.nodes v1, the interface by which a hub
-// tells a session which facets of its schema are offline (specs:
-// sparrow/spec/hub_facets/nodes.heron), as schema values: the interface
+// tells a session which facets of its schema are offline (spec:
+// spec/sparrow/hub_facets/nodes.heron), as schema values: the interface
 // document and the facet a hub publishes for it, and the encoding of its
 // one value.
 //

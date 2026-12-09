@@ -1,5 +1,5 @@
-// Package compat is the release compatibility check (specs:
-// sparrow/spec/compat.heron): the release manifest, the check of what a
+// Package compat is the release compatibility check (spec:
+// spec/sparrow/compat.heron): the release manifest, the check of what a
 // component requires against what a peer provides, the one function that
 // words a problem, and the finding of the facets of a schema that implement
 // an interface by its name and a range.

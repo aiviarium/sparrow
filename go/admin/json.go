@@ -19,7 +19,7 @@ import (
 //	  "defaults":   {"<hex interface hash>": "facet.name"},
 //	  "extensions": {"key": "<hex CBOR>"},
 //	  "grants":     [{"principal": "user:ada@login.example.com", "target": "acme.*", "level": "use"}],
-//	  "slices":     {"rookery": {"scope": ["rookery.*", "host.*"]}}
+//	  "slices":     {"fleet": {"scope": ["fleet.*", "host.*"]}}
 //	}
 //
 // A node's link may also be a mount of another hub:

@@ -223,7 +223,7 @@ func authToken(a *OIDCAuthenticator, tok string) (*Login, error) {
 	return a.Authenticate(req)
 }
 
-// What real Zitadel v4 sends (spike 6 of the Rookery plan): the claim
+// What real Zitadel v4 sends: the claim
 // without a project ID holds the roles in the project of the client the
 // token was issued to, also when that client asked for another project
 // as audience. With a project audience only that project's claim counts.

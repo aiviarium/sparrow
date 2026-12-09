@@ -1,0 +1,13 @@
+# The tools scripts/check uses, at exact versions, for a laptop (mise install).
+# CI installs the same versions with actions, in .github/workflows/ci.yml: keep
+# them in step.
+[tools]
+go = "1.27.4"
+node = ["22.23.5", "24.23.0", "20.20.2"] # 22 by default; 24 for verify-js (ML-DSA-65); 20 for the nightly run
+bun = "1.4.3"
+vale = "3.28.1"
+shellcheck = "0.11.0"
+actionlint = "1.7.12"
+pnpm = "10.28.0" # Heron's end-to-end tests: the sample tree's setup runs pnpm
+buf = "1.47.2" # Heron's generated .proto files
+"go:github.com/alecthomas/go-check-sumtype/cmd/go-check-sumtype" = "0.5.0"

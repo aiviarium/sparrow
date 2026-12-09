@@ -86,7 +86,7 @@ type Config struct {
 	// Optimistic sends Hello, Ready and the first calls in one flight
 	// (sparrow.session.optimistic). It needs KnownSchema.
 	Optimistic bool
-	// Client names this program and its version, such as rookery 0.5.0,
+	// Client names this program and its version, such as fleet 0.5.0,
 	// for the message a refused protocol version gives a person
 	// (compat.ProtocolMessage). Without a name the message says only the
 	// versions.

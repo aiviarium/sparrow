@@ -197,7 +197,7 @@ describe('Hull local modules', () => {
     await hull.start();
     let seen: ModuleHost | undefined;
     await hull.mountLocal({
-      id: 'crow.acme',
+      id: 'desk.acme',
       version: '1.2.3',
       facet: 'peer/acme.other',
       register: (host) => {
@@ -207,27 +207,27 @@ describe('Hull local modules', () => {
           events.push('schema');
         });
         return () => {
-          events.push('dispose:crow.acme');
+          events.push('dispose:desk.acme');
         };
       },
     });
-    expect(seen!.module).toMatchObject({ id: 'crow.acme', version: '1.2.3', facet: 'peer/acme.other' });
+    expect(seen!.module).toMatchObject({ id: 'desk.acme', version: '1.2.3', facet: 'peer/acme.other' });
     expect(seen!.session).toBeDefined();
     expect(hull.localModules()).toEqual([
-      { id: 'crow.acme', version: '1.2.3', facet: 'peer/acme.other', hash: new Uint8Array(), load: 'eager', source: 'local' },
+      { id: 'desk.acme', version: '1.2.3', facet: 'peer/acme.other', hash: new Uint8Array(), load: 'eager', source: 'local' },
     ]);
-    expect(hull.loadedModules().map((m) => `${m.id} ${m.source}`)).toEqual(['shell.app hub', 'crow.acme local']);
+    expect(hull.loadedModules().map((m) => `${m.id} ${m.source}`)).toEqual(['shell.app hub', 'desk.acme local']);
     await expect(seen!.assets.get('x.png')).rejects.toThrow(/unknown asset/);
 
     await srv.updateSchema([shellFacet, otherFacet]);
     await eventually(() => seen!.facet('acme.other') !== undefined, 'schema applied');
     await srv.updateSchema([]);
     await eventually(() => !hull.loadedModules().some((m) => m.source === 'hub'), 'shell.app removed');
-    expect(events).not.toContain('dispose:crow.acme');
+    expect(events).not.toContain('dispose:desk.acme');
     expect(hull.localModules()).toHaveLength(1);
 
     await hull.stop();
-    expect(events).toContain('dispose:crow.acme');
+    expect(events).toContain('dispose:desk.acme');
     expect(hull.localModules()).toEqual([]);
     await srv.closeServer();
   });
@@ -238,14 +238,14 @@ describe('Hull local modules', () => {
     let loads = 0;
     let host: ModuleHost | undefined;
     const unmount = await hull.mountLocal({
-      id: 'crow.acme',
+      id: 'desk.acme',
       version: '1.0.0',
       facet: 'acme.other',
       register: (h) => {
         host = h;
       },
       lazy: {
-        'crow.acme.editor': async () => {
+        'desk.acme.editor': async () => {
           loads++;
           return {
             default: (h: ModuleHost) => {
@@ -258,17 +258,17 @@ describe('Hull local modules', () => {
         },
       },
     });
-    const [a, b] = await Promise.all([host!.loadLazy('crow.acme.editor'), host!.loadLazy('crow.acme.editor')]);
+    const [a, b] = await Promise.all([host!.loadLazy('desk.acme.editor'), host!.loadLazy('desk.acme.editor')]);
     expect(a).toEqual(b);
-    expect(a).toMatchObject({ id: 'crow.acme.editor', facet: 'acme.other', load: 'lazy' });
+    expect(a).toMatchObject({ id: 'desk.acme.editor', facet: 'acme.other', load: 'lazy' });
     expect(loads).toBe(1);
-    expect(events).toEqual(['boot:crow.acme.editor:acme.other']);
+    expect(events).toEqual(['boot:desk.acme.editor:acme.other']);
     await expect(host!.loadLazy('nope')).rejects.toThrow(/not present in the current schema/);
 
     await expect(
-      hull.mountLocal({ id: 'crow.acme', version: '1.0.0', facet: 'acme.other', register: () => {} }),
+      hull.mountLocal({ id: 'desk.acme', version: '1.0.0', facet: 'acme.other', register: () => {} }),
     ).rejects.toThrow(/already mounted/);
-    await hull.mountLocal({ id: 'crow.acme', version: '1.0.0', facet: 'peer/acme.other', register: () => {} });
+    await hull.mountLocal({ id: 'desk.acme', version: '1.0.0', facet: 'peer/acme.other', register: () => {} });
 
     await unmount();
     expect(events).toContain('dispose:editor');
@@ -300,9 +300,9 @@ describe('Hull local modules', () => {
     const seen: string[][] = [];
     hull.onModulesChange((ms) => seen.push(ms.map((m) => `${m.id} ${m.source}`)));
     await hull.start();
-    const unmount = await hull.mountLocal({ id: 'crow.acme', version: '1.0.0', facet: 'acme.other', register: () => {} });
+    const unmount = await hull.mountLocal({ id: 'desk.acme', version: '1.0.0', facet: 'acme.other', register: () => {} });
     await unmount();
-    expect(seen).toEqual([['shell.app hub'], ['shell.app hub', 'crow.acme local'], ['shell.app hub']]);
+    expect(seen).toEqual([['shell.app hub'], ['shell.app hub', 'desk.acme local'], ['shell.app hub']]);
     await hull.stop();
     expect(seen.at(-1)).toEqual([]);
     await srv.closeServer();
@@ -373,14 +373,14 @@ describe('Hull local modules', () => {
       release = resolve;
     });
     const unmount = await hull.mountLocal({
-      id: 'crow.acme',
+      id: 'desk.acme',
       version: '1.0.0',
       facet: 'acme.other',
       register: (h) => {
         host = h;
       },
       lazy: {
-        'crow.acme.editor': async () => {
+        'desk.acme.editor': async () => {
           await imported;
           return () => {
             events.push('boot:editor');
@@ -388,10 +388,10 @@ describe('Hull local modules', () => {
         },
       },
     });
-    const loading = host!.loadLazy('crow.acme.editor');
+    const loading = host!.loadLazy('desk.acme.editor');
     await unmount();
     release();
-    await expect(loading).rejects.toThrow(/unmounted while crow\.acme\.editor loaded/);
+    await expect(loading).rejects.toThrow(/unmounted while desk\.acme\.editor loaded/);
     expect(events).not.toContain('boot:editor');
     expect(hull.localModules()).toEqual([]);
     await hull.stop();
