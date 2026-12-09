@@ -1,25 +1,22 @@
 #!/bin/sh
 # Installs a released heron binary, without Go or a checkout:
 #
-#   curl -fsSL https://forge.helight.dev/api/packages/aiviarium/generic/heron/latest/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/aiviarium/sparrow/main/heron/scripts/install.sh | sh
 #
-# It downloads the archive for this machine from the release (a Forgejo generic
-# package, whose versions are the tags), checks
-# it against the release's SHA256SUMS and puts `heron` in the install
-# directory. Settings, from the environment:
+# It downloads the binary for this machine from a release of
+# github.com/aiviarium/sparrow, checks it against the release's SHA256SUMS
+# and puts `heron` in the install directory. Settings, from the environment:
 #
-#   HERON_VERSION      the Aiviarium release to install, as 0.21.0 (default: the latest)
+#   HERON_VERSION      the release to install, as 0.1.0 (default: the latest)
 #   HERON_INSTALL_DIR  where heron goes (default: ~/.local/bin)
-#   HERON_BASE_URL     where the release assets are, in place of the package's
+#   HERON_BASE_URL     where the release assets are, in place of GitHub's
 #                      (for mirrors and for testing; ignores HERON_VERSION)
 #
-# Linux and macOS, amd64 and arm64. On Windows, take heron-windows-<arch>.zip
-# from the package.
+# Linux and macOS, amd64 and arm64. On Windows, take heron-windows-<arch>.exe
+# from the release.
 set -eu
 
-# The releases: a Forgejo generic package, whose versions are the tags; latest/latest names the newest.
-pkg=https://forge.helight.dev/api/packages/aiviarium/generic/heron
-tmp_latest=$(mktemp)
+releases=https://github.com/aiviarium/sparrow/releases
 dir=${HERON_INSTALL_DIR:-$HOME/.local/bin}
 
 fail() { echo "install: $*" >&2; exit 1; }
@@ -53,29 +50,25 @@ fi
 if [ -n "${HERON_BASE_URL:-}" ]; then
   base=$HERON_BASE_URL
 elif [ -n "${HERON_VERSION:-}" ]; then
-  # The tag is v<version>; its + is escaped in the URL.
-  base=$pkg/v$(printf %s "${HERON_VERSION#v}" | sed 's/+/%2B/g')
+  base=$releases/download/v${HERON_VERSION#v}
 else
-  fetch "$pkg/latest/latest" "$tmp_latest" || fail "could not read $pkg/latest/latest"
-  base=$pkg/$(tr -d '[:space:]' <"$tmp_latest" | sed 's/+/%2B/g')
-  rm -f "$tmp_latest"
+  base=$releases/latest/download
 fi
 
 name=heron-$os-$arch
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-echo "install: $base/$name.tar.gz"
-fetch "$base/$name.tar.gz" "$tmp/$name.tar.gz" || fail "couldn't download $base/$name.tar.gz"
+echo "install: $base/$name"
+fetch "$base/$name" "$tmp/$name" || fail "couldn't download $base/$name"
 fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || fail "couldn't download $base/SHA256SUMS"
-want=$(awk -v f="$name.tar.gz" '$2 == f { print $1 }' "$tmp/SHA256SUMS")
-[ -n "$want" ] || fail "SHA256SUMS lists no $name.tar.gz"
-[ "$(sha "$tmp/$name.tar.gz")" = "$want" ] || fail "$name.tar.gz doesn't match its SHA256SUMS entry"
+want=$(awk -v f="$name" '$2 == f { print $1 }' "$tmp/SHA256SUMS")
+[ -n "$want" ] || fail "SHA256SUMS lists no $name"
+[ "$(sha "$tmp/$name")" = "$want" ] || fail "$name doesn't match its SHA256SUMS entry"
 
-tar -C "$tmp" -xzf "$tmp/$name.tar.gz"
 mkdir -p "$dir"
 # Replaced in one step, so a running heron keeps its old binary.
-cp "$tmp/$name/heron" "$dir/.heron.new"
+cp "$tmp/$name" "$dir/.heron.new"
 chmod 0755 "$dir/.heron.new"
 mv -f "$dir/.heron.new" "$dir/heron"
 

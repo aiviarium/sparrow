@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The docs end to end: `heron generate docs` builds a working site for the
-# sample repository and for the imported spec package; linkcheck reads every
+# sample repository and for Heron's spec; linkcheck reads every
 # site's links in Go, and every island and in-place page change runs in
 # Chromium. With --screenshots, also writes web/screenshots/docs-*.png.
 #
@@ -81,10 +81,10 @@ if want suite; then
   checks+=("e2e.cjs $tmp/suite/.heron/docs")
 fi
 
-# Heron's own spec, the package this repository imports, as the language's
+# Heron's own spec, with its docs package (docs/heron), as the language's
 # documentation site.
 if want spec; then
-  spec=$(go run ./internal/core/fixtures/specdir -docs)
+  spec=$root/../docs/heron
   mkdir -p "$tmp/spec"
   (cd "$tmp/spec" && "$tmp/heron" generate --entry "$spec" docs >/dev/null)
   test -f "$tmp/spec/.heron/docs/index.html"

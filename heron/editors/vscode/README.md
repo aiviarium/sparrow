@@ -17,10 +17,9 @@ The extension is built as a `.vsix` file; it isn't on a marketplace.
    `code --install-extension heron.vsix` (`cursor` and `codium` take the same flag).
 3. Put `heron` on your `PATH`, or set `heron.path` to it.
 
-To build it, from `editors/vscode`, with Node 22:
+To build it, with Node 22, run `bun install` at the repository's root, then in `editors/vscode`:
 
 ```sh
-npm ci
 npm run package   # writes heron.vsix
 ```
 
@@ -59,7 +58,7 @@ address it prints; a reload shows your latest saved edits.
 ## Development
 
 ```sh
-npm ci
+bun install                                 # at the repository root, once
 npm run typecheck
 npm test                                    # unit tests, no VS Code needed
 npm run test:web                            # the browser extension, in headless Chromium

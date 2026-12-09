@@ -8,18 +8,19 @@ import (
 )
 
 // TestVersionMatchesSpec: the spec version is the version of the spec
-// package heron.lock pins, and the product version starts with it.
+// package in this repository (spec/heron), and the product version starts
+// with it.
 func TestVersionMatchesSpec(t *testing.T) {
-	src, err := os.ReadFile("../../../heron.lock")
+	src, err := os.ReadFile("../../../../spec/heron/index.heron")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := regexp.MustCompile(`"github.com/aiviarium/specs/heron/spec" = \{ version = "([^"]+)"`).FindStringSubmatch(string(src))
+	m := regexp.MustCompile(`heron: package\(version = "([^"]+)"`).FindStringSubmatch(string(src))
 	if m == nil {
-		t.Fatal("heron.lock pins no version of the spec")
+		t.Fatal("spec/heron/index.heron declares no package version")
 	}
 	if Spec() != m[1] || !strings.HasPrefix(Version, m[1]+"+") {
-		t.Errorf("Version %q and Spec %q; heron.lock pins the spec at %q", Version, Spec(), m[1])
+		t.Errorf("Version %q and Spec %q; the spec package is at %q", Version, Spec(), m[1])
 	}
 }
 

@@ -1,7 +1,6 @@
 package rpc_test
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 
@@ -12,22 +11,15 @@ import (
 	schema "github.com/aiviarium/sparrow/heron/internal/core/rpc/sparrowschema"
 )
 
-// The ported Sparrow spec, sparrow/spec beside heron/spec in the specs
-// checkout $HERON_SPECS_DIR names: its hub-admin interface hashes to the
-// hash of Sparrow's vectors in this checkout, and
-// its StatusCode enum is the table sparrowschema and std/sparrow carry.
+// Sparrow's spec, spec/sparrow beside spec/heron: its hub-admin interface
+// hashes to the hash of Sparrow's vectors in this repository, and its
+// StatusCode enum is the table sparrowschema and std/sparrow carry.
 func TestSparrowSpecPort(t *testing.T) {
-	if os.Getenv(fixtures.SpecDirEnv) == "" {
-		t.Skipf("$%s isn't set", fixtures.SpecDirEnv)
-	}
 	dir, err := fixtures.SpecDir(filepath.Join("..", "..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry := filepath.Join(dir, "..", "..", "sparrow", "spec", "index.heron")
-	if _, err := os.Stat(entry); err != nil {
-		t.Skipf("no Sparrow spec beside %s", dir)
-	}
+	entry := filepath.Join(dir, "..", "sparrow", "index.heron")
 	id, _ := resolve.Canonical(entry)
 	res := check.NewSession().Check(id)
 	if res.Diags.HasErrors() {

@@ -521,7 +521,7 @@ func (w *writer) iface(i *schema.Interface, ranges []idRange, includes []string)
 	typ := i.Type
 	var buf bytes.Buffer
 	fmt.Fprintf(&buf, "// %s %s, generated from its document by heron's\n// scripts/sparrow-import; edit it as source.\n\n", i.Name, i.Version)
-	buf.WriteString("import(\"std/types@2\", \"std/sparrow@2\")\n")
+	buf.WriteString("import(\"std/sparrow@2\")\n")
 	for _, f := range includes {
 		fmt.Fprintf(&buf, "include(%s)\n", strconv.Quote("../"+f))
 	}

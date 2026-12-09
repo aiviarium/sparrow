@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Heron's own spec as its documentation site: `heron generate docs` on the
-# imported spec package ($HERON_SPECS_DIR, or the one scripts/spec-setup.sh
-# installed), written to .heron/spec-docs/ at the repository root, then
-# served with the URL printed.
+# docs package (docs/heron, which imports spec/heron), written to
+# .heron/spec-docs/ here, then served with the URL printed.
 #
 #   scripts/spec-docs.sh                 generate and serve the static site
 #   scripts/spec-docs.sh --live          serve the spec live in `heron serve` instead
@@ -27,7 +26,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-spec=$(go run ./internal/core/fixtures/specdir -docs)
+spec=$root/../docs/heron
 bin=$root/.heron/bin
 mkdir -p "$bin"
 go build -o "$bin/heron" ./cmd/heron

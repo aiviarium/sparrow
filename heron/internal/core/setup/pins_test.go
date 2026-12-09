@@ -16,7 +16,7 @@ func TestPackagePinsKeepGitAtV0(t *testing.T) {
 		t.Fatal(err)
 	}
 	entry := &resolve.File{ID: resolve.FileID(filepath.Join(dir, "index.heron"))}
-	g := &resolve.GitImport{URL: "https://github.com/aiviarium/specs", Path: "heron/spec", Name: "github.com/aiviarium/specs/heron/spec"}
+	g := &resolve.GitImport{URL: "https://example.test/acme/specs", Path: "heron/spec", Name: "example.test/acme/specs/heron/spec"}
 	tree := &resolve.Tree{Imports: []*resolve.Package{
 		{Name: g.Name, Major: 0, Version: "0.1.0", Git: g, Tree: &resolve.Tree{Entry: entry}},
 		{Name: "../local/", Major: 0, Tree: &resolve.Tree{Entry: entry}},

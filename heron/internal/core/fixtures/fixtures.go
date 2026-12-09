@@ -1,10 +1,9 @@
-// Package fixtures reads the parser and checker fixtures from the spec
-// package's example nodes, and its docs package's. Both, imported from
-// aiviarium/specs,
-// is their only source: every fenced code block in the `|` lines of a
+// Package fixtures reads the parser and checker fixtures from the example
+// nodes of the spec package (spec/heron) and its docs package (docs/heron),
+// their only source: every fenced code block in the `|` lines of a
 // `name: example { … }` node is one fixture, keyed by the node's path, so
 // changing an example changes what the implementation is tested against.
-// Nothing is copied into this repository.
+// Nothing is copied.
 package fixtures
 
 import (
@@ -104,45 +103,21 @@ func (b Block) TemplateName() string {
 	return name
 }
 
-// SpecPackage is the name the spec package is installed under in
-// .heron/packages/, after its git import
-// "git+https://github.com/aiviarium/specs//heron/spec@v0".
-const SpecPackage = "github.com/aiviarium/specs/heron/spec"
-
-// DocsPackage is the name of the spec's docs package, the site's tree, which
-// holds the pages to learn Heron from and imports the spec from the folder
-// SpecPackage is installed in.
-const DocsPackage = "github.com/aiviarium/specs/heron/docs"
-
-// SpecDirEnv names the variable that points at a checkout of the spec
-// package, such as ../specs/heron/spec, in place of the installed
-// one. The docs package is read from the docs folder beside it.
-const SpecDirEnv = "HERON_SPECS_DIR"
-
-// SpecDir is the folder of the spec package for the repository at root:
-// $HERON_SPECS_DIR when it's set, otherwise the package `heron run setup`
-// installed (or scripts/spec-setup.sh linked) under .heron/packages/.
+// SpecDir is the folder of the spec package, spec/heron of the repository
+// whose Heron module is at root.
 func SpecDir(root string) (string, error) {
-	d := os.Getenv(SpecDirEnv)
-	if d == "" {
-		d = filepath.Join(root, filepath.FromSlash(resolve.PackagesDir), filepath.FromSlash(SpecPackage))
-	}
-	return packageDir(d, "spec")
+	return packageDir(filepath.Join(root, "..", "spec", "heron"), "spec")
 }
 
-// DocsDir is the folder of the docs package: the docs folder beside the
-// spec folder $HERON_SPECS_DIR names, or the installed one.
+// DocsDir is the folder of the docs package, docs/heron: the site's tree,
+// which imports the spec package.
 func DocsDir(root string) (string, error) {
-	d := filepath.Join(root, filepath.FromSlash(resolve.PackagesDir), filepath.FromSlash(DocsPackage))
-	if e := os.Getenv(SpecDirEnv); e != "" {
-		d = filepath.Join(e, "..", "docs")
-	}
-	return packageDir(d, "docs")
+	return packageDir(filepath.Join(root, "..", "docs", "heron"), "docs")
 }
 
 func packageDir(d, what string) (string, error) {
 	if _, err := os.Stat(filepath.Join(d, "index.heron")); err != nil {
-		return "", fmt.Errorf("the %s package isn't at %s: run scripts/spec-setup.sh, which runs heron run setup or links $%s, a checkout such as ../specs/heron/spec", what, d, SpecDirEnv)
+		return "", fmt.Errorf("the %s package isn't at %s", what, d)
 	}
 	abs, err := filepath.Abs(d)
 	if err != nil {

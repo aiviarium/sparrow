@@ -1,26 +1,17 @@
 #!/usr/bin/env bash
-# The whole check, run before every push and by the monorepo's CI (scripts/ci/suites/heron).
+# Heron's own lanes: the checks of the heron/ module, run by scripts/check at
+# the repository's root, and by CI as a job per lane.
 #
 #   scripts/ci.sh             every lane at once, each one's output in a log,
 #                             and a table of where the time went
 #   scripts/ci.sh --serial    every lane, one after another, output as it comes
-#   scripts/ci.sh LANE...     only those lanes, after what they need (CI runs
-#                             each lane as its own job this way)
+#   scripts/ci.sh LANE...     only those lanes, after what they need
 #   scripts/ci.sh --list      the lanes
-#   scripts/ci.sh --prepare   with HERON_CI_STATE=DIR: the spec package and
-#                             what every lane reads, built once into DIR; a
-#                             later scripts/ci.sh LANE with the same
-#                             HERON_CI_STATE uses them (the monorepo's CI runs
-#                             each lane as a task of its own this way)
 #
 # Every way runs the same checks: a lane is a part of the check, never a
 # lighter version of it. The lanes share nothing they write, so they can run
-# at once; what they read is built first, once (the "needs" below).
-#
-# The spec package comes first: scripts/spec-setup.sh runs `heron run setup`,
-# which installs the versions heron.lock pins from aiviarium/specs, or, with
-# HERON_SPECS_DIR set to a checkout such as ../specs/heron/spec,
-# links that checkout in their place.
+# at once; what they read is built first, once (the "needs" below). The spec
+# package and its docs are the repository's spec/heron and docs/heron.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
@@ -51,7 +42,7 @@ needs_docs="web"
 needs_docslens="web"
 needs_docsspec="web"
 
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
 
 mode=parallel
 selected=()
@@ -59,7 +50,6 @@ for a in "$@"; do
   case "$a" in
   --list) printf '%s\n' "${lanes[@]}"; exit 0 ;;
   --serial) mode=serial ;;
-  --prepare) mode=prepare ;;
   -h | --help) usage; exit 0 ;;
   -*) echo "ci.sh: unknown flag $a" >&2; usage >&2; exit 2 ;;
   *)
@@ -71,17 +61,6 @@ for a in "$@"; do
   esac
 done
 if [ ${#selected[@]} -gt 0 ]; then mode=serial; else selected=("${lanes[@]}"); fi
-state=${HERON_CI_STATE:-}
-prepared=""
-if [ -n "$state" ]; then
-  mkdir -p "$state"
-  state=$(cd "$state" && pwd)
-  [ -f "$state/prepared" ] && prepared=1
-elif [ "$mode" = prepare ]; then
-  echo "ci.sh: --prepare needs HERON_CI_STATE" >&2
-  exit 2
-fi
-
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/logs"
@@ -108,38 +87,23 @@ step_end() {
 }
 
 # The Go tests' results come from the build cache when nothing they read
-# changed, on a laptop and on the self-hosted runner alike, which keeps its
-# cache between runs. HERON_GOCOUNT=1 runs every test regardless.
+# changed. HERON_GOCOUNT=1 runs every test regardless.
 gocount=()
 [ -n "${HERON_GOCOUNT:-}" ] && gocount=(-count=1)
 
 # --- what the lanes read, built once ---------------------------------------
 
-# What the needs build: in HERON_CI_STATE when it is set, for the lanes of
-# later runs to use.
-work=${state:-$tmp}
-bin=$work/bin
+# What the needs build.
+bin=$tmp/bin
 mkdir -p "$bin"
 built=" "
 need() {
   local n=$1
   case "$built" in *" $n "*) return ;; esac
-  # Prepared: only what the need sets in the environment.
-  if [ -n "$prepared" ]; then
-    case "$n" in
-    vale) export HERON_REQUIRE_VALE=1 ;;
-    buf) export PATH="$PATH:$work/node_modules/.bin" ;;
-    esac
-    built="$built$n "
-    return
-  fi
   case "$n" in
   web)
-    # The monorepo's scripts/ci/run installs it once for every suite and sets
-    # AIV_CI_PREPARED: another install beside the other suites would rebuild
-    # Sparrow's packages (the root postinstall) under their feet.
-    step "web: install the monorepo's Bun workspace"
-    [ -n "${AIV_CI_PREPARED:-}" ] || (cd .. && bun install --frozen-lockfile --silent)
+    step "web: install the repository's Bun workspace"
+    (cd .. && bun install --frozen-lockfile --silent)
     ;;
   docsweb)
     step "web: build the docs theme and islands into internal/tools/docs/assets"
@@ -157,8 +121,8 @@ need() {
   buf)
     step "buf, pinned, from npm: the generated .proto files are built and linted by the Go tests"
     if ! command -v buf >/dev/null; then
-      (cd "$work" && npm install --silent --no-audit --no-fund @bufbuild/buf@1.47.2 >/dev/null)
-      export PATH="$PATH:$work/node_modules/.bin"
+      (cd "$tmp" && npm install --silent --no-audit --no-fund @bufbuild/buf@1.47.2 >/dev/null)
+      export PATH="$PATH:$tmp/node_modules/.bin"
     fi
     ;;
   esac
@@ -214,7 +178,7 @@ lane_lint() {
   # The extension's README predates the rules and isn't checked yet.
   # Any warning fails, as the pull request template asks.
   local prose
-  prose=$(vale --output=line README.md docs/RELEASING.md)
+  prose=$(vale --output=line README.md)
   if [ -n "$prose" ]; then echo "$prose"; return 1; fi
 
   step "Vale: the string catalogue's interface text"
@@ -261,7 +225,7 @@ lane_treesitter() {
   step "tree-sitter grammar: generated parser current, corpus, the same fixtures, queries"
   local g=$tmp/tree-sitter
   mkdir -p "$g"
-  # tree-sitter-cli is in the monorepo's Bun workspace (need web).
+  # tree-sitter-cli is in the repository's Bun workspace (need web).
   local ts=$root/../node_modules/.bin/tree-sitter
   (cd grammar/tree-sitter-heron \
     && cp src/parser.c "$g/parser.c" && "$ts" generate \
@@ -278,10 +242,6 @@ lane_tree() {
   step "the repository's tree (the spec package and the root project) and examples/ check and lint clean"
   "$heron" check . examples/petstore examples/parcels examples/suite web/samples/docs-site
   "$heron" lint . examples/petstore examples/parcels examples/suite web/samples/docs-site
-
-  step "the spec package and its docs package check on their own, as they're released"
-  "$heron" check "$spec"
-  "$heron" check "$docs"
 }
 
 lane_e2e() {
@@ -386,16 +346,6 @@ summary() {
 }
 
 start=$(now)
-if [ -n "$prepared" ]; then
-  spec=$(cat "$state/spec") docs=$(cat "$state/docs")
-else
-  step "the spec package: heron run setup, or the HERON_SPECS_DIR override"
-  scripts/spec-setup.sh
-  spec=$(go run ./internal/core/fixtures/specdir)
-  docs=$(go run ./internal/core/fixtures/specdir -docs)
-fi
-echo "spec: $spec"
-echo "docs: $docs"
 # The needs of the lanes that run, in order.
 order="vale web docsweb heron buf"
 for n in $order; do
@@ -404,21 +354,8 @@ for n in $order; do
     case " ${!v} " in *" $n "*) need "$n"; break ;; esac
   done
 done
-# CI finishes here what it started in the background, such as installing
-# browsers, while the needs were built.
-if [ -n "${HERON_CI_BEFORE_LANES:-}" ]; then
-  step "what CI started in the background is done (HERON_CI_BEFORE_LANES)"
-  bash -c "$HERON_CI_BEFORE_LANES"
-fi
 step_end
 lane_cpu
-if [ "$mode" = prepare ]; then
-  printf '%s\n' "$spec" >"$state/spec"
-  printf '%s\n' "$docs" >"$state/docs"
-  touch "$state/prepared"
-  echo "prepared: $state"
-  exit 0
-fi
 
 # A lane runs in the background even one at a time: errexit holds in a
 # subshell of its own, never in one an `if` or `!` tests.

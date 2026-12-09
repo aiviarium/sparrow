@@ -123,9 +123,8 @@ func spellings(t *testing.T, path, link, linkTarget string) []string {
 	return out
 }
 
-// specSet is the spec package as the repository installs it, under
-// .heron/packages/ (scripts/spec-setup.sh puts it there).
-const specSet = ".heron/packages/github.com/aiviarium/specs/heron/spec"
+// specSet is the spec package, beside the Heron module in the repository.
+const specSet = "../spec/heron"
 
 // Every file of the sample repository and of the spec package opens with zero
 // diagnostics, whatever URI spelling and order reach it, through an entry
@@ -158,7 +157,8 @@ func TestOpenEveryFileWithoutFalseDiagnostics(t *testing.T) {
 					sort.Sort(sort.Reverse(sort.StringSlice(fs)))
 				case 2:
 					// The entry first, then the rest.
-					sort.SliceStable(fs, func(i, j int) bool { return strings.HasSuffix(fs[i], "/"+set+"/index.heron") })
+					entry := filepath.Join(root, set, "index.heron")
+					sort.SliceStable(fs, func(i, j int) bool { return fs[i] == entry })
 				}
 				var opened []string
 				for i, f := range fs {

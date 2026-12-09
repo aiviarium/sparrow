@@ -3,10 +3,3 @@ web/*/dist/
 web/samples/*/dist/
 .heron/
 /bin/
-
-# heron:begin (managed by heron; edits inside are replaced)
-# from heron agents
-/.agents/AGENTS.md
-/.agents/context/
-/.agents/heron.json
-# heron:end

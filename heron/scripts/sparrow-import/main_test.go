@@ -12,13 +12,13 @@ import (
 	"github.com/aiviarium/sparrow/heron/internal/core/rpc"
 )
 
-// Interface documents as Rookery's and Magpie's Go builders wrote them
+// Interface documents as two products' Go builders wrote them
 // come back byte for byte from the Heron the import writes: docs, enums,
 // unions, tombstones, notifications, byte-stream fields, a method named by
 // a reserved word, and the libraries they share, one of them named like an
 // interface's own type.
 func TestImportGivesBackTheDocuments(t *testing.T) {
-	for _, repo := range []string{"rookery", "magpie"} {
+	for _, repo := range []string{"acme", "widget"} {
 		t.Run(repo, func(t *testing.T) { importGivesBack(t, filepath.Join("testdata", repo)) })
 	}
 }
@@ -32,7 +32,7 @@ func importGivesBack(t *testing.T, dir string) {
 	if err := run(out, "64-127,512-", files); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(out, "lib", "invite.heron")); filepath.Base(dir) == "rookery" && err != nil {
+	if _, err := os.Stat(filepath.Join(out, "lib", "invite.heron")); filepath.Base(dir) == "acme" && err != nil {
 		t.Error("mesh's Invite, named like an interface's own, isn't in a file of its own:", err)
 	}
 	for _, f := range files {

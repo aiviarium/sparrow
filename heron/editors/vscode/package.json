@@ -9,7 +9,7 @@
   "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/aiviarium/aiviarium",
+    "url": "https://github.com/aiviarium/sparrow",
     "directory": "heron/editors/vscode"
   },
   "engines": {

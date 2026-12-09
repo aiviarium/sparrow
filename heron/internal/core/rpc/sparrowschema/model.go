@@ -6,7 +6,7 @@
 // (6.7); and a Builder that assigns ids in the order definitions are
 // written, as Sparrow's FacetBuilder does.
 //
-// It follows Sparrow's test vectors in the same checkout (sparrow/test-vectors),
+// It follows Sparrow's test vectors in the same repository (test-vectors/),
 // which the tests check byte for byte. It doesn't depend on Sparrow's Go module.
 package sparrowschema
 

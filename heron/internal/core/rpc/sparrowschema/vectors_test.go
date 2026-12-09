@@ -14,8 +14,8 @@ import (
 	"testing"
 )
 
-// The vectors are the files of Sparrow's test-vectors/ folder in this
-// checkout (vectorsDir).
+// The vectors are the files of Sparrow's test-vectors/ folder at the
+// repository's root (vectorsDir).
 
 type vector map[string]json.RawMessage
 
@@ -49,9 +49,9 @@ func (v vector) bool(k string) bool {
 	return b
 }
 
-// vectorsDir is Sparrow's test-vectors/ in the same checkout, so a Sparrow
+// vectorsDir is Sparrow's test-vectors/ in the same repository, so a Sparrow
 // change that breaks heron's model fails in the same push.
-var vectorsDir = filepath.Join("..", "..", "..", "..", "..", "sparrow", "test-vectors")
+var vectorsDir = filepath.Join("..", "..", "..", "..", "..", "test-vectors")
 
 func loadVectors(t *testing.T, file string) []vector {
 	t.Helper()

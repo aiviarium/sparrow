@@ -1,4 +1,4 @@
-<h1><a href="https://github.com/aiviarium/heron"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/aiviarium/.github/main/brand/lockups/lockup-heron.svg"><img src="https://raw.githubusercontent.com/aiviarium/.github/main/brand/lockups/lockup-heron-light.svg" alt="Heron" height="56"></picture></a><br><a href="https://github.com/aiviarium/heron/actions/workflows/ci.yml"><img src="https://aiviarium-badges.helight.workers.dev/heron/github/actions/workflow/status/aiviarium/heron/ci.yml?branch=main&label=CI" alt="CI"></a> <a href="https://github.com/aiviarium/heron/releases"><img src="https://aiviarium-badges.helight.workers.dev/heron/github/v/release/aiviarium/heron?include_prereleases" alt="Release"></a> <a href="#license"><img src="https://aiviarium-badges.helight.workers.dev/heron/github/license/aiviarium/heron" alt="License"></a></h1>
+# Heron
 
 A language for writing down what a system does, and the tool that checks it, runs its tasks
 and builds its docs.
@@ -10,9 +10,8 @@ tree's tasks. It also writes a documentation site with a page for each part of t
 tree in Markdown for coding agents. The language server and the VS Code extension show the
 same diagnostics while you edit.
 
-This repository holds the `heron` binary, its standard packages, the docs theme and the VS
-Code extension. What Heron does is specified apart from it, in Heron, in
-[aiviarium/specs](https://github.com/aiviarium/specs).
+This folder holds the `heron` binary, its standard packages, the docs theme and the VS
+Code extension. What Heron does is specified in Heron, in [`spec/heron`](../spec/heron).
 
 Heron is at 0.x. A release can still change the language and the standard packages in ways
 that make a tree that checked before fail, so pin the release a project uses.
@@ -22,17 +21,17 @@ that make a tree that checked before fail, so pin the release a project uses.
 On Linux or macOS:
 
 ```bash
-curl -fsSL https://forge.helight.dev/api/packages/aiviarium/generic/heron/latest/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/aiviarium/sparrow/main/heron/scripts/install.sh | sh
 ```
 
 The script installs the latest release to `~/.local/bin` after checking its SHA-256.
-`HERON_VERSION=0.21.0` picks an Aiviarium release, which is what a project's CI should do. On
-Windows, take `heron-windows-amd64.zip` from the release's folder,
-`https://forge.helight.dev/api/packages/aiviarium/generic/heron/vX.Y.Z/`, and put `heron.exe` on your `PATH`.
-Each release also has `heron.vsix`, the VS Code extension.
+`HERON_VERSION=0.1.0` picks a release, which is what a project's CI should do. On Windows, take
+`heron-windows-amd64.exe` from the [releases](https://github.com/aiviarium/sparrow/releases) and put
+it on your `PATH` as `heron.exe`.
 
 The standard packages are built in. A tree that imports packages from Git also needs `git`.
-To build `heron` yourself, see [CONTRIBUTING.md](.github/CONTRIBUTING.md#building-heron).
+To build `heron` yourself, run `scripts/build.sh` in this folder (it needs Go) or
+`go build ./cmd/heron`.
 
 ## Quick start
 
@@ -62,32 +61,25 @@ heron generate docs  # the same site as files, in .heron/docs/
 ```
 
 [`examples/`](examples) has larger trees, such as `parcels`, one API served over HTTP, gRPC, Connect and Sparrow.
+`scripts/spec-docs.sh` serves Heron's own docs from `../docs/heron`.
 
 ## Documentation
 
-The documentation is at [aiviarium.helight.dev/heron](https://aiviarium.helight.dev/heron/), the
-site Heron builds from its own spec. The version switch at the top opens the docs of a
-release.
+The documentation is at [aiviarium.github.io/sparrow/heron](https://aiviarium.github.io/sparrow/heron/),
+the site Heron builds from its own spec. Its sources are [`docs/heron`](../docs/heron) and
+[`spec/heron`](../spec/heron).
 
-- [Getting started](https://aiviarium.helight.dev/heron/heron_docs.learn.getting_started.html)
+- [Getting started](https://aiviarium.github.io/sparrow/heron/heron_docs.learn.getting_started.html)
   installs `heron` and builds a first tree and its site.
-- [How-to guides](https://aiviarium.helight.dev/heron/heron_docs.learn.howtos.html) take one task
-  each, from installing to giving agents the spec.
-- [Language](https://aiviarium.helight.dev/heron/heron.language.html) is the reference for the
-  format, schemas, markup, data, APIs, specifications and scripting.
-- [Commands](https://aiviarium.helight.dev/heron/heron.cli.html) has every `heron` command and
-  its options.
-- [For contributors](https://aiviarium.helight.dev/heron/contributor/), the same spec shows
-  the pages for people who work on Heron.
-- The [agent export](https://aiviarium.helight.dev/heron/agents/INDEX.md) is the spec as
-  Markdown for coding agents, with [llms.txt](https://aiviarium.helight.dev/heron/llms.txt).
+- [How-to guides](https://aiviarium.github.io/sparrow/heron/heron_docs.learn.howtos.html) take one
+  task each, from installing to giving agents the spec.
+- The [agent export](https://aiviarium.github.io/sparrow/heron/agents/INDEX.md) is the spec as
+  Markdown for coding agents, with [llms.txt](https://aiviarium.github.io/sparrow/heron/llms.txt).
 
-## Contributing and security
+## Contributing
 
-[CONTRIBUTING.md](.github/CONTRIBUTING.md) says how Heron is built from its spec and how
-changes get in. A change to what Heron does starts in aiviarium/specs, and a pull request starts
-with an issue. [SECURITY.md](.github/SECURITY.md) says what `heron` runs and how to report a
-vulnerability.
+See [`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md) at the repository's root. A change to what
+Heron does starts in `spec/heron`, and the checks are `scripts/check heron`.
 
 ## License
 

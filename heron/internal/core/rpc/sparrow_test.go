@@ -52,12 +52,12 @@ func sparrowField(t *testing.T, x *rpc.SparrowType, name string) *rpc.SparrowFie
 	return nil
 }
 
-// adminHashes are the hashes Sparrow's admin.json, in this checkout's
-// sparrow/test-vectors, gives the interface document of sparrow.hub.admin
+// adminHashes are the hashes Sparrow's admin.json, in this repository's
+// test-vectors/, gives the interface document of sparrow.hub.admin
 // and the facet that implements it.
 func adminHashes(t *testing.T) (iface, facet string) {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "sparrow", "test-vectors", "admin.json"))
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "test-vectors", "admin.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

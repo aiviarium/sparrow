@@ -41,8 +41,7 @@ var entries = map[string]string{
 	"schema":   "testdata/schema/index.heron",
 }
 
-// The spec package's entry, as the repository imports it: from
-// $HERON_SPECS_DIR or .heron/packages/ (scripts/spec-setup.sh puts it there).
+// The spec package's entry, spec/heron of the repository.
 func init() {
 	if e, err := fixtures.SpecEntry(filepath.Join("..", "..", "..")); err == nil {
 		entries["spec"] = e

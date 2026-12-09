@@ -11,14 +11,14 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 cd "$here"
-# The CLI the monorepo's Bun workspace installed, run directly: through npx,
+# The CLI the repository's Bun workspace installed, run directly: through npx,
 # each run costs more than the parse.
 ts=("$root/../node_modules/.bin/tree-sitter")
 
 fx=$(mktemp -d); trap 'rm -rf "$fx"' EXIT
 (cd "$root" && go run ./internal/core/fixtures/extract -out "$fx" >/dev/null)
-spec=$(cd "$root" && go run ./internal/core/fixtures/specdir)
-docs=$(cd "$root" && go run ./internal/core/fixtures/specdir -docs)
+spec=$root/../spec/heron
+docs=$root/../docs/heron
 
 files=()
 while IFS= read -r f; do files+=("$fx/$f"); done < <(

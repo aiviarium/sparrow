@@ -112,7 +112,7 @@ func TreePackage(t *resolve.Tree) string {
 	return PackageLabel(t.Root.Package)
 }
 
-// Plan is one workflow as Parrot reads it.
+// Plan is one workflow as an agent runner reads it.
 type Plan struct {
 	Format      string `json:"format"`
 	Name        string `json:"name"`
