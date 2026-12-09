@@ -119,6 +119,17 @@ reference_server: section {
     | `sparrow node run node.json` is a node made of commands. The spec lists facets (named relative to the node ID), their types and methods; a method runs a command per call (JSON on standard input and output) or goes to a long-running worker over JSON lines. The node joins with a `sparrow://node` link (section 4b), so a container or service needs only the spec and the link. `sparrow node init` prints a starting spec, `sparrow node check` validates one.
   }
 
+  @display("5c. The local hub (implementation)")
+  local_hub: guidance {
+    | `sparrow hub` with no `-config` runs the local hub, so that one `sparrow` binary is both the command line and a hub that needs no setup.
+    |
+    | - **State directory:** `-dir`, else `SPARROW_HUB_DIR`, else `$XDG_STATE_HOME/sparrow/hub`, else `~/.local/state/sparrow/hub` on Linux and `sparrow/hub` in the user's config directory elsewhere. It is made with mode 0700.
+    | - **First start:** the hub makes a key for the local administrator in `admin.key` (mode 0600) and writes `hub.json`, an ordinary static file a person may edit. Later starts read `hub.json` and change nothing. The file listens on `127.0.0.1` only, at port 7443 (`-port` chooses it when the file is made), with a self-signed certificate, `keys`, `web` (so the gateway is on), the data directory `data/` and the administrator `key:<fingerprint>` of that key, with no token in the file.
+    | - **Descriptor:** while the hub runs, `running.json` in the state directory holds what `-addr-file` holds (`webtransport`, `websocket`, `web`, `certHash`, `pin`) and `key`, the path of the administrator's key. The hub writes it again at every start once it listens, and removes it when it stops cleanly.
+    | - **Client commands:** with no `-hub`, `SPARROW_HUB`, `-token` or `-key`, a client command reads `running.json`, connects to its `websocket` endpoint, accepts exactly the certificate whose SPKI hash is `pin`, and signs in with the key in `key`. With no descriptor it fails with `no hub: start one with "sparrow hub", or pass -hub`.
+    | - **Reach:** the listener is loopback-only, and the pin is the only check of the certificate. A hub that other machines reach needs its own `hub.json` and certificate.
+  }
+
   @display("5b. Watch, listen and the gateway (implementation)")
   watch_listen_gateway: section {
     | What `sparrow watch`, the hub's `listen` addresses and the gateway do beyond the text above.

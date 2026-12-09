@@ -3,6 +3,7 @@
 // (sparrow.hub_admin), listening on WebTransport (HTTP/3) and WebSocket.
 //
 //	sparrow hub -config hub.json [-addr-file addrs.json]
+//	sparrow hub [-dir DIR] [-port N]    the local hub, with no configuration (local.go)
 //
 // The static configuration file (JSON) holds only what cannot come through
 // sparrow.hub.admin: listen addresses, TLS, the data directory and the
@@ -29,6 +30,7 @@ import (
 	"os"
 	"os/signal"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -316,10 +318,17 @@ func hubMain(args []string) {
 	fs := flag.NewFlagSet("sparrow hub", flag.ExitOnError)
 	cfgPath := fs.String("config", "", "static configuration file (JSON)")
 	addrFile := fs.String("addr-file", "", "write the listening endpoints (JSON) to this file once ready")
+	dir := fs.String("dir", localDir(), "without -config, the local hub's state directory")
+	port := fs.Int("port", 7443, "without -config, the port, when hub.json is first made")
 	_ = fs.Parse(args)
+	running := "" // the local hub's descriptor
 	if *cfgPath == "" {
-		fmt.Fprintln(os.Stderr, "usage: sparrow hub -config hub.json [-addr-file addrs.json]")
-		os.Exit(2)
+		var err error
+		if *cfgPath, err = initLocal(*dir, *port); err != nil {
+			fmt.Fprintln(os.Stderr, "sparrow hub:", err)
+			os.Exit(2)
+		}
+		running = filepath.Join(*dir, "running.json")
 	}
 	cfg, err := LoadConfig(*cfgPath)
 	if err != nil {
@@ -332,13 +341,18 @@ func hubMain(args []string) {
 	err = Run(ctx, cfg, log, func(a Addrs) {
 		log.Info("ready", "webtransport", a.WebTransport, "websocket", a.WebSocket, "certHash", a.CertHash, "pin", a.Pin)
 		if *addrFile != "" {
-			b, _ := json.MarshalIndent(a, "", "  ")
-			tmp := *addrFile + ".tmp"
-			if err := os.WriteFile(tmp, b, 0o600); err == nil {
-				_ = os.Rename(tmp, *addrFile)
+			_ = writeJSONFile(*addrFile, a)
+		}
+		if running != "" {
+			key, _ := filepath.Abs(filepath.Join(*dir, "admin.key"))
+			if err := writeJSONFile(running, localHub{Addrs: a, Key: key}); err != nil {
+				log.Warn("local hub descriptor", "err", err)
 			}
 		}
 	})
+	if running != "" {
+		_ = os.Remove(running)
+	}
 	if err != nil {
 		log.Error("sparrow hub", "err", err)
 		os.Exit(1)

@@ -174,6 +174,8 @@ NETSIM_SEED=123 go test ./netsimtest -run TestLossyWebTransport -v
 
 ## Hub
 
+With no configuration, `sparrow hub` runs the local hub (state in `~/.local/state/sparrow/hub`, loopback only, port 7443), and `sparrow facets`, `call` and the other client commands find it when no `-hub` is given. The rest of this section configures a hub by hand.
+
 ```sh
 go build -o bin/ ./cmd/sparrow
 cat > hub.json <<'JSON'

@@ -191,6 +191,9 @@ func (h *hubFlags) connect(ctx context.Context) (*conn, error) { return h.connec
 // connectWith is connect with a session configuration of the caller's, such
 // as a hook on the hub's schema updates.
 func (h *hubFlags) connectWith(ctx context.Context, cfg func(*session.Config)) (*conn, error) {
+	if h.hub == "" && h.token == "" && h.keyFile == "" {
+		return connectLocal(ctx, cfg)
+	}
 	if h.hub == "" {
 		return nil, errors.New("which hub? Give -hub or set SPARROW_HUB")
 	}
@@ -200,7 +203,7 @@ func (h *hubFlags) connectWith(ctx context.Context, cfg func(*session.Config)) (
 			return nil, err
 		}
 		ep := wsEndpoint(h.hub)
-		c, err := dialDirect(ctx, ep, k.Auth(keyauth.Audience(ep), time.Now()), cfg)
+		c, err := dialDirect(ctx, ep, k.Auth(keyauth.Audience(ep), time.Now()), cfg, node.DialOptions{})
 		return c, explainKeyRefusal(k, err)
 	}
 	base := webBase(h.hub)
@@ -209,7 +212,7 @@ func (h *hubFlags) connectWith(ctx context.Context, cfg func(*session.Config)) (
 		if h.token != "" {
 			auth = &wire.Auth{Scheme: "bearer", Credentials: cbor.AppendText(nil, h.token)}
 		}
-		return dialDirect(ctx, h.hub, auth, cfg)
+		return dialDirect(ctx, h.hub, auth, cfg, node.DialOptions{})
 	}
 	o := client.Options{Base: base, Tokens: h.tokens(base), Client: web.ClientInfo{Name: "sparrow", Version: buildVersion()}}
 	if cfg != nil {
@@ -225,9 +228,9 @@ func (h *hubFlags) connectWith(ctx context.Context, cfg func(*session.Config)) (
 	return &conn{s: c.Session, close: c.Close}, nil
 }
 
-func dialDirect(ctx context.Context, endpoint string, auth *wire.Auth, cfg func(*session.Config)) (*conn, error) {
+func dialDirect(ctx context.Context, endpoint string, auth *wire.Auth, cfg func(*session.Config), do node.DialOptions) (*conn, error) {
 	n := node.New(node.Options{Auth: auth, Session: cfg})
-	if err := n.Dial(ctx, endpoint, node.DialOptions{}); err != nil {
+	if err := n.Dial(ctx, endpoint, do); err != nil {
 		return nil, err
 	}
 	return &conn{s: n.Session(), close: n.Close}, nil
