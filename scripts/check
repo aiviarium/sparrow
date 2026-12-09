@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# The checks of this repository, the same on a laptop and in CI, where each
+# lane is a job.
+#
+#   scripts/check            every lane a push runs
+#   scripts/check LANE...    only those lanes
+#   scripts/check --list     the lanes
+#
+# The tools are the ones mise.toml names (mise install). Missing ones fail a
+# lane with a message, except Docker for signin's Postgres tests, shellcheck,
+# actionlint and Vale, whose checks are skipped with a message.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+export PATH="$root/.cache/bin:$PATH"
+
+push="go signin upgrade vectors ts specs lint heron"
+nightly="fuzz fuzz-ts node20 browser" # by name only: slow, or need a browser or Node 20
+
+have() { command -v "$1" >/dev/null 2>&1; }
+need() { have "$1" || { echo "check: $1 is not installed ($2)" >&2; exit 1; }; }
+step() { printf '\n-- %s\n' "$*"; }
+gofmt_check() {
+  local out
+  out=$(gofmt -l "$@")
+  [ -z "$out" ] || { echo "gofmt needed:"; echo "$out"; return 1; }
+}
+# The JavaScript packages: one install at the root, whose postinstall builds
+# the two TypeScript packages.
+js() { need bun "bun.sh"; step "bun install"; bun install --frozen-lockfile --silent; }
+heron() { "$root/scripts/heron" "$@"; }
+
+# A throwaway Postgres for signin's tests in SIGNIN_TEST_POSTGRES, unless one is set.
+postgres() {
+  [ -z "${SIGNIN_TEST_POSTGRES:-}" ] || return 0
+  if ! have docker || ! docker info >/dev/null 2>&1; then
+    echo "check: no Docker, so signin's Postgres tests are skipped (or set SIGNIN_TEST_POSTGRES)"
+    return 0
+  fi
+  local name="sparrow-check-pg-$$" port
+  docker run -d --rm --name "$name" -e POSTGRES_USER=test -e POSTGRES_PASSWORD=test \
+    -p 127.0.0.1::5432 postgres:17-alpine -c fsync=off >/dev/null
+  trap 'docker rm -f "'"$name"'" >/dev/null 2>&1 || true' EXIT
+  for _ in $(seq 1 120); do
+    docker exec "$name" pg_isready -q -h 127.0.0.1 -U test && break
+    sleep 0.5
+  done
+  port=$(docker port "$name" 5432/tcp | head -n1 | sed 's/.*://')
+  export SIGNIN_TEST_POSTGRES="postgres://test:test@127.0.0.1:$port/postgres?sslmode=disable"
+}
+
+lane_go() {
+  cd go
+  step "go vet"; go vet ./...
+  step gofmt; gofmt_check .
+  step "key exchange is not restricted"; ../scripts/check-key-exchange.sh
+  step "sparrow.hub.admin from its Heron source"; adminiface/heron/generate.sh --check
+  step "go test -race"; go test -race ./...
+}
+
+lane_signin() {
+  cd signin
+  step "go vet"; go vet ./...
+  step gofmt; gofmt_check .
+  postgres
+  step "go test -race"; go test -race ./...
+}
+
+lane_upgrade() {
+  cd upgrade
+  step "go vet"; go vet ./...
+  step gofmt; gofmt_check .
+  step "go test -race"; go test -race ./...
+}
+
+lane_vectors() {
+  js
+  out=$(mktemp -d "$root/.cache/vectors.XXXXXX")
+  trap 'rm -rf "$out"' EXIT
+  cd tools/vectorgen-go
+  step "go vet"; go vet ./...
+  step "regenerate the vectors; the committed ones are current"
+  go run . -out "$out"
+  diff -r -x README.md "$root/test-vectors" "$out"
+  step "verify with the independent JavaScript verifier (Node 24.7 or later)"
+  cd ../verify-js && node verify.mjs ../../test-vectors
+}
+
+lane_ts() {
+  js
+  step "typecheck"; bun run typecheck
+  step "test (the core's tests run the Go side too)"; bun run test
+}
+
+lane_specs() {
+  have vale && export HERON_REQUIRE_VALE=1 || echo "check: no Vale, so the prose lints are skipped"
+  local t
+  for t in spec/sparrow spec/heron spec/authoring docs/sparrow docs/heron . heron go/adminiface/heron; do
+    step "$t: check, lint"; heron check "$t"; heron lint "$t"
+  done
+  step "fmt --check"
+  heron fmt --check spec docs index.heron heron/index.heron go/adminiface/heron
+}
+
+lane_lint() {
+  step "no plan files: plans go into the spec or an issue"
+  local plans
+  plans=$(git ls-files | grep -iE '(^|/)(plans|roadmap)/|(^|/)(plan|roadmap)[^/]*\.md$|(^|/)status\.md$' | grep -v '\.heron\.md$' || true)
+  [ -z "$plans" ] || { echo "$plans"; return 1; }
+  step "go.work uses every Go module"
+  [ "$(git ls-files '*go.mod' | xargs -n1 dirname | sed 's#^#./#' | sort)" = \
+    "$(go work edit -json | sed -n 's/.*"DiskPath": "\(.*\)".*/\1/p' | sort)" ] || { echo "go.work and the go.mod files disagree"; return 1; }
+  step shellcheck
+  if have shellcheck; then
+    # Heron's other scripts, heron/scripts/*.sh, are not checked yet.
+    shellcheck -x scripts/* go/adminiface/heron/generate.sh e2e/browser/run.sh heron/scripts/install.sh
+  else echo "check: no shellcheck, skipped"; fi
+  step actionlint
+  if have actionlint; then actionlint; else echo "check: no actionlint, skipped"; fi
+  step "public names"; scripts/public-check
+}
+
+# The nightly lanes. (heron and heron-LANE run heron/scripts/ci.sh, below.)
+lane_fuzz() {
+  # FUZZ_PKGS and FUZZTIME narrow and shorten it.
+  cd go
+  local pkg targets t
+  for pkg in ${FUZZ_PKGS:-admin cbor hub hybridsig names schema session transport/pipe value web wire}; do
+    targets=$(go test -list '^Fuzz' "./$pkg" | grep '^Fuzz' || true)
+    [ -n "$targets" ] || { echo "no fuzz targets in $pkg"; return 1; }
+    for t in $targets; do
+      step "$pkg $t"
+      go test "./$pkg" -run '^$' -fuzz "^$t\$" -fuzztime "${FUZZTIME:-15s}"
+    done
+  done
+}
+lane_fuzz-ts() {
+  js
+  cd packages/sparrow
+  SPARROW_FUZZ_ITERS=50000 SPARROW_FUZZ_SEED=${GITHUB_RUN_NUMBER:-$RANDOM} \
+    npx vitest run --testTimeout=600000 test/fuzz.test.ts test/interop.test.ts
+}
+lane_node20() {
+  [ "$(node -p 'process.versions.node.split(".")[0]')" = 20 ] || { echo "check: node20 needs Node 20"; return 1; }
+  js
+  cd packages/sparrow
+  npx tsc -p tsconfig.test.json --noEmit
+  npx vitest run
+}
+lane_browser() {
+  js
+  NODE_PATH="$root/node_modules" e2e/browser/run.sh
+}
+
+# A lane runs in the background subshell of its own, where errexit holds.
+run_lane() {
+  set -e
+  case $1 in
+    heron) heron/scripts/ci.sh ;;
+    heron-*) heron/scripts/ci.sh "${1#heron-}" ;;
+    *) "lane_$1" ;;
+  esac
+}
+
+case "${1:-}" in
+  --list)
+    echo "$push"
+    echo "heron-LANE, for a lane of heron/scripts/ci.sh --list"
+    echo "nightly: $nightly"
+    exit 0 ;;
+  -h | --help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+esac
+mkdir -p .cache
+lanes=("$@")
+[ ${#lanes[@]} -gt 0 ] || read -ra lanes <<<"$push"
+for l in "${lanes[@]}"; do
+  [ "$l" = heron ] || [ "${l#heron-}" != "$l" ] || declare -F "lane_$l" >/dev/null ||
+    { echo "check: no lane $l (scripts/check --list)" >&2; exit 2; }
+done
+failed=()
+for l in "${lanes[@]}"; do
+  printf '\n==== %s\n' "$l"
+  start=$SECONDS
+  run_lane "$l" &
+  if wait $!; then r=ok; else r=FAIL; failed+=("$l"); fi
+  printf '==== %s: %s, %ss\n' "$l" "$r" "$((SECONDS - start))"
+done
+[ ${#failed[@]} -eq 0 ] || { echo; echo "FAIL: ${failed[*]}"; exit 1; }
+echo; echo ok

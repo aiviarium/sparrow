@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Runs the heron of this checkout, built from heron/ into .cache/bin, so every
+# check and generator uses the same heron as the tree it sits in. Go's build
+# cache makes a rebuild a link step when heron/ has not changed.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+bin="$root/.cache/bin"
+mkdir -p "$bin"
+tmp="$(mktemp "$bin/.heron.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
+(cd "$root/heron" && go build -o "$tmp" ./cmd/heron)
+# A rename, so a heron another check is running keeps its file.
+mv -f "$tmp" "$bin/heron"
+trap - EXIT
+exec "$bin/heron" "$@"

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# This repository is public: nothing tracked in it names a private project,
+# an internal host or a private repository. Fails on a match, listing it.
+#
+#   scripts/public-check
+#
+# The names are the pattern below; the script itself is the one file
+# that spells them.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+names='rookery|magpie|parrot|\bcrow\b|tail11f3ff|ovh-dev|aiviarium/(aiviarium|specs|mono)|forge\.helight\.dev'
+if hits=$(git grep -nIiE "$names" -- . ':!scripts/public-check'); then
+  echo "$hits"
+  echo "public-check: the lines above name something private; use neutral wording or made-up names" >&2
+  exit 1
+fi
+echo "public-check: ok"

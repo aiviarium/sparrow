@@ -5,21 +5,5 @@ go/sparrow
 packages/*/dist/
 /dist/
 .heron/
-
-# The prose styles `heron run setup` writes for the spec's lints.
-.vale/styles/Claude/
-.vale/styles/Coach/
-.vale/styles/Direct/
-.vale/styles/GenZ/
-.vale/styles/Human/
-.vale/styles/Simple/
-.vale/styles/Std/
-.vale/styles/config/
-
-# heron:begin (managed by heron; edits inside are replaced)
-# from heron agents
-/.agents/AGENTS.md
-/.agents/context/
-/.agents/heron.json
-# heron:end
+.cache/
 /tools/vectorgen-go/vectorgen-go

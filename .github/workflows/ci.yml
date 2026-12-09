@@ -1,381 +1,154 @@
 name: ci
 
-# Each job runs only for the paths it covers (the changes job), and the jobs run side by side. A pull request's CI
-# keeps under 5 minutes from push to result; the longer fuzzing runs nightly and on main.
+# Every job runs one lane of scripts/check, the same command as on a laptop,
+# on a GitHub-hosted runner. The jobs run side by side and a push is checked
+# in about 5 minutes. The slow lanes (fuzzing, Node 20, the browser test) run
+# nightly and on dispatch only. There are no pull requests: the repository
+# is trunk-based.
 on:
-  # main only: a branch's pushes run as its pull request's.
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
-  # Nightly: every job, with the longer fuzzing.
   schedule:
     - cron: '29 3 * * *'
 
 permissions:
   contents: read
 
-# A pull request's newer push cancels its older run; every push to main runs to the end.
-concurrency:
-  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  # Vale, for the prose lints: the version of mise.toml, from its release.
+  VALE_VERSION: '3.28.1'
+  VALE_SHA256: 068954ad869ebec24b8dec6ebcd1cbb1fd5f5a83e966a35baedfae8b2cdc093a
 
 jobs:
-  # The tree in index.heron: Sparrow's spec at the commit heron.lock pins,
-  # checked with heron.
-  spec:
+  lane:
+    name: ${{ matrix.lane }}
     runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version: stable
-          cache: false
-      - run: scripts/spec-check.sh
-  # Which areas the change touches; on main, nightly and by hand every area runs.
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      go: ${{ github.event_name != 'pull_request' || steps.f.outputs.go == 'true' }}
-      signin: ${{ github.event_name != 'pull_request' || steps.f.outputs.signin == 'true' }}
-      upgrade: ${{ github.event_name != 'pull_request' || steps.f.outputs.upgrade == 'true' }}
-      vectors: ${{ github.event_name != 'pull_request' || steps.f.outputs.vectors == 'true' }}
-      browser: ${{ github.event_name != 'pull_request' || steps.f.outputs.browser == 'true' }}
-      js: ${{ github.event_name != 'pull_request' || steps.f.outputs.js == 'true' }}
-    steps:
-      - uses: actions/checkout@v4
-      # Plans go into the spec (aiviarium/specs) or an issue, never here.
-      - name: No plan files
-        run: |
-          plans=$(git ls-files | grep -iE '(^|/)(plans|roadmap)/|(^|/)(plan|roadmap)[^/]*\.md$|(^|/)status\.md$' || true)
-          if [ -n "$plans" ]; then
-            echo "::error::Plan files: write what they decide into the spec in aiviarium/specs, and open work as an issue"
-            echo "$plans"
-            exit 1
-          fi
-      - uses: dorny/paths-filter@v3
-        if: github.event_name == 'pull_request'
-        id: f
-        with:
-          filters: |
-            go:
-              - 'go/**'
-              - 'test-vectors/**'
-              - 'scripts/check-key-exchange.sh'
-              - '.github/workflows/ci.yml'
-            signin:
-              - 'signin/**'
-              - '.github/workflows/ci.yml'
-            upgrade:
-              - 'upgrade/**'
-              - '.github/workflows/ci.yml'
-            vectors:
-              - 'tools/**'
-              - 'test-vectors/**'
-              - '.github/workflows/ci.yml'
-            browser:
-              - 'go/**'
-              - 'e2e/**'
-              - '.github/workflows/ci.yml'
-            # The TypeScript tests run the Go side for interop.
-            js:
-              - 'packages/**'
-              - 'package.json'
-              - 'package-lock.json'
-              - 'test-vectors/**'
-              - 'go/**'
-              - '.github/workflows/ci.yml'
-
-  go:
-    name: go (vet, gofmt, race tests)
-    needs: changes
-    if: needs.changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    defaults:
-      run:
-        working-directory: go
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go/go.mod
-          cache-dependency-path: go/go.sum
-      - name: go vet
-        run: go vet ./...
-      - name: Hybrid key exchange not restricted
-        run: ../scripts/check-key-exchange.sh
-      - name: gofmt
-        run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "gofmt -l lists:"; echo "$unformatted"; exit 1
-          fi
-      - name: sparrow.hub.admin from its Heron source
-        run: adminiface/heron/generate.sh --check
-      - name: go test -race
-        run: go test -race -count=1 ./...
-
-  # The signin module at the repository root, with its own go.mod: the go job's ./... does not reach it.
-  signin:
-    name: signin (vet, gofmt, race tests, Postgres)
-    needs: changes
-    if: needs.changes.outputs.signin == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    services:
-      postgres:
-        image: postgres:17-alpine
-        env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    defaults:
-      run:
-        working-directory: signin
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: signin/go.mod
-          cache-dependency-path: signin/go.sum
-      - name: go vet
-        run: go vet ./...
-      - name: gofmt
-        run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "gofmt -l lists:"; echo "$unformatted"; exit 1
-          fi
-      - name: go test -race
-        env:
-          SIGNIN_TEST_POSTGRES: postgres://test:test@127.0.0.1:5432/postgres?sslmode=disable
-        run: go test -race -count=1 ./...
-
-  # The upgrade module at the repository root, with its own go.mod: the go job's ./... does not reach it. It has no
-  # dependencies, so there is nothing to cache.
-  upgrade:
-    name: upgrade (vet, gofmt, race tests)
-    needs: changes
-    if: needs.changes.outputs.upgrade == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    defaults:
-      run:
-        working-directory: upgrade
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: upgrade/go.mod
-          cache: false
-      - name: go vet
-        run: go vet ./...
-      - name: gofmt
-        run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            echo "gofmt -l lists:"; echo "$unformatted"; exit 1
-          fi
-      - name: go test -race
-        run: go test -race -count=1 ./...
-
-  vectors:
-    name: vectors (regenerate, no drift, verify-js)
-    needs: changes
-    if: needs.changes.outputs.vectors == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: tools/vectorgen-go/go.mod
-          cache-dependency-path: tools/vectorgen-go/go.sum
-      - uses: actions/setup-node@v4
-        with:
-          # ML-DSA-65 in node:crypto, for the composite key credentials, is in Node 24.7 and later.
-          node-version: '24'
-          cache: npm
-          cache-dependency-path: tools/verify-js/package-lock.json
-      - name: Regenerate vectors
-        working-directory: tools/vectorgen-go
-        run: |
-          go vet ./...
-          go run . -out ../../test-vectors
-      - name: Check the committed vectors are current
-        run: git diff --exit-code -- test-vectors
-      - name: Verify with the independent JS verifier
-        working-directory: tools/verify-js
-        run: |
-          npm ci
-          npm run -s verify
-
-  # Every fuzz target of the packages. A pull request runs them for 5 s each in two jobs of about 14 targets;
-  # main, the nightly run and a manual one for 15 s each, a job per package.
-  fuzz:
-    name: fuzz (${{ matrix.pkg }})
-    needs: changes
-    if: needs.changes.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        pkg: ${{ fromJSON(github.event_name == 'pull_request' && '["cbor hybridsig web wire", "admin hub names schema session transport/pipe value"]' || '["admin", "cbor", "hub", "hybridsig", "names", "schema", "session", "transport/pipe", "value", "web", "wire"]') }}
-    defaults:
-      run:
-        working-directory: go
+        # node: the Node version the lane needs, if any. The others are the
+        # tools it needs besides Go and Bun.
+        include:
+          - { lane: go }
+          - { lane: signin }
+          - { lane: upgrade }
+          - { lane: vectors, node: '24' } # ML-DSA-65 in node:crypto is in Node 24.7 and later
+          - { lane: ts, node: '22' }
+          - { lane: specs, vale: true }
+          - { lane: lint, actionlint: true }
+          - { lane: heron-lint, node: '22', vale: true, sumtype: true }
+          - { lane: heron-web, node: '22' }
+          - { lane: heron-gotest, node: '22', vale: true }
+          - { lane: heron-golsp }
+          - { lane: heron-gorace }
+          - { lane: heron-treesitter, node: '22' }
+          - { lane: heron-tree, node: '22' }
+          - { lane: heron-e2e, node: '22', vale: true, pnpm: true }
+          - { lane: heron-unit1, node: '22' }
+          - { lane: heron-vscode, node: '22' }
+          - { lane: heron-docs, node: '22', chromium: true }
+          - { lane: heron-docslens, node: '22', chromium: true }
+          - { lane: heron-docsspec, node: '22', chromium: true }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
-          go-version-file: go/go.mod
-          cache-dependency-path: go/go.sum
-      - name: Fuzz every target of the packages
-        # go test -fuzz takes one target per run.
-        env:
-          PKGS: ${{ matrix.pkg }}
-          FUZZTIME: ${{ github.event_name == 'pull_request' && '5s' || '15s' }}
-        run: |
-          set -eu
-          for pkg in $PKGS; do
-            targets=$(go test -list '^Fuzz' "./$pkg" | grep '^Fuzz' || true)
-            [ -n "$targets" ] || { echo "no fuzz targets in $pkg"; exit 1; }
-            for t in $targets; do
-              echo "::group::$pkg $t"
-              go test "./$pkg" -run '^$' -fuzz "^$t\$" -fuzztime "$FUZZTIME"
-              echo "::endgroup::"
-            done
-          done
-      - name: Name the artifact
-        if: failure()
-        id: artifact
-        env:
-          PKG: ${{ matrix.pkg }}
-        run: |
-          name=${PKG//\//-}
-          echo "name=fuzz-crashers-${name// /-}" >> "$GITHUB_OUTPUT"
-      - name: Keep the failing inputs
-        if: failure()
-        uses: actions/upload-artifact@v4
+          go-version-file: go.work
+          cache-dependency-path: '**/go.sum'
+      - uses: actions/setup-node@v7
+        if: matrix.node
         with:
-          name: ${{ steps.artifact.outputs.name }}
+          node-version: ${{ matrix.node }}
+      # The version of mise.toml.
+      - uses: oven-sh/setup-bun@v2
+        if: matrix.node
+        with:
+          bun-version: '1.4.3'
+      - uses: pnpm/action-setup@v6
+        if: matrix.pnpm
+        with:
+          version: 10.28.0 # as mise.toml: the sample tree's setup wants pnpm
+      - name: Vale
+        if: matrix.vale
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/vale.tar.gz" "https://github.com/vale-cli/vale/releases/download/v$VALE_VERSION/vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          echo "$VALE_SHA256  $RUNNER_TEMP/vale.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$RUNNER_TEMP/vale.tar.gz" -C "$HOME/.local/bin" vale
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: go-check-sumtype
+        if: matrix.sumtype
+        run: go install github.com/alecthomas/go-check-sumtype/cmd/go-check-sumtype@v0.5.0
+      - name: actionlint
+        if: matrix.actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Chromium for Playwright
+        if: matrix.chromium
+        run: |
+          pw=$(node -p 'require("./heron/web/package.json").devDependencies.playwright')
+          npx --yes "playwright@$pw" install --with-deps chromium
+      # Some tests and end-to-end scripts commit in scratch repositories.
+      - name: Git identity
+        run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.invalid"
+      - run: scripts/check ${{ matrix.lane }}
+
+  # Nightly and by hand: the lanes too slow or too particular for a push.
+  nightly:
+    name: ${{ matrix.lane }} ${{ matrix.pkgs }}
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Every fuzz target of a package for 15 s, a job per package.
+          - { lane: fuzz, pkgs: admin }
+          - { lane: fuzz, pkgs: cbor }
+          - { lane: fuzz, pkgs: hub }
+          - { lane: fuzz, pkgs: hybridsig }
+          - { lane: fuzz, pkgs: names }
+          - { lane: fuzz, pkgs: schema }
+          - { lane: fuzz, pkgs: session }
+          - { lane: fuzz, pkgs: transport/pipe }
+          - { lane: fuzz, pkgs: value }
+          - { lane: fuzz, pkgs: web }
+          - { lane: fuzz, pkgs: wire }
+          - { lane: fuzz-ts, node: '22' }
+          - { lane: node20, node: '20' }
+          - { lane: browser, node: '22', chromium: true }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.work
+          cache-dependency-path: '**/go.sum'
+      - uses: actions/setup-node@v7
+        if: matrix.node
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: oven-sh/setup-bun@v2
+        if: matrix.node
+        with:
+          bun-version: '1.4.3'
+      - name: Chromium for Playwright
+        if: matrix.chromium
+        run: |
+          pw=$(node -p 'require("./heron/web/package.json").devDependencies.playwright')
+          npx --yes "playwright@$pw" install --with-deps chromium
+      - run: scripts/check ${{ matrix.lane }}
+        env:
+          FUZZ_PKGS: ${{ matrix.pkgs }}
+      - name: Keep the failing fuzz inputs
+        if: failure() && matrix.lane == 'fuzz'
+        uses: actions/upload-artifact@v5
+        with:
+          name: fuzz-crashers-${{ strategy.job-index }}
           path: go/**/testdata/fuzz
           if-no-files-found: ignore
-
-  browser:
-    name: browser (headless Chromium, Playwright)
-    needs: changes
-    if: needs.changes.outputs.browser == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go/go.mod
-          cache-dependency-path: go/go.sum
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Install Playwright and its Chromium
-        run: |
-          npm install -g playwright@1.63.0
-          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
-          npx -y playwright@1.63.0 install --with-deps chromium
-      - name: TestBrowser
-        working-directory: go
-        env:
-          SPARROW_BROWSER: '1'
-        run: go test -count=1 -run TestBrowser -v ./cmd/sparrow
-
-  packages:
-    name: client (typecheck, tests)
-    needs: changes
-    if: needs.changes.outputs.js == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go/go.mod
-          cache-dependency-path: go/go.sum
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - name: Install
-        run: npm ci
-      - name: Build
-        run: npm run build
-      - name: Type-check
-        run: npx tsc --noEmit -p packages/client
-      - name: Test the client
-        run: npm test -w @aiviarium/sparrow-client
-
-  ts:
-    name: sparrow (Node ${{ matrix.node-version }}, typecheck, tests, Go interop)
-    needs: changes
-    if: needs.changes.outputs.js == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: ['20', '22']
-    defaults:
-      run:
-        working-directory: packages/sparrow
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go/go.mod
-          cache-dependency-path: go/go.sum
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - name: Install
-        run: npm ci
-      - name: Type-check sources and tests
-        run: npm run typecheck
-      - name: Test (vectors, scenarios, sessions, bindings, faults, fuzzing, Go interop and differential)
-        run: npm test
-      - name: Longer fuzz and Go differential run
-        if: matrix.node-version == '22'
-        env:
-          SPARROW_FUZZ_ITERS: '50000'
-          SPARROW_FUZZ_SEED: ${{ github.run_number }}
-        run: npx vitest run test/fuzz.test.ts test/interop.test.ts
-
-  # One status to require: it fails when a job that ran failed, and passes when the paths skipped them.
-  ci:
-    if: always()
-    needs: [changes, go, signin, upgrade, vectors, fuzz, browser, packages, ts]
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    steps:
-      - name: The jobs' results
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-        run: |
-          echo "$RESULTS"
-          for r in $RESULTS; do
-            case $r in success|skipped) ;; *) exit 1 ;; esac
-          done

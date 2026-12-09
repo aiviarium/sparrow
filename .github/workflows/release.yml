@@ -1,142 +1,44 @@
+# A tag v* releases: the sparrow and heron binaries for every platform, and
+# SHA256SUMS over them, attached to a GitHub Release (scripts/dist), and the
+# Go module go/ tagged go/v* on the same commit. Nothing
+# else triggers it.
 name: release
 
-# A tag vX.Y.Z or vX.Y.Z-rc.N publishes a release. Run by hand
-# (gh workflow run release.yml --ref BRANCH) it is a rehearsal: it builds
-# everything and uploads it as a workflow artifact, and creates no release and
-# pushes no tag.
 on:
   push:
     tags: ['v*']
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  verify:
-    name: verify
+  release:
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.v.outputs.version }}
-      prerelease: ${{ steps.v.outputs.prerelease }}
-    steps:
-      - id: v
-        env:
-          EVENT: ${{ github.event_name }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          if [ "$EVENT" = workflow_dispatch ]; then
-            echo "version=0.0.0-rehearsal" >> "$GITHUB_OUTPUT"
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          # vX.Y.Z or vX.Y.Z-rc.N, no leading zeros
-          re='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.(0|[1-9][0-9]*))?$'
-          if ! [[ "$TAG" =~ $re ]]; then
-            echo "::error::tag $TAG is not vX.Y.Z or vX.Y.Z-rc.N"
-            exit 1
-          fi
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-          if [ -n "${BASH_REMATCH[4]}" ]; then
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          fi
-
-  build:
-    name: build
-    needs: [verify]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go/go.mod
-          cache-dependency-path: go/go.sum
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      # Five binaries, the JS package tarballs, release.json from the built
-      # linux/amd64 binary, and SHA256SUMS over all of them (scripts/dist.sh).
-      - name: Build
-        run: scripts/dist.sh "${{ needs.verify.outputs.version }}"
-      # SHA256SUMS.sig: a composite ML-DSA-65 and Ed25519 signature of
-      # SHA256SUMS with the org's release key (sparrow.compat.signatures). The
-      # key is the org secret AIVIARIUM_RELEASE_SIGNING_KEY, the file
-      # `relsign keygen` writes, and relsign reads it only from the
-      # environment. Until the secret exists, releases go out unsigned with a
-      # warning, and verifiers warn and check the sums alone.
-      - name: Sign
-        working-directory: go
-        env:
-          AIVIARIUM_RELEASE_SIGNING_KEY: ${{ secrets.AIVIARIUM_RELEASE_SIGNING_KEY }}
-        run: |
-          if [ -z "$AIVIARIUM_RELEASE_SIGNING_KEY" ]; then
-            echo "::warning::AIVIARIUM_RELEASE_SIGNING_KEY is not set; this release has no SHA256SUMS.sig"
-            exit 0
-          fi
-          go run ./cmd/relsign sign ../dist/SHA256SUMS
-          go run ./cmd/relsign verify ../dist/SHA256SUMS
-      - name: Show the manifest
-        run: cat dist/release.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dist
-          path: dist/*
-          if-no-files-found: error
-
-  publish:
-    name: publish
-    # Only a tag publishes. The rehearsal stops at the artifact above.
-    if: github.event_name == 'push'
-    needs: [verify, build]
-    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
-      id-token: write
-      attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
-          name: dist
-          path: dist
-      - uses: actions/attest-build-provenance@v2
-        with:
-          subject-path: dist/*
-      - name: Notes header
+          go-version-file: go.work
+          cache-dependency-path: '**/go.sum'
+      - name: Build
         env:
           TAG: ${{ github.ref_name }}
-        run: |
-          {
-            echo "Sparrow $TAG."
-            echo
-            echo "Assets are raw binaries named \`sparrow-<os>-<arch>[.exe]\` and the JS packages as tarballs, \`sparrow-X.Y.Z.tgz\` and \`sparrow-client-X.Y.Z.tgz\`. \`SHA256SUMS\` covers every asset, and \`release.json\` lists what this release provides. The Go module is \`github.com/aiviarium/sparrow/go@go/$TAG\`."
-            echo
-            echo "Verify a download with \`sha256sum -c SHA256SUMS\`, or with \`gh attestation verify FILE --repo $GITHUB_REPOSITORY\`. \`SHA256SUMS.sig\`, when present, signs \`SHA256SUMS\` with the release key; check it with \`go run github.com/aiviarium/sparrow/go/cmd/relsign@latest verify SHA256SUMS\`."
-          } > notes-header.md
+        run: scripts/dist dist "${TAG#v}"
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
         run: |
           flags=()
-          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" \
-            --generate-notes --notes-file notes-header.md "${flags[@]}"
-      # The Go module lives in go/, so its version tag is go/vX.Y.Z on the same
-      # commit. A go/ tag already pushed on that commit is kept; one on another
-      # commit fails the step.
+          case $TAG in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$TAG" dist/* --verify-tag --title "$TAG" --generate-notes "${flags[@]}"
+      # The Go module lives in go/, so its version is the tag go/vX.Y.Z on the same commit.
       - name: Tag the Go module
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          if have=$(git ls-remote origin "refs/tags/go/$TAG" "refs/tags/go/$TAG^{}" | tail -1 | cut -f1) && [ -n "$have" ]; then
-            if [ "$have" = "$GITHUB_SHA" ]; then echo "go/$TAG already tags $GITHUB_SHA"; exit 0; fi
-            echo "::error::go/$TAG tags $have, not $GITHUB_SHA"; exit 1
-          fi
           git tag "go/$TAG" "$GITHUB_SHA"
           git push origin "refs/tags/go/$TAG"
