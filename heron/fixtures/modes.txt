@@ -7,4 +7,4 @@
 # languages are "other".
 # Modes: heron, heron-error, heron-sketch (elides parts with …), heron-md, heron-macro, heron-fragment, other.
 
-language.grammar.productions.surface    other    # the surface grammar, in EBNF
+sparrow.language.grammar.productions.surface    other    # the surface grammar, in EBNF

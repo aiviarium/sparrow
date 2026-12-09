@@ -1,9 +1,11 @@
 // Package fixtures reads the parser and checker fixtures from the example
-// nodes of the spec package (spec/heron) and its docs package (docs/heron),
-// their only source: every fenced code block in the `|` lines of a
-// `name: example { … }` node is one fixture, keyed by the node's path, so
-// changing an example changes what the implementation is tested against.
-// Nothing is copied.
+// nodes of the spec package (spec/heron), the language section of
+// Sparrow's spec package (spec/sparrow, its language/ folder) and the docs
+// package (docs/heron), their only source: every fenced code block in the
+// `|` lines of a `name: example { … }` node is one fixture, keyed by the
+// node's path, so changing an example changes what the implementation is
+// tested against. A key of the Sparrow package starts with "sparrow.", as
+// "sparrow.language.core_format.tour.format_tour". Nothing is copied.
 package fixtures
 
 import (
@@ -31,8 +33,10 @@ const (
 
 // Block is one fenced code block of an example node of the spec package.
 type Block struct {
-	// Path is the example node's path inside the spec package, as
-	// "language.core_format.tour.format_tour".
+	// Path is the example node's path inside its package, as
+	// "language.specifications.priorities.priority_example", and with
+	// "sparrow." before it for the Sparrow package's, as
+	// "sparrow.language.core_format.tour.format_tour".
 	Path string `json:"path"`
 	// Index is the block's 1-based position among its node's blocks.
 	Index int    `json:"index"`
@@ -40,7 +44,7 @@ type Block struct {
 	Mode  string `json:"mode"`
 	// File names the block in messages: the spec file holding it,
 	// relative to the package's folder, and the block's first line, as
-	// "language/core_format/tour.heron:21".
+	// "language/specifications/priorities.heron:21".
 	File string `json:"file"`
 	// Source is the spec file's absolute path.
 	Source  string `json:"-"`
@@ -75,8 +79,8 @@ func (b Block) Ext() string {
 	return "." + b.Lang
 }
 
-// Name is a file name for the block, unique in the package, as
-// "language.core_format.tour.format_tour.heron".
+// Name is a file name for the block, unique among the fixtures, as
+// "sparrow.language.core_format.tour.format_tour.heron".
 func (b Block) Name() string {
 	name := b.Path
 	if b.Index > 1 {
@@ -107,6 +111,13 @@ func (b Block) TemplateName() string {
 // whose Heron module is at root.
 func SpecDir(root string) (string, error) {
 	return packageDir(filepath.Join(root, "..", "spec", "heron"), "spec")
+}
+
+// SparrowDir is the folder of Sparrow's spec package, spec/sparrow, which
+// holds the language core's section, language/, with the examples, the
+// grammar and the rules the fixtures come from.
+func SparrowDir(root string) (string, error) {
+	return packageDir(filepath.Join(root, "..", "spec", "sparrow"), "Sparrow spec")
 }
 
 // DocsDir is the folder of the docs package, docs/heron: the site's tree,
@@ -145,11 +156,16 @@ func SpecEntry(root string) (string, error) {
 }
 
 // Load reads the fixtures of the repository at root: the code blocks of
-// the example nodes of the spec package and of its docs package, by key, each in the mode
+// the example nodes of the spec package, of the language section of
+// Sparrow's spec package and of the docs package, by key, each in the mode
 // fixtures/modes.txt gives it or else its fence's default. A modes entry
 // that names no block is an error.
 func Load(root string) ([]Block, error) {
 	spec, err := SpecDir(root)
+	if err != nil {
+		return nil, err
+	}
+	sparrow, err := SparrowDir(root)
 	if err != nil {
 		return nil, err
 	}
@@ -169,6 +185,19 @@ func Load(root string) ([]Block, error) {
 			return nil, err
 		}
 		blocks = append(blocks, b...)
+	}
+	// Sparrow's package holds more than the language core, whose examples
+	// are Heron's fixtures: the rest is Sparrow's own.
+	lang, err := FromPackage(sparrow)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range lang {
+		if strings.HasPrefix(b.Path, "language.") {
+			b.Path = "sparrow." + b.Path
+			b.File = "sparrow/" + b.File
+			blocks = append(blocks, b)
+		}
 	}
 	sort.SliceStable(blocks, func(i, j int) bool { return blocks[i].Key() < blocks[j].Key() })
 	used := map[string]bool{}

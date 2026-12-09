@@ -378,7 +378,7 @@ func TestStdPackagesResolve(t *testing.T) {
 	}
 }
 
-// The diagnostics of `import` and `include`, as spec/language/core_format
+// The diagnostics of `import` and `include`, as spec/sparrow/language/core_format
 // states them: each names the entry and says what's wrong.
 func TestImportAndIncludeDiagnostics(t *testing.T) {
 	dir := writeTree(t, map[string]string{

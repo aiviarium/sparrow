@@ -3,4 +3,4 @@
 # example uses. TestFixturesCheckClean fails when a listed example starts
 # checking clean, so the list can't go stale.
 
-language.markup.long_form.markup_prompt          waits for prompts of unit 4 (Agents)
+sparrow.language.markup.long_form.markup_prompt  waits for prompts of unit 4 (Agents)

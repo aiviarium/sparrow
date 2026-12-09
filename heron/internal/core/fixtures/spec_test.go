@@ -19,8 +19,8 @@ func TestSpecExamplesParse(t *testing.T) {
 }
 
 // TestFixturesAreTheSpecExamples: every example node of the spec package
-// holds at least one code block, each is found by its node's path, and
-// the keys are unique.
+// and of Sparrow's language section holds at least one code block, each is
+// found by its node's path, and the keys are unique.
 func TestFixturesAreTheSpecExamples(t *testing.T) {
 	r := root()
 	blocks, err := Load(r)
@@ -36,12 +36,15 @@ func TestFixturesAreTheSpecExamples(t *testing.T) {
 			t.Errorf("%s: two blocks have this key", b.Key())
 		}
 		seen[b.Key()] = true
-		if !strings.HasPrefix(b.Path, "language.") && !strings.HasPrefix(b.Path, "tools.") && !strings.HasPrefix(b.Path, "cli.") && !strings.HasPrefix(b.Path, "product.") && !strings.HasPrefix(b.Path, "learn.") && !strings.HasPrefix(b.Path, "guide.") {
+		if !strings.HasPrefix(b.Path, "sparrow.language.") && !strings.HasPrefix(b.Path, "language.") && !strings.HasPrefix(b.Path, "tools.") && !strings.HasPrefix(b.Path, "cli.") && !strings.HasPrefix(b.Path, "product.") && !strings.HasPrefix(b.Path, "learn.") && !strings.HasPrefix(b.Path, "guide.") {
 			t.Errorf("%s (%s): not a path inside the spec package", b.Key(), b.File)
 		}
 	}
 	dir, _ := SpecDir(r)
 	files, _ := SpecFiles(dir)
+	sparrow, _ := SparrowDir(r)
+	more, _ := SpecFiles(filepath.Join(sparrow, "language"))
+	files = append(files, more...)
 	for _, f := range files {
 		src, err := os.ReadFile(f)
 		if err != nil {
@@ -63,7 +66,7 @@ func TestFixturesAreTheSpecExamples(t *testing.T) {
 				}
 			}
 			if m != nil && !held[i+1] && !fenced[i] && !opExample(lines(string(src)), i) {
-				rel, _ := filepath.Rel(dir, f)
+				rel, _ := filepath.Rel(filepath.Join(dir, ".."), f)
 				t.Errorf("%s:%d: example %s holds no code block", rel, i+1, m[2])
 			}
 		}

@@ -3,7 +3,7 @@ package types
 import "testing"
 
 // Each typed string accepts exactly its documented forms. The cases are the
-// valid and invalid examples spec/language/data/typed_strings.heron lists.
+// valid and invalid examples spec/sparrow/language/data/typed_strings.heron lists.
 func TestTypedStrings(t *testing.T) {
 	cases := map[string]struct{ valid, invalid []string }{
 		"types.Duration": {

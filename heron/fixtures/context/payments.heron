@@ -4,7 +4,7 @@
 // the examples need.
 import("std/http@1")
 
-include("./examples/language.data.types.data_types.heron")
+include("./examples/sparrow.language.data.types.data_types.heron")
 
 Payment: type {
   id: String

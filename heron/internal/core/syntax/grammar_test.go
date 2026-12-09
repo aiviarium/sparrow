@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// The cases below prove the rules of spec/language/grammar, one test per
+// The cases below prove the rules of spec/sparrow/language/grammar, one test per
 // section: each source parses to the shape given, with exactly the
 // diagnostics listed, and every tree is lossless.
 
