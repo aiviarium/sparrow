@@ -13,7 +13,7 @@ import (
 // Version is the product version: the spec version it implements, then
 // the build counter after +. TestVersionMatchesSpec keeps its spec part
 // equal to the version of the spec package, spec/heron.
-var Version = "0.8.0+build1"
+var Version = "0.9.0+build1"
 
 // Commit and Built are the commit the binary was built from and when, in
 // UTC as RFC 3339; empty unless stamped or recorded by Go.

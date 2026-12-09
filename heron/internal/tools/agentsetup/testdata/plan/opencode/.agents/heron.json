@@ -1,0 +1,50 @@
+{
+  "agents": [
+    "opencode"
+  ],
+  "files": {
+    ".agents/AGENTS.md": {
+      "hash": "sha256:5e7e8d5bb5041e99471e8720b06eb6dfb603c15ede47c6600cfb7d3b178ad497",
+      "kind": "generated"
+    },
+    ".agents/context/INDEX.md": {
+      "hash": "sha256:29e8b2e296a9588e3f8a8475297dcc3ccbad65b18a1a3eb300cb3b0fe9a643fa",
+      "kind": "generated"
+    },
+    ".agents/context/_root.md": {
+      "hash": "sha256:39b84baad9c069fabced2d0e7d92e8458a640aa0c4d938ecb07ce3cbda795189",
+      "kind": "generated"
+    },
+    ".agents/context/library.md": {
+      "hash": "sha256:b14aea81473ae85c2bcbd0ecf68a75ba7ceb931e0e56d62d554bb8a11e49a1a4",
+      "kind": "generated"
+    },
+    ".agents/skills/add-book/SKILL.md": {
+      "hash": "sha256:0be0112407ee4e7756f014ab7e5fddecb8ddbbc01808734ca89aeec3cbbc1bc7",
+      "kind": "generated"
+    },
+    ".agents/skills/add-book/references/library.md": {
+      "hash": "sha256:54ddfb621abfd78051f0212163db96e4ecd6bb0896fd687a7bf28aa4d382e4fd",
+      "kind": "generated"
+    },
+    ".agents/skills/add-book/references/max.md": {
+      "hash": "sha256:375b0bb7a5d5aa66b7a37f351f2a03d9336f47a3ccdc2aad9388a751bddea486",
+      "kind": "generated"
+    },
+    ".agents/skills/add-book/references/strict.md": {
+      "hash": "sha256:7762712abeb21093aaeee2b0df93b44e1de15993c8574a333e7d5a234dd8b669",
+      "kind": "generated"
+    },
+    "AGENTS.md": {
+      "hash": "sha256:95dcfbc45ae8e34bc578a1784ea39863b22446b911fc4a198b034d2ec8099d21",
+      "kind": "managed"
+    },
+    "opencode.json": {
+      "hash": "sha256:a3340322d2cee2f1444f53786c34b226e89c4e97a043d76ed07ed5ef1e6428fd",
+      "kind": "managed"
+    }
+  },
+  "heron": "0.9.0+build1",
+  "level": "",
+  "packs": []
+}

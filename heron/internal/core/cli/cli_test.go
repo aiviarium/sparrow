@@ -94,7 +94,7 @@ func TestVersionCommand(t *testing.T) {
 		t.Fatalf("heron --version: %d %q, heron version %q", code, out2, out)
 	}
 	ls := strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n")
-	if len(ls) != 5 || !strings.HasPrefix(ls[0], "heron 0.8.0+") || ls[1] != "spec 0.8.0" || !strings.HasPrefix(ls[2], "commit ") || !strings.HasPrefix(ls[3], "built ") || !strings.HasPrefix(ls[4], "platform ") {
+	if len(ls) != 5 || !strings.HasPrefix(ls[0], "heron 0.9.0+") || ls[1] != "spec 0.9.0" || !strings.HasPrefix(ls[2], "commit ") || !strings.HasPrefix(ls[3], "built ") || !strings.HasPrefix(ls[4], "platform ") {
 		t.Errorf("heron version printed %q", ls)
 	}
 	e3, _, _ := env(t.TempDir())
