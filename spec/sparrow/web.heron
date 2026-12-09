@@ -2,9 +2,9 @@
 @icon("globe")
 web: feature(sparrow.browser_compatible) {
   | The web profile binds the core to browsers: users log in with normal HTTP authentication,
-  | `/connect` trades that login for a short-lived ticket, schemas and [assets](#assets) are
-  | cacheable HTTP resources, and web modules are one kind of asset. Everything here is
-  | optional for non-browser uses of the core.
+  | `/connect` trades that login for a short-lived ticket, and schemas are cacheable HTTP
+  | resources. A browser draws facets with a stock renderer from their [views](#views), and
+  | no facet ships code to it. Everything here is optional for non-browser uses of the core.
 
   @display("Connect endpoint")
   connect: section {
@@ -17,7 +17,7 @@ web: feature(sparrow.browser_compatible) {
     |
     | ```json
     | {
-    |   "client": { "name": "sparrow-web", "version": "1.4.0", "hostApi": "3.2" },
+    |   "client": { "name": "sparrow-web", "version": "1.4.0" },
     |   "knownSchemaHash": "AbC..."
     | }
     | ```
@@ -40,16 +40,14 @@ web: feature(sparrow.browser_compatible) {
     | }
     | ```
     |
-    | `401` means log in again; `426` means the client's `hostApi` is below the minimum the
-    | host is configured with ([modules and the host API](#web.modules)).
-    | `serverCertificateHashes`, when not `null`, is a list of base64url SHA-256 hashes of
+    | `401` means log in again. `serverCertificateHashes`, when not `null`, is a list of base64url SHA-256 hashes of
     | certificates the client may pin.
     |
     | [`sparrow_connect`](#sparrow_connect) states the endpoint as a contract and
     | [`sparrow_connect_http`](#sparrow_connect_http) binds it to HTTP.
 
     base64url_hashes: rule(parts.host) {
-      must {{ write hashes in JSON and in URLs (the `{hash}` of the [schema resource](#web.resources) and of the [asset endpoint](#assets.endpoint)) as base64url without padding }}
+      must {{ write hashes in JSON and in URLs (the `{hash}` of the [schema resource](#web.resources)) as base64url without padding }}
     }
 
     csrf_safe: rule(parts.host) {
@@ -66,7 +64,7 @@ web: feature(sparrow.browser_compatible) {
     }
 
     no_client_info: rule(parts.host) {
-      must {{ serve a connect request without `client`, which a program that loads no modules sends, such as a hub opening a [mount](#hub.mounts), without applying its minimum `hostApi` to it }}
+      must {{ serve a connect request without `client`, as a hub opening a [mount](#hub.mounts) sends it }}
     }
 
     resources_authenticated: rule(parts.host) {
@@ -139,8 +137,7 @@ web: feature(sparrow.browser_compatible) {
     | `GET /sparrow/schema/{hash}` serves a schema as `application/cbor`. Since a hash never
     | changes meaning, Service Workers and CDNs can cache a schema forever. Schemas that vary by
     | permission (a user who cannot see the admin plugin gets a schema without it) have
-    | different hashes, so caching stays correct. [Assets](#assets) are the profile's other
-    | cacheable resource.
+    | different hashes, so caching stays correct.
     |
     | [`sparrow_resources`](#sparrow_resources) states the resource as a contract and
     | [`sparrow_resources_http`](#sparrow_resources_http) binds it to HTTP.
@@ -158,41 +155,15 @@ web: feature(sparrow.browser_compatible) {
     }
   }
 
-  @display("Modules and the host API")
-  modules: section {
-    | A web module is an [asset](#assets.asset) of kind `web.module` in its facet's
-    | [manifest](#assets.manifest), so it arrives and leaves with its facet. The client gathers
-    | the modules of all facets. The entry's `name` is the module's id, like `"acme.charts"`,
-    | and its `meta` follows the [`web_module`](#web_module) format: `version` is semver,
-    | `deps` lists the modules that must load first, `hostApi` is a semver range such as
-    | `"^3.1"`, and `files` maps each path the module asks the host API for to the hash of a
-    | `web.file` entry of the same manifest: a file only a module uses, such as its styles.
-    |
-    | A module is an ES module whose default export is a factory:
-    |
-    | ```ts
-    | export default function register(host: HostApi): ModuleInstance
-    | ```
-    |
-    | This spec defines no UI. What a module draws with, and any further `web.*` annotations
-    | such as a shell choice, are the business of the client and its host API.
-
-    no_bundled_runtime: rule(parts.web_module) {
-      must_not {{ bundle its own copy of SolidJS or other shared runtime libraries; it gets them from `host` }}
-      rationale {{ Two copies of Solid would mean two reactive systems that cannot see each other's signals. }}
-    }
-
-    host_api_range: rule(parts.web_client) {
-      must {{ skip any module whose `hostApi` range does not include its own host API version, and tell the application that embeds it which module it skipped and why }}
-    }
-
+  @display("Web clients")
+  clients: section {
     ready_after_schema: rule(parts.web_client) {
-      must {{ report a session as connected, and hand it to modules, only once it has applied that session's schema; until then a module sees no session }}
-      then {{ no module calls into a schema that is not current yet, and no view shows an error for a link that is still coming up }}
+      must {{ report a session as connected, and hand it to the application that embeds it, only once it has applied that session's schema }}
+      then {{ nothing calls into a schema that is not current yet, and no view shows an error for a link that is still coming up }}
     }
 
     wait_for_ready: rule(parts.web_client) {
-      must {{ let a module wait for a connected session under a deadline or an abort signal, failing the wait with `unavailable` and saying what it waited for, and never retry a call on the module's behalf }}
+      must {{ let the application wait for a connected session under a deadline or an abort signal, failing the wait with `unavailable` and saying what it waited for, and never retry a call on the application's behalf }}
       rationale {{ Only the caller knows which of its calls are safe to repeat. }}
     }
 
@@ -200,87 +171,6 @@ web: feature(sparrow.browser_compatible) {
       should {{ space reconnect attempts by a delay that doubles up to a maximum, each with random jitter, follow a `GoAway` retry delay within that maximum, start over once a connection is ready, and reconnect at once when a client is woken, as when the device comes back online or the page becomes visible }}
       then {{ the clients of a hub that restarts don't come back all at once, and a hub that is down isn't asked every second }}
     }
-
-    host_api_semver: rule(parts.web_client) {
-      must {{ version its `hostApi`, the client's real compatibility contract, by semver: removing or changing anything in `HostApi` is a major version }}
-    }
-
-    client_configuration: rule(parts.server) {
-      must {{ put configuration for the client (layout, routes, feature flags) in `Welcome.props` or in top-level schema annotations under `web.*`, whose shape the host API defines }}
-    }
-
-    module_entries: rule(parts.owner) {
-      must {{ give a `web.module` entry the media type `text/javascript`, a `name`, and a `meta` in the `web_module` format whose `files` name only `web.file` entries of the same manifest }}
-    }
-
-    file_entries: rule(parts.web_client) {
-      must {{ use a `web.file` entry only through a module whose `files` names it }}
-    }
-
-    module_ids: rule(parts.owner) {
-      must {{ make the `name` of every `web.module` entry of a facet's manifest equal the facet's name or start with it followed by a dot, ignoring any `<link-id>/` prefix a hub added ([federation](#hub.federation), [mounts](#hub.mounts)), and follow the ASCII grammar of facet names }}
-    }
-
-    skipped_modules: rule(parts.web_client) {
-      if {{ a `web.module` entry breaks the rules for its fields or its name }}
-      must {{ skip the module, and tell the application that embeds it which module it skipped and why }}
-      then {{ a facet cannot ship modules under another facet's name }}
-    }
-
-    no_facet_web_annotations: rule(parts.owner) {
-      must_not {{ put a `web.*` annotation on a facet }}
-    }
-
-    other_web_keys: rule(parts.web_client) {
-      must {{ ignore every `web.*` key in a facet, and read `web.apply` and client configuration from top-level schema annotations only }}
-      then {{ a facet cannot change client-wide settings }}
-    }
-  }
-
-  @display("Loading modules")
-  loading: section {
-    | The client keeps nothing between starts: each start connects, fetches the schema, the
-    | manifests and the modules it loads, which HTTP caches by hash, and applies updates
-    | according to the annotation `web.apply`: `"hot"` (swap modules now), `"reload"` (on the
-    | next start) or `"prompt"` (ask the user). TLS and the host's sign-in vouch for the modules
-    | a hub serves, and the client checks each one against its hash before it runs it
-    | ([using assets](#assets.using)).
-
-    single_file_modules: rule(parts.web_module) {
-      must {{ be a single-file ES module bundle that imports shared libraries from `host` and gets the files its `files` names through the host API, which checks their hashes }}
-      then {{ modules need no relative imports }}
-    }
-
-    blob_loader: rule(parts.web_client) {
-      should {{ load a module by fetching its bytes, verifying the hash and importing them from a `blob:` URL, which needs `blob:` in `script-src` }}
-    }
-
-    import_map: rule(parts.web_client) {
-      may {{ use an import map with `integrity` metadata instead, but only after a runtime self-test shows the browser enforces it: importing a module whose integrity entry deliberately does not match must fail }}
-    }
-
-    module_versions: rule(parts.web_client) {
-      must {{ read module versions as semver 2.0 and compare them by semver precedence, including pre-releases }}
-    }
-  }
-}
-
-/// The `meta` of a `web.module` entry of a [manifest](#asset_manifest).
-web_module: format(cbor.codec, WebModule) {
-  cbor.keys(camel)
-
-  WebModule: type {
-    /// Semver.
-    version: String
-    /// Module IDs that must load first; none when absent.
-    deps?: List(String)
-    /// A semver range, such as "^3.1".
-    host_api: String
-    /// "eager" when absent.
-    load?: Literal("eager") | Literal("lazy")
-    /// Each path the module asks the host API for, to the hash of a
-    /// `web.file` entry of the same manifest.
-    files?: Map(String, Bytes)
   }
 }
 
@@ -289,7 +179,7 @@ web_module: format(cbor.codec, WebModule) {
 sparrow_connect: service {
   /// Answers a first request with a ticket, the endpoints and the schema
   /// hash, and a refresh with only a new ticket.
-  @throws(LoginRequired, HostApiTooOld)
+  @throws(LoginRequired)
   connect(request: ConnectRequest): call(ConnectResponse)
 }
 
@@ -309,7 +199,6 @@ ConnectRequest: type {
 ClientInfo: type {
   name: String
   version: String
-  host_api: String
 }
 
 Refresh: type {
@@ -337,10 +226,6 @@ Endpoints: type {
 
 LoginRequired: error(401) {
   title = "Log in again."
-}
-
-HostApiTooOld: error(426) {
-  title = "The client's host API is below the host's minimum."
 }
 
 /// The [schema resource](#web.resources), named by its hash, base64url

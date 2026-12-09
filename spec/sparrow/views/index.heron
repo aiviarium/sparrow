@@ -33,8 +33,8 @@ no_code: nongoal {{
 }}
 
 no_ui_modules: nongoal {{
-  Modules that draw a facet's own screens. Views replace web modules, which ran a facet's code
-  in the client.
+  Code a facet ships to draw its own screens. A view is the whole of what a facet says about
+  how it's shown.
 }}
 
 | A [view](#views.model.view) is a typed Sparrow value, of the types of the `sparrow.views` v1
@@ -51,7 +51,6 @@ no_ui_modules: nongoal {{
 | call, at once and again whenever it changes, so it is the same value over Sparrow, over
 | every [bridge](#bridges) and to every renderer.
 |
-| Views replace the [web modules](#web.modules) of the Web Profile, and with them the last
-| kind of [asset](#assets) this spec defines. A static view is no asset: it is part of its
-| facet's definition, so it arrives, changes and leaves with the facet, under the facet's
-| hash, and a node needs no way to hand files to its hub.
+| A static view is part of its facet's definition, so it arrives, changes and leaves with the
+| facet, under the facet's hash, and a node needs no way to hand files to its hub. No facet
+| brings code or files to its clients.

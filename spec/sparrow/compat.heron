@@ -6,7 +6,7 @@ compat: feature(sparrow.self_describing) {
   | it works with, and how a peer checks that statement. A component's own version is for
   | people and for choosing what to install; what a machine checks is a
   | [contract](#compat.manifest.contract), a name with a version that peers already
-  | negotiate: the wire protocol, the host API, and every interface by its name.
+  | negotiate: the wire protocol and every interface by its name.
   |
   | There are four parts. The [release manifest](#compat.manifest) is the statement each
   | release makes. [Breaking changes](#compat.breaking) says when a version number must
@@ -32,7 +32,7 @@ compat: feature(sparrow.self_describing) {
     |   "version": "0.4.0",
     |   "commit": "4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0",
     |   "provides": {
-    |     "sparrow.host-api": "3.2.0"
+    |     "gizmo.plugins": "1.2.0"
     |   },
     |   "requires": {
     |     "acme.hosts": "^1.4.0",
@@ -51,8 +51,8 @@ compat: feature(sparrow.self_describing) {
 
     @display("Contract")
     contract: term {{
-      A name with a semver version that two peers negotiate: the wire protocol, a host API
-      or an interface. A component provides a contract at one version, and requires it in a
+      A name with a semver version that two peers negotiate: the wire protocol, an
+      interface, or a contract a component defines. A component provides a contract at one version, and requires it in a
       range of versions.
     }}
 
@@ -97,7 +97,6 @@ compat: feature(sparrow.self_describing) {
       | | --------------------------- | ---------------------------------------------------------------------- |
       | | an interface's own name     | the `version` of the interface document, such as `acme.hosts` `1.4.0`  |
       | | `sparrow.protocol`          | the protocol version N as `N.0.0`                                      |
-      | | `sparrow.host-api`          | the host API version a client shell provides, as three numbers         |
       | | `<component>.<name>`        | any other contract a component defines, with the version its own spec states |
       |
       | Contracts that [extension hosts](#compat.negotiation.extension_host) define, such as
@@ -113,9 +112,6 @@ compat: feature(sparrow.self_describing) {
         then {{ the protocol has only a major version, and its negotiation on the wire is unchanged ([versions](#session)) }}
       }
 
-      host_api_version: rule(parts.component) {
-        must {{ provide `sparrow.host-api` at the version of the host API it gives modules, and a hub that sets a minimum host API ([modules and the host API](#web.modules)) provide the lowest it serves }}
-      }
     }
 
     @display("What generates it")
@@ -125,7 +121,7 @@ compat: feature(sparrow.self_describing) {
       | | Component                | `provides`                                                          | `requires`                                                                      |
       | | ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
       | | A hub or a server        | `sparrow.protocol`, and every interface it serves                   | the contracts of other components it calls                                      |
-      | | A client                 | `sparrow.host-api`, when it is a shell that loads modules           | every interface of a descriptor it imports, each as the caret of the version it was built against, and the protocol |
+      | | A client                 | the contracts it defines for others                                 | every interface of a descriptor it imports, each as the caret of the version it was built against, and the protocol |
       | | An extension             | the interfaces its services implement                               | the contracts of the host that runs it                                          |
 
       requires_from_build: rule(parts.component) {
@@ -304,18 +300,16 @@ compat: feature(sparrow.self_describing) {
       | | `older-minor` | `{Provider} serves {contract} {have}, older than the {min} {me} is built for, so some actions are unavailable. Upgrade {Provider}.`           |
       | | `missing`     | `{Provider} serves no {contract}, and {me} needs {want}.`                                                                                   |
       |
-      | The two other messages come from negotiation that has its own errors:
+      | The other message comes from negotiation that has its own errors:
       |
       | | From                                       | Message                                                                                                   |
       | | ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
       | | `GoAway(unsupported_version)` at `Hello`   | `The hub speaks Sparrow protocol {server}, and {me} speaks {client}. {action}.`                           |
-      | | `426` of `/connect`                        | `The hub needs host API {min}, and {me} has {have}. Update {me-name}.`                                    |
       |
       | Where "The hub" follows "Upgrade" it is written "the hub". For the protocol message `{server}` is the highest version in the `versions` field of
       | the `GoAway`, `{client}` the highest version the client offered, and `{action}` is
       | "Upgrade the hub" when the server's highest version is below the lowest the client
-      | offered, and "Update {me-name}" otherwise. For the host API message `{min}` is the
-      | minimum the host is configured with and `{have}` the client's own version.
+      | offered, and "Update {me-name}" otherwise.
 
       message_shape: rule(parts.component) {
         must {{ word a problem as the table above states, with the placeholders replaced and nothing else changed, in the same case and punctuation }}
@@ -342,13 +336,11 @@ compat: feature(sparrow.self_describing) {
         | | Contract            | Kind          | `have`   | `want`     | Message                                                                                    |
         | | ------------------- | ------------- | -------- | ---------- | ------------------------------------------------------------------------------------------ |
         | | `sparrow.protocol`  | `newer-major` | `3.0.0`  | `^2.0.0`   | `The hub serves sparrow.protocol 3.0.0, and Gizmo 0.4.0 needs ^2.0.0. Update Gizmo.`       |
-        | | `sparrow.host-api`  | `older-major` | `2.0.0`  | `^3.0.0`   | `The hub serves sparrow.host-api 2.0.0, and Gizmo 0.4.0 needs ^3.0.0. Upgrade the hub.`    |
         |
         | | From                                     | Inputs                                                       | Message                                                                  |
         | | ---------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
         | | `GoAway(unsupported_version)`            | versions `[1]`, the client offers `[2]`                      | `The hub speaks Sparrow protocol 1, and Gizmo 0.4.0 speaks 2. Upgrade the hub.` |
         | | `GoAway(unsupported_version)`            | versions `[3]`, the client offers `[1, 2]`                   | `The hub speaks Sparrow protocol 3, and Gizmo 0.4.0 speaks 2. Update Gizmo.`    |
-        | | `426`                                    | host API minimum `3.1.0`, the client's `3.0.0`               | `The hub needs host API 3.1.0, and Gizmo 0.4.0 has 3.0.0. Update Gizmo.`        |
       }
 
       published_messages: rule {
@@ -479,20 +471,14 @@ compat: feature(sparrow.self_describing) {
     | | Point                                     | Who checks                 | What happens                                                                                                  |
     | | ----------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
     | | The wire protocol                         | a hub and a node, at `Hello` | Unchanged on the wire: `GoAway(unsupported_version)`. A client words it as the protocol message             |
-    | | The host API                              | an edge at connect, a client at module loading | Unchanged: `426` and `hostApi` ranges. A client words the `426` as the host API message               |
     | | Interfaces                                | a client that finds facets  | [Facet matching](#compat.facets) and the [check](#compat.check) against what the schema provides            |
     | | An extension host                         | the host, at review, install and accept, and before an upgrade | The extension's `requires` against what the host provides; before an upgrade, against what the target release's manifest provides |
     | | A command line tool and its server        | the tool, on connect       | The tool's `requires` against what the server's schema provides                                              |
-    | | A web build served by a hub               | a client that ships one    | The client compares its own build with the hub's and offers its own when the hub's is older                    |
     | | Install or upgrade                        | a client that installs releases | Picks a release by its manifest                                                                         |
 
     protocol_message: rule(parts.client) {
       must {{ word a `GoAway(unsupported_version)` for a person as [the protocol message](#compat.check.messages) states }}
       then {{ the wire exchange ([no common version](#session)) is unchanged }}
-    }
-
-    host_api_message: rule(parts.client) {
-      must {{ word a `426` answer of `/connect` as [the host API message](#compat.check.messages) states }}
     }
 
     interface_check: rule(parts.client) {

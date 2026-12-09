@@ -46,20 +46,11 @@ decisions: section {
     |   capability ([WebTransport binding](#streams.webtransport)).
     | - **Compression:** none. Numeric IDs and positional structs already remove most redundancy;
     |   a later profile may negotiate compression through `caps`.
-    | - **Module isolation:** every accepted module runs in the client's own realm ([loading
-    |   modules](#web.loading)). Running untrusted publishers' code in sandboxed iframes or
-    |   workers is a host API matter outside this spec.
-    | - **Host API:** its surface and versioning belong to the client product that defines it;
-    |   the protocol only carries `hostApi` ranges ([modules and the host API](#web.modules)).
-    | - **Assets:** a facet names one [manifest](#assets.manifest) by hash, and the manifest
-    |   lists its assets by hash, kind and media type. A schema carries one hash per facet
-    |   however many files the facet brings, a hash never changes meaning so every cache keeps
-    |   an asset forever, and hosts and hubs serve every kind alike. Web modules are one kind,
-    |   which the web client loads, so the hub has no JavaScript-specific code. A manifest is
-    |   flat, and a node has no way to hand assets to its hub over its link: both wait for a
-    |   facet that needs them. An asset is at most 16 MiB, since every party holds it whole
-    |   while it checks it; larger assets, such as big WebAssembly modules, are a later
-    |   revision.
+    | - **No code in clients:** a facet brings no code or files to its clients. People reach it
+    |   through [views](#views), values a stock renderer draws, or through a [bridge](#bridges),
+    |   so a compromised node can't run code in a client, and nothing about a facet needs a
+    |   file store on the hub or a way to hand files to it. Web modules and the assets that
+    |   carried them were removed for this.
     | - **No `sparrow.web` facet:** facet 1 carried `moduleRejected`, a client's report of a
     |   module it skipped, which only the hub's log read, while the person who needs to know
     |   uses the client, which shows the problem itself. Without it, every schema has one facet

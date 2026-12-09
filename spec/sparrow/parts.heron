@@ -50,7 +50,7 @@ parts: section {
 
   web_client: part {{
     A client that implements the Sparrow Web Profile, such as the browser client: it trades a
-    login for a ticket and loads web modules.
+    login for a ticket and opens a session with it.
   }}
 
   edge: part {{
@@ -59,13 +59,8 @@ parts: section {
   }}
 
   host: part {{
-    The application that serves the Web Profile's HTTP resources (`/connect`, schemas and
-    assets) with the authentication it already has.
-  }}
-
-  web_module: part {{
-    An ES module a facet ships to web clients, as a `web.module` entry of its
-    [manifest](#assets.manifest).
+    The application that serves the Web Profile's HTTP resources (`/connect` and schemas)
+    with the authentication it already has.
   }}
 
   renderer: part {{

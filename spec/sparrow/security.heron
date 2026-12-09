@@ -1,14 +1,12 @@
 @display("Security considerations")
 @icon("shield")
 security: section {
-  | The biggest risk is code push: a compromised server or plugin can run code in every client
-  | it serves. The rest of the risks are the usual ones for a binary protocol that parses
-  | untrusted input.
+  | No facet pushes code to clients: a [view](#views) is a value a renderer draws, and nothing
+  | in it runs. The risks are the usual ones for a binary protocol that parses untrusted input.
   |
   | | Threat                                                                                   | Mitigation                                                                                                                                                                                                                           |
   | | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-  | | Malicious or compromised module reaches clients                                          | TLS and the host's sign-in vouch for the modules a hub serves, and a client checks every asset against its hash before it uses it ([using assets](#assets.using)). A compromised hub or plugin publisher is out of scope.        |
-  | | One plugin abusing another                                                               | Out of scope for the protocol. Hosts SHOULD give each plugin its own service namespace and check permissions per method. Clients MAY load untrusted modules in a sandboxed iframe or worker instead of the main window.            |
+  | | One plugin abusing another                                                               | Out of scope for the protocol. Hosts SHOULD give each plugin its own service namespace and check permissions per method.                                                                                                             |
   | | Stolen ticket                                                                            | 60 s presentation window, single use, bound to one edge instance; refresh only for the same user and login session. The RPC session ends at `sexp`.                                                                                  |
   | | Cross-site connection with the user's cookies                                            | `/connect` requires a JSON body and checks `Origin`. WebSocket servers MUST check `Origin` too. WebTransport sends no cookies.                                                                                                      |
   | | Memory exhaustion from large messages                                                    | `maxMessageSize` enforced before buffering; nesting depth limit of 64; collection lengths checked against remaining bytes before allocating; buffered data per call bounded by credit ([flow control](#rpc.flow_control)).          |
@@ -20,21 +18,16 @@ security: section {
   | | A long-lived key forged by a future quantum computer                                     | Program keys may be composite `mldsa65-ed25519` keys, valid only when both an ML-DSA-65 and an Ed25519 signature verify ([composite signatures](#security.composite), [identity](#hub.identity)). Tickets live seconds and need no public key ([tickets](#web.tickets)). |
   | | Tracking via schema hash                                                                 | A per-user schema hash can identify a user across sessions on a shared device. Clients SHOULD forget it on logout.                                                                                                              |
   | | A node acting beyond its rights while handling a privileged user's call                 | Calls made with a context are checked against both the user and the node ([authorization](#hub.authorization)). Contexts are random, bound to one link and one call, and expire 2 s after it ([call context](#hub.context)).        |
-  | | A node taking over another plugin's facet or a client-wide setting                      | Facet names must start with the node ID ([node links](#hub.node_links)); clients ignore a facet's `web.*` annotations and load only the web modules named after their facet ([modules and the host API](#web.modules)). |
+  | | A node taking over another plugin's facet                                              | Facet names must start with the node ID ([node links](#hub.node_links)).                                                                                                                                                            |
   | | Spoofed principals and identity chains across hubs                                       | Hubs derive principals from links, their own contexts and what a configured peer names; the peer's ceiling bounds every call it makes, a principal from an untrusted issuer is prefixed, names may not nest, no call crosses two hub-to-hub links, peer links or mounts, and nothing imported is re-exported ([federation](#hub.federation), [mounts](#hub.mounts), [identity](#hub.identity)). |
   | | One controller changing what another manages                                             | Each controller holds `manage` on its own slice facet, whose document holds nodes and grants inside its scope alone ([slices](#hub_admin.slices)).                                                                                   |
   | | One issuer's people taking another's grants                                              | People and groups carry their issuer ID, so equal subjects or group names of two issuers are different principals ([identity](#hub.identity)).                                                                                       |
   | | Someone other than the hub connecting to a node or service and forging principal metadata | The hub authenticates to every service it dials, and nodes honour principal and context only on an authenticated hub link ([node links](#hub.node_links)).                                                                     |
   | | Replaying a link credential or impersonating a node                                      | Each node has one link direction; the hub verifies a dialed node's key pin on every connection; credentials named in the hub's configuration are pairwise distinct, so none presented to one party is accepted from another ([node links](#hub.node_links), [the document](#hub_admin.document)). |
   | | A forged interface document making a facet seem to implement an interface               | Documents are addressed by the hash the hub computes itself, and kept only for a hash a listed facet claims ([interface documents](#hub.interface_documents)). |
-  | | An upstream, a store or a cache altering an asset                                        | Assets are named by their hash. The host checks the bytes before it serves them and the client before it uses them, and a hash no facet the requester sees reaches is never served ([assets](#assets)). |
 
   plugin_namespaces: rule(parts.host) {
     should {{ give each plugin its own service namespace and check permissions per method }}
-  }
-
-  sandboxed_modules: rule(parts.web_client) {
-    may {{ load untrusted modules in a sandboxed iframe or worker instead of the main window }}
   }
 
   websocket_origin: rule(parts.server) {

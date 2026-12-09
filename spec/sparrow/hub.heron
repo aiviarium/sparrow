@@ -31,6 +31,10 @@ hub: feature(sparrow.self_describing, sparrow.neutral_core) {
     | | The hub dials a configured node at its URL  | WebTransport or WebSocket | hub            | `Welcome.server_schema`  |
     | | The hub [mounts](#hub.mounts) another hub   | WebTransport or WebSocket | hub            | `Welcome.server_schema`  |
     |
+    | A link can also be a [client bridge](#bridges.configuration.client_bridge), which is no
+    | Sparrow session: the hub calls a server of another protocol for a facet whose definition
+    | the link holds ([bridges](#bridges)).
+    |
     | Which nodes exist, with their credentials, URLs and pins, is the hub's configuration
     | ([administration](#hub.administration)).
 
@@ -384,7 +388,7 @@ hub: feature(sparrow.self_describing, sparrow.neutral_core) {
     }
 
     fixed_grants: rule(parts.hub) {
-      must {{ count, besides the grants it holds, `use` for every principal on its facets `sparrow.interfaces` and `sparrow.nodes` ([hub facets](#hub_facets)), and `manage` for each [bootstrap administrator](#hub_admin.facet.bootstrap_administrator) on `sparrow.hub.admin` and on every [slice facet](#hub_admin.slices.slice_facet) }}
+      must {{ count, besides the grants it holds, `use` for every principal on its facets `sparrow.interfaces` and `sparrow.nodes` ([hub facets](#hub_facets)) and `sparrow.views` ([serving views](#views.serving)), and `manage` for each [bootstrap administrator](#hub_admin.facet.bootstrap_administrator) on `sparrow.hub.admin` and on every [slice facet](#hub_admin.slices.slice_facet) }}
       then {{ no document can lock the bootstrap administrators out of administration }}
     }
 
@@ -1000,12 +1004,6 @@ hub: feature(sparrow.self_describing, sparrow.neutral_core) {
       must {{ treat a mount as a node it dials: list its last known facets, keep its session open, and let calls wait for it, as [offline nodes](#hub.offline) describe }}
     }
 
-    mounted_assets: rule(parts.host) {
-      when {{ it needs an asset [reachable](#assets.reachable) from a mounted facet, the facet's manifest included, whose bytes it does not hold }}
-      must {{ fetch it from the upstream's [asset endpoint](#assets.endpoint) with the same hash, at a login mount's `origin` or at the origin of a key mount's `url`, with `Authorization: Bearer` and a token from a login mount's credential source or with no credential for a key mount, and use it only when its bytes have that hash }}
-      then {{ a client gets a mounted facet's assets, of every kind, from the hub it is connected to, as it gets any other's }}
-    }
-
     narrow_mount_grants: rule(parts.controller) {
       should {{ grant a mount's facets only to the principals who may act as its mount principal at the upstream }}
       rationale {{ Every call through a mount acts as the mount principal at the upstream. }}
@@ -1080,7 +1078,7 @@ hub: feature(sparrow.self_describing, sparrow.neutral_core) {
     | application that needs to resume passes a cursor in its own methods.
 
     no_supervision: rule(parts.hub) {
-      must_not {{ install, start or supervise nodes }}
+      must_not {{ install, start or supervise nodes, other than the [bridge commands](#bridges.configuration.bridge_command) its static configuration names }}
       then {{ a separate system (an orchestrator, a service manager, a person) provisions and runs them, and registers each with the hub: for a node that dials in, the credential it handed the node; for a node the hub dials, its URL and pin and the credential the hub will present to it }}
     }
   }

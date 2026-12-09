@@ -2,10 +2,12 @@
 document: section {
   | The [`config_document`](#config_document) format states the document: a map
   | from node ID to node, the preferred facet per interface hash, the hub's own
-  | extensions, the [grants](#hub.authorization.grant) of the hub administrator and the
-  | [slices](#hub_admin.slices) other controllers manage. Each node's link is a union: the hub
+  | extensions, the [grants](#hub.authorization.grant) of the hub administrator, the
+  | [slices](#hub_admin.slices) other controllers manage and the protocols the hub
+  | [hosts](#bridges.configuration). Each node's link is a union: the hub
   | dials the node, the node dials in and presents a credential, or the hub
-  | [mounts](#hub.mounts) another hub as a client. A dial's `pin` is the SHA-256 of the node's
+  | [mounts](#hub.mounts) another hub as a client, or the hub serves a facet through a
+  | [client bridge](#bridges.configuration.client_bridge). A dial's `pin` is the SHA-256 of the node's
   | SubjectPublicKeyInfo, and its `credential` names what the hub presents as
   | `["link", credential]`. A key mount names the upstream's session endpoint and the secret
   | that holds the seed of its key; a login mount names the upstream's web origin and a

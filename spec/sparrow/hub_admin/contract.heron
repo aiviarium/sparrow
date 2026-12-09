@@ -12,6 +12,9 @@ Config: type {
   grants?: List(Grant)
   /// Slice ID to slice; only in the hub's own document.
   slices?: Map(String, Slice)
+  /// The protocols the hub hosts besides Sparrow ([bridges](#bridges)); none
+  /// when left out. Only in the hub's own document.
+  host?: Hosting
 }
 
 /// A principal, or `*`, gets a level on the facets a target matches.
@@ -48,6 +51,8 @@ Link: union {
   credential: String
   /// The hub signs in to another hub as an ordinary client.
   mount: Mount
+  /// The hub serves a facet by calling a server of another protocol.
+  bridge: Bridge
 }
 
 /// How the hub signs in to the hub it mounts.
@@ -216,7 +221,7 @@ SecretInUse: error(412) {
   title = "The applied or pending document still refers to this secret."
 }
 
-hub_admin_v1: sparrow.interface("sparrow.hub.admin", version = "1.3.0", case = camel) {
+hub_admin_v1: sparrow.interface("sparrow.hub.admin", version = "1.4.0", case = camel) {
   service(admin, id = 0, name = "Admin") {
     get           = method<idempotent>(0)
     validate      = method<idempotent, unwrap>(1)
@@ -252,9 +257,13 @@ hub_admin_v1: sparrow.interface("sparrow.hub.admin", version = "1.3.0", case = c
   Mount            = union(84)
   MountKey         = struct(85)
   MountLogin       = struct(86)
+  Hosting          = struct(87)
+  Protocol         = enum(88, sigils = [74, 75, 76, 77, 78])
+  Bridge           = struct(89)
+  Endpoint         = union(90)
 
   // Core codes only: no error adds a type or a sigil, so the interface
-  // stays exactly types 64 to 86. The other errors take the code their
+  // stays exactly types 64 to 90. The other errors take the code their
   // status derives.
   code(StaleBase, aborted)
   code(CommitPending, aborted)

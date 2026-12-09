@@ -22,7 +22,6 @@ sparrow: package(version = "2.0.0-draft", sealed = true) {
     "./rpc.heron",
     "./status.heron",
     "./web.heron",
-    "./assets.heron",
     "./hub.heron",
     "./security.heron",
     "./decisions.heron",
@@ -114,7 +113,8 @@ sparrow: package(version = "2.0.0-draft", sealed = true) {
   }}
 
   no_static_assets: nongoal {{
-    Replacing HTTP for cacheable static assets. Profiles should use plain HTTP for those.
+    Serving static files. A facet brings no files to its clients: people reach it through
+    views and bridges.
   }}
 
   | Sparrow is a binary, bidirectional, streaming RPC protocol. At session start the server
@@ -123,11 +123,12 @@ sparrow: package(version = "2.0.0-draft", sealed = true) {
   | schema can call services it was never compiled against.
   |
   | Version 2.0.0-draft of the Sparrow spec: the core protocol with the Sparrow Web Profile,
-  | its [assets](#assets), and the Sparrow Hub Profile with its [hub facets](#hub_facets), the companion documents
-  | [Sparrow Hub Administration](#hub_admin) and [Sparrow Directory](#directory), Sparrow's
+  | and the Sparrow Hub Profile with its [hub facets](#hub_facets), the companion documents
+  | [Sparrow Hub Administration](#hub_admin) and [Sparrow Directory](#directory), the
+  | [views](#views) renderers draw and the [bridges](#bridges) to other protocols, Sparrow's
   | [embedded sign-in](#sign_in), the [language](#language) that services are written in,
   | and the [design note on the reference server](#reference_server). It defines protocol
-  | version 2 and no UI: what modules draw with is the business of each client. It is ported
+  | version 2 and no screens: a view says what to show, and each renderer how. It is ported
   | from commit `3028c7b` of the Sparrow repository
   | (`3028c7bd8e9714267464e47bb17f1fa1301bc39a`), whose test vectors go with it.
 }

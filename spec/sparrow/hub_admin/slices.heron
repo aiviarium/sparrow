@@ -34,7 +34,7 @@ slices: section {
   }}
 
   slice_facets: rule(parts.hub) {
-    must {{ publish a [slice facet](#hub_admin.slices.slice_facet), version `1.3.0`, that implements the [interface](#hub_admin.interface), for each slice of its applied document, with every method annotated `"sparrow.level": "manage"`, and a facet ID that stays stable while the slice exists ([composition](#hub.composition)) }}
+    must {{ publish a [slice facet](#hub_admin.slices.slice_facet), version `1.4.0`, that implements the [interface](#hub_admin.interface), for each slice of its applied document, with every method annotated `"sparrow.level": "manage"`, and a facet ID that stays stable while the slice exists ([composition](#hub.composition)) }}
   }
 
   slice_methods: rule(parts.hub) {

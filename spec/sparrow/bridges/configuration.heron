@@ -3,8 +3,8 @@ configuration: section {
   | Bridges are configured in the hub's [administration document](#hub_admin.document), so
   | confirmation and rollback cover them. The document's `host` turns hosted protocols on; a
   | node whose `link` is `bridge` is a [client bridge](#bridges.configuration.client_bridge).
-  | The types below join `sparrow.hub.admin`: `Config` gains the field 5: host
-  | `optional Hosting`, and `Link` the variant 3: bridge `Bridge`.
+  | `Hosting`, `Protocol`, `Bridge` and `Endpoint` are types 87 to 90 of
+  | [`sparrow.hub.admin`](#hub_admin.interface) 1.4.0.
   |
   | Problem paths follow [the document](#hub_admin.document)'s, as
   | `["host", "protocols", "1"]` or `["nodes", "office", "link", "bridge", "facet"]`.

@@ -8,15 +8,15 @@ interface: section {
   | give.
 
   interface_document: rule {
-    must {{ name the interface document `sparrow.hub.admin` with version `1.3.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
+    must {{ name the interface document `sparrow.hub.admin` with version `1.4.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
   }
 
   types: section {
     | | TypeId | Name              | Kind   | Fields or values (tag: name type)                                                                                     |
     | | ------ | ----------------- | ------ | --------------------------------------------------------------------------------------------------------------------- |
-    | | 64     | `Config`          | struct | 0: nodes `map<string, NodeConfig>`; 1: defaults `optional map<bytes, string>`; 2: extensions `optional map<string, bytes>`; 3: grants `optional list<Grant>`; 4: slices `optional map<string, Slice>` |
+    | | 64     | `Config`          | struct | 0: nodes `map<string, NodeConfig>`; 1: defaults `optional map<bytes, string>`; 2: extensions `optional map<string, bytes>`; 3: grants `optional list<Grant>`; 4: slices `optional map<string, Slice>`; 5: host `optional Hosting` |
     | | 65     | `NodeConfig`      | struct | 0: link `Link`; 1: peer `optional bool`; 2: enabled `optional bool`; 3: extensions `optional map<string, bytes>`       |
-    | | 66     | `Link`            | union  | 0: dial `Dial`; 1: credential `string`; 2: mount `Mount`                                                              |
+    | | 66     | `Link`            | union  | 0: dial `Dial`; 1: credential `string`; 2: mount `Mount`; 3: bridge `Bridge`                                         |
     | | 67     | `Dial`            | struct | 0: url `string`; 1: pin `bytes`; 2: credential `string`                                                               |
     | | 68     | `Snapshot`        | struct | 0: revision `uint`; 1: config `Config`; 2: state `RevisionState`; 3: confirmInMs `optional uint`                      |
     | | 69     | `CommitRequest`   | struct | 0: base `uint`; 1: config `Config`; 2: confirmWithinMs `uint`                                                         |
@@ -37,8 +37,12 @@ interface: section {
     | | 84     | `Mount`            | union  | 0: key `MountKey`; 1: login `MountLogin`                                                                                                |
     | | 85     | `MountKey`         | struct | 0: url `string`; 1: secret `string`; 2: pin `optional bytes`                                                                            |
     | | 86     | `MountLogin`       | struct | 0: origin `string`; 1: source `string`; 2: pin `optional bytes`                                                                         |
+    | | 87     | `Hosting`          | struct | 0: protocols `list<Protocol>`; 1: anonymousRate `optional uint`; 2: trustForwarded `optional bool`                                      |
+    | | 88     | `Protocol`         | enum   | sigils 74 `Protocol.http`, 75 `Protocol.jsonrpc`, 76 `Protocol.grpc`, 77 `Protocol.grpcWeb`, 78 `Protocol.connect`                      |
+    | | 89     | `Bridge`           | struct | 0: protocol `Protocol`; 1: at `Endpoint`; 2: facet `bytes`; 3: secret `optional string`; 4: header `optional string`; 5: pin `optional bytes` |
+    | | 90     | `Endpoint`         | union  | 0: url `string`; 1: command `string`                                                                                                    |
     |
-    | Sigils 64 to 73 are kind 0 (enum values).
+    | Sigils 64 to 78 are kind 0 (enum values).
 
     confirm_in_ms: term {{
       `confirmInMs`: the time left before the deadline, measured by the hub when it sent the

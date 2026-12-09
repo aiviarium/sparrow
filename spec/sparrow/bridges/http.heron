@@ -3,9 +3,7 @@ http: section {
   | Every method a caller sees has a default route, `POST /sparrow/call/<facet>/<method>`, with
   | its input and output in the [JSON form](#bridges.json); a method with a `sparrow.http`
   | annotation also has its own route under its facet's [root](#bridges.http.facet_root), so a
-  | facet described with an HTTP binding answers as that binding says. These rules replace
-  | the gateway rules of the [reference server](#reference_server.watch_listen_gateway), from
-  | `gateway_path` to `gateway_errors` and their table.
+  | facet described with an HTTP binding answers as that binding says.
   |
   | An error is answered as `application/problem+json` (RFC 9457):
   |
@@ -99,7 +97,7 @@ http: section {
 
   @display("Calls")
   calls: section {
-    | Every hosted protocol runs a call as the caller, the way the gateway did, so the hub's
+    | Every hosted protocol runs a call as the caller, so the hub's
     | grants decide as for any client.
 
     sign_in: rule(parts.hub) {

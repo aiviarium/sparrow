@@ -17,7 +17,6 @@ Pick the files for what your implementation covers:
 | `calls.json` | Every call message and control message |
 | `credit.json` | Bytes each message counts against credit, and credit sequences |
 | `schema.json` | Facets and facet hashes, interfaces and their hashes, conformance, schemas, facet references, deltas |
-| `assets.json` | Asset manifests and their hashes, valid and invalid manifests, the assets a client uses, module-id scope rules |
 | `status.json` | Core status codes and their WebTransport and WebSocket codes |
 | `hub.json` | Forwarding, node calls with a context, node IDs, facet ownership, principals, subject encoding, key credentials, grant targets and decisions, acting principals over privileged channels, interface documents gained on links, offline facets, the facets a mount lists and calls through it |
 | `admin.json` | The `sparrow.hub.admin` v1 interface and its hash, its values, and the validation of mounts, slices and slice documents |

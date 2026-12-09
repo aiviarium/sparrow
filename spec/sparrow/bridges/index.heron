@@ -40,7 +40,7 @@ no_server_requests: nongoal {{
 | defaults where they're absent, so the hub bridges facets it has no source for. A binding
 | in Heron writes those annotations; the annotations only place what the facet declares.
 |
-| The HTTP bridge's default routes are the former gateway's, `POST /sparrow/call/<facet>/<method>`.
+| Every method has a default HTTP route, `POST /sparrow/call/<facet>/<method>`.
 | The hub's [administration document](#hub_admin.document) turns hosting on and configures
 | client bridges; nothing about a bridge is static configuration but the commands a hub may
 | start.

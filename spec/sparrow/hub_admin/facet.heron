@@ -13,7 +13,7 @@ facet: section {
   }}
 
   admin_facet: rule(parts.hub) {
-    must {{ publish a facet named `sparrow.hub.admin`, version `1.3.0`, that implements the [interface](#hub_admin.interface), with a facet ID of its choice that stays stable ([composition](#hub.composition)) }}
+    must {{ publish a facet named `sparrow.hub.admin`, version `1.4.0`, that implements the [interface](#hub_admin.interface), with a facet ID of its choice that stays stable ([composition](#hub.composition)) }}
   }
 
   authorized_methods: rule(parts.hub) {

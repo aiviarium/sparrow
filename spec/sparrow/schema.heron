@@ -115,7 +115,7 @@ schema: feature(sparrow.self_describing) {
     }
 
     reserved_annotations: rule {
-      must {{ keep annotation keys starting with `sparrow.` reserved for this spec: the facet annotation `sparrow.assets` ([assets](#assets.reference)), `sparrow.defaults`, `sparrow.interfaces` and `sparrow.quarantined` ([composition](#hub.composition)), `sparrow.interfaceDocuments` ([interface documents](#hub.interface_documents)) and the hint `sparrow.level` ([authorization](#hub.authorization)) }}
+      must {{ keep annotation keys starting with `sparrow.` reserved for this spec: the facet annotations `sparrow.defaults`, `sparrow.interfaces` and `sparrow.quarantined` ([composition](#hub.composition)), `sparrow.interfaceDocuments` ([interface documents](#hub.interface_documents)) and `sparrow.views` ([serving views](#views.serving)), the hint `sparrow.level` ([authorization](#hub.authorization)), the descriptions `sparrow.title`, `sparrow.doc`, `sparrow.icon`, `sparrow.examples` and `sparrow.constraints` ([descriptions](#views.descriptions)), and the binding annotations `sparrow.http`, `sparrow.jsonrpc`, `sparrow.proto` and `sparrow.error` ([the mapping](#bridges.annotations)) }}
     }
   }
 
@@ -375,7 +375,7 @@ schema: feature(sparrow.self_describing) {
       }
 
       ack_promptly: rule(parts.peer) {
-        must {{ send `SchemaAck` as soon as it has applied the delta and checked the hash, with downloading modules, writing snapshots and other follow-up work afterwards }}
+        must {{ send `SchemaAck` as soon as it has applied the delta and checked the hash, with writing snapshots and other follow-up work afterwards }}
         then {{ a hub acknowledges a node's update once its own validation and composition finish ([composition](#hub.composition)) }}
       }
 

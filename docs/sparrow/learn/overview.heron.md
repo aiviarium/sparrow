@@ -18,12 +18,14 @@ The spec has three layers:
   [RPC messages](#sparrow.rpc) and [status codes](#sparrow.status). It says nothing about
   authentication methods, HTTP endpoints or UI.
 - **Profiles**, which bind the core to an environment: the [Sparrow Web Profile](#sparrow.web)
-  for browsers, with tickets, cacheable schemas and [assets](#sparrow.assets), and the
+  for browsers, with tickets and cacheable schemas, and the
   [Sparrow Hub Profile](#sparrow.hub), where a hub combines the facets of many nodes and
   forwards calls without decoding their payloads.
 - **Companion**: [Sparrow Hub Administration](#sparrow.hub_admin), the interface through which
-  a controller configures any hub. Sparrow defines no UI; what web modules draw with is each
-  client's business.
+  a controller configures any hub.
+- **Reaching facets**: [views](#sparrow.views), descriptions a stock renderer draws a facet
+  from, and [bridges](#sparrow.bridges), through which a hub hosts HTTP, JSON-RPC, gRPC and
+  Connect and serves facets of servers that speak them. Sparrow defines no UI of its own.
 
 The [design note on the reference server](#sparrow.reference_server) describes how the Go
 hub is built; it is not part of the spec.
