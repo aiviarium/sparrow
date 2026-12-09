@@ -1,5 +1,4 @@
 include(
-  "./contract.heron",
   "./descriptions.heron",
   "./model.heron",
   "./serving.heron",

@@ -35,7 +35,9 @@ sparrow: package(version = "2.0.0-draft", sealed = true) {
     "./sign_in/",
     "./language/",
     "./views/",
+    "./views/contract.heron",
     "./bridges/",
+    "./bridges/contract.heron",
     "./compat.heron",
     "./config_document.heron",
     "./reference_server.heron",
@@ -54,6 +56,14 @@ sparrow: package(version = "2.0.0-draft", sealed = true) {
   @display("Hub Facets")
   @icon("radio")
   hub_facets: feature(hub_facets.open_to_sessions) {}
+
+  @display("Views")
+  @icon("layout-grid")
+  views: feature(views.drawn_from_descriptions, views.live_views) {}
+
+  @display("Bridges")
+  @icon("plug")
+  bridges: feature(bridges.other_protocols, bridges.explorable) {}
 
   @display("Embedded Sign-in")
   @icon("key-round")

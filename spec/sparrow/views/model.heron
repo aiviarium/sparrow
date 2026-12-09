@@ -1,6 +1,6 @@
 @display("The view model")
 model: section {
-  | The [`View`](#views.View) type and the types it reaches state a view. A view belongs to
+  | The [`View`](#View) type and the types it reaches state a view. A view belongs to
   | one facet, the facet it was opened for, and every id in it is of that facet: a `method` is
   | a MethodId, `input` a TypeId, and each step of a [path](#views.model.path) a field's or
   | variant's tag. So a view needs no copy of the schema, and a renderer reads it against the
@@ -77,7 +77,7 @@ model: section {
 
   @display("Inputs")
   inputs: section {
-    | A [`Call`](#views.Call) names a method, and its `set` fills parts of the method's input
+    | A [`Call`](#Call) names a method, and its `set` fills parts of the method's input
     | from values at hand. A form asks for the rest.
 
     assign_sources: rule(parts.renderer) {
@@ -107,11 +107,11 @@ model: section {
   @display("View inputs")
   view_inputs: section {
     | A view that takes an input, as a parcel's view takes the parcel's id, says its type in
-    | `input`. A `Link` names the same type in its `input` and fills it as a call's `set`
+    | `input`. A `ViewLink` names the same type in its `input` and fills it as a call's `set`
     | fills a method's input, so a renderer has the input before it opens the view.
 
     link_builds_input: rule(parts.renderer) {
-      must {{ build the input a `Link` opens a view with from its `input.set`, as it fills a call's input, starting from an empty value of the type `input.type` }}
+      must {{ build the input a `ViewLink` opens a view with from its `input.set`, as it fills a call's input, starting from an empty value of the type `input.type` }}
     }
 
     input_types_match: rule(parts.renderer) {

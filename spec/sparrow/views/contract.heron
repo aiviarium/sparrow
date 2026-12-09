@@ -25,7 +25,7 @@ Element: union {
   /// A button that makes a call whose input the view sets.
   action: Form
   /// A way to another view of the same facet.
-  link: Link
+  link: ViewLink
   /// Elements that belong together.
   group: Group
 }
@@ -98,21 +98,21 @@ Form: type {
   result?: Display
   /// The view opened once the call succeeds, the result the item at hand;
   /// the result is shown instead when left out.
-  then?: Link
+  then?: ViewLink
 }
 
 /// A way to another view of the same facet.
-Link: type {
+ViewLink: type {
   /// The view's name; the facet's main view when empty.
   view: String
   /// The text to show; the view's title when left out.
   label?: String
   /// The opened view's input; none when left out.
-  input?: LinkInput
+  input?: ViewInput
 }
 
 /// The input a link opens a view with.
-LinkInput: type {
+ViewInput: type {
   /// Its TypeId, the `input` of the view the link opens.
   type: u64
   /// Its parts, set from values at hand.
@@ -127,8 +127,9 @@ Group: type {
 
 /// Which view to open.
 OpenView: type {
-  /// The facet whose view it is, by its name in the caller's schema: for the
-  /// hub's views facet, which requires it.
+  /// The facet whose view it is: for the hub's views facet, which requires
+  /// it, by its name in the caller's schema, and for a views provider by the
+  /// name its node publishes it under.
   facet?: String
   /// The view's name; the main view when left out or empty.
   view?: String
@@ -171,8 +172,47 @@ views_v1: sparrow.interface("sparrow.views", version = "1.0.0", case = camel) {
   Show     = struct(71)
   Display  = struct(72)
   Form     = struct(73)
-  Link     = struct(74)
+  ViewLink     = struct(74)
   Group     = struct(75)
-  LinkInput = struct(76)
+  ViewInput = struct(76)
   OpenView  = struct(77)
+}
+
+/// The shapes of the description annotations ([descriptions](#views.descriptions)).
+description_annotations: format(cbor.codec, Example, Constraints) {
+  cbor.keys(camel)
+
+  /// A call of a method, as `sparrow.examples` lists it.
+  Example: type {
+    /// A short name for the example.
+    name?: String
+    /// The input, as JSON-form text.
+    input?: String
+    /// The output, as JSON-form text, when the call succeeds.
+    output?: String
+    /// The status the call fails with, a core code's name or a sigil's.
+    error?: String
+  }
+
+  /// What a field's or an alias's values must be.
+  Constraints: type {
+    /// The least number, an integer or decimal text.
+    min?: Int | String
+    /// The greatest number, an integer or decimal text.
+    max?: Int | String
+    min_length?: u64
+    max_length?: u64
+    pattern?: String
+    min_items?: u64
+    max_items?: u64
+    format?: Format
+  }
+
+  Format: enum {
+    email: Self
+    uri: Self
+    date: Self
+    time: Self
+    password: Self
+  }
 }

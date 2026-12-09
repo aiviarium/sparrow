@@ -8,20 +8,20 @@ annotations: section {
   |
   | | Key               | On                                    | Value                                              | Default where absent                                         |
   | | ----------------- | ------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------ |
-  | | `sparrow.http`    | a facet                               | [`HttpFacet`](#bridges.bridge_annotations.HttpFacet)       | no base path                                                 |
-  | | `sparrow.http`    | a method                              | [`HttpRoute`](#bridges.bridge_annotations.HttpRoute)       | the default route alone ([HTTP](#bridges.http))              |
-  | | `sparrow.http`    | a field or variant                    | [`JsonName`](#bridges.bridge_annotations.JsonName)         | its Sparrow name                                             |
-  | | `sparrow.jsonrpc` | a method                              | [`JsonRpcMethod`](#bridges.bridge_annotations.JsonRpcMethod) | its name, params by name                                   |
+  | | `sparrow.http`    | a facet                               | [`HttpFacet`](#bridge_annotations.HttpFacet)       | no base path                                                 |
+  | | `sparrow.http`    | a method                              | [`HttpRoute`](#bridge_annotations.HttpRoute)       | the default route alone ([HTTP](#bridges.http))              |
+  | | `sparrow.http`    | a field or variant                    | [`JsonName`](#bridge_annotations.JsonName)         | its Sparrow name                                             |
+  | | `sparrow.jsonrpc` | a method                              | [`JsonRpcMethod`](#bridge_annotations.JsonRpcMethod) | its name, params by name                                   |
   | | `sparrow.jsonrpc` | a field or variant                    | `JsonName`                                         | its Sparrow name                                             |
-  | | `sparrow.jsonrpc` | an error sigil or error struct        | [`JsonRpcError`](#bridges.bridge_annotations.JsonRpcError) | the code its status derives ([errors](#bridges.errors))    |
-  | | `sparrow.proto`   | a facet                               | [`ProtoFacet`](#bridges.bridge_annotations.ProtoFacet)     | the derived package ([gRPC](#bridges.grpc))                  |
-  | | `sparrow.proto`   | a service                             | [`ProtoService`](#bridges.bridge_annotations.ProtoService) | its name and `Service`                                       |
-  | | `sparrow.proto`   | a method                              | [`ProtoMethod`](#bridges.bridge_annotations.ProtoMethod)   | its name in upper camel case, all its input in the message   |
-  | | `sparrow.proto`   | a field or variant                    | [`ProtoField`](#bridges.bridge_annotations.ProtoField)     | its tag plus one, the type's default scalar                  |
-  | | `sparrow.proto`   | an enum value's sigil                 | [`ProtoNumber`](#bridges.bridge_annotations.ProtoNumber)   | its place in the enum, from 1                                |
-  | | `sparrow.proto`   | a struct, union or enum               | [`ProtoReserved`](#bridges.bridge_annotations.ProtoReserved) | nothing reserved                                           |
-  | | `sparrow.proto`   | an error sigil or error struct        | [`ProtoError`](#bridges.bridge_annotations.ProtoError)     | the code its status derives                                  |
-  | | `sparrow.error`   | an error sigil or error struct        | [`ErrorInfo`](#bridges.bridge_annotations.ErrorInfo)       | the status of its core code                                  |
+  | | `sparrow.jsonrpc` | an error sigil or error struct        | [`JsonRpcError`](#bridge_annotations.JsonRpcError) | the code its status derives ([errors](#bridges.errors))    |
+  | | `sparrow.proto`   | a facet                               | [`ProtoFacet`](#bridge_annotations.ProtoFacet)     | the derived package ([gRPC](#bridges.grpc))                  |
+  | | `sparrow.proto`   | a service                             | [`ProtoService`](#bridge_annotations.ProtoService) | its name and `Service`                                       |
+  | | `sparrow.proto`   | a method                              | [`ProtoMethod`](#bridge_annotations.ProtoMethod)   | its name in upper camel case, all its input in the message   |
+  | | `sparrow.proto`   | a field or variant                    | [`ProtoField`](#bridge_annotations.ProtoField)     | its tag plus one, the type's default scalar                  |
+  | | `sparrow.proto`   | an enum value's sigil                 | [`ProtoNumber`](#bridge_annotations.ProtoNumber)   | its place in the enum, from 1                                |
+  | | `sparrow.proto`   | a struct, union or enum               | [`ProtoReserved`](#bridge_annotations.ProtoReserved) | nothing reserved                                           |
+  | | `sparrow.proto`   | an error sigil or error struct        | [`ProtoError`](#bridge_annotations.ProtoError)     | the code its status derives                                  |
+  | | `sparrow.error`   | an error sigil or error struct        | [`ErrorInfo`](#bridge_annotations.ErrorInfo)       | the status of its core code                                  |
   |
   | An error struct is the struct of an error's details: the type of the `dynamic` value a
   | method's `Error` carries for it. An error sigil's struct is the one whose `sparrow.error`
@@ -62,123 +62,5 @@ annotations: section {
 
   same_facet_same_mapping: rule(parts.hub) {
     must {{ bridge a facet by its definition alone, so that two facets with one definition are bridged alike but for their listed names }}
-  }
-}
-
-/// The shapes of the binding annotations ([the mapping](#bridges.annotations)).
-bridge_annotations: format(cbor.codec, HttpFacet, HttpRoute, JsonName, JsonRpcMethod, JsonRpcError, ProtoFacet, ProtoService, ProtoMethod, ProtoField, ProtoNumber, ProtoReserved, ProtoError, ErrorInfo) {
-  cbor.keys(camel)
-
-  HttpFacet: type {
-    /// Put before each of the facet's routes, as `/v1`.
-    base_path?: String
-  }
-
-  /// One route of a method.
-  HttpRoute: type {
-    method: HttpMethod
-    /// After the base path, with a path parameter written `:name` for the
-    /// input field `name`.
-    path: String
-    /// The success status: 200, or 204 for a `unit` output and 202 for a
-    /// notification, when left out.
-    status?: u64
-    /// The media type of the response body: `application/json` when left out.
-    produces?: String
-    /// The media types the request body may have: `application/json` when
-    /// left out.
-    accepts?: List(String)
-    /// Input field to where it travels: `path`, `query`, `body`, `header`, or
-    /// `header:` and a header's name.
-    in?: Map(String, String)
-    /// Output field to where it travels: `body`, or `header:` and a header's
-    /// name.
-    out?: Map(String, String)
-  }
-
-  HttpMethod: enum {
-    GET: Self
-    POST: Self
-    PUT: Self
-    PATCH: Self
-    DELETE: Self
-  }
-
-  /// A field's or variant's name in JSON over the protocol.
-  JsonName: type {
-    name: String
-  }
-
-  JsonRpcMethod: type {
-    /// The method's JSON-RPC name: the Sparrow method's name when left out.
-    name?: String
-    /// `by_name`, the default, `by_position`, or `field:` and a field's name
-    /// for that field's value as the whole of params.
-    params?: String
-    /// For a server stream with a `unit` input: its items are the
-    /// notifications of this name the server sends.
-    notifications?: Bool
-  }
-
-  JsonRpcError: type {
-    code: Int
-  }
-
-  ProtoFacet: type {
-    /// The protobuf package, as `acme.parcels.v1`.
-    package?: String
-  }
-
-  ProtoService: type {
-    /// The gRPC service's name.
-    name?: String
-  }
-
-  ProtoMethod: type {
-    name?: String
-    idempotency?: ProtoIdempotency
-    /// The deadline of a call that sets none.
-    timeout_ms?: u64
-    /// Input field to the name of the metadata it travels in.
-    metadata?: Map(String, String)
-    /// The name of the request message's one field, which holds the whole
-    /// input; the input's own fields when left out.
-    request?: String
-  }
-
-  ProtoIdempotency: enum {
-    no_side_effects: Self
-    idempotent: Self
-  }
-
-  ProtoField: type {
-    /// The field number.
-    number?: u64
-    /// The scalar an integer field is written as: `int32`, `uint32`,
-    /// `sint32`, `sint64`, `fixed32`, `fixed64`, `sfixed32` or `sfixed64`.
-    type?: String
-  }
-
-  ProtoNumber: type {
-    number: u64
-  }
-
-  ProtoReserved: type {
-    /// Field or value numbers never used again.
-    reserved: List(u64)
-  }
-
-  ProtoError: type {
-    /// A gRPC code's name, as `INVALID_ARGUMENT`.
-    code: String
-  }
-
-  /// What an error is, on every protocol.
-  ErrorInfo: type {
-    /// Its HTTP status, which its other codes derive from.
-    status: u64
-    /// Its id, as `parcels.ParcelNotFound`: the sigil's or the struct's name
-    /// when left out.
-    id?: String
   }
 }

@@ -70,6 +70,8 @@ site {
     area(sparrow.hub)
     area(sparrow.compat)
     area(sparrow.sign_in)
+    area(sparrow.views)
+    area(sparrow.bridges)
     area(sparrow.language)
   }
 }

@@ -1,0 +1,158 @@
+// The shapes of the binding annotations, and the types bridges add to the
+// hub administration document.
+
+/// The shapes of the binding annotations ([the mapping](#bridges.annotations)).
+bridge_annotations: format(cbor.codec, HttpFacet, HttpRoute, JsonName, JsonRpcMethod, JsonRpcError, ProtoFacet, ProtoService, ProtoMethod, ProtoField, ProtoNumber, ProtoReserved, ProtoError, ErrorInfo) {
+  cbor.keys(camel)
+
+  HttpFacet: type {
+    /// Put before each of the facet's routes, as `/v1`.
+    base_path?: String
+  }
+
+  /// One route of a method.
+  HttpRoute: type {
+    method: HttpMethod
+    /// After the base path, with a path parameter written `:name` for the
+    /// input field `name`.
+    path: String
+    /// The success status: 200, or 204 for a `unit` output and 202 for a
+    /// notification, when left out.
+    status?: u64
+    /// The media type of the response body: `application/json` when left out.
+    produces?: String
+    /// The media types the request body may have: `application/json` when
+    /// left out.
+    accepts?: List(String)
+    /// Input field to where it travels: `path`, `query`, `body`, `header`, or
+    /// `header:` and a header's name.
+    in?: Map(String, String)
+    /// Output field to where it travels: `body`, or `header:` and a header's
+    /// name.
+    out?: Map(String, String)
+  }
+
+  HttpMethod: enum {
+    GET: Self
+    POST: Self
+    PUT: Self
+    PATCH: Self
+    DELETE: Self
+  }
+
+  /// A field's or variant's name in JSON over the protocol.
+  JsonName: type {
+    name: String
+  }
+
+  JsonRpcMethod: type {
+    /// The method's JSON-RPC name: the Sparrow method's name when left out.
+    name?: String
+    /// `by_name`, the default, `by_position`, or `field:` and a field's name
+    /// for that field's value as the whole of params.
+    params?: String
+    /// For a server stream with a `unit` input: its items are the
+    /// notifications of this name the server sends.
+    notifications?: Bool
+  }
+
+  JsonRpcError: type {
+    code: Int
+  }
+
+  ProtoFacet: type {
+    /// The protobuf package, as `acme.parcels.v1`.
+    package?: String
+  }
+
+  ProtoService: type {
+    /// The gRPC service's name.
+    name?: String
+  }
+
+  ProtoMethod: type {
+    name?: String
+    idempotency?: ProtoIdempotency
+    /// The deadline of a call that sets none.
+    timeout_ms?: u64
+    /// Input field to the name of the metadata it travels in.
+    metadata?: Map(String, String)
+    /// The name of the request message's one field, which holds the whole
+    /// input; the input's own fields when left out.
+    request?: String
+  }
+
+  ProtoIdempotency: enum {
+    no_side_effects: Self
+    idempotent: Self
+  }
+
+  ProtoField: type {
+    /// The field number.
+    number?: u64
+    /// The scalar an integer field is written as: `int32`, `uint32`,
+    /// `sint32`, `sint64`, `fixed32`, `fixed64`, `sfixed32` or `sfixed64`.
+    type?: String
+  }
+
+  ProtoNumber: type {
+    number: u64
+  }
+
+  ProtoReserved: type {
+    /// Field or value numbers never used again.
+    reserved: List(u64)
+  }
+
+  ProtoError: type {
+    /// A gRPC code's name, as `INVALID_ARGUMENT`.
+    code: String
+  }
+
+  /// What an error is, on every protocol.
+  ErrorInfo: type {
+    /// Its HTTP status, which its other codes derive from.
+    status: u64
+    /// Its id, as `parcels.ParcelNotFound`: the sigil's or the struct's name
+    /// when left out.
+    id?: String
+  }
+}
+
+/// What the hub hosts besides Sparrow.
+Hosting: type {
+  /// The protocols hosted; none when empty.
+  protocols: List(Protocol)
+  /// Anonymous calls one source may start a minute, over every hosted
+  /// protocol: 60 when left out.
+  anonymous_rate?: u64
+  /// Take a call's source from the first entry of X-Forwarded-For.
+  trust_forwarded?: Bool
+}
+
+Protocol: enum("http", "jsonrpc", "grpc", "grpc_web", "connect")
+
+/// A link on which the hub serves one facet by calling a server of another
+/// protocol.
+Bridge: type {
+  protocol: Protocol
+  at: Endpoint
+  /// The canonical encoding of the facet the bridge serves.
+  facet: Bytes
+  /// The stored secret presented as the bridge's credential.
+  secret?: String
+  /// The request header the secret is sent in as its whole value;
+  /// `Authorization` with `Bearer ` before it when left out.
+  header?: String
+  /// SHA-256 of the server's SubjectPublicKeyInfo, checked instead of its
+  /// certificate chain.
+  pin?: Bytes
+}
+
+/// Where the server is.
+Endpoint: union {
+  /// An `https` URL, or a `wss` URL for JSON-RPC.
+  url: String
+  /// A bridge command of the hub's static configuration, by name.
+  command: String
+}
