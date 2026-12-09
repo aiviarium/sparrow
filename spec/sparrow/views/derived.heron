@@ -1,0 +1,82 @@
+@display("Derived views")
+derived: section {
+  | A facet that authors no main view gets one the hub derives from its schema for each
+  | caller, so every facet can be used from a renderer the moment it's listed. The rules are
+  | exact, so a derived view is tested as a value: a facet in, a view out.
+
+  @display("Drawn method")
+  drawn_method: term {{
+    A method a derived view has an element for: one the caller is [allowed](#hub.authorization.allowed)
+    to call, whose input is no stream and reaches neither `[4]` nor `dynamic`, and whose
+    output reaches no `[4]`.
+  }}
+
+  @display("Nothing to fill")
+  nothing_to_fill: term {{
+    An input that is `unit`, or a struct whose fields are all optional or
+    [tombstones](#schema.types.tombstone), after aliases.
+  }}
+
+  derived_layout: rule(parts.hub) {
+    must {{ derive a facet's main view as a `View` without `title` and `input`, whose `body` holds first a `link` to each other view the facet authors, by name in ascending order, with no `label` and no `input`, and then, for each service in ascending ID order that has a [drawn method](#views.derived.drawn_method), a `group` titled with the service's [title](#views.descriptions.title) holding the element of each drawn method in ascending MethodId order }}
+  }
+
+  one_service: rule(parts.hub) {
+    while {{ a facet has exactly one service with a drawn method }}
+    must {{ put the elements of its drawn methods in the view's `body` itself, after the links, with no `group` }}
+  }
+
+  shown_on_open: rule(parts.hub) {
+    must {{ derive a `show` whose `call` names the method, with no `set` and no `display`, for a drawn method that is idempotent, flag 0x1, and whose input has [nothing to fill](#views.derived.nothing_to_fill) }}
+    then {{ a server stream among them is a live list as soon as the view opens }}
+  }
+
+  derived_actions: rule(parts.hub) {
+    must {{ derive an `action` whose `call` names the method, with nothing else set, for every other drawn method whose input is `unit` }}
+  }
+
+  derived_forms: rule(parts.hub) {
+    must {{ derive a `form` whose `call` names the method, with nothing else set, for every other drawn method }}
+  }
+
+  @display("Canonical cases")
+  cases: section {
+    | The published test vectors cover these cases at least. Each is one facet `acme.cases`
+    | with one service and the method given, for a caller with `use` on it unless the case
+    | says otherwise.
+    |
+    | | Method                                                          | Element                             |
+    | | --------------------------------------------------------------- | ----------------------------------- |
+    | | idempotent, input `unit`, output a struct                       | `show` of the call                  |
+    | | idempotent, input a struct whose fields are all optional         | `show` of the call                  |
+    | | idempotent, input a struct with a required field                | `form`                              |
+    | | not idempotent, input `unit`                                    | `action`                            |
+    | | not idempotent, input a struct                                  | `form`                              |
+    | | a notification, input `unit`                                    | `action`                            |
+    | | a notification, input a struct                                  | `form`                              |
+    | | idempotent, input `unit`, output `[3, T]`                        | `show` of the call, a live list     |
+    | | not idempotent, input `unit`, output `[3, T]`                    | `action`                            |
+    | | input `[3, T]`                                                  | none                                |
+    | | output `[4]`                                                    | none                                |
+    | | input reaching `dynamic`                                        | none                                |
+    | | annotated `"sparrow.level": "manage"`, caller with `use`        | none                                |
+    | | annotated `"sparrow.level": "manage"`, caller with `manage`     | `form` or `show`, as without it     |
+    |
+    | And for the `parcels` example's facet `acme.parcels` (JSON form):
+    |
+    | ```json
+    | {"body": [
+    |   {"form": {"call": {"method": 0}}},
+    |   {"form": {"call": {"method": 1}}},
+    |   {"form": {"call": {"method": 2}}}
+    | ]}
+    | ```
+    |
+    | `getParcel` and `createLabel` take a required field, `watchParcel` is not idempotent and
+    | takes one, and `uploadScans` and `navigate` take streams, so they aren't drawn.
+
+    published_cases: rule {
+      must {{ publish, as a reference implementation, test vectors of facets and the main views derived from them, covering at least the [canonical cases](#views.derived.cases) }}
+    }
+  }
+}

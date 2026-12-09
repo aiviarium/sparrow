@@ -1,0 +1,118 @@
+@display("Serving views")
+serving: section {
+  | Every view is opened with the one method of `sparrow.views`, `open`, which streams the
+  | view at once and the whole view again whenever it changes, so a renderer keeps the last
+  | one it got. A facet's views come from one of two places:
+  |
+  | - A facet that implements `sparrow.views` serves its own: a node that builds its views as
+  |   it works, such as an agent that asks a person to approve what it's about to do.
+  | - Every other facet's views are served by the hub's `sparrow.views` facet: the facet's
+  |   [authored views](#views.serving.authored_views), and a
+  |   [derived](#views.derived) main view where it authors none.
+  |
+  | The interface has one type for each element of the model, 64 to 77, no sigils, and one
+  | service, 0 `Views`, whose one method, 0 `open`, takes an [`OpenView`](#views.OpenView) and
+  | returns `[3, View]`, so it sets flag 0x10. The [`sparrow_views`](#views.sparrow_views)
+  | service states it as a contract, and [`views_v1`](#views.views_v1), its
+  | `sparrow.interface` binding, gives every id.
+
+  interface_document: rule {
+    must {{ name the interface document `sparrow.views` with version `1.0.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
+  }
+
+  published_vectors: rule {
+    must {{ publish, as a reference implementation, the interface document of `sparrow.views` and its hash as test vectors, with the canonical encoding and the JSON form of every view the [canonical cases](#views.derived.cases) give }}
+  }
+
+  @display("Authored views")
+  authored_views: term {{
+    The views a facet's `sparrow.views` annotation holds: a map from [view name](#views.model.view_name)
+    to a view, each written in the Sparrow encoding of the `View` type of `sparrow.views` v1,
+    compiled with the facet from the source its author wrote.
+  }}
+
+  which_facet: rule(parts.renderer) {
+    must {{ open a facet's views on the facet itself when it implements `sparrow.views`, and otherwise on the hub's `sparrow.views` facet, with `facet` set to the facet's listed name }}
+  }
+
+  @display("The annotation")
+  annotation: section {
+    authored_annotation: rule(parts.owner) {
+      must {{ write a facet's [authored views](#views.serving.authored_views) in its `sparrow.views` annotation, a map from view name to the Sparrow encoding of a `View`, at most 64 KiB in its canonical encoding, whose ids are the facet's own }}
+      then {{ a static view is part of its facet's definition and hash: it arrives, changes and leaves with the facet, and always matches it }}
+    }
+
+    no_annotation_on_own: rule(parts.owner) {
+      must_not {{ put a `sparrow.views` annotation on a facet that implements `sparrow.views` }}
+    }
+
+    malformed_annotation: rule(parts.hub) {
+      if {{ a facet's `sparrow.views` annotation isn't a map from view names to values that decode as a `View`, or is over 64 KiB }}
+      must {{ count the annotation as absent }}
+    }
+  }
+
+  @display("The hub's views facet")
+  hub_facet: section {
+    views_facet: rule(parts.hub) {
+      must {{ publish a facet named `sparrow.views`, version `1.0.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)), and count `use` for every principal on it }}
+    }
+
+    other_servers: rule(parts.server) {
+      may {{ publish a `sparrow.views` facet that follows these rules for the facets of its own schema, as a node that serves people directly does }}
+    }
+
+    facet_required: rule(parts.hub) {
+      if {{ an `open` call to its views facet names no `facet`, or a facet the caller's schema doesn't list }}
+      must {{ fail it with `Error(invalid_argument)` for no facet and `Error(not_found)` for a facet not listed }}
+    }
+
+    own_views_elsewhere: rule(parts.hub) {
+      if {{ an `open` call to its views facet names a facet that implements `sparrow.views` }}
+      must {{ fail it with `Error(failed_precondition)` }}
+    }
+
+    which_view: rule(parts.hub) {
+      must {{ answer `open` with the facet's authored view of that name, or, for the main view of a facet that authors none, the view it [derives](#views.derived) for the caller, and fail it with `Error(not_found)` for any other name }}
+    }
+
+    no_input: rule(parts.hub) {
+      must {{ ignore the `input` of an `open` call to its views facet }}
+      then {{ an authored or derived view is the same for every input, and the renderer reads its input itself }}
+    }
+
+    changed_views: rule(parts.hub) {
+      must {{ send the view again, whole, whenever it would change: when the facet's definition in the caller's schema is replaced, or, for a derived view, when the caller's effective level on the facet changes, and end the call with `Error(not_found)` once the facet leaves the caller's schema }}
+    }
+
+    after_ack: rule(parts.hub) {
+      must {{ send a view that reads a new definition of its facet only after the caller has acknowledged the schema epoch that brought it ([live updates](#schema.canonical_form.live_updates)) }}
+      then {{ a renderer never gets a view whose ids its schema doesn't hold yet }}
+    }
+
+    coalesced_views: rule(parts.hub) {
+      may {{ skip a view that a newer one replaces before it is sent }}
+    }
+  }
+
+  @display("A facet's own views")
+  own_views: section {
+    own_open: rule(parts.node) {
+      must {{ answer `open` on a facet that implements `sparrow.views` with its view of that name, built for the caller and the `input` given, a view whose ids are the facet's own, and again, whole, whenever it changes, and fail it with `Error(not_found)` for a name it has no view for }}
+    }
+
+    own_ignores_facet: rule(parts.node) {
+      must {{ ignore the `facet` of an `open` call to a facet that implements `sparrow.views` }}
+    }
+
+    own_input: rule(parts.renderer) {
+      must {{ send the input a link built as `input`, a `dynamic` value of the link's `input.type`, when it opens a view on a facet that implements `sparrow.views`, and send none to the hub's views facet }}
+    }
+
+    approval: scenario(views.serving.own_views.own_open) {
+      given {{ a node's facet `acme.agent`, which implements `sparrow.views` and has a method `approve(step: u64)`, and a person whose renderer opens its main view }}
+      when {{ the agent plans a step that needs approval }}
+      then {{ the open call yields a new view with an `action` that calls `approve` with the step's number set as a literal, and the renderer draws it in place of the old one }}
+    }
+  }
+}

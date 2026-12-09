@@ -68,6 +68,11 @@ parts: section {
     [manifest](#assets.manifest).
   }}
 
+  renderer: part {{
+    A client that draws [views](#views) for a person or an agent and makes the calls they
+    bind: a web page, a terminal program or an agent host.
+  }}
+
   provider: part {{
     Sparrow's embedded OpenID Connect provider: a library of Sparrow's Go distribution that a
     program serves as its people's [sign-in](#sign_in), and that a hub trusts as any issuer.

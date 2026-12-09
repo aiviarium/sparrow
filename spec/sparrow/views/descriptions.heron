@@ -1,0 +1,118 @@
+@display("Descriptions")
+descriptions: section {
+  | A facet describes itself for people in annotations of its definitions. Renderers draw
+  | labels, help, icons and checks from them, and the bridges write them into the
+  | documents explorers read. Every one of them is optional, and a renderer draws a facet
+  | that has none.
+  |
+  | | Key                   | On                                                             | Value                                     |
+  | | --------------------- | -------------------------------------------------------------- | ----------------------------------------- |
+  | | `sparrow.title`       | a facet, service, method, type, field, variant or sigil        | a short label, as text                    |
+  | | `sparrow.doc`         | the same                                                       | its description, as CommonMark text       |
+  | | `sparrow.icon`        | a facet, service or method                                     | the name of a Lucide icon, as `package`   |
+  | | `sparrow.examples`    | a method                                                       | a list of [`Example`](#views.description_annotations.Example)s    |
+  | | `sparrow.constraints` | a field or an alias                                            | [`Constraints`](#views.description_annotations.Constraints)       |
+  |
+  | The [`description_annotations`](#views.description_annotations) format states the shapes.
+  | A facet holds no float anywhere ([live updates](#schema.canonical_form.live_updates)), so
+  | a bound that isn't an integer is written as decimal text, and an example's values as the
+  | JSON form of the method's values, in text.
+
+  @display("Title")
+  title: term {{
+    What a renderer shows for a definition: its `sparrow.title`, or else its name in
+    words. For an enum value the name is its sigil's after the enum's name and a dot; for a
+    facet it's the facet's listed name, which is shown as it is.
+  }}
+
+  @display("Name in words")
+  name_in_words: term {{
+    A name split into words at `_`, `-` and `.`, before an upper-case letter that follows a
+    lower-case letter or a digit, and before an upper-case letter that is followed by a
+    lower-case one and follows an upper-case one; each word in lower case, the first
+    letter of the first upper-cased, and the words joined by spaces.
+  }}
+
+  name_in_words_cases: rule(parts.renderer) {
+    must {{ write a name in words as the [term](#views.descriptions.name_in_words) says }}
+    example {{ `getParcel` is "Get parcel", `weight_grams` "Weight grams", `IN_TRANSIT` "In transit" and `HTTPServer` "Http server" }}
+  }
+
+  descriptions_are_text: rule(parts.owner) {
+    must {{ write `sparrow.title`, `sparrow.doc` and `sparrow.icon` as text strings, `sparrow.examples` as a list of `Example` maps and `sparrow.constraints` as a `Constraints` map, in the shapes the `description_annotations` format gives }}
+  }
+
+  malformed_descriptions: rule(parts.renderer) {
+    must {{ ignore a description annotation that doesn't have its shape, and draw the definition as if it had none }}
+  }
+
+  example_values: rule(parts.owner) {
+    must {{ write each value of an `Example` as the text of the JSON form of the method's input or output, with Sparrow's names (JSON form), and the items of a stream as one JSON array }}
+  }
+
+  @display("Constraints")
+  constraints: section {
+    | Constraints say what an input must be, so a form can say so before the call is made.
+    | They are hints for whoever builds an input. The callee still checks every input and
+    | fails a bad one with `invalid_argument` or an error of its own.
+
+    constraint_meanings: rule(parts.renderer) {
+      must {{ read `min` and `max` as inclusive bounds of a number, `minLength` and `maxLength` as bounds of a string's length in Unicode code points or of a byte string's in bytes, `minItems` and `maxItems` as bounds of a list's or a map's entries, and `pattern` as an I-Regexp (RFC 9485) that the whole string matches }}
+    }
+
+    constraint_formats: rule(parts.renderer) {
+      must {{ read `format` as what a string holds: `email` an e-mail address, `uri` a URI, `date` an RFC 3339 full date, `time` an RFC 3339 full time, and `password` a secret that is never shown as it's typed }}
+    }
+
+    constraints_checked: rule(parts.renderer) {
+      should {{ check a form's values against their constraints before it makes the call, and say which value breaks which }}
+    }
+
+    constraints_on_aliases: rule(parts.renderer) {
+      must {{ apply the constraints of an alias to every value of the alias, together with those of a field of that type }}
+    }
+
+    callee_decides: rule(parts.callee) {
+      must_not {{ take an input as valid because it meets the constraints its facet describes }}
+    }
+  }
+}
+
+/// The shapes of the description annotations ([descriptions](#views.descriptions)).
+description_annotations: format(cbor.codec, Example, Constraints) {
+  cbor.keys(camel)
+
+  /// A call of a method, as `sparrow.examples` lists it.
+  Example: type {
+    /// A short name for the example.
+    name?: String
+    /// The input, as JSON-form text.
+    input?: String
+    /// The output, as JSON-form text, when the call succeeds.
+    output?: String
+    /// The status the call fails with, a core code's name or a sigil's.
+    error?: String
+  }
+
+  /// What a field's or an alias's values must be.
+  Constraints: type {
+    /// The least number, an integer or decimal text.
+    min?: Int | String
+    /// The greatest number, an integer or decimal text.
+    max?: Int | String
+    min_length?: u64
+    max_length?: u64
+    pattern?: String
+    min_items?: u64
+    max_items?: u64
+    format?: Format
+  }
+
+  Format: enum {
+    email: Self
+    uri: Self
+    date: Self
+    time: Self
+    password: Self
+  }
+}

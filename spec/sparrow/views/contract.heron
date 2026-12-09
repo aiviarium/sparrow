@@ -1,0 +1,178 @@
+// sparrow.views v1 (views/) as a contract, then the sparrow.interface binding
+// that gives every id. Its interface hash is the one the published test
+// vectors give.
+
+/// What a renderer draws for one facet: elements over the facet's own
+/// methods and types, which it names by id.
+View: type {
+  /// The title to show; the facet's when left out.
+  title?: String
+  /// The TypeId of the view's input, a type of the facet, when the view
+  /// takes one.
+  input?: u64
+  /// What the view shows, in order.
+  body: List(Element)
+}
+
+/// One part of a view. Renderers skip variants they don't know.
+Element: union {
+  /// Text to show.
+  text: String
+  /// A value: the result of a call, or the value at hand.
+  show: Show
+  /// Fields for a method's input and a button that makes the call.
+  form: Form
+  /// A button that makes a call whose input the view sets.
+  action: Form
+  /// A way to another view of the same facet.
+  link: Link
+  /// Elements that belong together.
+  group: Group
+}
+
+/// A call of a method of the facet, with the parts of its input the view
+/// sets.
+Call: type {
+  /// The MethodId.
+  method: u64
+  /// Parts of the input set from values at hand; none when left out.
+  set?: List(Assign)
+}
+
+/// One part of an input, and where its value comes from.
+Assign: type {
+  /// The part of the input it sets; the whole input when empty.
+  to: Path
+  from: Source
+}
+
+/// Steps from a value to a part of it: each a struct's field tag or a
+/// union's variant tag.
+Path = List(u64)
+
+/// A value at hand.
+Source: union {
+  /// A part of the item at hand.
+  item: Path
+  /// A part of the view's input.
+  input: Path
+  /// A value the view writes.
+  value: Literal
+}
+
+/// A value written in a view, converted to the type of what it sets.
+Literal: union {
+  bool: Bool
+  int: Int
+  text: String
+}
+
+/// A value to show.
+Show: type {
+  /// The call whose result is shown; the item at hand when left out.
+  call?: Call
+  /// How it's shown; all of it, in full, when left out.
+  display?: Display
+}
+
+/// How a value is shown.
+Display: type {
+  /// The part shown; the whole value when left out.
+  path?: Path
+  /// The parts shown of each item, in order; every field when left out.
+  fields?: List(Path)
+  /// For a stream: only the latest item, rather than every item.
+  latest?: Bool
+  /// Elements shown with each item, the item at hand for them.
+  each?: List(Element)
+}
+
+/// A call a person or an agent makes from a view.
+Form: type {
+  call: Call
+  /// The button's text; the method's title when left out.
+  label?: String
+  /// A question to answer before the call is made.
+  confirm?: String
+  /// How the result is shown, the result the item at hand.
+  result?: Display
+  /// The view opened once the call succeeds, the result the item at hand;
+  /// the result is shown instead when left out.
+  then?: Link
+}
+
+/// A way to another view of the same facet.
+Link: type {
+  /// The view's name; the facet's main view when empty.
+  view: String
+  /// The text to show; the view's title when left out.
+  label?: String
+  /// The opened view's input; none when left out.
+  input?: LinkInput
+}
+
+/// The input a link opens a view with.
+LinkInput: type {
+  /// Its TypeId, the `input` of the view the link opens.
+  type: u64
+  /// Its parts, set from values at hand.
+  set: List(Assign)
+}
+
+/// Elements that belong together, under a title.
+Group: type {
+  title?: String
+  body: List(Element)
+}
+
+/// Which view to open.
+OpenView: type {
+  /// The facet whose view it is, by its name in the caller's schema: for the
+  /// hub's views facet, which requires it.
+  facet?: String
+  /// The view's name; the main view when left out or empty.
+  view?: String
+  /// The view's input, a value of its `input` type: for a facet's own
+  /// views only.
+  input?: Any
+}
+
+/// The views of facets, as they change.
+sparrow_views: service {
+  /// A view at once, then the whole view again whenever it changes.
+  @throws(NoView, FacetRequired, OwnViews)
+  open(request: OpenView): call(Stream(View))
+}
+
+NoView: error(404) {
+  title = "The caller's schema has no such facet, or the facet no such view."
+}
+
+FacetRequired: error(400) {
+  title = "The hub's views facet opens a view of the facet the request names."
+}
+
+OwnViews: error(412) {
+  title = "The facet implements sparrow.views: open its views on it."
+}
+
+views_v1: sparrow.interface("sparrow.views", version = "1.0.0", case = camel) {
+  service(sparrow_views, id = 0, name = "Views") {
+    open = method<unwrap>(0)
+  }
+
+  View     = struct(64)
+  Element  = union(65)
+  Call     = struct(66)
+  Assign   = struct(67)
+  Path     = alias(68)
+  Source   = union(69)
+  Literal  = union(70)
+  Show     = struct(71)
+  Display  = struct(72)
+  Form     = struct(73)
+  Link     = struct(74)
+  Group     = struct(75)
+  LinkInput = struct(76)
+  OpenView  = struct(77)
+}

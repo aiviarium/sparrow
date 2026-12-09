@@ -1,0 +1,58 @@
+include(
+  "./contract.heron",
+  "./descriptions.heron",
+  "./model.heron",
+  "./serving.heron",
+  "./derived.heron",
+  "./rendering.heron",
+)
+
+@display("Drawn from descriptions")
+drawn_from_descriptions: goal(measure = "A renderer that implements only this section draws and drives every facet of a hub, and its tests compare views and calls, with no browser.") {{
+  Whoever hosts a system's facets, a web page, a terminal, an editor or an agent, shows them
+  to people and lets them act through one small, stock renderer, from what the running system
+  describes, so that no screen is written or tested for a feature and a system reaches every
+  place it's integrated into in the same way.
+}}
+
+@display("Views from the running system")
+live_views: goal(measure = "A view a facet changes, by a new definition or a new value, is redrawn without reloading anything.") {{
+  A view comes from the running system and follows it while it's shown: a facet that changes,
+  a caller whose grants change and a node that builds its views as it works are drawn as they
+  are now.
+}}
+
+no_layout: nongoal {{
+  Layout, styling, themes and widgets. A view says what is shown and which calls it makes; each
+  renderer decides how it looks.
+}}
+
+no_code: nongoal {{
+  Scripts, expressions, conditions or templates in a view. What a view can't say is a gap in
+  the description, filled by a new element in a later version or by a view a facet builds
+  itself.
+}}
+
+no_ui_modules: nongoal {{
+  Modules that draw a facet's own screens. Views replace web modules, which ran a facet's code
+  in the client.
+}}
+
+| A [view](#views.model.view) is a typed Sparrow value, of the types of the `sparrow.views` v1
+| interface, that says what to show of one facet and which of its calls to make: text, values,
+| forms over a method's input, buttons, links to other views and groups. It names the facet's
+| methods and fields by id rather than repeating them, so the facet's schema and its
+| [descriptions](#views.descriptions) give every label, choice and check. A
+| [renderer](#parts.renderer) draws it and makes the calls; nothing in a view runs.
+|
+| Every facet has views. The hub serves them from its `sparrow.views` facet: a facet's
+| authored views travel in its definition, as its `sparrow.views` annotation, and a facet with
+| none gets a view [derived](#views.derived) from its schema. A facet that builds its views
+| as it runs implements `sparrow.views` itself. Either way a view arrives over one streaming
+| call, at once and again whenever it changes, so it is the same value over Sparrow, over
+| every bridge and to every renderer.
+|
+| Views replace the [web modules](#web.modules) of the Web Profile, and with them the last
+| kind of [asset](#assets) this spec defines. A static view is no asset: it is part of its
+| facet's definition, so it arrives, changes and leaves with the facet, under the facet's
+| hash, and a node needs no way to hand files to its hub.

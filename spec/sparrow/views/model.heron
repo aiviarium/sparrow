@@ -1,0 +1,126 @@
+@display("The view model")
+model: section {
+  | The [`View`](#views.View) type and the types it reaches state a view. A view belongs to
+  | one facet, the facet it was opened for, and every id in it is of that facet: a `method` is
+  | a MethodId, `input` a TypeId, and each step of a [path](#views.model.path) a field's or
+  | variant's tag. So a view needs no copy of the schema, and a renderer reads it against the
+  | facet's definition in its current schema.
+  |
+  | A JSON form of a view, as the HTTP bridge carries it, for a facet whose
+  | method 0 lists parcels and whose method 1 cancels one:
+  |
+  | ```json
+  | {
+  |   "title": "Parcels",
+  |   "body": [
+  |     {"show": {"call": {"method": 0}, "display": {"fields": [[0], [1]], "each": [
+  |       {"action": {"call": {"method": 1, "set": [{"to": [0], "from": {"item": [0]}}]},
+  |                   "label": "Cancel", "confirm": "Cancel this parcel?"}}
+  |     ]}}}
+  |   ]
+  | }
+  | ```
+
+  view: term {{
+    A value of the type `View` of the `sparrow.views` interface: what a renderer shows of
+    one facet and which of the facet's calls it makes, naming the facet's methods, types and
+    fields by id.
+  }}
+
+  @display("Main view")
+  main_view: term {{
+    The view of a facet whose name is empty, the one a renderer opens first.
+  }}
+
+  @display("View name")
+  view_name: term {{
+    The name a facet gives a view: empty for its [main view](#views.model.main_view), and
+    otherwise text in the grammar of facet names, `[a-z0-9-]+(\.[a-z0-9-]+)*`.
+  }}
+
+  path: term {{
+    A list of tags, each a step from a value to a part of it: from a struct to the field with
+    that tag, or from a union to the value of the variant with that tag. An alias and an
+    optional are passed through; the empty path is the value itself. A path reaches no value
+    where an optional is absent or a union holds another variant.
+  }}
+
+  @display("Item at hand")
+  item_at_hand: term {{
+    The value an element is drawn for: each item of the list or stream a `Display` shows, or
+    the value itself when it's neither, for the elements of its `each`; the result of a
+    `Form`'s call for its `result` and its `then`. An element of a view's `body`, or of a
+    group in it, has none.
+  }}
+
+  @display("References")
+  references: section {
+    resolved_against_schema: rule(parts.renderer) {
+      must {{ read every id of a view against the definition of the facet it was opened for, as the renderer's current schema holds it }}
+    }
+
+    unresolved_element: rule(parts.renderer) {
+      if {{ an element names a method the facet doesn't have, a path that doesn't lead through the type it starts from, an `item` source where there is no [item at hand](#views.model.item_at_hand), or an `input` source in a view without an input }}
+      must {{ draw a note in its place saying what doesn't resolve, and make none of its calls }}
+      then {{ one stale element costs only itself }}
+    }
+
+    path_types: rule(parts.renderer) {
+      must {{ resolve each step of a path by the type it reaches: a field of a struct, or a variant of a union, by its tag, through aliases and optionals, and count a step into any other type, or a tag that is a [tombstone](#schema.types.tombstone), as unresolved }}
+    }
+
+    unknown_elements: rule(parts.renderer) {
+      must {{ skip an element whose variant it doesn't know, and draw the others }}
+      then {{ a later version of the interface can add elements }}
+    }
+  }
+
+  @display("Inputs")
+  inputs: section {
+    | A [`Call`](#views.Call) names a method, and its `set` fills parts of the method's input
+    | from values at hand. A form asks for the rest.
+
+    assign_sources: rule(parts.renderer) {
+      must {{ fill each `Assign` of a call, in order, by setting the part of the input its `to` path reaches to the value of its source: the part its path reaches of the [item at hand](#views.model.item_at_hand) for `item`, of the view's input for `input`, and the converted literal for `value` }}
+    }
+
+    absent_sources: rule(parts.renderer) {
+      if {{ a source's path reaches no value }}
+      must {{ leave the part it would set unset }}
+    }
+
+    assign_types: rule(parts.renderer) {
+      if {{ an `item` or `input` source reaches a value of another type than the part it sets, after aliases and optionals }}
+      must {{ count the element as unresolved }}
+    }
+
+    literal_conversion: rule(parts.renderer) {
+      must {{ convert a `Literal` to the type of the part it sets as the JSON form reads the JSON value of the same kind: `bool` as a JSON boolean, `int` as a JSON number and `text` as a JSON string, and count the element as unresolved where that reading fails }}
+      example {{ `{"text": "IN_TRANSIT"}` sets an enum to its value `IN_TRANSIT`, and `{"text": "2.5"}` a `float64` to 2.5 }}
+    }
+
+    parents_made: rule(parts.renderer) {
+      must {{ make the structs and the union variants a `to` path passes through where the input doesn't hold them yet, with their other fields unset }}
+    }
+  }
+
+  @display("View inputs")
+  view_inputs: section {
+    | A view that takes an input, as a parcel's view takes the parcel's id, says its type in
+    | `input`. A `Link` names the same type in its `input` and fills it as a call's `set`
+    | fills a method's input, so a renderer has the input before it opens the view.
+
+    link_builds_input: rule(parts.renderer) {
+      must {{ build the input a `Link` opens a view with from its `input.set`, as it fills a call's input, starting from an empty value of the type `input.type` }}
+    }
+
+    input_types_match: rule(parts.renderer) {
+      if {{ the view a link opened takes no input or another type than the link built, or the link built none and the view takes one }}
+      must {{ draw a note saying so in place of the view }}
+    }
+
+    input_kept: rule(parts.renderer) {
+      must {{ keep a view's input while the view is open, and read every `input` source of the view from it }}
+    }
+  }
+}

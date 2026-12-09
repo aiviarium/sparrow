@@ -1,0 +1,118 @@
+@display("Rendering")
+rendering: section {
+  | A [renderer](#parts.renderer) is a small program: it opens a view, draws each element from
+  | the facet's schema and descriptions, makes the calls the view binds, and draws what comes
+  | back. Several can exist, for a web page, a terminal or an agent host, and each is tested
+  | by the messages it exchanges: given a schema, a view and what a person does, the calls it
+  | makes and what it draws from their results.
+  |
+  | A renderer that works in JSON, over a bridge, may draw a form with a stock
+  | JSON Schema form library from the JSON Schema the bridge's self-description gives for the
+  | method's input (JSON form), with the fields the view sets left out.
+
+  @display("Elements")
+  elements: section {
+    draw_elements: rule(parts.renderer) {
+      must {{ draw a view's title, its [title](#views.descriptions.title) or the facet's where it has none, and its elements in order: `text` as text, `group` as its title and its elements together, `link` as a way to open the view it names, `show`, `form` and `action` as the rules below say }}
+    }
+
+    draw_values: rule(parts.renderer) {
+      must {{ draw a value by its type: a struct as its fields in tag order, each under its [title](#views.descriptions.title), leaving out tombstones and absent optional fields; a list, a set of items or a stream as its items in order; a map as its entries; a union as its variant's title and value; an enum value as its title; `unit` as nothing; `bytes` as their length; a `dynamic` value by the type it names; and every other built-in type as its text }}
+    }
+
+    display_options: rule(parts.renderer) {
+      must {{ draw, for a `Display`, the part of the value its `path` reaches, only the parts its `fields` reach of each struct item, in their order, only the latest item of a stream when `latest` is true, and the elements of its `each` with each [item](#views.model.item_at_hand) }}
+    }
+
+    may_ignore: rule(parts.renderer) {
+      may {{ ignore `sparrow.icon`, `sparrow.doc` and `sparrow.examples`, draw CommonMark as plain text, and choose every layout, widget and style }}
+    }
+  }
+
+  @display("Calls")
+  calls: section {
+    show_calls: rule(parts.renderer) {
+      must {{ make the call of a `show` when it draws the element, with the input its `set` fills, and draw the result, or for a stream each item as it arrives, then that the stream ended and the error it ended with, if any }}
+    }
+
+    reload_shows: rule(parts.renderer) {
+      must {{ make the calls of a view's `show` elements whose output isn't a stream again after a call of a `form` or `action` of the view succeeds, and when the view is redrawn from a new `View` }}
+    }
+
+    form_fields: rule(parts.renderer) {
+      must {{ draw a `form` as an entry for each top-level field of the method's input that no `set` path starts with, or one entry for a whole input that isn't a struct and that no empty `to` sets, and a button labelled with its `label` or the method's [title](#views.descriptions.title) }}
+    }
+
+    entries_by_type: rule(parts.renderer) {
+      must {{ let each entry take exactly the values of its type: a choice of values for an enum, a choice of variant and then its value for a union, items to add and remove for a list, keys and values for a map, an entry for each field of a struct, and a way to leave an optional field unset; and refuse to draw a form whose input reaches `dynamic`, `[4]` or a stream, drawing a note instead }}
+    }
+
+    action_button: rule(parts.renderer) {
+      must {{ draw an `action` as only its button, labelled as a form's is, and make its call with only what its `set` fills }}
+    }
+
+    confirm_first: rule(parts.renderer) {
+      while {{ a `form` or `action` has a `confirm` }}
+      must {{ ask its question, and make the call only once the person or agent agrees }}
+    }
+
+    one_call: rule(parts.renderer) {
+      must {{ make one call for each press of a button, never retry it, and make no call that a view doesn't bind }}
+      rationale {{ Only whoever presses a button knows whether doing it twice is safe. }}
+    }
+
+    form_results: rule(parts.renderer) {
+      when {{ the call of a `form` or `action` succeeds }}
+      must {{ open the view its `then` links to with the result as the [item at hand](#views.model.item_at_hand), or, without `then`, draw the result as its `result` says, nothing for a `unit` result, and each item as it arrives for a stream }}
+    }
+
+    call_errors: rule(parts.renderer) {
+      when {{ a call a view binds fails }}
+      must {{ draw, where its element is, the status's [title](#views.descriptions.title), its sigil's for an error of the facet or the core code's name, the error's message, and its details by their type when they are a `dynamic` value }}
+    }
+  }
+
+  @display("Changes")
+  changes: section {
+    keep_latest: rule(parts.renderer) {
+      must {{ draw the latest `View` an `open` call yielded, in place of the one before, and keep the call open while the view is shown }}
+    }
+
+    keep_entries: rule(parts.renderer) {
+      when {{ a new `View` replaces the one drawn }}
+      must {{ carry what was entered in each form over to the first form of the new view that calls the same method and isn't taken yet, by the forms' order }}
+    }
+
+    view_ended: rule(parts.renderer) {
+      when {{ an `open` call ends }}
+      must {{ draw that the view ended and why, and open it again only when asked or on a new session }}
+    }
+
+    schema_follows: rule(parts.renderer) {
+      when {{ its schema changes the definition of a facet whose view it draws }}
+      must {{ read the view against the new definition, as it reads every view against the current schema }}
+    }
+  }
+
+  @display("Canonical cases")
+  cases: section {
+    | The published test vectors cover these cases at least, each a schema, a view, what the
+    | person does, and the calls the renderer makes, each with its input in the
+    | JSON form. The facet is the `parcels` example's `acme.parcels`.
+    |
+    | | View                                                                                   | The person              | Calls                                               |
+    | | -------------------------------------------------------------------------------------- | ----------------------- | --------------------------------------------------- |
+    | | the derived main view                                                                  | opens it                | none                                                |
+    | | a `form` of `getParcel`                                                                | enters `p_1042`, presses | `getParcel` with `{"id": "p_1042"}`                |
+    | | a `form` of `getParcel` with `set` `[0]` from the literal `{"text": "p_1042"}`          | presses                 | `getParcel` with `{"id": "p_1042"}`                 |
+    | | a `show` of `watchParcel` with that `set`                                              | opens it                | `watchParcel` with `{"id": "p_1042"}`, kept open    |
+    | | an `action` of `getParcel` with `confirm`                                              | presses, then declines   | none                                                |
+    | | a `form` of `createLabel` whose `then` links to `parcel` with the result's id          | fills it in, presses     | `createLabel`, then the `open` of the view `parcel` |
+    | | a `form` of method 9, which the facet doesn't have                                     | opens it                | none, and a note in its place                       |
+    | | a `form` of `uploadScans`                                                              | opens it                | none, and a note in its place                       |
+
+    published_cases: rule {
+      must {{ publish, as a reference implementation, test vectors for renderers, covering at least the [canonical cases](#views.rendering.cases) }}
+    }
+  }
+}
