@@ -15,3 +15,11 @@ packages/*/dist/
 .vale/styles/Simple/
 .vale/styles/Std/
 .vale/styles/config/
+
+# heron:begin (managed by heron; edits inside are replaced)
+# from heron agents
+/.agents/AGENTS.md
+/.agents/context/
+/.agents/heron.json
+# heron:end
+/tools/vectorgen-go/vectorgen-go

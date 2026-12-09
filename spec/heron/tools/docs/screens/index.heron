@@ -1,0 +1,14 @@
+include(
+  "./api_page.heron",
+  "./op_page.heron",
+  "./type_page.heron",
+  "./binding_page.heron",
+  "./schema_page.heron",
+  "./kind_page.heron",
+  "./annotation_page.heron",
+)
+
+| The reference screens of the docs' Reference are a call page and a type page, with the
+| service page they open from, a binding page per facet, interface and binding, and the landing page, the kind page and the annotation page of the
+| [schema reference](#tools.docs.reference.schema_reference). Each is a screen of nested regions, with the rules on what each
+| region shows.

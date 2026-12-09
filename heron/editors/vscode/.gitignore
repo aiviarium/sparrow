@@ -1,0 +1,7 @@
+node_modules/
+dist/
+out/
+syntaxes/
+.vscode-test/
+.vscode-test-web/
+*.vsix

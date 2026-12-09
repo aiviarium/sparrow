@@ -1,0 +1,137 @@
+@display("Accounts and credentials")
+accounts: section {
+  | People sign in with a passkey, or with a password where the embedder allows passwords. Every
+  | account starts from an invite, so nobody signs up by themselves, and the first administrator
+  | starts from an invite the embedder asks for when it sets the provider up.
+
+  account: term {{
+    A person who signs in through the provider: an id, a [subject](#sign_in.accounts.subject),
+    a name, a login, an optional e-mail address, a [role](#sign_in.accounts.role), and whether
+    they are active.
+  }}
+
+  subject: term {{
+    What the provider calls an account in `sub`, which never changes and is never given to
+    another account: the account's id in lowercase hex, or the subject an
+    [imported](#sign_in.accounts.life.import_keeps_subject) account had at its earlier issuer.
+  }}
+
+  role: term {{
+    One of the roles the embedder declares, each with the groups its accounts are in. Every
+    account has exactly one.
+  }}
+
+  credential: term {{
+    What an account signs in with: a passkey, or a password while the embedder allows
+    passwords.
+  }}
+
+  invite: term {{
+    A link that lets one person, once and before it expires, make an account, replace
+    their own credentials, or add a credential to it.
+  }}
+
+  @display("Roles")
+  roles: section {
+    declared_roles: rule(parts.embedder) {
+      must {{ declare the roles of its accounts, the groups each role puts in the groups claim, the role that administers accounts and the role invites give by default }}
+    }
+
+    last_administrator: rule(parts.provider) {
+      must {{ refuse a change that would leave no active account of the administering role: demoting, deactivating or removing the last one }}
+    }
+  }
+
+  @display("Credentials")
+  credentials: section {
+    passkeys: rule(parts.provider) {
+      must {{ accept discoverable passkeys with user verification required and no attestation, bound to the issuer URL's host and origin }}
+    }
+
+    sign_count: rule(parts.provider) {
+      must {{ log a passkey's sign count that goes backwards instead of refusing the passkey }}
+      rationale {{ synced passkeys report a count of 0 }}
+    }
+
+    passkeys_need_a_name: rule(parts.provider) {
+      while {{ the issuer URL's host is an IP address, which WebAuthn doesn't allow }}
+      must {{ turn passkeys off with a warning and sign in with passwords alone, and refuse to start when passwords are off too }}
+    }
+
+    passwords: rule(parts.provider) {
+      while {{ the embedder allows passwords }}
+      must {{ accept a password of 12 to 256 characters that isn't the account's name, login or e-mail address, with no other composition rule }}
+    }
+
+    password_hashes: rule(parts.provider) {
+      must {{ keep only an argon2id hash of a password, in a form that records its parameters }}
+    }
+
+    last_credential: rule(parts.provider) {
+      must_not {{ remove an account's last credential }}
+    }
+
+    credential_on_issuer: rule(parts.provider) {
+      must {{ add a credential to an existing account only on the issuer's own origin, through a single-use link that lasts 10 minutes }}
+      rationale {{ a passkey is bound to the origin it was made on }}
+    }
+  }
+
+  @display("Invites and resets")
+  invites: section {
+    invite_links: rule(parts.provider) {
+      must {{ make an invite a link under the issuer URL that carries 32 random bytes, and accept it once }}
+    }
+
+    invite_lifetime: rule(parts.provider) {
+      must {{ let an invite expire after 7 days unless the administrator who made it chose another time }}
+    }
+
+    account_from_invite: rule(parts.provider) {
+      must {{ make the account, inactive, when the invite is made, and activate it when the person redeems the invite with a name and a credential }}
+    }
+
+    reset: rule(parts.provider) {
+      must {{ reset an account's sign-in by ending its sessions and refresh tokens and making an invite that lasts 24 hours and replaces every credential of the account when it is redeemed }}
+    }
+
+    first_administrator: rule(parts.provider) {
+      when {{ the embedder asks for it while no account of the administering role is active }}
+      must {{ make an invite that makes an account of the administering role, and hand the link to the embedder alone }}
+      then {{ the embedder gives it to its operator once, and no password is ever generated or printed }}
+    }
+
+    further_first_invite: rule(parts.provider) {
+      must {{ make another such invite whenever the embedder asks again while no account of the administering role is active, ending the earlier one }}
+    }
+  }
+
+  @display("Account life")
+  life: section {
+    embedder_record: rule(parts.provider) {
+      must {{ tell the embedder of each account it makes within the same transaction, so that an embedder's own record of the person and the account are made together or not at all }}
+    }
+
+    removal_keeps_subject: rule(parts.provider) {
+      must {{ remove an account by deleting its credentials, sessions and refresh tokens and marking it removed, keeping its id, subject, name and login }}
+      then {{ a principal that once named the person never names anyone else }}
+    }
+
+    import_keeps_subject: rule(parts.provider) {
+      must {{ import, at the embedder's request, an account with the subject, name, login, e-mail address and role it had at another issuer, inactive and without a credential, and answer an invite that sets its first credential }}
+      then {{ an embedder that serves the provider under the earlier issuer's issuer ID keeps every principal unchanged }}
+    }
+
+    imported_subject_kept: rule(parts.provider) {
+      must {{ keep an imported subject exactly as the earlier issuer wrote it, in tokens and in lookups, even when it isn't in the form of the provider's own subjects }}
+    }
+
+    imported_account_id: rule(parts.provider) {
+      must {{ give an imported account an id derived only from its subject, so that importing the same subject again finds the same account }}
+    }
+
+    unique_logins: rule(parts.provider) {
+      must {{ refuse a login that another account not removed already has, and a subject that any account already has }}
+    }
+  }
+}

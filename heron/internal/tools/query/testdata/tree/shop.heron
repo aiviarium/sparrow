@@ -1,0 +1,46 @@
+buyer: actor {{ Someone who pays for an order. }}
+
+fast_checkout: goal(buyer, measure = "A shopper pays in two steps.") {{
+  A shopper pays without leaving the cart.
+}}
+
+refunds_goal: goal(buyer) {{
+  Money comes back when an order can't be filled.
+}}
+
+checkout: feature(fast_checkout) {
+  | Paying at the shop, from the cart to the receipt.
+
+  order_total: term(aliases = ["total", "sum"]) {{
+    The sum of an order's lines, with tax, in the order's currency.
+  }}
+
+  pay_once: rule(checkout) {
+    when {{ a shopper confirms an order }}
+    while {{ the payment provider answers }}
+    must {{ charge the order once }}
+    then {{ the order is paid }}
+    example {{ a double click charges once }}
+  }
+
+  pay_twice: rule(checkout) {
+    when {{ the provider times out }}
+    must_not {{ charge the order twice }}
+    instead {{ ask the shopper to retry }}
+  }
+
+  double_click: scenario(pay_once) {
+    given {{ an order at the payment step }}
+    when {{ the shopper confirms twice }}
+    then {{ the order is charged once }}
+  }
+}
+
+refunds: feature(refunds_goal) {
+  | Giving money back after an order.
+
+  late_refund: rule(refunds) {
+    when {{ a refund is requested after the window }}
+    must {{ reject it }}
+  }
+}

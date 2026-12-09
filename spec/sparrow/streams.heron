@@ -1,0 +1,307 @@
+@display("Streams and transport bindings")
+@icon("workflow")
+streams: feature(sparrow.streaming, sparrow.browser_compatible) {
+  | A session uses one [shared lane](#overview.terminology.shared_lane) for control messages
+  | and small, long-lived calls, plus a pool of [leased streams](#streams.stream_kinds.leased_stream)
+  | that calls take one at a time and give back. The number of streams follows peak
+  | concurrency rather than the number of calls, and large transfers do not share a stream
+  | with other calls. The [pipe binding](#streams.pipe) is optional and only for peers on one
+  | machine.
+
+  servers_both_bindings: rule(parts.server) {
+    must {{ support both network bindings, [WebTransport](#streams.webtransport) and [WebSocket](#streams.websocket) }}
+  }
+
+  clients_webtransport: rule(parts.client) {
+    must {{ support the [WebTransport binding](#streams.webtransport) }}
+  }
+
+  clients_websocket: rule(parts.client) {
+    should {{ support the [WebSocket binding](#streams.websocket) }}
+  }
+
+  @display("Two kinds of stream")
+  stream_kinds: section {
+    | |                         | Shared lane                                                             | Leased stream                                        |
+    | | ----------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------- |
+    | | Count                   | Exactly one per session                                                 | 0 up to the peer's `maxStreams`, per direction       |
+    | | Opened by               | The client, first                                                       | The peer that makes calls on it                      |
+    | | Calls at a time         | Many, told apart by call ID                                             | One                                                  |
+    | | Default credit per call | 64 KiB (`sharedCredit`)                                                 | 1 MiB (`leaseCredit`)                                |
+    | | Typical use             | Handshake, control messages, notifications, subscriptions, small calls | Most calls, byte transfers, large result streams     |
+    | | Lifetime                | The whole session                                                       | Until idle for a while ([leasing](#streams.leasing)) |
+
+    @display("Leased stream")
+    leased_stream: term {{
+      A stream a peer opens for its calls and leases to one call at a time, from a pool of up
+      to the other peer's `maxStreams`.
+    }}
+
+    @display("Stream header")
+    stream_header: term {{
+      The one byte the opener of a stream sends before anything else: `0x00` for the shared
+      lane, `0x01` for a leased stream. The other direction has no header.
+    }}
+
+    header_byte: rule(parts.peer) {
+      when {{ a peer opens a stream }}
+      must {{ send the [stream header](#streams.stream_kinds.stream_header) before anything else }}
+    }
+
+    profile_headers: rule {
+      must {{ keep the header values `0x40` to `0x7F` reserved for profiles }}
+    }
+
+    bad_headers: rule(parts.peer) {
+      if {{ a stream opens with any other header value, a second shared lane is opened, or the server opens a shared lane }}
+      must {{ treat it as a `protocol_error` }}
+    }
+
+    length_prefix: rule(parts.peer) {
+      must {{ precede each message after the header by its length as a QUIC variable-length integer (RFC 9000, section 16), in the shortest form when sending }}
+    }
+
+    any_varint: rule(parts.peer) {
+      when {{ a peer receives a length prefix }}
+      must {{ accept any valid form of the variable-length integer }}
+    }
+
+    max_message_size: rule(parts.peer) {
+      must {{ reject a message longer than `maxMessageSize` }}
+    }
+
+    call_stream: rule(parts.peer) {
+      must {{ send all messages of a call on the stream that carried its `Request`, in both directions }}
+      then {{ a call's messages are ordered; separate calls have no ordering relation }}
+    }
+
+    shared_lane_end: rule(parts.peer) {
+      when {{ the shared lane is closed or reset }}
+      must {{ end the session }}
+    }
+  }
+
+  leasing: section {
+    | The rules for leased streams, in the order a stream's life goes.
+
+    ownership: rule(parts.peer) {
+      must {{ lease only streams it opened }}
+      then {{ the client's pool carries client-to-server calls and the server's pool, if it has one, carries server-to-client calls, so two peers can never claim the same idle stream }}
+    }
+
+    lease_start: rule(parts.caller) {
+      must {{ lease an idle stream by sending a `Request` on it, and if none is idle and fewer than the peer's `maxStreams` are open, open a new one }}
+    }
+
+    extra_streams: rule(parts.peer) {
+      if {{ a peer receives more leased streams than it allowed }}
+      must {{ reset the extra ones with `resource_exhausted` }}
+    }
+
+    open_count: rule(parts.peer) {
+      must {{ as the opener, count a stream as open until both directions have finished or been reset, and as the peer, close its direction only after it has seen the opener close }}
+      then {{ both sides always count the same streams }}
+    }
+
+    release: rule(parts.peer) {
+      must {{ return a leased stream to the pool as idle when its call ends as [call lifetime](#rpc.call_lifetime) defines, after both peers have finished their halves, including any byte data }}
+      then {{ no message marks the release: each direction is ordered, so both peers see the same boundary }}
+    }
+
+    shrink: rule(parts.peer) {
+      should {{ as the opener, close streams that stay idle for about 30 s, by finishing its direction, and keep one or two idle streams to avoid reopening }}
+      then {{ the peer then finishes its own direction }}
+    }
+
+    abort: rule(parts.peer) {
+      must {{ reset a leased stream only when a `Cancel` goes unanswered ([cancellation](#rpc.cancellation)) or the stream is broken }}
+      then {{ resetting a leased stream fails the call on it and removes the stream from the pool }}
+    }
+
+    reset_direction: rule(parts.peer) {
+      must {{ abort only its own sending direction with a reset (QUIC `RESET_STREAM`, never `STOP_SENDING`), and end its own direction too when it sees a reset }}
+    }
+
+    reset_count: rule(parts.peer) {
+      must {{ count a reset stream as open until it has both sent and seen the end of each direction, except that an acceptor that starts a reset stops counting it as soon as it has sent its end, and a side that has not seen the peer's end 5 s after resetting stops counting the stream }}
+      rationale {{ QUIC does not order streams, and a replacement can arrive before the old stream's end; the opener therefore never opens a replacement the acceptor would still count. }}
+    }
+
+    refused_stream: rule(parts.caller) {
+      if {{ a stream is refused with `resource_exhausted` }}
+      must {{ fail the call on it with that status }}
+    }
+
+    pool_exhausted: rule(parts.caller) {
+      while {{ all `maxStreams` streams are leased }}
+      must {{ either wait for one to be released or send the call on the shared lane }}
+      then {{ any call may fall back to the shared lane, including one with byte data, so a full pool never blocks progress }}
+    }
+  }
+
+  @display("Where a call goes")
+  placement: section {
+    | The caller decides. One rule is firm: notifications always use the shared lane. The
+    | recommended policy for the rest:
+    |
+    | | Call                                                                                                  | Stream                                                                   |
+    | | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+    | | Notification                                                                                          | Shared lane (required)                                                   |
+    | | Method flagged `shared` ([services and methods](#schema.services)), typically a subscription of small events | Shared lane                                                       |
+    | | Call with byte data in its input or output                                                            | Leased stream; shared lane only when no lease is available               |
+    | | Call that may send or return large messages or long streams                                           | Leased stream                                                            |
+    | | Any other call                                                                                        | Leased stream if one is idle or can be opened, otherwise the shared lane |
+    |
+    | The server sets the `shared` flag on methods whose messages are small, so a client can
+    | hold dozens of subscriptions without spending a stream on each.
+
+    notifications_shared: rule(parts.caller) {
+      must {{ send notifications on the shared lane }}
+    }
+
+    recommended_placement: rule(parts.caller) {
+      should {{ place every other call as the table recommends }}
+    }
+
+    small_shared_messages: rule(parts.peer) {
+      should_not {{ send messages larger than 16 KiB on the shared lane }}
+      rationale {{ A large message delays every call behind it. }}
+    }
+  }
+
+  @display("Flow control")
+  flow_control: section {
+    | All streamed data, on every stream and both bindings, is paced by per-call credit counted
+    | in bytes ([flow control of calls](#rpc.flow_control)). Because receivers always read, QUIC
+    | flow control only guards against broken peers. It never holds back data for long, so
+    | leased streams cannot use up the QUIC connection window and stall the shared lane. Memory
+    | per call is bounded by its credit plus one message.
+
+    always_read: rule(parts.peer) {
+      must {{ keep reading every stream and buffer each call's data within the credit it granted }}
+    }
+
+    no_transport_backpressure: rule(parts.peer) {
+      must_not {{ slow a call by leaving data unread in the transport }}
+    }
+
+    fairness: rule(parts.peer) {
+      should {{ alternate between calls that have data waiting on the shared lane, so no call holds the others up for long }}
+    }
+  }
+
+  @display("WebTransport binding")
+  webtransport: section {
+    | The primary binding: WebTransport over HTTP/3 (RFC 9114, draft-ietf-webtrans-http3).
+    | HTTP/2 WebTransport is out of scope. QUIC stream limits are fixed before the handshake
+    | and cannot be set from the browser API, so they are only a backstop.
+
+    bidirectional_streams: rule(parts.peer) {
+      must {{ carry the shared lane and every leased stream as WebTransport bidirectional streams }}
+    }
+
+    max_streams_by_protocol: rule(parts.peer) {
+      must {{ enforce `maxStreams` by the protocol ([leasing](#streams.leasing)) }}
+    }
+
+    quic_stream_limit: rule(parts.server) {
+      should {{ allow at least `maxStreams + 2` incoming bidirectional streams per connection, since the WebTransport CONNECT request and the shared lane also use streams }}
+    }
+
+    reset_codes: rule(parts.peer) {
+      must {{ carry a [status code](#status) as the WebTransport error code of a stream reset }}
+      then {{ browsers limit these codes to 0 to 255 }}
+    }
+
+    datagrams: rule(parts.peer) {
+      while {{ both peers advertise the `datagrams` capability }}
+      may {{ carry profile-defined unreliable messages in WebTransport datagrams }}
+      then {{ the core spec defines none }}
+    }
+
+    certificate_pinning: rule(parts.client) {
+      may {{ pin a server certificate with `serverCertificateHashes` for development }}
+    }
+
+    trusted_certificates: rule(parts.server) {
+      should {{ use a publicly trusted certificate in production }}
+    }
+
+    webtransport_key_exchange: rule(parts.peer) {
+      must {{ offer a hybrid post-quantum key exchange in the QUIC handshake ([key exchange](#security.key_exchange)) }}
+    }
+  }
+
+  @display("WebSocket binding")
+  websocket: section {
+    | The fallback, used when WebTransport is unavailable, for example on networks that block
+    | UDP. A WebSocket is a single ordered connection, so this binding has a shared lane and
+    | nothing else.
+
+    subprotocol: rule(parts.client) {
+      must {{ connect with the subprotocol `sparrow.v1`, and send all data in binary WebSocket messages }}
+    }
+
+    one_message: rule(parts.peer) {
+      must {{ carry exactly one Sparrow message in each WebSocket message, with no length prefix and no stream header }}
+    }
+
+    websocket_shared: rule(parts.peer) {
+      must {{ run every call as it would on the shared lane, with `sharedCredit` }}
+      then {{ `maxStreams` does not apply }}
+    }
+
+    websocket_size: rule(parts.peer) {
+      must {{ apply `maxMessageSize` to the WebSocket message size }}
+    }
+
+    origin_check: rule(parts.server) {
+      must {{ check the `Origin` header on the upgrade request }}
+    }
+
+    websocket_key_exchange: rule(parts.peer) {
+      must {{ offer a hybrid post-quantum key exchange on `wss://` ([key exchange](#security.key_exchange)) }}
+    }
+  }
+
+  @display("Pipe binding")
+  pipe: section {
+    | For a single ordered byte stream between peers on one machine, such as a child process's
+    | standard input and output, a unix socket or an SSH channel. A supervisor can use it to
+    | talk to processes it starts, for example a tool that runs extensions as child processes.
+    | The binding is optional; a hub never starts processes ([node links](#hub.node_links)).
+    | Standard error, where there is one, is not part of the protocol.
+
+    pipe_client: rule(parts.peer) {
+      must {{ act as the client when it is the side that sends `Hello`, and, when it is a started process, be the client on its standard input and output }}
+    }
+
+    pipe_framing: rule(parts.peer) {
+      must {{ precede each message by its length as a QUIC variable-length integer (shortest form when sending, any valid form when receiving), with no stream header, and run every call as on the shared lane, with `sharedCredit` }}
+      then {{ there is only a shared lane, and `maxStreams` does not apply }}
+    }
+
+    pipe_size: rule(parts.peer) {
+      must {{ apply `maxMessageSize` to the length in the prefix, rejecting a longer message before reading its body }}
+    }
+
+    pipe_close: rule(parts.peer) {
+      must {{ end the session when the byte stream closes }}
+      then {{ status and reason travel only in `GoAway` }}
+    }
+  }
+
+  @display("Transport selection")
+  selection: section {
+    | Transport choice is the client's job. Endpoint URLs come from the profile; for the web
+    | profile, from [`/connect`](#web.connect).
+
+    webtransport_first: rule(parts.client) {
+      should {{ try WebTransport first, and fall back to WebSocket after a short timeout, around 3 s }}
+    }
+
+    remember_transport: rule(parts.client) {
+      may {{ remember the transport that worked per origin }}
+    }
+  }
+}

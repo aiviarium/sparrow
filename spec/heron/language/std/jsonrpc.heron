@@ -1,0 +1,9 @@
+@display("std/jsonrpc")
+jsonrpc: feature {
+  | Binds services to JSON-RPC 2.0 methods and notifications, framed for HTTP, the language
+  | server protocol, length-prefixed streams or WebSockets.
+  |
+  | Its surface is declared in `std/jsonrpc/package.heron`, at 2.0, whose types the API reference renders.
+  | The [binding kind](#language.apis.transports.binding_kind) `binding`, its `all_calls` flag, its `method` and `notification` entries, the
+  | `params` placement, the `code` statement and their enums are specified in [JSON-RPC](#language.apis.jsonrpc).
+}

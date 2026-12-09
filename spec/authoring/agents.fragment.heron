@@ -1,0 +1,22 @@
+| [Agent text](#agents) is what a coding agent reads to do a task: the AGENTS.md
+| block, a generated skill with its triggers and rules. Write it for the agent that
+| does the task, and let a check hold what a check can say.
+
+enforced_rule: rule(author) {
+  must {{ declare a check task in the implementation tree that names each rule a check enforces, as `task<check>(feature.rule)` }}
+  then {{ the check's message says the fix, the rule is left out of the agent text, and the spec stays free of checks }}
+}
+
+trigger_names_task: rule(author) {
+  must {{ write a trigger as the task or the paths it covers, as "changing a Sparrow interface", not as a topic such as "interfaces" }}
+}
+
+check_before_rule: rule(author) {
+  when {{ a failure recurs }}
+  must {{ make it a check first, and write the rule only for what the check can't say }}
+}
+
+procedure_is_strict: rule(author) {
+  when {{ a skill's task is a procedure }}
+  must {{ take `Guidance.strict`, where the procedure is in the generated skill }}
+}

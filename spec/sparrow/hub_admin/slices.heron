@@ -1,0 +1,176 @@
+@display("Slices")
+slices: section {
+  | Several controllers can share one hub, each managing only its own slice of it: Rookery,
+  | say, the nodes and grants under `rookery.*` and `host.*`, and Magpie those under
+  | `magpie.*`. The hub administrator defines each slice in the hub's
+  | [document](#hub_admin.document) by its [scope](#hub_admin.slices.scope), and the hub
+  | publishes a [slice facet](#hub_admin.slices.slice_facet) for it. A slice facet implements
+  | the same interface as `sparrow.hub.admin`, over a [slice document](#hub_admin.slices.slice_document)
+  | that holds only nodes and grants inside the scope, with revisions, confirmation, rollback,
+  | secrets and a watch of its own. Who controls a slice is an ordinary grant: `manage` on its
+  | facet ([authorization](#hub.authorization)).
+  |
+  | The hub applies its document and every slice document together. The configured nodes are
+  | the nodes of all of them, and the effective grants are the union of theirs. A controller
+  | never touches what lies outside its slice, so controllers can't overwrite
+  | each other, and the hub administrator keeps everything else, `*` included.
+
+  scope: term {{
+    The prefix patterns `<name>.*` a slice document is confined to, such as
+    `["rookery.*", "host.*"]`. A node ID or a facet name lies in the scope when it equals one
+    of the names or starts with one followed by a dot, and a name `<link-id>/<name>` of a
+    facet imported over the link `<link-id>` when the link's ID does.
+  }}
+
+  @display("Slice facet")
+  slice_facet: term {{
+    The facet `sparrow.hub.slice.<slice-id>` the hub publishes for each slice of its applied
+    document.
+  }}
+
+  @display("Slice document")
+  slice_document: term {{
+    The document a slice facet holds: a `Config` with only `nodes` and `grants`.
+  }}
+
+  slice_facets: rule(parts.hub) {
+    must {{ publish a [slice facet](#hub_admin.slices.slice_facet), version `1.3.0`, that implements the [interface](#hub_admin.interface), for each slice of its applied document, with every method annotated `"sparrow.level": "manage"`, and a facet ID that stays stable while the slice exists ([composition](#hub.composition)) }}
+  }
+
+  slice_methods: rule(parts.hub) {
+    must {{ implement every method of a slice facet as `sparrow.hub.admin` implements it ([configuration model](#hub_admin.configuration), [watching](#hub_admin.watching)), over the slice document, its revisions, its secrets and its nodes }}
+    then {{ a controller drives its slice with the same client it would drive the whole hub with }}
+  }
+
+  separate_revisions: rule(parts.hub) {
+    must {{ keep the revisions, the pending commit and the confirmation deadline of each slice apart from those of its document and of every other slice }}
+    then {{ a commit pending in one document blocks a commit in none of the others }}
+  }
+
+  admin_default: rule(parts.hub) {
+    must {{ name `sparrow.hub.admin` as the default implementation of the interface in `sparrow.defaults` ([composition](#hub.composition)) }}
+  }
+
+  no_admin_default: rule(parts.hub) {
+    must {{ count its document valid only when `defaults` holds no entry for the interface hash of `sparrow.hub.admin` }}
+  }
+
+  valid_slices: rule(parts.hub) {
+    must {{ count its document valid only when every slice ID follows the node-ID grammar; every scope is a non-empty list of patterns `<name>.*` whose name follows the node-ID grammar and is neither `sparrow` nor starts with `sparrow.`; no two slices' scopes share a node ID; and no node of its document lies in a slice's scope }}
+  }
+
+  scope_holds_content: rule(parts.hub) {
+    must {{ count its document valid only when each slice's scope still holds every node and every grant target of that slice's applied document and, while a commit of the slice is pending, of its rollback target }}
+    then {{ narrowing a scope takes the slice's controller removing what lies outside first, or removing the slice }}
+  }
+
+  valid_slice_document: rule(parts.hub) {
+    must {{ count a slice document valid only when it would be valid as its document ([the document](#hub_admin.document)), holds no `defaults`, `extensions` or `slices`, every node ID lies in the slice's scope, and every grant target is other than `*` and lies in the scope }}
+    then {{ a slice grants whom it likes, but only on its own facets }}
+  }
+
+  pending_scopes: rule(parts.hub) {
+    while {{ a commit of its document is pending }}
+    must {{ validate a slice document against the slice's scope in the applied document and in the rollback target, wherever the slice exists }}
+    then {{ rolling the hub's document back never leaves a slice holding what lies outside its scope }}
+  }
+
+  one_commit_at_a_time: rule(parts.hub) {
+    must {{ validate and apply commits, confirmations and rollbacks of its document and of every slice one at a time, each against the current state of the others }}
+  }
+
+  slice_secrets: rule(parts.hub) {
+    must {{ keep each slice's stored secrets apart from its own and from every other slice's, and resolve the secret names of a slice document among the slice's secrets only }}
+  }
+
+  distinct_across_slices: rule(parts.hub) {
+    must {{ require the values of the secrets that links name to be pairwise distinct across its document and every slice document, applied or rollback target, and report a clash in the document being committed }}
+    then {{ the rule of [the document](#hub_admin.document) against replayed credentials holds for the whole hub }}
+  }
+
+  new_slice: rule(parts.hub) {
+    when {{ a revision of its document adds a slice }}
+    must {{ start the slice with the document `{nodes: {}}`, confirmed, at the highest revision the slice ID ever had, 0 for a slice ID never used }}
+    then {{ a slice's revisions never repeat, even after it was removed and defined again }}
+  }
+
+  removed_slice: rule(parts.hub) {
+    when {{ a revision of its document removes a slice }}
+    must {{ stop applying the slice's nodes and grants at once, ending node sessions as [node links](#hub.node_links) describe, remove its slice facet, retiring the facet's ID, and end every call on it with `Error(unimplemented)` }}
+  }
+
+  removed_slice_kept: rule(parts.hub) {
+    while {{ the revision that removed a slice is pending }}
+    must {{ keep the slice's document, revision and secrets, and restore them if that revision is rolled back }}
+  }
+
+  removed_slice_discarded: rule(parts.hub) {
+    when {{ the revision that removed a slice is confirmed }}
+    must {{ discard the slice's document and secrets, keeping only its highest revision }}
+  }
+
+  controllers_keep_to_slice: rule(parts.controller) {
+    should {{ commit only to the slice facet it was granted, and leave the hub's document to the hub administrator }}
+  }
+
+  controller_key: rule(parts.controller) {
+    should {{ sign in to its slice facet as a key client of its own, which a grant of `manage` on the slice facet in the hub's document names, apart from any node link it serves its facets over }}
+    then {{ a controller that breaks its own node link in a commit still reaches its slice to repair it, and needs no bootstrap credential }}
+  }
+
+  controller_bootstrap: scenario(hub_admin.slices.controller_key) {
+    given {{ the hub administrator committed the slice `rookery`, scope `["rookery.*", "host.*"]`, and the grant `["key:<fp>", "sparrow.hub.slice.rookery", "manage"]`, where `<fp>` is the fingerprint of the controller's key }}
+    when {{ the controller signs in with that key, stores its node's link credential as a secret of the slice, and commits the node `rookery` and its hosts to `sparrow.hub.slice.rookery` }}
+    then {{ the node dials in with its credential, and the controller changes nothing outside its slice }}
+  }
+
+  out_of_scope_node: scenario(hub_admin.slices.valid_slice_document) {
+    given {{ a slice `rookery` with the scope `["rookery.*", "host.*"]` }}
+    when {{ its controller commits a slice document with the node `magpie` }}
+    then {{ the commit fails with `Error(failed_precondition)` and the problem `["nodes", "magpie"]` }}
+  }
+
+  @display("Canonical cases")
+  cases: section {
+    | The published test vectors cover these cases at least. The hub's document defines the
+    | slices `rookery`, scope `["rookery.*", "host.*"]`, and `magpie`, scope `["magpie.*"]`.
+    |
+    | Documents of the hub:
+    |
+    | | Change                                                           | Problem path                       |
+    | | ---------------------------------------------------------------- | ---------------------------------- |
+    | | A slice `x` with the scope `["sparrow.*"]`                       | `["slices", "x", "scope", "0"]`    |
+    | | A slice `x` with the scope `["rookery"]`                         | `["slices", "x", "scope", "0"]`    |
+    | | A slice `x` with the scope `[]`                                  | `["slices", "x", "scope"]`         |
+    | | A slice `x` with the scope `["host.lab.*"]`                      | `["slices", "x", "scope", "0"]`    |
+    | | A node `host.1a2b` in the hub's document                         | `["nodes", "host.1a2b"]`           |
+    | | A node `hostess` in the hub's document                           | none                               |
+    | | A grant `["node:rookery", "*", "use"]` in the hub's document     | none                               |
+    | | A `defaults` entry for the interface hash of `sparrow.hub.admin` | `["defaults", "<hash in hex>"]`    |
+    |
+    | Two slices that share a node ID are reported at the one whose ID sorts later.
+    |
+    | Documents of the slice `rookery`:
+    |
+    | | Change                                                    | Problem path                    |
+    | | --------------------------------------------------------- | ------------------------------- |
+    | | A node `host.1a2b`                                        | none                            |
+    | | A node `rookery`                                          | none                            |
+    | | A node `magpie`                                           | `["nodes", "magpie"]`           |
+    | | A grant `["group:ops@login.example.com", "host.*", "use"]` | none                           |
+    | | A grant `["node:magpie", "rookery.hosts", "use"]`         | none                            |
+    | | A grant `["user:ada@login.example.com", "*", "view"]`     | `["grants", "0", "target"]`     |
+    | | A grant `["user:ada@login.example.com", "magpie.data", "use"]` | `["grants", "0", "target"]` |
+    | | A grant `["user:ada@login.example.com", "rookery.office/*", "use"]` | none                   |
+    | | A grant `["user:ada@login.example.com", "office/*", "use"]` | `["grants", "0", "target"]`   |
+    | | A key mount `office`                                      | `["nodes", "office"]`           |
+    | | A key mount `rookery.office`                              | none                            |
+    | | `defaults` with one entry                                 | `["defaults"]`                  |
+    | | `extensions` with one entry                               | `["extensions"]`                |
+    | | `slices` with one entry                                   | `["slices"]`                    |
+  }
+
+  published_cases: rule {
+    must {{ publish, as a reference implementation, test vectors for the validation of slices and slice documents, covering at least the [canonical cases](#hub_admin.slices.cases) }}
+  }
+}

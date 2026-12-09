@@ -1,0 +1,90 @@
+{
+  "format": "heron.workflow/1",
+  "name": "review-then-fix",
+  "description": "Review a change and fix what it finds. Use when a change is ready.",
+  "roles": [
+    {
+      "id": "reviewer",
+      "skill": "review-code",
+      "text": "Read the change."
+    },
+    {
+      "id": "fixer",
+      "skill": "review-code",
+      "text": "Fix it."
+    }
+  ],
+  "steps": [
+    {
+      "id": "plan",
+      "kind": "step",
+      "role": "reviewer",
+      "after": [],
+      "in": [],
+      "out": [
+        "plan"
+      ],
+      "worktree": false,
+      "text": "Plan the review."
+    },
+    {
+      "id": "review",
+      "kind": "step",
+      "role": "reviewer",
+      "after": [
+        "plan"
+      ],
+      "in": [
+        "plan"
+      ],
+      "out": [
+        "findings"
+      ],
+      "worktree": false,
+      "text": "Review it.",
+      "verify": [
+        {
+          "tasks": [
+            "checks"
+          ],
+          "text": "the checks pass"
+        }
+      ]
+    },
+    {
+      "id": "test",
+      "kind": "step",
+      "role": "fixer",
+      "after": [],
+      "in": [],
+      "out": [
+        "report"
+      ],
+      "worktree": true,
+      "text": "Test in parallel."
+    },
+    {
+      "id": "approve",
+      "kind": "gate",
+      "after": [
+        "review",
+        "test"
+      ],
+      "text": "Approve the findings."
+    },
+    {
+      "id": "fix",
+      "kind": "step",
+      "role": "fixer",
+      "after": [
+        "approve"
+      ],
+      "in": [
+        "findings"
+      ],
+      "out": [],
+      "worktree": false,
+      "text": "Fix it."
+    }
+  ]
+}

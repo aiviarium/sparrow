@@ -1,0 +1,43 @@
+@display("std/site")
+site: feature {
+  | The docs generator's configuration and what it's given to render: its styling, the
+  | site's areas, the layout each section uses, the components each slot shows, the modules that render kinds,
+  | the [lenses](#tools.docs.lenses.lens_kind) a site is read through, and the [authored pages](#language.markup.authored_pages.authored_page) written for its readers. A
+  | tree enters its export once, as `site { … }`.
+  |
+  | Its surface is declared in `std/site/package.heron`. Its kinds, from [`config`](#site.config) on, and its
+  | category are in the [schema reference](#tools.docs.reference.schema_reference), each with what it contains and where it goes. They're
+  | specified in [the docs generator](#tools.docs.extending), [lenses](#tools.docs.lenses),
+  | [authored pages](#language.markup.authored_pages) and [renderers](#tools.docs.renderers). Its types and its lenses are specified
+  | where their behaviour is:
+  |
+  | | Export                                       | Specified in                                       |
+  | | -------------------------------------------- | -------------------------------------------------- |
+  | | `LensFormat`, `KindMarks`                    | [lenses](#tools.docs.lenses)                       |
+  | | `area`, `tab`, `menu`, `group`               | [the site](#tools.docs.site)                       |
+  | | `user`, `contributor`, `explore`, `agent`    | [the standard lenses](#tools.docs.standard_lenses) |
+  | | `site`, `config`                             | [the docs generator](#tools.docs.extending)        |
+  | | `Version`, `Release`, `Change`, `changes`    | [versions](#tools.docs.versions)                   |
+  | | `ChangesError`                               | [versions](#tools.docs.versions.changes_read)      |
+
+  standard_lenses_in_std: rule(system.checker) {
+    must {{ resolve `user`, `contributor`, `explore` and `agent` in a tree that imports `std/site` as the lens nodes `std/site` declares, unless the tree declares its own of that name }}
+  }
+
+  area_in_docs: rule(system.checker) {
+    must {{ accept `area(node, more…)` in a [site block](#tools.docs.extending.site_block) or a `group`, its `node` and each of `more` a reference to a node of the tree }}
+  }
+
+  area_in_docs_flags: rule(system.checker) {
+    must {{ accept each reference flagged `<tab>` or `<menu>`, the flags of the group's `placement`, or neither, with an optional `title`, `icon` and `description`, each a string }}
+  }
+
+  group_in_docs: rule(system.checker) {
+    must {{ accept `group(title)` in a [site block](#tools.docs.extending.site_block), its `title` a string, holding `area` nodes alone }}
+  }
+
+  lens_mark_from_doc: rule(system.checker) {
+    must {{ resolve `@lens` as `std/doc`'s annotation, whose names are references to `std/site`'s lens nodes or a tree's own }}
+    then {{ the annotation and the kind are both called `lens`, each declared once in its own package }}
+  }
+}

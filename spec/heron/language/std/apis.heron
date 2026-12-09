@@ -1,0 +1,11 @@
+@display("std/apis")
+apis: feature {
+  | A service's bindings share the interface the transports built into `heron` implement, the kind a
+  | package declares a transport with, the `server` statement, and the `encoding` and `format` kinds.
+  |
+  | Its surface is declared in `std/apis/package.heron`, at 2.0, whose types the API reference renders.
+  | `Transport`, whose `send(binding, call, request)` sends one request through a binding, `Response` and
+  | `transport` are specified in [Transports and bindings](#language.apis.transports.transport_kind),
+  | `server(url)` in [RPC bindings](#language.apis.rpc.server_url), and `encoding(media)` and
+  | `format(encoding, roots…)` in [Encodings and formats](#language.data.formats).
+}

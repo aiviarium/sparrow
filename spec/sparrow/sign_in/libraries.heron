@@ -1,0 +1,13 @@
+@display("Libraries to follow")
+libraries: guidance {
+  | These are hints for implementers, not requirements. Widely used libraries already do most
+  | of what the provider needs, and following them keeps its behaviour close to what clients
+  | expect.
+  |
+  | - The protocol: the `op` package of `zitadel/oidc`, an OpenID Certified Go library, which
+  |   implements discovery, the code flow with PKCE, refresh, revocation, end session and
+  |   device authorization over a storage interface.
+  | - Passkeys: `go-webauthn/webauthn`.
+  | - Password hashes: argon2id from `golang.org/x/crypto`.
+  | - Rate limits: the token buckets of `golang.org/x/time/rate`.
+}

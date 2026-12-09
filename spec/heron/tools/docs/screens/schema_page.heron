@@ -1,0 +1,59 @@
+@display("Schema page")
+schema_page: screen(route = "/_schema.html", tools.docs.screens.schema_page.one_page) {
+  | The landing page of the [schema reference](#tools.docs.reference.schema_reference): what goes inside what, then the kinds,
+  | annotations and flags of each [schema package](#tools.docs.reference.schema_package). The top bar and the sidebar are the [call page](#tools.docs.screens.op_page)'s.
+
+  containment: region(tools.docs.screens.schema_page.containment.tree_shown, tools.docs.screens.schema_page.containment.tree_entries) {
+    | The [containment tree](#tools.docs.reference.containment_tree), under the heading What goes inside what.
+
+    tree_shown: rule(system.docs_generator) {
+      must {{ show the [containment tree](#tools.docs.reference.containment_tree) as nested lists that open in place, its top two levels open }}
+      example {{ a file's `section` holds `block`, whose `feature` holds `block` again by its name alone and whose `rule` holds `strength`, `condition`, `rationale` and `example`; `transition`, met after `rule`, holds `condition` by its name alone, linking the place under `rule` that lists `when` … `instead` }}
+    }
+
+    tree_shown_entries: rule(system.docs_generator) {
+      must {{ show each kind and category with what it holds where the tree first meets it, and wherever it's met again by its name alone, without what it holds }}
+    }
+
+    tree_shown_links: rule(system.docs_generator) {
+      must {{ show a kind linked to its page, a category to that first place }}
+    }
+
+    tree_shown_category: rule(system.docs_generator) {
+      must {{ show the kinds a kind accepts by name that join a category it accepts, or that are more than half of one category's kinds and two or more, under that category's name }}
+    }
+
+    tree_entries: rule(system.docs_generator) {
+      must {{ show each kind of the tree as its icon and its name linked to its kind page, and each category it's held through as the category's name linked to its anchor, above the kinds of that category }}
+    }
+  }
+
+  packages: region(tools.docs.screens.schema_page.packages.kinds_listed, tools.docs.screens.schema_page.packages.annotations_listed, tools.docs.screens.schema_page.packages.flags_listed, tools.docs.screens.schema_page.packages.categories_listed) {
+    | A part per [schema package](#tools.docs.reference.schema_package), headed with its import name, in the order the tree sees them:
+    | the tree's own first, then the core, then its imports.
+
+    kinds_listed: rule(system.docs_generator) {
+      must {{ list the package's kinds, each with its name linked to its page, the categories it joins and the first sentence of its docs }}
+    }
+
+    annotations_listed: rule(system.docs_generator) {
+      must {{ list the package's annotations, each with its signature linked to its page, the kinds and categories it attaches to, or any node where its `on` names none, and the first sentence of its docs }}
+    }
+
+    flags_listed: rule(system.docs_generator) {
+      must {{ list the package's flags by their group, the flags of no group last, each with its anchor, the kinds and categories it stands on and the first sentence of its docs }}
+    }
+
+    flags_listed_default: rule(system.docs_generator) {
+      must {{ mark a group's default where its declaration names one }}
+    }
+
+    categories_listed: rule(system.docs_generator) {
+      must {{ list the package's categories, each with its anchor, the first sentence of its docs and the kinds that join it, linked }}
+    }
+  }
+
+  one_page: rule(system.docs_generator) {
+    must {{ write every list of the page as a [table](#heron.language.markup.components.table) where it has three rows or more, and as one line per entry otherwise }}
+  }
+}

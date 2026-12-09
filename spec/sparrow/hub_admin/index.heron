@@ -1,0 +1,22 @@
+include(
+  "./facet.heron",
+  "./configuration.heron",
+  "./document.heron",
+  "./slices.heron",
+  "./watching.heron",
+  "./interface.heron",
+)
+
+@display("Configured at run time")
+run_time_configuration: goal {{
+  A hub that implements this interface can be configured entirely at run time by a
+  controlling application, such as an orchestrator that runs the hub in a container. The
+  controller pushes one desired-state document; the hub validates it, applies it as a whole,
+  and rolls it back by itself unless the controller confirms it in time. A bootstrap
+  administrator can always reach the interface, so no document can lock the hub out of
+  administration.
+}}
+
+| Sparrow Hub Administration, the `sparrow.hub.admin` v1 interface: a companion to the core
+| specification ([administration](#hub.administration)) through which a controller
+| configures any hub at run time.

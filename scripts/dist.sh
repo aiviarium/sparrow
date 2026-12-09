@@ -34,13 +34,12 @@ for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; d
     go build -trimpath -ldflags "$flags" -o "$out/sparrow-$os-$arch$ext" ./cmd/sparrow)
 done
 
-# The JS packages ship as tarballs, not on a registry, so a package that
-# depends on another one here cannot resolve it by name (bun ignores
-# bundleDependencies in a tarball). Each is packed from a staging copy: its
-# version is set to VERSION, and its dependencies on the other packages point
-# at those packages' tarballs in the same release. The committed package.json
-# files never change. SPARROW_RELEASES_URL replaces the release base URL, to
-# try the tarballs against a local server before a release exists.
+# The JS packages are published to the npm registry of Aiviarium's Forgejo
+# (https://forge.helight.dev/api/packages/aiviarium/npm/) by the release
+# workflow, and kept as tarballs in the release. Each is packed from a staging
+# copy: its version is set to VERSION, and its dependencies on the other
+# packages here name that same version, which the registry resolves. The
+# committed package.json files never change.
 tgz_version="${version:-0.0.0-dev}"
 # A dev build (DEV_SHA) names the tarballs with the stamp and points the
 # packages at their sibling's tarball in the dev prerelease; the binaries
@@ -50,8 +49,7 @@ if [ -n "${DEV_SHA:-}" ]; then
   tgz_version="0.0.0-dev.$DEV_SHA"
   tgz_stamp="$DEV_SHA"
 fi
-releases="${SPARROW_RELEASES_URL:-https://github.com/aiviarium/sparrow/releases/download}"
-(cd "$root" && npm run build --workspaces --if-present)
+(cd "$root" && bun run build)
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 pkgs=()
@@ -62,26 +60,24 @@ for pkgdir in "$root"/packages/*/; do
   mkdir -p "$stage/$name"
   (cd "$pkgdir" && tar --exclude=node_modules -cf - .) | tar -xf - -C "$stage/$name"
 done
-# Rewrites each staged package.json: version, own dependencies as release
-# URLs, no devDependencies or scripts.
+# Rewrites each staged package.json: version, own dependencies at that
+# version, no devDependencies or scripts.
 node -e '
   const fs = require("fs");
-  const [stageDir, version, releases, devsha, ...dirs] = process.argv.slice(1);
+  const [stageDir, version, ...dirs] = process.argv.slice(1);
   const read = (d) => JSON.parse(fs.readFileSync(`${stageDir}/${d}/package.json`, "utf8"));
   const byName = new Map(dirs.map((d) => [read(d).name, d]));
   for (const d of dirs) {
     const p = read(d);
     p.version = version;
-    const tag = devsha ? "dev" : `v${version}`;
-    const suffix = devsha || version;
     for (const dep of Object.keys(p.dependencies || {})) {
-      if (byName.has(dep)) p.dependencies[dep] = `${releases}/${tag}/${dep.replace(/^@[^/]+\//, "")}-${suffix}.tgz`;
+      if (byName.has(dep)) p.dependencies[dep] = version;
     }
     delete p.devDependencies;
     delete p.scripts;
     fs.writeFileSync(`${stageDir}/${d}/package.json`, JSON.stringify(p, null, 2) + "\n");
   }
-' "$stage" "$tgz_version" "$releases" "${DEV_SHA:-}" "${pkgs[@]}"
+' "$stage" "$tgz_version" "${pkgs[@]}"
 for name in "${pkgs[@]}"; do
   # npm names the file aiviarium-sparrow-X.tgz; the release names it sparrow-X.tgz.
   packed="$(cd "$stage/$name" && npm pack --silent --pack-destination "$stage" | tail -n 1)"

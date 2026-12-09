@@ -1,0 +1,21 @@
+include("./interface.heron")
+
+@display("Names without coupling")
+lookups: goal {{
+  Clients and apps show people, groups and programs by name and picture, and find them to
+  share with or to grant to, through one standard interface, whichever node knows them, so
+  none of them couples to the system that keeps the accounts.
+}}
+
+no_account_administration: nongoal {{
+  Administering accounts: inviting people, deactivating them or resetting their passwords at
+  an identity provider. A directory only answers lookups. Whoever manages an identity
+  provider offers that through an interface of its own, and the profiles apps keep beyond a
+  name and a picture are the apps' own.
+}}
+
+| Sparrow Directory, the `sparrow.directory` v1 interface: a companion to the core
+| specification, published apart from the Hub Profile as its
+| [out of scope](#hub.out_of_scope) section asks of standard contracts, through which any
+| node offers the names, pictures and groups of the principals it knows. It is read-only:
+| it changes no account, and the hub decides nothing by it.

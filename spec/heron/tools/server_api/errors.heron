@@ -1,0 +1,19 @@
+no_such_file: error(404, id = "server.NO_SUCH_FILE") {
+  title = "{path}: no such file"
+  path: String
+  | Reported as [tools.server.ops.agent_export_op] says.
+}
+
+no_op: error(404, id = "server.NO_OP") {
+  title = "no op at {method} {path}"
+  method: String
+  path: String
+  | Reported as [tools.server.serving.unknown_op] says.
+}
+
+origin_not_allowed: error(403, id = "server.ORIGIN_NOT_ALLOWED") {
+  title = "{origin} may not call this server"
+  origin: String
+  | A request from a page of another origin than the server's.
+  | Reported as [tools.server.serving.same_origin] says.
+}

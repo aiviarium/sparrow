@@ -3,7 +3,7 @@ module github.com/aiviarium/sparrow/signin
 go 1.27.0
 
 require (
-	github.com/aiviarium/sparrow/go v0.5.1
+	github.com/aiviarium/sparrow/go v0.0.0
 	github.com/descope/virtualwebauthn v1.0.5
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/go-webauthn/webauthn v0.18.2
@@ -59,3 +59,5 @@ require (
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
 )
+
+replace github.com/aiviarium/sparrow/go => ../go

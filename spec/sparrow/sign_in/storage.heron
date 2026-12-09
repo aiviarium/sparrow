@@ -1,0 +1,47 @@
+@display("Storage")
+storage: section {
+  | The provider keeps its records through a storage interface of its own, with a backend for
+  | Postgres, for a server many people share, and one for SQLite, for a single machine. The
+  | contract below holds on both, and one conformance suite checks it.
+
+  backends: rule(parts.provider) {
+    must {{ keep its records through a storage interface with a Postgres backend and a SQLite backend }}
+  }
+
+  embedder_database: rule(parts.embedder) {
+    must {{ choose the backend and give the provider a database to keep its records in, which may be the embedder's own }}
+  }
+
+  own_tables: rule(parts.provider) {
+    must {{ keep its tables apart from the embedder's, under names of its own, with a schema version of its own that it migrates forward when it starts }}
+  }
+
+  newer_schema: rule(parts.provider) {
+    must {{ refuse to start on a schema newer than it knows, saying both versions }}
+  }
+
+  no_backend_types: rule(parts.provider) {
+    must_not {{ show the embedder a type, a query or an error of one backend }}
+  }
+
+  once_only: rule(parts.provider) {
+    must {{ consume an authorization code, an invite, a device code and a refresh token at most once, also under concurrent requests on several connections }}
+  }
+
+  guarded_changes: rule(parts.provider) {
+    must {{ hold the last administrator and the last credential in the same transaction as the change that would remove them }}
+  }
+
+  expiry: rule(parts.provider) {
+    must {{ delete expired sessions, requests, codes, refresh tokens and invites at least once an hour }}
+  }
+
+  store_down: rule(parts.provider) {
+    while {{ the database can't be reached }}
+    must {{ answer its pages and endpoints with `503`, while tokens already issued keep working until they expire }}
+  }
+
+  conformance_suite: rule(parts.provider) {
+    must {{ come with one conformance suite that every backend passes, covering each rule of this section }}
+  }
+}

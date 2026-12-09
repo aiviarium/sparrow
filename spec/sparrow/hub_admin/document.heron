@@ -1,0 +1,59 @@
+@display("The document")
+document: section {
+  | The [`config_document`](#config_document) format states the document: a map
+  | from node ID to node, the preferred facet per interface hash, the hub's own
+  | extensions, the [grants](#hub.authorization.grant) of the hub administrator and the
+  | [slices](#hub_admin.slices) other controllers manage. Each node's link is a union: the hub
+  | dials the node, the node dials in and presents a credential, or the hub
+  | [mounts](#hub.mounts) another hub as a client. A dial's `pin` is the SHA-256 of the node's
+  | SubjectPublicKeyInfo, and its `credential` names what the hub presents as
+  | `["link", credential]`. A key mount names the upstream's session endpoint and the secret
+  | that holds the seed of its key; a login mount names the upstream's web origin and a
+  | [credential source](#hub.mounts.credential_source) of the hub's static configuration.
+  | Node IDs, facet names and secret names are text, with the grammar the rules below check.
+  |
+  | Defaults are preferences, not checked against live facets: where the named facet is not
+  | visible to a session or does not implement the interface, the hub uses its own choice
+  | ([composition](#hub.composition)). The document holds no interface documents: nodes and
+  | upstreams bring them on their links ([interface documents](#hub.interface_documents)).
+
+  valid_document: rule(parts.hub) {
+    must {{ count a document as valid only when every node ID follows the node-ID grammar and is not reserved ([node links](#hub.node_links)); every referenced secret exists; every `Dial.url` is an `https` (WebTransport) or `wss` (WebSocket) URL and every `pin` is 32 bytes; every `defaults` key is a 33-byte interface hash and every value a syntactically valid facet name; and every `extensions` key is one the hub supports, with valid contents }}
+  }
+
+  valid_grants: rule(parts.hub) {
+    must {{ count a document valid only when every grant's principal is `*` or a valid [principal](#hub.identity.principal) and its target a valid [target](#hub.authorization.target) }}
+  }
+
+  valid_mounts: rule(parts.hub) {
+    must {{ count a document valid only when, for every mount, a key mount's `url` is an `https` (WebTransport) or `wss` (WebSocket) URL and its `secret` holds 32 or 64 bytes; a login mount's `origin` is an `https` URL with no path, query or fragment and its `source` names a credential source the hub has; a `pin` is 32 bytes; and the node doesn't set `peer` to true }}
+    then {{ a mount is never a peer link, so it carries no principal but its own }}
+  }
+
+  distinct_credentials: rule(parts.hub) {
+    must {{ require every secret named by a link to be named once in the document, and the values of all those secrets to be pairwise distinct, reporting a clash at each node after the first in node-ID order }}
+    then {{ no credential presented to one party can be replayed to another }}
+  }
+
+  @display("Canonical cases")
+  cases: section {
+    | The published test vectors cover these cases at least. The hub holds the stored secret
+    | `office-key` of 32 bytes and `short-key` of 16 bytes, and the credential source
+    | `desktop`.
+    |
+    | | Node `office` in the hub's document                                                        | Problem path                                           |
+    | | ------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+    | | A key mount with `url` `wss://hub.example.com/sparrow/ws` and `secret` `office-key`         | none                                                   |
+    | | A key mount with `url` `http://hub.example.com/sparrow/ws`                                  | `["nodes", "office", "link", "mount", "key", "url"]`    |
+    | | A key mount with `secret` `short-key`                                                       | `["nodes", "office", "link", "mount", "key", "secret"]` |
+    | | A key mount with a `pin` of 31 bytes                                                        | `["nodes", "office", "link", "mount", "key", "pin"]`    |
+    | | A login mount with `origin` `https://hub.example.com` and `source` `desktop`               | none                                                   |
+    | | A login mount with `origin` `https://hub.example.com/sparrow`                              | `["nodes", "office", "link", "mount", "login", "origin"]` |
+    | | A login mount with `source` `laptop`                                                        | `["nodes", "office", "link", "mount", "login", "source"]` |
+    | | A valid login mount with `peer` true                                                        | `["nodes", "office", "peer"]`                          |
+  }
+
+  published_cases: rule {
+    must {{ publish, as a reference implementation, test vectors for the validation of mounts, covering at least the [canonical cases](#hub_admin.document.cases) }}
+  }
+}

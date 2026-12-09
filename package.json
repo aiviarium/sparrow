@@ -2,13 +2,9 @@
   "name": "sparrow",
   "private": true,
   "description": "Sparrow's JavaScript packages (packages/*). Go lives in go/.",
-  "workspaces": [
-    "packages/sparrow",
-    "packages/client"
-  ],
   "scripts": {
-    "build": "npm run build -w @aiviarium/sparrow -w @aiviarium/sparrow-client",
-    "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test --workspaces"
+    "build": "bun run --cwd packages/sparrow build && bun run --cwd packages/client build",
+    "typecheck": "bun run --cwd packages/sparrow typecheck && bun run --cwd packages/client typecheck",
+    "test": "bun run --cwd packages/sparrow test && bun run --cwd packages/client test"
   }
 }

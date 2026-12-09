@@ -1,0 +1,98 @@
+| How intent, requirements, the contract and the layout of a spec are written.
+
+requirements: section {
+  conditions_used_for_their_sense: rule(author) {
+    must {{ write a consequence as `then`; an exception as a positive state the rule applies in, as `while {{ the file is unsaved }}`, or, where the exception is a behaviour of its own, as a rule of its own with its own `when` or `while`; and a clarification as an `example` or prose }}
+  }
+
+  one_behaviour: rule(author) {
+    should {{ state one behaviour in a rule, and two obligations as two rules }}
+  }
+
+  rationale_in_place: rule(author) {
+    should {{ give a rule whose reason isn't plain from the goal it serves a rationale of one line, and edit it in place when the reason changes }}
+    then {{ the spec keeps the reason for a rule next to the rule, and a separate log of decisions isn't needed }}
+  }
+
+  part_not_architecture: rule(author) {
+    must {{ name a part only where it's observable from outside or matters to an actor, such as something an operator configures, and bind every other rule to the system }}
+    then {{ a part says whose behaviour a rule states and never how the product is divided into code }}
+  }
+}
+
+context: section {
+  out_of_scope_not_built: rule(implementer) {
+    must_not {{ build what a feature puts leaves out }}
+  }
+
+  values_in_surface: rule(author) {
+    should {{ keep the values code depends on in the surface or the data, as a type, a value binding or a quality, rather than in a rule's text }}
+    example {{ a rule mentions "30 days", and the value an implementation reads comes from a type }}
+  }
+
+  capabilities_as_features: rule(author) {
+    should {{ write each capability of the product as a feature, and a section only to title a part of a page }}
+    then {{ a section that holds requirements groups them for reading alone, and the docs, the gaps and the agent export count them by the feature it stands in }}
+  }
+}
+
+intent: section {
+  stakeholders_as_source: rule(author) {
+    must {{ name who asked for a goal by referencing its actor or persona, or, where none is declared for them, in its prose, and not declare a node only to name them }}
+  }
+
+  product_intent_on_top: rule(author) {
+    must {{ put a product's vision, actors, personas and top goals at the top of its package, and open each area with its own goals }}
+  }
+}
+
+usecases: section {
+  usecase_carries_sequence: rule(author) {
+    must {{ keep in a use case its sequence, actors and conditions, put what must hold at a step in a rule the step links to, and illustrate a path with a scenario rather than retell it }}
+  }
+}
+
+contract: section {
+  error_granularity: rule(author) {
+    must {{ write two problems as one error when the same fix resolves both, and as two errors when their fixes differ }}
+  }
+
+  error_ids: rule(author) {
+    should {{ name a new error's id after its domain and its reason, as `refund.WINDOW_EXPIRED`, and keep an id once it's published }}
+  }
+
+  contract_minimal: rule(author) {
+    should {{ pin in an example only what a consumer may rely on, and leave out values the contract doesn't guarantee }}
+  }
+}
+
+layout: section {
+  entry_file_holds_section: rule(author) {
+    should {{ declare a feature in its folder's entry file, and its terms, guidance and scenarios in sibling files the entry includes }}
+  }
+
+  one_subtree: rule(implementer) {
+    should {{ load one feature subtree and the surface of its targets, and load anything else only when a link leads there }}
+  }
+
+  planning_apart: rule(author) {
+    must_not {{ put an open question where the entry point of an implementer leads to it on the way to the requirements }}
+    instead {{ keep it in a planning tree }}
+  }
+}
+
+planning: section {
+  questions: rule(author) {
+    must {{ write an open question as `question(owner = "…") {{ … }}` in a planning tree }}
+  }
+
+  spec_never_imports_planning: rule(author) {
+    must_not {{ import the planning tree from the spec tree }}
+    instead {{ let the planning tree import the spec, so that the spec loads none of its questions }}
+  }
+
+  resolving_translates: rule(author) {
+    when {{ an open question is answered }}
+    must {{ write the requirement or the `nongoal` it was about, and delete the question }}
+  }
+}

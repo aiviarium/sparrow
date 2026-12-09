@@ -1,0 +1,258 @@
+@display("std/agents")
+agents: feature {
+  | The kinds a tree writes its agent skills and workflows in: one `skill` for a task an agent
+  | does with the product, its `trigger`, its `procedure` and the `verify` nodes naming the
+  | tasks that prove it's done, and one `workflow` with its `role`, `step` and `gate` nodes, with the tree's `skills`
+  | settings and the `Guidance` levels generation writes them at.
+  |
+  | Its surface is declared in `std/agents/package.heron`, whose types the API reference renders.
+  | Each export is specified where its behaviour is:
+  |
+  | | Export                                | Specified in                                                                     |
+  | | ------------------------------------- | -------------------------------------------------------------------------------- |
+  | | `skills`, `Skills`, `Guidance`        | [Guidance levels](#tools.agents.guidance_level)                                  |
+  | | `skill`, `trigger`, `procedure`, `verify` | [Skills](#tools.agents.skills)                                                |
+  | | `workflow`, `role`, `step`, `gate`     | [Workflows](#language.std.agents.workflow_kind)                                       |
+  | | generated folders and files           | [Generated skills](#tools.agents.skills.generated_skill)                                |
+  |
+  | A skill is a task an agent does with the product, such as implementing a part, changing an
+  | interface or writing a plugin. It isn't a spec file. Its name becomes its folder and its
+  | frontmatter `name`, its purpose and triggers become its `description`, and what it
+  | references becomes its scope.
+  |
+  | A workflow is a task split between roles: steps that read and write values, gates where a
+  | person decides, and the triggers that say when the workflow is for. Its name becomes its
+  | plan file, `_` turned into `-`, and generation writes it a plan and a [run skill](#tools.agents.skills.run_skill).
+  |
+  | Skills and workflows belong to the implementation tree, beside the tasks their gates run.
+  | Version 2.0 replaces `verify(run: String)` with `verify(tasks…)`, references to those tasks.
+
+  skills_export: rule(system.checker) {
+    must {{ export `skills`, checked against `Skills`, whose `level` is a `Guidance` and defaults to `Guidance.standard`, whose `out` is a `String` defaulting to `.agents/skills`, whose `workflows` is a `String` defaulting to `.agents/workflows`, and whose `from` is a `List(String)` defaulting to `[]` }}
+  }
+
+  guidance_members: rule(system.checker) {
+    must {{ give `Guidance` the members `minimal`, `standard`, `strict` and `max`, in that order, and read a skill's `level` argument of that type, as `level = Guidance.strict` }}
+  }
+
+  skill_kind: rule(system.checker) {
+    must {{ check `skill` with at least one `trigger`, its own rules, goals and guidance, at most one `procedure` and any number of `verify` nodes, each holding prose }}
+    then {{ a skill without a trigger is reported under `skill-trigger` }}
+  }
+
+  verify_kind: rule(system.checker) {
+    must {{ check `verify(tasks<variadic>: Ref(task))` with at least one task reference and prose saying what passing proves }}
+    then {{ a verify that names anything but a task is a type error at the argument }}
+  }
+
+  skills_in_implementation: rule(actors.author) {
+    must {{ write skills and workflows in the implementation tree, beside the tasks their verify gates name }}
+    then {{ they reference the spec upward, and a spec doesn't name skills, workflows or tasks }}
+  }
+
+  skill_name: rule(system.checker) {
+    must {{ name a skill by its node's name with `_` turned into `-`, as `change_interface` becomes `change-interface`, and use that name as its folder and its frontmatter `name` }}
+    then {{ a name longer than 64 characters after the conversion is reported under `skill-name`, and two skills that become one name under `skill-name-taken` }}
+  }
+
+  skill_description: rule(system.checker) {
+    must {{ describe a skill as the first paragraph of its purpose, then ` Use when `, the triggers' texts joined by `; `, and a full stop }}
+    then {{ a description longer than 1024 characters is reported under `skill-description`, giving its length }}
+  }
+
+  | A skill's scope is what it collects, deduplicated by [stable id](#tools.agents.context.stable_id) and in tree order:
+  |
+  | - its own child rules, goals and guidance;
+  | - each reference that is a rule, goal, quality or guidance;
+  | - for each reference that is a feature, part or section: every rule, guidance and goal inside it, nested features too, and every rule whose references name it;
+  | - the goals and qualities the collected rules and features reference.
+
+  skill_scope: rule(system.generator) {
+    must {{ collect every node the four bullets above name, deduplicated by [stable id](#tools.agents.context.stable_id) and in tree order, as the [generated skill](#tools.agents.skills.generated_skill) of a skill }}
+  }
+
+  skills_from: rule(system.checker) {
+    must {{ read `Skills.from` as import names such as `team/review@1`, and report a name that the tree doesn't import under `skills-from` }}
+    then {{ generation writes the skills and workflows of the packages it names, as skills generation does }}
+  }
+
+  workflow_kind: rule(system.checker) {
+    must {{ check `workflow` as a node that accepts a `trigger`, `role`, `step` and `gate` child, each holding prose }}
+  }
+
+  workflow_kind_children: rule(system.checker) {
+    must {{ check a `role` with an optional `skill` reference, a `step` with a required `role` reference, optional `after` references, `in` and `out` strings, a `worktree` boolean and `verify` children, and a `gate` with optional `after` references }}
+  }
+
+  workflow_role: rule(system.checker) {
+    must {{ check that a step's `role` is a `role` of the same workflow, and that a role's `skill` is a `skill` node }}
+    then {{ either is reported under `workflow-role` }}
+  }
+
+  workflow_after: rule(system.checker) {
+    must {{ check that each name in a step's or gate's `after` is a step or gate of the same workflow }}
+    then {{ one that isn't is reported under `workflow-after` }}
+  }
+
+  workflow_cycle: rule(system.checker) {
+    must {{ check that the `after` edges of a workflow's steps and gates don't form a cycle, and report one under `workflow-cycle` with the cycle listed in order, as `review -> fix -> review` }}
+  }
+
+  workflow_input: rule(system.checker) {
+    must {{ check that each name in a step's `in` is in the `out` of a step it waits on, directly or transitively }}
+    then {{ one that isn't is reported under `workflow-input` }}
+  }
+
+  workflow_empty: rule(system.checker) {
+    must {{ report a workflow with no step, or with no trigger, under `workflow-empty` }}
+  }
+
+  workflow_order: rule(system.generator) {
+    must {{ make a step or gate with no `after` wait on the one before it in tree order, the first wait on nothing, and an `after = []` written out start at once }}
+    then {{ steps whose waits are met run in parallel, and a step with `worktree = true` asks for a worktree of its own }}
+  }
+
+  @display("Skills surface")
+  agents_example: example {
+    | ```heron
+    | import("std/agents@2", "std/impl@1", "../spec/")
+    |
+    | skills.{
+    |   level = Guidance.standard
+    |   out = ".agents/skills"
+    | }
+    |
+    | payments_svc: project("./payments") {
+    |   implements = [payments]
+    |
+    |   callers_pass: task<check>(payments) do {
+    |     process.run("go", ["test", "./payments/..."])
+    |   }
+    | }
+    |
+    | change_interface: skill(payments, level = Guidance.strict) {
+    |   | Change the payments interface without breaking a caller.
+    |
+    |   interface_is_the_one: trigger {{ changing the payments interface }}
+    |
+    |   steps: procedure {{
+    |     1. Read the interface and its callers.
+    |     2. Change the interface, then its callers.
+    |     3. Run the gates.
+    |   }}
+    |
+    |   tests_pass: verify(payments_svc.callers_pass) {{ the callers' tests pass }}
+    | }
+    | ```
+  }
+
+  errors: section {
+    @display("Skill without a trigger")
+    no_trigger: error(422, id = "skill-trigger") {
+      title = "skill {name} has no trigger; add one saying when it's for"
+      name: String
+      | A skill with no `trigger` child.
+      | Reported as [skill_kind] says.
+    }
+
+    @display("Skill name too long")
+    long_name: error(422, id = "skill-name") {
+      title = "skill {name} becomes {converted} at {length} characters; keep it to 64"
+      name: String
+      converted: String
+      length: String
+      | A skill whose name after turning `_` into `-` is longer than 64 characters.
+      | Reported as [skill_name] says.
+    }
+
+    @display("Skill description too long")
+    long_description: error(422, id = "skill-description") {
+      title = "the description of skill {name} is {length} characters; keep it to 1024"
+      name: String
+      length: String
+      | A [generated skill](#tools.agents.skills.generated_skill)'s description longer than 1024 characters.
+      | Reported as [skill_description] says.
+    }
+
+    @display("Skill name taken")
+    taken_name: error(422, id = "skill-name-taken") {
+      title = "skill {name} has the name {converted}, as {other} does; rename one"
+      name: String
+      converted: String
+      other: String
+      | A skill whose name becomes one that another skill already has in the tree.
+      | Reported as [skill_name] says.
+    }
+
+    @display("No such role")
+    bad_role: error(422, id = "workflow-role") {
+      title = "step {step} of workflow {workflow} names {role}, which is no role of it"
+      step: String
+      workflow: String
+      role: String
+      | A step whose `role` isn't a role of the same workflow.
+      | Reported as [workflow_role] says.
+    }
+
+    @display("No such skill")
+    bad_role_skill: error(422, id = "workflow-role") {
+      title = "role {role} of workflow {workflow} names {skill}, which is no skill"
+      role: String
+      workflow: String
+      skill: String
+      | A role whose `skill` isn't a `skill` node.
+      | Reported as [workflow_role] says.
+    }
+
+    @display("No such step or gate")
+    bad_after: error(422, id = "workflow-after") {
+      title = "{node} of workflow {workflow} waits on {after}, which is no step or gate of it"
+      node: String
+      workflow: String
+      after: String
+      | A step or gate whose `after` names something that isn't a step or gate of the same
+      | workflow. Reported as [workflow_after] says.
+    }
+
+    @display("Cycle in a workflow")
+    cycle: error(422, id = "workflow-cycle") {
+      title = "workflow {workflow} has a cycle: {cycle}"
+      workflow: String
+      cycle: String
+      | A workflow whose `after` edges form a cycle, with the cycle listed in order.
+      | Reported as [workflow_cycle] says.
+    }
+
+    @display("Input no step writes")
+    unwritten_input: error(422, id = "workflow-input") {
+      title = "step {step} of workflow {workflow} reads {input}, which isn't in the out of a step it waits on"
+      step: String
+      workflow: String
+      input: String
+      | A step whose `in` names a value that isn't in the `out` of a step it waits on, directly or
+      | transitively. Reported as [workflow_input] says.
+    }
+
+    @display("Workflow without a step")
+    no_step: error(422, id = "workflow-empty") {
+      title = "workflow {workflow} has no step"
+      workflow: String
+      | A workflow with no `step`. Reported as [workflow_empty] says.
+    }
+
+    @display("Workflow without a trigger")
+    no_workflow_trigger: error(422, id = "workflow-empty") {
+      title = "workflow {workflow} has no trigger; add one saying when it's for"
+      workflow: String
+      | A workflow with no `trigger`. Reported as [workflow_empty] says.
+    }
+
+    @display("Package not imported")
+    bad_from: error(422, id = "skills-from") {
+      title = "skills.from names {name}, which the tree doesn't import"
+      name: String
+      | A name in `Skills.from` that isn't an import of the tree.
+      | Reported as [skills_from] says.
+    }
+  }
+}

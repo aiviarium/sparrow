@@ -1,0 +1,107 @@
+files: section {
+  | A tree is read from one file, its [entry point](#language.core_format.files.entry_point), and the files it reaches through
+  | `include`. Packages and helper files reached through `import` are seen but aren't part
+  | of the tree, and a [template file](#language.core_format.files.template_file) or a [fragment file](#language.core_format.files.fragment_file) belongs to the macro or fragment that names it.
+
+  heron_file: term {{
+    A file in the core format, ending in `.heron`, whose root is structure. A file ending
+    in `.heron.md` is a [prose file](#language.core_format.prose_layer.prose_file) instead, one ending in `.macro.heron` a
+    [template file](#language.core_format.files.template_file), and one ending in `.fragment.heron` a [fragment file](#language.core_format.files.fragment_file).
+  }}
+
+  template_file: term {{
+    A file ending in `.macro.heron` that a macro names as its `source`: the whole file is the
+    macro's [template](#language.schemas.funcs_and_templates.macro_template), as `house_rules.macro.heron` for `house_rules(author: Ref(actor)): macro(source = "./house_rules.macro.heron")`.
+    It isn't a file of the tree on its own: its nodes join a tree only where the macro is invoked.
+  }}
+
+  fragment_file: term {{
+    A file ending in `.fragment.heron` that a [fragment](#language.schemas.funcs_and_templates.fragment_kind) names as its `source`: its top level
+    is the fragment's body, as `rules.fragment.heron` for `rules(author: Ref(actor)): fragment(on = [section], source = "./rules.fragment.heron")`.
+    It's read and checked with the package that declares the fragment, with the fragment's
+    parameters and `context` in scope, and doesn't add nodes of its own: they join a tree only where the fragment is invoked.
+  }}
+
+  entry_point: term {{
+    The file a tree starts from. It joins the tree's own files with `include(…)`, in order,
+    and names the packages it uses with `import(…)`. `index.heron` at the repository root is the default,
+    and settings go in an adjacent `settings.heron` it includes at its end.
+  }}
+
+  implicit_root: term {{
+    The node whose body a file is. The entry point's implicit root is the tree's root. An
+    included file's root joins the root or the scope that includes it.
+  }}
+
+  no_core_kinds: rule(system.checker) {
+    must_not {{ define a kind of its own in the core format }}
+    instead {{ leave every kind to the packages in `import`, with the core's own names declared in the prelude package `std/core` that every tree sees without importing it }}
+  }
+
+  file_kinds: rule(system.checker) {
+    must {{ read a file ending in `.heron.md` as a [prose file](#language.core_format.prose_layer.prose_file), a file ending in `.macro.heron` as a [template file](#language.core_format.files.template_file), a file ending in `.fragment.heron` as a [fragment file](#language.core_format.files.fragment_file) and any other file as structure }}
+    then {{ an editor tells a [template file](#language.core_format.files.template_file) from a tree file by its name alone, since a template's inserts stand where a tree file can't hold them }}
+  }
+
+  template_files_apart: rule(system.checker) {
+    if {{ `include` names a [template file](#language.core_format.files.template_file) or a [fragment file](#language.core_format.files.fragment_file), or one is given as the [entry point](#language.core_format.files.entry_point) }}
+    must {{ report not a tree file, and read nothing from it into the tree }}
+    then {{ a pattern in `include` matches no [template file](#language.core_format.files.template_file) or [fragment file](#language.core_format.files.fragment_file), so `./*.heron` takes a folder's tree files and leaves the rest to their macros and fragments }}
+  }
+
+  entry_from_folder: rule(system.checker) {
+    must {{ read a folder given as the [entry point](#language.core_format.files.entry_point) as its `index.heron` }}
+    then {{ `heron check spec` and `heron check spec/index.heron` check the same tree }}
+  }
+
+  one_identity: rule(system.checker) {
+    must {{ identify a file on disk by its cleaned absolute path with symbolic links resolved, and a file of a standard package by `std:` and its path, so every spelling of one file is one file }}
+    then {{ a path that doesn't exist yet is identified through its nearest existing parent, so an editor's unsaved file has its identity before it's written }}
+  }
+
+  one_tree: rule(system.checker) {
+    must {{ resolve references within the entry point's tree and combine amends across its files }}
+    then {{ [entry points](#language.core_format.files.entry_point) can share files, so one repository can contain more than one tree, and a file checks differently in a tree that includes it }}
+  }
+
+  unreachable_file: rule(system.linter) {
+    if {{ a `.heron` file in the project is reached by no [entry point](#language.core_format.files.entry_point), through `include` or a macro's `source` }}
+    should {{ report unreachable file, since nothing checks it }}
+  }
+
+  @display("An entry point")
+  entry_point_example: example {
+    | ```heron
+    | // payments/index.heron: the entry point
+    | version = "0.3"
+    |
+    | include(
+    |   "./model.heron",
+    |   "./api.heron",
+    |   "./disputes/",        // follows the folder: disputes/index.heron mounted as disputes
+    | )
+    |
+    | // The matched files are mounted under refunds and see its names.
+    | // std/doc and std/types reach them from here, so they import neither.
+    | refunds.{
+    |   include("./refunds/*.heron")
+    | }
+    | ```
+  }
+
+  errors: section {
+    not_a_tree_file: error(422, id = "template-file") {
+      title = "{file} is a template file: only a macro's source names it, and it's never {use}"
+      file: String
+      use: String
+      | ‹use› is `included` for an `include` entry, or `a tree's entry point`.
+      | Reported as [language.core_format.files.template_files_apart] says.
+    }
+
+    unreachable_file: error<warning>(422, id = "unreachable-file") {
+      title = "no entry point reaches {file}, so nothing checks it"
+      file: String
+      | Reported as [language.core_format.files.unreachable_file] says.
+    }
+  }
+}

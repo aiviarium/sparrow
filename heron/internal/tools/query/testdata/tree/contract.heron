@@ -1,0 +1,5 @@
+
+@touch(checkout.pay_once)
+double_charge: error(422, id = "shop.DOUBLE_CHARGE") {
+  title = "the order is charged twice"
+}

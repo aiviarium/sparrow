@@ -1,0 +1,137 @@
+@display("The protocol")
+protocol: section {
+  | The provider is a standard OpenID Connect provider for public clients. Each endpoint follows
+  | the standard named beside it, and the discovery document gives every endpoint's URL.
+  |
+  | | Endpoint                 | Standard                                                    |
+  | | ------------------------ | ----------------------------------------------------------- |
+  | | Discovery                | OpenID Connect Discovery 1.0, RFC 8414                      |
+  | | Authorization            | RFC 6749 section 4.1, with PKCE (RFC 7636)                  |
+  | | Token                    | RFC 6749, OpenID Connect Core 1.0                           |
+  | | Userinfo                 | OpenID Connect Core 1.0, section 5.3                        |
+  | | JWKS                     | RFC 7517                                                    |
+  | | Revocation               | RFC 7009                                                    |
+  | | End session              | OpenID Connect RP-Initiated Logout 1.0                      |
+  | | Device authorization     | RFC 8628                                                    |
+
+  @display("OIDC client")
+  oidc_client: term {{
+    A program that signs people in through the provider, such as a command line, a desktop app
+    or a web build a hub serves. The embedder registers each one with its client ID and its
+    redirects.
+  }}
+
+  @display("Issuer URL")
+  issuer_url: term {{
+    The `https` URL, without a path, at which the embedder serves the provider, and which the
+    hub's issuer entry names.
+  }}
+
+  @display("Endpoints")
+  endpoints: section {
+    discovery: rule(parts.provider) {
+      must {{ publish its discovery document at `/.well-known/openid-configuration` under the [issuer URL](#sign_in.protocol.issuer_url), as OpenID Connect Discovery 1.0 and RFC 8414 state }}
+    }
+
+    discovery_truthful: rule(parts.provider) {
+      must {{ list in discovery only the endpoints, grants, response types, scopes, claims and algorithms it supports }}
+    }
+
+    issuer_in_tokens: rule(parts.provider) {
+      must {{ put exactly the issuer URL in `iss` of every token it signs and in its discovery document }}
+    }
+
+    https_issuer: rule(parts.provider) {
+      must_not {{ start at an issuer URL that isn't `https`, or that has a path, a query or a fragment }}
+    }
+
+    userinfo: rule(parts.provider) {
+      must {{ answer userinfo for an access token it issued that hasn't expired, while the account is active, with the claims of the scopes the token was granted }}
+    }
+
+    revocation: rule(parts.provider) {
+      must {{ revoke a refresh token at the revocation endpoint as RFC 7009 states, answering a token it doesn't know as if it had revoked it }}
+    }
+
+    end_session: rule(parts.provider) {
+      must {{ end the browser session at the end session endpoint, and redirect afterwards only to a URL the client registered }}
+    }
+  }
+
+  @display("Clients and flows")
+  flows: section {
+    registered_clients: rule(parts.provider) {
+      must {{ know only the [clients](#sign_in.protocol.oidc_client) the embedder registers, each a public client with no secret }}
+    }
+
+    code_flow_only: rule(parts.provider) {
+      must {{ answer only the response type `code`, and refuse an implicit or hybrid response type with `unsupported_response_type` }}
+    }
+
+    pkce_required: rule(parts.provider) {
+      must {{ refuse with `invalid_request` an authorization request without a PKCE challenge of the method `S256` }}
+      rationale {{ every client is public, so PKCE is what binds a code to the client that asked for it }}
+    }
+
+    exact_redirects: rule(parts.provider) {
+      must {{ accept a redirect only when it equals one the client registered, except that a loopback redirect on `127.0.0.1` matches at any port, as RFC 8252 states for native clients }}
+    }
+
+    grants: rule(parts.provider) {
+      must {{ accept the grants `authorization_code`, `refresh_token` and `urn:ietf:params:oauth:grant-type:device_code`, and refuse any other with `unsupported_grant_type` }}
+      then {{ the password grant and the client credentials grant are never accepted }}
+    }
+
+    single_use_codes: rule(parts.provider) {
+      must {{ accept an authorization code once, within 10 minutes of the request it answers, and only from the client and with the redirect it was issued for }}
+    }
+
+    device_polling: rule(parts.provider) {
+      must {{ answer a device that polls more often than every 5 seconds with `slow_down`, as RFC 8628 states }}
+    }
+  }
+
+  @display("Tokens")
+  tokens: section {
+    | Access tokens are signed JWTs, so that a hub checks them with the provider's published keys
+    | and never calls the provider during a session.
+
+    jwt_access_tokens: rule(parts.provider) {
+      must {{ issue access tokens as JWTs signed like its ID tokens, with the client ID as their audience, as RFC 9068 states }}
+    }
+
+    subject_claim: rule(parts.provider) {
+      must {{ put the account's [subject](#sign_in.accounts.subject) in `sub` of every token and of userinfo }}
+    }
+
+    groups_claim: rule(parts.provider) {
+      must {{ put the groups of the account's [role](#sign_in.accounts.role) in a `groups` claim of every access token and userinfo answer, a claim that is a common convention rather than a registered OIDC claim }}
+    }
+
+    profile_claims: rule(parts.provider) {
+      must {{ answer `name` and `preferred_username` for the scope `profile`, and `email` for the scope `email` when the account has an address }}
+    }
+
+    token_lifetimes: rule(parts.provider) {
+      must {{ issue access and ID tokens that last 15 minutes, and refresh tokens that last 30 days from their last use }}
+    }
+
+    refresh_rotation: rule(parts.provider) {
+      must {{ replace a refresh token with a new one at every use }}
+    }
+
+    refresh_reuse: rule(parts.provider) {
+      when {{ a refresh token that was already replaced is used again }}
+      must {{ refuse it, and revoke every refresh token descended from the same sign-in }}
+      rationale {{ a second use means someone holds a copy, and the provider can't tell which holder is the person }}
+    }
+
+    inactive_refresh: rule(parts.provider) {
+      must {{ refuse a refresh token of an account that is inactive or removed }}
+    }
+
+    browser_session: rule(parts.provider) {
+      must {{ end a browser session after 12 hours idle or 7 days, and when its account is deactivated, removed or its sign-in reset }}
+    }
+  }
+}

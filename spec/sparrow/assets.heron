@@ -1,0 +1,292 @@
+@display("Sparrow Assets")
+@icon("package")
+assets: feature(sparrow.self_describing, sparrow.compact, sparrow.browser_compatible) {
+  | A facet can bring files its clients use: web modules, styles, icons, WebAssembly,
+  | templates or documents. Each file is an [asset](#assets.asset), named by the hash of its
+  | bytes. A facet lists its assets in one [manifest](#assets.manifest), itself an asset, and
+  | names the manifest by its hash in its `sparrow.assets` annotation. The schema carries that
+  | one hash, however many assets the facet brings, and an asset arrives and leaves with its
+  | facet.
+  |
+  | The host serves every asset at `GET /sparrow/assets/{hash}`, an HTTP resource of the
+  | [Web Profile](#web) under the host's own authentication. A hash never changes meaning, so
+  | browsers, Service Workers, CDNs and hubs may cache an asset forever. Nothing here is
+  | particular to browsers or JavaScript: a kind names what an asset is for, hosts and hubs
+  | serve every kind alike, and only the clients that know a kind use its assets.
+  | [Web modules](#web.modules) are one kind.
+
+  asset: term {{
+    A file a facet brings for its clients, named by its hash: `0x01 || SHA-256` of its bytes,
+    in the [hash format](#schema.canonical_form.hash_format) of schemas.
+  }}
+
+  manifest: term {{
+    The asset that lists a facet's assets, each with its hash, kind, media type and size. The
+    facet's `sparrow.assets` annotation names it by its hash.
+  }}
+
+  @display("Valid manifest")
+  valid_manifest: term {{
+    A manifest of at most 1 MiB in Core Deterministic Encoding, in which every key the
+    `asset_manifest` format names is present where the format requires it and has the type
+    the format gives, every entry's hash is in the hash format, and every kind follows the
+    grammar of kinds. Keys the format doesn't name don't count.
+  }}
+
+  reachable: term {{
+    An asset is reachable from a facet when it is the facet's manifest, or an entry of that
+    manifest while it is a [valid manifest](#assets.valid_manifest).
+  }}
+
+  no_nested_manifests: nongoal {{
+    Manifests that list other manifests. One flat manifest for each facet covers what facets
+    bring today.
+  }}
+
+  no_upload: nongoal {{
+    A way for a node to hand its assets to its hub over its link. A host gets the bytes from
+    wherever it chooses, since it checks them.
+  }}
+
+  @display("The facet's reference")
+  reference: section {
+    | A facet that brings assets carries one annotation, `sparrow.assets`, whose value is the
+    | hash of its manifest as a byte string. A facet that brings none leaves it out.
+
+    manifest_reference: rule(parts.owner) {
+      must {{ name a facet's manifest in the facet's `sparrow.assets` annotation, as a byte string holding the manifest's hash }}
+    }
+
+    malformed_reference: rule(parts.hub) {
+      if {{ a node facet's `sparrow.assets` is not a byte string holding a hash in the hash format }}
+      must {{ refuse the facet with `GoAway(invalid_argument)` }}
+    }
+  }
+
+  @display("Manifests")
+  manifests: section {
+    | The [`asset_manifest`](#asset_manifest) format states a manifest. Each entry gives an
+    | asset's `hash`, its `kind`, the `mediaType` of its bytes and their `size`, and, as its
+    | kind defines them, a `name` and `meta`. The entry follows the shape of an OCI content
+    | descriptor: digest, media type, size and annotations.
+    |
+    | ```cbor-diag
+    | {
+    |   "assets": [
+    |     {
+    |       "hash": h'01…',
+    |       "kind": "web.module",
+    |       "mediaType": "text/javascript",
+    |       "size": 18342,
+    |       "name": "acme.charts",
+    |       "meta": { "version": "1.2.0", "hostApi": "^3.1", "files": { "charts.css": h'01…' } }
+    |     },
+    |     { "hash": h'01…', "kind": "web.file", "mediaType": "text/css", "size": 2210 }
+    |   ]
+    | }
+    | ```
+
+    manifest_encoding: rule(parts.owner) {
+      must {{ encode a manifest in the `asset_manifest` format with Core Deterministic Encoding ([canonical encoding](#encoding.canonical)) }}
+      then {{ two builds of the same assets give the same manifest, under the same hash }}
+    }
+
+    manifest_size: rule(parts.owner) {
+      must {{ keep a manifest at most 1 MiB }}
+      rationale {{ Hosts and clients read every manifest of the facets they serve or use whole. }}
+    }
+
+    entry_media_type: rule(parts.owner) {
+      must {{ give each entry the media type of its bytes, such as `text/javascript` or `image/svg+xml` }}
+    }
+
+    kind_names: rule(parts.owner) {
+      must {{ name a kind by the grammar of kinds, which is that of facet names, `[a-z0-9-]+(\.[a-z0-9-]+)*` in ASCII ([ownership and IDs](#schema.ids)), starting with the name of the spec or the component that defines it, as `web.module` }}
+    }
+
+    asset_size: rule(parts.owner) {
+      must {{ keep each asset at most 16 MiB, and give each entry the length of its bytes as `size` }}
+      rationale {{ Hosts, hubs and clients hold an asset whole while they check it; an asset larger than that, such as a big WebAssembly module, waits for a later revision. }}
+    }
+
+    invalid_manifest: rule(parts.client) {
+      if {{ a facet's manifest is not a [valid manifest](#assets.valid_manifest) }}
+      must {{ use none of the facet's assets }}
+    }
+
+    unknown_kinds: rule(parts.client) {
+      must {{ ignore the entries of kinds it does not know }}
+      then {{ a facet can bring assets of a new kind without breaking older clients }}
+    }
+
+    unknown_keys: rule(parts.client) {
+      must {{ ignore keys it does not know in a manifest and in its entries }}
+    }
+  }
+
+  @display("Asset endpoint")
+  endpoint: section {
+    | [`sparrow_assets`](#sparrow_assets) states the endpoint as a contract and
+    | [`sparrow_assets_http`](#sparrow_assets_http) binds it to HTTP. The `{hash}` is
+    | base64url without padding, as every hash in a URL ([connect endpoint](#web.connect)).
+
+    serve_reachable: rule(parts.host) {
+      must {{ serve at `/sparrow/assets/{hash}` the bytes of every asset reachable from a facet the requester sees, whatever its kind }}
+    }
+
+    unreachable_not_found: rule(parts.host) {
+      if {{ a requester it has authenticated, or any requester for a `public` hash, sees no facet that reaches the hash }}
+      must {{ answer `AssetNotFound` with `Cache-Control: no-store`, whether or not it holds the bytes }}
+      rationale {{ What reaches a hash follows the schema, which changes. }}
+    }
+
+    invalid_manifest_reaches_nothing: rule(parts.host) {
+      if {{ a facet's manifest is not a [valid manifest](#assets.valid_manifest) }}
+      must {{ count none of its entries as reachable through it }}
+      then {{ those hashes answer `AssetNotFound` unless another facet reaches them, while the manifest's own bytes may still be served by its hash }}
+    }
+
+    check_before_serving: rule(parts.host) {
+      must {{ check the bytes of an asset against its hash, and against the `size` of every entry that reaches it, before it serves them, and answer `AssetUnavailable` with `Cache-Control: no-store` instead of bytes that do not match }}
+    }
+
+    large_assets: rule(parts.host) {
+      may {{ refuse to serve an asset larger than 16 MiB, answering `AssetUnavailable` with `Cache-Control: no-store` }}
+    }
+
+    unavailable_asset: rule(parts.host) {
+      when {{ it cannot get the bytes of a reachable asset, or a manifest it needs to decide whether a hash is reachable }}
+      must {{ answer `AssetUnavailable`, with `Cache-Control: no-store` }}
+      then {{ a client tries again later, and no cache keeps the failure }}
+    }
+
+    asset_media_type: rule(parts.host) {
+      must {{ serve an asset with the media type that the entries reaching it give, `application/cbor` for a manifest that no entry lists, and `application/octet-stream` when those entries differ }}
+    }
+
+    asset_caching: rule(parts.host) {
+      must {{ serve an asset `immutable` for one year, `public` when every user, signed in or not, sees a facet that reaches it, and `private` otherwise }}
+    }
+
+    asset_authentication: rule(parts.host) {
+      must {{ require the same HTTP authentication as `/connect` for every hash that is not `public`, and answer a request without it with `LoginRequired` before it decides whether the hash is reachable }}
+      then {{ a request without a sign-in learns nothing about which hashes a protected host holds }}
+    }
+
+    no_sniffing: rule(parts.host) {
+      must {{ send `X-Content-Type-Options: nosniff` with every asset }}
+    }
+
+    sandboxed_assets: rule(parts.host) {
+      should {{ send `Content-Security-Policy: sandbox` with every asset }}
+      then {{ an asset opened as a page runs no script in the host's origin }}
+    }
+
+    any_source: rule(parts.host) {
+      may {{ get the bytes of an asset from any source, such as its own store, a cache or the upstream of a [mount](#hub.mounts) }}
+      then {{ the check before serving, not the source, vouches for the bytes }}
+    }
+
+    cache_forever: rule(parts.host) {
+      may {{ keep the bytes of an asset it has checked for as long as it likes }}
+    }
+  }
+
+  @display("Using assets")
+  using: section {
+    | A client reads a facet's `sparrow.assets`, fetches the manifest, and fetches the assets of
+    | the kinds it knows when it needs them. A schema update fetches only the hashes it does not
+    | hold yet.
+
+    own_host: rule(parts.client) {
+      must {{ fetch every asset, a manifest included, from the asset endpoint of the host it is connected to }}
+      then {{ a client gets a mounted facet's assets as it gets any other's ([mounts](#hub.mounts)) }}
+    }
+
+    check_before_use: rule(parts.client) {
+      must {{ check the bytes of an asset, a manifest included, against its hash, and those of an entry against its `size`, before it uses them, and use no bytes that do not match }}
+    }
+
+    keep_by_hash: rule(parts.client) {
+      may {{ keep assets by hash across schema updates, and fetch only the hashes it does not hold }}
+    }
+  }
+
+  @display("Canonical cases")
+  cases: section {
+    | The published test vectors cover these cases at least. The facet is `acme.charts`, or
+    | `office/acme.charts` where a mount lists it, and the client knows the kinds `web.module`
+    | and `web.file` ([web modules](#web.modules)).
+    |
+    | | Manifest                                                       | Valid | The client uses                     |
+    | | -------------------------------------------------------------- | ----- | ----------------------------------- |
+    | | `{"assets": []}`                                               | yes   | nothing                             |
+    | | a `web.module` entry named `acme.charts`                       | yes   | the module                          |
+    | | the same, on `office/acme.charts`                              | yes   | the module                          |
+    | | a `web.module` entry named `other.charts`                      | yes   | nothing: it skips the module        |
+    | | an entry of kind `acme.icons`                                  | yes   | nothing: it ignores the entry       |
+    | | an entry with the unknown key `acme`                           | yes   | the entry                           |
+    | | an entry whose hash has 32 bytes                               | no    | none of the facet's assets          |
+    | | an entry of kind `Acme.Icons`                                  | no    | none of the facet's assets          |
+    | | 1 MiB and one byte                                             | no    | none of the facet's assets          |
+    | | not in Core Deterministic Encoding                             | no    | none of the facet's assets          |
+    | | an entry whose `size` is a text string                         | no    | none of the facet's assets          |
+
+    published_cases: rule {
+      must {{ publish, as a reference implementation, test vectors for manifests, their hashes and the assets a client uses, covering at least the [canonical cases](#assets.cases) }}
+    }
+  }
+}
+
+/// A facet's list of [assets](#assets), the bytes its `sparrow.assets`
+/// annotation names by hash. At most 1 MiB.
+asset_manifest: format(cbor.codec, AssetManifest) {
+  cbor.keys(camel)
+  cbor.deterministic()
+
+  AssetManifest: type {
+    assets: List(AssetEntry)
+  }
+
+  AssetEntry: type {
+    /// 0x01 || SHA-256 of the asset's bytes.
+    hash: Bytes
+    /// What the asset is for, such as "web.module".
+    kind: String
+    /// The media type of its bytes, such as "text/javascript".
+    media_type: String
+    /// Its length in bytes.
+    size: u64
+    /// A name its kind gives it, such as a web module's id.
+    name?: String
+    /// Fields its kind defines.
+    meta?: Map(String, Any)
+  }
+}
+
+/// The [asset endpoint](#assets.endpoint): an asset by its hash, base64url
+/// without padding.
+sparrow_assets: service {
+  /// The bytes of an asset, `immutable` for a year, and `public` only when
+  /// every user sees a facet that reaches it: a manifest as
+  /// `application/cbor`, an entry with the media type its manifest gives it.
+  /// A failure answers with `Cache-Control: no-store`.
+  @throws(LoginRequired, AssetNotFound, AssetUnavailable)
+  get_asset(hash: String): call(Bytes)
+}
+
+sparrow_assets_http: http.binding(sparrow_assets) {
+  get_asset = get("/sparrow/assets/:hash")
+}
+
+/// No facet the requester sees reaches the hash
+/// ([the endpoint](#assets.endpoint.unreachable_not_found)).
+AssetNotFound: error(404) {
+  title = "No facet you see reaches this asset."
+}
+
+/// The host cannot get the bytes, or they do not match the hash or the size
+/// ([the endpoint](#assets.endpoint.unavailable_asset)).
+AssetUnavailable: error(503) {
+  title = "The host cannot serve this asset now."
+}

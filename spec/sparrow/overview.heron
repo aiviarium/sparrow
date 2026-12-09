@@ -1,0 +1,75 @@
+@icon("book-open")
+overview: section {
+  | How this spec is written, the terms it uses throughout, and how the protocol is layered.
+
+  conventions: section {
+    | The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as described in
+    | RFC 2119 and RFC 8174; in this port each requirement is a rule whose strength is
+    | `must`, `must_not`, `should`, `should_not` or `may`. Message layouts are written in
+    | CDDL (RFC 8610). All integers on the wire are CBOR integers unless stated otherwise.
+  }
+
+  terminology: section {
+    | The terms below are used throughout. [Peer](#parts.peer),
+    | [server](#parts.server) and [client](#parts.client) are parts of the protocol.
+
+    session: term {{
+      One authenticated connection, from `Hello` to close. Schema IDs are scoped to a session.
+    }}
+
+    schema: term {{
+      The document describing a peer's types, services, methods and sigils.
+    }}
+
+    @display("Schema hash")
+    schema_hash: term {{
+      0x01 followed by the SHA-256 of a schema's [canonical form](#schema.canonical_form.canonical_form);
+      identifies a schema across sessions.
+    }}
+
+    epoch: term {{
+      A counter that goes up by one each time the schema changes within a session.
+    }}
+
+    @display("TypeId")
+    type_id: term {{
+      Numeric ID of a type within a facet.
+    }}
+
+    @display("MethodId")
+    method_id: term {{
+      Numeric ID of a method within a facet. A facet is a self-contained unit of a schema,
+      usually one plugin.
+    }}
+
+    sigil: term {{
+      Numeric ID of a named constant: an enum value, error code or well-known string.
+    }}
+
+    call: term {{
+      One RPC invocation and all its messages. Identified by a call ID; runs on the shared lane
+      or on a leased stream.
+    }}
+
+    @display("Shared lane")
+    shared_lane: term {{
+      The one stream every session has, carrying the handshake, session messages and small
+      multiplexed calls. Other calls lease a stream from a pool.
+    }}
+
+    profile: term {{
+      A companion spec that binds the core to a concrete environment: the
+      [Sparrow Web Profile](#web) and the [Sparrow Hub Profile](#hub).
+    }}
+  }
+
+  architecture: section {
+    | The protocol has four core layers on top of two interchangeable transport bindings.
+    | Profiles add environment-specific pieces on top without changing the core.
+    |
+    | The source's diagram of the layers (one profile, four core layers, two transport
+    | bindings) is not included in its snapshot. In it, the profile is a replaceable box: a
+    | server-to-server deployment could use an mTLS profile instead, and every layer below it
+    | stays the same.
+  }
+}

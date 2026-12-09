@@ -1,0 +1,18 @@
+@display("std/cbor")
+cbor: feature {
+  | CBOR (RFC 8949) as an encoding, in the forms CDDL (RFC 8610) states, for bindings and formats.
+  |
+  | Its surface is declared in `std/cbor/package.heron`, at 1.0, whose types the API reference
+  | renders. Each export is specified where its behaviour is:
+  |
+  | | Export                                  | Specified in                                                                              |
+  | | --------------------------------------- | ----------------------------------------------------------------------------------------- |
+  | | `codec`                                 | [Encodings and formats](#language.data.formats.encoding_kind)                            |
+  | | `array`, `key`, `tag`                   | [CBOR](#language.data.formats.cbor_mapping), on a [format's own types](#language.data.formats.owned_type) |
+  | | `keys`, `deterministic`, `as_array`, `Case` | [Encoding statements](#language.data.formats.statements)                             |
+  | | `cddl`                                  | CDDL text, as an [embedded language](#language.data.typed_strings)                        |
+  |
+  | Its default mapping is written down in [CBOR](#language.data.formats.cbor_mapping): a record is a map keyed by member name, a tagged union is `[variant_index, value]`, an
+  | [untagged union](#language.data.types.untagged_union) is the value, an enum is its value's index, and `x?: T` in a map is a key left
+  | out and in an array `null`.
+}

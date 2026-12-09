@@ -1,0 +1,19 @@
+include(
+  "./interfaces.heron",
+  "./nodes.heron",
+)
+
+@display("Open to every session")
+open_to_sessions: goal {{
+  Every session, and every hub that peers with or mounts this one, learns what the hub knows
+  about the facets it lists beyond their schema: the documents of the interfaces they
+  implement and which of them are offline, with no grant beyond the fixed ones and without
+  the schema changing each time a node comes or goes.
+}}
+
+| The hub's own facets that every principal may call: `sparrow.interfaces` v1, which serves
+| interface documents by their hash, and `sparrow.nodes` v1, which tells a session which of
+| its facets are offline. Both belong to the [Hub Profile](#hub), which says which documents
+| a hub holds ([interface documents](#hub.interface_documents)) and when a facet is offline
+| ([offline nodes](#hub.offline)), and grants them to every principal
+| ([authorization](#hub.authorization)).

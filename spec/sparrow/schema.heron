@@ -1,0 +1,680 @@
+@display("Schema model")
+@icon("database")
+schema: feature(sparrow.self_describing) {
+  | A schema is a set of [facets](#schema.facet). Each facet is self-contained, usually one
+  | plugin or one facility, with its own types, services, methods and sigils. A call names its
+  | method by facet ID and method ID, and its payload is read entirely within that facet. A
+  | hub can therefore combine facets from many peers and forward calls without decoding their
+  | payloads ([Hub Profile](#hub)).
+
+  facet: term {{
+    A self-contained unit of a schema, usually one plugin or one facility, with its own types,
+    services, methods and sigils, and an ID unique within the schema.
+  }}
+
+  @display("Ownership and IDs")
+  ids: section {
+    | All IDs in a call belong to the callee's schema. The facet ID picks a facet of the
+    | callee's schema; method, type and sigil IDs are local to that facet.
+    |
+    | IDs inside a facet:
+    |
+    | | Space                 | Reserved, same meaning in every facet                                                                    | Free                                       |
+    | | --------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+    | | TypeIds               | 0–31 [built-in types](#schema.types), 32–63 reserved                                                     | 64 and up                                  |
+    | | Sigils                | 0–31 [status codes](#status), 32–47 [core metadata keys](#rpc.call_messages), 48–63 reserved             | 64 and up                                  |
+    | | ServiceIds, MethodIds | none                                                                                                     | any; MethodIds are unique within the facet |
+
+    own_schema: rule(parts.peer) {
+      must {{ publish its own schema: the server in `Welcome`, the client, optionally, in `Hello` }}
+    }
+
+    callee_ids: rule(parts.caller) {
+      must {{ use IDs of the callee's schema in a call: the facet ID picks a facet of the callee's schema, and method, type and sigil IDs are local to that facet }}
+    }
+
+    no_cross_facet: rule(parts.owner) {
+      must {{ make every type reference, sigil and `dynamic` value refer to the facet of the method being called }}
+      then {{ no reference crosses a facet; facets that share a contract each carry identical copies of its definitions ([sigils and interfaces](#schema.interfaces)) }}
+    }
+
+    unique_facet_ids: rule(parts.owner) {
+      must {{ keep facet IDs unique within a schema, and list a schema's facets sorted by ID }}
+    }
+
+    reserved_facet_ids: rule(parts.owner) {
+      must {{ use the facet IDs 0 to 15 only for facets this spec defines, and 16 and up for other facets }}
+    }
+
+    unknown_reserved_facets: rule(parts.peer) {
+      must {{ ignore a facet with an ID from 0 to 15 that this spec does not define, skipping its checks and calling nothing on it, rather than refuse the schema; the schema hash still covers it }}
+      then {{ a later version of this spec can define a facet there without breaking older peers }}
+    }
+
+    facet_name_grammar: rule(parts.owner) {
+      must {{ name facets and node IDs by `[a-z0-9-]+(\.[a-z0-9-]+)*`, ASCII only, except that a hub may prefix imported facet names with `<link-id>/` ([federation](#hub.federation), [mounts](#hub.mounts)) }}
+    }
+
+    ascii_names: rule(parts.owner) {
+      must {{ name types, services, methods, fields, variants and sigils in ASCII }}
+    }
+
+    unique_method_ids: rule(parts.owner) {
+      must {{ keep MethodIds unique within the facet }}
+    }
+
+    reserved_not_defined: rule(parts.owner) {
+      must_not {{ define reserved IDs in a facet }}
+    }
+
+    returning_facet_ids: rule(parts.owner) {
+      must {{ within a session, give a removed facet ID back only to a facet with the same name and major version that is a compatible successor of the last version the session saw ([evolution rules](#schema.evolution)), with its `retired` carried over }}
+    }
+
+    retired_forever: rule(parts.owner) {
+      must_not {{ define again in a facet an ID listed in that facet's `retired` }}
+    }
+  }
+
+  @display("Document layout")
+  document: section {
+    | The [`schema_document`](#schema_document) format states the document. `Schema` holds
+    | the format number 2, the schema's name (such as `"sparrow.host"`), an informative
+    | version, its facets and its annotations. An entry of `facets` is a `Facet` or a
+    | `FacetRef`, which stands for the definition of facet `same_as` under an ID and name of
+    | its own. A facet's name is unique within the schema and its version is semver;
+    | `implements` holds the hash of the interface it implements
+    | ([sigils and interfaces](#schema.interfaces)); `retired` lists `[space, id]` pairs, space
+    | 0 a type, 1 a service, 2 a method and 3 a sigil. Annotations are profile-defined
+    | metadata.
+    |
+    | A schema that lists one definition many times, such as a hub's schema with the same
+    | plugin on many nodes, carries it once.
+    |
+    | In CDDL, `any` means any CBOR value. Sparrow's run-time typed value is the built-in type
+    | `dynamic` ([types](#schema.types)).
+
+    @display("Facet reference")
+    facet_reference: term {{
+      An entry of a schema's `facets` that stands for a facet whose definition, everything its
+      facet hash covers, is that of the facet with ID `same_as` listed before it in the same
+      `facets` list; only its `id` and `name` are its own.
+    }}
+
+    reference_order: rule(parts.peer) {
+      if {{ a [facet reference](#schema.document.facet_reference) names a facet that is not listed before it }}
+      must {{ treat the document as invalid (`unknown_facet`) }}
+    }
+
+    reference_as_facet: rule(parts.peer) {
+      must {{ treat a facet given as a reference exactly like the same facet given in full }}
+    }
+
+    unknown_annotations: rule(parts.peer) {
+      must {{ ignore unknown keys of `annotations` }}
+    }
+
+    reserved_annotations: rule {
+      must {{ keep annotation keys starting with `sparrow.` reserved for this spec: the facet annotation `sparrow.assets` ([assets](#assets.reference)), `sparrow.defaults`, `sparrow.interfaces` and `sparrow.quarantined` ([composition](#hub.composition)), `sparrow.interfaceDocuments` ([interface documents](#hub.interface_documents)) and the hint `sparrow.level` ([authorization](#hub.authorization)) }}
+    }
+  }
+
+  types: section {
+    | Built-in types:
+    |
+    | | TypeId | Name        | CBOR encoding                                                                                                                                                                                                       |
+    | | ------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | | 0      | `unit`      | `null`                                                                                                                                                                                                              |
+    | | 1      | `bool`      | `true` / `false`                                                                                                                                                                                                    |
+    | | 2      | `int`       | integer, signed 64-bit range                                                                                                                                                                                        |
+    | | 3      | `uint`      | unsigned integer, 64-bit range                                                                                                                                                                                      |
+    | | 4      | `float32`   | float                                                                                                                                                                                                               |
+    | | 5      | `float64`   | float                                                                                                                                                                                                               |
+    | | 6      | `string`    | text string                                                                                                                                                                                                         |
+    | | 7      | `bytes`     | byte string                                                                                                                                                                                                         |
+    | | 8      | `timestamp` | tag 1 + integer or float seconds (integer when there is no fraction; implementations keep at least millisecond precision; one that keeps exactly milliseconds rounds to the nearest, halves toward the later time); seconds outside ±8,640,000,000,000, NaN or infinity are invalid |
+    | | 9      | `uuid`      | tag 37 + 16-byte byte string                                                                                                                                                                                        |
+    | | 10     | `dynamic`   | `[type_id, value]`, where `type_id` is a built-in or a named type of the same facet                                                                                                                                 |
+    | | 11     | `symbol`    | sigil (uint) or text string                                                                                                                                                                                         |
+    |
+    | `symbol` is for strings that repeat often (event names, CSS classes, keys). A `dynamic`
+    | value can only name a type by ID, so a composite such as a list needs an alias (below).
+    |
+    | Type references compose built-in and user types:
+    |
+    | A `TypeRef` is a TypeId, or one of `[0, T]` list, `[1, K, V]` map, `[2, T]` optional
+    | (nullable), `[3, T]` stream of values, only as a method's whole input or output, and
+    | `[4]` byte stream ([byte streams](#rpc.byte_streams)).
+    |
+    | User-defined types:
+    |
+    | A `TypeDef` is a struct (`[0, …]`, flag 0x1 sparse), an enum (`[1, …]`, its values
+    | sigil IDs), a union (`[2, …]`) or an alias (`[3, …]`: named, the same encoding as its
+    | target). Names are dot-separated, such as `"PanelConfig"`. A field's flags are 0x1
+    | optional, 0x2 deprecated and 0x4 removed; a variant's flag is 0x4 removed.
+
+    @display("Tombstone")
+    tombstone: term {{
+      A removed field or variant that stays in its list with flag 0x4, so its tag is never
+      reused.
+    }}
+
+    timestamp_precision: rule(parts.peer) {
+      must {{ encode a `timestamp` as integer seconds when there is no fraction, keep at least millisecond precision, and, keeping exactly milliseconds, round to the nearest, halves toward the later time }}
+    }
+
+    symbol_encoding: rule(parts.peer) {
+      must {{ send a `symbol` as its sigil when the string has one and as the text otherwise }}
+    }
+
+    stream_refs_whole: rule(parts.owner) {
+      must {{ use the stream type reference `[3, T]` only as a method's whole input or output }}
+    }
+
+    tombstones_kept: rule(parts.owner) {
+      must {{ keep a removed field or variant in its list as a [tombstone](#schema.types.tombstone), so its tag is never reused }}
+    }
+
+    removed_slot_null: rule(parts.peer) {
+      must {{ send `null` in a removed field's slot }}
+    }
+  }
+
+  @display("Services and methods")
+  services: section {
+    | A `ServiceDef` holds its methods. A `MethodDef`'s ID is unique within the facet; its
+    | name is like `"openPanel"`; `[3, T]` as its input is a client stream and as its output
+    | a server stream, and `[4]` a byte stream; `errors` lists the error codes it may return
+    | beyond the core set; its flags are 0x1 idempotent, 0x2 notification, 0x4 shared, 0x8
+    | input ends with `End` and 0x10 output ends with `End`.
+    |
+    | The call shape follows from the types: plain input and output is unary, and `[3, T]` on
+    | either side makes that side a stream. Flags 0x8 and 0x10 say whether each half of a call
+    | is finished by `End` ([call lifetime](#rpc.call_lifetime)).
+
+    end_flags: rule(parts.owner) {
+      must {{ set flag 0x8 when the input is a stream or contains `[4]` anywhere, following referenced types, and flag 0x10 likewise for the output }}
+    }
+
+    extra_end_flags: rule(parts.owner) {
+      may {{ set flags 0x8 and 0x10 in other cases, which leaves room to add byte fields later }}
+    }
+
+    no_bytes_in_dynamic: rule(parts.peer) {
+      must_not {{ put `[4]` inside a `dynamic` value }}
+    }
+
+    notification_shape: rule(parts.owner) {
+      must {{ give a method with flag 0x2 (notification) the output `unit` and no `[4]` in its input }}
+    }
+
+    fixed_method_shape: rule(parts.owner) {
+      must_not {{ change a method's `input`, `output` or flags 0x2, 0x8 and 0x10 once it is defined }}
+    }
+
+    future_builtins: rule(parts.peer) {
+      must {{ treat a schema that uses type IDs 12 to 31, reserved for built-ins of later core versions, as invalid under this version }}
+    }
+  }
+
+  @display("Sigils and interfaces")
+  interfaces: section {
+    | A `SigilDef`'s kind is 0 for an enum value, 1 for an error code and 2 for a symbol.
+    |
+    | Every enum value, error code and interned symbol is a sigil.
+    |
+    | An [interface](#schema.interfaces.interface) is a contract that several facets can
+    | implement, such as an extension point every chart plugin provides. A node that implements
+    | several publishes one facet for each.
+    |
+    | An `Interface` holds a name, a version, and its types, services and sigils.
+    |
+    | The check is a byte comparison, and names, documentation and annotations such as access
+    | hints stay free.
+
+    interface: term {{
+      A contract that several facets can implement: its services and exactly the types and
+      sigils those services reach, not counting references inside tombstones. Its hash is
+      computed like a facet's.
+    }}
+
+    @display("Wire shape")
+    wire_shape: term {{
+      The canonical encoding of a definition with every `name` replaced by an empty string,
+      every `annotations` by an empty map, the hint flags cleared (method flags 0x1 and 0x4,
+      field flag 0x2), and, for a service, its list of methods left out.
+    }}
+
+    sigil_kinds: rule(parts.owner) {
+      must {{ make enum values kind-0 sigils, and error codes other than the core ones kind-1 sigils }}
+    }
+
+    unique_sigil_names: rule(parts.owner) {
+      must {{ keep sigil names unique within a facet or interface }}
+    }
+
+    enum_sigil_names: rule(parts.owner) {
+      must {{ name an enum value's sigil after its enum, `<enum name>.<value name>` }}
+      then {{ two enums can both have a value `none` }}
+      example {{ `Color.green` }}
+    }
+
+    value_name_alone: rule {
+      may {{ let language bindings show an enum value's name alone }}
+    }
+
+    one_enum: rule(parts.owner) {
+      must {{ make a kind-0 sigil a value of exactly one enum }}
+    }
+
+    one_interface: rule(parts.owner) {
+      must {{ let a facet implement at most one interface }}
+    }
+
+    interface_contents: rule(parts.owner) {
+      must {{ put in an interface its services and exactly the types and sigils those services reach, not counting references inside tombstones }}
+    }
+
+    conformance: rule {
+      must {{ count a facet as implementing an interface when every type, sigil and service of the interface appears in the facet with the same ID and the same [wire shape](#schema.interfaces.wire_shape), and every method of each interface service appears in the facet's service with the same ID and the same wire shape }}
+      then {{ the facet may add definitions of its own, including further methods in an implemented service }}
+    }
+
+    implements_claim: rule(parts.owner) {
+      must {{ name the interface a facet implements in its `implements` }}
+    }
+
+    verify_claims: rule(parts.peer) {
+      should {{ verify each `implements` claim of a facet it receives }}
+    }
+  }
+
+  @display("Canonical form, hashes, epochs and deltas")
+  canonical_form: section {
+    | A receiver can hold each distinct definition once, however many facets list it, since a
+    | facet's definition never changes in place: a replacement is a new definition.
+
+    @display("Canonical form")
+    canonical_form: term {{
+      A facet or interface with its types, services and sigils sorted by ID, methods by ID
+      within their service, fields and variants by tag, enum values and errors by sigil ID,
+      and `retired` by space then ID; a schema with its facets sorted by ID, and a facet whose
+      facet hash equals that of a facet listed before it written as a facet reference to the
+      first such facet, every other facet in full. Every other array, including those inside
+      annotations, keeps its order. The result is encoded with Core Deterministic Encoding.
+    }}
+
+    @display("Facet hash")
+    facet_hash: term {{
+      The hash of the canonical facet with its `name` set to an empty string and its `id` set
+      to 0, so a facet keeps its hash under any facet ID or name a hub gives it.
+    }}
+
+    @display("Interface hash")
+    interface_hash: term {{
+      The hash of the canonical interface.
+    }}
+
+    @display("Delta")
+    delta: term {{
+      A list of operations that change a schema; facets change as whole units.
+    }}
+
+    canonical_encoding: rule(parts.owner) {
+      must {{ encode the [canonical form](#schema.canonical_form.canonical_form) with Core Deterministic Encoding ([canonical encoding](#encoding.canonical)) }}
+    }
+
+    other_forms_valid: rule(parts.peer) {
+      must {{ accept a schema document sent in another form, such as a facet in full where a reference could stand, as valid }}
+    }
+
+    hash_format: rule(parts.peer) {
+      must {{ compute every hash as `0x01 || SHA-256(canonical bytes)`, 33 bytes, the leading byte naming the algorithm }}
+    }
+
+    schema_hash_input: rule(parts.peer) {
+      must {{ compute the schema hash over `[format, name, version, [* [facet_id, facet_name, facet_hash]], annotations]`, with the entries sorted by facet ID }}
+    }
+
+    epochs: rule(parts.owner) {
+      must {{ give each schema its own epoch, starting at 0 when the session starts and going up by one with each `SchemaUpdate` from its owner }}
+      then {{ `SchemaAck(N)` acknowledges every epoch up to N; a peer only ever acknowledges the other peer's schema, so an ack is never ambiguous }}
+    }
+
+    deltas: section {
+      | A `Delta` is a list of operations: `[0, facet]` adds a facet, given in full or as a
+      | reference, or replaces the facet with the same ID; `[1, facet_id]` removes a facet;
+      | `[2, annotations]` replaces the top-level annotations; `[3, version]` replaces the
+      | version string.
+
+      ops_in_order: rule(parts.peer) {
+        must {{ apply the operations of a delta in order }}
+      }
+
+      delta_references: rule(parts.peer) {
+        must {{ resolve a facet reference in a delta against the schema as it stands at that operation: the schema the delta applies to, with the delta's earlier operations applied }}
+        then {{ it may name a facet the same delta added, and not one it removed; a reference to a facet that is not there fails the checks a receiver makes after applying a delta ([live updates](#schema.canonical_form.live_updates)) }}
+      }
+
+      references_in_deltas: rule(parts.owner) {
+        should {{ write a facet in a delta as a reference whenever a facet with the same facet hash is in the schema at that point }}
+      }
+    }
+
+    @display("Live updates")
+    live_updates: section {
+      | The rules for live updates.
+
+      ack_before_use: rule(parts.owner) {
+        must_not {{ send any message that uses a facet or ID added in epoch N, whether a request, response, item or error detail, until it has received `SchemaAck` for N, and this holds for responses too, even on a call whose request already used those IDs }}
+        then {{ such messages wait in a queue }}
+      }
+
+      ack_timeout: rule(parts.owner) {
+        may {{ close the session with `GoAway(schema_mismatch)` if the `SchemaAck` for an epoch has not arrived within 10 s; a hub instead keeps downstream sessions open and gates only changed facets ([composition](#hub.composition)) }}
+      }
+
+      ack_promptly: rule(parts.peer) {
+        must {{ send `SchemaAck` as soon as it has applied the delta and checked the hash, with downloading modules, writing snapshots and other follow-up work afterwards }}
+        then {{ a hub acknowledges a node's update once its own validation and composition finish ([composition](#hub.composition)) }}
+      }
+
+      compatible_replacement: rule(parts.owner) {
+        must {{ make a replacing facet a compatible change of the facet it replaces ([evolution rules](#schema.evolution)), and list every top-level ID it drops in its `retired` }}
+      }
+
+      verify_replacement: rule(parts.peer) {
+        may {{ verify that a replacing facet is a compatible change }}
+      }
+
+      hub_verifies_replacement: rule(parts.hub) {
+        must {{ verify that a replacing facet it receives from a node is a compatible change }}
+      }
+
+      disappearing_methods: rule(parts.callee) {
+        when {{ methods disappear, with their facet or alone }}
+        must {{ reject new calls to them with `unimplemented`, let calls already running finish, and keep the old definitions until those calls end }}
+      }
+
+      delta_checks: rule(parts.peer) {
+        when {{ a peer has applied a delta }}
+        must {{ check that every facet reference resolved, that every facet is valid (every reference resolves within its facet, references inside tombstones excepted; no reserved or retired ID is defined; no facet ID outside the [rules of ownership and IDs](#schema.ids); no float anywhere), and that the new schema hash matches the one in `SchemaUpdate` }}
+      }
+
+      failed_delta: rule(parts.peer) {
+        if {{ any of the checks a peer makes after applying a delta fails }}
+        must {{ close the session with `GoAway(schema_mismatch)` }}
+        then {{ the next connection fetches the full schema }}
+      }
+
+      stable_ids: rule(parts.owner) {
+        should {{ keep facet IDs and the IDs inside facets stable across restarts, rebuilds and every server of a deployment }}
+        then {{ reconnecting clients usually get `Unchanged` or a small delta }}
+      }
+
+      delta_or_full: rule(parts.server) {
+        must {{ send a delta only if it still has the schema the client named, and otherwise send the full schema }}
+      }
+
+      test_vectors: rule {
+        must {{ publish, as a reference implementation, test vectors for facets, interfaces, schemas, deltas and their hashes, including facet references }}
+      }
+    }
+  }
+
+  @display("Evolution rules")
+  evolution: section {
+    | | Change inside a facet                                                                                                 | Allowed?         | Notes                                                                                                          |
+    | | --------------------------------------------------------------------------------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------- |
+    | | Add a struct field with a new tag                                                                                     | Only if optional | Older readers skip it.                                                                                         |
+    | | Add an enum value or union variant                                                                                    | Yes              | Readers MUST handle unknown values.                                                                            |
+    | | Add a type, service, method or sigil                                                                                  | Yes              | New IDs.                                                                                                       |
+    | | Move a method to another service of the facet                                                                         | Yes              | Methods are identified by ID.                                                                                  |
+    | | Change annotations, anywhere in the facet                                                                             | Yes              |                                                                                                                |
+    | | Rename a type, field, service, method or sigil                                                                        | Yes              | Names are informational on the wire.                                                                           |
+    | | Mark a field deprecated, or change method flags 0x1 and 0x4                                                           | Yes              | Hints only.                                                                                                    |
+    | | Remove a type, service, method or sigil that is not an enum value                                                     | Yes              | Its ID goes into `retired`, which only ever grows.                                                             |
+    | | Remove an optional field or a variant                                                                                 | Yes              | It stays as a tombstone with flag 0x4, permanently.                                                            |
+    | | Remove an enum value or a required field                                                                              | No               | Old senders would still send it.                                                                               |
+    | | Change a definition's kind, a struct's sparse flag, an alias target, a field's or variant's type, or a sigil's kind  | No               | Add a new definition.                                                                                          |
+    | | Make an optional field required, or reuse a tag                                                                       | No               | Add a new field.                                                                                               |
+    | | Change a method's input, output, or flags 0x2, 0x8, 0x10                                                              | No               | Add a new method.                                                                                              |
+    | | Make `[4]` reachable from a method half whose End flag is not set                                                     | No               | Peers would disagree on how the call ends.                                                                     |
+    | | Change the major version, which is the first number of `version` (0 included)                                        | No               | A new major version is a new facet ([composition](#hub.composition)).                                          |
+    | | Rename the facet                                                                                                      | No               | A facet's name identifies it.                                                                                  |
+    | | Make a required field optional                                                                                        | No               | Older readers still require it.                                                                                |
+    | | Change a field's or variant's type when it becomes a tombstone                                                        | No               | A tombstone keeps its last definition and never changes again, apart from its name and annotations.            |
+
+    @display("Compatible change")
+    compatible_change: term {{
+      A change inside a facet that the evolution table allows.
+    }}
+
+    allowed_changes: rule(parts.owner) {
+      must {{ change a facet within a major version only as the evolution table allows }}
+    }
+
+    unknown_values: rule(parts.peer) {
+      must {{ handle enum values and union variants it does not know }}
+    }
+  }
+}
+
+/// Facets, interfaces and deltas in canonical form, the input to every hash.
+schema_document: format(cbor.codec, Schema, Facet, Interface, Delta) {
+  cbor.deterministic()
+
+  /// Profile-defined metadata; unknown keys are ignored.
+  Annotations = Map(String, Any)
+
+  @cbor.array
+  Schema: type {
+    format: Literal(2)
+    name: String
+    /// Informative.
+    version: String
+    facets: List(Facet | FacetRef)
+    annotations: Annotations
+  }
+
+  /// The definition of facet `same_as`, under this ID and name.
+  @cbor.array
+  FacetRef: type {
+    id: u64
+    name: String
+    same_as: u64
+  }
+
+  @cbor.array
+  Facet: type {
+    id: u64
+    /// Unique within the schema.
+    name: String
+    /// Semver of the facet.
+    version: String
+    types: List(TypeDef)
+    services: List(ServiceDef)
+    sigils: List(SigilDef)
+    /// Hash of the interface this facet implements.
+    implements: Bytes | Null
+    retired: List(Retired)
+    annotations: Annotations
+  }
+
+  @cbor.array
+  Retired: type {
+    /// 0 type, 1 service, 2 method, 3 sigil.
+    space: u64
+    id: u64
+  }
+
+  /// A TypeId, or a list, map, optional, stream or byte stream of type references.
+  TypeRef: union<untagged>(u64, ListRef, MapRef, OptionalRef, StreamRef, ByteStreamRef)
+
+  @cbor.array
+  ListRef: type {
+    kind: Literal(0)
+    item: TypeRef
+  }
+
+  @cbor.array
+  MapRef: type {
+    kind: Literal(1)
+    key: TypeRef
+    value: TypeRef
+  }
+
+  /// Nullable.
+  @cbor.array
+  OptionalRef: type {
+    kind: Literal(2)
+    item: TypeRef
+  }
+
+  /// Only as a method's whole input or output.
+  @cbor.array
+  StreamRef: type {
+    kind: Literal(3)
+    item: TypeRef
+  }
+
+  @cbor.array
+  ByteStreamRef: type {
+    kind: Literal(4)
+  }
+
+  TypeDef: union<untagged>(StructDef, EnumDef, UnionDef, AliasDef)
+
+  @cbor.array
+  StructDef: type {
+    kind: Literal(0)
+    id: u64
+    name: String
+    fields: List(Field)
+    /// 0x1 sparse.
+    flags: u64
+    annotations: Annotations
+  }
+
+  @cbor.array
+  EnumDef: type {
+    kind: Literal(1)
+    id: u64
+    name: String
+    /// Sigil IDs.
+    values: List(u64)
+    annotations: Annotations
+  }
+
+  @cbor.array
+  UnionDef: type {
+    kind: Literal(2)
+    id: u64
+    name: String
+    variants: List(Variant)
+    annotations: Annotations
+  }
+
+  /// Named, with the same encoding as its target.
+  @cbor.array
+  AliasDef: type {
+    kind: Literal(3)
+    id: u64
+    name: String
+    target: TypeRef
+    annotations: Annotations
+  }
+
+  @cbor.array
+  Field: type {
+    tag: u64
+    name: String
+    type: TypeRef
+    /// 0x1 optional, 0x2 deprecated, 0x4 removed.
+    flags: u64
+    annotations: Annotations
+  }
+
+  @cbor.array
+  Variant: type {
+    tag: u64
+    name: String
+    type: TypeRef
+    /// 0x4 removed.
+    flags: u64
+    annotations: Annotations
+  }
+
+  @cbor.array
+  ServiceDef: type {
+    id: u64
+    name: String
+    methods: List(MethodDef)
+    annotations: Annotations
+  }
+
+  @cbor.array
+  MethodDef: type {
+    /// MethodId, unique within the facet.
+    id: u64
+    name: String
+    /// [3, T] a client stream, [4] a byte stream.
+    input: TypeRef
+    /// [3, T] a server stream, [4] a byte stream.
+    output: TypeRef
+    /// Error codes this method may return, beyond the core set.
+    errors: List(u64)
+    /// 0x1 idempotent, 0x2 notification, 0x4 shared, 0x8 input ends with End, 0x10 output ends with End.
+    flags: u64
+    annotations: Annotations
+  }
+
+  @cbor.array
+  SigilDef: type {
+    id: u64
+    name: String
+    /// 0 enum value, 1 error code, 2 symbol.
+    kind: u64
+    annotations: Annotations
+  }
+
+  @cbor.array
+  Interface: type {
+    name: String
+    version: String
+    types: List(TypeDef)
+    services: List(ServiceDef)
+    sigils: List(SigilDef)
+  }
+
+  Delta = List(DeltaOp)
+
+  DeltaOp: union<untagged>(AddFacet, RemoveFacet, SetAnnotations, SetVersion)
+
+  /// Adds a facet, or replaces the facet with the same ID.
+  @cbor.array
+  AddFacet: type {
+    op: Literal(0)
+    facet: Facet | FacetRef
+  }
+
+  @cbor.array
+  RemoveFacet: type {
+    op: Literal(1)
+    facet_id: u64
+  }
+
+  /// Replaces the top-level annotations.
+  @cbor.array
+  SetAnnotations: type {
+    op: Literal(2)
+    annotations: Annotations
+  }
+
+  /// Replaces the version string.
+  @cbor.array
+  SetVersion: type {
+    op: Literal(3)
+    version: String
+  }
+}

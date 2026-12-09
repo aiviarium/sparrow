@@ -1,0 +1,52 @@
+@display("Streams and sockets")
+streams: section {
+  | A value that flows rather than arrives once is a `Stream(T)`. Where it stands says who
+  | sends it, and each transport sends it the way it can: HTTP streams results as
+  | server-sent events, a WebSocket sends both directions as messages, and gRPC has
+  | server, client and bidirectional streams.
+
+  stream_type: term {{
+    `Stream(T)`, from `std/types`: values of `T` sent one after another. As a call's result
+    the server streams them, as a parameter the client does, and as both the call is a
+    two-way exchange. A notification is one message, so it never streams.
+  }}
+
+  @display("WebSocket")
+  ws_socket: term {{
+    A WebSocket opened at a path by a `ws.socket(service, path)` binding of `std/ws`. Each
+    call or notification its entries name becomes a message type on the socket, or on a
+    socket of its own where its `message(path)` gives one.
+  }}
+
+  stream_directions: rule(system.docs_generator) {
+    while {{ a call streams its result, a parameter or both }}
+    must {{ show its messages by direction, client to server for a streamed parameter and server to client for a streamed result }}
+  }
+
+  stream_directions_framing: rule(system.docs_generator) {
+    while {{ a call streams its result, a parameter or both }}
+    must {{ frame them as server-sent events over HTTP, as WebSocket messages on a socket, and as stream messages of the method over gRPC and Connect }}
+  }
+
+  message_path_overrides: rule(system.docs_generator) {
+    while {{ an entry of a `ws.socket` sets `message(path = …)` }}
+    must {{ open that call's socket at the entry's path rather than the socket's }}
+  }
+
+  no_streamed_http_params: rule(system.checker) {
+    if {{ a call exposed only by `http.binding`s takes a streamed parameter }}
+    must {{ report streamed parameter over HTTP at the parameter }}
+    then {{ server-sent events send only results, and a client stream needs a socket or gRPC }}
+  }
+
+  errors: section {
+    @display("Streamed parameter over HTTP")
+    streamed_http_param: error(422, id = "stream") {
+      title = "{call} is bound only to HTTP, which can't stream {param} from the client"
+      call: String
+      param: String
+      | A `Stream(T)` parameter of a call with no binding that streams from the client.
+      | Reported as [language.apis.streams.no_streamed_http_params] says.
+    }
+  }
+}

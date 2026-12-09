@@ -1,0 +1,41 @@
+// sparrow.interfaces v1 and sparrow.nodes v1 (hub_facets/) as contracts, then
+// the sparrow.interface bindings that give every id. Their interface hashes
+// are the ones the published test vectors give.
+
+/// Interface documents by their hash.
+sparrow_interfaces: service {
+  /// The canonical encoding of the held interface document with this hash.
+  @throws(NoInterfaceDocument)
+  get(hash: Bytes): call(Bytes)
+}
+
+NoInterfaceDocument: error(404) {
+  title = "The hub holds no interface document with this hash."
+}
+
+interfaces_v1: sparrow.interface("sparrow.interfaces", version = "1.0.0", case = camel) {
+  service(sparrow_interfaces, id = 0, name = "Interfaces") {
+    get = method<idempotent, unwrap>(0)
+  }
+}
+
+/// Which facets of the caller's schema are offline.
+NodeStatus: type {
+  /// The IDs of every offline facet of the caller's schema, in ascending
+  /// order.
+  offline: List(u64)
+}
+
+/// The offline facets of the caller's schema, as they change.
+sparrow_nodes: service {
+  /// A status at once, then a new one whenever it changes.
+  watch(): call(Stream(NodeStatus))
+}
+
+nodes_v1: sparrow.interface("sparrow.nodes", version = "1.0.0", case = camel) {
+  service(sparrow_nodes, id = 0, name = "Nodes") {
+    watch = method(0)
+  }
+
+  NodeStatus = struct(64)
+}

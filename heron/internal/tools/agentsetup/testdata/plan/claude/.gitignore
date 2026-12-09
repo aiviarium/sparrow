@@ -1,0 +1,8 @@
+# heron:begin (managed by heron; edits inside are replaced)
+# from heron agents
+/.agents/AGENTS.md
+/.agents/context/
+/.agents/heron.json
+/.agents/skills/add-book/
+/.claude/skills
+# heron:end

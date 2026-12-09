@@ -1,0 +1,331 @@
+imports: section {
+  | `include(…)` joins a tree's own files to it; `import(…)` makes packages and helper files
+  | visible without making them part of it. Both are [directives](#language.core_format.imports.directives.directive_term):
+  | calls the loader acts on when it reads a file, before any name resolves, at a file's root
+  | or in a scoped body, each with plain strings as its entries.
+
+  include_term: term {{
+    How a tree's own files join it. At a file's root an included file's nodes join that
+    root flat; inside a scope, `refunds.{ include("./refunds/*.heron") }`, they're mounted under
+    `refunds` and see its names. `include("./refunds/")` [mounts](#language.core_format.mounts.mount) the folder's
+    `index.heron` under a node named after the folder, and entries can be globs,
+    `"./refunds/**/*.heron"`, with `"!./refunds/draft.heron"` excluding one.
+  }}
+
+  import_term: term {{
+    How a tree uses packages and helper files without exporting them. Their nodes
+    resolve in this scope and below but aren't part of the tree, so they aren't
+    rendered, generated or reachable by path, except a package's nodes flagged
+    `<export>`.
+  }}
+
+  directives: section {
+    | `std/schema` declares `import` and `include` as kinds flagged `<directive>`, for docs,
+    | hover and signature help, but the loader knows them without it: `std/schema` is itself
+    | loaded through them.
+
+    directive_term: term {{
+      A call the loader acts on before anything is checked, as `import("std/doc@1")` or
+      `include("./model.heron")`. Its node is replaced by what it does and leaves the tree.
+    }}
+
+    directive_calls: rule(system.checker) {
+      must {{ read a directive call when its file is loaded, before names resolve, taking each positional argument as an entry }}
+    }
+
+    directive_entries: rule(system.checker) {
+      if {{ an argument of a directive isn't a plain string literal, being interpolated or not a string }}
+      must {{ report it as a wrong argument and skip the entry }}
+    }
+
+    directives_leave_the_tree: rule(system.checker) {
+      must_not {{ keep a directive's node as a member of the body it stands in }}
+      instead {{ replace it by what it does: imported names become visible, and included files are mounted }}
+      then {{ docs, [coverage](#language.specifications.traceability.coverage) and lints never see a directive, and `payments.import` names nothing }}
+    }
+
+    directives_add_up: rule(system.checker) {
+      must {{ add up the directive calls of one body in the order they're written, that order across calls being the include order }}
+    }
+
+    directive_bodies: rule(system.checker) {
+      if {{ a directive stands anywhere but a file's root, a package's body or a scoped body such as `refunds.{ … }` }}
+      must {{ report a directive outside a file body, and do nothing for it }}
+    }
+
+    import_as: rule(system.checker) {
+      must {{ make an import written with `as` visible under that name alone, as the package node of the package or the root of a helper file without one, and report one with `as` that has more or fewer than one entry }}
+      example {{ `import("./people/", as = staff)` makes `staff.ann` name the node `ann` of `people/index.heron` }}
+    }
+
+    deprecated_directives: rule(system.checker) {
+      when {{ a file sets `import` or `include` to a list, the form before directives were calls }}
+      must {{ read it as the call with the same entries, and warn that it's deprecated with a fix that rewrites it into the call }}
+      then {{ `heron fix` moves a tree across, and the old form is accepted for one minor version }}
+    }
+  }
+
+  includes: section {
+    include_order: rule(system.checker) {
+      must {{ use include order as the document order when rendering and as the layering order for amends }}
+    }
+
+    include_paths: rule(system.checker) {
+      must {{ resolve an include entry relative to the file that writes it }}
+    }
+
+    missing_include: rule(system.checker) {
+      if {{ no file or folder is at an include entry's path }}
+      must {{ report `no such include` and include nothing for the entry }}
+    }
+
+    includes_are_guarded: rule(system.checker) {
+      when {{ a file is included a second time, by any spelling }}
+      must_not {{ copy it or declare anything twice }}
+      instead {{ only let the file see that scope too }}
+    }
+
+    include_cycles: rule(system.checker) {
+      must {{ accept includes that reach each other in a cycle, reading each file once }}
+    }
+
+    globs_are_deterministic: rule(system.checker) {
+      must {{ use the matches of a glob in path order, include a file matched twice once, keep the place of a file listed explicitly, and drop the files a `!` entry matches }}
+    }
+
+    rounds: rule(system.checker) {
+      must {{ resolve names declared further down or in a later include }}
+      then {{ ordering matters only where two amends set the same path, and then the later one takes effect }}
+    }
+  }
+
+  packages: section {
+    | A package is named by its path and a major version, as `std/doc@1`. The
+    | [standard packages](#language.std) are built into the binary; the registry, npm and git
+    | are sources `heron run setup` installs from.
+
+    imports_are_scoped: rule(system.checker) {
+      must {{ make a package imported in a file visible there and in everything that file includes, and nowhere else }}
+    }
+
+    package_versions: rule(system.checker) {
+      must {{ resolve a package by its name and major version, and report an entry it can't resolve with one of the import [diagnostics](#language.core_format.imports.errors) }}
+      example {{ `std/ci@1`: the newest `1.x` }}
+    }
+
+    lock_pins: rule(system.interpreter) {
+      must {{ write `heron.lock` with the exact version and checksum of every package `heron run setup` installs }}
+    }
+
+    branch_pins: rule(system.interpreter) {
+      while {{ `heron.lock` pins a package from git at a branch with its commit, as a package is pinned before its first release }}
+      must {{ install it from that commit and keep the pin, asking the remote for no tag }}
+    }
+
+    package_tags: rule(system.interpreter) {
+      must {{ resolve an import from git of a folder at a major version to the newest tag that is the folder's path and a version of that major }}
+      then {{ one repository versions each of its packages on its own }}
+      example {{ `git+https://github.com/aiviarium/specs//heron/spec@v0` resolves to the tag `heron/spec/v0.7.0` }}
+    }
+
+    package_tags_plain: rule(system.interpreter) {
+      must {{ resolve an import from git of a folder at a major version to the newest plain version tag where the repository has no tag for the folder at that major version }}
+      example {{ a repository with no tag for the folder resolves to `v0.6.0` }}
+    }
+
+    file_imports: rule(system.checker) {
+      must {{ resolve an entry that starts with `./` or `../` as a file or folder relative to the importing file, and a folder import as its `index.heron`, visible both directly and under the folder's name }}
+    }
+
+    prelude_packages: term {{
+      `std/core@1`, `std/spec@2`, `std/types@2` and `std/doc@1`: the standard packages every
+      tree sees without an import. Every other standard package is opt-in, as the
+      [standard packages](#language.std) list.
+    }}
+
+    prelude: rule(system.checker) {
+      must {{ make the [prelude packages](#language.core_format.imports.packages.prelude_packages) visible in every tree without an import }}
+      then {{ a spec writes its features, rules, records and sections with no import }}
+    }
+
+    primitives_outermost: rule(system.checker) {
+      must {{ make the primitive types `String`, `Bool`, `Int`, `Float`, `Decimal`, `Bytes`, `Any`, `Object`, `Null`, `Prose`, `List`, `Set`, `Map` and `Self` visible as the outermost scope }}
+    }
+
+    bootstrap_prelude: rule(system.checker) {
+      while {{ the tree is one of the packages the prelude is written with: `std/schema`, `std/spec`, `std/types` or `std/doc` }}
+      must {{ make only `std/core` visible without an import }}
+      then {{ these packages import each other by name, and `std/core` itself doesn't see a prelude }}
+    }
+
+    one_prelude_scope: rule(system.checker) {
+      must {{ resolve the names of the [prelude packages](#language.core_format.imports.packages.prelude_packages) in one scope, where a flag never hides a kind or a type }}
+      example {{ `std/types`'s `<open>` flag and `std/core`'s `<command>` flag sit beside `std/spec`'s `command` kind }}
+    }
+
+    kinds_by_body: rule(system.checker) {
+      when {{ a [kind slot](#language.core_format.nodes.kind_slot) names kinds of two [prelude packages](#language.core_format.imports.packages.prelude_packages) }}
+      must {{ resolve it to the one the enclosing body accepts }}
+      example {{ `if {{ … }}` in a rule is `std/spec`'s condition, and `<if test={…}>` in a section is `std/doc`'s }}
+    }
+
+    prelude_kind_first: rule(system.checker) {
+      when {{ a [kind slot](#language.core_format.nodes.kind_slot) names a kind of a [prelude package](#language.core_format.imports.packages.prelude_packages) and a kind of an imported standard package outside the prelude }}
+      must {{ resolve it to the prelude package's kind }}
+      then {{ a file that imports `std/proto` writes its `service` qualified, and a bare `service` stays `std/types`'s }}
+    }
+
+    prelude_import_shadows: rule(system.checker) {
+      when {{ a file imports a prelude package at another major version, as `std/types@1` }}
+      must {{ resolve that package's names from the import, ahead of the prelude's version, in the file and what it includes }}
+    }
+
+    import_cycle: rule(system.checker) {
+      if {{ imports form a cycle other than one among `std/core` and the packages the prelude is written with }}
+      must {{ report import cycle, naming each file of the cycle }}
+    }
+
+    repeated_import: rule(system.linter) {
+      if {{ a file imports a package that the scope it's included in already imports, or a prelude package at the prelude's major version }}
+      should {{ report repeated import }}
+      then {{ `import("std/doc@1")` in a tree is reported, and its fix removes the entry }}
+    }
+
+    sealed_package: term {{
+      A package declared with `sealed = true`, as `shop: package(version = "2.1.3", sealed = true) { … }`.
+      A tree that imports it refers to its nodes and can't amend, scope or set into them.
+    }}
+
+    sealed_locked: rule(system.checker) {
+      if {{ a tree that imports a [sealed package](#language.core_format.imports.packages.sealed_package) amends, scopes or sets into one of its nodes }}
+      must {{ report sealed at the path }}
+      then {{ a tree that imports the package can't change what it states, and a change to it is made in the package first }}
+    }
+
+    imports_add_nothing: rule {
+      must_not {{ render, count or lint the nodes of an imported package as the importing tree's own }}
+      then {{ importing a package changes nothing in a tree until the tree links its nodes or invokes a macro it exports }}
+    }
+
+    @display("A sealed package")
+    sealed_package_example: example {
+      | ```heron
+      | import("std/schema@1")
+      |
+      | shop: package(version = "0.2.0", sealed = true) {
+      |   shopper: actor {{ Someone who buys from the shop. }}
+      |
+      |   checkout: section {
+      |     totals: rule(shopper) {
+      |       must {{ see the order's total before paying }}
+      |     }
+      |   }
+      | }
+      | ```
+    }
+  }
+
+  errors: section {
+    @display("Directive outside a file body")
+    directive_outside: error(422, id = "directive") {
+      title = "{directive} stands only in a file body: at a file's root, in a package's body or in a scoped body such as refunds.{ … }"
+      directive: String
+      | ‹directive› is `include` or `import`.
+      | Reported as [language.core_format.imports.directives.directive_bodies] says.
+    }
+
+    not_plain: error(422, id = "type") {
+      title = "{directive} entries are plain strings, without interpolation"
+      directive: String
+      | An entry with an interpolation in it. An argument that isn't a string is reported as
+      | `expected String`, as any argument of the wrong type is.
+      | Reported as [language.core_format.imports.directives.directive_entries] says.
+    }
+
+    as_takes_one: error(422, id = "directive") {
+      title = "an import with as takes exactly one entry"
+      | Reported as [language.core_format.imports.directives.import_as] says.
+    }
+
+    deprecated_directive: error<warning>(422, id = "deprecated-directive") {
+      title = "{directive} = […] is deprecated: write {directive}(…)"
+      directive: String
+      | Its fix rewrites the list into the call's arguments.
+      | Reported as [language.core_format.imports.directives.deprecated_directives] says.
+    }
+
+    @display("Sealed")
+    sealed_node: error(422, id = "sealed") {
+      title = "{path} is in the sealed package {package}: nothing outside it may amend, scope or set into its nodes; import it and refer to them instead"
+      path: String
+      package: String
+      | Reported as [language.core_format.imports.packages.sealed_locked] says.
+    }
+
+    repeated_import: error<warning>(422, id = "repeated-import") {
+      title = "{package} is already imported where this file is included, so it needs no import here"
+      package: String
+      | Reported as [language.core_format.imports.packages.repeated_import] says.
+    }
+
+    unknown_package: error(422, id = "import") {
+      title = "unknown package {name}"
+      name: String
+      | `std/nosuch@1`: no package of that name is built in or installed.
+      | Reported as [language.core_format.imports.packages.package_versions] says.
+    }
+
+    no_major: error(422, id = "import") {
+      title = "{entry}: a package import names a major version, as in {entry}@1"
+      entry: String
+      | `std/doc`: the entry has no `@`.
+      | Reported as [language.core_format.imports.packages.package_versions] says.
+    }
+
+    bad_major: error(422, id = "import") {
+      title = "{entry}: the version after @ is a major version number"
+      entry: String
+      | `std/doc@x`: what follows `@` isn't a whole number.
+      | Reported as [language.core_format.imports.packages.package_versions] says.
+    }
+
+    wrong_major: error(422, id = "import") {
+      title = "{name}@{major}: the package is version {version}"
+      name: String
+      major: String
+      version: String
+      | `std/doc@2` when the package is version 1.0.
+      | Reported as [language.core_format.imports.packages.package_versions] says.
+    }
+
+    not_installed: error(422, id = "import") {
+      title = "{entry}: packages from {source} are installed by `heron run setup`, and this one isn't installed yet"
+      entry: String
+      source: String
+      | `npm:foo@1`, or `git+https://host/repo//folder@v1`, before `heron run setup` has installed it; ‹source› is npm or git.
+      | Reported as [language.core_format.imports.packages.lock_pins] says.
+    }
+
+    no_such_import: error(422, id = "import") {
+      title = "cannot import {path}: no such file"
+      path: String
+      | `./nofile.heron`: a file import whose file doesn't exist.
+      | Reported as [language.core_format.imports.packages.file_imports] says.
+    }
+
+    no_such_include: error(422, id = "include") {
+      title = "cannot include {path}: no such file"
+      path: String
+      | An include entry whose file or folder doesn't exist.
+      | Reported as [language.core_format.imports.includes.missing_include] says.
+    }
+
+    import_cycle: error(422, id = "import-cycle") {
+      title = "import cycle: {a} → {b} → {a}"
+      a: String
+      b: String
+      | Imports that form a cycle, standard packages' included, other than those among `std/core`, `std/spec`, `std/schema`, `std/types` and `std/doc`.
+      | Reported as [language.core_format.imports.packages.import_cycle] says.
+    }
+  }
+}

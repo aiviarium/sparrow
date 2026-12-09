@@ -1,0 +1,479 @@
+#!/usr/bin/env bash
+# The whole check, run before every push and by the monorepo's CI (scripts/ci/suites/heron).
+#
+#   scripts/ci.sh             every lane at once, each one's output in a log,
+#                             and a table of where the time went
+#   scripts/ci.sh --serial    every lane, one after another, output as it comes
+#   scripts/ci.sh LANE...     only those lanes, after what they need (CI runs
+#                             each lane as its own job this way)
+#   scripts/ci.sh --list      the lanes
+#   scripts/ci.sh --prepare   with HERON_CI_STATE=DIR: the spec package and
+#                             what every lane reads, built once into DIR; a
+#                             later scripts/ci.sh LANE with the same
+#                             HERON_CI_STATE uses them (the monorepo's CI runs
+#                             each lane as a task of its own this way)
+#
+# Every way runs the same checks: a lane is a part of the check, never a
+# lighter version of it. The lanes share nothing they write, so they can run
+# at once; what they read is built first, once (the "needs" below).
+#
+# The spec package comes first: scripts/spec-setup.sh runs `heron run setup`,
+# which installs the versions heron.lock pins from aiviarium/specs, or, with
+# HERON_SPECS_DIR set to a checkout such as ../specs/heron/spec,
+# links that checkout in their place.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD
+export PATH="$PATH:$(go env GOPATH)/bin"
+
+# The lanes, in the order --serial runs them. CI runs them all at once, as
+# this script does without arguments.
+lanes=(lint web gotest golsp gorace treesitter tree e2e unit1 vscode docs docslens docsspec)
+
+# What each lane reads that another step builds; built once, in this order,
+# before any lane starts.
+#   web     the web workspace installed
+#   docsweb the docs theme and islands built into internal/tools/docs/assets
+#   heron   bin: the heron binary
+#   buf     buf on PATH, for the Go tests of the generated .proto files
+#   vale    Vale on PATH, and the tests that use it never skip
+needs_lint="vale"
+needs_web="web docsweb"
+needs_gotest="vale web heron buf"
+needs_golsp=""
+needs_gorace=""
+needs_treesitter="web"
+needs_tree="web heron"
+needs_e2e="vale web heron"
+needs_unit1="web"
+needs_vscode="web heron"
+needs_docs="web"
+needs_docslens="web"
+needs_docsspec="web"
+
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; }
+
+mode=parallel
+selected=()
+for a in "$@"; do
+  case "$a" in
+  --list) printf '%s\n' "${lanes[@]}"; exit 0 ;;
+  --serial) mode=serial ;;
+  --prepare) mode=prepare ;;
+  -h | --help) usage; exit 0 ;;
+  -*) echo "ci.sh: unknown flag $a" >&2; usage >&2; exit 2 ;;
+  *)
+    known=0
+    for l in "${lanes[@]}"; do [ "$l" = "$a" ] && known=1; done
+    [ $known = 1 ] || { echo "ci.sh: no lane $a (scripts/ci.sh --list)" >&2; exit 2; }
+    selected+=("$a")
+    ;;
+  esac
+done
+if [ ${#selected[@]} -gt 0 ]; then mode=serial; else selected=("${lanes[@]}"); fi
+state=${HERON_CI_STATE:-}
+prepared=""
+if [ -n "$state" ]; then
+  mkdir -p "$state"
+  state=$(cd "$state" && pwd)
+  [ -f "$state/prepared" ] && prepared=1
+elif [ "$mode" = prepare ]; then
+  echo "ci.sh: --prepare needs HERON_CI_STATE" >&2
+  exit 2
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/logs"
+times=$tmp/times # lane <tab> seconds <tab> step
+cpu=$tmp/cpu     # lane <tab> CPU seconds
+: >"$cpu"
+
+now() { if [ -n "${EPOCHREALTIME:-}" ]; then echo "${EPOCHREALTIME/,/.}"; else date +%s; fi; }
+lane=prep
+step_name=""
+step_start=""
+# step <name>: starts a step, and records how long the one before took.
+step() {
+  step_end
+  step_name="$*"
+  step_start=$(now)
+  printf '\n== %s\n' "$*"
+}
+step_end() {
+  if [ -n "$step_name" ]; then
+    printf '%s\t%s\t%s\n' "$lane" "$(awk -v a="$step_start" -v b="$(now)" 'BEGIN { printf "%.1f", b - a }')" "$step_name" >>"$times"
+  fi
+  step_name=""
+}
+
+# The Go tests' results come from the build cache when nothing they read
+# changed, on a laptop and on the self-hosted runner alike, which keeps its
+# cache between runs. HERON_GOCOUNT=1 runs every test regardless.
+gocount=()
+[ -n "${HERON_GOCOUNT:-}" ] && gocount=(-count=1)
+
+# --- what the lanes read, built once ---------------------------------------
+
+# What the needs build: in HERON_CI_STATE when it is set, for the lanes of
+# later runs to use.
+work=${state:-$tmp}
+bin=$work/bin
+mkdir -p "$bin"
+built=" "
+need() {
+  local n=$1
+  case "$built" in *" $n "*) return ;; esac
+  # Prepared: only what the need sets in the environment.
+  if [ -n "$prepared" ]; then
+    case "$n" in
+    vale) export HERON_REQUIRE_VALE=1 ;;
+    buf) export PATH="$PATH:$work/node_modules/.bin" ;;
+    esac
+    built="$built$n "
+    return
+  fi
+  case "$n" in
+  web)
+    # The monorepo's scripts/ci/run installs it once for every suite and sets
+    # AIV_CI_PREPARED: another install beside the other suites would rebuild
+    # Sparrow's packages (the root postinstall) under their feet.
+    step "web: install the monorepo's Bun workspace"
+    [ -n "${AIV_CI_PREPARED:-}" ] || (cd .. && bun install --frozen-lockfile --silent)
+    ;;
+  docsweb)
+    step "web: build the docs theme and islands into internal/tools/docs/assets"
+    (cd web/docs && bun run build >/dev/null)
+    ;;
+  heron)
+    step "build heron"
+    go build -o "$bin/heron" ./cmd/heron
+    ;;
+  vale)
+    step "Vale, pinned, from the Go proxy (CI puts its release binary on PATH)"
+    command -v vale >/dev/null || go install github.com/vale-cli/vale/v3/cmd/vale@v3.28.1
+    export HERON_REQUIRE_VALE=1
+    ;;
+  buf)
+    step "buf, pinned, from npm: the generated .proto files are built and linted by the Go tests"
+    if ! command -v buf >/dev/null; then
+      (cd "$work" && npm install --silent --no-audit --no-fund @bufbuild/buf@1.47.2 >/dev/null)
+      export PATH="$PATH:$work/node_modules/.bin"
+    fi
+    ;;
+  esac
+  built="$built$n "
+}
+
+# --- the lanes -------------------------------------------------------------
+
+lane_lint() {
+  step gofmt
+  bad=$(gofmt -l $(git ls-files '*.go'; git ls-files --others --exclude-standard '*.go') 2>/dev/null || true)
+  if [ -n "$bad" ]; then echo "not gofmt'ed:"; echo "$bad"; return 1; fi
+
+  step "generated code is current"
+  local g=$tmp/gen
+  mkdir -p "$g"
+  go run ./internal/core/ast/internal/astgen -grammar grammar/heron.ungram \
+    -syntax "$g/kinds_gen.go" -ast "$g/nodes_gen.go"
+  diff -q "$g/kinds_gen.go" internal/core/syntax/kinds_gen.go
+  diff -q "$g/nodes_gen.go" internal/core/ast/nodes_gen.go
+  go run ./internal/tools/server/apigen -go "$g/api_gen.go" -pkg api
+  diff -q "$g/api_gen.go" internal/tools/server/api/api_gen.go
+  go test ${gocount[@]+"${gocount[@]}"} -run "TestGeneratedFilesAreCurrent|TestContrast" ./web/tokens/
+
+  step "go vet"
+  go vet ./...
+
+  step go-check-sumtype
+  go-check-sumtype ./...
+
+  step "syntax and eval do no I/O"
+  for pkg in ./internal/core/syntax ./internal/core/eval; do
+    [ -d "$pkg" ] || continue
+    imports=$(go list -f '{{join .Imports " "}}' "$pkg")
+    for forbidden in os os/exec net net/http io/fs io/ioutil syscall path/filepath; do
+      for imp in $imports; do
+        if [ "$imp" = "$forbidden" ]; then echo "$pkg imports $imp"; return 1; fi
+      done
+    done
+  done
+
+  step "unit 1 never imports unit 2"
+  # Unit 1's Go packages never import a later unit's, so their tests in the
+  # gotest lane are already unit 1's alone.
+  if go list -test -deps ./internal/core/... ./std/... | grep -q '/internal/tools'; then echo "unit 1 imports unit 2"; return 1; fi
+
+  step "no plan files: plans go into the spec or an issue"
+  local plans
+  plans=$(git ls-files | grep -iE '(^|/)(plans|roadmap)/|(^|/)(plan|roadmap)[^/]*\.md$|(^|/)status\.md$' || true)
+  if [ -n "$plans" ]; then echo "$plans"; return 1; fi
+
+  step "Vale: the repository's Markdown, with the organisation's rules (_vale.ini)"
+  # The extension's README predates the rules and isn't checked yet.
+  # Any warning fails, as the pull request template asks.
+  local prose
+  prose=$(vale --output=line README.md docs/RELEASING.md)
+  if [ -n "$prose" ]; then echo "$prose"; return 1; fi
+
+  step "Vale: the string catalogue's interface text"
+  make vale
+}
+
+lane_web() {
+  step "web: the docs theme and islands type-check, and the embedded build is current"
+  (cd web/docs && bun run check)
+  git diff --exit-code --stat -- internal/tools/docs/assets || { echo "internal/tools/docs/assets is stale: commit the build of web/docs"; return 1; }
+}
+
+# go test ./..., in two lanes: the language server's package, whose test
+# opens the whole spec package in every order, and every other package.
+lsp_pkg=github.com/aiviarium/sparrow/heron/internal/tools/lsp
+# The tests check the spec package over and over; collecting garbage less
+# often (GOGC=400) takes a third off their CPU time, for memory they have.
+gotest() { GOGC=${GOGC:-400} go test ${gocount[@]+"${gocount[@]}"} "$@"; }
+lane_gotest() {
+  step "go test, every package but the language server's (golsp)"
+  local pkgs
+  pkgs=$(go list ./... | grep -vx "$lsp_pkg")
+  gotest $pkgs
+}
+
+lane_golsp() {
+  step "go test the language server"
+  gotest "$lsp_pkg"
+}
+
+lane_gorace() {
+  step "race: checks sharing a package run at once"
+  go test -race ${gocount[@]+"${gocount[@]}"} -run 'TestConcurrentChecksSharePackage' ./internal/core/check/
+
+  step "fuzz the parser briefly"
+  go test -run XXX -fuzz FuzzParse -fuzztime 10s ./internal/core/syntax/ >/dev/null
+
+  step "fixtures: the spec package's examples parse, format to themselves and check clean, but the pending ones"
+  go test ${gocount[@]+"${gocount[@]}"} -run 'TestFixturesAreTheSpecExamples' ./internal/core/fixtures/
+  go test ${gocount[@]+"${gocount[@]}"} -run 'TestFixturesCheckClean' -v ./internal/core/check/ | grep 'check clean'
+}
+
+lane_treesitter() {
+  step "tree-sitter grammar: generated parser current, corpus, the same fixtures, queries"
+  local g=$tmp/tree-sitter
+  mkdir -p "$g"
+  # tree-sitter-cli is in the monorepo's Bun workspace (need web).
+  local ts=$root/../node_modules/.bin/tree-sitter
+  (cd grammar/tree-sitter-heron \
+    && cp src/parser.c "$g/parser.c" && "$ts" generate \
+    && diff -q "$g/parser.c" src/parser.c \
+    && "$ts" test 2>/dev/null | tail -1 \
+    && ./test-fixtures.sh)
+}
+
+lane_tree() {
+  local heron=$bin/heron
+  step "the trees and examples are formatted"
+  "$heron" fmt --check index.heron fixtures std examples internal/tools/server/api web/samples/docs-site
+
+  step "the repository's tree (the spec package and the root project) and examples/ check and lint clean"
+  "$heron" check . examples/petstore examples/parcels examples/suite web/samples/docs-site
+  "$heron" lint . examples/petstore examples/parcels examples/suite web/samples/docs-site
+
+  step "the spec package and its docs package check on their own, as they're released"
+  "$heron" check "$spec"
+  "$heron" check "$docs"
+}
+
+lane_e2e() {
+  step "prose view: a sample provider through the CLI"
+  scripts/e2e-prose.sh
+
+  step "end to end: heron run setup"
+  scripts/e2e-setup.sh
+
+  step "end to end: heron run"
+  scripts/e2e-tasks.sh
+
+  step "language server end to end: heron lsp over stdio, Vale and the spec-aware lints"
+  scripts/e2e-lsp.sh
+}
+
+lane_unit1() {
+  step "unit 1 alone: a binary built with -tags unit1 checks the tree and runs unit 1's end-to-end scripts"
+  local heron1=$tmp/heron1
+  go build -tags unit1 -o "$heron1" ./cmd/heron
+  if "$heron1" lsp </dev/null >/dev/null 2>&1; then echo "the unit-1 binary has unit 2's lsp"; return 1; fi
+  "$heron1" fmt --check index.heron fixtures std examples
+  "$heron1" check . examples/petstore examples/parcels examples/suite
+  "$heron1" lint . examples/petstore examples/parcels examples/suite
+  export HERON_TAGS=unit1
+  scripts/e2e-setup.sh >/dev/null
+  scripts/e2e-tasks.sh >/dev/null
+}
+
+lane_vscode() {
+  local x=()
+  if [ -z "${DISPLAY:-}" ]; then
+    command -v xvfb-run >/dev/null || { echo "the VS Code tests need a display: install xvfb-run, or set DISPLAY"; return 1; }
+    x=(xvfb-run -a)
+  fi
+  cd editors/vscode
+  step "VS Code extension: typecheck and unit tests (the manifest, the grammars, the commands, the preview's policy)"
+  npx --no-install tsc -p . --noEmit
+  npm test --silent
+
+  step "VS Code extension end to end: a real VS Code (@vscode/test-electron) against heron lsp on the sample tree"
+  # VS Code logs a great deal; the suite's lines say what ran, the log the rest.
+  local st=0
+  HERON_BIN=$bin/heron "${x[@]}" npm run --silent test:e2e >"$tmp/vscode-e2e.log" 2>&1 || st=$?
+  grep -E '^(ok|FAIL) ' "$tmp/vscode-e2e.log" || true
+  if [ $st != 0 ]; then tail -40 "$tmp/vscode-e2e.log"; return 1; fi
+
+  step "VS Code for the Web: Chromium for @vscode/test-web"
+  if [ -n "${CI:-}" ]; then npx --no-install playwright install --with-deps chromium; fi
+
+  step "VS Code for the Web end to end: @vscode/test-web in headless Chromium"
+  npm run --silent test:web
+
+  step "VS Code extension: package heron.vsix"
+  npm run --silent package >/dev/null
+  test -s heron.vsix
+}
+
+# The docs end to end, in three lanes: the spec package's site, the
+# biggest; the lenses and the sample site; and every other site.
+lane_docs() {
+  step "docs end to end: every site but the spec package's (docsspec) and the lenses and sample (docslens), every link and island"
+  scripts/e2e-docs.sh --except spec lenses sample
+}
+
+lane_docslens() {
+  step "docs end to end: the lenses and the sample site, every link and island"
+  scripts/e2e-docs.sh lenses sample
+}
+
+lane_docsspec() {
+  step "docs end to end: the spec package's site, every link and island"
+  scripts/e2e-docs.sh spec
+}
+
+# --- running them ----------------------------------------------------------
+
+# run_lane <lane>: the lane's steps, in a subshell, its time recorded.
+run_lane() (
+  lane=$1
+  trap 'step_end; lane_cpu' EXIT # the time of the step that failed, too
+  set -euo pipefail
+  "lane_$1"
+)
+
+# lane_cpu: the CPU seconds the lane's commands used, from `times`.
+lane_cpu() {
+  times >"$tmp/times.$lane" # a builtin: in a pipe it would time the pipe's shell
+  sed -n 2p "$tmp/times.$lane" | awk -v l="$lane" '{
+    s = 0
+    for (i = 1; i <= 2; i++) { split($i, p, "m"); s += p[1] * 60 + p[2] }
+    printf "%s\t%.1f\n", l, s }' >>"$cpu"
+}
+
+summary() {
+  [ -s "$times" ] || return 0
+
+  printf '\n== where the time went (seconds of wall clock, and of CPU; the lanes ran %s)\n' "$1"
+  awk -F'\t' 'FNR == NR { c[$1] += $2; next } { t[$1] += $2 } END { for (l in t) printf "%7.1f %7.1f  %s\n", t[l], c[l], l }' "$cpu" "$times" | sort -rn
+  echo "-- the slowest steps"
+  sort -t"$(printf '\t')" -k2,2 -rn "$times" | head -12 | awk -F'\t' '{ printf "%7.1f  %-10s %s\n", $2, $1, $3 }'
+}
+
+start=$(now)
+if [ -n "$prepared" ]; then
+  spec=$(cat "$state/spec") docs=$(cat "$state/docs")
+else
+  step "the spec package: heron run setup, or the HERON_SPECS_DIR override"
+  scripts/spec-setup.sh
+  spec=$(go run ./internal/core/fixtures/specdir)
+  docs=$(go run ./internal/core/fixtures/specdir -docs)
+fi
+echo "spec: $spec"
+echo "docs: $docs"
+# The needs of the lanes that run, in order.
+order="vale web docsweb heron buf"
+for n in $order; do
+  for l in "${selected[@]}"; do
+    v=needs_$l
+    case " ${!v} " in *" $n "*) need "$n"; break ;; esac
+  done
+done
+# CI finishes here what it started in the background, such as installing
+# browsers, while the needs were built.
+if [ -n "${HERON_CI_BEFORE_LANES:-}" ]; then
+  step "what CI started in the background is done (HERON_CI_BEFORE_LANES)"
+  bash -c "$HERON_CI_BEFORE_LANES"
+fi
+step_end
+lane_cpu
+if [ "$mode" = prepare ]; then
+  printf '%s\n' "$spec" >"$state/spec"
+  printf '%s\n' "$docs" >"$state/docs"
+  touch "$state/prepared"
+  echo "prepared: $state"
+  exit 0
+fi
+
+# A lane runs in the background even one at a time: errexit holds in a
+# subshell of its own, never in one an `if` or `!` tests.
+fail=()
+if [ "$mode" = serial ]; then
+  for l in "${selected[@]}"; do
+    run_lane "$l" &
+    if ! wait $!; then fail+=("$l"); break; fi
+  done
+  summary "one after another"
+else
+  echo
+  # The longest lanes start first; at most HERON_CI_JOBS run at once (as
+  # many as there are CPUs by default), as the e2e lanes time their pages.
+  max=${HERON_CI_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
+  queue=()
+  for l in docsspec gotest golsp e2e unit1 vscode docs docslens web; do
+    case " ${selected[*]} " in *" $l "*) queue+=("$l") ;; esac
+  done
+  for l in "${selected[@]}"; do
+    case " ${queue[*]} " in *" $l "*) ;; *) queue+=("$l") ;; esac
+  done
+  echo "== ${#selected[@]} lanes, $max at once; each one's output is in its log, shown if it fails"
+  running="" # lane:pid ...
+  while [ ${#queue[@]} -gt 0 ] || [ -n "$running" ]; do
+    while [ ${#queue[@]} -gt 0 ] && [ "$(echo $running | wc -w)" -lt "$max" ]; do
+      l=${queue[0]}
+      queue=("${queue[@]:1}")
+      run_lane "$l" >"$tmp/logs/$l.log" 2>&1 &
+      running="$running $l:$!"
+    done
+    still=""
+    for lp in $running; do
+      l=${lp%%:*} p=${lp##*:}
+      if kill -0 "$p" 2>/dev/null; then still="$still $lp"; continue; fi
+      if wait "$p"; then ok=ok; else ok=FAIL; fail+=("$l"); fi
+      t=$(awk -F'\t' -v l="$l" '$1 == l { s += $2 } END { printf "%.0f", s }' "$times")
+      printf '%-5s %-11s %4ss\n' "$ok" "$l" "$t"
+      if [ $ok = FAIL ]; then
+        echo "---- $l's log"
+        cat "$tmp/logs/$l.log"
+        echo "---- end of $l's log"
+      fi
+    done
+    running=$still
+    [ -z "$running" ] || sleep 0.2
+  done
+  summary "at once"
+fi
+printf '%7.1f  wall clock\n' "$(awk -v a="$start" -v b="$(now)" 'BEGIN { print b - a }')"
+
+if [ ${#fail[@]} -gt 0 ]; then
+  echo
+  echo "FAIL: ${fail[*]}"
+  exit 1
+fi
+echo
+echo ok

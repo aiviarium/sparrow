@@ -1,0 +1,614 @@
+@display("Release compatibility")
+@icon("package")
+compat: feature(sparrow.self_describing) {
+  | Components are released on their own schedules, so a client, a server and the extensions
+  | between them are rarely the same age. This file says how a release states which versions
+  | it works with, and how a peer checks that statement. A component's own version is for
+  | people and for choosing what to install; what a machine checks is a
+  | [contract](#compat.manifest.contract), a name with a version that peers already
+  | negotiate: the wire protocol, the host API, and every interface by its name.
+  |
+  | There are four parts. The [release manifest](#compat.manifest) is the statement each
+  | release makes. [Breaking changes](#compat.breaking) says when a version number must
+  | change. The [check](#compat.check) turns a statement and what a peer provides into
+  | problems, and the [facet matching](#compat.facets) finds the implementations of an
+  | interface in a schema by name and range. The [negotiation points](#compat.negotiation)
+  | say where each is used, and [release signatures](#compat.signatures) say how a client
+  | knows a release's files came from its publisher. Test vectors published with the spec cover every table marked as
+  | canonical cases.
+
+  @display("Release manifest")
+  manifest: section {
+    | Every release of a component carries one release manifest, `release.json`, made by the
+    | component itself. It lists the contracts the release provides, each with the exact
+    | version it implements, and the contracts it requires, each with the range it works
+    | with. There is no central matrix: whoever wants one builds it from the published
+    | manifests.
+    |
+    | ```json
+    | {
+    |   "schema": 1,
+    |   "component": "gizmo",
+    |   "version": "0.4.0",
+    |   "commit": "4f1c9ab04f1c9ab04f1c9ab04f1c9ab04f1c9ab0",
+    |   "provides": {
+    |     "sparrow.host-api": "3.2.0"
+    |   },
+    |   "requires": {
+    |     "acme.hosts": "^1.4.0",
+    |     "sparrow.protocol": "^2.0.0"
+    |   }
+    | }
+    | ```
+    |
+    | [`release_json`](#release_json) states the format.
+
+    @display("Release manifest")
+    release_manifest: term {{
+      The JSON document `release.json` of one release of one component: its identity, the
+      contracts it provides and the contracts it requires.
+    }}
+
+    @display("Contract")
+    contract: term {{
+      A name with a semver version that two peers negotiate: the wire protocol, a host API
+      or an interface. A component provides a contract at one version, and requires it in a
+      range of versions.
+    }}
+
+    manifest_per_release: rule(parts.component) {
+      must {{ make one release manifest for each release, and publish it as a release asset named `release.json` that the release's checksum file lists }}
+      then {{ whoever reads a release's checksums can check its manifest too }}
+    }
+
+    manifest_from_artifact: rule(parts.component) {
+      must {{ generate its manifest from the sources of truth of what it provides and requires, never write it by hand, and answer a request for it from the built artifact itself, so a manifest and the artifact it describes can't disagree }}
+      then {{ a version that a contract bumps is the only place a person records it }}
+    }
+
+    manifest_fields: rule(parts.component) {
+      must {{ write `schema` as the number of the manifest format, 1 here; `component` as its name, lower case ASCII letters, digits and hyphens; `version` as the semver of the release, without a leading `v`; `commit` as the 40 lower case hexadecimal digits of the commit it was built from; and `provides` and `requires` as maps, either of which may be empty }}
+    }
+
+    manifest_reading: rule(parts.component) {
+      must {{ reject a manifest whose `schema` it doesn't know, ignore a field it doesn't know, and treat a manifest as invalid when a field is missing or a value is malformed, naming the field, and never check it }}
+      then {{ a later schema can add fields, and a malformed statement is never read as a missing contract }}
+    }
+
+    provides_values: rule(parts.component) {
+      must {{ write each value of `provides` as one exact version of three numbers, such as `1.7.0`, with no pre-release or build part }}
+    }
+
+    requires_values: rule(parts.component) {
+      must {{ write each value of `requires` as a caret range of one version of three numbers, such as `^1.4.0`, which means every version with the same major version that is at least the stated one }}
+      then {{ the stated version is the minimum the component was built against, and a newer minor version of the same major version is always acceptable }}
+    }
+
+    caret_major: rule(parts.component) {
+      must {{ take the major version of a contract to be the first number even when it is 0, so `^0.3.0` means at least 0.3.0 and below 1.0.0 }}
+      rationale {{ This is how interfaces version themselves: a change of the first number is a new facet, 0 included ([evolution rules](#schema.evolution)). A range parser that fixes the first non-zero number, as many do for 0.x, would reject 0.4.0 for `^0.3.0`, which the interface allows. }}
+    }
+
+    @display("Contract names")
+    contract_names: section {
+      | A contract is named by its owner and kind, in lower case:
+      |
+      | | Contract                    | Version                                                                |
+      | | --------------------------- | ---------------------------------------------------------------------- |
+      | | an interface's own name     | the `version` of the interface document, such as `acme.hosts` `1.4.0`  |
+      | | `sparrow.protocol`          | the protocol version N as `N.0.0`                                      |
+      | | `sparrow.host-api`          | the host API version a client shell provides, as three numbers         |
+      | | `<component>.<name>`        | any other contract a component defines, with the version its own spec states |
+      |
+      | Contracts that [extension hosts](#compat.negotiation.extension_host) define, such as
+      | an extension API or a capability, are of the last kind and belong to the spec of the
+      | component that defines them.
+
+      interface_names: rule(parts.component) {
+        must {{ name an interface by the name of its document, and give its version as the document's `version` }}
+      }
+
+      protocol_version: rule(parts.component) {
+        must {{ provide `sparrow.protocol` with the number of a protocol version it speaks as the major version and 0 as the others, such as `2.0.0`, and require it as a range of one major version }}
+        then {{ the protocol has only a major version, and its negotiation on the wire is unchanged ([versions](#session)) }}
+      }
+
+      host_api_version: rule(parts.component) {
+        must {{ provide `sparrow.host-api` at the version of the host API it gives modules, and a hub that sets a minimum host API ([modules and the host API](#web.modules)) provide the lowest it serves }}
+      }
+    }
+
+    @display("What generates it")
+    generated: section {
+      | What each kind of component takes its statement from:
+      |
+      | | Component                | `provides`                                                          | `requires`                                                                      |
+      | | ------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+      | | A hub or a server        | `sparrow.protocol`, and every interface it serves                   | the contracts of other components it calls                                      |
+      | | A client                 | `sparrow.host-api`, when it is a shell that loads modules           | every interface of a descriptor it imports, each as the caret of the version it was built against, and the protocol |
+      | | An extension             | the interfaces its services implement                               | the contracts of the host that runs it                                          |
+
+      requires_from_build: rule(parts.component) {
+        must {{ require every interface it calls, as the caret range of the version it was built against }}
+        then {{ a component works with any newer minor version of what it calls, and the check names exactly the contracts it uses }}
+      }
+    }
+  }
+
+  @display("What is breaking")
+  breaking: section {
+    | A component's version says whether a release may break what is built on it. Contract
+    | versions are separate: a contract's major version changes when peers of the old major
+    | can no longer work with it, and the component that changes it has made a breaking
+    | release too.
+
+    @display("Breaking release")
+    breaking_release: term {{
+      A release of a component that changes the major version of a contract it provides,
+      stops supporting a major version of a contract it required, or changes a surface that
+      people use: a command, a flag, a stored format or a setting.
+    }}
+
+    contract_major: rule(parts.component) {
+      must {{ raise the major version of an interface only for a change the [evolution rules](#schema.evolution) don't allow, and the version of a contract defined elsewhere by that spec's own definition of breaking }}
+      then {{ a peer that requires `^1.4.0` keeps working with every 1.x release it can meet }}
+    }
+
+    contract_minor: rule(parts.component) {
+      must {{ raise the minor version of a contract for every addition that a peer of the old minor can ignore, and the patch version for a change that adds nothing to what peers see }}
+    }
+
+    zero_releases: rule(parts.component) {
+      must {{ release a breaking change of a component whose version starts with 0 as a new minor version, and never as a patch; from 1.0.0 on, as a new major version }}
+      then {{ a patch release is always safe to take }}
+    }
+
+    changes: section {
+      | | Change                                                                       | Breaking? |
+      | | ---------------------------------------------------------------------------- | --------- |
+      | | A new major version of a contract the component provides                     | Yes       |
+      | | Dropping the support for a major version of a contract it provides or requires | Yes     |
+      | | Removing or renaming a command or a flag                                     | Yes       |
+      | | Dropping a stored or configuration field with no migration                   | Yes       |
+      | | A change that the previous release can't run on, with no way back            | Yes       |
+      | | A new minor version of a contract                                            | No        |
+      | | A new optional field, a new command, a new contract                          | No        |
+      | | A change of how something looks                                              | No        |
+    }
+  }
+
+  @display("The check")
+  check: section {
+    | The check compares what a component requires with what a peer provides. It takes two
+    | maps from contract name to version, `requires` with ranges and `provides` with exact
+    | versions, and returns a list of problems. It reads no network and no clock, so every
+    | runtime check and every check before an install gives the same answer.
+    |
+    | A problem has the contract name, the version the peer provides (empty when it provides
+    | none), the range wanted, its kind and its severity. Let `want` be the range `^M.m.p`
+    | and `have` the version `H.h.q`:
+    |
+    | | Kind          | When                                                    | Severity |
+    | | ------------- | ------------------------------------------------------- | -------- |
+    | | `missing`     | the peer provides nothing under the contract's name     | error    |
+    | | `older-minor` | `H` is `M` and `H.h.q` is below `M.m.p`                  | warning  |
+    | | `older-major` | `H` is below `M`                                         | error    |
+    | | `newer-major` | `H` is above `M`                                         | error    |
+    |
+    | A `have` that is `H.h.q` with `H` equal to `M` and at least `M.m.p` is no problem.
+
+    @display("Problem")
+    problem: term {{
+      One entry the check returns: a contract, the version provided (empty when missing), the
+      range wanted, a kind and a severity.
+    }}
+
+    @display("Warning")
+    warning: term {{
+      A problem that leaves the contract usable: the peer is of the same major version as
+      the one built against, so everything the component calls works except what a newer
+      minor version added.
+    }}
+
+    @display("Error")
+    error_severity: term {{
+      A problem of a contract the component can't use as it is built.
+    }}
+
+    one_per_contract: rule(parts.component) {
+      must {{ return at most one problem for each contract in `requires`, ordered by contract name in byte order, and none for a contract in `provides` that `requires` doesn't name }}
+      then {{ the same inputs always give the same list, in every language }}
+    }
+
+    kinds: rule(parts.component) {
+      must {{ classify each contract in `requires` by comparing the major version of what the peer provides with the major version of the range, and, for the same major version, the full version with the range's minimum, as the table above states }}
+      then {{ a peer at the same major version and at least the minimum is no problem, whatever its minor and patch numbers }}
+    }
+
+    older_minor_is_warning: rule(parts.component) {
+      must {{ give `older-minor` the severity warning, and `missing`, `older-major` and `newer-major` the severity error }}
+      then {{ a warning never blocks anything, and an error is shown as one }}
+    }
+
+    patch_below_minimum: rule(parts.component) {
+      must {{ report a version of the same major version that is below the minimum only by its patch number as `older-minor` too }}
+    }
+
+    missing_by_caller: rule(parts.component) {
+      may {{ treat `missing` as not an error when what it requires is optional, such as a service whose absence only means there is nothing to show }}
+      then {{ the check reports it and the caller decides what to do }}
+    }
+
+    inputs_valid: rule(parts.component) {
+      must {{ run the check only on values that satisfy the format of the [release manifest](#compat.manifest), reading a manifest first as that section requires }}
+    }
+
+    provides_from_schema: rule(parts.client) {
+      must {{ take what a hub provides under each interface name from the hub's `sparrow.interfaces` annotation ([composition](#hub.composition)), as the highest version for each name by semver precedence, and take `sparrow.protocol` from the protocol version the session negotiated }}
+      then {{ a client checks a server it is connected to without a manifest }}
+    }
+
+    @display("Canonical cases")
+    cases: section {
+      | The published test vectors cover these cases at least. In the first table the
+      | component `gizmo` requires one contract, `acme.hosts`, and the peer provides it, or
+      | nothing.
+      |
+      | | `requires`                          | `provides`                        | Problems                                                    |
+      | | ----------------------------------- | --------------------------------- | ----------------------------------------------------------- |
+      | | `acme.hosts` `^1.4.0`               | `acme.hosts` `1.4.0`              | none                                                        |
+      | | `acme.hosts` `^1.4.0`               | `acme.hosts` `1.4.7`              | none                                                        |
+      | | `acme.hosts` `^1.4.0`               | `acme.hosts` `1.5.0`              | none                                                        |
+      | | `acme.hosts` `^1.4.0`               | `acme.hosts` `1.3.9`              | `acme.hosts`, have `1.3.9`, want `^1.4.0`, `older-minor`, warning |
+      | | `acme.hosts` `^1.4.2`               | `acme.hosts` `1.4.1`              | `acme.hosts`, have `1.4.1`, want `^1.4.2`, `older-minor`, warning |
+      | | `acme.hosts` `^1.4.0`               | `acme.hosts` `2.0.0`              | `acme.hosts`, have `2.0.0`, want `^1.4.0`, `newer-major`, error  |
+      | | `acme.hosts` `^1.4.0`               | `acme.hosts` `0.9.0`              | `acme.hosts`, have `0.9.0`, want `^1.4.0`, `older-major`, error  |
+      | | `acme.hosts` `^1.4.0`               | nothing                           | `acme.hosts`, have empty, want `^1.4.0`, `missing`, error        |
+      | | `acme.hosts` `^1.4.0`               | `acme.other` `1.4.0`              | `acme.hosts`, have empty, want `^1.4.0`, `missing`, error        |
+      | | `acme.hosts` `^0.3.0`               | `acme.hosts` `0.4.0`              | none                                                        |
+      | | `acme.hosts` `^0.3.0`               | `acme.hosts` `0.2.0`              | `acme.hosts`, have `0.2.0`, want `^0.3.0`, `older-minor`, warning |
+      | | `acme.hosts` `^0.3.0`               | `acme.hosts` `1.0.0`              | `acme.hosts`, have `1.0.0`, want `^0.3.0`, `newer-major`, error  |
+      | | nothing                             | `acme.hosts` `1.4.0`              | none                                                        |
+      |
+      | In the second table `gizmo` requires `acme.hosts` `^1.4.0` and `acme.agents`
+      | `^2.0.0`, and the peer provides the contracts in the second column.
+      |
+      | | Peer provides                                                        | Problems, in order                                                             |
+      | | -------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+      | | `acme.hosts` `1.4.0`, `acme.agents` `2.1.0`, `acme.extra` `3.0.0`   | none                                                                           |
+      | | `acme.hosts` `1.3.0`, `acme.agents` `3.0.0`                          | `acme.agents` `newer-major`, then `acme.hosts` `older-minor`                  |
+      | | nothing                                                              | `acme.agents` `missing`, then `acme.hosts` `missing`                          |
+      |
+      | The published vectors state the order as the byte order of the contract names, so
+      | `acme.agents` comes before `acme.hosts`.
+    }
+
+    published_cases: rule {
+      must {{ publish, as a reference implementation, test vectors for the check, covering at least the [canonical cases](#compat.check.cases) }}
+    }
+
+    @display("The messages")
+    messages: section {
+      | Every problem is shown as one sentence with one action, built from the problem by one
+      | function in each language, so every program words it the same way. Let `{me}` be the
+      | checking component's name, capitalised, then a space and its version, and `{me-name}`
+      | its name alone. `{Provider}` is the name of the component that provides the contract
+      | when a manifest says it, and otherwise the first segment of the contract's name,
+      | capitalised, except that `sparrow` gives "The hub". `{have}` is the version provided,
+      | `{want}` the range, `{min}` the range without its caret.
+      |
+      | | Kind          | Message                                                                                                                                     |
+      | | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+      | | `newer-major` | `{Provider} serves {contract} {have}, and {me} needs {want}. Update {me-name}.`                                                              |
+      | | `older-major` | `{Provider} serves {contract} {have}, and {me} needs {want}. Upgrade {Provider}.`                                                            |
+      | | `older-minor` | `{Provider} serves {contract} {have}, older than the {min} {me} is built for, so some actions are unavailable. Upgrade {Provider}.`           |
+      | | `missing`     | `{Provider} serves no {contract}, and {me} needs {want}.`                                                                                   |
+      |
+      | The two other messages come from negotiation that has its own errors:
+      |
+      | | From                                       | Message                                                                                                   |
+      | | ------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+      | | `GoAway(unsupported_version)` at `Hello`   | `The hub speaks Sparrow protocol {server}, and {me} speaks {client}. {action}.`                           |
+      | | `426` of `/connect`                        | `The hub needs host API {min}, and {me} has {have}. Update {me-name}.`                                    |
+      |
+      | Where "The hub" follows "Upgrade" it is written "the hub". For the protocol message `{server}` is the highest version in the `versions` field of
+      | the `GoAway`, `{client}` the highest version the client offered, and `{action}` is
+      | "Upgrade the hub" when the server's highest version is below the lowest the client
+      | offered, and "Update {me-name}" otherwise. For the host API message `{min}` is the
+      | minimum the host is configured with and `{have}` the client's own version.
+
+      message_shape: rule(parts.component) {
+        must {{ word a problem as the table above states, with the placeholders replaced and nothing else changed, in the same case and punctuation }}
+        then {{ a person who meets the line in two programs reads the same sentence }}
+      }
+
+      one_function: rule(parts.component) {
+        must {{ build every such message from the problem by one function, and give a caller no other way to word one }}
+      }
+
+      @display("Message cases")
+      message_cases: section {
+        | The published test vectors cover these messages at least. In every row the
+        | checking component is `gizmo` `0.4.0` and the contract is `acme.hosts`, and the
+        | provider named by the contract is "Acme".
+        |
+        | | Kind          | `have`    | `want`     | Message                                                                                                                   |
+        | | ------------- | --------- | ---------- | ------------------------------------------------------------------------------------------------------------------------- |
+        | | `newer-major` | `2.0.0`   | `^1.4.0`   | `Acme serves acme.hosts 2.0.0, and Gizmo 0.4.0 needs ^1.4.0. Update Gizmo.`                                               |
+        | | `older-major` | `0.9.0`   | `^1.4.0`   | `Acme serves acme.hosts 0.9.0, and Gizmo 0.4.0 needs ^1.4.0. Upgrade Acme.`                                               |
+        | | `older-minor` | `1.3.0`   | `^1.4.0`   | `Acme serves acme.hosts 1.3.0, older than the 1.4.0 Gizmo 0.4.0 is built for, so some actions are unavailable. Upgrade Acme.` |
+        | | `missing`     | empty     | `^1.4.0`   | `Acme serves no acme.hosts, and Gizmo 0.4.0 needs ^1.4.0.`                                                                |
+        |
+        | | Contract            | Kind          | `have`   | `want`     | Message                                                                                    |
+        | | ------------------- | ------------- | -------- | ---------- | ------------------------------------------------------------------------------------------ |
+        | | `sparrow.protocol`  | `newer-major` | `3.0.0`  | `^2.0.0`   | `The hub serves sparrow.protocol 3.0.0, and Gizmo 0.4.0 needs ^2.0.0. Update Gizmo.`       |
+        | | `sparrow.host-api`  | `older-major` | `2.0.0`  | `^3.0.0`   | `The hub serves sparrow.host-api 2.0.0, and Gizmo 0.4.0 needs ^3.0.0. Upgrade the hub.`    |
+        |
+        | | From                                     | Inputs                                                       | Message                                                                  |
+        | | ---------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+        | | `GoAway(unsupported_version)`            | versions `[1]`, the client offers `[2]`                      | `The hub speaks Sparrow protocol 1, and Gizmo 0.4.0 speaks 2. Upgrade the hub.` |
+        | | `GoAway(unsupported_version)`            | versions `[3]`, the client offers `[1, 2]`                   | `The hub speaks Sparrow protocol 3, and Gizmo 0.4.0 speaks 2. Update Gizmo.`    |
+        | | `426`                                    | host API minimum `3.1.0`, the client's `3.0.0`               | `The hub needs host API 3.1.0, and Gizmo 0.4.0 has 3.0.0. Update Gizmo.`        |
+      }
+
+      published_messages: rule {
+        must {{ publish, as a reference implementation, test vectors for the messages, covering at least the [message cases](#compat.check.messages.message_cases) }}
+      }
+    }
+
+    @display("Showing problems")
+    showing: section {
+      | A client shows an error as an error and a warning quietly, each with its action as a
+      | button where it has one. A command line tool prints the message to its error output.
+
+      show_errors: rule(parts.client) {
+        must {{ show an error problem as an error on the view that needs the contract and on the integration's first page, and a warning as a quiet notice }}
+      }
+
+      command_line_exit: rule(parts.client) {
+        must {{ in a command line tool, print each message to its error output, exit with a failure only for an error, and print no more than the warnings and errors }}
+      }
+    }
+  }
+
+  @display("Facets by name and range")
+  facets: section {
+    | A client that needs an interface looks for the facets of its schema that implement it
+    | ([sigils and interfaces](#schema.interfaces)). It finds them by the interface's name
+    | and a range, not by one exact hash, so a service one minor version away from the one the
+    | client was built with is still found. The hub has already checked each `implements`
+    | claim against the interface document ([claims](#hub.composition.verify_implements)) and
+    | tells the client the `[name, version]` it stands for
+    | ([annotation](#hub.composition.interfaces_annotation)); within a major version a
+    | document only grows ([evolution rules](#schema.evolution)), so what the client was built
+    | against is still there.
+
+    @display("Known document")
+    known_document: term {{
+      An interface document that a client ships with it, from which it was built: its
+      interface hash with its name and version.
+    }}
+
+    @display("Candidate")
+    candidate: term {{
+      A facet of a schema that implements an interface of the wanted name, by a hash that is a
+      [known document](#compat.facets.known_document)'s or that the schema's
+      `sparrow.interfaces` annotation maps to that name.
+    }}
+
+    candidates: rule(parts.client) {
+      must {{ take a facet as a candidate for a name when its `implements` hash is that of a known document of the name, or the schema's `sparrow.interfaces` annotation gives the hash as `[name, version]` of that name, using the known document first, and take no facet that matches neither }}
+      then {{ a facet whose hash a client can't put a name to is not an implementation it knows how to call }}
+    }
+
+    no_name_alone: rule(parts.client) {
+      must_not {{ take a facet as a candidate because of its own name or the name of its node }}
+      rationale {{ A facet's name says nothing about what it implements: only `implements`, which the hub checked, does. }}
+    }
+
+    match_by_version: rule(parts.client) {
+      must {{ match a candidate whose version has the range's major version and is at least its minimum, whether it knows the document or the hub's annotation gave the version }}
+      then {{ a newer minor version of the same major version matches without the client holding its document, and the client calls only what the document it was built from describes }}
+    }
+
+    older_minor_candidate: rule(parts.client) {
+      must {{ also match a candidate of the range's major version below its minimum, and when every candidate of that major version is below it, return the `older-minor` problem of the [check](#compat.check) for the highest of them }}
+      then {{ it can be called for what it has, and a person can be told why some actions are missing; a lower candidate beside one that meets the minimum is no problem }}
+    }
+
+    other_major_reported: rule(parts.client) {
+      must {{ report every candidate of another major version as a problem of the check, `newer-major` or `older-major` by its version, one for each such version, and never drop it silently }}
+      then {{ a person can be told the service is there and which side needs an update }}
+    }
+
+    none_reported: rule(parts.client) {
+      must {{ report `missing` when there is no candidate of any version }}
+    }
+
+    show_other_major: rule(parts.client) {
+      should {{ show the problems of other major versions only when no facet matched }}
+      then {{ a service of a new major version beside a usable one is no error }}
+    }
+
+    facet_order: rule(parts.client) {
+      must {{ return the matches in ascending order of facet ID }}
+      then {{ a caller that has no reason to choose uses the hub's default for the interface ([composition](#hub.composition)) when it is among them }}
+    }
+
+    trust: rule(parts.client) {
+      must_not {{ match a facet by what a node says about its own name: the name and version come from a document the hub holds, which it checked the facet against }}
+      rationale {{ A node that supplies a document under a name is trusted as every node of the hub is; the check only keeps the facet and the document it claims in agreement. }}
+    }
+
+    @display("Canonical cases")
+    cases: section {
+      | The published test vectors cover these cases at least. The client `gizmo` wants
+      | `acme.agents` `^1.4.0`. It ships the document of `acme.agents` `1.4.0` and nothing
+      | else. In every row the schema holds the facets named, in ascending order of their
+      | IDs, and the hub's annotation maps each hash it holds a document for to
+      | `[name, version]`. `H(x)` is the interface hash of that document.
+      |
+      | | Facets of the schema, by what they implement                  | Matches, in order                | Problems                                              |
+      | | ------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------- |
+      | | `H(acme.agents 1.4.0)`                                        | that facet                       | none                                                  |
+      | | `H(acme.agents 1.5.0)`, the annotation says so                | that facet                       | none: one minor newer, matched by the hub's `[name, version]` |
+      | | `H(acme.agents 1.3.0)`, the annotation says so                | that facet                       | `older-minor`, warning: one minor older               |
+      | | `H(acme.agents 2.0.0)`, the annotation says so                | none                             | `newer-major`, error: one major away                  |
+      | | `H(acme.agents 0.9.0)`, the annotation says so                | none                             | `older-major`, error                                  |
+      | | `H(acme.agents 1.5.0)`, and the annotation has no entry       | none                             | `missing`, error: the hash has no name                |
+      | | `H(acme.other 1.4.0)`, the annotation says so                 | none                             | `missing`, error                                      |
+      | | nothing                                                       | none                             | `missing`, error                                      |
+      | | `H(acme.agents 1.4.0)` and `H(acme.agents 1.5.0)`             | both, in facet ID order          | none                                                  |
+      | | `H(acme.agents 1.3.0)` and `H(acme.agents 1.5.0)`             | both                             | none: the highest match has no problem                |
+      | | `H(acme.agents 1.4.0)` and `H(acme.agents 2.0.0)`             | the first                        | `newer-major`, error, shown only when nothing matched |
+      | | `H(acme.agents 1.3.0)` and `H(acme.agents 2.0.0)`             | the first                        | `older-minor`, warning, and `newer-major`, error      |
+      |
+      | In the problems of a facet the contract is the interface's name, `have` the
+      | facet's version and `want` the range.
+    }
+
+    published_cases: rule {
+      must {{ publish, as a reference implementation, test vectors for finding facets by name and range, covering at least the [canonical cases](#compat.facets.cases) }}
+    }
+  }
+
+  @display("Negotiation points")
+  negotiation: section {
+    | Where the check and the matching are used, and what stays as it is:
+    |
+    | | Point                                     | Who checks                 | What happens                                                                                                  |
+    | | ----------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
+    | | The wire protocol                         | a hub and a node, at `Hello` | Unchanged on the wire: `GoAway(unsupported_version)`. A client words it as the protocol message             |
+    | | The host API                              | an edge at connect, a client at module loading | Unchanged: `426` and `hostApi` ranges. A client words the `426` as the host API message               |
+    | | Interfaces                                | a client that finds facets  | [Facet matching](#compat.facets) and the [check](#compat.check) against what the schema provides            |
+    | | An extension host                         | the host, at review, install and accept, and before an upgrade | The extension's `requires` against what the host provides; before an upgrade, against what the target release's manifest provides |
+    | | A command line tool and its server        | the tool, on connect       | The tool's `requires` against what the server's schema provides                                              |
+    | | A web build served by a hub               | a client that ships one    | The client compares its own build with the hub's and offers its own when the hub's is older                    |
+    | | Install or upgrade                        | a client that installs releases | Picks a release by its manifest                                                                         |
+
+    protocol_message: rule(parts.client) {
+      must {{ word a `GoAway(unsupported_version)` for a person as [the protocol message](#compat.check.messages) states }}
+      then {{ the wire exchange ([no common version](#session)) is unchanged }}
+    }
+
+    host_api_message: rule(parts.client) {
+      must {{ word a `426` answer of `/connect` as [the host API message](#compat.check.messages) states }}
+    }
+
+    interface_check: rule(parts.client) {
+      must {{ when it needs an interface, find its facets by name and range ([facets](#compat.facets)) and show the problems it returns, and check every other contract it requires against the hub's provides (what a hub provides is read from its schema, as [the check](#compat.check) says) }}
+    }
+
+    extension_host: rule(parts.component) {
+      must {{ when it hosts extensions, check an extension's `requires` against what it provides at review, install and accept, and before it upgrades itself check every installed extension's `requires` against the `provides` of the target release's manifest, refusing the upgrade with the reason unless the caller says to force it }}
+      then {{ an upgrade doesn't stop an extension from working without telling anyone; the host's own spec words these two messages }}
+    }
+
+    tool_on_connect: rule(parts.client) {
+      must {{ when a command line tool connects to a server, run the check with its own manifest's interface `requires` against what the server provides, and for a warning or an error print the message with a suggestion to update the tool or upgrade the server }}
+      then {{ a tool doesn't fail on its first unknown method with no explanation }}
+    }
+
+    own_web_build: rule(parts.client) {
+      should {{ show the version of its own web build beside the hub's, and offer to install its own build when the hub's is older }}
+    }
+
+    release_pick: rule(parts.client) {
+      must {{ pick, among the releases it can install, the newest whose manifest `provides` the check accepts against its own `requires` with no error, and warn before an upgrade that would drop a major version it needs }}
+      then {{ an install is never one that can't work with the rest }}
+    }
+
+    published_negotiation: rule {
+      must {{ publish, as a reference implementation, test vectors for the manifest format (`release_json`) with a valid manifest, one with an unknown `schema`, and ones with a missing field and a malformed value }}
+    }
+  }
+
+  @display("Release signatures")
+  signatures: section {
+    | A release lists the SHA-256 of each of its files in `SHA256SUMS`. A signature of that
+    | file says the release came from its publisher, and it has to hold for as long as the
+    | release is installed: years, long enough for a quantum computer. It is therefore the
+    | composite `mldsa65-ed25519` ([composite signatures](#security.composite)), made with a
+    | key held only by the publisher's build service. A client that installs or upgrades
+    | carries the publisher's public keys, so trusting a release takes nothing from the server
+    | it was downloaded from.
+
+    @display("Release signature")
+    release_signature: term {{
+      The file `SHA256SUMS.sig` of a release: one line, `mldsa65-ed25519 `, then the base64
+      (standard, padded) of a [composite signature](#security.composite.composite_signature)
+      over the exact bytes of the release's `SHA256SUMS`, with the context
+      `aiviarium release SHA256SUMS`.
+    }}
+
+    @display("Release key")
+    release_key: term {{
+      A publisher's key that signs its releases. A verifier names each by its fingerprint, the
+      lowercase hex SHA-256 of the raw [composite public key](#security.composite.composite_public_key).
+    }}
+
+    release_checksums: rule(parts.owner) {
+      must {{ publish with every release a `SHA256SUMS` file with one line for each file it ships, giving its SHA-256 }}
+      then {{ a verifier checks every downloaded file against it, and the [release signature](#compat.signatures.release_signature) covers it }}
+    }
+
+    sign_releases: rule(parts.owner) {
+      should {{ publish a [release signature](#compat.signatures.release_signature) with every release, made by its build service with a [release key](#compat.signatures.release_key) that never leaves that service }}
+    }
+
+    embedded_keys: rule(parts.client) {
+      must {{ take the release keys it trusts from its own build, never from the release or the server it downloads from, and accept a signature by any of them }}
+      then {{ a verifier that embeds the current and the next key keeps working while the key rotates }}
+    }
+
+    release_key_list: rule(parts.client) {
+      must {{ keep the [release keys](#compat.signatures.release_key) it trusts in a list of its own build, one key a line as `mldsa65-ed25519 ` and the standard padded base64 of its raw [composite public key](#security.composite.composite_public_key), skipping blank lines and lines starting with `#`, and treat a malformed line as an error }}
+    }
+
+    key_rotation: rule(parts.owner) {
+      must {{ ship the next release key in the verifiers' builds a release before signing with it, sign with one key at a time, and remove the old key only once no supported verifier needs it }}
+      then {{ a verifier built before the rotation accepts the new key's signatures without an update }}
+    }
+
+    signature_algorithm: rule(parts.client) {
+      must {{ verify the signature as a [composite signature](#security.composite.composite_signature) of type `mldsa65-ed25519` with the context `aiviarium release SHA256SUMS` }}
+    }
+
+    signature_covers_sums: rule(parts.client) {
+      must {{ verify a release's signature over the exact bytes of its `SHA256SUMS`, and install a file only when its SHA-256 matches the line for it }}
+      then {{ a signature that verifies says nothing about a file whose digest differs }}
+    }
+
+    bad_signature: rule(parts.client) {
+      when {{ a release has a signature that no key it trusts verifies, that isn't of the form above, that is over other bytes than its `SHA256SUMS`, or that was made for another context }}
+      must {{ refuse to install any file of it, and report the failure rather than a warning }}
+      rationale {{ A signature that is there and fails is a mistake or an attack; only a release made before signing has none, and that is a warning. }}
+    }
+
+    missing_signature: rule(parts.client) {
+      when {{ a release has no signature, or the verifier at hand has no ML-DSA, such as an `openssl` older than 3.5 in a shell installer }}
+      should {{ warn and go on with the checksums alone }}
+      rationale {{ Releases made before signing have no signature. Light hardening degrades with a warning rather than locking people out. }}
+    }
+  }
+}
+
+/// The [release manifest](#compat.manifest), `release.json`.
+release_json: format(json.codec, ReleaseManifest) {
+  json.keys(camel)
+
+  ReleaseManifest: type {
+    /// The number of this format, 1.
+    schema: u64
+    /// The component's name, such as "gizmo".
+    component: String
+    /// The semver of the release, without a leading "v".
+    version: String
+    /// The 40 lower case hexadecimal digits of the commit it was built from.
+    commit: String
+    /// Contract name to the exact version the release provides, such as "1.7.0".
+    provides: Map(String, String)
+    /// Contract name to the caret range it requires, such as "^1.4.0".
+    requires: Map(String, String)
+  }
+}

@@ -1,0 +1,7 @@
+// The hub-admin config document, which [the document](#hub_admin.document) describes. Its
+// types are the admin contract's, in hub_admin/contract.heron.
+/// The desired-state document a controller commits.
+config_document: format(cbor.codec, Config) {
+  cbor.keys(camel)
+  cbor.deterministic()
+}

@@ -1,0 +1,7 @@
+refunds: feature {
+  | Customers refund a captured payment themselves.
+
+  card_checked: rule {
+    must {{ refund to the card the payment was captured from }}
+  }
+}

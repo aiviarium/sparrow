@@ -1,0 +1,83 @@
+// sparrow.directory v1 (directory/interface.heron) as a contract, then the
+// sparrow.interface binding that gives every id. Its interface hash is the one
+// the published test vectors give.
+
+/// What a directory knows of one principal.
+DirectoryEntry: type {
+  /// The principal, as the hub names it.
+  principal: String
+  /// The name to show.
+  name: String
+  /// The hash of its picture: 0x01 followed by the SHA-256 of the image.
+  avatar?: Bytes
+  /// For a person, the groups the directory knows them in.
+  groups?: List(String)
+}
+
+DirectoryEntries = List(DirectoryEntry)
+
+Principals = List(String)
+
+/// Principals to find, such as for a mention or a grant.
+DirectorySearch: type {
+  /// Words in a name.
+  text: String
+  /// Only principals of these kinds, such as `user` and `group`; every kind
+  /// when left out.
+  kinds?: List(String)
+  /// At most this many: 20 when left out, and never more than 100.
+  limit?: u64
+}
+
+/// A picture.
+Avatar: type {
+  /// `image/png`, `image/jpeg` or `image/webp`.
+  media_type: String
+  /// At most 64 KiB.
+  data: Bytes
+}
+
+/// The names, pictures and groups of the principals a node knows.
+sparrow_directory: service {
+  /// The entry of the principal the call acts for.
+  @throws(NotListed)
+  self(): call(DirectoryEntry)
+
+  /// The entries of the principals it knows among those asked, at most 256.
+  @throws(TooManyPrincipals)
+  lookup(principals: Principals): call(DirectoryEntries)
+
+  /// Entries whose names contain the words.
+  search(search: DirectorySearch): call(DirectoryEntries)
+
+  /// The picture with this hash.
+  @throws(NoAvatar)
+  avatar(hash: Bytes): call(Avatar)
+}
+
+NotListed: error(404) {
+  title = "The directory has no entry for the caller."
+}
+
+TooManyPrincipals: error(400) {
+  title = "A lookup asks for at most 256 principals."
+}
+
+NoAvatar: error(404) {
+  title = "The directory has no picture with this hash."
+}
+
+directory_v1: sparrow.interface("sparrow.directory", version = "1.0.0", case = camel) {
+  service(sparrow_directory, id = 0, name = "Directory") {
+    self   = method<idempotent>(0)
+    lookup = method<idempotent, unwrap>(1)
+    search = method<idempotent, unwrap>(2)
+    avatar = method<idempotent, unwrap>(3)
+  }
+
+  DirectoryEntry   = struct(64)
+  DirectoryEntries = alias(65)
+  Principals       = alias(66)
+  DirectorySearch  = struct(67)
+  Avatar           = struct(68)
+}

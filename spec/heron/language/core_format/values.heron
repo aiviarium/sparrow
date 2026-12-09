@@ -1,0 +1,67 @@
+@display("Values and layout")
+values: section {
+  | A value is a literal, a reference, a call or an expression, checked against the type
+  | expected where it stands: the field's declared type, the parameter's, or nothing in an
+  | [open node](#language.core_format.amends.open_node).
+  |
+  | | Written                    | Value                                         |
+  | | -------------------------- | --------------------------------------------- |
+  | | `12`, `1_000`              | an `Int`                                      |
+  | | `0.25`, `6.02e23`          | a `Float`                                     |
+  | | `true`, `false`            | a `Bool`                                      |
+  | | `"…"`, `` `…` ``           | a `String`                                    |
+  | | `= {{ … }}`, or pipe lines after `=` | `Prose`                          |
+  | | `[a, b]`                   | a `List`                                      |
+  | | `{ a = 1 }`                | a `Map`, or a record where a type is expected |
+  | | `a.b`                      | a reference to the node at the path           |
+  | | `(Set)[…]`, `(u8)12`       | the value converted or tagged by the [cast](#language.grammar.code.expressions.cast) |
+
+  literal_types: rule(system.checker) {
+    if {{ a literal's type isn't the type expected where it stands }}
+    must {{ report wrong type }}
+  }
+
+  numbers_by_form: rule(system.checker) {
+    must {{ read a number with a fraction or an exponent as a `Float` and any other number as an `Int`, and accept an `Int` where a `Float` or a `Decimal` is expected }}
+    example {{ `1.5` where an `Int` is expected reports "expected Int, got 1.5" }}
+  }
+
+  enum_values: rule(system.checker) {
+    while {{ an enum is expected }}
+    must {{ accept the variant's path, its bare name, or a string naming it in any case, and report not a variant with the closest variant for a name or string that names none }}
+    example {{ `json.keys(case = json.Case.camel)`, `json.keys(camel)` and `json.keys("Camel")`: the same variant }}
+  }
+
+  strings_parsed_by_type: rule(system.checker) {
+    while {{ a type that parses from a string is expected, such as `Duration` or `Money` }}
+    must {{ parse a string literal by that type's [form](#language.data.typed_strings), and report the type's diagnostic, such as not a duration, where it doesn't parse }}
+    example {{ `limit = "30d"`: a `Duration`; `amount = "40.00 EUR"`: `Money` }}
+  }
+
+  prose_as_string: rule(system.checker) {
+    must {{ accept a prose value where a `String` is expected, rendered to plain text }}
+    example {{ `message =| No pet exists with this id.` for a `String` field }}
+  }
+
+  whitespace_is_layout: rule(system.formatter) {
+    must {{ keep whitespace as written only in strings, fenced code and the line structure of prose, and treat it everywhere else as layout the formatter owns }}
+  }
+
+  errors: section {
+    wrong_type: error(422, id = "type") {
+      title = "expected {type}, got {what}"
+      type: String
+      what: String
+      | ‹what› says what the literal is, as "expected Int, got a string".
+      | Reported as [language.core_format.values.literal_types] and [language.data.typed_strings.other_literals] say.
+    }
+
+    not_a_variant: error(422, id = "type") {
+      title = "{value} is not a value of {enum}"
+      value: String
+      enum: String
+      | ‹value› is written as the source has it, a string in quotes: `"snake" is not a value of Case`.
+      | Reported as [language.core_format.values.enum_values] says.
+    }
+  }
+}

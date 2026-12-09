@@ -1,0 +1,121 @@
+@display("Audiences")
+audiences: section {
+  | Publishing a tree as a documentation site that each of its readers can use: the developers
+  | who use what it describes, the people who work on the product itself, and the agents and
+  | reviewers who read it whole. Every reader's view is a [lens](#tools.docs.lenses.lens_kind) of the same tree, so the views can't
+  | disagree. The scenarios below illustrate the rules that serve each of its goals.
+
+  opens_on_written_pages: scenario(tools.docs.lenses.navigation.one_home) {
+    given {{ a site whose [site block](#tools.docs.extending.site_block) lists `user`, `contributor` and `explore`, and a tree whose first section holds a guide and whose second has two how-tos }}
+    when {{ the reader opens the site's `index.html` }}
+    then {{ the page is the `user` lens's home, with the guide as its primary link and a card for each section }}
+    then {{ the navigation lists the two sections, the guide under the first and the how-tos under the second }}
+  }
+
+  rules_on_one_line: scenario(tools.docs.standard_lenses.user_lens.user_summarizes) {
+    given {{ a section with a rule, a term and a command }}
+    when {{ the reader opens the section's page in the `user` lens }}
+    then {{ the page shows the command with its options and exit codes, and the rule as one line that opens in place }}
+    then {{ the glossary lists the term }}
+  }
+
+  errors_in_full: scenario(tools.docs.standard_lenses.user_lens.user_shows) {
+    given {{ a diagnostic with a code, a message and prose, in a section of its concern }}
+    when {{ the reader opens the section's page in the `user` lens }}
+    then {{ the diagnostic shows with its code, its severity, its message and its prose in full }}
+  }
+
+  building_left_out: scenario(tools.docs.standard_lenses.user_lens.user_leaves_out_building) {
+    given {{ a part, a feature with a rule about it, and a goal nothing serves }}
+    when {{ the docs are generated with the three standard lenses }}
+    then {{ the `user` lens shows the rule, and neither the part, a [gaps page](#language.specifications.traceability.gaps_page) nor the feature's [contract coverage](#language.specifications.traceability.contract_coverage) }}
+    then {{ the `contributor` lens shows the part, the [gaps page](#language.specifications.traceability.gaps_page) listing the goal and the feature's [contract coverage](#language.specifications.traceability.contract_coverage) as "0 of 1" }}
+  }
+
+  broken_example_fails: scenario(language.markup.authored_pages.checked_examples.examples_checked) {
+    given {{ a how-to whose example uses an option the spec has since removed }}
+    when {{ the author runs `heron check` }}
+    then {{ it fails with example doesn't check at the example }}
+  }
+
+  fact_follows_spec: scenario(language.markup.authored_pages.facts.insert_arguments) {
+    given {{ a how-to that inserts `${cli.serve.addr}` }}
+    when {{ the option's default changes and the docs are generated again }}
+    then {{ the how-to shows the new default }}
+  }
+
+  fact_gone_fails: scenario(language.markup.authored_pages.facts.inserted_facts_required) {
+    given {{ a how-to that inserts an option's default }}
+    when {{ the option is removed and the author runs `heron check` }}
+    then {{ it fails with unknown name at the [insertion](#language.markup.inserts.insertion) }}
+  }
+
+  authored_page_shown: scenario(tools.docs.lenses.navigation.one_navigation) {
+    given {{ a how-to with three steps and no [lens mark](#tools.docs.lenses.lens_mark) }}
+    when {{ the docs are generated }}
+    then {{ the how-to has a page in each lens the site builds, its steps numbered 1 to 3, each step at its own anchor }}
+  }
+
+  marked_for_users: scenario(tools.docs.lenses.what_a_lens_shows.marked_nodes) {
+    given {{ a section with one [prose run](#language.markup.lens_marks.prose_run) marked `@lens(user)` and one marked `@lens(contributor)` }}
+    when {{ the docs are generated with the three standard lenses }}
+    then {{ the `user` page shows only the first run, the `contributor` page only the second, and the `explore` page both, each beside the title of its lens }}
+  }
+
+  unknown_lens_reported: scenario(tools.docs.lenses.declaring.lens_names_resolve) {
+    given {{ a node marked `@lens(users)` in a tree without a lens `users` }}
+    when {{ the author runs `heron check` }}
+    then {{ it fails with unknown lens, listing `user`, `contributor` and `explore` }}
+  }
+
+  examples_and_lines: scenario(tools.docs.standard_lenses.user_lens.user_summarizes) {
+    given {{ a section with a rule, then an example, then a second rule }}
+    when {{ the reader opens the section's page in the `user` lens }}
+    then {{ the rule, the example and the second rule show in that order, the example in full and each rule as one line that opens in place }}
+    then {{ the navigation lists sections, and no rule }}
+  }
+
+  readable_rule: scenario(tools.docs.rendering.rule_text_in_group) {
+    given {{ two rules in a row that reference the part `desk`, the first with a `when`, a `must` and a `then` }}
+    when {{ the page renders }}
+    then {{ both show in one block headed Desk, split by a hairline, and neither repeats "The desk must" }}
+    then {{ the first shows its `when` line, then `MUST` and its text, then its `then` line }}
+  }
+
+  rules_in_full: scenario(tools.docs.standard_lenses.contributor_lens.contributor_shows_all) {
+    given {{ a section with two rules and a part they name }}
+    when {{ a contributor opens the section's page in the `contributor` lens }}
+    then {{ each rule shows in full, its conditions above its text and its consequences below it, with no disclosure to open }}
+    then {{ the part's link opens its entry in the `contributor` lens }}
+  }
+
+  declared_lens_built: scenario(tools.docs.lenses.choosing.lenses_built) {
+    given {{ a tree that declares `support: lens { … prefix = "support" }` and lists it in its [site block](#tools.docs.extending.site_block) }}
+    when {{ the docs are generated }}
+    then {{ the site has the lens's pages under `support/`, and the lens switcher lists its title }}
+  }
+
+  override_used: scenario(tools.docs.lenses.declaring.overriding) {
+    given {{ a tree that declares its own `user` lens with a different `show` }}
+    when {{ the docs are generated }}
+    then {{ the site's root shows what the tree's `user` lens shows, and `std/site`'s `user` lens is unused }}
+  }
+
+  everything_in_explore: scenario(tools.docs.standard_lenses.explore_lens.explore_shows_all) {
+    given {{ a rule, and a section marked `@lens(user)` }}
+    when {{ the implementer opens them in the `explore` lens }}
+    then {{ both are on their pages, the rule with its path, subject and strength on one line below its clauses, and the section with the title of the `user` lens beside it }}
+  }
+
+  switch_keeps_place: scenario(tools.docs.lenses.what_a_lens_shows.links_across_lenses) {
+    given {{ the page of a command in the `user` lens, scrolled to an option's anchor }}
+    when {{ the implementer picks `Explore` in the lens switcher }}
+    then {{ the command's page opens in `explore/` at the same anchor }}
+  }
+
+  hidden_target_opens: scenario(tools.docs.lenses.what_a_lens_shows.links_across_lenses) {
+    given {{ a how-to in the `user` lens that links a part }}
+    when {{ a reader follows the link }}
+    then {{ the part's anchor opens in the `contributor` lens }}
+  }
+}

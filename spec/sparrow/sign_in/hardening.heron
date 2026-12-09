@@ -1,0 +1,51 @@
+@display("Hardening")
+hardening: section {
+  | The provider's endpoints face the network before anyone signs in, so they carry the
+  | protection against outside intrusion: limits on guessing, answers that leak nothing, and
+  | browser defences.
+
+  rate_limits: rule(parts.provider) {
+    must {{ allow each client address 10 requests a minute for signing in, password attempts and redeeming invites, and 60 a minute at the token endpoint }}
+  }
+
+  rate_limited_answer: rule(parts.provider) {
+    must {{ answer a request over its limit with `429` and `Retry-After` }}
+  }
+
+  forwarded_addresses: rule(parts.provider) {
+    must {{ take a client's address from `X-Forwarded-For` only when the request comes from a proxy the embedder trusts }}
+  }
+
+  lockout: rule(parts.provider) {
+    must {{ pause an account's password sign-in for 15 minutes after five failures in a row, and double the pause at each further failure up to 24 hours }}
+  }
+
+  lockout_cleared: rule(parts.provider) {
+    must {{ end a pause at a successful sign-in, when an administrator ends it, and at a reset }}
+  }
+
+  passkeys_never_paused: rule(parts.provider) {
+    must_not {{ pause sign-in with a passkey }}
+    rationale {{ a passkey can't be guessed, and pausing it would let anyone lock a person out }}
+  }
+
+  same_answer: rule(parts.provider) {
+    must {{ answer an unknown name, a wrong password and a paused account in the same words and in the same time }}
+  }
+
+  csrf: rule(parts.provider) {
+    must {{ accept a change only as a `POST` from the issuer's own origin, by `Sec-Fetch-Site` or `Origin`, carrying a token that matches its cookie }}
+  }
+
+  webauthn_challenges: rule(parts.provider) {
+    must {{ accept a WebAuthn challenge once, within 5 minutes, from the browser session it was made for }}
+  }
+
+  cookies: rule(parts.provider) {
+    must {{ keep browser sessions in `__Host-` cookies that are `Secure` and `HttpOnly`, with session ids of 32 random bytes that are replaced at sign-in }}
+  }
+
+  headers: rule(parts.provider) {
+    must {{ send with its pages a content security policy that allows only its own scripts, styles, images and forms and no framing, with `nosniff`, no referrer and no caching }}
+  }
+}

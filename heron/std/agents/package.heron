@@ -1,0 +1,88 @@
+// std/agents: the kinds a tree writes its agent skills and workflows in. One
+// `skill` is a task an agent does with the product, its triggers say when
+// it's for, its procedure holds the steps and its verify gates say it's done.
+// One `workflow` splits a task between roles, with steps, gates and the waits
+// between them. `heron generate skills` writes a folder per skill at the
+// guidance level the tree, the skill or the command chooses, and a run skill
+// per workflow, and `heron generate workflows` writes the plans.
+import("std/schema@1")
+
+agents: package(version = "2.0", requires = ["std/doc@1"]) {
+  /// The tree's skill settings: the default guidance level, the folders the
+  /// generated skills and workflow plans are written in, and the packages
+  /// whose skills and workflows are written too.
+  skills<export>: Skills
+
+  /// The tree's skill settings.
+  Skills: type {
+    level: Guidance = Guidance.standard
+    out: String = ".agents/skills"
+    workflows: String = ".agents/workflows"
+    from: List(String) = []
+  }
+
+  /// How much of a skill's scope its generated `SKILL.md` holds, from the
+  /// least to the most.
+  Guidance: enum {
+    minimal: Self
+    standard: Self
+    strict: Self
+    max: Self
+  }
+
+  /// A task an agent does with the product, such as implementing a part or
+  /// changing an interface. Its name, with `_` turned into `-`, is its
+  /// generated folder and frontmatter name; its purpose and its triggers are
+  /// its description.
+  skill(refs<variadic>?: Ref(Any), level?: Guidance): kind(in = [block], references = [motivation, touchable, feature, term, guidance]) {
+    accept(prose)
+    accept(kind = trigger)
+    accept(kind = spec.rule)
+    accept(kind = spec.goal)
+    accept(kind = spec.guidance)
+    accept(kind = procedure, max = 1)
+    accept(kind = verify)
+  }
+
+  /// One situation the skill is for, as "changing a Sparrow interface".
+  trigger: kind {
+    accept(prose)
+  }
+
+  /// The steps as a numbered list, as a use case's main path.
+  procedure: kind {
+    accept(prose)
+  }
+
+  /// A gate: the tasks that run it, and what passing proves.
+  verify(tasks<variadic>: Ref(task)): kind {
+    accept(prose)
+  }
+
+  /// A workflow: roles, the steps they take, decision gates where a person
+  /// approves, and the checks that gate each step.
+  workflow(refs<variadic>?: Ref(Any)): kind(in = [block], references = [motivation, touchable, feature, term, guidance]) {
+    accept(prose)
+    accept(kind = trigger)
+    accept(kind = role)
+    accept(kind = step)
+    accept(kind = gate)
+  }
+
+  /// Who does a step: an agent working with the skill named.
+  role(skill?: Ref(Any)): kind {
+    accept(prose)
+  }
+
+  /// One step: the role that does it, what it waits for, what it reads and
+  /// writes, and its verify gates.
+  step(role: Ref(Any), after?: List(Ref(Any)), in?: List(String), out?: List(String), worktree?: Bool): kind {
+    accept(prose)
+    accept(kind = verify)
+  }
+
+  /// A decision gate: a person approves before the steps after it run.
+  gate(after?: List(Ref(Any))): kind {
+    accept(prose)
+  }
+}

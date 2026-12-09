@@ -1,0 +1,44 @@
+flags: section {
+  | A package declares a flag with `flag(on, group)`. Where a flag may stand is the
+  | declaring package's choice, made from its own side: `on` can name another package's
+  | kinds, valid wherever both are imported. A flag's `on` also places it in the [flag namespace](#language.core_format.nodes.flags.flag_namespace)
+  | of each kind it names, so flags of one name on different kinds never clash, and a
+  | flag keeps its plain name.
+
+  declaring_flags: rule(system.checker) {
+    must {{ make a flag known where it's declared or imported, by its name, as `slow: flag(on = [case])` makes `<slow>` }}
+  }
+
+  flag_on: rule(system.checker) {
+    while {{ a flag is declared with `on`, a list of kinds and categories }}
+    must {{ resolve it only on a node whose kind is one of them or in one of the categories, so that on any other node its name is reported as an unknown flag }}
+  }
+
+  flag_on_annotation: rule(system.checker) {
+    while {{ a flag's `on` names an annotation, as `raw: flag(on = [insert])` }}
+    must {{ resolve it only on that annotation, so that on any other annotation its name is reported as an unknown flag }}
+  }
+
+  flag_groups: rule(system.checker) {
+    while {{ flags are declared with the same `group`, as `std/proto` declares `sint` and `fixed` in the group `"encoding"` }}
+    must {{ report two flags of one group on one node, its name's and its kind's flags together, or on one annotation, as `area<tab, menu>(…)` or `field<sint, fixed>(Parcel.offset, 2)` }}
+    then {{ the flags of a group are alternatives, as an area's placement, an actor's role and a use case's level are }}
+  }
+
+  errors: section {
+    flag_group_twice: error(422, id = "flag-group") {
+      title = "<{flag}> and <{other}> are both in the group {group}; a node carries one of them"
+      flag: String
+      other: String
+      group: String
+      | Reported as [language.schemas.flags.flag_groups] says.
+    }
+
+    not_a_flag: error(422, id = "not-a-flag") {
+      title = "{name} is not a flag"
+      name: String
+      | A flag names something in scope that isn't a flag.
+      | Reported as [language.schemas.flags.declaring_flags] says.
+    }
+  }
+}

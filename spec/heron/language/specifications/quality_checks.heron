@@ -1,0 +1,287 @@
+@display("Quality checks")
+quality_checks: section {
+  | The lints check what ISO/IEC/IEEE 29148 asks of a set of requirements: each
+  | singular, unambiguous and verifiable, and the set complete, consistent and separated
+  | from planning. The spec-aware prose lints run in `heron lint` and in editors through
+  | the prose provider, and report warnings coded `Spec.` and the check's name.
+  |
+  | | Property     | Checked by                                                                    |
+  | | ------------ | ----------------------------------------------------------------------------- |
+  | | Unambiguous  | unlinked terms, ruled-out synonyms, terms in two senses, weak modals and vague words |
+  | | Singular     | one strength per rule, from its kind's [schema](#language.schemas.kinds.schema) |
+  | | Verifiable   | the spec's status test, and the [coverage](#language.specifications.traceability.coverage) still planned                         |
+  | | Complete     | the [lifecycle](#language.specifications.lifecycles.lifecycle) checks still planned |
+  | | Consistent   | links and targets that resolve, and the overlap and conflict checks            |
+  | | Separated    | the layout's rule on planning, design words and delivery words                |
+  | | Well formed  | compound rules, negations without a condition, long or scripted scenarios, missing measures, long and chained clauses |
+
+  unambiguous_wording: rule(system.prose_linter) {
+    should {{ report weak modal where the text under `must` or `must_not` says "should", "may", "might", "could" or "ideally" }}
+    while {{ the word is used rather than mentioned: unquoted, outside code and unmasked }}
+  }
+
+  unambiguous_wording_vague: rule(system.prose_linter) {
+    should {{ report vague word where a rule without a quality it serves or a quality scenario beside it uses a word such as `fast`, `robust` or `several` }}
+    while {{ the word is used rather than mentioned: unquoted, outside code and unmasked }}
+  }
+
+  nodes_linked: rule(system.prose_linter) {
+    should {{ report unlinked node where prose names a node of the tree by its identifier without linking it, and dead link where a link to a file has no target }}
+    then {{ a fix offered with it links the name when one node has it }}
+  }
+
+  double_negative: rule(system.prose_linter) {
+    if {{ the text under `must_not` or `should_not` is itself negative }}
+    should {{ report a double negative }}
+  }
+
+  singular_check: rule(system.prose_linter) {
+    if {{ a rule's text joins two behaviours with "and" or "or" }}
+    should {{ report it as not singular }}
+  }
+
+  verifiable_check: rule(system.linter) {
+    if {{ nothing covers a `must` rule, or a bounded condition lacks an example on each side of the bound }}
+    should {{ report it as not verifiable }}
+  }
+
+  unlinked_node_fix: rule(system.prose_linter) {
+    while {{ the name an unlinked node reports names one node of the tree }}
+    must {{ offer a fix that wraps the name in brackets as a [short link](#language.markup.links.short_link), which `heron lint -fix` applies }}
+  }
+
+  consistent_check: rule(system.linter) {
+    if {{ rules on one target overlap in their conditions and oppose in polarity }}
+    should {{ report them as inconsistent, found structurally and confirmed by a decider }}
+  }
+
+  overlap_check: rule(system.prose_linter) {
+    must {{ normalize a rule's text: its strength node's text, lower-cased, links replaced by their text, punctuation dropped and whitespace collapsed, then its `when`, `while` and `if` texts normalized the same way }}
+    then {{ report two rules with the same strength and the same normalized text as a repeat on the later one in tree order, naming the earlier one's id }}
+  }
+
+  overlap_exact_text: rule(system.prose_linter) {
+    must {{ compare exact normalized text alone, using neither a similarity score nor stemming, so the check has no false positives }}
+  }
+
+  conflict_check: rule(system.prose_linter) {
+    must {{ report two rules with the same normalized text and opposite strengths, `must` against `must_not`, `should` against `should_not`, and `may` against `must_not`, as a conflict on both }}
+    then {{ the same normalization as the overlap check decides, and generation keeps the higher [priority](#language.specifications.priorities.priority) rule of the two }}
+  }
+
+  separated_check: rule(system.linter) {
+    if {{ an `open` is reachable from the [entry point](#language.core_format.files.entry_point) of an implementer }}
+    should {{ report it as not separated }}
+  }
+
+  compound_rule: rule(system.prose_linter) {
+    if {{ a rule's strength text joins two responses with "and" or "or", or a condition joins two triggers }}
+    should {{ report compound rule at the joining word }}
+  }
+
+  clause_words: term {{
+    The words of a rule clause, other than an example: a link counts the words of its text, and a code span counts as one word.
+  }}
+
+  long_clause: rule(system.prose_linter) {
+    if {{ a rule clause has more than 40 [clause words](#language.specifications.quality_checks.clause_words) }}
+    should {{ report long clause at the clause }}
+    then {{ each clause is short enough to review in a moment and cheap in an agent's context }}
+  }
+
+  chained_clause: rule(system.prose_linter) {
+    if {{ a rule clause has two or more semicolons outside code spans }}
+    should {{ report chained clause at the second semicolon }}
+    then {{ separate obligations become separate rules, written in plain sentences rather than clipped notes }}
+  }
+
+  bare_negation: rule(system.prose_linter) {
+    if {{ a rule says "not", "never" or "no" under a negative strength without a condition or an `instead` }}
+    should {{ report negation without a condition at the word }}
+  }
+
+  negated_condition: rule(system.prose_linter) {
+    if {{ a condition says "not the case that", or negates twice in one clause, as `isn't … no` or `not … never` }}
+    should {{ report a negated condition at the words }}
+    then {{ a rule says the state it applies in, as the people who use the product would }}
+  }
+
+  design_words: rule(system.prose_linter) {
+    if {{ the text of an intent or specification node says a design word, `database`, `table`, `class`, `microservice`, `endpoint`, `column` or `schema migration`, and the tree doesn't declare a term of that name }}
+    should {{ report a design word at the word, outside code spans, links and quotes }}
+    then {{ a product whose domain has such things, as a document tool has its [tables](#heron.language.markup.components.table), declares them as terms }}
+  }
+
+  measure_missing: rule(system.linter) {
+    if {{ a quality has no `measure` and no quality scenario serves it }}
+    should {{ report measure missing at the quality }}
+  }
+
+  long_scenario: rule(system.linter) {
+    if {{ an outcome scenario has more than five clauses }}
+    should {{ report long scenario at the scenario }}
+  }
+
+  scripted_scenario: rule(system.prose_linter) {
+    if {{ an outcome scenario's text says how a screen is driven: "click", "press", "type", "tap", "field" or "button" }}
+    should {{ report scripted scenario at the word }}
+  }
+
+  delivery_words: rule(system.prose_linter) {
+    if {{ the text of a node in any [layer](#heron.language.specifications.layers.layer) says a delivery word: "sprint", "milestone", "increment", "story points", "backlog" or "deadline" }}
+    should {{ report delivery word at the word }}
+  }
+
+  errors: section {
+    @display("Unlinked term")
+    unlinked_term: error<warning>(422, id = "Spec.UnlinkedTerm") {
+      title = "\"{phrase}\" is the term {path}; link it"
+      phrase: String
+      path: String
+      | A term's phrase in prose outside the term, not linked.
+      | Reported as [language.specifications.quality_checks.nodes_linked] says.
+    }
+
+    @display("Ruled-out synonym")
+    ruled_out_synonym: error<warning>(422, id = "Spec.Synonym") {
+      title = "\"{alias}\" is a synonym the term {path} rules out; use the term"
+      alias: String
+      path: String
+      | One of a term's [aliases](#language.data.values.alias), used where the term should be.
+      | Reported as [language.specifications.quality_checks.unambiguous_wording] says.
+    }
+
+    @display("Two senses")
+    two_senses: error<warning>(422, id = "Spec.TwoSenses") {
+      title = "\"{phrase}\" is defined by two terms, here and {path}, so it's used in two senses"
+      phrase: String
+      path: String
+      | A phrase two terms define, reported at each.
+      | Reported as [language.specifications.quality_checks.unambiguous_wording] says.
+    }
+
+    @display("Unlinked node")
+    unlinked_node: error<warning>(422, id = "Spec.UnlinkedNode") {
+      title = "{name} names a node without linking it"
+      name: String
+      | An identifier of the tree, with an underscore or an inner capital, written as plain text.
+      | Reported as [language.specifications.quality_checks.nodes_linked] and [language.specifications.quality_checks.unlinked_node_fix] say.
+    }
+
+    @display("Dead link")
+    dead_link: error<warning>(422, id = "Spec.DeadLink") {
+      title = "the link's target {target} doesn't exist"
+      target: String
+      | A link to a file that isn't there.
+      | Reported as [language.markup.authored_pages.links.file_links_checked] and [language.specifications.quality_checks.nodes_linked] say.
+    }
+
+    @display("Weak modal")
+    weak_modal: error<warning>(422, id = "Spec.MustSaysShould") {
+      title = "a {strength} requirement says \"{word}\"; state it as {strength}"
+      strength: String
+      word: String
+      | A weak modal verb under a mandatory strength.
+      | Reported as [language.specifications.quality_checks.unambiguous_wording] says.
+    }
+
+    @display("Vague word")
+    vague_word: error<warning>(422, id = "Spec.VagueWord") {
+      title = "\"{word}\" is vague in a rule without a metric; measure it or say exactly"
+      word: String
+      | A word that can't be checked, in a rule without a quality that bounds it.
+      | Reported as [language.specifications.quality_checks.unambiguous_wording] says.
+    }
+
+    @display("Compound rule")
+    compound_rule: error<warning>(422, id = "Spec.CompoundRule") {
+      title = "this rule joins two behaviours with \"{word}\"; split it into two rules"
+      word: String
+      | Reported as [language.specifications.quality_checks.compound_rule] says.
+    }
+
+    @display("Long clause")
+    long_clause: error<warning>(422, id = "Spec.LongClause") {
+      title = "this {kind} clause has {words} words; split it into separate rules or shorter sentences"
+      kind: String
+      words: Int
+      | Reported as [language.specifications.quality_checks.long_clause] says.
+    }
+
+    @display("Chained clause")
+    chained_clause: error<warning>(422, id = "Spec.ChainedClause") {
+      title = "this {kind} clause chains {count} obligations with semicolons; make each a rule of its own"
+      kind: String
+      count: Int
+      | Reported as [language.specifications.quality_checks.chained_clause] says.
+    }
+
+    @display("Negation without a condition")
+    bare_negation: error<warning>(422, id = "Spec.BareNegation") {
+      title = "\"{word}\" forbids without saying when; give a condition or what to do instead"
+      word: String
+      | Reported as [language.specifications.quality_checks.bare_negation] says.
+    }
+
+    @display("Design word")
+    design_word: error<warning>(422, id = "Spec.DesignWord") {
+      title = "\"{word}\" is a design word in the {layer} layer; say what's observable, or declare it as a term"
+      word: String
+      layer: String
+      | Reported as [language.specifications.quality_checks.design_words] says.
+    }
+
+    @display("Measure missing")
+    measure_missing: error<warning>(422, id = "Spec.MeasureMissing") {
+      title = "quality {name} has no measure and no quality scenario"
+      name: String
+      | Reported as [language.specifications.quality_checks.measure_missing] says.
+    }
+
+    @display("Long scenario")
+    long_scenario: error<warning>(422, id = "Spec.LongScenario") {
+      title = "scenario {name} has {count} clauses; keep it to about five, or split the rule"
+      name: String
+      count: String
+      | Reported as [language.specifications.quality_checks.long_scenario] says.
+    }
+
+    @display("Scripted scenario")
+    scripted_scenario: error<warning>(422, id = "Spec.ScriptedScenario") {
+      title = "\"{word}\" scripts a screen; say what happens, not how it's driven"
+      word: String
+      | Reported as [language.specifications.quality_checks.scripted_scenario] says.
+    }
+
+    @display("Delivery word")
+    delivery_word: error<warning>(422, id = "Spec.DeliveryWord") {
+      title = "\"{word}\" is delivery vocabulary; plan work in the project, not the spec"
+      word: String
+      | Reported as [language.specifications.quality_checks.delivery_words] says.
+    }
+
+    @display("Negated condition")
+    negated_condition_found: error<warning>(422, id = "Spec.NegatedCondition") {
+      title = "\"{words}\" negates the condition; say the state the rule applies in, or write the exception as a rule of its own"
+      words: String
+      | Reported as [negated_condition] says.
+    }
+
+    @display("Repeated rule")
+    repeated_rule: error<warning>(422, id = "Spec.Repeats") {
+      title = "this rule repeats {earlier}; write one of them"
+      earlier: String
+      | A rule repeats an earlier one when both have one strength and one normalized text.
+      | Reported as [overlap_check] says.
+    }
+
+    @display("Conflicting rules")
+    conflicting_rules: error<warning>(422, id = "Spec.Conflicts") {
+      title = "{name} and {other} have the same text and opposite strengths; keep one"
+      name: String
+      other: String
+      | Rules that have one normalized text and opposite strengths conflict: `must` against `must_not`, `should` against `should_not` or `may` against `must_not`.
+      | Reported as [conflict_check] says.
+    }
+  }
+}

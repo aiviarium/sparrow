@@ -1,0 +1,1 @@
+agents-folder-taken: ops/AGENTS.md wasn't written by heron agents; the folder rules are in .agents/projects/ops.md

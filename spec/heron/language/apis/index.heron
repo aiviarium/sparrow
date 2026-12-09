@@ -1,0 +1,20 @@
+include(
+  "./apis_and_ops.heron.md",
+  "./params.heron",
+  "./responses.heron",
+  "./negotiation.heron",
+  "./streams.heron",
+  "./cross_cutting.heron.md",
+  "./transports.heron.md",
+  "./rpc.heron.md",
+  "./grpc.heron",
+  "./jsonrpc.heron",
+  "./sparrow.heron",
+  "./examples.heron",
+)
+
+| Services and their calls and notifications, where their parameters travel, what they answer, how HTTP negotiates between their representations, how they stream, the annotations that cut across them, the bindings and transports that send them, their gRPC, Connect, JSON-RPC and Sparrow bindings, and their examples.
+
+apis_described: goal(measure = "An API is described once, for every transport.") {{
+  Teams describe their APIs once and get types, docs and examples for every transport from that description.
+}}

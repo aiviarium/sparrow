@@ -1,0 +1,73 @@
+@display("Implementation notes and decisions")
+@icon("lightbulb")
+decisions: section {
+  | The draft is implementable with existing libraries on both sides. The main unknown is
+  | whether a schema-driven CBOR decoder in JavaScript beats `JSON.parse` on real payloads, so
+  | benchmark that first. The notes are hints for implementers, not requirements.
+
+  @display("Go reference server")
+  go_server: guidance {
+    | - Transport: `quic-go` with `webtransport-go` for HTTP/3; `coder/websocket` (or
+    |   `gorilla/websocket`) for the fallback. Both adapters implement one `Stream` interface.
+    | - Encoding: `fxamacker/cbor` with preferred serialization for messages and Core
+    |   Deterministic Encoding for schemas and signed data.
+    | - Schema building: plugins register services into a registry, from Go types with struct
+    |   tags (`sparrow:"1,optional"`) or hand-written definitions. The registry persists its
+    |   name-to-ID table so IDs stay stable across restarts, and emits a `SchemaUpdate` delta
+    |   when a plugin loads or unloads.
+    | - Dispatch: one reader goroutine per stream routes messages by call ID to one goroutine
+    |   per active call; `context.Context` carries deadline, cancellation and auth identity.
+  }
+
+  @display("Browser client")
+  browser_client: guidance {
+    | - Encoding: `cbor-x` is a fast choice for messages, but only with record extensions and
+    |   undefined disabled, and with 64-bit integers outside the safe range decoded as BigInt.
+    |   It does not sort map keys, so schemas and signatures also need a canonical encoder.
+    |   Measure it against `JSON.parse` on string-heavy payloads.
+    | - Decoders: build lookup-table decoders from the schema when it loads. Generating code
+    |   with `new Function` is faster but needs `unsafe-eval` in the CSP; keep it optional.
+    | - Transport: try `WebTransport` first with a timeout of about 3 s, then `WebSocket`.
+    |   Remember the winner per origin.
+    | - Solid integration: expose server streams as signals or stores, and calls as async
+    |   functions. Keep this binding outside the core library so the protocol stays
+    |   framework-neutral; a client that wants it ships it with its own UI.
+  }
+
+  @display("Decisions on earlier questions")
+  earlier_questions: section {
+    | - **ID assignment:** the schema owner assigns IDs and keeps them stable ([live
+    |   updates](#schema.canonical_form.live_updates), [composition](#hub.composition)). IDs
+    |   derived from name hashes would be larger and could collide.
+    | - **Session resumption:** not part of the protocol. A reconnect starts a new session;
+    |   applications resume with cursors in their own methods ([out of
+    |   scope](#hub.out_of_scope)).
+    | - **Datagrams:** the core defines none. A profile may define them behind the `datagrams`
+    |   capability ([WebTransport binding](#streams.webtransport)).
+    | - **Compression:** none. Numeric IDs and positional structs already remove most redundancy;
+    |   a later profile may negotiate compression through `caps`.
+    | - **Module isolation:** every accepted module runs in the client's own realm ([loading
+    |   modules](#web.loading)). Running untrusted publishers' code in sandboxed iframes or
+    |   workers is a host API matter outside this spec.
+    | - **Host API:** its surface and versioning belong to the client product that defines it;
+    |   the protocol only carries `hostApi` ranges ([modules and the host API](#web.modules)).
+    | - **Assets:** a facet names one [manifest](#assets.manifest) by hash, and the manifest
+    |   lists its assets by hash, kind and media type. A schema carries one hash per facet
+    |   however many files the facet brings, a hash never changes meaning so every cache keeps
+    |   an asset forever, and hosts and hubs serve every kind alike. Web modules are one kind,
+    |   which the web client loads, so the hub has no JavaScript-specific code. A manifest is
+    |   flat, and a node has no way to hand assets to its hub over its link: both wait for a
+    |   facet that needs them. An asset is at most 16 MiB, since every party holds it whole
+    |   while it checks it; larger assets, such as big WebAssembly modules, are a later
+    |   revision.
+    | - **No `sparrow.web` facet:** facet 1 carried `moduleRejected`, a client's report of a
+    |   module it skipped, which only the hub's log read, while the person who needs to know
+    |   uses the client, which shows the problem itself. Without it, every schema has one facet
+    |   fewer, the reserved facet IDs have no exception, the hub no fixed grant for it, and no
+    |   peer checks a facet against a built-in definition. No hub, node or client relied on it,
+    |   and a client still reaches a hub that lists it, since peers ignore the reserved facets
+    |   they don't know ([ownership and IDs](#schema.ids)).
+    | - **Several schemas per session:** not needed. A session has one schema per peer, and
+    |   facets provide the modularity ([schema model](#schema)).
+  }
+}

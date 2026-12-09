@@ -1,0 +1,169 @@
+prose: feature(tools.tools_agree, actors.author) {
+  | What [the prose linter](#system.prose_linter) reports over the [prose view](#language.markup.prose_view), which is Vale for style and
+  | spelling, and the spec-aware lints of `std/lint`, which [the quality checks](#language.specifications.quality_checks) specify.
+  | Both report through `heron lint`, CI and the [language server](#system.language_server) alike.
+
+  vale: section {
+    | Vale is markup-aware and already holds the team's style guide, so it runs as it is,
+    | on a projection of the prose rather than on raw [Heron files](#language.core_format.files.heron_file).
+
+    suggestion_fix: term {{
+      A fix that's a guess, such as one of Vale's spelling suggestions: offered to a reader as
+      a code action and never applied by `heron lint -fix` or marked preferred in an editor.
+    }}
+
+    vale_binary: rule(system.prose_linter) {
+      must {{ find Vale at `HERON_VALE`, then on `PATH`, then in the Go bin directory `go install` writes to }}
+      while {{ one of them has Vale }}
+    }
+
+    vale_binary_otherwise: rule(system.prose_linter) {
+      while {{ none of them has Vale, or `HERON_VALE` is `off` }}
+      must {{ report nothing from the Vale provider }}
+    }
+
+    vale_config: rule(system.prose_linter) {
+      must {{ read `lint { vale { … } }`: `config` relative to the file that sets it, `min_level` (`suggestion` unless set) and `skip` (`["code"]` unless set); without `config`, use the nearest .vale.ini above the [entry point](#language.core_format.files.entry_point) }}
+      while {{ a configuration file exists }}
+    }
+
+    vale_config_otherwise: rule(system.prose_linter) {
+      while {{ no configuration file exists }}
+      must_not {{ run Vale on the tree }}
+    }
+
+    config_as_is: rule(system.prose_linter) {
+      must {{ use the .vale.ini, its styles and its vocabularies as they are, reading only its global `StylesPath` and `Vocab` keys itself }}
+    }
+
+    builtin_styles: rule(system.prose_linter) {
+      must {{ offer the styles `Heron` and `AITells` beside those under the `StylesPath`, a style of the project's own of the same name in their place }}
+      then {{ a .vale.ini adopts them by naming them in `BasedOnStyles`, with nothing to install or sync, and turns off a rule that reports wrongly on its prose as it turns off any Vale rule }}
+      example {{ `BasedOnStyles = Vale, Heron, AITells` with `AITells.SemicolonUsage = NO` }}
+    }
+
+    builtin_styles_heron: rule(system.prose_linter) {
+      must {{ make `Heron` with plain-word substitutions, words that praise instead of inform, and a selection of the Google developer style's rules }}
+    }
+
+    builtin_styles_aitells: rule(system.prose_linter) {
+      must {{ make `AITells` a fork of the `ai-tells` Vale package, which flags the habits of generated prose, less what reports the words a spec in Heron needs, as `lens`, `surface`, `implements` and a path that names a node }}
+    }
+
+    html_projection: rule(system.prose_linter) {
+      must {{ render a file's regions as one HTML document, with [masked spans](#language.markup.prose_view.masked_span) as `<code>` and each region's block as its element }}
+      while {{ the region's block is outside the scopes `skip` names: `code` or `pre`, `heading` or `h1` to `h3`, `list` or `li`, `blockquote` or `quote`, `paragraph` or `p` }}
+      then {{ Vale's scopes apply to Heron's structure }}
+    }
+
+    vale_call: rule(system.prose_linter) {
+      must {{ send each file's document to `vale --output=JSON --ext=.html --no-exit --config=<config>` on standard input, from the configuration's folder, `<config>` the .vale.ini with its `StylesPath` naming a folder with the built-in styles and, over them, the project's own }}
+    }
+
+    vale_call_limits: rule(system.prose_linter) {
+      must {{ run one call per file, at most four at once, each stopped after 30 s }}
+    }
+
+    vale_failure: rule(system.prose_linter) {
+      if {{ Vale exits with an error, times out or answers JSON it can't read }}
+      must {{ report Vale failed at the start of the file's first region }}
+    }
+
+    alert_mapping: rule(system.prose_linter) {
+      must {{ map each alert's line and 1-based inclusive rune [columns](#heron.language.grammar.lexical.column) to byte offsets of the document, then through the document's regions and their [source maps](#language.markup.prose_view.source_map) to the source, as an alert }}
+      while {{ the alert lies within one region, outside every mask, at or above `min_level` }}
+      then {{ an alert is placed on the right words, never inside code, links, inserts or tags }}
+    }
+
+    alert_fixes: rule(system.prose_linter) {
+      must {{ turn an alert's `replace` action into a fix per replacement, at most five, and its `remove` action into one fix that also removes the space before the match }}
+    }
+
+    alert_fixes_suggestions: rule(system.prose_linter) {
+      must {{ ask `vale fix` for the suggestions of any other action, for at most 25 alerts a file }}
+    }
+
+    suggestions_not_applied: rule(system.command_line) {
+      must_not {{ apply a [suggestion](#tools.prose.vale.suggestion_fix) with `heron lint -fix` }}
+      instead {{ apply only the fixes that aren't suggestions, and leave the rest to a reader's code action }}
+    }
+
+    vale_cache: rule(system.prose_linter) {
+      must {{ key Vale's results by a hash of the binary, the configuration, `min_level`, `skip` and every file under the styles path, joined to each region's own hash, and send only the regions whose key changed }}
+      then {{ an unchanged tree sends nothing to Vale, and accepting a word or editing a style re-lints }}
+    }
+
+    vocabulary_edit: rule(system.prose_linter) {
+      when {{ `heron.vale.accept` or `heron.vale.reject` runs with a .vale.ini, a vocabulary it names and a word }}
+      must {{ add the word to `accept.txt` or `reject.txt` under `<StylesPath>/config/vocabularies/<vocabulary>/`, take it out of the other list, and keep their other lines as they are }}
+      while {{ the file is a .vale.ini with a `StylesPath` that names the vocabulary, and the word is one word }}
+    }
+
+    vocabulary_edit_otherwise: rule(system.prose_linter) {
+      if {{ the file isn't a .vale.ini, it doesn't name such a vocabulary or has no `StylesPath`, or the word isn't one word }}
+      must {{ fail the command with an error saying which }}
+    }
+
+    setup_pin: rule(system.prose_linter) {
+      while {{ `heron run setup` runs in a repository with a .vale.ini at its root }}
+      must {{ pin Vale's module version, read from the binary's build info, and its checksum in heron.lock's `tools`, then run `vale sync` }}
+      then {{ every machine and CI job lints with the same Vale and the same styles }}
+    }
+
+    setup_moved: rule(system.prose_linter) {
+      if {{ heron.lock pins another version than the binary has, and `--update` isn't given }}
+      must {{ fail the setup step with both versions and the `go install` command for the pinned one }}
+    }
+
+    setup_missing: rule(system.prose_linter) {
+      if {{ Vale isn't installed }}
+      must {{ fail the setup step with the command that installs it, `go install github.com/vale-cli/vale/v3/cmd/vale@v3.28.1` unless heron.lock pins another version }}
+    }
+
+    @display("Vale configuration")
+    vale_configuration: example {
+      | ```heron
+      | lint {
+      |   vale {
+      |     config = "./.vale.ini"
+      |     min_level = "warning"
+      |
+      |     // Vale's scopes, applied to the projected document.
+      |     skip = ["code"]
+      |   }
+      | }
+      | ```
+    }
+
+    errors: section {
+      vale_alert: error<warning>(422, id = "Vale.‹check›") {
+        title = "{vale_s_message}"
+        vale_s_message: String
+        | One alert, coded after its check, as `Vale.Vale.Spelling`, so `@lint(allow)` takes the code
+        | or the check. Vale's `error` is an error, `warning` a warning, and `suggestion` a hint.
+        | Reported as [tools.prose.vale.alert_mapping] says.
+      }
+
+      @display("Vale failed")
+      vale_failed: error<warning>(422, id = "Vale.Error") {
+        title = "vale failed: {reason}"
+        reason: String
+        | Reported as [tools.prose.vale.vale_failure] says.
+      }
+    }
+  }
+
+  spec_lints: section {
+    | The spec-aware lints know the tree, which Vale can't: its terms, rules, metrics and node
+    | names. [The quality checks](#language.specifications.quality_checks) give their rules and diagnostics.
+
+    by_import: rule(system.prose_linter) {
+      must {{ run the spec-aware lints on a tree that imports `std/lint`, and on no other }}
+    }
+
+    spec_cache: rule(system.prose_linter) {
+      must {{ key their results by a hash of the tree's terms, node names and measured rules, joined to each region's own hash }}
+      then {{ adding a term re-lints every region }}
+    }
+  }
+}

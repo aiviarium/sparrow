@@ -1,0 +1,158 @@
+// The parcels service: a contract described once and bound to HTTP, gRPC,
+// gRPC-Web, Connect and Sparrow, with one call also a JSON-RPC method. Its
+// calls stream in all four ways and fail with errors projected onto every
+// binding. The docs, `heron generate proto`, `heron generate openrpc` and
+// `heron generate sparrow` read it as the RPC example; the tests and the
+// docs' screenshots use it.
+import(
+  "std/apis@2",
+  "std/http@2",
+  "std/proto@2",
+  "std/jsonrpc@2",
+  "std/sparrow@2",
+)
+
+include("./model.heron")
+
+/// Tracks parcels from the label to the doorstep.
+@display("Parcels")
+parcels: service {
+  | Labels parcels, follows them through the network and guides the couriers who deliver
+  | them. Every call is a method of `acme.parcels.v1.ParcelsService` and of the Sparrow facet
+  | `acme.parcels`; the unary ones are plain HTTP routes too.
+
+  @throws(ParcelNotFound)
+  get_parcel(
+    id: String,
+    /// The account the parcel belongs to, for a carrier serving several.
+    tenant?: String,
+  ): call(Parcel) {
+    | Returns one parcel with its latest status and where it's headed.
+
+    labelled: example {
+      id = "p_1042"
+      tenant = "acme"
+      returns = Parcel(
+        id = "p_1042",
+        status = ParcelStatus.IN_TRANSIT,
+        weight_grams = 1200,
+        destination = Destination(locker = Locker(code = "LEJ-17")),
+        labels = { "fragile" = "yes" },
+      )
+    }
+
+    unknown: example {
+      id = "p_0000"
+      throws = ParcelNotFound
+    }
+  }
+
+  @throws(InvalidAddress)
+  create_label(request: LabelRequest): call(Parcel) {
+    | Prints a label for a parcel and starts tracking it.
+
+    to_a_locker: example {
+      request = LabelRequest(weight_grams = 800, destination = Destination(locker = Locker(code = "BER-02")))
+      returns = Parcel(id = "p_2001", status = ParcelStatus.LABELLED, weight_grams = 800)
+    }
+  }
+
+  @throws(ParcelNotFound)
+  watch_parcel(id: String): call(Stream(ParcelEvent)) {
+    | Streams a parcel's events as they happen, starting with its current status.
+
+    in_transit: example {
+      id = "p_1042"
+      returns = [
+        ParcelEvent(status = ParcelStatus.LABELLED, place = "Leipzig depot"),
+        ParcelEvent(status = ParcelStatus.IN_TRANSIT, place = "Leipzig hub"),
+        ParcelEvent(status = ParcelStatus.DELIVERED, place = "Locker LEJ-17"),
+      ]
+    }
+  }
+
+  upload_scans(scans: Stream(Scan)): call(ScanSummary) {
+    | Takes a depot's scans as its sorter reads them, and answers once the depot closes the
+    | stream.
+
+    shift: example {
+      scans = [
+        Scan(parcel_id = "p_1042", depot = "LEJ"),
+        Scan(parcel_id = "p_2001", depot = "LEJ"),
+      ]
+      returns = ScanSummary(accepted = 2)
+    }
+  }
+
+  @throws(RouteUnavailable)
+  navigate(positions: Stream(Position)): call(Stream(Instruction)) {
+    | Guides a courier: each position the van sends is answered with the next instruction.
+
+    to_the_locker: example {
+      positions = [
+        Position(lat = 51.3397, lng = 12.3731),
+        Position(lat = 51.3421, lng = 12.3790),
+      ]
+      returns = [
+        Instruction(text = "Turn right onto Querstraße", meters = 400),
+        Instruction(text = "The locker is on your left", meters = 0),
+      ]
+    }
+  }
+}
+
+parcels_http: http.binding(parcels, base_path = "/v1") {
+  server("https://parcels.example.com")
+
+  get_parcel = get("/parcels/:id", tenant = header("Tenant"))
+  create_label = post("/parcels")
+  watch_parcel = get("/parcels/:id/events")
+}
+
+parcels_grpc: proto.service<all_calls>(parcels, "acme.parcels.v1", protocols = [grpc, grpc_web, connect]) {
+  server("https://parcels.example.com")
+
+  get_parcel = method(idempotency = no_side_effects, tenant = metadata("tenant"))
+  create_label = method(idempotency = idempotent)
+  watch_parcel = method(timeout = "10m")
+
+  field(Parcel.id, 1)
+  field(Parcel.status, 2)
+  field(Parcel.weight_grams, 3)
+  field(Parcel.destination, 5)
+  field(Parcel.labels, 6)
+  reserved(Parcel, 4)
+
+  code(InvalidAddress, INVALID_ARGUMENT)
+}
+
+parcels_rpc: jsonrpc.binding(parcels) {
+  server("https://parcels.example.com")
+
+  get_parcel = method("parcels.get")
+
+  code(InvalidAddress, -32010)
+  code(RouteUnavailable, -32011)
+}
+
+parcels_sparrow: sparrow.facet("acme.parcels", version = "1.0.0", case = camel) {
+  server("https://parcels.example.com")
+  gateway("/sparrow/call")
+
+  service(parcels) {
+    get_parcel = method<idempotent>()
+    create_label = method<idempotent>()
+    watch_parcel = method<shared>()
+    upload_scans = method()
+    navigate = method()
+  }
+
+  /// The volume went from the label after 1.0.0; its slot stays.
+  Parcel = struct {
+    removed(volume_cm3?: Int, after = weight_grams)
+  }
+
+  // Sparrow answers InvalidAddress with a sigil of its own rather than
+  // invalid_argument, so a client tells it from any other bad input.
+  sigil(InvalidAddress)
+}

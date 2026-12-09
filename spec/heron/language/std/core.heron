@@ -1,0 +1,35 @@
+@display("std/core")
+core: feature {
+  | The [prelude](#language.core_format.imports.packages.prelude): the flags, annotations, code kinds and names every tree sees without importing anything.
+  | It's one of the four [prelude packages](#language.core_format.imports.packages.prelude_packages), with [std/spec](#language.std.spec), [std/types](#language.std.types) and [std/doc](#language.std.doc).
+  |
+  | Its surface is declared in `std/core/package.heron`. Its kinds, from [`func`](#core.func) on, its flags and
+  | its annotations are in the [schema reference](#tools.docs.reference.schema_reference), each with what it contains and what it attaches
+  | to. They're specified in [Flags](#language.core_format.nodes.flags), [Exports](#language.core_format.exports),
+  | [Doc lines](#language.core_format.prose_layer.doc_lines), [display names](#language.core_format.naming.display_name),
+  | [icons](#tools.docs.icons), [Responses and errors](#language.apis.responses),
+  | [repeated import](#language.core_format.imports.packages.repeated_import),
+  | [Fragments, funcs and macros](#language.schemas.funcs_and_templates), [Macros](#language.schemas.funcs_and_templates.macros),
+  | where `macro(on?: List(Ref(kind)), source?: String)` lists the kinds of body a macro may be invoked in, as
+  | [Fragments](#language.schemas.funcs_and_templates.fragments.macro_on) says, and takes the [template file](#language.core_format.files.template_file) that holds its whole template,
+  | and [Tasks](#language.scripting.tasks). Its values and types are specified where their behaviour is:
+  |
+  | | Export                   | Specified in                                               |
+  | | ------------------------ | ---------------------------------------------------------- |
+  | | `emit`, `heron`          | [Macros](#language.schemas.funcs_and_templates.macros)     |
+  | | `clock`, `Clock`, `log`  | [Calls](#language.scripting.code.calls)                    |
+  | | `attempt`                | [Failures](#language.scripting.code.failures)              |
+  | | `ParseError`             | [Conversions](#language.scripting.code.values.conversions) |
+  |
+  | Version 1.2 adds the [priority](#language.specifications.priorities.priority) flags
+  | `critical`, `high` and `low`, in the group `priority`, and the category
+  | [`prioritized`](#language.specifications.priorities.prioritized) they stand on. They moved here from `std/spec`, so every
+  | tree has them and they apply to sections as well as spec kinds. It also gives `task` its
+  | positional node references and the `<check>` flag of a [check task](#language.scripting.tasks.checks.check_task), and a task's
+  | return type becomes the named argument `returns`.
+
+  core_surface_1_2: rule(system.checker) {
+    must {{ give `std/core` version 1.2 with the category `prioritized` and the flags `critical`, `high` and `low`, in the group `priority`, on `prioritized`, and with `task(refs<variadic>?: Ref(Any), returns?: Any)` and the flag `check` on `task` }}
+    then {{ a tree that writes none of the flags reads the same as before }}
+  }
+}

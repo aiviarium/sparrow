@@ -1,0 +1,45 @@
+dev(
+  /// The address to listen on, as `host:port`; port 0 picks a free one, which the printed
+  /// URL shows.
+  @option(value = "host:port")
+  addr: String = "127.0.0.1:7341",
+  /// The [entry point](#language.core_format.files.entry_point): a file, or a folder's `index.heron`, relative to the working
+  /// folder.
+  @option(value = "file")
+  entry: String = ".",
+): command("heron dev", cli.dev.serves_site, cli.dev.rebuilds, cli.dev.reloads, cli.dev.shows_errors) {
+  | Builds the documentation site as `heron generate docs` does, its [mounted sites](#tools.docs.sites.mounted_site) included,
+  | keeps it in memory, serves it, and prints the URL it listens on, as `http://127.0.0.1:7341/`,
+  | on standard output. It rebuilds the site whenever a file it's built from changes, and
+  | each page open in a browser reloads once the new build is served. It doesn't write
+  | under the working folder, and runs until it's stopped.
+
+  | Exits 0 when: the server was closed.
+  exit_1: error(500, id = "heron dev exit 1") {
+    title = "the address can't be listened on, or the server failed"
+  }
+  exit_2: error(400, id = "heron dev exit 2") {
+    title = "an unknown option, or an entry point whose path can't be resolved"
+  }
+
+  example {{ `heron dev --entry site` previews an organization's site, with the project sites it builds under it, at `http://127.0.0.1:7341/`. }}
+
+  serves_site: rule(system.docs_generator) {
+    must {{ serve over HTTP the files `heron generate docs` writes under `.heron/docs/`, at the same paths, with a folder's `index.html` at the folder's address }}
+  }
+
+  rebuilds: rule(system.docs_generator) {
+    when {{ a file in the folder of a file of the site's trees, its [mounted sites](#tools.docs.sites.mounted_site)' trees included, or in its theme package's folder, is added, changed or removed }}
+    must {{ rebuild the site and serve the new build in place of the old one }}
+  }
+
+  reloads: rule(system.docs_generator) {
+    must {{ reload each page open in a browser once a new build is served, adding the script that does so to the pages it serves and not to the site }}
+    example {{ saving a page's prose shows the new text in the browser without a manual reload }}
+  }
+
+  shows_errors: rule(system.docs_generator) {
+    when {{ a build fails, because the tree doesn't check or the site can't be built }}
+    must {{ print its errors to standard error, keep serving the last build, and show the errors over each page open in a browser until a build succeeds }}
+  }
+}

@@ -1,0 +1,55 @@
+import(
+  "std/schema@1",
+  "std/grammar@1",
+  "std/lint@1",
+  "std/site@1",
+  "../../authoring/spec/",
+)
+
+heron: package(version = "0.8.0", sealed = true) {
+  include(
+    "./guide.heron.md",
+    "./modes.heron.md",
+    "./language/",
+    "./tools/",
+    "./actors.heron",
+    "./system.heron",
+  )
+
+  @icon("wrench")
+  tools: feature(tools.tools_agree, actors.author) {}
+
+  @icon("braces")
+  language: feature(one_source, actors.author) {}
+
+  guide {
+    authoring.rules(author = actors.author, implementer = actors.implementer)
+  }
+
+  one_source: goal(measure = "Spec, tests and docs of a tree never disagree in CI.") {{
+    A team writes down what its system does once, as plain text it reviews like code, and
+    the checks, the tests and the docs all follow from it.
+  }}
+
+  agents_build_from_spec: goal(measure = "An implementer builds a part from its subtree alone.") {{
+    An [implementer](#actors.implementer) builds or changes a part of a system from its spec
+    alone, and builds only what the spec states.
+  }}
+
+  readers_served: goal(measure = "Each audience finds what it needs in its own lens.") {{
+    Everyone who reads a tree's docs, the developers who use what it describes, the people who
+    work on it and its implementers, gets pages written for them from the same tree.
+  }}
+
+  no_runtime: nongoal {{ Running the system a spec describes. Heron checks, runs tasks and documents, and leaves serving production traffic to the product. }}
+
+  @lens(user)
+  | Heron is a language for writing down what a system does: its terms, rules, APIs,
+  | commands and tasks, as one tree of plain text files. One command, `heron`, checks the
+  | tree, runs its tasks and builds documentation like this site from it, so the spec, the
+  | tests and the docs never disagree.
+
+  | Version 0.6.0 of the Heron spec: the language, its format, [schemas](#language.schemas.kinds.schema), markup,
+  | data, APIs, specifications and scripting, and the system that reads, checks, runs
+  | and documents it, as seen from outside. This package doesn't say how the system is built.
+}

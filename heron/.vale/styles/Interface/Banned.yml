@@ -1,0 +1,38 @@
+# The generated-UI tells the catalogue's Go test rejects, checked where the
+# interface text is written. A term with no plain replacement is an error:
+# rewrite the label rather than swapping a word.
+extends: existence
+message: "Interface text: '%s' reads like generated UI. Say the plain thing."
+level: error
+ignorecase: true
+nonword: true
+tokens:
+  - seamless
+  - powerful
+  - effortless
+  - "let's"
+  - note that
+  - learn more
+  - powered by
+  - auto-generated
+  - '\bnew\b'
+  - '!'
+  - '\?'
+  - '[\x{1F300}-\x{1FAFF}\x{2728}]'
+
+tests:
+  - name: fires on a banned word
+    input: |
+      "label": "A seamless page",
+    want: |
+      1:13:Interface.Banned:Interface text: 'seamless' reads like generated UI. Say the plain thing.
+  - name: fires on punctuation
+    input: |
+      "label": "Learn more!",
+    want: |
+      1:11:Interface.Banned:Interface text: 'Learn more' reads like generated UI. Say the plain thing.
+      1:21:Interface.Banned:Interface text: '!' reads like generated UI. Say the plain thing.
+  - name: clean
+    input: |
+      "label": "Show the page",
+    want: ""

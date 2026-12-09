@@ -1,0 +1,122 @@
+import("std/agents@2", "std/impl@1", "std/process@1")
+
+library: feature {
+  | Lend books to members and take them back.
+
+  members_served: goal<critical> {{ Members borrow a book without waiting at a desk. }}
+
+  quick_returns: quality(measure = "A return finishes in under a minute.") {{ Returns are quick. }}
+
+  desk: part {{ The lending desk. }}
+
+  record_isbn: rule<high>(desk) {
+    must {{ record a book under its ISBN before it is lent }}
+  }
+
+  late_fee: rule(desk, members_served) {
+    if {{ a book is returned after its due date }}
+    must {{ charge the fee for each late day }}
+    rationale {{ The fee pays for the extra loan time. }}
+    example {{ returned three days late: three days charged }}
+  }
+
+  no_dog_ears: rule<low> {
+    must {{ keep a returned book flat }}
+  }
+}
+
+catalog: feature(library.members_served) {
+  | Keep one record of every book.
+
+  keep_copy: rule<high> {
+    must {{ keep a copy of every catalogue record }}
+  }
+
+  drop_copy: rule {
+    must_not {{ keep a copy of every catalogue record }}
+  }
+
+  add_record: rule<critical> {
+    when {{ a new title arrives }}
+    must {{ add its record to the catalogue }}
+  }
+
+  stale_record: rule<low> {
+    must {{ remove a record with no copies left }}
+  }
+
+  reviews: feature {
+    | What members say about a title.
+
+    review_allowed: rule {
+      when {{ a member returns a book }}
+      must {{ ask for a review }}
+    }
+  }
+}
+
+library_svc: project("./library") {
+  implements = [library, catalog]
+
+  record_isbn_checked: task<check>(library.record_isbn) do {
+    run("go", args = ["vet", "./library/..."])
+  }
+
+  callers_pass: task<check>(catalog) do {
+    run("go", args = ["test", "./catalog/..."])
+  }
+}
+
+change_interface: skill(catalog, library.desk, level = Guidance.strict) {
+  | Change the catalogue interface without breaking a caller.
+
+  changing_interface: trigger {{ changing the catalogue interface }}
+  adding_field: trigger {{ adding a field to a catalogue record }}
+
+  steps: procedure {{
+    1. Read the interface and its callers.
+    2. Change the interface.
+    3. Change each caller.
+    4. Run the gates.
+  }}
+
+  callers_pass: verify(library_svc.callers_pass) {{ the callers' tests pass }}
+}
+
+add_library_book: skill(library) {
+  | Add a book to the library and make it lendable.
+
+  new_title: trigger {{ adding a title to the library }}
+
+  record_exists: verify(library_svc.record_isbn_checked) {{ the record's test passes }}
+}
+
+review_then_fix: workflow(catalog) {
+  | Review a change and fix what the review finds.
+
+  change_ready: trigger {{ a change is ready to review }}
+
+  reviewer: role(change_interface) {
+    | Read the change and report its findings.
+  }
+
+  fixer: role {
+    | Fix what the review found.
+  }
+
+  review: step(role = reviewer, out = ["findings"]) {
+    | Review the change and write its findings.
+
+    checks_pass: verify(library_svc.callers_pass) {{ the tree checks }}
+  }
+
+  approve: gate(after = [review]) {
+    | A person accepts the findings.
+  }
+
+  fix: step(role = fixer, after = [approve], in = ["findings"], out = ["patch"], worktree = true) {
+    | Fix each finding in a worktree of its own.
+
+    tests_pass: verify(library_svc.callers_pass) {{ the tests pass }}
+  }
+}

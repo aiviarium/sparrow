@@ -1,0 +1,23 @@
+| The spec's authors design. An implementation builds what a version of the package states
+| and can't amend it. A behaviour the spec doesn't state goes back to the authors as a
+| finding. The implementer doesn't choose one.
+
+unstated_behaviour_is_a_finding: rule(implementer) {
+  when {{ building needs a behaviour the spec doesn't state }}
+  must_not {{ decide that behaviour on the spec's behalf }}
+  instead {{ report it to the spec's authors as a finding }}
+}
+
+versioned_changes: rule(author) {
+  must {{ change the package's version with every change an implementation would see: the patch for a correction, the minor for a new behaviour, the major for a behaviour removed or changed }}
+}
+
+in_place_before_release: rule(author) {
+  while {{ the package is unreleased, before its first version is tagged or published }}
+  must {{ change it in place, so the tree and its docs describe only the current language, as if it had always been so, without deprecation marks, migration notes or diagnostics for kinds and syntax it has dropped }}
+  then {{ compatibility handling, such as deprecations and migration advice, starts with the first release and covers only versions that were released }}
+}
+
+tree_stays_green: rule(author) {
+  must {{ pass `heron check`, `heron lint` and `heron fmt --check`, and render as the documentation site, after every change }}
+}

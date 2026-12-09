@@ -1,0 +1,40 @@
+@display("Node status")
+nodes: section {
+  | The `sparrow.nodes` v1 interface tells a session which facets of its schema are
+  | [offline](#hub.offline.offline_facet), without `sparrow.hub.admin`. Each status lists
+  | every offline facet, so a client keeps only the latest one. The
+  | [`sparrow_nodes`](#sparrow_nodes) service states the interface as a contract, and
+  | [`nodes_v1`](#nodes_v1), its `sparrow.interface` binding, gives every id. Test vectors
+  | published with the spec give its canonical encoding and interface hash.
+  |
+  | It has one type, 64 `NodeStatus`, a struct with the one field 0: offline `list<uint>`,
+  | and one service, 0 `Nodes`, with one method, 0 `watch`, whose input is `unit` and whose
+  | output is `[3, NodeStatus]`, a stream, so it sets flag 0x10.
+
+  interface_document: rule {
+    must {{ name the interface document `sparrow.nodes` with version `1.0.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
+  }
+
+  nodes_facet: rule(parts.hub) {
+    must {{ publish a facet named `sparrow.nodes`, version `1.0.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)) }}
+  }
+
+  status_stream: rule(parts.hub) {
+    must {{ answer `watch` with a `NodeStatus` at once and another whenever it would change, each listing in ascending order the IDs of every [offline facet](#hub.offline.offline_facet) of the caller's schema, and end the stream only when the session ends }}
+    then {{ every status is complete, so a client keeps the last one and needs no history }}
+  }
+
+  coalesced_status: rule(parts.hub) {
+    may {{ wait up to 1 s after a change before it sends a `NodeStatus`, and skip a `NodeStatus` that a newer one replaces before it is sent }}
+    then {{ a node that comes and goes quickly costs a session one message a second at most, and a slow reader holds no backlog }}
+  }
+
+  status_against_schema: rule(parts.client) {
+    must {{ read the last `NodeStatus` against its current schema, counting a facet offline when its ID is listed, and keep listed IDs that its schema doesn't hold yet }}
+    then {{ a status and a schema update can arrive in either order }}
+  }
+
+  published_vectors: rule {
+    must {{ publish, as a reference implementation, the interface document of `sparrow.nodes` and its hash as test vectors }}
+  }
+}

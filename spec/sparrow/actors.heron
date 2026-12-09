@@ -1,0 +1,14 @@
+@lens(contributor)
+@icon("users")
+actors: section {
+  | The people and agents who write this spec or build from it.
+
+  author: actor {{
+    Someone who writes or changes the Sparrow spec.
+  }}
+
+  implementer: actor<agent> {{
+    An agent, or a person working the same way, that builds or changes a Sparrow
+    implementation from this spec alone.
+  }}
+}

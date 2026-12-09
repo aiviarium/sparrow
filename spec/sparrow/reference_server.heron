@@ -1,0 +1,252 @@
+@display("Reference server")
+@icon("server")
+reference_server: section {
+  | **The reference implementation, not the protocol.** What Sparrow's own programs do beyond the protocol: the details and deviations of the Go implementation are marked *(implementation)*, and the rules here bind the reference server and the `sparrow` command only.
+  |
+  | The reference server is a Go program, `sparrow hub`, that implements the core protocol, the Hub Profile, the hub side of the Web Profile and `sparrow.hub.admin` v1. This section describes how it is built and configured. Another hub may make every choice here differently and still interoperate.
+
+  @display("1. Layout")
+  layout: guidance {
+    | | Package | Purpose |
+    | | --- | --- |
+    | | `wire` | Varints, framing, every message kind, metadata, credit sizes |
+    | | `status` | Status codes and transport close-code mapping |
+    | | `schema` | Facets: model, canonical form, hashes, validation, compatibility, interface conformance, deltas |
+    | | `value` | Schema-driven encoding of values |
+    | | `session` | One Sparrow session over any binding: handshake, control messages, calls, credit, leases, schema updates |
+    | | `transport` | Bindings: WebTransport (quic-go, webtransport-go), WebSocket *(implementation: also the pipe binding of core 4.7, a library feature the hub does not use, and an in-memory binding for tests)* |
+    | | `node` | A small library for writing nodes and clients: publish facets, serve methods, call others |
+    | | `hub` | Composition, forwarding, call contexts, authorization, node links, offline nodes, federation |
+    | | `admin` | The `sparrow.hub.admin` facet, persistence and reconciliation |
+    | | `web` | `/connect`, tickets, the schema resource and the asset endpoint *(implementation: also the top-level `web.*` annotations, the manifest and web module formats, and a Go client that follows the browser rules of 9.5 and 9.6)* |
+    | | `cmd/sparrow` | The `sparrow` program; `sparrow hub` is the server |
+    | | `sparrow admin` | *(implementation)* A command-line controller: get, validate, commit (and confirm over a new session), confirm, rollback, secrets, watch |
+    | | `sparrow echo` | *(implementation)* An example node that dials in (`-hub URL -credential C`, with `-hub-pin` for a self-signed hub) or waits to be dialed (`-listen ADDR`, printing its URL and SPKI pin) |
+    |
+    | *(implementation)* Reconciliation lives in `hub` (it implements `admin.Applier`); `admin` holds the document, the revision state machine and the stores. The facet-ID table and the last known facets are hub state, kept in the same data directory.
+  }
+
+  @display("2. Configuration")
+  configuration: guidance {
+    | The program reads a small static file at start: listen addresses, TLS certificate and key, the data directory, and the bootstrap administrator (a principal with a credential). Everything else arrives through `sparrow.hub.admin`.
+    |
+    | The data directory holds the persisted state of admin section 2.4: the confirmed document and its revision, the revision high-water mark, stored secrets, the facet-ID table and the last known facets of every node. Writes are atomic (write to a temporary file, then rename).
+    |
+    | *(implementation)* The static file is JSON: `webtransport` (UDP address, served at `/sparrow/wt`), `websocket` (TCP address, `/sparrow/ws`, TLS unless `websocketPlain`), `tls.cert`/`tls.key`, `selfSigned` with `hosts`, or both (a 10-day certificate whose hash and SPKI pin are logged and written to `-addr-file`; its key is kept in the data directory unless `tls.key` names a file, so the pin, which nodes dialing in may check, survives restarts), `dataDir`, `bootstrap` (`principal` with `credential` or `credentialFile`, presented as `["bearer", credential]`), optional static `tokens` (token, principal, groups), `web` (`true`, or an object: `audience`, `ticketKeyFile`, `ticketLifetimeMs`, `sessionLifetimeMs`, `assetsDir`, `minHostApi`; section 5), `connectTimeoutMs`, `dialTimeoutMs`, `redialBackoffMs` and `redialBackoffMaxMs` (section 3), `credentialSources` (a map from a source name to `{ "tokenFile": path }`, whose token is read from the file at every use and never cached, for the [login mounts](#hub.mounts) that name it), `allowedOrigins`, `shutdownGraceMs` and `log`. Unknown keys are refused. SIGINT or SIGTERM sends `GoAway(going_away)` to every session and node, waits for them up to the grace period and exits.
+    |
+    | *(implementation)* Files of the data directory: `state.cbor` (`[revision, document]`, the last confirmed document), `highwater` (written before `commit` returns), `pending.cbor` (only a marker `[revision]` while a commit is pending, so a restart rolls it back as the next revision; the pending document itself is never written), `secrets/<name>` (mode 0600), `slices/<slice-id>/` (the same four for each slice, of which only `highwater` stays once the slice's removal is confirmed), `hub.cbor` (the facet-ID counter, the table (node, name, major) → ID, the last definition of every ID and the IDs each node last published) and, with `selfSigned`, `selfsigned.key` (PEM). Each file is written to a temporary file in the same directory, synced, renamed over the old one and the directory synced; temporary files a crash left behind are removed at start.
+  }
+
+  @display("3. Nodes")
+  nodes: guidance {
+    | The hub never starts, installs or supervises nodes (Hub Profile, section 10.10). Whatever runs a node, such as an orchestrator, provisions it and registers it through `sparrow.hub.admin`: for a dial-in node, the credential it also hands the node with the hub's URL; for a dialed node, its URL, pin and the credential the hub presents.
+    |
+    | - **Dial:** A `Dial` link connects over WebTransport, or WebSocket for `wss` URLs, verifies the pinned key hash and presents `["link", credential]`.
+    |   *(implementation)* Only the pin is checked, not the certificate chain. The credential is sent as a text string when the secret is valid UTF-8, else as bytes. The hub always sends a client schema in `Hello` (possibly empty), so it can update it later. The hub dials when the node is configured or enabled, or the hub starts; an attempt gives up after 10 s. After a failed attempt or the end of a session it dials again with backoff, as a client reconnects: from about 500 ms, doubling up to 30 s, with jitter, reset after a session that got through. A call that starts waiting for the node (below) makes the hub dial at once unless an attempt is already under way, and then at least every 250 ms while calls wait. The static keys `dialTimeoutMs`, `redialBackoffMs` and `redialBackoffMaxMs` change the attempt limit and the backoff.
+    | - **Dial-in:** nodes with a credential link connect to the hub's listener and present `["link", credential]`.
+    |   *(implementation)* The credential (text or bytes) is compared with the value of each dial-in node's secret. Only a node configured to dial in has a dial-in credential: any other credential, including one of a node the hub now dials or of a disabled node, is refused with `GoAway(unauthenticated)`.
+    | - **Offline:** calls to a node that is not connected wait up to the connect timeout (10 s by default) for it to come back, then fail with `Error(unavailable)`; calls waiting for a node that is removed or disabled fail with `Error(unimplemented)`; a dialed node is redialed with backoff, and at once when a call starts waiting for it.
+    |   *(implementation)* The connect timeout is `connectTimeoutMs` in the static file (`hub.Options.ConnectTimeout`); a call's own deadline shortens the wait, and a deadline that passes meanwhile fails the call with `deadline_exceeded`. Calls waiting for a node that is removed or disabled fail at once with `unimplemented`. Notifications to a node that is not connected are dropped. Only facets a node has published are listed: none before it is first seen; removing a node discards them and retires their IDs; a disabled node's are hidden.
+    | - *(implementation)* **New sessions and changes:** every new node session, dialed or dial-in, is compared with the listed facets and relayed to the other sessions before it takes calls; facets failing compatibility or interface checks are quarantined (reported in `sparrow.quarantined` and `sparrow.hub.admin` node events), while structural violations close the session and keep any old session. A node that is removed or disabled, or whose link or `peer` setting changes, has its session ended at once (no grace period): its running calls end with `Error(unavailable)` toward their callers, the calls it made through the hub are cancelled downstream, then it gets `GoAway(unauthenticated)` if it dialed in or `GoAway(going_away)` if the hub dialed it, and the transport closes; while still configured and enabled it is dialed anew or waited for. At a node's `maxConcurrentCalls` the hub refuses further calls with `resource_exhausted` (`session.CallOptions.NoWait`).
+    | - *(implementation)* **Peers** (`peer: true`) use the same two link kinds; their facets are listed as `<peer-id>/<name>` and a peer exporting a name with `/` is refused (`invalid_argument`).
+    | - *(implementation)* **Provisioning:** `sparrow echo` shows both sides of it. `-hub URL -credential C` dials in and reconnects with backoff (about 500 ms up to 30 s); `-hub-pin` checks a self-signed hub's SPKI pin. `-listen ADDR` (WebTransport) or `-listen-wss ADDR` (WebSocket over TLS) wait for a hub presenting `-credential` and print `{"webtransport": URL, "websocket": URL, "pin": HEX}`, the values for a `Dial` link; `-key-file` keeps the key, so the pin survives restarts. On SIGTERM it sends `GoAway` and waits for its transport to close.
+  }
+
+  @display("4. Authorization")
+  authorization: guidance {
+    | The hub decides by the grants of its document and of its slice documents (Hub Profile 10.4, hub-admin slices), with no other policy. A principal's groups are taken from its credential. The bootstrap administrators are always allowed on `sparrow.hub.admin` and on every slice facet.
+    |
+    | *(implementation)* Grants are compiled into one index whenever a document or a slice document is applied. Static tokens name any valid principal and their groups as written. The trusted issuers are the static file's `issuers` list (section 5a); each one's people are `user:<subject>@<id>` and its groups `group:<name>@<id>`. Every session whose view changed gets a schema update, while calls no longer allowed end with `Error(permission_denied)` and `Cancel(permission_denied)`.
+    |
+    | *(implementation)* The held interface documents are those of the hub's own facets (`sparrow.hub.admin`, `sparrow.interfaces`, `sparrow.nodes`), built in, and those gained on links: from a node's `sparrow.interfaceDocuments` annotation or from a mount's upstream, kept beside the facet-ID table while a listed facet claims them. A claim naming an interface the hub holds no document for, or failing conformance, is quarantined rather than taking the node offline (10.3). Hub-specific extensions: with the Web Profile on, the document extension `ref.web` holds the top-level `web.*` annotations (section 5). Every other extension key, of the document or of a node, is a validation problem.
+  }
+
+  @display("4b. Key sign-in and enrollment (implementation)")
+  key_sign_in: guidance {
+    | Key sign-in ([identity](#hub.identity)) is on with `hub.Options.Keys` (package `keyauth`); the audiences a credential may name are `hub.Options.KeyAudiences`, any when empty. A bootstrap administrator may be a key principal with no token.
+    |
+    | With `hub.Options.Enroll` the hub lists its own facet `sparrow.hub.enroll` 1.1.0. A key principal always sees it and may call `Enroll.request(nodeId, facets?, token?, description?)`, a stream of `[state, nodeId, credential?, reason?]` updates: `pending` while an administrator decides, then `approved` with the node's link credential or `rejected` with a reason. A known key is approved at once with the same credential; an enrollment token (`Enroll.mintToken`: a node ID prefix, optional facet patterns, a number of uses, a lifetime and an optional `slice`) approves at once. `list`, `adopt`, `reject` and `mintToken` are `manage` methods. The hub's fixed grants on the facet ([own fixed grants](#hub.authorization.own_fixed_grants)): every key principal may see it and call `request`, each bootstrap administrator has `manage`, and a principal with `manage` on a slice facet may call `mintToken` with that slice's ID. Adopting stores a random credential as the hub secret `enr-<first 32 hex of the fingerprint>` and adds the node as a dial-in node with that credential to the hub's document, or hands it to `EnrollOptions.Adopt` when a controller owns the document; a node ID in a slice's scope can't go into the hub's document, so without `EnrollOptions.Adopt` or a slice token (below) adopting it fails with `failed_precondition`. Waiting requests, decisions and token hashes are kept in `enroll.json` in the store.
+    |
+    | A slice's controller enrols nodes of its own scope with slice tokens, when the hub and the controller are separate programs. A principal with `manage` on a [slice facet](#hub_admin.slices.slice_facet) sees `sparrow.hub.enroll` and may call `mintToken` with `slice` set to that slice's ID, for a node ID prefix inside the slice's scope. A request that redeems a slice token is adopted into the slice: the credential is stored as the slice's secret `enr-<first 32 hex of the fingerprint>`, and the node is added to the slice's document as a dial-in node with that credential. That change is a new revision of the slice, confirmed at once, made after any pending commit of the slice has ended, and `approved` is sent once it is applied. The controller sees the revision on its watch and keeps the node in its later commits. A commit it based on an earlier revision fails with `aborted`, as any stale `base` does.
+    |
+    | Clients reach this through `client.Join`, configured by a link `sparrow://node?url=<endpoint>&id=<node id>[&enroll=<token>][&ws=<websocket endpoint>][&pin=<certificate hash>]`; it keeps the key and the credential in files of the program's own.
+  }
+
+  @display("4a. Hub behaviour (implementation)")
+  hub_behaviour: guidance {
+    | - **Facet IDs:** `sparrow.hub.admin` takes the first free ID of a fresh hub (16); node facets get the next free IDs. A removed node's IDs are retired; a disabled node keeps them and is hidden.
+    | - **Compatibility and quarantine:** the hub keeps the last definition of every facet ID and checks every new version of a node's facet against it, at connection and in updates, also across sessions and restarts, quarantining failing facets rather than closing the session. Quarantined facets are reported to the node in `sparrow.quarantined`, carried in `sparrow.hub.admin` node events (`watch` / `NodeEvent.quarantined`), and re-checked when the union of `interfaces` gains a document.
+    | - **Relayed updates:** schema updates do not block on downstream viewers and no session is closed for being slow. Each affected viewer gets a `SchemaUpdate` with no ack timeout; while unacknowledged, calls to unchanged facets keep working, and calls to changed facets wait for `SchemaAck` under the call's deadline (`deadline_exceeded` on timeout, `unimplemented` or `permission_denied` if removed or denied). The node library still gives its hub at least 10 s.
+    | - **Forwarding:** the forwarded `credit` is the caller's (its key, or the default of its stream); `deadline` is lowered by the time spent, including any wait for the node; `context` is 16 random bytes, `principal` the principal the call acts for, and `groups` that principal's groups (its credential's, those kept with a context, or those a peer named and the hub kept), left out when there are none. When a context's 2 s grace period ends, calls still carrying it are ended: `Error(permission_denied)` to the node, `Cancel(permission_denied)` for the forwarded call. A call forwarded to a peer hub carries no `context` (the peer refuses one, 10.8) and a call that arrived from a peer, or that a node makes with the context of such a call, is never forwarded to another peer.
+    | - **Calls** (7.1, 7.5, 7.6, 10.5; package `session`): a callee stops counting and forgets a call at its own final message, ignoring later input and granting no more credit; on a leased stream it keeps one flag until the caller's `End` or `Cancel`. A caller counts a call until it has sent its last message and seen the callee's final one, and a call on a stream it reset as long as the stream counts. When the node's final message arrives, the hub forwards it and the session sends `End` to the node for a caller whose half is still open.
+    | - **Watch:** after the `Snapshot`, the hub sends the current `NodeEvent` of every configured node, then events as they happen, each with the revision applied when it is sent; after every applied revision each configured node's state is reported again. A removed node is reported once (`removed`), a disabled one `disabled` until it is enabled, and an `offline` message is the last connection failure (a dial error, a pin mismatch, refused facets, or why the session ended). A commit is a no-op only when the canonical encodings are equal byte for byte. A watcher more than 256 events behind is ended with `Error(resource_exhausted)`.
+    | - **Problem paths** use the field names of hub-admin section 3 and the Link variant name down to the field at fault (for example `["nodes", "acme.notes", "link", "dial", "pin"]` or `["nodes", "acme", "link", "credential"]`); keys of the `defaults` map (bytes) appear as lowercase hex. The JSON form (`sparrow admin`) uses the same names, writes a union as an object keyed by its variant (`{"link": {"dial": {"url": ..., "pin": "<hex>", "credential": ...}}}` or `{"link": {"credential": ...}}`) and byte strings as hex, and refuses unknown keys.
+    | - **Session expiry** (5.5): a client whose credential carries a login session and an end (a Web Profile ticket's `sid` and `sexp`) gets `AuthStatus` 60 s before the end and `GoAway(unauthenticated)` at the end; `AuthRefresh` with a credential for the same principal and login session extends it, anything else ends the session with `GoAway(unauthenticated)`. `Hub.EndLoginSession(sid)` closes a logged-out login session's sessions (9.2).
+  }
+
+  @display("5. Web Profile")
+  web_profile: guidance {
+    | The hub serves `POST /sparrow/connect` (tickets are JWTs with HMAC-SHA256, bound to the hub instance), `GET /sparrow/schema/{hash}` and `GET /sparrow/assets/{hash}`. How users log in before `/connect` is pluggable; the reference implementation ships a static-token authenticator for development and tests.
+    |
+    | *(implementation)* Package `web`, mounted on both listeners when the static file sets `web`:
+    |
+    | - **Login:** `web.Authenticator` is the host's HTTP authentication; the program uses `web.StaticTokens` (the static `tokens`, `Authorization: Bearer`, a login session derived from the token lasting `sessionLifetimeMs`, default 8 h). `/connect` needs `Content-Type: application/json`; a login the authenticator marks as cookie-based also needs an allowed `Origin`; a request from another allowed origin gets CORS headers (`allowedOrigins`).
+    | - **Tickets:** JWTs with header `{"alg": "HS256", "typ": "JWT", "kid": ...}` and the claims `sub` (the principal), `sid`, `aud`, `exp`, `iat`, `jti`, `sexp`, plus `groups` when the login has groups, so the edge authorizes without asking the host. `aud` is the edge instance (`web.audience`, default the WebTransport endpoint URL); `exp` is `ticketLifetimeMs` after issue (default 45 s, at most 60 s); a ticket whose `exp` is more than 60 s after `iat` is refused. The HMAC key is HKDF-SHA256 of a 32-byte seed with the info `sparrow ticket v2`; the seed comes from `ticketKeyFile` (64 hex digits) or is made at start. Only the hub that issued a ticket verifies it, so a symmetric key serves, and it needs no post-quantum signature. Tickets are presented as `["bearer", ticket]` in `Hello` and `AuthRefresh` and used once: the `jti` is recorded until `exp` (in memory; `web.JTIStore` for edges that share a hostname). The refresh form needs the URL of one of this edge's endpoints and answers `{"ticket": ...}` only.
+    | - **`/connect` answer:** `endpoints` lists WebTransport first, then WebSocket; `serverCertificateHashes` is a list of base64url SHA-256 certificate hashes when the hub runs with `selfSigned`, otherwise `null`; `schemaHash` is the hash of the schema a session of this login gets. An older client `hostApi` than `minHostApi` gets `426`.
+    | - **Schemas** are served only to a principal whose schema has that hash, as `application/cbor`, `private, max-age=31536000, immutable` (schemas vary by permission here).
+    | - **Assets** come from `assetsDir`, any file names, found by the hash of their contents (0x01 ‖ SHA-256), and then from the upstreams of mounts. An asset is served only if a facet the requester sees reaches it; it is `public` when the anonymous view (only `*` grants) reaches it, and then needs no login, otherwise `private` and needs one. Decoded manifests are kept by hash. The bytes are checked against the hash before every response; a mismatch is a 503, never the bytes. Assets fetched from an upstream are kept in memory, least recently used first out, up to 64 MiB; each fetch has 15 s, and an asset over 16 MiB is refused ([large assets](#assets.endpoint.large_assets)).
+    | - **Annotations:** the document extension `ref.web` is a CBOR map of top-level annotations, each key starting with `web.` (`web.apply` and client configuration); every session's schema carries them. `web.apply` is `hot`, `reload` or `prompt`.
+    | - **Client:** `web.Client` (`Connect`, `Refresh`, `Schema`, `Asset`, each checking hashes), `web.Accept` (the `hostApi` ranges of `web.module` entries).
+  }
+
+  @display("5a. The sparrow program (implementation)")
+  sparrow_program: guidance {
+    | `sparrow hub -config hub.json` reads the static configuration (`cmd/sparrow.Config`). Besides listen addresses, TLS, the data directory and the bootstrap administrators it takes:
+    |
+    | - `publicUrl`: the hub's origin as clients reach it, typically behind a proxy that terminates TLS for the page, `/sparrow/*` and WebSocket (the hub serves WebTransport itself, with `selfSigned` certificate hashes). The WebSocket endpoint and the Web Profile base are announced under it, and key credentials may name it as their audience.
+    | - `keys`, `enroll`: key sign-in and `sparrow.hub.enroll` (section 4b). A bootstrap administrator may then be `key:<fingerprint>` with no credential. Ed25519 and `mldsa65-ed25519` keys are both accepted; `classicalKeys: "refuse"` turns Ed25519 keys away (default `"accept"`), and the hub logs at info, at most once a day for each principal, when one signs in with an Ed25519 key.
+    | - Key files: an Ed25519 key is one line of 64 hex digits (its seed); an `mldsa65-ed25519` key is one line, `mldsa65-ed25519 ` and 128 hex digits (the ML-DSA seed, then the Ed25519 seed). `sparrow key new [--type ed25519|mldsa65-ed25519] FILE` makes one, `sparrow key show FILE` prints its type and principal, and `sparrow key upgrade FILE` writes an `mldsa65-ed25519` key to FILE, keeps the old one as `FILE.ed25519`, and prints both principals: grant the new one, then remove the old.
+    | - Key exchange: the hub logs `tls_group` for each session, dialed node and mount, at debug when it is a [hybrid group](#security.key_exchange.hybrid_group) and at info when it was classical.
+    | - `issuers` (with `web`): the trusted issuers, each with `id` (the issuer ID, by default the issuer URL's host), `issuer`, `clientId`, and optionally `audience`, `scopes`, `groupsClaim`, `allowedAlgs` (the token signature algorithms it accepts: `EdDSA`, `ES256`, `ES384`, `RS256`, `ML-DSA-44`, `ML-DSA-65` and `ML-DSA-87`, all of them by default), the Zitadel role settings and `caFile` (a PEM file of the certificate authorities its TLS certificate is checked against, for an issuer with a certificate of its own). `GET /sparrow/auth` lists them as `issuers`, and the first one also as `oidc`.
+    | - `anonymous`: sessions and gateway calls without a credential are `anon:public`; grants to `*` include them, except on a listener with `signIn` and from an address in `signInFrom` (relays that forward clients from a public address to a private listener), where every session and gateway call brings a credential.
+    | - `listen` (instead of `webtransport` and `websocket`): a list of `{ "addr": "host:port", "host", "signIn", "proxyProtocol" }`; `proxyProtocol`, off by default and only on a loopback address, is for the local end of a relay (section 5b). Each address serves WebSocket, the Web Profile and the gateway on TCP and WebTransport on UDP at the same port, over TLS; `host` names the hub in that listener's URLs. `-addr-file` then lists each listener's endpoints under `listeners`, and its top-level endpoints are the advertised ones: `publicUrl`'s, else the first listener's not on loopback, else the first.
+    | - `tls.names`: further certificates, each `{ "name", "cert", "key" }` (`key` defaults to `tls.key`), served to clients that ask for that name. With `selfSigned`, `tls.key` (if set) is the self-signed certificate's key, made when missing, and `tls.cert` is served instead while it is a current certificate for that key. Certificate files are read again when they change; a missing or ended one gives way to the next (a name's, then `tls.cert`, then the self-signed one). Certificate hashes go into the `/connect` answer only while the self-signed certificate is served and there is no `publicUrl`.
+    | - `webDir` (with `web`): a directory served at `/`, such as a client's web build, so people can open the hub in a browser. Sparrow has no client of its own; with no `webDir` nothing is served there. `index.html` is never cached, other files for five minutes.
+    | - `gateway` (on with `web` unless `disabled`): `POST /sparrow/call/<facet>/<method>` (package `gateway`). The input and output are the JSON form of package `value`; a stream input is a JSON array or newline-delimited JSON, a stream output newline-delimited JSON with a last `{"error": ...}` line if it fails; byte streams are not carried. A call runs over an in-process session signed in as the caller (a ticket for the bearer's login, which may also be a bootstrap credential) or as `anon:public`, so the grants decide as for any client. Anonymous calls are limited per source (`anonymousRate` per minute, default 60; `trustForwarded` reads the source from `X-Forwarded-For`). Errors are `{"error": {"code", "message"}}` with an HTTP status matching the code.
+    |
+    | The same program is the client side for scripts and programs that do not link a Sparrow library. Client commands find the hub in `-hub` or `SPARROW_HUB` (its web address, or a session endpoint) and sign in with `-token`, `-key FILE` (key sign-in), or what `sparrow login URL` kept (OIDC, renewed before it runs out, or a token) in the user's config directory. `sparrow facets` and `sparrow describe FACET` show what the hub offers; `sparrow call FACET METHOD [JSON]` calls a method with the JSON form of package `value` (a stream input from standard input, one value per line; a stream output one line per item); `sparrow rpc` speaks JSON-RPC 2.0 on standard input and output over one session, with `<facet>/<method>` as the method.
+    |
+    | `sparrow node run node.json` is a node made of commands. The spec lists facets (named relative to the node ID), their types and methods; a method runs a command per call (JSON on standard input and output) or goes to a long-running worker over JSON lines. The node joins with a `sparrow://node` link (section 4b), so a container or service needs only the spec and the link. `sparrow node init` prints a starting spec, `sparrow node check` validates one.
+  }
+
+  @display("5b. Watch, listen and the gateway (implementation)")
+  watch_listen_gateway: section {
+    | What `sparrow watch`, the hub's `listen` addresses and the gateway do beyond the text above.
+
+    watch_hub: rule(parts.client) {
+      must {{ connect to the hub named by `-hub` or `SPARROW_HUB`, a web address or a session endpoint, through the Web Profile for a web address, and sign in with `-token`, `-key FILE` or the sign-in `sparrow login` kept }}
+    }
+
+    watch_events: rule(parts.client) {
+      must {{ print, once connected, one event for each facet in the session's schema in ascending order of name, then every change to that schema as it happens: a facet added or replaced, a facet removed, and new annotations with their epoch, naming a removed facet from the schema before the change }}
+    }
+
+    watch_text: rule(parts.client) {
+      must {{ print each event as one line: the time of day to the millisecond, then for a listed facet its name and version, a `+` before a facet added or replaced with its name and version, a `-` before a removed facet's name, `~ annotations (epoch N)` for new annotations, and `closed: reason` when the session ends }}
+    }
+
+    watch_json: rule(parts.client) {
+      must {{ with `-json`, print one JSON object per line instead, with the time, operation, facet, version, epoch and reason, leaving out the fields an event doesn't have }}
+    }
+
+    watch_ends: rule(parts.client) {
+      must {{ watch until the session ends, then print the reason as a closed event and exit with a failure, or until it is interrupted, and bound only the connection by `-timeout` }}
+    }
+
+    listen_one_port: rule(parts.hub) {
+      must {{ serve, at each address of `listen`, WebSocket, the Web Profile, the gateway when it is on, on TCP, and WebTransport on UDP, all at one port, also when the configured port is 0 }}
+    }
+
+    listen_host: rule(parts.hub) {
+      must {{ name each listener's URLs by its `host` and keep the port; when `host` is empty, by the address it listens on, or for a wildcard address by the first of `hosts`, or `127.0.0.1` }}
+    }
+
+    listen_sign_in: rule(parts.hub) {
+      must {{ refuse an anonymous session and an anonymous gateway call at a listener with `signIn`, and from a socket peer in `signInFrom` on any listener, while a session or call with a credential is served }}
+    }
+
+    listen_proxy_protocol: rule(parts.hub) {
+      while {{ a listener has `proxyProtocol`, off by default }}
+      must {{ take a PROXY protocol version 2 header, as HAProxy specifies it, at the start of a TCP connection as the connection's source address and port, in its logs and its rate limits, serve a connection without one as coming from its socket's peer, keep the socket peer as the source for a version 2 LOCAL command or an unspecified address family, refuse a version 1 header, and take the source from `X-Forwarded-For` with `trustForwarded` only when no header named it }}
+      then {{ a local program that relays clients, such as a relay's link end, passes on each client's address }}
+    }
+
+    proxy_protocol_loopback: rule(parts.hub) {
+      must {{ refuse to start with `proxyProtocol` on a listener whose address is not a loopback address }}
+      rationale {{ Only a program on the hub's machine may name the source of a connection. }}
+    }
+
+    proxy_header_refused: rule(parts.hub) {
+      if {{ a TCP connection to a listener without `proxyProtocol` starts with a PROXY protocol header }}
+      must {{ end the connection without taking the header's address }}
+    }
+
+    proxy_protocol_tcp_only: rule(parts.hub) {
+      must {{ take no PROXY protocol header on UDP, so that a WebTransport session's source is its socket's peer }}
+      rationale {{ QUIC servers in wide use take none either. }}
+    }
+
+    sign_in_from_peer: rule(parts.hub) {
+      must {{ match `signInFrom` against a connection's socket peer, not against the source a PROXY protocol header names }}
+      then {{ `signInFrom` keeps naming the relays themselves }}
+    }
+
+    session_source: rule(parts.hub) {
+      must {{ log each session's source address and port beside its principal, wherever it logs the session }}
+    }
+
+    addr_file: rule(parts.hub) {
+      must {{ write in `-addr-file`, once the listeners are open, the advertised endpoints at the top with the certificate hash and pin, and with `listen` each listener's WebTransport, WebSocket and Web Profile URLs under `listeners` in its order }}
+    }
+
+    advertised_endpoints: rule(parts.hub) {
+      must {{ advertise the endpoints of `publicUrl` when it is set, else the first listener's that is not on loopback, else the first listener's }}
+    }
+
+    gateway_path: rule(parts.hub) {
+      must {{ serve the gateway at `POST /sparrow/call/<facet>/<method>` on the TCP listeners when the Web Profile is on and `gateway.disabled` is not set, taking the facet's listed name (`<peer>/<name>` for an import) and the method as `method` or `Service.method` }}
+    }
+
+    gateway_refusals: rule(parts.hub) {
+      must {{ refuse any method but `POST` with `unimplemented` and `Allow: POST`, a path without both parts with `invalid_argument`, a content type that is neither absent nor `application/json`, `application/x-ndjson` or `text/plain` with `invalid_argument`, and a method that carries a byte stream or a half that ends without being a stream with `unimplemented` }}
+    }
+
+    gateway_sign_in: rule(parts.hub) {
+      must {{ sign a call in as the bearer's login when `Authorization: Bearer` is present, and otherwise run it as `anon:public` when anonymous calls are allowed and the listener does not require sign-in, refusing it with `unauthenticated` and `WWW-Authenticate: Bearer` otherwise, and refusing a token that does not authenticate with `unauthenticated` }}
+    }
+
+    gateway_anonymous_rate: rule(parts.hub) {
+      must {{ limit anonymous calls from one source to `anonymousRate` a minute, 60 by default, refuse the rest with `resource_exhausted` and `Retry-After: 1`, and take the source from the first entry of `X-Forwarded-For` with `trustForwarded` only when no PROXY protocol header named the source }}
+    }
+
+    gateway_body: rule(parts.hub) {
+      must {{ read a body of at most 1 MiB and end a call after 60 s, refusing a larger body with `message_too_large` }}
+    }
+
+    gateway_values: rule(parts.hub) {
+      must {{ take the input and give the output in the JSON form of the method's values, read a stream input as a JSON array or newline-delimited JSON, answer a stream output as `application/x-ndjson` with one item a line and a last `{"error": ...}` line when it fails after an item, and answer a notification with `202` and no body }}
+    }
+
+    gateway_facet: rule(parts.hub) {
+      must {{ answer a facet the caller's schema does not list with `not_found`, a method the facet does not have with `unimplemented`, and a session with no schema with `unavailable` }}
+    }
+
+    gateway_errors: rule(parts.hub) {
+      must {{ answer an error as `{"error": {"code", "message"}}`, the code in snake_case, with an HTTP status from the table below }}
+    }
+
+    | | Code                                                              | HTTP status |
+    | | ----------------------------------------------------------------- | ----------- |
+    | | `invalid_argument`, `out_of_range`, `schema_mismatch`              | 400         |
+    | | `unauthenticated`                                                  | 401         |
+    | | `permission_denied`                                                | 403         |
+    | | `not_found`, `unimplemented`                                       | 404         |
+    | | `already_exists`, `aborted`, `failed_precondition`                 | 409         |
+    | | `message_too_large`                                                | 413         |
+    | | `resource_exhausted`                                               | 429         |
+    | | `cancelled`                                                        | 499         |
+    | | `unavailable`, `not_ready`, `going_away`                           | 503         |
+    | | `deadline_exceeded`                                                | 504         |
+    | | any other code                                                     | 500         |
+  }
+
+  @display("6. Testing")
+  testing: guidance {
+    | *(implementation)* Everything below exists; node processes are `sparrow echo`, run as separate programs (`internal/testutil.Proc`) that dial in or are dialed, never started by the hub; the browser test (`e2e/browser`, `SPARROW_BROWSER=1`) runs a minimal page in headless Chromium over WebTransport and WebSocket; the hub decodes only with `wire`, `schema` and `admin`, whose decoders are fuzzed (`admin.FuzzDecode` covers the document types). See `go/README.md`.
+    |
+    | - Unit tests in every package, and conformance tests against the published test vectors.
+    | - Behaviour scenarios: scripted message sequences with expected outcomes, run against the real server over each binding.
+    | - Integration tests with dialed and dial-in nodes running as separate processes, and two federated hubs.
+    | - Fuzzing of every decoder.
+  }
+}

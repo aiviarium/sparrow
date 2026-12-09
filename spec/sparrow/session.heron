@@ -1,0 +1,491 @@
+@display("Session lifecycle")
+@icon("plug")
+session: feature(sparrow.self_describing, sparrow.neutral_core) {
+  | A session is three shared-lane messages (`Hello`, `Welcome`, `Ready`) followed by any
+  | number of calls. Authentication methods and endpoint discovery happen before the session,
+  | in a profile; the core only carries an opaque credential in `Hello`.
+
+  @display("Before the session")
+  before: section {
+    | The core spec does not define how a client gets its endpoint URLs or credential. The
+    | Sparrow Web Profile does this with an HTTP `POST /connect` that returns a short-lived
+    | ticket and the endpoints ([connect endpoint](#web.connect)).
+
+    other_profiles: rule {
+      may {{ let other profiles use mTLS, a static token, or no authentication }}
+    }
+  }
+
+  handshake: section {
+    | The source's diagram of a session start with the web profile (one HTTP request, three
+    | handshake messages) is not included in its snapshot. In it, the first two messages
+    | belong to the web profile and the core begins at the transport. With a cached schema,
+    | `Hello`, `Ready` and the first calls go out together.
+
+    | 1. The client opens the transport and the shared lane, and sends `Hello`.
+    | 2. The server checks the protocol version and credential, then sends `Welcome` with its
+    |    schema offer.
+    | 3. The client loads the schema (from cache, delta, inline or out of band) and sends
+    |    `Ready`.
+    | 4. The client may start calls immediately after sending `Ready`. The server may call the
+    |    client only after receiving `Ready`.
+
+    calls_after_ready: rule(parts.client) {
+      may {{ start calls immediately after sending `Ready`, without waiting for a reply }}
+    }
+
+    server_calls_after_ready: rule(parts.server) {
+      may {{ call the client, or open leased streams to it, only after receiving `Ready`, which shows the client has `Welcome` and its limits }}
+    }
+
+    hello_deadline: rule(parts.server) {
+      if {{ `Hello` has not arrived within 10 s of the transport opening }}
+      must {{ close the connection with `deadline_exceeded` }}
+    }
+
+    welcome_deadline: rule(parts.client) {
+      if {{ `Welcome`, with the schema it offers, has not arrived within a timeout of sending `Hello`, 10 s by default, including after an optimistic start }}
+      must {{ end the session with `deadline_exceeded`, failing its calls as not dispatched }}
+      then {{ a server that accepts the transport and never answers can't hang a connect }}
+    }
+
+    no_leases_before_welcome: rule(parts.client) {
+      must_not {{ open leased streams before `Welcome` arrives }}
+    }
+
+    unauthenticated_buffer: rule(parts.server) {
+      while {{ the credential is not yet verified }}
+      must {{ buffer at most 64 KiB of shared-lane data after `Hello`, and close the session with `GoAway(resource_exhausted)` if the client sends more }}
+      then {{ unauthenticated peers cannot make it hold much memory }}
+    }
+
+    failed_check: rule(parts.server) {
+      if {{ the credential check fails }}
+      must {{ close the session with `unauthenticated` }}
+    }
+
+    no_dispatch_before_ready: rule(parts.server) {
+      must_not {{ dispatch a call before it has received `Ready` }}
+      then {{ calls sent on the shared lane after `Ready` arrive in order }}
+    }
+
+    held_calls: rule(parts.server) {
+      if {{ calls on leased streams arrive before `Ready` }}
+      must {{ hold them until `Ready` arrives, up to `maxConcurrentCalls` }}
+    }
+
+    shared_before_ready: rule(parts.server) {
+      if {{ a call arrives on the shared lane before `Ready` }}
+      must {{ answer it with `Error(not_ready)` }}
+    }
+
+    ready_mismatch: rule(parts.server) {
+      if {{ `Ready` names a hash other than the one offered }}
+      must {{ close the session with `GoAway(schema_mismatch)` }}
+    }
+
+    retry_before_welcome: rule(parts.client) {
+      if {{ a session that did not start optimistically closes before `Welcome` arrives }}
+      may {{ retry all of its calls, since none was dispatched }}
+    }
+
+    open_calls_at_close: rule(parts.client) {
+      if {{ a session closes in any other case }}
+      must {{ fail the calls still open with `unavailable`, and retry only those whose method is flagged idempotent }}
+    }
+  }
+
+  @display("Optimistic start")
+  optimistic: section {
+    | A client with a cached schema can send `Hello`, `Ready` and its first calls in one
+    | flight, saving a round trip. Closing the session on a mismatch, rather than rejecting
+    | single calls, rules out a stale request being run against a newer schema whose IDs mean
+    | something else.
+
+    optimistic_hello: rule(parts.client) {
+      when {{ a client starts optimistically }}
+      must {{ set `Hello.optimistic = true`, put the cached hash in both `Hello.known_schema` and `Ready`, and list exactly one protocol version }}
+    }
+
+    optimistic_limits: rule(parts.client) {
+      while {{ an optimistic client waits for `Welcome` }}
+      must {{ send only on the shared lane, at most 64 KiB after `Hello`, and stay within the default `params` }}
+    }
+
+    optimistic_idempotent: rule(parts.client) {
+      should {{ send only calls to methods flagged idempotent in an optimistic start }}
+      rationale {{ If the connection drops, the client cannot tell whether they ran. }}
+    }
+
+    optimistic_mismatch: rule(parts.server) {
+      if {{ the server's schema hash differs from the one an optimistic client named }}
+      must_not {{ dispatch any call from the session }}
+      then {{ it sends `Welcome`, so the client can update its cache, then `GoAway(schema_mismatch)` with `retry_after_ms` 0, and closes; the client reconnects and resends its calls, none of which ran }}
+    }
+
+    optimistic_low_limits: rule(parts.server) {
+      if {{ the server's limits are below the defaults and the client started optimistically }}
+      must {{ send `Welcome`, then `GoAway(failed_precondition)`, and close, dispatching nothing }}
+    }
+
+    cached_params: rule(parts.client) {
+      must {{ cache `Welcome.params` next to the schema, and not start optimistically against a server whose cached limits are below the defaults }}
+    }
+
+    optimistic_backoff: rule(parts.client) {
+      if {{ two optimistic starts in a row were rejected }}
+      must {{ stop trying them for that server until its cached schema or limits change }}
+    }
+
+    optimistic_continues: rule(parts.server) {
+      while {{ an optimistic start is neither rejected for its schema nor for its limits }}
+      must {{ continue the session as a normal one }}
+    }
+  }
+
+  @display("Handshake messages")
+  messages: section {
+    | The [`handshake`](#handshake) format states `Hello`, `Welcome` and `Ready`. `Hello`
+    | lists the protocol versions the client speaks, preferred first, and the list is never
+    | empty; `Welcome` names the chosen one and the capabilities both peers support. A
+    | `Welcome.session_id` is 16 random bytes, for logs and auth refresh. The server offers
+    | its schema as unchanged (use the cached one), as a delta from the schema the client
+    | named, in full, or at a location to fetch out of band, defined by the profile (an HTTP
+    | URL, for example). An `auth` is a scheme and its credentials, such as
+    | `["bearer", "<ticket>"]`, and `caps` map a capability to its value, such as
+    | `{"datagrams": true}`. Every key of `params` may be left out and has the default the
+    | format gives it.
+    |
+    | Each peer's `params` are the limits it imposes on the other, like QUIC transport
+    | parameters: `Hello.params` bind the server and `Welcome.params` bind the client. The
+    | client schema is always sent inline and is small for typical clients.
+    |
+    | This document defines protocol version 2. Version 1 had no facet references
+    | ([document layout](#schema.document)) in schema documents and deltas, which a version 1
+    | peer would misread, so a version 2 peer does not speak version 1.
+
+    params_defaults: rule(parts.peer) {
+      must {{ read a missing key of `params` as its default, `maxStreams` defaulting to 16 in `Welcome` (streams the client may open) and to 4 in `Hello` (streams the server may open) }}
+    }
+
+    shared_idle_timeout: rule(parts.peer) {
+      must {{ use the smaller of the two `idleTimeoutMs` }}
+    }
+
+    unknown_params: rule(parts.peer) {
+      must {{ ignore unknown keys of `params` }}
+    }
+
+    params_minimums: rule(parts.peer) {
+      must {{ send `maxMessageSize`, `maxInlineBytes`, `sharedCredit` and `leaseCredit` of at least 16384, and `maxConcurrentCalls` of at least 1 }}
+    }
+
+    params_too_small: rule(parts.peer) {
+      if {{ a peer receives a value of `params` below its minimum }}
+      must {{ close the session with `GoAway(invalid_argument)` }}
+    }
+
+    no_late_client_schema: rule(parts.server) {
+      if {{ a client that sent no client schema sends a `SchemaUpdate` }}
+      must {{ close the session with `GoAway(schema_mismatch)` }}
+      then {{ a client that sends no client schema cannot publish one later in the session }}
+    }
+
+    client_schema_after_auth: rule(parts.server) {
+      must {{ parse the client schema only after verifying the credential }}
+    }
+
+    client_schema_limits: rule(parts.server) {
+      may {{ reject a client schema larger than 64 KiB, or with type references nested deeper than 32 levels, with `GoAway(invalid_argument)` }}
+    }
+
+    no_common_version: rule(parts.server) {
+      if {{ no version matches }}
+      must {{ send `GoAway(unsupported_version)` with its versions in the `versions` field }}
+    }
+
+    rejected_credential: rule(parts.server) {
+      if {{ the credential is rejected }}
+      must {{ send `GoAway(unauthenticated)` }}
+    }
+
+    version_one_refused: rule(parts.server) {
+      if {{ a client offers only protocol version 1 }}
+      must {{ refuse it with `GoAway(unsupported_version)` listing 2 }}
+      then {{ a version 1 server refuses a version 2 client the same way }}
+    }
+
+    versions_in_errors: rule(parts.peer) {
+      should {{ say in the error which versions each side speaks }}
+    }
+  }
+
+  @display("Control messages")
+  control: section {
+    | | Kind | Message        | Direction | Purpose                                                                                |
+    | | ---- | -------------- | --------- | -------------------------------------------------------------------------------------- |
+    | | 3    | `SchemaUpdate` | either    | The sender's own schema changed ([hashes, epochs and deltas](#schema.canonical_form)). |
+    | | 4    | `SchemaAck`    | either    | The sender has applied the peer's schema up to this epoch.                             |
+    | | 5    | `AuthRefresh`  | C→S       | Present a fresh credential for the same principal.                                     |
+    | | 6    | `AuthStatus`   | S→C       | Result of a refresh, or a warning that the session credential expires soon.            |
+    | | 7    | `Ping`         | either    | Liveness check.                                                                        |
+    | | 8    | `Pong`         | either    | Reply to `Ping`.                                                                       |
+    | | 9    | `GoAway`       | either    | Graceful shutdown ([shutdown](#session.shutdown)).                                     |
+    |
+    | The [`control_messages`](#control_messages) format states each layout. `status` is a
+    | status sigil.
+
+    goaway_fixed: rule {
+      must {{ keep the layout of `GoAway` fixed across all protocol versions }}
+    }
+
+    @display("Authentication during a session")
+    authentication: section {
+      | Expiry is defined by the profile, not by the credential's own lifetime. For the web
+      | profile it is the end of the login session (`sexp`, [tickets](#web.tickets)); the
+      | ticket's short lifetime only limits when it can be presented. `AuthRefresh` is for
+      | client sessions.
+
+      expiry_warning: rule(parts.server) {
+        should {{ send `AuthStatus` with status `ok` and the expiry at least 60 s before expiry }}
+      }
+
+      expiry_close: rule(parts.server) {
+        when {{ the session's credential expires }}
+        must {{ close the session with `GoAway(unauthenticated)` }}
+      }
+
+      refresh_from_dialed_in_node: rule(parts.hub) {
+        if {{ a hub receives `AuthRefresh` from a node or peer that dialed in }}
+        must {{ close that session with `GoAway(unauthenticated)` }}
+      }
+
+      refresh_from_server: rule(parts.peer) {
+        if {{ on a link the hub dialed, the node or peer, which is the server there, sends `AuthRefresh` }}
+        must {{ treat it as a `protocol_error`, like any message sent in the wrong direction }}
+      }
+
+      same_principal: rule(parts.server) {
+        if {{ `AuthRefresh` carries a credential for another principal or login session than the original one }}
+        must {{ close the session with `GoAway(unauthenticated)` }}
+        then {{ a session can never switch users }}
+      }
+
+      permissions_change: rule(parts.server) {
+        when {{ the principal's permissions change }}
+        must {{ end open calls that are no longer allowed with `Error(permission_denied)`, and send a `SchemaUpdate` if the visible schema changes }}
+      }
+    }
+
+    liveness: section {
+      ping_when_idle: rule(parts.peer) {
+        should {{ send `Ping` when it has received nothing for half of `idleTimeoutMs` }}
+      }
+
+      idle_close: rule(parts.peer) {
+        if {{ a peer receives nothing for `idleTimeoutMs` }}
+        must {{ close the session with `GoAway(unavailable)` }}
+      }
+    }
+  }
+
+  shutdown: section {
+    | `GoAway` starts a graceful shutdown. `retry_after_ms` tells the client when to
+    | reconnect, which lets a server drain before a deploy. The transport close repeats the
+    | status as [where statuses travel](#status.transport) describes.
+
+    no_new_calls: rule(parts.peer) {
+      when {{ `GoAway` has been sent or received }}
+      must_not {{ open new calls }}
+    }
+
+    crossing_request: rule(parts.callee) {
+      if {{ a `Request` crosses a `GoAway` }}
+      must {{ answer it with `Error(going_away)` }}
+    }
+
+    grace_period: rule(parts.peer) {
+      must {{ let calls already running continue until they finish or a grace period ends, then close the transport }}
+    }
+
+    grace_length: rule(parts.peer) {
+      should {{ use a grace period of 30 s }}
+    }
+
+    closing_order: rule(parts.peer) {
+      when {{ a peer closes the transport after `GoAway` }}
+      must {{ finish its direction of the shared lane and wait for the peer's finish, or 2 s, before closing the transport }}
+      then {{ messages in flight are not lost }}
+    }
+
+    goaway_core_codes: rule(parts.peer) {
+      must {{ send only core status codes in `GoAway`, normally `going_away` for a drain }}
+    }
+
+    abrupt_close: rule(parts.peer) {
+      must {{ treat an abrupt close with no `GoAway` as `unavailable` }}
+    }
+
+    reconnect_backoff: rule(parts.client) {
+      should {{ reconnect with exponential backoff and jitter, starting around 500 ms and capped around 30 s }}
+    }
+  }
+}
+
+/// The three messages that open a session.
+handshake: format(cbor.codec, Hello, Welcome, Ready) {
+  cbor.keys(camel)
+
+  @cbor.array
+  Hello: type {
+    kind: Literal(0)
+    /// Protocol versions the client speaks, preferred first; never empty.
+    versions: List(u64)
+    caps: Caps
+    auth: Auth | Null
+    /// Hash of the server schema the client has cached.
+    known_schema: Bytes | Null
+    /// The client's callable services, inline.
+    client_schema: FullSchema | Null
+    /// Limits the client imposes on the server.
+    params: Params
+    optimistic: Bool
+  }
+
+  @cbor.array
+  Welcome: type {
+    kind: Literal(1)
+    /// The chosen protocol version.
+    version: u64
+    /// Capabilities both peers support.
+    caps: Caps
+    /// 16 random bytes, for logs and auth refresh.
+    session_id: Bytes
+    /// Server properties and configuration.
+    props: Map(String, Any)
+    server_schema: SchemaOffer
+    /// Limits the server imposes on the client.
+    params: Params
+  }
+
+  @cbor.array
+  Ready: type {
+    kind: Literal(2)
+    schema_hash: Bytes
+  }
+
+  /// Such as `["bearer", "<ticket>"]`.
+  @cbor.array
+  Auth: type {
+    scheme: String
+    credentials: Any
+  }
+
+  /// Such as `{"datagrams": true}`.
+  Caps = Map(String, Any)
+
+  SchemaOffer: union<untagged>(Unchanged, SchemaDelta, FullSchema, SchemaLocation)
+
+  /// Use the cached schema.
+  @cbor.array
+  Unchanged: type {
+    offer: Literal(0)
+    hash: Bytes
+  }
+
+  /// A delta from the schema the client named.
+  @cbor.array
+  SchemaDelta: type {
+    offer: Literal(1)
+    hash: Bytes
+    from: Bytes
+    delta: schema_document.Delta
+  }
+
+  /// The full schema, inline.
+  @cbor.array
+  FullSchema: type {
+    offer: Literal(2)
+    hash: Bytes
+    schema: schema_document.Schema
+  }
+
+  /// Fetch out of band, as the profile defines (an HTTP URL, for example).
+  @cbor.array
+  SchemaLocation: type {
+    offer: Literal(3)
+    hash: Bytes
+    location: String
+  }
+
+  Params: type {
+    /// Default 1048576.
+    max_message_size?: u64
+    /// Default 65536.
+    max_inline_bytes?: u64
+    /// Default 100.
+    max_concurrent_calls?: u64
+    /// Leased streams the peer may open; 16 in Welcome and 4 in Hello when left out.
+    max_streams?: u64
+    /// Initial credit per call on the shared lane, in bytes; default 65536.
+    shared_credit?: u64
+    /// Initial credit per call on a leased stream, in bytes; default 1048576.
+    lease_credit?: u64
+    /// Default 30000.
+    idle_timeout_ms?: u64
+  }
+}
+
+/// The control messages either peer may send once the session is open.
+control_messages: format(cbor.codec, ControlMessage) {
+  ControlMessage: union<untagged>(SchemaUpdate, SchemaAck, AuthRefresh, AuthStatus, Ping, Pong, GoAway)
+
+  @cbor.array
+  SchemaUpdate: type {
+    kind: Literal(3)
+    epoch: u64
+    hash: Bytes
+    delta: schema_document.Delta
+  }
+
+  @cbor.array
+  SchemaAck: type {
+    kind: Literal(4)
+    epoch: u64
+  }
+
+  @cbor.array
+  AuthRefresh: type {
+    kind: Literal(5)
+    auth: handshake.Auth
+  }
+
+  @cbor.array
+  AuthStatus: type {
+    kind: Literal(6)
+    status: u64
+    expires_at: Timestamp | Null
+  }
+
+  @cbor.array
+  Ping: type {
+    kind: Literal(7)
+    nonce: u64
+  }
+
+  @cbor.array
+  Pong: type {
+    kind: Literal(8)
+    nonce: u64
+  }
+
+  /// Its layout stays the same in every protocol version.
+  @cbor.array
+  GoAway: type {
+    kind: Literal(9)
+    status: u64
+    reason: String
+    retry_after_ms: u64 | Null
+    versions: List(u64) | Null
+  }
+}

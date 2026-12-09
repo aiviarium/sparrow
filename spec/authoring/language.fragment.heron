@@ -1,0 +1,79 @@
+| How a spec uses the language's markup, data, APIs, schemas and code.
+
+markup: section {
+  markdown_not_carried: rule(author) {
+    must_not {{ write `# Heading` in `|` lines or a `{{ }}` body, `[^1]` footnotes, `$…$` math or raw HTML }}
+    instead {{ use a section, `<footnote>`, `<math>` or a component }}
+  }
+
+  sections_are_structure: rule(author) {
+    must_not {{ give prose outside a prose file headings of its own }}
+    instead {{ title a part with a section node, whose display name is its heading and whose nesting sets the level }}
+  }
+
+  heron_fence_title: rule(author) {
+    should {{ fence code with three backticks, and use `~~~` only for a fence inside a fenced example whose own fence uses backticks }}
+  }
+
+  terms_are_nodes: rule(author) {
+    must {{ declare a term as a node, `dispute: term =| …`, never as a tag }}
+    then {{ a link to it, `[dispute](#dispute)`, shows as a defined term, and the glossary finds it }}
+  }
+
+  requirements_not_markup: rule(author) {
+    must_not {{ write a rule's conditions, outcome and examples as markup in its text }}
+    instead {{ write them as the rule's child nodes, which the docs render as labelled lines }}
+  }
+}
+
+data: section {
+  stable_tags: rule(author) {
+    should {{ write a variant in a union's body, `name: Type`, where its tag must stay the same when its type is renamed }}
+  }
+
+  encodings_keep_types: rule(author) {
+    must_not {{ let an encoding package's annotations change the types they annotate }}
+    then {{ one model encodes to every format }}
+  }
+}
+
+apis: section {
+  colon_path_params: rule(author) {
+    must {{ write a path parameter in a route as `:name`, with the parameter's name }}
+  }
+
+  declared_in_packages: rule(author) {
+    should {{ declare a cross-cutting concern as an annotation `on = [types.service, types.call]` in a package of the system, and put it on the service when it holds for every call }}
+  }
+
+  codes_in_bindings: rule(author) {
+    must {{ write each override of an RPC code as a `code(…)` statement of the binding it holds for, as `code(ParcelNotFound, NOT_FOUND)` in a `proto.service`, `code(ParcelNotFound, -32004)` in a `jsonrpc.binding` and `code(ParcelNotFound, not_found)` in a `sparrow.facet`, and only where the code the error's status derives doesn't fit }}
+    then {{ the error stays the same on every transport, and each binding says what it answers it with }}
+  }
+
+  bindings_beside_service: rule(author) {
+    should {{ write a service's bindings right after it, named after it and their transport, as `parcels_http`, `parcels_grpc`, `parcels_rpc`, `parcels_ws` and `parcels_sparrow` }}
+  }
+}
+
+schemas: section {
+  builtin_categories: rule(author) {
+    should_not {{ put a kind in `schema.flow` or `schema.phrasing` }}
+    instead {{ put block kinds in `doc.block` and inline kinds in `doc.inline`, which every documentation body accepts }}
+  }
+
+  package_requires: rule(author) {
+    must {{ list in `requires` every package whose kinds or types the package's declarations use, by name and major version, and import the same packages in the file }}
+    example {{ `tech: package(version = "1.0", requires = ["std/doc@1"])` }}
+  }
+}
+
+scripting: section {
+  func_macro_process: rule(author) {
+    should {{ use a func for a value, a macro for repeated source, and a program that `std/process` runs for anything that needs a real language }}
+  }
+
+  short_code: rule(author) {
+    should {{ keep a block to calls, with parsing, data processing, real control flow and long pipelines in a program or script that `run` calls, and system behaviour in a call }}
+  }
+}

@@ -1,0 +1,4 @@
+/// A page the preview test removes from disk.
+gone: section {
+  | This page goes away before its next preview.
+}

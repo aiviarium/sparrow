@@ -1,0 +1,47 @@
+watching: section {
+  | `watch` streams the hub's state. A controller whose watch was ended starts a new one,
+  | which begins with a snapshot again.
+
+  watch_start: rule(parts.hub) {
+    must {{ send as the first event of a watch a full `Snapshot`, followed by one `NodeEvent` for each node the watch reports, with its current state }}
+  }
+
+  reported_nodes: rule(parts.hub) {
+    must {{ report on a watch of `sparrow.hub.admin` every configured node, those of slice documents included, and on a watch of a [slice facet](#hub_admin.slices.slice_facet) the nodes of its slice document only, and its own revisions only on each }}
+  }
+
+  node_event_document: rule(parts.hub) {
+    must {{ name in a `NodeEvent`'s `slice` the slice whose document configures the node, or whose revision removed it, and leave `slice` out for its own document }}
+    then {{ `slice` and `revision` together name the revision a `NodeEvent` reflects, so for a node of a slice document `revision` is the slice's revision }}
+  }
+
+  watch_order: rule(parts.hub) {
+    must {{ then send every `RevisionEvent` and `NodeEvent` in the order they happen, a `NodeEvent`'s `revision` being the revision of the document that configures the node, or that removed it, applied when it was sent }}
+    then {{ since every change to a node's configuration ends its session at once, a `connected` event with revision R shows the node is up under R }}
+  }
+
+  after_revision: rule(parts.hub) {
+    when {{ a revision R has been applied }}
+    must {{ send a `NodeEvent` for every configured node after a revision of its document, and for every node of the slice after a revision of a slice document, and report a node that R disables `disabled` until it is enabled again }}
+  }
+
+  removed_node_event: rule(parts.hub) {
+    must {{ send one `NodeEvent` with state `removed` for a node that a revision removes, and not report it again }}
+  }
+
+  offline_message: rule(parts.hub) {
+    must {{ give in an `offline` event's `message` the last connection failure, such as a pin mismatch, a refused facet or an upstream refusing a mount's sign-in }}
+  }
+
+  quarantined_facets: rule(parts.hub) {
+    must {{ include the node's quarantined facets in every `connected` `NodeEvent` (`quarantined`, omitted when none), and send a new `NodeEvent` for the node whenever its quarantined set changes (quarantine, heal, or a node update) }}
+  }
+
+  quarantined_implements: rule(parts.hub) {
+    must {{ give in a quarantined facet's `implements` the interface hash it claims, when it claims one, so a controller sees which interface the hub couldn't verify without reading `reason` }}
+  }
+
+  slow_watch: rule(parts.hub) {
+    may {{ end a watch that falls too far behind with `Error(resource_exhausted)` }}
+  }
+}

@@ -1,0 +1,147 @@
+run(
+  /// Prints the task's result as JSON, `null` included. Without it a string result is
+  /// printed as it is, any other result as indented JSON, and nothing for `null`.
+  @option
+  json: Bool = false,
+  /// Runs tasks marked `<confirm>` without asking. Without it, each is asked about on the
+  /// terminal, `Run ‹path›? [y/N]`, and only `y` or `yes` runs it.
+  @option
+  yes: Bool = false,
+  /// When a task fails, runs the `@undo` task of every task that finished, newest first,
+  /// each recorded with the role `undo`.
+  @option
+  undo_on_failure: Bool = false,
+  /// How many CPUs the run uses: tasks with no `@needs` path between them run at once, up
+  /// to this many, the longest path to the end first; a `<parallel>` task also takes the
+  /// free ones, as `HERON_CPUS`. Every CPU when it isn't given; `1` runs one task at a time.
+  @option(value = "n")
+  jobs?: Int,
+  /// A [grant](#language.scripting.permissions.grant) for the run, such as `run:pnpm` or
+  /// `write:~/.cache/seed`; given more than once, or several comma-separated.
+  @option(value = "grant")
+  allow?: List(String),
+  /// The [entry point](#language.core_format.files.entry_point): a file, or a folder's `index.heron`; also written `--entry=file`.
+  @option(value = "file")
+  entry: String = ".",
+  /// The stage of the tree's `ci.stages` to run: its tasks in order with their needs, each
+  /// once in the run, then its gate. A failing task or gate undoes the stage's finished
+  /// tasks. It excludes a task argument and `--pipeline`.
+  @option(value = "name")
+  stage?: String,
+  /// Runs every stage of the tree's `ci.stages` in order, stopping at the first that
+  /// fails and undoing only it. It excludes a task argument and `--stage`.
+  @option
+  pipeline: Bool = false,
+  /// Runs, in one run, the tasks [`heron plan`](#tools.cli.plan) selects for the change
+  /// from this commit to `HEAD`, or every task with `@paths` for `all`. It excludes a task
+  /// argument, `--stage` and `--pipeline`.
+  @option(value = "ref")
+  affected?: String,
+  /// With `--affected`, only the tasks of this tier and those without `@tier`.
+  @option(value = "name")
+  tier?: String,
+  /// A folder for the run's report: each task's log in `logs/`, the JUnit files its tools
+  /// write into `junit/` and what they keep about a failure in `artifacts/`, told the folder
+  /// as `HERON_REPORT_DIR`, and `summary.md`.
+  @option(value = "dir")
+  report?: String,
+  /// The [profile](#language.data.configuration.profile) to read the tree in, `default` when none
+  /// is given.
+  @option(value = "name")
+  profile?: String,
+  /// The task's path from the tree's root, such as `seed_local` or `db.migrate`. A path
+  /// that names nothing at the root is looked up inside the tree's [root project](#language.std.impl.root_project), `std/impl`'s
+  /// `project` at `"."`, so `heron run setup` runs that project's `setup` task. It's
+  /// left out with `--stage` or `--pipeline`.
+  task?: String,
+  /// The task's parameters, as `--name value` or `--name=value`, a dash in the name read
+  /// as an underscore. A `Bool` given with no value is `true`. A `List` or `Set` takes the
+  /// option repeated or comma-separated values; an `Int`, a `Float` or `Decimal`, and a
+  /// `Bool` are parsed as those types; an enum takes a variant's name; any other type takes JSON
+  /// when the value starts with `{` or `[`, and the text otherwise.
+  @display("--param value")
+  params<variadic>?: String,
+): command("heron run", cli.run.every_run_recorded, cli.run.failure_stops, cli.run.install_before_check, cli.run.needs_once_in_order, cli.run.jobs_at_once, cli.run.affected_runs, cli.run.report_folder, cli.run.report_summary, cli.run.report_tests, cli.run.github_actions_report, cli.run.missing_without_terminal, cli.run.missing_asked) {
+  | Runs a task of the tree by its path, with its parameters as options. It checks the tree,
+  | finds the task, reads its parameters, orders what it `@needs`, asks before a task marked
+  | `<confirm>`, runs each task in order with the real capabilities, and writes a `run`
+  | record. Its options are read by hand, not as the other commands' are: they take two
+  | dashes, come before the task, and everything after the task is the task's parameters.
+
+  | Exits 0 when: the task and everything it needs succeeded.
+  exit_1: error(500, id = "heron run exit 1") {
+    title = "the tree doesn't check, a task failed, or a confirmation was declined"
+  }
+  exit_2: error(400, id = "heron run exit 2") {
+    title = "an unknown option, no task named, no such task, a parameter that's unknown, missing without a terminal or not of its type, an @needs cycle or a need that isn't a task, or a <confirm> task without a terminal or --yes"
+  }
+
+  example {{ `heron run seed_local --count 20 --kinds cat,dog` passes `count` as an Int and `kinds` as a list of two. }}
+
+  missing_asked: rule(system.command_line) {
+    when {{ a required parameter isn't given and standard input is a terminal }}
+    must {{ ask for it on standard error as `‹name› (‹Type›): `, again until the answer parses as its type }}
+  }
+
+  missing_without_terminal: rule(system.command_line) {
+    when {{ a required parameter isn't given and standard input isn't a terminal }}
+    must {{ fail with status 2 before any task runs, naming the option, as `‹task› needs --‹name› (‹Type›)` }}
+  }
+
+  needs_once_in_order: rule(system.command_line) {
+    must {{ run every task `@needs` names, transitively, each once and before the tasks that need it, and the task asked for last }}
+  }
+
+  affected_runs: rule(system.command_line) {
+    while {{ `--affected` is given }}
+    must {{ run the tasks `heron plan --base` with that commit, or `heron plan --all` for `all`, selects, with `--tier` passed on, and what they need, each once, as one run, without printing a result }}
+  }
+
+  report_folder: rule(system.command_line) {
+    while {{ `--report` is given }}
+    must {{ write each task's log, its processes' output and its log lines, to `logs/` in the folder, give the processes the folder as `HERON_REPORT_DIR`, and write `summary.md` there }}
+  }
+
+  report_summary: rule(system.command_line) {
+    while {{ `--report` is given }}
+    must {{ print, at the end, the number of tasks that ran, the run's wall time and number of CPUs, the share of the CPUs the tasks kept busy and the slowest tasks }}
+  }
+
+  report_tests: rule(system.command_line) {
+    while {{ `--report` is given }}
+    must {{ print, with the summary, the number of tests in the JUnit files of `junit/` and those that failed }}
+  }
+
+  report_failures_shown: rule(system.command_line) {
+    when {{ a task of a run with `--report` fails }}
+    must {{ print its log on standard error when it ends }}
+  }
+
+  github_actions_report: rule(system.command_line) {
+    while {{ `--report` is given and `GITHUB_ACTIONS` is `true` }}
+    must {{ append the summary to the file `GITHUB_STEP_SUMMARY` names, fold a failed task's log into a group and annotate each failed task and test with `::error`, a test with its file and line }}
+  }
+
+  jobs_at_once: rule(system.command_line) {
+    must {{ run tasks with no `@needs` path between them at once, on at most `--jobs` CPUs, every CPU when it isn't given }}
+  }
+
+  failure_stops: rule(system.command_line) {
+    when {{ a task fails }}
+    must {{ stop, print `heron run: ‹path› failed: ‹error›` on standard error and exit with status 1, and not start any task after it, letting those already running end }}
+  }
+
+  install_before_check: rule(system.command_line) {
+    when {{ `heron run setup` runs in a repository whose tree imports a package from git that isn't installed }}
+    must {{ install the git packages `heron.lock` pins before the tree is checked, from the lock alone, so the tree that imports them then checks and its `setup` task runs }}
+  }
+
+  every_run_recorded: rule(system.command_line) {
+    must {{ write a `run` record for every run that started its first task, succeeded or not, with its task, entry, arguments, the tasks it ran with their roles, its steps, processes, logs and calls }}
+  }
+
+  every_run_recorded_result: rule(system.command_line) {
+    must {{ record its result or error and exit status }}
+  }
+
+}

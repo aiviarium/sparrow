@@ -1,0 +1,8 @@
+svc: project(path = "services/shop") {
+  implements = [checkout]
+  paths = { checkout = "src/checkout/**" }
+}
+
+types: project(path = "packages/types") {
+  implements = [checkout.order_total]
+}

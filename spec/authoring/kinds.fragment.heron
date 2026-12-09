@@ -1,0 +1,93 @@
+| Everything is written in the kind that says it, so the checker, the lints and the
+| renderer can read it. Prose carries context and reasons, never a behaviour on its own.
+|
+| | To state                          | Write                                                               |
+| | --------------------------------- | ------------------------------------------------------------------- |
+| | An area's purpose                 | a `goal` it opens with, with its `measure`                          |
+| | A capability                      | a `feature` with the goals it serves                                |
+| | Who crosses the boundary          | an `actor`, once, at the package top                                |
+| | What's deliberately left out      | a `nongoal`                                                         |
+| | A behaviour                       | a `rule(subject, goal)` with one strength and its conditions        |
+| | A limit with an outside reason    | a `rule` with its `rationale`                                       |
+| | A party inside that rules bind    | a `part`, at the package top                                        |
+| | A lifecycle                       | `states` and `transition`                                           |
+| | A word                            | a `term`, once, where its domain is                                 |
+| | An interaction                    | a `usecase` with its numbered steps and extensions                  |
+| | A case of a rule                  | a `scenario(rule)`                                                   |
+| | A measured quality                | a `quality` and a quality `scenario(quality)` with its `measure`     |
+| | A subcommand                      | a `command`, its parameters its arguments and `@option`s, with its errors |
+| | Syntax                            | a `grammar` of `production` and `token` nodes, from `std/grammar`   |
+| | A problem the product reports     | an `error` with its status, id, title, members and a link to its rule |
+| | A screen                          | a `screen` of nested `region` nodes                                 |
+| | An example a reader can run       | an `example` with a complete code block                             |
+
+behaviour_in_kinds: rule(author) {
+  must_not {{ state a behaviour in prose alone }}
+  instead {{ state it as a rule, a use case step or a transition, with the prose around it giving the reasons }}
+}
+
+rules_name_subject: rule(author) {
+  should {{ name the subject of a rule, an actor or a part, as its first reference, wherever the rule doesn't bind the system as a whole }}
+}
+
+params_are_particular: rule(author) {
+  must {{ declare as a kind's parameters the properties particular to that kind, as its variadic references, after its main positional parameters, what its nodes state a fact about, and as an annotation only a value more than one kind shares, as the projections of one surface }}
+  then {{ a reference has no name of its own: `rule(desk, checkout)` binds the part `desk` and serves the goal `checkout` because of the kinds they are }}
+}
+
+| The references of a spec follow four principles. Terms are vocabulary: a node mentions a term
+| in its prose, through a short link, and never references it. A reference is hard or soft:
+| a hard one is what a node states a fact about or carries out, counted by coverage and the gap
+| checks, and each one means what the kind it names makes it mean. A rule is a leaf that references
+| its subject, the goals and qualities it serves and the assumptions it relies on, and never
+| another rule, in its signature or its prose. References, the short links in prose included,
+| run up or across the layers and never come back to where they start.
+
+references_in_constructor: rule(author) {
+  should {{ write a node's hard references in its constructor, after its main positional parameters, as `rule(desk, self_service)`, `command("heron check", checks_tree)` and `call(Refund, refund_window)`, and write them with `@touch` only on a kind whose constructor takes none, as a type }}
+  then {{ `@touch` is still allowed on any kind, beside or instead of the constructor's references, for an author who prefers to split them out; a reference is never in both }}
+}
+
+soft_references_rare: rule(author) {
+  should {{ link what a node is about in its prose, and write `@see`, a soft reference, only for a reference the prose can't express }}
+  example {{ `@see(refund_window)` above `Refund: type { … }` lists the type under "See also" on the rule's page, and coverage doesn't count it }}
+}
+
+required_is_parameter: rule(author) {
+  must {{ declare a required property as a parameter and never as an annotation, with the required parameters first, so a node can give them positionally }}
+  example {{ `error(409, id = "refund.WINDOW_EXPIRED")` gives the required status first, positionally, and the optional id by name }}
+}
+
+| An error is a result. It never names who reports it, with a reference. The
+| raiser names it, with `@throws` or by holding it, or the rule its prose links names the
+| raiser as its subject. The spec kinds and their annotations are part of the core. A spec
+| imports `std/doc` for its sections and nothing for its features, terms, rules and errors.
+
+layer_placement: rule(author) {
+  must {{ place each statement in the layer its test puts it in: what the people it's for want is intent, what the product guarantees at its boundary in the domain's words is the specification, and the exact bytes, flags, fields or screens of the boundary are the contract }}
+  then {{ an HTTP status, a field name or a flag in a rule's text belongs in the contract, as an error, a call or a command }}
+}
+
+one_canonical_way: rule(author) {
+  must {{ write each concept in the one core kind for it, and declare a kind of a package's own only for a concept the core kinds don't cover, extending the core kind it's closest to }}
+}
+
+examples_complete: rule(author) {
+  must {{ write every code block of an `example` as a complete tree or file, so an implementation can extract the examples as its parser and checker fixtures }}
+}
+
+no_small_tables: rule(author) {
+  must_not {{ write a table in prose with one column or fewer than three rows below its header }}
+  instead {{ write the rows as a list or a sentence, and keep tables for data with columns to compare }}
+}
+
+facts_inserted: rule(author) {
+  while {{ an authored page states a fact that a node of the spec records, such as the name of a command, the default of an option or the message of a diagnostic }}
+  must {{ insert it from that node, as `${cli.serve.addr}`, rather than copy it }}
+}
+
+named_instances: guidance {{
+  A kind instance with a body and without arguments is written with a name, as
+  `saved: scenario { … }`: without one, `scenario { … }` enters a node that must
+  already exist. Names also give each scenario and step an anchor to link.
+}}

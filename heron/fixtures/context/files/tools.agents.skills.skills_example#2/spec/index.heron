@@ -1,0 +1,8 @@
+refunds: feature {
+  | Customers refund a captured payment themselves.
+
+  late_rejected: rule<high> {
+    if {{ a refund arrives more than 30 days after capture }}
+    must {{ reject the request }}
+  }
+}

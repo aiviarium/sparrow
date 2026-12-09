@@ -1,0 +1,7 @@
+payments: feature {
+  | Customers pay for what they buy.
+
+  card_taken: rule {
+    must {{ take the card before the order ships }}
+  }
+}

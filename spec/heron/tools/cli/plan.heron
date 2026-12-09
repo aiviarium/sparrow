@@ -1,0 +1,78 @@
+plan(
+  /// The commit the change starts from. The change is the files that differ between
+  /// `head` and the commit both share, as `git diff base...head` lists them.
+  @option(value = "ref")
+  base?: String,
+  /// The commit the change ends at.
+  @option(value = "ref")
+  head: String = "HEAD",
+  /// Leaves out the tasks whose `@tier` doesn't name this tier; a task without `@tier` is
+  /// in every tier.
+  @option(value = "name")
+  tier?: String,
+  /// Every task with `@paths`, whatever changed.
+  @option
+  all: Bool = false,
+  /// Follows each task with what selected it: the first changed file one of its globs
+  /// matches, or the task it needs that was selected.
+  @option
+  explain: Bool = false,
+  /// The [entry point](#language.core_format.files.entry_point): a file, or a folder's `index.heron`.
+  @option(value = "file")
+  entry: String = ".",
+): command("heron plan", cli.plan.paths_select, cli.plan.since_merge_base, cli.plan.unknown_base, cli.plan.everything_globs, cli.plan.ignored_files, cli.plan.dependents_follow, cli.plan.tier_filter, cli.plan.all_tasks, cli.plan.prints_paths) {
+  | Prints the tasks a change affects, for CI and agents to run only those: each task
+  | whose `@paths` globs match a file the change touches, and each task that needs one of
+  | those. `heron run --affected` runs the same tasks in one run.
+
+  | Exits 0 when: the plan was printed, even an empty one.
+  exit_1: error(422, id = "heron plan exit 1") {
+    title = "the tree doesn't check, or git can't compare the commits"
+  }
+  exit_2: error(400, id = "heron plan exit 2") {
+    title = "an unknown option, or neither --base nor --all"
+  }
+
+  example {{ `heron plan --base origin/trunk --tier push --explain` prints `ci.rookery_test  rookery/go.mod` for a change to `rookery/go.mod`. }}
+
+  paths_select: rule(system.command_line) {
+    must {{ select each task one of whose `@paths` globs matches a file that differs between `--base` and `--head`, read from the tree's root, where `*` matches within a folder and `**` across folders }}
+  }
+
+  since_merge_base: rule(system.command_line) {
+    must {{ read the change as the files that differ between `--head` and the merge base of `--base` and `--head`, or between the two commits when they share none }}
+    example {{ a branch made from an older trunk commit plans only its own changes, not those trunk gained since }}
+  }
+
+  unknown_base: rule(system.command_line) {
+    if {{ `--base` doesn't name a commit of the repository, as a run whose last tested commit was rewritten away }}
+    must {{ select every task with `@paths`, as `--all` does, and say on standard error why }}
+  }
+
+  everything_globs: rule(system.command_line) {
+    if {{ a changed file matches one of the globs of the tree's `ci.plan.everything`, such as the lock file or the tool versions }}
+    must {{ select every task with `@paths`, as `--all` does }}
+  }
+
+  ignored_files: rule(system.command_line) {
+    must {{ leave out of the change the files that match a glob of the tree's `ci.plan.ignore`, such as prose that no task reads }}
+  }
+
+  dependents_follow: rule(system.command_line) {
+    must {{ also select each task whose `@needs` names a selected task, transitively }}
+  }
+
+  tier_filter: rule(system.command_line) {
+    while {{ `--tier` is given }}
+    must {{ leave out the tasks whose `@tier` doesn't name it, keeping those without `@tier` }}
+  }
+
+  all_tasks: rule(system.command_line) {
+    while {{ `--all` is given }}
+    must {{ select every task with `@paths`, whatever changed }}
+  }
+
+  prints_paths: rule(system.command_line) {
+    must {{ print the selected tasks' paths on standard output, one a line, sorted, each followed with `--explain` by two spaces and what selected it }}
+  }
+}

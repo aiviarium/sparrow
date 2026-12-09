@@ -1,0 +1,10 @@
+/// A generated file as it would be written.
+GeneratedFile: type {
+  path: String
+  text: String
+}
+
+/// Generated files, as they would be written.
+GeneratedFiles: type {
+  files: List(GeneratedFile)
+}

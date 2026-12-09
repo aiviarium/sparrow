@@ -1,0 +1,217 @@
+@icon("braces")
+encoding: feature(sparrow.compact) {
+  | Every message is a single CBOR data item (RFC 8949) in preferred serialization. Schemas
+  | and anything hashed or signed also use Core Deterministic Encoding, so Go and JavaScript
+  | produce identical bytes. The only non-CBOR bytes on the wire are length prefixes and the
+  | one-byte [stream header](#streams.stream_kinds.stream_header).
+
+  one_data_item: rule(parts.peer) {
+    must {{ send every message as a single CBOR data item in preferred serialization }}
+  }
+
+  @display("Allowed CBOR")
+  allowed_cbor: section {
+    | What each CBOR feature may be on the wire.
+
+    shortest_integers: rule(parts.peer) {
+      must {{ encode every integer in its shortest form }}
+    }
+
+    integer_range: rule(parts.peer) {
+      must {{ keep every integer a message defines itself (IDs, counts, lengths, credit, durations, timestamps) within ±(2^53 − 1), so JavaScript holds it exactly }}
+      then {{ a larger one is a `protocol_error`; application values of type `int` or `uint` keep their full 64-bit range }}
+    }
+
+    shortest_floats: rule(parts.peer) {
+      should {{ encode a float in the shortest width that keeps the value exact (RFC 8949, section 4.1) }}
+    }
+
+    any_float_width: rule(parts.peer) {
+      when {{ a peer decodes a float }}
+      must {{ accept any float width }}
+    }
+
+    integer_for_float: rule(parts.peer) {
+      when {{ a peer decodes a value where a float type is declared }}
+      must {{ accept an integer there, because JavaScript cannot tell 3 from 3.0 }}
+    }
+
+    definite_strings: rule(parts.peer) {
+      must {{ encode byte strings and text strings definite length, and text as valid UTF-8 }}
+    }
+
+    definite_containers: rule(parts.peer) {
+      must {{ encode arrays and maps definite length, with unique map keys }}
+    }
+
+    known_tags: rule(parts.peer) {
+      must {{ use only the [tags used](#encoding.tags) by this spec, and treat an unknown tag as a decode error }}
+    }
+
+    simple_values: rule(parts.peer) {
+      must {{ use only the simple values `false`, `true` and `null` }}
+    }
+
+    no_undefined: rule(parts.peer) {
+      must_not {{ send `undefined` }}
+    }
+
+    nesting_limit: rule(parts.peer) {
+      when {{ a peer decodes a message }}
+      must {{ reject it if it is nested deeper than 64 levels, counting arrays, maps and tags, with the message's own array as level 1; a scalar adds no level }}
+    }
+
+    other_encodings_accepted: rule(parts.peer) {
+      must {{ accept any other valid encoding of an ordinary message, shortest or not }}
+      then {{ canonical data is checked by recomputing its hash }}
+    }
+  }
+
+  @display("Canonical encoding")
+  canonical: section {
+    | Ordinary messages need not sort map keys, since structs are arrays and maps are rare.
+
+    canonical_data: term {{
+      Schema documents, asset manifests and any other value that is hashed or signed.
+    }}
+
+    deterministic: rule(parts.peer) {
+      must {{ encode [canonical data](#encoding.canonical.canonical_data) with Core Deterministic Encoding (RFC 8949, section 4.2.1): the [allowed CBOR](#encoding.allowed_cbor) rules plus map keys sorted by the bytewise order of their encoded form }}
+      then {{ both sides need a canonical encoder }}
+    }
+
+    no_floats: rule(parts.peer) {
+      must_not {{ put floats in [canonical data](#encoding.canonical.canonical_data), because JavaScript encoders cannot tell 1.0 from 1 }}
+      then {{ timestamps in it are integer seconds }}
+    }
+  }
+
+  envelope: section {
+    | Each message is a CBOR array whose first element is the
+    | [message kind](#encoding.envelope.message_kind).
+    |
+    // Stays CDDL: a kind followed by any number of fields has no form a format can state.
+    | ```cddl
+    | message = [kind: uint, * field]
+    | ```
+    |
+    | | Kinds         | Owner     | Unknown kind received                   |
+    | | ------------- | --------- | --------------------------------------- |
+    | | 0–47          | Core spec | Close the session with `protocol_error` |
+    | | 48–63         | Core spec | Ignore the message                      |
+    | | 64–111        | Profiles  | Close the session with `protocol_error` |
+    | | 112–127       | Profiles  | Ignore the message                      |
+    | | 128 and above | Invalid   | Close the session with `protocol_error` |
+
+    @display("Message kind")
+    message_kind: term {{
+      The first element of a message: a uint naming what the rest of the array holds.
+    }}
+
+    core_kinds_close: rule(parts.peer) {
+      if {{ a peer receives a message of a kind from 0 to 47 that it doesn't know }}
+      must {{ close the session with `protocol_error` }}
+    }
+
+    core_kinds_ignored: rule(parts.peer) {
+      if {{ a peer receives a message of a kind from 48 to 63 that it doesn't know }}
+      must {{ ignore the message }}
+    }
+
+    profile_kinds_close: rule(parts.peer) {
+      if {{ a peer receives a message of a kind from 64 to 111 that it doesn't know }}
+      must {{ close the session with `protocol_error` }}
+    }
+
+    profile_kinds_ignored: rule(parts.peer) {
+      if {{ a peer receives a message of a kind from 112 to 127 that it doesn't know }}
+      must {{ ignore the message }}
+    }
+
+    invalid_kinds: rule(parts.peer) {
+      if {{ a peer receives a message of kind 128 or above }}
+      must {{ close the session with `protocol_error` }}
+    }
+  }
+
+  @display("Values described by a schema")
+  values: section {
+    | Payloads are encoded according to their [schema type](#schema.types), with exactly one
+    | encoding per value.
+    |
+    | Message envelopes ([session](#session) and [RPC messages](#rpc)) are fixed arrays: every
+    | field is present, `null` when empty, and the trailing-null rule applies only to struct
+    | values. Keys of protocol maps such as `params` are text strings.
+
+    struct_values: rule(parts.peer) {
+      must {{ encode a struct as a CBOR array where element i holds the field with tag i, tags starting at 0, with `null` for a removed field or an absent optional field, so later fields never shift }}
+    }
+
+    dense_tags: rule(parts.owner) {
+      should {{ keep a struct's field tags dense }}
+    }
+
+    trailing_nulls: rule(parts.peer) {
+      must {{ omit trailing `null`s of a struct value }}
+    }
+
+    sparse_values: rule(parts.peer) {
+      while {{ a struct is declared `sparse` }}
+      must {{ encode it as a map from field tag (uint) to value, with absent fields left out }}
+      rationale {{ Use it for types with many optional fields that are usually empty. }}
+    }
+
+    enum_values: rule(parts.peer) {
+      must {{ encode an enum value as its sigil, a uint }}
+    }
+
+    union_values: rule(parts.peer) {
+      must {{ encode a union value as `[variant_tag: uint, value]` }}
+    }
+
+    collection_values: rule(parts.peer) {
+      must {{ encode a list as a CBOR array, and a map as a CBOR map with keys of the declared key type }}
+    }
+
+    bytes_values: rule(parts.peer) {
+      must {{ encode bytes as a byte string }}
+    }
+
+    large_bytes: rule(parts.peer) {
+      should {{ send a bytes value larger than the session's `maxInlineBytes` (default 64 KiB) as a [byte stream](#rpc.byte_streams) instead }}
+    }
+
+    dynamic_values: rule(parts.peer) {
+      must {{ encode a `dynamic` value, for a field whose type is only known at run time, as `[type_id: uint, value]` }}
+    }
+
+    skip_unknown: rule(parts.peer) {
+      when {{ a peer decodes a struct }}
+      must {{ skip array elements beyond the fields it knows and map entries whose tag it does not know }}
+      then {{ a schema can add fields without breaking older peers, as the [evolution rules](#schema.evolution) allow }}
+    }
+  }
+
+  @display("Tags used")
+  tags: section {
+    | | Tag   | Meaning                                                                         |
+    | | ----- | ------------------------------------------------------------------------------- |
+    | | 1     | Epoch time (timestamp type).                                                    |
+    | | 37    | UUID, 16-byte byte string.                                                      |
+    | | 55799 | Self-described CBOR. MAY prefix a stored schema file; MUST NOT appear on the wire. |
+    |
+    | The core spec defines no other tags.
+
+    self_described_files: rule(parts.owner) {
+      may {{ prefix a stored schema file with tag 55799, self-described CBOR }}
+    }
+
+    self_described_not_on_wire: rule(parts.peer) {
+      must_not {{ send tag 55799 on the wire }}
+    }
+
+    profile_tags: rule {
+      may {{ let a profile register more tags }}
+    }
+  }
+}

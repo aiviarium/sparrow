@@ -1,0 +1,12 @@
+{
+  "name": "heron-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun run --filter '@heron/*' build",
+    "test": "bun run --filter '@heron/*' test"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

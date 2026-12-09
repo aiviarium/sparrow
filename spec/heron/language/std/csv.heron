@@ -1,0 +1,13 @@
+@display("std/csv")
+csv: feature {
+  | Comma-separated values as an embedded language and as an encoding code reads and writes.
+  |
+  | Its surface is declared in `std/csv/package.heron`, whose types the API
+  | reference renders; each export is specified where its behaviour is:
+  |
+  | | Export                       | Specified in                                                                                              |
+  | | ---------------------------- | --------------------------------------------------------------------------------------------------------- |
+  | | `csv`                        | [Typed strings](#language.data.typed_strings)                                                             |
+  | | `decode`, `encode`           | [CSV](#language.data.encodings.csv)                                                                       |
+  | | `DecodeError`, `EncodeError` | [CSV](#language.data.encodings.csv), [declared errors](#language.scripting.code.failures.declared_errors) |
+}

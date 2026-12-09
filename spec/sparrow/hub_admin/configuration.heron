@@ -1,0 +1,140 @@
+@display("Configuration model")
+configuration: section {
+  | The hub's configuration is one document with a [revision](#hub_admin.configuration.revision)
+  | number. There is no patch format; a controller reads the document, changes it and commits
+  | the result against the revision it read.
+
+  revision: term {{
+    An unsigned integer, persisted with the document, that goes up by one each time the
+    applied document changes, rollbacks included. Revision 0 is a hub that has never been
+    configured, with the document `{nodes: {}}`.
+  }}
+
+  whole_document: rule(parts.hub) {
+    must {{ replace the whole document with each commit }}
+  }
+
+  optimistic_concurrency: rule(parts.hub) {
+    if {{ a commit names a base revision that is no longer current }}
+    must {{ fail it with `Error(aborted)` }}
+  }
+
+  identical_commit: rule(parts.hub) {
+    if {{ no commit is pending and a commit's document is byte-for-byte equal to the applied one in canonical encoding }}
+    must {{ change nothing and return the current revision, whatever its base }}
+    then {{ retrying a commit whose reply was lost is safe }}
+  }
+
+  validation_first: rule(parts.hub) {
+    must {{ validate a commit as a whole ([the document](#hub_admin.document)) before anything changes, and if any problem is found, fail it with `Error(failed_precondition)` and change nothing }}
+  }
+
+  secrets_by_reference: rule(parts.hub) {
+    must {{ store secrets separately, unchangeable once stored, and let the document reference them by name }}
+    then {{ the document stays small, and every credential change goes through a commit, so confirmation and rollback cover it }}
+  }
+
+  @display("Stored secrets")
+  secrets: section {
+    set_secret: rule(parts.hub) {
+      must {{ store a secret with `setSecret` under a new name, and fail with `Error(already_exists)` for a name that already exists }}
+      then {{ to rotate a secret, a controller stores it under a new name and commits a document that refers to it }}
+    }
+
+    no_secret_values: rule(parts.hub) {
+      must_not {{ return a secret's value from any method }}
+    }
+
+    delete_secret: rule(parts.hub) {
+      must {{ let `deleteSecret` succeed when the secret does not exist, and fail with `Error(failed_precondition)` while the applied document or the rollback target of a pending commit refers to it }}
+    }
+
+    secret_names: rule(parts.hub) {
+      must {{ accept secret names that follow the node-ID grammar ([node links](#hub.node_links)) }}
+    }
+  }
+
+  @display("Applying a commit")
+  applying: section {
+    | The hub registers nodes and never runs them ([out of scope](#hub.out_of_scope)).
+
+    switch_then_reconcile: rule(parts.hub) {
+      when {{ a commit passes validation }}
+      must {{ switch to the new document at once, return from `commit` after the switch, and then reconcile in the background, with progress visible in `watch` }}
+    }
+
+    added_nodes: rule(parts.hub) {
+      must {{ dial a node added to the document, accept it when it dials in, or mount it ([mounts](#hub.mounts)), as its `link` says }}
+    }
+
+    changed_nodes: rule(parts.hub) {
+      when {{ a revision removes or disables a node, or changes its `link` or `peer` }}
+      must {{ end its session at once, as [node links](#hub.node_links) describe, and, if the node is still configured and enabled, dial a dialed node anew under the new configuration or wait for a dial-in node to dial in again }}
+      then {{ until a new session is ready the node is offline, and calls wait or fail as for [offline nodes](#hub.offline); a node is never served under a configuration that was replaced }}
+    }
+  }
+
+  @display("Confirmation and rollback")
+  confirmation: section {
+    | A controller reads the outcome of a pending commit with `get` or `watch`.
+
+    pending: term {{
+      The state of a commit with `confirmWithinMs` greater than 0 until it is confirmed.
+    }}
+
+    @display("Rollback target")
+    rollback_target: term {{
+      The [pending](#hub_admin.configuration.confirmation.pending) commit's base document.
+      Because nothing else can commit meanwhile, it is always the last confirmed document.
+    }}
+
+    one_pending: rule(parts.hub) {
+      while {{ a commit is pending }}
+      must {{ fail every commit with `Error(aborted)`, even one identical to the pending document }}
+    }
+
+    confirm: rule(parts.hub) {
+      must {{ let `confirm(N)` succeed if N is the current revision and is pending or confirmed, and otherwise fail it with `Error(not_found)`, which means only that N is no longer current }}
+    }
+
+    deadline_atomic: rule(parts.hub) {
+      must {{ decide atomically at the deadline, so a confirmation processed after it fails }}
+    }
+
+    rollback_now: rule(parts.hub) {
+      must {{ roll a pending revision N back at once on `rollback(N)` }}
+    }
+
+    rollback_revision: rule(parts.hub) {
+      when {{ a pending revision N is rolled back, from the deadline, from `rollback` or from a restart while it is pending }}
+      must {{ apply the [rollback target](#hub_admin.configuration.confirmation.rollback_target) as revision N+1, already confirmed, and report `rolledBack` for N, then `confirmed` for N+1 in `watch` }}
+    }
+
+    zero_confirm: rule(parts.hub) {
+      must {{ confirm a commit with `confirmWithinMs` of 0 at once }}
+    }
+
+    confirm_new_session: rule(parts.controller) {
+      should {{ confirm over a new session, which shows that new connections still work after the change }}
+    }
+  }
+
+  @display("Persistence and bootstrap")
+  persistence: section {
+    | The static configuration (listen addresses, TLS settings and the bootstrap
+    | administrator) is up to the implementation.
+
+    persisted_state: rule(parts.hub) {
+      must {{ persist the last confirmed document with its revision, the highest revision number it has handed out and the stored secrets, the same for every slice ([slices](#hub_admin.slices)), its facet-ID table, the last known facets of every node and the interface documents it gained for them ([composition](#hub.composition), [offline nodes](#hub.offline), [interface documents](#hub.interface_documents)) }}
+    }
+
+    high_water_mark: rule(parts.hub) {
+      must {{ record the high-water mark before `commit` returns }}
+      then {{ a revision number is never handed out twice }}
+    }
+
+    pending_not_persisted: rule(parts.hub) {
+      must_not {{ persist a pending commit as confirmed }}
+    }
+  }
+}

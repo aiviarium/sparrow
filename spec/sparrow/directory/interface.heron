@@ -1,0 +1,89 @@
+@display("The interface")
+interface: section {
+  | A directory is a node facet that implements `sparrow.directory`, such as the one a
+  | system that keeps accounts publishes. The hub holds no directory of its own and decides
+  | nothing by one: grants name principals ([authorization](#hub.authorization)), and a
+  | directory only says how to show them. A client finds directories by the `implements`
+  | hash in its schema, and the one to ask first by `sparrow.defaults`
+  | ([composition](#hub.composition)).
+  |
+  | The [`sparrow_directory`](#sparrow_directory) service states the interface as a contract, and
+  | [`directory_v1`](#directory_v1), its `sparrow.interface` binding, gives every id the
+  | tables give. Test vectors published with the spec give its canonical encoding and
+  | interface hash.
+
+  interface_document: rule {
+    must {{ name the interface document `sparrow.directory` with version `1.0.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
+  }
+
+  types: section {
+    | | TypeId | Name               | Kind   | Fields (tag: name type)                                                                            |
+    | | ------ | ------------------ | ------ | -------------------------------------------------------------------------------------------------- |
+    | | 64     | `DirectoryEntry`   | struct | 0: principal `string`; 1: name `string`; 2: avatar `optional bytes`; 3: groups `optional list<string>` |
+    | | 65     | `DirectoryEntries` | alias  | `list<DirectoryEntry>`                                                                             |
+    | | 66     | `Principals`       | alias  | `list<string>`                                                                                     |
+    | | 67     | `DirectorySearch`  | struct | 0: text `string`; 1: kinds `optional list<string>`; 2: limit `optional uint`                        |
+    | | 68     | `Avatar`           | struct | 0: mediaType `string`; 1: data `bytes`                                                             |
+  }
+
+  methods: section {
+    | One service, 0 `Directory`:
+    |
+    | | MethodId | Name     | Input             | Output             | Flags      | Errors             |
+    | | -------- | -------- | ----------------- | ------------------ | ---------- | ------------------ |
+    | | 0        | `self`   | `unit`            | `DirectoryEntry`   | idempotent | `not_found`        |
+    | | 1        | `lookup` | `Principals`      | `DirectoryEntries` | idempotent | `invalid_argument` |
+    | | 2        | `search` | `DirectorySearch` | `DirectoryEntries` | idempotent |                    |
+    | | 3        | `avatar` | `bytes`           | `Avatar`           | idempotent | `not_found`        |
+
+    method_behaviour: rule(parts.node) {
+      must {{ implement each method of a directory with the input, output, flags and errors the table gives }}
+    }
+
+    self_entry: rule(parts.node) {
+      must {{ answer `self` with the entry of the principal the call acts for, as the hub names it in `principal` ([call context](#hub.context)), or fail it with `Error(not_found)` when it has none }}
+    }
+
+    lookup_entries: rule(parts.node) {
+      must {{ answer `lookup` with an entry for each principal it knows among those asked, under exactly the principal asked for, in any order, leaving the others out }}
+    }
+
+    lookup_limit: rule(parts.node) {
+      must {{ fail a `lookup` of more than 256 principals with `Error(invalid_argument)` }}
+    }
+
+    search_entries: rule(parts.node) {
+      must {{ answer `search` with entries whose names contain the words of `text`, ignoring case, of the principal kinds in `kinds` or of every kind when `kinds` is left out, at most `limit` of them, 20 when `limit` is left out and never more than 100 }}
+    }
+
+    avatar_by_hash: rule(parts.node) {
+      must {{ name an entry's picture by its hash, `0x01` followed by the SHA-256 of the image's bytes, and answer `avatar` with the image whose bytes have that hash, or `Error(not_found)` }}
+      then {{ a client caches pictures by hash for good }}
+    }
+
+    avatar_format: rule(parts.node) {
+      must {{ serve pictures of at most 64 KiB as `image/png`, `image/jpeg` or `image/webp` }}
+    }
+
+    hidden_entries: rule(parts.node) {
+      may {{ leave out of any answer the entries the caller may not see, deciding by the principal and groups of the call ([call context](#hub.context)) }}
+    }
+
+    groups_are_hints: rule(parts.node) {
+      must {{ list in an entry's `groups` only groups it knows the principal to be in, for showing }}
+      then {{ the groups the hub holds for a principal come from its credential, and an entry's groups give no grant }}
+    }
+
+    no_directory_decisions: rule(parts.hub) {
+      must_not {{ take a principal, a group or a grant from a directory }}
+    }
+
+    check_avatar_hash: rule(parts.client) {
+      must {{ check a picture's bytes against the hash it asked for before showing it }}
+    }
+
+    published_vectors: rule {
+      must {{ publish, as a reference implementation, the interface document of `sparrow.directory` and its hash as test vectors }}
+    }
+  }
+}

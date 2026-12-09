@@ -1,0 +1,27 @@
+// std/files: files as a driver, from the Scripting tab.
+import("std/schema@1")
+
+files: package(version = "1.0", requires = ["std/types@2"]) {
+  /// A file that couldn't be read or written.
+  FileError: error(500) {
+    title = "{path}: {message}"
+    message: String
+    path: String
+  }
+
+  /// Writes content to a file.
+  @throws(FileError)
+  write(path: String, content: Any): func
+
+  /// Reads a file's content.
+  @throws(FileError)
+  read(path: String): func(String)
+
+  /// A path that belongs to the current run and is removed after it.
+  temp(name: String): func(String)
+
+  /// The files under a folder, at any depth, as paths from it with `/`,
+  /// sorted; with a pattern, those whose name matches it, as `*.json`.
+  @throws(FileError)
+  list(dir: String, pattern?: String): func(List(String))
+}

@@ -1,0 +1,85 @@
+@display("API page")
+api_page: screen(route = "/<api>.html") {
+  | A service's landing page in the API reference: what it is, how it travels on the wire, and
+  | every call grouped by the surface it belongs to, one line each. A reader finds a call
+  | without opening each one. The top bar and the sidebar are the [call page](#tools.docs.screens.op_page)'s.
+
+  lead: region(tools.docs.screens.api_page.lead.api_facts) {
+    | The service's prose, its base path and its wire format.
+
+    api_facts: rule(system.docs_generator) {
+      must {{ show the service's prose, its base path, and its wire format: JSON bodies over HTTP, streams as server-sent events and sockets as websocket frames }}
+    }
+  }
+
+  service: region(tools.docs.screens.api_page.service.service_lead, tools.docs.screens.api_page.service.methods_grouped, tools.docs.screens.api_page.service.signature_each, tools.docs.screens.api_page.service.facts_by_binding) {
+    | A service a `proto.service`, a `jsonrpc.binding` or a [Sparrow facet](#language.apis.sparrow.sparrow_facet) binds reads as an RPC service: its
+    | name, its protocols, and its methods by their signatures.
+
+    service_lead: rule(system.docs_generator) {
+      while {{ a service has a binding of `std/proto`, `std/jsonrpc` or `std/sparrow` }}
+      must {{ show the service's fully qualified name with a copy button, the [protocols](#language.apis.grpc.proto_protocol) it's served over, its JSON-RPC [framing](#language.apis.jsonrpc.jsonrpc_framing) and encoding, whether it takes batches }}
+    }
+
+    service_lead_sparrow: rule(system.docs_generator) {
+      must {{ show its Sparrow [facet](#language.apis.sparrow.sparrow_facet) with its id, version, facet hash and retired ids and its service with its id, and its [server URLs](#language.apis.rpc.server_url) }}
+    }
+
+    facts_by_binding: rule(system.docs_generator) {
+      must {{ show each fact as its label and its value, and under the binding switch only the facts of the binding picked: the base path and the wire format for HTTP, the service and its protocols for gRPC and Connect }}
+    }
+
+    facts_by_binding_rpc: rule(system.docs_generator) {
+      must {{ show the framing, the encoding and batches for JSON-RPC, the facet, its version and hash and the service for Sparrow, and the servers and the cross-cutting annotations for every binding }}
+    }
+
+    methods_grouped: rule(system.docs_generator) {
+      while {{ a service has a binding of `std/proto`, `std/jsonrpc` or `std/sparrow` }}
+      must {{ group a gRPC service's methods by [streaming kind](#language.apis.rpc.streaming_kind), unary first, a Sparrow service's the same way, with its [notifications](#language.apis.sparrow.sparrow_notification) last }}
+    }
+
+    methods_grouped_jsonrpc: rule(system.docs_generator) {
+      must {{ group a JSON-RPC service's by the part of the method's name before its first `/` or `.`, [notifications](#language.apis.jsonrpc.jsonrpc_notification) last }}
+    }
+
+    signature_each: rule(system.docs_generator) {
+      must {{ show each method on one line under its group's heading: its signature as `Method(Request) returns (stream Response)`, its JSON-RPC name, or its [Sparrow method](#language.apis.sparrow.sparrow_method)'s id and signature, its [display name](#language.core_format.naming.display_name) linked to its page, and the first sentence of its prose }}
+      then {{ the group's heading names the [streaming kind](#language.apis.rpc.streaming_kind) once, rather than a badge on each method }}
+    }
+
+    both_indexes: rule(system.docs_generator) {
+      while {{ a service has more than one binding }}
+      must {{ show each binding's index under the binding switch, one binding at a time }}
+    }
+  }
+
+  ops: region(tools.docs.screens.api_page.ops.ops_grouped, tools.docs.screens.api_page.ops.one_line_each, tools.docs.screens.api_page.ops.negotiated_grid) {
+    | The calls, grouped.
+
+    ops_grouped: rule(system.docs_generator) {
+      must {{ group the service's calls by the first segment of their path after the base path, each group in the order its first call is written }}
+    }
+
+    one_line_each: rule(system.docs_generator) {
+      must {{ show each call on one row: its method, its path, its [display name](#language.core_format.naming.display_name) linked to its page, the first sentence of its prose, and a mark when it's deprecated }}
+    }
+
+    negotiated_grid: rule(system.docs_generator) {
+      while {{ calls share a [negotiated route](#language.apis.negotiation.negotiated_route) }}
+      must {{ show the route once, on one row with its method and path, as a grid of request media type by response media type, each cell linking to the call that answers it, an empty cell where none does }}
+      example {{ `GET /v1/notes/:id` once: `application/json` from `get_note`, `text/markdown` from `render_markdown`, `text/html` from `render_html`, and `406` listed }}
+    }
+
+    negotiated_grid_errors: rule(system.docs_generator) {
+      must {{ show then the route's errors: its calls' and its `406` and `415` }}
+    }
+  }
+
+  types: region(tools.docs.screens.api_page.types.types_listed) {
+    | The types and errors the service's calls name.
+
+    types_listed: rule(system.docs_generator) {
+      must {{ list the types and the errors the service's calls name, directly or through the fields of other types, each by its code name, an error's as a type's, linked to its page with the first sentence of its docs }}
+    }
+  }
+}

@@ -1,0 +1,388 @@
+@display("Fragments, funcs and macros")
+funcs_and_templates: section {
+  | Packages declare fragments, pieces of tree that bodies invoke. Funcs compute values, macros
+  | write source, and a macro writes it from a template string. Fragments are checked where
+  | they're declared, which suits tree that stays the same at every invocation apart from whole
+  | arguments. Source that varies, such as names built from an argument, needs a macro. [Probes for every service](#language.schemas.funcs_and_templates.fragment_example) and
+  | [a fragment from a fragment file](#language.schemas.funcs_and_templates.fragment_file_example) show fragments,
+  | [a func and a macro](#language.schemas.funcs_and_templates.scripting_example) one of each of the others, and
+  | [a macro from a template file](#language.schemas.funcs_and_templates.source_example) a macro whose template is
+  | a file of its own.
+
+  fragment_kind: term {{
+    `std/schema`'s `fragment`: members a package declares once, with parameters, that an
+    invocation adds to the body it stands in, as `probes: fragment(on = [types.service]) { … }`
+    invoked as `kit.probes()`. Its `on` lists the kinds of body it may be invoked in.
+  }}
+
+  context_local: term {{
+    The name `context` in a fragment's body: the node the fragment is invoked in, known at
+    each invocation and typed at the declaration as the common kind of the fragment's `on`.
+  }}
+
+  expects_kind: term {{
+    `std/schema`'s `expects`, written in a fragment's or macro's body: the members the body it's
+    invoked in must already have, each by name with a kind, a type or a fragment, as
+    `expects(notes: probes)`. Each one is in scope in the body as the member it names.
+  }}
+
+  func_kind: term {{
+    A logical function, the prelude's `func`, with the same kind of signature as a call:
+    parameters for its inputs and its [result type](#language.apis.responses.result_type)
+    as the first argument, `func(Order)`. One expression is written with `=`; one that
+    needs steps takes a `do` body, where `return` gives the result.
+  }}
+
+  macro_kind: term {{
+    The prelude's `macro`: source produced from a [template](#language.schemas.funcs_and_templates.macro_template),
+    `= (heron)"""…"""`, or from the [template file](#language.core_format.files.template_file) its `source` names,
+    `macro(source = "./house_rules.macro.heron")`, for a template too large to write inline.
+    A macro that branches or loops takes a `do` body and calls `emit(…)` for each piece.
+  }}
+
+  macro_template: term {{
+    A quoted string, usually a `heron` [embedded string](#language.grammar.strings.embedded.embedded_string),
+    or the whole of a [template file](#language.core_format.files.template_file), whose `$name` and `${expr}` inserts
+    are filled from a macro's arguments.
+  }}
+
+  evaluation: term {{
+    Working out a value the tree declares, as `a: String = shout(text = "hi")`, or the
+    source a macro produces. Running a task or a `do` block isn't evaluation.
+  }}
+
+  | A fragment's body is written inline or is the whole of the
+  | [fragment file](#language.core_format.files.fragment_file) its `source` names. A func can
+  | also be declared with no body for `heron` itself to implement by its path. A macro's
+  | optional `on` lists the kinds of body it may be invoked in, as a fragment's does.
+
+  fragments: section {
+    fragment_checked_where_declared: rule(system.checker) {
+      must {{ check a fragment's body where it's declared, as a body of each kind its `on` lists: what that kind accepts and the rules on its body }}
+      then {{ a problem in a fragment is reported once, at its declaration or in its [fragment file](#language.core_format.files.fragment_file), and not at the bodies that invoke it }}
+    }
+
+    fragment_scope: rule(system.checker) {
+      must {{ resolve a name in a fragment's body to a parameter, then to `context` and the members `expects` lists, then from where the fragment is declared, a [sealed package](#language.core_format.imports.packages.sealed_package) included }}
+      then {{ a reference written in a fragment names the same node at every invocation, and a `Ref(k)` parameter, `context` and an expected member each stand for a node of their kind until an invocation binds them }}
+    }
+
+    parameter_shadows: rule(system.checker) {
+      if {{ a fragment's parameter has the name of something in scope where the fragment is declared, or is named `context` }}
+      must {{ report shadow at the parameter }}
+    }
+
+    fragment_whole_arguments: rule(system.checker) {
+      if {{ a fragment's body holds a `${…}` insert, an `if`, a `for`, an `emit` or a `do` block }}
+      must {{ report a fragment insert or fragment code there }}
+      then {{ a member's name is the name written in the body, and an argument is a whole value, reference or type }}
+    }
+
+    fragment_in_package: rule(system.checker) {
+      if {{ a fragment is declared other than in a package body or a file a package body includes }}
+      must {{ report fragment outside a package at the declaration }}
+    }
+
+    fragment_body_or_source: rule(system.checker) {
+      if {{ a fragment has neither a body nor a `source` }}
+      must {{ report fragment forms at the declaration }}
+    }
+
+    fragment_directives: rule(system.checker) {
+      if {{ an `import` or `include` stands in a fragment's body or [fragment file](#language.core_format.files.fragment_file) }}
+      must {{ report it as a directive outside a file body, and not read what it names }}
+      then {{ what a fragment's body sees is what the file that declares it imports, the same at every invocation }}
+    }
+
+    fragment_expansion: rule(system.checker) {
+      when {{ a fragment is invoked in a body, as `kit.probes()` inside a service }}
+      must {{ add a copy of the fragment's members to that body at the invocation's place, each parameter, `context` and expected member bound to the node or value the invocation gives it, without writing source or parsing it again }}
+      then {{ the members have the invoking body's paths, as `notes.health`, and its docs, checks and lints count them as its own }}
+    }
+
+    invocation_problems: rule(system.checker) {
+      must {{ report at an invocation only what depends on it: a body whose kind its `on` doesn't list, an expected member that's missing or of another kind, each with the fragment's line as related information }}
+      then {{ a problem the declaration has is never reported again at an invocation }}
+    }
+
+    invocation_problems_arguments: rule(system.checker) {
+      must {{ report an argument of the wrong type or a missing one, and a member that collides with one the body has, each with the fragment's line as related information }}
+    }
+
+    expects_fragment: rule(system.checker) {
+      if {{ an `expects` entry names a fragment, as `expects(notes: probes)` }}
+      must {{ hold it when the node at that name has every member the fragment declares, of the same kind, however they got there, and else report the member it lacks }}
+    }
+
+    fragment_depth: rule(system.checker) {
+      if {{ fragments and macros invoke one another more than 32 deep }}
+      must {{ report the invocation and not expand past it }}
+      then {{ a fragment may invoke a macro, whose source is checked in the body it's added to }}
+    }
+
+    macro_on: rule(system.checker) {
+      if {{ a macro with an `on` is invoked in a body whose kind it doesn't list, or without a member its `expects` lists }}
+      must {{ report the invocation and not expand the macro }}
+    }
+
+    static_macro_lint: rule(system.linter) {
+      while {{ a macro's template inserts nothing but whole arguments }}
+      must {{ suggest a fragment instead, under the lint macro-as-fragment }}
+    }
+  }
+
+  funcs: section {
+    func_forms: rule(system.interpreter) {
+      must {{ give a call the value of the func's `=` expression, or of the `return` that ends its `do` body, and null when the body ends without one }}
+    }
+
+    bodiless_registered: rule(system.interpreter) {
+      while {{ a func has no body and no value }}
+      must {{ call what `heron` itself registered under its path in the declaring package, such as `process.run` or `impl.ensure_toolchain` }}
+    }
+
+    values_once: rule(system.interpreter) {
+      must {{ evaluate a node's value the first time code reads it, and keep it for the rest of the run }}
+    }
+
+    no_effects_while_evaluating: rule(system.interpreter) {
+      must_not {{ start a process, write a file or make a temporary one during [evaluation](#language.schemas.funcs_and_templates.evaluation) }}
+      then {{ a value of the tree never depends on a side effect }}
+    }
+  }
+
+  macros: section {
+    template_expansion: rule(system.interpreter) {
+      must {{ produce a template macro's source by filling its template from the arguments, with the template's shared indentation removed as any multi-line string's is }}
+      example {{ `resource_ops(name = "pet_category")` writes `list_pet_categorys(cursor?: String): call(Page(PetCategory))` from `list_${name}s(…): call(Page(${name.pascal}))` }}
+    }
+
+    macro_forms: rule(system.checker) {
+      if {{ a macro has more than one of a `source`, an `=` template and a `do` body, or none of them }}
+      must {{ report macro forms at the macro's declaration }}
+    }
+
+    source_template: rule(system.interpreter) {
+      must {{ produce a macro's source from the [template file](#language.core_format.files.template_file) its `source` names as from a template written inline: the whole file is what the string would contain between its quotes, filled and trimmed the same way }}
+      example {{ `rule($author)` in `house_rules.macro.heron` writes `rule(actors.author)` for `house_rules(author = actors.author)`, as it would inside `(heron)"""…"""` }}
+    }
+
+    source_at_load: rule(system.checker) {
+      must {{ read a macro's [template file](#language.core_format.files.template_file) with the tree's other files, at the path its `source` gives relative to the file that declares the macro, so expanding it doesn't read a file }}
+      then {{ a [template file](#language.core_format.files.template_file) that two macros name is read once and serves both }}
+    }
+
+    source_errors: rule(system.checker) {
+      if {{ a macro's `source` isn't a plain string, names a file that isn't a [template file](#language.core_format.files.template_file), or names one that can't be read }}
+      must {{ report source not plain, source not a [template file](#language.core_format.files.template_file) or no source file at the `source` argument }}
+    }
+
+    reference_arguments: rule(system.interpreter) {
+      must {{ write a reference argument into a macro's source as a path that resolves to the same node from the invocation, qualified by its package when the node is another package's }}
+      rationale {{ the source is parsed as if it had been written there }}
+      example {{ `guides.rules(author = people.editor)`, for an `editor` actor at the root of the package imported from `./people/`, writes `rule(people.editor)` from `rule($author)`, not `rule(editor)` }}
+    }
+
+    emit_expansion: rule(system.interpreter) {
+      must {{ produce a `do` macro's source as the pieces its `emit(source)` calls add, in order, joined by line breaks }}
+    }
+
+    emit_outside_macro: rule(system.interpreter) {
+      if {{ `emit` is called outside a macro's expansion }}
+      must {{ fail with emit outside a macro }}
+    }
+
+    expansion_is_evaluation: rule(system.interpreter) {
+      must {{ expand a macro as [evaluation](#language.schemas.funcs_and_templates.evaluation), so it doesn't start a process or write a file }}
+    }
+
+    macro_expansion: rule(system.checker) {
+      when {{ a macro is invoked in a body, as `resource_ops(name = "category")` inside a service }}
+      must {{ add what it produces to that body, parsed as if it had been written there, before the body is checked }}
+      then {{ a macro can add calls, cases or any other members, and a reference to one of them resolves }}
+    }
+
+    expansion_is_the_callers: rule(system.checker) {
+      must {{ give what a macro produces the paths of the body that invokes it, and resolve its names where the invocation stands, wherever the macro is declared, a [sealed package](#language.core_format.imports.packages.sealed_package) included }}
+      then {{ the nodes are the invoking tree's own: its docs render them, and its checks and lints count them }}
+    }
+
+    expansion_errors: rule(system.checker) {
+      if {{ a macro's source doesn't parse or check where it's expanded }}
+      must {{ report the error at the invocation, with the line of the produced source it came from }}
+    }
+  }
+
+  errors: section {
+    fragment_outside_package: error(422, id = "fragment-outside-package") {
+      title = "fragment {name} is declared outside a package"
+      name: String
+      | Reported as [language.schemas.funcs_and_templates.fragments.fragment_in_package] says.
+    }
+
+    fragment_forms: error(422, id = "fragment") {
+      title = "fragment {name} takes a body or a source"
+      name: String
+      | Reported as [language.schemas.funcs_and_templates.fragments.fragment_body_or_source] says.
+    }
+
+    fragment_insert: error(422, id = "fragment-insert") {
+      title = "a fragment has no \${…}"
+      | Reported as [language.schemas.funcs_and_templates.fragments.fragment_whole_arguments] says.
+    }
+
+    fragment_code: error(422, id = "fragment-code") {
+      title = "a fragment has no code, no if, for or emit"
+      | Reported as [language.schemas.funcs_and_templates.fragments.fragment_whole_arguments] says.
+    }
+
+    shadow: error(422, id = "shadow") {
+      title = "the parameter {param} of fragment {name} shadows the name {param}"
+      param: String
+      name: String
+      | Reported as [language.schemas.funcs_and_templates.fragments.parameter_shadows] says.
+    }
+
+    misplaced: error(422, id = "invocation") {
+      title = "{what} is invoked in {body}, and its on lists {on}"
+      what: String
+      body: String
+      on: String
+      | Reported as [language.schemas.funcs_and_templates.fragments.invocation_problems] and [language.schemas.funcs_and_templates.fragments.macro_on] say.
+    }
+
+    expected_member: error(422, id = "expects") {
+      title = "{node} has no {member}, which it expects"
+      node: String
+      member: String
+      | Reported as [language.schemas.funcs_and_templates.fragments.invocation_problems] and [language.schemas.funcs_and_templates.fragments.expects_fragment] say.
+    }
+
+    @display("Emit outside a macro")
+    emit_outside: error(500, id = "fault") {
+      title = "emit(…) adds source only inside a macro"
+      | Reported as [language.schemas.funcs_and_templates.macros.emit_outside_macro] says.
+    }
+
+    macro_forms: error(422, id = "macro") {
+      title = "macro {name} takes exactly one of a source, a template and a do body"
+      name: String
+      | Reported as [language.schemas.funcs_and_templates.macros.macro_forms] says.
+    }
+
+    source_not_plain: error(422, id = "macro-source") {
+      title = "the source of macro {name} is a plain string"
+      name: String
+      | Reported as [language.schemas.funcs_and_templates.macros.source_errors] says.
+    }
+
+    source_not_template: error(422, id = "macro-source") {
+      title = "the source of macro {name} is a template file, whose name ends in .macro.heron"
+      name: String
+      | Reported as [language.schemas.funcs_and_templates.macros.source_errors] says.
+    }
+
+    no_source_file: error(422, id = "macro-source") {
+      title = "cannot read {path}, the source of macro {name}: no such file"
+      path: String
+      name: String
+      | Reported as [language.schemas.funcs_and_templates.macros.source_errors] says.
+    }
+  }
+
+  @display("A func and a macro")
+  scripting_example: example {
+    | ```heron
+    | @throws(StoreError)
+    | place(pet: Pet): func(Order) = store.place_order(request = OrderRequest(pet_id = pet.id))
+    |
+    | // Adds a list and a get call for a resource, wherever a service body invokes it.
+    | resource_ops(name: String): macro(on = [types.service]) = (heron)"""
+    |   list_${name}s(cursor?: String): call(Page(${name.pascal}))
+    |   get_$name(id: Int): call(${name.pascal})
+    | """
+    |
+    | store: service {
+    |   resource_ops(name = "category")
+    | }
+    | ```
+  }
+
+  @display("A macro from a template file")
+  source_example: example {
+    | ```heron
+    | // The template is the whole of resource_ops.macro.heron, beside this file.
+    | resource_ops(name: String): macro(on = [types.service], source = "./resource_ops.macro.heron")
+    |
+    | store: service {
+    |   resource_ops(name = "category")
+    | }
+    | ```
+    |
+    | ```macro.heron
+    | // resource_ops.macro.heron
+    | list_${name}s(cursor?: String): call(Page(${name.pascal}))
+    | get_$name(id: Int): call(${name.pascal})
+    | ```
+  }
+
+  @display("Probes for every service")
+  fragment_example: example {
+    | ```heron
+    | import("std/schema@1")
+    |
+    | ops: package(version = "1.0") {
+    |   /// The calls every service answers.
+    |   probes: fragment(on = [types.service]) {
+    |     /// Answers while the process runs.
+    |     health(): call
+    |
+    |     /// Answers once the service can take traffic.
+    |     ready(): call
+    |   }
+    |
+    |   /// Their reference, for a body whose service has them.
+    |   probe_notes: fragment(on = [section, package]) {
+    |     expects(notes: probes)
+    |
+    |     | Probes answer at [notes.health] and [notes.ready].
+    |   }
+    | }
+    |
+    | notes: service {
+    |   get_note(id: String): call(String)
+    |   ops.probes()
+    | }
+    |
+    | ops.probe_notes()
+    | ```
+    |
+    | `notes` gets `notes.health` and `notes.ready` after `get_note`. `probe_notes` is checked once,
+    | where it's declared; where it's invoked, the body only needs a member `notes` with both probes.
+  }
+
+  @display("A fragment from a fragment file")
+  fragment_file_example: example {
+    | ```heron
+    | import("std/schema@1")
+    |
+    | writer: actor {{ Writes the guide. }}
+    |
+    | house: package(version = "1.0") {
+    |   // The body is the whole of house_rules.fragment.heron, beside this file.
+    |   house_rules(author: Ref(actor)): fragment(on = [section], source = "./house_rules.fragment.heron")
+    | }
+    |
+    | guide: section {
+    |   house.house_rules(author = writer)
+    | }
+    | ```
+    |
+    | ```fragment.heron
+    | // house_rules.fragment.heron
+    | one_behaviour: rule(author) {
+    |   should {{ state one behaviour in a rule }}
+    | }
+    | ```
+  }
+}

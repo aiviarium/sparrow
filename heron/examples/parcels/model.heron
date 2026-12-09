@@ -1,0 +1,102 @@
+// The parcels service's types and errors. The bindings in index.heron
+// number Parcel's fields for protobuf and tag them for Sparrow, so they stay
+// put when it grows; the others are numbered and tagged in the order their
+// fields are written, and every type takes its Sparrow TypeId in the order
+// the facet reaches it.
+
+/// A parcel as the network tracks it.
+Parcel: type {
+  id: String
+  status: ParcelStatus
+  /// What the parcel weighs, as the depot's scale read it.
+  weight_grams: Int(bits = 32)
+  /// Where the parcel goes; left out until it's addressed.
+  destination?: Destination
+  /// Handling notes printed on the label, such as fragile.
+  labels: Map(String, String) = {}
+}
+
+/// Where a parcel is in its life.
+ParcelStatus: enum {
+  LABELLED: Self
+  IN_TRANSIT: Self
+  DELIVERED: Self
+  /// The courier couldn't deliver it, and it's on its way back.
+  RETURNED: Self
+}
+
+/// A street address or a parcel locker.
+Destination: union {
+  address: Address
+  locker: Locker
+}
+
+Address: type {
+  street: String
+  postal_code: String
+  city: String
+  /// An ISO 3166 country code, such as DE.
+  country: String
+}
+
+Locker: type {
+  /// The locker's code, printed on its door.
+  code: String
+}
+
+/// What a label is printed from.
+LabelRequest: type {
+  weight_grams: Int(bits = 32)
+  destination: Destination
+}
+
+/// Something that happened to a parcel.
+ParcelEvent: type {
+  status: ParcelStatus
+  /// Where it happened.
+  place: String
+  at?: Timestamp
+}
+
+/// One read of a parcel's label by a depot's sorter.
+Scan: type {
+  parcel_id: String
+  depot: String
+  at?: Timestamp
+}
+
+ScanSummary: type {
+  /// The scans that matched a parcel.
+  accepted: Int
+}
+
+/// A courier's position.
+Position: type {
+  lat: Float
+  lng: Float
+}
+
+/// The next step of a courier's route.
+Instruction: type {
+  text: String
+  /// How far ahead the step is.
+  meters: Int(bits = 32)
+}
+
+// Its codes on gRPC, JSON-RPC and Sparrow derive from its status.
+ParcelNotFound: error(404) {
+  title = "No parcel has the id {id}."
+  id: String = ""
+}
+
+// Its codes on gRPC and JSON-RPC, and its Sparrow sigil, are set by the
+// bindings.
+InvalidAddress: error(422) {
+  title = "The address can't be delivered to: {field} is wrong."
+  /// The field of the address that's wrong.
+  field: String = ""
+}
+
+RouteUnavailable: error(503) {
+  title = "No route can be planned right now; retry shortly."
+}

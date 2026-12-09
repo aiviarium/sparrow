@@ -1,19 +1,16 @@
 #!/usr/bin/env bash
-# Checks this repository's tree, index.heron, with heron: installs the spec
-# packages heron.lock pins from aiviarium/specs, then runs heron check. HERON
-# names a heron binary; otherwise the version below is built into
-# .heron/bin. `heron run setup --update` moves the pins to the specs' main.
+# Checks this component's tree, index.heron, with heron: installs the spec
+# packages heron.lock pins from aiviarium/specs, read from .cache/specs.git
+# (the repository's scripts/specs), then runs heron check. The heron is the
+# checkout's own (scripts/heron at the repository's root); HERON names another
+# binary. `heron run setup --update` moves the pins to the commit specs.lock
+# pins.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-# heron is our own tool: pinned so that every checkout checks the same way.
-version=deb081d7ad3407ea9ca5ca3fa04674caa0ea724d
-heron="${HERON:-}"
-if [ -z "$heron" ]; then
-  heron="$PWD/.heron/bin/heron"
-  if [ ! -x "$heron" ] || [ "$(cat .heron/bin/version 2>/dev/null)" != "$version" ]; then
-    GOBIN="$PWD/.heron/bin" go install "github.com/aiviarium/heron/cmd/heron@$version"
-    echo "$version" > .heron/bin/version
-  fi
-fi
+heron="${HERON:-$(git rev-parse --show-toplevel)/scripts/heron}"
+# heron run setup syncs the prose styles of the spec's lints, which needs
+# Vale: mise.toml's release binary, whose checksum heron.lock records.
+command -v vale >/dev/null || { echo "spec-check: no vale on PATH: run mise install at the repository's root" >&2; exit 1; }
+eval "$("$(git rev-parse --show-toplevel)/scripts/specs" env)"
 "$heron" run setup
 "$heron" check

@@ -40,7 +40,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
-    "pretest": "npm run build",
+    "pretest": "bun run build",
     "test": "vitest run"
   },
   "devDependencies": {

@@ -1,0 +1,87 @@
+@lens(contributor)
+@icon("blocks")
+parts: section {
+  | The parties the protocol's rules bind, each named by the role it plays on a session or a
+  | call. A rule references the part whose behaviour it states.
+
+  peer: part {{
+    Either endpoint of a session. The [server](#parts.server) accepts connections; the
+    [client](#parts.client) opens them.
+  }}
+
+  server: part {{
+    The peer that accepts connections. It publishes its schema in `Welcome`.
+  }}
+
+  client: part {{
+    The peer that opens connections. It sends `Hello`, and may publish a schema of its own in
+    it.
+  }}
+
+  caller: part {{
+    The peer that makes a call: it assigns the call ID, sends the `Request` and finishes its
+    half of the call.
+  }}
+
+  callee: part {{
+    The peer that handles a call: all IDs in the call belong to its schema.
+  }}
+
+  owner: part {{
+    The peer that publishes a schema and assigns its IDs: the server for the schema in
+    `Welcome`, the client for the one in `Hello`.
+  }}
+
+  hub: part {{
+    A Sparrow server that hosts and routes facets published by other peers, called
+    [nodes](#parts.node). It combines them into the schema each session sees, authorizes
+    every call, and forwards calls by rewriting envelopes, never payloads.
+  }}
+
+  node: part {{
+    A peer that publishes facets to a hub and handles calls to them: a plugin process, an app
+    service, a remote machine, or another hub.
+  }}
+
+  controller: part {{
+    An operator or a controlling application, such as an orchestrator, that configures a hub
+    through `sparrow.hub.admin`.
+  }}
+
+  web_client: part {{
+    A client that implements the Sparrow Web Profile, such as the browser client: it trades a
+    login for a ticket and loads web modules.
+  }}
+
+  edge: part {{
+    A server instance of the Web Profile whose endpoints `/connect` returns, and which verifies
+    the tickets presented to it.
+  }}
+
+  host: part {{
+    The application that serves the Web Profile's HTTP resources (`/connect`, schemas and
+    assets) with the authentication it already has.
+  }}
+
+  web_module: part {{
+    An ES module a facet ships to web clients, as a `web.module` entry of its
+    [manifest](#assets.manifest).
+  }}
+
+  provider: part {{
+    Sparrow's embedded OpenID Connect provider: a library of Sparrow's Go distribution that a
+    program serves as its people's [sign-in](#sign_in), and that a hub trusts as any issuer.
+  }}
+
+  embedder: part {{
+    A program that serves the [provider](#parts.provider) at an issuer URL of its own and
+    configures it: its database, sealing key, clients and roles, and the interface its
+    administrators use.
+  }}
+
+  component: part {{
+    A released piece of software, such as a server, a client or an extension, that has a name
+    and a semver version and states in a [release manifest](#compat.manifest.release_manifest)
+    which contracts it provides and which it requires.
+  }}
+}

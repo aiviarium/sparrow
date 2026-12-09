@@ -1,0 +1,50 @@
+@display("Bindings and amends")
+amends: section {
+  | `=` sets what exists. `metadata.title = "Hello"` sets one field and keeps the others,
+  | while `metadata = { … }` replaces the whole value. Across files, the later amend takes
+  | effect, in reading order.
+
+  open_node: term {{
+    A node whose fields aren't fixed by a type: a file's [implicit root](#language.core_format.files.implicit_root), a map, an untyped
+    node, or a node of a kind or type flagged `<open>`. Setting or entering any name in it
+    creates that field.
+  }}
+
+  set_declared_fields: rule(system.checker) {
+    if {{ `=` or an entered body in a typed node names a field its type doesn't declare }}
+    must {{ report `no field` with the closest field }}
+    while {{ the node is closed }}
+  }
+
+  set_one_field: rule(system.checker) {
+    must {{ set only the field a path names, and keep the node's other fields, and replace the whole value when the path names the node itself }}
+    example {{ `ci.retries.staging = 0` after `ci.{ retries = { main = 0 } }`: both keys are set }}
+  }
+
+  flag_as_boolean: rule(system.checker) {
+    while {{ the node has no field of that name but its kind declares the flag }}
+    must {{ read `name = true` as setting the flag and `name = false` as clearing it }}
+    example {{ `development.work.selection.speculative = true`: the same as `selection<speculative>` }}
+  }
+
+  lists_change_by_calls: rule(system.interpreter) {
+    must_not {{ concatenate or merge a list implicitly }}
+    instead {{ replace it on assignment, and change it in place only through calls such as `requires.add(checks.e2e)`, `steps.remove(test_first)` and `types.insert(after = "fix", "perf")` }}
+  }
+
+  reading_order: rule(system.checker) {
+    must {{ apply settings top to bottom and left to right within a file, and a file on top of the files it includes, in include order }}
+    then {{ an amend in a file overrides the same path set in a file it includes }}
+  }
+
+  errors: section {
+    no_field: error(422, id = "unknown-field") {
+      title = "{node} (a {kind}) has no field {name}"
+      node: String
+      kind: String
+      name: String
+      | ‹node› is the node's path, or "the root"; ‹kind› is its kind or type.
+      | Reported as [language.core_format.amends.set_declared_fields] says.
+    }
+  }
+}

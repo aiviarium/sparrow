@@ -1,0 +1,83 @@
+@display("The interface")
+interface: section {
+  | The types and methods below make up the interface `sparrow.hub.admin` v1. An `optional`
+  | field has flag 0x1 and its plain type; `list<T>` is `[0, T]` and `map<K, V>` is
+  | `[1, K, V]`. Test vectors published with the spec give its canonical encoding and
+  | interface hash. The [`admin`](#admin) service states the interface as a contract, and
+  | [`hub_admin_v1`](#hub_admin_v1), its `sparrow.interface` binding, gives every id the tables
+  | give.
+
+  interface_document: rule {
+    must {{ name the interface document `sparrow.hub.admin` with version `1.3.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
+  }
+
+  types: section {
+    | | TypeId | Name              | Kind   | Fields or values (tag: name type)                                                                                     |
+    | | ------ | ----------------- | ------ | --------------------------------------------------------------------------------------------------------------------- |
+    | | 64     | `Config`          | struct | 0: nodes `map<string, NodeConfig>`; 1: defaults `optional map<bytes, string>`; 2: extensions `optional map<string, bytes>`; 3: grants `optional list<Grant>`; 4: slices `optional map<string, Slice>` |
+    | | 65     | `NodeConfig`      | struct | 0: link `Link`; 1: peer `optional bool`; 2: enabled `optional bool`; 3: extensions `optional map<string, bytes>`       |
+    | | 66     | `Link`            | union  | 0: dial `Dial`; 1: credential `string`; 2: mount `Mount`                                                              |
+    | | 67     | `Dial`            | struct | 0: url `string`; 1: pin `bytes`; 2: credential `string`                                                               |
+    | | 68     | `Snapshot`        | struct | 0: revision `uint`; 1: config `Config`; 2: state `RevisionState`; 3: confirmInMs `optional uint`                      |
+    | | 69     | `CommitRequest`   | struct | 0: base `uint`; 1: config `Config`; 2: confirmWithinMs `uint`                                                         |
+    | | 70     | `ValidateRequest` | struct | 0: base `uint`; 1: config `Config`                                                                                    |
+    | | 71     | `Problem`         | struct | 0: path `list<string>`; 1: message `string`                                                                           |
+    | | 72     | `Problems`        | alias  | `list<Problem>`                                                                                                       |
+    | | 73     | `Secret`          | struct | 0: name `string`; 1: value `bytes`                                                                                    |
+    | | 74     | `Names`           | alias  | `list<string>`                                                                                                        |
+    | | 75     | `Event`           | union  | 0: snapshot `Snapshot`; 1: revision `RevisionEvent`; 2: node `NodeEvent`                                              |
+    | | 76     | `RevisionEvent`   | struct | 0: revision `uint`; 1: state `RevisionState`; 2: confirmInMs `optional uint`                                          |
+    | | 77     | `RevisionState`   | enum   | sigils 64 `RevisionState.pending`, 65 `RevisionState.confirmed`, 66 `RevisionState.rolledBack`                        |
+    | | 78     | `NodeEvent`        | struct | 0: node `string`; 1: revision `uint`; 2: state `NodeState`; 3: message `optional string`; 4: quarantined `optional list<QuarantinedFacet>`; 5: slice `optional string` |
+    | | 79     | `NodeState`        | enum   | sigils 67 `NodeState.connected`, 68 `NodeState.offline`, 69 `NodeState.disabled`, 70 `NodeState.removed`                                |
+    | | 80     | `QuarantinedFacet` | struct | 0: facet `string`; 1: reason `string`; 2: implements `optional bytes`                                                                   |
+    | | 81     | `Grant`            | struct | 0: principal `string`; 1: target `string`; 2: level `Level`                                                                             |
+    | | 82     | `Level`            | enum   | sigils 71 `Level.view`, 72 `Level.use`, 73 `Level.manage`                                                                               |
+    | | 83     | `Slice`            | struct | 0: scope `list<string>`                                                                                                                 |
+    | | 84     | `Mount`            | union  | 0: key `MountKey`; 1: login `MountLogin`                                                                                                |
+    | | 85     | `MountKey`         | struct | 0: url `string`; 1: secret `string`; 2: pin `optional bytes`                                                                            |
+    | | 86     | `MountLogin`       | struct | 0: origin `string`; 1: source `string`; 2: pin `optional bytes`                                                                         |
+    |
+    | Sigils 64 to 73 are kind 0 (enum values).
+
+    confirm_in_ms: term {{
+      `confirmInMs`: the time left before the deadline, measured by the hub when it sent the
+      message, so clocks need not agree.
+    }}
+
+    problem_path: rule(parts.hub) {
+      must {{ list in a `Problem.path` the keys from the document root to the problem, using the field names of [the document](#hub_admin.document) and a union's variant name as one more key, with byte-string map keys as lowercase hex and a list position as its decimal index }}
+      example {{ `["nodes", "acme.charts", "link", "dial", "pin"]`, or `["grants", "2", "target"]` }}
+    }
+
+  }
+
+  methods: section {
+    | One service, 0 `Admin`:
+    |
+    | | MethodId | Name           | Input             | Output       | Flags                  | Behaviour                                                                                                                                                                                                   |
+    | | -------- | -------------- | ----------------- | ------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | | 0        | `get`          | `unit`            | `Snapshot`   | idempotent             | The applied revision and document, and its state.                                                                                                                                                          |
+    | | 1        | `validate`     | `ValidateRequest` | `Problems`   | idempotent             | Validates without changing anything; an empty list means valid. A stale `base` fails with `aborted`.                                                                                                      |
+    | | 2        | `commit`       | `CommitRequest`   | `uint`       |                        | Validates and applies ([applying a commit](#hub_admin.configuration.applying), [confirmation and rollback](#hub_admin.configuration.confirmation)); returns the new revision. Errors: `aborted` (stale base, or a commit is pending), `failed_precondition` (invalid; `details` is the `dynamic` value `[72, problems]`). |
+    | | 3        | `confirm`      | `uint`            | `unit`       | idempotent             | Errors: `not_found`.                                                                                                                                                                                        |
+    | | 4        | `rollback`     | `uint`            | `uint`       |                        | Rolls a pending revision back at once and returns the new revision. Errors: `not_found`.                                                                                                                  |
+    | | 5        | `setSecret`    | `Secret`          | `unit`       |                        | Errors: `already_exists`, `invalid_argument` (bad name).                                                                                                                                                    |
+    | | 6        | `deleteSecret` | `string`          | `unit`       | idempotent             | Errors: `failed_precondition` (still referenced).                                                                                                                                                           |
+    | | 7        | `listSecrets`  | `unit`            | `Names`      | idempotent             | Secret names only.                                                                                                                                                                                          |
+    | | 8        | `watch`        | `unit`            | `[3, Event]` | output ends with `End` | [Watching](#hub_admin.watching).                                                                                                                                                                            |
+    |
+    | `watch`'s output is a stream, so it sets flag 0x10; no other half is a stream or reaches
+    | `[4]`. `watch` does not set the hint flag 0x4, because its first event holds the whole
+    | document.
+
+    method_behaviour: rule(parts.hub) {
+      must {{ implement each method with the input, output, flags, behaviour and errors the table gives }}
+    }
+
+    commit_details: rule(parts.hub) {
+      when {{ `commit` fails with `failed_precondition` because the document is invalid }}
+      must {{ set the error's `details` to the `dynamic` value `[72, problems]` }}
+    }
+  }
+}

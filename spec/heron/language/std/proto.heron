@@ -1,0 +1,9 @@
+@display("std/proto")
+proto: feature {
+  | Binds services to gRPC services, served over gRPC, gRPC-Web and Connect, and types to protobuf messages.
+  |
+  | Its surface is declared in `std/proto/package.heron`, at 2.0, whose types the API reference renders.
+  | The [binding kind](#language.apis.transports.binding_kind) `service`, its `all_calls` flag, its `method` entries, its `metadata` and `field`
+  | placements, its `field`, `reserved` and `code` statements and their enums are specified in
+  | [gRPC and Connect](#language.apis.grpc), and the encodings in [Encodings](#language.data.encodings).
+}

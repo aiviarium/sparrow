@@ -1,0 +1,52 @@
+@display("Embedding and administration")
+administration: section {
+  | The provider has no Sparrow interface of its own. The embedder offers its administration
+  | through an interface of its own and decides who may call it, as the
+  | [directory](#directory) leaves account administration to whoever manages accounts.
+
+  configuration: rule(parts.embedder) {
+    must {{ give the provider its issuer URL, its database, its sealing key, its clients, its roles, whether passwords are allowed and the proxies it trusts }}
+  }
+
+  operations: rule(parts.provider) {
+    must {{ offer the embedder these operations on accounts: list and look one up, invite, reset a sign-in, change a role, activate and deactivate, end a pause of password sign-in, remove and import }}
+  }
+
+  own_credentials: rule(parts.provider) {
+    must {{ offer the embedder, for a signed-in person, the list of their own credentials, removing one, and a link that adds one }}
+  }
+
+  deactivation: rule(parts.provider) {
+    must {{ end an account's sessions and refresh tokens when it is deactivated }}
+  }
+
+  activation_needs_credential: rule(parts.provider) {
+    must {{ refuse to activate an account that has no credential }}
+  }
+
+  pages: rule(parts.provider) {
+    must {{ serve its own pages for signing in, redeeming an invite, adding a credential and confirming a device code, at the issuer URL }}
+  }
+
+  security_events: rule(parts.provider) {
+    must {{ report to the embedder, for its audit, sign-ins that succeed and fail, pauses, invites, resets, changes of role and of activity, and credentials added and removed }}
+  }
+
+  failed_name_unreported: rule(parts.provider) {
+    must_not {{ report the name tried in a failed sign-in }}
+    rationale {{ people type their password into the name field }}
+  }
+
+  tls: rule(parts.provider) {
+    must {{ serve over TLS with the certificate the embedder gives, and reread it when it changes }}
+  }
+
+  own_certificate: rule(parts.provider) {
+    when {{ the embedder gives no certificate }}
+    must {{ serve with a certificate of a certificate authority of its own, renewed before it expires, and hand the embedder that authority's certificate for the hub's issuer entry }}
+  }
+
+  embedder_output: rule(parts.embedder) {
+    must {{ hand the first administrator's invite to its operator once, in the output of the command that set the provider up, and never in a log }}
+  }
+}

@@ -1,0 +1,34 @@
+@display("Interface documents")
+interfaces: section {
+  | The `sparrow.interfaces` v1 interface serves the interface documents a hub holds by their
+  | hash ([interface documents](#hub.interface_documents)), so a client, or a hub that mounts
+  | this one, can read the document an `implements` hash stands for. The
+  | [`sparrow_interfaces`](#sparrow_interfaces) service states the interface as a contract,
+  | and [`interfaces_v1`](#interfaces_v1), its `sparrow.interface` binding, gives every id.
+  | Test vectors published with the spec give its canonical encoding and interface hash.
+  |
+  | It has one service, 0 `Interfaces`, with one method, 0 `get`, which is idempotent, takes
+  | an interface hash as `bytes`, returns the canonical encoding of an interface document as
+  | `bytes`, and fails with `not_found`.
+
+  interface_document: rule {
+    must {{ name the interface document `sparrow.interfaces` with version `1.0.0`, carrying no annotations, with no types or sigils of its own and methods that list no errors, since every error they use is a core code }}
+  }
+
+  interfaces_facet: rule(parts.hub) {
+    must {{ publish a facet named `sparrow.interfaces`, version `1.0.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)) }}
+  }
+
+  get_document: rule(parts.hub) {
+    must {{ answer `get` with the canonical encoding of the [held document](#hub.interface_documents.held_document) whose interface hash is the input, and fail it with `Error(not_found)` when it holds none }}
+  }
+
+  check_document: rule(parts.client) {
+    must {{ take a document from `get` as the one it asked for only when its interface hash equals the hash it asked with }}
+    then {{ a document is checked by its address, whoever serves it }}
+  }
+
+  published_vectors: rule {
+    must {{ publish, as a reference implementation, the interface document of `sparrow.interfaces` and its hash as test vectors }}
+  }
+}

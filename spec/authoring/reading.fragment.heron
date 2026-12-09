@@ -1,0 +1,7 @@
+| An [implementer](#implementer) loads one subtree and the surface of what
+| its rules target. Everything else is loaded when a link leads there. A subtree is
+| complete when that's enough to build it.
+
+subtree_is_enough: rule(author) {
+  must {{ write each feature, section and command so that its subtree, the terms it links and the surface of its targets are all an implementer needs }}
+}

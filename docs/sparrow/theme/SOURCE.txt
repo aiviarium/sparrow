@@ -1,0 +1,3 @@
+lockup-sparrow-text.svg and sparrow-16.svg are copied unchanged from the Sparrow repository
+(client/src/ui/brand/ at commit 6b3e747), which has them from aiviarium/.github@22ff476 brand/.
+The -light variants are recoloured here for light backgrounds. Copy the originals again to update.

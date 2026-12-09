@@ -1,0 +1,28 @@
+@display("std/types")
+types: feature {
+  | Records, enums, unions, interfaces, errors, services, calls and notifications, and the types data and APIs build on.
+  | It's one of the [prelude packages](#language.core_format.imports.packages.prelude_packages). Every tree sees it without an import.
+  |
+  | Its surface is declared in `std/types/package.heron`, at 2.0. Its kinds, from [`type`](#types.type) on, and its
+  | flags are in the [schema reference](#tools.docs.reference.schema_reference), each with what it contains and where it goes. They're
+  | specified in [Records](#language.data.types.type_kind), [Enums](#language.data.types.enum_kind),
+  | [unions](#language.data.types.union_kind) and [untagged unions](#language.data.types.untagged_union),
+  | [Interfaces](#language.data.types.interface_kind), [Error types](#language.data.types.error_type) and
+  | [the contract](#language.specifications.contract.error_kind), [services and calls](#language.apis.apis_and_ops),
+  | [examples](#language.apis.examples) and [responses](#language.apis.responses). Its types are specified where their behaviour is:
+  |
+  | | Export                           | Specified in                                                                                                                |
+  | | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+  | | `Patch`, `Stream`, `Result`      | [Patch](#language.data.types.patch_type), [streams](#language.apis.streams), [`attempt`](#language.scripting.code.failures) |
+  | | `Timestamp`, `Duration`, `Money` | [Typed strings](#language.data.typed_strings), [encodings](#language.data.encodings)                                        |
+  | | `u8` … `i64`, `f32`, `f64`       | [Scalars](#language.data.values.scalar)                                                                                     |
+  | | `Literal`, `Uuid`                | [Types](#language.data.types)                                                                                               |
+  |
+  | 2.0 replaced `api` and `op` with `service`, `call` and `notification`, as [Services and calls](#language.apis.apis_and_ops)
+  | says, and added constant enums, `enum("a", "b")` and `enum(low = 1, high = 9)`, `Literal(v)` and `Uuid`.
+
+  unit_members_dropped: rule {
+    must {{ declare `Duration` and `Money` without members, so a `Duration` or `Money` value is only its parsed string and the wire's milliseconds or decimal }}
+    example {{ the members `days` … `millis` of `Duration` and `amount` and `currency` of `Money` are read by nothing and go }}
+  }
+}

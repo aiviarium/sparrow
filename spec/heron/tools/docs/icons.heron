@@ -1,0 +1,157 @@
+icons: section {
+  | A node can have an icon, a small monochrome mark the docs show beside its name where a
+  | reader scans: the navigation, a page's title, the cards of a home page. Icons are
+  | information about a node, declared in Heron like any other: a package declares the icons it
+  | offers, a node names one, and a kind can name the one its nodes show. Prose has no
+  | shortcode or emoji syntax: what a sentence says is said in words.
+
+  icon_kind: term {{
+    `name: svg_icon { file = "…" }`, `std/site`'s kind for an icon a package offers: `file`,
+    the path of a monochrome SVG file, relative to the file that declares the icon, drawn in
+    `currentColor`. The icon's name is its node's name with each `_` read as `-`, so
+    `book_open` is `book-open`.
+  }}
+
+  icon_mark: term {{
+    `@icon("name")`, `std/core`'s annotation on any node, declared once, in the core, for
+    every tree and every package that declares kinds: the icon the node shows. On a kind's
+    declaration, it's the icon every node of that kind shows unless the node names its own.
+  }}
+
+  | A package can keep its icons together in an `icon_set`.
+
+  declaring: section {
+    bundled_icons: rule(system.checker) {
+      must {{ offer, in `std/site`, a set of [icons](#tools.docs.icons.icon_kind) from Lucide, under its ISC license kept beside them, as `svg_icon` nodes like any a package declares, and the renderer takes its icons from them and from the ones the theme gives callouts }}
+    }
+
+    package_icons: rule(system.checker) {
+      must {{ let any package declare [icons](#tools.docs.icons.icon_kind) of its own, and let an icon a tree declares shadow an imported one of the same name }}
+      example {{ a tree's `book_open: svg_icon { file = "./art/book.svg" }` is the `book-open` its `@icon("book-open")` shows, in place of Lucide's }}
+    }
+
+    icon_svg_read: rule(system.checker) {
+      must {{ read an [icon](#tools.docs.icons.icon_kind)'s `file` as one SVG element with a `viewBox`, and report a file that's missing or isn't one }}
+    }
+
+    names_resolve: rule(system.checker) {
+      must {{ resolve the name an [icon mark](#tools.docs.icons.icon_mark) gives to an [icon](#tools.docs.icons.icon_kind) of the tree or of a package it imports, and report a name none has, with the names closest to it }}
+      example {{ `@icon("book-opn")` reports `no icon book-opn; did you mean book-open?` }}
+    }
+
+    kind_default: rule(system.docs_generator) {
+      must {{ show for a node the icon its own [icon mark](#tools.docs.icons.icon_mark) names, or else the one its kind's declaration names }}
+    }
+
+    no_emoji: rule(system.checker) {
+      must_not {{ read a shortcode such as `:rocket:` in prose as an icon or an emoji }}
+      instead {{ keep icons to [icon marks](#tools.docs.icons.icon_mark) on nodes }}
+    }
+  }
+
+  showing: section {
+    | Icons help a reader scan and never say what the words don't. They're shown where a
+    | reader looks for a node among others, small and in the text's colour.
+
+    where_shown: rule(system.docs_generator) {
+      must {{ show the icon a node shows, its own or its kind's, before its name in its page's title and on the cards of a landing page }}
+    }
+
+    where_shown_marks: rule(system.docs_generator) {
+      must {{ show the icon its own [icon mark](#tools.docs.icons.icon_mark) names before its name in the navigation's group headings, on the cards of a home page and in the [area switcher](#tools.docs.site.area_switcher) }}
+    }
+
+    nav_marked_icons: rule(system.docs_generator) {
+      must {{ show before the name of an entry of the navigation's top level the icon its node's own [icon mark](#tools.docs.icons.icon_mark) names }}
+    }
+
+    nav_no_sub_item_icons: rule(system.docs_generator) {
+      must_not {{ show an icon, or keep an icon's space, before the name of a sub-item of the navigation, an entry of a branch or of a group that opens, at any depth, whatever icon its node or its page type has }}
+      then {{ a sub-item's name starts where its parent's does, and icons stand at the top level alone }}
+    }
+
+    nav_page_type_icons: rule(system.docs_generator) {
+      while {{ an entry of the navigation's top level is an [authored page](#language.markup.authored_pages.authored_page) whose node has no [icon mark](#tools.docs.icons.icon_mark) of its own }}
+      must {{ show before its name the icon of its page type, a tutorial's, a how-to's, a concept's or a guide's, which its page's title shows }}
+    }
+
+    nav_site_page_icons: rule(system.docs_generator) {
+      must {{ show before the names of the site's own pages in the navigation the icons `puzzle` for Features, `circle-alert` for Errors, `book-a` for Glossary and `circle-dashed` for Gaps }}
+    }
+
+    nav_no_kind_icons: rule(system.docs_generator) {
+      must_not {{ show the icon of a node's kind in an entry of the navigation but an authored page's }}
+      then {{ a feature, a section and the like show an icon in the navigation only at the top level where `@icon` sets one, and a deep tree reads as its names }}
+    }
+
+    nav_top_level_icons: rule(system.docs_generator) {
+      while {{ a top-level entry of a [site area](#tools.docs.site.site_area)'s navigation doesn't show an icon of its own, its node's or its page type's }}
+      must {{ show before its name `files` when it has entries below it, and `file-text` when it has none }}
+      then {{ every name of the top level starts at the same place, and the guides of its branches line up under the icons }}
+    }
+
+    nav_icons_aligned: rule(system.docs_generator) {
+      while {{ an entry of a top-level list of the navigation shows an icon }}
+      must {{ leave the space of an icon, of the same size, before the name of each entry of that list that shows none }}
+      then {{ the names of one list line up }}
+    }
+
+    kinds_as_icons: rule(system.docs_generator) {
+      while {{ the lens's `kinds` is `ICON`, as it is unless set }}
+      must {{ name a node's kind, on the pages of every lens written in HTML, only by its icon before its name, in titles, headings, list entries, cards, search results, lists of what names a node and the outline }}
+      then {{ a reader tells a goal from a rule by its mark, and no page spells out "section" or "rule" beside a name }}
+    }
+
+    kinds_as_icons_label: rule(system.docs_generator) {
+      while {{ the lens's `kinds` is `ICON`, as it is unless set }}
+      must {{ label the icon with the kind's name for assistive technology and as a tooltip, and never write it in words beside the name }}
+    }
+
+    kind_icons_muted: rule(system.docs_generator) {
+      must {{ show beside each result of the search and each entry of a page's outline the icon of its node, at the size of the result's or the entry's text and in a faint level of text }}
+    }
+
+    theme_icons: rule(system.docs_generator) {
+      must {{ give each callout, a note, a tip, a warning or a danger, an icon of its own from the theme, the same on every site }}
+    }
+
+    inline_svg: rule(system.docs_generator) {
+      must {{ write an icon as inline SVG in `currentColor`, sized to the text beside it and hidden from assistive technology, with a label of its own only where it stands without text }}
+    }
+
+    used_icons_only: rule(system.docs_generator) {
+      must {{ write to a site the icons its pages and its search show, and no other }}
+    }
+
+    no_icons_for_agents: rule(system.docs_generator) {
+      must_not {{ write an icon into the agent lens, a Markdown export or any plain-text output }}
+      instead {{ say what the icon would mark in words, as the node's name and kind already do }}
+    }
+  }
+
+  editing: section {
+    icon_completion: rule(system.language_server) {
+      must {{ complete the names of the tree's [icons](#tools.docs.icons.icon_kind) inside an [icon mark](#tools.docs.icons.icon_mark)'s string, and show the icon's SVG in the hover of the mark and of the icon's declaration }}
+    }
+  }
+
+  errors: section {
+    @display("Unknown icon")
+    unknown_icon: error(422, id = "icon") {
+      title = "no icon {name}{hint}"
+      name: String
+      hint: String
+      | An [icon mark](#tools.docs.icons.icon_mark) names an icon no `icon` node of the tree or its imports declares. The hint names the closest icons there are.
+      | Reported as [tools.docs.icons.declaring.names_resolve] says.
+    }
+
+    @display("Unreadable icon")
+    bad_icon_svg: error(422, id = "icon") {
+      title = "{name}: {reason}"
+      name: String
+      reason: String
+      | An [icon](#tools.docs.icons.icon_kind)'s `file` is missing, unreadable, or not one SVG element with a `viewBox`.
+      | Reported as [tools.docs.icons.declaring.icon_svg_read] says.
+    }
+  }
+}

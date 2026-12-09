@@ -1,0 +1,10 @@
+@display("std/sparrow")
+sparrow: feature {
+  | Binds services to the services of a [Sparrow facet](#language.apis.sparrow.sparrow_facet), calls and notifications to its
+  | methods, and the types they reach to the facet's type definitions, numbered by tag, TypeId and sigil.
+  |
+  | Its surface is declared in `std/sparrow/package.heron`, at 2.0, whose types the API reference renders.
+  | The `facet` kind and its `service` blocks, their `method` and `notification` entries, the `tag` placement,
+  | the facet's `tag`, `type_id`, `sigil`, `sparse`, `reserved`, `retired` and `code` statements and the `Code`
+  | enum are specified in [Sparrow](#language.apis.sparrow).
+}

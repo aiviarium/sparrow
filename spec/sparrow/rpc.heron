@@ -1,0 +1,418 @@
+@display("RPC messages")
+@icon("arrow-right-left")
+rpc: feature(sparrow.streaming, sparrow.compact) {
+  | Every call has a call ID chosen by the caller, whether it runs on the shared lane or a
+  | leased stream. Each side of a call finishes its half with a defined message, and the call
+  | ends when both halves are finished. Cancellation is a message rather than a stream reset,
+  | so a leased stream survives it and returns to the pool.
+
+  @display("Call IDs and call lifetime")
+  call_lifetime: section {
+    @display("Caller's half")
+    callers_half: term {{
+      The caller's side of a call. It is finished by the `Request` itself, unless the method has
+      flag 0x8 (input ends with End); then by `End` or `Cancel`.
+    }}
+
+    @display("Callee's half")
+    callees_half: term {{
+      The callee's side of a call. It is finished by `Response`, unless the method has flag 0x10
+      (output ends with End); then by `End`. `Error` finishes it at any time.
+    }}
+
+    call_id_parity: rule(parts.caller) {
+      must {{ assign the call ID, even for a client and odd for a server, so they never collide, with ID 0 reserved for notifications, which get no reply }}
+    }
+
+    increasing_ids: rule(parts.caller) {
+      must {{ make its call IDs, apart from 0, strictly increase }}
+    }
+
+    id_reuse: rule(parts.callee) {
+      if {{ a `Request`'s ID belongs to a call it has not finished, or the `Request` arrives on a leased stream that is not idle (both halves of its last call finished) }}
+      must {{ treat it as a `protocol_error` }}
+      then {{ receivers need not detect reuse of IDs they no longer track, which would take unbounded memory }}
+    }
+
+    fixed_end_flags: rule {
+      must {{ keep flags 0x8 and 0x10 fixed for the life of the method }}
+      then {{ both peers always agree whether `End` is coming, even while the schema changes }}
+    }
+
+    closing_tokens: rule(parts.peer) {
+      when {{ a peer sends `End`, `Error` or `Cancel` }}
+      must {{ close every byte token it opened in the call, cut off the data not yet marked `fin`, and, as the receiver, discard any later `Bytes` for the call }}
+      then {{ a referenced token that was cut off or never sent reaches the application as `data_loss` }}
+    }
+
+    call_end: rule(parts.caller) {
+      when {{ both halves of a call are finished }}
+      must {{ end the call: forget its ID, and count a leased stream it ran on as idle again }}
+    }
+
+    callee_first: rule(parts.callee) {
+      if {{ the callee finishes first while input is still arriving }}
+      must {{ forget the call ID, ignore that input and grant no more credit for it, and, on a leased stream, still note when the [caller's half](#rpc.call_lifetime.callers_half) finishes, with one flag per stream }}
+      rationale {{ Only then is the stream idle. }}
+    }
+
+    end_after_final: rule(parts.caller) {
+      when {{ the callee's final message arrives }}
+      must {{ send `End` (or `Cancel`) next, with no further `Item` or `Bytes` }}
+    }
+
+    unknown_call_ids: rule(parts.peer) {
+      must {{ ignore messages for an unknown or ended call ID }}
+    }
+
+    unknown_methods: rule(parts.callee) {
+      must {{ answer a `Request` naming a facet or method it does not have with `Error(unimplemented)`, and drop a notification naming one }}
+    }
+
+    remembered_flags: rule(parts.callee) {
+      must {{ remember the flags of every method it has published in the session and decide from them whether the caller's half is still open, assuming no flags for a method it never published }}
+    }
+
+    zero_id_requests: rule(parts.callee) {
+      must {{ drop a call-ID-0 `Request` for a method without flag 0x2, and answer a `Request` with another ID for a method with flag 0x2 with `Error(invalid_argument)` }}
+    }
+  }
+
+  @display("Call messages")
+  call_messages: section {
+    | The [`call_messages`](#call_messages) format states each message's layout.
+    |
+    | | Kind | Message    | Sent by | Carries                                                    |
+    | | ---- | ---------- | ------- | ---------------------------------------------------------- |
+    | | 16   | `Request`  | caller  | The method's input and the call's metadata                 |
+    | | 17   | `Response` | callee  | A unary result                                             |
+    | | 18   | `Item`     | either  | One stream element                                         |
+    | | 19   | `End`      | either  | Trailers; it finishes the sender's half                    |
+    | | 20   | `Error`    | callee  | A status sigil, a message and optional details             |
+    | | 21   | `Progress` | callee  | Units done, the total when known, and an optional note     |
+    | | 22   | `Headers`  | callee  | Metadata, optional, before the first `Item` or `Bytes`     |
+    | | 23   | `Cancel`   | caller  | A status sigil                                             |
+    | | 24   | `Credit`   | either  | Bytes of credit                                            |
+    | | 25   | `Bytes`    | either  | A chunk of a byte stream, its token and whether it's last  |
+    |
+    | `metadata` and `trailers` are `{ * symbol => any }`. Core keys use reserved sigils;
+    | applications use their own sigils or text keys.
+    |
+    | | Sigil | Key          | Type             | Meaning                                                                                                                                  |
+    | | ----- | ------------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+    | | 32    | `deadline`   | uint             | Milliseconds the caller will wait. The callee answers `Error(deadline_exceeded)` when it passes.                                         |
+    | | 33    | `trace`      | bytes            | W3C `traceparent` packed into 26 bytes: version (1), trace ID (16), parent ID (8), flags (1).                                            |
+    | | 34    | `(reserved)` | —                | Reserved. (The first rule of [live updates](#schema.canonical_form.live_updates) already prevents a peer from using IDs its partner has not acknowledged.) |
+    | | 35    | `credit`     | uint             | Initial credit in bytes the caller grants for the callee's half, replacing the default. Any value is allowed; 0 makes the callee wait for a `Credit`. |
+    | | 36    | `context`    | bytes            | Hub Profile: opaque call context issued by a hub ([call context](#hub.context)).                                                         |
+    | | 37    | `principal`  | string           | Hub Profile: the principal a forwarded call acts for ([call context](#hub.context)).                                                     |
+    | | 38    | `groups`     | array of strings | Hub Profile: the groups the hub holds for that principal ([call context](#hub.context)).                                                 |
+
+    unknown_metadata: rule(parts.peer) {
+      must {{ ignore unknown keys of `metadata` and `trailers` }}
+    }
+
+    headers_placement: rule(parts.callee) {
+      must {{ send `Headers`, when it sends one, before the first `Item` or `Bytes` of the call }}
+    }
+  }
+
+  @display("Call shapes")
+  shapes: section {
+    | | Shape         | Input type | Output type      | Caller sends                                          | Callee sends                                   |
+    | | ------------- | ---------- | ---------------- | ----------------------------------------------------- | ---------------------------------------------- |
+    | | Unary         | `T`        | `U`              | `Request(input)`                                      | `Response(output)`                             |
+    | | Server stream | `T`        | `[3, U]`         | `Request(input)`                                      | `Headers`?, `Item`…, `End`                     |
+    | | Client stream | `[3, T]`   | `U`              | `Request(null)`, `Item`…, `End`                       | `Response(output)`                             |
+    | | Bidi stream   | `[3, T]`   | `[3, U]`         | `Request(null)`, `Item`…, `End`                       | `Headers`?, `Item`…, `End`                     |
+    | | Upload        | `[4]`      | `U`              | `Request(null)`, `Bytes`… (last with `fin`), `End`    | `Response(output)`                             |
+    | | Download      | `T`        | `[4]`            | `Request(input)`                                      | `Headers`?, `Bytes`… (last with `fin`), `End`  |
+    | | Notification  | `T`        | `unit`, flag 0x2 | `Request` with call ID 0, on the shared lane          | nothing                                        |
+    |
+    | A subscription is a server-stream call that stays open until either side ends it. On the
+    | shared lane it costs no stream of its own.
+
+    shape_messages: rule(parts.peer) {
+      must {{ send the messages its role in the call's shape lists in the table, in that order }}
+    }
+
+    error_instead: rule(parts.callee) {
+      may {{ send `Error` instead of its normal final message, in every shape }}
+    }
+
+    referenced_tokens: rule(parts.peer) {
+      when {{ a `Request` or `Response` value references [byte tokens](#rpc.byte_streams) }}
+      must {{ follow it with the `Bytes` for those tokens and finish its half with `End` }}
+    }
+
+    notifications_no_bytes: rule(parts.caller) {
+      must_not {{ send byte data with a notification }}
+    }
+
+    notifications_best_effort: rule(parts.callee) {
+      may {{ drop notifications it cannot buffer, and close a session that floods it with `GoAway(resource_exhausted)` }}
+      then {{ notifications are best-effort; use a unary call when delivery matters }}
+    }
+  }
+
+  @display("Flow control")
+  flow_control: section {
+    | Every call is flow-controlled with credit, per direction, on every stream.
+
+    credit_unit: rule(parts.peer) {
+      must {{ count credit in bytes: each `Item` and `Progress` message counts the length of its CBOR data item, the whole message without its length prefix (so the count is the same over WebSocket), and each `Bytes` message counts the length of `data` }}
+      then {{ `Request`, `Response`, `Headers`, `End`, `Error`, `Cancel` and `Credit` do not count; each is bounded by `maxMessageSize` and occurs at most once per call or carries no data }}
+    }
+
+    initial_credit: rule(parts.peer) {
+      must {{ start each direction of a call with `sharedCredit` (default 64 KiB) on the shared lane or `leaseCredit` (default 1 MiB) on a leased stream }}
+    }
+
+    initial_credit_metadata: rule(parts.caller) {
+      may {{ set the callee's initial credit with the `credit` metadata key }}
+    }
+
+    granting: rule(parts.peer) {
+      must {{ grant more credit by sending `Credit [24, call_id, amount]`, grants adding up }}
+    }
+
+    grant_at_half: rule(parts.peer) {
+      should {{ grant more credit once about half of its credit is used }}
+    }
+
+    sending: rule(parts.peer) {
+      may {{ send a message whenever its remaining credit is above zero, even if the message is larger, the credit then going negative until more is granted }}
+      then {{ messages bigger than the window still make progress }}
+    }
+
+    waiting: rule(parts.peer) {
+      while {{ a sender's credit is zero or negative }}
+      must {{ wait, except for messages that count zero bytes, such as an empty final `Bytes` chunk, which are never held back }}
+    }
+
+    violation: rule(parts.peer) {
+      if {{ a peer sends with no credit left, and has broken the protocol for that call }}
+      must {{ as the callee, answer `Error(protocol_error)`, and as the caller, send `Cancel(protocol_error)` }}
+    }
+
+    memory_bound: rule(parts.peer) {
+      must {{ buffer at most its granted credit plus one `maxMessageSize` per call direction }}
+      then {{ a session needs at most about `maxConcurrentCalls` × (credit + `maxMessageSize`) for buffered data, plus one `Request` and one `Headers` per call, each up to `maxMessageSize` }}
+    }
+
+    grow_credit: rule(parts.peer) {
+      should {{ grow the credit it grants toward the bandwidth-delay product, so the 64 KiB shared-lane default does not cap throughput on fast links }}
+    }
+  }
+
+  @display("Cancellation and deadlines")
+  cancellation: section {
+    cancel: rule(parts.caller) {
+      must {{ cancel with `Cancel(status)`, normally `cancelled`, which it may send while the callee's half is open }}
+      then {{ it finishes the caller's half if that was still open, closes its byte tokens, and asks the callee to stop }}
+    }
+
+    stop_work: rule(parts.callee) {
+      when {{ the callee receives `Cancel` }}
+      should {{ stop work }}
+    }
+
+    final_after_cancel: rule(parts.callee) {
+      when {{ the callee receives `Cancel` }}
+      must {{ answer with a final message, normally `Error(cancelled)`, unless it has already sent one }}
+      then {{ the call ends as [call lifetime](#rpc.call_lifetime) says, so a leased stream returns to the pool in a clean state }}
+    }
+
+    unanswered_cancel: rule(parts.caller) {
+      if {{ no final message arrives within about 5 s of a `Cancel` }}
+      must {{ give up: on a leased stream, reset the stream ([leasing](#streams.leasing)), which also tells the callee, and count the call as long as it counts the stream; on the shared lane, keep counting the call toward `maxConcurrentCalls` until the final message arrives }}
+    }
+
+    broken_peer: rule(parts.caller) {
+      if {{ no final message arrives within 30 s of a `Cancel` on the shared lane }}
+      must {{ treat the peer as broken and close the session with `GoAway(protocol_error)` }}
+    }
+
+    deadline_passed: rule(parts.callee) {
+      when {{ a call's `deadline` passes }}
+      must {{ send `Error(deadline_exceeded)` }}
+    }
+
+    caller_deadline: rule(parts.caller) {
+      may {{ send `Cancel(deadline_exceeded)` when its own timer fires }}
+    }
+  }
+
+  concurrency: section {
+    | Messages of one call are ordered because they share a stream. Calls are independent of
+    | each other.
+
+    max_concurrent: rule(parts.caller) {
+      must_not {{ have more than `maxConcurrentCalls` calls open as caller, counting the shared lane and leased streams together, and counting a call until it has both sent its own last message and seen the callee's final one }}
+      then {{ notifications do not count }}
+    }
+
+    callee_count: rule(parts.callee) {
+      must {{ count a call from its `Request` until it has sent its own final message or ended its direction of the call's stream, and then forget it, ignoring later messages for it }}
+      then {{ because the callee always stops counting first, a caller within its limit is never refused, even though QUIC does not order streams, except by a callee that left a `Cancel` unanswered past 5 s }}
+    }
+
+    excess_requests: rule(parts.callee) {
+      must {{ answer requests beyond `maxConcurrentCalls` with `Error(resource_exhausted)` }}
+    }
+  }
+
+  @display("Example")
+  call_example: section {
+    | A unary call with call ID 2 to method 1042 (`Panels.open`) of facet 16, with input struct
+    | `["settings", true]`, on an idle leased stream. The `Request` finished the caller's half
+    | and the `Response` finished the callee's, so the call has ended and the stream is idle
+    | again. The same call in JSON-RPC carries the method name and field names as strings;
+    | here the whole request is 19 bytes.
+
+    @display("A unary call")
+    unary_call: example {
+      | ```text
+      | ; caller -> callee
+      | 13                                  ; message length 19 (varint)
+      | 86                                  ; array(6)
+      |    10                               ;   16  Request
+      |    02                               ;   2  call_id
+      |    10                               ;   16  facet_id
+      |    19 04 12                         ;   1042  method_id
+      |    a0                               ;   {}  metadata
+      |    82 68 73 65 74 74 69 6e 67 73 f5 ;   ["settings", true]
+      |
+      | ; callee -> caller, same stream
+      | 04 83 11 02 f6                      ; length 4, [17, 2, null]
+      | ```
+    }
+  }
+
+  @display("Byte streams")
+  byte_streams: section {
+    | Byte data travels in `Bytes` messages: `[25, call_id, token, data, fin]`. The CBOR
+    | header on `data` is 1 to 9 bytes per chunk.
+
+    zero_copy: rule(parts.peer) {
+      should {{ return views into the receive buffer for `data` instead of copying, when decoding }}
+    }
+
+    inline_bytes: rule(parts.peer) {
+      when {{ a method's input or output type is exactly `[4]` }}
+      must {{ send that data with token 0 }}
+    }
+
+    referenced_bytes: rule(parts.peer) {
+      must {{ encode a `[4]` nested inside a struct, list or union as a nonzero `uint` token, which it picks unique within the call for itself, and send the data as `Bytes` with that token }}
+    }
+
+    token_limit: rule(parts.peer) {
+      must_not {{ open more than 64 tokens in one call }}
+    }
+
+    bytes_order: rule(parts.peer) {
+      may {{ send data for a token before the message that mentions it, and interleave chunks of different tokens }}
+    }
+
+    token_fin: rule(parts.peer) {
+      must {{ end each token with a chunk that has `fin = true`; an empty final chunk is allowed }}
+    }
+
+    chunk_size: rule(parts.peer) {
+      should {{ send chunks of at most 16 KiB on the shared lane; on a leased stream a chunk may be as large as `maxMessageSize` allows }}
+      then {{ all byte data counts against the call's credit }}
+    }
+  }
+}
+
+/// The messages of a call, after the handshake.
+call_messages: format(cbor.codec, Message) {
+  Message: union<untagged>(Request, Response, Item, End, Error, Progress, Headers, Cancel, Credit, ByteChunk)
+
+  /// Core keys are reserved sigils (uint); applications use their own sigils or text keys.
+  Metadata = Map(u64 | String, Any)
+
+  @cbor.array
+  Request: type {
+    kind: Literal(16)
+    call_id: u64
+    facet_id: u64
+    method_id: u64
+    metadata: Metadata
+    input: Any
+  }
+
+  @cbor.array
+  Response: type {
+    kind: Literal(17)
+    call_id: u64
+    output: Any
+  }
+
+  @cbor.array
+  Item: type {
+    kind: Literal(18)
+    call_id: u64
+    value: Any
+  }
+
+  @cbor.array
+  End: type {
+    kind: Literal(19)
+    call_id: u64
+    trailers: Metadata
+  }
+
+  @cbor.array
+  Error: type {
+    kind: Literal(20)
+    call_id: u64
+    /// A status sigil.
+    status: u64
+    message: String
+    details: Any | Null
+  }
+
+  @cbor.array
+  Progress: type {
+    kind: Literal(21)
+    call_id: u64
+    done: u64
+    total: u64 | Null
+    note: String | Null
+  }
+
+  @cbor.array
+  Headers: type {
+    kind: Literal(22)
+    call_id: u64
+    metadata: Metadata
+  }
+
+  @cbor.array
+  Cancel: type {
+    kind: Literal(23)
+    call_id: u64
+    /// A status sigil.
+    status: u64
+  }
+
+  @cbor.array
+  Credit: type {
+    kind: Literal(24)
+    call_id: u64
+    /// Bytes.
+    amount: u64
+  }
+
+  /// The `Bytes` message, named apart from the `Bytes` type it carries.
+  @cbor.array
+  ByteChunk: type {
+    kind: Literal(25)
+    call_id: u64
+    token: u64
+    data: Bytes
+    fin: Bool
+  }
+}

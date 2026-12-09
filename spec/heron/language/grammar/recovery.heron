@@ -1,0 +1,254 @@
+recovery: section {
+  | The parser never stops at an error. It reports what it expected, keeps what it
+  | couldn't place in an `ErrorNode`, and carries on from a point where the input makes
+  | sense again, so a half-written file still has a tree that the checker, the
+  | formatter and the language server can use.
+
+  lossless_tree: term {{
+    A syntax tree whose tokens contain every byte of the input exactly once, in order,
+    [trivia](#language.grammar.lexical.trivia) and errors included, so printing its
+    tokens reproduces the file.
+  }}
+
+  lossless: rule(system.parser) {
+    must {{ build a [lossless tree](#language.grammar.recovery.lossless_tree) for every input, valid or not, with every token's text equal to the source at its span and the tokens contiguous }}
+    then {{ formatting, fixes and the language server edit tokens in place, and no parse loses text }}
+  }
+
+  never_fails: rule(system.parser) {
+    must {{ return a tree and a list of diagnostics for any input, without failing, and in time linear in its length }}
+  }
+
+  syntax_errors: rule(system.parser) {
+    must {{ report every syntax error as an error coded `syntax` at the offset where the parser expected something else, with a message saying what it expected }}
+    while {{ the message differs from the one before it at the same offset }}
+  }
+
+  checking_goes_on: rule(system.checker) {
+    must {{ check a file with syntax errors as far as its tree goes, reading each `ErrorNode` as nothing }}
+    then {{ a typo on one line doesn't hide the diagnostics of the rest of the file }}
+  }
+
+  lines: section {
+    | Structure and code recover at line ends: a member or statement whose line has more
+    | on it than it can read ends there.
+
+    rest_of_line: rule(system.parser) {
+      if {{ a member or statement is complete but its line goes on }}
+      must {{ report end of line and keep the rest of the line in an `ErrorNode` }}
+      example {{ `a = 1 b`: the set `a = 1`, then an error at `b` }}
+    }
+
+    no_member: rule(system.parser) {
+      if {{ a line in structure starts with none of the forms a member starts with }}
+      must {{ report `no member` and keep the line in an `ErrorNode` }}
+      example {{ `= 1`; a `}` with no body open }}
+    }
+
+    progress: rule(system.parser) {
+      if {{ a member or statement didn't consume anything }}
+      must {{ keep one character in an `ErrorNode` and go on after it }}
+      then {{ every pass of the loop moves forward. The parse ends }}
+    }
+  }
+
+  missing: section {
+    | A missing part is reported where it should stand, and the node is built without it.
+    | The [diagnostics](#language.grammar.recovery.errors) list each part's message.
+
+    missing_parts: rule(system.parser) {
+      if {{ a construct lacks a part one of the [diagnostics](#language.grammar.recovery.errors) names }}
+      must {{ report that diagnostic at the offset where the part belongs, and build the construct without it }}
+    }
+  }
+
+  lists: section {
+    list_entries: rule(system.parser) {
+      if {{ an entry of an argument, parameter or array list isn't followed by `,` or the closing bracket }}
+      must {{ report argument list, or array list in an array, and skip to the next `,` or closing bracket, keeping nested brackets and strings balanced }}
+      example {{ `f(a b)`: the argument `a`, then an error holding `b` }}
+    }
+
+    map_entries: rule(system.parser) {
+      if {{ a map entry doesn't start with a path, or its path isn't followed by `=` }}
+      must {{ report map entry or map equals, and skip to the next `,` or the closing brace }}
+    }
+  }
+
+  depth: section {
+    nesting_limit: rule(system.parser) {
+      if {{ members, expressions, statements or tags nest more than 256 deep }}
+      must {{ report too deep and keep the rest of that line, or that expression, in an `ErrorNode` }}
+      then {{ a hostile input can't exhaust the stack }}
+    }
+  }
+
+  errors: section {
+    | A syntax error is always coded `syntax` and reported by [the parser](#system.parser) at the offset where the parser expected something else.
+
+    end_of_line: error(422, id = "syntax") {
+      title = "expected the end of the line"
+      | A member or statement is complete, but its line goes on.
+      | Reported as [language.grammar.recovery.lines.rest_of_line] says.
+    }
+
+    no_member: error(422, id = "syntax") {
+      title = "expected a member"
+      | A line in structure starts with none of the forms a member starts with.
+      | Reported as [language.grammar.recovery.lines.no_member] says.
+    }
+
+    missing_brace: error(422, id = "syntax") {
+      title = "expected `}`"
+      | A body, a map, a code block or an insert lacks its `}`; at the end of the input when nothing closes it.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_double_brace: error(422, id = "syntax") {
+      title = "expected `}}`"
+      | A `{{ }}` body lacks its `}}`, reported at the end of the input.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_set_value: error(422, id = "syntax") {
+      title = "expected a value after `=`"
+      | A set has `=` and nothing after it.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_let_equals: error(422, id = "syntax") {
+      title = "expected `=`"
+      | A `let` lacks its `=`.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_value: error(422, id = "syntax") {
+      title = "expected a value"
+      | An expression lacks a value where one must stand.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_type: error(422, id = "syntax") {
+      title = "expected a type"
+      | A `:` isn't followed by a type.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_name: error(422, id = "syntax") {
+      title = "expected a name"
+      | A path or a `for` lacks a name.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_in: error(422, id = "syntax") {
+      title = "expected `in`"
+      | A `for` lacks its `in`.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_block: error(422, id = "syntax") {
+      title = "expected `{`"
+      | An `if` or a `for` lacks its code block.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_param_name: error(422, id = "syntax") {
+      title = "expected a parameter name"
+      | A parameter list has an entry that doesn't start with a name.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_param_type: error(422, id = "syntax") {
+      title = "expected `:` and a type"
+      | A parameter's name isn't followed by `:` and a type.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_paren: error(422, id = "syntax") {
+      title = "expected `)`"
+      | A group, an argument list or a type lacks its `)`.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_bracket: error(422, id = "syntax") {
+      title = "expected `]`"
+      | An array lacks its `]`.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_angle: error(422, id = "syntax") {
+      title = "expected `>`"
+      | A flag list or a tag lacks its `>`.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    unterminated_string: error(422, id = "syntax") {
+      title = "unterminated string"
+      | A string lacks its closing quote: at the line end for a one-quote string, at the end of the input for a triple-quoted one.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    unterminated_raw: error(422, id = "syntax") {
+      title = "unterminated raw string"
+      | A raw string lacks the backtick run that closes it.
+      | Reported as [language.grammar.recovery.missing.missing_parts] says.
+    }
+
+    missing_fence: error(422, id = "syntax") {
+      title = "expected the closing fence"
+      | A heron fence in prose lacks its closing line.
+      | Reported as [language.grammar.prose.prose_files.unclosed_fence] says.
+    }
+
+    argument_list: error(422, id = "syntax") {
+      title = "expected `,` or `)`"
+      | An entry of an argument or parameter list isn't followed by `,` or `)`.
+      | Reported as [language.grammar.recovery.lists.list_entries] says.
+    }
+
+    array_list: error(422, id = "syntax") {
+      title = "expected `,` or `]`"
+      | An entry of an array isn't followed by `,` or `]`.
+      | Reported as [language.grammar.recovery.lists.list_entries] says.
+    }
+
+    map_entry: error(422, id = "syntax") {
+      title = "expected a map entry"
+      | A map entry doesn't start with a path.
+      | Reported as [language.grammar.recovery.lists.map_entries] says.
+    }
+
+    map_equals: error(422, id = "syntax") {
+      title = "expected `=` in a map entry"
+      | A map entry's path isn't followed by `=`.
+      | Reported as [language.grammar.recovery.lists.map_entries] says.
+    }
+
+    map_separator: error(422, id = "syntax") {
+      title = "expected `,`, a new line or `}`"
+      | A map entry is followed by something other than `,`, a line end or `}`.
+      | Reported as [language.grammar.recovery.lists.map_entries] says.
+    }
+
+    tag_mismatch: error(422, id = "syntax") {
+      title = "`</{other}>` closes `<{name}>`"
+      other: String
+      name: String
+      | A closing tag names another tag than the one open, reported at the closing name.
+      | Reported as [language.grammar.prose.inline_forms.tag_closing] and [language.markup.tags.tag_closing] say.
+    }
+
+    tag_unclosed: error(422, id = "syntax") {
+      title = "`<{name}>` is never closed"
+      name: String
+      | An opening tag has no closing tag, reported at the opening tag.
+      | Reported as [language.grammar.prose.inline_forms.tag_closing] and [language.markup.tags.tag_closing] say.
+    }
+
+    too_deep: error(422, id = "syntax") {
+      title = "nesting is too deep"
+      | Members, expressions, statements or tags nest more than 256 deep.
+      | Reported as [language.grammar.recovery.depth.nesting_limit] says.
+    }
+  }
+}

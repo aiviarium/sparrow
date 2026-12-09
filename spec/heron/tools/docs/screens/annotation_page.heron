@@ -1,0 +1,33 @@
+@display("Annotation page")
+annotation_page: screen(route = "/_schema.<annotation>.html") {
+  | An annotation's page in the [schema reference](#tools.docs.reference.schema_reference): how it's written, what it attaches
+  | to and what checks it. The top bar and the sidebar are the [call page](#tools.docs.screens.op_page)'s.
+
+  lead: region(tools.docs.screens.annotation_page.lead.annotation_signature, tools.docs.screens.annotation_page.lead.annotation_facts) {
+    | The title, as `@touch`, its declaration and its facts.
+
+    annotation_signature: rule(system.docs_generator) {
+      must {{ title the page with the annotation's name after `@`, and open it with its declaration as written, without its docs, in a code block titled with its file, and the annotation's docs }}
+    }
+
+    annotation_facts: rule(system.docs_generator) {
+      must {{ show as facts what the annotation attaches to, each kind linked to its page and each category by its name linked to its anchor, or any node where its `on` names none }}
+    }
+
+    annotation_facts_repeatable: rule(system.docs_generator) {
+      must {{ show whether it's repeatable, its declaration's kind with `<repeatable>` }}
+    }
+  }
+
+  params: region(tools.docs.screens.annotation_page.params.annotation_params) {
+    annotation_params: rule(system.docs_generator) {
+      must {{ show the annotation's parameters as the call page shows a call's, with their types, whether each is required and their defaults }}
+    }
+  }
+
+  checked_by: region(tools.docs.screens.annotation_page.checked_by.annotation_rules) {
+    annotation_rules: rule(system.docs_generator) {
+      must {{ list under Checked by the rules of the tree that link the annotation in their text, each as its sentence linked to its place, with the ids of the errors whose prose links that rule }}
+    }
+  }
+}

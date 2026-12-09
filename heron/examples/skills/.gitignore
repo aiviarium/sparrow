@@ -1,0 +1,14 @@
+# heron:begin (managed by heron; edits inside are replaced)
+# from heron agents
+/.agents/AGENTS.md
+/.agents/context/
+/.agents/heron.json
+/.agents/skills/add-library-book/
+/.agents/skills/catalog/
+/.agents/skills/change-interface/
+/.agents/skills/library/
+/.agents/skills/run-review-then-fix/
+/.agents/workflows/
+/.claude/skills
+/library/AGENTS.md
+# heron:end

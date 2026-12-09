@@ -1,0 +1,51 @@
+store: service {
+  add_pet(pet: Pet): call(Pet)
+
+  @throws(PetNotFound)
+  get_pet(pet_id: Int): call(Pet)
+
+  find_by_status(
+    status: List(PetStatus),
+    cursor?: String,
+  ): call(Page(Pet))
+
+  @throws(StoreError)
+  place_order(request: OrderRequest): call(
+    Order,
+    orders.ordering.hold_on_order,
+    orders.ordering.only_available,
+    orders.pet_lifecycle.held,
+  ) {
+    | Places an order for an [available](#orders.available) pet, subject to the [ordering rules](#orders.ordering).
+
+    available_pet: example {
+      request = OrderRequest(pet_id = 10)
+      returns = Order(id = 1, pet_id = 10, status = OrderStatus.PLACED)
+    }
+
+    sold_pet: example {
+      request = OrderRequest(pet_id = 11)
+      throws = PetNotAvailable
+    }
+  }
+
+  @throws(OrderNotFound)
+  approve_order(order_id: Int): call(Order, orders.pet_lifecycle.sold)
+
+  @throws(StoreError)
+  cancel_order(order_id: Int): call(
+    Order,
+    orders.ordering.cancel_releases,
+    orders.ordering.delivered_stays,
+    orders.pet_lifecycle.released,
+  )
+}
+
+store_http: http.binding(store, base_path = "/v2") {
+  add_pet = post("/pets", pet = body())
+  get_pet = get("/pets/:pet_id", pet_id = path())
+  find_by_status = get("/pets/find_by_status", status = query(), cursor = query())
+  place_order = post("/store/orders", request = body())
+  approve_order = post("/store/orders/:order_id/approve", order_id = path())
+  cancel_order = delete("/store/orders/:order_id", order_id = path())
+}

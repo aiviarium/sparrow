@@ -1,0 +1,69 @@
+conflicts: section {
+  | Writing one thing twice is a conflict when nothing orders the writings. Every conflict is an error
+  | coded `conflict`, reported at the later site with the earlier one as a related site.
+  | Repeated things, such as `example(…)` written more than once, are child nodes of their
+  | own and never conflict.
+
+  set_once: rule(system.checker) {
+    if {{ a field is set twice in one body }}
+    must {{ report set twice at the second setting }}
+  }
+
+  unordered_conflict: rule(system.checker) {
+    if {{ two files set the same path and neither includes the other, directly or through other files }}
+    must {{ report set in two files at the later setting }}
+    while {{ the two files are unrelated by includes }}
+  }
+
+  unordered_conflict_otherwise: rule(system.checker) {
+    while {{ one of the two files includes the other }}
+    must {{ let the including file's setting win without a report }}
+  }
+
+  conflicts_keep_first: rule(system.checker) {
+    when {{ a conflict is reported }}
+    must {{ keep the first declaration or setting in the tree and check the rest of the tree as if the later one weren't there }}
+  }
+
+  errors: section {
+    declared_twice: error(422, id = "conflict") {
+      title = "{name} is declared twice"
+      related = "first declared here"
+      name: String
+      | A name declared twice in one scope.
+      | Reported as [language.core_format.nodes.declaring.declared_once] says.
+    }
+
+    set_twice: error(422, id = "conflict") {
+      title = "{path} is set twice in one body"
+      related = "set here first"
+      path: String
+      | A field set twice in one body.
+      | Reported as [language.apis.examples.one_outcome_each] and [language.core_format.conflicts.set_once] say.
+    }
+
+    set_in_two_files: error(422, id = "conflict") {
+      title = "{path} is set in two files, and neither includes the other"
+      related = "also set here"
+      path: String
+      | A path set in two files, neither including the other.
+      | Reported as [language.core_format.conflicts.unordered_conflict] says.
+    }
+
+    exported_twice: error(422, id = "conflict") {
+      title = "two packages export {name}"
+      name: String
+      | A name exported by two packages.
+      | Reported as [language.core_format.conflicts.set_once] says.
+    }
+
+    exported_and_declared: error(422, id = "conflict") {
+      title = "{name} is exported by {package} and also declared in this tree"
+      related = "declared here"
+      name: String
+      package: String
+      | An exported name also declared in the tree.
+      | Reported as [language.core_format.conflicts.set_once] says.
+    }
+  }
+}

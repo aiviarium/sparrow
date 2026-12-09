@@ -1,0 +1,15 @@
+@display("std/doc")
+doc: feature {
+  | Sections and the components documentation needs, so Markdown's forms and tags build the same nodes.
+  | It's one of the [prelude packages](#language.core_format.imports.packages.prelude_packages). Every tree sees it without an import.
+  |
+  | Its surface is declared in `std/doc/package.heron`. Its categories, from
+  | [`block`](#doc.block) on, its kinds and its annotation are in the [schema reference](#tools.docs.reference.schema_reference), each
+  | with what it contains, where it goes and what attaches to it. They're specified in
+  | [Categories](#language.schemas.categories), [Long form](#language.markup.long_form),
+  | [From Markdown](#language.markup.from_markdown), [Components](#language.markup.components),
+  | [links](#language.markup.links), [Text](#language.markup.text),
+  | [Logic tags](#language.markup.components.logic_tags) and [Lens marks](#language.markup.lens_marks).
+  |
+  | Version 1.1 puts `section` in `std/core`'s [`prioritized`](#language.specifications.priorities.prioritized) category. A section takes a [priority](#language.specifications.priorities.priority) flag.
+}

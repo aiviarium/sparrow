@@ -1,0 +1,124 @@
+@display("Errors and status codes")
+@icon("octagon-alert")
+status: feature(sparrow.neutral_core) {
+  | One set of status codes is used everywhere. Codes 0 to 16 have the same numbers and
+  | meanings as gRPC status codes, so bridging to gRPC or mapping to HTTP is direct. Core
+  | codes use the reserved sigils 0 to 31 and need no schema entry; methods declare any extra
+  | error sigils they return in `method-def.errors`.
+
+  codes: section {
+    | | Sigil | Name                  | Meaning                                                                  | Retry?                        |
+    | | ----- | --------------------- | ------------------------------------------------------------------------ | ----------------------------- |
+    | | 0     | `ok`                  | Success.                                                                 | —                             |
+    | | 1     | `cancelled`           | The caller cancelled.                                                    | No                            |
+    | | 2     | `unknown`             | Error with no better code.                                               | Maybe                         |
+    | | 3     | `invalid_argument`    | Input failed validation.                                                 | No                            |
+    | | 4     | `deadline_exceeded`   | The deadline passed.                                                     | Yes, with a longer deadline   |
+    | | 5     | `not_found`           | A named resource does not exist.                                         | No                            |
+    | | 6     | `already_exists`      | Create conflicted with an existing resource.                             | No                            |
+    | | 7     | `permission_denied`   | Authenticated but not allowed.                                           | No                            |
+    | | 8     | `resource_exhausted`  | Rate limit, quota, `maxConcurrentCalls` or `maxStreams` hit.             | Yes, with backoff             |
+    | | 9     | `failed_precondition` | System not in the required state.                                        | No                            |
+    | | 10    | `aborted`             | Concurrency conflict.                                                    | Yes                           |
+    | | 11    | `out_of_range`        | Value outside the valid range.                                           | No                            |
+    | | 12    | `unimplemented`       | Method unknown or retired.                                               | No                            |
+    | | 13    | `internal`            | Callee bug.                                                              | No                            |
+    | | 14    | `unavailable`         | Temporarily unavailable.                                                 | Yes, with backoff             |
+    | | 15    | `data_loss`           | Data lost or corrupted, such as a failed hash check.                     | No                            |
+    | | 16    | `unauthenticated`     | Credential missing, invalid or expired.                                  | After re-auth                 |
+    | | 17    | `protocol_error`      | Malformed message or broken rule of this spec.                           | No                            |
+    | | 18    | `schema_mismatch`     | IDs or hash do not match the peer's schema.                              | After reloading the schema    |
+    | | 19    | `unsupported_version` | No common protocol version.                                              | No                            |
+    | | 20    | `not_ready`           | Call arrived before `Ready`.                                             | Yes                           |
+    | | 21    | `going_away`          | Peer is shutting down (`GoAway`).                                        | Yes, on a new session         |
+    | | 22    | `message_too_large`   | Exceeded `maxMessageSize`.                                               | No                            |
+    |
+    | [`StatusCode`](#StatusCode) states the table as a constant enum; `std/sparrow`'s `Code`
+    | is a copy of it, and heron's tests check the two agree.
+
+    @display("Core status code")
+    core_code: term {{
+      One of the status codes 0 to 31, which use the reserved sigils of the same numbers in every
+      facet and need no schema entry.
+    }}
+
+    reserved_codes: rule {
+      must {{ keep codes 23 to 31 reserved for later core versions }}
+    }
+
+    declared_errors: rule(parts.owner) {
+      must {{ declare in a method's `errors` any error sigils it returns beyond the core codes }}
+    }
+
+    application_codes_in_error: rule(parts.peer) {
+      must {{ carry only [core status codes](#status.codes.core_code) in stream resets and transport closes, and an application error code always in an `Error` message }}
+    }
+  }
+
+  @display("Where statuses travel")
+  transport: section {
+    | | Where                                        | How the status is carried                                                                                                                                                                            |
+    | | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | | `Error`, `Cancel`, `GoAway`, `AuthStatus`    | The `status` field. `Error` may carry any status sigil of the method's facet; `Cancel`, `GoAway` and `AuthStatus` carry core codes only.                                                            |
+    | | WebTransport stream reset                    | The stream error code: a core status code.                                                                                                                                                           |
+    | | WebTransport session close                   | The session close code: a core status code; the reason holds at most 1024 bytes of UTF-8.                                                                                                            |
+    | | WebSocket close                              | 1000 for `ok`, otherwise 4000 + the core status code; the reason holds at most 123 bytes of UTF-8. A sender shortens a longer reason at a character boundary. The mapping covers all core codes 0–31. |
+
+    status_carriers: rule(parts.peer) {
+      must {{ carry a status as the table says, with only core codes in `Cancel`, `GoAway` and `AuthStatus` }}
+    }
+
+    reason_lengths: rule(parts.peer) {
+      must {{ keep a WebTransport session close reason to at most 1024 bytes of UTF-8 and a WebSocket close reason to at most 123 bytes, shortening a longer reason at a character boundary }}
+    }
+
+    websocket_codes: rule(parts.peer) {
+      must {{ close a WebSocket with 1000 for `ok`, and otherwise with 4000 plus the core status code, for all core codes 0 to 31 }}
+    }
+  }
+
+  @display("Protocol errors and details")
+  protocol_errors: section {
+    in_call: rule(parts.peer) {
+      when {{ a peer detects a `protocol_error` inside a call }}
+      must {{ end that call with `Error` (as callee) or `Cancel` (as caller) }}
+    }
+
+    outside_call: rule(parts.peer) {
+      when {{ a peer detects a `protocol_error` outside any call }}
+      must {{ send `GoAway(protocol_error)` and close the session }}
+    }
+
+    details: rule(parts.callee) {
+      should {{ send `Error.details`, which is any CBOR value, as a `dynamic` value (`[type_id, value]`) from the method's facet }}
+      then {{ clients can decode structured errors such as a list of invalid fields }}
+    }
+  }
+}
+
+/// The core status codes, numbered as [the table](#status.codes) numbers them.
+StatusCode: types.enum(
+  ok = 0,
+  cancelled = 1,
+  unknown = 2,
+  invalid_argument = 3,
+  deadline_exceeded = 4,
+  not_found = 5,
+  already_exists = 6,
+  permission_denied = 7,
+  resource_exhausted = 8,
+  failed_precondition = 9,
+  aborted = 10,
+  out_of_range = 11,
+  unimplemented = 12,
+  internal = 13,
+  unavailable = 14,
+  data_loss = 15,
+  unauthenticated = 16,
+  protocol_error = 17,
+  schema_mismatch = 18,
+  unsupported_version = 19,
+  not_ready = 20,
+  going_away = 21,
+  message_too_large = 22,
+)

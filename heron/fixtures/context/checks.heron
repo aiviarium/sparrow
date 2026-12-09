@@ -1,0 +1,2 @@
+// What the check-task examples assume: the process package their tasks call.
+import("std/process@1")

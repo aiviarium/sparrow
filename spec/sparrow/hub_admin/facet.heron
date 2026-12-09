@@ -1,0 +1,31 @@
+@display("The facet")
+facet: section {
+  | Who may call what is decided by grants ([authorization](#hub.authorization)), and the
+  | hub's grants live in its document ([the document](#hub_admin.document)) and in its slice
+  | documents ([slices](#hub_admin.slices)), so confirmation and rollback cover them like
+  | everything else.
+
+  @display("Bootstrap administrator")
+  bootstrap_administrator: term {{
+    A principal the hub's static configuration names that is always allowed every method of
+    the `sparrow.hub.admin` facet and of every slice facet. No configuration document can
+    take that away.
+  }}
+
+  admin_facet: rule(parts.hub) {
+    must {{ publish a facet named `sparrow.hub.admin`, version `1.3.0`, that implements the [interface](#hub_admin.interface), with a facet ID of its choice that stays stable ([composition](#hub.composition)) }}
+  }
+
+  authorized_methods: rule(parts.hub) {
+    must {{ authorize every method of the facet like any other call ([authorization](#hub.authorization)), and give every method the hint annotation `"sparrow.level": "manage"` }}
+  }
+
+  bootstrap: rule(parts.hub) {
+    must {{ name at least one [bootstrap administrator](#hub_admin.facet.bootstrap_administrator) in its static configuration }}
+  }
+
+  grants_in_documents: rule(parts.hub) {
+    must {{ decide by the grants of its documents, its own and its slices', and by the fixed grants ([authorization](#hub.authorization)) }}
+    then {{ any controller reads and writes a hub's grants the same way }}
+  }
+}

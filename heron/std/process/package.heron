@@ -1,0 +1,50 @@
+// std/process: processes as a driver, from the Scripting tab. Arguments are
+// a list, so nothing is parsed or quoted by a shell.
+import("std/schema@1")
+
+process: package(version = "1.0", requires = ["std/types@2"]) {
+  @insert(Insert.QUOTE)
+  sh: language(grammar = "source.shell", env = Env.PARAMS)
+
+  /// A finished process.
+  Process: type {
+    exit: Int
+    stdout: String
+    stderr: String
+  }
+
+  /// A process that exited with a non-zero status.
+  ProcessError: error(500) {
+    title = "{message}, exit status {exit}"
+    message: String
+    exit: Int
+  }
+
+  /// A command `run_each` runs as a subtask of the running task.
+  Subtask: type {
+    /// Names it in the run's records, log and report, after the task's path and a `/`.
+    name: String
+    command: String
+    args?: List(Any)
+    env?: Map(String, Any)
+    cwd?: String
+    /// It parallelises itself, as a `<parallel>` task does, and gets the free CPUs as `HERON_CPUS`.
+    parallel?: Bool
+  }
+
+  /// Runs each command as a subtask of the running task, in the run's queue beside the
+  /// other tasks, and waits for all of them: one per Go package or test file, say.
+  @throws(ProcessError)
+  run_each(subtasks: List(Subtask)): func(List(Process))
+
+  /// Starts a command, or runs a script given as an embed, and waits for it.
+  @throws(ProcessError)
+  run(
+    command: Any,
+    args?: List(Any),
+    env?: Map(String, Any),
+    cwd?: String,
+    stdin?: Any,
+    stdout?: String,
+  ): func(Process)
+}

@@ -1,0 +1,8 @@
+include(
+  "./overview.heron.md",
+  "./getting_started.heron.md",
+  "./test_vectors.heron.md",
+)
+
+| Pages for people who build on Sparrow: what it is, how to run the Go reference
+| implementation, and how to check an implementation against the test vectors.

@@ -1,0 +1,37 @@
+import(
+  "std/schema@1",
+  "std/site@1",
+  "../spec/",
+)
+
+heron_docs: package(version = "0.6.0") {
+  include(
+    "./learn/",
+  )
+
+  @icon("graduation-cap")
+  learn {}
+
+  | The pages for people who use Heron, and the site that shows them beside the spec.
+}
+
+site {
+  subject = heron
+  urls = "clean"
+  url = "https://ovh-dev-1.tail11f3ff.ts.net:8443/heron/"
+  depth = 3
+  theme = "./theme"
+  schema = ["std/*"]
+  lenses = [user, contributor, explore]
+  area(heron_docs.learn)
+  group("Specification") {
+    area(heron.language)
+    area(heron.tools)
+    area(heron.modes)
+    area(heron.actors, heron.system) {
+      title = "Actors and system"
+      description = "The people, programs and agents around Heron, and the parts of the system its rules name."
+    }
+  }
+  area(heron.guide)
+}

@@ -1,0 +1,140 @@
+@display("Security considerations")
+@icon("shield")
+security: section {
+  | The biggest risk is code push: a compromised server or plugin can run code in every client
+  | it serves. The rest of the risks are the usual ones for a binary protocol that parses
+  | untrusted input.
+  |
+  | | Threat                                                                                   | Mitigation                                                                                                                                                                                                                           |
+  | | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | | Malicious or compromised module reaches clients                                          | TLS and the host's sign-in vouch for the modules a hub serves, and a client checks every asset against its hash before it uses it ([using assets](#assets.using)). A compromised hub or plugin publisher is out of scope.        |
+  | | One plugin abusing another                                                               | Out of scope for the protocol. Hosts SHOULD give each plugin its own service namespace and check permissions per method. Clients MAY load untrusted modules in a sandboxed iframe or worker instead of the main window.            |
+  | | Stolen ticket                                                                            | 60 s presentation window, single use, bound to one edge instance; refresh only for the same user and login session. The RPC session ends at `sexp`.                                                                                  |
+  | | Cross-site connection with the user's cookies                                            | `/connect` requires a JSON body and checks `Origin`. WebSocket servers MUST check `Origin` too. WebTransport sends no cookies.                                                                                                      |
+  | | Memory exhaustion from large messages                                                    | `maxMessageSize` enforced before buffering; nesting depth limit of 64; collection lengths checked against remaining bytes before allocating; buffered data per call bounded by credit ([flow control](#rpc.flow_control)).          |
+  | | Too many calls or streams                                                                | `maxConcurrentCalls`; extra leased streams reset with `resource_exhausted`; notifications are best-effort and a flooding peer is disconnected.                                                                                       |
+  | | Schema bomb (huge or deeply nested schema)                                               | Clients SHOULD cap server schemas at 8 MiB and 32 levels of type nesting. Servers cap client schemas at 64 KiB, except between a hub and its nodes ([node links](#hub.node_links)), and parse them only after authentication.        |
+  | | Peer sending IDs for methods it should not see                                           | IDs are not secrets. Authorization MUST be checked on every call, never by hiding a method from the schema alone.                                                                                                                  |
+  | | Downgrade to WebSocket                                                                   | Both transports use TLS. The protocol is identical on both, so a downgrade costs performance but not security.                                                                                                                     |
+  | | Traffic recorded now and decrypted later by a quantum computer                           | Every TLS and QUIC endpoint and dial offers a hybrid post-quantum key exchange and never restricts itself to classical groups ([key exchange](#security.key_exchange)).                                                            |
+  | | A long-lived key forged by a future quantum computer                                     | Program keys may be composite `mldsa65-ed25519` keys, valid only when both an ML-DSA-65 and an Ed25519 signature verify ([composite signatures](#security.composite), [identity](#hub.identity)). Tickets live seconds and need no public key ([tickets](#web.tickets)). |
+  | | Tracking via schema hash                                                                 | A per-user schema hash can identify a user across sessions on a shared device. Clients SHOULD forget it on logout.                                                                                                              |
+  | | A node acting beyond its rights while handling a privileged user's call                 | Calls made with a context are checked against both the user and the node ([authorization](#hub.authorization)). Contexts are random, bound to one link and one call, and expire 2 s after it ([call context](#hub.context)).        |
+  | | A node taking over another plugin's facet or a client-wide setting                      | Facet names must start with the node ID ([node links](#hub.node_links)); clients ignore a facet's `web.*` annotations and load only the web modules named after their facet ([modules and the host API](#web.modules)). |
+  | | Spoofed principals and identity chains across hubs                                       | Hubs derive principals from links, their own contexts and what a configured peer names; the peer's ceiling bounds every call it makes, a principal from an untrusted issuer is prefixed, names may not nest, no call crosses two hub-to-hub links, peer links or mounts, and nothing imported is re-exported ([federation](#hub.federation), [mounts](#hub.mounts), [identity](#hub.identity)). |
+  | | One controller changing what another manages                                             | Each controller holds `manage` on its own slice facet, whose document holds nodes and grants inside its scope alone ([slices](#hub_admin.slices)).                                                                                   |
+  | | One issuer's people taking another's grants                                              | People and groups carry their issuer ID, so equal subjects or group names of two issuers are different principals ([identity](#hub.identity)).                                                                                       |
+  | | Someone other than the hub connecting to a node or service and forging principal metadata | The hub authenticates to every service it dials, and nodes honour principal and context only on an authenticated hub link ([node links](#hub.node_links)).                                                                     |
+  | | Replaying a link credential or impersonating a node                                      | Each node has one link direction; the hub verifies a dialed node's key pin on every connection; credentials named in the hub's configuration are pairwise distinct, so none presented to one party is accepted from another ([node links](#hub.node_links), [the document](#hub_admin.document)). |
+  | | A forged interface document making a facet seem to implement an interface               | Documents are addressed by the hash the hub computes itself, and kept only for a hash a listed facet claims ([interface documents](#hub.interface_documents)). |
+  | | An upstream, a store or a cache altering an asset                                        | Assets are named by their hash. The host checks the bytes before it serves them and the client before it uses them, and a hash no facet the requester sees reaches is never served ([assets](#assets)). |
+
+  plugin_namespaces: rule(parts.host) {
+    should {{ give each plugin its own service namespace and check permissions per method }}
+  }
+
+  sandboxed_modules: rule(parts.web_client) {
+    may {{ load untrusted modules in a sandboxed iframe or worker instead of the main window }}
+  }
+
+  websocket_origin: rule(parts.server) {
+    must {{ check `Origin` on a WebSocket connection }}
+  }
+
+  server_schema_cap: rule(parts.client) {
+    should {{ cap server schemas at 8 MiB and 32 levels of type nesting }}
+  }
+
+  client_schema_cap: rule(parts.server) {
+    must {{ cap client schemas at 64 KiB, except between a hub and its nodes, and parse them only after authentication }}
+  }
+
+  authorize_every_call: rule(parts.callee) {
+    must {{ check authorization on every call, never by hiding a method from the schema alone }}
+    rationale {{ IDs are not secrets. }}
+  }
+
+  forget_on_logout: rule(parts.web_client) {
+    should {{ forget the schema hash it last applied on logout }}
+  }
+
+  untrusted_fields: rule(parts.peer) {
+    must {{ treat every field it decodes as untrusted, including values from a peer that passed authentication }}
+  }
+
+  @display("Key exchange")
+  key_exchange: section {
+    | Recorded traffic can be decrypted once a quantum computer exists, and a passive observer
+    | needs no credentials to record it. Key exchange is therefore hybrid: a classical group
+    | combined with ML-KEM (FIPS 203), so a session stays confidential while either holds.
+    | Current TLS stacks offer `X25519MLKEM768` by default; these rules keep it that way.
+    | Certificates and pins stay classical: forging one needs a quantum computer at the moment
+    | of the connection, and TLS 1.3 encrypts the certificate, so nothing is harvested.
+
+    @display("Hybrid group")
+    hybrid_group: term {{
+      A TLS key exchange group that combines a classical and a post-quantum key exchange, such
+      as `X25519MLKEM768`, `SecP256r1MLKEM768` or `SecP384r1MLKEM1024`.
+    }}
+
+    offer_hybrid: rule(parts.peer) {
+      must {{ offer the [hybrid group](#security.key_exchange.hybrid_group) `X25519MLKEM768` on every TLS and QUIC endpoint it serves and every one it dials, for WebTransport, WebSocket, the Web Profile's HTTP resources and links between hubs and nodes }}
+    }
+
+    no_classical_restriction: rule(parts.peer) {
+      must_not {{ restrict key exchange to classical groups, by configuration or by the defaults of the stack it ships }}
+    }
+
+    classical_peers: rule(parts.server) {
+      should {{ still accept a peer that offers only classical groups }}
+      rationale {{ Older browsers and runtimes offer no hybrid group. Turning them away would lock people out for a threat that needs a recording and a future quantum computer. }}
+    }
+
+    record_group: rule(parts.hub) {
+      should {{ record the key exchange group each session and link negotiated, and say so where it was classical }}
+      then {{ an administrator sees which peers are left to upgrade }}
+    }
+  }
+
+  @display("Composite signatures")
+  composite: section {
+    | A signature matters against a quantum computer when its key lives long, since the key is
+    | still trusted when one exists. Sparrow has one post-quantum signature for such keys: the
+    | composite `mldsa65-ed25519`, which is MLDSA65-Ed25519-SHA512 of RFC 10073 (Composite
+    | ML-DSA). It holds while either ML-DSA-65 (FIPS 204) or Ed25519 does. Each use names its
+    | own context, so a signature made for one purpose never verifies for another.
+
+    @display("Composite signature")
+    composite_signature: term {{
+      A signature of the key type `mldsa65-ed25519`: for a message M and a context ctx of at
+      most 255 bytes, an ML-DSA-65 signature and an Ed25519 signature, both over
+      `M' = "CompositeAlgorithmSignatures2025" ‖ "COMPSIG-MLDSA65-Ed25519-SHA512" ‖ len(ctx) ‖ ctx ‖ SHA-512(M)`,
+      where len(ctx) is one byte and ML-DSA-65 signs with `COMPSIG-MLDSA65-Ed25519-SHA512` as
+      its own context. It is 3373 bytes: the ML-DSA-65 signature (3309), then the Ed25519
+      signature (64).
+    }}
+
+    @display("Composite public key")
+    composite_public_key: term {{
+      The public key of type `mldsa65-ed25519`, 1984 bytes: the ML-DSA-65 public key (1952),
+      then the Ed25519 public key (32). Its private key is 64 bytes: the 32-byte ML-DSA seed,
+      then the 32-byte Ed25519 seed.
+    }}
+
+    both_halves: rule(parts.peer) {
+      must {{ accept a [composite signature](#security.composite.composite_signature) only when both its ML-DSA-65 and its Ed25519 signature verify, and never on one of them alone }}
+    }
+
+    composite_context: rule(parts.peer) {
+      must {{ sign and verify each use of a composite signature with the context that use names, such as `sparrow-key-v2` for [key credentials](#hub.identity) }}
+    }
+
+    composite_vectors: rule {
+      should {{ check an implementation of the composite signature against the test vectors published with RFC 10073 }}
+    }
+  }
+
+  fuzzing: rule {
+    should {{ fuzz the Go and TypeScript reference implementations (Go native fuzzing, and a property-based tester for TypeScript) against the decoder and the schema loader }}
+  }
+}
