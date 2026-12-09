@@ -8,28 +8,39 @@ for peers on one machine, such as a process and the extensions it starts), and t
 Go. Browsers can be full clients, but servers and services call each other just as well, with no
 browser involved.
 
-The protocol is specified in [aiviarium/specs](https://github.com/aiviarium/specs/tree/main/sparrow/spec)
-(`sparrow/spec`), published at [aiviarium.helight.dev/sparrow](https://aiviarium.helight.dev/sparrow/).
-This repository implements it. Comments and docs here cite the spec by node, such as
-`sparrow.rpc.call_lifetime`.
+This repository holds the protocol's specification, its Go hub and libraries, the `sparrow`
+command, and the TypeScript packages. It also holds **Heron**, the language the specs are written in
+and the `heron` tool that checks them, builds docs from them and runs tasks. Heron sits on top of
+Sparrow's core: `heron/` may use `go/`, and `go/` never uses `heron/`. Heron has its own
+[README](heron/README.md).
+
+The docs are at [aiviarium.github.io/sparrow](https://aiviarium.github.io/sparrow/), and Heron's at
+[aiviarium.github.io/sparrow/heron](https://aiviarium.github.io/sparrow/heron/). Comments here cite the
+spec by node, such as `sparrow.rpc.call_lifetime`.
 
 **Status: draft.** The spec is a working draft and will change; so will the vectors.
 
-Dual-licensed under MIT (`LICENSE-MIT`) or Apache-2.0 (`LICENSE-APACHE`), at your option. Third-party material and its notices are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Dual-licensed under MIT (`LICENSE-MIT`) or Apache-2.0 (`LICENSE-APACHE`), at your option. Third-party
+material and its notices are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-## Repository layout
+## Layout
 
 ```
-test-vectors/              Test vectors, one JSON file per area, and their format (README.md); scenarios/ holds
-                           behaviour scenarios, scripted message sequences with expected outcomes
-go/                        Go reference implementation and hub, module github.com/aiviarium/sparrow/go (go/README.md)
-packages/                  The JavaScript packages, one npm workspace (npm ci at the repository root):
+spec/                      The specs, each a Heron package: sparrow/, heron/, and authoring/, the guide they follow
+docs/                      The learn sites built from them: sparrow/ and heron/
+go/                        Sparrow's Go module: libraries, the hub and the sparrow command (go/README.md)
+signin/, upgrade/          Go modules a server that embeds the hub shares: sign-in providers, self-upgrade
+packages/                  The TypeScript packages, in one Bun workspace with Heron's JS packages:
   sparrow/                   @aiviarium/sparrow: CBOR, wire format, schemas, sessions, pipe/WebSocket/memory bindings
   client/                    @aiviarium/sparrow-client: Web Profile client and the hull
-e2e/browser/               Browser end-to-end test: a minimal page in headless Chromium (Playwright)
+heron/                     Heron's Go module: the heron command, its standard packages, docs theme, editor tooling
+test-vectors/              Test vectors, one JSON file per area, and their format (README.md); scenarios/ holds
+                           behaviour scenarios, scripted message sequences with expected outcomes
 tools/vectorgen-go/        Go program that generates the vectors (canonical reference)
 tools/verify-js/           Independent Node.js verifier (cbor2 + node:crypto)
-.github/workflows/         ci.yml (pull requests, main and nightly), release.yml (the CLI on a tag)
+e2e/browser/               Browser end-to-end test: a minimal page in headless Chromium (Playwright)
+index.heron                Sparrow's implementation tree: it imports spec/sparrow
+scripts/                   check (every check), heron, pages, dist, public-check
 ```
 
 The spec's bindings are WebTransport (sparrow.streams.webtransport), WebSocket (sparrow.streams.websocket) and
@@ -43,6 +54,24 @@ interface that sparrow.hub.administration refers to: the standard interface thro
 configures any hub. `sparrow.reference_server` describes how the Go
 reference server is built and configured; another hub may make every choice there differently and
 still interoperate.
+
+## Build and check
+
+You need Go (the version in `go.work`), [Bun](https://bun.sh) and Node 22. `mise install` gets the tools
+pinned in `mise.toml`.
+
+```sh
+bun install              # the JS packages; builds the TypeScript packages
+scripts/check            # every check a push runs, as CI does
+scripts/check go ts      # only these lanes; scripts/check --list names them
+cd go && go build -o sparrow ./cmd/sparrow    # the sparrow command
+scripts/heron version    # the heron command of this checkout, built into .cache/bin
+```
+
+The lanes are `go`, `signin`, `upgrade`, `vectors`, `ts`, `specs`, `lint` and one for each of Heron's
+(`heron-gotest`, `heron-docs`, ...). Fuzzing, the Node 20 run and the browser test run nightly. See
+[`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md), `go/README.md` for the fuzzers and the
+network-fault tests, and `packages/sparrow/README.md` for the TypeScript tests.
 
 ## Test vectors
 
@@ -71,8 +100,8 @@ The generator is deterministic. It fails if its own checks fail, for example if 
 ### Verify independently (Node 24.7+)
 
 ```sh
+bun install                              # at the repository root, once
 cd tools/verify-js
-npm ci
 node verify.mjs ../../test-vectors
 ```
 
@@ -82,23 +111,15 @@ the inputs, re-derives keys, key_ids and Ed25519 signatures with `node:crypto`, 
 module acceptance, interface conformance, compatibility and hub forwarding rules. It exits non-zero
 on any disagreement.
 
-## Continuous integration
-
-Sparrow's checks are suites of the monorepo's CI (`scripts/ci/suites/sparrow-*`), which a pull request runs
-when its paths touch Sparrow, and runs the same way locally with `scripts/ci/run SUITE`: **sparrow-go**
-(`go vet`, `gofmt -l`, `go test -race ./...` in `go/`), **sparrow-signin** and **sparrow-upgrade**,
-**sparrow-vectors** (regenerate with `tools/vectorgen-go`, `git diff --exit-code test-vectors`, then
-`tools/verify-js`), **sparrow-browser** (`TestBrowser` in headless Chromium; `SPARROW_CHROMIUM` picks another
-binary), **sparrow-js** (type check and the tests of `packages/sparrow`, Go interop and differential included,
-and of `packages/client`) and **sparrow-spec**. Nightly, **sparrow-fuzz** runs every Go fuzz target for 15 s
-and the TypeScript fuzzing at 50000 inputs a target, and **sparrow-js-node20** the TypeScript tests on Node 20.
-See `go/README.md` for running the fuzzers and the network-fault tests locally, and `packages/sparrow/README.md`
-for the TypeScript tests.
-
 ## Releases
 
-A tag `vX.Y.Z` (or `vX.Y.Z-rc.N`, a pre-release) of the repository publishes Sparrow to Aiviarium's Forgejo, which anyone may download from: `sparrow-<os>-<arch>[.exe]` for linux amd64 and arm64, darwin amd64 and arm64, and windows amd64, the JS packages as `sparrow-X.Y.Z.tgz` and `sparrow-client-X.Y.Z.tgz`, `SHA256SUMS` and `release.json` in the generic package `sparrow` (`https://forge.helight.dev/api/packages/aiviarium/generic/sparrow/vX.Y.Z/`, with the newest tag in `latest/latest`); `@aiviarium/sparrow` and `@aiviarium/sparrow-client` in its npm registry (a pre-release under the dist-tag `next`); and the Go modules `go`, `signin` and `upgrade` in its Go registry. `sparrow version` prints the stamped version (`0.0.0-dev+<commit>` for a build that isn't a release), and `sparrow version --json` prints the `release.json`. To rehearse without publishing, run `gh workflow run release.yml --ref BRANCH` and take the artifacts, or run `scripts/dist.sh [VERSION]` locally.
+A tag `vX.Y.Z` (or `vX.Y.Z-rc.N`, a pre-release) builds the `sparrow` and `heron` binaries for
+Linux, macOS and Windows and attaches them, with `SHA256SUMS`, to a
+[GitHub Release](https://github.com/aiviarium/sparrow/releases): `sparrow-<os>-<arch>` and
+`heron-<os>-<arch>`, with `.exe` on Windows. Check a download with `sha256sum -c --ignore-missing SHA256SUMS`.
+`sparrow version` prints the stamped version (`0.0.0-dev+<commit>` for a build that isn't a release).
+`scripts/dist DIR [VERSION]` builds the same files locally. Heron installs with
+`heron/scripts/install.sh`, described in its README.
 
-To use a Go module, take it through the registry, since the repository is private: `GOPROXY=https://forge.helight.dev/api/packages/aiviarium/go,https://proxy.golang.org,direct GONOSUMDB=github.com/aiviarium/aiviarium go get github.com/aiviarium/sparrow/go@vX.Y.Z` (or `go env -w` the two settings). `GONOSUMDB` leaves the modules out of the public checksum database, which can't read them; don't set `GOPRIVATE` for them, as it also skips the proxy.
-
-To use a package, point the `@aiviarium` scope at Aiviarium's Forgejo registry (`echo '@aiviarium:registry=https://forge.helight.dev/api/packages/aiviarium/npm/' >> .npmrc`, or the same `[install.scopes]` entry in `bunfig.toml`) and add it by name, for example `bun add @aiviarium/sparrow-client@X.Y.Z`. `sparrow-client` depends on `sparrow` at the same version, so adding it alone pulls both. Each release also keeps the tarballs under `https://forge.helight.dev/api/packages/aiviarium/generic/sparrow/vX.Y.Z/`; to check a download against `SHA256SUMS`, fetch both into one folder and run `sha256sum -c --ignore-missing SHA256SUMS`. `scripts/dist.sh` needs `npm ci` first.
+The Go library is the module `github.com/aiviarium/sparrow/go`:
+`go get github.com/aiviarium/sparrow/go@latest`.
