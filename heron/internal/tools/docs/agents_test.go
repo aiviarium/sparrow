@@ -51,16 +51,21 @@ var (
 	htmlTagRe   = regexp.MustCompile(`<(div|span|p|a|svg|section|details|table|ul|li|br)[\s>/]`)
 )
 
-// TestAgentExportOfSpec: the spec package's agent export has its index
-// and llms.txt first, every file within the size budget unless it holds
-// one node, plain Markdown with no HTML, every requirement under a heading
-// with its full id, every relative link leading to a file and a heading of
-// the export, layers in order, and the same bytes on a second run. An
-// agent finds what the checker does when field numbers collide from the
-// index and one file.
+// TestAgentExportOfSpec: the agent export of the spec package, and of
+// Sparrow's, has its index and llms.txt first, every file within the size
+// budget unless it holds one node, plain Markdown with no HTML, every
+// requirement under a heading with its full id, every relative link
+// leading to a file and a heading of the export, layers in order, and the
+// same bytes on a second run. An agent finds what the checker does when
+// field numbers collide from the index and one file of Sparrow's.
 func TestAgentExportOfSpec(t *testing.T) {
 	t.Parallel() // a session and site of its own; the slow tests run at once
-	files := agentFiles(t, entries["spec"], AgentOptions{})
+	t.Run("spec", func(t *testing.T) { agentExportOfSpec(t, entries["spec"], false) })
+	t.Run("sparrow", func(t *testing.T) { agentExportOfSpec(t, sparrowEntry, true) })
+}
+
+func agentExportOfSpec(t *testing.T, entry string, language bool) {
+	files := agentFiles(t, entry, AgentOptions{})
 	if len(files) < 10 || files[0].Path != AgentIndex || files[1].Path != LLMsTxt {
 		t.Fatalf("the export starts %v", paths(files))
 	}
@@ -129,30 +134,37 @@ func TestAgentExportOfSpec(t *testing.T) {
 	if strings.Contains(idx, "language.apis.sparrow.numbering.md") {
 		t.Error("INDEX.md maps a file below a top area")
 	}
-	if n := Tokens(files[0].Content); n > 2000 {
-		t.Errorf("INDEX.md is %d tokens, want at most 2000", n)
+	// Sparrow's package has more top areas than the spec package.
+	limit := 2000
+	if language {
+		limit = 3000
 	}
-	for _, step := range [][2]string{{"language.md", "language.apis.md"}, {"language.apis.md", "language.apis.sparrow.md"}, {"language.apis.sparrow.md", "language.apis.sparrow.numbering.md"}} {
-		if f := fileByPath(files, step[0]); f == nil || !strings.Contains(string(f.Content), "## Files below") || !strings.Contains(string(f.Content), "]("+step[1]+")") {
-			t.Errorf("%s doesn't map %s under Files below", step[0], step[1])
+	if n := Tokens(files[0].Content); n > limit {
+		t.Errorf("INDEX.md is %d tokens, want at most %d", n, limit)
+	}
+	if language {
+		for _, step := range [][2]string{{"language.md", "language.apis.md"}, {"language.apis.md", "language.apis.sparrow.md"}, {"language.apis.sparrow.md", "language.apis.sparrow.numbering.md"}} {
+			if f := fileByPath(files, step[0]); f == nil || !strings.Contains(string(f.Content), "## Files below") || !strings.Contains(string(f.Content), "]("+step[1]+")") {
+				t.Errorf("%s doesn't map %s under Files below", step[0], step[1])
+			}
+		}
+		f := fileByPath(files, "language.apis.sparrow.numbering.md")
+		if f == nil {
+			t.Fatal("no language.apis.sparrow.numbering.md")
+		}
+		for _, want := range []string{
+			"### rule language.apis.sparrow.numbering.tombstones",
+			"still present where the contract still has the field, no member to follow",
+			"by [language.system.checker](language.system.md#language.system.checker)",
+			"## Specification",
+			"## Terms used here",
+		} {
+			if !strings.Contains(string(f.Content), want) {
+				t.Errorf("%s lacks %q:\n%s", f.Path, want, f.Content)
+			}
 		}
 	}
-	f := fileByPath(files, "language.apis.sparrow.numbering.md")
-	if f == nil {
-		t.Fatal("no language.apis.sparrow.numbering.md")
-	}
-	for _, want := range []string{
-		"### rule language.apis.sparrow.numbering.tombstones",
-		"still present where the contract still has the field, no member to follow",
-		"by [system.checker](system.md#system.checker)",
-		"## Specification",
-		"## Terms used here",
-	} {
-		if !strings.Contains(string(f.Content), want) {
-			t.Errorf("%s lacks %q:\n%s", f.Path, want, f.Content)
-		}
-	}
-	again := agentFiles(t, entries["spec"], AgentOptions{})
+	again := agentFiles(t, entry, AgentOptions{})
 	if len(again) != len(files) {
 		t.Fatalf("a second run wrote %d files, the first %d", len(again), len(files))
 	}
@@ -183,13 +195,13 @@ func stripFences(s string) string { return fenceRe.ReplaceAllString(s, "") }
 // that names no node is an error.
 func TestAgentContextPack(t *testing.T) {
 	t.Parallel() // a session and site of its own; the slow tests run at once
-	files := agentFiles(t, entries["spec"], AgentOptions{Packs: []string{"language.apis.grpc"}})
+	files := agentFiles(t, sparrowEntry, AgentOptions{Packs: []string{"language.apis.grpc"}})
 	p := files[len(files)-1]
 	if p.Path != "packs/language.apis.grpc.md" {
 		t.Fatalf("the last file is %s", p.Path)
 	}
 	c := string(p.Content)
-	for _, want := range []string{"# Context pack: ", "### rule language.apis.grpc.numbering.unique_numbers", "## Linked from here", "](../INDEX.md)", "](#language.apis.grpc.proto_service)", "](../system.md#system.checker)"} {
+	for _, want := range []string{"# Context pack: ", "### rule language.apis.grpc.numbering.unique_numbers", "## Linked from here", "](../INDEX.md)", "](#language.apis.grpc.proto_service)", "](../language.system.md#language.system.checker)"} {
 		if !strings.Contains(c, want) {
 			t.Errorf("the pack lacks %q", want)
 		}

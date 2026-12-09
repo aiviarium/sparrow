@@ -41,11 +41,17 @@ var entries = map[string]string{
 	"schema":   "testdata/schema/index.heron",
 }
 
-// The spec package's entry, spec/heron of the repository.
+// The spec package's entry, spec/heron of the repository, and Sparrow's,
+// spec/sparrow, whose language/ section specifies the language core.
 func init() {
 	if e, err := fixtures.SpecEntry(filepath.Join("..", "..", "..")); err == nil {
 		entries["spec"] = e
 	} else {
+		specMissing = err
+	}
+	if d, err := fixtures.SparrowDir(filepath.Join("..", "..", "..")); err == nil {
+		sparrowEntry = filepath.Join(d, "index.heron")
+	} else if specMissing == nil {
 		specMissing = err
 	}
 	// The spec's site: its docs package, which imports the spec and sets
@@ -56,6 +62,10 @@ func init() {
 		specMissing = err
 	}
 }
+
+// sparrowEntry is the entry of Sparrow's spec package. Its pages beyond the
+// language core aren't covered by the tests that run over every entry.
+var sparrowEntry string
 
 var specMissing error
 

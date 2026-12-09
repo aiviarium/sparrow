@@ -49,14 +49,14 @@ func ungram(t *testing.T, path string) (tokens map[string]bool, prods map[string
 	return tokens, prods
 }
 
-// The tree productions and tokens of spec/language/grammar stay equal to
-// grammar/heron.ungram, as the rule ungram_is_the_spec states, with each
-// concern's productions in a grammar of its own, as the spec repository's
-// house rule grammar_per_concern says.
+// The tree productions and tokens of spec/sparrow/language/grammar stay
+// equal to grammar/heron.ungram, as the rule ungram_is_the_spec states, with
+// each concern's productions in a grammar of its own, as the spec
+// repository's house rule grammar_per_concern says.
 func TestSpecGrammarIsUngram(t *testing.T) {
 	t.Parallel() // a session and site of its own; the slow tests run at once
 	const source = "grammar/heron.ungram"
-	s := site(t, entries["spec"])
+	s := site(t, sparrowEntry)
 	wantTokens, wantProds := ungram(t, "../../../"+source)
 	gotTokens, gotProds := map[string]bool{}, map[string]string{}
 	grammars := 0
@@ -81,7 +81,7 @@ func TestSpecGrammarIsUngram(t *testing.T) {
 		}
 	})
 	if grammars == 0 {
-		t.Fatalf("no grammar in spec/ names %s as its source", source)
+		t.Fatalf("no grammar in spec/sparrow names %s as its source", source)
 	}
 	for _, name := range sortedKeys(wantTokens) {
 		if !gotTokens[name] {
@@ -127,7 +127,7 @@ func TestDiagnosticsRender(t *testing.T) {
 	var n *resolve.Node
 	for _, p := range s.Tree.Imports {
 		if p.Tree != nil && n == nil {
-			n = p.Tree.Find("heron.language.core_format.conflicts.errors.declared_twice")
+			n = p.Tree.Find("sparrow.language.core_format.conflicts.errors.declared_twice")
 		}
 	}
 	if n == nil {
