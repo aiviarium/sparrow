@@ -62,15 +62,15 @@ intent: section {
 
   | Rules and use cases reference the goals they serve.
 
-  intent_layer: rule(system.checker) {
+  intent_layer: rule(sparrow.language.system.checker) {
     must {{ give `goal`, `actor`, `persona`, `nongoal`, `assumption` and `quality` the `INTENT` [layer](#language.specifications.layers.layer) }}
   }
 
-  actor_kinds: rule(system.checker) {
+  actor_kinds: rule(sparrow.language.system.checker) {
     must {{ read an actor's role from its role flag, `<person>`, `<system>` or `<agent>`, and an actor without one as a person }}
   }
 
-  references_named_kind: rule(system.checker) {
+  references_named_kind: rule(sparrow.language.system.checker) {
     if {{ a reference that must name an actor, a goal or another kind names a node of a different kind }}
     must {{ report it as an error at the reference }}
   }

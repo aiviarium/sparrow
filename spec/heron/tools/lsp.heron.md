@@ -24,7 +24,7 @@ A URI of another scheme, such as an untitled buffer, is its own identity, and
 </term>
 
 <term id="owner_entry">
-The [entry point](#language.core_format.files.entry_point) an open document is checked in: of the `index.heron` files in its
+The [entry point](#sparrow.language.core_format.files.entry_point) an open document is checked in: of the `index.heron` files in its
 folder and every folder above it up to the workspace root, the outermost whose tree
 includes the document, or the document itself when none does.
 </term>
@@ -97,12 +97,12 @@ editor's hover can say whether the checker, a lint or Vale found it.
 </rule>
 
 <rule id="diagnostic_source" refs="system.language_server">
-<must>give each diagnostic the code and source the [table](#heron.language.markup.components.table) gives, its severity as error, warning or hint (info and hint both send hint), and its related sites as related information</must>
+<must>give each diagnostic the code and source the [table](#sparrow.language.markup.components.table) gives, its severity as error, warning or hint (info and hint both send hint), and its related sites as related information</must>
 </rule>
 
 ## Completion {#completion}
 
-Completion offers what fits where the cursor stands, from the [schemas](#language.schemas.kinds.schema) in scope.
+Completion offers what fits where the cursor stands, from the [schemas](#sparrow.language.schemas.kinds.schema) in scope.
 It's triggered by `.`, `:`, `@`, `<`, `$`, `#`, `"`, `/` and `{`. In prose a plain word
 never completes.
 
@@ -122,7 +122,7 @@ never completes.
 | in prose, after `<` or `</`            | the kinds in scope, as tags                                     |
 
 <rule id="completion_items" refs="system.language_server">
-<must>offer the items the [table](#heron.language.markup.components.table) gives for the cursor's place, each with its kind, its type or kind as detail and its `///` docs, replacing the word before the cursor</must>
+<must>offer the items the [table](#sparrow.language.markup.components.table) gives for the cursor's place, each with its kind, its type or kind as detail and its `///` docs, replacing the word before the cursor</must>
 </rule>
 
 <rule id="completion_list" refs="system.language_server">
@@ -170,12 +170,12 @@ never completes.
 </rule>
 
 <rule id="definition_short_link" refs="system.language_server">
-<while>the cursor is on a [short link](#language.markup.links.short_link)'s path</while>
+<while>the cursor is on a [short link](#sparrow.language.markup.links.short_link)'s path</while>
 <must>answer definition and hover as on any path, for the node the link resolves to</must>
 </rule>
 
 <rule id="definition_element" refs="system.language_server">
-<while>the cursor is on a [kind element](#language.markup.tags.component_tag)'s name, or on the target of a `<ref to="…">`</while>
+<while>the cursor is on a [kind element](#sparrow.language.markup.tags.component_tag)'s name, or on the target of a `<ref to="…">`</while>
 <must>answer definition and hover for the kind the element names, or the node the reference resolves to</must>
 </rule>
 
@@ -204,7 +204,7 @@ never completes.
 </rule>
 
 <rule id="prepare_rename" refs="system.language_server">
-<must>answer `prepareRename` with the word's range and the word as the [placeholder](#language.core_format.expressions.placeholder), or the refusal `rename` would give</must>
+<must>answer `prepareRename` with the word's range and the word as the [placeholder](#sparrow.language.core_format.expressions.placeholder), or the refusal `rename` would give</must>
 </rule>
 
 ## Formatting {#formatting}
@@ -228,7 +228,7 @@ The legend's token types are `namespace`, `type`, `class`, `enum`, `interface`, 
 `definition`, `readonly`, `documentation` and `defaultLibrary`.
 
 <rule id="full_tokens" refs="system.language_server">
-<must>answer `semanticTokens/full` with the legend above, classifying names by [semantic highlighting](#language.schemas.highlighting.semantic_highlighting), and keywords, strings, numbers, comments, `@`, prose marks and link and tag punctuation by their token</must>
+<must>answer `semanticTokens/full` with the legend above, classifying names by [semantic highlighting](#tools.highlighting.semantic_highlighting), and keywords, strings, numbers, comments, `@`, prose marks and link and tag punctuation by their token</must>
 </rule>
 
 ## Symbols {#symbols}
@@ -244,7 +244,7 @@ The legend's token types are `namespace`, `type`, `class`, `enum`, `interface`, 
 ## Folding {#folding}
 
 <rule id="folding_ranges" refs="system.language_server">
-<must>fold every body, prose block, `do` block, map, list, parameter list, argument list, run of [prose lines](#language.core_format.prose_layer.prose_lines) and fence that spans more than one line, and `///` docs as a comment</must>
+<must>fold every body, prose block, `do` block, map, list, parameter list, argument list, run of [prose lines](#sparrow.language.core_format.prose_layer.prose_lines) and fence that spans more than one line, and `///` docs as a comment</must>
 </rule>
 
 ## Code actions {#code_actions}

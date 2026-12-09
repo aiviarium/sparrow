@@ -27,7 +27,7 @@ usecases: section {
   | </usecase>
   | ```
   |
-  | In a [Heron file](#heron.language.core_format.files.heron_file) the same text is the use case's prose, its `{{ }}` body or its `|` lines, read the same way.
+  | In a [Heron file](#sparrow.language.core_format.files.heron_file) the same text is the use case's prose, its `{{ }}` body or its `|` lines, read the same way.
 
   usecase_kind: term {{
     `usecase<level>(refs…)`, one goal of an actor reached with the product, as
@@ -65,51 +65,51 @@ usecases: section {
   | A use case's `success {{ … }}` child says what holds when it succeeds, and its
   | `minimal {{ … }}` child what is true whatever happens.
 
-  steps_numbered: rule(system.checker) {
+  steps_numbered: rule(sparrow.language.system.checker) {
     must {{ read the numbered list of a use case's body as its [main path](#language.specifications.usecases.main_path), numbering the steps by their position from 1, whatever numbers the list is written with }}
   }
 
-  step_actor: rule(system.checker) {
-    must {{ read a [short link](#heron.language.markup.links.short_link) that opens a step as the actor or part that takes the step, and report an error at it when it names neither an actor nor a part }}
+  step_actor: rule(sparrow.language.system.checker) {
+    must {{ read a [short link](#sparrow.language.markup.links.short_link) that opens a step as the actor or part that takes the step, and report an error at it when it names neither an actor nor a part }}
   }
 
-  step_include: rule(system.checker) {
+  step_include: rule(sparrow.language.system.checker) {
     must {{ read a step that is only a link to another use case as an include of it, and report an error when that use case's level isn't below this one's, or when includes come back to a use case }}
   }
 
-  step_uses: rule(system.checker) {
+  step_uses: rule(sparrow.language.system.checker) {
     must {{ read a step's other links to rules as the rules it uses, and links to terms as plain links }}
   }
 
-  extension_at_step: rule(system.checker) {
+  extension_at_step: rule(sparrow.language.system.checker) {
     must {{ read an item numbered `Na.` as an [extension](#language.specifications.usecases.usecase_extension) at step N, read its sentences as steps by the rules of the [main path](#language.specifications.usecases.main_path), and report an error when step N doesn't exist }}
   }
 
-  one_outcome: rule(system.checker) {
+  one_outcome: rule(sparrow.language.system.checker) {
     if {{ an extension's last sentence isn't exactly one of `Fails.`, `Back to N.` or `Succeeds.`, or `Back to N.` names a step that doesn't exist }}
     must {{ report it as an error at the extension }}
   }
 
-  step_references_resolve: rule(system.checker) {
+  step_references_resolve: rule(sparrow.language.system.checker) {
     must {{ resolve a [step reference](#language.specifications.usecases.step_reference) in a link or an argument to that step or extension, and report an error when the use case has no such step }}
   }
 
-  usecase_actor_required: rule(system.checker) {
+  usecase_actor_required: rule(sparrow.language.system.checker) {
     if {{ a use case references no actor }}
     must {{ report use case without an actor at the use case }}
     then {{ every use case has a [primary actor](#language.specifications.usecases.primary_actor) }}
   }
 
-  usecase_level: rule(system.checker) {
+  usecase_level: rule(sparrow.language.system.checker) {
     must {{ read a use case's level from its level flag, `<summary>`, `<user>` or `<subfunction>`, and a use case without one as `<user>` }}
   }
 
-  guarantees_as_children: rule(system.checker) {
+  guarantees_as_children: rule(sparrow.language.system.checker) {
     must {{ read a use case's `success` and `minimal` children as its success and minimal guarantees, at most one of each }}
   }
 
-  same_notation_in_heron: rule(system.checker) {
-    must {{ read a use case's `{{ }}` body in a [Heron file](#heron.language.core_format.files.heron_file) by the same rules as its body in a [prose file](#language.core_format.prose_layer.prose_file) }}
+  same_notation_in_heron: rule(sparrow.language.system.checker) {
+    must {{ read a use case's `{{ }}` body in a [Heron file](#sparrow.language.core_format.files.heron_file) by the same rules as its body in a [prose file](#sparrow.language.core_format.prose_layer.prose_file) }}
   }
 
   cockburn_text: rule(system.docs_generator) {

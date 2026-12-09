@@ -5,14 +5,14 @@ home page, free-standing pages, articles gathered in blogs, and other sites moun
 one root, so one tree can be an organization's or a project's whole site.
 
 <term id="home_kind">
-`home { … }`, `std/site`'s kind for the site's home page: its [display name](#language.core_format.naming.display_name) as the heading,
+`home { … }`, `std/site`'s kind for the site's home page: its [display name](#sparrow.language.core_format.naming.display_name) as the heading,
 its `tagline` under it, its prose and blocks, its [actions](#tools.docs.sites.action_kind), and a card for each
 [mounted site](#tools.docs.sites.mounted_site).
 </term>
 
 <term id="action_kind">
 `name: action { … }`, a link a [home](#tools.docs.sites.home_kind) shows as a button: labelled with its
-[display name](#language.core_format.naming.display_name), and leads to the page of the node `to` names or to the address `href` gives.
+[display name](#sparrow.language.core_format.naming.display_name), and leads to the page of the node `to` names or to the address `href` gives.
 </term>
 
 <term id="page_kind">
@@ -41,12 +41,12 @@ that names it.
 <then>an organization's or a project's site opens on the page its authors wrote</then>
 </rule>
 
-<rule id="one_home" refs="system.checker">
+<rule id="one_home" refs="sparrow.language.system.checker">
 <if>a tree has more than one [home](#tools.docs.sites.home_kind)</if>
 <must>report each after the first as a second home page</must>
 </rule>
 
-<rule id="action_target" refs="system.checker">
+<rule id="action_target" refs="sparrow.language.system.checker">
 <if>an [action](#tools.docs.sites.action_kind) sets both `to` and `href`, or neither</if>
 <must>report that an action leads to one place</must>
 </rule>

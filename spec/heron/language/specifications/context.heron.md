@@ -42,7 +42,7 @@ point at when the wording itself must be covered.
 | find a cross-cutting feature and load it on its own. Prose links to a term as
 | `[capture date](#capture_date)`, a checked reference.
 
-<rule id="feature_members" refs="system.checker">
+<rule id="feature_members" refs="sparrow.language.system.checker">
 <must>count among a feature's requirements the rules, use cases, scenarios and [lifecycles](#language.specifications.lifecycles.lifecycle) it holds, at any depth outside a nested feature, and the rules anywhere that reference it</must>
 <then>a rule of the checker in the docs feature that references the security feature counts in both</then>
 </rule>
@@ -105,38 +105,38 @@ refunds: feature(self_service, customer) {
 ```
 </example>
 
-<rule id="flags_on_features" refs="system.checker">
+<rule id="flags_on_features" refs="sparrow.language.system.checker">
 <must>report unknown flag at `<security>`, `<privacy>` or `<operations>` on anything but a feature</must>
 </rule>
 
 <rule id="terms_linked" refs="system.prose_linter">
 <should>report unlinked term where prose in the subtree of the term's parent, outside the term, uses its phrase without linking it</should>
-<then>a fix offered with it links the phrase, or replaces the [alias](#language.data.values.alias) with the linked term</then>
+<then>a fix offered with it links the phrase, or replaces the [alias](#sparrow.language.data.values.alias) with the linked term</then>
 <example>a term `column` declared in a grammar section isn't suggested for a page layout's "right column"</example>
 </rule>
 
 <rule id="terms_linked_synonym" refs="system.prose_linter">
-<should>report ruled-out synonym where such prose uses one of its [aliases](#language.data.values.alias)</should>
+<should>report ruled-out synonym where such prose uses one of its [aliases](#sparrow.language.data.values.alias)</should>
 </rule>
 
 <rule id="one_sense" refs="system.prose_linter">
-<should>report two senses at each of two terms that define one phrase, by name or by [alias](#language.data.values.alias)</should>
+<should>report two senses at each of two terms that define one phrase, by name or by [alias](#sparrow.language.data.values.alias)</should>
 </rule>
 
 <rule id="term_shown" refs="system.docs_generator">
 <must>show a term as an entry of a definition list, its name and its text</must>
 </rule>
 
-<rule id="guidance_not_required" refs="system.linter">
+<rule id="guidance_not_required" refs="sparrow.language.system.linter">
 <must_not>count guidance as a requirement or as covered</must_not>
 </rule>
 
-<rule id="stale_guidance" refs="system.linter">
+<rule id="stale_guidance" refs="sparrow.language.system.linter">
 <if>guidance names a symbol of the code that no longer exists</if>
 <should>report the name as a dead link</should>
 </rule>
 
-<rule id="out_of_scope_hint" refs="system.linter">
+<rule id="out_of_scope_hint" refs="sparrow.language.system.linter">
 <if>a feature holds requirements and no `nongoal`</if>
 <may>give a hint that the feature says nothing of what it leaves out</may>
 </rule>

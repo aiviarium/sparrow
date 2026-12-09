@@ -1,0 +1,208 @@
+structure: section {
+  | Structure is what a file's root and every `{ … }` body hold: members, one to a line.
+  | A member says what it is by its form, read left to right. The parser never needs
+  | the kind a member is written in.
+
+  modes: section {
+    | A file is read in five modes, structure, code, prose, string text and raw text, and what opens a construct says which mode its inside is
+    | read in. The opener and the closer are the only way in and out.
+    |
+    | | Opener                     | Mode inside                          | Closed by                         |
+    | | -------------------------- | ------------------------------------ | --------------------------------- |
+    | | `{`, where a member starts | structure                            | the matching `}`                  |
+    | | `{{`                       | prose, without prefixes              | `}}` outside code, attributes and inserts |
+    | | a pipe at a line start     | prose, to the end of the line        | the line end                      |
+    | | `///`                      | prose, to the end of the line        | the line end                      |
+    | | `do {`                     | code                                 | the matching `}`                  |
+    | | `"`, `"""` or more         | string text                          | the same run of quotes            |
+    | | `` ` `` or more            | raw text                             | the same run of backticks         |
+    | | `${`, in prose or a string | an expression                        | the matching `}`                  |
+    | | `{`, in a [tag attribute](#language.markup.tags.tag_attribute)    | an expression                        | the matching `}`                  |
+
+    syntax_mode: term {{
+      The way the parser reads the characters of a construct, as structure, code, prose,
+      string text or raw text. Each construct's opener sets the mode of its inside.
+    }}
+
+    body_by_opener: rule(system.parser) {
+      must {{ read a body after a member's head by what opens it: `{` as structure, `{{` as prose and `do {` as code }}
+      then {{ a body can't change its mode inside, so a `{{ }}` body is all prose and a `do` body all code }}
+    }
+
+    prose_after_eq: rule(system.parser) {
+      must {{ read `=|` and a `=` followed by `|` lines or `{{` as a prose value, and anything else after `=` as an expression }}
+      example {{ `message =| No pet exists with this id.`: a prose value with no quotes }}
+    }
+
+    code_only_in_do: rule(system.parser) {
+      must {{ read statements only inside `do { … }`, and expressions only after `=`, `:`, in arguments, in annotations, in `${ }` and in [tag attributes](#language.markup.tags.tag_attribute) }}
+      then {{ structure never holds a statement, and code never holds a member }}
+    }
+
+    inserts_switch_back: rule(system.parser) {
+      must {{ read the inside of `${ … }` as an expression wherever prose or string text is read, up to its matching `}`, so brackets, strings and nested inserts inside it don't close what holds it }}
+    }
+  }
+
+  member_shapes: section {
+    | The parser reads a member's leading forms first, then its path, then what follows the
+    | path. The first form that fits is the member's.
+    |
+    | | Written                                 | Member       |
+    | | --------------------------------------- | ------------ |
+    | | a pipe and text                         | `ProseLines` |
+    | | `{{ text }}`                            | `ProseBlock` |
+    | | `.{ … }`                                | `Scope`, with no path: a group |
+    | | `do { … }`                              | `Action`     |
+    | | `let name = value`                      | `Let`        |
+    | | `path<flags>(list)?: Type body`         | `Declare`    |
+    | | `path<flags>(list)?: Type = value`      | `Value`      |
+    | | `path<flags>(args) body` or `= value`   | `Invoke`     |
+    | | `path.{ … }`                            | `Scope`      |
+    | | `path = value`, or `path = call(args) { … }` | `Set`   |
+    | | `path {{ text }}`                       | `TextNode`   |
+    | | `path { … }` or `path do { … }`         | `Enter`      |
+    | | `path`                                  | `Invoke`     |
+
+    declaration_shape: rule(system.parser) {
+      must {{ read a member as a declaration when its path, with optional flags, an optional list and an optional `?`, is followed by `:`; as a `Value` when `=` follows the type, and as a `Declare` otherwise }}
+    }
+
+    params_or_args: rule(system.parser) {
+      must {{ read a list after a name as `Params` when an entry is `name: Type`, starts with `///` or `@`, or the list is followed by `:`, and as `Args` otherwise }}
+      example {{ `f(x: Int): func` declares a parameter, while `case(days_ago = 31)` and `code("sh")` pass arguments }}
+    }
+
+    named_or_positional: rule(system.parser) {
+      must {{ read an argument as named when it's a name followed by `=` and not `==`, and as positional otherwise }}
+    }
+
+    invoke_shape: rule(system.parser) {
+      must {{ read a path with flags or arguments and no `:` as an `Invoke`, with an optional body or `=` and a value, and a bare path alone on its line as an `Invoke` with nothing after it }}
+      example {{ `verification<generate>`, `requires.add(checks.e2e)` and `marker(color = Color.RED)`: invokes }}
+    }
+
+    enter_shape: rule(system.parser) {
+      must {{ read a bare path by what follows it: `.{` as a `Scope`, `=` as a `Set`, `{{` as a `TextNode`, and `{` or `do {` as an `Enter` }}
+    }
+
+    entry_block: rule(system.parser) {
+      must {{ read a `{` on the line of a `Set` whose value is a call or a path, after the value, as a structure body of the `Set` }}
+      then {{ a [binding entry](#language.apis.transports.binding_entry) holds statements of its own, as `create_label = post("/parcels") { returns(…) }`, and a facet's entry as `Note = struct { removed(…) }` }}
+      example {{ `x = 1 {` ends at `1` and reports the `{`, since `1` is neither a call nor a path }}
+    }
+
+    let_shape: rule(system.parser) {
+      must {{ read `let` as a local's binding only when a space and a name follow it, with an optional `: Type`, then `=` and a value }}
+      example {{ `let: Int = 1` declares a field named `let` }}
+    }
+
+    paths: rule(system.parser) {
+      must {{ read a path as names joined by `.`, where in structure a segment can also be a string, and end it at a `.` that no name or string follows }}
+      example {{ `packages."std/ci" = { … }` sets a key that isn't a name; `a.{` ends the path `a` before the scope }}
+    }
+
+    step_segments: rule(system.parser) {
+      must {{ read a segment after a dot that is a number with at most one lower-case letter after it as a segment of the path, in code, in arguments and in [short links](#language.markup.links.short_link) }}
+      then {{ a step reference is a path like any other }}
+      example {{ `request_refund.3` has the segment `3`, and `request_refund.2a` has `2a` }}
+    }
+
+    flag_lists: rule(system.parser) {
+      must {{ read `<` directly after a name or a kind as a flag list only when names separated by commas, then `>`, follow it }}
+      then {{ a `<` followed by anything else is the comparison operator }}
+      example {{ `a<b` and `a < b` compare, while `task<confirm>` and `case<tests.slow>` flag }}
+    }
+
+    flag_lists_names: rule(system.parser) {
+      must {{ read each name plain or qualified by its package as `pkg.name`, and a qualified name as one `Ident`, its dots included }}
+    }
+
+    optional_marker: rule(system.parser) {
+      must {{ read a `?` between a name and its `:` as marking the declaration or parameter optional }}
+      example {{ `note?: String`: an optional field; `lang?: String` in a list: an optional parameter }}
+    }
+  }
+
+  lines: section {
+    | Members are separated by line ends, never by punctuation.
+
+    newlines_end_members: rule(system.parser) {
+      must {{ end a member at the end of its line, so that nothing but a trailing comment or a closing `}` follows it on that line }}
+      while {{ the line closes every bracket it opens and ends on a complete value }}
+      example {{ `x =` with `1` on the next line, and an argument list wrapped one entry per line with a trailing comma: one member each }}
+    }
+
+    newlines_end_members_otherwise: rule(system.parser) {
+      when {{ a line ends inside an open bracket, after a trailing operator, or before the value after `=` }}
+      must {{ continue the member onto the next line }}
+    }
+
+    doc_lines_attach: rule(system.parser) {
+      must {{ join consecutive [doc lines](#language.core_format.prose_layer.doc_lines) into one `Doc` and attach it to the member on the next line }}
+      while {{ a member follows the [doc lines](#language.core_format.prose_layer.doc_lines) on the next line }}
+    }
+
+    doc_lines_attach_otherwise: rule(system.parser) {
+      when {{ a blank line, a comment or a `}` follows [doc lines](#language.core_format.prose_layer.doc_lines) }}
+      must {{ read them as a `Doc` member of their own }}
+    }
+
+    annotation_lines: rule(system.parser) {
+      must {{ attach `@name(args)` annotations to the member they stand in front of, on the same line or on lines of their own directly above it, with comments allowed between }}
+    }
+  }
+
+  /// The productions of members, their heads and their bodies.
+  @display("Structure productions")
+  tree: grammar(notation = "ungrammar", source = "grammar/heron.ungram") {
+    start = language.grammar.structure.tree.File
+
+    /// A file of structure, being its implicit root's members.
+    File: production {{ Member* }}
+    /// One member of a body.
+    Member: production(language.grammar.structure.lines.newlines_end_members) {{
+      Declare | Value | Enter | TextNode | Scope | Invoke | Set | Let | Action
+      | ProseLines | ProseBlock | CommentLine | Doc | ErrorNode
+    }}
+    /// A node of a stated kind or type, with an optional body.
+    Declare: production(language.grammar.structure.member_shapes.optional_marker, language.grammar.structure.member_shapes.declaration_shape) {{ Doc? Annotation* Path Flags? Params? Question? Colon Type Body? }}
+    /// A typed value, or a func of one expression.
+    Value: production(language.grammar.structure.member_shapes.declaration_shape) {{ Doc? Annotation* Path Flags? Params? Question? Colon Type Eq Expr }}
+    /// Amends a node that exists.
+    Enter: production(language.grammar.structure.member_shapes.enter_shape) {{ Doc? Annotation* Path Body }}
+    /// A node of the path's kind with only text, or an entered node's text.
+    TextNode: production(language.grammar.structure.member_shapes.enter_shape) {{ Doc? Annotation* Path ProseBlock }}
+    /// Amends a path, creating it if it's missing; with no path, a group.
+    Scope: production(language.grammar.structure.member_shapes.enter_shape) {{ Doc? Annotation* Path? Dot StructBody }}
+    /// A call of a kind, a macro or a func.
+    Invoke: production(language.grammar.structure.member_shapes.invoke_shape) {{ Doc? Annotation* Path Flags? Args? Body? Eq? Expr? }}
+    /// Sets a field that exists.
+    Set: production(language.grammar.structure.member_shapes.enter_shape, language.grammar.structure.member_shapes.entry_block, language.grammar.structure.modes.prose_after_eq) {{ Doc? Annotation* Path Eq Expr StructBody? }}
+    /// Binds a local.
+    Let: production(language.grammar.structure.member_shapes.let_shape) {{ Doc? KwLet Ident Colon? Type? Eq Expr }}
+    /// The node's code.
+    Action: production {{ Doc? Annotation* DoBlock }}
+    /// A comment on a line of its own.
+    CommentLine: production(language.grammar.lexical.comment_members) {{ Comment }}
+    /// What the parser skipped to recover.
+    ErrorNode: production {{ Error* }}
+    /// `///` lines, joined into the next member's `@doc`.
+    Doc: production(language.grammar.structure.lines.doc_lines_attach) {{ DocLine* }}
+    DocLine: production {{ DocPrefix Inline* }}
+    Annotation: production(language.grammar.structure.lines.annotation_lines) {{ At Path Flags? Args? }}
+    Path: production(language.grammar.structure.member_shapes.paths, language.grammar.strings.inserts.template_inserts) {{ Ident* StringLit* Insert* }}
+    Flags: production(language.grammar.structure.member_shapes.flag_lists) {{ FlagOpen Ident* Comma* FlagClose }}
+    /// Inputs that callers and cases supply.
+    Params: production(language.grammar.structure.member_shapes.params_or_args) {{ LParen Param* Comma* RParen }}
+    Param: production(language.grammar.structure.member_shapes.optional_marker) {{ Doc? Annotation* Ident Flags? Question? Colon Type Eq? default:Expr? }}
+    /// Arguments that configure a kind or call.
+    Args: production(language.grammar.structure.member_shapes.params_or_args) {{ LParen Arg* Comma* RParen }}
+    Arg: production(language.grammar.structure.member_shapes.named_or_positional) {{ PositionalArg | NamedArg }}
+    PositionalArg: production {{ Expr }}
+    NamedArg: production {{ Ident Eq Expr }}
+    Body: production(language.grammar.structure.modes.body_by_opener) {{ StructBody | ProseBlock | DoBlock }}
+    StructBody: production {{ LBrace Member* RBrace }}
+    DoBlock: production(language.grammar.structure.modes.code_only_in_do) {{ KwDo Code }}
+  }
+}

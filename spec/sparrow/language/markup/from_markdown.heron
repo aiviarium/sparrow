@@ -1,0 +1,38 @@
+from_markdown: section {
+  | Prose accepts Markdown's inline and block forms, and each form is a `std/doc` node, so
+  | the tree is the same whichever is written.
+  |
+  | | Markdown                          | Node                                                   |
+  | | --------------------------------- | ------------------------------------------------------ |
+  | | A bare `\|` between paragraphs    | `p`                                                    |
+  | | `*text*`, `**text**`, `~~text~~`  | `em`, `strong`, `strike`                               |
+  | | `` `x` ``                         | inline `code`                                          |
+  | | `- item`, `1. item`               | `list` with `item`s; `1.` sets `list(ordered = true)` |
+  | | `- [ ] task`, `- [x] task`        | `item(done = false)`, `item(done = true)`              |
+  | | `> text`                          | `quote`                                                |
+  | | Triple backticks with a language  | `code(lang)`, verbatim                                 |
+  | | Pipe [table](#language.markup.components.table)                        | `table` with `row`s and `cell`s; the first row is the header |
+  | | `![alt](src)`                     | `image`                                                |
+  | | `[text](#path)`, `[text](url)`    | `link`                                                 |
+  | | `---` on its own line             | `divider`                                              |
+
+  forms_are_nodes: rule(system.checker) {
+    must {{ build each Markdown form as the `std/doc` node the [table](#language.markup.components.table) names, so a query, a renderer or a lint sees `list`, `item` and `table` nodes }}
+  }
+
+  markdown_forms_reported: rule(system.linter) {
+    if {{ prose outside a [prose file](#language.core_format.prose_layer.prose_file) holds a heading, a footnote reference or `$…$` math }}
+    should {{ report Markdown form, naming what to use instead }}
+  }
+
+  errors: section {
+    markdown_form: error<warning>(422, id = "markdown-form") {
+      title = "{form} isn't markup here; use {instead}"
+      form: String
+      instead: String
+      | ‹form› is "a heading", "a footnote reference" or "`$…$` math"; ‹instead› is a section,
+      | `<footnote>` or `<math>`.
+      | Reported as [language.markup.from_markdown.markdown_forms_reported] says.
+    }
+  }
+}

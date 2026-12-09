@@ -55,8 +55,8 @@ These bind whoever writes a view or a catalogue entry.
 </rule>
 
 <rule id="tables_earn_their_place" refs="actors.implementer">
-<must_not>lay out as a [table](#heron.language.markup.components.table) what has one cell per row or fewer than three rows</must_not>
-<instead>write a list, or one line per row, and keep [tables](#heron.language.markup.components.table) for data with values to compare across rows, such as options with their types and defaults</instead>
+<must_not>lay out as a [table](#sparrow.language.markup.components.table) what has one cell per row or fewer than three rows</must_not>
+<instead>write a list, or one line per row, and keep [tables](#sparrow.language.markup.components.table) for data with values to compare across rows, such as options with their types and defaults</instead>
 </rule>
 
 <rule id="no_closing_summary" refs="actors.implementer">

@@ -18,12 +18,12 @@ server reads or writes CBOR.
 
 <rule id="address" refs="system.server">
 <must>listen on `--addr`, `127.0.0.1:7340` unless given, where port 0 picks a free one</must>
-<while>the [entry point](#language.core_format.files.entry_point) exists and the address can be listened on</while>
+<while>the [entry point](#sparrow.language.core_format.files.entry_point) exists and the address can be listened on</while>
 </rule>
 
 <rule id="address_tree" refs="system.server">
-<must>serve the tree of the [entry point](#language.core_format.files.entry_point) given as the argument, a file or a folder with an index.heron (`.` unless given), and print the address as `http://<addr>/`</must>
-<while>the [entry point](#language.core_format.files.entry_point) exists and the address can be listened on</while>
+<must>serve the tree of the [entry point](#sparrow.language.core_format.files.entry_point) given as the argument, a file or a folder with an index.heron (`.` unless given), and print the address as `http://<addr>/`</must>
+<while>the [entry point](#sparrow.language.core_format.files.entry_point) exists and the address can be listened on</while>
 </rule>
 
 <rule id="root_redirect" refs="system.server">
@@ -99,3 +99,10 @@ What the server does for the call of [the server API](#tools.server_api.spec_ser
 The server's API is a spec like any other: [`spec_server`](#tools.server_api.spec_server), with its types and its
 errors beside it, and its HTTP binding, `spec_server_http`, in a folder that checks on its own. The
 server's handlers are generated from the binding's routes.
+
+## Prose input {#prose_input}
+
+<rule id="all_prose_input" refs="system.server">
+<when>input is all prose, such as a chat message to the prompt workbench</when>
+<must>read it as if every line started with `|`</must>
+</rule>

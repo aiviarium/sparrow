@@ -11,11 +11,7 @@ include(
   "./server.heron.md",
   "./server_api/",
   "./tree_sitter.heron.md",
-  "./asyncapi.heron.md",
-  "./proto.heron.md",
-  "./openrpc.heron.md",
-  "./sparrow.heron.md",
-  "./library.heron.md",
+  "./highlighting.heron.md",
 )
 
 @display("CLI")

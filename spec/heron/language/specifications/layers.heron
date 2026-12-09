@@ -31,7 +31,7 @@ layers: section {
 
   layer_reference: term {{
     A reference a node in a [layer](#heron.language.specifications.layers.layer) makes in its own text, arguments or annotations: a link, a
-    [short link](#heron.language.markup.links.short_link), a `<ref>` element, a reference-typed argument, a
+    [short link](#sparrow.language.markup.links.short_link), a `<ref>` element, a reference-typed argument, a
     [hard reference](#language.specifications.layers.references.hard_reference) or a
     [soft reference](#language.specifications.layers.references.soft_reference). References
     made by its children are theirs, apart from its strength, conditions and rationale, which
@@ -47,22 +47,22 @@ layers: section {
   }}
 
   @display("References never point down")
-  references_point_up: rule(system.checker) {
+  references_point_up: rule(sparrow.language.system.checker) {
     if {{ a node's [layer reference](#language.specifications.layers.layer_reference) names a node in a lower [layer](#language.specifications.layers.layer) than its own }}
     must {{ report the reference as an error at it }}
     then {{ a contract entry may name a rule or a goal, and a rule a goal, while no goal names a rule and no rule names an error or a call }}
     rationale {{ A higher [layer](#language.specifications.layers.layer) remains true when the [layers](#language.specifications.layers.layer) below it change, so it never depends on them. }}
   }
 
-  same_layer_free: rule(system.checker) {
+  same_layer_free: rule(sparrow.language.system.checker) {
     must_not {{ report a reference between two nodes of one [layer](#language.specifications.layers.layer), or from or to a node of a kind with no [layer](#heron.language.specifications.layers.layer) }}
   }
 
-  layer_declared: rule(system.checker) {
+  layer_declared: rule(sparrow.language.system.checker) {
     must {{ read a kind's [layer](#language.specifications.layers.layer) from its `layer` argument, or else from the kind it extends, and give a kind with neither no [layer](#heron.language.specifications.layers.layer) }}
   }
 
-  extends_inherits: rule(system.checker) {
+  extends_inherits: rule(sparrow.language.system.checker) {
     must {{ give a kind that extends another its parameters, fields, body and [layer](#language.specifications.layers.layer), and read its nodes as nodes of the extended kind wherever a link's target or a [coverage](#heron.language.specifications.traceability.coverage) check names that kind }}
   }
 
@@ -70,7 +70,7 @@ layers: section {
     must {{ render a node of a kind that extends a core kind with the core kind's renderer, unless a renderer is registered for its own kind }}
   }
 
-  links_on_lower_node: rule(system.checker) {
+  links_on_lower_node: rule(sparrow.language.system.checker) {
     must {{ store every reference on the lower or later node, as an argument, an annotation or a link of that node, and accept none in the other direction }}
     then {{ adding a contract entry never edits the rule it implements }}
   }
@@ -153,63 +153,63 @@ layers: section {
       name, linked to it, never as the kinds in it.
     }}
 
-    reference_kinds: rule(system.checker) {
+    reference_kinds: rule(sparrow.language.system.checker) {
       if {{ a [hard reference](#language.specifications.layers.references.hard_reference) names a node whose kind is none of its kind's [reference kind list](#language.specifications.layers.references.reference_kind_list), nor in a category on it, nor a kind that extends one }}
       must {{ report the reference as an error at it, naming the kinds it takes }}
       example {{ `rule(checker_rule)` where `checker_rule` is a rule reports that a rule references only a goal, a quality, an actor, a part, an assumption or a feature }}
     }
 
-    op_result_first: rule(system.checker) {
-      must {{ read an op's first positional argument as its [result type](#heron.language.apis.responses.result_type) when it names a type, and as its first reference otherwise, and accept the type by name too, as `returns = Order` }}
+    op_result_first: rule(sparrow.language.system.checker) {
+      must {{ read an op's first positional argument as its [result type](#sparrow.language.apis.responses.result_type) when it names a type, and as its first reference otherwise, and accept the type by name too, as `returns = Order` }}
       example {{ `call(Order, place_order.3)` returns an `Order` and carries out step 3 of `place_order`; `call(place_order.3)` returns nothing }}
     }
 
-    term_not_referenced: rule(system.checker) {
+    term_not_referenced: rule(sparrow.language.system.checker) {
       if {{ a [hard](#language.specifications.layers.references.hard_reference) or [soft reference](#language.specifications.layers.references.soft_reference) names a [term](#heron.language.specifications.context.term_kind) }}
       must {{ report it as an error at the reference, saying to mention the term in the prose }}
     }
 
-    one_subject: rule(system.checker) {
+    one_subject: rule(sparrow.language.system.checker) {
       if {{ a rule's [hard references](#language.specifications.layers.references.hard_reference) name more than one actor, persona or part }}
       must {{ report the second as an error at it }}
       then {{ a rule binds one subject, and a rule that references none binds the system }}
     }
 
-    no_rule_to_rule: rule(system.checker) {
+    no_rule_to_rule: rule(sparrow.language.system.checker) {
       if {{ a rule's strength, conditions, rationale or `@see` link another rule }}
       must {{ report the link as an error at it }}
       then {{ a rule states its own fact and links the term, part or section it shares with another, while an error or a scenario below it may link it }}
     }
 
-    references_acyclic: rule(system.checker) {
+    references_acyclic: rule(sparrow.language.system.checker) {
       if {{ the references of the layered nodes, in their constructors, annotations and prose, the [terms](#heron.language.specifications.context.term_kind) they mention left out, come back to a node }}
       must {{ report the cycle as an error at the reference that closes it }}
       then {{ with every reference pointing up or across, the references form a graph with no cycle }}
     }
 
-    touch_annotation: rule(system.checker) {
+    touch_annotation: rule(sparrow.language.system.checker) {
       must {{ accept `@touch(targets…)` on a node of any kind and read its targets as [hard references](#language.specifications.layers.references.hard_reference) of the node, checked against its kind's [reference kind list](#language.specifications.layers.references.reference_kind_list) }}
       example {{ `@touch(refund_window) Refund: type { … }` and `@touch(refund_window) create(): call(Refund)` are accepted; `@touch(self_service)` above a type is reported }}
     }
 
-    touch_annotation_touchable: rule(system.checker) {
+    touch_annotation_touchable: rule(sparrow.language.system.checker) {
       must {{ check a kind with no list against the kinds in `spec.touchable` }}
     }
 
-    touch_annotation_steps: rule(system.checker) {
+    touch_annotation_steps: rule(sparrow.language.system.checker) {
       must {{ read a target written `usecase.2` or `usecase.2a` as that step or extension of the use case }}
     }
 
-    listed_twice: rule(system.checker) {
+    listed_twice: rule(sparrow.language.system.checker) {
       if {{ a node names one target both in its constructor and in its `@touch` }}
       must {{ report the `@touch` target as an error at it, saying it's listed twice }}
     }
 
-    see_annotation: rule(system.checker) {
+    see_annotation: rule(sparrow.language.system.checker) {
       must {{ accept `@see(targets…)` on a node of any kind, naming any node but a term, and check its targets for direction and cycles as any reference, while [coverage](#heron.language.specifications.traceability.coverage) and the gap checks leave them out }}
     }
 
-    area_goals: rule(system.checker) {
+    area_goals: rule(sparrow.language.system.checker) {
       while {{ a rule or a use case references no goal or quality }}
       must {{ read it as serving the goals declared in the nearest section above it that declares any, the package's own included }}
       then {{ an area that opens with its goals motivates the requirements in it, and a requirement references a goal of its own only where it serves another }}

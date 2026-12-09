@@ -10,7 +10,7 @@ impl: feature {
   | A project is declared with its `project` kind, usually in the tree's entry file or a
   | `projects.heron` beside it, and its path is relative to the repository's root.
   | `ensure_toolchain`, `install_packages` and `generate` are the setup funcs
-  | [the interpreter](#system.interpreter) backs, with the `Tool` and `SetupError` they return
+  | [the interpreter](#sparrow.language.system.interpreter) backs, with the `Tool` and `SetupError` they return
   | and throw.
   |
   | | Field        | Type                   | Says                                                            |
@@ -50,12 +50,12 @@ impl: feature {
     source out at the project's path and `heron.lock` pins the commit.
   }}
 
-  project_fields: rule(system.checker) {
+  project_fields: rule(sparrow.language.system.checker) {
     must {{ check a project's fields against `project`'s declaration, and its references to other projects as names in scope }}
     example {{ `owner = "x"` reports "p (a project) has no field owner", and `depends_on = [nobody]` reports "unknown name nobody" }}
   }
 
-  project_tasks: rule(system.checker) {
+  project_tasks: rule(sparrow.language.system.checker) {
     must {{ accept tasks in a project's body, so the tasks that act on a project live in it }}
   }
 
@@ -64,7 +64,7 @@ impl: feature {
     then {{ the root project's `"."` isn't shown, since it says nothing a reader needs }}
   }
 
-  lock_pins_sources: rule(system.interpreter) {
+  lock_pins_sources: rule(sparrow.language.system.interpreter) {
     must {{ write each source's url, ref and the commit it resolved to into `heron.lock`, and read them back unchanged }}
   }
 
@@ -73,7 +73,7 @@ impl: feature {
     while {{ the scope of the work at hand leaves the [external project](#language.std.impl.external_project) out }}
   }
 
-  undeclared_dependency: rule(system.linter) {
+  undeclared_dependency: rule(sparrow.language.system.linter) {
     if {{ a project's code imports another project's code that its `depends_on` doesn't name }}
     should {{ report undeclared dependency at the project }}
   }

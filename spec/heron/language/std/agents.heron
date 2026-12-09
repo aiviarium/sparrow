@@ -27,20 +27,20 @@ agents: feature {
   | Skills and workflows belong to the implementation tree, beside the tasks their gates run.
   | Version 2.0 replaces `verify(run: String)` with `verify(tasks…)`, references to those tasks.
 
-  skills_export: rule(system.checker) {
+  skills_export: rule(sparrow.language.system.checker) {
     must {{ export `skills`, checked against `Skills`, whose `level` is a `Guidance` and defaults to `Guidance.standard`, whose `out` is a `String` defaulting to `.agents/skills`, whose `workflows` is a `String` defaulting to `.agents/workflows`, and whose `from` is a `List(String)` defaulting to `[]` }}
   }
 
-  guidance_members: rule(system.checker) {
+  guidance_members: rule(sparrow.language.system.checker) {
     must {{ give `Guidance` the members `minimal`, `standard`, `strict` and `max`, in that order, and read a skill's `level` argument of that type, as `level = Guidance.strict` }}
   }
 
-  skill_kind: rule(system.checker) {
+  skill_kind: rule(sparrow.language.system.checker) {
     must {{ check `skill` with at least one `trigger`, its own rules, goals and guidance, at most one `procedure` and any number of `verify` nodes, each holding prose }}
     then {{ a skill without a trigger is reported under `skill-trigger` }}
   }
 
-  verify_kind: rule(system.checker) {
+  verify_kind: rule(sparrow.language.system.checker) {
     must {{ check `verify(tasks<variadic>: Ref(task))` with at least one task reference and prose saying what passing proves }}
     then {{ a verify that names anything but a task is a type error at the argument }}
   }
@@ -50,12 +50,12 @@ agents: feature {
     then {{ they reference the spec upward, and a spec doesn't name skills, workflows or tasks }}
   }
 
-  skill_name: rule(system.checker) {
+  skill_name: rule(sparrow.language.system.checker) {
     must {{ name a skill by its node's name with `_` turned into `-`, as `change_interface` becomes `change-interface`, and use that name as its folder and its frontmatter `name` }}
     then {{ a name longer than 64 characters after the conversion is reported under `skill-name`, and two skills that become one name under `skill-name-taken` }}
   }
 
-  skill_description: rule(system.checker) {
+  skill_description: rule(sparrow.language.system.checker) {
     must {{ describe a skill as the first paragraph of its purpose, then ` Use when `, the triggers' texts joined by `; `, and a full stop }}
     then {{ a description longer than 1024 characters is reported under `skill-description`, giving its length }}
   }
@@ -67,47 +67,47 @@ agents: feature {
   | - for each reference that is a feature, part or section: every rule, guidance and goal inside it, nested features too, and every rule whose references name it;
   | - the goals and qualities the collected rules and features reference.
 
-  skill_scope: rule(system.generator) {
+  skill_scope: rule(sparrow.language.system.generator) {
     must {{ collect every node the four bullets above name, deduplicated by [stable id](#tools.agents.context.stable_id) and in tree order, as the [generated skill](#tools.agents.skills.generated_skill) of a skill }}
   }
 
-  skills_from: rule(system.checker) {
+  skills_from: rule(sparrow.language.system.checker) {
     must {{ read `Skills.from` as import names such as `team/review@1`, and report a name that the tree doesn't import under `skills-from` }}
     then {{ generation writes the skills and workflows of the packages it names, as skills generation does }}
   }
 
-  workflow_kind: rule(system.checker) {
+  workflow_kind: rule(sparrow.language.system.checker) {
     must {{ check `workflow` as a node that accepts a `trigger`, `role`, `step` and `gate` child, each holding prose }}
   }
 
-  workflow_kind_children: rule(system.checker) {
+  workflow_kind_children: rule(sparrow.language.system.checker) {
     must {{ check a `role` with an optional `skill` reference, a `step` with a required `role` reference, optional `after` references, `in` and `out` strings, a `worktree` boolean and `verify` children, and a `gate` with optional `after` references }}
   }
 
-  workflow_role: rule(system.checker) {
+  workflow_role: rule(sparrow.language.system.checker) {
     must {{ check that a step's `role` is a `role` of the same workflow, and that a role's `skill` is a `skill` node }}
     then {{ either is reported under `workflow-role` }}
   }
 
-  workflow_after: rule(system.checker) {
+  workflow_after: rule(sparrow.language.system.checker) {
     must {{ check that each name in a step's or gate's `after` is a step or gate of the same workflow }}
     then {{ one that isn't is reported under `workflow-after` }}
   }
 
-  workflow_cycle: rule(system.checker) {
+  workflow_cycle: rule(sparrow.language.system.checker) {
     must {{ check that the `after` edges of a workflow's steps and gates don't form a cycle, and report one under `workflow-cycle` with the cycle listed in order, as `review -> fix -> review` }}
   }
 
-  workflow_input: rule(system.checker) {
+  workflow_input: rule(sparrow.language.system.checker) {
     must {{ check that each name in a step's `in` is in the `out` of a step it waits on, directly or transitively }}
     then {{ one that isn't is reported under `workflow-input` }}
   }
 
-  workflow_empty: rule(system.checker) {
+  workflow_empty: rule(sparrow.language.system.checker) {
     must {{ report a workflow with no step, or with no trigger, under `workflow-empty` }}
   }
 
-  workflow_order: rule(system.generator) {
+  workflow_order: rule(sparrow.language.system.generator) {
     must {{ make a step or gate with no `after` wait on the one before it in tree order, the first wait on nothing, and an `after = []` written out start at once }}
     then {{ steps whose waits are met run in parallel, and a step with `worktree = true` asks for a worktree of its own }}
   }

@@ -6,7 +6,7 @@ front of an implementer; open questions are kept apart, in a
 [planning tree](#language.specifications.planning.planning_tree) that imports the spec.
 
 <term id="planning_tree">
-A tree of its own, with an [entry point](#language.core_format.files.entry_point) such
+A tree of its own, with an [entry point](#sparrow.language.core_format.files.entry_point) such
 as `planning/index.heron`, that imports the spec tree so its questions can link real
 nodes.
 </term>
@@ -21,7 +21,7 @@ whose name met `std/types`'s `<open>` flag in the prelude.
 <must>show an open question as a callout labelled "Open question", with its owner</must>
 </rule>
 
-<rule id="planning_checks" refs="system.linter">
+<rule id="planning_checks" refs="sparrow.language.system.linter">
 <should>report open questions whose prose links a node about to be released</should>
 </rule>
 

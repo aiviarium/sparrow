@@ -20,23 +20,23 @@ site: feature {
   | | `Version`, `Release`, `Change`, `changes`    | [versions](#tools.docs.versions)                   |
   | | `ChangesError`                               | [versions](#tools.docs.versions.changes_read)      |
 
-  standard_lenses_in_std: rule(system.checker) {
+  standard_lenses_in_std: rule(sparrow.language.system.checker) {
     must {{ resolve `user`, `contributor`, `explore` and `agent` in a tree that imports `std/site` as the lens nodes `std/site` declares, unless the tree declares its own of that name }}
   }
 
-  area_in_docs: rule(system.checker) {
+  area_in_docs: rule(sparrow.language.system.checker) {
     must {{ accept `area(node, more…)` in a [site block](#tools.docs.extending.site_block) or a `group`, its `node` and each of `more` a reference to a node of the tree }}
   }
 
-  area_in_docs_flags: rule(system.checker) {
+  area_in_docs_flags: rule(sparrow.language.system.checker) {
     must {{ accept each reference flagged `<tab>` or `<menu>`, the flags of the group's `placement`, or neither, with an optional `title`, `icon` and `description`, each a string }}
   }
 
-  group_in_docs: rule(system.checker) {
+  group_in_docs: rule(sparrow.language.system.checker) {
     must {{ accept `group(title)` in a [site block](#tools.docs.extending.site_block), its `title` a string, holding `area` nodes alone }}
   }
 
-  lens_mark_from_doc: rule(system.checker) {
+  lens_mark_from_doc: rule(sparrow.language.system.checker) {
     must {{ resolve `@lens` as `std/doc`'s annotation, whose names are references to `std/site`'s lens nodes or a tree's own }}
     then {{ the annotation and the kind are both called `lens`, each declared once in its own package }}
   }

@@ -1,0 +1,416 @@
+@display("Code in do blocks")
+code: section {
+  | What code in a `do` block does when it runs: the values it computes with, how it binds
+  | and branches, how it calls, and how a run fails. The statements themselves are the
+  | grammar's, and [Code](#language.core_format.code_layer) says where code may stand; this
+  | section is what `eval` makes of them. Code decides, combines and calls, and real work
+  | runs elsewhere, in the processes [`std/process`](#language.scripting.processes_and_files)
+  | launches.
+
+  hook: term {{
+    A node that takes a code block directly, as in `setup do { … }`, `before do { … }` or
+    `verification do { … }`. `name: task do { … }` and `name(…): func(T) do { … }` are
+    nodes whose body is only code, and a node with other members writes `do { … }` among
+    them.
+  }}
+
+  thrown_error: term {{
+    A failure that code can catch: a value of an [error type](#language.data.types.error_type),
+    raised by a func or call that declares it with `@throws`, such as `ProcessError` from a
+    process that exits non-zero. It ends each enclosing call until an `attempt(…)` keeps
+    it as a value.
+  }}
+
+  code_fault: term {{
+    A mistake in the code itself that can only be found by running it, such as an operand of the wrong type,
+    a division by zero, a missing argument, a func that calls itself. It names the file,
+    line and [column](#language.grammar.lexical.column) where it happened, fails the run and is never caught.
+  }}
+
+  values: section {
+    | Code computes with the values of [Data](#language.data): `Int`, `Float`, `Bool`,
+    | `String`, lists, maps, records and null, plus [typed strings](#language.data.typed_strings.typed_string), which have a
+    | language as well as text, and references to nodes. A type is a value too, as the
+    | first argument of `json.decode(List(Pet), text)`.
+
+    ints_stay_whole: rule(system.interpreter) {
+      must {{ keep the result of `+`, `-`, `*`, `/` and `%` on two `Int` values an `Int`, dividing whole numbers toward zero, and give a `Float` when either operand is one }}
+      example {{ `7 / 2` is `3`, `7 % 3` is `1` and `1.5 + 1` is `2.5` }}
+    }
+
+    division_by_zero: rule(system.interpreter) {
+      if {{ the right operand of `/` or `%` is zero }}
+      must {{ fail with division by zero }}
+    }
+
+    int_overflow: rule(system.interpreter) {
+      if {{ `+`, `-`, `*`, `/`, `%` or unary `-` on `Int` values gives a whole number outside the 64-bit range, or an `Int` literal is outside it }}
+      must {{ fail with Int overflow rather than wrap around }}
+      example {{ `9223372036854775807 + 1` fails with `9223372036854775807 + 1 overflows Int, a 64-bit integer` }}
+    }
+
+    bools_only: rule(system.interpreter) {
+      must {{ take only a `Bool` as the condition of `if` and the operand of `and`, `or` and `not`, and fail, saying it needs a `Bool`, for anything else }}
+      then {{ there's no truthiness: `if items.size` fails, and `if not items.empty` is written instead }}
+    }
+
+    short_circuit: rule(system.interpreter) {
+      must {{ skip the right operand of `and` when the left is `false`, and of `or` when the left is `true` }}
+    }
+
+    operands: rule(system.interpreter) {
+      must {{ define `+` on two numbers, two strings or two lists, which it joins, `<`, `<=`, `>` and `>=` on two numbers or two strings, and fail with operator not defined on any other pair }}
+      example {{ `"a" + "b"` is `"ab"`, `[1] + [2]` is `[1, 2]`, `"a" < "b"` is `true` and `1 + "x"` fails }}
+    }
+
+    structural_equality: rule(system.interpreter) {
+      must {{ compare with `==` and `!=` by structure, an `Int` equal to the `Float` of the same number and a [typed string](#language.data.typed_strings.typed_string) equal to its text }}
+      then {{ `==` never fails, and values of different types are unequal }}
+    }
+
+    membership: rule(system.interpreter) {
+      must {{ read `x in c` as an item of a list, a key of a map or a member of a record that's set, or a substring of a `String`, and as `false` when `c` is null }}
+    }
+
+    type_tests: rule(system.interpreter) {
+      must {{ read `v is T` as true when `v`'s type is `T` or implements the interface `T`, when `T` is `Float` and `v` an `Int`, and when `T` is `Any` and `v` isn't null }}
+      example {{ `result.error is ProcessError` is true for a failed process, and `result.error is RefundError` for an error that extends `RefundError` }}
+    }
+
+    enum_values: rule(system.interpreter) {
+      must {{ give an enum variant as a value its name, as a `String` }}
+      then {{ a variant compares equal to its name, prints as it and is passed to a process as it }}
+    }
+
+    clock_reading: rule(system.interpreter) {
+      must {{ read `clock.now` from the run's clock alone, as an ISO 8601 time in UTC with milliseconds }}
+      then {{ a run given a fixed clock is replayable }}
+      example {{ `2026-01-02T03:04:05.000Z` }}
+    }
+
+    determinism: rule(system.interpreter) {
+      must {{ reach processes, files, the environment and the time only through the capabilities a run is given }}
+      then {{ a run is deterministic given its capabilities' answers, which a test fakes and the run record keeps }}
+    }
+
+    missing_capability: rule(system.interpreter) {
+      if {{ code runs a process, reads, writes or makes a temporary file, or reads the clock where the run has no such capability }}
+      must {{ fail with no capability }}
+    }
+
+    conversions: rule(system.interpreter) {
+      must {{ convert one positional argument by calling its target type, `String(x)`, `Int(s)`, `Float(s)` and `Bool(x)`, and throw `ParseError` for text that isn't the number asked for }}
+      example {{ `Int("3")` is `3`; `attempt(Int("three")).error.message` reads `"three" is no Int` }}
+    }
+  }
+
+  members: section {
+    | The members code reads on a value, besides a record's fields. A method that isn't one
+    | of these is looked up as a func in scope that takes the value first, so
+    | `items.total()` calls `total(items)`.
+    |
+    | | On            | Properties                                                                   | Methods                                                     |
+    | | ------------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
+    | | `String`      | `size`, `upper`, `lower`, `trimmed`, `pascal`, `camel`, `snake`, `kebab`, `lines` | `contains`, `starts_with`, `ends_with`, `split`, `trim`, `replace` |
+    | | list          | `size`, `empty`, `first`, `last`                                             | `contains`, `join`, `get`                                    |
+    | | map           | its keys                                                                     | `contains`, `get`                                            |
+
+    string_case: rule(system.interpreter) {
+      must {{ split a `String` into words at `_`, `-`, spaces and each upper-case letter that follows a lower-case one, for `pascal`, `camel`, `snake` and `kebab` }}
+      example {{ `"pet_category".pascal` is `PetCategory` }}
+    }
+
+    absent_members: rule(system.interpreter) {
+      must {{ read a record field or map key that isn't set as null, and `first` and `last` of an empty list as null }}
+      then {{ a map's members are its keys, so `counts.size` reads the key `size` }}
+    }
+
+    no_member: rule(system.interpreter) {
+      if {{ code reads a member of null, or a member or method that the value's type doesn't have and no func in scope supplies }}
+      must {{ fail with no member }}
+    }
+
+    method_fallback: rule(system.interpreter) {
+      while {{ a method isn't one of the value's own }}
+      must {{ call the func its name resolves to in scope, with the value as the first positional argument }}
+      example {{ `list.contains(x)` is the built-in; `orders.total()` is `total(orders)` }}
+    }
+  }
+
+  bindings: section {
+    | `let name = expr` binds a [local](#language.core_format.nodes.locals.local_term) once,
+    | for the rest of its block and the blocks inside it.
+
+    bound_once: rule(system.interpreter) {
+      if {{ a block binds a name its own earlier `let` already bound }}
+      must {{ fail with already bound }}
+      then {{ a nested block may bind the name again, which hides the outer one until the nested block ends }}
+    }
+
+    fields_not_locals: rule(system.interpreter) {
+      if {{ an assignment's path starts with a local, or is one name }}
+      must {{ fail with locals never change }}
+    }
+
+    set_fields: rule(system.interpreter) {
+      when {{ code runs `node.field = value` on a node that exists }}
+      must {{ keep the value as that field's for the rest of the run, ahead of what the tree says, and record it }}
+      example {{ after `db.ready = true`, `db.ready` reads `true` even where the tree writes `ready = false` }}
+    }
+  }
+
+  control_flow: section {
+    | `if` and `for` are statements and expressions alike: a block's value is the value of
+    | its last expression statement.
+
+    if_value: rule(system.interpreter) {
+      must {{ give `if` the value of the block it runs, and null when the condition is false and there's no `else` }}
+      example {{ `let label = if refunds.size == 1 { "refund" } else { "refunds" }` }}
+    }
+
+    for_collects: rule(system.interpreter) {
+      must {{ give `for` a list of its block's value for each item, in order }}
+      example {{ `let doubled = for amount in amounts { amount * 2 }` }}
+    }
+
+    for_collections: rule(system.interpreter) {
+      must {{ iterate a list or set by its items, a map by its keys in sorted order, and null as empty, and fail with not iterable for anything else }}
+      then {{ every loop is finite, since every collection is }}
+    }
+
+    return_ends_the_call: rule(system.interpreter) {
+      must {{ end the func, task or [hook](#language.scripting.code.hook) with `return`'s value from any depth of `if` and `for` that is a statement or a `let`'s value }}
+    }
+
+    return_in_expression: rule(system.interpreter) {
+      if {{ a `return` runs inside an `if` or `for` that is an operand or an argument }}
+      must {{ fail with return inside an expression }}
+    }
+
+    no_recursion: rule(system.interpreter) {
+      if {{ a func or task is called while a call of it is still running, directly or through other calls }}
+      must {{ fail with calls itself }}
+      then {{ with `for` over finite collections and no `while`, every run of code ends }}
+    }
+  }
+
+  calls: section {
+    | Everything that isn't a binding, a branch or a loop is a call: of a func, a task, a
+    | contract's call, through a binding or its service, a type or a built-in.
+
+    argument_binding: rule(system.interpreter) {
+      must {{ bind positional arguments to the parameters in order, a `<variadic>` parameter taking the rest or one list, named ones by name, then each parameter left out to its default, evaluated at the call, or null when it's optional }}
+    }
+
+    argument_mismatch: rule(system.interpreter) {
+      if {{ a call gives more positional arguments than there are parameters, names a parameter that doesn't exist, or leaves out a required one }}
+      must {{ fail with wrong arguments }}
+    }
+
+    type_calls: rule(system.interpreter) {
+      must {{ read a call of a type as a record of it when every argument is named, a conversion when there's one positional value, and a type with arguments when every argument is a type }}
+      example {{ `OrderRequest(pet_id = 4)`, `String(42)` and `List(Pet)` }}
+    }
+
+    bodiless_funcs: rule(system.interpreter) {
+      if {{ a func that has no body and no value is called and nothing is registered under its path }}
+      must {{ fail with no implementation }}
+    }
+
+    uncallable: rule(system.interpreter) {
+      if {{ code calls a node that isn't a func, task, a contract's call or type, or calls a macro }}
+      must {{ fail with can't be called }}
+      then {{ a macro is invoked in structure, where its source is inserted, never from code }}
+    }
+
+    calls_recorded: rule(system.interpreter) {
+      must {{ record each call of a func or task once it returns, with its arguments, its result or error and how deep it was }}
+    }
+
+    log_lines: rule(system.interpreter) {
+      must {{ record each `log(message)` as a line of the run and hand it to the run's log, which `heron run` prints on standard error }}
+    }
+  }
+
+  failures: section {
+    | A run fails in one of two ways. A [thrown error](#language.scripting.code.thrown_error)
+    | is part of a func's contract and can be handled; a [fault](#language.scripting.code.code_fault)
+    | is a bug in the code and can't.
+
+    attempt_func: term {{
+      `attempt(call)`, from the prelude, which runs one call and returns a `Result` whose
+      `value` is the call's result, or whose `error` is what it threw:
+      `let result = attempt(store.place_order(request = request))`.
+    }}
+
+    throws_propagate: rule(system.interpreter) {
+      if {{ a call throws }}
+      must {{ end each enclosing call and block with the same error, up to the nearest `attempt(…)` or the run }}
+    }
+
+    declared_errors: rule(system.interpreter) {
+      must {{ throw only values of [error types](#language.data.types.error_type) a package declares, each named by the `@throws` of the func that throws it, itself or through an error it extends }}
+      then {{ `result.error is FileError` checks where the package is imported, and is true at run time for the error `read` threw }}
+      example {{ `std/process` declares `ProcessError`, `std/files` declares `FileError`, `std/json` declares `DecodeError` and `EncodeError`, and the prelude declares `ParseError` for conversions }}
+    }
+
+    attempt_catches_throws: rule(system.interpreter) {
+      must {{ return a `Result` with `error` set when its call throws, and with `value` set, null included, when it returns }}
+    }
+
+    attempt_passes_faults: rule(system.interpreter) {
+      must_not {{ catch a [fault](#language.scripting.code.code_fault) }}
+      instead {{ let it fail the run, since retrying code that's wrong can't help }}
+    }
+
+    attempt_one_call: rule(system.interpreter) {
+      if {{ `attempt` isn't given exactly one argument }}
+      must {{ fail with attempt takes one call }}
+    }
+
+    faults_located: rule(system.interpreter) {
+      must {{ give a [code fault](#language.scripting.code.code_fault) the file, line and [column](#language.grammar.lexical.column) of the code that caused it, as `index.heron:2:10: Int + String isn't defined` }}
+    }
+  }
+
+  steps: section {
+    | A call with a trailing block, `check("rejected") { … }`, makes the block a named step
+    | of the run, so a test or a deployment reads as the steps it took.
+
+    trailing_block_step: rule(system.interpreter) {
+      when {{ a call takes a trailing block }}
+      must {{ run the block as a step named by the call's first positional argument, or by the called name when there is none, and record the step with its value or error once it ends }}
+    }
+
+    registered_step_funcs: rule(system.interpreter) {
+      while {{ the callee of a trailing block is a func built into `heron` }}
+      must {{ call it with the block, which it runs as it chooses }}
+      then {{ a test framework's `check` can run its block once, retry it or skip it }}
+    }
+
+    return_in_step: rule(system.interpreter) {
+      must {{ end only the step at a `return` inside its block, with the returned value as the step's }}
+    }
+
+    hooks_in_order: rule(system.interpreter) {
+      when {{ a node's code is run }}
+      must {{ run each of its `do` blocks in reading order, with the passed values as locals, and stop at the first `return` }}
+    }
+  }
+
+  errors: section {
+    | A [code fault](#language.scripting.code.code_fault) ends the run with its message after `heron run: ‹task› failed: ` and the
+    | position, and the run record keeps it as the run's error.
+
+    division_by_zero: error(500, id = "fault") {
+      title = "division by zero"
+      | Reported as [language.scripting.code.values.division_by_zero] says.
+    }
+
+    @display("Int overflow")
+    int_overflow: error(500, id = "fault") {
+      title = "{expression} overflows Int, a 64-bit integer"
+      expression: String
+      | `9223372036854775807 + 1`, `-(-9223372036854775808)` or a literal such as `99999999999999999999`: the expression or literal is named as written.
+      | Reported as [language.scripting.code.values.int_overflow] says.
+    }
+
+    @display("Needs a Bool")
+    needs_bool: error(500, id = "fault") {
+      title = "{if_and_or_not} needs a Bool, got {type}"
+      if_and_or_not: String
+      type: String
+      | Reported as [language.scripting.code.values.bools_only] says.
+    }
+
+    @display("Operator not defined")
+    operator_undefined: error(500, id = "fault") {
+      title = "{type} {operator} {type} isn't defined"
+      type: String
+      operator: String
+      | Reported as [language.scripting.code.values.operands] says.
+    }
+
+    @display("No capability")
+    no_capability: error(500, id = "fault") {
+      title = "no processes can run here"
+      | Or `no files can be read here`, `no files can be written here`, `no temporary files
+      | can be made here` or `no clock is available to this run`.
+      | Reported as [language.scripting.code.values.missing_capability] says.
+    }
+
+    @display("No member")
+    no_member: error(500, id = "fault") {
+      title = "{type} has no member {name}"
+      type: String
+      name: String
+      | Or `null has no member ‹name›`, or `‹type› has no method ‹name›` for a call.
+      | Reported as [language.scripting.code.members.no_member] says.
+    }
+
+    @display("Already bound")
+    already_bound: error(500, id = "fault") {
+      title = "{name} is already bound in this block; locals never change"
+      name: String
+      | Reported as [language.scripting.code.bindings.bound_once] says.
+    }
+
+    @display("Locals never change")
+    locals_never_change: error(500, id = "fault") {
+      title = "{name} is a local, and locals never change; only a node's field can be set"
+      name: String
+      | Reported as [language.scripting.code.bindings.fields_not_locals] says.
+    }
+
+    @display("Not iterable")
+    not_iterable: error(500, id = "fault") {
+      title = "for iterates a list, a set or a map, not {type}"
+      type: String
+      | Reported as [language.scripting.code.control_flow.for_collections] says.
+    }
+
+    @display("Return inside an expression")
+    return_in_expression: error(500, id = "fault") {
+      title = "return can't stand inside an expression"
+      | Reported as [language.scripting.code.control_flow.return_in_expression] says.
+    }
+
+    @display("Calls itself")
+    calls_itself: error(500, id = "fault") {
+      title = "{name} calls itself; code has no recursion"
+      name: String
+      | Reported as [language.scripting.code.control_flow.no_recursion] says.
+    }
+
+    @display("Wrong arguments")
+    wrong_arguments: error(500, id = "fault") {
+      title = "{name} needs the argument {param}"
+      name: String
+      param: String
+      | Or `‹name› takes ‹n› positional arguments` and `‹name› takes no argument ‹param›`.
+      | Reported as [language.scripting.code.calls.argument_mismatch] and [language.scripting.tasks.ordering.needed_without_args] say.
+    }
+
+    @display("No implementation")
+    no_implementation: error(500, id = "fault") {
+      title = "{name} has no body and no implementation is registered for {path}"
+      name: String
+      path: String
+      | Reported as [language.scripting.code.calls.bodiless_funcs] says.
+    }
+
+    @display("Can't be called")
+    not_callable: error(500, id = "fault") {
+      title = "{path} can't be called: it is no func, task or type"
+      path: String
+      | Or `macro ‹name› is invoked in structure, not called from code`.
+      | Reported as [language.scripting.code.calls.uncallable] says.
+    }
+
+    @display("Attempt takes one call")
+    attempt_arity: error(500, id = "fault") {
+      title = "attempt takes one call"
+      | Reported as [language.scripting.code.failures.attempt_one_call] says.
+    }
+  }
+}

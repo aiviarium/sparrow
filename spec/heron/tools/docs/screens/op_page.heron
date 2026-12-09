@@ -10,7 +10,7 @@ op_page: screen(route = "/<api>.<op>.html") {
 
   sidebar: region(tools.docs.screens.op_page.sidebar.apis_by_size, tools.docs.screens.op_page.sidebar.ops_by_resource, tools.docs.screens.op_page.sidebar.types_by_api, tools.docs.screens.op_page.sidebar.methods_follow_binding, tools.docs.screens.op_page.sidebar.formats_listed, tools.docs.screens.op_page.sidebar.bindings_listed) {
     | The API reference's navigation: each API's calls, each with its method, or an RPC
-    | method's [streaming kind](#language.apis.rpc.streaming_kind), set in the mono at a fixed
+    | method's [streaming kind](#sparrow.language.apis.rpc.streaming_kind), set in the mono at a fixed
     | width, then its types and errors in groups that open,
     | the shared types and errors, the formats with their types, and the bindings.
 
@@ -20,7 +20,7 @@ op_page: screen(route = "/<api>.<op>.html") {
     }
 
     ops_by_resource: rule(system.docs_generator) {
-      must {{ list each service's calls under it, in the order written, each with its HTTP method, or for a call bound by RPC alone its [streaming kind](#language.apis.rpc.streaming_kind), and its [display name](#language.core_format.naming.display_name), under the service's own heading linked to its page }}
+      must {{ list each service's calls under it, in the order written, each with its HTTP method, or for a call bound by RPC alone its [streaming kind](#sparrow.language.apis.rpc.streaming_kind), and its [display name](#sparrow.language.core_format.naming.display_name), under the service's own heading linked to its page }}
     }
 
     methods_follow_binding: rule(system.docs_generator) {
@@ -47,16 +47,16 @@ op_page: screen(route = "/<api>.<op>.html") {
     }
 
     types_by_scope: rule(system.docs_generator) {
-      must {{ list each type that's named by no service and declared in a scope with a service, a scope other than a package, right after that scope's last service under the scope's [display name](#language.core_format.naming.display_name) }}
+      must {{ list each type that's named by no service and declared in a scope with a service, a scope other than a package, right after that scope's last service under the scope's [display name](#sparrow.language.core_format.naming.display_name) }}
     }
 
     formats_listed: rule(system.docs_generator) {
-      must {{ list after the types and errors each format as a group under its [display name](#language.core_format.naming.display_name), linked to its page, listing the types its body declares by name }}
+      must {{ list after the types and errors each format as a group under its [display name](#sparrow.language.core_format.naming.display_name), linked to its page, listing the types its body declares by name }}
       then {{ a format's own types read as its parts, as `call_messages` as Call messages with `Request` and `Response`, while a contract type keeps the name it's written with, as code names it }}
     }
 
     bindings_listed: rule(system.docs_generator) {
-      must {{ list last a group titled Bindings with each binding the tree declares, in the order written: a [Sparrow facet](#language.apis.sparrow.sparrow_facet) or interface once, by its facet name, as `sparrow.hub.admin`, and a binding of another transport by its name, as `parcels_http` }}
+      must {{ list last a group titled Bindings with each binding the tree declares, in the order written: a [Sparrow facet](#sparrow.language.apis.sparrow.sparrow_facet) or interface once, by its facet name, as `sparrow.hub.admin`, and a binding of another transport by its name, as `parcels_http` }}
     }
 
     bindings_listed_links: rule(system.docs_generator) {
@@ -65,7 +65,7 @@ op_page: screen(route = "/<api>.<op>.html") {
   }
 
   header: region(tools.docs.screens.op_page.header.op_header) {
-    | The breadcrumb, the call's [display name](#language.core_format.naming.display_name), and the bar with the method, the path and a copy
+    | The breadcrumb, the call's [display name](#sparrow.language.core_format.naming.display_name), and the bar with the method, the path and a copy
     | button.
 
     op_header: rule(system.docs_generator) {
@@ -89,31 +89,31 @@ op_page: screen(route = "/<api>.<op>.html") {
     }
 
     op_bindings: rule(system.docs_generator) {
-      must {{ count as a call's bindings HTTP where it has a route or a socket, gRPC where its [service](#language.apis.grpc.proto_service) is served over gRPC or gRPC-Web, and Connect where it's served over Connect }}
+      must {{ count as a call's bindings HTTP where it has a route or a socket, gRPC where its [service](#sparrow.language.apis.grpc.proto_service) is served over gRPC or gRPC-Web, and Connect where it's served over Connect }}
     }
 
     op_bindings_rpc: rule(system.docs_generator) {
-      must {{ count JSON-RPC where it's a [JSON-RPC method](#language.apis.jsonrpc.jsonrpc_method), and Sparrow where it's a [Sparrow method](#language.apis.sparrow.sparrow_method) }}
+      must {{ count JSON-RPC where it's a [JSON-RPC method](#sparrow.language.apis.jsonrpc.jsonrpc_method), and Sparrow where it's a [Sparrow method](#sparrow.language.apis.sparrow.sparrow_method) }}
     }
 
     rpc_header: rule(system.docs_generator) {
       while {{ the binding picked is gRPC or Connect }}
-      must {{ show the method's path, `/<package>.<Service>/<Method>`, with a copy button, its signature as `Method(Request) returns (stream Response)` with each message linked to its part of the page, and its [streaming kind](#language.apis.rpc.streaming_kind) as a badge }}
+      must {{ show the method's path, `/<package>.<Service>/<Method>`, with a copy button, its signature as `Method(Request) returns (stream Response)` with each message linked to its part of the page, and its [streaming kind](#sparrow.language.apis.rpc.streaming_kind) as a badge }}
     }
 
     jsonrpc_header: rule(system.docs_generator) {
       while {{ the binding picked is JSON-RPC }}
-      must {{ show the method's wire name with a copy button, and mark a [notification](#language.apis.jsonrpc.jsonrpc_notification) as one }}
+      must {{ show the method's wire name with a copy button, and mark a [notification](#sparrow.language.apis.jsonrpc.jsonrpc_notification) as one }}
     }
 
     sparrow_header: rule(system.docs_generator) {
       while {{ the binding picked is Sparrow }}
-      must {{ show the method as `<facet>/<method>` with a copy button, its signature with its method id, its input and its output linked to their parts of the page, and its [streaming kind](#language.apis.rpc.streaming_kind) or that it's a [notification](#language.apis.sparrow.sparrow_notification) as a badge }}
+      must {{ show the method as `<facet>/<method>` with a copy button, its signature with its method id, its input and its output linked to their parts of the page, and its [streaming kind](#sparrow.language.apis.rpc.streaming_kind) or that it's a [notification](#sparrow.language.apis.sparrow.sparrow_notification) as a badge }}
     }
 
     sparrow_facts: rule(system.docs_generator) {
       while {{ the binding picked is Sparrow }}
-      must {{ show the method's facet with its id, its method id and its flags as facts, and its input and output with their [TypeIds](#language.apis.sparrow.type_id), an [input struct](#language.apis.sparrow.input_struct)'s fields by [tag](#language.apis.sparrow.sparrow_tag) }}
+      must {{ show the method's facet with its id, its method id and its flags as facts, and its input and output with their [TypeIds](#sparrow.language.apis.sparrow.type_id), an [input struct](#sparrow.language.apis.sparrow.input_struct)'s fields by [tag](#sparrow.language.apis.sparrow.sparrow_tag) }}
     }
 
     rpc_facts: rule(system.docs_generator) {
@@ -142,7 +142,7 @@ op_page: screen(route = "/<api>.<op>.html") {
       }
 
       cross_cutting_shown: rule(system.docs_generator) {
-        must {{ show the cross-cutting annotations that apply to the call, its own or its service's, such as authentication, rate limits, pagination and idempotency, by their [display names](#language.core_format.naming.display_name) with their arguments }}
+        must {{ show the cross-cutting annotations that apply to the call, its own or its service's, such as authentication, rate limits, pagination and idempotency, by their [display names](#sparrow.language.core_format.naming.display_name) with their arguments }}
       }
     }
 
@@ -150,7 +150,7 @@ op_page: screen(route = "/<api>.<op>.html") {
       | Why the call exists and whether to use it.
 
       realized_shown: rule(system.docs_generator) {
-        must {{ list, as "Carries out", the rules and use case steps the call's [hard references](#language.specifications.layers.references.hard_reference) name, apart from transitions, each by its [display name](#language.core_format.naming.display_name) linked to it, never as the reference's text }}
+        must {{ list, as "Carries out", the rules and use case steps the call's [hard references](#language.specifications.layers.references.hard_reference) name, apart from transitions, each by its [display name](#sparrow.language.core_format.naming.display_name) linked to it, never as the reference's text }}
       }
 
       deprecated_shown: rule(system.docs_generator) {
@@ -172,17 +172,17 @@ op_page: screen(route = "/<api>.<op>.html") {
 
       rpc_messages: rule(system.docs_generator) {
         while {{ the binding picked is gRPC or Connect }}
-        must {{ show the [request message](#language.apis.grpc.request_message) and the [response message](#language.apis.grpc.response_message) as lists of their fields, each with its [field number](#language.apis.grpc.field_number), its name, its protobuf type linked to its type's page, its [JSON name](#language.apis.grpc.json_name), whether it's optional and its docs }}
+        must {{ show the [request message](#sparrow.language.apis.grpc.request_message) and the [response message](#sparrow.language.apis.grpc.response_message) as lists of their fields, each with its [field number](#sparrow.language.apis.grpc.field_number), its name, its protobuf type linked to its type's page, its [JSON name](#sparrow.language.apis.grpc.json_name), whether it's optional and its docs }}
       }
 
       rpc_messages_metadata: rule(system.docs_generator) {
         while {{ the binding picked is gRPC or Connect }}
-        must {{ show then the [metadata](#language.apis.grpc.proto_metadata) the method reads, by name }}
+        must {{ show then the [metadata](#sparrow.language.apis.grpc.proto_metadata) the method reads, by name }}
       }
 
       jsonrpc_params: rule(system.docs_generator) {
         while {{ the binding picked is JSON-RPC }}
-        must {{ show the method's params by name or by position, as its [params structure](#language.apis.jsonrpc.params_structure) says, a record placed with `params()` by its fields }}
+        must {{ show the method's params by name or by position, as its [params structure](#sparrow.language.apis.jsonrpc.params_structure) says, a record placed with `params()` by its fields }}
       }
 
       schema_trees: rule(system.docs_generator) {
@@ -195,7 +195,7 @@ op_page: screen(route = "/<api>.<op>.html") {
     }
 
     negotiation: region(tools.docs.screens.op_page.body.negotiation.route_grid) {
-      | The [negotiated route](#language.apis.negotiation.negotiated_route) the call is an entry of.
+      | The [negotiated route](#sparrow.language.apis.negotiation.negotiated_route) the call is an entry of.
 
       route_grid: rule(system.docs_generator) {
         while {{ the call shares its method and route with other entries of its HTTP binding }}
@@ -214,7 +214,7 @@ op_page: screen(route = "/<api>.<op>.html") {
       }
 
       responses_by_outcome_negotiation: rule(system.docs_generator) {
-        must {{ list on a [negotiated route](#language.apis.negotiation.negotiated_route) `NotAcceptable` and `UnsupportedMediaType` as [HTTP negotiation](#language.apis.negotiation) says }}
+        must {{ list on a [negotiated route](#sparrow.language.apis.negotiation.negotiated_route) `NotAcceptable` and `UnsupportedMediaType` as [HTTP negotiation](#sparrow.language.apis.negotiation) says }}
       }
 
       error_rule_once: rule(system.docs_generator) {
@@ -235,7 +235,7 @@ op_page: screen(route = "/<api>.<op>.html") {
 
       errors_by_code_shown: rule(system.docs_generator) {
         while {{ the binding picked is gRPC, Connect, JSON-RPC or Sparrow }}
-        must {{ show each with its title with every `{field}` marked, its fields, what causes it and its prose, as the HTTP responses show it, as a list rather than a [table](#heron.language.markup.components.table) }}
+        must {{ show each with its title with every `{field}` marked, its fields, what causes it and its prose, as the HTTP responses show it, as a list rather than a [table](#sparrow.language.markup.components.table) }}
       }
 
       streams_shown: rule(system.docs_generator) {
@@ -275,7 +275,7 @@ op_page: screen(route = "/<api>.<op>.html") {
 
     rpc_example_forms: rule(system.docs_generator) {
       while {{ the binding picked is gRPC, Connect, JSON-RPC or Sparrow }}
-      must {{ show each [call example](#language.apis.examples.call_example) as its request and its response in JSON, a stream's as the ordered messages of each direction }}
+      must {{ show each [call example](#sparrow.language.apis.examples.call_example) as its request and its response in JSON, a stream's as the ordered messages of each direction }}
     }
 
     rpc_example_forms_calls: rule(system.docs_generator) {
@@ -291,7 +291,7 @@ op_page: screen(route = "/<api>.<op>.html") {
     }
 
     rpc_try_it: rule(system.docs_generator) {
-      while {{ the binding picked declares a [server URL](#language.apis.rpc.server_url) and is Connect, for a unary or server-streaming method, or JSON-RPC framed for HTTP }}
+      while {{ the binding picked declares a [server URL](#sparrow.language.apis.rpc.server_url) and is Connect, for a unary or server-streaming method, or JSON-RPC framed for HTTP }}
       must {{ offer Try it, which sends the example's request as JSON to that server, editable, and shows each message of the response as it arrives, or the error with its code }}
     }
 
@@ -318,7 +318,7 @@ op_page: screen(route = "/<api>.<op>.html") {
     }
 
     error_bodies: rule(system.docs_generator) {
-      while {{ an example's response is a [thrown error](#language.scripting.code.thrown_error) }}
+      while {{ an example's response is a [thrown error](#sparrow.language.scripting.code.thrown_error) }}
       must {{ answer it with the error's status and a body of the error type's defaults }}
     }
   }

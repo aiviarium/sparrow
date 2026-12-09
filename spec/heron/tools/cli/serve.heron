@@ -3,7 +3,7 @@ serve(
   /// URL shows.
   @option(value = "host:port")
   addr: String = "127.0.0.1:7340",
-  /// The [entry point](#language.core_format.files.entry_point): a file, or a folder's `index.heron`, relative to the working
+  /// The [entry point](#sparrow.language.core_format.files.entry_point): a file, or a folder's `index.heron`, relative to the working
   /// folder. With none, `.`.
   entry_point?: String,
 ): command("heron serve", cli.serve.serves_workspace) {

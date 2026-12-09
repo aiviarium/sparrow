@@ -7,6 +7,7 @@ include(
   "./standard_lenses.heron.md",
   "./explore.heron.md",
   "./reference.heron.md",
+  "./language_shown.heron.md",
   "./search.heron.md",
   "./versions.heron.md",
   "./diagrams.heron.md",

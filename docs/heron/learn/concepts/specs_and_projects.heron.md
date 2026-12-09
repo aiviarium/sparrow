@@ -9,5 +9,5 @@ itself, whose `setup` task `heron run setup` runs. The spec never names a projec
 
 They can share a repository or live apart. Apart, the spec is a package, often a
 [sealed_package], that the implementation's tree imports at a version, as
-[packages](#heron.language.core_format.imports.packages) say.
+[packages](#sparrow.language.core_format.imports.packages) say.
 </concept>

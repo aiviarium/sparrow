@@ -1,7 +1,7 @@
 @display("std/spec")
 spec: feature {
   | The kinds a specification is written in, this one included, in its three [layers](#language.specifications.layers.layer): the intent, the specification and the contract, with the references between them, [lifecycles](#language.specifications.lifecycles.lifecycle) and planning.
-  | It's one of the [prelude packages](#language.core_format.imports.packages.prelude_packages): every tree sees it without an import, and its kinds keep their paths, as `spec.rule`.
+  | It's one of the [prelude packages](#sparrow.language.core_format.imports.packages.prelude_packages): every tree sees it without an import, and its kinds keep their paths, as `spec.rule`.
   | It doesn't name a package outside the prelude: a kind of another package joins its categories by standing in them, as its kinds join `touchable`, which `std/types`'s calls and `std/grammar`'s productions reference.
   |
   | Its surface is declared in `std/spec/package.heron`. Its kinds, from [`rule`](#spec.rule) on, its
@@ -17,10 +17,10 @@ spec: feature {
   | It moves the [priority](#language.specifications.priorities.priority) flags to `std/core`, and its
   | `feature`, `rule`, `goal`, `quality`, `guidance`, `usecase` and `scenario` stand in
   | [`prioritized`](#language.specifications.priorities.prioritized). It drops the annotation `@enforced`.
-  | A rule is enforced when a [check task](#language.scripting.tasks.checks.check_task) of the implementation names it, as
+  | A rule is enforced when a [check task](#sparrow.language.scripting.tasks.checks.check_task) of the implementation names it, as
   | [Priorities and enforcement](#language.specifications.priorities) says.
 
-  spec_surface_2_0: rule(system.checker) {
+  spec_surface_2_0: rule(sparrow.language.system.checker) {
     must {{ give `std/spec` version 2.0 with the kind `question` in place of `open`, without the [priority](#language.specifications.priorities.priority) flags or `@enforced`, and with its [prioritized](#language.specifications.priorities.prioritized) kinds in `prioritized` }}
     then {{ a tree that writes `open(…)`, `spec.critical` or `@enforced` is reported, and any other tree reads the same as before }}
   }

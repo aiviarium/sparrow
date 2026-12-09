@@ -21,31 +21,31 @@ lifecycles: section {
     it may cause: a call that references a transition performs it.
   }}
 
-  transition_variants: rule(system.checker) {
+  transition_variants: rule(sparrow.language.system.checker) {
     must {{ resolve a transition's `from` and `to` as variants of their enum, and report an unknown one as unresolved }}
     example {{ `transition(Status.OPEN, Status.GONE)` reports "Status has no member GONE" }}
   }
 
-  transition_body: rule(system.checker) {
+  transition_body: rule(sparrow.language.system.checker) {
     must {{ report doesn't accept at a strength in a transition's body }}
   }
 
   lifecycle_view: rule(system.docs_generator) {
-    must {{ show a [lifecycle](#language.specifications.lifecycles.lifecycle) as a diagram of its states and transitions, with a [table](#heron.language.markup.components.table) beside it of each transition's name, its from and to states and the calls that perform it }}
-    then {{ a transition without a call that performs it shows "No call" in the [table](#heron.language.markup.components.table) }}
+    must {{ show a [lifecycle](#language.specifications.lifecycles.lifecycle) as a diagram of its states and transitions, with a [table](#sparrow.language.markup.components.table) beside it of each transition's name, its from and to states and the calls that perform it }}
+    then {{ a transition without a call that performs it shows "No call" in the [table](#sparrow.language.markup.components.table) }}
   }
 
-  lifecycle_field_enum: rule(system.checker) {
+  lifecycle_field_enum: rule(sparrow.language.system.checker) {
     if {{ the field a [lifecycle](#language.specifications.lifecycles.lifecycle) names isn't of an enum type, or a transition's variants aren't of the field's enum }}
     must {{ report not an enum field at the field or the variant }}
   }
 
-  closed_model: rule(system.interpreter) {
+  closed_model: rule(sparrow.language.system.interpreter) {
     when {{ a run observes a change of a modelled field }}
     must {{ fail the check of the run unless the change is a transition the call performing it references }}
   }
 
-  lifecycle_lints: rule(system.linter) {
+  lifecycle_lints: rule(sparrow.language.system.linter) {
     should {{ report incomplete [lifecycle](#heron.language.specifications.lifecycles.lifecycle) for a state with no way in or out, a transition without a call that performs it, and a call that changes the field without referencing a transition }}
   }
 

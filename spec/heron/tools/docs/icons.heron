@@ -21,20 +21,20 @@ icons: section {
   | A package can keep its icons together in an `icon_set`.
 
   declaring: section {
-    bundled_icons: rule(system.checker) {
+    bundled_icons: rule(sparrow.language.system.checker) {
       must {{ offer, in `std/site`, a set of [icons](#tools.docs.icons.icon_kind) from Lucide, under its ISC license kept beside them, as `svg_icon` nodes like any a package declares, and the renderer takes its icons from them and from the ones the theme gives callouts }}
     }
 
-    package_icons: rule(system.checker) {
+    package_icons: rule(sparrow.language.system.checker) {
       must {{ let any package declare [icons](#tools.docs.icons.icon_kind) of its own, and let an icon a tree declares shadow an imported one of the same name }}
       example {{ a tree's `book_open: svg_icon { file = "./art/book.svg" }` is the `book-open` its `@icon("book-open")` shows, in place of Lucide's }}
     }
 
-    icon_svg_read: rule(system.checker) {
+    icon_svg_read: rule(sparrow.language.system.checker) {
       must {{ read an [icon](#tools.docs.icons.icon_kind)'s `file` as one SVG element with a `viewBox`, and report a file that's missing or isn't one }}
     }
 
-    names_resolve: rule(system.checker) {
+    names_resolve: rule(sparrow.language.system.checker) {
       must {{ resolve the name an [icon mark](#tools.docs.icons.icon_mark) gives to an [icon](#tools.docs.icons.icon_kind) of the tree or of a package it imports, and report a name none has, with the names closest to it }}
       example {{ `@icon("book-opn")` reports `no icon book-opn; did you mean book-open?` }}
     }
@@ -43,7 +43,7 @@ icons: section {
       must {{ show for a node the icon its own [icon mark](#tools.docs.icons.icon_mark) names, or else the one its kind's declaration names }}
     }
 
-    no_emoji: rule(system.checker) {
+    no_emoji: rule(sparrow.language.system.checker) {
       must_not {{ read a shortcode such as `:rocket:` in prose as an icon or an emoji }}
       instead {{ keep icons to [icon marks](#tools.docs.icons.icon_mark) on nodes }}
     }

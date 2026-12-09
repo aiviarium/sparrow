@@ -7,7 +7,7 @@ layout, so this one is a suggestion, and the repository's
 a small version of it. Heron's own specs repository, [aiviarium/specs](https://github.com/aiviarium/specs), is laid out this way too.
 
 <step id="lay_out_the_repository">
-Keep each project's spec as a [sealed package](#heron.language.core_format.imports.packages.sealed_package) and its docs as a tree of its own:
+Keep each project's spec as a [sealed package](#sparrow.language.core_format.imports.packages.sealed_package) and its docs as a tree of its own:
 
 ```text
 shop/spec/index.heron    shop: package(…, sealed = true) { … }
@@ -35,8 +35,8 @@ names as `versions = …` or `releases = …`. It reads a JSON file with `read` 
 chooses where that data comes from. `heron generate docs` runs it and keeps the result for
 `heron serve`.
 
-<tip>A loader runs with [the permissions](#heron.language.scripting.permissions) of any task, so
-running a program or connecting to a host needs a [grant](#heron.language.scripting.permissions.grant): `HERON_ALLOW=run:git,net:api.github.com`
+<tip>A loader runs with [the permissions](#sparrow.language.scripting.permissions) of any task, so
+running a program or connecting to a host needs a [grant](#sparrow.language.scripting.permissions.grant): `HERON_ALLOW=run:git,net:api.github.com`
 in CI.</tip>
 </step>
 

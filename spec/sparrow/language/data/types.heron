@@ -1,0 +1,300 @@
+@display("Types, enums and unions")
+types: section {
+  | `std/types` declares the kinds data is modelled with: `type`, `enum`, `union`,
+  | `interface` and `error`, and the types `Literal(v)` and `Uuid` beside `Timestamp`,
+  | `Duration`, `Money`, `Patch` and `Stream`. [The refunds model](#language.data.types.data_types) shows
+  | each of them. How a package declares kinds of its own is under [schemas](#language.schemas.extending_types).
+
+  type_kind: term {{
+    A [record](#language.data.values.record_value) declared with `type`. Each member is `name<flags>?: Type = default`, and a
+    member's documentation goes in `///` lines above it, since its body would belong to
+    its type.
+  }}
+
+  enum_kind: term {{
+    A closed set of values. Its parameters are the constructor for its values, and each
+    variant is a named node of the enum's own type: `CAPTURED: Self(label = "Captured")`,
+    or `NAME: Self` without values.
+  }}
+
+  literal_type: term {{
+    `Literal(v)`, the type of the one value `v`: a member of this type is always `v`, is
+    written on the wire and is never set by hand, as `kind: Literal("refund")`.
+  }}
+
+  uuid_type: term {{
+    `Uuid`, a universally unique identifier (RFC 9562), written as its 36 characters, as
+    `"0b8e6a2c-5f4d-4c3a-9e1b-7d2f8a6c4e10"`.
+  }}
+
+  error_type: term {{
+    A type declared with `error`, the kind of `std/types` for one problem a product
+    reports: `RefundError: error(422) { … }`, its HTTP status first, with its message as
+    its `title` and the values it has as members. It's a type like any other, valid
+    wherever a type is, as a member's type, a parameter's, in `List(…)`, in a union, as an
+    call's result or as an example's `throws`.
+  }}
+
+  error_extension: term {{
+    An error that extends another, its parent, with `error(RefundError, 404)`, or
+    `error(extends = RefundError)`: it's a case of the parent, its subtype. An error has
+    one parent at most, and a parent is an error a node may raise itself, as any other.
+  }}
+
+  generic_type: term {{
+    A type with type parameters as ordinary parameters, guarded by the type after `:`:
+    `Page(T: Any): type { … }`, used as `Page(Refund)`. A guard can intersect interfaces,
+    `Sorted(T: Comparable & Listable)`, and types may be recursive, as in
+    `replies: List(Comment)` inside `Comment`.
+  }}
+
+  union_kind: term {{
+    A union of types, each value one of its variants. A variant is written positionally,
+    `union(Card, BankTransfer)`, its [tag](#language.data.types.variant_tag) derived from the type's name, or in the body
+    as `name: Type`, its tag the name.
+  }}
+
+  variant_tag: term {{
+    The name a format encodes a union's variant by: the `oneof` field, the JSON
+    discriminator value or the XML element. A positional variant's tag is its type's name
+    in snake case, `bank_transfer` for `BankTransfer`, and a body variant's tag is its
+    name, which stays when the type is renamed.
+  }}
+
+  untagged_union: term {{
+    A union whose values have no [tag](#language.data.types.variant_tag), told apart by their structure alone:
+    `union<untagged>(String, Int)`, which `String | Int` is short for. Its body names are
+    labels for the docs only, never on the wire.
+  }}
+
+  interface_kind: term {{
+    Shared members and behaviour, as in Kotlin. Its members become part of any type that
+    implements it, a default fills a member the type doesn't set, and its funcs are shared
+    behaviour that's never encoded.
+  }}
+
+  patch_type: term {{
+    `Patch(T)`, which makes every member of `T` optional, for updates: an absent member
+    is left unchanged and `null` clears it, as in
+    `update_refund(id: String, changes: Patch(RefundRequest)): call(Refund)`.
+  }}
+
+  | `Self` is canonical, and the enum's own name is accepted too. An enum of constants is
+  | written with its values as arguments and no body: names alone, `enum("info", "warning",
+  | "error")`, each value written as its name, or names with the constant each stands for,
+  | `enum(low = 1, high = 9)`, all texts or all integers. Values are referenced the same way
+  | in every form, as `Level.warning`.
+
+  | A positional variant and a body variant mix in one union. A union is tagged unless it's `<untagged>`. A type's positional arguments are the
+  | interfaces it implements: `Refund: type(Audited)` is short for
+  | `type(implements = [Audited])`.
+
+  | The contract gives an error's identity
+  | and codes.
+
+  literal_fixed: rule(system.checker) {
+    if {{ a constructor call or a [record value](#language.data.values.record_value) sets a member of a `Literal(v)` type }}
+    must {{ report it, since the member always has the value `v` }}
+    then {{ a record built without it has `v`, and an encoding writes `v` on the wire }}
+    example {{ `T(kind = 16, a = 1)` for `kind: Literal(16)` reports "kind is Literal(16), which always holds 16: it's never set by hand" }}
+  }
+
+  closed_records: rule(system.checker) {
+    if {{ a constructor call or a [record value](#language.data.values.record_value) sets a member its type doesn't declare }}
+    must {{ report that the member isn't declared, with the closest member }}
+    while {{ the type is closed, as every type without `<open>` is }}
+  }
+
+  patch_concretized: rule(system.checker) {
+    must {{ read each use of `Patch(T)` as an ordinary record type with every member of `T` optional }}
+    then {{ encodings and generated code see a normal type }}
+  }
+
+  generics_checked: rule(system.checker) {
+    must {{ check a type argument against its parameter's guard, and the members of `Page(Refund)` with `T` read as `Refund` }}
+  }
+
+  errors_never_enums: rule(system.checker) {
+    must_not {{ accept an enum as an error, in `@throws` or a `throw` }}
+    instead {{ report not an error, since an error has a message and an enum variant doesn't }}
+  }
+
+  error_inheritance: rule(system.checker) {
+    must {{ give an error that extends another its parent's status, override annotations, severity flag, `title`, `related` message and members, each where it doesn't set its own }}
+    example {{ `RefundWindowExpired: error(RefundError) { captured_at: Timestamp }` keeps the status 422 of `RefundError`, its member `payment_id` and its severity, and adds a member }}
+  }
+
+  error_inheritance_own: rule(system.checker) {
+    must {{ give it its own `id` and `status_text`, its name and its id when it leaves them out }}
+  }
+
+  throws_covers_extensions: rule(system.checker) {
+    must {{ read an error named in `@throws`, or held by a command, as that error and the errors that extend it, directly or through others }}
+    then {{ `@throws(RefundError)` covers `RefundWindowExpired` and `PaymentNotFound`, and a caught error is matched by its type or a parent's, as `result.error is RefundError` }}
+  }
+
+  extends_acyclic: rule(system.checker) {
+    if {{ an error extends itself, directly or through the errors it extends }}
+    must {{ report extends cycle at the error }}
+  }
+
+  members_kept: rule(system.checker) {
+    if {{ an error declares a member it inherits with another type }}
+    must {{ report retyped member at the member }}
+    then {{ an error restates an inherited member only with its type, to give it a default or docs of its own, and never removes one }}
+  }
+
+  errors_flattened: rule(system.generator) {
+    must {{ generate an error as a record of its members, the inherited ones included after its own, with its id, status and message as the error's own data beside them }}
+    then {{ a format without inheritance sees an ordinary type }}
+  }
+
+  derived_tags: rule(system.checker) {
+    while {{ a union is tagged }}
+    if {{ a positional variant's type has no plain name to derive a [tag](#language.data.types.variant_tag) from, as `List(String)`, or two variants have one tag }}
+    must {{ report tag not derivable or duplicate tag at the variant }}
+  }
+
+  distinct_variants: rule(system.checker) {
+    if {{ a union lists one type twice positionally }}
+    must {{ report duplicate variant at the second }}
+  }
+
+  structural_satisfaction: rule(system.checker) {
+    must {{ let any type with an interface's members satisfy it where it's expected, while only `implements` brings its members, defaults and funcs in }}
+    then {{ satisfying an interface never changes what's encoded }}
+  }
+
+  restating_members: rule(system.checker) {
+    if {{ two interfaces a type implements provide the same member with different types or defaults }}
+    must {{ report the conflicting member unless the type restates it }}
+    example {{ a type may also restate a member with the same type to change its default, or a func to replace its body }}
+  }
+
+  interfaces_for_all_variants: rule(system.checker) {
+    while {{ an enum implements an interface }}
+    must {{ check the interface against every variant }}
+  }
+
+  no_interface_fields: rule(system.checker) {
+    must_not {{ accept an interface as the type of a member of encoded data }}
+    instead {{ require a `union` there; an interface can still be a parameter's type }}
+  }
+
+  codegen: rule(system.generator) {
+    must {{ generate each format from what its package defines: OpenAPI from `std/http`, [`JSON Schema`](https://json-schema.org) from the types alone }}
+    then {{ scenarios use the same definitions, so a call in a step is typed end to end }}
+  }
+
+  errors: section {
+    not_an_error: error(422, id = "type") {
+      title = "{type} can't be thrown: it isn't an error"
+      type: String
+      | Reported as [language.apis.responses.thrown_types_are_errors] and [language.data.types.errors_never_enums] say.
+    }
+
+    @display("Extends cycle")
+    extends_cycle: error(422, id = "extends") {
+      title = "error {error} extends itself: {cycle}"
+      error: String
+      cycle: String
+      | Reported as [language.data.types.extends_acyclic] says.
+    }
+
+    @display("Retyped member")
+    retyped_member: error(422, id = "retyped-member") {
+      title = "{error}.{member} is {type}, but {parent} declares it {inherited}; an error keeps the type of a member it inherits"
+      error: String
+      member: String
+      type: String
+      parent: String
+      inherited: String
+      | Reported as [language.data.types.members_kept] says.
+    }
+
+    @display("Tag not derivable")
+    tag_not_derivable: error(422, id = "union") {
+      title = "{variant} has no name to derive its tag from; give it one in the body, as name: {variant}"
+      variant: String
+      | Reported as [language.data.types.derived_tags] says.
+    }
+
+    @display("Duplicate tag")
+    duplicate_tag: error(422, id = "union") {
+      title = "two variants of {union} have the tag {tag}"
+      union: String
+      tag: String
+      | Reported as [language.data.types.derived_tags] says.
+    }
+
+    @display("Duplicate variant")
+    duplicate_variant: error(422, id = "union") {
+      title = "{variant} is a variant of {union} twice"
+      variant: String
+      union: String
+      | Reported as [language.data.types.distinct_variants] says.
+    }
+
+    restate_member: error(422, id = "conflict") {
+      title = "{type} gets {member} from both {a} and {b}; restate it"
+      type: String
+      member: String
+      a: String
+      b: String
+      | Reported as [language.data.types.restating_members] says.
+    }
+  }
+
+  @display("Types, errors and unions")
+  data_types: example {
+    | ```heron
+    | Audited: interface {
+    |   created_at: Timestamp
+    |   created_by: String = "system"
+    |
+    |   age(): func(Duration) do {
+    |     return clock.now - created_at
+    |   }
+    | }
+    |
+    | Refund: type(Audited) {
+    |   id: String
+    |   payment_id: String
+    |   /// What was refunded, never more than the payment's refundable amount.
+    |   amount: Money
+    | }
+    |
+    | /// Everything a refund request can be refused with.
+    | RefundError: error(422) {
+    |   title = "The refund of payment {payment_id} was refused."
+    |   payment_id: String
+    | }
+    |
+    | // One error, with one status: its gRPC code, FAILED_PRECONDITION, derives from it.
+    | RefundWindowExpired: error(RefundError) {
+    |   title = "The 30-day refund window of payment {payment_id} closed on {captured_at}."
+    |   captured_at: Timestamp
+    | }
+    |
+    | PaymentNotFound: error(RefundError, 404) {
+    |   title = "No payment exists with the id {payment_id}."
+    | }
+    |
+    | // Tagged card, bank_transfer and wallet; the wallet's tag stays if Wallet is renamed.
+    | PaymentMethod: union(Card, BankTransfer) {
+    |   /// Paid out of the customer's balance.
+    |   wallet: Wallet
+    | }
+    |
+    | // Values written as their names, and values that stand for constants.
+    | RefundReason: enum("duplicate", "fraudulent", "requested")
+    |
+    | Priority: enum(low = 1, normal = 5, high = 9)
+    |
+    | Page(T: Any): type {
+    |   items: List(T)
+    |   next?: String
+    | }
+    | ```
+  }
+}

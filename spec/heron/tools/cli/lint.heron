@@ -10,15 +10,15 @@ lint(
   /// to see what they changed.
   @option
   fix: Bool = false,
-  /// Files, or folders whose `index.heron` is the [entry point](#language.core_format.files.entry_point), relative to the working
+  /// Files, or folders whose `index.heron` is the [entry point](#sparrow.language.core_format.files.entry_point), relative to the working
   /// folder. With none, `.`.
   entry_points<variadic>?: String,
 ): command("heron lint", cli.lint.any_finding_fails, cli.lint.fix_applies_no_guess, cli.lint.fix_in_place, cli.lint.fix_no_overlap) {
-  | Checks each [entry point](#language.core_format.files.entry_point) and runs every
+  | Checks each [entry point](#sparrow.language.core_format.files.entry_point) and runs every
   | registered lint and [prose lint provider](#language.markup.prose_view.prose_lint_provider) over it: the core lints and the prose
   | providers, such as Vale and the spec-aware lints of `std/lint`. It prints the check's
   | diagnostics and the findings together, sorted, as `heron check` prints them.
-  | Options come before the [entry points](#language.core_format.files.entry_point).
+  | Options come before the [entry points](#sparrow.language.core_format.files.entry_point).
 
   | Exits 0 when: no diagnostic and no finding, of any severity.
   exit_1: error(422, id = "heron lint exit 1") {

@@ -1,6 +1,6 @@
 # Layout of a spec tree {#layout}
 
-A spec is a tree of [Heron files](#language.core_format.files.heron_file) like any
+A spec is a tree of [Heron files](#sparrow.language.core_format.files.heron_file) like any
 other, so its layout is the core format's: an entry file includes the rest, and a
 folder included as `./name/` becomes a scope of that name. A spec adds a place for
 each kind, so that an implementer loads one subtree and the surface of what it

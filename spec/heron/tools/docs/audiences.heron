@@ -47,7 +47,7 @@ audiences: section {
   fact_gone_fails: scenario(language.markup.authored_pages.facts.inserted_facts_required) {
     given {{ a how-to that inserts an option's default }}
     when {{ the option is removed and the author runs `heron check` }}
-    then {{ it fails with unknown name at the [insertion](#language.markup.inserts.insertion) }}
+    then {{ it fails with unknown name at the [insertion](#sparrow.language.markup.inserts.insertion) }}
   }
 
   authored_page_shown: scenario(tools.docs.lenses.navigation.one_navigation) {

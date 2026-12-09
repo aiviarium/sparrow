@@ -44,7 +44,7 @@ requirements: section {
   }}
 
   rule_condition: term {{
-    A child of a rule from `std/spec`'s `condition` category: one of the five in the [table](#heron.language.markup.components.table), or
+    A child of a rule from `std/spec`'s `condition` category: one of the five in the [table](#sparrow.language.markup.components.table), or
     one another package adds to the category.
   }}
 
@@ -85,43 +85,43 @@ requirements: section {
   | rule too, with that reason as its rationale. A rule with neither a part or actor
   | reference nor an `@touch` has no subject and binds the system as a whole.
 
-  spec_layer: rule(system.checker) {
+  spec_layer: rule(sparrow.language.system.checker) {
     must {{ give `feature`, `rule`, `part`, `term`, `scenario`, `usecase`, `states` and `transition` the `SPECIFICATION` [layer](#language.specifications.layers.layer) }}
   }
 
-  one_strength: rule(system.checker) {
+  one_strength: rule(sparrow.language.system.checker) {
     if {{ a [rule](#spec.rule) holds a second strength node }}
     must {{ report that it accepts at most one, at the second }}
     example {{ a rule with `must` and `should` reports "rule accepts at most 1 strength node" }}
   }
 
-  conditions_once: rule(system.checker) {
+  conditions_once: rule(sparrow.language.system.checker) {
     if {{ a [rule](#spec.rule) holds a second `then`, `instead` or `rationale`, or a second trigger, `when` or `if` }}
     must {{ report that it accepts at most one, at the second }}
     then {{ `while` and the conditions of another package repeat freely, and a rule without a condition always applies }}
   }
 
-  instead_only_negative: rule(system.checker) {
+  instead_only_negative: rule(sparrow.language.system.checker) {
     if {{ `instead` stands in a [rule](#spec.rule) whose strength is positive, or that has no strength }}
     must {{ report it as an error at the `instead` }}
   }
 
-  prose_only_rules: rule(system.checker) {
+  prose_only_rules: rule(sparrow.language.system.checker) {
     may {{ contain only prose, as `late: rule {{ The system must … }}` }}
     then {{ it checks clean and renders as its text, with no sentence built from nodes }}
   }
 
-  scenario_one_form: rule(system.checker) {
+  scenario_one_form: rule(sparrow.language.system.checker) {
     if {{ a scenario has both outcome clauses (`given`, `when`, `then`) and quality fields (`stimulus`, `environment`, `response`, `measure`), or neither }}
     must {{ report it as an error at the scenario }}
   }
 
-  outcome_illustrates_one: rule(system.checker) {
+  outcome_illustrates_one: rule(sparrow.language.system.checker) {
     if {{ an outcome scenario references no rule, use case, step or extension, or more than one }}
     must {{ report it as an error at the scenario }}
   }
 
-  quality_scenario_measured: rule(system.checker) {
+  quality_scenario_measured: rule(sparrow.language.system.checker) {
     if {{ a quality scenario has no `measure`, references no quality, or references something other than the quality it measures }}
     must {{ report it as an error at the scenario }}
   }
@@ -156,7 +156,7 @@ requirements: section {
     must {{ show a part with its prose and the [derived list](#heron.language.specifications.layers.derived_list) of the rules that bind it }}
   }
 
-  structural_strength: rule(system.generator) {
+  structural_strength: rule(sparrow.language.system.generator) {
     must {{ list positive rules as what an implementer builds, ask negative rules of deciders as questions with `instead` as the expected answer, and turn examples into cases when verification is generated }}
   }
 

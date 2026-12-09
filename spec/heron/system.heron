@@ -3,50 +3,25 @@
 system: section {
   | The parts of the system this spec talks about, each named by the role it plays as seen from
   | outside: what it reads, what it answers and what it reports. A rule references the part
-  | whose behaviour it states, its subject; a part isn't an architecture, and how it's built is the implementation's
-  | business, not the spec's.
+  | whose behaviour it states, its subject; a part isn't an architecture, and how it's built is
+  | the implementation's business, not the spec's.
   |
-  | Every part but the editor extension and the library is part of the one `heron` command, so a
-  | laptop, a CI job and an agent run the same parts at the same version. The extension runs that
-  | command, and the library is the same checker and interpreter, built into another program.
+  | The parts that read, check, format, lint, run and generate a tree, and the library that
+  | embeds them in another program, are [the language's own](#sparrow.language.system), and Sparrow
+  | specifies them. The parts below are the ones Heron adds.
+  |
+  | Every part but the editor extension is part of the one `heron` command, so a laptop, a CI
+  | job and an agent run the same parts at the same version. The extension runs that command.
 
   command_line: part {{
-    The `heron` command: it reads its arguments, finds the [entry point](#language.core_format.files.entry_point), runs the commands
+    The `heron` command: the language's [command line](#sparrow.language.system.command_line) with the commands of Heron's
+    layers added. It reads its arguments, finds the [entry point](#sparrow.language.core_format.files.entry_point), runs the commands
     registered for it and exits with a status that tells a script what happened.
-  }}
-
-  parser: part {{
-    Reads a file's text into a lossless syntax tree and reports syntax errors, recovering so the
-    rest of the file still parses.
-  }}
-
-  checker: part {{
-    Loads an [entry point](#language.core_format.files.entry_point) and its includes and imports into one node tree, then resolves names,
-    kinds, types and references across it and reports what breaks them.
-  }}
-
-  formatter: part {{
-    Rewrites a file in its one canonical layout without changing what it means.
-  }}
-
-  linter: part {{
-    Runs the lint rules over a checked tree and reports findings, each with the fixes that
-    resolve it.
   }}
 
   prose_linter: part {{
     Projects a tree's prose into the regions a text linter reads and reports prose findings at
     their place in the source.
-  }}
-
-  interpreter: part {{
-    Evaluates funcs, macros and expressions over a checked tree and runs tasks in order of
-    their dependencies, recording each run: the task runner.
-  }}
-
-  generator: part {{
-    Writes the files the generation targets of a checked tree produce, and tells when a written
-    file is stale.
   }}
 
   language_server: part {{
@@ -57,11 +32,6 @@ system: section {
   editor_grammar: part {{
     The tree-sitter grammar editors load to colour, fold and select Heron without starting the
     `heron` command.
-  }}
-
-  library: part {{
-    The Go package another program imports to check a tree and evaluate it in its own
-    process, reading only the files and packages the importing program gives it.
   }}
 
   docs_generator: part {{

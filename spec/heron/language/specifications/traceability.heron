@@ -7,7 +7,7 @@ traceability: section {
 
   coverage: term {{
     What a requirement, a section, a [passage](#language.specifications.context.passage)
-    or an op is covered by: scenarios, reviews, [op examples](#language.apis.examples.call_example)
+    or an op is covered by: scenarios, reviews, [op examples](#sparrow.language.apis.examples.call_example)
     and measurements, through `@covers`.
   }}
 
@@ -26,7 +26,7 @@ traceability: section {
 
   | A contract entry is needed only where a consumer relies on an exact surface.
 
-  uncovered_shown: rule(system.linter) {
+  uncovered_shown: rule(sparrow.language.system.linter) {
     must {{ show the requirements nothing covers in editors and in CI }}
   }
 
@@ -44,22 +44,22 @@ traceability: section {
     | A rule about the boundary without an entry that implements it isn't a gap: the rule states the
     | behaviour, and the [contract coverage](#heron.language.specifications.traceability.contract_coverage) counts it.
 
-    unserved_goal: rule(system.linter) {
+    unserved_goal: rule(sparrow.language.system.linter) {
       if {{ no rule, use case or scenario serves a goal or a quality, directly or through a rule derived from one that does }}
       should {{ report the goal as served by nothing }}
     }
 
-    unmotivated_requirement: rule(system.linter) {
+    unmotivated_requirement: rule(sparrow.language.system.linter) {
       if {{ a rule or a use case references no goal or quality, the [features](#language.specifications.context.feature_kind) it belongs to reference none, none is declared in the sections above it, and, for a rule, it has no [rationale](#language.specifications.requirements.rationale_kind) }}
       should {{ report unmotivated requirement at it }}
     }
 
-    orphan_entry: rule(system.linter) {
+    orphan_entry: rule(sparrow.language.system.linter) {
       if {{ a [surface entry](#heron.language.specifications.contract.surface_entry) implements nothing and nothing in its surface implements anything either, or an error's prose links no rule or step and no command holds it and no call or service throws it }}
       should {{ report orphan entry at it }}
     }
 
-    unhandled_failure: rule(system.linter) {
+    unhandled_failure: rule(sparrow.language.system.linter) {
       if {{ a use case's extension ends with `Fails.` and no error's prose links it or its use case, and no entry implements either }}
       should {{ report unhandled failure at the extension }}
     }

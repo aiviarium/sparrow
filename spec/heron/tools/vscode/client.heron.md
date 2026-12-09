@@ -3,7 +3,7 @@
 <rule id="starts_the_server" refs="system.editor_extension">
 <must>start `heron lsp --stdio` as its language client, from the `heron.path` setting when it's set and `heron` on `PATH` when it isn't, in the first workspace folder, for every `heron` and `heron-md` document saved as a file or not yet saved</must>
 <while>the command starts</while>
-<then>diagnostics, completion, hover, definition, references, rename, formatting, fixes and [semantic highlighting](#language.schemas.highlighting.semantic_highlighting) come from the language server</then>
+<then>diagnostics, completion, hover, definition, references, rename, formatting, fixes and [semantic highlighting](#tools.highlighting.semantic_highlighting) come from the language server</then>
 </rule>
 
 <rule id="starts_the_server_otherwise" refs="system.editor_extension">

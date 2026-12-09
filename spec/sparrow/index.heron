@@ -2,6 +2,7 @@ import(
   "std/schema@1",
   "std/apis@2",
   "std/cbor@1",
+  "std/grammar@1",
   "std/http@2",
   "std/json@1",
   "std/sparrow@2",
@@ -32,6 +33,7 @@ sparrow: package(version = "2.0.0-draft", sealed = true) {
     "./hub_facets/",
     "./hub_facets/contract.heron",
     "./sign_in/",
+    "./language/",
     "./compat.heron",
     "./config_document.heron",
     "./reference_server.heron",
@@ -54,6 +56,10 @@ sparrow: package(version = "2.0.0-draft", sealed = true) {
   @display("Embedded Sign-in")
   @icon("key-round")
   sign_in: feature(sign_in.own_sign_in) {}
+
+  @display("Language")
+  @icon("braces")
+  language: feature(language.described_once) {}
 
   @display("Self-describing")
   self_describing: goal {{
@@ -107,8 +113,8 @@ sparrow: package(version = "2.0.0-draft", sealed = true) {
   | Version 2.0.0-draft of the Sparrow spec: the core protocol with the Sparrow Web Profile,
   | its [assets](#assets), and the Sparrow Hub Profile with its [hub facets](#hub_facets), the companion documents
   | [Sparrow Hub Administration](#hub_admin) and [Sparrow Directory](#directory), Sparrow's
-  | [embedded sign-in](#sign_in), and the
-  | [design note on the reference server](#reference_server). It defines protocol
+  | [embedded sign-in](#sign_in), the [language](#language) that services are written in,
+  | and the [design note on the reference server](#reference_server). It defines protocol
   | version 2 and no UI: what modules draw with is the business of each client. It is ported
   | from commit `3028c7b` of the Sparrow repository
   | (`3028c7bd8e9714267464e47bb17f1fa1301bc39a`), whose test vectors go with it.

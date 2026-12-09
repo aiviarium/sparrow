@@ -22,28 +22,28 @@ static site shows comes from wherever the project keeps it: a file, a branch rea
 </rule>
 
 <term id="changes_func">
-`changes(from, to?)` of `std/site`, which compares the trees at two [entry points](#language.core_format.files.entry_point), a file or a
+`changes(from, to?)` of `std/site`, which compares the trees at two [entry points](#sparrow.language.core_format.files.entry_point), a file or a
 folder's `index.heron` each, a relative one from the project's root and `to` the project's
 own tree unless given, and returns a `Change` for each node that differs. A release's
 changelog then comes from the spec rather than being written beside it.
 </term>
 
-<rule id="changes_compared" refs="system.interpreter">
-<must>compare by [node path](#language.core_format.naming.node_path) the named nodes of a kind of both trees, not the standard packages': `added` for one only `to` has, `removed` for one only `from` has</must>
+<rule id="changes_compared" refs="sparrow.language.system.interpreter">
+<must>compare by [node path](#sparrow.language.core_format.naming.node_path) the named nodes of a kind of both trees, not the standard packages': `added` for one only `to` has, `removed` for one only `from` has</must>
 </rule>
 
-<rule id="changes_compared_changed" refs="system.interpreter">
+<rule id="changes_compared_changed" refs="sparrow.language.system.interpreter">
 <must>mark `changed` for one whose kind or own text differs, its declaration less what its compared children declare, with its prose, whitespace aside</must>
 <example>rewording `checkout.total` changes it and not `checkout`, adding `returns` adds it and its rules, and raising the package's `version` changes the package</example>
 </rule>
 
-<rule id="changes_compared_order" refs="system.interpreter">
+<rule id="changes_compared_order" refs="sparrow.language.system.interpreter">
 <must>list the changes in that order, then by path</must>
 </rule>
 
-<rule id="changes_read" refs="system.interpreter">
-<if>a tree can't be read, isn't allowed by the run's [permissions](#language.scripting.permissions), or doesn't check</if>
-<must>throw `ChangesError` with the [entry point](#language.core_format.files.entry_point) and the reason</must>
+<rule id="changes_read" refs="sparrow.language.system.interpreter">
+<if>a tree can't be read, isn't allowed by the run's [permissions](#sparrow.language.scripting.permissions), or doesn't check</if>
+<must>throw `ChangesError` with the [entry point](#sparrow.language.core_format.files.entry_point) and the reason</must>
 </rule>
 
 <rule id="release_changes" refs="system.docs_generator">
@@ -52,7 +52,7 @@ changelog then comes from the spec rather than being written beside it.
 </rule>
 
 <rule id="loaders_run" refs="system.docs_generator">
-<must>run a [docs loader](#tools.docs.versions.docs_loader) with the project's root as its folder and the [permissions](#language.scripting.permissions) of its code, from `HERON_ALLOW` and the [permissions file](#language.scripting.permissions.permissions_file), asking nothing</must>
+<must>run a [docs loader](#tools.docs.versions.docs_loader) with the project's root as its folder and the [permissions](#sparrow.language.scripting.permissions) of its code, from `HERON_ALLOW` and the [permissions file](#sparrow.language.scripting.permissions.permissions_file), asking nothing</must>
 <then>a loader of a pulled repository reaches only its own files until the person generating the site allows more</then>
 </rule>
 

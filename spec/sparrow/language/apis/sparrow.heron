@@ -1,0 +1,683 @@
+@display("Sparrow")
+sparrow: feature {
+  | A `sparrow.facet("acme.notes")` of `std/sparrow` is one Sparrow protocol v2
+  | [facet](#language.apis.sparrow.sparrow_facet): each of its `service(notes) { … }` blocks
+  | binds a service to a service of the facet, each entry of the block a call or notification
+  | to a method, and every type the methods use, directly or through other types, to a type
+  | definition of the facet. Sparrow is a CBOR protocol whose payloads are read by numbers
+  | alone: a call names its facet and method by id, a struct is an array by field tag, an enum
+  | value is a sigil. A facet writes none of those numbers. They follow the order things are
+  | written in, so what a later version drops keeps its slot with `removed(…)`, and
+  | `sparrow.lock` records each released version to check the order against. A
+  | `sparrow.interface` is the same with every id written, since facets that implement it
+  | must match it byte for byte. The docs, `heron generate sparrow` and a server built on
+  | Sparrow's reference library agree on every name, id and tag, and on the facet hash.
+
+  @display("Facet")
+  sparrow_facet: term {{
+    A self-contained unit of what a Sparrow peer publishes, with its own types, services,
+    methods and sigils: one `sparrow.facet` node, as `sparrow.facet("acme.notes", version =
+    "1.0.0", case = camel)`. A facet has a name and a version, as `1.0.0`; the node or hub it
+    runs on assigns its id, and its hash is Sparrow's facet hash of its canonical CBOR.
+  }}
+
+  @display("Sparrow interface")
+  sparrow_interface: term {{
+    A contract several facets implement, checked by comparing wire shapes: one
+    `sparrow.interface` node, which writes every id its interface hash depends on, and which a
+    facet names in `implements`, taking its definitions with their ids.
+  }}
+
+  @display("Sparrow service")
+  sparrow_service: term {{
+    A service bound by a `service(…)` block of a facet or interface: a service of its
+    [facet](#language.apis.sparrow.sparrow_facet), with a name and an id.
+  }}
+
+  @display("Sparrow method")
+  sparrow_method: term {{
+    A call or notification an entry of a [Sparrow service](#language.apis.sparrow.sparrow_service)
+    names: a method of the facet, called by the facet's id and its method id, with one input,
+    one output, the error sigils it may return and its flags.
+  }}
+
+  @display("Input struct")
+  input_struct: term {{
+    The struct a [Sparrow method](#language.apis.sparrow.sparrow_method) takes, `<Call>Input`,
+    made from the call's parameters, as `GetNoteInput` for `get_note`, unless its entry is
+    flagged `<unwrap>`.
+  }}
+
+  @display("Tag")
+  sparrow_tag: term {{
+    A struct field's slot, or a union variant's tag, on the Sparrow wire: the place
+    [the order written](#language.apis.sparrow.numbering.auto_tags) gives it, a
+    [tombstone](#language.apis.sparrow.tombstone) included.
+  }}
+
+  @display("TypeId")
+  type_id: term {{
+    A type definition's id in its facet: 0 to 31 are Sparrow's built-in types, and a facet's
+    own types are 64 and up, in the order the tree declares them, then its
+    [input structs](#language.apis.sparrow.input_struct), or,
+    in an interface, as its entry writes it, as `Config = struct(64)`.
+  }}
+
+  @display("Sigil")
+  sparrow_sigil: term {{
+    An enum value, an error code or an interned symbol of a facet, by id: 0 to 31 are
+    Sparrow's core status codes, and a facet's own are 64 and up, in the order they appear.
+  }}
+
+  @display("Sparrow notification")
+  sparrow_notification: term {{
+    A [notification](#language.apis.apis_and_ops.notification_kind) bound by a
+    `notification()` entry of a [Sparrow service](#language.apis.sparrow.sparrow_service): a
+    [Sparrow method](#language.apis.sparrow.sparrow_method) flagged as a notification, sent
+    with call id 0 and never answered.
+  }}
+
+  @display("Tombstone")
+  tombstone: term {{
+    What a later version dropped, kept in its slot so nothing after it moves: a field as
+    `removed(pinned?: Bool, after = updated_at)` in its type's entry, with its last type and
+    flag 0x4; a method as `removed(name)` in its service block; and a type or sigil as
+    `removed(Name)` at the facet's top level, its id listed in the facet's `retired`.
+  }}
+
+  facets: section {
+    | A facet's arguments name it and give its version, its case and the interface it
+    | implements; a `service(…)` block's its service and name; and each entry's `method()` or
+    | `notification()` its method's flags. Entries named after a type, as `Note = struct { … }`,
+    | add what the contract doesn't say. They're checked as any kind's arguments are.
+
+    facet_services: rule(system.checker) {
+      must {{ bind each `service(…)` block of a facet to a [service](#language.apis.sparrow.sparrow_service) of the facet, and each call or notification its entries name to a method of it }}
+      then {{ a facet exposes what its blocks list, and one facet may contain the services of more than one contract }}
+    }
+
+    facet_names: rule(system.checker) {
+      must {{ name a facet or interface by its first argument, and report invalid facet name where it doesn't match `[a-z0-9-]+(\.[a-z0-9-]+)*` }}
+      example {{ `sparrow.facet("Acme_Parcels")` reports "Acme_Parcels isn't a valid facet name: write lower-case words, digits and hyphens joined by dots, as acme.parcels" }}
+    }
+
+    facet_once: rule(system.checker) {
+      must {{ declare each facet by one `sparrow.facet` node, at the `version` it sets, `1.0.0` where it sets none }}
+    }
+
+    facet_once_reported: rule(system.checker) {
+      must {{ report facet declared twice at a second node with the same name, and invalid facet version at a `version` that isn't numbers joined by dots }}
+      example {{ a second `g: sparrow.facet("acme.notes")` beside `f` reports "g is facet acme.notes, which f already is: a facet is declared once" }}
+    }
+
+    facet_ids: rule {
+      must {{ number the tree's facets from 16 in the order they're declared for its `schema` document, as a node numbers what it publishes }}
+      then {{ the facet hash leaves the id out, so a facet's hash is the same on every node }}
+    }
+
+    names: rule {
+      must {{ name a service by its block's `name`, or else by the bound service's name in upper camel case, and every other name of a facet as the contract writes it, or, with `case = camel`, methods and fields in lower camel case }}
+      example {{ with `case = camel`, `get_note` is `getNote` and `updated_at` is `updatedAt` }}
+    }
+
+    method_names: rule {
+      while {{ a method's or notification's entry sets `name` }}
+      must {{ name the method by it, as it is, rather than by its call }}
+      then {{ a method whose name a call can't have, such as `import`, is written in Heron }}
+      example {{ `import_op = method(4, name = "import")` names the method of the call `import_op` `import` }}
+    }
+
+    valid_facets: rule {
+      must {{ build each facet as Sparrow's model lays it out, valid by its rules, with its canonical form and its facet hash, and the tree's facets together as one Sparrow `schema` document named after the first }}
+    }
+
+    implements: rule(system.checker) {
+      while {{ a facet names a `sparrow.interface` in `implements` }}
+      must {{ give the facet the interface's types, services, methods and sigils with their ids before anything of its own, and report facet can't implement where the facet's shapes don't match }}
+    }
+
+    annotations: rule {
+      must {{ write an `annotation(key, value)` statement into the annotations of the facet, or of the entry whose body holds it, and a `method_annotation(key, value)` into every method's }}
+      example {{ `method_annotation("sparrow.level", "manage")` gives each method of the hub-admin facet that annotation }}
+    }
+
+    doc_annotations: rule {
+      while {{ a facet or interface sets `doc_key` }}
+      must {{ write the doc comment of each of its services, methods, types, fields, [tombstones](#language.apis.sparrow.tombstone) included, union variants and sigils, an enum value's for its sigil, into that one's annotations under that key }}
+      then {{ an interface whose documents hold their docs as annotations, as one built some other way may, is written in Heron with the same bytes and hash }}
+      example {{ with `doc_key = "doc"`, `/// One job of user:\<sub>.` above the call `get` gives the method the annotation `"doc": "One job of user:<sub>."` }}
+    }
+
+    doc_annotations_text: rule {
+      while {{ a facet or interface sets `doc_key` }}
+      must {{ write it as plain text with each backslash escape written as the character it escapes, and leave out those without one }}
+    }
+  }
+
+  interfaces: section {
+    | An interface writes each service's id in its block, each method's in its entry, as
+    | `get = method<idempotent>(0)`, each type's in its entry, as `Config = struct(64)`, an
+    | enum's values' sigils, as `sigils = [64, 65]`, and each other sigil's.
+
+    written_ids: rule(system.checker) {
+      must {{ give an interface's services, methods, types and sigils the ids it writes, report missing interface id where one is left out, and report id in a facet where a facet writes one }}
+      example {{ `get = method(1)` in a facet reports "method get has an id, which only a sparrow.interface writes: facet acme.notes gives its ids in the order written" }}
+    }
+
+    no_tombstones: rule(system.checker) {
+      if {{ an interface holds a `removed(…)` of a method }}
+      must {{ report retired id in an interface }}
+    }
+  }
+
+  calls: section {
+    call_shapes: rule {
+      must {{ give a method as its input `unit` for a call with no parameters, `[3, T]` for one streamed parameter, `[4]` for a byte stream, and else its [input struct](#language.apis.sparrow.input_struct) }}
+      example {{ `navigate(positions: Stream(Position)): call(Stream(Instruction))` takes `stream<Position>` and returns `stream<Instruction>` }}
+    }
+
+    call_shapes_output: rule {
+      must {{ give a method as its output `[3, T]` for a streamed result, `[4]` for a byte stream, `unit` for a call with no result or a notification, and else the result's type }}
+    }
+
+    end_flags: rule {
+      must {{ flag a method `0x8` when its input is a stream or a byte stream and `0x10` when its output is one, as part of its facet hash }}
+    }
+
+    input_fields: rule {
+      must {{ make the [input struct](#language.apis.sparrow.input_struct) from the call's parameters in the order written, each a field named after its parameter, optional where the parameter is }}
+    }
+
+    input_fields_names: rule {
+      must {{ name the field with the service's name before it where a type the facet uses already has the name }}
+    }
+
+    unwrap: rule(system.checker) {
+      while {{ a method's or notification's entry is flagged `<unwrap>` }}
+      must {{ take its one parameter's type as its whole input, and report nothing to unwrap for a call without parameters and unwrap of parameters for one with two or more }}
+      example {{ `commit = method<unwrap>()` for `commit(request: CommitRequest)` takes `CommitRequest` }}
+    }
+
+    byte_streams: rule(system.checker) {
+      while {{ a method's entry is flagged `<byte_stream>` }}
+      must {{ send its `Bytes` parameter or result as a byte stream, `[4]`, an upload or a download, and report not a byte stream where neither is `Bytes` }}
+    }
+
+    client_stream_alone: rule(system.checker) {
+      if {{ a call takes a streamed parameter and another parameter }}
+      must {{ report Sparrow stream with fields at the other parameter }}
+    }
+
+    notifications: rule {
+      must {{ flag a [notification](#language.apis.sparrow.sparrow_notification) entry's method `0x2`, with the output `unit`, sent with call id 0, and answer a call with no result with `unit` }}
+    }
+
+    method_hints: rule {
+      while {{ a method's entry is flagged `<idempotent>` or `<shared>`, as `method<idempotent>()` }}
+      must {{ flag its method `0x1`, safe to retry, or `0x4`, its result shareable between callers }}
+    }
+  }
+
+  types: section {
+    | | Heron                          | Sparrow                                   |
+    | | ------------------------------ | ----------------------------------------- |
+    | | `String`, `Prose`, `Decimal`   | `string`, a decimal as its text           |
+    | | `Bool`, `Bytes`                | `bool`, `bytes`                           |
+    | | `Int`, `u32`, `u64`            | `int`, `uint`                             |
+    | | `Float`, `f32`                 | `float64`, `float32`                      |
+    | | `Timestamp`, `Duration`        | `timestamp`, `int` milliseconds           |
+    | | `Uuid`, `sparrow.Symbol`       | `uuid`, `symbol`                          |
+    | | `sparrow.ByteStream` a field   | a byte stream, `[4]`, as a byte token     |
+    | | `Any`, `Object`                | `dynamic`, `map<string, dynamic>`         |
+    | | `List(T)`, `Set(T)`            | `list<T>`                                 |
+    | | `Map(K, V)`                    | `map<K, V>`                               |
+    | | `x?: T`                        | an optional field                         |
+    | | `T \| Null`, `T?` in a type    | `optional<T>`                             |
+    | | a record, a union, an enum     | a struct, a union, an enum                |
+    | | `Problems = List(Problem)`     | a type definition of kind 3               |
+
+    type_mapping: rule {
+      must {{ map each type a method reaches to Sparrow by the [table](#language.markup.components.table), and every other type of `std/types`, such as `Money`, to a struct like the tree's own }}
+    }
+
+    type_defs: rule {
+      must {{ define a record as a struct of its members, an [error type](#language.data.types.error_type) as a struct of its members, the inherited ones included, a union as a union of its variants, each named as the type }}
+    }
+
+    type_defs_enum: rule {
+      must {{ define an enum as an enum whose values are sigils named `<Enum>.<value>`, and name it as the type }}
+    }
+
+    type_defs_alias: rule {
+      must {{ define a Heron [alias](#language.data.values.alias) as a type definition of kind 3 that names its target, and name each as the type }}
+    }
+
+    type_defs_generic: rule {
+      must {{ name an instance of a [generic type](#language.data.types.generic_type) or a `Patch(T)`, its fields all optional, after the type and then its arguments }}
+      example {{ `Page(Note)` is the struct `PageNote` }}
+    }
+
+    entries: rule(system.checker) {
+      must {{ read an entry named after a type, as `Note = struct { … }`, as that type's definition, and report wrong entry kind where the type is another kind in Sparrow and unreached entry where none of the facet's methods uses the type }}
+    }
+
+    sparse_structs: rule {
+      while {{ the facet has a `sparse(…)` statement for a record }}
+      must {{ flag its struct sparse, so it's encoded as a map from tag to value }}
+    }
+
+    symbols: rule {
+      must {{ give each `symbol("acme.red")` statement a kind-2 sigil of the facet }}
+    }
+
+    deprecated_fields: rule {
+      while {{ a member of a record is flagged `deprecated`, as `label<deprecated>?: String` }}
+      must {{ flag its field 0x2 }}
+    }
+
+    unmappable_types: rule(system.checker) {
+      if {{ a type a method reaches has no Sparrow form: a union expression other than `T | Null`, an interface, or a `Stream` other than a call's whole parameter or result }}
+      must {{ report that the type has no Sparrow mapping, saying why }}
+    }
+  }
+
+  numbering: section {
+    | A facet leaves every id to the order written, and
+    | [tombstones](#language.apis.sparrow.tombstone) keep the slots of what's gone. A new
+    | version adds at the end and keeps the ids its released versions gave.
+
+    auto_tags: rule {
+      must {{ tag a struct's fields or a union's variants 0, 1, 2 and on in the order written, each [tombstone](#language.apis.sparrow.tombstone) of its entry in the slot after the member its `after` names }}
+      example {{ `removed(pinned?: Bool, after = updated_at)` in `Note = struct { … }` takes the tag after `updated_at`, with flag 0x4 }}
+    }
+
+    type_ids: rule {
+      must {{ give a facet's types [TypeIds](#language.apis.sparrow.type_id) from 64, after an implemented interface's, in the order the tree declares them, file by file in the order the tree includes them, then its [input structs](#language.apis.sparrow.input_struct) in method order, skipping retired ids }}
+    }
+
+    method_ids: rule {
+      must {{ give a facet's services ids from 0 in the order their blocks are written, and its methods ids from 0 across the facet in the order their entries are written, a [tombstone](#language.apis.sparrow.tombstone) taking its slot }}
+    }
+
+    sigil_ids: rule {
+      must {{ give an enum value, an error's or a symbol's [sigil](#language.apis.sparrow.sparrow_sigil) the next id from 64 in the order they appear }}
+    }
+
+    id_bound: rule(system.checker) {
+      if {{ an id an interface writes is negative or above 2^53 − 1, the largest integer a Sparrow message can contain (core 3.1) }}
+      must {{ report negative Sparrow id or Sparrow id overflow at it }}
+      then {{ a peer in JavaScript reads every number of the facet exactly }}
+    }
+
+    tombstones: rule(system.checker) {
+      must {{ report [tombstone](#language.apis.sparrow.tombstone) still present where the contract still has the field, no member to follow where `after` doesn't name a member, and nothing removed where a top-level `removed(…)` names neither a type nor a sigil }}
+    }
+  }
+
+  releases: section {
+    | `sparrow.lock`, beside the tree's entry file and committed with it, stores each facet's
+    | readable form as released. `heron generate sparrow` writes a facet's entry where the lock
+    | has none for its version, and keeps it while the version stays the same, so the lock
+    | always records the version peers may have.
+
+    lock_file: rule(system.generator) {
+      must {{ write `sparrow.lock` beside the tree's entry file, with each facet's name, version, hash, services, types and sigils as released, replacing an entry only when the facet's version changes }}
+    }
+
+    release_lint: rule(system.linter) {
+      while {{ a facet has an entry in `sparrow.lock` of the same major version }}
+      should {{ report a field the entry has that the facet dropped without a [tombstone](#language.apis.sparrow.tombstone), a method that moved or was dropped without `removed(…)`, and a type or sigil whose id changed, as moved released id }}
+      example {{ dropping `body` from `Draft` reports `Draft lost body, a field of the released 1.0.0, without a tombstone, so the fields after it would move: keep its slot with removed(body: …, after = title) in Draft = struct { … }` }}
+      then {{ a new major version may break the released one, and isn't compared }}
+    }
+  }
+
+  status_codes: section {
+    @display("Sparrow code")
+    sparrow_code: term {{
+      The [error code](#language.apis.rpc.rpc_code) of an error over Sparrow: one of Sparrow's
+      core status codes from `cancelled` to `unauthenticated`, `std/sparrow`'s `Code` enum,
+      which are gRPC's with the same numbers, the one its status
+      derives or the one
+      `code(NoteNotFound, not_found)` statement of the facet sets. The protocol's own codes, from
+      `protocol_error` up, are the transport's to send.
+    }}
+
+    core_codes: rule {
+      while {{ an error has a [Sparrow code](#language.apis.sparrow.status_codes.sparrow_code) and no `sigil(…)` }}
+      must {{ leave it out of the `errors` of the methods that throw it, since a core code doesn't need an entry in any method's `errors`, and define the error's struct, of its members, the inherited ones included, for its details }}
+    }
+
+    transport_codes: rule(system.checker) {
+      if {{ a `code(…)` names a code outside `cancelled` to `unauthenticated` }}
+      must {{ report transport code at it }}
+    }
+
+    error_answers: rule {
+      when {{ a method fails with an error it declares }}
+      must {{ answer with an `Error` of the error's [Sparrow code](#language.apis.sparrow.status_codes.sparrow_code) or its own [sigil](#language.apis.sparrow.sparrow_sigil), its title as the message, and as its details its members as a `dynamic` value of its struct, or, with `details = member`, that member's value }}
+      example {{ `code(InvalidConfig, failed_precondition, details = problems)` sends `[72, problems]` }}
+      then {{ a client reads which error it got from the status, never from the message }}
+    }
+
+    details_member: rule(system.checker) {
+      if {{ a `code(…)`'s `details` doesn't name a member of the error }}
+      must {{ report missing details member at it }}
+    }
+
+    error_sigils: rule {
+      while {{ a method throws an error the facet gives a `sigil(…)` }}
+      must {{ give the error a [sigil](#language.apis.sparrow.sparrow_sigil) of kind 1, an error code, named after it, and list it in the method's `errors` }}
+      then {{ a client tells an error of the facet from every other by its sigil }}
+    }
+
+    code_or_sigil: rule(system.checker) {
+      if {{ the facet gives an error both a `code(…)` and a `sigil(…)`, for it or for an error it extends }}
+      must {{ report code and sigil at the `sigil(…)` }}
+      example {{ `code(E, not_found)` and `sigil(E)` report "E has a core code, code(not_found), and a sigil of its own: give it one or the other" }}
+    }
+  }
+
+  gateway: section {
+  }
+
+  @display("A facet in the order written")
+  sparrow_example: example {
+    | ```heron
+    | import("std/sparrow@2")
+    |
+    | notes: service {
+    |   @throws(NoteNotFound)
+    |   get_note(id: String): call(Note)
+    |
+    |   @throws(InvalidNote)
+    |   create_note(draft: Draft): call(Note)
+    |
+    |   watch_note(id: String): call(Stream(Note))
+    |
+    |   /// Every note as one archive.
+    |   export_all(): call(Bytes)
+    |
+    |   log_view(id: String): notification
+    | }
+    |
+    | // Ids follow the order written: Note is TypeId 64, getNote method 0.
+    | acme_notes: sparrow.facet("acme.notes", version = "1.0.0", case = camel) {
+    |   gateway("/sparrow/call")
+    |
+    |   service(notes, name = "Notes") {
+    |     get_note    = method<idempotent>()
+    |     create_note = method<unwrap>()
+    |     watch_note  = method<shared>()
+    |     export_all  = method<byte_stream>()
+    |     log_view    = notification()
+    |   }
+    |
+    |   Note = struct {
+    |     /// Dropped from the contract after 1.0.0; its slot stays.
+    |     removed(pinned?: Bool, after = updated_at)
+    |   }
+    |
+    |   code(InvalidNote, invalid_argument)
+    |   sigil(NoteNotFound)
+    | }
+    |
+    | Note: type {
+    |   id: String
+    |   title: String
+    |   updated_at: Timestamp
+    | }
+    |
+    | Draft: type {
+    |   title: String
+    |   body?: String
+    | }
+    |
+    | // Answered with a sigil of its own rather than not_found.
+    | NoteNotFound: error(404) {
+    |   title = "No note has the id {id}."
+    |   id: String
+    | }
+    |
+    | InvalidNote: error(422) {
+    |   title = "{reason}"
+    |   reason: String
+    | }
+    | ```
+  }
+
+  @display("An interface and a facet that implements it")
+  interface_example: example {
+    | ```heron
+    | import("std/sparrow@2")
+    |
+    | secrets: service {
+    |   list_secrets(): call(Names)
+    |
+    |   @throws(SecretInUse)
+    |   delete_secret(name: String): call
+    | }
+    |
+    | Names = List(String)
+    |
+    | SecretInUse: error(412) {
+    |   title = "A document still refers to {name}."
+    |   name: String
+    | }
+    |
+    | // Every id written, since implementations must match it byte for byte.
+    | secrets_v1: sparrow.interface("acme.secrets", version = "1.0.0", case = camel) {
+    |   service(secrets, id = 0, name = "Secrets") {
+    |     list_secrets  = method<idempotent>(0)
+    |     delete_secret = method<idempotent, unwrap>(1)
+    |   }
+    |
+    |   Names = alias(64)
+    |   code(SecretInUse, failed_precondition, details = name)
+    | }
+    |
+    | secrets_facet: sparrow.facet("acme.secrets", implements = secrets_v1) {
+    |   method_annotation("acme.level", "manage")
+    | }
+    | ```
+  }
+
+  errors: section {
+    @display("Invalid facet name")
+    invalid_facet_name: error(422, id = "sparrow") {
+      title = "{name} isn't a valid {what} name: write lower-case words, digits and hyphens joined by dots, as acme.parcels"
+      name: String
+      what: String
+      | Reported as [language.apis.sparrow.facets.facet_names] says.
+    }
+
+    @display("Invalid facet version")
+    invalid_facet_version: error(422, id = "sparrow") {
+      title = "{version} isn't a version: write numbers joined by dots, as 1.2.0"
+      version: String
+      | Reported as [language.apis.sparrow.facets.facet_once] says.
+    }
+
+    @display("Facet declared twice")
+    facet_declared_twice: error(422, id = "sparrow") {
+      title = "{node} is {what} {facet}, which {other} already is: a {what} is declared once"
+      related = "the node that declares it first"
+      node: String
+      what: String
+      facet: String
+      other: String
+      | Reported as [language.apis.sparrow.facets.facet_once] says.
+    }
+
+    @display("Facet can't implement")
+    facet_cant_implement: error(422, id = "sparrow") {
+      title = "facet {facet} can't implement {interface}: {reason}"
+      facet: String
+      interface: String
+      reason: String
+      | Reported as [language.apis.sparrow.facets.implements] says.
+    }
+
+    @display("Id in a facet")
+    id_in_facet: error(422, id = "sparrow-id") {
+      title = "{name} has an id, which only a sparrow.interface writes: facet {facet} gives its ids in the order written"
+      name: String
+      facet: String
+      | Reported as [language.apis.sparrow.interfaces.written_ids] says.
+    }
+
+    @display("Missing interface id")
+    missing_interface_id: error(422, id = "sparrow-id") {
+      title = "{what} {name} has no id: an interface writes every id, as {form}"
+      what: String
+      name: String
+      form: String
+      | Reported as [language.apis.sparrow.interfaces.written_ids] says, for a service or a
+      | method; for a type it reads "interface {interface} reaches {name}, which has no id:
+      | write {name} = struct(N) in its body".
+    }
+
+    @display("Retired id in an interface")
+    interface_tombstone: error(422, id = "sparrow") {
+      title = "an interface has no retired ids: removed({name}) belongs in a facet"
+      name: String
+      | Reported as [language.apis.sparrow.interfaces.no_tombstones] says.
+    }
+
+    @display("Negative Sparrow id")
+    negative_sparrow_id: error(422, id = "sparrow-id") {
+      title = "{id} can't be the id of {name}: ids can't be negative"
+      id: String
+      name: String
+      | Reported as [language.apis.sparrow.numbering.id_bound] says.
+    }
+
+    @display("Sparrow id overflow")
+    sparrow_id_overflow: error(422, id = "sparrow-id") {
+      title = "{id} can't be the id of {name}: a Sparrow message holds no integer above 2^53 - 1"
+      id: String
+      name: String
+      | Reported as [language.apis.sparrow.numbering.id_bound] says.
+    }
+
+    @display("Sparrow stream with fields")
+    sparrow_stream_with_fields: error(422, id = "sparrow") {
+      title = "{call} streams from the client, so {param} has no place in its call"
+      call: String
+      param: String
+      | Reported as [language.apis.sparrow.calls.client_stream_alone] says.
+    }
+
+    @display("Nothing to unwrap")
+    nothing_to_unwrap: error(422, id = "sparrow") {
+      title = "{call} takes no parameters, so its input is unit and there's nothing to unwrap"
+      call: String
+      | Reported as [language.apis.sparrow.calls.unwrap] says.
+    }
+
+    @display("Unwrap of parameters")
+    unwrap_of_parameters: error(422, id = "sparrow") {
+      title = "{call} takes {count} parameters, so unwrap has no single parameter to make its input: leave it out for an input struct"
+      call: String
+      count: String
+      | Reported as [language.apis.sparrow.calls.unwrap] says.
+    }
+
+    @display("Not a byte stream")
+    not_a_byte_stream: error(422, id = "sparrow") {
+      title = "{call} is a byte_stream method, but neither its one parameter nor its result is Bytes"
+      call: String
+      | Reported as [language.apis.sparrow.calls.byte_streams] says.
+    }
+
+    @display("Wrong entry kind")
+    wrong_entry_kind: error(422, id = "sparrow") {
+      title = "{type} is a {kind} in Sparrow, not a {entry}"
+      type: String
+      kind: String
+      entry: String
+      | Reported as [language.apis.sparrow.types.entries] says.
+    }
+
+    @display("Unreached entry")
+    unreached_entry: error(422, id = "sparrow") {
+      title = "{type} has an entry in {what} {facet}, whose methods never reach it"
+      type: String
+      what: String
+      facet: String
+      | Reported as [language.apis.sparrow.types.entries] says.
+    }
+
+    @display("No Sparrow mapping")
+    no_sparrow_mapping: error(422, id = "sparrow") {
+      title = "{type} has no Sparrow form: {reason}"
+      type: String
+      reason: String
+      | Reported as [language.apis.sparrow.types.unmappable_types] says.
+    }
+
+    @display("Tombstone still present")
+    tombstone_present: error(422, id = "sparrow") {
+      title = "{type} still has {field}: removed(…) keeps the slot of a field the contract no longer has"
+      type: String
+      field: String
+      | Reported as [language.apis.sparrow.numbering.tombstones] says.
+    }
+
+    @display("No member to follow")
+    no_member_to_follow: error(422, id = "sparrow") {
+      title = "{type} has no member {after} to keep removed({field}) after"
+      type: String
+      after: String
+      field: String
+      | Reported as [language.apis.sparrow.numbering.tombstones] says.
+    }
+
+    @display("Nothing removed")
+    nothing_removed: error(422, id = "sparrow") {
+      title = "{facet} has no type or sigil {name}: removed(…) at a facet's top level keeps the slot of one sparrow.lock records"
+      facet: String
+      name: String
+      | Reported as [language.apis.sparrow.numbering.tombstones] says.
+    }
+
+    @display("Transport code")
+    transport_code: error(422, id = "sparrow") {
+      title = "{code} can't answer {error}: an error is answered with a code from cancelled to unauthenticated, and {code} is the transport's"
+      code: String
+      error: String
+      | Reported as [language.apis.sparrow.status_codes.transport_codes] says.
+    }
+
+    @display("Missing details member")
+    missing_details_member: error(422, id = "sparrow") {
+      title = "{error} has no member {member} to send as its details"
+      error: String
+      member: String
+      | Reported as [language.apis.sparrow.status_codes.details_member] says.
+    }
+
+    @display("Code and sigil")
+    code_and_sigil: error(422, id = "sparrow") {
+      title = "{error} has a core code, code({code}), and a sigil of its own: give it one or the other"
+      error: String
+      code: String
+      | Reported as [language.apis.sparrow.status_codes.code_or_sigil] says.
+    }
+
+    @display("Moved released id")
+    moved_released_id: error<warning>(422, id = "sparrow-release") {
+      title = "{type} lost {field}, a field of the released {version}, without a tombstone, so the fields after it would move: keep its slot with removed({field}: …, after = {after}) in {type} = {kind} { … }"
+      type: String
+      field: String
+      version: String
+      after: String
+      kind: String
+      | For methods it reads
+      | `the method order of {service} changed against the released {version}, so method ids would shift: {method} was method {old} and is {new} now`,
+      | or
+      | `{service} lost {method}, a method of the released {version}, without removed({method}), so the methods after it would move`.
+      | Reported as [language.apis.sparrow.releases.release_lint] says.
+    }
+  }
+}

@@ -1,33 +1,14 @@
 include(
-  "./core_format/",
-  "./grammar/",
-  "./schemas/",
-  "./markup/",
-  "./data/",
-  "./apis/",
   "./specifications/",
-  "./scripting/",
+  "./markup/",
   "./std/",
 )
 
-core_format: feature(core_format.readable_tree) {}
-
-grammar: feature(grammar.forgiving_syntax) {}
-
-schemas: feature(schemas.packages_extend) {}
-
-markup: feature(markup.prose_stays_true) {}
-
-data: feature(data.typed_data) {}
-
-@display("APIs")
-apis: feature(apis.apis_described) {}
-
 specifications: feature(specifications.specs_traceable) {}
 
-scripting: feature(scripting.tasks_in_tree) {}
+markup {}
 
 @display("Standard packages")
-std: feature(std.batteries) {}
+std {}
 
-| The Heron language: the core format and its grammar, the packages that give it kinds, and the standard packages.
+| What Heron adds to the [language](#sparrow.language) that Sparrow specifies: the kinds a specification is written in, the markup of the pages an author writes for readers, and the standard packages for specifications, sites, implementation tracking, CI, agents and lints.

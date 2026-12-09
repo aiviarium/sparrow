@@ -258,7 +258,7 @@ and a right pane.
 </rule>
 
 <rule id="quiet_scrollers" refs="system.docs_generator">
-<must>keep the scroll areas inside a page, the navigation, the right pane, code blocks and wide [tables](#heron.language.markup.components.table), quiet: a thin scrollbar that shows only while the pointer or focus is on its area, never a scrollbar at rest</must>
+<must>keep the scroll areas inside a page, the navigation, the right pane, code blocks and wide [tables](#sparrow.language.markup.components.table), quiet: a thin scrollbar that shows only while the pointer or focus is on its area, never a scrollbar at rest</must>
 </rule>
 
 <rule id="quiet_scrollers_nav" refs="system.docs_generator">

@@ -16,11 +16,11 @@ run(
   /// free ones, as `HERON_CPUS`. Every CPU when it isn't given; `1` runs one task at a time.
   @option(value = "n")
   jobs?: Int,
-  /// A [grant](#language.scripting.permissions.grant) for the run, such as `run:pnpm` or
+  /// A [grant](#sparrow.language.scripting.permissions.grant) for the run, such as `run:pnpm` or
   /// `write:~/.cache/seed`; given more than once, or several comma-separated.
   @option(value = "grant")
   allow?: List(String),
-  /// The [entry point](#language.core_format.files.entry_point): a file, or a folder's `index.heron`; also written `--entry=file`.
+  /// The [entry point](#sparrow.language.core_format.files.entry_point): a file, or a folder's `index.heron`; also written `--entry=file`.
   @option(value = "file")
   entry: String = ".",
   /// The stage of the tree's `ci.stages` to run: its tasks in order with their needs, each
@@ -45,7 +45,7 @@ run(
   /// as `HERON_REPORT_DIR`, and `summary.md`.
   @option(value = "dir")
   report?: String,
-  /// The [profile](#language.data.configuration.profile) to read the tree in, `default` when none
+  /// The [profile](#sparrow.language.data.configuration.profile) to read the tree in, `default` when none
   /// is given.
   @option(value = "name")
   profile?: String,

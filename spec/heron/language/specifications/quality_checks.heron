@@ -8,7 +8,7 @@ quality_checks: section {
   | | Property     | Checked by                                                                    |
   | | ------------ | ----------------------------------------------------------------------------- |
   | | Unambiguous  | unlinked terms, ruled-out synonyms, terms in two senses, weak modals and vague words |
-  | | Singular     | one strength per rule, from its kind's [schema](#language.schemas.kinds.schema) |
+  | | Singular     | one strength per rule, from its kind's [schema](#sparrow.language.schemas.kinds.schema) |
   | | Verifiable   | the spec's status test, and the [coverage](#language.specifications.traceability.coverage) still planned                         |
   | | Complete     | the [lifecycle](#language.specifications.lifecycles.lifecycle) checks still planned |
   | | Consistent   | links and targets that resolve, and the overlap and conflict checks            |
@@ -40,17 +40,17 @@ quality_checks: section {
     should {{ report it as not singular }}
   }
 
-  verifiable_check: rule(system.linter) {
+  verifiable_check: rule(sparrow.language.system.linter) {
     if {{ nothing covers a `must` rule, or a bounded condition lacks an example on each side of the bound }}
     should {{ report it as not verifiable }}
   }
 
   unlinked_node_fix: rule(system.prose_linter) {
     while {{ the name an unlinked node reports names one node of the tree }}
-    must {{ offer a fix that wraps the name in brackets as a [short link](#language.markup.links.short_link), which `heron lint -fix` applies }}
+    must {{ offer a fix that wraps the name in brackets as a [short link](#sparrow.language.markup.links.short_link), which `heron lint -fix` applies }}
   }
 
-  consistent_check: rule(system.linter) {
+  consistent_check: rule(sparrow.language.system.linter) {
     if {{ rules on one target overlap in their conditions and oppose in polarity }}
     should {{ report them as inconsistent, found structurally and confirmed by a decider }}
   }
@@ -69,8 +69,8 @@ quality_checks: section {
     then {{ the same normalization as the overlap check decides, and generation keeps the higher [priority](#language.specifications.priorities.priority) rule of the two }}
   }
 
-  separated_check: rule(system.linter) {
-    if {{ an `open` is reachable from the [entry point](#language.core_format.files.entry_point) of an implementer }}
+  separated_check: rule(sparrow.language.system.linter) {
+    if {{ an `open` is reachable from the [entry point](#sparrow.language.core_format.files.entry_point) of an implementer }}
     should {{ report it as not separated }}
   }
 
@@ -109,15 +109,15 @@ quality_checks: section {
   design_words: rule(system.prose_linter) {
     if {{ the text of an intent or specification node says a design word, `database`, `table`, `class`, `microservice`, `endpoint`, `column` or `schema migration`, and the tree doesn't declare a term of that name }}
     should {{ report a design word at the word, outside code spans, links and quotes }}
-    then {{ a product whose domain has such things, as a document tool has its [tables](#heron.language.markup.components.table), declares them as terms }}
+    then {{ a product whose domain has such things, as a document tool has its [tables](#sparrow.language.markup.components.table), declares them as terms }}
   }
 
-  measure_missing: rule(system.linter) {
+  measure_missing: rule(sparrow.language.system.linter) {
     if {{ a quality has no `measure` and no quality scenario serves it }}
     should {{ report measure missing at the quality }}
   }
 
-  long_scenario: rule(system.linter) {
+  long_scenario: rule(sparrow.language.system.linter) {
     if {{ an outcome scenario has more than five clauses }}
     should {{ report long scenario at the scenario }}
   }
@@ -147,7 +147,7 @@ quality_checks: section {
       title = "\"{alias}\" is a synonym the term {path} rules out; use the term"
       alias: String
       path: String
-      | One of a term's [aliases](#language.data.values.alias), used where the term should be.
+      | One of a term's [aliases](#sparrow.language.data.values.alias), used where the term should be.
       | Reported as [language.specifications.quality_checks.unambiguous_wording] says.
     }
 

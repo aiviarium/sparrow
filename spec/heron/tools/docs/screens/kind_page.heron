@@ -12,7 +12,7 @@ kind_page: screen(route = "/_schema.<kind>.html") {
     }
 
     both_forms: rule(system.docs_generator) {
-      must {{ show how a node of the kind is written in a [Heron file](#language.core_format.files.heron_file), as `name: rule(refs…) { … }`, and as an element of a [prose file](#language.core_format.prose_layer.prose_file), as `<rule id="name" refs="…">…</rule>` }}
+      must {{ show how a node of the kind is written in a [Heron file](#sparrow.language.core_format.files.heron_file), as `name: rule(refs…) { … }`, and as an element of a [prose file](#sparrow.language.core_format.prose_layer.prose_file), as `<rule id="name" refs="…">…</rule>` }}
     }
 
     both_forms_params: rule(system.docs_generator) {
@@ -20,12 +20,12 @@ kind_page: screen(route = "/_schema.<kind>.html") {
     }
 
     both_forms_structure: rule(system.docs_generator) {
-      must {{ show the [Heron file](#language.core_format.files.heron_file) form alone for a kind that says `modes = [structure]` }}
+      must {{ show the [Heron file](#sparrow.language.core_format.files.heron_file) form alone for a kind that says `modes = [structure]` }}
     }
   }
 
   summary: region(tools.docs.screens.kind_page.summary.summary_rows, tools.docs.screens.kind_page.summary.goes_inside, tools.docs.screens.kind_page.summary.holds, tools.docs.screens.kind_page.summary.kind_references, tools.docs.screens.kind_page.summary.kind_annotations, tools.docs.screens.kind_page.summary.kind_flags) {
-    | A block of facts, one row each, after the summary [table](#heron.language.markup.components.table) of an element page.
+    | A block of facts, one row each, after the summary [table](#sparrow.language.markup.components.table) of an element page.
 
     summary_rows: rule(system.docs_generator) {
       must {{ show the rows `Layer`, `Belongs to`, `Goes inside`, `Holds`, `References`, `Annotations` and `Flags`, in that order, each only where it has a value }}

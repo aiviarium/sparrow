@@ -1,9 +1,9 @@
 agents(
-  /// The [entry point](#language.core_format.files.entry_point): a file, or a folder's `index.heron`, relative to the working
+  /// The [entry point](#sparrow.language.core_format.files.entry_point): a file, or a folder's `index.heron`, relative to the working
   /// folder. Files are written under the working folder.
   @option(value = "file")
   entry: String = ".",
-  /// The [profile](#language.data.configuration.profile) to read the tree in, `default` when none
+  /// The [profile](#sparrow.language.data.configuration.profile) to read the tree in, `default` when none
   /// is given.
   @option(value = "name")
   profile?: String,
@@ -18,7 +18,7 @@ agents(
   @option(value = "name")
   level?: String,
   /// The [stable ids](#tools.agents.context.stable_id) of the nodes whose
-  /// [context packs](#tools.agents.context.context_pack) to write, comma-separated, as `language.apis`.
+  /// [context packs](#tools.agents.context.context_pack) to write, comma-separated, as `sparrow.language.apis`.
   /// They're saved in the [manifest](#tools.agents.manifest.agents_manifest), and `""` clears them.
   @option(value = "ids")
   pack?: String,
@@ -26,7 +26,7 @@ agents(
   /// terminal asks `Apply these changes? [y/N]` before a committed file changes.
   @option
   yes: Bool = false,
-  /// Doesn't write and exits 1 when an output would change, for CI and [hooks](#language.scripting.code.hook).
+  /// Doesn't write and exits 1 when an output would change, for CI and [hooks](#sparrow.language.scripting.code.hook).
   @option
   check: Bool = false,
 ): command("heron agents", tools.agents.model.one_run, tools.agents.running.generated_written, tools.agents.running.diff_then_apply, tools.agents.running.agent_choice, tools.agents.manifest.manifest_file) {
@@ -39,7 +39,7 @@ agents(
   | [agent target](#tools.agents.targets.agent_target)'s MCP entry for [`heron mcp`](#tools.cli.mcp). It
   | writes `.agents/heron.json`. A run with nothing changed prints `up to date`.
   |
-  | Options come before the [entry point](#language.core_format.files.entry_point).
+  | Options come before the [entry point](#sparrow.language.core_format.files.entry_point).
 
   | Exits 0 when: every change is written, or there is nothing to write.
   exit_1: error(422, id = "heron agents exit 1") {

@@ -31,7 +31,7 @@ contract: section {
 
   error_kind: term {{
     `name: error<warning>(409, id = "refund.WINDOW_EXPIRED") { title = "…" }`, one problem
-    the product reports, an [error type](#language.data.types.error_type) of `std/types`, with one identity wherever it's
+    the product reports, an [error type](#sparrow.language.data.types.error_type) of `std/types`, with one identity wherever it's
     reported: its id, the node's name when `id` is left out. Its status, the first argument,
     is its one required [projection](#language.specifications.contract.error_projection).
   }}
@@ -39,7 +39,7 @@ contract: section {
   error_projection: term {{
     How one surface reports an error. Its status, the HTTP status, with its `status_text`, is
     the one every error has: the [derived codes](#language.specifications.contract.codes.derived_code)
-    of the other [surfaces](#heron.tools.docs.design_system.surfaces) follow from it, its gRPC and [Sparrow code](#heron.language.apis.sparrow.status_codes.sparrow_code), its JSON-RPC code and its
+    of the other [surfaces](#heron.tools.docs.design_system.surfaces) follow from it, its gRPC and [Sparrow code](#sparrow.language.apis.sparrow.status_codes.sparrow_code), its JSON-RPC code and its
     exit status, and an override sets one where the [derived code](#heron.language.specifications.contract.codes.derived_code) doesn't fit:
     a binding's `code(…)` statement, as `code(NotFound, NOT_FOUND)` in a `proto.service`,
     for that binding alone, or `@exit` on the error for a command line.
@@ -70,7 +70,7 @@ contract: section {
   | `<hint>`, says how serious it is as a diagnostic, an error without one. Its prose links
   | the rule that says when it's reported, as `Reported as [late_rejected] says.`; it never
   | names who reports it, which comes from the rule's subject, the command holding it or a
-  | `@throws`. An error that [extends](#language.data.types.error_extension) another,
+  | `@throws`. An error that [extends](#sparrow.language.data.types.error_extension) another,
   | `name: error(parent) { … }`, takes what it doesn't set from its parent.
 
   | A projection is reported as a diagnostic with its severity at its site, and on a screen
@@ -79,46 +79,46 @@ contract: section {
   | A command's body lists the errors it exits with, or `@throws` names them, its examples
   | and its subcommands, and its usage line is derived from its parameters.
 
-  contract_layer: rule(system.checker) {
+  contract_layer: rule(sparrow.language.system.checker) {
     must {{ give `error`, `example`, `command`, `screen`, `region`, `service`, `call`, `notification` and the kinds of `std/types` and `std/grammar` the `CONTRACT` [layer](#language.specifications.layers.layer) }}
   }
 
-  placeholders_declared: rule(system.checker) {
+  placeholders_declared: rule(sparrow.language.system.checker) {
     if {{ an error's `title` or `related` holds a `{name}` that no member of the error declares, its own or inherited, or a member it declares appears in neither }}
-    must {{ report it as an error at the [placeholder](#heron.language.core_format.expressions.placeholder), or as a warning at the member }}
+    must {{ report it as an error at the [placeholder](#sparrow.language.core_format.expressions.placeholder), or as a warning at the member }}
     then {{ every value a message contains is also given as data, so nobody parses the message }}
   }
 
-  error_title_required: rule(system.checker) {
+  error_title_required: rule(sparrow.language.system.checker) {
     if {{ a root error, one that extends no other, leaves out `title` }}
     must {{ report the missing field, as for any member declared without a default }}
     then {{ an error that extends another inherits its parent's title when it sets none }}
   }
 
-  error_severity: rule(system.checker) {
+  error_severity: rule(sparrow.language.system.checker) {
     must {{ read an error's severity as a diagnostic from its severity flag, `<warning>`, `<info>` or `<hint>`, or else its parent's, and an error with neither as an error }}
   }
 
-  one_identity: rule(system.checker) {
+  one_identity: rule(sparrow.language.system.checker) {
     must {{ give each error one identity, its id, shared wherever it's reported, and report it on each surface through its [projection](#language.specifications.contract.error_projection) there }}
     then {{ a diagnostic, an API error and an exit status of the same problem are one error }}
   }
 
-  refines_scenario: rule(system.checker) {
+  refines_scenario: rule(sparrow.language.system.checker) {
     if {{ an example references something other than an outcome scenario }}
     must {{ report it as an error at the reference }}
   }
 
-  command_params: rule(system.checker) {
+  command_params: rule(sparrow.language.system.checker) {
     must {{ read a command's parameters as its inputs: each a positional argument, in the order written, unless `@option` marks it an option named `--` and its name with each `_` written `-` }}
     example {{ `refund(payment: String, @option(short = "-n") dry_run?: Bool): command("shop refund")` takes the payment as its argument and `--dry-run` or `-n` as an option }}
   }
 
-  command_params_optional: rule(system.checker) {
+  command_params_optional: rule(sparrow.language.system.checker) {
     must {{ read a parameter as optional where it has `?` or a default, the default its value when it's left out }}
   }
 
-  command_params_variadic: rule(system.checker) {
+  command_params_variadic: rule(sparrow.language.system.checker) {
     must {{ read a parameter as repeated where it's `<variadic>` }}
   }
 
@@ -132,15 +132,15 @@ contract: section {
   }
 
   usage_derived_arguments: rule {
-    must {{ write then each argument, as `<name>` and as `[name]` where it's optional, `…` after a variadic one's name, each by its [display name](#language.core_format.naming.display_name) or else its name with each `_` read as a space }}
+    must {{ write then each argument, as `<name>` and as `[name]` where it's optional, `…` after a variadic one's name, each by its [display name](#sparrow.language.core_format.naming.display_name) or else its name with each `_` read as a space }}
   }
 
   command_view: rule(system.docs_generator) {
-    must {{ show a command under its name as the page title, with its usage line, its arguments and its options each as a [table](#heron.language.markup.components.table) of name, type, default and description, or as lines where they're a [small table](#tools.docs.rendering.small_table) }}
+    must {{ show a command under its name as the page title, with its usage line, its arguments and its options each as a [table](#sparrow.language.markup.components.table) of name, type, default and description, or as lines where they're a [small table](#tools.docs.rendering.small_table) }}
   }
 
   command_view_errors: rule(system.docs_generator) {
-    must {{ show the errors it exits with as a [table](#heron.language.markup.components.table) of exit status and title }}
+    must {{ show the errors it exits with as a [table](#sparrow.language.markup.components.table) of exit status and title }}
   }
 
   screen_view: rule(system.docs_generator) {
@@ -177,7 +177,7 @@ contract: section {
 
     derived_code: term {{
       The code an error is reported with on a surface that doesn't speak HTTP, derived from
-      its status: its [gRPC code](#heron.language.apis.grpc.status_codes.grpc_code), its Sparrow core status code, its JSON-RPC code or its exit
+      its status: its [gRPC code](#sparrow.language.apis.grpc.status_codes.grpc_code), its Sparrow core status code, its JSON-RPC code or its exit
       status. Its effective code on a surface is the derived one, or the one an override
       sets.
     }}
@@ -187,7 +187,7 @@ contract: section {
       example {{ `no_such_file: error(404, id = "server.NO_SUCH_FILE")` is shown as `404 server.NO_SUCH_FILE` }}
     }
 
-    status_required: rule(system.checker) {
+    status_required: rule(sparrow.language.system.checker) {
       if {{ a root error, one that extends no other, leaves out its status }}
       must {{ report the missing argument, as for any required parameter }}
       then {{ an error that extends another inherits its parent's status when it gives none }}
@@ -211,7 +211,7 @@ contract: section {
     | | anything else | `UNKNOWN`             | `unknown`             |
 
     grpc_derived: rule {
-      must {{ report an error over gRPC and Connect with the [gRPC code](#heron.language.apis.grpc.status_codes.grpc_code) the [table](#heron.language.markup.components.table) gives its status, and over Sparrow with the core status code of the same row, unless the binding's `code(…)` statement for it sets one }}
+      must {{ report an error over gRPC and Connect with the [gRPC code](#sparrow.language.apis.grpc.status_codes.grpc_code) the [table](#sparrow.language.markup.components.table) gives its status, and over Sparrow with the core status code of the same row, unless the binding's `code(…)` statement for it sets one }}
       example {{ `error(404)` is `NOT_FOUND` over gRPC and `not_found` over Sparrow, and `error(422)` is `FAILED_PRECONDITION` and `failed_precondition` }}
     }
 
@@ -223,7 +223,7 @@ contract: section {
     | | anything else | -32603, internal error               |
 
     jsonrpc_derived: rule {
-      must {{ report an error over JSON-RPC with the code the [table](#heron.language.markup.components.table) gives its status, unless the binding's `code(…)` statement for it sets one }}
+      must {{ report an error over JSON-RPC with the code the [table](#sparrow.language.markup.components.table) gives its status, unless the binding's `code(…)` statement for it sets one }}
       example {{ `error(404)` is -32004, `error(429)` is -32029 and `error(500)` is -32603 }}
       then {{ a client error maps into the server range, -32000 to -32099, which JSON-RPC leaves to the server }}
     }
@@ -234,11 +234,11 @@ contract: section {
     | | anything else | 1, a failure     |
 
     exit_derived: rule {
-      must {{ end a command-line run that reports an error with the exit status the [table](#heron.language.markup.components.table) gives its status, unless its `@exit` sets one }}
+      must {{ end a command-line run that reports an error with the exit status the [table](#sparrow.language.markup.components.table) gives its status, unless its `@exit` sets one }}
       example {{ `error(400)` exits 2 and `error(422)` exits 1 }}
     }
 
-    redundant_override: rule(system.linter) {
+    redundant_override: rule(sparrow.language.system.linter) {
       if {{ an override, a binding's `code(…)` statement or an error's `@exit`, sets the code its error's status derives }}
       should {{ report redundant code at it }}
       then {{ a fix offered with it removes the statement or the annotation }}

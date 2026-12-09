@@ -4,7 +4,7 @@ the spec-first mode as its spec grows.
 
 <term id="setup_mode" @display="Setup only">
 A repository that uses Heron for its tasks, CI and development setup, with no spec or docs
-tree. Its tree holds [tasks](#language.scripting.tasks) and `std/impl` projects, and nothing
+tree. Its tree holds [tasks](#sparrow.language.scripting.tasks) and `std/impl` projects, and nothing
 from `std/spec`.
 </term>
 
@@ -20,12 +20,12 @@ its code. Implementation trees point up at the spec they implement, and Heron ch
 against it, so the spec and the code can't drift apart.
 </term>
 
-<rule id="setup_mode_works" refs="system.checker">
+<rule id="setup_mode_works" refs="sparrow.language.system.checker">
 <must>check, run and generate agent setup for a tree without a spec node, as fully as for a spec tree</must>
 <then>a [setup-only](#modes.setup_mode) repository doesn't need a spec to use Heron's tasks, CI and agent output</then>
 </rule>
 
-<rule id="modes_share_kinds" refs="system.checker">
+<rule id="modes_share_kinds" refs="sparrow.language.system.checker">
 <must>read a [derived](#modes.derived_mode) and a [spec-first](#modes.spec_first_mode) tree with the same kinds and rules</must>
 <then>a derived tree becomes spec-first by changing how it's written, never by changing its format</then>
 </rule>

@@ -1,0 +1,54 @@
+@display("Responses and errors")
+responses: section {
+  | A call's [result type](#language.apis.responses.result_type) is its success, and its errors are declared beside it with
+  | `@throws`, so the [result type](#language.apis.responses.result_type) never has to wrap a failure. The binding sets how each outcome is sent:
+  | an HTTP status, a gRPC status or a WebSocket error frame. A notification has neither: nothing answers it.
+
+  result_type: term {{
+    The type a call returns on success, its first argument as in `call(Refund)`. A
+    `Stream(T)` result is a [stream](#language.apis.streams.stream_type) of `T`, and a call
+    written `call`, with none, is answered with nothing once it's done.
+  }}
+
+  throws_annotation: term {{
+    The core's annotation for the errors a node may raise, `@throws(RefundError)` above a
+    call, above a service for all of its calls, or above a command, a func or a task. It takes any
+    number of errors and may be written more than once.
+  }}
+
+  error_status: term {{
+    The status code an error is answered with over HTTP, the first argument of
+    `error(422)`, with its `status_text`: the one
+    projection every error has, which
+    its codes on the other surfaces derive
+    from. A binding's override is a `code(…)` statement in its body, as `code(NotFound, NOT_FOUND)`
+    in a `proto.service`.
+  }}
+
+  thrown_types_are_errors: rule(system.checker) {
+    if {{ `@throws` names a type that isn't an `error` }}
+    must {{ report not an error at the name }}
+  }
+
+  status_on_errors: rule(system.linter) {
+    if {{ an error's status is a code outside 400 to 599 }}
+    should {{ report status outside an error at the status }}
+  }
+
+  transport_errors: rule(system.interpreter) {
+    when {{ a transport returns a declared error from a call }}
+    must {{ throw it in the caller as a Heron error of that type, with its fields }}
+    then {{ `attempt(…)` catches it like any [thrown error](#language.scripting.code.thrown_error) }}
+  }
+
+  errors: section {
+    @display("Status outside an error")
+    status_misplaced: error<warning>(422, id = "status") {
+      title = "{type} has the status {code}, which isn't a 4xx or 5xx code"
+      code: String
+      type: String
+      | A status code that doesn't signal an error.
+      | Reported as [language.apis.responses.status_on_errors] says.
+    }
+  }
+}

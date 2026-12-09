@@ -6,7 +6,7 @@ nearest ancestor that has one, at its own anchor, and a page and an anchor have 
 name in every lens, so a link can switch lens and open the same node.
 
 <term id="page_node">
-A node that gets a page of its own: a section or a documented [folder scope](#language.core_format.mounts.folder_scope) less than
+A node that gets a page of its own: a section or a documented [folder scope](#sparrow.language.core_format.mounts.folder_scope) less than
 `depth` levels down, `2` unless the [site block](#tools.docs.extending.site_block) sets it; at any depth, a service, a call, a type
 declaration of the tree, a part, a command, a use case, a screen, an
 [authored page](#language.markup.authored_pages.authored_page), and a kind or an annotation of a [schema package](#tools.docs.reference.schema_package).
@@ -22,7 +22,7 @@ offered as a link with the [site pages](#tools.docs.site.site_page) at the botto
 
 <term id="declared_area">
 `area(node, more…)` in the [site block](#tools.docs.extending.site_block) or in an [area group](#tools.docs.site.area_group), `std/site`'s kind for one or more top-level nodes of the tree that
-get a [site area](#tools.docs.site.site_area) of their own, titled with its `title`, else with its first node's [display name](#language.core_format.naming.display_name), and marked with the icon its `icon` names, else the one its first node's
+get a [site area](#tools.docs.site.site_area) of their own, titled with its `title`, else with its first node's [display name](#sparrow.language.core_format.naming.display_name), and marked with the icon its `icon` names, else the one its first node's
 `@icon` names, and described in the menus that offer it by its `description`, else by the first sentence of its first
 node's prose. Its flag says where an area outside a group is offered: `<tab>`, the default, as a tab in the top
 bar, or `<menu>`, in the [area switcher](#tools.docs.site.area_switcher).
@@ -46,7 +46,7 @@ diagnostics page, titled as the errors, the glossary and the [gaps page](#langua
 
 <rule id="page_files" refs="system.docs_generator">
 <while>the [site block](#tools.docs.extending.site_block)'s `urls` is `"files"` or unset</while>
-<must>write each page of a lens as a file in the lens's folder named by its node's [path](#language.core_format.naming.node_path), as `orders.ordering.html`</must>
+<must>write each page of a lens as a file in the lens's folder named by its node's [path](#sparrow.language.core_format.naming.node_path), as `orders.ordering.html`</must>
 <then>every link is relative and the site opens from disk</then>
 </rule>
 
@@ -64,7 +64,7 @@ diagnostics page, titled as the errors, the glossary and the [gaps page](#langua
 
 <rule id="clean_urls" refs="system.docs_generator">
 <while>the [site block](#tools.docs.extending.site_block)'s `urls` is `"clean"`</while>
-<must>write each page but the home page as `index.html` in a folder of the lens's folder named by its node's [path](#language.core_format.naming.node_path) without the package it's in, each name a folder, each `_` as `-`, as `ordering/checkout/index.html`</must>
+<must>write each page but the home page as `index.html` in a folder of the lens's folder named by its node's [path](#sparrow.language.core_format.naming.node_path) without the package it's in, each name a folder, each `_` as `-`, as `ordering/checkout/index.html`</must>
 <then>a site served by a web server has paths without `.html`, links to the flat files keep working, and a site that must open from disk keeps the default `"files"`</then>
 <example>`site { urls = "clean" }` links the page of `shop.ordering.checkout` as `ordering/checkout/`</example>
 </rule>
@@ -96,7 +96,7 @@ diagnostics page, titled as the errors, the glossary and the [gaps page](#langua
 </rule>
 
 <rule id="stable_anchors" refs="system.docs_generator">
-<must>give a node the same page file name and the same anchor, its [path](#language.core_format.naming.node_path), in any lens that keeps it</must>
+<must>give a node the same page file name and the same anchor, its [path](#sparrow.language.core_format.naming.node_path), in any lens that keeps it</must>
 <then>a link to a node in one lens becomes a link to it in another by changing only the folder</then>
 </rule>
 
@@ -113,7 +113,7 @@ diagnostics page, titled as the errors, the glossary and the [gaps page](#langua
 </rule>
 
 <rule id="site_title" refs="system.docs_generator">
-<must>title the site with the root project's [display name](#language.core_format.naming.display_name), or the entry file's folder when the tree doesn't declare a project</must>
+<must>title the site with the root project's [display name](#sparrow.language.core_format.naming.display_name), or the entry file's folder when the tree doesn't declare a project</must>
 </rule>
 
 <rule id="gathered_pages" refs="system.docs_generator">
@@ -259,7 +259,7 @@ site {
 
 <rule id="site_subject_title" refs="system.docs_generator">
 <while>the [site block](#tools.docs.extending.site_block)'s `subject` names a package the tree imports</while>
-<must>title the site with its [display name](#language.core_format.naming.display_name)</must>
+<must>title the site with its [display name](#sparrow.language.core_format.naming.display_name)</must>
 </rule>
 
 <rule id="site_subject_home" refs="system.docs_generator">
@@ -278,7 +278,7 @@ site {
 </rule>
 
 <rule id="no_empty_slots" refs="system.docs_generator">
-<must_not>show, in a [table](#language.markup.components.table), a heading whose cells are empty in every row, or a badge, label or icon slot with nothing in it</must_not>
+<must_not>show, in a [table](#sparrow.language.markup.components.table), a heading whose cells are empty in every row, or a badge, label or icon slot with nothing in it</must_not>
 <instead>leave out the heading with its cells, or the slot, so no page shows space where the tree states nothing</instead>
 </rule>
 
@@ -290,7 +290,7 @@ site {
 
 <rule id="reference_landing" refs="system.docs_generator">
 <while>the site has a Reference [site area](#tools.docs.site.site_area)</while>
-<must>give it a page of its own, titled Reference, that opens it in every lens: each of its parts, the API, the [schema](#heron.language.schemas.kinds.schema) reference and the commands, under a heading where it has more than one</must>
+<must>give it a page of its own, titled Reference, that opens it in every lens: each of its parts, the API, the [schema](#sparrow.language.schemas.kinds.schema) reference and the commands, under a heading where it has more than one</must>
 <then>the Reference link opens an overview of what can be looked up, not the first service's page</then>
 </rule>
 

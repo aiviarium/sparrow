@@ -1,6 +1,7 @@
 import(
   "std/schema@1",
   "std/site@1",
+  "../../spec/sparrow/",
   "../../spec/heron/",
 )
 
@@ -25,7 +26,14 @@ site {
   lenses = [user, contributor, explore]
   area(heron_docs.learn)
   group("Specification") {
-    area(heron.language)
+    area(sparrow.language) {
+      title = "Language"
+      description = "The format Heron is written in, with its grammar, schemas, data, markup, APIs, scripting and standard packages, specified in Sparrow's spec."
+    }
+    area(heron.language) {
+      title = "Language additions"
+      description = "The specification kinds, the rendering of markup and the standard packages that Heron adds to the language."
+    }
     area(heron.tools)
     area(heron.modes)
     area(heron.actors, heron.system) {

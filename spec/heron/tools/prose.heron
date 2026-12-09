@@ -5,7 +5,7 @@ prose: feature(tools.tools_agree, actors.author) {
 
   vale: section {
     | Vale is markup-aware and already holds the team's style guide, so it runs as it is,
-    | on a projection of the prose rather than on raw [Heron files](#language.core_format.files.heron_file).
+    | on a projection of the prose rather than on raw [Heron files](#sparrow.language.core_format.files.heron_file).
 
     suggestion_fix: term {{
       A fix that's a guess, such as one of Vale's spelling suggestions: offered to a reader as
@@ -23,7 +23,7 @@ prose: feature(tools.tools_agree, actors.author) {
     }
 
     vale_config: rule(system.prose_linter) {
-      must {{ read `lint { vale { … } }`: `config` relative to the file that sets it, `min_level` (`suggestion` unless set) and `skip` (`["code"]` unless set); without `config`, use the nearest .vale.ini above the [entry point](#language.core_format.files.entry_point) }}
+      must {{ read `lint { vale { … } }`: `config` relative to the file that sets it, `min_level` (`suggestion` unless set) and `skip` (`["code"]` unless set); without `config`, use the nearest .vale.ini above the [entry point](#sparrow.language.core_format.files.entry_point) }}
       while {{ a configuration file exists }}
     }
 
@@ -70,7 +70,7 @@ prose: feature(tools.tools_agree, actors.author) {
     }
 
     alert_mapping: rule(system.prose_linter) {
-      must {{ map each alert's line and 1-based inclusive rune [columns](#heron.language.grammar.lexical.column) to byte offsets of the document, then through the document's regions and their [source maps](#language.markup.prose_view.source_map) to the source, as an alert }}
+      must {{ map each alert's line and 1-based inclusive rune [columns](#sparrow.language.grammar.lexical.column) to byte offsets of the document, then through the document's regions and their [source maps](#language.markup.prose_view.source_map) to the source, as an alert }}
       while {{ the alert lies within one region, outside every mask, at or above `min_level` }}
       then {{ an alert is placed on the right words, never inside code, links, inserts or tags }}
     }

@@ -1,7 +1,7 @@
 @display("Binding page")
 binding_page: screen(route = "/<binding>.html") {
   | A binding's page in the API reference shows how one transport exposes a service. The page of a
-  | [Sparrow facet](#language.apis.sparrow.sparrow_facet) or interface lists every id it gives. A reader checks a wire capture or a
+  | [Sparrow facet](#sparrow.language.apis.sparrow.sparrow_facet) or interface lists every id it gives. A reader checks a wire capture or a
   | test vector against that page alone. The top bar and the sidebar are the [call page](#tools.docs.screens.op_page)'s.
 
   facet: region(tools.docs.screens.binding_page.facet.facet_facts, tools.docs.screens.binding_page.facet.facet_services, tools.docs.screens.binding_page.facet.facet_types, tools.docs.screens.binding_page.facet.facet_codes, tools.docs.screens.binding_page.facet.facet_gateway) {
@@ -27,7 +27,7 @@ binding_page: screen(route = "/<binding>.html") {
     }
 
     facet_services_methods: rule(system.docs_generator) {
-      must {{ show then a [table](#heron.language.markup.components.table) of its methods: each method's id, its name as the wire writes it linked to its call's page, its input and its output with their types linked }}
+      must {{ show then a [table](#sparrow.language.markup.components.table) of its methods: each method's id, its name as the wire writes it linked to its call's page, its input and its output with their types linked }}
     }
 
     facet_services_flags: rule(system.docs_generator) {
@@ -36,24 +36,24 @@ binding_page: screen(route = "/<binding>.html") {
 
     facet_types: rule(system.docs_generator) {
       while {{ the binding is a `sparrow.facet` or a `sparrow.interface` }}
-      must {{ show a [table](#heron.language.markup.components.table) of the types it reaches by [TypeId](#language.apis.sparrow.type_id): each type's id, its name linked to its page, its kind, its members }}
+      must {{ show a [table](#sparrow.language.markup.components.table) of the types it reaches by [TypeId](#sparrow.language.apis.sparrow.type_id): each type's id, its name linked to its page, its kind, its members }}
     }
 
     facet_types_members: rule(system.docs_generator) {
-      must {{ show a struct's fields and a union's variants by [tag](#language.apis.sparrow.sparrow_tag) with [tombstones](#language.apis.sparrow.tombstone) struck out and marked removed and deprecated members marked, an enum's values by sigil and an alias's target }}
+      must {{ show a struct's fields and a union's variants by [tag](#sparrow.language.apis.sparrow.sparrow_tag) with [tombstones](#sparrow.language.apis.sparrow.tombstone) struck out and marked removed and deprecated members marked, an enum's values by sigil and an alias's target }}
     }
 
     facet_types_marks: rule(system.docs_generator) {
-      must {{ show whether it's sparse or an [error type](#language.data.types.error_type) and its annotations, where any type is }}
+      must {{ show whether it's sparse or an [error type](#sparrow.language.data.types.error_type) and its annotations, where any type is }}
     }
 
     facet_types_sigils: rule(system.docs_generator) {
-      must {{ show then a [table](#heron.language.markup.components.table) of its sigils, each with its id, its name linked and its kind }}
+      must {{ show then a [table](#sparrow.language.markup.components.table) of its sigils, each with its id, its name linked and its kind }}
     }
 
     facet_codes: rule(system.docs_generator) {
       while {{ a method of the facet throws an error }}
-      must {{ show a [table](#heron.language.markup.components.table) of the errors its methods throw, once each: the error linked to its page, its core code, marked as set by a `code(…)` statement or derived from its status, or its own sigil }}
+      must {{ show a [table](#sparrow.language.markup.components.table) of the errors its methods throw, once each: the error linked to its page, its core code, marked as set by a `code(…)` statement or derived from its status, or its own sigil }}
     }
 
     facet_codes_details: rule(system.docs_generator) {
@@ -76,7 +76,7 @@ binding_page: screen(route = "/<binding>.html") {
 
     binding_calls: rule(system.docs_generator) {
       while {{ the binding isn't a Sparrow facet's or interface's }}
-      must {{ list the calls it exposes in the order written, each by its [display name](#language.core_format.naming.display_name) linked to its page, beside its entry as written, as `connect = post("/sparrow/connect", request = body())`, or `all_calls` for one the flag binds }}
+      must {{ list the calls it exposes in the order written, each by its [display name](#sparrow.language.core_format.naming.display_name) linked to its page, beside its entry as written, as `connect = post("/sparrow/connect", request = body())`, or `all_calls` for one the flag binds }}
     }
   }
 }

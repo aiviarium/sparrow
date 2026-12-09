@@ -1,0 +1,90 @@
+@display("Params and placements")
+params: section {
+  | A call's parameters are ordinary parameters: a name, a type, `?` when it may be left out
+  | and a default. Where a value is sent on the wire is the binding's business, so it's
+  | written as a placement in the binding's entry for the call, as
+  | `get_note = get("/notes/:id", tenant = header("Tenant"))`, never read from the
+  | parameter's name: a parameter named `body` is just a parameter. Each binding places the
+  | parameters its own way, so one parameter is sent in a header over HTTP and as metadata
+  | over gRPC.
+  |
+  | | Placement        | Package       | The value is sent                                    |
+  | | ---------------- | ------------- | ---------------------------------------------------- |
+  | | `path()`         | `std/http`    | in the path, where the route writes `:name`           |
+  | | `query()`        | `std/http`    | in the query string                                  |
+  | | `header(name)`   | `std/http`    | in the header `name`, or the parameter's own name     |
+  | | `body()`         | `std/http`    | as the request body                                  |
+  | | `field(n)`       | `std/proto`   | as field `n` of the [request message](#language.apis.grpc.request_message) |
+  | | `metadata(name)` | `std/proto`   | in the gRPC metadata `name`, or the parameter's own name |
+  | | `params()`       | `std/jsonrpc` | as the whole of a JSON-RPC request's `params`        |
+  | | `tag(n)`         | `std/sparrow` | as the field tagged `n` of the [input struct](#language.apis.sparrow.input_struct) |
+
+  param_location: term {{
+    Where a transport puts a parameter's value in a request: in the path, the query, a
+    header or the body for HTTP, a numbered field of the [request message](#language.apis.grpc.request_message) or the metadata
+    for gRPC, or a member of `params` for JSON-RPC. It's
+    stated by a [placement](#language.apis.params.param_placement) in the binding's entry, or by the default of the binding's kind.
+  }}
+
+  @display("Parameter placement")
+  param_placement: term {{
+    A named argument of a [binding entry](#language.apis.transports.binding_entry) that
+    names a parameter of the call, whose value is a kind of the binding's package called
+    for it, as `tenant = header("Tenant")` in an entry of an `http.binding`.
+  }}
+
+  path_parameter: term {{
+    A parameter written into an HTTP route as `:name`, as in
+    `get("/payments/:payment_id/refunds")`. The colon keeps braces free for
+    interpolation, so a route is never read as an interpolated string.
+  }}
+
+  placements: rule(system.checker) {
+    must {{ read a named argument of an entry that names a parameter of the call as a placement, and check it as a call of a kind of the binding's package, with its arguments against that kind's parameters }}
+    example {{ `tenant = header(name = 1)` reports "expected String, got a number" }}
+  }
+
+  placement_package: rule(system.checker) {
+    if {{ a placement is a kind of another package than the binding's }}
+    must {{ report it at the kind, naming the package whose placements the entry takes }}
+    example {{ `id = header("x")` in a `proto.service` entry reports "header doesn't place a parameter in method: use a placement of proto" }}
+  }
+
+  default_binding: rule(system.interpreter) {
+    while {{ a parameter of a call exposed by an `http.binding` has no placement in its entry }}
+    must {{ place it by the binding kind's default: a parameter the route names as `:name` is a [path parameter](#language.apis.params.path_parameter), and the one remaining parameter whose type is a record is the body }}
+  }
+
+  no_guessed_location: rule(system.checker) {
+    if {{ neither a placement nor the default places a parameter, or two parameters go in the body }}
+    must {{ report unplaced parameter at the entry }}
+    example {{ `import_markdown(text: String)` with `import_markdown = post("/notes")` reports `import_markdown binds text nowhere: place it with path(), query(), header() or body()`, since a `String` isn't a record }}
+    then {{ a binding is never a guess }}
+  }
+
+  route_names_params: rule(system.checker) {
+    if {{ a route's `:name` doesn't match a parameter of the call, or a parameter placed with `path()` isn't named in the route }}
+    must {{ report route and parameters disagree at the route, or at the placement }}
+  }
+
+  errors: section {
+    @display("Unplaced parameter")
+    unplaced_parameter: error(422, id = "binding") {
+      title = "{call} binds {param} nowhere: place it with path(), query(), header() or body()"
+      call: String
+      param: String
+      | A parameter of a call exposed by an HTTP binding that neither a placement nor the default places.
+      | Reported as [language.apis.params.no_guessed_location] says.
+    }
+
+    @display("Route and parameters disagree")
+    route_mismatch: error(422, id = "binding") {
+      title = "the route of {call} names :{name}, which isn't a parameter of the call"
+      related = "the call's parameters"
+      call: String
+      name: String
+      | A route segment and the call's [path parameters](#language.apis.params.path_parameter) that don't match one to one.
+      | Reported as [language.apis.params.route_names_params] says.
+    }
+  }
+}

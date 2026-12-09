@@ -24,11 +24,11 @@ serve it with GET.
 </step>
 
 <step id="number_fields">
-Leave the [field numbers](#heron.language.apis.grpc.field_number) out while you design: each message numbers its fields in the
+Leave the [field numbers](#sparrow.language.apis.grpc.field_number) out while you design: each message numbers its fields in the
 order you write them. Once clients depend on the service, number every field of a type
 with `field(Parcel.id, 1)` statements in the binding and keep numbers you drop in
 `reserved(Parcel, 4)`, so adding or moving a field never changes the wire. Each method's
-[request](#heron.language.apis.grpc.request_message) and [response messages](#heron.language.apis.grpc.response_message), as
+[request](#sparrow.language.apis.grpc.request_message) and [response messages](#sparrow.language.apis.grpc.response_message), as
 `GetParcelRequest`, are made for you from the call's parameters and result.
 </step>
 

@@ -48,7 +48,7 @@ category's name.
 </rule>
 
 <rule id="commands_in_reference_kept" refs="system.docs_generator">
-<must>keep the page of the section, feature or [folder scope](#language.core_format.mounts.folder_scope) that holds the commands in the Docs [site area](#tools.docs.site.site_area), linking each of them</must>
+<must>keep the page of the section, feature or [folder scope](#sparrow.language.core_format.mounts.folder_scope) that holds the commands in the Docs [site area](#tools.docs.site.site_area), linking each of them</must>
 </rule>
 
 <rule id="schema_packages_listed" refs="system.docs_generator">
@@ -77,12 +77,12 @@ category's name.
 
 <rule id="named_std_loaded" refs="system.docs_generator">
 <must>list a standard package that `schema` names at the major the tree imports, and one the tree doesn't import at its newest major, as `std/types@2`, loaded as an import would load it, never at two majors</must>
-<then>a [node link](#language.markup.links.node_link) to a kind of a named package, as `[service](#types.service)`, leads to its page whether or not the tree imports the package</then>
+<then>a [node link](#sparrow.language.markup.links.node_link) to a kind of a named package, as `[service](#types.service)`, leads to its page whether or not the tree imports the package</then>
 </rule>
 
 <rule id="schema_files" refs="system.docs_generator">
 <must>write the landing page of the [schema reference](#tools.docs.reference.schema_reference) as `_schema.html` and each kind's and annotation's page as `_schema.` and its declaration's path, as `_schema.spec.rule.html` and `_schema.spec.touch.html`, in every lens</must>
-<then>a [node link](#language.markup.links.node_link) to a kind, an annotation, a flag or a category of a [schema package](#tools.docs.reference.schema_package), as `[rule](#spec.rule)`, leads to its page or its anchor</then>
+<then>a [node link](#sparrow.language.markup.links.node_link) to a kind, an annotation, a flag or a category of a [schema package](#tools.docs.reference.schema_package), as `[rule](#spec.rule)`, leads to its page or its anchor</then>
 </rule>
 
 <rule id="schema_files_anchors" refs="system.docs_generator">
@@ -90,7 +90,7 @@ category's name.
 </rule>
 
 <rule id="overloads_one_page" refs="system.docs_generator">
-<while>a kind of a [schema package](#tools.docs.reference.schema_package) has [overloads](#language.schemas.overloads.overload)</while>
+<while>a kind of a [schema package](#tools.docs.reference.schema_package) has [overloads](#sparrow.language.schemas.overloads.overload)</while>
 <must>give the kind one page, with each of its signatures in the order declared: how a node is written in each, and under Signatures each signature with its docs, its parameters and its fields</must>
 <example>`error`'s page shows `error(status: Int, id?: String, status_text?: String)` and `error(extends: Ref(error), status?: Int, id?: String, status_text?: String)`, and lists `@exit` under Annotations and `<warning>`, `<info>` and `<hint>` under Flags in their group `"severity"`, where the tree imports the packages that declare them</example>
 </rule>

@@ -17,7 +17,7 @@ plan(
   /// matches, or the task it needs that was selected.
   @option
   explain: Bool = false,
-  /// The [entry point](#language.core_format.files.entry_point): a file, or a folder's `index.heron`.
+  /// The [entry point](#sparrow.language.core_format.files.entry_point): a file, or a folder's `index.heron`.
   @option(value = "file")
   entry: String = ".",
 ): command("heron plan", cli.plan.paths_select, cli.plan.since_merge_base, cli.plan.unknown_base, cli.plan.everything_globs, cli.plan.ignored_files, cli.plan.dependents_follow, cli.plan.tier_filter, cli.plan.all_tasks, cli.plan.prints_paths) {

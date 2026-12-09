@@ -21,7 +21,7 @@ at the invocation is only about the invocation, such as an argument that isn't a
 To write a guide of your own, declare a fragment in a package body whose parameters are the
 actors its rules bind, each a `Ref(actor)`, and whose body writes the rules with each parameter
 where its actor goes. Its `on` names the kinds of body it may be invoked in, `[section]` for a
-guide. Put it in a [sealed package](#heron.language.core_format.imports.packages.sealed_package), so a tree that adopts it can't change it, and adopters
+guide. Put it in a [sealed package](#sparrow.language.core_format.imports.packages.sealed_package), so a tree that adopts it can't change it, and adopters
 invoke it as they invoke Heron's.
 
 <example id="guide_fragment" @display="A guide and a spec that adopts it">

@@ -1,0 +1,19 @@
+include(
+  "./kinds.heron.md",
+  "./accept.heron",
+  "./modes.heron",
+  "./categories.heron.md",
+  "./flags.heron",
+  "./annotations.heron",
+  "./overloads.heron.md",
+  "./generics.heron.md",
+  "./mixing.heron.md",
+  "./extending_types.heron.md",
+  "./funcs_and_templates.heron",
+)
+
+| How packages declare kinds, categories, flags and annotations, how they mix in one tree, and the fragments and macros that add tree to a body.
+
+packages_extend: goal(measure = "A package adds kinds without changing the binary.") {{
+  Teams add the kinds their domain needs as packages of Heron source, and every tool understands them.
+}}

@@ -13,16 +13,16 @@ api_page: screen(route = "/<api>.html") {
   }
 
   service: region(tools.docs.screens.api_page.service.service_lead, tools.docs.screens.api_page.service.methods_grouped, tools.docs.screens.api_page.service.signature_each, tools.docs.screens.api_page.service.facts_by_binding) {
-    | A service a `proto.service`, a `jsonrpc.binding` or a [Sparrow facet](#language.apis.sparrow.sparrow_facet) binds reads as an RPC service: its
+    | A service a `proto.service`, a `jsonrpc.binding` or a [Sparrow facet](#sparrow.language.apis.sparrow.sparrow_facet) binds reads as an RPC service: its
     | name, its protocols, and its methods by their signatures.
 
     service_lead: rule(system.docs_generator) {
       while {{ a service has a binding of `std/proto`, `std/jsonrpc` or `std/sparrow` }}
-      must {{ show the service's fully qualified name with a copy button, the [protocols](#language.apis.grpc.proto_protocol) it's served over, its JSON-RPC [framing](#language.apis.jsonrpc.jsonrpc_framing) and encoding, whether it takes batches }}
+      must {{ show the service's fully qualified name with a copy button, the [protocols](#sparrow.language.apis.grpc.proto_protocol) it's served over, its JSON-RPC [framing](#sparrow.language.apis.jsonrpc.jsonrpc_framing) and encoding, whether it takes batches }}
     }
 
     service_lead_sparrow: rule(system.docs_generator) {
-      must {{ show its Sparrow [facet](#language.apis.sparrow.sparrow_facet) with its id, version, facet hash and retired ids and its service with its id, and its [server URLs](#language.apis.rpc.server_url) }}
+      must {{ show its Sparrow [facet](#sparrow.language.apis.sparrow.sparrow_facet) with its id, version, facet hash and retired ids and its service with its id, and its [server URLs](#sparrow.language.apis.rpc.server_url) }}
     }
 
     facts_by_binding: rule(system.docs_generator) {
@@ -35,16 +35,16 @@ api_page: screen(route = "/<api>.html") {
 
     methods_grouped: rule(system.docs_generator) {
       while {{ a service has a binding of `std/proto`, `std/jsonrpc` or `std/sparrow` }}
-      must {{ group a gRPC service's methods by [streaming kind](#language.apis.rpc.streaming_kind), unary first, a Sparrow service's the same way, with its [notifications](#language.apis.sparrow.sparrow_notification) last }}
+      must {{ group a gRPC service's methods by [streaming kind](#sparrow.language.apis.rpc.streaming_kind), unary first, a Sparrow service's the same way, with its [notifications](#sparrow.language.apis.sparrow.sparrow_notification) last }}
     }
 
     methods_grouped_jsonrpc: rule(system.docs_generator) {
-      must {{ group a JSON-RPC service's by the part of the method's name before its first `/` or `.`, [notifications](#language.apis.jsonrpc.jsonrpc_notification) last }}
+      must {{ group a JSON-RPC service's by the part of the method's name before its first `/` or `.`, [notifications](#sparrow.language.apis.jsonrpc.jsonrpc_notification) last }}
     }
 
     signature_each: rule(system.docs_generator) {
-      must {{ show each method on one line under its group's heading: its signature as `Method(Request) returns (stream Response)`, its JSON-RPC name, or its [Sparrow method](#language.apis.sparrow.sparrow_method)'s id and signature, its [display name](#language.core_format.naming.display_name) linked to its page, and the first sentence of its prose }}
-      then {{ the group's heading names the [streaming kind](#language.apis.rpc.streaming_kind) once, rather than a badge on each method }}
+      must {{ show each method on one line under its group's heading: its signature as `Method(Request) returns (stream Response)`, its JSON-RPC name, or its [Sparrow method](#sparrow.language.apis.sparrow.sparrow_method)'s id and signature, its [display name](#sparrow.language.core_format.naming.display_name) linked to its page, and the first sentence of its prose }}
+      then {{ the group's heading names the [streaming kind](#sparrow.language.apis.rpc.streaming_kind) once, rather than a badge on each method }}
     }
 
     both_indexes: rule(system.docs_generator) {
@@ -61,11 +61,11 @@ api_page: screen(route = "/<api>.html") {
     }
 
     one_line_each: rule(system.docs_generator) {
-      must {{ show each call on one row: its method, its path, its [display name](#language.core_format.naming.display_name) linked to its page, the first sentence of its prose, and a mark when it's deprecated }}
+      must {{ show each call on one row: its method, its path, its [display name](#sparrow.language.core_format.naming.display_name) linked to its page, the first sentence of its prose, and a mark when it's deprecated }}
     }
 
     negotiated_grid: rule(system.docs_generator) {
-      while {{ calls share a [negotiated route](#language.apis.negotiation.negotiated_route) }}
+      while {{ calls share a [negotiated route](#sparrow.language.apis.negotiation.negotiated_route) }}
       must {{ show the route once, on one row with its method and path, as a grid of request media type by response media type, each cell linking to the call that answers it, an empty cell where none does }}
       example {{ `GET /v1/notes/:id` once: `application/json` from `get_note`, `text/markdown` from `render_markdown`, `text/html` from `render_html`, and `406` listed }}
     }

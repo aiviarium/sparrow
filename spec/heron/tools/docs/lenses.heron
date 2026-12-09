@@ -34,43 +34,43 @@ lenses: section {
     | a tree that declares a lens with the name of an imported one uses its own, as any name
     | in scope shadows an imported one.
 
-    lens_fields: rule(system.checker) {
+    lens_fields: rule(sparrow.language.system.checker) {
       must {{ check a lens's fields against `lens`'s declaration in `std/site`: `title` a `String`, `default` an optional `Bool`, `show`, `summarize`, `hide` and `entry` optional lists of references }}
       example {{ `format = LensFormat.PDF` reports "LensFormat has no member PDF" }}
     }
 
-    lens_fields_types: rule(system.checker) {
+    lens_fields_types: rule(sparrow.language.system.checker) {
       must {{ check `depth` an optional `Int`, `prefix` a `String`, `format` an optional `LensFormat`, `marks` an optional `Bool`, `budget` an optional `Int` and `kinds` an optional `KindMarks` }}
     }
 
-    lists_name_kinds: rule(system.checker) {
+    lists_name_kinds: rule(sparrow.language.system.checker) {
       if {{ an entry of a lens's `show`, `summarize` or `hide` names a node that's neither a kind nor a category }}
       must {{ report not a kind at the entry }}
     }
 
-    entry_names_pages: rule(system.checker) {
+    entry_names_pages: rule(sparrow.language.system.checker) {
       if {{ an entry of a lens's `entry` names a node that isn't an [authored page](#language.markup.authored_pages.authored_page) }}
       must {{ report not an [authored page](#heron.language.markup.authored_pages.authored_page) at the entry }}
     }
 
-    prefix_form: rule(system.checker) {
+    prefix_form: rule(sparrow.language.system.checker) {
       if {{ a lens's `prefix` is anything but `""` or one path segment of lower-case letters, digits and `-` }}
       must {{ report bad prefix at the prefix }}
       example {{ `"contributor"` and `"explore"` are prefixes; `"/contributor/"`, `"Contributor"` and `"docs/contributor"` aren't }}
     }
 
-    budget_form: rule(system.checker) {
+    budget_form: rule(sparrow.language.system.checker) {
       if {{ a lens's `budget` is below 500 }}
       must {{ report bad budget at the budget }}
       then {{ no [area file](#tools.agents.context.area_file) is split into parts smaller than a page of text }}
     }
 
-    lens_names_resolve: rule(system.checker) {
+    lens_names_resolve: rule(sparrow.language.system.checker) {
       if {{ a name in a [lens mark](#tools.docs.lenses.lens_mark) or in a site block's `lenses` resolves to nothing in scope, or to a node that isn't a lens }}
       must {{ report unknown lens with the lenses in scope, or not a lens, at the name, as an error }}
     }
 
-    overriding: rule(system.checker) {
+    overriding: rule(sparrow.language.system.checker) {
       while {{ a tree declares a lens with the name of a lens it imports, as `user` }}
       must {{ resolve that name, in the [site block](#tools.docs.extending.site_block) and in every [lens mark](#tools.docs.lenses.lens_mark) of the tree, to the tree's own lens }}
       then {{ a package overrides a standard lens by declaring one of the same name, and the standard one is left as it was for every other tree }}
@@ -109,12 +109,12 @@ lenses: section {
       then {{ a tree that chooses no lens gets the full site it got before lenses existed }}
     }
 
-    no_lens: rule(system.checker) {
+    no_lens: rule(sparrow.language.system.checker) {
       if {{ a [site block](#tools.docs.extending.site_block) sets `lenses` to an empty list }}
       must {{ report an empty lens list at the list }}
     }
 
-    one_default: rule(system.checker) {
+    one_default: rule(sparrow.language.system.checker) {
       if {{ the lenses a [site block](#tools.docs.extending.site_block) lists don't include a lens whose `default` is true, or include more than one }}
       must {{ report one default lens at the `lenses` list }}
     }
@@ -123,17 +123,17 @@ lenses: section {
       must {{ serve the default lens at the site's root, whatever its `prefix`, and every other lens of the list under its `prefix` }}
     }
 
-    empty_prefix_only_default: rule(system.checker) {
+    empty_prefix_only_default: rule(sparrow.language.system.checker) {
       if {{ a lens of a site block's `lenses` other than its default one has the `prefix` `""` }}
       must {{ report bad prefix at the `lenses` list, naming the lens }}
     }
 
-    distinct_prefixes: rule(system.checker) {
+    distinct_prefixes: rule(sparrow.language.system.checker) {
       if {{ two lenses of a site block's `lenses`, neither of them its default one, have the same `prefix`, or one of them has the `prefix` of the `agent` lens in scope }}
       must {{ report prefix taken at the `lenses` list }}
     }
 
-    html_lenses_only: rule(system.checker) {
+    html_lenses_only: rule(sparrow.language.system.checker) {
       if {{ a site block's `lenses` lists a lens whose `format` is `MARKDOWN` }}
       must {{ report not a site lens at the entry }}
       then {{ the site's lenses are its pages, and the [agent export](#tools.agents.context.agent_export) is written through the `agent` lens alone }}
@@ -146,12 +146,12 @@ lenses: section {
 
     summary_line: term {{
       A node rendered as one line at its anchor: a rule's badges and text, or else the node's
-      [display name](#language.core_format.naming.display_name) and the first sentence of its prose, with a disclosure that opens the
+      [display name](#sparrow.language.core_format.naming.display_name) and the first sentence of its prose, with a disclosure that opens the
       node in full in place, without a script.
     }}
 
     named_nodes_decided: rule(system.docs_generator) {
-      must {{ decide each named node of the tree on its own, and render the nodes a node's prose builds, such as its paragraphs, lists, [tables](#heron.language.markup.components.table) and tags, with that node }}
+      must {{ decide each named node of the tree on its own, and render the nodes a node's prose builds, such as its paragraphs, lists, [tables](#sparrow.language.markup.components.table) and tags, with that node }}
     }
 
     kind_lists: rule(system.docs_generator) {
@@ -172,7 +172,7 @@ lenses: section {
 
     lens_depth: rule(system.docs_generator) {
       while {{ a lens sets `depth` }}
-      must {{ give pages of their own, in that lens, to the sections and [folder scopes](#language.core_format.mounts.folder_scope) less than its `depth` levels down, in place of the [site block](#tools.docs.extending.site_block)'s `depth`, and show a deeper section on its nearest ancestor's page, under its heading }}
+      must {{ give pages of their own, in that lens, to the sections and [folder scopes](#sparrow.language.core_format.mounts.folder_scope) less than its `depth` levels down, in place of the [site block](#tools.docs.extending.site_block)'s `depth`, and show a deeper section on its nearest ancestor's page, under its heading }}
       then {{ a lens can give its reader fewer, longer pages than the [site block](#tools.docs.extending.site_block) gives the others }}
     }
 
@@ -218,7 +218,7 @@ lenses: section {
     }
 
     empty_containers_dropped: rule(system.docs_generator) {
-      while {{ a lens doesn't show any of a section's or a [folder scope](#language.core_format.mounts.folder_scope)'s subtree, neither a node below it nor a [prose run](#language.markup.lens_marks.prose_run) of its own }}
+      while {{ a lens doesn't show any of a section's or a [folder scope](#sparrow.language.core_format.mounts.folder_scope)'s subtree, neither a node below it nor a [prose run](#language.markup.lens_marks.prose_run) of its own }}
       must_not {{ give the section or the scope a heading, a page or a place in the navigation in that lens }}
       then {{ a folder whose pages and prose are all marked for `contributor` has no empty page in `user` }}
     }
@@ -286,7 +286,7 @@ lenses: section {
     }
 
     api_scopes_in_reference: rule(system.docs_generator) {
-      while {{ a section or a [folder scope](#language.core_format.mounts.folder_scope) holds a service and no [page node](#tools.docs.site.page_node) of its own but the service's and those of the sections that contain only its errors, as a folder that describes one API does }}
+      while {{ a section or a [folder scope](#sparrow.language.core_format.mounts.folder_scope) holds a service and no [page node](#tools.docs.site.page_node) of its own but the service's and those of the sections that contain only its errors, as a folder that describes one API does }}
       must {{ put its page in the Reference [site area](#tools.docs.site.site_area), which lists the service, and leave it out of the navigation of every other area }}
       then {{ an API is listed once, in the reference, and never as a page of the docs beside the pages a reader reads through }}
     }

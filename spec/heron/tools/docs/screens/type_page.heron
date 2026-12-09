@@ -10,24 +10,24 @@ type_page: screen(route = "/<type>.html", tools.docs.screens.type_page.type_card
     }
 
     proto_definition: rule(system.docs_generator) {
-      while {{ a type is a message or an enum of a [gRPC service](#language.apis.grpc.proto_service) }}
-      must {{ show beside its declaration, as tabs, its `.proto` definition with every [field number](#language.apis.grpc.field_number), as `heron generate proto` writes it, and its JSON form, each field by its [JSON name](#language.apis.grpc.json_name) with a value of its type }}
+      while {{ a type is a message or an enum of a [gRPC service](#sparrow.language.apis.grpc.proto_service) }}
+      must {{ show beside its declaration, as tabs, its `.proto` definition with every [field number](#sparrow.language.apis.grpc.field_number), as `heron generate proto` writes it, and its JSON form, each field by its [JSON name](#sparrow.language.apis.grpc.json_name) with a value of its type }}
     }
   }
 
   fields: region(tools.docs.screens.type_page.fields.field_table, tools.docs.screens.type_page.fields.variants_listed, tools.docs.screens.type_page.fields.error_facts) {
-    | A bordered [table](#heron.language.markup.components.table) of the fields.
+    | A bordered [table](#sparrow.language.markup.components.table) of the fields.
 
     field_table: rule(system.docs_generator) {
       must {{ list each field with its type, whether it's required, its default, its constraints and its docs }}
     }
 
     variants_listed: rule(system.docs_generator) {
-      must {{ list each variant of a union or value of an enum with its own docs, its tag the one the union's encoding uses, and the parameters of a [generic type](#language.data.types.generic_type) }}
+      must {{ list each variant of a union or value of an enum with its own docs, its tag the one the union's encoding uses, and the parameters of a [generic type](#sparrow.language.data.types.generic_type) }}
     }
 
     error_facts: rule(system.docs_generator) {
-      while {{ the type is an [error type](#language.data.types.error_type) of a data model, one that stands in no kind's body but a package's }}
+      while {{ the type is an [error type](#sparrow.language.data.types.error_type) of a data model, one that stands in no kind's body but a package's }}
       must {{ show its id, its status with its text, the error it extends, linked, and its title as facts, and its members with the inherited ones, each marked with the error it comes from }}
     }
   }
@@ -44,7 +44,7 @@ type_page: screen(route = "/<type>.html", tools.docs.screens.type_page.type_card
     }
 
     nested_in_place: rule(system.docs_generator) {
-      must {{ show under Fields the field [table](#heron.language.markup.components.table), each field whose type is a type of the tree with fields of its own opening in place to that type's fields, nested as deep as they go }}
+      must {{ show under Fields the field [table](#sparrow.language.markup.components.table), each field whose type is a type of the tree with fields of its own opening in place to that type's fields, nested as deep as they go }}
     }
 
     nested_in_place_repeated: rule(system.docs_generator) {
@@ -80,7 +80,7 @@ type_page: screen(route = "/<type>.html", tools.docs.screens.type_page.type_card
 
   lifecycles: region(tools.docs.screens.type_page.lifecycles.lifecycle_switch) {
     lifecycle_switch: rule(system.docs_generator) {
-      must {{ show each [lifecycle](#language.specifications.lifecycles.lifecycle) a field of the type moves through as a state diagram, with a switch to its [table](#heron.language.markup.components.table) }}
+      must {{ show each [lifecycle](#language.specifications.lifecycles.lifecycle) a field of the type moves through as a state diagram, with a switch to its [table](#sparrow.language.markup.components.table) }}
     }
   }
 

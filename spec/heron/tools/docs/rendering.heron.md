@@ -6,7 +6,7 @@ navigation, and structure shows only where the data has it. These rules say how 
 terms, examples and the nodes around them are placed and drawn on a page.
 
 <term id="small_table">
-Data a page would show as a [table](#heron.language.markup.components.table) that has one cell per row, or fewer than three rows below
+Data a page would show as a [table](#sparrow.language.markup.components.table) that has one cell per row, or fewer than three rows below
 its header.
 </term>
 
@@ -28,7 +28,7 @@ Prose, a heading or any node that isn't a rule ends the run.
 
 <rule id="group_header" refs="system.docs_generator">
 <while>the rules of a [subject group](#tools.docs.rendering.subject_group) have a subject</while>
-<must>head the group's block with the subject's [display name](#language.core_format.naming.display_name), linked to its page, or to its anchor where it has no page, even for a group of one rule</must>
+<must>head the group's block with the subject's [display name](#sparrow.language.core_format.naming.display_name), linked to its page, or to its anchor where it has no page, even for a group of one rule</must>
 <example>three rules of the checker in a row show under one header, Checker, that links the checker's entry</example>
 </rule>
 
@@ -78,7 +78,7 @@ Prose, a heading or any node that isn't a rule ends the run.
 </rule>
 
 <rule id="clause_labels" refs="system.docs_generator">
-<must>start each condition and consequence line with a label at the size of group labels: its keyword, capitalised, the [display name](#language.core_format.naming.display_name) of a condition another package adds, or the [string catalogue](#tools.docs.writing.string_catalogue)'s word for an example</must>
+<must>start each condition and consequence line with a label at the size of group labels: its keyword, capitalised, the [display name](#sparrow.language.core_format.naming.display_name) of a condition another package adds, or the [string catalogue](#tools.docs.writing.string_catalogue)'s word for an example</must>
 <then>no clause is fused into the rule's text as one paragraph</then>
 <example>a rule shows the line "When a refund is requested", then "MUST reject the request", then "Then the customer is told at once"</example>
 </rule>
@@ -109,7 +109,7 @@ Prose, a heading or any node that isn't a rule ends the run.
 </rule>
 
 <rule id="example_lead" refs="system.docs_generator">
-<must>lead an example with the name `@display` gives it, or else with the [string catalogue](#tools.docs.writing.string_catalogue)'s word for an example and the [display name](#language.core_format.naming.display_name) of its first reference, or else with its own name</must>
+<must>lead an example with the name `@display` gives it, or else with the [string catalogue](#tools.docs.writing.string_catalogue)'s word for an example and the [display name](#sparrow.language.core_format.naming.display_name) of its first reference, or else with its own name</must>
 </rule>
 
 <rule id="example_links" refs="system.docs_generator">
@@ -153,22 +153,22 @@ Prose, a heading or any node that isn't a rule ends the run.
 </rule>
 
 <rule id="tables_for_tabular_data" refs="system.docs_generator">
-<must>render as a [table](#heron.language.markup.components.table) only data of at least two cells per row and at least three rows below its header, such as the fields of a type, the options of a command or a status matrix</must>
+<must>render as a [table](#sparrow.language.markup.components.table) only data of at least two cells per row and at least three rows below its header, such as the fields of a type, the options of a command or a status matrix</must>
 </rule>
 
 <rule id="small_tables_as_lines" refs="system.docs_generator">
-<while>data the generator would render as a [table](#heron.language.markup.components.table) is a [small table](#tools.docs.rendering.small_table)</while>
+<while>data the generator would render as a [table](#sparrow.language.markup.components.table) is a [small table](#tools.docs.rendering.small_table)</while>
 <must>render each of its rows as one line, its first cell first and every other cell after its header's label in the [string catalogue](#tools.docs.writing.string_catalogue)</must>
-<example>a command with one option shows `--addr` String, default `127.0.0.1:7340` on one line, not a [table](#heron.language.markup.components.table) of one row</example>
+<example>a command with one option shows `--addr` String, default `127.0.0.1:7340` on one line, not a [table](#sparrow.language.markup.components.table) of one row</example>
 </rule>
 
 <rule id="authored_tables_kept" refs="system.docs_generator">
-<must>render a [table](#heron.language.markup.components.table) written in prose as the [table](#heron.language.markup.components.table) it is, whatever its size</must>
+<must>render a [table](#sparrow.language.markup.components.table) written in prose as the [table](#sparrow.language.markup.components.table) it is, whatever its size</must>
 <then>a [small table](#tools.docs.rendering.small_table) in prose is the author's to fix, as [the guide](#guide.kinds) asks</then>
 </rule>
 
 <rule id="lists_stay_lists" refs="system.docs_generator">
-<must>render a list written in prose as a list, and a list of nodes, such as a section's terms or a diagnostics index, as a list of entries, never as a [table](#heron.language.markup.components.table) or a grid of cards</must>
+<must>render a list written in prose as a list, and a list of nodes, such as a section's terms or a diagnostics index, as a list of entries, never as a [table](#sparrow.language.markup.components.table) or a grid of cards</must>
 </rule>
 
 <rule id="diagnostics_compact" refs="system.docs_generator">
@@ -188,12 +188,12 @@ Prose, a heading or any node that isn't a rule ends the run.
 </rule>
 
 <rule id="content_width" refs="system.docs_generator">
-<must>set every block of a page, prose, rules, callouts, lists, fields, code blocks, [tables](#heron.language.markup.components.table), examples and diagrams, to the page's one width, the measure of the type scale of the [design tokens](#tools.docs.design_system.tokens), whatever the page contains</must>
+<must>set every block of a page, prose, rules, callouts, lists, fields, code blocks, [tables](#sparrow.language.markup.components.table), examples and diagrams, to the page's one width, the measure of the type scale of the [design tokens](#tools.docs.design_system.tokens), whatever the page contains</must>
 <then>every block of a page shares one left and one right edge, and that width is the same on every page</then>
 </rule>
 
 <rule id="content_width_wide" refs="system.docs_generator">
-<must>scroll a code block or a [table](#heron.language.markup.components.table) wider than that inside its own frame</must>
+<must>scroll a code block or a [table](#sparrow.language.markup.components.table) wider than that inside its own frame</must>
 </rule>
 
 <rule id="content_width_examples" refs="system.docs_generator">

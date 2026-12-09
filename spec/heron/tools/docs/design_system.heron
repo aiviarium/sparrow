@@ -9,7 +9,7 @@ design_system: section {
 
   surfaces: term {{
     Neutral background colours without a tint: `bg-page` for the page, `bg-raised`
-    for bars and cards, `bg-soft` for [table](#heron.language.markup.components.table) heads, code titles and fields, and
+    for bars and cards, `bg-soft` for [table](#sparrow.language.markup.components.table) heads, code titles and fields, and
     `bg-highlight` for the selected item.
   }}
 
@@ -126,7 +126,7 @@ design_system: section {
 
     flows_without_hairlines: rule(actors.implementer) {
       must_not {{ draw a hairline between consecutive items of one flow, such as terms, steps or diagnostics }}
-      instead {{ separate them by space, and keep hairlines for the edges of regions, the rules of a [subject group](#tools.docs.rendering.subject_group), the rows of [tables](#heron.language.markup.components.table) and code blocks; the line that joins the numbers of a stepper's steps belongs to its marks }}
+      instead {{ separate them by space, and keep hairlines for the edges of regions, the rules of a [subject group](#tools.docs.rendering.subject_group), the rows of [tables](#sparrow.language.markup.components.table) and code blocks; the line that joins the numbers of a stepper's steps belongs to its marks }}
     }
 
     one_level_of_indent: rule(actors.implementer) {
@@ -145,7 +145,7 @@ design_system: section {
 
     fills_over_outlines: rule(actors.implementer) {
       must_not {{ draw an outline around a field, a select, an icon button, the current item of a list or a step's number }}
-      instead {{ give it a grey fill or a tint, and keep outlines for code blocks, [tables](#heron.language.markup.components.table), overlays and the links to other pages that sit as tiles }}
+      instead {{ give it a grey fill or a tint, and keep outlines for code blocks, [tables](#sparrow.language.markup.components.table), overlays and the links to other pages that sit as tiles }}
     }
 
     guidance_tinted: rule(system.docs_generator) {

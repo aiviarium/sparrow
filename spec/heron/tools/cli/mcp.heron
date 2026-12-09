@@ -1,9 +1,9 @@
 mcp(
-  /// The [entry point](#language.core_format.files.entry_point): a file, or a folder's `index.heron`, relative to the working
+  /// The [entry point](#sparrow.language.core_format.files.entry_point): a file, or a folder's `index.heron`, relative to the working
   /// folder. With none, `.`.
   @option(value = "file")
   entry: String = ".",
-  /// The [profile](#language.data.configuration.profile) to read the tree in, `default` when none
+  /// The [profile](#sparrow.language.data.configuration.profile) to read the tree in, `default` when none
   /// is given.
   @option(value = "name")
   profile?: String,

@@ -1,0 +1,333 @@
+@display("gRPC and Connect")
+grpc: feature {
+  | A `proto.service(parcels, "acme.parcels.v1")` binding of `std/proto` binds the calls it
+  | lists, or every call with `<all_calls>`, to the methods of one gRPC service, and every type
+  | the methods use, directly or through other types, to a protobuf message. The binding's
+  | `field(…)` and `reserved(…)` statements number the messages, and its `code(…)` statements
+  | set the codes errors are answered with. The projection is fixed by the rules below. The docs, `heron generate proto` and a
+  | transport agree on every name and number without a second description. The service is
+  | served over gRPC by default, and over gRPC-Web and Connect where `protocols` says so.
+
+  proto_service: term {{
+    The gRPC service a service is bound to by a `proto.service` binding. Its fully qualified name is
+    the package, a dot and the service's name, as `acme.parcels.v1.ParcelsService`, and
+    each method is called at `/<package>.<Service>/<Method>`.
+  }}
+
+  @display("Protocol")
+  proto_protocol: term {{
+    A wire protocol a [service](#language.apis.grpc.proto_service) is served with, from `std/proto`'s
+    `Protocol`: `grpc`, gRPC over HTTP/2; `grpc_web`, gRPC-Web for browsers; and
+    `connect`, the Connect protocol, whose unary calls are plain HTTP with JSON bodies.
+  }}
+
+  request_message: term {{
+    The message a method takes, `<Method>Request`, made from the call's parameters. Each
+    method has its own, as protobuf's style asks, so a type the call takes is a field of
+    it, never the request itself.
+  }}
+
+  response_message: term {{
+    The message a method returns, `<Method>Response`, with one field for the
+    call's [result](#language.apis.responses.result_type), or none for a call that returns
+    nothing.
+  }}
+
+  field_number: term {{
+    A field's number on the protobuf wire: a `field(Parcel.id, 3)` statement of a
+    `proto.service` for a member or an enum value, an `id = field(3)` placement in a method's
+    entry for a parameter, or the number [declaration order](#language.apis.grpc.numbering.auto_numbers) gives it.
+  }}
+
+  @display("JSON name")
+  json_name: term {{
+    A field's name in protobuf's JSON form, which Connect and the docs use: the field's name
+    in lower camel case, `weight_grams` as `weightGrams`.
+  }}
+
+  @display("Metadata")
+  proto_metadata: term {{
+    The headers of a gRPC call. A parameter placed with `metadata()` of `std/proto`, as
+    `tenant = metadata()`, or `metadata("x-tenant")` for a name of its own, travels in it
+    rather than in the [request message](#language.apis.grpc.request_message).
+  }}
+
+  service: section {
+    | A binding's arguments name the gRPC service, its package and its protocols, and each
+    | entry's `method(…)` names a method and sets its options, so each is written once, in
+    | its place. They're checked as any kind's arguments are.
+
+    proto_methods: rule(system.checker) {
+      must {{ bind each call a `proto.service` lists, or every call of the service when it's flagged `<all_calls>`, to a method of its [service](#language.apis.grpc.proto_service), and report unknown entry at an entry named after a notification }}
+      then {{ a `proto.service` accepts only calls, since gRPC has no one-way calls }}
+    }
+
+    package_names: rule(system.checker) {
+      if {{ a `package` isn't lower-case identifiers joined by dots }}
+      must {{ report invalid proto package at it }}
+      example {{ `proto.service(parcels, "Acme-Parcels")` reports "Acme-Parcels isn't a protobuf package: write lower-case words joined by dots, as acme.parcels.v1" }}
+    }
+
+    service_name: rule {
+      must {{ name the service by the binding's `name`, or else by the bound service's name in upper camel case followed by `Service`, unless it ends in `Service` already }}
+      example {{ `parcels: service` is `ParcelsService`, and `proto.service(parcels, "acme.parcels.v1", name = "Tracking")` is `Tracking` }}
+    }
+
+    method_name: rule {
+      must {{ name a method by its entry's `method(name)`, or else by the call's name in upper camel case }}
+      example {{ `get_parcel` is `GetParcel` }}
+    }
+
+    default_protocol: rule {
+      must {{ serve a [service](#language.apis.grpc.proto_service) over the [protocols](#language.apis.grpc.proto_protocol) its binding's `protocols = […]` lists, and over gRPC alone where it lists none }}
+    }
+  }
+
+  messages: section {
+    request_fields: rule {
+      must {{ make the [request message](#language.apis.grpc.request_message) from the call's parameters in the order written, leaving out those sent as [metadata](#language.apis.grpc.proto_metadata), with each field named after its parameter, and a streamed parameter as one field of the stream's element type }}
+      then {{ each message of a client stream contains one element }}
+      example {{ `get_parcel(id: String)` takes `GetParcelRequest { string id = 1; }` }}
+    }
+
+    response_field: rule {
+      must {{ give the [response message](#language.apis.grpc.response_message) one field, numbered 1, of the [result type](#language.apis.responses.result_type), or of its element type for a streamed result }}
+      then {{ a call with no result is answered with an empty message, `google.protobuf.Empty` }}
+      example {{ `get_parcel(…): call(Parcel)` answers `GetParcelResponse { Parcel parcel = 1; }`, and `watch_parcel` streams `WatchParcelResponse { ParcelEvent parcel_event = 1; }` }}
+    }
+
+    response_field_name: rule {
+      must {{ name the field after that type in snake case where it's a record, a union or an enum, `items` for a list or a set, `entries` for a map, and `value` for anything else }}
+    }
+
+    message_names_taken: rule {
+      while {{ a type the service uses already has the name `<Method>Request` or `<Method>Response` }}
+      must {{ name the method's message with the service's name before it, as `<Service><Method>Request` }}
+    }
+
+    type_messages: rule {
+      must {{ make a message of every record, union and [error type](#language.data.types.error_type) a method's messages use, named as the type, and of an instance of a [generic type](#language.data.types.generic_type) named after the type and then its arguments }}
+      example {{ `Page(Parcel)` is the message `PageParcel` }}
+    }
+
+    client_stream_alone: rule(system.checker) {
+      if {{ a call takes a streamed parameter and another parameter that doesn't travel as [metadata](#language.apis.grpc.proto_metadata) }}
+      must {{ report stream with fields at the other parameter }}
+      then {{ what a client stream needs once is metadata, sent before the first message }}
+    }
+  }
+
+  numbering: section {
+    | A message is numbered by the binding's `field(…)` statements or, where it has none, by
+    | the order its fields are written in. A [request message](#language.apis.grpc.request_message) is numbered by its method's
+    | `field(n)` placements in the same way. Adding a field at the end keeps every number; moving one
+    | changes them, so a service that's deployed numbers its fields.
+
+    auto_numbers: rule {
+      must {{ number a message's fields by the binding's `field(…)` statements for them, or, where none of them has one, 1, 2, 3 and on in the order written, skipping the numbers the binding's `reserved(…)` for the type names }}
+      example {{ a type with `reserved(Parcel, 2)` and the fields `id` and `status` numbers them 1 and 3 }}
+    }
+
+    all_or_none: rule(system.checker) {
+      if {{ the binding numbers some fields of a message with `field(…)` and not others }}
+      must {{ report mixed numbering at the first field without one }}
+      then {{ a number is never half written and half derived }}
+    }
+
+    unique_numbers: rule(system.checker) {
+      if {{ two fields of a message, or two values of an enum, have one number }}
+      must {{ report number used twice at the second }}
+    }
+
+    number_range: rule(system.checker) {
+      if {{ a field's number is below 1, above 536870911 or from 19000 to 19999, or an enum value's is below 1 }}
+      must {{ report number out of range at it }}
+      then {{ 0 stays every enum's unspecified value }}
+    }
+
+    reserved_numbers: rule(system.checker) {
+      if {{ a field's number is one the binding's `reserved(…)` for its type names }}
+      must {{ report reserved number at it }}
+    }
+  }
+
+  types: section {
+    | | Heron                             | Protobuf                                   | JSON                           |
+    | | --------------------------------- | ------------------------------------------ | ------------------------------ |
+    | | `String`, `Bool`, `Bytes`          | `string`, `bool`, `bytes`                  | a string, a boolean, base64    |
+    | | `Int`, `Int(bits = 32)`            | `int64`, `int32`                           | a string, a number             |
+    | | `u32`, `u64`                       | `uint32`, `uint64`                         | a number, a string             |
+    | | `Float`, `f32`                     | `double`, `float`                          | a number                       |
+    | | `Decimal`                          | `string`                                   | a string                       |
+    | | `Timestamp`, `Duration`            | `google.protobuf.Timestamp`, `Duration`    | RFC 3339, as `"1.5s"`          |
+    | | `Any`, `Map(String, Any)`          | `google.protobuf.Value`, `Struct`          | any value, an object           |
+    | | `List(T)`, `Set(T)`                | `repeated T`                               | an array                       |
+    | | `Map(K, V)`                        | `map<K, V>`                                | an object                      |
+    | | `T?`                               | `optional T`                               | left out when unset            |
+    | | `T \| Null`, of a primitive `T`     | `google.protobuf.StringValue` and the other wrappers | the value or `null`  |
+    | | an enum, a union, a record         | an enum, a message with a `oneof`, a message | a string, an object          |
+
+    scalar_mapping: rule {
+      must {{ map each field's type to protobuf and to JSON by the [table](#language.markup.components.table), and every other type of `std/types`, such as `Money`, to a message of the service's package like the tree's own }}
+    }
+
+    int_encodings: rule {
+      while {{ an integer field's `field(…)` statement is flagged `<sint>` or `<fixed>`, as `field<sint>(Parcel.offset, 2)` }}
+      must {{ encode it as `sint32` or `sint64`, or as `fixed32`, `fixed64`, `sfixed32` or `sfixed64` by its size and sign }}
+    }
+
+    enum_values: rule {
+      must {{ map an enum to a protobuf enum of its name whose values are the enum's name and the value's in upper snake case, after a zero value `<ENUM>_UNSPECIFIED` }}
+      then {{ JSON writes a value as its protobuf name, as `"PARCEL_STATUS_IN_TRANSIT"` }}
+    }
+
+    enum_values_numbering: rule {
+      must {{ number the values by the binding's `field(…)` statements for them, or from 1 in the order written }}
+    }
+
+    union_oneof: rule {
+      must {{ map a union to a message with one `oneof`, named after the union in snake case, whose fields are its variants numbered like a message's }}
+    }
+
+    json_names: rule {
+      must {{ name each field in JSON by its [JSON name](#language.apis.grpc.json_name), and leave a field out of JSON where it has its default and no presence }}
+    }
+
+    unmappable_type: term {{
+      A type a method reaches that has no protobuf form: a list or map of lists or maps, a map keyed by anything but a string, an integer or a boolean, a list or map as a union's variant, or a union expression other than `T | Null` of a primitive type.
+    }}
+
+    unmappable_types: rule(system.checker) {
+      if {{ a method uses an [unmappable type](#language.apis.grpc.types.unmappable_type) }}
+      must {{ report that the type has no protobuf mapping, saying why }}
+    }
+  }
+
+  status_codes: section {
+    | | [gRPC code](#language.apis.grpc.status_codes.grpc_code)             | Connect code          | HTTP status |
+    | | --------------------- | --------------------- | ----------- |
+    | | `CANCELLED`           | `canceled`            | 499         |
+    | | `INVALID_ARGUMENT`, `FAILED_PRECONDITION`, `OUT_OF_RANGE` | `invalid_argument`, `failed_precondition`, `out_of_range` | 400 |
+    | | `UNAUTHENTICATED`     | `unauthenticated`     | 401         |
+    | | `PERMISSION_DENIED`   | `permission_denied`   | 403         |
+    | | `NOT_FOUND`           | `not_found`           | 404         |
+    | | `ALREADY_EXISTS`, `ABORTED` | `already_exists`, `aborted` | 409   |
+    | | `RESOURCE_EXHAUSTED`  | `resource_exhausted`  | 429         |
+    | | `UNIMPLEMENTED`       | `unimplemented`       | 501         |
+    | | `UNAVAILABLE`         | `unavailable`         | 503         |
+    | | `DEADLINE_EXCEEDED`   | `deadline_exceeded`   | 504         |
+    | | `UNKNOWN`, `INTERNAL`, `DATA_LOSS` | `unknown`, `internal`, `data_loss` | 500 |
+
+    @display("gRPC code")
+    grpc_code: term {{
+      The [error code](#language.apis.rpc.rpc_code) of an error over gRPC and Connect: one of
+      gRPC's canonical status codes but `OK`, from `std/proto`'s `Code` enum, the one its
+      status derives or the one a
+      `code(ParcelNotFound, NOT_FOUND)` statement of the binding sets.
+    }}
+
+    error_status: rule {
+      when {{ a method fails with an error it declares }}
+      must {{ answer with a gRPC status of the error's [code](#language.apis.grpc.status_codes.grpc_code), its message, and one detail: the error's own message, of its members, the inherited ones included }}
+      then {{ a client reads which error it got from the detail, never from the message }}
+    }
+
+    connect_errors: rule {
+      while {{ a service is served over Connect }}
+      must {{ answer an error with the HTTP status of the [table](#language.markup.components.table) and a JSON body of its Connect `code`, its `message` and its `details`, each with its `type`, its `value` and its fields as `debug` }}
+    }
+  }
+
+  calls: section {
+    metadata_params: rule {
+      must {{ send a parameter placed with `metadata()` as the metadata its name gives, or the parameter's name }}
+    }
+
+    metadata_params_header: rule {
+      must {{ send a parameter that an HTTP binding of the same call places with `header()` as the metadata named after its header in lower case, a `Bytes` value base64-encoded under a name ending `-bin` }}
+      example {{ `tenant = header("Tenant")` in the call's `http.binding` entry sends `tenant?: String` as the metadata `tenant` }}
+    }
+
+    idempotency_level: rule {
+      while {{ a method's entry sets `idempotency`, `no_side_effects` or `idempotent`, as `method(idempotency = no_side_effects)` }}
+      must {{ give its method that idempotency level, which marks it safe to retry, and serve a `no_side_effects` method over Connect with GET as well as POST }}
+    }
+
+    default_deadline: rule {
+      while {{ a method's entry sets `timeout`, as `method(timeout = "10m")` }}
+      must {{ end each of its calls after that time unless the caller sets another }}
+    }
+
+    connect_unary: rule {
+      while {{ a unary method is served over Connect }}
+      must {{ take it as POST to `/<package>.<Service>/<Method>` with the [request message](#language.apis.grpc.request_message)'s JSON as the body and `application/json` as its type, and, for a `no_side_effects` method, as GET with the query `encoding=json`, `message` and `connect=v1` }}
+    }
+
+    connect_streams: rule {
+      while {{ a streaming method is served over Connect }}
+      must {{ frame each message as `application/connect+json`: a flags byte, a 4-byte big-endian length and the message's JSON, with an end-of-stream message flagged `2` last, holding the error, if any }}
+      then {{ a browser can call unary and server-streaming methods, and only gRPC and Connect over HTTP/2 carry client and bidirectional streams }}
+    }
+  }
+
+  errors: section {
+    @display("Invalid proto package")
+    invalid_proto_package: error(422, id = "proto") {
+      title = "{package} isn't a protobuf package: write lower-case words joined by dots, as acme.parcels.v1"
+      package: String
+      | Reported as [language.apis.grpc.service.package_names] says.
+    }
+
+    @display("Stream with fields")
+    stream_with_fields: error(422, id = "proto") {
+      title = "{call} streams from the client, so {param} can only travel as metadata"
+      call: String
+      param: String
+      | Reported as [language.apis.grpc.messages.client_stream_alone] says.
+    }
+
+    @display("Mixed numbering")
+    mixed_numbering: error(422, id = "field-number") {
+      title = "{message} numbers some fields with field(…) and not {field}: number all of them or none"
+      message: String
+      field: String
+      | Reported as [language.apis.grpc.numbering.all_or_none] says.
+    }
+
+    @display("Number used twice")
+    duplicate_field_number: error(422, id = "field-number") {
+      title = "{field} has number {number}, which {other} already has in {message}"
+      related = "the field that has it first"
+      message: String
+      field: String
+      other: String
+      number: String
+      | Reported as [language.apis.grpc.numbering.unique_numbers] says.
+    }
+
+    @display("Number out of range")
+    field_number_out_of_range: error(422, id = "field-number") {
+      title = "{number} can't number {field}: use 1 to 536870911, outside 19000 to 19999"
+      field: String
+      number: String
+      | Reported as [language.apis.grpc.numbering.number_range] says.
+    }
+
+    @display("Reserved number")
+    reserved_field_number: error(422, id = "field-number") {
+      title = "{field} has number {number}, which {message} reserves"
+      message: String
+      field: String
+      number: String
+      | Reported as [language.apis.grpc.numbering.reserved_numbers] says.
+    }
+
+    @display("No protobuf mapping")
+    no_proto_mapping: error(422, id = "proto") {
+      title = "{type} has no protobuf form: {reason}"
+      type: String
+      reason: String
+      | Reported as [language.apis.grpc.types.unmappable_types] says.
+    }
+  }
+}

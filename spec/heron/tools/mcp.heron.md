@@ -40,7 +40,7 @@ remain; a paged operation's `cursor` input starts from it.
 </rule>
 
 <rule id="term_op" refs="system.server">
-<must>take a `name` and return the term's id, term, [aliases](#language.data.values.alias) and definition, or the five closest names when no term or [alias](#language.data.values.alias) has the name</must>
+<must>take a `name` and return the term's id, term, [aliases](#sparrow.language.data.values.alias) and definition, or the five closest names when no term or [alias](#sparrow.language.data.values.alias) has the name</must>
 </rule>
 
 <rule id="impact_op" refs="system.server">
@@ -54,7 +54,7 @@ remain; a paged operation's `cursor` input starts from it.
 </rule>
 
 <rule id="search_score" refs="system.server">
-<must>score a hit by a deterministic rule with no index file: an exact [stable id](#tools.agents.context.stable_id) 100, an id ending in the query's name 80, a term name or [alias](#language.data.values.alias) equal to the query 70, a title containing it 40</must>
+<must>score a hit by a deterministic rule with no index file: an exact [stable id](#tools.agents.context.stable_id) 100, an id ending in the query's name 80, a term name or [alias](#sparrow.language.data.values.alias) equal to the query 70, a title containing it 40</must>
 </rule>
 
 <rule id="search_score_prose" refs="system.server">
@@ -88,7 +88,7 @@ remain; a paged operation's `cursor` input starts from it.
 </rule>
 
 <rule id="mcp_tools" refs="system.server">
-<must>offer the tools `search`, `read`, `check`, `term`, `impact` and `workflow` on the server named `heron`, each with a typed [JSON Schema](#language.schemas.kinds.schema) for its inputs and a description saying when to call it</must>
+<must>offer the tools `search`, `read`, `check`, `term`, `impact` and `workflow` on the server named `heron`, each with a typed [JSON Schema](#sparrow.language.schemas.kinds.schema) for its inputs and a description saying when to call it</must>
 </rule>
 
 <rule id="mcp_tools_result" refs="system.server">

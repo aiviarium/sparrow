@@ -3,7 +3,7 @@ dev(
   /// URL shows.
   @option(value = "host:port")
   addr: String = "127.0.0.1:7341",
-  /// The [entry point](#language.core_format.files.entry_point): a file, or a folder's `index.heron`, relative to the working
+  /// The [entry point](#sparrow.language.core_format.files.entry_point): a file, or a folder's `index.heron`, relative to the working
   /// folder.
   @option(value = "file")
   entry: String = ".",

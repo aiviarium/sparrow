@@ -11,7 +11,7 @@ fmt(
   /// directly is formatted whatever its extension.
   paths<variadic>?: String,
 ): command("heron fmt", cli.fmt.check_changes_nothing) {
-  | Formats [Heron files](#language.core_format.files.heron_file) in place from their [lossless tree](#language.grammar.recovery.lossless_tree), as [the formatter](#system.formatter) lays
+  | Formats [Heron files](#sparrow.language.core_format.files.heron_file) in place from their [lossless tree](#sparrow.language.grammar.recovery.lossless_tree), as [the formatter](#sparrow.language.system.formatter) lays
   | them out, writing a file only when its text changes. A folder is walked for `.heron`
   | and `.heron.md` files, skipping folders whose names start with `.` and `node_modules`.
   | A file with syntax errors is formatted too. Options come before the paths.

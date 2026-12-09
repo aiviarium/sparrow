@@ -54,6 +54,6 @@ schema_page: screen(route = "/_schema.html", tools.docs.screens.schema_page.one_
   }
 
   one_page: rule(system.docs_generator) {
-    must {{ write every list of the page as a [table](#heron.language.markup.components.table) where it has three rows or more, and as one line per entry otherwise }}
+    must {{ write every list of the page as a [table](#sparrow.language.markup.components.table) where it has three rows or more, and as one line per entry otherwise }}
   }
 }

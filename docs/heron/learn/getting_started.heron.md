@@ -34,7 +34,7 @@ checkout: section {
 <step id="check">
 Run ${tools.cli.check.name} in the folder. It is silent and exits with status 0: the
 tree checks. Now change `rule(shopper)` to `rule(shoper)` and run it again. It prints one
-line, the file, line and [column](#heron.language.grammar.lexical.column), then the message ${language.core_format.naming.errors.unknown_name.title}
+line, the file, line and [column](#sparrow.language.grammar.lexical.column), then the message ${sparrow.language.core_format.naming.errors.unknown_name.title}
 with the closest name it found, and exits with status 1. Put the name back.
 </step>
 

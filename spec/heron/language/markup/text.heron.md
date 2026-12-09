@@ -1,6 +1,6 @@
 # Text {#text}
 
-Inside [prose text](#language.markup.writing.prose_text), emphasis is Markdown's, code is
+Inside [prose text](#sparrow.language.markup.writing.prose_text), emphasis is Markdown's, code is
 verbatim, and a backslash keeps a character from starting a form. The docs render each.
 The prose view keeps the words and masks the code.
 

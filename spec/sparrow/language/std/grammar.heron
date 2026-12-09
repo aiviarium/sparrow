@@ -1,0 +1,16 @@
+@display("std/grammar")
+grammar: feature {
+  | A language's grammar as a surface of the contract layer: its productions and tokens, in a notation whose operators are `|`, `?`, `*`, `+` and grouping. A spec that describes a language imports it. The core kinds of a spec don't need it.
+  | Its kinds, [`grammar`](#grammar.grammar), `production` and `token`, are declared there, each
+  | with what it contains and where it goes.
+
+  grammar_kind: term {{
+    `name: grammar(notation = …, source = "…") { … }`, a language's syntax as productions
+    and tokens whose text is kept verbatim. `source` is the path of a file the grammar is kept
+    equal to.
+  }}
+
+  grammar_layer: rule(system.checker) {
+    must {{ give `grammar`, `production` and `token` the `CONTRACT` layer, each production and token an entry of the grammar's surface }}
+  }
+}
