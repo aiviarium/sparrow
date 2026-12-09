@@ -3,8 +3,8 @@ A spec says what a system does. Its docs site also needs things that aren't part
 system: a landing page, guides for readers, a list of releases. One repository can contain the
 specs of more than one project, with a docs tree beside each spec. Heron reads any
 layout, so this one is a suggestion, and the repository's
-[examples/split](https://github.com/aiviarium/aiviarium/tree/main/heron/examples/split) folder holds
-a small version of it. Heron's own specs repository, [aiviarium/specs](https://github.com/aiviarium/specs), is laid out this way too.
+[examples/split](https://github.com/aiviarium/sparrow/tree/main/heron/examples/split) folder holds
+a small version of it. The repository of Sparrow and Heron is laid out this way too: each project's spec is a folder of `spec/` and its docs a folder of `docs/`.
 
 <step id="lay_out_the_repository">
 Keep each project's spec as a [sealed package](#sparrow.language.core_format.imports.packages.sealed_package) and its docs as a tree of its own:

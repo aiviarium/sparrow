@@ -1,8 +1,8 @@
 @display("Slices")
 slices: section {
-  | Several controllers can share one hub, each managing only its own slice of it: Rookery,
-  | say, the nodes and grants under `rookery.*` and `host.*`, and Magpie those under
-  | `magpie.*`. The hub administrator defines each slice in the hub's
+  | Several controllers can share one hub, each managing only its own slice of it: a fleet
+  | manager, say, the nodes and grants under `fleet.*` and `host.*`, and a storage manager
+  | those under `store.*`. The hub administrator defines each slice in the hub's
   | [document](#hub_admin.document) by its [scope](#hub_admin.slices.scope), and the hub
   | publishes a [slice facet](#hub_admin.slices.slice_facet) for it. A slice facet implements
   | the same interface as `sparrow.hub.admin`, over a [slice document](#hub_admin.slices.slice_document)
@@ -17,7 +17,7 @@ slices: section {
 
   scope: term {{
     The prefix patterns `<name>.*` a slice document is confined to, such as
-    `["rookery.*", "host.*"]`. A node ID or a facet name lies in the scope when it equals one
+    `["fleet.*", "host.*"]`. A node ID or a facet name lies in the scope when it equals one
     of the names or starts with one followed by a dot, and a name `<link-id>/<name>` of a
     facet imported over the link `<link-id>` when the link's ID does.
   }}
@@ -119,52 +119,52 @@ slices: section {
   }
 
   controller_bootstrap: scenario(hub_admin.slices.controller_key) {
-    given {{ the hub administrator committed the slice `rookery`, scope `["rookery.*", "host.*"]`, and the grant `["key:<fp>", "sparrow.hub.slice.rookery", "manage"]`, where `<fp>` is the fingerprint of the controller's key }}
-    when {{ the controller signs in with that key, stores its node's link credential as a secret of the slice, and commits the node `rookery` and its hosts to `sparrow.hub.slice.rookery` }}
+    given {{ the hub administrator committed the slice `fleet`, scope `["fleet.*", "host.*"]`, and the grant `["key:<fp>", "sparrow.hub.slice.fleet", "manage"]`, where `<fp>` is the fingerprint of the controller's key }}
+    when {{ the controller signs in with that key, stores its node's link credential as a secret of the slice, and commits the node `fleet` and its hosts to `sparrow.hub.slice.fleet` }}
     then {{ the node dials in with its credential, and the controller changes nothing outside its slice }}
   }
 
   out_of_scope_node: scenario(hub_admin.slices.valid_slice_document) {
-    given {{ a slice `rookery` with the scope `["rookery.*", "host.*"]` }}
-    when {{ its controller commits a slice document with the node `magpie` }}
-    then {{ the commit fails with `Error(failed_precondition)` and the problem `["nodes", "magpie"]` }}
+    given {{ a slice `fleet` with the scope `["fleet.*", "host.*"]` }}
+    when {{ its controller commits a slice document with the node `store` }}
+    then {{ the commit fails with `Error(failed_precondition)` and the problem `["nodes", "store"]` }}
   }
 
   @display("Canonical cases")
   cases: section {
     | The published test vectors cover these cases at least. The hub's document defines the
-    | slices `rookery`, scope `["rookery.*", "host.*"]`, and `magpie`, scope `["magpie.*"]`.
+    | slices `fleet`, scope `["fleet.*", "host.*"]`, and `store`, scope `["store.*"]`.
     |
     | Documents of the hub:
     |
     | | Change                                                           | Problem path                       |
     | | ---------------------------------------------------------------- | ---------------------------------- |
     | | A slice `x` with the scope `["sparrow.*"]`                       | `["slices", "x", "scope", "0"]`    |
-    | | A slice `x` with the scope `["rookery"]`                         | `["slices", "x", "scope", "0"]`    |
+    | | A slice `x` with the scope `["fleet"]`                         | `["slices", "x", "scope", "0"]`    |
     | | A slice `x` with the scope `[]`                                  | `["slices", "x", "scope"]`         |
     | | A slice `x` with the scope `["host.lab.*"]`                      | `["slices", "x", "scope", "0"]`    |
     | | A node `host.1a2b` in the hub's document                         | `["nodes", "host.1a2b"]`           |
     | | A node `hostess` in the hub's document                           | none                               |
-    | | A grant `["node:rookery", "*", "use"]` in the hub's document     | none                               |
+    | | A grant `["node:fleet", "*", "use"]` in the hub's document     | none                               |
     | | A `defaults` entry for the interface hash of `sparrow.hub.admin` | `["defaults", "<hash in hex>"]`    |
     |
     | Two slices that share a node ID are reported at the one whose ID sorts later.
     |
-    | Documents of the slice `rookery`:
+    | Documents of the slice `fleet`:
     |
     | | Change                                                    | Problem path                    |
     | | --------------------------------------------------------- | ------------------------------- |
     | | A node `host.1a2b`                                        | none                            |
-    | | A node `rookery`                                          | none                            |
-    | | A node `magpie`                                           | `["nodes", "magpie"]`           |
+    | | A node `fleet`                                          | none                            |
+    | | A node `store`                                           | `["nodes", "store"]`           |
     | | A grant `["group:ops@login.example.com", "host.*", "use"]` | none                           |
-    | | A grant `["node:magpie", "rookery.hosts", "use"]`         | none                            |
+    | | A grant `["node:store", "fleet.hosts", "use"]`         | none                            |
     | | A grant `["user:ada@login.example.com", "*", "view"]`     | `["grants", "0", "target"]`     |
-    | | A grant `["user:ada@login.example.com", "magpie.data", "use"]` | `["grants", "0", "target"]` |
-    | | A grant `["user:ada@login.example.com", "rookery.office/*", "use"]` | none                   |
+    | | A grant `["user:ada@login.example.com", "store.data", "use"]` | `["grants", "0", "target"]` |
+    | | A grant `["user:ada@login.example.com", "fleet.office/*", "use"]` | none                   |
     | | A grant `["user:ada@login.example.com", "office/*", "use"]` | `["grants", "0", "target"]`   |
     | | A key mount `office`                                      | `["nodes", "office"]`           |
-    | | A key mount `rookery.office`                              | none                            |
+    | | A key mount `fleet.office`                              | none                            |
     | | `defaults` with one entry                                 | `["defaults"]`                  |
     | | `extensions` with one entry                               | `["extensions"]`                |
     | | `slices` with one entry                                   | `["slices"]`                    |

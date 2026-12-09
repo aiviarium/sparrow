@@ -16,7 +16,7 @@ tasks: section {
     `<command>` also exposes it to agent harnesses as a command, `<check>` makes it a
     [check task](#language.scripting.tasks.checks.check_task), `<parallel>` says it runs a
     tool that parallelises itself, `@needs(a, b)` runs other tasks first, `@undo(t)` names
-    the task that reverses it, such as a deploy's rollback, `@paths("rookery/**")` names the
+    the task that reverses it, such as a deploy's rollback, `@paths("api/**")` names the
     files whose change affects it and `@tier("nightly")` the runs it belongs to, for
     `heron plan`.
   }}

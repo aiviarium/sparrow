@@ -125,7 +125,7 @@ imports: section {
     package_tags: rule(system.interpreter) {
       must {{ resolve an import from git of a folder at a major version to the newest tag that is the folder's path and a version of that major }}
       then {{ one repository versions each of its packages on its own }}
-      example {{ `git+https://github.com/aiviarium/specs//heron/spec@v0` resolves to the tag `heron/spec/v0.7.0` }}
+      example {{ `git+https://example.com/acme/specs//shop/spec@v0` resolves to the tag `shop/spec/v0.7.0` }}
     }
 
     package_tags_plain: rule(system.interpreter) {

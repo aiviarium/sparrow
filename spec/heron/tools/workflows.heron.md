@@ -1,7 +1,7 @@
 # Workflows {#workflows}
 
 [`heron agents`](#tools.agents) writes a plan for each `workflow` node of a tree that imports
-`std/agents`: one JSON file that a runner such as Parrot reads to run the workflow, with its
+`std/agents`: one JSON file that a runner reads to run the workflow, with its
 roles, its steps in the order they run and the gates where a person decides. The plans are
 [generated files](#tools.agents.manifest.generated_file), ignored by git like the rest of the projection.
 

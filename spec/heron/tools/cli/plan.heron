@@ -33,7 +33,7 @@ plan(
     title = "an unknown option, or neither --base nor --all"
   }
 
-  example {{ `heron plan --base origin/trunk --tier push --explain` prints `ci.rookery_test  rookery/go.mod` for a change to `rookery/go.mod`. }}
+  example {{ `heron plan --base origin/trunk --tier push --explain` prints `ci.api_test  api/go.mod` for a change to `api/go.mod`. }}
 
   paths_select: rule(system.command_line) {
     must {{ select each task one of whose `@paths` globs matches a file that differs between `--base` and `--head`, read from the tree's root, where `*` matches within a folder and `**` across folders }}

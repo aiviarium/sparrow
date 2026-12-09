@@ -4,8 +4,8 @@ package that declares a fragment. Importing the package adds nothing to your tre
 fragment where the rules go adopts them, bound to your own actors.
 
 <step id="import_the_guide">
-Import the guide's package, as `git+https://github.com/aiviarium/specs//authoring/spec@v0`
-for Heron's authoring guide. The import makes the fragment visible and changes nothing else: it doesn't add
+Import the guide's package, as `git+https://github.com/acme/specs//authoring@v0`
+for an authoring guide kept there. The import makes the fragment visible and changes nothing else: it doesn't add
 a page, a count or a lint.
 </step>
 

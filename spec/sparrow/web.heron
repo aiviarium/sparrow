@@ -175,8 +175,7 @@ web: feature(sparrow.browser_compatible) {
     | ```
     |
     | This spec defines no UI. What a module draws with, and any further `web.*` annotations
-    | such as a shell choice, are the business of the client and its host API; Crow's is one
-    | such contract.
+    | such as a shell choice, are the business of the client and its host API.
 
     no_bundled_runtime: rule(parts.web_module) {
       must_not {{ bundle its own copy of SolidJS or other shared runtime libraries; it gets them from `host` }}
