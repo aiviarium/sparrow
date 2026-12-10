@@ -2,6 +2,7 @@ package rpc_test
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -362,5 +363,66 @@ y_grpc: proto.service<only>(y, "b.v1") {
 	item := message(t, m, "a.v1", "Item")
 	if field(t, item, "id").Number != 1 || field(t, item, "name").Number != 2 {
 		t.Errorf("numbers: %+v %+v", field(t, item, "id"), field(t, item, "name"))
+	}
+}
+
+// A facet block describes itself, also where it implements an interface: its
+// `@display`, `@icon` and doc comment are its own sparrow.title, sparrow.icon
+// and sparrow.doc, an annotation its body writes stands, and the interface's hash
+// doesn't move.
+func TestFacetDescriptions(t *testing.T) {
+	const tree = `import("std/types@3", "std/sparrow@3")
+
+things: service {
+  list(): call(List(String))
+}
+
+things_v1: sparrow.interface("acme.things", version = "1.0.0", case = camel) {
+  service(things, id = 0, name = "Things") {
+    list = method<idempotent>(0)
+  }
+}
+
+%s
+acme_things: sparrow.facet("acme.things", implements = things_v1) {
+%s
+}
+`
+	const described = "/// Things, kept \\<safe>.\n@display(\"Things\")\n@icon(\"box\")"
+	facet := func(head, body string) (*rpc.SparrowFacet, *rpc.SparrowFacet) {
+		t.Helper()
+		m, res := build(t, map[string]string{"index.heron": fmt.Sprintf(tree, head, body)})
+		if res.Diags.HasErrors() {
+			t.Fatal(diags(res))
+		}
+		return m.SparrowInterfaceByName("acme.things"), m.SparrowFacetByName("acme.things")
+	}
+
+	plainIface, plain := facet("", "")
+	for _, k := range []string{"sparrow.title", "sparrow.icon", "sparrow.doc"} {
+		if _, ok := plain.Def.Annotations[k]; ok {
+			t.Errorf("a facet with nothing written has %s", k)
+		}
+	}
+
+	iface, f := facet(described, "")
+	for k, want := range map[string]string{"sparrow.title": "Things", "sparrow.icon": "box", "sparrow.doc": "Things, kept <safe>."} {
+		if got := ann(f.Def.Annotations, k); got != want {
+			t.Errorf("%s is %v, want %q", k, got, want)
+		}
+	}
+	if !bytes.Equal(iface.Hash, plainIface.Hash) {
+		t.Error("the facet's descriptions moved its interface's hash")
+	}
+	if !bytes.Equal(f.Def.Implements, iface.Hash) {
+		t.Errorf("the facet lists %x, not its interface's hash %x", f.Def.Implements, iface.Hash)
+	}
+	if bytes.Equal(f.Hash, plain.Hash) {
+		t.Error("the facet's own hash covers what it says about itself")
+	}
+
+	_, own := facet(described, `  annotation("sparrow.doc", "Written in the body.")`)
+	if got := ann(own.Def.Annotations, "sparrow.doc"); got != "Written in the body." {
+		t.Errorf("sparrow.doc is %v: what the body writes stands", got)
 	}
 }

@@ -69,7 +69,7 @@ func (f *SparrowFacet) own(t *SparrowType) bool {
 
 // describe writes `@display` as sparrow.title, `@icon` as sparrow.icon, a
 // call's examples as sparrow.examples and the constraint annotations as
-// sparrow.constraints.
+// sparrow.constraints, and a facet block's doc comment as the facet's own doc.
 func (m *Model) describe(f *SparrowFacet) {
 	text := func(a *schema.Annotations, n *resolve.Node, icon bool) {
 		if n == nil {
@@ -85,6 +85,12 @@ func (m *Model) describe(f *SparrowFacet) {
 	n := f.node
 	if f.Service != nil {
 		n = f.Service
+	} else if f.DocKey != "" {
+		// A block facet's doc comment describes the facet itself; a default
+		// facet's service carries its own.
+		if doc := DocOf(f.node); doc != "" {
+			put(&f.Annotations, f.DocKey, unescapeDoc(doc))
+		}
 	}
 	text(&f.Annotations, n, true)
 	for _, svc := range f.Services {

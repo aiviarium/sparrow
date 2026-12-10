@@ -207,7 +207,7 @@ sparrow: feature {
 
     doc_annotations: rule {
       while {{ a facet sets `doc_key` or leaves it out, which is `sparrow.doc`, or an interface sets it }}
-      must {{ write the doc comment of each of its services, methods, types, fields, [tombstones](#language.apis.sparrow.tombstone) included, union variants and sigils, an enum value's for its sigil, into that one's annotations under that key }}
+      must {{ write the doc comment of each of its services, methods, types, fields, [tombstones](#language.apis.sparrow.tombstone) included, union variants and sigils, an enum value's for its sigil, and of a `sparrow.facet` block for the facet, into that one's annotations under that key }}
       then {{ an interface whose documents hold their docs as annotations, as one built some other way may, is written in Heron with the same bytes and hash }}
       example {{ with `doc_key = "doc"`, `/// One job of user:\<sub>.` above the call `get` gives the method the annotation `"doc": "One job of user:<sub>."` }}
     }
@@ -227,6 +227,13 @@ sparrow: feature {
     description_annotations: rule {
       must {{ annotate each facet, service, method, type, field, variant and sigil of a facet with `@display` `sparrow.title` with its text, each facet, service and method with `@icon` `sparrow.icon` with its icon's name, and each field or alias with [constraint annotations](#language.data.types.constraints) `sparrow.constraints` with their bounds, a default facet taking its service's }}
       example {{ `@display("Parcel id")` on `id` gives the field `"sparrow.title": "Parcel id"` }}
+    }
+
+    facet_descriptions: rule {
+      while {{ a `sparrow.facet` block has `@display`, `@icon` or a doc comment, whether or not it names an interface in `implements` }}
+      must {{ write them as the facet's own `sparrow.title`, `sparrow.icon` and `sparrow.doc`, and let an annotation its body writes stand }}
+      then {{ the interface's hash stays what it was, as an interface carries no descriptions, and the facet lists it in `implements` still }}
+      example {{ `@display("Things")` and `/// Things, kept.` above `sparrow.facet("acme.things", implements = things_v1)` give the facet `"sparrow.title": "Things"` and `"sparrow.doc": "Things, kept."`, and `things_v1` the hash it had }}
     }
 
     example_annotations: rule {
