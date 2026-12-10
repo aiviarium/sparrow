@@ -70,6 +70,7 @@ func quicConfig(c *quic.Config, maxIncoming int64) *quic.Config {
 	}
 	c.EnableDatagrams = true
 	c.EnableStreamResetPartialDelivery = true
+	c.RequireStreamCreditRelease = true
 	if c.InitialPacketSize == 0 {
 		c.InitialPacketSize = DefaultInitialPacketSize
 	}
@@ -288,7 +289,7 @@ func Dial(ctx context.Context, url string, o *DialOptions) (*Conn, error) {
 			return errors.New("webtransport: server certificate does not match a pinned hash")
 		}
 	}
-	d := &wt.Dialer{TLSClientConfig: tc, QUICConfig: quicConfig(o.QUICConfig, 0), DialAddr: o.DialAddr}
+	d := &wt.Transport{TLSClientConfig: tc, QUICConfig: quicConfig(o.QUICConfig, 0), DialAddr: o.DialAddr}
 	_, sess, err := d.Dial(ctx, url, o.Header)
 	if err != nil {
 		d.Close()

@@ -241,7 +241,7 @@ func TestClose(t *testing.T) {
 
 // rawSession dials with webtransport-go directly, to break stream rules.
 func rawSession(t *testing.T, f *fixture) *wt.Session {
-	d := &wt.Dialer{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, QUICConfig: quicConfig(nil, 0)}
+	d := &wt.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, QUICConfig: quicConfig(nil, 0)}
 	t.Cleanup(func() { d.Close() })
 	_, sess, err := d.Dial(context.Background(), f.url, nil)
 	if err != nil {
