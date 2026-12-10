@@ -11,6 +11,7 @@ import (
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
 	"github.com/aiviarium/sparrow/go/value"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
 const jsonType = "application/json"
@@ -46,16 +47,24 @@ func OpenAPI(sc *schema.Schema, anonymous bool) map[string]any {
 		if s := bridge.Text(d.f.Annotations, "sparrow.doc"); s != "" {
 			tag["description"] = s
 		}
+		// What a renderer needs of the facet to find its views.
+		if viewsiface.Implements(d.f) {
+			tag["x-sparrow-own-views"] = true
+		} else if s := bridge.Text(d.f.Annotations, viewsiface.Annotation); s != "" {
+			tag["x-sparrow-views-provider"] = s
+		}
 		tags = append(tags, tag)
 		for j := range d.f.Types {
 			td := &d.f.Types[j]
-			schemas[d.key(td.Name)] = d.jn.Definition(td, d.ref)
+			schemas[d.key(td.Name)] = d.definition(td)
 		}
 		for _, m := range d.bf.Methods {
 			if m.Default == nil {
 				continue
 			}
-			d.add(paths, "/sparrow/call/"+d.f.Name+"/"+d.callName(m), "post", d.operation(m, m.Default, d.f.Name+"/"+m.Def.Name))
+			op := d.operation(m, m.Default, d.f.Name+"/"+m.Def.Name)
+			op["x-sparrow-method"] = m.Def.ID
+			d.add(paths, "/sparrow/call/"+d.f.Name+"/"+d.callName(m), "post", op)
 			if m.Route != nil {
 				var p strings.Builder
 				for _, s := range m.Route.Segments {
@@ -111,6 +120,24 @@ func newFacetDoc(f *schema.Facet) *facetDoc {
 func (d *facetDoc) key(name string) string { return bridge.SchemaKey(d.f.Name, name) }
 
 func (d *facetDoc) ref(td *schema.TypeDef) string { return "#/components/schemas/" + d.key(td.Name) }
+
+// definition is the JSON Schema of a type with the ids a view names it by:
+// its TypeId, and for a struct or a union the tag of each field or variant
+// under its JSON name (sparrow.bridges.http.openapi.openapi_ids).
+func (d *facetDoc) definition(td *schema.TypeDef) obj {
+	out := d.jn.Definition(td, d.ref)
+	out["x-sparrow-type"] = td.ID
+	if td.Kind == schema.KindStruct || td.Kind == schema.KindUnion {
+		tags := obj{}
+		for i := range td.Fields {
+			if fd := &td.Fields[i]; !fd.Removed() {
+				tags[d.jn.FieldName(td, fd)] = fd.Tag
+			}
+		}
+		out["x-sparrow-tags"] = tags
+	}
+	return out
+}
 
 // callName is the method's name on its default route.
 func (d *facetDoc) callName(m *bridge.Method) string {

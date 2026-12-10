@@ -459,6 +459,32 @@ func TestOpenAPI(t *testing.T) {
 	if props["weightGrams"] == nil {
 		t.Fatalf("the Parcel schema has the HTTP names: %v", props)
 	}
+	// A view names methods and types by id, which the document carries
+	// (sparrow.bridges.http.openapi.openapi_ids).
+	def := parcels.Facet().Def
+	method, err := nd.MethodByName(&def, "getParcel")
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := paths["/sparrow/call/acme.parcels/getParcel"].(map[string]any)["post"].(map[string]any)
+	if call["x-sparrow-method"] != float64(method.ID) {
+		t.Fatalf("the MethodId of getParcel is %v, not %d", call["x-sparrow-method"], method.ID)
+	}
+	parcel := schemas["acme.parcels.Parcel"].(map[string]any)
+	names := value.NewJSON(&def, value.HTTPAnnotation)
+	for i := range def.Types {
+		if td := &def.Types[i]; td.Name == "Parcel" {
+			tags := parcel["x-sparrow-tags"].(map[string]any)
+			for j := range td.Fields {
+				if fd := &td.Fields[j]; tags[names.FieldName(td, fd)] != float64(fd.Tag) {
+					t.Fatalf("the tag of %s is %v: %v", fd.Name, tags[names.FieldName(td, fd)], tags)
+				}
+			}
+			if parcel["x-sparrow-type"] != float64(td.ID) {
+				t.Fatalf("the TypeId of Parcel is %v, not %d", parcel["x-sparrow-type"], td.ID)
+			}
+		}
+	}
 
 	// Anonymous callers are granted nothing, so they see no facet.
 	_, body = e.do(t, "GET", "/sparrow/openapi.json", "", nil, "")
