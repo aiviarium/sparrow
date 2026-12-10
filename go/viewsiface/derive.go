@@ -118,7 +118,7 @@ func nothingToFill(types map[uint64]*schema.TypeDef, r schema.TypeRef) bool {
 		return false
 	}
 	for _, f := range t.Fields {
-		if !f.Removed() && !f.Optional() && f.Type.Kind != schema.RefOptional {
+		if !f.Removed() && !f.Optional() {
 			return false
 		}
 	}
