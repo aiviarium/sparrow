@@ -11,7 +11,7 @@ system: section {
   | into another program.
 
   command_line: part {{
-    The command that runs the language: it reads its arguments, finds the [entry point](#language.core_format.files.entry_point), runs the commands
+    The command that runs the language, `sparrow`, with its [commands](#language.commands): it reads its arguments, finds the [entry point](#language.core_format.files.entry_point), runs the commands
     registered for it and exits with a status that tells a script what happened.
   }}
 

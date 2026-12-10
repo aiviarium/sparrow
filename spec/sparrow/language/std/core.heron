@@ -1,7 +1,7 @@
 @display("std/core")
 core: feature {
   | The [prelude](#language.core_format.imports.packages.prelude): the flags, annotations, code kinds and names every tree sees without importing anything.
-  | It's one of the four [prelude packages](#language.core_format.imports.packages.prelude_packages), with `std/spec`, [std/types](#language.std.types) and [std/doc](#language.std.doc).
+  | It's one of the [prelude packages](#language.core_format.imports.packages.prelude_packages), with [std/types](#language.std.types) and [std/doc](#language.std.doc).
   |
   | Its surface is declared in `std/core/package.heron`. Its kinds, from [`func`](#core.func) on, its flags and
   | its annotations are declared there, each with what it contains and what it attaches

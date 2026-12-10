@@ -133,7 +133,7 @@ run(
 
   install_before_check: rule(system.command_line) {
     when {{ `heron run setup` runs in a repository whose tree imports a package from git that isn't installed }}
-    must {{ install the git packages `heron.lock` pins before the tree is checked, from the lock alone, so the tree that imports them then checks and its `setup` task runs }}
+    must {{ install the git packages `heron.lock` pins before the tree is checked, from the lock alone, as `sparrow install` does ([commands](#sparrow.language.commands)), so the tree that imports them then checks and its `setup` task runs }}
   }
 
   every_run_recorded: rule(system.command_line) {

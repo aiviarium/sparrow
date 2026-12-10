@@ -1,11 +1,11 @@
 # OpenRPC {#openrpc}
 
-An extra for outside tooling, like [AsyncAPI](#language.exports.asyncapi): an OpenRPC document of
+An extra for outside tooling, like [OpenAPI](#language.exports.openapi): an OpenRPC document of
 each `jsonrpc.binding` of the tree, with its [JSON-RPC methods](#language.apis.jsonrpc.jsonrpc_method), generated on
 demand, which the OpenRPC playground, its client generators and its mock servers read.
 
 <rule id="openrpc_target" refs="system.generator">
-<must>write, for `heron generate openrpc`, one OpenRPC 1.3 document per `jsonrpc.binding`, as `.heron/openrpc/<binding path>.json`, with the binding's servers</must>
+<must>write, for `sparrow generate openrpc`, one OpenRPC 1.3 document per `jsonrpc.binding`, as `.heron/openrpc/<binding path>.json`, with the binding's servers</must>
 </rule>
 
 <rule id="openrpc_methods" refs="system.generator">

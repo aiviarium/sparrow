@@ -20,6 +20,19 @@ types: feature {
   |
   | 2.0 replaced `api` and `op` with `service`, `call` and `notification`, as [Services and calls](#language.apis.apis_and_ops)
   | says, and added constant enums, `enum("a", "b")` and `enum(low = 1, high = 9)`, `Literal(v)` and `Uuid`.
+  |
+  | This spec states 3.0, which the binary contains in place of 2.0 once it's built. 3.0 imports
+  | no package outside the prelude: it declares the `example` kind a call holds
+  | ([examples](#language.apis.examples)) and the categories `touchable`, what a reference
+  | to a spec node may stand on, and `exemplified`, what an example may illustrate, which
+  | other packages' kinds join by standing in them. It adds the
+  | [constraint annotations](#language.data.types.constraints) `@min`, `@max`, `@length`,
+  | `@items`, `@pattern` and `@format`.
+
+  types_surface_3_0: rule(system.checker) {
+    must {{ give `std/types` version 3.0 importing only `std/core`, with the kind `example`, the categories `touchable` and `exemplified`, and the constraint annotations, and with its calls in `touchable` }}
+    then {{ a tree with no specification kinds checks with the prelude alone, and `sparrow` checks it without Heron's packages }}
+  }
 
   unit_members_dropped: rule {
     must {{ declare `Duration` and `Money` without members, so a `Duration` or `Money` value is only its parsed string and the wire's milliseconds or decimal }}

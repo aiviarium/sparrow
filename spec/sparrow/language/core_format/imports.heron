@@ -101,8 +101,9 @@ imports: section {
 
   packages: section {
     | A package is named by its path and a major version, as `std/doc@1`. The
-    | [standard packages](#language.std) are built into the binary; the registry, npm and git
-    | are sources `heron run setup` installs from.
+    | [standard packages](#language.std) are built into the binary; npm and git are sources
+    | [`sparrow install`](#language.commands.sparrow_install) installs from, pinned in
+    | `heron.lock`.
 
     imports_are_scoped: rule(system.checker) {
       must {{ make a package imported in a file visible there and in everything that file includes, and nowhere else }}
@@ -114,7 +115,7 @@ imports: section {
     }
 
     lock_pins: rule(system.interpreter) {
-      must {{ write `heron.lock` with the exact version and checksum of every package `heron run setup` installs }}
+      must {{ write `heron.lock` with the exact version and checksum of every package `sparrow install` installs }}
     }
 
     branch_pins: rule(system.interpreter) {
@@ -138,14 +139,27 @@ imports: section {
     }
 
     prelude_packages: term {{
-      `std/core@1`, `std/spec@2`, `std/types@2` and `std/doc@1`: the standard packages every
-      tree sees without an import. Every other standard package is opt-in, as the
-      [standard packages](#language.std) list.
+      `std/core@1`, `std/types@3` and `std/doc@2`: the standard packages every tree sees
+      without an import. Every other standard package is opt-in, as the
+      [standard packages](#language.std) list; until the binary contains `std/types@3` and
+      `std/doc@2`, the prelude is `std/core@1`, `std/spec@2`, `std/types@2` and `std/doc@1`.
     }}
 
     prelude: rule(system.checker) {
       must {{ make the [prelude packages](#language.core_format.imports.packages.prelude_packages) visible in every tree without an import }}
-      then {{ a spec writes its features, rules, records and sections with no import }}
+      then {{ a tree writes its records, services and sections with no import, and a spec imports `std/spec@3` for its features and rules, and `std/site@2` for its pages }}
+    }
+
+    one_major: rule(system.checker) {
+      must {{ resolve a standard package at the one major version the binary contains, and report an import of another major as wrong major, naming the one it contains }}
+      then {{ a tree written for an older major moves with `heron fix`, which rewrites its imports and what changed with them }}
+      example {{ `import("std/http@2")` for a binary that contains `std/http@3` reports "std/http@2: this binary contains std/http@3; heron fix moves the tree to it" }}
+    }
+
+    heron_packages: rule(system.checker) {
+      if {{ `sparrow` checks a tree that imports one of [Heron's packages](#language.commands.heron_packages) }}
+      must {{ report Heron package at the import, and check the rest of the tree }}
+      example {{ `import("std/spec@3")` reports "std/spec is a package of Heron's: check this tree with heron check" }}
     }
 
     primitives_outermost: rule(system.checker) {
@@ -153,20 +167,20 @@ imports: section {
     }
 
     bootstrap_prelude: rule(system.checker) {
-      while {{ the tree is one of the packages the prelude is written with: `std/schema`, `std/spec`, `std/types` or `std/doc` }}
+      while {{ the tree is one of the packages the prelude is written with: `std/schema`, `std/types` or `std/doc` }}
       must {{ make only `std/core` visible without an import }}
       then {{ these packages import each other by name, and `std/core` itself doesn't see a prelude }}
     }
 
     one_prelude_scope: rule(system.checker) {
       must {{ resolve the names of the [prelude packages](#language.core_format.imports.packages.prelude_packages) in one scope, where a flag never hides a kind or a type }}
-      example {{ `std/types`'s `<open>` flag and `std/core`'s `<command>` flag sit beside `std/spec`'s `command` kind }}
+      example {{ `std/types`'s `<open>` flag and `std/core`'s `<command>` flag sit beside `std/types`'s `service` kind }}
     }
 
     kinds_by_body: rule(system.checker) {
-      when {{ a [kind slot](#language.core_format.nodes.kind_slot) names kinds of two [prelude packages](#language.core_format.imports.packages.prelude_packages) }}
+      when {{ a [kind slot](#language.core_format.nodes.kind_slot) names kinds of two packages a file sees }}
       must {{ resolve it to the one the enclosing body accepts }}
-      example {{ `if {{ … }}` in a rule is `std/spec`'s condition, and `<if test={…}>` in a section is `std/doc`'s }}
+      example {{ `if {{ … }}` in a rule is `std/spec`'s condition, and `<if test={…}>` in a page is `std/site`'s }}
     }
 
     prelude_kind_first: rule(system.checker) {
@@ -294,15 +308,22 @@ imports: section {
       name: String
       major: String
       version: String
-      | `std/doc@2` when the package is version 1.0.
+      | `std/doc@2` when the package is version 1.0. For a standard package it reads
+      | `{name}@{major}: this binary contains {name}@{shipped}; heron fix moves the tree to it`.
       | Reported as [language.core_format.imports.packages.package_versions] says.
     }
 
+    heron_package: error(422, id = "import") {
+      title = "{name} is a package of Heron's: check this tree with heron check"
+      name: String
+      | Reported as [language.core_format.imports.packages.heron_packages] says.
+    }
+
     not_installed: error(422, id = "import") {
-      title = "{entry}: packages from {source} are installed by `heron run setup`, and this one isn't installed yet"
+      title = "{entry}: packages from {source} are installed by `sparrow install`, and this one isn't installed yet"
       entry: String
       source: String
-      | `npm:foo@1`, or `git+https://host/repo//folder@v1`, before `heron run setup` has installed it; ‹source› is npm or git.
+      | `npm:foo@1`, or `git+https://host/repo//folder@v1`, before `sparrow install` has installed it; ‹source› is npm or git.
       | Reported as [language.core_format.imports.packages.lock_pins] says.
     }
 
@@ -324,7 +345,7 @@ imports: section {
       title = "import cycle: {a} → {b} → {a}"
       a: String
       b: String
-      | Imports that form a cycle, standard packages' included, other than those among `std/core`, `std/spec`, `std/schema`, `std/types` and `std/doc`.
+      | Imports that form a cycle, standard packages' included, other than those among `std/core`, `std/schema`, `std/types` and `std/doc`.
       | Reported as [language.core_format.imports.packages.import_cycle] says.
     }
   }

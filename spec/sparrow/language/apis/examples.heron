@@ -6,7 +6,7 @@ examples: section {
 
   call_example: term {{
     A named example node in the body of a call
-    or a notification, the one kind of example `std/spec` declares: inside a call it takes its
+    or a notification, the one kind of example `std/types` declares: inside a call it takes its
     fields from the call, setting the call's parameters, such as `request = …`, and stating the outcome beside them,
     `returns = …` or `throws = …`. A notification's examples set its parameters alone. An example may also be only prose, `told: example {{ … }}`.
   }}

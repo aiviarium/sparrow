@@ -1,12 +1,12 @@
 # Protobuf {#proto}
 
-An extra for outside tooling, like [AsyncAPI](#language.exports.asyncapi): the `.proto` files of the
+An extra for outside tooling, like [OpenAPI](#language.exports.openapi): the `.proto` files of the
 tree's `proto.service` bindings, generated on demand, so `buf`, `protoc` and the code generators built
 on them read a Heron service as they read any protobuf package. Every name and number in them
 is the one [gRPC and Connect](#language.apis.grpc) gives, the same the docs show.
 
 <rule id="proto_target" refs="system.generator">
-<must>write, for `heron generate proto`, one file per protobuf package of the tree's `proto.service` bindings, at `.heron/proto/` and then the package's path with its dots as folders and its last segment that isn't a version as the file's name</must>
+<must>write, for `sparrow generate proto`, one file per protobuf package of the tree's `proto.service` bindings, at `.heron/proto/` and then the package's path with its dots as folders and its last segment that isn't a version as the file's name</must>
 <example>`acme.parcels.v1` is written to `.heron/proto/acme/parcels/v1/parcels.proto`</example>
 </rule>
 

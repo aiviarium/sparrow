@@ -5,7 +5,7 @@ sparrow: feature {
   | by tag, TypeId and sigil, and lets a `facet` block override what the defaults give.
   |
   | Its surface is declared in `std/sparrow/package.heron`. This spec states 3.0, which a
-  | tree imports as `std/sparrow@3`; the binary ships 2.0 until it's built. 3.0 makes the
+  | tree imports as `std/sparrow@3`; the binary has 2.0 until it's built. 3.0 makes the
   | [default facet](#language.apis.sparrow.projection.default_facet) of every service, makes
   | a service another implements a
   | [service interface](#language.apis.sparrow.interfaces.service_interface), drops the

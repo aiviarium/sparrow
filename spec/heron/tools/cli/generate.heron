@@ -14,12 +14,13 @@ generate(
   ///
   /// And those run only when they're named, for outside tooling:
   ///
-  /// - `asyncapi` writes an [AsyncAPI](#sparrow.language.exports.asyncapi) document of each service with HTTP or WebSocket bindings, under `.heron/asyncapi/`.
+  /// - `openapi` writes an [OpenAPI](#sparrow.language.exports.openapi) document of each HTTP binding, under `.heron/openapi/`.
   /// - `proto` writes the [`.proto` files](#sparrow.language.exports.proto) of the tree's gRPC services, under `.heron/proto/`.
   /// - `openrpc` writes an [OpenRPC](#sparrow.language.exports.openrpc) document of each JSON-RPC binding, under `.heron/openrpc/`.
   /// - `sparrow` writes each [Sparrow facet](#sparrow.language.exports.sparrow) of the tree as canonical CBOR with a JSON rendering, and all of them as one Sparrow `schema` document, under `.heron/sparrow/`.
   /// - `cddl` writes each [format](#sparrow.language.data.formats.format_kind) of the tree as a CDDL file, `.heron/cddl/‹format›.cddl`, as [CDDL](#sparrow.language.data.formats.cddl) says.
   ///
+  /// Every target but `docs` is [`sparrow generate`](#sparrow.language.commands.sparrow_generate)'s, run the same.
   /// The agent files aren't a target: [`heron agents`](#tools.cli.agents) writes them.
   targets<variadic>?: String,
 ): command("heron generate", cli.generate.block_only_for_all, cli.generate.unknown_target, cli.generate.agent_files_elsewhere) {
@@ -46,7 +47,7 @@ generate(
   }
 
   on_request_targets: rule(sparrow.language.system.generator) {
-    must_not {{ run a target that runs on request alone, as `asyncapi`, `proto`, `openrpc`, `sparrow` and `cddl` do, unless it's named }}
+    must_not {{ run a target that runs on request alone, as `proto`, `openrpc`, `openapi`, `sparrow` and `cddl` do, unless it's named }}
     example {{ `heron generate` writes the TS types and the docs, and `heron generate proto` the `.proto` files alone }}
   }
 

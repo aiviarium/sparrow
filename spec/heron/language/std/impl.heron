@@ -9,6 +9,7 @@ impl: feature {
   | Its surface is declared in `std/impl/package.heron`, whose types the API reference renders.
   | A project is declared with its `project` kind, usually in the tree's entry file or a
   | `projects.heron` beside it, and its path is relative to the repository's root.
+  | `install_packages` installs as [`sparrow install`](#sparrow.language.commands.sparrow_install) does.
   | `ensure_toolchain`, `install_packages` and `generate` are the setup funcs
   | [the interpreter](#sparrow.language.system.interpreter) backs, with the `Tool` and `SetupError` they return
   | and throw.

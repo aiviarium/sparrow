@@ -1,7 +1,0 @@
-@display("std/ws")
-ws: feature {
-  | Binds services to WebSockets, each call or notification a message type on the socket.
-  |
-  | Its surface is declared in `std/ws/package.heron`, at 2.0, whose types the API reference renders.
-  | The [binding kind](#language.apis.transports.binding_kind) `socket` and its `message` entries are specified in [Streams](#language.apis.streams.ws_socket).
-}

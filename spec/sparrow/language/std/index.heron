@@ -8,7 +8,6 @@ include(
   "./csv.heron",
   "./cbor.heron",
   "./http.heron",
-  "./ws.heron",
   "./proto.heron",
   "./jsonrpc.heron",
   "./sparrow.heron",
@@ -29,11 +28,15 @@ include(
 |
 | | Group                  | Packages                                                       |
 | | ---------------------- | -------------------------------------------------------------- |
-| | Prelude                | `std/core`, `std/spec`, `std/types`, `std/doc`                 |
-| | Protocols and APIs     | `std/apis`, `std/http`, `std/ws`, `std/jsonrpc`, `std/proto`, `std/sparrow` |
+| | Prelude                | `std/core`, `std/types`, `std/doc`                             |
+| | Protocols and APIs     | `std/apis`, `std/http`, `std/jsonrpc`, `std/proto`, `std/sparrow` |
 | | Data formats           | `std/json`, `std/csv`, `std/cbor`                              |
 | | Scripting and I/O      | `std/files`, `std/process`, `std/env`                          |
 | | Extensions             | `std/grammar`, `std/schema`                                    |
+|
+| These are the [core packages](#language.commands.core_packages), built into `sparrow`.
+| [Heron's packages](#language.commands.heron_packages) are built into `heron` alone, and
+| `sparrow` reports a tree that imports one.
 |
 | Standard packages don't import a package in a cycle, besides the ones
 | [import cycles](#language.core_format.imports.packages.import_cycle) allow among the prelude and
@@ -57,6 +60,11 @@ std_versions: rule(actors.implementer) {
 std_surface_reviewed: rule(actors.implementer) {
   must_not {{ add to a standard package surface that no spec node specifies }}
   instead {{ specify the export where its behaviour belongs and link it from the package's component here }}
+}
+
+one_major_shipped: rule(actors.implementer) {
+  must {{ build one major version of each standard package into a binary, the newest, with a `heron fix` that moves a tree from the one before }}
+  then {{ a tree never mixes two majors of one standard package }}
 }
 
 newer_copy_wins: rule(system.checker) {

@@ -20,6 +20,17 @@ spec: feature {
   | A rule is enforced when a [check task](#sparrow.language.scripting.tasks.checks.check_task) of the implementation names it, as
   | [Priorities and enforcement](#language.specifications.priorities) says.
 
+  | This spec states 3.0, which `heron` contains in place of 2.0 once it's built. 3.0 leaves
+  | the prelude, so a tree that writes specification kinds imports it. It takes `touchable`,
+  | `exemplified` and `example` from `std/types@3`, which no longer imports it: its `rule`,
+  | `part`, `usecase`, `states` and `transition` stand in `types.touchable`, and its
+  | `scenario` in `types.exemplified`.
+
+  spec_surface_3_0: rule(sparrow.language.system.checker) {
+    must {{ give `std/spec` version 3.0 outside the prelude, importing `std/types@3`, with `rule`, `part`, `usecase`, `states` and `transition` in `types.touchable` and `scenario` in `types.exemplified` }}
+    then {{ `heron fix` adds `import("std/spec@3")` to each file of a tree that writes its kinds }}
+  }
+
   spec_surface_2_0: rule(sparrow.language.system.checker) {
     must {{ give `std/spec` version 2.0 with the kind `question` in place of `open`, without the [priority](#language.specifications.priorities.priority) flags or `@enforced`, and with its [prioritized](#language.specifications.priorities.prioritized) kinds in `prioritized` }}
     then {{ a tree that writes `open(…)`, `spec.critical` or `@enforced` is reported, and any other tree reads the same as before }}

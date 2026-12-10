@@ -8,6 +8,7 @@ include(
   "./scripting/",
   "./std/",
   "./exports/",
+  "./commands.heron",
   "./library.heron.md",
   "./system.heron",
 )

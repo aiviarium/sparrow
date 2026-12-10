@@ -17,7 +17,10 @@ include(
 )
 
 | The `heron` binary's subcommands, one reference each: usage, arguments, options, exit
-| codes and examples. Each is declared as a call is, its parameters its arguments and,
+| codes and examples. `heron check`, `heron fmt` and `heron generate` are the
+| [language's commands](#sparrow.language.commands) of the `sparrow` binary, with Heron's
+| stages and targets added, and `lint`, `fix`, `run`, `plan`, `lsp`, `query`, `mcp`, `dev`,
+| `agents` and `serve` are Heron's own. Each is declared as a call is, its parameters its arguments and,
 | marked `@option`, its options, so its usage line is derived from its declaration.
 |
 | The commands share their conventions. Options come before the positional arguments and

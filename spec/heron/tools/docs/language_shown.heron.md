@@ -80,12 +80,7 @@ What the docs show of the [language](#sparrow.language): names, grammars, data f
 
 <rule id="stream_directions_framing" refs="system.docs_generator">
 <while>a call streams its result, a parameter or both</while>
-<must>frame them as server-sent events over HTTP, as WebSocket messages on a socket, and as stream messages of the method over gRPC and Connect</must>
-</rule>
-
-<rule id="message_path_overrides" refs="system.docs_generator">
-<while>an entry of a `ws.socket` sets `message(path = …)`</while>
-<must>open that call's socket at the entry's path rather than the socket's</must>
+<must>frame them as server-sent events over HTTP, and as stream messages of the method over Sparrow, gRPC and Connect</must>
 </rule>
 
 ### Servers {#servers}
