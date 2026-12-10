@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aiviarium/sparrow/go/bridge/jsonrpchost"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/keyauth"
@@ -621,14 +622,15 @@ func callMain(args []string) {
 	}
 }
 
-// rpcMain is "sparrow rpc": JSON-RPC 2.0 over standard input and output,
-// one message per line, on one session. The method is "<facet>/<method>",
-// params the input; a stream input takes params as an array of items, and
-// a stream output answers with an array of items.
+// rpcMain is "sparrow rpc": the JSON-RPC bridge of the hub on standard
+// input and output, over one session (sparrow.bridges.jsonrpc.stdio). The
+// method is "<facet>/<method>", or with -facet only the method, the JSON-RPC
+// name of the facet's method; -timeout bounds each call.
 func rpcMain(args []string) {
 	fs := flag.NewFlagSet("sparrow rpc", flag.ExitOnError)
 	var h hubFlags
 	h.register(fs)
+	facet := fs.String("facet", "", "serve this facet's endpoint, whose methods are named by their JSON-RPC names, instead of the hub's")
 	_ = fs.Parse(args)
 	ctx, cancel := cmdContext(0)
 	defer cancel()
@@ -639,85 +641,8 @@ func rpcMain(args []string) {
 		die(err)
 	}
 	defer c.close()
-	var wmu sync.Mutex
-	enc := json.NewEncoder(os.Stdout)
-	reply := func(v any) {
-		wmu.Lock()
-		defer wmu.Unlock()
-		_ = enc.Encode(v)
+	defer context.AfterFunc(ctx, func() { _ = os.Stdin.Close() })() // an interrupt ends the read
+	if err := jsonrpchost.Serve(ctx, c.s, *facet, h.timeout, os.Stdin, os.Stdout); err != nil {
+		die(err)
 	}
-	var wg sync.WaitGroup
-	sc := bufio.NewScanner(os.Stdin)
-	sc.Buffer(make([]byte, 64<<10), 16<<20)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" {
-			continue
-		}
-		var req struct {
-			ID     json.RawMessage `json:"id"`
-			Method string          `json:"method"`
-			Params json.RawMessage `json:"params"`
-		}
-		if err := json.Unmarshal([]byte(line), &req); err != nil {
-			reply(map[string]any{"jsonrpc": "2.0", "id": nil, "error": map[string]any{"code": -32700, "message": err.Error()}})
-			continue
-		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			var params any
-			if len(req.Params) > 0 {
-				d := json.NewDecoder(strings.NewReader(string(req.Params)))
-				d.UseNumber()
-				_ = d.Decode(&params)
-			}
-			i := strings.LastIndex(req.Method, "/")
-			if i <= 0 {
-				reply(map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": map[string]any{"code": -32601, "message": "the method is <facet>/<method>"}})
-				return
-			}
-			items := make(chan any)
-			go func() {
-				defer close(items)
-				if l, ok := params.([]any); ok {
-					for _, it := range l {
-						items <- it
-					}
-				}
-			}()
-			var outs []any
-			stream := false
-			callCtx, cancel := context.WithTimeout(ctx, h.timeout)
-			defer cancel()
-			err := invoke(callCtx, c, req.Method[:i], req.Method[i+1:], params, items, func(v any) error {
-				outs = append(outs, v)
-				return nil
-			})
-			if f, ferr := c.facet(req.Method[:i]); ferr == nil {
-				if m, merr := node.MethodByName(f, req.Method[i+1:]); merr == nil {
-					stream = m.Output.IsStream()
-				}
-			}
-			if len(req.ID) == 0 {
-				return // a notification
-			}
-			if err != nil {
-				code := session.Code(err)
-				reply(map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": map[string]any{"code": -32000 - int(code), "message": err.Error(), "data": map[string]any{"status": code.String()}}})
-				return
-			}
-			var result any
-			if stream {
-				if outs == nil {
-					outs = []any{}
-				}
-				result = outs
-			} else if len(outs) > 0 {
-				result = outs[0]
-			}
-			reply(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
-		}()
-	}
-	wg.Wait()
 }

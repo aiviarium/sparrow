@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -124,12 +125,30 @@ func TestNodeRunAndCall(t *testing.T) {
 	if got, err = call("cmd-tools", "fail"); err == nil || !strings.Contains(got, "broken") {
 		t.Fatalf("fail: %v %s", err, got)
 	}
+	// sparrow rpc serves the bridge's calls over standard input and output:
+	// a unary call answers, a server stream isn't carried, a failure is an error object.
 	rpc := exec.Command(sparrowBin, "rpc", "-hub", ws, "-token", "alice")
 	rpc.Stdin = strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"cmd-tools/add","params":{"a":1,"b":2}}` + "\n" +
-		`{"jsonrpc":"2.0","id":2,"method":"cmd-tools/count","params":2}` + "\n")
+		`{"jsonrpc":"2.0","id":2,"method":"cmd-tools/count","params":2}` + "\n" +
+		`{"jsonrpc":"2.0","id":3,"method":"cmd-tools/fail"}` + "\n")
 	b, err := rpc.Output()
-	if err != nil || !strings.Contains(string(b), `"id":1,"jsonrpc":"2.0","result":3`) || !strings.Contains(string(b), `"result":[1,2]`) {
+	if err != nil {
 		t.Fatalf("rpc: %v %s", err, b)
+	}
+	answers := map[float64]map[string]any{}
+	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		var m map[string]any
+		if err := json.Unmarshal([]byte(line), &m); err != nil {
+			t.Fatalf("rpc: %v %s", err, b)
+		}
+		answers[m["id"].(float64)] = m
+	}
+	code := func(id float64) any {
+		e, _ := answers[id]["error"].(map[string]any)
+		return e["code"]
+	}
+	if answers[1]["result"] != float64(3) || code(2) != float64(-32601) || code(3) == nil || !strings.Contains(string(b), "broken") {
+		t.Fatalf("rpc: %s", b)
 	}
 	// The credential was stored for the next start.
 	if _, err := os.Stat(filepath.Join(dir, ".sparrow-node", "cmd-tools", "credential")); err != nil {

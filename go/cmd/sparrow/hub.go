@@ -39,6 +39,7 @@ import (
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/bridge/host"
 	"github.com/aiviarium/sparrow/go/bridge/httphost"
+	"github.com/aiviarium/sparrow/go/bridge/jsonrpchost"
 	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/hub"
 	"github.com/aiviarium/sparrow/go/keyauth"
@@ -558,8 +559,9 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			return err
 		}
 	}
+	checkOrigin := originChecker(c.AllowedOrigins)
 	var webSrv *web.Server
-	var bridge *httphost.Handler
+	var bridges []interface{ Mount(*http.ServeMux) }
 	if c.Web.Enabled {
 		so := web.ServerOptions{Tickets: tickets, Host: h, Logger: log, AllowedOrigins: c.AllowedOrigins,
 			Endpoints: web.Endpoints{WebTransport: addrs.WebTransport, WebSocket: addrs.WebSocket}}
@@ -633,9 +635,8 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		hosted := host.New(host.Options{Hub: h, Auth: append(web.MultiAuthenticator{boot}, auths...), Tickets: tickets,
 			Anonymous: c.Anonymous, Logger: log})
 		defer hosted.Close()
-		bridge = httphost.New(hosted)
+		bridges = append(bridges, httphost.New(hosted), jsonrpchost.New(hosted, checkOrigin))
 	}
-	checkOrigin := originChecker(c.AllowedOrigins)
 	tlsConf := certs.config()
 	errc := make(chan error, 2*len(ls))
 	var closers []func()
@@ -661,8 +662,8 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 					mux.Handle("/", staticDir(c.WebDir))
 				}
 			}
-			if bridge != nil {
-				bridge.Mount(mux)
+			for _, b := range bridges {
+				b.Mount(mux)
 			}
 			handler := wrap(mux)
 			hs := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
