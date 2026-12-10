@@ -3,6 +3,7 @@ package bridge
 import (
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
+	"github.com/aiviarium/sparrow/go/value"
 )
 
 // Status is how an Error is answered over a protocol
@@ -85,4 +86,16 @@ func coalesce(a, b string) string {
 		return a
 	}
 	return b
+}
+
+// DecodeDetails reads the details of an Error, a dynamic value of one of the
+// facet's types; ok is false where it has none or the value doesn't read.
+func DecodeDetails(f *schema.Facet, raw []byte) (d value.Dynamic, ok bool) {
+	c, err := value.New(f)
+	if err != nil {
+		return d, false
+	}
+	v, err := c.Decode(schema.Named(schema.TypeDynamic), raw)
+	d, ok = v.(value.Dynamic)
+	return d, err == nil && ok
 }

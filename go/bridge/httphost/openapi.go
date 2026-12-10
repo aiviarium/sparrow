@@ -70,13 +70,7 @@ func openAPI(sc *schema.Schema, anonymous bool) obj {
 	if anonymous {
 		security = append(security, obj{})
 	}
-	title, version := sc.Name, sc.Version
-	if title == "" {
-		title = "Sparrow hub"
-	}
-	if version == "" {
-		version = "1"
-	}
+	title, version := bridge.Info(sc)
 	return obj{
 		"openapi":    "3.1.0",
 		"info":       obj{"title": title, "version": version},
@@ -112,9 +106,7 @@ func newFacetDoc(f *schema.Facet) *facetDoc {
 
 // key is a type's name among the document's schemas: `<facet>.<Type>`, the
 // facet's `/` written `_`.
-func (d *facetDoc) key(name string) string {
-	return strings.ReplaceAll(d.f.Name, "/", "_") + "." + name
-}
+func (d *facetDoc) key(name string) string { return bridge.SchemaKey(d.f.Name, name) }
 
 func (d *facetDoc) ref(td *schema.TypeDef) string { return "#/components/schemas/" + d.key(td.Name) }
 
@@ -297,23 +289,8 @@ func (d *facetDoc) examples(m *bridge.Method, r *bridge.Route) map[string]obj {
 	if m.Default != r {
 		return out
 	}
-	sparrow := value.NewJSON(d.f, "")
 	convert := func(t schema.TypeRef, stream bool, text string) (any, bool) {
-		if text == "" {
-			return nil, false
-		}
-		if stream {
-			t = schema.TypeRef{Kind: schema.RefList, Elem: &t}
-		}
-		j, err := bridge.DecodeJSON([]byte(text))
-		if err != nil {
-			return nil, false
-		}
-		v, err := sparrow.Read(t, j)
-		if err != nil {
-			return nil, false
-		}
-		return d.jn.Write(t, v), true
+		return bridge.ExampleValue(d.f, d.jn, t, stream, text)
 	}
 	for i, ex := range bridge.Examples(m.Def.Annotations) {
 		name := ex.Name

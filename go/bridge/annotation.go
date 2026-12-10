@@ -9,13 +9,15 @@
 // definition map alike (sparrow.bridges.annotations.same_facet_same_mapping).
 //
 // The mapping of the other protocols joins at two places, written for
-// JSON-RPC's names and the field and enum numbers of protobuf: it reads the
-// annotation of its key with Record, which makes a bad one absent, and
-// keeps what it derives on the shared Facet with Facet.Ext, where the HTTP
-// mapping keeps its own.
+// JSON-RPC (jsonrpc.go) and for the field and enum numbers of protobuf: it
+// reads the annotation of its key with Record, which makes a bad one absent,
+// and keeps what it derives on the shared Facet with Facet.Ext, where the
+// HTTP mapping keeps its own.
 package bridge
 
 import (
+	"math"
+
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/schema"
 )
@@ -85,6 +87,36 @@ func (r *Record) Uint(name string) (uint64, bool) {
 	n, ok := v.(uint64)
 	r.bad = r.bad || !ok
 	return n, ok
+}
+
+// Int reads a signed integer member.
+func (r *Record) Int(name string) (int64, bool) {
+	v, ok := r.member(name)
+	if !ok {
+		return 0, false
+	}
+	var n int64
+	switch x := v.(type) {
+	case int64:
+		n = x
+	case uint64:
+		n, ok = int64(x), x <= math.MaxInt64
+	default:
+		ok = false
+	}
+	r.bad = r.bad || !ok
+	return n, ok
+}
+
+// Bool reads a boolean member.
+func (r *Record) Bool(name string) (bool, bool) {
+	v, ok := r.member(name)
+	if !ok {
+		return false, false
+	}
+	b, ok := v.(bool)
+	r.bad = r.bad || !ok
+	return b, ok
 }
 
 // Texts reads a member that is a list of texts.

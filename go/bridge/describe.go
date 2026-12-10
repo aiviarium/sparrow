@@ -6,6 +6,7 @@ import (
 
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/schema"
+	"github.com/aiviarium/sparrow/go/value"
 )
 
 // Descriptions of sparrow.views.descriptions, as the documents a bridge
@@ -92,6 +93,44 @@ func Examples(a schema.Annotations) []Example {
 		}
 	}
 	return out
+}
+
+// SchemaKey is a type's name among the schemas of an OpenAPI or OpenRPC
+// document: `<facet>.<Type>`, the facet's `/` written `_`.
+func SchemaKey(facet, typ string) string { return strings.ReplaceAll(facet, "/", "_") + "." + typ }
+
+// Info returns the title and the version of a document that describes a
+// schema's facets.
+func Info(sc *schema.Schema) (title, version string) {
+	if title, version = sc.Name, sc.Version; title == "" {
+		title = "Sparrow hub"
+	}
+	if version == "" {
+		version = "1"
+	}
+	return title, version
+}
+
+// ExampleValue reads the text of an example, in Sparrow's names, as a value
+// of type t of facet f, and writes it with the names of `to`; a stream's
+// example is the list of its items. It is false for no text or text that
+// doesn't read.
+func ExampleValue(f *schema.Facet, to *value.JSON, t schema.TypeRef, stream bool, text string) (any, bool) {
+	if text == "" {
+		return nil, false
+	}
+	if stream {
+		t = schema.TypeRef{Kind: schema.RefList, Elem: &t}
+	}
+	j, err := DecodeJSON([]byte(text))
+	if err != nil {
+		return nil, false
+	}
+	v, err := value.NewJSON(f, "").Read(t, j)
+	if err != nil {
+		return nil, false
+	}
+	return to.Write(t, v), true
 }
 
 func decode(a schema.Annotations, key string) any {

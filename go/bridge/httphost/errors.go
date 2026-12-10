@@ -86,15 +86,9 @@ func problemBody(st int, name, detail string, details any) map[string]any {
 // writeDetails writes an error's details, a dynamic value, in the JSON form,
 // with the ID of its type. A value that doesn't read is no details.
 func writeDetails(t *target, raw []byte) (any, uint64) {
-	c, err := value.New(t.f)
-	if err != nil {
+	d, ok := bridge.DecodeDetails(t.f, raw)
+	if !ok {
 		return nil, 0
 	}
-	dyn := schema.Named(schema.TypeDynamic)
-	v, err := c.Decode(dyn, raw)
-	d, ok := v.(value.Dynamic)
-	if err != nil || !ok {
-		return nil, 0
-	}
-	return value.NewJSON(t.f, value.HTTPAnnotation).Write(dyn, d), d.Type
+	return value.NewJSON(t.f, value.HTTPAnnotation).Write(schema.Named(schema.TypeDynamic), d), d.Type
 }
