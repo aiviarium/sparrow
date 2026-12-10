@@ -12,8 +12,9 @@ return with `error`, its HTTP status first, as `error(404)`, and its message as 
 
 <step id="declare_the_op">
 Declare the `service` with each call's parameters, its [result_type] and `@throws` for its
-errors. Then bind it with an `http.binding(…, base_path = …)` right after it, one entry per
-call with its method and path, as `get_pet = get("/pets/:id")`.
+errors. Then bind it with an `http.binding(…, base_path = …)` right after it, an entry for
+each call that has a route of its own, with its method and path, as `get_pet = get("/pets/:id")`.
+A call with no entry has the default route, and the flag `<only>` leaves it out.
 </step>
 
 <step id="add_examples">
@@ -22,7 +23,7 @@ Give the call an `example` per case a reader needs to see: its parameters by nam
 
 <example id="pets_api" @display="An API with examples">
 ```heron
-import("std/http@2")
+import("std/http@3")
 
 Pet: type {
   id: String
