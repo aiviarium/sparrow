@@ -14,6 +14,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/rpc"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
 func sparrowMethod(t *testing.T, m *rpc.Model, name string) *rpc.SparrowMethod {
@@ -335,6 +336,9 @@ func TestSparrowParcels(t *testing.T) {
 	}
 	if x := sparrowField(t, sparrowType(t, f, "Parcel"), "volumeCm3"); !x.Removed {
 		t.Errorf("volume_cm3 keeps its slot: %+v", x)
+	}
+	if v := viewsiface.Authored(f.Def.Annotations); len(v) != 1 || v["track"] == nil {
+		t.Errorf("the facet authors the view track: %v", v)
 	}
 	if up := sparrowMethod(t, m, "uploadScans"); up.Shape() != "client" || strings.Join(up.FlagNames(), ",") != "input_end" {
 		t.Errorf("uploadScans: %s %v", up.Shape(), up.FlagNames())

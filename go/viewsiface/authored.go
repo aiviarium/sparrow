@@ -15,6 +15,9 @@ const maxAuthored = 64 << 10
 // as a facet name (sparrow.views.model.view_name).
 var viewName = regexp.MustCompile(`^([a-z0-9-]+(\.[a-z0-9-]+)*)?$`)
 
+// ValidName reports whether s is a view name (sparrow.views.model.view_name).
+func ValidName(s string) bool { return viewName.MatchString(s) }
+
 // Authored reads the authored views of a facet's annotations
 // (sparrow.views.serving.authored_views): each view's encoding by its name.
 // It is nil where the facet authors none: the annotation is absent, is text

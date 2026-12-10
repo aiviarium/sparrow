@@ -151,6 +151,17 @@ parcels_sparrow: sparrow.facet("acme.parcels", version = "1.0.0", case = camel) 
     removed(volume_cm3?: Int, after = weight_grams)
   }
 
+  // A page of its own for looking a parcel up and following it, written
+  // with the facet's calls, types and members by name.
+  view("track", {
+    title = "Track a parcel",
+    body = [
+      {text = "Look a parcel up by its id, or follow it as it moves."},
+      {form = {call = {method = get_parcel}, label = "Find", result = {fields = [[id], [status], [weight_grams], [destination]]}}},
+      {form = {call = {method = watch_parcel}, label = "Follow", result = {latest = true}}},
+    ],
+  })
+
   // Sparrow answers InvalidAddress with a sigil of its own rather than
   // invalid_argument, so a client tells it from any other bad input.
   sigil(InvalidAddress)

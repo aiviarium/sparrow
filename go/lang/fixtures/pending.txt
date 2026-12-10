@@ -4,4 +4,3 @@
 # checking clean, so the list can't go stale.
 
 sparrow.language.markup.long_form.markup_prompt  waits for prompts of unit 4 (Agents)
-sparrow.language.apis.sparrow.sparrow_example  waits for the view(…) statement of std/sparrow

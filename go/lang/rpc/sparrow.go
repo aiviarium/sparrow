@@ -28,6 +28,7 @@ import (
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
 // DefaultSparrowVersion is a facet's version when it sets none.
@@ -87,6 +88,9 @@ type SparrowFacet struct {
 	sparse  map[*resolve.Node]bool
 	entries map[*resolve.Node]*typeEntry
 	removed []*bind.Stmt
+	// views are its view(…) statements, and viewsFrom its views_from(…).
+	views     []*bind.Stmt
+	viewsFrom *bind.Stmt
 	// svcIface marks a service interface: no annotations, ids from the lock.
 	svcIface bool
 }
@@ -617,6 +621,8 @@ func (m *Model) sparrowStmts(f *SparrowFacet, ss []*bind.Stmt) {
 			}
 		case "removed":
 			f.removed = append(f.removed, s)
+		case "view", "views_from":
+			m.viewStmt(f, s)
 		case "annotation":
 			if v, ok := m.annotationValue(s); ok {
 				f.Annotations[s.Args.String(0, "key")] = v
@@ -1668,6 +1674,11 @@ func (m *Model) assembleSparrow(f *SparrowFacet) {
 		f.Types = own
 	}
 	sort.SliceStable(f.Types, func(i, j int) bool { return f.Types[i].ID < f.Types[j].ID })
+	if !f.Interface {
+		if raw := m.viewsAnnotation(f); raw != nil {
+			b.Annotate(viewsiface.Annotation, raw)
+		}
+	}
 	if m.reported(f) {
 		return
 	}
