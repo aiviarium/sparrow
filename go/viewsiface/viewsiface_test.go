@@ -22,6 +22,10 @@ func TestFacetImplementsInterface(t *testing.T) {
 	if !Implements(f) || Implements(&schema.Facet{}) {
 		t.Fatal("Implements")
 	}
+	// A facet that claims 1.0.0 (the hash its vectors gave) still serves its own views.
+	if !Implements(&schema.Facet{Implements: []byte(hash10)}) {
+		t.Fatal("Implements misses sparrow.views 1.0.0")
+	}
 }
 
 // every is a view with every element, source and literal the model has.

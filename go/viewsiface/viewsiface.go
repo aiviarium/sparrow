@@ -98,9 +98,16 @@ func Facet(id uint64) *schema.Facet {
 	}
 }
 
-// Implements reports whether f claims the interface: a facet that serves its
-// own views (sparrow.views.serving).
-func Implements(f *schema.Facet) bool { return string(f.Implements) == string(ifaceHash()) }
+// hash10 is the hash of sparrow.views 1.0.0. A facet that still claims it serves
+// its own views too; they are 1.1.0's without key and remove.
+const hash10 = "\x01\x08\x17\xa9\x55\x47\x5f\x12\x56\xfd\x3f\x47\x99\x96\x6c\xd2\x13\xe0\xf6\x51\xed\x87\x16\xb6\xf2\x7b\x93\x9a\x27\x2c\x3f\x6b\x5a"
+
+// Implements reports whether f claims the interface, in this version or 1.0.0:
+// a facet that serves its own views (sparrow.views.serving).
+func Implements(f *schema.Facet) bool {
+	h := string(f.Implements)
+	return h == string(ifaceHash()) || h == hash10
+}
 
 var codec = sync.OnceValue(func() *value.Codec {
 	f := Facet(schema.FirstFreeFacetID)

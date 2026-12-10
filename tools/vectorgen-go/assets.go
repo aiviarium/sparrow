@@ -104,7 +104,11 @@ var assetCases = []struct {
 		manifestOf(viewEntry("", notesMainView), viewEntry("detail", notesDetailView)), nil, true,
 		[]use{{"", notesMainView}, {"detail", notesDetailView}}},
 	{"assets/case/unknown-kind", "An entry of kind acme.icons, which the client does not know: a valid manifest, and the client ignores the entry (assets.manifests.unknown_kinds).", "acme.notes",
-		manifestOf(func() map[string]any { e := entry("acme.icons", "image/svg+xml", logoAsset, "logo"); e["meta"] = map[string]any{"width": 16}; return e }()), nil, true, nil},
+		manifestOf(func() map[string]any {
+			e := entry("acme.icons", "image/svg+xml", logoAsset, "logo")
+			e["meta"] = map[string]any{"width": 16}
+			return e
+		}()), nil, true, nil},
 	{"assets/case/unknown-entry-key", "The detail view with the unknown key acme: the entry is still used (assets.manifests.unknown_keys).", "acme.notes",
 		manifestOf(func() map[string]any { e := viewEntry("detail", notesDetailView); e["acme"] = 1; return e }()), nil, true,
 		[]use{{"detail", notesDetailView}}},
@@ -128,7 +132,11 @@ var assetCases = []struct {
 	{"assets/case/size-as-text", "An entry whose size is a text string: not a valid manifest.", "acme.notes",
 		nil, sizeAsTextManifest(), false, nil},
 	{"assets/case/meta-not-a-map", "An entry whose meta is not a map: not a valid manifest (assets.valid_manifest).", "acme.notes",
-		manifestOf(func() map[string]any { e := entry("acme.icons", "image/svg+xml", logoAsset, ""); e["meta"] = 5; return e }()), nil, false, nil},
+		manifestOf(func() map[string]any {
+			e := entry("acme.icons", "image/svg+xml", logoAsset, "")
+			e["meta"] = 5
+			return e
+		}()), nil, false, nil},
 }
 
 // notesManifest is the manifest of the facet acme.notes that brings its two
