@@ -19,7 +19,7 @@ export PATH="$PATH:$(go env GOPATH)/bin"
 
 # The lanes, in the order --serial runs them. CI runs them all at once, as
 # this script does without arguments.
-lanes=(lint web gotest golsp gorace treesitter tree e2e unit1 vscode docs docslens docsspec)
+lanes=(lint web gotest golsp treesitter tree e2e vscode docs docslens docsspec)
 
 # What each lane reads that another step builds; built once, in this order,
 # before any lane starts.
@@ -32,11 +32,9 @@ needs_lint="vale"
 needs_web="web docsweb"
 needs_gotest="vale web heron buf"
 needs_golsp=""
-needs_gorace=""
 needs_treesitter="web"
 needs_tree="web heron"
 needs_e2e="vale web heron"
-needs_unit1="web"
 needs_vscode="web heron"
 needs_docs="web"
 needs_docslens="web"
@@ -136,13 +134,9 @@ lane_lint() {
   bad=$(gofmt -l $(git ls-files '*.go'; git ls-files --others --exclude-standard '*.go') 2>/dev/null || true)
   if [ -n "$bad" ]; then echo "not gofmt'ed:"; echo "$bad"; return 1; fi
 
-  step "generated code is current"
+  step "generated code is current (the language core's is checked by scripts/check go)"
   local g=$tmp/gen
   mkdir -p "$g"
-  go run ./internal/core/ast/internal/astgen -grammar grammar/heron.ungram \
-    -syntax "$g/kinds_gen.go" -ast "$g/nodes_gen.go"
-  diff -q "$g/kinds_gen.go" internal/core/syntax/kinds_gen.go
-  diff -q "$g/nodes_gen.go" internal/core/ast/nodes_gen.go
   go run ./internal/tools/server/apigen -go "$g/api_gen.go" -pkg api
   diff -q "$g/api_gen.go" internal/tools/server/api/api_gen.go
   go test ${gocount[@]+"${gocount[@]}"} -run "TestGeneratedFilesAreCurrent|TestContrast" ./web/tokens/
@@ -152,22 +146,6 @@ lane_lint() {
 
   step go-check-sumtype
   go-check-sumtype ./...
-
-  step "syntax and eval do no I/O"
-  for pkg in ./internal/core/syntax ./internal/core/eval; do
-    [ -d "$pkg" ] || continue
-    imports=$(go list -f '{{join .Imports " "}}' "$pkg")
-    for forbidden in os os/exec net net/http io/fs io/ioutil syscall path/filepath; do
-      for imp in $imports; do
-        if [ "$imp" = "$forbidden" ]; then echo "$pkg imports $imp"; return 1; fi
-      done
-    done
-  done
-
-  step "unit 1 never imports unit 2"
-  # Unit 1's Go packages never import a later unit's, so their tests in the
-  # gotest lane are already unit 1's alone.
-  if go list -test -deps ./internal/core/... ./std/... | grep -q '/internal/tools'; then echo "unit 1 imports unit 2"; return 1; fi
 
   step "no plan files: plans go into the spec or an issue"
   local plans
@@ -209,18 +187,6 @@ lane_golsp() {
   gotest "$lsp_pkg"
 }
 
-lane_gorace() {
-  step "race: checks sharing a package run at once"
-  go test -race ${gocount[@]+"${gocount[@]}"} -run 'TestConcurrentChecksSharePackage' ./internal/core/check/
-
-  step "fuzz the parser briefly"
-  go test -run XXX -fuzz FuzzParse -fuzztime 10s ./internal/core/syntax/ >/dev/null
-
-  step "fixtures: the spec package's examples parse, format to themselves and check clean, but the pending ones"
-  go test ${gocount[@]+"${gocount[@]}"} -run 'TestFixturesAreTheSpecExamples' ./internal/core/fixtures/
-  go test ${gocount[@]+"${gocount[@]}"} -run 'TestFixturesCheckClean' -v ./internal/core/check/ | grep 'check clean'
-}
-
 lane_treesitter() {
   step "tree-sitter grammar: generated parser current, corpus, the same fixtures, queries"
   local g=$tmp/tree-sitter
@@ -237,7 +203,7 @@ lane_treesitter() {
 lane_tree() {
   local heron=$bin/heron
   step "the trees and examples are formatted"
-  "$heron" fmt --check index.heron fixtures std examples internal/tools/server/api web/samples/docs-site
+  "$heron" fmt --check index.heron std examples internal/tools/server/api web/samples/docs-site ../go/lang/std ../go/lang/fixtures
 
   step "the repository's tree (the spec package and the root project) and examples/ check and lint clean"
   "$heron" check . examples/petstore examples/parcels examples/suite web/samples/docs-site
@@ -256,19 +222,6 @@ lane_e2e() {
 
   step "language server end to end: heron lsp over stdio, Vale and the spec-aware lints"
   scripts/e2e-lsp.sh
-}
-
-lane_unit1() {
-  step "unit 1 alone: a binary built with -tags unit1 checks the tree and runs unit 1's end-to-end scripts"
-  local heron1=$tmp/heron1
-  go build -tags unit1 -o "$heron1" ./cmd/heron
-  if "$heron1" lsp </dev/null >/dev/null 2>&1; then echo "the unit-1 binary has unit 2's lsp"; return 1; fi
-  "$heron1" fmt --check index.heron fixtures std examples
-  "$heron1" check . examples/petstore examples/parcels examples/suite
-  "$heron1" lint . examples/petstore examples/parcels examples/suite
-  export HERON_TAGS=unit1
-  scripts/e2e-setup.sh >/dev/null
-  scripts/e2e-tasks.sh >/dev/null
 }
 
 lane_vscode() {
@@ -372,7 +325,7 @@ else
   # many as there are CPUs by default), as the e2e lanes time their pages.
   max=${HERON_CI_JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
   queue=()
-  for l in docsspec gotest golsp e2e unit1 vscode docs docslens web; do
+  for l in docsspec gotest golsp e2e vscode docs docslens web; do
     case " ${selected[*]} " in *" $l "*) queue+=("$l") ;; esac
   done
   for l in "${selected[@]}"; do

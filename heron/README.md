@@ -11,7 +11,8 @@ tree in Markdown for coding agents. The language server and the VS Code extensio
 same diagnostics while you edit.
 
 This folder holds the `heron` binary, its standard packages, the docs theme and the VS
-Code extension. What Heron does is specified in Heron, in [`spec/heron`](../spec/heron).
+Code extension. The language itself (parser, checker, formatter, `fmt` and `check`) is in
+Sparrow's Go module, [`go/lang`](../go/lang), which `heron` builds on. What Heron does is specified in Heron, in [`spec/heron`](../spec/heron).
 
 Heron is at 0.x. A release can still change the language and the standard packages in ways
 that make a tree that checked before fail, so pin the release a project uses.

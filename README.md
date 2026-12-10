@@ -28,12 +28,12 @@ material and its notices are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NO
 ```
 spec/                      The specs, each a Heron package: sparrow/, heron/, and authoring/, the guide they follow
 docs/                      The learn sites built from them: sparrow/ and heron/
-go/                        Sparrow's Go module: libraries, the hub and the sparrow command (go/README.md)
+go/                        Sparrow's Go module: libraries, the hub, the sparrow command and the Heron language core, go/lang (go/README.md)
 signin/, upgrade/          Go modules a server that embeds the hub shares: sign-in providers, self-upgrade
 packages/                  The TypeScript packages, in one Bun workspace with Heron's JS packages:
   sparrow/                   @aiviarium/sparrow: CBOR, wire format, schemas, sessions, pipe/WebSocket/memory bindings
   client/                    @aiviarium/sparrow-client: Web Profile connection manager
-heron/                     Heron's Go module: the heron command, its standard packages, docs theme, editor tooling
+heron/                     Heron's Go module, on top of go/lang: the heron command, specification, docs and agent tooling, its standard packages, docs theme, editor tooling
 test-vectors/              Test vectors, one JSON file per area, and their format (README.md); scenarios/ holds
                            behaviour scenarios, scripted message sequences with expected outcomes
 tools/vectorgen-go/        Go program that generates the vectors (canonical reference)

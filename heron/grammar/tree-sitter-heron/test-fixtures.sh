@@ -17,7 +17,7 @@ cd "$here"
 ts=("$root/../node_modules/.bin/tree-sitter")
 
 fx=$(mktemp -d); trap 'rm -rf "$fx"' EXIT
-(cd "$root" && go run ./internal/core/fixtures/extract -out "$fx" >/dev/null)
+(cd "$root/../go" && go run ./lang/fixtures/extract -out "$fx" >/dev/null)
 spec=$root/../spec/heron
 sparrow=$root/../spec/sparrow
 docs=$root/../docs/heron
@@ -26,7 +26,7 @@ files=()
 while IFS= read -r f; do files+=("$fx/$f"); done < <(
   node -e 'for (const e of require(process.argv[1])) if (e.mode === "heron" || e.mode === "heron-macro") console.log(e.out)' "$fx/manifest.json")
 while IFS= read -r f; do files+=("$f"); done < <(
-  find "$root/fixtures/context" "$root/std" "$spec" "$sparrow" "$spec/../authoring/" "$docs" "$root/examples" "$root/index.heron" \
+  find "$root/../go/lang/fixtures/context" "$root/../go/lang/std" "$root/std" "$spec" "$sparrow" "$spec/../authoring/" "$docs" "$root/examples" "$root/index.heron" \
     -type f -name '*.heron' -not -path '*/node_modules/*' -not -path '*/.heron/*' | sort)
 
 # One run parses them all; with --quiet it prints a line for each file with

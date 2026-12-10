@@ -55,7 +55,23 @@ lane_go() {
   step gofmt; gofmt_check .
   step "key exchange is not restricted"; ../scripts/check-key-exchange.sh
   step "sparrow.hub.admin from its Heron source"; adminiface/heron/generate.sh --check
-  step "go test -race"; go test -race ./...
+  step go-check-sumtype; export PATH="$PATH:$(go env GOPATH)/bin"; need go-check-sumtype "mise install"; go-check-sumtype ./...
+  step "the language core's generated code is current"
+  gen=$(mktemp -d "$root/.cache/gen.XXXXXX"); trap 'rm -rf "$gen"' EXIT
+  go run ./lang/ast/internal/astgen -grammar lang/grammar/heron.ungram \
+    -syntax "$gen/kinds_gen.go" -ast "$gen/nodes_gen.go"
+  diff -q "$gen/kinds_gen.go" lang/syntax/kinds_gen.go
+  diff -q "$gen/nodes_gen.go" lang/ast/nodes_gen.go
+  step "syntax and eval do no I/O"
+  local pkg imp
+  for pkg in ./lang/syntax ./lang/eval; do
+    for imp in $(go list -f '{{join .Imports " "}}' "$pkg"); do
+      case $imp in os | os/exec | net | net/http | io/fs | io/ioutil | syscall | path/filepath) echo "$pkg imports $imp"; return 1 ;; esac
+    done
+  done
+  step "go test -race (the language core's fixtures, and the import direction: nothing here imports heron/)"
+  go test -race ./...
+  step "fuzz the parser briefly"; go test -run '^$' -fuzz FuzzParse -fuzztime 10s ./lang/syntax/ >/dev/null
 }
 
 lane_signin() {

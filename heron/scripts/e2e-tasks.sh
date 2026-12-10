@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-go build -tags "${HERON_TAGS:-}" -o "$tmp/heron" ./cmd/heron
+go build -o "$tmp/heron" ./cmd/heron
 heron() { "$tmp/heron" "$@"; }
 fail() { echo "e2e-tasks: $*" >&2; exit 1; }
 # The sample's tasks run sh, which needs a grant; nothing of the person's

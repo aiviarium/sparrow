@@ -31,7 +31,7 @@ jobs:
         # node: the Node version the lane needs, if any. The others are the
         # tools it needs besides Go and Bun.
         include:
-          - { lane: go }
+          - { lane: go, sumtype: true }
           - { lane: signin }
           - { lane: upgrade }
           - { lane: vectors, node: '24' } # ML-DSA-65 in node:crypto is in Node 24.7 and later
@@ -42,11 +42,9 @@ jobs:
           - { lane: heron-web, node: '22' }
           - { lane: heron-gotest, node: '22', vale: true }
           - { lane: heron-golsp }
-          - { lane: heron-gorace }
           - { lane: heron-treesitter, node: '22' }
           - { lane: heron-tree, node: '22' }
           - { lane: heron-e2e, node: '22', vale: true, pnpm: true }
-          - { lane: heron-unit1, node: '22' }
           - { lane: heron-vscode, node: '22' }
           - { lane: heron-docs, node: '22', chromium: true }
           - { lane: heron-docslens, node: '22', chromium: true }

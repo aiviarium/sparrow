@@ -9,10 +9,10 @@ tool that checks it. Both live here. The repository is public and trunk-based.
 | --- | --- |
 | `spec/` | The specs, written in Heron: `sparrow/`, `heron/`, and `authoring/`, the guide they follow |
 | `docs/` | The learn sites, `sparrow/` and `heron/`, built by `scripts/pages` |
-| `go/` | Sparrow's Go module: libraries, the hub, the `sparrow` CLI |
+| `go/` | Sparrow's Go module: libraries, the hub, the `sparrow` CLI, and the Heron language core in `go/lang/` |
 | `signin/`, `upgrade/` | Go modules that servers embedding the hub share: sign-in, and self-upgrade |
 | `packages/` | `sparrow` and `client`, the TypeScript packages |
-| `heron/` | Heron's Go module: the `heron` binary, `std/` packages, the web assets and editor tooling |
+| `heron/` | Heron's Go module, on top of `go/lang`: the `heron` binary, the specification, docs and agent tooling, `std/` packages, the web assets and editor tooling |
 | `test-vectors/`, `tools/` | Wire vectors, their Go generator and their independent JS verifier |
 | `index.heron` | Sparrow's implementation tree: it imports `spec/sparrow` |
 
@@ -39,7 +39,8 @@ push, run the lanes your change touches. CI runs the same lanes, and the slow on
 - **Public.** Nothing in this repository names a private project, an internal host or a private
   repository: not in code, tests, fixtures, comments or docs. `scripts/public-check` fails on it.
   Tests use made-up names, keys and addresses. Secrets never go into argv, logs or the repository.
-- **Dependency direction.** `go/` never imports `heron/`. Heron may use Sparrow, never the reverse.
+- **Dependency direction.** `go/` never imports `heron/`, and `go/lang`'s tests fail if it does. Heron may use
+  Sparrow, never the reverse.
 - **Small code.** Delete before adding. Fix the root cause. Write tests for behaviour that earns one,
   and don't test implementation details.
 - **Generated files** (the vectors, `go/adminiface/*.sparrow`, the Heron parser and API code) are

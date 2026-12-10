@@ -10,7 +10,7 @@ export GIT_AUTHOR_NAME=e2e GIT_AUTHOR_EMAIL=e2e@example.com
 export GIT_COMMITTER_NAME=e2e GIT_COMMITTER_EMAIL=e2e@example.com
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
-go build -tags "${HERON_TAGS:-}" -o "$tmp/heron" ./cmd/heron
+go build -o "$tmp/heron" ./cmd/heron
 heron() { "$tmp/heron" "$@"; }
 fail() { echo "e2e-setup: $*" >&2; exit 1; }
 # The sample's setup runs pnpm, which needs a grant; nothing of the
@@ -42,12 +42,8 @@ heron run setup >"$tmp/out1" 2>&1 || { cat "$tmp/out1"; fail "the first setup fa
 grep -q '"std/impl" = { version = "1.0", checksum = "sha256:' heron.lock || fail "std/impl isn't pinned"
 grep -q "mailer = { url = \"file://$tmp/mailer\", ref = \"v1.8.0\", commit = \"$tagged\" }" heron.lock ||
   { cat heron.lock; fail "mailer isn't pinned at v1.8.0"; }
-# Unit 2's setup step pins Vale, for the sample's .vale.ini, and syncs it;
-# a unit-1-only binary (HERON_TAGS=unit1) has no such step.
-case " ${HERON_TAGS:-} " in
-*" unit1 "*) ! grep -q 'vale = {' heron.lock || fail "a unit-1 binary pinned Vale" ;;
-*) grep -q 'vale = { version = "v3.28.1", checksum = "sha256:' heron.lock || { cat heron.lock; fail "Vale isn't pinned"; } ;;
-esac
+# The setup step pins Vale, for the sample's .vale.ini, and syncs it.
+grep -q 'vale = { version = "v3.28.1", checksum = "sha256:' heron.lock || { cat heron.lock; fail "Vale isn't pinned"; }
 heron fmt --check heron.lock || fail "heron.lock isn't formatted"
 heron check heron.lock || fail "heron.lock doesn't check"
 [ "$(git -C vendor/mailer rev-parse HEAD)" = "$tagged" ] || fail "vendor/mailer isn't at v1.8.0"
