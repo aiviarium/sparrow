@@ -65,7 +65,9 @@ func (t *fakeTimer) Stop() bool {
 // Advance moves the clock forward, firing due timers in time order. Timers
 // scheduled by fired timers are fired too if they fall within the step.
 // Each fired function runs in its own goroutine; Advance waits briefly for
-// them to start.
+// them to start, not to finish: a function may still be running, or arm its
+// next timer, after Advance returns, so a test that needs its effect waits
+// for it and advances again if it does not come.
 func (c *FakeClock) Advance(d time.Duration) {
 	c.mu.Lock()
 	target := c.now.Add(d)

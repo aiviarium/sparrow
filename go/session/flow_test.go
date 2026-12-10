@@ -208,8 +208,8 @@ func TestLeaseShrink(t *testing.T) {
 		clk := testutil.NewFakeClock()
 		cc, sc := mem.Pipe(mem.Options{})
 		h := newTestHandlers()
-		// The idle timeout is out of the way: the client's clock jumps
-		// 32 s, which no Ping answered in real time could keep up with.
+		// The idle timeout is out of the way: the client's clock moves
+		// minutes, which no Ping answered in real time could keep up with.
 		ccfg := Config{Clock: clk, KeepIdle: keep}
 		ccfg.Params.Set(wire.ParamIdleTimeoutMs, 3600000)
 		scfg := Config{Schema: testSchema("s"), Handler: h.mux(tFacet)}
@@ -232,13 +232,16 @@ func TestLeaseShrink(t *testing.T) {
 			}
 		}
 		testutil.Eventually(t, 5*time.Second, func() bool { st := cli.Stats(); return st.PoolIdle == 4 && st.PoolOpen == 4 }, "%+v", cli.Stats())
-		clk.Advance(16 * time.Second)
-		clk.Advance(16 * time.Second)
 		want := 0
 		if keep > 0 {
 			want = keep
 		}
+		// The shrink timer arms itself again from the goroutine that fires
+		// it, which Advance does not wait for: the clock moves on in steps
+		// until the streams are closed, since a jump past LeaseIdle may
+		// come before the timer is armed again.
 		testutil.Eventually(t, 5*time.Second, func() bool {
+			clk.Advance(time.Second)
 			return cli.Stats().PoolOpen == want && srv.Stats().PeerLeased == want
 		}, "keep %d: client %+v server %+v", keep, cli.Stats(), srv.Stats())
 		// The pool still works afterwards.
