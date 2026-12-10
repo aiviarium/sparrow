@@ -1,6 +1,7 @@
 // Package bridgetest is a hub for the tests of bridges: it serves the
-// parcels facet from a node, and the hub's hosted protocols over HTTPS and
-// HTTP/2, to alice by her bearer token and, where it lets them, to no one.
+// parcels facet, or the facet of a node the test adds, and the hub's hosted
+// protocols over HTTPS and HTTP/2, to alice by her bearer token and, where
+// it lets them, to no one.
 package bridgetest
 
 import (
@@ -29,7 +30,7 @@ import (
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
-// Env is a hub with the parcels node, whose hosted protocols are served by
+// Env is a hub with a node, whose hosted protocols are served by
 // a test server. Alice, with the token "alice" or "alice-1" to "alice-8", may
 // call the facet; Bob, with "bob", may not.
 type Env struct {
@@ -44,11 +45,22 @@ type Env struct {
 	// Mux holds the hosted protocols, which Server serves.
 	Mux    *http.ServeMux
 	Server *httptest.Server
+	// Node is the name of the node, which is also its facet's.
+	Node string
 }
 
 // New returns an Env that hosts the protocols, and whose node's `watchParcel`
 // calls ended when a watch of parcels.SlowID ends.
 func New(t *testing.T, protocols []admin.Protocol, anonymous bool, ended func()) *Env {
+	t.Helper()
+	return NewServing(t, protocols, anonymous, parcels.Name, func(ctx context.Context, n *nd.Node) error {
+		_, err := n.Add(ctx, parcels.FacetWith(ended))
+		return err
+	})
+}
+
+// NewServing is New for the node of that name, whose facets add puts on it.
+func NewServing(t *testing.T, protocols []admin.Protocol, anonymous bool, node string, add func(context.Context, *nd.Node) error) *Env {
 	t.Helper()
 	st, err := admin.OpenStore(t.TempDir())
 	if err != nil {
@@ -68,13 +80,13 @@ func New(t *testing.T, protocols []admin.Protocol, anonymous bool, ended func())
 	if err := h.Admin().SetSecret("parcels-cred", []byte("parcels-secret")); err != nil {
 		t.Fatal(err)
 	}
-	doc.Nodes = map[string]*admin.NodeConfig{parcels.Name: {Link: admin.DialIn("parcels-cred")}}
-	doc.Grants = append(doc.Grants, admin.Grant{Principal: "user:alice", Target: parcels.Name, Level: admin.LevelUse})
+	doc.Nodes = map[string]*admin.NodeConfig{node: {Link: admin.DialIn("parcels-cred")}}
+	doc.Grants = append(doc.Grants, admin.Grant{Principal: "user:alice", Target: node, Level: admin.LevelUse})
 	if _, err := h.Admin().Commit(&admin.CommitRequest{Base: snap.Revision, Config: doc}); err != nil {
 		t.Fatal(err)
 	}
-	n := nd.New(nd.Options{ID: parcels.Name, Auth: &wire.Auth{Scheme: "link", Credentials: cbor.AppendText(nil, "parcels-secret")}})
-	if _, err := n.Add(context.Background(), parcels.FacetWith(ended)); err != nil {
+	n := nd.New(nd.Options{ID: node, Auth: &wire.Auth{Scheme: "link", Credentials: cbor.AppendText(nil, "parcels-secret")}})
+	if err := add(context.Background(), n); err != nil {
 		t.Fatal(err)
 	}
 	cc, sc := mem.Pipe(mem.Options{})
@@ -102,7 +114,7 @@ func New(t *testing.T, protocols []admin.Protocol, anonymous bool, ended func())
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 	sum := sha256.Sum256(srv.Certificate().RawSubjectPublicKeyInfo)
-	e := &Env{Hub: h, URL: srv.URL, Client: srv.Client(), Pin: sum[:], Host: hosted, Mux: mux, Server: srv}
+	e := &Env{Hub: h, URL: srv.URL, Client: srv.Client(), Pin: sum[:], Host: hosted, Mux: mux, Server: srv, Node: node}
 	e.Listed(t)
 	return e
 }
@@ -119,7 +131,7 @@ func (e *Env) Listed(t *testing.T) {
 			return false
 		}
 		for _, f := range s.PeerSchema().Schema().Facets {
-			if f.Name == parcels.Name {
+			if f.Name == e.Node {
 				return true
 			}
 		}

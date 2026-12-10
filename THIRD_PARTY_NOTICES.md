@@ -121,3 +121,13 @@ SOFTWARE.
 
 - `connectrpc.com/connect` (connect-go), Copyright 2021-2026 The Connect Authors, and `connectrpc.com/grpcreflect`, Copyright 2022-2025 The Connect Authors, both under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Neither carries a `NOTICE` file.
 - `google.golang.org/protobuf` (protobuf-go), Copyright (c) 2018 The Go Authors, under the BSD 3-Clause License of its `LICENSE` file, with the additional patent grant of its `PATENTS` file.
+
+## Oracle tests of the bridges
+
+`go/bridge/oracle` is a Go module of its own that tests the bridges against independent implementations. Its libraries are dependencies of tests only, unchanged, at the versions its `go.mod` pins:
+
+- `github.com/getkin/kin-openapi`, Copyright (c) 2017-2018 the project authors, under the MIT License of its `LICENSE` file.
+- `github.com/creachadair/jrpc2`, Copyright (c) 2017, Michael J. Fromberger, and `github.com/gorilla/websocket`, Copyright (c) 2013 The Gorilla WebSocket Authors, both under the BSD licenses of their `LICENSE` files.
+- `github.com/santhosh-tekuri/jsonschema`, `google.golang.org/grpc` (Copyright 2014 gRPC authors) and `github.com/bufbuild/protocompile` (Copyright 2020-2024 Buf Technologies, Inc.), all under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). grpc-go's `NOTICE.txt` only repeats the licence.
+
+`go/bridge/oracle/testdata` holds two JSON files as published, without changes: the OpenRPC meta-schema (`@open-rpc/meta-schema` 1.14.9, the OpenRPC authors) and the JSON Schema meta-schema it refers to (`@json-schema-tools/meta-schema` 1.8.3, the json-schema-tools authors), both under the Apache License, Version 2.0. The tests load them as they are, apart from a `$schema` line that the validator can't resolve offline.

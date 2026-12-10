@@ -73,6 +73,9 @@ lane_go() {
   step "go test -race (the language core's fixtures, and the import direction: nothing here imports heron/)"
   go test -race ./...
   step "fuzz the parser briefly"; go test -run '^$' -fuzz FuzzParse -fuzztime 10s ./lang/syntax/ >/dev/null
+  # Its own module, so the libraries of the oracles stay out of go/go.mod.
+  step "the bridges against independent implementations (bridge/oracle)"
+  (cd bridge/oracle && go vet ./... && gofmt_check . && go test -race ./...)
 }
 
 lane_signin() {
