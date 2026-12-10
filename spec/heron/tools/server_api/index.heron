@@ -1,4 +1,4 @@
-import("std/http@2")
+import("std/http@3")
 
 include("./types.heron", "./errors.heron")
 
@@ -29,7 +29,7 @@ spec_server: service {
   }
 }
 
-spec_server_http: http.binding(spec_server, base_path = "/api/v1") {
+spec_server_http: http.binding<only>(spec_server, base_path = "/api/v1") {
   agent_export = get("/agents", path = query())
   skills_export = get("/skills", level = query(), skill = query())
   workflows_export = get("/workflows", workflow = query())

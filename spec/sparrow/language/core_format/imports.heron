@@ -141,8 +141,7 @@ imports: section {
     prelude_packages: term {{
       `std/core@1`, `std/types@3` and `std/doc@2`: the standard packages every tree sees
       without an import. Every other standard package is opt-in, as the
-      [standard packages](#language.std) list; until the binary contains `std/types@3` and
-      `std/doc@2`, the prelude is `std/core@1`, `std/spec@2`, `std/types@2` and `std/doc@1`.
+      [standard packages](#language.std) list.
     }}
 
     prelude: rule(system.checker) {
@@ -202,7 +201,7 @@ imports: section {
     repeated_import: rule(system.linter) {
       if {{ a file imports a package that the scope it's included in already imports, or a prelude package at the prelude's major version }}
       should {{ report repeated import }}
-      then {{ `import("std/doc@1")` in a tree is reported, and its fix removes the entry }}
+      then {{ `import("std/doc@2")` in a tree is reported, and its fix removes the entry }}
     }
 
     sealed_package: term {{

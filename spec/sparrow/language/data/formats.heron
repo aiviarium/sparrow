@@ -280,7 +280,7 @@ formats: feature {
     | `@cbor.array`, and their first elements tell them apart.
     |
     | ```heron
-    | import("std/apis@2", "std/cbor@1")
+    | import("std/apis@3", "std/cbor@1")
     |
     | /// Every message a peer sends.
     | wire: format(cbor.codec, Message) {
@@ -338,7 +338,7 @@ formats: feature {
     | a CBOR map with camel-case keys, and the format says so without touching the type.
     |
     | ```heron
-    | import("std/apis@2", "std/cbor@1")
+    | import("std/apis@3", "std/cbor@1")
     |
     | config_document: format(cbor.codec, Config) {
     |   cbor.keys(camel)

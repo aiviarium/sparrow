@@ -1,11 +1,11 @@
 import(
   "std/schema@1",
-  "std/apis@2",
+  "std/apis@3",
   "std/cbor@1",
   "std/grammar@1",
-  "std/http@2",
+  "std/http@3",
   "std/json@1",
-  "std/sparrow@2",
+  "std/sparrow@3",
   "std/site@2", "std/spec@3",
 )
 

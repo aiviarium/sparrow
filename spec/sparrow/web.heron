@@ -183,10 +183,18 @@ sparrow_connect: service {
   connect(request: ConnectRequest): call(ConnectResponse)
 }
 
-sparrow_connect_http: http.binding(sparrow_connect, encodings = [json.codec]) {
+sparrow_connect_http: http.binding<only>(sparrow_connect, encodings = [json.codec]) {
   json.keys(camel)
 
   connect = post("/sparrow/connect", request = body())
+}
+
+/// The connect endpoint as a facet. A service in the `sparrow` package would take
+/// a name of Sparrow's own, so its facet is named here.
+sparrow_connect_facet: sparrow.facet("sparrow.web.connect") {
+  service(sparrow_connect) {
+    connect = method()
+  }
 }
 
 ConnectRequest: type {
@@ -235,6 +243,13 @@ sparrow_resources: service {
   get_schema(hash: String): call(Bytes)
 }
 
-sparrow_resources_http: http.binding(sparrow_resources) {
+sparrow_resources_http: http.binding<only>(sparrow_resources) {
   get_schema = get("/sparrow/schema/:hash", produces = "application/cbor")
+}
+
+/// The schema resource as a facet, named here for the same reason.
+sparrow_resources_facet: sparrow.facet("sparrow.web.resources") {
+  service(sparrow_resources) {
+    get_schema = method()
+  }
 }

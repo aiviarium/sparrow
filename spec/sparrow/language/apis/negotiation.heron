@@ -151,7 +151,7 @@ negotiation: section {
   @display("One report, four representations")
   negotiation_example: example {
     | ```heron
-    | import("std/http@2", "std/json@1", "std/cbor@1")
+    | import("std/http@3", "std/json@1", "std/cbor@1")
     |
     | reports: service {
     |   @throws(ReportNotFound)
@@ -200,7 +200,7 @@ negotiation: section {
     | result, so it answers `204`, and `log_scan` is a notification, so it answers `202`.
     |
     | ```heron
-    | import("std/http@2", "std/json@1")
+    | import("std/http@3", "std/json@1")
     |
     | parcels: service {
     |   create_label(request: LabelRequest): call(Created)

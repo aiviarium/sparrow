@@ -125,8 +125,8 @@ layers: section {
     | | `scenario(…)`, an outcome scenario            | one rule, use case, step or extension                                  | the case it describes                            |
     | | `scenario(…)`, a quality scenario             | the quality                                                            | what it measures                                 |
     | | `example(…)`                                  | one outcome scenario                                                   | the case it pins down                            |
-    | | `call(result?, …)`, `notification(…)`, `command(name, …)`, `screen(route?, …)`, `service(…)`, `region(…)`, `grammar(…)`, `production(…)`, `token(…)` | the kinds in `spec.touchable`: rules, use cases, steps, extensions, parts, [lifecycles](#heron.language.specifications.lifecycles.lifecycle) and transitions | what it carries out; a transition, what a call performs |
-    | | `@touch(…)` on a type, an enum, a union, an interface or an error | the kinds in `spec.touchable`                      | what it carries out                              |
+    | | `call(result?, …)`, `notification(…)`, `command(name, …)`, `screen(route?, …)`, `service(…)`, `region(…)`, `grammar(…)`, `production(…)`, `token(…)` | the kinds in `types.touchable`: rules, use cases, steps, extensions, parts, [lifecycles](#heron.language.specifications.lifecycles.lifecycle) and transitions | what it carries out; a transition, what a call performs |
+    | | `@touch(…)` on a type, an enum, a union, an interface or an error | the kinds in `types.touchable`                      | what it carries out                              |
     | | `@see(…)` on any node                         | any node but a term                                                    | what it's about                                  |
 
     hard_reference: term {{
@@ -193,7 +193,7 @@ layers: section {
     }
 
     touch_annotation_touchable: rule(sparrow.language.system.checker) {
-      must {{ check a kind with no list against the kinds in `spec.touchable` }}
+      must {{ check a kind with no list against the kinds in `types.touchable` }}
     }
 
     touch_annotation_steps: rule(sparrow.language.system.checker) {
@@ -219,7 +219,7 @@ layers: section {
   @display("A goal, a rule and the call that implements it")
   layers_example: example {
     | ```heron
-    | import("std/apis@2", "std/http@2", "std/spec@3")
+    | import("std/apis@3", "std/http@3", "std/spec@3")
     |
     | self_service: goal(measure = "Most refunds need no support ticket.") {{
     |   Customers fix a wrong charge themselves.

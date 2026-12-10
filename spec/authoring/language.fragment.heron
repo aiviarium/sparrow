@@ -64,7 +64,7 @@ schemas: section {
 
   package_requires: rule(author) {
     must {{ list in `requires` every package whose kinds or types the package's declarations use, by name and major version, and import the same packages in the file }}
-    example {{ `tech: package(version = "1.0", requires = ["std/doc@1"])` }}
+    example {{ `tech: package(version = "1.0", requires = ["std/doc@2"])` }}
   }
 }
 

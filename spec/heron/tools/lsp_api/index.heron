@@ -1,4 +1,4 @@
-import("std/jsonrpc@2")
+import("std/jsonrpc@3")
 
 | The requests [the language server](#system.language_server) answers beyond the language
 | server protocol's own, described as the JSON-RPC methods they are, with the protocol's
@@ -36,7 +36,7 @@ language_server: service {
   }
 }
 
-language_server_rpc: jsonrpc.binding<all_calls>(language_server, framing = content_length) {
+language_server_rpc: jsonrpc.binding(language_server, framing = content_length) {
   source = method("heron/source", request = params())
   preview = method("heron/preview", request = params())
 

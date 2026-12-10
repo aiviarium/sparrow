@@ -182,7 +182,7 @@ requirements: section {
   @display("The refund window")
   specifications_example: example {
     | ```heron
-    | import("std/apis@2", "std/http@2")
+    | import("std/apis@3", "std/http@3")
     |
     | self_service: goal {{ Customers fix a wrong charge themselves. }}
     |
