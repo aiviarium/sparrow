@@ -215,7 +215,7 @@ func (b *pbuilder) methods() {
 		if r, ok := Annotation(m.Def.Annotations, "sparrow.proto"); ok {
 			name, _ := r.Text("name")
 			idem, hasIdem := r.Uint("idempotency")
-			ms, _ := r.Uint("timeout_ms")
+			ms, _ := r.Uint("timeoutMs")
 			meta, _ := r.TextMap("metadata")
 			req, _ := r.Text("request")
 			if r.Valid() {
