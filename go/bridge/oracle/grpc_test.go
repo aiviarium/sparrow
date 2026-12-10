@@ -120,9 +120,7 @@ func reflected(t *testing.T, conn *grpc.ClientConn) (services []string, files *r
 		}
 	}
 	for _, s := range services {
-		if s != "grpc.reflection.v1.ServerReflection" && s != "grpc.reflection.v1alpha.ServerReflection" {
-			fetch(&rpb.ServerReflectionRequest{MessageRequest: &rpb.ServerReflectionRequest_FileContainingSymbol{FileContainingSymbol: s}})
-		}
+		fetch(&rpb.ServerReflectionRequest{MessageRequest: &rpb.ServerReflectionRequest_FileContainingSymbol{FileContainingSymbol: s}})
 	}
 	files = &registry{}
 	var build func(name string)
@@ -235,8 +233,10 @@ func TestHostedGRPCAnswersAClient(t *testing.T) {
 	env := bridgetest.New(t, []admin.Protocol{admin.GRPC}, false, nil)
 	conn := grpcClient(t, env, "alice")
 	services, files := reflected(t, conn)
-	if !slices.Contains(services, "acme.parcels.v1.ParcelsService") {
-		t.Fatalf("reflection lists %v", services)
+	for _, want := range []string{"acme.parcels.v1.ParcelsService", "grpc.reflection.v1.ServerReflection", "grpc.reflection.v1alpha.ServerReflection"} {
+		if !slices.Contains(services, want) {
+			t.Fatalf("reflection lists %v, not %s", services, want)
+		}
 	}
 	p := &grpcPeer{t, conn, files}
 	const svc = "acme.parcels.v1.ParcelsService"

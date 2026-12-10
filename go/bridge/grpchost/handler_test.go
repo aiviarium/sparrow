@@ -207,13 +207,23 @@ func TestReflection(t *testing.T) {
 		return out
 	}
 	// Everyone sees the hub's own facets, and the services of the ones they
-	// may use besides.
-	hub := []string{"sparrow.interfaces.v1.InterfacesService", "sparrow.nodes.v1.NodesService"}
+	// may use besides, and the reflection services that list them.
+	hub := []string{"grpc.reflection.v1.ServerReflection", "grpc.reflection.v1alpha.ServerReflection",
+		"sparrow.interfaces.v1.InterfacesService", "sparrow.nodes.v1.NodesService"}
 	if got := list("alice"); !reflect.DeepEqual(got, append([]string{service}, hub...)) {
 		t.Errorf("alice sees %v", got)
 	}
 	if got := list("bob"); !reflect.DeepEqual(got, hub) {
 		t.Errorf("bob sees %v", got)
+	}
+	// What it lists it describes: a tool that asks for the reflection service gets its file.
+	rs := grpcreflect.NewClient(e.Client, e.URL, connect.WithGRPC()).NewStream(context.Background(),
+		grpcreflect.WithRequestHeaders(http.Header{"Authorization": {"Bearer bob"}}))
+	defer rs.Close()
+	for _, name := range hub[:2] {
+		if fds, err := rs.FileContainingSymbol(protoreflect.FullName(name)); err != nil || len(fds) == 0 {
+			t.Errorf("describing %s: %v", name, err)
+		}
 	}
 	svc := described(t, e, "alice")
 	if svc.Methods().Len() < 4 || svc.Methods().ByName("GetParcel") == nil || svc.Methods().ByName("Acknowledge") != nil {

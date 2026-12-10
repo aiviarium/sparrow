@@ -32,7 +32,9 @@ func TestHubAnswersReflection(t *testing.T) {
 		got = append(got, string(n))
 	}
 	sort.Strings(got)
-	if !slices.Contains(got, "sparrow.nodes.v1.NodesService") {
-		t.Errorf("the hub lists %v", got)
+	for _, want := range []string{"sparrow.nodes.v1.NodesService", "grpc.reflection.v1.ServerReflection"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("the hub lists %v, not %s", got, want)
+		}
 	}
 }

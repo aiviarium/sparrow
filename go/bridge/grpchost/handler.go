@@ -16,12 +16,16 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
 	"connectrpc.com/grpcreflect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protodesc"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
+	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/dynamicpb"
 
 	"github.com/aiviarium/sparrow/go/admin"
@@ -448,17 +452,21 @@ func (c *call) failure(err error) error {
 	return ce
 }
 
-// reflect serves gRPC server reflection of the services the caller sees
-// (sparrow.bridges.grpc.host.reflection).
+// reflect serves gRPC server reflection of the services the caller sees, and
+// the two reflection services themselves (sparrow.bridges.grpc.host.reflection).
 func (b *Handler) reflect(w http.ResponseWriter, r *http.Request, services []*entry) {
 	files := &protoregistry.Files{}
 	var names namer
+	for _, fd := range reflectionFiles() {
+		_ = files.RegisterFile(fd)
+	}
 	for _, e := range services {
 		if e.p.File == nil || files.RegisterFile(e.p.File) != nil {
 			continue
 		}
 		names = append(names, e.services()...)
 	}
+	names = append(names, grpcreflect.ReflectV1ServiceName, grpcreflect.ReflectV1AlphaServiceName)
 	rf := grpcreflect.NewReflector(names, grpcreflect.WithDescriptorResolver(resolver{files}))
 	h := http.Handler(nil)
 	if r.URL.Path == reflectV1 {
@@ -468,6 +476,46 @@ func (b *Handler) reflect(w http.ResponseWriter, r *http.Request, services []*en
 	}
 	h.ServeHTTP(w, r)
 }
+
+// reflectionFiles are the files of the two reflection services under their own names, so that
+// a client can describe what it lists. The reflection library registers its copy of the
+// service under a "connectext." prefix and keeps the two real ones to itself.
+var reflectionFiles = sync.OnceValue(func() []protoreflect.FileDescriptor {
+	src, err := protoregistry.GlobalFiles.FindFileByPath("connectext/grpc/reflection/v1/reflection.proto")
+	if err != nil {
+		return nil
+	}
+	var out []protoreflect.FileDescriptor
+	for _, v := range []string{"v1", "v1alpha"} {
+		fdp := protodesc.ToFileDescriptorProto(src)
+		from, to := ".connectext.grpc.reflection.v1.", ".grpc.reflection."+v+"."
+		rename := func(n *string) { *n = strings.Replace(*n, from, to, 1) }
+		fdp.Name = proto.String("grpc/reflection/" + v + "/reflection.proto")
+		fdp.Package = proto.String("grpc.reflection." + v)
+		var walk func(ms []*descriptorpb.DescriptorProto)
+		walk = func(ms []*descriptorpb.DescriptorProto) {
+			for _, m := range ms {
+				for _, f := range m.Field {
+					if f.TypeName != nil {
+						rename(f.TypeName)
+					}
+				}
+				walk(m.NestedType)
+			}
+		}
+		walk(fdp.MessageType)
+		for _, sv := range fdp.Service {
+			for _, m := range sv.Method {
+				rename(m.InputType)
+				rename(m.OutputType)
+			}
+		}
+		if fd, err := protodesc.NewFile(fdp, nil); err == nil {
+			out = append(out, fd)
+		}
+	}
+	return out
+})
 
 // namer lists the names of the services reflection offers.
 type namer []string

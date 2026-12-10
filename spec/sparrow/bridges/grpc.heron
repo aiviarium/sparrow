@@ -67,7 +67,7 @@ grpc: section {
     }
 
     reflection: rule(parts.hub) {
-      must {{ serve gRPC server reflection, `grpc.reflection.v1.ServerReflection` and `grpc.reflection.v1alpha.ServerReflection`, listing the services the caller sees, with a file descriptor for each facet, `<package as a path>/facet.proto`, holding its messages, enums and services and carrying each definition's `sparrow.doc` as its comment }}
+      must {{ serve gRPC server reflection, `grpc.reflection.v1.ServerReflection` and `grpc.reflection.v1alpha.ServerReflection`, listing the services the caller sees and the two reflection services themselves, with a file descriptor for each of them and for each facet, `<package as a path>/facet.proto`, holding its messages, enums and services and carrying each definition's `sparrow.doc` as its comment }}
     }
   }
 
