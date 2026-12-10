@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/diag"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
+	langcli "github.com/aiviarium/sparrow/go/lang/cli"
+	"github.com/aiviarium/sparrow/go/lang/diag"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 )
 
 // `heron lint -fix` applies a diagnostic's first fix that isn't a
@@ -79,7 +80,7 @@ func TestFixCommandRewritesDirectives(t *testing.T) {
 	Register(r)
 	var out, errb strings.Builder
 	env := &registry.Env{Dir: dir, Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb}
-	if code := Main(r, []string{"fix"}, env); code != 0 {
+	if code := langcli.Main(r, []string{"fix"}, env); code != 0 {
 		t.Fatalf("heron fix: exit %d\n%s%s", code, out.String(), errb.String())
 	}
 	if !strings.Contains(errb.String(), "applied 3 fixes") {
@@ -95,7 +96,7 @@ func TestFixCommandRewritesDirectives(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if code := Main(r, []string{"check"}, env); code != 0 || out.Len() > 0 {
+	if code := langcli.Main(r, []string{"check"}, env); code != 0 || out.Len() > 0 {
 		t.Errorf("heron check after the fix: exit %d\n%s", code, out.String())
 	}
 }

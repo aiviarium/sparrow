@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/ast"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
+	"github.com/aiviarium/sparrow/go/lang/ast"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/syntax"
 )
 
 // directiveDecl is the declaration of a directive, `import` or `include`,

@@ -5,15 +5,15 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/diag"
+	"github.com/aiviarium/sparrow/go/lang/diag"
+	"github.com/aiviarium/sparrow/go/lang/project"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/types"
+	"github.com/aiviarium/sparrow/go/lang/usecase"
 	"github.com/aiviarium/sparrow/heron/internal/core/lint"
 	coreprose "github.com/aiviarium/sparrow/heron/internal/core/lint/prose"
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/specmodel"
-	"github.com/aiviarium/sparrow/heron/internal/core/types"
-	"github.com/aiviarium/sparrow/heron/internal/core/usecase"
 )
 
 // The words the layer lints look for, outside code, links and quotes.

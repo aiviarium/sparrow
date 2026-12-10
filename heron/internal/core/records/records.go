@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 )
 
 // DefaultPath is where records go when nothing configures a location,

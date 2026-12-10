@@ -3,7 +3,7 @@ package lsp
 import (
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/check"
+	"github.com/aiviarium/sparrow/go/lang/check"
 )
 
 // A render that fails answers its error, and no markup.

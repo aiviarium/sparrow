@@ -21,12 +21,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/ast"
-	"github.com/aiviarium/sparrow/heron/internal/core/diag"
+	"github.com/aiviarium/sparrow/go/lang/ast"
+	"github.com/aiviarium/sparrow/go/lang/diag"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/lint"
 	coreprose "github.com/aiviarium/sparrow/heron/internal/core/lint/prose"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 )
 
 // ValeName is the Vale provider's name; its findings are coded

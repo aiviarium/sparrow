@@ -7,14 +7,15 @@ package main
 import (
 	"os"
 
+	langcli "github.com/aiviarium/sparrow/go/lang/cli"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/heron/internal/core/cli"
 	"github.com/aiviarium/sparrow/heron/internal/core/lint/prose/words"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
 )
 
 func main() {
 	r := registry.New()
 	cli.Register(r)
 	r.MustAddProseProvider(words.Provider(words.Parse(os.Getenv("HERON_WORDS"))))
-	os.Exit(cli.Main(r, os.Args[1:], cli.OSEnv()))
+	os.Exit(langcli.Main(r, os.Args[1:], langcli.OSEnv()))
 }

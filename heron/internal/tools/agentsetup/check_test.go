@@ -6,14 +6,15 @@ import (
 	"strings"
 	"testing"
 
+	langcli "github.com/aiviarium/sparrow/go/lang/cli"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/heron/internal/core/cli"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
 )
 
 func runCheckCommand(t *testing.T, r *registry.Registry, dir string) (int, string, string) {
 	t.Helper()
 	var out, errb strings.Builder
-	code := cli.Main(r, []string{"check", "."}, &registry.Env{Dir: dir, Stdout: &out, Stderr: &errb})
+	code := langcli.Main(r, []string{"check", "."}, &registry.Env{Dir: dir, Stdout: &out, Stderr: &errb})
 	return code, out.String(), errb.String()
 }
 

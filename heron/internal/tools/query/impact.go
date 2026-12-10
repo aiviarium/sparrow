@@ -3,9 +3,9 @@ package query
 import (
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/lang/project"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/impl"
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/specmodel"
 )
 

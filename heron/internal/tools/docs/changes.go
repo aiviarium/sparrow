@@ -8,10 +8,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/check"
-	"github.com/aiviarium/sparrow/heron/internal/core/eval"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/check"
+	"github.com/aiviarium/sparrow/go/lang/eval"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // Change is one node that differs between two versions of a tree, as

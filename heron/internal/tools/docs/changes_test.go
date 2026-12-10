@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 )
 
 const shopV1 = `import("std/schema@1", "std/doc@1", "std/site@1")

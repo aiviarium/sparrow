@@ -3,15 +3,15 @@ package docs
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/aiviarium/sparrow/heron/internal/core/jsonnames"
+	"github.com/aiviarium/sparrow/go/lang/jsonnames"
 	"net/url"
 	"strconv"
 	"strings"
 
-	schema "github.com/aiviarium/sparrow/heron/internal/core/rpc/sparrowschema"
+	schema "github.com/aiviarium/sparrow/go/lang/rpc/sparrowschema"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/rpc"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/rpc"
 )
 
 // The RPC views: an op's gRPC, Connect, JSON-RPC and Sparrow bindings

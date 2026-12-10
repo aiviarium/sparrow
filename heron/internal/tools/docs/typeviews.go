@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // A type page shows its fields three ways, as tabs: Fields, the field

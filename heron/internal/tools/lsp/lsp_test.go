@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/heron/internal/core/cli"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
 	"github.com/aiviarium/sparrow/heron/internal/tools/lsp"
 	"github.com/aiviarium/sparrow/heron/internal/tools/lsp/lsptest"
 	"github.com/aiviarium/sparrow/heron/internal/tools/prose"

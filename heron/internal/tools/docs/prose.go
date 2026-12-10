@@ -6,10 +6,10 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/ast"
+	"github.com/aiviarium/sparrow/go/lang/ast"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/syntax"
 	"github.com/aiviarium/sparrow/heron/internal/core/lens"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
 )
 
 // Prose is linearised into text with placeholders for the inline forms

@@ -4,11 +4,11 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/ast"
-	"github.com/aiviarium/sparrow/heron/internal/core/bind"
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
+	"github.com/aiviarium/sparrow/go/lang/ast"
+	"github.com/aiviarium/sparrow/go/lang/bind"
+	"github.com/aiviarium/sparrow/go/lang/project"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/syntax"
 	uistrings "github.com/aiviarium/sparrow/heron/web/strings"
 )
 

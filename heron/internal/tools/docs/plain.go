@@ -4,9 +4,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/ast"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
+	"github.com/aiviarium/sparrow/go/lang/ast"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/syntax"
 )
 
 // kindAttrs returns the arguments a node's kind is written with, by

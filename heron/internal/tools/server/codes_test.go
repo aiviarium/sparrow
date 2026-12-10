@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/heron/internal/tools/server/route"
 )
 

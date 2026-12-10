@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // The view of std/spec's error kind: a card on its section's page,

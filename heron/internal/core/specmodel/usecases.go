@@ -4,11 +4,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/diag"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
-	"github.com/aiviarium/sparrow/heron/internal/core/types"
-	"github.com/aiviarium/sparrow/heron/internal/core/usecase"
+	"github.com/aiviarium/sparrow/go/lang/diag"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/syntax"
+	"github.com/aiviarium/sparrow/go/lang/types"
+	"github.com/aiviarium/sparrow/go/lang/usecase"
 )
 
 // Parsed is a use case's body with the links of its text resolved.

@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/diag"
+	"github.com/aiviarium/sparrow/go/lang/diag"
 )
 
 // Action is a code action a prose finding adds beyond its fixes, run as a

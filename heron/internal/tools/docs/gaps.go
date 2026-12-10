@@ -4,9 +4,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/impl"
 	"github.com/aiviarium/sparrow/heron/internal/core/lens"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/tools/prose"
 )
 

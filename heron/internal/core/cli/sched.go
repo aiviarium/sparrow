@@ -11,11 +11,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/eval"
-	"github.com/aiviarium/sparrow/heron/internal/core/eval/host"
+	"github.com/aiviarium/sparrow/go/lang/eval"
+	"github.com/aiviarium/sparrow/go/lang/eval/host"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/types"
 	"github.com/aiviarium/sparrow/heron/internal/core/records"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/types"
 )
 
 // A parallel run takes the tasks of a run, as the graph their @needs make,

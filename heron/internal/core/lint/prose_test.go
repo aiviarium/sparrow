@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/check"
-	"github.com/aiviarium/sparrow/heron/internal/core/diag"
+	"github.com/aiviarium/sparrow/go/lang/check"
+	"github.com/aiviarium/sparrow/go/lang/diag"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/lint/prose"
 	"github.com/aiviarium/sparrow/heron/internal/core/lint/prose/words"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 )
 
 const proseSrc = "import(\"std/doc@1\")\n" +

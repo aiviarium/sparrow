@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/bind"
-	"github.com/aiviarium/sparrow/heron/internal/core/rpc"
-	schema "github.com/aiviarium/sparrow/heron/internal/core/rpc/sparrowschema"
+	"github.com/aiviarium/sparrow/go/lang/bind"
+	"github.com/aiviarium/sparrow/go/lang/rpc"
+	schema "github.com/aiviarium/sparrow/go/lang/rpc/sparrowschema"
 )
 
 // The binding pages of the Reference: a page per Sparrow facet and

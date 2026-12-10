@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/check"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/check"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 func loadTree(t *testing.T, file string) (*check.Result, string) {

@@ -12,9 +12,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/eval"
-	"github.com/aiviarium/sparrow/heron/internal/core/gen"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
+	"github.com/aiviarium/sparrow/go/lang/eval"
+	"github.com/aiviarium/sparrow/go/lang/gen"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	// Heron's standard packages, which register with the resolver.
+	_ "github.com/aiviarium/sparrow/heron/std"
 )
 
 // IgnoreWriter writes setup's entries of the managed ignore block. The

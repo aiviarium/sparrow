@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // With clean URLs a page is a folder's index.html, linked by the folder,

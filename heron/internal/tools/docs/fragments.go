@@ -3,7 +3,7 @@ package docs
 import (
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // fragmentSignature is a fragment as it's invoked: its name and

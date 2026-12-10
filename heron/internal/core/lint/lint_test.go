@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/check"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/types"
+	"github.com/aiviarium/sparrow/go/lang/check"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/types"
 )
 
 func lintFiles(t *testing.T, files map[string]string) []string {

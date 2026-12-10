@@ -5,11 +5,11 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/ast"
+	"github.com/aiviarium/sparrow/go/lang/ast"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/syntax"
+	"github.com/aiviarium/sparrow/go/lang/types"
 	"github.com/aiviarium/sparrow/heron/internal/core/icon"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
-	"github.com/aiviarium/sparrow/heron/internal/core/types"
 )
 
 // The schema reference: the kinds, annotations, flags and categories of

@@ -3,11 +3,13 @@
 package impl
 
 import (
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
-	"github.com/aiviarium/sparrow/heron/internal/core/types"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/syntax"
+	"github.com/aiviarium/sparrow/go/lang/types"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
+	"github.com/aiviarium/sparrow/go/lang/project"
+	// Heron's standard packages, which register with the resolver.
+	_ "github.com/aiviarium/sparrow/heron/std"
 )
 
 // IsProject reports whether a node is a std/impl project.

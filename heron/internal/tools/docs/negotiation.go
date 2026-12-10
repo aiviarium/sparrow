@@ -3,8 +3,8 @@ package docs
 import (
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/bind"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/bind"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // negotiationErrors are the errors std/http declares for a negotiated

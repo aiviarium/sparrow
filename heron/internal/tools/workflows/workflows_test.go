@@ -8,11 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/check"
+	"github.com/aiviarium/sparrow/go/lang/check"
+	langcli "github.com/aiviarium/sparrow/go/lang/cli"
+	"github.com/aiviarium/sparrow/go/lang/gen"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/cli"
-	"github.com/aiviarium/sparrow/heron/internal/core/gen"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/tools/workflows"
 )
 
@@ -332,7 +333,7 @@ func TestGenerateRefusesAgentTargets(t *testing.T) {
 	workflows.Register(r)
 	run := func(args ...string) (int, string) {
 		var out, errb strings.Builder
-		code := cli.Main(r, append([]string{"generate"}, args...), &registry.Env{Dir: dir, Stdout: &out, Stderr: &errb})
+		code := langcli.Main(r, append([]string{"generate"}, args...), &registry.Env{Dir: dir, Stdout: &out, Stderr: &errb})
 		return code, errb.String()
 	}
 	for _, args := range [][]string{

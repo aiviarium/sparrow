@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
+	langcli "github.com/aiviarium/sparrow/go/lang/cli"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/heron/internal/core/cli"
 	"github.com/aiviarium/sparrow/heron/internal/core/records"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
 )
 
 const tasksSrc = `import("std/types@1", "std/files@1", "std/process@1")
@@ -90,7 +91,7 @@ func runHeron(t *testing.T, dir string, stdin string, tty bool, args ...string) 
 	} else {
 		e.Stdin = strings.NewReader(stdin)
 	}
-	code := cli.Main(r, append([]string{"run"}, args...), e)
+	code := langcli.Main(r, append([]string{"run"}, args...), e)
 	return code, out.String(), errb.String()
 }
 

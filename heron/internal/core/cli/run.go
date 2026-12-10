@@ -14,18 +14,19 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/ast"
-	"github.com/aiviarium/sparrow/heron/internal/core/check"
-	"github.com/aiviarium/sparrow/heron/internal/core/diag"
-	"github.com/aiviarium/sparrow/heron/internal/core/eval"
-	"github.com/aiviarium/sparrow/heron/internal/core/eval/host"
-	"github.com/aiviarium/sparrow/heron/internal/core/packages"
+	"github.com/aiviarium/sparrow/go/lang/ast"
+	"github.com/aiviarium/sparrow/go/lang/check"
+	langcli "github.com/aiviarium/sparrow/go/lang/cli"
+	"github.com/aiviarium/sparrow/go/lang/diag"
+	"github.com/aiviarium/sparrow/go/lang/eval"
+	"github.com/aiviarium/sparrow/go/lang/eval/host"
+	"github.com/aiviarium/sparrow/go/lang/packages"
+	"github.com/aiviarium/sparrow/go/lang/project"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/types"
 	"github.com/aiviarium/sparrow/heron/internal/core/permit"
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
 	"github.com/aiviarium/sparrow/heron/internal/core/records"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/types"
 )
 
 func runCommand(r *registry.Registry) registry.Command {
@@ -160,7 +161,7 @@ func runTask(env *registry.Env, args []string, r *registry.Registry) int {
 	if o.entry != "" {
 		entryArgs = []string{o.entry}
 	}
-	ids, err := entries(env, entryArgs)
+	ids, err := langcli.Entries(env, entryArgs)
 	if err != nil {
 		return fail(exitUsage, "%v", err)
 	}
@@ -181,7 +182,7 @@ func runTask(env *registry.Env, args []string, r *registry.Registry) int {
 				errs = append(errs, d)
 			}
 		}
-		printDiags(env.Stderr, env, s, errs)
+		langcli.PrintDiags(env.Stderr, env, s, errs)
 		return fail(exitFailed, "the tree doesn't check")
 	}
 	in := bufio.NewReader(env.Stdin)

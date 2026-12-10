@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/eval"
+	"github.com/aiviarium/sparrow/go/lang/eval"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/heron/internal/core/records"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
 )
 
 // A sample record kind, as a later unit would register one: test runs.

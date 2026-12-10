@@ -25,7 +25,7 @@ import (
 	"strings"
 	"unicode"
 
-	schema "github.com/aiviarium/sparrow/heron/internal/core/rpc/sparrowschema"
+	schema "github.com/aiviarium/sparrow/go/lang/rpc/sparrowschema"
 )
 
 const docKey = "doc"

@@ -1,5 +1,3 @@
-//go:build !unit1
-
 package main
 
 import (
@@ -8,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/check"
-	"github.com/aiviarium/sparrow/heron/internal/core/cli"
-	"github.com/aiviarium/sparrow/heron/internal/core/fixtures"
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/check"
+	langcli "github.com/aiviarium/sparrow/go/lang/cli"
+	"github.com/aiviarium/sparrow/go/lang/fixtures"
+	"github.com/aiviarium/sparrow/go/lang/project"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/specmodel"
 )
 
@@ -64,7 +62,7 @@ func TestHelpIsTheSpec(t *testing.T) {
 		}
 		var out, errb bytes.Buffer
 		env := &registry.Env{Dir: t.TempDir(), Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb}
-		if code := cli.Main(r, []string{"help", name}, env); code != 0 {
+		if code := langcli.Main(r, []string{"help", name}, env); code != 0 {
 			t.Errorf("heron help %s: exit %d", name, code)
 		}
 		if got := strings.SplitN(out.String(), "\n", 2)[0]; got != "usage: "+want {

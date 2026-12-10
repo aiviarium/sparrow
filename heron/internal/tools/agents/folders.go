@@ -3,7 +3,7 @@ package agents
 import (
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // folderPlan is one project's folder rules before they are laid out.

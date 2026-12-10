@@ -5,16 +5,16 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/ast"
-	"github.com/aiviarium/sparrow/heron/internal/core/bind"
-	"github.com/aiviarium/sparrow/heron/internal/core/diag"
+	"github.com/aiviarium/sparrow/go/lang/ast"
+	"github.com/aiviarium/sparrow/go/lang/bind"
+	"github.com/aiviarium/sparrow/go/lang/diag"
+	"github.com/aiviarium/sparrow/go/lang/project"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/rpc"
+	"github.com/aiviarium/sparrow/go/lang/syntax"
+	"github.com/aiviarium/sparrow/go/lang/types"
 	"github.com/aiviarium/sparrow/heron/internal/core/impl"
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/rpc"
-	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
-	"github.com/aiviarium/sparrow/heron/internal/core/types"
 )
 
 // Register installs the core lints. Unknown fields are reported by

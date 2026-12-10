@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/heron/web/tokens"
 )
 

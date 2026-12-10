@@ -4,9 +4,9 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/lang/project"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/lens"
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 )
 
 // The authored kinds of std/site (guide, howto, concept and tutorial)

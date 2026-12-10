@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/icon"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 )
 
 // Icons: a node's own `@icon("…")`, or its kind's, drawn inline from the

@@ -5,8 +5,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/eval"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
+	"github.com/aiviarium/sparrow/go/lang/eval"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 )
 
 // RunKind is the kind of the record every `heron run` leaves.

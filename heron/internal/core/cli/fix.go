@@ -6,10 +6,11 @@ import (
 	"os"
 	"sort"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/check"
-	"github.com/aiviarium/sparrow/heron/internal/core/diag"
+	"github.com/aiviarium/sparrow/go/lang/check"
+	langcli "github.com/aiviarium/sparrow/go/lang/cli"
+	"github.com/aiviarium/sparrow/go/lang/diag"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/heron/internal/core/lint"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
 )
 
 // autoFix is the first fix of a diagnostic that isn't a suggestion, or nil.
@@ -105,7 +106,7 @@ func runFix(env *registry.Env, args []string, r *registry.Registry) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	ids, err := entries(env, fs.Args())
+	ids, err := langcli.Entries(env, fs.Args())
 	if err != nil {
 		fmt.Fprintln(env.Stderr, "heron fix:", err)
 		return 2
@@ -147,7 +148,7 @@ func runFix(env *registry.Env, args []string, r *registry.Registry) int {
 	}
 	fmt.Fprintf(env.Stderr, "heron fix: applied %d fixes\n", total)
 	if len(left) > 0 {
-		printDiags(env.Stdout, env, s, left)
+		langcli.PrintDiags(env.Stdout, env, s, left)
 		return 1
 	}
 	return 0

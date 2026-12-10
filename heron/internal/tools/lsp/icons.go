@@ -5,10 +5,10 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/syntax"
+	"github.com/aiviarium/sparrow/go/lang/types"
 	"github.com/aiviarium/sparrow/heron/internal/core/icon"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
-	"github.com/aiviarium/sparrow/heron/internal/core/types"
 )
 
 // An icon mark's string: `@icon("…")` or `@icon(name = "…")`, up to the

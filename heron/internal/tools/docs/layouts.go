@@ -3,7 +3,7 @@ package docs
 import (
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // changelog renders a section in the changelog layout: each child section

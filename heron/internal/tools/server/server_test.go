@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/heron/internal/core/cli"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
 	"github.com/aiviarium/sparrow/heron/internal/tools/docs"
 	"github.com/aiviarium/sparrow/heron/internal/tools/server"
 	"github.com/aiviarium/sparrow/heron/internal/tools/server/api"

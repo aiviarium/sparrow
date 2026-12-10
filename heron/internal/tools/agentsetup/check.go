@@ -6,8 +6,8 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/diag"
-	"github.com/aiviarium/sparrow/heron/internal/core/gen"
+	"github.com/aiviarium/sparrow/go/lang/diag"
+	"github.com/aiviarium/sparrow/go/lang/gen"
 )
 
 // StaleDiagnostics reports the files `heron agents` manages that were edited

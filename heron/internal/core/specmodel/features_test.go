@@ -3,7 +3,7 @@ package specmodel_test
 import (
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
+	"github.com/aiviarium/sparrow/go/lang/project"
 	"github.com/aiviarium/sparrow/heron/internal/core/specmodel"
 )
 

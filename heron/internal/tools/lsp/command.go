@@ -7,7 +7,7 @@ import (
 	"io"
 	"os"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 )
 
 // Register installs `heron lsp`. The session lints with every lint and

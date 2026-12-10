@@ -3,7 +3,7 @@ package agents
 import (
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // packageNode is a node named name in the package pkg.

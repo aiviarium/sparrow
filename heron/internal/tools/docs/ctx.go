@@ -5,8 +5,8 @@ import (
 	"html"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/ast"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/ast"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // Ctx is what a renderer receives: the site, the node it renders and the

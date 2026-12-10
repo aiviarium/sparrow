@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/check"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/check"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // The api page groups the ops with one line each, says the wire format and

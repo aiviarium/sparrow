@@ -2,7 +2,7 @@
  * The tree-sitter grammar of Heron, for editors: highlighting, folding and
  * structural selection without starting the binary. It follows the surface
  * grammar on the Core format tab (docs/design/01-core-format.md) and is
- * tested against the same fixtures as the Go parser in internal/core/syntax.
+ * tested against the same fixtures as the Go parser in go/lang/syntax.
  * Everything semantic comes from `heron lsp`.
  *
  * Prose is kept flat where the Go parser nests: a tag that spans `|` lines

@@ -2,11 +2,11 @@ package docs
 
 import (
 	"encoding/json"
-	"github.com/aiviarium/sparrow/heron/internal/core/jsonnames"
+	"github.com/aiviarium/sparrow/go/lang/jsonnames"
 	"strconv"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/types"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/types"
 )
 
 // OpenRPC writes an OpenRPC 1.3 document for each api with JSON-RPC

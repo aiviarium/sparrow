@@ -3,10 +3,10 @@ package docs
 import (
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/ast"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/rpc"
-	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
+	"github.com/aiviarium/sparrow/go/lang/ast"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/rpc"
+	"github.com/aiviarium/sparrow/go/lang/syntax"
 )
 
 // surfaceCode is an error's effective code on one surface that reports

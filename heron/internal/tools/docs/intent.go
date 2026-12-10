@@ -1,10 +1,10 @@
 package docs
 
 import (
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
+	"github.com/aiviarium/sparrow/go/lang/project"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // The renderers of the intent kinds: goals, actors and personas, parts and

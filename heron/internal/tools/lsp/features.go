@@ -9,11 +9,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/format"
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
-	"github.com/aiviarium/sparrow/heron/internal/core/types"
+	"github.com/aiviarium/sparrow/go/lang/format"
+	"github.com/aiviarium/sparrow/go/lang/project"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/syntax"
+	"github.com/aiviarium/sparrow/go/lang/types"
 )
 
 // position decodes a position request into a file and a byte offset.

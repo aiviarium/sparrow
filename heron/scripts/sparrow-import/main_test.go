@@ -7,9 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/check"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/rpc"
+	"github.com/aiviarium/sparrow/go/lang/check"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/rpc"
+	// Heron's standard packages, which register with the resolver.
+	_ "github.com/aiviarium/sparrow/heron/std"
 )
 
 // Interface documents as two products' Go builders wrote them

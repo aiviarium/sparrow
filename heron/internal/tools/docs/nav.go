@@ -5,8 +5,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/diag"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/diag"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // Every lens has one navigation: the pages it keeps, nested as the tree

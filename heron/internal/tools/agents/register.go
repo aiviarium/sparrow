@@ -9,9 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/gen"
+	"github.com/aiviarium/sparrow/go/lang/gen"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/heron/internal/core/lint"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
 	"github.com/aiviarium/sparrow/heron/internal/tools/docs"
 )
 

@@ -1,10 +1,10 @@
 package impl
 
 import (
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/types"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/types"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
+	"github.com/aiviarium/sparrow/go/lang/project"
 )
 
 // Contract coverage: of the rules about the boundary, those whose subject

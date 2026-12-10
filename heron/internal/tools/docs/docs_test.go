@@ -9,11 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/check"
-	"github.com/aiviarium/sparrow/heron/internal/core/fixtures"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/std"
+	"github.com/aiviarium/sparrow/go/lang/check"
+	"github.com/aiviarium/sparrow/go/lang/fixtures"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 	uistrings "github.com/aiviarium/sparrow/heron/web/strings"
 )
 
@@ -123,9 +122,9 @@ func checkVisibleText(t *testing.T, name string, s *Site) {
 	for _, v := range uistrings.All() {
 		addWords(v)
 	}
-	fs.WalkDir(std.FS, ".", func(p string, d fs.DirEntry, err error) error {
+	fs.WalkDir(resolve.StdFS(), ".", func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
-			b, _ := std.FS.ReadFile(p)
+			b, _ := fs.ReadFile(resolve.StdFS(), p)
 			addWords(string(b))
 		}
 		return nil

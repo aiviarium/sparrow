@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	langcli "github.com/aiviarium/sparrow/go/lang/cli"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/heron/internal/core/cli"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
 )
 
 const planSrc = `import("std/files@1")
@@ -54,7 +55,7 @@ func heronPlan(t *testing.T, dir string, args ...string) (int, string, string) {
 	r := registry.New()
 	cli.Register(r)
 	e, out, errb := env(dir)
-	code := cli.Main(r, append([]string{"plan"}, args...), e)
+	code := langcli.Main(r, append([]string{"plan"}, args...), e)
 	return code, out.String(), errb.String()
 }
 

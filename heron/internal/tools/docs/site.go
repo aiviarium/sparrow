@@ -6,19 +6,19 @@
 package docs
 
 import (
+	"github.com/aiviarium/sparrow/go/lang/jsonnames"
+	"github.com/aiviarium/sparrow/go/lang/rpc"
 	"github.com/aiviarium/sparrow/heron/internal/core/icon"
-	"github.com/aiviarium/sparrow/heron/internal/core/jsonnames"
-	"github.com/aiviarium/sparrow/heron/internal/core/rpc"
 	"slices"
 	"sort"
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
+	"github.com/aiviarium/sparrow/go/lang/syntax"
+	"github.com/aiviarium/sparrow/go/lang/types"
 	"github.com/aiviarium/sparrow/heron/internal/core/lens"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/specmodel"
-	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
-	"github.com/aiviarium/sparrow/heron/internal/core/types"
 )
 
 // Options configure a site.

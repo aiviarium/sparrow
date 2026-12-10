@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 const devTree = `import("std/schema@1", "std/doc@1", "std/site@1")

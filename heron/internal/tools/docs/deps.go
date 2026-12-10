@@ -1,7 +1,7 @@
 package docs
 
 import (
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 // taskNeeds returns the tasks among a node's children and the tasks each

@@ -16,7 +16,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/fixtures"
+	"github.com/aiviarium/sparrow/go/lang/fixtures"
 	"github.com/aiviarium/sparrow/heron/internal/tools/server/apigen/spec"
 )
 

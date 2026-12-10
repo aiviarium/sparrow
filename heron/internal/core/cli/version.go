@@ -3,7 +3,7 @@ package cli
 import (
 	"fmt"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
+	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/heron/internal/core/version"
 )
 

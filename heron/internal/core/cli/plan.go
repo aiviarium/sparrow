@@ -10,11 +10,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/aiviarium/sparrow/heron/internal/core/ast"
-	"github.com/aiviarium/sparrow/heron/internal/core/check"
-	"github.com/aiviarium/sparrow/heron/internal/core/diag"
-	"github.com/aiviarium/sparrow/heron/internal/core/registry"
-	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
+	"github.com/aiviarium/sparrow/go/lang/ast"
+	"github.com/aiviarium/sparrow/go/lang/check"
+	langcli "github.com/aiviarium/sparrow/go/lang/cli"
+	"github.com/aiviarium/sparrow/go/lang/diag"
+	"github.com/aiviarium/sparrow/go/lang/registry"
+	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
 func planCommand() registry.Command {
@@ -88,7 +89,7 @@ func planRun(env *registry.Env, args []string) int {
 	if o.entry != "" {
 		entryArgs = []string{o.entry}
 	}
-	ids, err := entries(env, entryArgs)
+	ids, err := langcli.Entries(env, entryArgs)
 	if err != nil {
 		return fail(exitUsage, "%v", err)
 	}
@@ -101,7 +102,7 @@ func planRun(env *registry.Env, args []string) int {
 				errs = append(errs, d)
 			}
 		}
-		printDiags(env.Stderr, env, s, errs)
+		langcli.PrintDiags(env.Stderr, env, s, errs)
 		return fail(exitFailed, "the tree doesn't check")
 	}
 	base := o.base
