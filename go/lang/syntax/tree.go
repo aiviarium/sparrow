@@ -1,4 +1,4 @@
-// Package syntax lexes and parses Heron into a lossless syntax tree.
+// Package syntax lexes and parses Sparrow into a lossless syntax tree.
 //
 // Every byte of the input belongs to exactly one token, and printing the
 // tokens in order reproduces the input, even when the input has errors. The

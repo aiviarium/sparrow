@@ -28,7 +28,7 @@ type GeneratedFile struct {
 	Ignored bool
 }
 
-// Generator is a generation adapter for a target of `heron generate`.
+// Generator is a generation adapter for a target of `sparrow generate`.
 type Generator struct {
 	Path   string // such as "gen.ts"
 	Target string

@@ -2,7 +2,7 @@
 
 An extra for outside tooling, like [OpenAPI](#language.exports.openapi): the `.proto` files of the
 tree's `proto.service` bindings, generated on demand, so `buf`, `protoc` and the code generators built
-on them read a Heron service as they read any protobuf package. Every name and number in them
+on them read a Sparrow service as they read any protobuf package. Every name and number in them
 is the one [gRPC and Connect](#language.apis.grpc) gives, the same the docs show.
 
 <rule id="proto_target" refs="system.generator">

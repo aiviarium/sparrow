@@ -566,7 +566,7 @@ site {
 	}
 }
 
-// Prose inside Heron code reads as prose: a `|` line's marker is
+// Prose inside Sparrow code reads as prose: a `|` line's marker is
 // punctuation and its text, like a `{{ }}` body's, is prose at the text
 // colour; only comments take the faint comment colour.
 func TestProseInCode(t *testing.T) {

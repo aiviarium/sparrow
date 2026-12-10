@@ -1,4 +1,4 @@
-// The node kinds of Heron's lossless syntax tree, and the tokens they hold.
+// The node kinds of the Sparrow language's lossless syntax tree, and the tokens they hold.
 //
 // This file is the single description the parser and the typed views share:
 // `go generate ./lang/syntax` writes the kind enum for
@@ -121,6 +121,6 @@ TagAttr = At? Ident Eq? StringLit? LBrace? Expr? RBrace?
 Fence = FenceLine*
 
 // Prose files (.spar.md).
-ProseItem = Heading | HeronFence | Inline
+ProseItem = Heading | SparrowFence | Inline
 Heading = HeadingMark Inline* HeadingId?
-HeronFence = FenceLine Member* FenceLine
+SparrowFence = FenceLine Member* FenceLine

@@ -9,8 +9,9 @@ Go. Browsers can be full clients, but servers and services call each other just 
 browser involved.
 
 This repository holds the protocol's specification, its Go hub and libraries, the `sparrow`
-command, and the TypeScript packages. It also holds **Heron**, the language the specs are written in
-and the `heron` tool that checks them, builds docs from them and runs tasks. Heron sits on top of
+command, and the TypeScript packages, and the **Sparrow language** that services and specs are
+written in, in `.spar` files. It also holds **Heron**, the layer built on the language: the `heron`
+tool adds specification kinds, builds docs from a spec and runs its tasks. Heron sits on top of
 Sparrow's core: `heron/` may use `go/`, and `go/` never uses `heron/`. Heron has its own
 [README](heron/README.md).
 
@@ -26,9 +27,9 @@ material and its notices are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NO
 ## Layout
 
 ```
-spec/                      The specs, each a Heron package: sparrow/, heron/, and authoring/, the guide they follow
+spec/                      The spec, a Sparrow package: sparrow/, with the language and Heron as its sections
 docs/                      The learn sites built from them: sparrow/ and heron/
-go/                        Sparrow's Go module: libraries, the hub, the sparrow command and the Heron language core, go/lang (go/README.md)
+go/                        Sparrow's Go module: libraries, the hub, the sparrow command and the Sparrow language core, go/lang (go/README.md)
 signin/, upgrade/          Go modules a server that embeds the hub shares: sign-in providers, self-upgrade
 packages/                  The TypeScript packages, in one Bun workspace with Heron's JS packages:
   sparrow/                   @aiviarium/sparrow: CBOR, wire format, schemas, sessions, pipe/WebSocket/memory bindings
@@ -69,7 +70,7 @@ scripts/heron version    # the heron command of this checkout, built into .cache
 ```
 
 The `sparrow` command also runs the language: `sparrow check`, `sparrow fmt`, `sparrow generate` and
-`sparrow install` work on any Heron tree, and `heron` runs the same four, with its own stages and
+`sparrow install` work on any Sparrow tree, and `heron` runs the same four, with its own stages and
 targets added.
 
 The lanes are `go`, `signin`, `upgrade`, `vectors`, `ts`, `specs`, `lint` and one for each of Heron's

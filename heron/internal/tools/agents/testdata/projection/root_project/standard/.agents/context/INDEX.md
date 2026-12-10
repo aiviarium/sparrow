@@ -1,6 +1,6 @@
 # 001: agent export
 
-The specification of 001 for agents, as plain Markdown files written from its Heron tree. Read this file first, then open the one file whose summary matches the task.
+The specification of 001 for agents, as plain Markdown files written from its Sparrow tree. Read this file first, then open the one file whose summary matches the task.
 
 ## What it is
 

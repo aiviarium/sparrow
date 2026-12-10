@@ -7,7 +7,7 @@ include(
   "./impl.spar",
 )
 
-| The standard packages that Heron adds to [the ones that come with the language](#sparrow.language.std). Each is Heron source under `std/` in the repository, a
+| The standard packages that Heron adds to [the ones that come with the language](#sparrow.language.std). Each is Sparrow source under `std/` in the repository, a
 | [feature](#heron.specifications.context.feature_kind) here with its purpose and
 | where each of its exports is specified.
 | The package files are the one statement of the surface: the API reference renders their

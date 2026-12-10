@@ -65,7 +65,7 @@ type Model struct {
 	sparrowOps    map[*resolve.Node]*SparrowMethod
 	methods       map[*resolve.Node]*Method
 	jsonOps       map[*resolve.Node]*JSONMethod
-	// typeIn maps a Heron type to the package and message or enum it is.
+	// typeIn maps a Sparrow type to the package and message or enum it is.
 	typeIn map[*resolve.Node]*Message
 	enumIn map[*resolve.Node]*Enum
 
@@ -148,12 +148,12 @@ type Metadata struct {
 	Type   string
 }
 
-// Message is a protobuf message: a Heron type's, or a method's request or
+// Message is a protobuf message: a Sparrow type's, or a method's request or
 // response.
 type Message struct {
 	Name     string
 	Package  string
-	Node     *resolve.Node // the Heron type; nil for a request or response
+	Node     *resolve.Node // the Sparrow type; nil for a request or response
 	Method   *Method       // the method whose request or response it is
 	Doc      string
 	Fields   []*Field
@@ -197,7 +197,7 @@ type Enum struct {
 // EnumValue is one value of an enum.
 type EnumValue struct {
 	Name    string // PARCEL_STATUS_IN_TRANSIT
-	Variant string // IN_TRANSIT, the Heron variant's name
+	Variant string // IN_TRANSIT, the Sparrow variant's name
 	Number  int
 	Doc     string
 }
@@ -291,10 +291,10 @@ func (m *Model) Method(op *resolve.Node) *Method { return m.methods[op] }
 // JSONMethod returns an op's JSON-RPC method, or nil.
 func (m *Model) JSONMethod(op *resolve.Node) *JSONMethod { return m.jsonOps[op] }
 
-// MessageOf returns the message a Heron type is, or nil.
+// MessageOf returns the message a Sparrow type is, or nil.
 func (m *Model) MessageOf(t *resolve.Node) *Message { return m.typeIn[t] }
 
-// EnumOf returns the enum a Heron enum is, or nil.
+// EnumOf returns the enum a Sparrow enum is, or nil.
 func (m *Model) EnumOf(t *resolve.Node) *Enum { return m.enumIn[t] }
 
 // ServiceOf returns the first gRPC service of a contract service, or nil.

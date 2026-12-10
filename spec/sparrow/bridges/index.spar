@@ -38,7 +38,7 @@ no_server_requests: nongoal {{
 | a facet. Both directions follow one [mapping](#bridges.annotations): from a facet's schema
 | and its binding annotations, `sparrow.http`, `sparrow.jsonrpc` and `sparrow.proto`, with
 | defaults where they're absent, so the hub bridges facets it has no source for. A binding
-| in Heron writes those annotations; the annotations only place what the facet declares.
+| in Sparrow writes those annotations; the annotations only place what the facet declares.
 |
 | Every method has a default HTTP route, `POST /sparrow/call/<facet>/<method>`.
 | The hub's [administration document](#hub_admin.document) turns hosting on and configures

@@ -1,9 +1,9 @@
 # Heron
 
-A language for writing down what a system does, and the tool that checks it, runs its tasks
-and builds its docs.
+The layer on the Sparrow language for writing down what a system does: the tool that checks a
+spec, runs its tasks and builds its docs.
 
-A Heron tree is plain text that a team reviews like code: rules, scenarios, APIs, data and
+A Sparrow tree is plain text that a team reviews like code: rules, scenarios, APIs, data and
 prose, in files that refer to each other. `heron` checks that the references hold and the
 data has its types. It formats the files and lints the prose, and `heron run` runs the
 tree's tasks. It also writes a documentation site with a page for each part of the tree, and an export of the
@@ -12,10 +12,11 @@ same diagnostics while you edit.
 
 This folder holds the `heron` binary, its standard packages, the docs theme and the VS
 Code extension. The language itself (parser, checker, formatter, `fmt` and `check`) is in
-Sparrow's Go module, [`go/lang`](../go/lang), which `heron` builds on. What Heron does is specified in Heron, in [`spec/heron`](../spec/heron).
+Sparrow's Go module, [`go/lang`](../go/lang), which `heron` builds on. What Heron does is
+specified in Sparrow, in [`spec/sparrow/heron`](../spec/sparrow/heron).
 
-Heron is at 0.x. A release can still change the language and the standard packages in ways
-that make a tree that checked before fail, so pin the release a project uses.
+Heron is a draft, like the Sparrow spec. A release can still break a tree that checked
+before, so pin the release a project uses.
 
 ## Install
 
@@ -68,7 +69,7 @@ heron generate docs  # the same site as files, in .spar/docs/
 
 The documentation is at [aiviarium.github.io/sparrow/heron](https://aiviarium.github.io/sparrow/heron/),
 the site Heron builds from its own spec. Its sources are [`docs/heron`](../docs/heron) and
-[`spec/heron`](../spec/heron).
+[`spec/sparrow/heron`](../spec/sparrow/heron).
 
 - [Getting started](https://aiviarium.github.io/sparrow/heron/heron_docs.learn.getting_started.html)
   installs `heron` and builds a first tree and its site.
@@ -80,7 +81,7 @@ the site Heron builds from its own spec. Its sources are [`docs/heron`](../docs/
 ## Contributing
 
 See [`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md) at the repository's root. A change to what
-Heron does starts in `spec/heron`, and the checks are `scripts/check heron`.
+Heron does starts in `spec/sparrow/heron`, and the checks are `scripts/check heron`.
 
 ## License
 

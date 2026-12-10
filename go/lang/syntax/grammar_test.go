@@ -261,12 +261,12 @@ func TestProse(t *testing.T) {
 		{"production {{ \"<\" Path TagAttr* \">\" }}", "File(TextNode(Path ProseBlock))", nil},
 		{"e: code(lang = \"ts\") {{ Map<K> }}", "File(Declare(Path NamedType(Path Args(NamedArg(StringLit))) ProseBlock))", nil},
 		{"n: note {{ <b>x</b> }}", "File(Declare(Path NamedType(Path) ProseBlock(Tag(Path TagClose(Path)))))", nil},
-		// headings, heron_fences
-		{"md:# T {#t}\n\nText $a.\n\n```sparrow\nx: y\n```\n", "ProseFile(Heading Insert(Path) HeronFence(Declare(Path NamedType(Path))))", nil},
+		// headings, sparrow_fences
+		{"md:# T {#t}\n\nText $a.\n\n```sparrow\nx: y\n```\n", "ProseFile(Heading Insert(Path) SparrowFence(Declare(Path NamedType(Path))))", nil},
 		{"md:####### seven\n#no\n", "ProseFile", nil},
-		// heron_fences: inside an element a heron fence is code
+		// sparrow_fences: inside an element a sparrow fence is code
 		{"md:<x id=\"a\">\n```sparrow\ny: z\n```\n</x>\n", "ProseFile(Tag(Path TagAttr(StringLit) Fence TagClose(Path)))", nil},
-		{"md:```sparrow\nx: y\n", "ProseFile(HeronFence(Declare(Path NamedType(Path))))", []string{"expected the closing fence"}},
+		{"md:```sparrow\nx: y\n", "ProseFile(SparrowFence(Declare(Path NamedType(Path))))", []string{"expected the closing fence"}},
 	})
 }
 

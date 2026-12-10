@@ -236,7 +236,7 @@ func TestModes(t *testing.T) {
 	}
 }
 
-// An authored page's Heron example is checked as a tree of its own, where
+// An authored page's Sparrow example is checked as a tree of its own, where
 // only the standard packages resolve.
 func TestAuthoredExamplesCheck(t *testing.T) {
 	for _, c := range []struct{ code, want string }{
@@ -369,7 +369,7 @@ s: section {
 	}
 }
 
-// Only heron code blocks of examples on authored pages are checked; an
+// Only sparrow code blocks of examples on authored pages are checked; an
 // insertion of a fact that's gone and a link that resolves nowhere are
 // errors.
 func TestAuthoredPageChecks(t *testing.T) {

@@ -474,7 +474,7 @@ func (s *Site) paramsOf(n *resolve.Node) []opParam {
 	return out
 }
 
-// kindForms are how a node of a kind is written in a Heron file and as an
+// kindForms are how a node of a kind is written in a Sparrow file and as an
 // element of a prose file; the element form is "" for a kind that stands
 // in structure alone.
 func (s *Site) kindForms(k *resolve.Node) (heron, md string) {

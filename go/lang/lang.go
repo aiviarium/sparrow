@@ -1,9 +1,9 @@
-// Package lang checks and evaluates a Heron tree inside another
+// Package lang checks and evaluates a Sparrow tree inside another
 // program: a definition its users write in a package of kinds the program
 // supplies. It reads only the files and packages the caller hands over,
 // installs nothing, and runs a task's code without any grant, the
 // environment, the clock or randomness. It is the same parser, checker and
-// interpreter as the heron command of the same version.
+// interpreter as the sparrow and heron commands of the same version.
 package lang
 
 import (
@@ -55,7 +55,7 @@ type Options struct {
 }
 
 // ErrSteps is the error of a call that took more steps than its budget.
-var ErrSteps = errors.New("heron: the run took more steps than its budget")
+var ErrSteps = errors.New("sparrow: the run took more steps than its budget")
 
 // Severity is a diagnostic's severity.
 type Severity string
@@ -193,10 +193,10 @@ func (t *Tree) Node(path string) *Node { return t.byPath[path] }
 // only when it can't: a missing entry, or a context that ended.
 func Check(ctx context.Context, o Options) (*Tree, error) {
 	if o.Files == nil || o.Entry == "" {
-		return nil, errors.New("heron: a tree needs its files and an entry file")
+		return nil, errors.New("sparrow: a tree needs its files and an entry file")
 	}
 	if _, err := fs.Stat(o.Files, o.Entry); err != nil {
-		return nil, fmt.Errorf("heron: the entry file %s: %w", o.Entry, err)
+		return nil, fmt.Errorf("sparrow: the entry file %s: %w", o.Entry, err)
 	}
 	s := check.NewSession()
 	l := s.Loader
@@ -229,7 +229,7 @@ func Check(ctx context.Context, o Options) (*Tree, error) {
 			return nil, err
 		}
 		if strings.HasPrefix(key, "std/") {
-			return nil, fmt.Errorf("heron: a supplied package can't take the name of a standard package: %s", spec)
+			return nil, fmt.Errorf("sparrow: a supplied package can't take the name of a standard package: %s", spec)
 		}
 		mount := root + "/packages/" + strconv.Itoa(i)
 		l.Mounts[mount] = o.Packages[spec]
@@ -273,17 +273,17 @@ func packageKey(spec string) (string, error) {
 	if strings.HasPrefix(spec, "git+") {
 		g, err := resolve.ParseGitImport(spec)
 		if err != nil {
-			return "", fmt.Errorf("heron: %w", err)
+			return "", fmt.Errorf("sparrow: %w", err)
 		}
 		return g.Name + "@" + strconv.Itoa(g.Major), nil
 	}
 	at := strings.LastIndexByte(spec, '@')
 	if at <= 0 {
-		return "", fmt.Errorf("heron: the supplied package %s names no major version", spec)
+		return "", fmt.Errorf("sparrow: the supplied package %s names no major version", spec)
 	}
 	v, err := strconv.Atoi(strings.TrimPrefix(spec[at+1:], "v"))
 	if err != nil {
-		return "", fmt.Errorf("heron: the supplied package %s names no major version", spec)
+		return "", fmt.Errorf("sparrow: the supplied package %s names no major version", spec)
 	}
 	return spec[:at] + "@" + strconv.Itoa(v), nil
 }

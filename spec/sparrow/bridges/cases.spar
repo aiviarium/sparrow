@@ -3,7 +3,7 @@ cases: section {
   | A bridge is proved by the `parcels` example: its facet `acme.parcels`, served by a node,
   | called over each protocol a hub hosts, and called again through a second hub whose
   | client bridge speaks that protocol to the first. The facet's annotations are those its
-  | Heron bindings write: the base path `/v1`; `getParcel` at `GET /parcels/:id` with
+  | bindings write: the base path `/v1`; `getParcel` at `GET /parcels/:id` with
   | `tenant` in the header `Tenant`, named `parcels.get` on JSON-RPC and `no_side_effects`
   | with `tenant` as metadata on gRPC; `ParcelNotFound` with the status 404; and
   | `InvalidAddress` a sigil with the status 422, the JSON-RPC code -32010 and the gRPC code

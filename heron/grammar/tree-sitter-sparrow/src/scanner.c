@@ -1,4 +1,4 @@
-// The external scanner of the Heron grammar: the tokens a regular lexer
+// The external scanner of the Sparrow grammar: the tokens a regular lexer
 // can't find on its own. It keeps no state between tokens.
 #include "tree_sitter/parser.h"
 

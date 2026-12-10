@@ -12,7 +12,7 @@
 //	sparrow key new | show | upgrade FILE  key files for key sign-in
 //	sparrow node init | run node.json     a node made of commands, joined by enrollment
 //	sparrow echo -hub URL ...             an example node
-//	sparrow check | fmt | generate | install   the language's commands, on Heron trees
+//	sparrow check | fmt | generate | install   the language's commands, on Sparrow trees
 //	sparrow version [--json]             the version, or the release manifest
 //
 // Client commands find the hub in -hub or SPARROW_HUB.
@@ -47,7 +47,7 @@ func init() {
 		{"node", "run a node made of commands (node init|check|run)", nodeMain},
 		{"echo", "run the example echo node", echoMain},
 		{"check", "check the trees of entry points (check [--json] [--watch] [--profile NAME] [ENTRY…])", langCommand("check")},
-		{"fmt", "format Heron files (fmt [--check] [--stdout] [PATH…])", langCommand("fmt")},
+		{"fmt", "format Sparrow files (fmt [--check] [--stdout] [PATH…])", langCommand("fmt")},
 		{"generate", "write the files of generation targets (generate [--entry FILE] [--profile NAME] [TARGET…])", langCommand("generate")},
 		{"install", "install the packages a tree imports as spar.lock pins them (install [--update])", langCommand("install")},
 		{"version", "print the version (version [--json] for the release manifest)", versionMain},

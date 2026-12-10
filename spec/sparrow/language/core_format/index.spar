@@ -14,7 +14,7 @@ include(
   "./tour.spar.md",
 )
 
-| The structured document syntax every [Heron file](#language.core_format.files.heron_file) is written in. It defines no kinds of its own: packages give it the kinds for types, APIs, rules, scenarios and prompts. Its files end in `.spar` and its tool is the `heron` binary.
+| The structured document syntax every [Sparrow file](#language.core_format.files.heron_file) is written in. It defines no kinds of its own: packages give it the kinds for types, APIs, rules, scenarios and prompts. Its files end in `.spar` and its tool is the `heron` binary.
 
 readable_tree: goal(measure = "Any node is found by its path.") {{
   Authors read a tree of files as one tree of named nodes, and find any node by its path.

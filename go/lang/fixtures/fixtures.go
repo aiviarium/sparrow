@@ -23,12 +23,12 @@ import (
 // Modes a fixture can be in. Mode decides which checks apply.
 const (
 	ModeSparrow  = "sparrow"          // a Sparrow file: parses clean, formats to itself, checks clean
-	ModeError    = "sparrow-error"    // Heron that shows an error on purpose: parses losslessly
-	ModeSketch   = "sparrow-sketch"   // Heron with elided parts (…): parses losslessly with recovery
+	ModeError    = "sparrow-error"    // Sparrow that shows an error on purpose: parses losslessly
+	ModeSketch   = "sparrow-sketch"   // Sparrow with elided parts (…): parses losslessly with recovery
 	ModeProse    = "sparrow-md"       // a prose file, .spar.md
 	ModeMacro    = "sparrow-macro"    // a macro's template file, .macro.spar: parses clean as one, formats to itself
 	ModeFragment = "sparrow-fragment" // a fragment file, .fragment.spar: parses clean, formats to itself
-	ModeOther    = "other"            // not Heron: a file tree, a grammar, TS, a commit message
+	ModeOther    = "other"            // not Sparrow: a file tree, a grammar, TS, a commit message
 )
 
 // Block is one fenced code block of an example node of the spec package.
@@ -89,14 +89,14 @@ func (b Block) Name() string {
 	return name + b.Ext()
 }
 
-// IsHeron reports whether the fixture is Heron source of any mode.
-func (b Block) IsHeron() bool {
+// IsSparrow reports whether the fixture is Sparrow source of any mode.
+func (b Block) IsSparrow() bool {
 	return b.Mode == ModeSparrow || b.Mode == ModeError || b.Mode == ModeSketch || b.Mode == ModeProse || b.Mode == ModeMacro || b.Mode == ModeFragment
 }
 
 // TemplateName is the file name a template or fragment file's block gives
 // itself on its first line, as `// resource_ops.macro.spar`, which the
-// example's Heron block names as a macro's or fragment's source; "" when
+// example's Sparrow block names as a macro's or fragment's source; "" when
 // it gives none.
 func (b Block) TemplateName() string {
 	line, _, _ := strings.Cut(b.Content, "\n")

@@ -57,7 +57,7 @@ ignorecase: true
 # "seamless" belongs to OverusedVocabulary, and "a grain of sand" and
 # "the lens cap" are refused by the trailing checks.
 # Heron's fork leaves out "lens" and "surface": both are terms of the
-# Heron language, a lens a view of a tree and a surface what a reader or
+# Sparrow language, a lens a view of a tree and a surface what a reader or
 # a caller sees of it, and its specs use them in their literal sense.
 tokens:
   # --- Reach as a retrieval path ("its primary reach," "per-rule reach,"

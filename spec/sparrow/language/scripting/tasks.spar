@@ -137,7 +137,7 @@ tasks: section {
     task_refs_checked: rule(system.checker) {
       if {{ `@needs` or `@undo` names a node that isn't a task }}
       must {{ report a type error at the argument, since both take a `Ref(task)` }}
-      then {{ the mistake shows in `heron check` and the editor, not only when the task runs }}
+      then {{ the mistake shows in `sparrow check` and the editor, not only when the task runs }}
     }
 
     task_calls: rule(system.interpreter) {

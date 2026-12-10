@@ -36,7 +36,7 @@ described_once: goal(measure = "A service is written once, for every protocol.")
   protocol, tool and client reads it from there.
 }}
 
-| The Heron language, the one source a Sparrow service is written in: the core format and its
+| The Sparrow language, the one source a Sparrow service and its spec are written in, in `.spar` files: the core format and its
 | grammar, the packages that give it kinds, data and types, prose markup, the API layer that
 | describes services for every protocol, the scripting layer, the standard packages, the files
 | the language exports for outside tooling and the library that embeds it in another program.

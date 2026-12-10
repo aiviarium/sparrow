@@ -17,7 +17,7 @@ func TestViews(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, b := range bs {
-		if !b.IsHeron() {
+		if !b.IsSparrow() {
 			continue
 		}
 		tr := syntax.Parse(b.Name(), b.Content)

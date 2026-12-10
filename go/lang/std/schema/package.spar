@@ -1,5 +1,5 @@
 // std/schema: the kinds a package's schema is written with, from the Schemas
-// tab. Schemas are Heron files that import std/schema, so the format
+// tab. Schemas are Sparrow files that import std/schema, so the format
 // describes its own packages.
 //
 // std/schema types its kinds' parameters with std/types, which is itself

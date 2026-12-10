@@ -1118,7 +1118,7 @@ func (b *builder) proseFile(f *File, target *Node, sc *Scope) {
 		top := stack[len(stack)-1]
 		return top.node, top.scope
 	}
-	// The text between headings and heron fences is one run, the prose
+	// The text between headings and sparrow fences is one run, the prose
 	// of the section it's under.
 	var run []syntax.Elem
 	flush := func() {
@@ -1138,7 +1138,7 @@ func (b *builder) proseFile(f *File, target *Node, sc *Scope) {
 	}
 	for _, ch := range f.Tree.Root.Children {
 		x, isNode := ch.(*syntax.Node)
-		if !isNode || (x.Kind != syntax.Heading && x.Kind != syntax.HeronFence) {
+		if !isNode || (x.Kind != syntax.Heading && x.Kind != syntax.SparrowFence) {
 			run = append(run, ch)
 			continue
 		}
@@ -1166,9 +1166,9 @@ func (b *builder) proseFile(f *File, target *Node, sc *Scope) {
 			body := &Scope{Parent: psc, Node: n, File: f, directives: true}
 			n.Body = body
 			stack = append(stack, open{level, n, body})
-		case syntax.HeronFence:
+		case syntax.SparrowFence:
 			n, s := cur()
-			b.members(f, ast.HeronFence{N: x}.Members(), n, s)
+			b.members(f, ast.SparrowFence{N: x}.Members(), n, s)
 		}
 	}
 	flush()

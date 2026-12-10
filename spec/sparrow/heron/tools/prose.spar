@@ -5,7 +5,7 @@ prose: feature(tools.tools_agree, actors.author) {
 
   vale: section {
     | Vale is markup-aware and already holds the team's style guide, so it runs as it is,
-    | on a projection of the prose rather than on raw [Heron files](#sparrow.language.core_format.files.heron_file).
+    | on a projection of the prose rather than on raw [Sparrow files](#sparrow.language.core_format.files.heron_file).
 
     suggestion_fix: term {{
       A fix that's a guess, such as one of Vale's spelling suggestions: offered to a reader as

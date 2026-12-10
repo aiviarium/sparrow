@@ -1,4 +1,4 @@
-// Package format formats Heron files from their lossless syntax tree.
+// Package format formats Sparrow files from their lossless syntax tree.
 //
 // Formatting normalizes layout only: each line's indentation follows from
 // nesting (two spaces per level), trailing spaces are removed, runs of blank
@@ -40,7 +40,7 @@ const (
 	frameCont                      // a value continuing on later lines: start + 2
 	frameRelative                  // {{ }} content: shifted, relative indentation kept
 	frameVerbatim                  // prose files: keep indentation as written
-	frameFence                     // a heron fence in a prose file: members at column 0
+	frameFence                     // a sparrow fence in a prose file: members at column 0
 )
 
 type frame struct {
@@ -198,7 +198,7 @@ func (f *fmter) node(n *syntax.Node) {
 	}
 	pushed := 0
 	switch {
-	case n.Kind == syntax.HeronFence:
+	case n.Kind == syntax.SparrowFence:
 		f.push(frame{kind: frameFence, indent: 0})
 		pushed++
 	case n.Kind == syntax.ProseBlock:

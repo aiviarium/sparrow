@@ -137,7 +137,7 @@ const (
 	TagAttr
 	Fence
 	Heading
-	HeronFence
+	SparrowFence
 	kindCount
 )
 
@@ -275,5 +275,5 @@ var kindNames = [...]string{
 	TagAttr:          "TagAttr",
 	Fence:            "Fence",
 	Heading:          "Heading",
-	HeronFence:       "HeronFence",
+	SparrowFence:     "SparrowFence",
 }

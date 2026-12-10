@@ -14,7 +14,7 @@ import (
 // TypedStrings parse the string form of a type, keyed by the type's path in
 // its standard package, such as "types.Duration". A unit value is a string
 // that the expected type parses, so "30d" is a Duration and "40.00 EUR" is
-// Money. Go backs only the parsing; the types are declared in Heron.
+// Money. Go backs only the parsing; the types are declared in Sparrow.
 var TypedStrings = map[string]func(string) error{
 	"types.Duration":  parseDuration,
 	"types.Money":     parseMoney,

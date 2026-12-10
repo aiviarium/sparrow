@@ -11,7 +11,7 @@ markup: section {
     instead {{ title a part with a section node, whose display name is its heading and whose nesting sets the level }}
   }
 
-  heron_fence_title: rule(author) {
+  sparrow_fence_title: rule(author) {
     should {{ fence code with three backticks, and use `~~~` only for a fence inside a fenced example whose own fence uses backticks }}
   }
 

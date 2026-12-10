@@ -1,4 +1,4 @@
-// Package std embeds Heron's standard packages, which are Heron source: the
+// Package std embeds Heron's standard packages, which are Sparrow source: the
 // specification, the docs site, the implementation tree, CI, agents and
 // lints. The language core's own are in go/lang/std. They're read and
 // checked like any other package; the embedded copy is the fallback a newer

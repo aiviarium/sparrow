@@ -77,7 +77,7 @@ long_form: section {
   @display("A documentation page")
   markup_documentation_page: example {
     | The fenced block inside is shown with `~~~` only because the example's own fence uses
-    | backticks; in a [Heron file](#language.core_format.files.heron_file) it's written with triple backticks. Its braces are text,
+    | backticks; in a [Sparrow file](#language.core_format.files.heron_file) it's written with triple backticks. Its braces are text,
     | because fenced code is verbatim.
     |
     | ```sparrow

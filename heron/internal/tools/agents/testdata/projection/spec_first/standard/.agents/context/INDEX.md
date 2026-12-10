@@ -1,6 +1,6 @@
 # Payments svc: agent export
 
-The specification of Payments svc for agents, as plain Markdown files written from its Heron tree. Read this file first, then open the one file whose summary matches the task.
+The specification of Payments svc for agents, as plain Markdown files written from its Sparrow tree. Read this file first, then open the one file whose summary matches the task.
 
 ## What it is
 

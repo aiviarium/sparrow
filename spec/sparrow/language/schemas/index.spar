@@ -15,5 +15,5 @@ include(
 | How packages declare kinds, categories, flags and annotations, how they mix in one tree, and the fragments and macros that add tree to a body.
 
 packages_extend: goal(measure = "A package adds kinds without changing the binary.") {{
-  Teams add the kinds their domain needs as packages of Heron source, and every tool understands them.
+  Teams add the kinds their domain needs as packages of Sparrow source, and every tool understands them.
 }}

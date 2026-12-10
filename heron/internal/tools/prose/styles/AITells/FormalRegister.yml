@@ -4,7 +4,7 @@ message: "AI formalism: '%s'. Use a plainer everyday word (e.g., 'use', 'help', 
 level: error
 ignorecase: true
 # Heron's fork leaves out "implement": an implementation is how the
-# Heron language relates code to the spec it builds from.
+# Sparrow language relates code to the spec it builds from.
 tokens:
   - utilize
   - utilizes

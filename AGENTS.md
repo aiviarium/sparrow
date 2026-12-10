@@ -1,15 +1,16 @@
 # Working in this repository
 
-Sparrow is a binary, streaming RPC protocol. Heron is the language its spec is written in, and the
-tool that checks it. Both live here. The repository is public and trunk-based.
+Sparrow is a binary, streaming RPC protocol, and the language its services and specs are written
+in, in `.spar` files. Heron is the layer built on the language: specification kinds, docs, tasks and
+agent tooling, in the `heron` binary. Both live here. The repository is public and trunk-based.
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
-| `spec/` | The specs, written in Heron: `sparrow/`, `heron/`, and `authoring/`, the guide they follow |
+| `spec/` | The spec, written in Sparrow: `sparrow/`, with the language in `language/` and Heron in `heron/`, whose `authoring/` package is the guide it follows |
 | `docs/` | The learn sites, `sparrow/` and `heron/`, built by `scripts/pages` |
-| `go/` | Sparrow's Go module: libraries, the hub, the `sparrow` CLI, and the Heron language core in `go/lang/` |
+| `go/` | Sparrow's Go module: libraries, the hub, the `sparrow` CLI, and the Sparrow language core in `go/lang/` |
 | `signin/`, `upgrade/` | Go modules that servers embedding the hub share: sign-in, and self-upgrade |
 | `packages/` | `sparrow` and `client`, the TypeScript packages |
 | `heron/` | Heron's Go module, on top of `go/lang`: the `heron` binary, the specification, docs and agent tooling, `std/` packages, the web assets and editor tooling |
@@ -33,7 +34,7 @@ push, run the lanes your change touches. CI runs the same lanes, and the slow on
 
 ## Rules
 
-- **Spec first.** What Sparrow or Heron does is written in `spec/`, in Heron. A change to behaviour
+- **Spec first.** What Sparrow or Heron does is written in `spec/`, in Sparrow. A change to behaviour
   changes the spec first, then the code. Name the rules a change implements as `sparrow.<section>.<rule>`.
   Where code and spec disagree, the spec wins, or is changed on purpose.
 - **Public.** Nothing in this repository names a private project, an internal host or a private
@@ -43,7 +44,7 @@ push, run the lanes your change touches. CI runs the same lanes, and the slow on
   Sparrow, never the reverse.
 - **Small code.** Delete before adding. Fix the root cause. Write tests for behaviour that earns one,
   and don't test implementation details.
-- **Generated files** (the vectors, `go/adminiface/*.sparrow`, the Heron parser and API code) are
+- **Generated files** (the vectors, `go/adminiface/*.sparrow`, the language's parser, Heron's grammars and API code) are
   regenerated, never edited by hand. The lanes fail when they drift.
 - **Trunk-based on `main`.** No pull requests. One squashed commit per change, with a short specific
   subject that names the component (`go: ...`, `heron: ...`, `spec: ...`, `ci: ...`). No attribution

@@ -1,4 +1,4 @@
-// Package cli dispatches the subcommands of the heron binary and registers
+// Package cli dispatches the subcommands of the sparrow and heron binaries and registers
 // the commands of the language core: fmt, check and install.
 package cli
 

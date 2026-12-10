@@ -24,7 +24,7 @@ var (
 )
 
 // SpecExamples returns the fenced code blocks held in the `|` lines of the
-// `name: example { … }` nodes of a Heron file, with the `|` prefix removed.
+// `name: example { … }` nodes of a Sparrow file, with the `|` prefix removed.
 func SpecExamples(file, src string) []SpecExample {
 	if strings.HasSuffix(file, ".spar.md") {
 		return elementExamples(file, src)
@@ -64,7 +64,7 @@ func SpecExamples(file, src string) []SpecExample {
 	return out
 }
 
-// SpecFiles lists the Heron files of a spec tree, in every folder below
+// SpecFiles lists the Sparrow files of a spec tree, in every folder below
 // its root, sorted. Folders whose names start with a dot, such as a
 // package's rendered .spar/, are skipped.
 func SpecFiles(root string) ([]string, error) {

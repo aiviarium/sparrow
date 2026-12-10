@@ -81,7 +81,7 @@ func (Files) Write(p string, data []byte) error {
 }
 
 // TempDir makes a directory for the run's temp(…) files.
-func (Files) TempDir() (string, error) { return os.MkdirTemp("", "heron-run-") }
+func (Files) TempDir() (string, error) { return os.MkdirTemp("", "sparrow-run-") }
 
 // RemoveAll removes a path and what it holds.
 func (Files) RemoveAll(p string) error { return os.RemoveAll(p) }

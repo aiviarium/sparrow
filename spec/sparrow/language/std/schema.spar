@@ -1,6 +1,6 @@
 @display("std/schema")
 schema: feature {
-  | The kinds a [schema](#language.schemas.kinds.schema) is written with. The format describes its own packages in Heron.
+  | The kinds a [schema](#language.schemas.kinds.schema) is written with. The format describes its own packages in Sparrow.
   |
   | Its surface is declared in `std/schema/package.spar`. Its kinds, from [`kind`](#schema.kind) on, its
   | annotations, flags and categories are declared there, each with what it contains,

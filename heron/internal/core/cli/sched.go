@@ -24,7 +24,7 @@ import (
 // run records give. A task holds one CPU; a <parallel> one also takes the
 // free CPUs no other ready task wants, and its processes see how many it
 // holds as HERON_CPUS. Each worker has a machine of its own, and they take
-// turns: one lock covers the evaluation of Heron code, whose checker fills
+// turns: one lock covers the evaluation of Sparrow code, whose checker fills
 // its caches as it goes, and a task lets go of it while its process runs.
 // The processes are where a run spends its time; they run at once.
 
@@ -47,7 +47,7 @@ type job struct {
 	begin, end time.Time
 	log        []byte // what its processes printed and its log lines
 
-	// A subtask of run_each(…): a command, no Heron code.
+	// A subtask of run_each(…): a command, no Sparrow code.
 	cmd      *eval.Command
 	parent   *job
 	subIdx   int

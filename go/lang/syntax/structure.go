@@ -7,7 +7,7 @@ type stop int
 const (
 	stopEOF   stop = iota // the file root
 	stopBrace             // a `{ … }` body
-	stopFence             // a heron fence in a prose file
+	stopFence             // a sparrow fence in a prose file
 )
 
 // members parses members until the stop: EOF, a `}`, or a closing fence.

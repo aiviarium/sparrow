@@ -781,10 +781,10 @@ func (c *Checker) Fields(n *resolve.Node) []Field {
 	return out
 }
 
-// TypeName renders a field's type as Heron writes it, or "" when unknown.
+// TypeName renders a field's type as Sparrow writes it, or "" when unknown.
 func (f Field) TypeName() string { return f.Type.name() }
 
-// TypeName renders a parameter's type as Heron writes it, or "".
+// TypeName renders a parameter's type as Sparrow writes it, or "".
 func (p Param) TypeName() string { return p.Type.name() }
 
 // TypeDecl is the declaration a parameter's type names, as Draft for

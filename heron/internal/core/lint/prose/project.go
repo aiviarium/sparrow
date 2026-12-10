@@ -199,7 +199,7 @@ func (p *projector) proseFile(root *syntax.Node, owner *resolve.Node) {
 				}
 			}
 			p.close()
-		case isNode && n.Kind == syntax.HeronFence:
+		case isNode && n.Kind == syntax.SparrowFence:
 			flush()
 			p.close()
 			p.walk(n, owner)

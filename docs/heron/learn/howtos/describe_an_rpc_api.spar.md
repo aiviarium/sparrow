@@ -1,5 +1,5 @@
 <howto id="describe_an_rpc_api" @display="Describe an RPC API">
-A service in Heron describes calls, never a protocol, so the same service can be a gRPC
+A service in Sparrow describes calls, never a protocol, so the same service can be a gRPC
 service, a Connect API that browsers call with JSON, a set of JSON-RPC methods and an
 HTTP API at once. You write each call once, with its parameters, its result and its
 errors, and add a binding for each protocol it's served over. A service is also a Sparrow

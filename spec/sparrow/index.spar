@@ -9,9 +9,6 @@ import(
   "std/site@2", "std/spec@3",
 )
 
-// Ported from github.com/aiviarium/sparrow at commit
-// 3028c7bd8e9714267464e47bb17f1fa1301bc39a: spec/core.md, spec/hub-admin.md and
-// spec/reference-server.md. Moving the pin is a change of its own.
 sparrow: package(version = "2.0.0-draft", sealed = true) {
   include(
     "./overview.spar",
@@ -131,9 +128,8 @@ sparrow: package(version = "2.0.0-draft", sealed = true) {
   | its [assets](#assets), and the Sparrow Hub Profile with its [hub facets](#hub_facets), the companion documents
   | [Sparrow Hub Administration](#hub_admin) and [Sparrow Directory](#directory), the
   | [views](#views) renderers draw and the [bridges](#bridges) to other protocols, Sparrow's
-  | [embedded sign-in](#sign_in), the [language](#language) that services are written in,
-  | and the [design note on the reference server](#reference_server). It defines protocol
-  | version 2 and no screens: a view says what to show, and each renderer how. It is ported
-  | from commit `3028c7b` of the Sparrow repository
-  | (`3028c7bd8e9714267464e47bb17f1fa1301bc39a`), whose test vectors go with it.
+  | [embedded sign-in](#sign_in), the [language](#language) that services and specs are
+  | written in, [Heron](#heron), the layer on the language that specs are made with, and the
+  | [design note on the reference server](#reference_server). It defines protocol version 2
+  | and no screens: a view says what to show, and each renderer how.
 }

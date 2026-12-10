@@ -1,6 +1,6 @@
 # Contributing
 
-This repository holds Sparrow, the Heron language and tool, and the specs of both. It is
+This repository holds Sparrow, its language, Heron on top of it, and their spec. It is
 trunk-based: changes go to `main` as one squashed commit each, and there are no pull requests.
 `AGENTS.md` at the root has the layout and the rules in short; this file has the reasons and the steps.
 
@@ -22,7 +22,7 @@ its own, on GitHub-hosted runners, with the same command.
 
 ## Spec first
 
-What Sparrow and Heron do is specified in Heron, in `spec/`, and the code implements it.
+What Sparrow and Heron do is specified in Sparrow, in `spec/`, and the code implements it.
 
 - A new feature, or a change in behaviour, starts as a change to the spec, and the code follows.
 - Before writing code, find the spec sections the change touches. When they don't say what the change
@@ -30,7 +30,7 @@ What Sparrow and Heron do is specified in Heron, in `spec/`, and the code implem
 - Name the rules a commit implements in its body, as `sparrow.<section>.<rule>`.
 - `scripts/check specs` checks, lints and format-checks the spec, the docs and the two implementation
   trees (`index.spar` at the root, and `heron/index.spar`) with the heron of this checkout. The
-  Go tests of `heron/` read the spec from `spec/heron`, so a spec change is tested against the code at once.
+  Go tests of `heron/` read the spec from `spec/sparrow`, so a spec change is tested against the code at once.
 
 Test vectors, the admin interface document in `go/adminiface` and Heron's generated code are
 regenerated, never edited. The `vectors`, `go` and `heron-lint` lanes fail when they are stale.

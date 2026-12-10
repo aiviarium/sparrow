@@ -4,7 +4,7 @@ import("std/jsonrpc@3")
 | server protocol's own, described as the JSON-RPC methods they are, with the protocol's
 | `Content-Length` framing. The [extensions](#tools.lsp.extensions) say what they do.
 
-@display("Heron language server")
+@display("Sparrow language server")
 language_server: service {
   | The methods a client sends `heron lsp` beside the protocol's.
 

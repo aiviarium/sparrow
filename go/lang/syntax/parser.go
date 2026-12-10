@@ -13,14 +13,14 @@ const TemplateSuffix = ".macro.spar"
 // IsTemplate reports whether a file name is a template file's.
 func IsTemplate(name string) bool { return strings.HasSuffix(name, TemplateSuffix) }
 
-// FragmentSuffix ends the name of a fragment file: plain Heron, the body of
+// FragmentSuffix ends the name of a fragment file: plain Sparrow, the body of
 // the fragment whose source names it.
 const FragmentSuffix = ".fragment.spar"
 
 // IsFragmentFile reports whether a file name is a fragment file's.
 func IsFragmentFile(name string) bool { return strings.HasSuffix(name, FragmentSuffix) }
 
-// Parse parses a Heron file. A name ending in ".spar.md" is a prose file.
+// Parse parses a Sparrow file. A name ending in ".spar.md" is a prose file.
 // A template file, ending in ".macro.spar", is structure whose inserts
 // may stand where a name, a segment of one or a value does, as
 // `rule($author)` or `list_${name}s: op`, as the source they fill in is.
@@ -46,7 +46,7 @@ type parser struct {
 	elems []Elem
 	diags []Diagnostic
 	depth int
-	fence string // the marker of the heron fence being parsed
+	fence string // the marker of the sparrow fence being parsed
 	tmpl  bool   // a template file: inserts stand for names and values
 
 	// Offsets where a speculative parse already failed, so retries stay linear.

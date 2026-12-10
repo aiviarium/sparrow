@@ -18,7 +18,7 @@ contract's types, so one type can have several wire forms.
 `json.encode(value)` writes a value as JSON text and `json.decode(Type, text)` reads one
 back as the type.
 
-| Heron value                  | JSON                                  |
+| Sparrow value                  | JSON                                  |
 | ---------------------------- | ------------------------------------- |
 | `String`, `Bool`, `null`     | a string, `true` or `false`, `null`   |
 | `Int`, `Float`               | a number                              |

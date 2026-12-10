@@ -18,7 +18,7 @@ names.
 </rule>
 
 <rule id="heron_file_root" refs="system.checker">
-<must>let a [Heron file](#language.core_format.files.heron_file)'s root contain any member, of any kind of the packages in its `import`</must>
+<must>let a [Sparrow file](#language.core_format.files.heron_file)'s root contain any member, of any kind of the packages in its `import`</must>
 </rule>
 
 <rule id="prose_file_root" refs="system.checker">

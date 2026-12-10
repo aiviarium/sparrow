@@ -1,6 +1,6 @@
 # Library {#library}
 
-Another program can take [Heron files](#language.core_format.files.heron_file) as its own input,
+Another program can take [Sparrow files](#language.core_format.files.heron_file) as its own input,
 such as a definition its users write in a package of kinds the program provides. The
 [library](#system.library) lets it check and evaluate such a tree in its own process, without
 the `heron` command, the network or a file outside what it hands over. The tree's code runs only

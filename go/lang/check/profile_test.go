@@ -73,8 +73,8 @@ kept: note {{ Kept in every profile. }}
 	}
 }
 
-// env.profile is set by Heron, so a tree that amends it is reported.
-func TestProfileSetByHeron(t *testing.T) {
+// env.profile is set by the checker, so a tree that amends it is reported.
+func TestProfileSetByChecker(t *testing.T) {
 	res := profileTree(t, `import("std/env@1")
 
 env.profile = "staging"
@@ -84,11 +84,11 @@ env.profile = "staging"
 	}
 	found := false
 	for _, d := range res.Diags {
-		if strings.Contains(d.Message, "set by Heron") {
+		if strings.Contains(d.Message, "set by the checker") {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatalf("no set-by-Heron diagnostic: %v", res.Diags)
+		t.Fatalf("no set-by-checker diagnostic: %v", res.Diags)
 	}
 }

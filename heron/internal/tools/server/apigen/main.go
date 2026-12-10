@@ -1,5 +1,5 @@
-// Command apigen reads the server's API, declared in Heron as `spec_server`,
-// through the same check every Heron tree goes through, and writes the Go
+// Command apigen reads the server's API, declared in Sparrow as `spec_server`,
+// through the same check every Sparrow tree goes through, and writes the Go
 // handlers of its ops.
 //
 //	go run ./internal/tools/server/apigen \

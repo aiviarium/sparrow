@@ -1706,7 +1706,7 @@ func (e *agentExport) index(files []AgentFile) []byte {
 	s := e.s
 	var b strings.Builder
 	b.WriteString("# " + e.siteTitle() + ": agent export\n\n")
-	b.WriteString("The specification of " + e.siteTitle() + " for agents, as plain Markdown files written from its Heron tree. Read this file first, then open the one file whose summary matches the task.\n")
+	b.WriteString("The specification of " + e.siteTitle() + " for agents, as plain Markdown files written from its Sparrow tree. Read this file first, then open the one file whose summary matches the task.\n")
 	top := e.top
 	var about []string
 	if p := s.proseMD(top); p != "" {

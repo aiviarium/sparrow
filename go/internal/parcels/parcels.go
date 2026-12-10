@@ -1,5 +1,5 @@
 // Package parcels is the example facet of sparrow.bridges.cases, `acme.parcels`,
-// with the annotations its Heron bindings write, served by a handler. The
+// with the annotations its bindings write, served by a handler. The
 // bridge tests and the conformance tests call it.
 package parcels
 

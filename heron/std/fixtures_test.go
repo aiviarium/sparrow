@@ -9,7 +9,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/diag"
 )
 
-// Every Heron code block of the spec's examples, Heron's and Sparrow's,
+// Every Sparrow code block of the spec's examples, Heron's and Sparrow's,
 // checks clean against all the standard packages, except blocks that show
 // an error and the pending ones, which must still fail so the list can't go
 // stale. The core's own test leaves out those that need Heron's packages.
@@ -34,5 +34,5 @@ func TestFixturesCheckClean(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("%d of %d Heron examples check clean", clean, len(runs))
+	t.Logf("%d of %d Sparrow examples check clean", clean, len(runs))
 }

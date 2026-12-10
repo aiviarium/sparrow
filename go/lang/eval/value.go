@@ -16,7 +16,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
-// Value is a Heron value at run time. It is one of:
+// Value is a Sparrow value at run time. It is one of:
 //
 //   - nil for null
 //   - bool, int64, float64 and string

@@ -1,5 +1,5 @@
 // Package std embeds the standard packages of the language core, which are
-// Heron source. They're read and checked like any other package; the
+// Sparrow source. They're read and checked like any other package; the
 // embedded copy is the fallback a newer copy from the registry replaces.
 package std
 

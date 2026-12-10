@@ -21,7 +21,7 @@ type TB interface {
 	TempDir() string
 }
 
-// FixtureRun is one checked Heron example of the spec package.
+// FixtureRun is one checked Sparrow example of the spec package.
 type FixtureRun struct {
 	Block   fixtures.Block
 	Session *Session
@@ -36,7 +36,7 @@ type FixtureRun struct {
 	Pending string
 }
 
-// CheckFixtures checks every Heron code block of the spec package's
+// CheckFixtures checks every Sparrow code block of the spec package's
 // examples, each in the context fixtures/contexts.txt gives it, and
 // reports a pending list that names a key that's no checked block. With
 // core, it leaves out the examples that need Heron's standard packages,
@@ -72,7 +72,7 @@ func CheckFixtures(t TB, root string, core bool) []FixtureRun {
 	}{{"pending.txt", pend}, {"contexts.txt", contexts}, {"heron.txt", heron}} {
 		for k := range list.m {
 			if !seen[k] {
-				t.Errorf("fixtures/%s lists %s, which is no Heron example of the spec", list.name, k)
+				t.Errorf("fixtures/%s lists %s, which is no Sparrow example of the spec", list.name, k)
 			}
 		}
 	}

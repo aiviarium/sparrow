@@ -9,7 +9,7 @@ import { openapi } from './facet.mjs'
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
 const vectors = json('../../../../../test-vectors/views.json').vectors
 
-// The parcels example as Heron wrote it for the hub: its OpenAPI document and its authored view.
+// The parcels example as its spec wrote it for the hub: its OpenAPI document and its authored view.
 const parcels = describe(json('./parcels.openapi.json'))
 const track = json('./parcels.track.json')
 const f = parcels.facets['acme.parcels']

@@ -177,7 +177,7 @@ func (s *Site) exampleNode(k *resolve.Node, kids, child bool) *exNode {
 	return e
 }
 
-// heronText writes an example node as a Heron file writes it, recording
+// heronText writes an example node as a Sparrow file writes it, recording
 // where each child starts and ends.
 func (e *exNode) heronText(b *strings.Builder, indent string, spans map[*exNode][2]int) {
 	start := b.Len()

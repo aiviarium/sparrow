@@ -40,7 +40,7 @@ const maxSafeInt = 1<<53 - 1
 // SparrowFacet is one facet or interface: its services, and the types and
 // sigils their methods reach.
 type SparrowFacet struct {
-	// ID is the facet id heron gives it for the schema it writes, from 16
+	// ID is the facet id the generator gives it for the schema it writes, from 16
 	// in the order the facets are declared; a node or hub picks its own.
 	// An interface has none.
 	ID      uint64
@@ -215,7 +215,7 @@ func (m *SparrowMethod) ErrorSigils() []uint64 {
 
 // SparrowType is a type definition of a facet.
 type SparrowType struct {
-	Node *resolve.Node // the Heron type; nil for a method's input
+	Node *resolve.Node // the Sparrow type; nil for a method's input
 	Name string
 	Kind schema.TypeKind
 	ID   uint64
@@ -401,7 +401,7 @@ func (m *Model) SparrowServiceOf(api *resolve.Node) *SparrowService {
 // SparrowMethod returns a call's first Sparrow method, or nil.
 func (m *Model) SparrowMethod(op *resolve.Node) *SparrowMethod { return m.sparrowOps[op] }
 
-// SparrowTypeOf returns the type definition a Heron type is in a facet,
+// SparrowTypeOf returns the type definition a Sparrow type is in a facet,
 // or nil.
 func (m *Model) SparrowTypeOf(n *resolve.Node) *SparrowType {
 	for _, f := range m.Facets {
@@ -1127,7 +1127,7 @@ func (m *Model) sparrowInput(f *SparrowFacet, svc *SparrowService, meth *Sparrow
 	return t
 }
 
-// sparrowRef maps a Heron type to a reference, making the definitions it
+// sparrowRef maps a Sparrow type to a reference, making the definitions it
 // reaches.
 func (m *Model) sparrowRef(f *SparrowFacet, t Type) SparrowRef {
 	fail := func(reason string) SparrowRef {

@@ -288,7 +288,7 @@ func inProse(anc []*syntax.Node) bool {
 			return false
 		case syntax.ProseLines, syntax.ProseBlock, syntax.Doc, syntax.ProseFile, syntax.ProseLine, syntax.DocLine:
 			return true
-		case syntax.Code, syntax.StructBody, syntax.HeronFence:
+		case syntax.Code, syntax.StructBody, syntax.SparrowFence:
 			return false
 		}
 	}

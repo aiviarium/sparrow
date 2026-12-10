@@ -15,20 +15,20 @@ import (
 func fmtCommand(r *registry.Registry) registry.Command {
 	return registry.Command{
 		Name:    "fmt",
-		Summary: "Formats Heron files from the lossless syntax tree",
+		Summary: "Formats Sparrow files from the lossless syntax tree",
 		Usage:   "[--check] [--stdout] [paths…]",
 		Run:     func(env *registry.Env, args []string) int { return runFmt(env, args, r) },
 	}
 }
 
-// isHeronFile reports whether name is a Heron source or prose file.
-func isHeronFile(name string) bool {
+// isSparrowFile reports whether name is a Sparrow source or prose file.
+func isSparrowFile(name string) bool {
 	return strings.HasSuffix(name, ".spar") || strings.HasSuffix(name, ".spar.md")
 }
 
-// heronFiles expands paths into Heron files; directories are walked, and
+// sparrowFiles expands paths into Sparrow files; directories are walked, and
 // directories starting with "." or named node_modules are skipped.
-func heronFiles(dir string, paths []string) ([]string, error) {
+func sparrowFiles(dir string, paths []string) ([]string, error) {
 	if len(paths) == 0 {
 		paths = []string{"."}
 	}
@@ -52,7 +52,7 @@ func heronFiles(dir string, paths []string) ([]string, error) {
 			if d.IsDir() && path != p && (strings.HasPrefix(d.Name(), ".") || d.Name() == "node_modules") {
 				return filepath.SkipDir
 			}
-			if !d.IsDir() && isHeronFile(d.Name()) {
+			if !d.IsDir() && isSparrowFile(d.Name()) {
 				out = append(out, path)
 			}
 			return nil
@@ -72,7 +72,7 @@ func runFmt(env *registry.Env, args []string, r *registry.Registry) int {
 	if err := fl.Parse(args); err != nil {
 		return 2
 	}
-	files, err := heronFiles(env.Dir, fl.Args())
+	files, err := sparrowFiles(env.Dir, fl.Args())
 	if err != nil {
 		fmt.Fprintln(env.Stderr, r.Program()+" fmt:", err)
 		return 1

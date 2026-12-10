@@ -188,7 +188,7 @@ func fetch(ctx context.Context, root, name string, pin Pin, git Git) (string, er
 // beside where the package is installed, for the caller to check before it
 // places it with place.
 func stage(ctx context.Context, root, name string, pin Pin, git Git) (string, error) {
-	tmp, err := os.MkdirTemp("", "heron-git-")
+	tmp, err := os.MkdirTemp("", "sparrow-git-")
 	if err != nil {
 		return "", err
 	}

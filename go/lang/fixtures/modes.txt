@@ -1,10 +1,10 @@
-# Modes for the code blocks of the spec's examples that aren't plain Heron
+# Modes for the code blocks of the spec's examples that aren't plain Sparrow
 # files, keyed by example node path. Every other block whose fence says
-# text, heron or nothing is Heron, heron.md is a prose file, macro.spar a
+# text, sparrow or nothing is Sparrow, spar.md is a prose file, macro.spar a
 # macro's template file and fragment.spar a fragment file (named on its
 # first line, as // name.macro.spar or // name.fragment.spar, and checked
-# as the source of the example's Heron block), and other
+# as the source of the example's Sparrow block), and other
 # languages are "other".
-# Modes: heron, sparrow-error, sparrow-sketch (elides parts with …), sparrow-md, sparrow-macro, sparrow-fragment, other.
+# Modes: sparrow, sparrow-error, sparrow-sketch (elides parts with …), sparrow-md, sparrow-macro, sparrow-fragment, other.
 
 sparrow.language.grammar.productions.surface    other    # the surface grammar, in EBNF

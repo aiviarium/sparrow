@@ -1,4 +1,4 @@
-// Package docs renders a checked Heron tree as documentation: the static
+// Package docs renders a checked Sparrow tree as documentation: the static
 // site `heron generate docs` writes, and the pages, nodes and fragments the
 // spec browser and the language server's heron/preview show. Every kind
 // renders through the renderer registered for it (registry.SetRenderer); a

@@ -1,6 +1,6 @@
 // Package adminiface defines sparrow.hub.admin v1, the standard hub
 // administration interface (sparrow.hub_admin.interface): the interface
-// document, written in Heron in heron/index.spar and embedded as the
+// document, written in Sparrow in heron/index.spar and embedded as the
 // document heron/generate.sh writes, the facet a hub publishes for it, and
 // its type, method and sigil IDs.
 //
@@ -162,7 +162,7 @@ func Methods(ann schema.Annotations) []schema.Method {
 }
 
 // Interface returns the interface document sparrow.hub.admin 1.4.0, written
-// in Heron in heron/index.spar. It carries no annotations; Facet adds the
+// in Sparrow in heron/index.spar. It carries no annotations; Facet adds the
 // sparrow.level hint.
 func Interface() *schema.Interface { return decoded().Clone() }
 

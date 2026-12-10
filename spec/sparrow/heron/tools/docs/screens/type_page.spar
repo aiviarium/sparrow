@@ -64,7 +64,7 @@ type_page: screen(route = "/<type>.html", tools.docs.screens.type_page.type_card
     }
 
     filled_example: rule(system.docs_generator) {
-      must {{ show under Example the type's declaration beside a value of it written in Heron with every field filled in }}
+      must {{ show under Example the type's declaration beside a value of it written in Sparrow with every field filled in }}
     }
 
     filled_example_values: rule(system.docs_generator) {

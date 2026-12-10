@@ -51,7 +51,7 @@ files: section {
 
   entry_from_folder: rule(system.checker) {
     must {{ read a folder given as the [entry point](#language.core_format.files.entry_point) as its `index.spar` }}
-    then {{ `heron check spec` and `heron check spec/index.spar` check the same tree }}
+    then {{ `sparrow check spec` and `sparrow check spec/index.spar` check the same tree }}
   }
 
   one_identity: rule(system.checker) {

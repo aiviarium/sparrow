@@ -10,7 +10,7 @@ import (
 
 func repoRoot() string { return filepath.Join("..", "..") }
 
-// Every Heron code block of Sparrow's language examples checks clean
+// Every Sparrow code block of Sparrow's language examples checks clean
 // against the core's standard packages, except the blocks that need
 // Heron's, which Heron's tests check, those that show an error and the
 // pending ones, which must still fail so the list can't go stale.
@@ -35,5 +35,5 @@ func TestFixturesCheckClean(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("%d of %d Heron examples check clean", clean, len(runs))
+	t.Logf("%d of %d Sparrow examples check clean", clean, len(runs))
 }

@@ -187,7 +187,7 @@ sparrow: feature {
     method_names: rule {
       while {{ a method's or notification's entry sets `name` }}
       must {{ name the method by it, as it is, rather than by its call }}
-      then {{ a method whose name a call can't have, such as `import`, is written in Heron }}
+      then {{ a method whose name a call can't have, such as `import`, is written in Sparrow }}
       example {{ `import_op = method(4, name = "import")` names the method of the call `import_op` `import` }}
     }
 
@@ -208,7 +208,7 @@ sparrow: feature {
     doc_annotations: rule {
       while {{ a facet sets `doc_key` or leaves it out, which is `sparrow.doc`, or an interface sets it }}
       must {{ write the doc comment of each of its services, methods, types, fields, [tombstones](#language.apis.sparrow.tombstone) included, union variants and sigils, an enum value's for its sigil, and of a `sparrow.facet` block for the facet, into that one's annotations under that key }}
-      then {{ an interface whose documents hold their docs as annotations, as one built some other way may, is written in Heron with the same bytes and hash }}
+      then {{ an interface whose documents hold their docs as annotations, as one built some other way may, is written in Sparrow with the same bytes and hash }}
       example {{ with `doc_key = "doc"`, `/// One job of user:\<sub>.` above the call `get` gives the method the annotation `"doc": "One job of user:<sub>."` }}
     }
 
@@ -357,7 +357,7 @@ sparrow: feature {
   }
 
   types: section {
-    | | Heron                          | Sparrow                                   |
+    | | Language                       | Sparrow                                   |
     | | ------------------------------ | ----------------------------------------- |
     | | `String`, `Prose`, `Decimal`   | `string`, a decimal as its text           |
     | | `Bool`, `Bytes`                | `bool`, `bytes`                           |
@@ -387,7 +387,7 @@ sparrow: feature {
     }
 
     type_defs_alias: rule {
-      must {{ define a Heron [alias](#language.data.values.alias) as a type definition of kind 3 that names its target, and name each as the type }}
+      must {{ define an [alias](#language.data.values.alias) as a type definition of kind 3 that names its target, and name each as the type }}
     }
 
     type_defs_generic: rule {

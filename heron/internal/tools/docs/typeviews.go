@@ -208,7 +208,7 @@ func snakeName(name string) string {
 	return b.String()
 }
 
-// heronValue is a value of a type written in Heron with every field
+// heronValue is a value of a type written in Sparrow with every field
 // filled in, or "" where the type has no value to write.
 func (s *Site) heronValue(x texpr, stack []*resolve.Node, indent string) string {
 	switch x.name {

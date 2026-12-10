@@ -6,7 +6,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/syntax"
 )
 
-// TestFixturePrefixes: every prefix of every Heron fixture re-parses
+// TestFixturePrefixes: every prefix of every Sparrow fixture re-parses
 // losslessly, which exercises error recovery on half-written files.
 func TestFixturePrefixes(t *testing.T) {
 	n := 0

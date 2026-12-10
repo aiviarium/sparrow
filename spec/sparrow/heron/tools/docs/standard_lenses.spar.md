@@ -1,6 +1,6 @@
 # Standard lenses {#standard_lenses}
 
-`std/site` provides four lenses, declared in Heron like any other: `user`, for the developers
+`std/site` provides four lenses, declared in Sparrow like any other: `user`, for the developers
 who use what a tree describes; `contributor`, for the people who work on the product itself;
 `explore`, the whole tree; and `agent`, the whole spec in Markdown for agents. [The standard lenses](#tools.docs.standard_lenses.standard_lens_declarations)
 are written out below as a file that declares them; a site chooses among them, and a package overrides one by

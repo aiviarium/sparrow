@@ -1,10 +1,10 @@
-// std/env: the profile a tree is read in. Heron sets env.profile to the
+// std/env: the profile a tree is read in. The checker sets env.profile to the
 // profile `--profile` names, and the profile annotation keeps a node or
 // group only in its profile.
 import("std/schema@1")
 
 env: package(version = "1.0", requires = ["std/types@3"]) {
-  /// The environment Heron sets for the active profile.
+  /// The environment the checker sets for the active profile.
   env<export>: Env
 
   /// The environment a tree reads: the profile it's read in.

@@ -12,7 +12,7 @@ kind_page: screen(route = "/_schema.<kind>.html") {
     }
 
     both_forms: rule(system.docs_generator) {
-      must {{ show how a node of the kind is written in a [Heron file](#sparrow.language.core_format.files.heron_file), as `name: rule(refs…) { … }`, and as an element of a [prose file](#sparrow.language.core_format.prose_layer.prose_file), as `<rule id="name" refs="…">…</rule>` }}
+      must {{ show how a node of the kind is written in a [Sparrow file](#sparrow.language.core_format.files.heron_file), as `name: rule(refs…) { … }`, and as an element of a [prose file](#sparrow.language.core_format.prose_layer.prose_file), as `<rule id="name" refs="…">…</rule>` }}
     }
 
     both_forms_params: rule(system.docs_generator) {
@@ -20,7 +20,7 @@ kind_page: screen(route = "/_schema.<kind>.html") {
     }
 
     both_forms_structure: rule(system.docs_generator) {
-      must {{ show the [Heron file](#sparrow.language.core_format.files.heron_file) form alone for a kind that says `modes = [structure]` }}
+      must {{ show the [Sparrow file](#sparrow.language.core_format.files.heron_file) form alone for a kind that says `modes = [structure]` }}
     }
   }
 

@@ -1,4 +1,4 @@
-// Command sparrow-import writes Heron source for Sparrow interface
+// Command sparrow-import writes Sparrow source for Sparrow interface
 // documents, so that an interface built some other way is written in
 // Heron once and `heron generate sparrow` gives back the same bytes:
 //
@@ -274,7 +274,7 @@ func writeFile(p string, b []byte) error {
 
 type writer struct{}
 
-// snake is a camel-case Sparrow name as Heron writes it with case = camel,
+// snake is a camel-case Sparrow name as Sparrow writes it with case = camel,
 // refused when case = camel wouldn't give it back.
 func snake(name string) (string, error) {
 	var sb strings.Builder

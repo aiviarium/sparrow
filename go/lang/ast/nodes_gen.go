@@ -295,7 +295,7 @@ func AsInline(n *syntax.Node) Inline {
 	return nil
 }
 
-// ProseItem is one of: Heading, HeronFence, Link, ShortLink, Insert, Tag, Fence.
+// ProseItem is one of: Heading, SparrowFence, Link, ShortLink, Insert, Tag, Fence.
 //
 //sumtype:decl
 type ProseItem interface {
@@ -306,7 +306,7 @@ type ProseItem interface {
 // IsProseItemKind reports whether nodes of kind k are ProseItem.
 func IsProseItemKind(k syntax.Kind) bool {
 	switch k {
-	case syntax.Heading, syntax.HeronFence, syntax.Link, syntax.ShortLink, syntax.Insert, syntax.Tag, syntax.Fence:
+	case syntax.Heading, syntax.SparrowFence, syntax.Link, syntax.ShortLink, syntax.Insert, syntax.Tag, syntax.Fence:
 		return true
 	}
 	return false
@@ -320,8 +320,8 @@ func AsProseItem(n *syntax.Node) ProseItem {
 	switch n.Kind {
 	case syntax.Heading:
 		return Heading{n}
-	case syntax.HeronFence:
-		return HeronFence{n}
+	case syntax.SparrowFence:
+		return SparrowFence{n}
 	case syntax.Link:
 		return Link{n}
 	case syntax.ShortLink:
@@ -1261,16 +1261,16 @@ func (n Heading) Inlines() []Inline {
 }
 func (n Heading) HeadingId() *syntax.Token { return token(n.N, syntax.HeadingId, 0) }
 
-// HeronFence is a typed view of a syntax.HeronFence node.
-type HeronFence struct{ N *syntax.Node }
+// SparrowFence is a typed view of a syntax.SparrowFence node.
+type SparrowFence struct{ N *syntax.Node }
 
 // Syntax returns the underlying node.
-func (n HeronFence) Syntax() *syntax.Node { return n.N }
+func (n SparrowFence) Syntax() *syntax.Node { return n.N }
 
-func (HeronFence) isProseItem() {}
+func (SparrowFence) isProseItem() {}
 
-func (n HeronFence) FenceLine() *syntax.Token { return token(n.N, syntax.FenceLine, 0) }
-func (n HeronFence) Members() []Member {
+func (n SparrowFence) FenceLine() *syntax.Token { return token(n.N, syntax.FenceLine, 0) }
+func (n SparrowFence) Members() []Member {
 	var out []Member
 	for _, c := range children(n.N, IsMemberKind) {
 		out = append(out, AsMember(c))
@@ -1330,8 +1330,6 @@ func Cast(n *syntax.Node) Node {
 		return ForExpr{n}
 	case syntax.Heading:
 		return Heading{n}
-	case syntax.HeronFence:
-		return HeronFence{n}
 	case syntax.IfExpr:
 		return IfExpr{n}
 	case syntax.Insert:
@@ -1386,6 +1384,8 @@ func Cast(n *syntax.Node) Node {
 		return Set{n}
 	case syntax.ShortLink:
 		return ShortLink{n}
+	case syntax.SparrowFence:
+		return SparrowFence{n}
 	case syntax.StringLit:
 		return StringLit{n}
 	case syntax.StringPart:

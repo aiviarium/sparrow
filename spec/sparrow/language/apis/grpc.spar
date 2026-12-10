@@ -4,7 +4,7 @@ grpc: feature {
   | its service, or with `<only>` the calls it lists, to the methods of one gRPC service, and every type
   | the methods use, directly or through other types, to a protobuf message. The binding's
   | `field(…)` and `reserved(…)` statements number the messages, and its `code(…)` statements
-  | set the codes errors are answered with. The projection is fixed by the rules below. The docs, `heron generate proto` and a
+  | set the codes errors are answered with. The projection is fixed by the rules below. The docs, `sparrow generate proto` and a
   | transport agree on every name and number without a second description. The service is
   | served over gRPC by default, and over gRPC-Web and Connect where `protocols` says so.
 
@@ -158,7 +158,7 @@ grpc: feature {
   }
 
   types: section {
-    | | Heron                             | Protobuf                                   | JSON                           |
+    | | Sparrow                           | Protobuf                                   | JSON                           |
     | | --------------------------------- | ------------------------------------------ | ------------------------------ |
     | | `String`, `Bool`, `Bytes`          | `string`, `bool`, `bytes`                  | a string, a boolean, base64    |
     | | `Int`, `Int(bits = 32)`            | `int64`, `int32`                           | a string, a number             |

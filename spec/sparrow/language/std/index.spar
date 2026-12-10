@@ -17,7 +17,7 @@ include(
   "./files.spar",
 )
 
-| The standard packages that come with the language. Each is Heron source under `std/` in the repository, a
+| The standard packages that come with the language. Each is Sparrow source under `std/` in the repository, a
 | feature here with its purpose and where each of its exports is specified.
 | The package files are the one statement of the surface: the API reference renders their
 | types, and this tree links to them rather than repeating them. Only the primitive types are
@@ -48,7 +48,7 @@ embedded_copy: rule(system.checker) {
 }
 
 checked_like_any: rule(system.checker) {
-  must {{ read, resolve and type-check a standard package as the Heron source it is, by the same rules as any package, and report its problems as the importing tree's diagnostics }}
+  must {{ read, resolve and type-check a standard package as the Sparrow source it is, by the same rules as any package, and report its problems as the importing tree's diagnostics }}
   then {{ no kind, type or annotation of a standard package is special to the checker, besides the primitive types }}
 }
 

@@ -1,4 +1,4 @@
-# The context each Heron example of the spec checks in: the names it
+# The context each Sparrow example of the spec checks in: the names it
 # assumes, from fixtures/context/<context>.spar, which become the
 # outermost scope of the example's tree. An example whose tree includes or
 # imports files it doesn't show has them in fixtures/context/files/<key>/,

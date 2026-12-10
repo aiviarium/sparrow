@@ -165,7 +165,7 @@ func (c *Checker) own(n *resolve.Node) {
 		}
 	}
 	if n.Shape == resolve.ShapeSet && n.Name == "profile" && isEnvExport(n.Parent) {
-		c.errorf(n.Decl.File, pathNode(n.Decl.N), "set-by-heron", "env.profile is set by Heron; choose the profile with --profile")
+		c.errorf(n.Decl.File, pathNode(n.Decl.N), "set-by-checker", "env.profile is set by the checker; choose the profile with --profile")
 	}
 	c.bodyContent(n)
 	c.insteadStrength(n)

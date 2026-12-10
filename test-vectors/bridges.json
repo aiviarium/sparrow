@@ -4,7 +4,7 @@
   "vectors": [
     {
       "name": "bridges/parcels/facet",
-      "description": "The facet acme.parcels of sparrow.bridges.cases with the annotations its Heron bindings write: the base path /v1; getParcel at GET /parcels/:id with tenant in the header Tenant, named parcels.get over JSON-RPC and no_side_effects over gRPC; ParcelNotFound with the status 404; InvalidAddress, a sigil, with the status 422, the JSON-RPC code -32010 and the gRPC code INVALID_ARGUMENT.",
+      "description": "The facet acme.parcels of sparrow.bridges.cases with the annotations its bindings write: the base path /v1; getParcel at GET /parcels/:id with tenant in the header Tenant, named parcels.get over JSON-RPC and no_side_effects over gRPC; ParcelNotFound with the status 404; InvalidAddress, a sigil, with the status 422, the JSON-RPC code -32010 and the gRPC code INVALID_ARGUMENT.",
       "spec": "bridges.cases, bridges.annotations",
       "type": "facet",
       "input": [

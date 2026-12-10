@@ -6,7 +6,7 @@
 
 <term id="docs_loader">
 A func of the tree that the [site block](#tools.docs.extending.site_block) names as its
-`versions` or `releases`, written in Heron and run when the site is generated, so the data a
+`versions` or `releases`, written in Sparrow and run when the site is generated, so the data a
 static site shows comes from wherever the project keeps it: a file, a branch read with
 `run("git", …)`, or a service asked with `request(…)`.
 </term>

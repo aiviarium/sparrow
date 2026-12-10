@@ -24,7 +24,7 @@ it. Its prefixes and the common indentation of a `{{ }}` body aren't part of it.
 </rule>
 
 <rule id="one_prose_syntax" refs="system.parser">
-<must>read [prose text](#language.markup.writing.prose_text) as one syntax, Heron-flavored Markdown, with Markdown's forms and [kind elements](#language.markup.tags.component_tag) freely mixed, the same in `|` lines, a `{{ }}` body and a [prose file](#language.core_format.prose_layer.prose_file), and Markdown inside an element read as Markdown</must>
+<must>read [prose text](#language.markup.writing.prose_text) as one syntax, Sparrow-flavored Markdown, with Markdown's forms and [kind elements](#language.markup.tags.component_tag) freely mixed, the same in `|` lines, a `{{ }}` body and a [prose file](#language.core_format.prose_layer.prose_file), and Markdown inside an element read as Markdown</must>
 <then>a [prose file](#language.core_format.prose_layer.prose_file) of elements alone is a [prose_file] like any other, and `<em>text</em>` and `*text*` build the one `std/doc` node</then>
 </rule>
 

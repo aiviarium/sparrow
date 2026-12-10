@@ -6,7 +6,7 @@
 | `sparrow-md` | `.spar.md`   | `sparrow-md.tmLanguage.json`, scope `text.sparrow.markdown`  |
 
 <rule id="languages_contributed" refs="system.editor_extension">
-<must>contribute the table's languages with the [TextMate grammars](#tools.tree_sitter.textmate) as the generator writes them, copied into the extension when it's built, and mark the Heron code a `sparrow-md` file holds as the embedded `heron` language</must>
+<must>contribute the table's languages with the [TextMate grammars](#tools.tree_sitter.textmate) as the generator writes them, copied into the extension when it's built, and mark the Sparrow code a `sparrow-md` file holds as the embedded `heron` language</must>
 <then>a file is coloured the moment it opens, before the language server answers</then>
 </rule>
 

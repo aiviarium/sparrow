@@ -4,7 +4,7 @@
 //
 // Entries of an http.binding that share a method and route form one
 // negotiated route; each is an Offer here. std/http has no transport yet,
-// so nothing in heron serves these routes: this package is what the HTTP
+// so nothing serves these routes yet: this package is what the HTTP
 // transport will dispatch with, and what the docs' grid describes.
 package httpneg
 

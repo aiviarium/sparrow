@@ -37,7 +37,7 @@ responses: section {
 
   transport_errors: rule(system.interpreter) {
     when {{ a transport returns a declared error from a call }}
-    must {{ throw it in the caller as a Heron error of that type, with its fields }}
+    must {{ throw it in the caller as a Sparrow error of that type, with its fields }}
     then {{ `attempt(…)` catches it like any [thrown error](#language.scripting.code.thrown_error) }}
   }
 

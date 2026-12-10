@@ -6,7 +6,7 @@ import (
 )
 
 // A template file is structure whose inserts stand where names and values
-// do, so the editor reads it as Heron: none of these is an error, and each
+// do, so the editor reads it as Sparrow: none of these is an error, and each
 // stays lossless. The same text in a tree file is.
 func TestTemplateFile(t *testing.T) {
 	for _, c := range []struct{ src, shape string }{

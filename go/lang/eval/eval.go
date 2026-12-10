@@ -147,7 +147,7 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("%s:%d:%d: %s", e.File, e.Line, e.Col, e.Msg)
 }
 
-// Throw is an error a func or op threw, as a Heron value such as a
+// Throw is an error a func or op threw, as a Sparrow value such as a
 // ProcessError record. attempt(…) turns it into a Result.
 type Throw struct {
 	Value *Record
@@ -475,7 +475,7 @@ func redact(key string, vars map[string]Value) map[string]Value {
 	return out
 }
 
-// callImpl calls a func built into heron, registered under its path.
+// callImpl calls a func built into the binary, registered under its path.
 func (m *Machine) callImpl(ctx context.Context, n *resolve.Node, impl registry.FuncImpl, vars map[string]Value, st *step) (Value, error) {
 	call := &registry.FuncCall{Func: qualified(n), Args: map[string]any{}, Dir: m.dirOf(n.Decl.File)}
 	for k, v := range vars {

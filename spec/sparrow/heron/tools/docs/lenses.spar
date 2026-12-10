@@ -4,7 +4,7 @@ lenses: section {
   | person who works on the product itself needs every rule in full, with its parts and its
   | gaps. An agent or a reviewer wants the whole tree. A lens is one of these ways
   | through the tree. Every lens of a site is rendered from the same checked tree in the same
-  | run, so no lens can drift from another. Lenses are declared in Heron, and a package
+  | run, so no lens can drift from another. Lenses are declared in Sparrow, and a package
   | adds its own beside the [standard lenses](#tools.docs.standard_lenses).
 
   lens_kind: term {{

@@ -181,7 +181,7 @@ func (p *parser) insertOf(args bool) {
 type inlineCtx struct {
 	prefix string // "|" or "///" in line mode; "" in block and file mode
 	block  bool   // stop at an unescaped `}}`
-	file   bool   // a prose file: headings and heron fences at line starts
+	file   bool   // a prose file: headings and sparrow fences at line starts
 	single bool   // stay on one line (link text, headings)
 	tags   int    // open tags: stop at `</`
 	link   int    // open link text: stop at `]`
@@ -484,7 +484,7 @@ func (p *parser) sparrowFence() {
 		p.err("expected the closing fence")
 	}
 	p.fence = outer
-	p.wrap(m, HeronFence)
+	p.wrap(m, SparrowFence)
 }
 
 func (p *parser) atFenceClose() bool {

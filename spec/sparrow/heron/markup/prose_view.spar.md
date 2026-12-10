@@ -1,6 +1,6 @@
 # Prose view {#prose_view}
 
-Text linters can't read [Heron files](#sparrow.language.core_format.files.heron_file), but the
+Text linters can't read [Sparrow files](#sparrow.language.core_format.files.heron_file), but the
 core knows exactly which parts of a file are prose, because [schemas](#sparrow.language.schemas.kinds.schema) are mode-aware.
 The [prose linter](#system.prose_linter) projects them into regions a text linter
 reads, feeds the regions to Vale and the spec-aware lints, and maps what comes back onto
@@ -61,7 +61,7 @@ A line that starts with `-`, `*`, `+`, or a number and `.` or `)`, and then an o
 </rule>
 
 <rule id="element_regions" refs="system.prose_linter">
-<must>give the text of an element that declares a node to that node, in a region of its own, as its text in a [Heron file](#sparrow.language.core_format.files.heron_file) belongs to it</must>
+<must>give the text of an element that declares a node to that node, in a region of its own, as its text in a [Sparrow file](#sparrow.language.core_format.files.heron_file) belongs to it</must>
 <then>a term's definition in `<term id="x">…</term>` doesn't ask to link the term, and `should` in a rule's `<must>` is a must's</then>
 </rule>
 
@@ -82,7 +82,7 @@ A line that starts with `-`, `*`, `+`, or a number and `.` or `)`, and then an o
 
 <rule id="no_titles" refs="system.prose_linter">
 <must_not>project a section's title, since it comes from a name</must_not>
-<while>the section is declared in a [Heron file](#sparrow.language.core_format.files.heron_file)</while>
+<while>the section is declared in a [Sparrow file](#sparrow.language.core_format.files.heron_file)</while>
 </rule>
 
 <rule id="exact_map" refs="system.prose_linter">

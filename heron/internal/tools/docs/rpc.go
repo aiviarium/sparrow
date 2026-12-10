@@ -648,7 +648,7 @@ type rpcExample struct {
 	hasReply bool
 }
 
-// protoValue writes a Heron value as protobuf's JSON form of a field: by
+// protoValue writes a Sparrow value as protobuf's JSON form of a field: by
 // JSON name, 64-bit integers as strings, enum values by their protobuf
 // names.
 func protoValue(f *rpc.Field, v any) any {
@@ -1485,7 +1485,7 @@ func (c *Ctx) rpcAside(o *opInfo, b string, bs []string) string {
 // tsRaw is TS source a snippet writes as it is, such as a Date.
 type tsRaw string
 
-// sparrowValue is a Heron value as Sparrow's TS codec takes it: a struct
+// sparrowValue is a Sparrow value as Sparrow's TS codec takes it: a struct
 // as an object by field name, a timestamp as a Date, the rest as written.
 func sparrowValue(r rpc.SparrowRef, v any) any {
 	switch r.Kind {

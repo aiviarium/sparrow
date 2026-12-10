@@ -18,7 +18,7 @@ func loadFixtures(t testing.TB) []fixtures.Block {
 	}
 	var out []fixtures.Block
 	for _, b := range bs {
-		if b.IsHeron() {
+		if b.IsSparrow() {
 			out = append(out, b)
 		}
 	}
@@ -36,8 +36,8 @@ func diagString(src string, ds []syntax.Diagnostic) string {
 	return sb.String()
 }
 
-// TestFixturesParse: every Heron fixture parses losslessly, and fixtures in
-// heron, sparrow-md, sparrow-macro and sparrow-fragment mode parse without errors.
+// TestFixturesParse: every Sparrow fixture parses losslessly, and fixtures in
+// sparrow, sparrow-md, sparrow-macro and sparrow-fragment mode parse without errors.
 func TestFixturesParse(t *testing.T) {
 	clean := 0
 	bs := loadFixtures(t)
@@ -55,5 +55,5 @@ func TestFixturesParse(t *testing.T) {
 		}
 		clean++
 	}
-	t.Logf("%d/%d Heron fixtures parse", clean, len(bs))
+	t.Logf("%d/%d Sparrow fixtures parse", clean, len(bs))
 }

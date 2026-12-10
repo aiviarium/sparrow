@@ -29,7 +29,7 @@ func (s *syncBuf) String() string {
 	return s.b.String()
 }
 
-// `heron check --watch` checks again when a file changes, and rechecks only
+// `sparrow check --watch` checks again when a file changes, and rechecks only
 // the node the edit touched.
 func TestCheckWatch(t *testing.T) {
 	dir := t.TempDir()

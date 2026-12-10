@@ -1,7 +1,7 @@
 icons: section {
   | A node can have an icon, a small monochrome mark the docs show beside its name where a
   | reader scans: the navigation, a page's title, the cards of a home page. Icons are
-  | information about a node, declared in Heron like any other: a package declares the icons it
+  | information about a node, declared in Sparrow like any other: a package declares the icons it
   | offers, a node names one, and a kind can name the one its nodes show. Prose has no
   | shortcode or emoji syntax: what a sentence says is said in words.
 

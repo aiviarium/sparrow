@@ -31,7 +31,7 @@ commands: section {
   }
 
   sparrow_fmt: rule(system.command_line) {
-    must {{ format, as `sparrow fmt [--check] [--stdout] [PATH…]`, the Heron files of each path, `.` where none is given, as [the formatter](#language.system.formatter) lays them out, and with `--check` write nothing and print each file that isn't formatted, exiting 1 when there is one }}
+    must {{ format, as `sparrow fmt [--check] [--stdout] [PATH…]`, the Sparrow files of each path, `.` where none is given, as [the formatter](#language.system.formatter) lays them out, and with `--check` write nothing and print each file that isn't formatted, exiting 1 when there is one }}
   }
 
   sparrow_generate: rule(system.generator) {

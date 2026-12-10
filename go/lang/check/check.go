@@ -1,4 +1,4 @@
-// Package check runs the stages of `heron check` over an entry point:
+// Package check runs the stages of `sparrow check` over an entry point:
 // parse, resolve and type-check, with results memoized per file and per
 // resolved node by content hash, so a watch loop or the language server
 // redoes only what an edit touches.
@@ -312,7 +312,7 @@ func CheckExample(src string) (string, int, bool) {
 	}
 	exampleMu.Unlock()
 	r := exampleResult{ok: true}
-	dir, err := os.MkdirTemp("", "heron-example-")
+	dir, err := os.MkdirTemp("", "sparrow-example-")
 	if err != nil {
 		return "", 0, true
 	}

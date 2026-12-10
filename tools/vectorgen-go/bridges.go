@@ -40,7 +40,7 @@ const (
 	pgInvalidAddress
 )
 
-// parcelsFacet is the facet `acme.parcels` with the annotations its Heron
+// parcelsFacet is the facet `acme.parcels` with the annotations its
 // bindings write; go/internal/parcels builds the same facet.
 func parcelsFacet() []any {
 	req := func(tag int, name string, t any) []any { return field(tag, name, t, 0, nil) }
@@ -528,7 +528,7 @@ func jsonrpcErrorVectors() []any {
 
 func bridgesVectors() O {
 	vs := list(
-		facetVector("bridges/parcels/facet", "The facet acme.parcels of sparrow.bridges.cases with the annotations its Heron bindings write: the base path /v1; getParcel at GET /parcels/:id with tenant in the header Tenant, named parcels.get over JSON-RPC and no_side_effects over gRPC; ParcelNotFound with the status 404; InvalidAddress, a sigil, with the status 422, the JSON-RPC code -32010 and the gRPC code INVALID_ARGUMENT.", parcelsFacet()),
+		facetVector("bridges/parcels/facet", "The facet acme.parcels of sparrow.bridges.cases with the annotations its bindings write: the base path /v1; getParcel at GET /parcels/:id with tenant in the header Tenant, named parcels.get over JSON-RPC and no_side_effects over gRPC; ParcelNotFound with the status 404; InvalidAddress, a sigil, with the status 422, the JSON-RPC code -32010 and the gRPC code INVALID_ARGUMENT.", parcelsFacet()),
 		facetVector("bridges/shapes/facet", "The facet acme.shapes: a struct with a field of every type of the JSON form, and routes that place the input in the path, the query, a header and the body.", shapesFacet()),
 	)
 	for _, g := range [][]any{jsonFormVectors(), httpRoutesVectors(), httpInputVectors(), httpOutputVectors(), httpErrorVectors(), jsonrpcMethodsVectors(), jsonrpcParamsVectors(), jsonrpcErrorVectors(), protoVectors(), grpcErrorVectors()} {

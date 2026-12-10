@@ -196,7 +196,7 @@ recovery: section {
 
     missing_fence: error(422, id = "syntax") {
       title = "expected the closing fence"
-      | A heron fence in prose lacks its closing line.
+      | A sparrow fence in prose lacks its closing line.
       | Reported as [language.grammar.prose.prose_files.unclosed_fence] says.
     }
 

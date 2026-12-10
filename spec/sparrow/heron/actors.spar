@@ -5,7 +5,7 @@ actors: section {
   | them.
 
   author: actor {{
-    Someone who writes or changes a Heron tree: a spec, the kinds a package adds, data or tasks. This spec's
+    Someone who writes or changes a Sparrow tree: a spec, the kinds a package adds, data or tasks. This spec's
     own authors are authors too.
   }}
 

@@ -76,20 +76,20 @@ prose: section {
 
   prose_files: section {
     | A [prose file](#language.core_format.prose_layer.prose_file), ending in `.spar.md`, is read as
-    | prose from its first line, with headings and Heron fences at line starts.
+    | prose from its first line, with headings and `sparrow` fences at line starts.
 
     headings: rule(system.parser) {
       must {{ read one to six `#` followed by a space or a tab at the start of a line as a heading, and a `{#name}` at its end as the heading's name }}
       example {{ seven `#`, or `#name` with no space, are text }}
     }
 
-    heron_fences: rule(system.parser) {
+    sparrow_fences: rule(system.parser) {
       must {{ read the lines of a fence whose info string is `heron` as members, closed by a line that closes the fence }}
       while {{ the fence stands outside every [kind element](#language.markup.tags.component_tag), inside which it's a fenced block of code, as an example's }}
     }
 
     unclosed_fence: rule(system.parser) {
-      if {{ the file ends before a heron fence's closing line }}
+      if {{ the file ends before a sparrow fence's closing line }}
       must {{ report missing fence at the end of the input and keep the lines read as members }}
     }
   }
@@ -117,9 +117,9 @@ prose: section {
     Fence: production(language.grammar.prose.inline_forms.fences, language.grammar.prose.lines_and_blocks.block_close_ends_fence) {{ FenceLine* }}
     /// A `.spar.md` file.
     ProseFile: production {{ ProseItem* }}
-    ProseItem: production {{ Heading | HeronFence | Inline }}
+    ProseItem: production {{ Heading | SparrowFence | Inline }}
     Heading: production(language.grammar.prose.prose_files.headings) {{ HeadingMark Inline* HeadingId? }}
     /// A fenced block of members, read in place.
-    HeronFence: production(language.grammar.prose.prose_files.heron_fences, language.grammar.prose.prose_files.unclosed_fence) {{ FenceLine Member* FenceLine }}
+    SparrowFence: production(language.grammar.prose.prose_files.sparrow_fences, language.grammar.prose.prose_files.unclosed_fence) {{ FenceLine Member* FenceLine }}
   }
 }

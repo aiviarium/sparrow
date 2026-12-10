@@ -11,14 +11,14 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/format"
 )
 
-func heronFixtures(t *testing.T) []fixtures.Block {
+func sparrowFixtures(t *testing.T) []fixtures.Block {
 	bs, err := fixtures.Load(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
 	var out []fixtures.Block
 	for _, b := range bs {
-		if b.IsHeron() {
+		if b.IsSparrow() {
 			out = append(out, b)
 		}
 	}
@@ -29,7 +29,7 @@ func heronFixtures(t *testing.T) []fixtures.Block {
 // canonical form.
 func TestFixturesFormatToThemselves(t *testing.T) {
 	n := 0
-	bs := heronFixtures(t)
+	bs := sparrowFixtures(t)
 	for _, b := range bs {
 		got := format.Source(b.Name(), b.Content)
 		if got != b.Content {
@@ -44,7 +44,7 @@ func TestFixturesFormatToThemselves(t *testing.T) {
 // TestIdempotent: formatting a formatted file changes nothing, also for
 // files whose layout was scrambled first.
 func TestIdempotent(t *testing.T) {
-	for _, b := range heronFixtures(t) {
+	for _, b := range sparrowFixtures(t) {
 		for _, src := range []string{b.Content, scramble(b.Content)} {
 			once := format.Source(b.Name(), src)
 			twice := format.Source(b.Name(), once)

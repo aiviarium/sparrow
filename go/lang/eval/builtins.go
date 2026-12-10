@@ -15,8 +15,8 @@ import (
 )
 
 // native is a func of the standard packages that Go backs: what can't be
-// written in Heron, such as process control. Its arguments are bound to
-// its Heron declaration's parameters.
+// written in Sparrow, such as process control. Its arguments are bound to
+// its Sparrow declaration's parameters.
 type native func(ctx context.Context, m *Machine, args map[string]Value, decl *resolve.Node) (Value, error)
 
 // natives are keyed by the qualified path of their declaration.

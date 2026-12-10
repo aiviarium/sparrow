@@ -61,7 +61,7 @@ tags: section {
   code_stays_in_heron: rule(system.checker) {
     if {{ an element's kind has a code body, a `do` block, and no prose }}
     must {{ report code in an element at it }}
-    then {{ tasks and funcs are written in a [Heron file](#language.core_format.files.heron_file) }}
+    then {{ tasks and funcs are written in a [Sparrow file](#language.core_format.files.heron_file) }}
   }
 
   quoted_attributes: rule(system.parser) {
@@ -72,7 +72,7 @@ tags: section {
 
   forms_kept: rule(system.formatter) {
     must_not {{ turn a Markdown form into an element, or an element into a Markdown form }}
-    then {{ the tree records which form each node was written in, and `heron fmt` writes it back so }}
+    then {{ the tree records which form each node was written in, and `sparrow fmt` writes it back so }}
   }
 
   tag_names_a_kind: rule(system.linter) {
@@ -89,7 +89,7 @@ tags: section {
   }
 
   attribute_values_braced: rule(system.checker) {
-    must {{ read an attribute in braces as an expression of Heron's expression language, list literals included, checked against its parameter's type as an argument }}
+    must {{ read an attribute in braces as an expression of the language, list literals included, checked against its parameter's type as an argument }}
   }
 
   variadic_attributes: rule(system.checker) {

@@ -36,10 +36,10 @@ func (t *Tree) Call(ctx context.Context, path string, args map[string]any) (Resu
 	defer t.mu.Unlock()
 	n := t.res.Tree.Find(path)
 	if n == nil || !own(n) {
-		return Result{}, fmt.Errorf("heron: the tree has no node %s", path)
+		return Result{}, fmt.Errorf("sparrow: the tree has no node %s", path)
 	}
 	if k := t.res.Checker.KindOf(n); k == nil || (k.Name != "task" && k.Name != "func") || packageName(k) != "std/core" {
-		return Result{}, fmt.Errorf("heron: %s is not a task", path)
+		return Result{}, fmt.Errorf("sparrow: %s is not a task", path)
 	}
 	m := t.machine()
 	var out []string

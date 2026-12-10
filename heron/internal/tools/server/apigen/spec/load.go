@@ -1,4 +1,4 @@
-// Package spec reads `spec_server` from a checked Heron tree and writes the
+// Package spec reads `spec_server` from a checked Sparrow tree and writes the
 // Go handlers and the TS client of its ops.
 package spec
 
@@ -12,7 +12,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/check"
 	"github.com/aiviarium/sparrow/go/lang/diag"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
-	// The check every Heron tree goes through: its stages and standard
+	// The check every Sparrow tree goes through: its stages and standard
 	// packages register when linked.
 	_ "github.com/aiviarium/sparrow/heron/internal/core/icon"
 	_ "github.com/aiviarium/sparrow/heron/internal/core/lens"

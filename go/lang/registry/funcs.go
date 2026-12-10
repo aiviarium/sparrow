@@ -6,16 +6,16 @@ import (
 	"sort"
 )
 
-// FuncImpl implements a Heron func outside Heron. Values are plain Go
+// FuncImpl implements a Sparrow func outside the language. Values are plain Go
 // data, as eval.Plain gives them: nil, bool, int64, float64, string,
 // []any and map[string]any (records are maps of their members). A
-// returned *Thrown is a Heron error that `attempt(…)` can catch; any other
+// returned *Thrown is a Sparrow error that `attempt(…)` can catch; any other
 // error fails the run.
 type FuncImpl func(ctx context.Context, call *FuncCall) (any, error)
 
 // FuncCall is one call of a FuncImpl.
 type FuncCall struct {
-	// Func is the qualified path of the Heron declaration being called,
+	// Func is the qualified path of the Sparrow declaration being called,
 	// such as "orders.export_orders".
 	Func string
 	// Args holds the arguments by parameter name, after positional ones
@@ -28,7 +28,7 @@ type FuncCall struct {
 	Step func(ctx context.Context) error
 }
 
-// Thrown is an error a func throws as a Heron value: the error type's name,
+// Thrown is an error a func throws as a Sparrow value: the error type's name,
 // such as "ProcessError", and its members.
 type Thrown struct {
 	Type   string
@@ -43,7 +43,7 @@ func (t *Thrown) Error() string {
 }
 
 // Func is a func implemented in Go, registered by the
-// qualified path of its Heron declaration, which has no body of its own.
+// qualified path of its Sparrow declaration, which has no body of its own.
 // Eval calls it where the declaration is called.
 type Func struct {
 	Name    string // such as "seed.seed_pets"

@@ -27,7 +27,7 @@ usecases: section {
   | </usecase>
   | ```
   |
-  | In a [Heron file](#sparrow.language.core_format.files.heron_file) the same text is the use case's prose, its `{{ }}` body or its `|` lines, read the same way.
+  | In a [Sparrow file](#sparrow.language.core_format.files.heron_file) the same text is the use case's prose, its `{{ }}` body or its `|` lines, read the same way.
 
   usecase_kind: term {{
     `usecase<level>(refs…)`, one goal of an actor reached with the product, as
@@ -109,7 +109,7 @@ usecases: section {
   }
 
   same_notation_in_heron: rule(sparrow.language.system.checker) {
-    must {{ read a use case's `{{ }}` body in a [Heron file](#sparrow.language.core_format.files.heron_file) by the same rules as its body in a [prose file](#sparrow.language.core_format.prose_layer.prose_file) }}
+    must {{ read a use case's `{{ }}` body in a [Sparrow file](#sparrow.language.core_format.files.heron_file) by the same rules as its body in a [prose file](#sparrow.language.core_format.prose_layer.prose_file) }}
   }
 
   cockburn_text: rule(system.docs_generator) {
@@ -155,7 +155,7 @@ usecases: section {
     must {{ write for an extension its condition and outcome }}
   }
 
-  @display("A use case in a Heron file")
+  @display("A use case in a Sparrow file")
   usecase_example: example {
     | ```sparrow
     | import("std/spec@3")

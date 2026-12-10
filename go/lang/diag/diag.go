@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// Severity orders diagnostics; errors fail `heron check`.
+// Severity orders diagnostics; errors fail `sparrow check`.
 type Severity int
 
 const (

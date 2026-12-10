@@ -69,8 +69,8 @@ func repoRoot(t *testing.T) string {
 	return abs
 }
 
-// heronFiles lists the .spar and .spar.md files under a directory.
-func heronFiles(t *testing.T, dir string) []string {
+// sparrowFiles lists the .spar and .spar.md files under a directory.
+func sparrowFiles(t *testing.T, dir string) []string {
 	var out []string
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err == nil && d.IsDir() && d.Name() == "node_modules" {
@@ -138,7 +138,7 @@ func TestOpenEveryFileWithoutFalseDiagnostics(t *testing.T) {
 	}
 	for _, set := range []string{"examples/petstore", specSet} {
 		dir := filepath.Join(root, set) + string(filepath.Separator)
-		files := heronFiles(t, dir)
+		files := sparrowFiles(t, dir)
 		if len(files) == 0 {
 			t.Fatalf("no files in %s", set)
 		}

@@ -136,7 +136,7 @@ serving: section {
     | [view asset](#views.serving.view_assets.view_asset) is an entry of the facet's
     | [manifest](#assets.manifest) whose bytes are one `View`, written as the same Sparrow
     | encoding as a view of the annotation, with ids that are the facet's own. A facet authors
-    | its views the same way either way, with `view(name, value)` in Heron, and the tools put
+    | its views the same way either way, with `view(name, value)` in Sparrow, and the tools put
     | them in the annotation or in assets ([descriptions and views](#language.apis.sparrow.descriptions)).
 
     @display("View asset")

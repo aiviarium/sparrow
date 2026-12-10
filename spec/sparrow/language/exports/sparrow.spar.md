@@ -3,7 +3,7 @@
 An extra for outside tooling, like [Protobuf](#language.exports.proto): the tree's [Sparrow facets](#language.apis.sparrow.sparrow_facet)
 and [interfaces](#language.apis.sparrow.sparrow_interface), generated on demand, as the canonical
 CBOR a Sparrow peer publishes and hashes, so a server built on Sparrow's reference library serves a
-Heron service as its facet binds it, and a client checks it against the facet hash the docs show.
+service as its facet binds it, and a client checks it against the facet hash the docs show.
 Every name, id and tag in them is the one [Sparrow](#language.apis.sparrow) gives.
 
 <rule id="sparrow_target" refs="system.generator">

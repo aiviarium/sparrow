@@ -34,7 +34,7 @@ comes from [the language server](#system.language_server).
 
 ## TextMate grammar {#textmate}
 
-A TextMate grammar for [Heron files](#sparrow.language.core_format.files.heron_file) and [prose files](#sparrow.language.core_format.prose_layer.prose_file), for editors that read TextMate grammars,
+A TextMate grammar for [Sparrow files](#sparrow.language.core_format.files.heron_file) and [prose files](#sparrow.language.core_format.prose_layer.prose_file), for editors that read TextMate grammars,
 such as VS Code and the editors built on it, published with the tree-sitter grammar.
 
 <rule id="textmate_published" refs="system.editor_grammar">
