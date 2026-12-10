@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/aiviarium/sparrow/heron/internal/core/ast"
+	"github.com/aiviarium/sparrow/heron/internal/core/check"
 	"github.com/aiviarium/sparrow/heron/internal/core/diag"
 	"github.com/aiviarium/sparrow/heron/internal/core/project"
 	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
@@ -153,6 +154,13 @@ func KindName(c *types.Checker, n *resolve.Node) string {
 		return "type"
 	}
 	return "node"
+}
+
+func init() {
+	// The spec layers and the shapes of std/spec's kinds.
+	check.AddStage("specmodel", func(t *resolve.Tree, c *types.Checker, ds diag.List) diag.List {
+		return append(ds, Check(t, c)...)
+	})
 }
 
 // Check reports what the layers and the spec kinds ask of a tree's own

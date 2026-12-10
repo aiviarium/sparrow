@@ -17,6 +17,7 @@ import (
 	"sync"
 
 	"github.com/aiviarium/sparrow/heron/internal/core/ast"
+	"github.com/aiviarium/sparrow/heron/internal/core/check"
 	"github.com/aiviarium/sparrow/heron/internal/core/diag"
 	"github.com/aiviarium/sparrow/heron/internal/core/project"
 	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
@@ -285,6 +286,13 @@ func Name(c *types.Checker, n *resolve.Node) string {
 		}
 	}
 	return ""
+}
+
+func init() {
+	// Icon marks name icons a package declares (std/site).
+	check.AddStage("icon", func(t *resolve.Tree, c *types.Checker, ds diag.List) diag.List {
+		return append(ds, Check(t, c)...)
+	})
 }
 
 // Check reports the tree's own icon marks that name no icon, and the

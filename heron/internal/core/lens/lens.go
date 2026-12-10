@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/aiviarium/sparrow/heron/internal/core/ast"
+	"github.com/aiviarium/sparrow/heron/internal/core/check"
 	"github.com/aiviarium/sparrow/heron/internal/core/diag"
 	"github.com/aiviarium/sparrow/heron/internal/core/project"
 	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
@@ -591,6 +592,25 @@ func IsAuthored(c *types.Checker, n *resolve.Node) bool {
 // ExampleChecker checks the source of an example as a tree of its own,
 // returning the first error's message and line, or ok.
 type ExampleChecker func(src string) (msg string, line int, ok bool)
+
+func init() {
+	// The docs' lenses and authored pages (std/site). Their diagnostics
+	// name a lens where the checker would only say the name is unknown.
+	check.AddStage("lens", func(t *resolve.Tree, c *types.Checker, ds diag.List) diag.List {
+		lds, replaced := Check(t, c, check.CheckExample)
+		if len(replaced) > 0 {
+			keep := ds[:0]
+			for _, d := range ds {
+				if d.Code == "unresolved" && replaced[fmt.Sprintf("%s:%d", d.File, d.Start)] {
+					continue
+				}
+				keep = append(keep, d)
+			}
+			ds = keep
+		}
+		return append(ds, lds...)
+	})
+}
 
 // Check reports what's wrong with a tree's lenses and authored pages: a
 // lens mark or `lenses` entry naming nothing or something that isn't a

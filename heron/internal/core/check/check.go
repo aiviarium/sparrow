@@ -8,23 +8,42 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
-	"fmt"
 	"hash"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 
 	"github.com/aiviarium/sparrow/heron/internal/core/bind"
 	"github.com/aiviarium/sparrow/heron/internal/core/diag"
-	"github.com/aiviarium/sparrow/heron/internal/core/icon"
-	"github.com/aiviarium/sparrow/heron/internal/core/lens"
 	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/rpc"
-	"github.com/aiviarium/sparrow/heron/internal/core/specmodel"
 	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
 	"github.com/aiviarium/sparrow/heron/internal/core/types"
 )
+
+// Stage is a check that runs after the pipeline's own, over the tree and
+// the diagnostics so far, and returns them with its own added. A stage may
+// also drop a diagnostic that it words better.
+type Stage func(t *resolve.Tree, c *types.Checker, ds diag.List) diag.List
+
+type namedStage struct {
+	name string
+	run  Stage
+}
+
+var stages []namedStage
+
+// AddStage registers a stage, from the init of the package that brings it.
+// Stages run in the order of their names, whichever package initializes
+// first.
+func AddStage(name string, s Stage) {
+	i := sort.Search(len(stages), func(i int) bool { return stages[i].name >= name })
+	stages = append(stages, namedStage{})
+	copy(stages[i+1:], stages[i:])
+	stages[i] = namedStage{name, s}
+}
 
 // Session holds what stays valid between checks: parsed files, resolved
 // packages and per-node results.
@@ -131,8 +150,6 @@ func (s *Session) checkTree(t *resolve.Tree) *Result {
 	// attributes before the docs do; a package's were read
 	// when it was built.
 	c.ElementArgs(t)
-	// The spec layers and the shapes of std/spec's kinds.
-	res.Diags = append(res.Diags, specmodel.Check(t, c)...)
 	if s.stopped() {
 		return res
 	}
@@ -145,25 +162,12 @@ func (s *Session) checkTree(t *resolve.Tree) *Result {
 	// The formats, the types they reach and the encodings' statements and
 	// annotations around them.
 	res.Diags = append(res.Diags, rpc.Formats(t, c).Diags...)
-	if s.stopped() {
-		return res
-	}
-	// The docs' lenses and authored pages (std/site). Their diagnostics
-	// name a lens where the checker would only say the name is unknown.
-	lds, replaced := lens.Check(t, c, CheckExample)
-	if len(replaced) > 0 {
-		keep := res.Diags[:0]
-		for _, d := range res.Diags {
-			if d.Code == "unresolved" && replaced[fmt.Sprintf("%s:%d", d.File, d.Start)] {
-				continue
-			}
-			keep = append(keep, d)
+	for _, st := range stages {
+		if s.stopped() {
+			return res
 		}
-		res.Diags = keep
+		res.Diags = st.run(t, c, res.Diags)
 	}
-	res.Diags = append(res.Diags, lds...)
-	// Icon marks name icons a package declares (std/site).
-	res.Diags = append(res.Diags, icon.Check(t, c)...)
 	res.Diags = resolve.DropDeclared(t.MapDiags(res.Diags)).Sort()
 	return res
 }
