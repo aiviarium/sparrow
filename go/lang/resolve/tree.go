@@ -413,14 +413,29 @@ func (p *Package) each(name string, f func(*Node) bool) bool {
 	if p.Alias != "" && name == p.Alias && !f(root) {
 		return false
 	}
-	if c := root.Child(name); c != nil && !f(c) {
+	if c := root.Child(name); c != nil && !eachSignature(c, f) {
 		return false
 	}
 	for _, c := range root.Children {
 		if isPackageNode(c) {
-			if m := c.Child(name); m != nil && !f(m) {
+			if m := c.Child(name); m != nil && !eachSignature(m, f) {
 				return false
 			}
+		}
+	}
+	return true
+}
+
+// eachSignature calls f for a node and for each node declared <overload>
+// of its name, which stand as one name: a kind, a flag and an annotation of
+// one name are each found where one is looked for.
+func eachSignature(n *Node, f func(*Node) bool) bool {
+	if !f(n) {
+		return false
+	}
+	for _, o := range n.Overloads {
+		if !f(o) {
+			return false
 		}
 	}
 	return true

@@ -694,8 +694,8 @@ func (c *Checker) tag(t ast.Tag, sc *resolve.Scope, file *resolve.File) {
 		return
 	}
 	// Of the kinds the name could mean, the one the enclosing body accepts
-	// wins, so `<if test={…}>` in a section is std/doc's, beside std/spec's
-	// condition in the prelude.
+	// wins, so `<if test={…}>` in a section is std/site's, beside std/spec's
+	// condition.
 	var d *resolve.Node
 	if sc != nil && sc.Node != nil && c.KindOf(sc.Node) != nil {
 		parent := sc.Node

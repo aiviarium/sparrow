@@ -72,17 +72,10 @@ func New(l *Loader) *Resolver {
 // annotations the Core format tab says need no import.
 const PreludeName = "std/core"
 
-// SpecName is the specification part of the prelude: the spec kinds and
-// the annotations they share, which every tree sees without importing
-// them too.
-const SpecName = "std/spec"
-
 // PreludePackages are the prelude packages every tree sees without an
-// import: the standard packages the imports rule of the spec names, at
-// the major each is at. These are the language core's; a unit with a
-// prelude package of its own replaces the list from an init, as Heron's
-// std package does with std/spec, which the core's std/types still imports.
-var PreludePackages = []string{PreludeName + "@1", "std/types@2", "std/doc@1"}
+// import: the standard packages the imports rule of the spec names, at the
+// one major the binary contains of each.
+var PreludePackages = []string{PreludeName + "@1", "std/types@3", "std/doc@2"}
 
 // prelude names the prelude packages a tree sees without an import, by the
 // package it's built as ("" for a tree of its own). std/core sees none;
@@ -91,18 +84,18 @@ func prelude(name string) []string {
 	switch name {
 	case PreludeName:
 		return nil
-	case SpecName, "std/schema", "std/types", "std/doc":
+	case "std/schema", "std/types", "std/doc":
 		return []string{PreludeName + "@1"}
 	}
 	return PreludePackages
 }
 
-// bootstrap are the prelude packages, std/core and std/spec, and the
-// packages they're written with, std/schema, std/types and std/doc: the
-// format describes itself with them, and they reach each other, as
-// std/types's ops take std/spec's examples and reference its touchable
-// kinds.
-var bootstrap = map[string]bool{PreludeName + "@1": true, SpecName + "@2": true, "std/schema@1": true, "std/types@1": true, "std/types@2": true, "std/doc@1": true}
+// bootstrap are the prelude packages and the packages they're written with,
+// std/schema, std/types and std/doc: the format describes itself with
+// them, and they reach each other, as std/schema types its kinds'
+// parameters with std/types and std/types puts its kinds in std/doc's
+// categories.
+var bootstrap = map[string]bool{PreludeName + "@1": true, "std/schema@1": true, "std/types@3": true, "std/doc@2": true}
 
 // Resolve reads the tree of an entry point.
 func (r *Resolver) Resolve(entry FileID) *Tree {
@@ -925,7 +918,7 @@ func (b *builder) pkg(spec string, from *File, site Site) *Package {
 			b.errAt(site, "import", "unknown package %s", name)
 			return nil
 		} else if strings.HasPrefix(name, "std/") {
-			entry = StdEntry(name, major)
+			entry = StdEntry(name)
 		} else {
 			for _, d := range b.r.PackageDirs {
 				id, err := join(d, name+"/package.heron")
@@ -936,18 +929,26 @@ func (b *builder) pkg(spec string, from *File, site Site) *Package {
 			}
 		}
 		if entry == "" || !b.r.Loader.exists(entry) {
-			if strings.HasPrefix(name, "std/") {
+			switch {
+			case heronPackages[name]:
+				b.errAt(site, "import", "%s is a package of Heron's: check this tree with heron check", name)
+			case strings.HasPrefix(name, "std/"):
 				b.errAt(site, "import", "unknown package %s: no source of standard packages registered with this binary has it", name)
-			} else {
+			default:
 				b.errAt(site, "import", "unknown package %s", name)
 			}
 			return nil
 		}
+		if shipped := stdMajor(entry); shipped != 0 && shipped != major {
+			b.wrongMajor(site, name, major, shipped)
+			major = shipped
+			key = name + "@" + strconv.Itoa(major)
+		}
 	}
 	for i, k := range b.r.stack {
 		if k == key {
-			// The prelude, std/core and std/spec, is written with
-			// std/schema, std/types and std/doc, which declare each other
+			// The prelude is written with std/schema, std/types and
+			// std/doc, which declare each other
 			// and see std/core: the format describing itself. Names resolve
 			// lazily, so those cycles are finite; any other, among
 			// standard packages too, is an error.
@@ -1009,6 +1010,20 @@ func (b *builder) pkg(spec string, from *File, site Site) *Package {
 	}
 	b.r.packages[key] = &pkgEntry{pkg: p, hashes: hashes}
 	return p
+}
+
+// wrongMajor reports an import of a standard package at a major the binary
+// doesn't contain, with the fix that writes the one it does, and goes on
+// with that one, so the tree is checked against the packages it will have.
+func (b *builder) wrongMajor(site Site, name string, major, shipped int) {
+	d := diag.Diagnostic{Severity: diag.Error, Code: "import",
+		Message: fmt.Sprintf("%s@%d: this binary contains %s@%d; heron fix moves the tree to it", name, major, name, shipped)}
+	if site.File != nil {
+		d.File = string(site.File.ID)
+		d.Start, d.End = site.Span()
+		d.Fixes = []diag.Fix{{Title: fmt.Sprintf("Import %s@%d", name, shipped), Edits: []diag.Edit{{File: d.File, Start: d.Start, End: d.End, New: fmt.Sprintf("%q", fmt.Sprintf("%s@%d", name, shipped))}}}}
+	}
+	b.t.Diags.Add(d)
 }
 
 // fresh reports whether every file of a memoized package is unchanged.

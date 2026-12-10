@@ -364,7 +364,7 @@ func repeatedImport(in *Input) {
 	// see std/core alone, or nothing, so an import there isn't redundant.
 	if p := in.Tree.Root.Package; p != nil {
 		switch p.Name {
-		case resolve.PreludeName, resolve.SpecName, "std/schema", "std/types", "std/doc":
+		case resolve.PreludeName, "std/schema", "std/types", "std/doc":
 			return
 		}
 	}

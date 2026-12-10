@@ -4,7 +4,7 @@
 // beside the binding kinds it carries, and implemented in heron.
 import("std/schema@1")
 
-apis: package(version = "2.0", requires = ["std/types@2"]) {
+apis: package(version = "2.0", requires = ["std/types@3"]) {
   /// A protocol that carries a service's calls and notifications through
   /// the bindings its package declares.
   Transport: interface {
@@ -41,6 +41,6 @@ apis: package(version = "2.0", requires = ["std/types@2"]) {
     accept(kind = types.type)
     accept(kind = types.union)
     accept(kind = types.enum)
-    accept(kind = spec.example)
+    accept(kind = example)
   }
 }

@@ -206,10 +206,10 @@ func (c *Checker) isKindOrType(n *resolve.Node) bool {
 // isKindOrCategory is what a flag's or an annotation's on = […] wants.
 func (c *Checker) isKindOrCategory(n *resolve.Node) bool { return c.IsKind(n) || c.IsCategory(n) }
 
-// preludeKinds returns one kind of each prelude package that a name means
-// in scope, innermost first: two of them, as `if` of std/spec and std/doc,
+// kindsNamed returns one kind of each package that a name means in scope,
+// innermost first, of the prelude packages or of the others: two of them
 // are what a kind slot resolves between.
-func (c *Checker) preludeKinds(sc *resolve.Scope, file *resolve.File, at int, name string) []*resolve.Node {
+func (c *Checker) kindsNamed(sc *resolve.Scope, file *resolve.File, at int, name string, prelude bool) []*resolve.Node {
 	if sc == nil {
 		return nil
 	}
@@ -220,7 +220,7 @@ func (c *Checker) preludeKinds(sc *resolve.Scope, file *resolve.File, at int, na
 			return true
 		}
 		p := packageOf(b.Node)
-		if p == nil || !preludeSpec(p) || seen[p] {
+		if p == nil || preludeSpec(p) != prelude || seen[p] {
 			return true
 		}
 		seen[p] = true
@@ -300,7 +300,7 @@ func (c *Checker) lookupWanted(sc *resolve.Scope, file *resolve.File, at int, se
 func (c *Checker) lookupSlot(sc *resolve.Scope, file *resolve.File, at int, segs []string) resolve.Binding {
 	b := c.lookupWanted(sc, file, at, segs, c.isKindOrType)
 	if b.Node != nil && c.IsKind(b.Node) && optinStdKind(b.Node) {
-		if ks := c.preludeKinds(sc, file, at, segs[0]); len(ks) > 0 {
+		if ks := c.kindsNamed(sc, file, at, segs[0], true); len(ks) > 0 {
 			return resolve.Binding{Node: ks[0]}
 		}
 	}

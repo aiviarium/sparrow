@@ -1,9 +1,9 @@
-// std/doc: sections and the components documentation needs, from the
-// Markup tab. Markdown's forms in prose become these nodes, so the tree is
-// the same whichever form is written.
-import("std/schema@1", "std/types@2")
+// std/doc: the markup prose is written in. Markdown's forms in prose become
+// these nodes, so the tree is the same whichever form is written. What only a
+// site renders is std/site's.
+import("std/schema@1", "std/types@3")
 
-doc: package(version = "1.1") {
+doc: package(version = "2.0") {
   /// Kinds that stand on lines of their own, or as children in structure.
   block: category
 
@@ -126,39 +126,10 @@ doc: package(version = "1.1") {
 
   /// A collapsible block.
   details: kind(in = [block]) {
-    accept(kind = title, max = 1)
     accept(prose)
     accept(category = block)
     accept(category = inline)
   }
-
-  title: kind {
-    accept(prose)
-    accept(category = inline)
-  }
-
-  /// Alternatives, such as one example per language.
-  tabs: kind(in = [block]) {
-    accept(kind = tab)
-  }
-
-  tab(title: String): kind {
-    accept(prose)
-    accept(category = block)
-    accept(category = inline)
-  }
-
-  /// A glossary built from terms in scope.
-  definitions(of?: Ref(Any)): kind(in = [block])
-
-  /// A lifecycle, flow or dependency graph drawn from nodes.
-  diagram(of: Ref(Any)): kind(in = [block])
-
-  /// A table of contents for the enclosing section.
-  toc(depth?: Int): kind(in = [block])
-
-  /// Another node's text, by reference.
-  excerpt(of: Ref(Any)): kind(in = [block])
 
   /// A formula.
   math: kind(in = [block, inline]) {
@@ -193,30 +164,4 @@ doc: package(version = "1.1") {
   footnote: kind(in = [inline]) {
     accept(prose)
   }
-
-  /// Shows a block when its test holds, with an optional else.
-  if(test: Bool): kind(in = [block, inline]) {
-    accept(prose)
-    accept(kind = else, max = 1)
-    accept(category = block)
-    accept(category = inline)
-  }
-
-  else: kind {
-    accept(prose)
-    accept(category = block)
-    accept(category = inline)
-  }
-
-  /// Repeats a block for each item, with index and last available inside.
-  for(each: List(Any), as?: String): kind(in = [block, inline]) {
-    accept(prose)
-    accept(category = block)
-    accept(category = inline)
-  }
-
-  /// Keeps a node or a prose block to some lenses of the docs (std/site):
-  /// it shows only in those, and explore shows everything. Each name is a
-  /// lens the tree declares or std/site ships.
-  lens(names<variadic>: Ref(Any)): annotation
 }

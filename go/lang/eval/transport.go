@@ -12,14 +12,13 @@ import (
 )
 
 // isOp reports whether a node is a call or a notification of a service,
-// which a run sends through a binding, or an op of std/types@1, which has
-// none.
+// which a run sends through a binding.
 func (m *Machine) isOp(n *resolve.Node) bool {
 	if m.Types == nil {
 		return false
 	}
 	k := m.Types.KindOf(n)
-	return types.IsStd(k, "types", "types.call") || types.IsStd(k, "types", "types.notification") || types.IsStd(k, "types", "types.op")
+	return types.IsStd(k, "types", "types.call") || types.IsStd(k, "types", "types.notification")
 }
 
 // entryOf returns the binding and entry a node is, as notes_http.get_note,

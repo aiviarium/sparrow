@@ -9,7 +9,7 @@
 // ids and shapes byte for byte.
 import("std/schema@1", "std/apis@2")
 
-sparrow: package(version = "2.0", requires = ["std/types@2", "std/apis@2"]) {
+sparrow: package(version = "2.0", requires = ["std/types@3", "std/apis@2"]) {
   /// Sparrow's status codes (core 8), numbered as its spec numbers them:
   /// gRPC's codes from 0 to 16, then the protocol's own. An error is
   /// answered with one from `cancelled` to `unauthenticated`; `ok` and the

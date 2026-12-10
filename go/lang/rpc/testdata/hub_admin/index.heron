@@ -262,11 +262,7 @@ hub_admin_v1: sparrow.interface("sparrow.hub.admin", version = "1.4.0", case = c
   code(StaleBase, aborted)
   code(CommitPending, aborted)
   code(InvalidConfig, failed_precondition, details = problems)
-  code(NotCurrent, not_found)
-  code(SecretExists, already_exists)
-  code(BadSecretName, invalid_argument)
-  code(SecretInUse, failed_precondition)
-}
+  }
 
 hub_admin: sparrow.facet("sparrow.hub.admin", version = "1.4.0", implements = hub_admin_v1) {
   method_annotation("sparrow.level", "manage")

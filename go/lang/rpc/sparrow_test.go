@@ -155,7 +155,7 @@ func TestSparrowHubAdmin(t *testing.T) {
 	}
 }
 
-const notesSrc = `import("std/types@2", "std/sparrow@2")
+const notesSrc = `import("std/types@3", "std/sparrow@2")
 
 notes: service {
   @throws(NoteNotFound)
@@ -345,7 +345,7 @@ func TestSparrowParcels(t *testing.T) {
 	}
 }
 
-const shead = "import(\"std/types@2\", \"std/sparrow@2\")\n"
+const shead = "import(\"std/types@3\", \"std/sparrow@2\")\n"
 
 // The rows of the design doc's drift table that the other tests leave out:
 // dynamic, uuid, symbol, alias definitions, annotations and sparse
@@ -415,42 +415,6 @@ f: sparrow.facet("acme.shop") {
 	}
 	if len(f.Sigils) != 1 || f.Sigils[0].Name != "acme.red" || f.Sigils[0].Kind != schema.SigilSymbol || f.Sigils[0].ID != 64 {
 		t.Errorf("a symbol: %+v", f.Sigils)
-	}
-}
-
-// A member flagged <deprecated> is a field with flag 0x2, the drift
-// table's deprecated row.
-func TestSparrowDeprecatedField(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": "import(\"std/sparrow@2\", \"std/spec@2\")\n" + `
-shop: service {
-  get(id: String): call(Item)
-}
-
-Item: type {
-  name: String
-  label<deprecated>?: String
-}
-
-f: sparrow.facet("acme.shop") {
-  service(shop) {
-    get = method()
-  }
-}
-`})
-	if res.Diags.HasErrors() {
-		t.Fatalf("%s", diags(res))
-	}
-	f := m.Facets[0]
-	if f.Def == nil {
-		t.Fatalf("not built: %v", m.Diags)
-	}
-	item := sparrowType(t, f, "Item")
-	if sparrowField(t, item, "name").Deprecated || !sparrowField(t, item, "label").Deprecated {
-		t.Fatal("only label is deprecated")
-	}
-	d := f.Def.Type(item.ID)
-	if d.Fields[0].Flags&schema.FieldDeprecated != 0 || d.Fields[1].Flags&schema.FieldDeprecated == 0 {
-		t.Errorf("flags: %d, %d", d.Fields[0].Flags, d.Fields[1].Flags)
 	}
 }
 
@@ -673,7 +637,7 @@ func TestSparrowCodes(t *testing.T) {
 // key, as plain text with its escapes resolved; a tombstone keeps its doc,
 // and a sparrow.ByteStream field is a byte stream.
 func TestSparrowDocKey(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": `import("std/types@2", "std/sparrow@2")
+	m, res := build(t, map[string]string{"index.heron": `import("std/types@3", "std/sparrow@2")
 
 /// Files.
 files: service {

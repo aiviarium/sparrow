@@ -6,7 +6,6 @@ import (
 
 	"github.com/aiviarium/sparrow/go/lang/ast"
 	"github.com/aiviarium/sparrow/go/lang/fixtures"
-	_ "github.com/aiviarium/sparrow/go/lang/internal/stdtest"
 	"github.com/aiviarium/sparrow/go/lang/syntax"
 )
 

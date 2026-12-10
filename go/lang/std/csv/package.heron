@@ -2,7 +2,7 @@
 // code reads and writes, from the Data and Scripting tabs.
 import("std/schema@1")
 
-csv: package(version = "1.0", requires = ["std/types@2"]) {
+csv: package(version = "1.0", requires = ["std/types@3"]) {
   /// CSV text, as an embedded language.
   csv: language(grammar = "text.csv")
 

@@ -7,22 +7,21 @@ import (
 	"testing"
 
 	"github.com/aiviarium/sparrow/go/lang/diag"
-	"github.com/aiviarium/sparrow/go/lang/project"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
-const sharedSpec = `import("std/doc@1")
+const sharedSpec = `import("std/doc@2")
 
 shop: package(version = "1.0.0", sealed = true) {
-  buyer: actor {{ Someone who buys. }}
+  buyer: note {{ Someone who buys. }}
 
   checkout: section {
-    | <rule id="tidy" refs="buyer"><must>keep the cart tidy</must></rule>
+    | <example id="tidy" refs="buyer">keep the cart tidy</example>
   }
 }
 `
 
-const sharedApp = `import("std/doc@1", "../shop/")
+const sharedApp = `import("std/doc@2", "../shop/")
 
 app: section {
   | Builds on [the shop](#shop).
@@ -31,8 +30,7 @@ app: section {
 
 // A package's nodes don't change after it's built, so two checks of trees
 // that share it run at once without a race (run with -race), and each
-// reads a requirement written as an element with its arguments: the rule's
-// subject is the actor its refs name in both.
+// reads an example written as an element with its arguments, in both.
 func TestConcurrentChecksSharePackage(t *testing.T) {
 	dir := t.TempDir()
 	for name, src := range map[string]string{"shop/index.heron": sharedSpec, "app/index.heron": sharedApp, "app2/index.heron": sharedApp} {
@@ -72,17 +70,15 @@ func TestConcurrentChecksSharePackage(t *testing.T) {
 			pkg := trees[i].Imports[len(trees[i].Imports)-1].Tree
 			pkg.Walk(func(n *resolve.Node) {
 				if n.Name == "tidy" {
-					if by := project.Subject(res.Checker, n); by != nil {
-						got[i] = by.Name
-					}
+					got[i] = n.ElementArgs.N.Text()
 				}
 			})
 		}()
 	}
 	wg.Wait()
 	for i, g := range got {
-		if g != "buyer" {
-			t.Errorf("check %d: the element rule's subject is %q, want buyer", i, g)
+		if g != "(buyer)" {
+			t.Errorf("check %d: the element's arguments are %q, want (buyer)", i, g)
 		}
 	}
 }

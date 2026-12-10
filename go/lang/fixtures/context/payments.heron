@@ -2,7 +2,7 @@
 // tab's model block is included, so its declarations are reused as written;
 // the rest stand for names the tabs use but none declares, kept as small as
 // the examples need.
-import("std/http@1")
+import("std/http@2")
 
 include("./examples/sparrow.language.data.types.data_types.heron")
 
@@ -37,4 +37,4 @@ RefundEvent: type
 ChatMessage: type
 
 /// The refund window the APIs tab's op links to.
-window: term =| The 30 days after capture in which a refund can be requested.
+window: note =| The 30 days after capture in which a refund can be requested.

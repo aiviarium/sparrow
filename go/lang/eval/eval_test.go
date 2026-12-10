@@ -12,7 +12,6 @@ import (
 
 	"github.com/aiviarium/sparrow/go/lang/check"
 	"github.com/aiviarium/sparrow/go/lang/eval"
-	_ "github.com/aiviarium/sparrow/go/lang/internal/stdtest"
 	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
@@ -168,7 +167,7 @@ func TestOperators(t *testing.T) {
 }
 
 // The Processes and files section's example.
-const seedSrc = `import("std/types@1", "std/process@1", "std/files@1", "std/json@1")
+const seedSrc = `import("std/types@3", "std/process@1", "std/files@1", "std/json@1")
 
 PetStatus: enum {
   AVAILABLE: Self
@@ -301,7 +300,7 @@ demo: task<confirm> do {
 }
 
 func TestMacros(t *testing.T) {
-	h := load(t, `import("std/types@1", "std/http@1")
+	h := load(t, `import("std/types@3", "std/http@2")
 
 resource_ops(name: String, path: String): macro = (heron)"""
   @http<get>("$path")
@@ -479,7 +478,7 @@ enc: func(String) do {
 // json.encode and json.decode, outside any binding or format, name a
 // record's fields as its members are named.
 func TestJSONNames(t *testing.T) {
-	src := `import("std/types@2", "std/json@1")
+	src := `import("std/types@3", "std/json@1")
 
 Position: type {
   line_number: Int
@@ -514,7 +513,7 @@ func TestCodeEdges(t *testing.T) {
 		}
 		return nil, nil
 	}})
-	h := load(t, `import("std/types@1", "std/process@1")
+	h := load(t, `import("std/types@3", "std/process@1")
 
 Pet: type {
   name: String
@@ -628,7 +627,7 @@ func (missingProcs) Run(_ context.Context, c eval.Command) (eval.Exit, error) {
 // The error types std/files, std/json and the prelude declare check where code
 // names them, and a thrown error is its declared type and an Error.
 func TestDeclaredErrorTypes(t *testing.T) {
-	h := load(t, `import("std/types@1", "std/files@1", "std/json@1")
+	h := load(t, `import("std/types@3", "std/files@1", "std/json@1")
 
 Base: error(400) {
   title = "base {x}"

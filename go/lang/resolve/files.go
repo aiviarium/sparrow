@@ -30,9 +30,9 @@ const stdPrefix = "std:"
 var stdFiles = stdFS{std.FS}
 
 // AddStd adds a source of standard packages, laid out as the core's are, from
-// the init of the package that brings it. A package of a source may import
-// one of another, so a tree needs every source its packages import: the core's
-// std/types still imports std/spec, which the core alone doesn't have.
+// the init of the package that brings it, as Heron's std package does. A
+// package of a source may import one of another, so a tree needs every source
+// its packages import.
 func AddStd(fsys fs.FS) { stdFiles = append(stdFiles, fsys) }
 
 // StdFS is every registered source of standard packages as one file system.
@@ -78,64 +78,62 @@ func (u stdFS) ReadDir(name string) ([]fs.DirEntry, error) {
 // IsStd reports whether the file is embedded in the binary.
 func (id FileID) IsStd() bool { return strings.HasPrefix(string(id), stdPrefix) }
 
-// StdEntry is the entry file of a standard package's major version, such
-// as "std:types/package.heron", or "std:types/v1/package.heron" for an
-// earlier major the binary keeps beside the current one.
-func StdEntry(name string, major int) FileID {
-	name = strings.TrimPrefix(name, "std/")
-	if major > 0 {
-		id := FileID(stdPrefix + name + "/v" + strconv.Itoa(major) + "/package.heron")
-		if _, err := fs.Stat(stdFiles, strings.TrimPrefix(string(id), stdPrefix)); err == nil {
-			return id
-		}
-	}
-	return FileID(stdPrefix + name + "/package.heron")
+// StdEntry is the entry file of a standard package, such as
+// "std:types/package.heron": the one major version the binary contains.
+func StdEntry(name string) FileID {
+	return FileID(stdPrefix + strings.TrimPrefix(name, "std/") + "/package.heron")
 }
 
 // stdVersionRe finds the version a standard package's node declares.
 var stdVersionRe = regexp.MustCompile(`package\([^)]*version = "(\d+)\.`)
 
+// stdMajor is the major version of the standard package whose entry file it
+// is, or 0 for any other file.
+func stdMajor(entry FileID) int {
+	if !entry.IsStd() {
+		return 0
+	}
+	b, err := fs.ReadFile(stdFiles, strings.TrimPrefix(string(entry), stdPrefix))
+	if err != nil {
+		return 0
+	}
+	if m := stdVersionRe.FindSubmatch(b); m != nil {
+		v, _ := strconv.Atoi(string(m[1]))
+		return v
+	}
+	return 1
+}
+
+// heronPackages are the standard packages of Heron's, which `heron`
+// registers and `sparrow` alone doesn't have.
+var heronPackages = map[string]bool{"std/spec": true, "std/site": true, "std/impl": true, "std/ci": true, "std/agents": true, "std/lint": true}
+
 // StdImports are the import strings of every standard package the binary
-// embeds, each at its newest major, as "std/types@2", sorted by name.
+// embeds, as "std/types@3", sorted by name.
 func StdImports() []string {
 	entries, _ := fs.ReadDir(stdFiles, ".")
 	var out []string
 	for _, e := range entries {
-		if !e.IsDir() {
-			continue
+		if e.IsDir() {
+			if major := stdMajor(StdEntry(e.Name())); major > 0 {
+				out = append(out, "std/"+e.Name()+"@"+strconv.Itoa(major))
+			}
 		}
-		b, err := fs.ReadFile(stdFiles, e.Name()+"/package.heron")
-		if err != nil {
-			continue
-		}
-		major := "1"
-		if m := stdVersionRe.FindSubmatch(b); m != nil {
-			major = string(m[1])
-		}
-		out = append(out, "std/"+e.Name()+"@"+major)
 	}
 	sort.Strings(out)
 	return out
 }
 
 // StdPackage is the standard package an embedded package's entry file
-// declares, as "types" for "std:types/package.heron" and for
-// "std:types/v1/package.heron", or "" for any other file.
+// declares, as "types" for "std:types/package.heron", or "" for any other
+// file.
 func (id FileID) StdPackage() string {
 	s, ok := strings.CutPrefix(string(id), stdPrefix)
 	if !ok {
 		return ""
 	}
 	s, ok = strings.CutSuffix(s, "/package.heron")
-	if !ok {
-		return ""
-	}
-	if i := strings.Index(s, "/v"); i > 0 {
-		if _, err := strconv.Atoi(s[i+2:]); err == nil {
-			s = s[:i]
-		}
-	}
-	if strings.Contains(s, "/") {
+	if !ok || strings.Contains(s, "/") {
 		return ""
 	}
 	return s

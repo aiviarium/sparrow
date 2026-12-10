@@ -1,8 +1,8 @@
 // std/types: records, enums, unions, interfaces, services and the types the
 // Data and APIs tabs build on.
-import("std/schema@1", "std/spec@2", "std/doc@1")
+import("std/schema@1", "std/doc@2")
 
-types: package(version = "2.0") {
+types: package(version = "3.0") {
   /// A record. Each member is `name<flags>?: Type = default`; its
   /// positional arguments are the interfaces it implements.
   @icon("braces")
@@ -57,6 +57,25 @@ types: package(version = "2.0") {
     accept(kind = func)
   }
 
+  /// What a reference to a spec node may stand on: the kinds of other
+  /// packages that carry out its rules, as a call does. A package's kind
+  /// joins it by standing in it.
+  touchable: category
+
+  /// What an example may illustrate: the kinds of other packages that an
+  /// example pins down, as a scenario does.
+  exemplified: category
+
+  /// A concrete case with exact inputs and outputs; its reference names the
+  /// case it pins down. Inside a call or a notification it sets its
+  /// parameters as fields and, in a call, states the outcome as `returns`
+  /// or `throws`, or is only text, as in `example {{ … }}`.
+  example(refs<variadic>?: Ref(Any)): kind(in = [block], layer = Layer.CONTRACT, references = [exemplified], fields_from = call) {
+    accept(prose)
+    accept(binding = returns, max = 1)
+    accept(binding = throws, max = 1)
+  }
+
   /// A group of calls and notifications that one side implements and the
   /// other uses; its references name the rules, use cases and parts it
   /// carries out. A service that implements another has every call and
@@ -64,7 +83,7 @@ types: package(version = "2.0") {
   @icon("server")
   service(refs<variadic>?: Ref(Any), implements?: List(Ref(service))): kind(
     layer = Layer.CONTRACT,
-    references = [spec.touchable],
+    references = [touchable],
   ) {
     accept(prose)
     accept(kind = call)
@@ -80,10 +99,10 @@ types: package(version = "2.0") {
   @icon("zap")
   call(returns?: Any, refs<variadic>?: Ref(Any)): kind(
     layer = Layer.CONTRACT,
-    references = [spec.touchable],
+    references = [touchable],
   ) {
     accept(prose)
-    accept(kind = spec.example)
+    accept(kind = example)
   }
 
   /// A message that is sent and never answered: the sender learns nothing
@@ -91,10 +110,10 @@ types: package(version = "2.0") {
   @icon("send")
   notification(refs<variadic>?: Ref(Any)): kind(
     layer = Layer.CONTRACT,
-    references = [spec.touchable],
+    references = [touchable],
   ) {
     accept(prose)
-    accept(kind = spec.example)
+    accept(kind = example)
   }
 
   /// One problem a product reports, a type of its own, usable wherever a
@@ -117,7 +136,7 @@ types: package(version = "2.0") {
     related?: String
     accept(prose)
     accept(kind = member, infer = true)
-    accept(kind = spec.example)
+    accept(kind = example)
   }
 
   /// An error that extends another, its one parent: it's a case of the
@@ -131,7 +150,7 @@ types: package(version = "2.0") {
     related?: String
     accept(prose)
     accept(kind = member, infer = true)
-    accept(kind = spec.example)
+    accept(kind = example)
   }
 
   /// How serious an error is as a diagnostic, as an editor shows it; an

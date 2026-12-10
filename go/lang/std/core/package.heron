@@ -1,11 +1,11 @@
-// std/core: one of the prelude packages, with std/spec, std/types and
+// std/core: one of the prelude packages, with std/types and
 // std/doc, which every tree sees without an import. The Core format tab
 // names `variadic` and `export` as the core flags, the priority flags
 // `critical`, `high` and `low` among them, and `@doc`, `@display`,
 // `@icon` and `@throws` as the core annotations; funcs, macros and tasks are the code kinds of the
 // Core format and Scripting tabs, which use them without importing anything.
 // The primitive types, such as String and List, are built into the binary.
-import("std/schema@1", "std/types@2")
+import("std/schema@1", "std/types@3")
 
 core: package(version = "1.2") {
   /// A parameter that takes any number of positional arguments or one list.

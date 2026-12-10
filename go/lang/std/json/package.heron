@@ -1,7 +1,7 @@
 // std/json: JSON encoding, from the Data and Scripting tabs.
 import("std/schema@1", "std/apis@2")
 
-json: package(version = "1.1", requires = ["std/types@2", "std/apis@2"]) {
+json: package(version = "1.1", requires = ["std/types@3", "std/apis@2"]) {
   /// JSON (RFC 8259) as an encoding, what a binding's bodies are written in
   /// where it names none.
   codec: apis.encoding(media = "application/json")

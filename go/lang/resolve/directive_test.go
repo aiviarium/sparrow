@@ -14,8 +14,8 @@ import (
 // and leave no node behind.
 func TestDirectiveCalls(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron": `import("std/doc@1")
-import("std/types@1")
+		"index.heron": `import("std/doc@2")
+import("std/types@3")
 include("./a.heron")
 include("./b.heron")
 
@@ -55,7 +55,7 @@ func TestDirectiveOutsideAFileBody(t *testing.T) {
 }
 
 x: section {
-  import("std/doc@1")
+  import("std/doc@2")
 }
 `,
 		"a.heron": "a = 1\n",
@@ -74,7 +74,7 @@ func TestDirectiveArguments(t *testing.T) {
 		"index.heron": `let v = "1"
 import("std/doc@${v}")
 import(true)
-import("std/doc@1", "std/types@1", as = both)
+import("std/doc@2", "std/types@3", as = both)
 include("./a.heron", as = a)
 `,
 		"a.heron": "a = 1\n",
@@ -112,7 +112,7 @@ intro = staff.ann
 // The old form still works, with a deprecation warning whose fix writes
 // the call.
 func TestDeprecatedDirectives(t *testing.T) {
-	src := "import = [\"std/doc@1\"]\n\ninclude = [\n  \"./a.heron\", // a\n]\n"
+	src := "import = [\"std/doc@2\"]\n\ninclude = [\n  \"./a.heron\", // a\n]\n"
 	dir := writeTree(t, map[string]string{"index.heron": src, "a.heron": "a = 1\n"})
 	tr := resolveDir(t, dir, "index.heron")
 	if tr.Find("a") == nil {
@@ -138,7 +138,7 @@ func TestDeprecatedDirectives(t *testing.T) {
 	if n != 2 {
 		t.Fatalf("%d deprecation warnings, want 2", n)
 	}
-	want := "import(\"std/doc@1\")\n\ninclude(\n  \"./a.heron\", // a\n)\n"
+	want := "import(\"std/doc@2\")\n\ninclude(\n  \"./a.heron\", // a\n)\n"
 	if src != want {
 		t.Errorf("fixed:\n%s\nwant:\n%s", src, want)
 	}

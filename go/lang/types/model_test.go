@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/aiviarium/sparrow/go/lang/ast"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
@@ -45,7 +44,7 @@ func TestFlagsByKind(t *testing.T) {
 	a := "import(\"std/schema@1\", \"./kinds.heron\")\na: package(version = \"1.0\") {\n  slow: flag(on = [case])\n  quick: flag(on = [suite])\n}\n"
 	b := "import(\"std/schema@1\", \"./kinds.heron\")\nb: package(version = \"1.0\") {\n  slow: flag(on = [case])\n  slow_suite: flag(on = [suite])\n}\n"
 	got := messages(t, map[string]string{
-		"index.heron": `import("std/schema@1", "std/types@1", "./kinds.heron", "./a.heron", "./b.heron")
+		"index.heron": `import("std/schema@1", "std/types@3", "./kinds.heron", "./a.heron", "./b.heron")
 
 slow: suite
 one: case<a.slow>
@@ -53,15 +52,10 @@ two: case<slow>
 three: suite<quick>
 four: suite<slow>
 five: case<b.quick>
-system: suite
-who: actor<system> {{ A program. }}
-level: usecase<user>(who) {{
-  1. [who] calls.
-}}
 e: error<warning>(400) {
   title = "x"
 }
-f: actor<warning> {{ x }}
+f: type<warning>
 `,
 		"kinds.heron": kinds,
 		"a.heron":     a,
@@ -71,7 +65,7 @@ f: actor<warning> {{ x }}
 		"ambiguous: <slow> is declared for case by more than one imported package: write <a.slow> or <b.slow>",
 		"unresolved: unknown flag slow for suite; <slow> attaches to case, case",
 		"unresolved: unknown flag b.quick",
-		"unresolved: unknown flag warning for actor; <warning> attaches to error",
+		"unresolved: unknown flag warning for type; <warning> attaches to error",
 	)
 }
 
@@ -80,9 +74,8 @@ f: actor<warning> {{ x }}
 // its parent. An error that extends itself and a retyped member are
 // reported.
 func TestErrorKind(t *testing.T) {
-	c, ds := checkDir(t, map[string]string{"index.heron": `import("std/types@1", "std/proto@1")
+	c, ds := checkDir(t, map[string]string{"index.heron": `import("std/types@3")
 
-@proto.status(INVALID_ARGUMENT)
 Base: error<warning>(422, status_text = "Unprocessable") {
   title = "refused {id}"
   id: String
@@ -158,7 +151,7 @@ Holder: type {
 // An error that extends none needs its status; one that extends another
 // inherits it.
 func TestErrorRequiredStatus(t *testing.T) {
-	got := messages(t, map[string]string{"index.heron": `import("std/types@1")
+	got := messages(t, map[string]string{"index.heron": `import("std/types@3")
 
 Root: error(id = "x") {
   title = "x"
@@ -176,7 +169,7 @@ Child: error(Base) {}
 // tagged union reports a variant with no tag to derive and a duplicate tag;
 // any union reports a type written twice; an untagged one needs no tags.
 func TestUnionVariants(t *testing.T) {
-	c, ds := checkDir(t, map[string]string{"index.heron": `import("std/types@1")
+	c, ds := checkDir(t, map[string]string{"index.heron": `import("std/types@3")
 
 Card: type {}
 BankTransfer: type {}
@@ -217,84 +210,37 @@ Tagged: union<tagged>(Card)
 
 // A flag whose `on` names an annotation resolves only on it, and a kind's
 // flag only on the kinds it attaches to: elsewhere each is unknown.
-func TestFlagsOnAnnotationsAndStatus(t *testing.T) {
-	got := messages(t, map[string]string{"index.heron": `import("std/schema@1", "std/doc@1", "std/impl@1")
+func TestFlagsOnAnnotations(t *testing.T) {
+	got := messages(t, map[string]string{"index.heron": `import("std/schema@1", "std/doc@2")
 
 @insert<raw>
 x: section
 @highlight<raw>(token = "keyword")
 quiet: flag
-y: feature<security>
-z: section<security>
-r: rule<external> {
-  must {{ x }}
-}
 `})
 	wantMessages(t, got,
 		"unresolved: unknown flag raw for highlight; <raw> attaches to insert",
-		"unresolved: unknown flag security for section; <security> attaches to feature",
-		"unresolved: unknown flag external for rule; <external> attaches to project",
 	)
 }
 
-// An unqualified annotation the core declares is the core's, even where an
-// imported package declares one of that name, which is written qualified.
-func TestCoreAnnotationsWin(t *testing.T) {
-	c, ds := checkDir(t, map[string]string{
-		"index.heron": `import("std/types@1", "./shell.heron")
-
-@exit(3)
-E: error(500) {
-  title = "x"
-}
-
-@shell.exit(4)
-F: error(500) {
-  title = "y"
-}
-`,
-		"shell.heron": "import(\"std/schema@1\", \"std/types@1\")\nshell: package(version = \"1.0\") {\n  exit(code: Int): annotation(on = [types.error])\n}\n",
-	})
-	if len(ds) > 0 {
-		t.Fatalf("%v", ds)
-	}
-	for name, want := range map[string]resolve.FileID{"E": stdFile("spec"), "F": ""} {
-		n := c.Tree.Find(name)
-		d := c.Refs[ast.Annotation{N: n.Annotations[0].N}.Path().N]
-		if d == nil || want != "" && d.Decl.File.ID != want || want == "" && d.Decl.File.ID.IsStd() {
-			t.Errorf("%s's @exit resolved to %v", name, d)
-		}
-	}
-}
-
-// The flags of a group are alternatives: a node, an invocation or an
-// annotation that carries two of one group is an error, wherever they're
-// written, and flags of different groups or of none go together.
+// The flags of a group are alternatives: a node that carries two of one
+// group is an error, wherever they're written, and flags of different groups
+// or of none go together.
 func TestFlagGroupOnce(t *testing.T) {
-	got := messages(t, map[string]string{"index.heron": `import("std/types@1", "std/http@1", "std/site@1")
+	got := messages(t, map[string]string{"index.heron": `import("std/types@3")
 
-who: actor<person, system> {{ Both. }}
-one<person>: actor<agent> {{ On the name and the kind. }}
-fine: actor<system> {{ One. }}
 e: error<warning, info>(400) {
   title = "x"
 }
-Shape: union<tagged> {
+Shape: union<tagged, untagged> {
   a: String
 }
-store: api {
-  @http<get, post>("/x")
-  x(): op(String)
-}
-site {
-  area<tab, menu>(store)
+fine: error<hint>(400) {
+  title = "y"
 }
 `})
 	wantMessages(t, got,
-		"flag-group: <person> and <system> are both in the group role; a node carries one of them",
-		"flag-group: <person> and <agent> are both in the group role; a node carries one of them",
 		"flag-group: <warning> and <info> are both in the group severity; a node carries one of them",
-		"flag-group: <get> and <post> are both in the group method; a node carries one of them",
-		"flag-group: <tab> and <menu> are both in the group placement; a node carries one of them",
+		"flag-group: <tagged> and <untagged> are both in the group tagging; a node carries one of them",
 	)
 }

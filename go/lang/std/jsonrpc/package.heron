@@ -2,7 +2,7 @@
 // from the APIs tab.
 import("std/schema@1", "std/apis@2")
 
-jsonrpc: package(version = "2.0", requires = ["std/types@2", "std/apis@2"]) {
+jsonrpc: package(version = "2.0", requires = ["std/types@3", "std/apis@2"]) {
   /// How a method's params hold the call's parameters.
   ParamStructure: enum {
     /// An object of the parameters by name.

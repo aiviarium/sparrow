@@ -28,12 +28,12 @@ func profileTree(t *testing.T, src string) *Result {
 func TestProfilesKeepAndDrop(t *testing.T) {
 	src := `import("std/env@1")
 
-kept: term {{ Kept in every profile. }}
+kept: note {{ Kept in every profile. }}
 
-@profile(staging) staging_only: term {{ Only in staging. }}
+@profile(staging) staging_only: note {{ Only in staging. }}
 
 @profile(staging) .{
-  grouped: term {{ Only in staging, through a group. }}
+  grouped: note {{ Only in staging, through a group. }}
 }
 `
 	for profile, want := range map[string][]string{

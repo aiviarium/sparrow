@@ -3,7 +3,7 @@
 // Scripting tab.
 import("std/schema@1", "std/apis@2")
 
-http: package(version = "2.0", requires = ["std/types@2", "std/apis@2"]) {
+http: package(version = "2.0", requires = ["std/types@3", "std/apis@2"]) {
   /// Binds a service's calls to routes, and its notifications to routes
   /// answered `202 Accepted`, under a base path. Each entry is named after
   /// a call or notification and says its method and route, as

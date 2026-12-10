@@ -3,7 +3,7 @@
 // the Data and APIs tabs.
 import("std/schema@1", "std/apis@2")
 
-proto: package(version = "2.0", requires = ["std/types@2", "std/apis@2"]) {
+proto: package(version = "2.0", requires = ["std/types@3", "std/apis@2"]) {
   /// A wire protocol a service is served with.
   Protocol: enum {
     /// gRPC over HTTP/2.

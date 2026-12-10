@@ -8,7 +8,6 @@ import (
 
 	"github.com/aiviarium/sparrow/go/lang/bind"
 	"github.com/aiviarium/sparrow/go/lang/check"
-	_ "github.com/aiviarium/sparrow/go/lang/internal/stdtest"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 

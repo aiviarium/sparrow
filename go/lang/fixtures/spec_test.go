@@ -1,7 +1,6 @@
 package fixtures
 
 import (
-	_ "github.com/aiviarium/sparrow/go/lang/internal/stdtest"
 	"os"
 	"path/filepath"
 	"regexp"

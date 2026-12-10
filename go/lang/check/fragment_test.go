@@ -10,7 +10,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
-const kitPkg = `import("std/schema@1", "std/types@2", "std/doc@1")
+const kitPkg = `import("std/schema@1", "std/types@3", "std/doc@2")
 
 kit: package(version = "1.0") {
   /// The ops every service shares.
@@ -33,13 +33,11 @@ kit: package(version = "1.0") {
     waiting_for: List(String)
   }
 
-  greeting(who: Ref(actor)): fragment(on = [section], source = "./greeting.fragment.heron")
+  greeting(who: Ref(note)): fragment(on = [section], source = "./greeting.fragment.heron")
 }
 `
 
-const greetingFragment = `greets: rule(who) {
-  must {{ greet the reader }}
-}
+const greetingFragment = `greets: example(who) {{ greet the reader }}
 
 | Text the kit adds, for [who].
 `
@@ -76,12 +74,12 @@ func messages(ds diag.List) string {
 
 // A fragment's members land in the body that invokes it, at the
 // invocation's place, with its parameters bound to the arguments: the
-// rule's subject is the actor the invocation passes, and references to
+// parameter is the note the invocation passes, and references to
 // what it added resolve.
 func TestFragmentExpansion(t *testing.T) {
-	r := checkSrc(t, kitFiles(`import("std/types@2", "std/doc@1", "./kit/")
+	r := checkSrc(t, kitFiles(`import("std/types@3", "std/doc@2", "./kit/")
 
-writer: actor {{ Writes. }}
+writer: note {{ Writes. }}
 
 notes: service {
   get_note(id: String): call(String)
@@ -123,7 +121,7 @@ page: section {{ [notes.health], [notes.ready], [guide.greets] and [api.ready]. 
 		}
 	}
 	if !found {
-		t.Fatal("the rule's subject doesn't resolve to the actor the invocation passes")
+		t.Fatal("the parameter doesn't resolve to the note the invocation passes")
 	}
 	if ret := r.Tree.Find("notes.ready"); ret == nil {
 		t.Fatal("notes.ready is missing")
@@ -134,9 +132,9 @@ page: section {{ [notes.health], [notes.ready], [guide.greets] and [api.ready]. 
 // line: a body its on doesn't list, a member that collides, an argument of
 // the wrong kind or a missing one, and an expected member that's missing.
 func TestFragmentInvocationProblems(t *testing.T) {
-	r := checkSrc(t, kitFiles(`import("std/types@2", "std/doc@1", "./kit/")
+	r := checkSrc(t, kitFiles(`import("std/types@3", "std/doc@2", "./kit/")
 
-writer: actor {{ Writes. }}
+writer: note {{ Writes. }}
 
 notes: service {
   kit.probes()
@@ -164,7 +162,7 @@ api: section {
 	for _, want := range []string{
 		"notes.health is declared twice",
 		"fragment probes is invoked in a section body, and its on lists service",
-		"fragment greeting takes an actor for who, and notes is a service",
+		"fragment greeting takes a note for who, and notes is a service",
 		"fragment greeting needs the argument who",
 		"api has no api, which it expects",
 	} {
@@ -187,9 +185,9 @@ api: section {
 // A problem in a fragment's body is the declaration's: it's reported once,
 // where the fragment is declared, and never again at an invocation.
 func TestFragmentDeclarationProblemsStayThere(t *testing.T) {
-	files := kitFiles(`import("std/types@2", "std/doc@1", "./kit/")
+	files := kitFiles(`import("std/types@3", "std/doc@2", "./kit/")
 
-writer: actor {{ Writes. }}
+writer: note {{ Writes. }}
 
 guide: section {
   kit.greeting(who = writer)
@@ -199,7 +197,7 @@ guide2: section {
   kit.greeting(who = writer)
 }
 `)
-	files["kit/greeting.fragment.heron"] = strings.Replace(greetingFragment, "rule(who)", "rulez(who)", 1)
+	files["kit/greeting.fragment.heron"] = strings.Replace(greetingFragment, "example(who)", "examplez(who)", 1)
 	r := checkSrc(t, files)
 	if len(r.Diags) != 0 {
 		t.Fatalf("reported at an invocation:\n%s", messages(r.Diags))
@@ -207,7 +205,7 @@ guide2: section {
 	r = checkEntry(t, files, "kit/index.heron")
 	n := 0
 	for _, d := range r.Diags {
-		if strings.Contains(d.Message, "rulez") {
+		if strings.Contains(d.Message, "examplez") {
 			n++
 			if !strings.HasSuffix(d.File, "greeting.fragment.heron") {
 				t.Errorf("reported away from the declaration: %v", d)
@@ -223,7 +221,7 @@ guide2: section {
 // parameter shadows a name in scope, and the body is tree, with no
 // inserts, no code and no directives.
 func TestFragmentDeclarationRules(t *testing.T) {
-	r := checkSrc(t, map[string]string{"index.heron": `import("std/schema@1", "std/types@2", "std/doc@1")
+	r := checkSrc(t, map[string]string{"index.heron": `import("std/schema@1", "std/types@3", "std/doc@2")
 
 loose: fragment(on = [section]) {
   | Loose.
@@ -243,7 +241,7 @@ kit: package(version = "1.0") {
   }
 
   importing: fragment(on = [section]) {
-    import("std/http@1")
+    import("std/http@2")
   }
 
   nowhere: fragment(on = [section])
@@ -266,7 +264,7 @@ kit: package(version = "1.0") {
 // An expects entry that names a fragment holds structurally: the node has
 // each member the fragment declares, however it got there.
 func TestExpectsNamesFragment(t *testing.T) {
-	r := checkSrc(t, kitFiles(`import("std/types@2", "std/doc@1", "./kit/")
+	r := checkSrc(t, kitFiles(`import("std/types@3", "std/doc@2", "./kit/")
 
 notes: service {
   health(): call
@@ -285,7 +283,7 @@ api: section {
 	r = checkSrc(t, map[string]string{
 		"kit/index.heron":             kitPkg,
 		"kit/greeting.fragment.heron": greetingFragment,
-		"index.heron": `import("std/schema@1", "std/types@2", "std/doc@1", "./kit/")
+		"index.heron": `import("std/schema@1", "std/types@3", "std/doc@2", "./kit/")
 
 local: package(version = "1.0") {
   has_probes: fragment(on = [section]) {
@@ -314,7 +312,7 @@ outer: section {
 // A macro's on is checked before it expands: invoked in a body it doesn't
 // list, it isn't expanded, and the invocation is reported.
 func TestMacroOn(t *testing.T) {
-	r := checkSrc(t, map[string]string{"index.heron": `import("std/types@2", "std/doc@1")
+	r := checkSrc(t, map[string]string{"index.heron": `import("std/types@3", "std/doc@2")
 
 ops(name: String): macro(on = [types.service]) = (heron)"""
   list_${name}s(): call
@@ -340,7 +338,7 @@ guide: section {
 // Fragments invoking fragments are bounded, and a fragment may invoke a
 // macro, whose output is checked where it lands.
 func TestFragmentDepthAndMacros(t *testing.T) {
-	r := checkSrc(t, map[string]string{"index.heron": `import("std/schema@1", "std/types@2", "std/doc@1")
+	r := checkSrc(t, map[string]string{"index.heron": `import("std/schema@1", "std/types@3", "std/doc@2")
 
 ops(name: String): macro = (heron)"""
   list_${name}s(): call

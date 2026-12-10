@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/aiviarium/sparrow/go/lang/check"
-	_ "github.com/aiviarium/sparrow/go/lang/internal/stdtest"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/go/lang/rpc"
 )
@@ -183,7 +182,7 @@ func TestMessages(t *testing.T) {
 	}
 }
 
-const head = "import(\"std/types@2\", \"std/proto@2\")\n"
+const head = "import(\"std/types@3\", \"std/proto@2\")\n"
 
 // More of the projection: generic instances, the well-known types, the
 // integer encodings, a message name a type already has, and the service
@@ -280,7 +279,7 @@ func TestProtoDiagnostics(t *testing.T) {
 	}
 }
 
-const jhead = "import(\"std/types@2\", \"std/jsonrpc@2\")\n"
+const jhead = "import(\"std/types@3\", \"std/jsonrpc@2\")\n"
 
 // JSON-RPC methods: names, params by name, by position and whole,
 // notifications, null results, framing and encoding.
@@ -356,7 +355,7 @@ func TestJSONRPCDiagnostics(t *testing.T) {
 
 // What the linter reports: JSON-RPC codes in the reserved range.
 func TestCodeLints(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@2\", \"std/proto@2\", \"std/jsonrpc@2\")\n" + `
+	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/proto@2\", \"std/jsonrpc@2\")\n" + `
 x: service {
   @throws(Bare, Reserved, Server)
   a(): call(String)
@@ -432,7 +431,7 @@ func TestDerivedCodes(t *testing.T) {
 	if rpc.GRPCCode("") != "" {
 		t.Error("no status derives no code")
 	}
-	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@2\", \"std/proto@2\", \"std/jsonrpc@2\")\nx: service {\n  @throws(Gone, Odd)\n  a(): call(String)\n}\ng: proto.service<all_calls>(x, \"a.v1\") {\n  code(Odd, INVALID_ARGUMENT)\n}\nj: jsonrpc.binding<all_calls>(x) {\n  code(Odd, -32602)\n}\nGone: error(404) {}\nOdd: error(422) {}\n"})
+	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/proto@2\", \"std/jsonrpc@2\")\nx: service {\n  @throws(Gone, Odd)\n  a(): call(String)\n}\ng: proto.service<all_calls>(x, \"a.v1\") {\n  code(Odd, INVALID_ARGUMENT)\n}\nj: jsonrpc.binding<all_calls>(x) {\n  code(Odd, -32602)\n}\nGone: error(404) {}\nOdd: error(422) {}\n"})
 	if res.Diags.HasErrors() {
 		t.Fatal(diags(res))
 	}
@@ -502,7 +501,7 @@ func TestProtoFiles(t *testing.T) {
 // An example's stream is a list of the stream's messages, in order, and
 // every call has a streaming kind, whatever binds it.
 func TestStreamExamples(t *testing.T) {
-	src := "import(\"std/types@2\")\nP: type { x: Int }\nsvc: service {\n  nav(ps: Stream(P)): call(Stream(P)) {\n    ok: example {\n      ps = [P(x = 1), P(x = 2)]\n      returns = [P(x = 3)]\n    }\n    bad: example {\n      ps = P(x = 1)\n    }\n    worse: example {\n      ps = [\"x\"]\n    }\n  }\n  one(p: P): call(P)\n}\n"
+	src := "import(\"std/types@3\")\nP: type { x: Int }\nsvc: service {\n  nav(ps: Stream(P)): call(Stream(P)) {\n    ok: example {\n      ps = [P(x = 1), P(x = 2)]\n      returns = [P(x = 3)]\n    }\n    bad: example {\n      ps = P(x = 1)\n    }\n    worse: example {\n      ps = [\"x\"]\n    }\n  }\n  one(p: P): call(P)\n}\n"
 	_, res := build(t, map[string]string{"index.heron": src})
 	got := diags(res)
 	if strings.Count(got, "expected a list of the stream's messages") != 1 || !strings.Contains(got, "expected P, got a string") {
@@ -526,7 +525,7 @@ func TestStreamExamples(t *testing.T) {
 // ordinary message of its members, the inherited ones flattened in after
 // its own, with its id, status and title, and the overrides it inherits.
 func TestErrorExtensionsFlattened(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@2\", \"std/proto@2\", \"std/jsonrpc@2\", \"std/sparrow@2\")\n" + `
+	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/proto@2\", \"std/jsonrpc@2\", \"std/sparrow@2\")\n" + `
 x: service {
   @throws(StoreError)
   a(): call(String)

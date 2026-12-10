@@ -38,8 +38,11 @@ type FixtureRun struct {
 
 // CheckFixtures checks every Heron code block of the spec package's
 // examples, each in the context fixtures/contexts.txt gives it, and
-// reports a pending list that names a key that's no checked block.
-func CheckFixtures(t TB, root string) []FixtureRun {
+// reports a pending list that names a key that's no checked block. With
+// core, it leaves out the examples that need Heron's standard packages,
+// which Heron's own tests check: those of Heron's spec and docs, and the
+// keys of Sparrow's language section that fixtures/heron.txt lists.
+func CheckFixtures(t TB, root string, core bool) []FixtureRun {
 	t.Helper()
 	blocks, err := fixtures.Load(root)
 	if err != nil {
@@ -47,6 +50,7 @@ func CheckFixtures(t TB, root string) []FixtureRun {
 	}
 	pend := readList(t, root, "pending.txt")
 	contexts := readList(t, root, "contexts.txt")
+	heron := readList(t, root, "heron.txt")
 	f := &fixtureRunner{t: t, root: root, sessions: map[string]*Session{}, blocks: blocks}
 	var out []FixtureRun
 	seen := map[string]bool{}
@@ -54,15 +58,18 @@ func CheckFixtures(t TB, root string) []FixtureRun {
 		if b.Mode != fixtures.ModeHeron && b.Mode != fixtures.ModeProse {
 			continue
 		}
+		seen[b.Key()] = true
+		if core && (!strings.HasPrefix(b.Key(), "sparrow.") || heron[b.Key()] != "") {
+			continue
+		}
 		run := f.checkFixture(b, contexts[b.Key()])
 		run.Block, run.Pending = b, pend[b.Key()]
-		seen[b.Key()] = true
 		out = append(out, run)
 	}
 	for _, list := range []struct {
 		name string
 		m    map[string]string
-	}{{"pending.txt", pend}, {"contexts.txt", contexts}} {
+	}{{"pending.txt", pend}, {"contexts.txt", contexts}, {"heron.txt", heron}} {
 		for k := range list.m {
 			if !seen[k] {
 				t.Errorf("fixtures/%s lists %s, which is no Heron example of the spec", list.name, k)

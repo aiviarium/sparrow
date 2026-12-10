@@ -202,7 +202,7 @@ func split(s string) []string {
 // The five checker rules, each from a tree that breaks it, and a Literal
 // set by hand.
 func TestFormatRules(t *testing.T) {
-	head := "import(\"std/types@2\", \"std/apis@2\", \"std/cbor@1\", \"std/json@1\")\n"
+	head := "import(\"std/types@3\", \"std/apis@2\", \"std/cbor@1\", \"std/json@1\")\n"
 	cases := []struct{ name, src, want string }{
 		{"unmappable", "f: format(cbor.codec, T)\nI: interface {\n  x: Int\n}\nT: type {\n  s: Stream(Int)\n}\n",
 			"Stream(Int) has no form in cbor.codec, which f is written in: a stream is only ever a call's parameter or result"},
@@ -246,7 +246,7 @@ func TestFormatRules(t *testing.T) {
 // A format's json statements name its members, and an as_array statement
 // writes a contract type as an array.
 func TestFormatStatements(t *testing.T) {
-	src := "import(\"std/types@2\", \"std/apis@2\", \"std/cbor@1\", \"std/json@1\")\n" +
+	src := "import(\"std/types@3\", \"std/apis@2\", \"std/cbor@1\", \"std/json@1\")\n" +
 		"j: format(json.codec, T) {\n  json.keys(camel)\n  json.key(T.line_number, \"line\")\n}\n" +
 		"c: format(cbor.codec, T) {\n  cbor.as_array(T)\n}\n" +
 		"T: type {\n  line_number: Int\n  char_offset?: Int\n  state: S\n}\nS: enum(\"on\", \"off\")\n"
@@ -269,7 +269,7 @@ func TestFormatStatements(t *testing.T) {
 // Each binding reads its own statements: two gRPC bindings of one
 // service in two packages number its type's fields apart.
 func TestStatementsPerBinding(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@2\", \"std/proto@2\")\n" +
+	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/proto@2\")\n" +
 		"x: service {\n  a(): call(P)\n}\n" +
 		"g1: proto.service<all_calls>(x, \"one.v1\") {\n  field(P.id, 3)\n}\n" +
 		"g2: proto.service<all_calls>(x, \"two.v1\") {\n  field(P.id, 7)\n}\n" +

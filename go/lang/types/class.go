@@ -23,17 +23,6 @@ func IsStd(n *resolve.Node, pkg, path string) bool {
 	return n != nil && n.Decl.File != nil && n.Decl.File.ID.StdPackage() == pkg && n.Path() == path
 }
 
-// sameStd reports whether two declarations are one standard declaration in
-// two major versions of its package, as types.type of std/types@1 and @2,
-// which hold the same place wherever a kind is named.
-func sameStd(a, b *resolve.Node) bool {
-	if a == nil || b == nil || a.Decl.File == nil || b.Decl.File == nil {
-		return false
-	}
-	pa := a.Decl.File.ID.StdPackage()
-	return pa != "" && pa == b.Decl.File.ID.StdPackage() && a.Path() == b.Path()
-}
-
 // meta is what a node's kind slot names, resolved once.
 type meta struct {
 	busy, done bool
@@ -437,7 +426,7 @@ func (c *Checker) kindArgBool(k *resolve.Node, name string) bool {
 	return ok && l.KwTrue() != nil
 }
 
-// refList resolves an argument such as `on = [case, types.op]` to nodes.
+// refList resolves an argument such as `on = [case, types.call]` to nodes.
 func (c *Checker) refList(decl *resolve.Node, name string) []*resolve.Node {
 	e := namedArg(decl, name)
 	if e == nil {
@@ -487,7 +476,7 @@ func (c *Checker) Categories(k *resolve.Node) []*resolve.Node { return c.refList
 // an `on` or `accept` list names.
 func (c *Checker) Fits(k *resolve.Node, targets []*resolve.Node) bool {
 	for _, t := range targets {
-		if t == k || sameStd(t, k) {
+		if t == k {
 			return true
 		}
 		for _, o := range t.Overloads {
@@ -612,7 +601,7 @@ type Field struct {
 // call's.
 func (c *Checker) fieldsHolder(n, from *resolve.Node) *resolve.Node {
 	for a := n.Parent; a != nil; a = a.Parent {
-		if k := c.KindOf(a); k == from || sameStd(k, from) {
+		if k := c.KindOf(a); k == from {
 			return a
 		}
 	}

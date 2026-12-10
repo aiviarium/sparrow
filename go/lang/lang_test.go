@@ -12,12 +12,11 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/lang"
-	_ "github.com/aiviarium/sparrow/go/lang/internal/stdtest"
 )
 
 const kindsImport = "git+https://example.com/acme//kinds@v1"
 
-var kinds = fstest.MapFS{"package.heron": {Data: []byte(`import("std/schema@1", "std/types@2")
+var kinds = fstest.MapFS{"package.heron": {Data: []byte(`import("std/schema@1", "std/types@3")
 
 kinds: package(version = "1.2.0") {
   HostType: enum {
@@ -200,14 +199,14 @@ include("../outside.heron")
 		}
 	}
 	_, err := lang.Check(context.Background(), lang.Options{Files: tree(map[string]string{"main.heron": ""}), Entry: "main.heron",
-		Packages: map[string]iofs.FS{"std/types@2": kinds}})
+		Packages: map[string]iofs.FS{"std/types@3": kinds}})
 	if err == nil {
 		t.Error("a supplied package took a standard package's name")
 	}
 }
 
 // reaching reaches the world, so a call can check what the library grants.
-const reaching = `import("` + kindsImport + `", "std/files@1", "std/process@1", "std/http@1")
+const reaching = `import("` + kindsImport + `", "std/files@1", "std/process@1", "std/http@2")
 
 box: thing(name = "Box") {
   go: task do {

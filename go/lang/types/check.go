@@ -549,28 +549,21 @@ func (c *Checker) slot(n *resolve.Node, nt ast.NamedType, decl *resolve.Node, sc
 		// The enclosing kind's choice among kinds of one name.
 		c.Refs[nt.Path().N] = decl
 	}
-	// A name that means kinds of two prelude packages, as `if` of std/spec
-	// and std/doc, resolves to the one the enclosing body accepts, by kind
-	// or category; only when both or neither are accepted is the name
-	// ambiguous, and the author writes the qualified form. A kind of the
-	// tree's own, or an import at another major, resolved above and stays.
-	if p := packageOf(decl); p != nil && preludeSpec(p) {
-		if ks := c.preludeKinds(sc, file, off(nt.N), segs[0]); len(ks) > 1 {
-			var forms []string
-			var accepted []*resolve.Node
-			for _, k := range ks {
-				if c.Accepts(n.Parent, k) {
-					accepted = append(accepted, k)
-				}
-				forms = append(forms, k.Parent.Path()+"."+k.Name)
+	// A name that means kinds of two packages of one class, the prelude's
+	// or the others', as `if` of std/spec and std/site, resolves to the one
+	// the enclosing body accepts, by kind or category, and else keeps the
+	// first binding. A kind of the tree's own resolved above and stays.
+	if p := packageOf(decl); p != nil {
+		var accepted []*resolve.Node
+		ks := c.kindsNamed(sc, file, off(nt.N), segs[0], preludeSpec(p))
+		for _, k := range ks {
+			if c.Accepts(n.Parent, k) {
+				accepted = append(accepted, k)
 			}
-			switch {
-			case len(accepted) == 1:
-				decl = accepted[0]
-				c.Refs[nt.Path().N] = decl
-			default:
-				c.errorf(file, nt.Path().N, "ambiguous", "%s is a kind of more than one prelude package: write %s", segs[0], strings.Join(forms, " or "))
-			}
+		}
+		if len(ks) > 1 && len(accepted) == 1 {
+			decl = accepted[0]
+			c.Refs[nt.Path().N] = decl
 		}
 	}
 	switch {

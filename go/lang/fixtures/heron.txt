@@ -1,0 +1,17 @@
+# Examples of Sparrow's language section that need Heron's standard
+# packages, as std/spec, std/site or std/ci: the core's tests leave them out
+# and Heron's check them (heron/std/fixtures_test.go). Every example of
+# Heron's own spec and docs is Heron's and isn't listed. Each line is a key
+# and the packages it needs.
+
+sparrow.language.core_format.exports.export_example                   std/ci
+sparrow.language.core_format.files.entry_point_example                std/ci
+sparrow.language.core_format.imports.packages.sealed_package_example  std/spec
+sparrow.language.core_format.tour.format_tour                         std/spec
+sparrow.language.data.configuration.data_configuration                std/ci
+sparrow.language.data.configuration.data_layering                     std/ci
+sparrow.language.markup.long_form.markup_documentation_page           std/site, std/spec
+sparrow.language.markup.long_form.markup_page_structure               std/site, std/spec
+sparrow.language.markup.long_form.markup_prose_file                   std/site, std/spec
+sparrow.language.schemas.funcs_and_templates.fragment_file_example     std/spec
+sparrow.language.schemas.kinds.std_scenarios_schema                   std/spec

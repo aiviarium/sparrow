@@ -3,7 +3,7 @@
 // group only in its profile.
 import("std/schema@1")
 
-env: package(version = "1.0", requires = ["std/types@2"]) {
+env: package(version = "1.0", requires = ["std/types@3"]) {
   /// The environment Heron sets for the active profile.
   env<export>: Env
 

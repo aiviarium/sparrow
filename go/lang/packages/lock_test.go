@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	_ "github.com/aiviarium/sparrow/go/lang/internal/stdtest"
 	"github.com/aiviarium/sparrow/go/lang/packages"
 	"github.com/aiviarium/sparrow/go/lang/registry"
 )

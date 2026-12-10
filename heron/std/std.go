@@ -4,9 +4,8 @@
 // checked like any other package; the embedded copy is the fallback a newer
 // copy from the registry replaces.
 //
-// Importing this package adds them to the resolver, with std/spec in the
-// prelude. The core's std/types imports std/spec, so the core's standard
-// packages are complete only with these registered too.
+// Importing this package adds them to the resolver. They're opt-in, as every
+// package outside the core's prelude is: a tree imports the ones it uses.
 package std
 
 import (
@@ -16,14 +15,9 @@ import (
 )
 
 // FS holds every standard package as <name>/package.heron and the files it
-// includes. An earlier major version kept installable beside the current
-// one is <name>/v<major>/package.heron, as agents/v1/package.heron for
-// std/agents@1.
+// includes. The binary contains one major version of each.
 //
-//go:embed */*.heron */v1/*.heron site/icons
+//go:embed */*.heron site/icons
 var FS embed.FS
 
-func init() {
-	resolve.AddStd(FS)
-	resolve.PreludePackages = []string{resolve.PreludeName + "@1", resolve.SpecName + "@2", "std/types@2", "std/doc@1"}
-}
+func init() { resolve.AddStd(FS) }

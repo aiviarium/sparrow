@@ -2,7 +2,7 @@
 // a list, so nothing is parsed or quoted by a shell.
 import("std/schema@1")
 
-process: package(version = "1.0", requires = ["std/types@2"]) {
+process: package(version = "1.0", requires = ["std/types@3"]) {
   @insert(Insert.QUOTE)
   sh: language(grammar = "source.shell", env = Env.PARAMS)
 

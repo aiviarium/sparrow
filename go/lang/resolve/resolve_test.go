@@ -364,7 +364,7 @@ func TestLocalsAreVisibleBelowOnly(t *testing.T) {
 }
 
 func TestStdPackagesResolve(t *testing.T) {
-	dir := writeTree(t, map[string]string{"index.heron": "import(\"std/types@1\", \"std/schema@1\")\n"})
+	dir := writeTree(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/schema@1\")\n"})
 	tr := resolveDir(t, dir, "index.heron")
 	wantNoDiags(t, tr)
 	if len(tr.PackageDiags()) > 0 {
@@ -382,7 +382,7 @@ func TestStdPackagesResolve(t *testing.T) {
 // states them: each names the entry and says what's wrong.
 func TestImportAndIncludeDiagnostics(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron": `import("std/nosuch@1", "std/doc", "std/doc@x", "std/doc@2", "npm:foo@1", "./nofile.heron")
+		"index.heron": `import("std/nosuch@1", "std/doc", "std/doc@x", "std/doc@1", "std/spec@3", "npm:foo@1", "./nofile.heron")
 include("./missing.heron", 5)
 `,
 	})
@@ -397,7 +397,8 @@ include("./missing.heron", 5)
 		"unknown package std/nosuch",
 		"std/doc: a package import names a major version, as in std/doc@1",
 		"std/doc@x: the version after @ is a major version number",
-		"std/doc@2: the package is version 1.1",
+		"std/doc@1: this binary contains std/doc@2; heron fix moves the tree to it",
+		"std/spec is a package of Heron's: check this tree with heron check",
 		"npm:foo@1: packages from npm and git are installed by `heron run setup`",
 		"cannot import ./nofile.heron: no such file",
 		"missing.heron: no such file",
@@ -433,58 +434,47 @@ func TestMountedNamesArePrefixed(t *testing.T) {
 }
 
 // The prelude packages are in every tree's outermost scope without an
-// import, at the majors the prelude names: std/core, std/spec, std/types
-// and std/doc.
+// import, at the majors the prelude names: std/core, std/types and std/doc.
+// The specification kinds aren't among them.
 func TestPreludePackagesResolve(t *testing.T) {
 	dir := writeTree(t, map[string]string{"index.heron": "uses = 1\n"})
 	tr := resolveDir(t, dir, "index.heron")
 	wantNoDiags(t, tr)
 	sc := tr.FileScope(tr.Entry.ID)
-	for _, n := range []string{"task", "rule", "type", "section", "String"} {
+	for _, n := range []string{"task", "type", "section", "example", "String"} {
 		if !sc.Lookup(n, nil, -1).Found() {
 			t.Errorf("%s should resolve without an import", n)
 		}
 	}
+	for _, n := range []string{"rule", "title"} {
+		if sc.Lookup(n, nil, -1).Found() {
+			t.Errorf("%s needs an import", n)
+		}
+	}
 }
 
-// A prelude package imported at another major wins for the file that
-// imports it and the files that file includes: their names resolve from
-// the import, ahead of the prelude's version. A sibling file that the
-// import doesn't stand above keeps the prelude's.
-func TestPreludeImportShadows(t *testing.T) {
-	dir := writeTree(t, map[string]string{
-		"index.heron": "include(\"./v1.heron\", \"./v2.heron\")\n",
-		"v1.heron":    "import(\"std/types@1\")\ninclude(\"./child.heron\")\nv1_uses = 1\n",
-		"child.heron": "child_uses = 1\n",
-		"v2.heron":    "v2_uses = 1\n",
-	})
+// An import of a standard package at another major than the binary
+// contains is reported with a fix that writes the major it does, and the
+// tree is read against that package meanwhile.
+func TestStdWrongMajorFix(t *testing.T) {
+	src := "import(\"std/types@2\")\nuses = 1\n"
+	dir := writeTree(t, map[string]string{"index.heron": src})
 	tr := resolveDir(t, dir, "index.heron")
-	wantNoDiags(t, tr)
-	major := func(name, uses string) int {
-		t.Helper()
-		sc := tr.FileScope(tr.Find(uses).Decl.File.ID)
-		b := sc.Lookup(name, nil, -1)
-		if b.Node == nil {
-			t.Fatalf("%s doesn't resolve from %s", name, uses)
+	var found bool
+	for _, d := range tr.Diags {
+		if len(d.Fixes) != 1 || len(d.Fixes[0].Edits) != 1 {
+			continue
 		}
-		root := b.Node
-		for root.Parent != nil {
-			root = root.Parent
-		}
-		if root.Package == nil {
-			t.Fatalf("%s in %s belongs to no package", name, uses)
-		}
-		return root.Package.Major
-	}
-	for _, uses := range []string{"v1_uses", "child_uses"} {
-		if m := major("type", uses); m != 1 {
-			t.Errorf("%s sees std/types@%d, want the imported @1", uses, m)
+		e := d.Fixes[0].Edits[0]
+		found = true
+		if got := src[:e.Start] + e.New + src[e.End:]; got != "import(\"std/types@3\")\nuses = 1\n" {
+			t.Errorf("the fix leaves %q", got)
 		}
 	}
-	if m := major("type", "v2_uses"); m != 2 {
-		t.Errorf("v2_uses sees std/types@%d, want the prelude's @2", m)
+	if !found {
+		t.Fatalf("no fix in %v", codes(tr))
 	}
-	if m := major("service", "v2_uses"); m != 2 {
-		t.Errorf("v2_uses sees service of std/types@%d, want the prelude's @2", m)
+	if !tr.FileScope(tr.Entry.ID).Lookup("service", nil, -1).Found() {
+		t.Error("the tree should see the package the binary contains")
 	}
 }

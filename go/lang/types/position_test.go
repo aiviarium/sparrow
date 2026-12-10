@@ -20,7 +20,7 @@ var positionPkgs = map[string]string{
 	"f.heron": "import(\"std/schema@1\")\n\nwidget: flag\nzone: flag\nshape: flag\nShaped: flag\n",
 	"a.heron": "import(\"std/schema@1\")\n\nwidget: annotation\n",
 	"c.heron": "import(\"std/schema@1\")\n\nzone: category\n",
-	"t.heron": "import(\"std/types@1\")\n\nshape: type {\n  a: Int\n}\n\nShaped: interface {\n  a: Int\n}\n",
+	"t.heron": "import(\"std/types@3\")\n\nshape: type {\n  a: Int\n}\n\nShaped: interface {\n  a: Int\n}\n",
 }
 
 const positionUses = `
@@ -68,7 +68,7 @@ func TestNamesResolveByPosition(t *testing.T) {
 		for name, src := range positionPkgs {
 			os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644)
 		}
-		imports := `import("std/schema@1", "std/types@1", "` + strings.Join(order, `", "`) + `")` + "\n"
+		imports := `import("std/schema@1", "std/types@3", "` + strings.Join(order, `", "`) + `")` + "\n"
 		p := filepath.Join(dir, "index.heron")
 		os.WriteFile(p, []byte(imports+positionUses), 0o644)
 		id, _ := resolve.Canonical(p)
@@ -161,19 +161,11 @@ func TestNamesResolveByPosition(t *testing.T) {
 }
 
 // TestPreludeFlagsBesideKinds: a prelude flag sits beside a kind of the
-// same name, and each resolves where it's written: std/core's <command>
-// beside std/spec's command kind, std/types' <warning> beside std/doc's
-// warning kind. The prelude puts them there without an import.
+// same name, and each resolves where it's written: std/types' <warning>
+// beside std/doc's warning kind. The prelude puts them there without an
+// import.
 func TestPreludeFlagsBesideKinds(t *testing.T) {
 	const uses = `
-serve<command>: task do {
-  log("started")
-}
-
-checkout: command("heron checkout") {
-  | Checks a tree out.
-}
-
 e: error<warning>(400) {
   title = "careful"
 }

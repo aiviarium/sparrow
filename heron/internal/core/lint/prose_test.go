@@ -181,7 +181,7 @@ func TestProseFixtureSourceMaps(t *testing.T) {
 	root := filepath.Join("..", "..", "..")
 	seen := map[*check.Result]bool{}
 	regions, files := 0, map[string]bool{}
-	for _, run := range check.CheckFixtures(t, root) {
+	for _, run := range check.CheckFixtures(t, root, false) {
 		if run.Result == nil || seen[run.Result] {
 			continue
 		}

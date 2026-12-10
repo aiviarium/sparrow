@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/aiviarium/sparrow/go/lang/check"
-	_ "github.com/aiviarium/sparrow/go/lang/internal/stdtest"
 	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
@@ -69,7 +68,7 @@ func checked(t *testing.T, files map[string]string) (*check.Result, string) {
 }
 
 func TestRunWritesTargetsAndTheBlock(t *testing.T) {
-	res, dir := checked(t, map[string]string{"index.heron": "import(\"std/types@1\")\n\nPet: type {\n  name: String\n}\n"})
+	res, dir := checked(t, map[string]string{"index.heron": "import(\"std/types@3\")\n\nPet: type {\n  name: String\n}\n"})
 	r := registry.New()
 	Register(r)
 	calls := 0
@@ -110,7 +109,7 @@ func TestRunWritesTargetsAndTheBlock(t *testing.T) {
 }
 
 func TestTSTypes(t *testing.T) {
-	res, dir := checked(t, map[string]string{"index.heron": `import("std/types@1")
+	res, dir := checked(t, map[string]string{"index.heron": `import("std/types@3")
 
 Status: enum {
   open: Self

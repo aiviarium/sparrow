@@ -24,26 +24,24 @@ func checkSrc(t *testing.T, files map[string]string) *Result {
 	return NewSession().Check(id)
 }
 
-// The spec's resource_ops example: what the macro produces joins the api
-// body, so a reference to a produced op resolves.
+// The spec's resource_ops example: what the macro produces joins the
+// service body, so a reference to a produced call resolves.
 func TestMacroExpansion(t *testing.T) {
-	r := checkSrc(t, map[string]string{"index.heron": `import("std/types@1", "std/http@1", "std/doc@1")
+	r := checkSrc(t, map[string]string{"index.heron": `import("std/types@3", "std/doc@2")
 
-// Adds a list and a get op for a resource, wherever an api body invokes it.
-resource_ops(name: String, path: String): macro = (heron)"""
-  @http<get>("$path")
-  list_${name}s(@query cursor?: String): op(List(${name.pascal}))
+// Adds a list and a get call for a resource, wherever a service body invokes it.
+resource_ops(name: String): macro = (heron)"""
+  list_${name}s(cursor?: String): call(List(${name.pascal}))
 
-  @http<get>("$path/:id")
-  get_$name(@path id: Int): op(${name.pascal})
+  get_$name(id: Int): call(${name.pascal})
 """
 
 Category: type {
   id: Int
 }
 
-store: api {
-  resource_ops(name = "category", path = "/categories")
+store: service {
+  resource_ops(name = "category")
 }
 
 notes: section {{ [store.get_category] and [store.list_categorys] are produced. }}
@@ -66,34 +64,26 @@ notes: section {{ [store.get_category] and [store.list_categorys] are produced. 
 // bound from the arguments, and an error in what it produced is reported at
 // the invocation with the line it came from.
 func TestMacroFromSealedPackage(t *testing.T) {
-	pkg := `import("std/schema@1", "std/types@1", "std/doc@1")
+	pkg := `import("std/schema@1", "std/types@3", "std/doc@2")
 
 guides: package(version = "1.0", sealed = true) {
-  rules(author: Ref(actor)): macro = (heron)"""
-    one_behaviour: rule($author) {
-      while {{ a rule states two behaviours }}
-      should {{ split it }}
-      rationale {{ Each is checked alone. }}
-    }
+  rules(author: Ref(note)): macro = (heron)"""
+    one_behaviour: example($author) {{ Each rule states one behaviour: split it. }}
 
     | Text the guide adds.
     """
 
-  broken(author: Ref(actor)): macro = (heron)"""
-    ok: rule($author) {
-      must {{ do one thing }}
-    }
-    bad: rule($author) {
-      must {{ see [missing] }}
-    }
+  broken(author: Ref(note)): macro = (heron)"""
+    ok: example($author) {{ do one thing }}
+    bad: example($author) {{ see [missing] }}
     """
 }
 `
 	r := checkSrc(t, map[string]string{
 		"guides/index.heron": pkg,
-		"index.heron": `import("std/schema@1", "std/types@1", "std/doc@1", "./guides/")
+		"index.heron": `import("std/schema@1", "std/types@3", "std/doc@2", "./guides/")
 
-writer: actor {{ Writes the spec. }}
+writer: note {{ Writes the spec. }}
 
 guide: section {
   | Before.
@@ -120,9 +110,9 @@ see: section {{ As [guide.one_behaviour] says. }}
 
 	r = checkSrc(t, map[string]string{
 		"guides/index.heron": pkg,
-		"index.heron": `import("std/schema@1", "std/types@1", "std/doc@1", "./guides/")
+		"index.heron": `import("std/schema@1", "std/types@3", "std/doc@2", "./guides/")
 
-writer: actor {{ Writes the spec. }}
+writer: note {{ Writes the spec. }}
 
 guide: section {
   guides.broken(author = writer)
@@ -132,7 +122,7 @@ guide: section {
 		t.Fatalf("diagnostics: %v", r.Diags)
 	}
 	d := r.Diags[0]
-	if !strings.HasSuffix(d.File, "index.heron") || strings.Contains(d.File, "guides") || !strings.Contains(d.Message, "line 5 of what broken produced") {
+	if !strings.HasSuffix(d.File, "index.heron") || strings.Contains(d.File, "guides") || !strings.Contains(d.Message, "line 2 of what broken produced") {
 		t.Fatalf("diagnostic %+v", d)
 	}
 }
@@ -140,7 +130,7 @@ guide: section {
 // A macro's arguments are checked against its parameters, and a macro that
 // fails to expand is reported at the invocation.
 func TestMacroInvocationErrors(t *testing.T) {
-	r := checkSrc(t, map[string]string{"index.heron": `import("std/types@1", "std/doc@1")
+	r := checkSrc(t, map[string]string{"index.heron": `import("std/types@3", "std/doc@2")
 
 fields(name: String): macro = (heron)"""
   ${name}_count: Int
@@ -159,42 +149,40 @@ counts: type {
 }
 
 // A reference passed to a macro is written into what it produces as a path
-// that resolves to the same node from the invocation: an actor of another
+// that resolves to the same node from the invocation: a note of another
 // package qualified by its package, through the folder it's imported by or
-// its package node, even where the invoking tree has an actor of the same
+// its package node, even where the invoking tree has a note of the same
 // name.
 func TestMacroRefFromAnotherPackage(t *testing.T) {
-	guides := `import("std/schema@1", "std/types@1", "std/doc@1")
+	guides := `import("std/schema@1", "std/types@3", "std/doc@2")
 
 guides: package(version = "1.0", sealed = true) {
-  rules(author: Ref(actor)): macro = (heron)"""
-    one_behaviour: rule($author) {
-      must {{ split a rule that states two behaviours }}
-    }
+  rules(author: Ref(note)): macro = (heron)"""
+    one_behaviour: example($author) {{ Split a rule that states two behaviours. }}
     """
 }
 `
 	for _, c := range []struct{ name, people, arg, want string }{
-		{"root", `import("std/schema@1", "std/types@1", "std/doc@1")
+		{"root", `import("std/schema@1", "std/types@3", "std/doc@2")
 
-editor: actor {{ Edits the guide. }}
-`, "people.editor", "rule(people.editor)"},
-		{"package node", `import("std/schema@1", "std/types@1", "std/doc@1")
+editor: note {{ Edits the guide. }}
+`, "people.editor", "example(people.editor)"},
+		{"package node", `import("std/schema@1", "std/types@3", "std/doc@2")
 
 people: package(version = "1.0", sealed = true) {
   team: section {
-    editor: actor {{ Edits the guide. }}
+    editor: note {{ Edits the guide. }}
   }
 }
-`, "people.team.editor", "rule(people.team.editor)"},
+`, "people.team.editor", "example(people.team.editor)"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := checkSrc(t, map[string]string{
 				"guides/index.heron": guides,
 				"people/index.heron": c.people,
-				"index.heron": `import("std/schema@1", "std/types@1", "std/doc@1", "./guides/", "./people/")
+				"index.heron": `import("std/schema@1", "std/types@3", "std/doc@2", "./guides/", "./people/")
 
-editor: actor {{ Writes the spec. }}
+editor: note {{ Writes the spec. }}
 
 guide: section {
   guides.rules(author = ` + c.arg + `)
@@ -206,17 +194,16 @@ guide: section {
 			if len(r.Tree.Expansions) != 1 || !strings.Contains(r.Tree.Expansions[0].Src, c.want) {
 				t.Fatalf("produced %v, want %s", r.Tree.Expansions, c.want)
 			}
-			rule := r.Tree.Find("guide.one_behaviour")
-			if rule == nil {
+			if r.Tree.Find("guide.one_behaviour") == nil {
 				t.Fatal("no guide.one_behaviour")
 			}
-			// The rule's actor is the package's, not the tree's own editor.
+			// The example's note is the package's, not the tree's own editor.
 			r.Complete()
 			own := r.Tree.Find("editor")
 			theirs := 0
 			for _, n := range r.Checker.Refs {
 				if n == own {
-					t.Fatal("the produced rule names the tree's own editor")
+					t.Fatal("the produced example names the tree's own editor")
 				}
 				if n.Name == "editor" {
 					theirs++
@@ -233,11 +220,9 @@ guide: section {
 // written inline produces, filled from the arguments the same way, and a
 // file two macros name is read once for both.
 func TestMacroSourceFile(t *testing.T) {
-	tmpl := `@http<get>("$path")
-list_${name}s(@query cursor?: String): op(List(${name.pascal}))
+	tmpl := `list_${name}s(cursor?: String): call(List(${name.pascal}))
 
-@http<get>("$path/:id")
-get_$name(@path id: Int): op(${name.pascal})
+get_$name(id: Int): call(${name.pascal})
 `
 	inline := strings.ReplaceAll(strings.TrimSuffix(tmpl, "\n"), "\n", "\n  ")
 	body := `
@@ -245,27 +230,27 @@ Category: type {
   id: Int
 }
 
-store: api {
-  resource_ops(name = "category", path = "/categories")
+store: service {
+  resource_ops(name = "category")
 }
 
 notes: section {{ [store.get_category] and [store.list_categorys] are produced. }}
 `
-	head := `import("std/types@1", "std/http@1", "std/doc@1")
+	head := `import("std/types@3", "std/doc@2")
 
 `
-	want := checkSrc(t, map[string]string{"index.heron": head + "resource_ops(name: String, path: String): macro = (heron)\"\"\"\n  " + inline + "\n\"\"\"\n" + body})
+	want := checkSrc(t, map[string]string{"index.heron": head + "resource_ops(name: String): macro = (heron)\"\"\"\n  " + inline + "\n\"\"\"\n" + body})
 	if len(want.Diags) != 0 || len(want.Tree.Expansions) != 1 {
 		t.Fatalf("inline: %v", want.Diags)
 	}
 	r := checkSrc(t, map[string]string{
 		"index.heron": head + `include("./api/*.heron")
 
-resource_ops(name: String, path: String): macro(source = "./api/resource_ops.macro.heron")
+resource_ops(name: String): macro(source = "./api/resource_ops.macro.heron")
 ` + body,
 		// A pattern in include skips template files.
 		"api/resource_ops.macro.heron": tmpl,
-		"api/more.heron":               "other_ops(name: String, path: String): macro(source = \"./resource_ops.macro.heron\")\n",
+		"api/more.heron":               "other_ops(name: String): macro(source = \"./resource_ops.macro.heron\")\n",
 	})
 	if len(r.Diags) != 0 {
 		t.Fatalf("diagnostics: %v", r.Diags)
@@ -287,7 +272,7 @@ resource_ops(name: String, path: String): macro(source = "./api/resource_ops.mac
 // errors at the declaration; a template file is never included, nor a
 // tree's entry point.
 func TestMacroSourceErrors(t *testing.T) {
-	const head = "import(\"std/types@1\", \"std/doc@1\")\n\n"
+	const head = "import(\"std/types@3\", \"std/doc@2\")\n\n"
 	for _, c := range []struct {
 		name  string
 		files map[string]string

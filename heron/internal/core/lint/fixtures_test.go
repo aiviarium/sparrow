@@ -26,7 +26,7 @@ func TestCleanFixturesLintClean(t *testing.T) {
 	r := registry.New()
 	Register(r)
 	linted := map[*check.Result]diag.List{}
-	for _, run := range check.CheckFixtures(t, root) {
+	for _, run := range check.CheckFixtures(t, root, false) {
 		if run.Pending != "" || len(run.Errs) > 0 || run.Result == nil {
 			continue
 		}

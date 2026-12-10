@@ -9,7 +9,6 @@ import (
 
 	"github.com/aiviarium/sparrow/go/lang/fixtures"
 	"github.com/aiviarium/sparrow/go/lang/format"
-	_ "github.com/aiviarium/sparrow/go/lang/internal/stdtest"
 )
 
 func heronFixtures(t *testing.T) []fixtures.Block {

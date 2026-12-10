@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/aiviarium/sparrow/go/lang/check"
-	_ "github.com/aiviarium/sparrow/go/lang/internal/stdtest"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/go/lang/types"
 )
@@ -43,7 +42,7 @@ func TestEveryStdPackageChecks(t *testing.T) {
 			imports = append(imports, `"std/`+d.Name()+`@`+major(d.Name())+`"`)
 		}
 	}
-	if len(imports) < 18 {
+	if len(imports) < 17 {
 		t.Fatalf("only %d standard packages: %v", len(imports), imports)
 	}
 	p := filepath.Join(t.TempDir(), "index.heron")
