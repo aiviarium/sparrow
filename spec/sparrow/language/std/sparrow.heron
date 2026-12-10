@@ -1,10 +1,19 @@
 @display("std/sparrow")
 sparrow: feature {
-  | Binds services to the services of a [Sparrow facet](#language.apis.sparrow.sparrow_facet), calls and notifications to its
-  | methods, and the types they reach to the facet's type definitions, numbered by tag, TypeId and sigil.
+  | Makes every service a [Sparrow facet](#language.apis.sparrow.sparrow_facet), its calls and
+  | notifications the facet's methods and the types they reach its type definitions, numbered
+  | by tag, TypeId and sigil, and lets a `facet` block override what the defaults give.
   |
-  | Its surface is declared in `std/sparrow/package.heron`, at 2.0, whose types the API reference renders.
-  | The `facet` kind and its `service` blocks, their `method` and `notification` entries, the `tag` placement,
-  | the facet's `tag`, `type_id`, `sigil`, `sparse`, `reserved`, `retired` and `code` statements and the `Code`
-  | enum are specified in [Sparrow](#language.apis.sparrow).
+  | Its surface is declared in `std/sparrow/package.heron`. This spec states 3.0, which a
+  | tree imports as `std/sparrow@3`; the binary ships 2.0 until it's built. 3.0 makes the
+  | [default facet](#language.apis.sparrow.projection.default_facet) of every service, makes
+  | a service another implements a
+  | [service interface](#language.apis.sparrow.interfaces.service_interface), drops the
+  | `gateway` kind, which the hub's [bridges](#sparrow.bridges) replace, and adds the
+  | `view(name, value)` and `views_from(name)` statements of a facet, with the `View` type
+  | of `sparrow.views` they're checked against ([descriptions and views](#language.apis.sparrow.descriptions)).
+  | The `facet` and `interface` kinds and their `service` blocks, their `method` and
+  | `notification` entries, the `tag` placement, the facet's `tag`, `type_id`, `sigil`,
+  | `sparse`, `reserved`, `retired`, `code`, `annotation` and `method_annotation`
+  | statements and the `Code` enum are specified in [Sparrow](#language.apis.sparrow).
 }

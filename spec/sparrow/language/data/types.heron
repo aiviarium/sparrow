@@ -186,7 +186,56 @@ types: section {
     then {{ scenarios use the same definitions, so a call in a step is typed end to end }}
   }
 
+  @display("Constraints")
+  constraints: section {
+    | `std/types@3` declares annotations that bound the values of a member or an alias. A
+    | checker reads them, a renderer checks a form by them, and a facet carries them as
+    | `sparrow.constraints` ([descriptions](#sparrow.views.descriptions)).
+    |
+    | | Annotation          | On a member or alias of | Bounds                                                     |
+    | | ------------------- | ----------------------- | ---------------------------------------------------------- |
+    | | `@min(n)`, `@max(n)` | a number                | the least and greatest value, an integer or a decimal      |
+    | | `@length(min, max)` | `String`                | its length in Unicode scalar values, either bound optional |
+    | | `@items(min, max)`  | a `List` or `Set`       | its number of items, either bound optional                 |
+    | | `@pattern(re)`      | `String`                | an I-Regexp (RFC 9485) the whole text matches              |
+    | | `@format(f)`        | `String`                | `email`, `uri`, `date`, `time` or `password`               |
+
+    @display("Constraint annotation")
+    constraint_annotation: term {{
+      One of the annotations of the table, on a record's member or on an alias, as
+      `@length(max = 80) title: String` or `@pattern("[a-z]+") Slug = String`.
+    }}
+
+    constraint_types: rule(system.checker) {
+      if {{ a [constraint annotation](#language.data.types.constraints.constraint_annotation) is on a member or alias of a type it doesn't bound, has no bound, has a minimum above its maximum, or `@pattern` holds no I-Regexp }}
+      must {{ report misplaced constraint at the annotation }}
+      example {{ `@items(max = 3) title: String` reports "@items bounds a list or set, and title is a String" }}
+    }
+
+    constraint_examples: rule(system.checker) {
+      if {{ a value an example or a default sets is outside the constraints of the member or alias it's a value of }}
+      must {{ report value outside its constraints at the value }}
+    }
+  }
+
   errors: section {
+    @display("Misplaced constraint")
+    misplaced_constraint: error(422, id = "constraint") {
+      title = "{annotation} {reason}"
+      annotation: String
+      reason: String
+      | Reported as [language.data.types.constraints.constraint_types] says.
+    }
+
+    @display("Value outside its constraints")
+    outside_constraints: error(422, id = "constraint") {
+      title = "{value} is outside the constraints of {member}: {constraint}"
+      value: String
+      member: String
+      constraint: String
+      | Reported as [language.data.types.constraints.constraint_examples] says.
+    }
+
     not_an_error: error(422, id = "type") {
       title = "{type} can't be thrown: it isn't an error"
       type: String

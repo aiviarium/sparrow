@@ -86,5 +86,24 @@ params: section {
       | A route segment and the call's [path parameters](#language.apis.params.path_parameter) that don't match one to one.
       | Reported as [language.apis.params.route_names_params] says.
     }
+
+    @display("Undeclared member")
+    undeclared_member: error(422, id = "binding") {
+      title = "{owner} has no {what} {name}: a binding places what its call declares and adds nothing"
+      owner: String
+      what: String
+      name: String
+      | Reported as [language.apis.transports.placements_declared] says.
+    }
+
+    @display("Bridged twice")
+    bridged_twice: error(422, id = "binding") {
+      title = "{service} has a {package} binding already, {other}: a facet carries one mapping for each protocol"
+      related = "the first binding"
+      service: String
+      package: String
+      other: String
+      | Reported as [language.apis.transports.bridged.bridged_once] says.
+    }
   }
 }

@@ -4,7 +4,8 @@ errors: section {
   | and details, a `dynamic` value whose type is the [error struct](#bridges.annotations).
   | Each protocol answers it with its own code. An error's `sparrow.error` annotation, on its
   | sigil or its error struct, gives its HTTP status, which its other codes derive from as
-  | the language's derived codes say; a core code
+  | the language's [gRPC](#language.apis.grpc.status_codes) and
+  | [JSON-RPC](#language.apis.jsonrpc.error_objects) tables say; a core code
   | without one answers by the table. Every hosted protocol takes the HTTP statuses of
   | Connect for gRPC's codes.
   |

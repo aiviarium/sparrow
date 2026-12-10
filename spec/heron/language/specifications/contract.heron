@@ -193,41 +193,12 @@ contract: section {
       then {{ an error that extends another inherits its parent's status when it gives none }}
     }
 
-    | | Status        | gRPC and Connect      | Sparrow               |
-    | | ------------- | --------------------- | --------------------- |
-    | | 400           | `INVALID_ARGUMENT`    | `invalid_argument`    |
-    | | 401           | `UNAUTHENTICATED`     | `unauthenticated`     |
-    | | 403           | `PERMISSION_DENIED`   | `permission_denied`   |
-    | | 404           | `NOT_FOUND`           | `not_found`           |
-    | | 409           | `ALREADY_EXISTS`      | `already_exists`      |
-    | | 429           | `RESOURCE_EXHAUSTED`  | `resource_exhausted`  |
-    | | 499           | `CANCELLED`           | `cancelled`           |
-    | | 500           | `INTERNAL`            | `internal`            |
-    | | 501           | `UNIMPLEMENTED`       | `unimplemented`       |
-    | | 503           | `UNAVAILABLE`         | `unavailable`         |
-    | | 504           | `DEADLINE_EXCEEDED`   | `deadline_exceeded`   |
-    | | any other 4xx | `FAILED_PRECONDITION` | `failed_precondition` |
-    | | any other 5xx | `INTERNAL`            | `internal`            |
-    | | anything else | `UNKNOWN`             | `unknown`             |
-
-    grpc_derived: rule {
-      must {{ report an error over gRPC and Connect with the [gRPC code](#sparrow.language.apis.grpc.status_codes.grpc_code) the [table](#sparrow.language.markup.components.table) gives its status, and over Sparrow with the core status code of the same row, unless the binding's `code(…)` statement for it sets one }}
-      example {{ `error(404)` is `NOT_FOUND` over gRPC and `not_found` over Sparrow, and `error(422)` is `FAILED_PRECONDITION` and `failed_precondition` }}
-    }
-
-    | | Status        | JSON-RPC code                        |
-    | | ------------- | ------------------------------------ |
-    | | 400 to 499    | -32000 − (status − 400), as -32004 for 404 |
-    | | 501           | -32601, method not found             |
-    | | any other 5xx | -32603, internal error               |
-    | | anything else | -32603, internal error               |
-
-    jsonrpc_derived: rule {
-      must {{ report an error over JSON-RPC with the code the [table](#sparrow.language.markup.components.table) gives its status, unless the binding's `code(…)` statement for it sets one }}
-      example {{ `error(404)` is -32004, `error(429)` is -32029 and `error(500)` is -32603 }}
-      then {{ a client error maps into the server range, -32000 to -32099, which JSON-RPC leaves to the server }}
-    }
-
+    | The [derived codes](#heron.language.specifications.contract.codes.derived_code) of the RPC bindings are Sparrow's: the
+    | [gRPC and Connect codes](#sparrow.language.apis.grpc.status_codes), the
+    | [Sparrow core status codes](#sparrow.language.apis.sparrow.status_codes) and the
+    | [JSON-RPC codes](#sparrow.language.apis.jsonrpc.error_objects), each derived from the
+    | status by the table there. A command line's is Heron's own:
+    |
     | | Status        | Exit status |
     | | ------------- | ----------- |
     | | 400           | 2, a usage error |

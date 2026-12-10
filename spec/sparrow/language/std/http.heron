@@ -2,7 +2,11 @@
 http: feature {
   | Binds services to HTTP, with server-sent events for streamed results.
   |
-  | Its surface is declared in `std/http/package.heron`, at 2.0. Its [binding kind](#language.apis.transports.binding_kind),
+  | Its surface is declared in `std/http/package.heron`. This spec states 3.0, imported as
+  | `std/http@3`, which binds every call a binding doesn't list by the
+  | [default mapping](#language.apis.transports.default_mapping), adds the `only` flag, and
+  | writes each binding into its service's facet ([bindings as annotations](#language.apis.transports.bridged)).
+  | Its [binding kind](#language.apis.transports.binding_kind),
   | [`binding`](#http.binding), its route entries, `get`, `post`, `put`, `patch` and `delete`,
   | with their `produces`, `accepts` and `status`, its placements, `path()`, `query()`,
   | `header(name)` and `body()`, and `returns(…)` for an entry's block are

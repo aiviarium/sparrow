@@ -7,7 +7,7 @@ Heron service as its facet binds it, and a client checks it against the facet ha
 Every name, id and tag in them is the one [Sparrow](#language.apis.sparrow) gives.
 
 <rule id="sparrow_target" refs="system.generator">
-<must>write, for `heron generate sparrow`, each `sparrow.facet` of the tree as `.heron/sparrow/<facet>.sparrow`, the facet's canonical CBOR, beside `<facet>.json`, each `sparrow.interface` as `<interface>.interface.sparrow` and `<interface>.interface.json`, and every facet together, as Sparrow's `schema` document, as `schema.sparrow` and `schema.json`</must>
+<must>write, for `sparrow generate sparrow`, each facet of the tree, every [default facet](#language.apis.sparrow.projection.default_facet) included, as `.heron/sparrow/<facet>.sparrow`, the facet's canonical CBOR, beside `<facet>.json`, each `sparrow.interface` and [service interface](#language.apis.sparrow.interfaces.service_interface) as `<interface>.interface.sparrow` and `<interface>.interface.json`, and every facet together, as Sparrow's `schema` document, as `schema.sparrow` and `schema.json`</must>
 <example>`acme.notes` is written to `.heron/sparrow/acme.notes.sparrow`</example>
 </rule>
 
@@ -44,7 +44,7 @@ cut to one type and one method:
 
 ```json
 {
-  "//": "Written by heron generate sparrow: each facet as released, which the checker compares the facet with. A facet's entry is kept while its version stays the same.",
+  "//": "Written by sparrow generate sparrow: each facet as released, which the checker compares the facet with. A facet's entry is kept while its version stays the same.",
   "facets": [
     {
       "name": "acme.notes",

@@ -55,7 +55,7 @@ its own, so each transport has its own servers.
 
 <example id="rpc_example" @display="The parcels service">
 ```heron
-import("std/apis@2", "std/http@2", "std/proto@2", "std/jsonrpc@2")
+import("std/apis@3", "std/http@3", "std/proto@3", "std/jsonrpc@3")
 
 parcels: service {
   // Unary, over HTTP, gRPC, Connect and JSON-RPC at once.
@@ -77,7 +77,7 @@ parcels_http: http.binding(parcels, base_path = "/v1") {
   watch_parcel = get("/parcels/:id/events", id = path())
 }
 
-parcels_grpc: proto.service<all_calls>(parcels, "acme.parcels.v1", protocols = [grpc, connect]) {
+parcels_grpc: proto.service(parcels, "acme.parcels.v1", protocols = [grpc, connect]) {
   server("https://parcels.example.com")
 
   get_parcel = method(idempotency = no_side_effects)

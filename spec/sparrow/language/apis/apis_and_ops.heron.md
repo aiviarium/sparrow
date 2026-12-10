@@ -14,7 +14,7 @@ annotations that bound an op to a transport, such as `@http` or `@field`, are en
 statements of [bindings](#language.apis.transports.binding_kind) now.
 
 The [payments service](#language.apis.apis_and_ops.apis_example) shows all of it: one
-service bound to HTTP, gRPC and WebSockets, and one with no bindings.
+service bound to HTTP and gRPC, and one with no bindings, a Sparrow facet all the same.
 
 <term id="service_kind">
 A group of calls and notifications, declared as `name: service { … }`. Its body holds `|`
@@ -139,7 +139,7 @@ An annotation that bound a contract to a transport before `std/types@2`: `@http`
 
 <example id="apis_example" @display="The payments service">
 ```heron
-import("std/http@2", "std/proto@2", "std/ws@2")
+import("std/http@3", "std/proto@3")
 
 payments: service {
   @throws(RefundError)
@@ -161,11 +161,11 @@ payments: service {
 
   update_refund(id: String, changes: Patch(RefundRequest)): call(Refund)
 
-  // One call, three protocols: server-sent events over HTTP, messages over a
-  // WebSocket, and a server stream over gRPC.
+  // One call, two protocols: server-sent events over HTTP, and a server
+  // stream over gRPC.
   watch(payment_id: String): call(Stream(RefundEvent))
 
-  // Streams both ways: a WebSocket here, a bidirectional stream over gRPC.
+  // Streams both ways: a bidirectional stream over gRPC.
   support_chat(messages: Stream(ChatMessage)): call(Stream(ChatMessage))
 }
 
@@ -176,15 +176,11 @@ payments_http: http.binding(payments, base_path = "/v1") {
   watch = get("/payments/:payment_id/refunds/events", payment_id = path())
 }
 
-payments_ws: ws.socket(payments) {
-  watch = message(path = "/payments/:payment_id/events")
-  support_chat = message(path = "/support/chat")
+// No entries: every call by the default mapping.
+payments_grpc: proto.service(payments, "acme.payments.v1") {
 }
 
-payments_grpc: proto.service<all_calls>(payments, "acme.payments.v1") {
-}
-
-// No bindings: an in-language interface whose calls are methods.
+// No bindings: the default facet ledger, over Sparrow and the hub's bridges.
 ledger: service {
   balance(payment_id: String): call(Money)
 }

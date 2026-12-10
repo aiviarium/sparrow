@@ -2,8 +2,8 @@
 jsonrpc: feature {
   | A `jsonrpc.binding` of `std/jsonrpc` binds a service's calls to JSON-RPC 2.0 methods and
   | its notifications to JSON-RPC notifications: each entry is a `method(name)` named after a
-  | call or a `notification(name)` named after a notification, and `<all_calls>` binds every
-  | one it doesn't list by its own name. A request is an object with `jsonrpc`, `id`, `method`
+  | call or a `notification(name)` named after a notification, and every one it doesn't list
+  | is bound by its Sparrow method's name, unless the binding is flagged `<only>`. A request is an object with `jsonrpc`, `id`, `method`
   | and `params`, and its response has the request's `id` and a `result` or an `error`. A
   | [notification](#language.apis.jsonrpc.jsonrpc_notification) is never answered. The
   | binding chooses the framing, which is HTTP, the language server protocol's
@@ -48,8 +48,8 @@ jsonrpc: feature {
 
   methods: section {
     method_names: rule {
-      must {{ name a method or a notification by its entry's `name`, or else by the call's or notification's name }}
-      example {{ `source = method("heron/source")` is `heron/source`, and `get_parcel = method()`, or `get_parcel` bound by `<all_calls>`, is `get_parcel` }}
+      must {{ name a method or a notification by its entry's `name`, or else by its [Sparrow method](#language.apis.sparrow.sparrow_method)'s name }}
+      example {{ `source = method("heron/source")` is `heron/source`, and `get_parcel`, with an entry `method()` or none, is `getParcel` in a default facet }}
     }
 
     unique_methods: rule(system.checker) {
@@ -115,9 +115,26 @@ jsonrpc: feature {
   }
 
   error_objects: section {
+    | An error's JSON-RPC code is derived from its status:
+    |
+    | | Status        | JSON-RPC code                              |
+    | | ------------- | ------------------------------------------ |
+    | | 400 to 499    | -32000 − (status − 400), as -32004 for 404 |
+    | | 501           | -32601, method not found                   |
+    | | any other 5xx | -32603, internal error                     |
+    | | anything else | -32603, internal error                     |
+
+    jsonrpc_derived: rule {
+      must {{ report an error over JSON-RPC with the code the table above gives its status, unless the binding's `code(…)` statement for it sets one }}
+      example {{ `error(404)` is -32004, `error(429)` is -32029 and `error(500)` is -32603 }}
+      then {{ a client error maps into the server range, -32000 to -32099, which JSON-RPC leaves to the server }}
+    }
+
     error_object: rule {
       when {{ a method fails with an error it declares }}
-      must {{ answer with an error object of the error's [code](#language.apis.jsonrpc.jsonrpc_code), its message, and as `data` its id, as `id`, then its members, the inherited ones included }}
+      must {{ answer with an error object of the error's [code](#language.apis.jsonrpc.jsonrpc_code), its message, and as `data` an object of its id, as `id`, and, where it has any, its members, the inherited ones included, as `details` }}
+      example {{ `ParcelNotFound` is `{"code": -32004, "message": "No parcel has the id p_0000.", "data": {"id": "parcels.ParcelNotFound", "details": {"id": "p_0000"}}}` }}
+      then {{ a member named `id` never meets the error's id, and the hub's bridge answers the same object ([JSON-RPC](#sparrow.bridges.jsonrpc)) }}
     }
 
     reserved_codes: rule(system.linter) {
@@ -129,7 +146,7 @@ jsonrpc: feature {
   @display("A language server in JSON-RPC")
   jsonrpc_example: example {
     | ```heron
-    | import("std/jsonrpc@2", "std/json@1")
+    | import("std/jsonrpc@3", "std/json@1")
     |
     | // The language server protocol's own framing, with each method's params as one
     | // record, its fields named in lower camel case, as textDocument.
@@ -142,7 +159,7 @@ jsonrpc: feature {
     |   did_open(p: DidOpenParams): notification
     | }
     |
-    | language_server_rpc: jsonrpc.binding<all_calls>(language_server, framing = content_length) {
+    | language_server_rpc: jsonrpc.binding(language_server, framing = content_length) {
     |   json.keys(camel)
     |
     |   hover = method("textDocument/hover", p = params())

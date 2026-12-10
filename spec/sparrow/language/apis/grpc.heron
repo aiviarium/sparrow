@@ -1,7 +1,7 @@
 @display("gRPC and Connect")
 grpc: feature {
-  | A `proto.service(parcels, "acme.parcels.v1")` binding of `std/proto` binds the calls it
-  | lists, or every call with `<all_calls>`, to the methods of one gRPC service, and every type
+  | A `proto.service(parcels, "acme.parcels.v1")` binding of `std/proto` binds every call of
+  | its service, or with `<only>` the calls it lists, to the methods of one gRPC service, and every type
   | the methods use, directly or through other types, to a protobuf message. The binding's
   | `field(…)` and `reserved(…)` statements number the messages, and its `code(…)` statements
   | set the codes errors are answered with. The projection is fixed by the rules below. The docs, `heron generate proto` and a
@@ -58,8 +58,14 @@ grpc: feature {
     | its place. They're checked as any kind's arguments are.
 
     proto_methods: rule(system.checker) {
-      must {{ bind each call a `proto.service` lists, or every call of the service when it's flagged `<all_calls>`, to a method of its [service](#language.apis.grpc.proto_service), and report unknown entry at an entry named after a notification }}
+      must {{ bind every call of the service, or with `<only>` each call the `proto.service` lists, to a method of its [service](#language.apis.grpc.proto_service), and report unknown entry at an entry named after a notification }}
       then {{ a `proto.service` accepts only calls, since gRPC has no one-way calls }}
+    }
+
+    default_package: rule {
+      while {{ a `proto.service` leaves out its package }}
+      must {{ take its facet's [derived package](#sparrow.bridges.grpc.derived_package) }}
+      example {{ `proto.service(parcels)` for the facet `acme.parcels` 1.2.0 is in `acme.parcels.v1` }}
     }
 
     package_names: rule(system.checker) {
@@ -119,13 +125,13 @@ grpc: feature {
 
   numbering: section {
     | A message is numbered by the binding's `field(…)` statements or, where it has none, by
-    | the order its fields are written in. A [request message](#language.apis.grpc.request_message) is numbered by its method's
-    | `field(n)` placements in the same way. Adding a field at the end keeps every number; moving one
-    | changes them, so a service that's deployed numbers its fields.
+    | its fields' Sparrow [tags](#language.apis.sparrow.sparrow_tag). A [request message](#language.apis.grpc.request_message) is numbered by its method's
+    | `field(n)` placements in the same way. A field a later version drops keeps its tag as a
+    | [tombstone](#language.apis.sparrow.tombstone), so no number moves.
 
     auto_numbers: rule {
-      must {{ number a message's fields by the binding's `field(…)` statements for them, or, where none of them has one, 1, 2, 3 and on in the order written, skipping the numbers the binding's `reserved(…)` for the type names }}
-      example {{ a type with `reserved(Parcel, 2)` and the fields `id` and `status` numbers them 1 and 3 }}
+      must {{ number a message's fields by the binding's `field(…)` statements for them, or, where none of them has one, each by its Sparrow [tag](#language.apis.sparrow.sparrow_tag) plus one, and reserve the numbers of its tombstones }}
+      example {{ `Parcel` with the fields `id` and `status` and `removed(weight?: u32, after = id)` between them numbers them 1 and 3, and reserves 2 }}
     }
 
     all_or_none: rule(system.checker) {
@@ -217,6 +223,30 @@ grpc: feature {
     | | `UNAVAILABLE`         | `unavailable`         | 503         |
     | | `DEADLINE_EXCEEDED`   | `deadline_exceeded`   | 504         |
     | | `UNKNOWN`, `INTERNAL`, `DATA_LOSS` | `unknown`, `internal`, `data_loss` | 500 |
+
+    | An error's gRPC code is derived from its status:
+    |
+    | | Status        | gRPC and Connect      |
+    | | ------------- | --------------------- |
+    | | 400           | `INVALID_ARGUMENT`    |
+    | | 401           | `UNAUTHENTICATED`     |
+    | | 403           | `PERMISSION_DENIED`   |
+    | | 404           | `NOT_FOUND`           |
+    | | 409           | `ALREADY_EXISTS`      |
+    | | 429           | `RESOURCE_EXHAUSTED`  |
+    | | 499           | `CANCELLED`           |
+    | | 500           | `INTERNAL`            |
+    | | 501           | `UNIMPLEMENTED`       |
+    | | 503           | `UNAVAILABLE`         |
+    | | 504           | `DEADLINE_EXCEEDED`   |
+    | | any other 4xx | `FAILED_PRECONDITION` |
+    | | any other 5xx | `INTERNAL`            |
+    | | anything else | `UNKNOWN`             |
+
+    grpc_derived: rule {
+      must {{ report an error over gRPC and Connect with the [gRPC code](#language.apis.grpc.status_codes.grpc_code) the table above gives its status, unless the binding's `code(…)` statement for it sets one }}
+      example {{ `error(404)` is `NOT_FOUND`, and `error(422)` is `FAILED_PRECONDITION` }}
+    }
 
     @display("gRPC code")
     grpc_code: term {{
