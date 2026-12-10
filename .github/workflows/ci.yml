@@ -36,6 +36,7 @@ jobs:
           - { lane: upgrade }
           - { lane: vectors, node: '24' } # ML-DSA-65 in node:crypto is in Node 24.7 and later
           - { lane: ts, node: '22' }
+          - { lane: shell, node: '22' }
           - { lane: specs, vale: true }
           - { lane: lint, actionlint: true }
           - { lane: heron-lint, node: '22', vale: true, sumtype: true }

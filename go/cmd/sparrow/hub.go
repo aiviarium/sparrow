@@ -22,6 +22,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -117,8 +118,8 @@ type Config struct {
 	// anon:public; grants to "*" include them.
 	Anonymous bool `json:"anonymous"`
 	// WebDir is a directory served at / when web is on: a client's web
-	// build, for people who open the hub in a browser.
-	// Sparrow has no client of its own; "" serves nothing there.
+	// build, for people who open the hub in a browser. "" serves the
+	// built-in shell, which signs in, lists the facets and draws their views.
 	WebDir string `json:"webDir"`
 	// ConnectTimeoutMs bounds how long a call waits for a node that is not
 	// connected (sparrow.hub.offline; default 10000).
@@ -664,7 +665,9 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			if webSrv != nil {
 				webSrv.Mount(mux)
 				if c.WebDir != "" {
-					mux.Handle("/", staticDir(c.WebDir))
+					mux.Handle("/", static(os.DirFS(c.WebDir)))
+				} else {
+					mux.Handle("/", static(shellFiles))
 				}
 			}
 			for _, b := range bridges {
@@ -770,10 +773,10 @@ func originChecker(allowed []string) func(*http.Request) bool {
 	}
 }
 
-// staticDir serves a client's web build (Config.WebDir): index.html is
-// never cached, the rest is revalidated.
-func staticDir(dir string) http.Handler {
-	files := http.FileServerFS(os.DirFS(dir))
+// static serves a client's web build (Config.WebDir) or the built-in shell:
+// index.html is never cached, the rest is revalidated.
+func static(fsys fs.FS) http.Handler {
+	files := http.FileServerFS(fsys)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")

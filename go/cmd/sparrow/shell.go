@@ -1,0 +1,16 @@
+package main
+
+import (
+	"embed"
+	"io/fs"
+)
+
+// The built-in shell, a sign-in, a list of facets and a renderer of views,
+// as one page and two modules (webDir in sparrow.reference_server). It is
+// served at / where no webDir is set, and talks to the hub through the
+// hosted HTTP bridge alone, as any other client could.
+//
+//go:embed shell/index.html shell/view.js shell/app.js
+var embedded embed.FS
+
+var shellFiles, _ = fs.Sub(embedded, "shell")

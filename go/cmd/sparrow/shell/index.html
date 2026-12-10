@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sparrow</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.4 }
+  body { margin: 0; display: grid; grid-template: "head head" auto "nav main" 1fr / 14rem 1fr; min-height: 100vh }
+  header { grid-area: head; display: flex; gap: 1rem; align-items: center; padding: .5rem 1rem; border-bottom: 1px solid GrayText }
+  header h1 { font-size: 1.1rem; margin: 0; flex: 1 }
+  nav { grid-area: nav; padding: 1rem; border-right: 1px solid GrayText; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem }
+  main { grid-area: main; padding: 1rem; max-width: 60rem }
+  button.link { border: 0; background: none; color: LinkText; text-decoration: underline; cursor: pointer; font: inherit; padding: 0 }
+  .note { color: GrayText }
+  .error { color: crimson }
+  fieldset { margin: .5rem 0 }
+  fieldset.bare { border: 0; padding: 0; margin: 0 }
+  label.row { display: block; margin: .25rem 0 }
+  label.row > span { display: inline-block; min-width: 9rem }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: .1rem 1rem; margin: .25rem 0 }
+  dt { color: GrayText }
+  dd { margin: 0 }
+  .item { margin: .25rem 0; padding-left: .5rem; border-left: 2px solid GrayText }
+  @media (max-width: 40rem) { body { grid-template: "head" auto "nav" auto "main" 1fr / 1fr } nav { border-right: 0 } }
+</style>
+<header>
+  <h1>Sparrow</h1>
+  <form id="login"><input id="token" type="password" placeholder="Token" autocomplete="off" aria-label="Token"> <button>Sign in</button></form>
+</header>
+<nav id="facets"></nav>
+<main id="view"><p class="note">Sign in with a token to list the hub's facets.</p></main>
+<script type="module" src="app.js"></script>

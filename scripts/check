@@ -14,7 +14,7 @@ cd "$(dirname "$0")/.."
 root=$PWD
 export PATH="$root/.cache/bin:$PATH"
 
-push="go signin upgrade vectors ts specs lint heron"
+push="go signin upgrade vectors ts shell specs lint heron"
 nightly="fuzz fuzz-ts node20 browser" # by name only: slow, or need a browser or Node 20
 
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -107,6 +107,13 @@ lane_ts() {
   js
   step "typecheck"; bun run typecheck
   step "test (the core's tests run the Go side too)"; bun run test
+}
+
+# The built-in shell (go/cmd/sparrow/shell) has no build and no dependency:
+# its logic is tested as messages, with Node alone.
+lane_shell() {
+  need node "nodejs.org, version 22 or later"
+  step "node --test"; node --test 'go/cmd/sparrow/shell/test/*.test.mjs'
 }
 
 lane_specs() {

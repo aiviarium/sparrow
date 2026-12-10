@@ -1,0 +1,43 @@
+{
+  "body": [
+    {
+      "text": "Look a parcel up by its id, or follow it as it moves."
+    },
+    {
+      "form": {
+        "call": {
+          "method": 0
+        },
+        "label": "Find",
+        "result": {
+          "fields": [
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              4
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "form": {
+        "call": {
+          "method": 2
+        },
+        "label": "Follow",
+        "result": {
+          "latest": true
+        }
+      }
+    }
+  ],
+  "title": "Track a parcel"
+}
