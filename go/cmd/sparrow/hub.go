@@ -332,8 +332,13 @@ func hubMain(args []string) {
 		}
 		if running != "" {
 			key, _ := filepath.Abs(filepath.Join(*dir, "admin.key"))
-			if err := writeJSONFile(running, localHub{Addrs: a, Key: key}); err != nil {
+			file, token := localToken(cfg)
+			if err := writeJSONFile(running, localHub{Addrs: a, Key: key, Credential: file}); err != nil {
 				log.Warn("local hub descriptor", "err", err)
+			}
+			if a.Web != "" && token != "" {
+				// The one place the token is shown: the page's address, for a browser.
+				fmt.Printf("sparrow hub: open %s/#token=%s\n", a.Web, token)
 			}
 		}
 	})

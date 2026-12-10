@@ -1,7 +1,9 @@
 // sparrow admin drives a hub's sparrow.hub.admin facet
 // (sparrow.hub_admin) over an ordinary session.
 //
-//	sparrow admin -url URL -token TOKEN [-cert-hash HEX] COMMAND [ARGS]
+//	sparrow admin [-url URL -token TOKEN [-cert-hash HEX]] COMMAND [ARGS]
+//
+// With no -url and no -token, the command drives the local hub.
 //
 // Commands:
 //
@@ -113,8 +115,9 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		o.certHash = h
 	}
 	rest := fs.Args()
-	if len(rest) == 0 || o.url == "" {
-		fmt.Fprintln(os.Stderr, "usage: sparrow admin -url URL -token TOKEN COMMAND [ARGS]")
+	// With no -url and no -token the local hub is the one (sparrow.reference_server.local_hub).
+	if len(rest) == 0 || (o.url == "" && o.token != "") {
+		fmt.Fprintln(os.Stderr, "usage: sparrow admin [-url URL -token TOKEN] COMMAND [ARGS]")
 		return &exitError{2}
 	}
 	cmd, cargs := rest[0], rest[1:]
@@ -268,6 +271,18 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 }
 
 func (o *opts) connect(ctx context.Context) (*admin.Client, func(), error) {
+	if o.url == "" && o.token == "" {
+		c, err := connectLocal(ctx, nil)
+		if err != nil {
+			return nil, nil, err
+		}
+		ac, err := admin.NewClient(c.s, o.facet)
+		if err != nil {
+			c.close()
+			return nil, nil, err
+		}
+		return ac, c.close, nil
+	}
 	n := node.New(node.Options{Auth: &wire.Auth{Scheme: "bearer", Credentials: cbor.AppendText(nil, o.token)}})
 	do := node.DialOptions{}
 	if o.certHash != nil {
