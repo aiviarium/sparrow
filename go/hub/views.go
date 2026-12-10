@@ -9,6 +9,7 @@ import (
 
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/names"
@@ -187,6 +188,9 @@ func (h *Hub) hubFacetsLocked() []listedFacet {
 		vf := viewsiface.Facet(h.viewsID)
 		_ = vf.Seal()
 		h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: h.viewsID, Name: vf.Name, Def: vf}, def: vf, verified: true})
+		wf := assets.Facet(h.assetsID)
+		_ = wf.Seal()
+		h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: h.assetsID, Name: wf.Name, Def: wf}, def: wf, verified: true})
 		if h.enr != nil {
 			ef := h.enr.def.Clone()
 			ef.ID = h.enrollID
@@ -356,6 +360,9 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 	for _, f := range h.hubFacetsLocked() {
 		if v.kind == viewPeer && strings.HasPrefix(f.ref.Name, hubFacetPrefix) {
 			continue // never exported to a peer (sparrow.hub.federation)
+		}
+		if f.ref.Name == assets.FacetName && v.kind != viewPeer {
+			continue // listed on a peer link alone (sparrow.assets.links.link_facet)
 		}
 		if pol.Visible(who, f.ref) && !h.o.hideOwn[f.ref.Name] {
 			fs = append(fs, f)

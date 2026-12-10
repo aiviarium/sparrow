@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/adminiface"
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/nodesiface"
@@ -319,6 +320,10 @@ func (h *Hub) serveOwn(ctx context.Context, v *viewer, c *session.ServerCall, ac
 	}
 	if lf.ref.Name == viewsiface.FacetName {
 		h.serveViews(ctx, v, c, actors)
+		return
+	}
+	if lf.ref.Name == assets.FacetName {
+		h.serveAssets(ctx, v, c)
 		return
 	}
 	handler := h.admH

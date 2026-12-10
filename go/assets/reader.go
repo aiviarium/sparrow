@@ -5,6 +5,7 @@ import (
 	"context"
 
 	"github.com/aiviarium/sparrow/go/internal/lru"
+	"github.com/aiviarium/sparrow/go/schema"
 )
 
 // manifestCacheMax bounds the decoded manifests a Reader keeps by hash.
@@ -64,4 +65,54 @@ func (r *Reader) Manifest(ctx context.Context, hash []byte) (m *Manifest, valid,
 	}
 	r.manifests.Put(string(hash), manifestEntry{m})
 	return m, m != nil, true
+}
+
+// Reaching is what facets say about a hash (sparrow.assets.endpoint): the media
+// types and sizes of the entries that reach it, whether it is a facet's manifest
+// itself, whether any facet reaches it, and whether a manifest needed to decide
+// could not be obtained.
+type Reaching struct {
+	MediaTypes  []string
+	Sizes       []uint64
+	IsManifest  bool
+	Found       bool
+	Unavailable bool
+}
+
+// Reach says what facets say about a hash, from the manifests they name.
+func (r *Reader) Reach(ctx context.Context, facets []schema.Facet, hash []byte) (out Reaching) {
+	for i := range facets {
+		mh, ok, err := ManifestHash(&facets[i])
+		if err != nil || !ok {
+			// A malformed reference reaches nothing: the hub refuses such a
+			// facet, so a schema a host serves lists none.
+			continue
+		}
+		if bytes.Equal(mh, hash) {
+			// The manifest itself is reachable whatever its entries say:
+			// its own bytes may still be served by its hash.
+			out.IsManifest = true
+			out.Found = true
+		}
+		m, valid, have := r.Manifest(ctx, mh)
+		if !have {
+			// A manifest the facets need to decide whose bytes the host
+			// cannot get (sparrow.assets.endpoint.unavailable_asset).
+			out.Unavailable = true
+			continue
+		}
+		if !valid {
+			// An invalid manifest counts as no entries.
+			continue
+		}
+		for j := range m.Assets {
+			if e := &m.Assets[j]; bytes.Equal(e.Hash, hash) {
+				out.MediaTypes = append(out.MediaTypes, e.MediaType)
+				out.Sizes = append(out.Sizes, e.Size)
+				out.Found = true
+			}
+		}
+	}
+	out.Unavailable = out.Unavailable && !out.Found
+	return out
 }

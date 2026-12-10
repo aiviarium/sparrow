@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/internal/testutil"
@@ -239,7 +240,8 @@ func runHubScenario(t *testing.T, binding string, sc *hscenario) {
 		o.interfacesFacetID = 1001
 		o.nodesFacetID = 1002
 		o.viewsFacetID = 1003
-		o.hideOwn = map[string]bool{interfacesiface.FacetName: true, nodesiface.FacetName: true, viewsiface.FacetName: true}
+		o.assetsFacetID = 1004
+		o.hideOwn = map[string]bool{interfacesiface.FacetName: true, nodesiface.FacetName: true, viewsiface.FacetName: true, assets.FacetName: true}
 		o.Tokens = append(o.Tokens, Credential{Token: "v4.public.TEST-ONLY-TICKET", Principal: "user:scenario"})
 		params := sc.Given.ServerParams
 		o.Session = func(c *session.Config) {

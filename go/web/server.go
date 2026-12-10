@@ -7,7 +7,6 @@
 package web
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -382,46 +381,6 @@ func (s *Server) schema(w http.ResponseWriter, r *http.Request) {
 // /sparrow/assets/{hash} (sparrow.assets.endpoint)
 // ---------------------------------------------------------------------------
 
-// reach reports what sc says about a hash (sparrow.assets.endpoint): the media
-// types and sizes of the entries that reach it, whether it is a facet's
-// manifest itself, whether any facet the schema lists reaches it, and
-// whether a manifest needed to decide could not be obtained.
-func (s *Server) reach(ctx context.Context, sc *schema.Schema, hash []byte) (mediaTypes []string, sizes []uint64, isManifest, found, unavailable bool) {
-	for i := range sc.Facets {
-		mh, ok, err := assets.ManifestHash(&sc.Facets[i])
-		if err != nil || !ok {
-			// A malformed reference reaches nothing: the hub refuses such a
-			// facet, so a schema a host serves lists none.
-			continue
-		}
-		if bytes.Equal(mh, hash) {
-			// The manifest itself is reachable whatever its entries say:
-			// its own bytes may still be served by its hash.
-			isManifest = true
-			found = true
-		}
-		m, valid, have := s.o.Assets.Manifest(ctx, mh)
-		if !have {
-			// A manifest the schema needs to decide whose bytes the host
-			// cannot get (sparrow.assets.endpoint.unavailable_asset).
-			unavailable = true
-			continue
-		}
-		if !valid {
-			// An invalid manifest counts as no entries.
-			continue
-		}
-		for j := range m.Assets {
-			if e := &m.Assets[j]; bytes.Equal(e.Hash, hash) {
-				mediaTypes = append(mediaTypes, e.MediaType)
-				sizes = append(sizes, e.Size)
-				found = true
-			}
-		}
-	}
-	return mediaTypes, sizes, isManifest, found, unavailable && !found
-}
-
 func (s *Server) assets(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "GET only", http.StatusMethodNotAllowed)
@@ -436,9 +395,8 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) {
 	// The order is fixed. Public first: a hash the anonymous view reaches,
 	// and only that one, needs no login (sparrow.assets.endpoint.asset_authentication).
 	if anon, err := s.o.Host.SchemaFor("", nil); err == nil && anon != nil {
-		mt, sizes, isManifest, found, _ := s.reach(r.Context(), anon, hash)
-		if found {
-			s.serveAsset(r.Context(), w, hash, mt, sizes, isManifest, true)
+		if rc := s.o.Assets.Reach(r.Context(), anon.Facets, hash); rc.Found {
+			s.serveAsset(r.Context(), w, hash, rc, true)
 			return
 		}
 	} else if err != nil {
@@ -457,31 +415,31 @@ func (s *Server) assets(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	mt, sizes, isManifest, found, unavailable := s.reach(r.Context(), sc, hash)
-	if unavailable {
+	rc := s.o.Assets.Reach(r.Context(), sc.Facets, hash)
+	if rc.Unavailable {
 		s.unavailable(w)
 		return
 	}
-	if !found {
+	if !rc.Found {
 		// No facet this requester sees reaches the hash, whether or not
 		// the host holds the bytes (sparrow.assets.endpoint.unreachable_not_found).
 		w.Header().Set("Cache-Control", "no-store")
 		http.Error(w, "no facet you see reaches this asset", http.StatusNotFound)
 		return
 	}
-	s.serveAsset(r.Context(), w, hash, mt, sizes, isManifest, false)
+	s.serveAsset(r.Context(), w, hash, rc, false)
 }
 
 // serveAsset serves the bytes of an asset the requester's schema reaches,
 // with the entries' media type (sparrow.assets.endpoint.asset_media_type) and
 // the caching and sandbox headers (asset_caching, no_sniffing, sandboxed_assets).
-func (s *Server) serveAsset(ctx context.Context, w http.ResponseWriter, hash []byte, mediaTypes []string, sizes []uint64, isManifest, public bool) {
+func (s *Server) serveAsset(ctx context.Context, w http.ResponseWriter, hash []byte, rc assets.Reaching, public bool) {
 	b, ok := s.o.Assets.Open(ctx, hash)
 	if !ok {
 		s.unavailable(w)
 		return
 	}
-	for _, size := range sizes {
+	for _, size := range rc.Sizes {
 		if uint64(len(b)) != size {
 			// The bytes do not have the size every entry that reaches them
 			// names, which serves like a hash mismatch
@@ -492,9 +450,9 @@ func (s *Server) serveAsset(ctx context.Context, w http.ResponseWriter, hash []b
 		}
 	}
 	ct := "application/octet-stream"
-	if mt, ok := commonMediaType(mediaTypes); ok {
+	if mt, ok := commonMediaType(rc.MediaTypes); ok {
 		ct = mt
-	} else if len(mediaTypes) == 0 && isManifest {
+	} else if len(rc.MediaTypes) == 0 && rc.IsManifest {
 		ct = "application/cbor"
 	}
 	h := w.Header()

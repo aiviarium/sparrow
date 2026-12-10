@@ -204,6 +204,31 @@ assets: feature(sparrow.self_describing, sparrow.compact, sparrow.browser_compat
     }
   }
 
+  @display("Assets over a link")
+  links: section {
+    | A hub that imports a facet over a [peer link](#hub.federation) can't ask the other hub's
+    | asset endpoint: that wants a login, and a link carries none. It asks over the link, for
+    | `get_asset` of the other hub's [`sparrow.web.assets`](#sparrow_assets_facet), which that
+    | hub lists on its peer links alone, as it needs nothing else from it. A
+    | [mount](#hub.mounts) asks the endpoint, as a client does.
+
+    link_facet: rule(parts.hub) {
+      must {{ list its `sparrow.web.assets` facet on a peer link, and on no other session, whatever its grants say }}
+      rationale {{ The hub at the other end is the one that needs it, and a client reaches the endpoint over HTTP. }}
+    }
+
+    link_get_asset: rule(parts.hub) {
+      must {{ answer `get_asset` of a hash that is reachable from a facet [visible](#hub.authorization.visible) to the caller with the asset's bytes, checked as the [endpoint](#assets.endpoint) checks them, and otherwise with `not_found` where no such facet reaches it and with `unavailable` where it cannot get the bytes or they do not fit one message }}
+      then {{ a peer gets, as `node:<peer-id>`, the assets of the facets it sees, and no others }}
+    }
+
+    peer_assets: rule(parts.hub) {
+      when {{ it needs an asset [reachable](#assets.reachable) from a facet imported over a peer link, the facet's manifest included, whose bytes it does not hold }}
+      must {{ call `get_asset` of the `sparrow.web.assets` facet of the hub at the other end of the link with the hash as base64url, and use the bytes only when they have that hash and the size of the entry that reaches them }}
+      then {{ a client gets the assets of a peer's facets from the hub it is connected to, as it gets any other's }}
+    }
+  }
+
   @display("Using assets")
   using: section {
     | A client reads a facet's `sparrow.assets`, fetches the manifest, and fetches the assets of

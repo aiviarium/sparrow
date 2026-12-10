@@ -13,8 +13,10 @@ import (
 
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/assets"
+	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/internal/lru"
+	"github.com/aiviarium/sparrow/go/session"
 )
 
 // Limits of the assets of mounted facets (hub.mounts.mounted_assets).
@@ -27,19 +29,21 @@ const (
 )
 
 // Assets returns the hub's reader of assets: the assets reachable from the
-// listed facets of mounts, fetched from their upstreams, and every other
-// hash from Options.Assets. It checks every asset against its hash
-// (sparrow.assets.endpoint.check_before_serving). The web server serves from
-// it, and the hub's views facet reads view assets from it.
+// listed facets of mounts and peer links, fetched from the upstream or over
+// the link, and every other hash from Options.Assets. It checks every asset
+// against its hash (sparrow.assets.endpoint.check_before_serving). The web
+// server serves from it, and the hub's views facet reads view assets from it.
 func (h *Hub) Assets() *assets.Reader { return h.assets }
 
-// mountAssets is an assets.Source that serves the assets of mounted facets,
-// which the hub does not hold: it fetches an asset by its hash from the
-// upstream's asset endpoint, with a bearer token of the credential source for
-// a login mount and with no credential for a key mount, and serves it only
-// when its bytes have that hash and the size its entry names
-// (hub.mounts.mounted_assets). Any failure makes the asset not found, and is
-// logged. Every other hash goes to next, which may be nil.
+// mountAssets is an assets.Source that serves the assets of imported facets,
+// which the hub does not hold. For a mounted facet it fetches an asset by its
+// hash from the upstream's asset endpoint, with a bearer token of the
+// credential source for a login mount and with no credential for a key mount
+// (hub.mounts.mounted_assets). For a facet of a peer it calls get_asset of
+// the peer's sparrow.web.assets over the link (sparrow.assets.links.peer_assets).
+// It serves an asset only when its bytes have that hash and the size its entry
+// names. Any failure makes the asset not found, and is logged. Every other
+// hash goes to next, which may be nil.
 type mountAssets struct {
 	h         *Hub
 	next      assets.Source
@@ -53,25 +57,28 @@ func newMountAssets(h *Hub, next assets.Source) *mountAssets {
 		manifests: lru.New(mountManifestCacheMax, func(*assets.Manifest) int { return 1 })}
 }
 
-// mountedFacets is one mount and the manifest hashes its listed facets name.
+// mountedFacets is one mount or peer and the manifest hashes its listed facets name.
 type mountedFacets struct {
 	assetOrigin
 	manifests [][]byte
 }
 
-// assetOrigin is one mount an asset could come from, with what the facets
-// the mount lists say about it.
+// assetOrigin is one mount or peer an asset could come from, with what the
+// facets it lists say about it. A mount has a base, a peer a link, which is
+// nil while the peer has no ready session.
 type assetOrigin struct {
 	node  string
 	base  string
 	mount *admin.Mount
+	peer  bool
+	link  *link
 	// size is the size the reaching entry names; known is false when the
 	// hash is a facet's manifest itself.
 	size  uint64
 	known bool
 }
 
-// origins lists the mounts whose listed facets reach the hash: a facet
+// origins lists the mounts and peers whose listed facets reach the hash: a facet
 // reaches its own manifest, and an entry of it when the manifest is a valid
 // one, which the hub fetches from the same upstream as any other asset and
 // keeps decoded by hash.
@@ -81,20 +88,17 @@ func (s *mountAssets) origins(ctx context.Context, hash []byte) []assetOrigin {
 	var mfs []mountedFacets
 	for _, n := range h.nodes {
 		m := n.mount()
-		if m == nil {
-			continue
-		}
 		var base string
 		switch {
-		case m.Login != nil:
+		case m != nil && m.Login != nil:
 			base = m.Login.Origin
-		case m.Key != nil:
+		case m != nil && m.Key != nil:
 			base = keyMountOrigin(m.Key.URL)
 		}
-		if base == "" {
+		if base == "" && !n.cfg.IsPeer() {
 			continue
 		}
-		mf := mountedFacets{assetOrigin: assetOrigin{node: n.id, base: base, mount: m}}
+		mf := mountedFacets{assetOrigin: assetOrigin{node: n.id, base: base, mount: m, peer: n.cfg.IsPeer(), link: n.link}}
 		for _, lf := range h.nodeFacetsLocked(n) {
 			if mh, ok, err := assets.ManifestHash(lf.def); err == nil && ok {
 				mf.manifests = append(mf.manifests, append([]byte(nil), mh...))
@@ -185,7 +189,7 @@ func (s *mountAssets) Open(ctx context.Context, hash []byte) ([]byte, bool) {
 	for _, o := range cands {
 		b, err := s.fetch(ctx, o, hash, o.size, o.known)
 		if err != nil {
-			s.h.log.Warn("cannot get an asset from the upstream of a mount", "node", o.node, "hash", assets.URL(hash), "err", err)
+			s.h.log.Warn("cannot get an asset from the upstream of a mount or over a peer link", "node", o.node, "hash", assets.URL(hash), "err", err)
 			continue
 		}
 		s.cache.Put(string(hash), b)
@@ -202,6 +206,60 @@ func (s *mountAssets) fetch(ctx context.Context, o assetOrigin, hash []byte, siz
 		ctx, cancel = context.WithTimeout(ctx, mountAssetTimeout)
 		defer cancel()
 	}
+	var b []byte
+	var err error
+	if o.peer {
+		b, err = fetchOverLink(ctx, o.link, hash)
+	} else {
+		b, err = s.fetchHTTP(ctx, o, hash)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > assets.MaxAsset {
+		return nil, errors.New("the asset is over 16 MiB")
+	}
+	if !bytes.Equal(assets.Hash(b), hash) {
+		return nil, errors.New("the asset does not match its hash")
+	}
+	if sizeKnown && uint64(len(b)) != size {
+		return nil, fmt.Errorf("the asset is %d bytes, its entry says %d", len(b), size)
+	}
+	return b, nil
+}
+
+// fetchOverLink calls get_asset of the sparrow.web.assets of the hub at the
+// other end of a peer link (sparrow.assets.links.peer_assets).
+func fetchOverLink(ctx context.Context, l *link, hash []byte) ([]byte, error) {
+	if l == nil {
+		return nil, errors.New("the peer has no ready session")
+	}
+	var id uint64
+	found := false
+	if st := l.sess.PeerSchema(); st != nil {
+		for _, f := range st.Schema().Facets {
+			if f.Name == assets.FacetName {
+				id, found = f.ID, true
+				break
+			}
+		}
+	}
+	if !found {
+		return nil, errors.New("the peer lists no " + assets.FacetName)
+	}
+	cc, err := l.sess.OpenRaw(ctx, session.RawRequest{FacetID: id, MethodID: assets.MethodGetAsset, Input: assets.EncodeGetAsset(hash)}, nil)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := cc.ResponseRaw(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return cbor.NewDecoder(raw).Bytes()
+}
+
+// fetchHTTP gets an asset from the asset endpoint of a mount's upstream.
+func (s *mountAssets) fetchHTTP(ctx context.Context, o assetOrigin, hash []byte) ([]byte, error) {
 	var src client.TokenSource
 	var pin []byte
 	switch {
@@ -251,15 +309,6 @@ func (s *mountAssets) fetch(ctx context.Context, o assetOrigin, hash []byte, siz
 		}
 		if rerr != nil {
 			return nil, rerr
-		}
-		if len(b) > assets.MaxAsset {
-			return nil, errors.New("the asset is over 16 MiB")
-		}
-		if !bytes.Equal(assets.Hash(b), hash) {
-			return nil, errors.New("the asset does not match its hash")
-		}
-		if sizeKnown && uint64(len(b)) != size {
-			return nil, fmt.Errorf("the asset is %d bytes, its entry says %d", len(b), size)
 		}
 		return b, nil
 	}

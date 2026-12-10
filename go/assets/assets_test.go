@@ -3,6 +3,7 @@ package assets
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/schema"
+	"github.com/aiviarium/sparrow/go/value"
 )
 
 func entry(b []byte, kind, mediaType, name string) Entry {
@@ -259,4 +261,36 @@ func FuzzManifest(f *testing.F) {
 			}
 		}
 	})
+}
+
+// get_asset's input is what the facet's own codec makes of a struct holding the
+// hash as text, and anything else is refused.
+func TestGetAssetInput(t *testing.T) {
+	f := Facet(schema.FirstFreeFacetID)
+	if err := f.Seal(); err != nil {
+		t.Fatal(err)
+	}
+	m := &f.Services[0].Methods[0]
+	if f.Name != FacetName || m.ID != MethodGetAsset || m.Name != "get_asset" || m.Output != schema.Named(schema.TypeBytes) {
+		t.Fatalf("the facet is %s with %+v", f.Name, m)
+	}
+	c, err := value.New(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := Hash([]byte("an asset"))
+	want, err := c.Encode(m.Input, value.Struct{0: base64.RawURLEncoding.EncodeToString(hash)})
+	if err != nil || !bytes.Equal(EncodeGetAsset(hash), want) {
+		t.Fatalf("encoded %x, the codec makes %x (%v)", EncodeGetAsset(hash), want, err)
+	}
+	if got, err := DecodeGetAsset(want); err != nil || !bytes.Equal(got, hash) {
+		t.Fatalf("decoded %x, %v", got, err)
+	}
+	for _, bad := range [][]byte{nil, cbor.AppendText(nil, "x"), cbor.AppendArrayHead(nil, 0),
+		cbor.AppendText(cbor.AppendArrayHead(nil, 1), "not a hash"),
+		cbor.AppendText(cbor.AppendArrayHead(nil, 1), base64.RawURLEncoding.EncodeToString([]byte("short")))} {
+		if _, err := DecodeGetAsset(bad); err == nil {
+			t.Errorf("accepted %x", bad)
+		}
+	}
 }

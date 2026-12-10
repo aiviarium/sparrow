@@ -2,12 +2,14 @@ package hub
 
 import (
 	"bytes"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/internal/testutil"
@@ -320,9 +322,10 @@ func TestComposition(t *testing.T) {
 	if got := facetNames(withoutInterfaces(acme)); len(got) != 2 || got[0] != "charts.svg" || got[1] != "hub-b/remote" {
 		t.Fatalf("acme sees %v", got)
 	}
-	// A peer never gets imported facets (no re-export).
+	// A peer never gets imported facets (no re-export), and gets the hub's
+	// sparrow.web.assets, which no other session lists.
 	peer := h.viewFor(&viewer{h: h, kind: viewPeer, node: h.nodes["hub-b"]})
-	if got := facetNames(withoutInterfaces(peer)); len(got) != 3 || got[2] != "charts.svg" {
+	if got := facetNames(withoutInterfaces(peer)); !reflect.DeepEqual(got, []string{assets.FacetName, "acme", "acme.png", "charts.svg"}) {
 		t.Fatalf("hub-b sees %v", got)
 	}
 	// bob sees acme only; the interface has no visible implementation, so

@@ -211,6 +211,7 @@ type Options struct {
 	interfacesFacetID uint64
 	nodesFacetID      uint64
 	viewsFacetID      uint64
+	assetsFacetID     uint64
 }
 
 // AnonymousPrincipal is the principal of a session without a credential
@@ -246,6 +247,7 @@ type Hub struct {
 	ifacesID   uint64
 	nodesID    uint64
 	viewsID    uint64
+	assetsID   uint64
 	// statusCh is closed, and replaced, whenever the offline state of any
 	// facet, or what a session may call, may have changed: the watches of
 	// sparrow.nodes and the views of sparrow.views wait on it.
@@ -403,6 +405,11 @@ func New(o Options) (*Hub, error) {
 		tab.fix(vk, o.viewsFacetID)
 	}
 	h.viewsID = tab.allocate(vk)
+	wk := facetKey{node: "", name: assets.FacetName, major: schema.Major(assets.Facet(0).Version)}
+	if o.assetsFacetID != 0 {
+		tab.fix(wk, o.assetsFacetID)
+	}
+	h.assetsID = tab.allocate(wk)
 	for _, i := range o.Interfaces {
 		if err := i.Validate(); err != nil {
 			return nil, fmt.Errorf("hub: Options.Interfaces: %q: %w", i.Name, err)

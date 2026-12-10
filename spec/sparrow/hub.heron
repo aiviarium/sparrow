@@ -879,7 +879,7 @@ hub: feature(sparrow.self_describing, sparrow.neutral_core) {
     | ceiling of every call it carries.
 
     exports: rule(parts.hub) {
-      must {{ export to a peer the facets [visible](#hub.authorization.visible) to `node:<peer-id>`, except its own `sparrow.hub.*` facets }}
+      must {{ export to a peer the facets [visible](#hub.authorization.visible) to `node:<peer-id>`, except its own `sparrow.hub.*` facets, and besides them its `sparrow.web.assets` ([assets over a link](#assets.links)) }}
       then {{ no peer administers another hub through its link }}
     }
 
