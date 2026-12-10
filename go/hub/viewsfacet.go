@@ -130,7 +130,7 @@ func (h *Hub) answerView(ctx context.Context, def *schema.Facet, actors []Actor,
 	if raw, ok := authored[name]; ok {
 		return raw, nil
 	}
-	files, err := h.viewAssets(ctx, def)
+	files, err := h.ViewAssets(ctx, def)
 	if err != nil {
 		return nil, err
 	}
@@ -163,11 +163,11 @@ func (h *Hub) answerView(ctx context.Context, def *schema.Facet, actors []Actor,
 	return viewsiface.Encode(viewsiface.Derive(def, slices.Sorted(maps.Keys(names)), allowed))
 }
 
-// viewAssets is the view assets of a facet's manifest by name, read through
+// ViewAssets is the view assets of a facet's manifest by name, read through
 // the hub's assets. A facet with none, a malformed reference (which the hub
 // refuses a node's facet for) or a manifest that is not valid brings none;
 // a manifest the hub cannot get fails the call (unavailable_assets).
-func (h *Hub) viewAssets(ctx context.Context, def *schema.Facet) (map[string]assets.Entry, error) {
+func (h *Hub) ViewAssets(ctx context.Context, def *schema.Facet) (map[string]assets.Entry, error) {
 	mh, ok, err := assets.ManifestHash(def)
 	if err != nil || !ok {
 		return nil, nil

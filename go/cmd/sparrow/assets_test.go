@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -16,6 +18,7 @@ import (
 	"github.com/aiviarium/sparrow/go/internal/testutil"
 	"github.com/aiviarium/sparrow/go/node"
 	"github.com/aiviarium/sparrow/go/session"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
@@ -31,9 +34,14 @@ func TestAssetsDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	icon := []byte("<svg xmlns='http://www.w3.org/2000/svg'/>")
+	detail, err := viewsiface.Encode(&viewsiface.View{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	manifest := assets.Encode(&assets.Manifest{Assets: []assets.Entry{
-		{Hash: assets.Hash(icon), Kind: "acme.icons", MediaType: "image/svg+xml", Size: uint64(len(icon)), Name: "icon"}}})
-	for name, b := range map[string][]byte{"some-name.svg": icon, "manifest.bin": manifest} {
+		{Hash: assets.Hash(icon), Kind: "acme.icons", MediaType: "image/svg+xml", Size: uint64(len(icon)), Name: "icon"},
+		viewsiface.AssetEntry("detail", detail)}})
+	for name, b := range map[string][]byte{"some-name.svg": icon, "detail.cbor": detail, "manifest.bin": manifest} {
 		if err := os.WriteFile(filepath.Join(assetDir, name), b, 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +79,7 @@ func TestAssetsDir(t *testing.T) {
 	}
 	adm("set-secret", "acme-link", "acme-secret")
 	doc := filepath.Join(dir, "doc.json")
-	if err := os.WriteFile(doc, []byte(`{"nodes": {"acme": {"link": {"credential": "acme-link"}}},
+	if err := os.WriteFile(doc, []byte(`{"nodes": {"acme": {"link": {"credential": "acme-link"}}}, "host": {"protocols": ["http"]},
 		"grants": [{"principal": "user:alice", "target": "acme.*", "level": "use"}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -121,4 +129,29 @@ func TestAssetsDir(t *testing.T) {
 	if code, _ := get(assets.Hash([]byte("a file no manifest lists")), "alice-token"); code != 404 {
 		t.Fatalf("an asset no facet reaches: %d", code)
 	}
+
+	// The OpenAPI document names the facet's view assets, and not its other
+	// assets (sparrow.bridges.http.openapi.openapi_view_names).
+	req, _ := http.NewRequest(http.MethodGet, a.Web+"/sparrow/openapi.json", nil)
+	req.Header.Set("Authorization", "Bearer alice-token")
+	resp, err := pinnedClient(certHash).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var openapi struct {
+		Tags []map[string]any `json:"tags"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&openapi); err != nil {
+		t.Fatal(err)
+	}
+	for _, tag := range openapi.Tags {
+		if tag["name"] == "acme.notes" {
+			if got := fmt.Sprint(tag["x-sparrow-views"]); got != "[detail]" {
+				t.Fatalf("the views of acme.notes: %s", got)
+			}
+			return
+		}
+	}
+	t.Fatalf("no tag of acme.notes: %v", openapi.Tags)
 }

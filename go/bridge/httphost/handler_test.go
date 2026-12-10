@@ -22,10 +22,12 @@ import (
 	"github.com/aiviarium/sparrow/go/internal/parcels"
 	"github.com/aiviarium/sparrow/go/internal/testutil"
 	nd "github.com/aiviarium/sparrow/go/node"
+	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
 	"github.com/aiviarium/sparrow/go/status"
 	"github.com/aiviarium/sparrow/go/transport/mem"
 	"github.com/aiviarium/sparrow/go/value"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 	"github.com/aiviarium/sparrow/go/web"
 	"github.com/aiviarium/sparrow/go/wire"
 )
@@ -495,4 +497,89 @@ func TestOpenAPI(t *testing.T) {
 	}
 	resp, body = e.do(t, "POST", "/sparrow/openapi.json", "alice", nil, "")
 	problemOf(t, resp, body, 405, "unimplemented")
+}
+
+// The document carries what a renderer lists a facet by and finds its views
+// with: its version, title and icon, the names of its views, the methods that
+// are idempotent and the titles of enum values
+// (sparrow.bridges.http.openapi.openapi_facet, openapi_view_names,
+// openapi_idempotent and openapi_enum_titles).
+func TestOpenAPIForRenderers(t *testing.T) {
+	t.Parallel()
+	text := func(s string) []byte {
+		b, err := cbor.Encode(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	views, err := viewsiface.AuthoredAnnotation(map[string]*viewsiface.View{"": {}, "track": {}, "audit": {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	crates := nd.NewFacet("acme.crates", "2.1.0").Annotation("sparrow.title", text("Crates")).Annotation("sparrow.icon", text("package")).
+		Annotation(viewsiface.Annotation, views)
+	state, sigils := crates.Enum("State", "packed", "on_the_way")
+	svc := crates.Service("crates")
+	svc.Method("get", nd.Unit, state, nil, nd.Idempotent())
+	svc.Method("send", nd.Unit, nd.Unit, nil)
+	plain := nd.NewFacet("acme.plain", "1.0.0")
+	plain.Service("plain").Method("ping", nd.Unit, nd.Unit, nil)
+	own := nd.NewFacet("acme.own", "1.0.0").Annotation(viewsiface.Annotation, views)
+	own.Service("own").Method("ping", nd.Unit, nd.Unit, nil)
+
+	build := func(b *nd.FacetBuilder, edit func(*schema.Facet)) schema.Facet {
+		f := b.MustBuild().Def
+		if edit != nil {
+			edit(&f)
+		}
+		return f
+	}
+	sc := (&schema.Schema{Format: schema.Format, Name: "hub", Annotations: schema.Annotations{}, Facets: []schema.Facet{
+		build(crates, func(f *schema.Facet) {
+			for i := range f.Sigils {
+				if f.Sigils[i].ID == sigils["on_the_way"] {
+					f.Sigils[i].Annotations["sparrow.title"] = text("On the way")
+				}
+			}
+		}),
+		build(plain, nil),
+		build(own, func(f *schema.Facet) { f.Implements = viewsiface.InterfaceHash() }),
+	}}).Canonical()
+
+	doc := httphost.OpenAPI(sc, false, func(f *schema.Facet) []string {
+		if f.Name == "acme.crates" {
+			return []string{"track", "summary", ""} // "track" is in the annotation too
+		}
+		return nil
+	})
+	b, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc = jsonOf(t, string(b)).(map[string]any)
+	tags := map[string]map[string]any{}
+	for _, tag := range doc["tags"].([]any) {
+		tags[tag.(map[string]any)["name"].(string)] = tag.(map[string]any)
+	}
+	if got, want := tags["acme.crates"], map[string]any{"name": "acme.crates", "x-sparrow-version": "2.1.0", "x-sparrow-title": "Crates",
+		"x-sparrow-icon": "package", "x-sparrow-views": []any{"audit", "summary", "track"}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the tag of acme.crates is %v, want %v", got, want)
+	}
+	if got, want := tags["acme.plain"], map[string]any{"name": "acme.plain", "x-sparrow-version": "1.0.0", "x-sparrow-title": "acme.plain"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the tag of a facet with no descriptions is %v, want %v", got, want)
+	}
+	if got, want := tags["acme.own"], map[string]any{"name": "acme.own", "x-sparrow-version": "1.0.0", "x-sparrow-title": "acme.own", "x-sparrow-own-views": true}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the tag of a facet that builds its own views is %v, want %v", got, want)
+	}
+	paths := doc["paths"].(map[string]any)
+	for path, want := range map[string]any{"/sparrow/call/acme.crates/get": true, "/sparrow/call/acme.crates/send": nil} {
+		if got := paths[path].(map[string]any)["post"].(map[string]any)["x-sparrow-idempotent"]; got != want {
+			t.Fatalf("x-sparrow-idempotent of %s is %v, want %v", path, got, want)
+		}
+	}
+	schemas := doc["components"].(map[string]any)["schemas"].(map[string]any)
+	if got, want := schemas["acme.crates.State"].(map[string]any)["x-sparrow-titles"], map[string]any{"on_the_way": "On the way"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the titles of State are %v, want %v", got, want)
+	}
 }

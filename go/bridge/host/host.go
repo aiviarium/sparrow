@@ -20,8 +20,10 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/hub"
+	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
 	"github.com/aiviarium/sparrow/go/status"
 	"github.com/aiviarium/sparrow/go/transport/mem"
@@ -100,6 +102,12 @@ func (h *Host) Hosts(p admin.Protocol) bool { return h.o.Hub.Hosting().Hosts(p) 
 
 // Anonymous reports whether calls without a credential are let through.
 func (h *Host) Anonymous() bool { return h.o.Anonymous }
+
+// ViewAssets is the view assets of a facet by name, as the hub's views
+// facet reads them.
+func (h *Host) ViewAssets(ctx context.Context, f *schema.Facet) (map[string]assets.Entry, error) {
+	return h.o.Hub.ViewAssets(ctx, f)
+}
 
 const idle = 2 * time.Minute
 

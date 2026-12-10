@@ -489,6 +489,7 @@
         "tags": [
           "acme.parcels"
         ],
+        "x-sparrow-idempotent": true,
         "x-sparrow-method": 1
       }
     },
@@ -561,6 +562,7 @@
         "tags": [
           "acme.parcels"
         ],
+        "x-sparrow-idempotent": true,
         "x-sparrow-method": 0
       }
     },
@@ -830,7 +832,12 @@
   ],
   "tags": [
     {
-      "name": "acme.parcels"
+      "name": "acme.parcels",
+      "x-sparrow-title": "acme.parcels",
+      "x-sparrow-version": "1.0.0",
+      "x-sparrow-views": [
+        "track"
+      ]
     }
   ]
 }

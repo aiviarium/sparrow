@@ -1,11 +1,15 @@
 package httphost
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/aiviarium/sparrow/go/bridge"
 	"github.com/aiviarium/sparrow/go/schema"
@@ -29,15 +33,28 @@ func (b *Handler) openapi(w http.ResponseWriter, r *http.Request, sc *schema.Sch
 	}
 	w.Header().Set("Cache-Control", "private, no-cache")
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(OpenAPI(sc, b.host.Anonymous()))
+	// The hub's views facet names the views of a facet's assets too, where
+	// their manifest can be got: a few seconds at most, so that an asset
+	// source that is down never holds the document back.
+	ctx, cancel := context.WithTimeout(r.Context(), assetWait)
+	defer cancel()
+	views := func(f *schema.Facet) []string {
+		files, _ := b.host.ViewAssets(ctx, f)
+		return slices.Collect(maps.Keys(files))
+	}
+	_ = json.NewEncoder(w).Encode(OpenAPI(sc, b.host.Anonymous(), views))
 }
+
+// assetWait is how long a document waits for the manifests of view assets.
+const assetWait = 5 * time.Second
 
 // OpenAPI describes every route the bridge serves for the facets of a
 // schema as an OpenAPI 3.1 document
 // (sparrow.bridges.http.openapi.openapi_document), for a hub that lets
-// anonymous callers in or not. `sparrow generate openapi` writes the same
-// document for the facets of a tree.
-func OpenAPI(sc *schema.Schema, anonymous bool) map[string]any {
+// anonymous callers in or not. assetViews gives the names of a facet's view
+// assets, and is nil where there are none to read, as for `sparrow generate
+// openapi`, which writes the same document for the facets of a tree.
+func OpenAPI(sc *schema.Schema, anonymous bool, assetViews func(*schema.Facet) []string) map[string]any {
 	paths := obj{}
 	schemas := obj{"Problem": problemSchema}
 	tags := []any{}
@@ -47,11 +64,22 @@ func OpenAPI(sc *schema.Schema, anonymous bool) map[string]any {
 		if s := bridge.Text(d.f.Annotations, "sparrow.doc"); s != "" {
 			tag["description"] = s
 		}
-		// What a renderer needs of the facet to find its views.
+		// What a renderer needs of the facet to list it and find its views
+		// (sparrow.bridges.http.openapi.openapi_facet and openapi_view_names).
+		tag["x-sparrow-version"] = d.f.Version
+		tag["x-sparrow-title"] = d.title()
+		if s := bridge.Text(d.f.Annotations, "sparrow.icon"); s != "" {
+			tag["x-sparrow-icon"] = s
+		}
 		if viewsiface.Implements(d.f) {
 			tag["x-sparrow-own-views"] = true
-		} else if s := bridge.Text(d.f.Annotations, viewsiface.Annotation); s != "" {
-			tag["x-sparrow-views-provider"] = s
+		} else {
+			if s := bridge.Text(d.f.Annotations, viewsiface.Annotation); s != "" {
+				tag["x-sparrow-views-provider"] = s
+			}
+			if names := viewNames(d.f, assetViews); len(names) > 0 {
+				tag["x-sparrow-views"] = names
+			}
 		}
 		tags = append(tags, tag)
 		for j := range d.f.Types {
@@ -64,6 +92,9 @@ func OpenAPI(sc *schema.Schema, anonymous bool) map[string]any {
 			}
 			op := d.operation(m, m.Default, d.f.Name+"/"+m.Def.Name)
 			op["x-sparrow-method"] = m.Def.ID
+			if m.Def.Flags&schema.MethodIdempotent != 0 {
+				op["x-sparrow-idempotent"] = true
+			}
 			d.add(paths, "/sparrow/call/"+d.f.Name+"/"+d.callName(m), "post", op)
 			if m.Route != nil {
 				var p strings.Builder
@@ -115,6 +146,37 @@ func newFacetDoc(f *schema.Facet) *facetDoc {
 	return &facetDoc{f, bridge.For(f), value.NewJSON(f, value.HTTPAnnotation)}
 }
 
+// title is the facet's title: its `sparrow.title`, or else its listed name
+// as it is (sparrow.views.descriptions.title).
+func (d *facetDoc) title() string {
+	if s := bridge.Text(d.f.Annotations, "sparrow.title"); s != "" {
+		return s
+	}
+	return d.f.Name
+}
+
+// viewNames is the names of the views the hub's views facet serves for a
+// facet other than its main view, from its annotation and its view assets
+// in one namespace, in ascending order
+// (sparrow.bridges.http.openapi.openapi_view_names).
+func viewNames(f *schema.Facet, assetViews func(*schema.Facet) []string) []any {
+	seen := map[string]bool{}
+	for n := range viewsiface.Authored(f.Annotations) {
+		seen[n] = true
+	}
+	if assetViews != nil {
+		for _, n := range assetViews(f) {
+			seen[n] = true
+		}
+	}
+	delete(seen, "")
+	names := []any{}
+	for _, n := range slices.Sorted(maps.Keys(seen)) {
+		names = append(names, n)
+	}
+	return names
+}
+
 // key is a type's name among the document's schemas: `<facet>.<Type>`, the
 // facet's `/` written `_`.
 func (d *facetDoc) key(name string) string { return bridge.SchemaKey(d.f.Name, name) }
@@ -123,10 +185,24 @@ func (d *facetDoc) ref(td *schema.TypeDef) string { return "#/components/schemas
 
 // definition is the JSON Schema of a type with the ids a view names it by:
 // its TypeId, and for a struct or a union the tag of each field or variant
-// under its JSON name (sparrow.bridges.http.openapi.openapi_ids).
+// under its JSON name (sparrow.bridges.http.openapi.openapi_ids), and for an
+// enum the titles of its values (openapi_enum_titles).
 func (d *facetDoc) definition(td *schema.TypeDef) obj {
 	out := d.jn.Definition(td, d.ref)
 	out["x-sparrow-type"] = td.ID
+	if td.Kind == schema.KindEnum {
+		titles := obj{}
+		for _, id := range td.Values {
+			if sg := d.f.Sigil(id); sg != nil {
+				if s := bridge.Text(sg.Annotations, "sparrow.title"); s != "" {
+					titles[value.EnumName(td, sg)] = s
+				}
+			}
+		}
+		if len(titles) > 0 {
+			out["x-sparrow-titles"] = titles
+		}
+	}
 	if td.Kind == schema.KindStruct || td.Kind == schema.KindUnion {
 		tags := obj{}
 		for i := range td.Fields {

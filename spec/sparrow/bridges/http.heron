@@ -123,6 +123,26 @@ http: section {
       must {{ write in the document the ids a [view](#views.model) names a facet's parts by, so a renderer reads one without the facet's schema: `x-sparrow-method` on a method's default route, its MethodId; `x-sparrow-type` on each type's schema, its TypeId; on the schema of a struct or a union `x-sparrow-tags`, the tag of each field or variant under its name in the JSON form; and on a facet's tag `x-sparrow-own-views` as `true` for a facet that implements `sparrow.views`, or otherwise `x-sparrow-views-provider`, the text of its `sparrow.views` annotation where that names a [views provider](#views.serving.views_provider) }}
     }
 
+    openapi_facet: rule(parts.hub) {
+      must {{ write on a facet's tag its version as `x-sparrow-version`, its [title](#views.descriptions.title) as `x-sparrow-title`, and, where it has one, its `sparrow.icon` as `x-sparrow-icon` }}
+      then {{ a renderer lists facets by title and icon, with their versions, without reading their schemas }}
+    }
+
+    openapi_view_names: rule(parts.hub) {
+      must {{ write on the tag of a facet that doesn't implement `sparrow.views` `x-sparrow-views`, the names of the views its [authored views](#views.serving.authored_views) hold, other than the main view, in ascending order and counted as the hub's views facet does ([view assets](#views.serving.view_assets)): those of its annotation and those of the usable `sparrow.view` entries of its manifest, or of its annotation alone where the hub can't get the manifest or the document is generated from a tree }}
+      then {{ a renderer links a facet's views by name without opening its main view, and a facet that builds its own views, which the hub can't name, has no list }}
+    }
+
+    openapi_idempotent: rule(parts.hub) {
+      must {{ write `x-sparrow-idempotent` as `true` on the default route of a method that is idempotent, flag 0x1 }}
+      then {{ a renderer treats a method as a [derived view](#views.derived) does without reading its definition }}
+    }
+
+    openapi_enum_titles: rule(parts.hub) {
+      must {{ write on the schema of an enum `x-sparrow-titles`, the `sparrow.title` of each value that has one under its name in the JSON form, and leave it out where none has }}
+      then {{ a renderer shows a value's [title](#views.descriptions.title): its entry there, or else its name in words }}
+    }
+
     openapi_private: rule(parts.hub) {
       must {{ serve the document `private` and `no-cache`, authenticated as a hosted call is }}
       then {{ the document follows the caller's schema as it changes }}
