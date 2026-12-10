@@ -274,7 +274,7 @@ R: type { z: String }
 	mustHave(t, "call", f["wire.call.html"], `one record as the whole of params`, `data-lang="raw"`, `length <span class="tk-num">`)
 }
 
-// heron generate proto, openrpc and sparrow write the description each tool reads,
+// heron generate proto and sparrow write the description each tool reads,
 // on request alone.
 func TestRPCGenerators(t *testing.T) {
 	id, _ := resolve.Canonical(parcelsEntry)
@@ -286,7 +286,7 @@ func TestRPCGenerators(t *testing.T) {
 	gen.Register(r)
 	Register(r)
 	dir := t.TempDir()
-	if _, err := gen.Run(context.Background(), r, &gen.Input{Tree: res.Tree, Checker: res.Checker, Dir: dir}, []string{"proto", "openrpc", "sparrow"}); err != nil {
+	if _, err := gen.Run(context.Background(), r, &gen.Input{Tree: res.Tree, Checker: res.Checker, Dir: dir}, []string{"proto", "sparrow"}); err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"acme.parcels.sparrow", "acme.parcels.json", "schema.sparrow", "schema.json"} {
@@ -301,47 +301,6 @@ func TestRPCGenerators(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, ".heron/proto/buf.yaml")); err != nil {
 		t.Error("no buf.yaml")
 	}
-	b, err := os.ReadFile(filepath.Join(dir, ".heron/openrpc/parcels.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var doc struct {
-		OpenRPC string `json:"openrpc"`
-		Servers []struct{ URL string }
-		Methods []struct {
-			Name           string
-			ParamStructure string
-			Params         []struct {
-				Name     string
-				Required bool
-			}
-			Result *struct{ Name string }
-			Errors []struct {
-				Code    int
-				Message string
-			}
-			Examples []struct{ Name string }
-		}
-		Components struct {
-			Schemas map[string]any
-		}
-	}
-	if err := json.Unmarshal(b, &doc); err != nil {
-		t.Fatal(err)
-	}
-	if doc.OpenRPC != "1.3.2" || len(doc.Servers) != 1 || len(doc.Methods) != 1 {
-		t.Fatalf("doc: %+v", doc)
-	}
-	me := doc.Methods[0]
-	if me.Name != "parcels.get" || me.ParamStructure != "by-name" || len(me.Params) != 2 || !me.Params[0].Required || me.Params[1].Required || me.Result == nil {
-		t.Errorf("method: %+v", me)
-	}
-	if len(me.Errors) != 1 || me.Errors[0].Code != -32004 || len(me.Examples) != 1 {
-		t.Errorf("errors and examples: %+v", me)
-	}
-	if doc.Components.Schemas["Parcel"] == nil {
-		t.Error("no Parcel schema")
-	}
 	// Run with no targets, neither is written.
 	dir2 := t.TempDir()
 	gen.Run(context.Background(), r, &gen.Input{Tree: res.Tree, Checker: res.Checker, Dir: dir2}, nil)
@@ -354,8 +313,7 @@ func TestRPCGenerators(t *testing.T) {
 }
 
 // A binding's json.keys(camel) names its JSON-RPC params and their fields
-// in lower camel case, and json.key one member, in the docs and in the
-// OpenRPC document.
+// in lower camel case, and json.key one member, in the docs.
 func TestJSONRPCNames(t *testing.T) {
 	dir := t.TempDir()
 	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/jsonrpc@3", "std/json@1")
@@ -389,14 +347,6 @@ Hover: type { contents: String }
 	mustHave(t, "hover", h, `<code class="fname">textDocument</code>`, `&#34;textDocument&#34;`, `&#34;line&#34;`, `Content-Length</span>`)
 	mustNotHave(t, "hover", h, `&#34;text_document&#34;`)
 	mustHave(t, "did_close", f["ls.did_close.html"], `<code class="fname">textDocument</code>`, `Notification`)
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
-	res := check.NewSession().Check(id)
-	doc := string(OpenRPC(res.Tree, res.Checker)["ls.json"])
-	for _, want := range []string{`"name": "textDocument"`, `"name": "line"`, `"value": "file:///a.heron"`, `"contents"`} {
-		if !strings.Contains(doc, want) {
-			t.Errorf("OpenRPC lacks %s:\n%s", want, doc)
-		}
-	}
 }
 
 // The API reference lists the apis by the count of their ops, the highest

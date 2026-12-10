@@ -137,7 +137,6 @@ func (s *Site) DataJS() []byte { return s.dataJS() }
 // Register installs the docs renderers and the `docs` generation target.
 func Register(r *registry.Registry) {
 	registerRenderers(r)
-	registerRPC(r)
 	registerAgents(r)
 	registerDev(r)
 	registerChanges(r)
@@ -298,31 +297,6 @@ func buildSite(ctx context.Context, r *registry.Registry, t *resolve.Tree, c *ty
 	vj, _ := json.Marshal(versions)
 	files = append(files, File{Path: "versions.json", Content: append(vj, '\n')})
 	return files, ls, nil
-}
-
-// openRPCDir is where `heron generate openrpc` writes. The other targets
-// that export a tree's APIs, proto, sparrow and cddl, are the language
-// core's; this one reads what the docs read of an op, its examples and its
-// prose, so it stays with them.
-const openRPCDir = ".heron/openrpc"
-
-func registerRPC(r *registry.Registry) {
-	if err := r.SetGenerator(registry.Generator{Path: "docs.openrpc", Target: "openrpc", OnRequest: true, Generate: func(ctx context.Context, in any) ([]registry.GeneratedFile, error) {
-		gi := in.(*gen.Input)
-		docs := OpenRPC(gi.Tree, gi.Checker)
-		names := make([]string, 0, len(docs))
-		for n := range docs {
-			names = append(names, n)
-		}
-		sort.Strings(names)
-		var out []registry.GeneratedFile
-		for _, n := range names {
-			out = append(out, registry.GeneratedFile{Path: openRPCDir + "/" + n, Content: docs[n], Ignored: true})
-		}
-		return out, nil
-	}}); err != nil {
-		panic(err)
-	}
 }
 
 // releasedVersions lists the builds already written under OutDir/v/.

@@ -28,13 +28,15 @@ func (b *Handler) openapi(w http.ResponseWriter, r *http.Request, sc *schema.Sch
 	}
 	w.Header().Set("Cache-Control", "private, no-cache")
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(openAPI(sc, b.host.Anonymous()))
+	_ = json.NewEncoder(w).Encode(OpenAPI(sc, b.host.Anonymous()))
 }
 
-// openAPI describes every route the bridge serves for the facets of a
+// OpenAPI describes every route the bridge serves for the facets of a
 // schema as an OpenAPI 3.1 document
-// (sparrow.bridges.http.openapi.openapi_document).
-func openAPI(sc *schema.Schema, anonymous bool) obj {
+// (sparrow.bridges.http.openapi.openapi_document), for a hub that lets
+// anonymous callers in or not. `sparrow generate openapi` writes the same
+// document for the facets of a tree.
+func OpenAPI(sc *schema.Schema, anonymous bool) map[string]any {
 	paths := obj{}
 	schemas := obj{"Problem": problemSchema}
 	tags := []any{}

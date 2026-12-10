@@ -2,21 +2,28 @@ package gen
 
 import (
 	"context"
+	"encoding/json"
 	"path/filepath"
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/bridge/httphost"
+	"github.com/aiviarium/sparrow/go/bridge/jsonrpchost"
 	"github.com/aiviarium/sparrow/go/lang/registry"
 	"github.com/aiviarium/sparrow/go/lang/rpc"
+	"github.com/aiviarium/sparrow/go/schema"
 )
 
 // The targets that write what a tree's APIs are exported as for outside
 // tooling, each on request alone (sparrow.language.exports): the `.proto`
-// files, the canonical form of the Sparrow facets, and the CDDL of the
-// formats.
+// files, the canonical form of the Sparrow facets, the CDDL of the formats,
+// and for each facet the OpenAPI and OpenRPC documents the hub's HTTP and
+// JSON-RPC bridges would answer.
 const (
 	protoDir   = ".heron/proto"
 	sparrowDir = ".heron/sparrow"
 	cddlDir    = ".heron/cddl"
+	openAPIDir = ".heron/openapi"
+	openRPCDir = ".heron/openrpc"
 )
 
 func registerAPI(r *registry.Registry) {
@@ -65,4 +72,38 @@ func registerAPI(r *registry.Registry) {
 		}
 		return out, nil
 	})
+	// The documents are the bridges' own builders over the facet's schema,
+	// so a file and a hub's answer for the facet agree. A facet is open to
+	// anonymous callers only as its hub's operator chooses, so the OpenAPI
+	// document asks for a bearer token alone.
+	add("openapi", func(in *Input) ([]registry.GeneratedFile, error) {
+		return facetDocuments(in, openAPIDir, func(sc *schema.Schema) map[string]any { return httphost.OpenAPI(sc, false) })
+	})
+	add("openrpc", func(in *Input) ([]registry.GeneratedFile, error) {
+		return facetDocuments(in, openRPCDir, func(sc *schema.Schema) map[string]any { return jsonrpchost.OpenRPC(sc, sc.Name) })
+	})
+}
+
+// facetDocuments writes one JSON document for each facet of the tree, from
+// the schema that holds that facet alone, named after it; a document with no
+// methods, as the OpenRPC document of a facet with no calls, isn't written.
+func facetDocuments(in *Input, dir string, build func(*schema.Schema) map[string]any) ([]registry.GeneratedFile, error) {
+	var out []registry.GeneratedFile
+	for _, f := range rpc.Build(in.Tree, in.Checker).Facets {
+		if f.Def == nil {
+			continue
+		}
+		sc := (&schema.Schema{Format: schema.Format, Name: f.Name, Version: f.Version, Annotations: schema.Annotations{},
+			Facets: []schema.Facet{*f.Def}}).Canonical()
+		doc := build(sc)
+		if methods, ok := doc["methods"].([]any); ok && len(methods) == 0 {
+			continue
+		}
+		b, err := json.MarshalIndent(doc, "", "  ")
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, registry.GeneratedFile{Path: dir + "/" + f.Name + ".json", Content: append(b, '\n'), Ignored: true})
+	}
+	return out, nil
 }

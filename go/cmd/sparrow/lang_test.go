@@ -149,7 +149,7 @@ func TestLangGenerateUnknownTarget(t *testing.T) {
 	if code != 2 || !strings.HasPrefix(errOut, want) {
 		t.Fatalf("generate nosuch: exit %d, stderr %q; want exit 2 and %q", code, errOut, want)
 	}
-	for _, target := range []string{"cddl", "proto", "sparrow", "ts"} {
+	for _, target := range []string{"cddl", "openapi", "openrpc", "proto", "sparrow", "ts"} {
 		if !strings.Contains(errOut, target) {
 			t.Errorf("the targets listed lack %s: %q", target, errOut)
 		}

@@ -113,6 +113,25 @@ func (s *Site) plainText(n *resolve.Node) string {
 	return strings.Join(strings.Fields(stripTags(h)), " ")
 }
 
+// plainText is rendered HTML as text, its tags dropped and its entities
+// read.
+func plainText(h string) string {
+	var b strings.Builder
+	depth := 0
+	for _, r := range h {
+		switch {
+		case r == '<':
+			depth++
+		case r == '>' && depth > 0:
+			depth--
+		case depth == 0:
+			b.WriteRune(r)
+		}
+	}
+	r := strings.NewReplacer("&amp;", "&", "&lt;", "<", "&gt;", ">", "&#34;", `"`, "&#39;", "'", "&quot;", `"`)
+	return strings.Join(strings.Fields(r.Replace(b.String())), " ")
+}
+
 var tagRe = regexp.MustCompile(`<[^>]*>`)
 
 func stripTags(h string) string {

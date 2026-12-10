@@ -11,11 +11,12 @@ import (
 // obj is a JSON object.
 type obj = map[string]any
 
-// openRPC describes the methods an endpoint serves the caller, those of one
+// OpenRPC describes the methods an endpoint serves the caller, those of one
 // facet or of every facet the caller's schema lists, as an OpenRPC 1.3
 // document (sparrow.bridges.jsonrpc.host.rpc_discover). It is built from the
-// schema each time, so it follows it as it changes.
-func openRPC(sc *schema.Schema, facetName string) obj {
+// schema each time, so it follows it as it changes. `sparrow generate
+// openrpc` writes the same document for the facets of a tree.
+func OpenRPC(sc *schema.Schema, facetName string) map[string]any {
 	methods, schemas := []any{}, obj{}
 	for i := range sc.Facets {
 		f := &sc.Facets[i]

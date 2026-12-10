@@ -141,7 +141,7 @@ func writeIfChanged(path string, content []byte) (bool, error) {
 }
 
 // Register installs `generate` and the adapters of the language core: ts
-// by default, and proto, sparrow and cddl on request.
+// by default, and proto, sparrow, cddl, openapi and openrpc on request.
 func Register(r *registry.Registry) {
 	registerAPI(r)
 	r.MustAddCommand(registry.Command{

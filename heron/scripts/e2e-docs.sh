@@ -64,7 +64,7 @@ if want parcels; then
   (cd "$tmp/parcels" && "$tmp/heron" generate docs proto openrpc >/dev/null)
   test -f "$tmp/parcels/.heron/docs/parcels.navigate.html"
   test -f "$tmp/parcels/.heron/proto/acme/parcels/v1/parcels.proto"
-  test -f "$tmp/parcels/.heron/openrpc/parcels.json"
+  test -f "$tmp/parcels/.heron/openrpc/acme.parcels.json"
   checks+=("e2e.cjs $tmp/parcels/.heron/docs")
   # The binding switch and Try it over Connect and JSON-RPC, against a mock
   # of the parcels service.

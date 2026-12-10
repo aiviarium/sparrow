@@ -268,7 +268,7 @@ func (e *endpoint) dispatch(ctx context.Context, name string, params any) (any, 
 		return nil, failure(nil, nil, &session.Error{Code: status.Unavailable, Message: "the hub sent no schema"})
 	}
 	if name == "rpc.discover" {
-		return openRPC(st.Schema(), e.facet), nil
+		return OpenRPC(st.Schema(), e.facet), nil
 	}
 	f, rpc, m := e.find(st.Schema(), name)
 	if m == nil {
