@@ -1,5 +1,5 @@
 // Package cli dispatches the subcommands of the heron binary and registers
-// the commands of the language core: fmt and check.
+// the commands of the language core: fmt, check and install.
 package cli
 
 import (
@@ -12,7 +12,7 @@ import (
 
 // Register installs the commands of the language core.
 func Register(r *registry.Registry) {
-	r.MustAddCommand(fmtCommand())
+	r.MustAddCommand(fmtCommand(r))
 	r.MustAddCommand(checkCommand(r))
 }
 
@@ -21,7 +21,7 @@ func Main(r *registry.Registry, args []string, env *registry.Env) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
 		if len(args) > 1 {
 			if c := r.Command(args[1]); c != nil {
-				fmt.Fprintf(env.Stdout, "usage: %s\n\n%s\n", strings.TrimSpace("heron "+c.Name+" "+c.Usage), c.Summary)
+				fmt.Fprintf(env.Stdout, "usage: %s\n\n%s\n", strings.TrimSpace(r.Program()+" "+c.Name+" "+c.Usage), c.Summary)
 				return 0
 			}
 		}
@@ -36,7 +36,7 @@ func Main(r *registry.Registry, args []string, env *registry.Env) int {
 	}
 	c := r.Command(args[0])
 	if c == nil {
-		fmt.Fprintf(env.Stderr, "heron: unknown command %q\n", args[0])
+		fmt.Fprintf(env.Stderr, "%s: unknown command %q\n", r.Program(), args[0])
 		usage(r, env)
 		return 2
 	}
@@ -44,7 +44,7 @@ func Main(r *registry.Registry, args []string, env *registry.Env) int {
 }
 
 func usage(r *registry.Registry, env *registry.Env) {
-	fmt.Fprintln(env.Stderr, "usage: heron <command> [arguments]")
+	fmt.Fprintf(env.Stderr, "usage: %s <command> [arguments]\n", r.Program())
 	fmt.Fprintln(env.Stderr)
 	for _, c := range r.Commands() {
 		fmt.Fprintf(env.Stderr, "  %-10s %s\n", c.Name, c.Summary)

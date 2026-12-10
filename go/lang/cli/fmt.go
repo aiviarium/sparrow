@@ -12,12 +12,12 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/registry"
 )
 
-func fmtCommand() registry.Command {
+func fmtCommand(r *registry.Registry) registry.Command {
 	return registry.Command{
 		Name:    "fmt",
 		Summary: "Formats Heron files from the lossless syntax tree",
 		Usage:   "[--check] [--stdout] [paths…]",
-		Run:     runFmt,
+		Run:     func(env *registry.Env, args []string) int { return runFmt(env, args, r) },
 	}
 }
 
@@ -64,7 +64,7 @@ func heronFiles(dir string, paths []string) ([]string, error) {
 	return out, nil
 }
 
-func runFmt(env *registry.Env, args []string) int {
+func runFmt(env *registry.Env, args []string, r *registry.Registry) int {
 	fl := flag.NewFlagSet("fmt", flag.ContinueOnError)
 	fl.SetOutput(env.Stderr)
 	check := fl.Bool("check", false, "list files that aren't formatted and exit 1, changing nothing")
@@ -74,14 +74,14 @@ func runFmt(env *registry.Env, args []string) int {
 	}
 	files, err := heronFiles(env.Dir, fl.Args())
 	if err != nil {
-		fmt.Fprintln(env.Stderr, "heron fmt:", err)
+		fmt.Fprintln(env.Stderr, r.Program()+" fmt:", err)
 		return 1
 	}
 	status := 0
 	for _, f := range files {
 		src, err := os.ReadFile(f)
 		if err != nil {
-			fmt.Fprintln(env.Stderr, "heron fmt:", err)
+			fmt.Fprintln(env.Stderr, r.Program()+" fmt:", err)
 			status = 1
 			continue
 		}
@@ -96,7 +96,7 @@ func runFmt(env *registry.Env, args []string) int {
 			status = 1
 		default:
 			if err := os.WriteFile(f, []byte(out), 0o644); err != nil {
-				fmt.Fprintln(env.Stderr, "heron fmt:", err)
+				fmt.Fprintln(env.Stderr, r.Program()+" fmt:", err)
 				status = 1
 			}
 		}

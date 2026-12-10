@@ -29,6 +29,10 @@ type Command struct {
 
 // Registry is the set of registered parts.
 type Registry struct {
+	// program is the binary's name, in the messages a command writes about
+	// itself: "sparrow check: …".
+	program string
+
 	commands map[string]*Command
 	lints    map[string]*Lint
 	funcs    map[string]*Func
@@ -45,6 +49,18 @@ type Registry struct {
 // New returns an empty registry.
 func New() *Registry {
 	return &Registry{commands: map[string]*Command{}, lints: map[string]*Lint{}}
+}
+
+// SetProgram names the binary the registry's commands run in, heron when
+// none is set.
+func (r *Registry) SetProgram(name string) { r.program = name }
+
+// Program is the name of the binary the registry's commands run in.
+func (r *Registry) Program() string {
+	if r == nil || r.program == "" {
+		return "heron"
+	}
+	return r.program
 }
 
 // Lint is a check over the resolved tree that `heron lint` runs.

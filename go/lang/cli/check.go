@@ -105,7 +105,7 @@ func runCheck(env *registry.Env, args []string, stop <-chan struct{}, r *registr
 	}
 	ids, err := Entries(env, fs.Args())
 	if err != nil {
-		fmt.Fprintln(env.Stderr, "heron check:", err)
+		fmt.Fprintln(env.Stderr, r.Program()+" check:", err)
 		return 2
 	}
 	s := check.NewSession()
@@ -154,7 +154,7 @@ func runCheck(env *registry.Env, args []string, stop <-chan struct{}, r *registr
 		return 0
 	}
 	stamp := stamps(results)
-	fmt.Fprintf(env.Stderr, "heron check: watching %d files\n", len(stamp))
+	fmt.Fprintf(env.Stderr, "%s check: watching %d files\n", r.Program(), len(stamp))
 	for {
 		select {
 		case <-stop:
@@ -165,7 +165,7 @@ func runCheck(env *registry.Env, args []string, stop <-chan struct{}, r *registr
 			before := s.Recomputed
 			errs, results = run()
 			stamp = stamps(results)
-			fmt.Fprintf(env.Stderr, "heron check: %d errors, %d nodes rechecked\n", errs, s.Recomputed-before)
+			fmt.Fprintf(env.Stderr, "%s check: %d errors, %d nodes rechecked\n", r.Program(), errs, s.Recomputed-before)
 		}
 	}
 }

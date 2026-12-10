@@ -1055,22 +1055,16 @@ func isTTY(r io.Reader) bool {
 // git imports of the tree the lock doesn't pin yet (all of them again with
 // --update), so the tree that imports them checks and its setup task runs.
 func installGitPackages(env *registry.Env, entry resolve.FileID, params []string) error {
-	ctx := context.Background()
 	update := false
 	for _, p := range params {
 		if p == "--update" || p == "--update=true" {
 			update = true
 		}
 	}
-	installed, err := packages.InstallFromLock(ctx, env.Dir, packages.ExecGit)
+	installed, pinned, err := packages.Install(context.Background(), env.Dir, entry, update, packages.ExecGit)
 	for _, name := range installed {
 		fmt.Fprintf(env.Stderr, "heron run: installed %s from heron.lock\n", name)
 	}
-	if err != nil {
-		return err
-	}
-	t := check.NewSession().Resolver.Resolve(entry)
-	pinned, err := packages.PinGitImports(ctx, env.Dir, t.GitImports, update, packages.ExecGit)
 	for _, name := range pinned {
 		fmt.Fprintf(env.Stderr, "heron run: pinned and installed %s\n", name)
 	}

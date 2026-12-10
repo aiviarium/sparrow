@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/lang/check"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
@@ -60,6 +61,22 @@ func InstallFromLock(ctx context.Context, root string, git Git) (installed []str
 		}
 	}
 	return installed, nil
+}
+
+// Install is `sparrow install` and the install of `heron run setup`: it
+// installs the git packages heron.lock under root pins, from the lock alone,
+// then pins and installs the git imports of the tree at entry that the lock
+// doesn't pin yet, all of them again with update, so the tree that imports
+// them checks. It returns the packages it installed from the lock and the
+// ones it pinned, each in the order it did, with those done so far on an
+// error.
+func Install(ctx context.Context, root string, entry resolve.FileID, update bool, git Git) (installed, pinned []string, err error) {
+	if installed, err = InstallFromLock(ctx, root, git); err != nil {
+		return installed, nil, err
+	}
+	t := check.NewSession().Resolver.Resolve(entry)
+	pinned, err = PinGitImports(ctx, root, t.GitImports, update, git)
+	return installed, pinned, err
 }
 
 // PinGitImports pins the git imports of a tree that heron.lock doesn't pin
@@ -131,7 +148,8 @@ func installDir(root, name string) string {
 }
 
 // installPin makes the install of a pinned package match its checksum,
-// fetching it again when it doesn't.
+// fetching it again when it doesn't. A package whose files have another
+// checksum than the pin is not installed at all.
 func installPin(ctx context.Context, root, name string, pin Pin, git Git) (bool, error) {
 	if sum, err := DirChecksum(installDir(root, name)); err == nil && sum == pin.Checksum {
 		return false, nil
@@ -139,23 +157,37 @@ func installPin(ctx context.Context, root, name string, pin Pin, git Git) (bool,
 	if pin.Commit == "" {
 		return false, fmt.Errorf("heron.lock pins %s from %s but no commit", name, pin.URL)
 	}
-	if _, err := fetch(ctx, root, name, pin, git); err != nil {
+	staged, err := stage(ctx, root, name, pin, git)
+	if err != nil {
 		return false, err
 	}
-	sum, err := DirChecksum(installDir(root, name))
+	defer os.RemoveAll(staged)
+	sum, err := DirChecksum(staged)
 	if err != nil {
 		return false, err
 	}
 	if sum != pin.Checksum {
-		return false, fmt.Errorf("heron.lock pins %s at %s (%s), but that commit has %s; run setup with --update to move the pin",
+		return false, fmt.Errorf("heron.lock pins %s at %s (%s), but that commit has %s; install again with --update to move the pin",
 			name, pin.Commit, pin.Checksum, sum)
 	}
-	return true, nil
+	return true, place(staged, root, name)
 }
 
 // fetch installs the package's folder at the pin's commit, replacing what
 // was installed.
 func fetch(ctx context.Context, root, name string, pin Pin, git Git) (string, error) {
+	staged, err := stage(ctx, root, name, pin, git)
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(staged)
+	return installDir(root, name), place(staged, root, name)
+}
+
+// stage copies the package's folder at the pin's commit into a folder
+// beside where the package is installed, for the caller to check before it
+// places it with place.
+func stage(ctx context.Context, root, name string, pin Pin, git Git) (string, error) {
 	tmp, err := os.MkdirTemp("", "heron-git-")
 	if err != nil {
 		return "", err
@@ -171,8 +203,12 @@ func fetch(ctx context.Context, root, name string, pin Pin, git Git) (string, er
 	if st, err := os.Stat(src); err != nil || !st.IsDir() {
 		return "", fmt.Errorf("%s has no folder %q at %s", pin.URL, pin.Path, pin.Commit)
 	}
-	dst := installDir(root, name)
-	if err := os.RemoveAll(dst); err != nil {
+	parent := filepath.Dir(installDir(root, name))
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return "", err
+	}
+	dst, err := os.MkdirTemp(parent, ".staging-")
+	if err != nil {
 		return "", err
 	}
 	err = filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
@@ -195,7 +231,20 @@ func fetch(ctx context.Context, root, name string, pin Pin, git Git) (string, er
 		}
 		return os.WriteFile(filepath.Join(dst, rel), b, 0o644)
 	})
-	return dst, err
+	if err != nil {
+		os.RemoveAll(dst)
+		return "", err
+	}
+	return dst, nil
+}
+
+// place replaces the install of a package with a staged folder.
+func place(staged, root, name string) error {
+	dst := installDir(root, name)
+	if err := os.RemoveAll(dst); err != nil {
+		return err
+	}
+	return os.Rename(staged, dst)
 }
 
 // DirChecksum hashes the files of an installed package by their paths
