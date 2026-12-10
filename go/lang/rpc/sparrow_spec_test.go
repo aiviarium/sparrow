@@ -8,12 +8,12 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/fixtures"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/go/lang/rpc"
-	schema "github.com/aiviarium/sparrow/go/lang/rpc/sparrowschema"
+	"github.com/aiviarium/sparrow/go/status"
 )
 
 // Sparrow's spec, spec/sparrow beside spec/heron: its hub-admin interface
 // hashes to the hash of Sparrow's vectors in this repository, and its
-// StatusCode enum is the table sparrowschema and std/sparrow carry.
+// StatusCode enum is the table go/status and std/sparrow carry.
 func TestSparrowSpecPort(t *testing.T) {
 	dir, err := fixtures.SpecDir(filepath.Join("..", ".."))
 	if err != nil {
@@ -36,15 +36,17 @@ func TestSparrowSpecPort(t *testing.T) {
 	spec := codeEnum(res.Tree, "", "StatusCode")
 	_, sres := build(t, map[string]string{"index.heron": shead})
 	std := codeEnum(sres.Tree, "std/sparrow", "Code")
-	if len(spec) != len(schema.StatusCodes) || len(std) != len(spec) {
-		t.Fatalf("codes: the spec has %d, std/sparrow %d, sparrowschema %d", len(spec), len(std), len(schema.StatusCodes))
+	n := 0
+	for c := status.Code(0); c.IsDefined(); c++ {
+		n++
+		if v, ok := spec[c.Name()]; !ok || v != uint64(c) {
+			t.Errorf("%s: the spec has %d (%v), go/status %d", c.Name(), v, ok, c)
+		}
+		if std[c.Name()] != spec[c.Name()] {
+			t.Errorf("%s: std/sparrow has %d, the spec %d", c.Name(), std[c.Name()], spec[c.Name()])
+		}
 	}
-	for _, c := range schema.StatusCodes {
-		if v, ok := spec[c.Name]; !ok || v != c.Code {
-			t.Errorf("%s: the spec has %d (%v), sparrowschema %d", c.Name, v, ok, c.Code)
-		}
-		if std[c.Name] != spec[c.Name] {
-			t.Errorf("%s: std/sparrow has %d, the spec %d", c.Name, std[c.Name], spec[c.Name])
-		}
+	if len(spec) != n || len(std) != n {
+		t.Fatalf("codes: the spec has %d, std/sparrow %d, go/status %d", len(spec), len(std), n)
 	}
 }

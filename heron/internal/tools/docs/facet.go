@@ -8,7 +8,7 @@ import (
 
 	"github.com/aiviarium/sparrow/go/lang/bind"
 	"github.com/aiviarium/sparrow/go/lang/rpc"
-	schema "github.com/aiviarium/sparrow/go/lang/rpc/sparrowschema"
+	"github.com/aiviarium/sparrow/go/schema"
 )
 
 // The binding pages of the Reference: a page per Sparrow facet and
@@ -345,7 +345,7 @@ func (s *Site) typeMembersHTML(t *rpc.SparrowType) string {
 }
 
 // sigilKind names a sigil's kind.
-func sigilKind(k schema.SigilKind) string {
+func sigilKind(k uint64) string {
 	switch k {
 	case schema.SigilEnumValue:
 		return label("docs.sigil.enum_value")
@@ -354,7 +354,7 @@ func sigilKind(k schema.SigilKind) string {
 	case schema.SigilSymbol:
 		return label("docs.sigil.symbol")
 	}
-	return strconv.FormatUint(uint64(k), 10)
+	return strconv.FormatUint(k, 10)
 }
 
 // annotationsHTML writes annotations as name = value, by name.
@@ -369,7 +369,7 @@ func annotationsHTML(a schema.Annotations) string {
 	sort.Strings(keys)
 	var out []string
 	for _, k := range keys {
-		v, _ := json.Marshal(jsonOf(a[k]))
+		v, _ := json.Marshal(jsonOf(rpc.AnnotationValue(a[k])))
 		out = append(out, `<code>`+esc(k)+` = `+esc(string(v))+`</code>`)
 	}
 	return strings.Join(out, " ")

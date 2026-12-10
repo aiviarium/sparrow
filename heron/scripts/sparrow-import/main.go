@@ -25,7 +25,8 @@ import (
 	"strings"
 	"unicode"
 
-	schema "github.com/aiviarium/sparrow/go/lang/rpc/sparrowschema"
+	"github.com/aiviarium/sparrow/go/lang/rpc"
+	"github.com/aiviarium/sparrow/go/schema"
 )
 
 const docKey = "doc"
@@ -288,17 +289,18 @@ func snake(name string) (string, error) {
 		sb.WriteRune(r)
 	}
 	s := sb.String()
-	if schema.Camel(s) != name {
+	if rpc.Camel(s) != name {
 		return "", fmt.Errorf("the name %s can't be written with case = camel", name)
 	}
 	return s, nil
 }
 
 func doc(buf *bytes.Buffer, indent string, a schema.Annotations) error {
-	v, ok := a[docKey]
+	raw, ok := a[docKey]
 	if !ok {
 		return nil
 	}
+	v := rpc.AnnotationValue(raw)
 	s, ok := v.(string)
 	if !ok || strings.ContainsAny(s, "\n\r") || s != strings.TrimSpace(s) || strings.Contains(s, "  ") {
 		return fmt.Errorf("the doc %q isn't one line of text Heron gives back", v)
@@ -554,7 +556,7 @@ func (w *writer) iface(i *schema.Interface, ranges []idRange, includes []string)
 		fmt.Fprintf(&buf, "%s: service {\n", api)
 		bl := block{api: api, name: s.Name, id: s.ID}
 		for _, k := range others(s.Annotations) {
-			v, err := literal(s.Annotations[k])
+			v, err := literal(rpc.AnnotationValue(s.Annotations[k]))
 			if err != nil {
 				return nil, fmt.Errorf("service %s: %v", s.Name, err)
 			}
@@ -652,7 +654,7 @@ func (w *writer) iface(i *schema.Interface, ranges []idRange, includes []string)
 				e.flags = "<" + strings.Join(flags, ", ") + ">"
 			}
 			for _, k := range others(m.Annotations) {
-				v, err := literal(m.Annotations[k])
+				v, err := literal(rpc.AnnotationValue(m.Annotations[k]))
 				if err != nil {
 					return nil, fmt.Errorf("method %s: %v", m.Name, err)
 				}
@@ -691,7 +693,7 @@ func (w *writer) iface(i *schema.Interface, ranges []idRange, includes []string)
 		}
 		var body []string
 		for _, k := range others(t.Annotations) {
-			v, err := literal(t.Annotations[k])
+			v, err := literal(rpc.AnnotationValue(t.Annotations[k]))
 			if err != nil {
 				return nil, fmt.Errorf("type %s: %v", t.Name, err)
 			}

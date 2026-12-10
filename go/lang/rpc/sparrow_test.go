@@ -12,7 +12,8 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/check"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/go/lang/rpc"
-	schema "github.com/aiviarium/sparrow/go/lang/rpc/sparrowschema"
+	"github.com/aiviarium/sparrow/go/schema"
+	"github.com/aiviarium/sparrow/go/status"
 )
 
 func sparrowMethod(t *testing.T, m *rpc.Model, name string) *rpc.SparrowMethod {
@@ -142,12 +143,12 @@ func TestSparrowHubAdmin(t *testing.T) {
 	if st := sparrowType(t, in, "NodeState"); st.ID != 79 || len(st.Values) != 4 || st.Values[0].ID != 67 {
 		t.Errorf("an enum's sigils: %+v", st.Values)
 	}
-	if v, ok := f.MethodAnnotations["sparrow.level"]; !ok || v != "manage" {
+	if v, ok := f.MethodAnnotations["sparrow.level"]; !ok || rpc.AnnotationValue(v) != "manage" {
 		t.Errorf("method annotations: %v", f.MethodAnnotations)
 	}
 	for _, s := range f.Def.Services {
 		for _, me := range s.Methods {
-			if me.Annotations["sparrow.level"] != "manage" {
+			if ann(me.Annotations, "sparrow.level") != "manage" {
 				t.Errorf("%s lacks the method annotation", me.Name)
 			}
 		}
@@ -244,7 +245,7 @@ func TestSparrowNotes(t *testing.T) {
 		t.Fatalf("%s", diags(res))
 	}
 	f := m.Facets[0]
-	if f.Name != "acme.notes" || f.ID != schema.FirstFreeFacet || !f.Camel || f.Gateway != "/sparrow/call" || len(f.Servers) != 1 || f.Services[0].Name != "Notes" {
+	if f.Name != "acme.notes" || f.ID != schema.FirstFreeFacetID || !f.Camel || f.Gateway != "/sparrow/call" || len(f.Servers) != 1 || f.Services[0].Name != "Notes" {
 		t.Fatalf("facet: %+v", f)
 	}
 	if len(f.Hash) != schema.HashLen || f.Hash[0] != schema.HashAlgSHA256 {
@@ -395,17 +396,17 @@ f: sparrow.facet("acme.shop") {
 	if !item.Sparse || f.Def.Type(item.ID).Flags == 0 {
 		t.Error("sparse")
 	}
-	if item.Annotations["acme.table"] != "items" || f.Def.Type(item.ID).Annotations["acme.table"] != "items" {
+	if ann(item.Annotations, "acme.table") != "items" || ann(f.Def.Type(item.ID).Annotations, "acme.table") != "items" {
 		t.Errorf("a type's annotations: %v", item.Annotations)
 	}
-	if f.Def.Annotations["acme.owner"] != "shop-team" {
+	if ann(f.Def.Annotations, "acme.owner") != "shop-team" {
 		t.Errorf("the facet's annotations: %v", f.Def.Annotations)
 	}
 	get := sparrowMethod(t, m, "get")
 	if sparrowField(t, get.InputType, "id").Type.String() != "uuid" {
 		t.Error("Uuid is uuid")
 	}
-	if me, _ := f.Def.Method(get.ID); me == nil || me.Annotations["acme.cost"] != uint64(3) {
+	if me, _ := f.Def.Method(get.ID); me == nil || ann(me.Annotations, "acme.cost") != uint64(3) {
 		t.Errorf("a method's annotations: %+v", me)
 	}
 	tags := sparrowType(t, f, "Tags")
@@ -648,18 +649,23 @@ func codeEnum(tr *resolve.Tree, pkg, name string) map[string]uint64 {
 	return out
 }
 
+// ann is an annotation's value as Go values.
+func ann(a schema.Annotations, key string) any { return rpc.AnnotationValue(a[key]) }
+
 // std/sparrow keeps its own copy of the core status codes, which must be
-// the table sparrowschema carries.
+// the table go/status carries.
 func TestSparrowCodes(t *testing.T) {
 	_, res := build(t, map[string]string{"index.heron": shead})
 	got := codeEnum(res.Tree, "std/sparrow", "Code")
-	if len(got) != len(schema.StatusCodes) {
-		t.Fatalf("std/sparrow has %d codes, sparrowschema %d", len(got), len(schema.StatusCodes))
-	}
-	for _, c := range schema.StatusCodes {
-		if v, ok := got[c.Name]; !ok || v != c.Code {
-			t.Errorf("%s: std/sparrow has %d (%v), the table %d", c.Name, v, ok, c.Code)
+	n := 0
+	for c := status.Code(0); c.IsDefined(); c++ {
+		n++
+		if v, ok := got[c.Name()]; !ok || v != uint64(c) {
+			t.Errorf("%s: std/sparrow has %d (%v), the table %d", c.Name(), v, ok, c)
 		}
+	}
+	if len(got) != n {
+		t.Fatalf("std/sparrow has %d codes, go/status %d", len(got), n)
 	}
 }
 
@@ -700,20 +706,20 @@ files_v1: sparrow.interface("acme.files", version = "1.0.0", case = camel, doc_k
 		t.Fatal("no interface")
 	}
 	d := in.IfaceDef
-	if got := d.Services[0].Annotations["doc"]; got != "Files." {
+	if got := ann(d.Services[0].Annotations, "doc"); got != "Files." {
 		t.Errorf("service doc %v", got)
 	}
-	if got := d.Services[0].Methods[0].Annotations["doc"]; got != "Uploads one, as user:<sub>." {
+	if got := ann(d.Services[0].Methods[0].Annotations, "doc"); got != "Uploads one, as user:<sub>." {
 		t.Errorf("method doc %v", got)
 	}
 	up := d.Type(64)
-	if up == nil || up.Annotations["doc"] != "An upload." || len(up.Fields) != 3 {
+	if up == nil || ann(up.Annotations, "doc") != "An upload." || len(up.Fields) != 3 {
 		t.Fatalf("type %+v", up)
 	}
-	if got := up.Fields[0].Annotations["doc"]; got != "Its name." {
+	if got := ann(up.Fields[0].Annotations, "doc"); got != "Its name." {
 		t.Errorf("field doc %v", got)
 	}
-	if got := up.Fields[1]; !got.Removed() || got.Annotations["doc"] != "What it was." {
+	if got := up.Fields[1]; !got.Removed() || ann(got.Annotations, "doc") != "What it was." {
 		t.Errorf("tombstone %+v", got)
 	}
 	if _, ok := up.Fields[2].Annotations["doc"]; ok || up.Fields[2].Type.Kind != schema.RefByteStream {

@@ -26,7 +26,7 @@ import (
 	"strconv"
 
 	"github.com/aiviarium/sparrow/go/lang/resolve"
-	schema "github.com/aiviarium/sparrow/go/lang/rpc/sparrowschema"
+	"github.com/aiviarium/sparrow/go/schema"
 )
 
 // SparrowLockFile is the name of the lock beside a tree's entry file.

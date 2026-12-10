@@ -4,8 +4,8 @@ package rpc
 // blocks, each binding a contract service whose calls and notifications
 // are the facet's methods, and the types they reach are the facet's type
 // definitions. A facet writes no ids: they're assigned in the order
-// written, as Sparrow's FacetBuilder does, by heron's own sparrowschema
-// Builder, so the canonical bytes and hashes are protocol v2's. A
+// written, as Sparrow's node.FacetBuilder does, by this package's builder
+// over go/schema, so the canonical bytes and hashes are protocol v2's. A
 // sparrow.interface is the same with every id written, and a facet that
 // implements one takes its definitions with their fixed ids.
 
@@ -16,13 +16,16 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/lang/ast"
 	"github.com/aiviarium/sparrow/go/lang/bind"
 	"github.com/aiviarium/sparrow/go/lang/diag"
 	"github.com/aiviarium/sparrow/go/lang/project"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
-	schema "github.com/aiviarium/sparrow/go/lang/rpc/sparrowschema"
 	"github.com/aiviarium/sparrow/go/lang/syntax"
+	"github.com/aiviarium/sparrow/go/names"
+	"github.com/aiviarium/sparrow/go/schema"
+	"github.com/aiviarium/sparrow/go/status"
 )
 
 // DefaultSparrowVersion is a facet's version when it sets none.
@@ -91,7 +94,7 @@ func (f *SparrowFacet) Node() *resolve.Node { return f.node }
 // name writes a name of the contract as the facet's case says.
 func (f *SparrowFacet) name(s string) string {
 	if f.Camel {
-		return schema.Camel(s)
+		return Camel(s)
 	}
 	return s
 }
@@ -254,13 +257,13 @@ func wrapRef(k schema.RefKind, e SparrowRef) SparrowRef { return SparrowRef{Kind
 func (r SparrowRef) Ref() schema.TypeRef {
 	switch r.Kind {
 	case schema.RefList:
-		return schema.ListOf(r.Elem.Ref())
+		return schema.List(r.Elem.Ref())
 	case schema.RefMap:
 		return schema.MapOf(r.Key.Ref(), r.Elem.Ref())
 	case schema.RefOptional:
-		return schema.OptionalOf(r.Elem.Ref())
+		return schema.Optional(r.Elem.Ref())
 	case schema.RefStream:
-		return schema.StreamOf(r.Elem.Ref())
+		return schema.Stream(r.Elem.Ref())
 	case schema.RefByteStream:
 		return schema.ByteStream()
 	case schema.RefNamed:
@@ -314,7 +317,7 @@ func (r SparrowRef) Named() *SparrowType {
 type SparrowSigil struct {
 	ID   uint64
 	Name string
-	Kind schema.SigilKind
+	Kind uint64
 	Node *resolve.Node
 	// Error is the error of an error sigil.
 	Error *resolve.Node
@@ -458,7 +461,7 @@ func (m *Model) buildSparrow(fn *bind.Facet, iface bool) *SparrowFacet {
 	if iface {
 		what = "interface"
 	}
-	if !schema.IsFacetName(name) {
+	if !names.IsFacetName(name) {
 		m.errorf(at, "sparrow", "%s isn't a valid %s name: write lower-case words, digits and hyphens joined by dots, as acme.parcels", name, what)
 		return nil
 	}
@@ -537,7 +540,7 @@ func (m *Model) sparrowStmts(f *SparrowFacet, ss []*bind.Stmt) {
 			}
 			f.codes[s.Target] = s
 			code := bind.Variant(s.Rest.Get(0, "code"))
-			if c, ok := schema.StatusByName(code); ok && (c.Code == 0 || c.Code > 16) {
+			if c, ok := status.ByName(code); ok && (c == 0 || c > 16) {
 				m.errorf(s.Site(), "sparrow", "%s can't answer %s: an error is answered with a code from cancelled to unauthenticated, and %s is the transport's", code, s.Target.Name, code)
 			}
 		case "sigil":
@@ -579,14 +582,52 @@ func (m *Model) sparrowStmts(f *SparrowFacet, ss []*bind.Stmt) {
 	}
 }
 
-// annotationValue reads an annotation statement's value as a CBOR value.
-func (m *Model) annotationValue(s *bind.Stmt) (any, bool) {
+// annotationValue reads an annotation statement's value as encoded CBOR.
+func (m *Model) annotationValue(s *bind.Stmt) (cbor.Raw, bool) {
 	e := s.Args.Get(1, "value")
 	v, ok := cborValue(e)
-	if !ok && e != nil {
-		m.errorf(s.Site(), "sparrow", "the value of annotation %s isn't a literal: write a text, a number, a boolean, or a list or map of them", s.Args.String(0, "key"))
+	if !ok {
+		if e != nil {
+			m.errorf(s.Site(), "sparrow", "the value of annotation %s isn't a literal: write a text, a number, a boolean, or a list or map of them", s.Args.String(0, "key"))
+		}
+		return nil, false
 	}
-	return v, ok
+	raw, err := cbor.Encode(v)
+	if err != nil {
+		m.errorf(s.Site(), "sparrow", "annotation %s: %v", s.Args.String(0, "key"), err)
+		return nil, false
+	}
+	return raw, true
+}
+
+// AnnotationValue is an annotation's value as Go values: a list as []any,
+// a map with text keys as map[string]any, and nil where it isn't CBOR.
+func AnnotationValue(raw cbor.Raw) any {
+	v, err := cbor.Decode(raw, cbor.Options{})
+	if err != nil {
+		return nil
+	}
+	return plainValue(v)
+}
+
+func plainValue(v any) any {
+	switch x := v.(type) {
+	case []any:
+		for i, e := range x {
+			x[i] = plainValue(e)
+		}
+	case cbor.Map:
+		out := make(map[string]any, len(x))
+		for _, p := range x {
+			k, ok := p.Key.(string)
+			if !ok {
+				return x
+			}
+			out[k] = plainValue(p.Value)
+		}
+		return out
+	}
+	return v
 }
 
 // cborValue reads a literal as a CBOR value: texts, integers, floats,
@@ -1265,7 +1306,7 @@ func (m *Model) sparrowEnum(f *SparrowFacet, d *resolve.Node) *SparrowType {
 // when it sets one and the comment isn't empty.
 func (f *SparrowFacet) doc(a schema.Annotations, doc string) {
 	if f.DocKey != "" && doc != "" {
-		a[f.DocKey] = unescapeDoc(doc)
+		a[f.DocKey] = cbor.AppendText(nil, unescapeDoc(doc))
 	}
 }
 
@@ -1343,7 +1384,7 @@ func (m *Model) assembleSparrow(f *SparrowFacet) {
 		}
 		return a.id < b.id
 	})
-	b := schema.NewBuilder(f.Name, f.Version)
+	b := newBuilder(f.Name, f.Version)
 	if f.Implements != nil {
 		if err := b.Implement(f.Implements.IfaceDef); err != nil {
 			m.errorf(f.node.Decl, "sparrow", "facet %s can't implement %s: %v", f.Name, f.Implements.Name, err)
@@ -1431,7 +1472,7 @@ func (m *Model) assembleSparrow(f *SparrowFacet) {
 				if x.Removed {
 					fl |= schema.FieldRemoved
 				}
-				f.doc(t.def.AddFieldAt(x.Tag, x.Name, x.Type.Ref(), fl).Annotations, x.Doc)
+				f.doc(addField(t.def, x.Tag, x.Name, x.Type.Ref(), fl).Annotations, x.Doc)
 			}
 		case schema.KindAlias:
 			t.def.Target = t.Target.Ref()
@@ -1475,7 +1516,7 @@ func (m *Model) assembleSparrow(f *SparrowFacet) {
 		b.Annotate(k, v)
 	}
 	for _, svc := range f.Services {
-		var sb *schema.ServiceBuilder
+		var sb *serviceBuilder
 		if svc.hasID {
 			sb = b.ServiceAt(svc.ID, svc.Name)
 		} else {
@@ -1619,7 +1660,7 @@ func (f *SparrowFacet) typeNamed(name string) *SparrowType {
 // finishSparrow gives the facets their ids, from 16 in the order they're
 // declared, hashes them, and compares them with their released versions.
 func (m *Model) finishSparrow() {
-	next := schema.FirstFreeFacet
+	next := schema.FirstFreeFacetID
 	for _, f := range m.Facets {
 		f.ID = next
 		next++
@@ -1697,6 +1738,6 @@ func (m *SparrowMethod) GatewayPath() string {
 
 // SparrowCode is a core status code's number by its name, as not_found.
 func SparrowCode(name string) (uint64, bool) {
-	c, ok := schema.StatusByName(name)
-	return c.Code, ok
+	c, ok := status.ByName(name)
+	return uint64(c), ok
 }

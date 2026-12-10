@@ -350,6 +350,26 @@ type Interface struct {
 	Sigils   []Sigil
 }
 
+// Type returns the type with an ID, or nil.
+func (i *Interface) Type(id uint64) *TypeDef {
+	for k := range i.Types {
+		if i.Types[k].ID == id {
+			return &i.Types[k]
+		}
+	}
+	return nil
+}
+
+// Sigil returns the sigil with an ID, or nil.
+func (i *Interface) Sigil(id uint64) *Sigil {
+	for k := range i.Sigils {
+		if i.Sigils[k].ID == id {
+			return &i.Sigils[k]
+		}
+	}
+	return nil
+}
+
 // Schema is a peer's schema document:
 // [format, name, version, facets, annotations].
 type Schema struct {
