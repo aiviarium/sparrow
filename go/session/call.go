@@ -240,10 +240,17 @@ func (c *call) autoEnd() {
 
 // violation ends the call after the peer broke a rule inside it (sparrow.rpc.flow_control, 8):
 // the callee answers Error(protocol_error), the caller sends
-// Cancel(protocol_error).
+// Cancel(protocol_error). The answer goes before the application learns that
+// the call failed: a handler that then answers first, as a hub's relay does
+// with the status of the hop that failed, would be the call's Error instead.
 func (c *call) violation(why string) {
 	c.s.logf("call %d: protocol error: %s", c.id, why)
 	e := &Error{Code: status.ProtocolError, Message: why}
+	if c.caller {
+		_ = c.sendCancel(status.ProtocolError)
+	} else {
+		_ = c.sendError(e)
+	}
 	c.mu.Lock()
 	if c.localErr == nil {
 		c.localErr = e
@@ -252,11 +259,6 @@ func (c *call) violation(why string) {
 	c.mu.Unlock()
 	if c.cancel != nil {
 		c.cancel(e)
-	}
-	if c.caller {
-		_ = c.sendCancel(status.ProtocolError)
-	} else {
-		_ = c.sendError(e)
 	}
 }
 
