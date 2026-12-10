@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/aiviarium/sparrow/go/lang/rpc"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -324,64 +323,13 @@ func registerAsyncAPI(r *registry.Registry) {
 	}
 }
 
-// protoDir, openRPCDir, sparrowDir and cddlDir are where `heron generate
-// proto`, `heron generate openrpc`, `heron generate sparrow` and `heron
-// generate cddl` write.
-const (
-	protoDir   = ".heron/proto"
-	openRPCDir = ".heron/openrpc"
-	sparrowDir = ".heron/sparrow"
-	cddlDir    = ".heron/cddl"
-)
+// openRPCDir is where `heron generate openrpc` writes. The other targets
+// that export a tree's APIs, proto, sparrow and cddl, are the language
+// core's; this one reads what the docs read of an op, its examples and its
+// prose, so it stays with them.
+const openRPCDir = ".heron/openrpc"
 
 func registerRPC(r *registry.Registry) {
-	if err := r.SetGenerator(registry.Generator{Path: "docs.proto", Target: "proto", OnRequest: true, Generate: func(ctx context.Context, in any) ([]registry.GeneratedFile, error) {
-		gi := in.(*gen.Input)
-		var out []registry.GeneratedFile
-		for _, f := range rpc.Build(gi.Tree, gi.Checker).ProtoFiles() {
-			out = append(out, registry.GeneratedFile{Path: protoDir + "/" + f.Path, Content: f.Content, Ignored: true})
-		}
-		return out, nil
-	}}); err != nil {
-		panic(err)
-	}
-	if err := r.SetGenerator(registry.Generator{Path: "docs.sparrow", Target: "sparrow", OnRequest: true, Generate: func(ctx context.Context, in any) ([]registry.GeneratedFile, error) {
-		gi := in.(*gen.Input)
-		m := rpc.Build(gi.Tree, gi.Checker)
-		files, err := m.SparrowFiles()
-		if err != nil {
-			return nil, err
-		}
-		var out []registry.GeneratedFile
-		for _, f := range files {
-			out = append(out, registry.GeneratedFile{Path: sparrowDir + "/" + f.Path, Content: f.Content, Ignored: true})
-		}
-		// sparrow.lock records each facet as released, beside the entry
-		// file, and is committed with the tree.
-		lock, err := m.SparrowLockFor()
-		if err != nil {
-			return nil, err
-		}
-		if lock != nil && gi.Tree.Entry != nil {
-			rel, err := filepath.Rel(gi.Dir, filepath.Join(gi.Tree.Entry.ID.Dir(), rpc.SparrowLockFile))
-			if err == nil && !strings.HasPrefix(rel, "..") {
-				out = append(out, registry.GeneratedFile{Path: filepath.ToSlash(rel), Content: lock})
-			}
-		}
-		return out, nil
-	}}); err != nil {
-		panic(err)
-	}
-	if err := r.SetGenerator(registry.Generator{Path: "docs.cddl", Target: "cddl", OnRequest: true, Generate: func(ctx context.Context, in any) ([]registry.GeneratedFile, error) {
-		gi := in.(*gen.Input)
-		var out []registry.GeneratedFile
-		for _, f := range rpc.Formats(gi.Tree, gi.Checker).Formats {
-			out = append(out, registry.GeneratedFile{Path: cddlDir + "/" + f.Name + ".cddl", Content: []byte(f.CDDL()), Ignored: true})
-		}
-		return out, nil
-	}}); err != nil {
-		panic(err)
-	}
 	if err := r.SetGenerator(registry.Generator{Path: "docs.openrpc", Target: "openrpc", OnRequest: true, Generate: func(ctx context.Context, in any) ([]registry.GeneratedFile, error) {
 		gi := in.(*gen.Input)
 		docs := OpenRPC(gi.Tree, gi.Checker)

@@ -283,6 +283,7 @@ func TestRPCGenerators(t *testing.T) {
 		t.Fatal(res.Diags)
 	}
 	r := registry.New()
+	gen.Register(r)
 	Register(r)
 	dir := t.TempDir()
 	if _, err := gen.Run(context.Background(), r, &gen.Input{Tree: res.Tree, Checker: res.Checker, Dir: dir}, []string{"proto", "openrpc", "sparrow"}); err != nil {
