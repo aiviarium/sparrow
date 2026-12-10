@@ -358,7 +358,7 @@ func (s *Session) didInitialize(json.RawMessage) {
 		"registrations": []map[string]any{{
 			"id": "heron-files", "method": "workspace/didChangeWatchedFiles",
 			"registerOptions": map[string]any{"watchers": []map[string]any{
-				{"globPattern": "**/*.heron"}, {"globPattern": "**/*.heron.md"},
+				{"globPattern": "**/*.spar"}, {"globPattern": "**/*.spar.md"},
 				{"globPattern": "**/.vale.ini"}, {"globPattern": "**/*.txt"}, {"globPattern": "**/*.yml"},
 			}},
 		}},
@@ -468,7 +468,7 @@ func (s *Session) file(id resolve.FileID) *resolve.File {
 // --- analysis ---
 
 // owner finds the entry point an open document is checked in: of the
-// index.heron files in its folder and the folders above it (up to the
+// index.spar files in its folder and the folders above it (up to the
 // workspace root), the outermost whose tree includes the document, or the
 // document itself.
 func (s *Session) owner(id resolve.FileID) resolve.FileID {
@@ -492,7 +492,7 @@ func (s *Session) findOwner(id resolve.FileID) resolve.FileID {
 	}
 	var candidates []resolve.FileID
 	for dir := filepath.Dir(string(id)); ; dir = filepath.Dir(dir) {
-		idx := resolve.FileID(filepath.Join(dir, "index.heron"))
+		idx := resolve.FileID(filepath.Join(dir, "index.spar"))
 		if _, open := s.docs[idx]; open || exists(string(idx)) {
 			candidates = append(candidates, idx)
 		}

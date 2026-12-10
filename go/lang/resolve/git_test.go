@@ -19,15 +19,15 @@ func TestGitImportResolvesFromPackagesDir(t *testing.T) {
 	const imp = `import("git+https://github.com/acme/specs//heron@v1")
 `
 	dir := writeTree(t, map[string]string{
-		"index.heron":    imp + "widget_count: Int = shop_limit\n",
-		"sub/more.heron": imp,
-		"other/x.heron":  `import("git+https://github.com/acme/specs//heron@v2")` + "\n",
-		".heron/packages/github.com/acme/specs/heron/package.heron": `shop: package(version = "1.3.0") {
+		"index.spar":    imp + "widget_count: Int = shop_limit\n",
+		"sub/more.spar": imp,
+		"other/x.spar":  `import("git+https://github.com/acme/specs//heron@v2")` + "\n",
+		".spar/packages/github.com/acme/specs/heron/package.spar": `shop: package(version = "1.3.0") {
   shop_limit<export>: Int = 4
 }
 `,
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	wantNoDiags(t, tr)
 	if len(tr.GitImports) != 1 || tr.GitImports[0].Name != "github.com/acme/specs/heron" {
 		t.Fatalf("git imports: %+v", tr.GitImports)
@@ -42,8 +42,8 @@ func TestGitImportResolvesFromPackagesDir(t *testing.T) {
 		t.Fatalf("the git package isn't imported: %+v", p)
 	}
 	// A file in a folder below finds the install of the root above it.
-	wantNoDiags(t, resolveDir(t, dir, "sub/more.heron"))
-	wantDiag(t, resolveDir(t, dir, "other/x.heron"), "the package is version 1.3.0")
-	empty := writeTree(t, map[string]string{"index.heron": imp})
-	wantDiag(t, resolveDir(t, empty, "index.heron"), "packages from git are installed by `heron run setup`, and this one isn't installed yet")
+	wantNoDiags(t, resolveDir(t, dir, "sub/more.spar"))
+	wantDiag(t, resolveDir(t, dir, "other/x.spar"), "the package is version 1.3.0")
+	empty := writeTree(t, map[string]string{"index.spar": imp})
+	wantDiag(t, resolveDir(t, empty, "index.spar"), "packages from git are installed by `heron run setup`, and this one isn't installed yet")
 }

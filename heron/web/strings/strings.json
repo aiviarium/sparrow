@@ -450,8 +450,8 @@
       "nodes_none": "No node of the tree",
       "linked_from": "Linked from",
       "forms": "Written as",
-      "tab_heron": ".heron",
-      "tab_md": ".heron.md",
+      "tab_heron": ".spar",
+      "tab_md": ".spar.md",
       "tab_rendered": "Rendered",
       "example_tabs": "Example forms",
       "and": "and"

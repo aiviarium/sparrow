@@ -36,9 +36,9 @@ To build `heron` yourself, run `scripts/build.sh` in this folder (it needs Go) o
 
 ## Quick start
 
-In an empty folder, write `index.heron`:
+In an empty folder, write `index.spar`:
 
-```heron
+```sparrow
 shopper: actor {{ Someone who buys from the shop. }}
 
 checkout: section {
@@ -58,7 +58,7 @@ Then, in the folder:
 heron check          # no output and exit 0: the tree checks
 heron lint           # the lints and the prose checks
 heron serve          # the docs at http://127.0.0.1:7340/docs/, following your edits
-heron generate docs  # the same site as files, in .heron/docs/
+heron generate docs  # the same site as files, in .spar/docs/
 ```
 
 [`examples/`](examples) has larger trees, such as `parcels`, one API served over HTTP, gRPC, Connect and Sparrow.

@@ -45,40 +45,40 @@ checks=()
 # The petstore, generated in a copy so the checkout stays clean.
 if want petstore; then
   cp -r examples/petstore "$tmp/petstore"
-  rm -rf "$tmp/petstore/.heron"
+  rm -rf "$tmp/petstore/.spar"
   # A released build under v/, so the version switch has a version to offer.
   (cd "$tmp/petstore" && "$tmp/heron" generate docs >/dev/null)
-  mkdir -p "$tmp/petstore-v" && cp -r "$tmp/petstore/.heron/docs" "$tmp/petstore-v/0.9.0"
-  mkdir -p "$tmp/petstore/.heron/docs/v" && mv "$tmp/petstore-v/0.9.0" "$tmp/petstore/.heron/docs/v/"
+  mkdir -p "$tmp/petstore-v" && cp -r "$tmp/petstore/.spar/docs" "$tmp/petstore-v/0.9.0"
+  mkdir -p "$tmp/petstore/.spar/docs/v" && mv "$tmp/petstore-v/0.9.0" "$tmp/petstore/.spar/docs/v/"
   (cd "$tmp/petstore" && "$tmp/heron" generate docs >/dev/null)
-  test -f "$tmp/petstore/.heron/docs/store.place_order.html"
-  grep -q '"0.9.0"' "$tmp/petstore/.heron/docs/versions.json"
-  test -f "$tmp/petstore/.heron/docs/versions.json"
-  checks+=("e2e.cjs $tmp/petstore/.heron/docs")
+  test -f "$tmp/petstore/.spar/docs/store.place_order.html"
+  grep -q '"0.9.0"' "$tmp/petstore/.spar/docs/versions.json"
+  test -f "$tmp/petstore/.spar/docs/versions.json"
+  checks+=("e2e.cjs $tmp/petstore/.spar/docs")
 fi
 
 # The RPC example: a service over HTTP, gRPC, Connect and JSON-RPC.
 if want parcels; then
   cp -r examples/parcels "$tmp/parcels"
-  rm -rf "$tmp/parcels/.heron"
+  rm -rf "$tmp/parcels/.spar"
   (cd "$tmp/parcels" && "$tmp/heron" generate docs proto openrpc >/dev/null)
-  test -f "$tmp/parcels/.heron/docs/parcels.navigate.html"
-  test -f "$tmp/parcels/.heron/proto/acme/parcels/v1/parcels.proto"
-  test -f "$tmp/parcels/.heron/openrpc/acme.parcels.json"
-  checks+=("e2e.cjs $tmp/parcels/.heron/docs")
+  test -f "$tmp/parcels/.spar/docs/parcels.navigate.html"
+  test -f "$tmp/parcels/.spar/proto/acme/parcels/v1/parcels.proto"
+  test -f "$tmp/parcels/.spar/openrpc/acme.parcels.json"
+  checks+=("e2e.cjs $tmp/parcels/.spar/docs")
   # The binding switch and Try it over Connect and JSON-RPC, against a mock
   # of the parcels service.
-  checks+=("e2e-rpc.cjs $tmp/parcels/.heron/docs")
+  checks+=("e2e-rpc.cjs $tmp/parcels/.spar/docs")
 fi
 
 # A suite of two products, each an area of the area switcher, and a tab.
 if want suite; then
   cp -r examples/suite "$tmp/suite"
-  rm -rf "$tmp/suite/.heron"
+  rm -rf "$tmp/suite/.spar"
   (cd "$tmp/suite" && "$tmp/heron" generate docs >/dev/null)
-  grep -q '<details class="area-switch">' "$tmp/suite/.heron/docs/notes.html"
-  grep -q '<a href="help.html">Help</a>' "$tmp/suite/.heron/docs/notes.html"
-  checks+=("e2e.cjs $tmp/suite/.heron/docs")
+  grep -q '<details class="area-switch">' "$tmp/suite/.spar/docs/notes.html"
+  grep -q '<a href="help.html">Help</a>' "$tmp/suite/.spar/docs/notes.html"
+  checks+=("e2e.cjs $tmp/suite/.spar/docs")
 fi
 
 # Heron's own spec, with its docs package (docs/heron), as the language's
@@ -87,29 +87,29 @@ if want spec; then
   spec=$root/../docs/heron
   mkdir -p "$tmp/spec"
   (cd "$tmp/spec" && "$tmp/heron" generate --entry "$spec" docs >/dev/null)
-  test -f "$tmp/spec/.heron/docs/index.html"
-  checks=("e2e.cjs $tmp/spec/.heron/docs" "${checks[@]+"${checks[@]}"}") # the biggest, first
+  test -f "$tmp/spec/.spar/docs/index.html"
+  checks=("e2e.cjs $tmp/spec/.spar/docs" "${checks[@]+"${checks[@]}"}") # the biggest, first
 fi
 
 # A tree with every lens and the authored kinds: the user lens at the
 # root, contributor/ and explore/ beside it.
 if want lenses; then
   cp -r internal/tools/docs/testdata/lenses "$tmp/lenses"
-  rm -rf "$tmp/lenses/.heron"
+  rm -rf "$tmp/lenses/.spar"
   (cd "$tmp/lenses" && "$tmp/heron" generate docs >/dev/null)
-  test -f "$tmp/lenses/.heron/docs/contributor/kite.store_api.get_note.html"
-  test -f "$tmp/lenses/.heron/docs/explore/data.js"
-  checks+=("e2e.cjs $tmp/lenses/.heron/docs")
+  test -f "$tmp/lenses/.spar/docs/contributor/kite.store_api.get_note.html"
+  test -f "$tmp/lenses/.spar/docs/explore/data.js"
+  checks+=("e2e.cjs $tmp/lenses/.spar/docs")
 fi
 
 # The sample site: a theme package from node_modules, the landing and
 # changelog layouts, slots, and components of its own in the generic view.
 # It's generated where the workspace's node_modules are, in the copy
 # (scripts/ci.sh installs web/ first).
-d=$site/.heron/docs
+d=$site/.spar/docs
 if want sample; then
   cp -a web/samples/docs-site/. "$site/"
-  (cd "$site" && rm -rf .heron && "$tmp/heron" generate docs >/dev/null)
+  (cd "$site" && rm -rf .spar && "$tmp/heron" generate docs >/dev/null)
   test -f "$d/_assets/theme/theme.css"
   test -f "$d/_assets/theme/logo.svg"
   test -f "$d/_assets/theme/fonts/fraunces-latin-600-normal.woff2"
@@ -151,6 +151,6 @@ done
 
 if [ $shots = 1 ]; then
   mkdir -p web/screenshots
-  node web/docs/scripts/screenshots.cjs "$tmp/petstore/.heron/docs" "$tmp/spec/.heron/docs" web/screenshots "$d"
-  node web/docs/scripts/e2e-rpc.cjs "$tmp/parcels/.heron/docs" web/screenshots
+  node web/docs/scripts/screenshots.cjs "$tmp/petstore/.spar/docs" "$tmp/spec/.spar/docs" web/screenshots "$d"
+  node web/docs/scripts/e2e-rpc.cjs "$tmp/parcels/.spar/docs" web/screenshots
 fi

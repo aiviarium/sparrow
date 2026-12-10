@@ -236,7 +236,7 @@ func renderType(c *Ctx) error {
 	kind := s.kindPath(n)
 	c.W(`<section class="node type-page" id="`, attr(Anchor(n)), `">`)
 	c.title("")
-	frame := s.codeFrame("heron", s.relFile(n.Decl.File), s.signature(n), dedent(strings.TrimSpace(n.Decl.N.Text()), declIndent(n.Decl)))
+	frame := s.codeFrame("sparrow", s.relFile(n.Decl.File), s.signature(n), dedent(strings.TrimSpace(n.Decl.N.Text()), declIndent(n.Decl)))
 	if !c.protoTabs(n, frame) {
 		c.W(frame)
 	}
@@ -310,7 +310,7 @@ func renderType(c *Ctx) error {
 		c.fieldsTable(n, s.members(n, nil))
 	default:
 		if ms := s.members(n, nil); len(ms) > 0 {
-			c.Heading(c.Level+1, Anchor(n)+".fields", label("docs.heading.fields"), "")
+			c.Heading(c.Level+1, Anchor(n)+"-fields", label("docs.heading.fields"), "") // "-": a field may be named fields
 			c.typeViews(n, ms, frame)
 		}
 	}

@@ -57,12 +57,12 @@ func TestSampleCommand(t *testing.T) {
 
 func TestFmt(t *testing.T) {
 	dir := t.TempDir()
-	p := filepath.Join(dir, "a.heron")
+	p := filepath.Join(dir, "a.spar")
 	os.WriteFile(p, []byte("a: b {\nc = 1  \n}"), 0o644)
 	r := registry.New()
 	cli.Register(r)
 	e, out, _ := env(dir)
-	if code := cli.Main(r, []string{"fmt", "--check"}, e); code != 1 || strings.TrimSpace(out.String()) != "a.heron" {
+	if code := cli.Main(r, []string{"fmt", "--check"}, e); code != 1 || strings.TrimSpace(out.String()) != "a.spar" {
 		t.Fatalf("check: code %d, out %q", code, out)
 	}
 	e, _, _ = env(dir)

@@ -38,14 +38,14 @@ func TestSampleLint(t *testing.T) {
 		})
 	}})
 	dir := repo(t, map[string]string{
-		"index.heron": "todo: section\n@lint(allow = [\"sample-no-todo\"])\nx: section {\n  todo: section\n}\n",
+		"index.spar": "todo: section\n@lint(allow = [\"sample-no-todo\"])\nx: section {\n  todo: section\n}\n",
 	})
 	e, out, _ := env(dir)
 	if code := langcli.Main(r, []string{"lint"}, e); code != 1 {
 		t.Fatalf("code %d: %s", code, out)
 	}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	if len(lines) != 1 || !strings.Contains(lines[0], "index.heron:1:1: warning: a node named todo [sample-no-todo]") {
+	if len(lines) != 1 || !strings.Contains(lines[0], "index.spar:1:1: warning: a node named todo [sample-no-todo]") {
 		t.Errorf("out %q", out)
 	}
 	e, out, _ = env(dir)

@@ -1,8 +1,0 @@
-include(
-  "./proto.heron.md",
-  "./openrpc.heron.md",
-  "./openapi.heron.md",
-  "./sparrow.heron.md",
-)
-
-| The files a tree's APIs are exported as for outside tooling: the `.proto` files, the OpenRPC and OpenAPI documents and the canonical form of its Sparrow facets, each generated on demand.

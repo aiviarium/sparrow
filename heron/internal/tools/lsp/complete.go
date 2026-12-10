@@ -531,7 +531,7 @@ func (c *completer) directiveItems(dir string, lit *syntax.Node) []CompletionIte
 		if e.IsDir() {
 			label += "/"
 			kind = ciFolder
-		} else if !strings.HasSuffix(name, ".heron") && !strings.HasSuffix(name, ".heron.md") || syntax.IsTemplate(name) || syntax.IsFragmentFile(name) {
+		} else if !strings.HasSuffix(name, ".spar") && !strings.HasSuffix(name, ".spar.md") || syntax.IsTemplate(name) || syntax.IsFragmentFile(name) {
 			// A template or fragment file is its macro's or fragment's,
 			// never included or imported.
 			continue

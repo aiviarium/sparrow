@@ -1,0 +1,73 @@
+query(
+  /// The [entry point](#sparrow.language.core_format.files.entry_point): a file, or a folder's `index.spar`, relative to the working
+  /// folder. With none, `.`.
+  @option(value = "file")
+  entry: String = ".",
+  /// The [profile](#sparrow.language.data.configuration.profile) to read the tree in, `default` when none
+  /// is given.
+  @option(value = "name")
+  profile?: String,
+  /// Prints the operation's result struct as JSON instead of the compact text the
+  /// [MCP server](#tools.mcp) sends with its structured content.
+  @option
+  json: Bool = false,
+  /// The most items a paged operation returns, 10 for `search` when not given.
+  @option(value = "n")
+  limit: Int = 10,
+  /// The decimal offset of the first item a paged operation returns, 0 when not given.
+  @option(value = "c")
+  cursor: Int = 0,
+  /// Keeps `search` hits of this kind alone, such as `rule` or `feature`.
+  @option(value = "kind")
+  kind?: String,
+  /// A source file whose implemented spec nodes `search` returns.
+  @option(value = "file")
+  file?: String,
+  /// The operation: `search`, `read`, `term` or `impact`.
+  op: String,
+  /// The operation's arguments: `search` takes a query or a file, `read` an id, `term` a
+  /// name, and `impact` an id or a file.
+  args<variadic>?: String,
+): command("heron query", tools.mcp.one_query_layer, tools.mcp.search_op, tools.mcp.read_op, tools.mcp.term_op, tools.mcp.impact_op) {
+  | Answers one of the five [query operations](#tools.mcp.query_op) from the checked tree, for
+  | a shell or an agent that doesn't speak MCP. `search` takes a query, an optional kind and a
+  | file, a limit and a cursor; `read` an id; `term` a name; and `impact` an id or a file.
+  | The operations and their results are [the MCP server's](#tools.mcp.mcp_tools), and the text
+  | it prints is the short rendering the server sends with its structured content.
+  |
+  | Options come before the operation and its arguments, and take one dash or two.
+
+  | Exits 0 when: the operation found what it names, or a search has hits.
+  exit_1: error(404, id = "heron query exit 1") {
+    title = "the id or term isn't in the tree, or a search has no hits"
+  }
+  exit_2: error(400, id = "heron query exit 2") {
+    title = "an unknown option or operation, or an operation without its argument"
+  }
+  exit_3: error(503, id = "heron query exit 3") {
+    title = "the entry point doesn't exist, or the tree can't be loaded"
+  }
+
+  example {{ `heron query search "refund window"` prints the nodes that define or use the refund window, by score. }}
+  example {{ `heron query read checkout.pay_once --json` prints the rule and its checklist as JSON, for a script to compare code against. }}
+
+  error_line: rule(system.command_line) {
+    must {{ print a failure on standard error as one line, `heron query: ‹code›: ‹message›`, with the code `not_found` for a name that resolves to nothing }}
+  }
+
+  json_output: rule(system.command_line) {
+    while {{ `--json` is given }}
+    must {{ print the operation's result struct, as the [MCP server](#tools.mcp) returns it }}
+  }
+
+  text_output: rule(system.command_line) {
+    while {{ `--json` isn't given }}
+    must {{ print the compact rendering the MCP server sends with its structured content }}
+  }
+
+  operation_arguments: rule(system.command_line) {
+    must {{ read the operation first and its arguments after it: `search` a query or a `--file`, `read` an id, `term` a name, and `impact` an id or a `--file` }}
+    example {{ `heron query read tools.mcp.search_score` reads one rule; `heron query impact tools.mcp` lists what a change to the feature touches }}
+  }
+
+}

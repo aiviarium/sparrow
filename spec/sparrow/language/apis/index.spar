@@ -1,0 +1,20 @@
+include(
+  "./apis_and_ops.spar.md",
+  "./params.spar",
+  "./responses.spar",
+  "./negotiation.spar",
+  "./streams.spar",
+  "./cross_cutting.spar.md",
+  "./transports.spar.md",
+  "./rpc.spar.md",
+  "./grpc.spar",
+  "./jsonrpc.spar",
+  "./sparrow.spar",
+  "./examples.spar",
+)
+
+| Services and their calls and notifications, where their parameters travel, what they answer, how HTTP negotiates between their representations, how they stream, the annotations that cut across them, the bindings and transports that send them, their gRPC, Connect, JSON-RPC and Sparrow bindings, and their examples.
+
+apis_described: goal(measure = "An API is described once, for every transport.") {{
+  Teams describe their APIs once and get types, docs and examples for every transport from that description.
+}}

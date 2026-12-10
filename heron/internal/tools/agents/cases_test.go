@@ -9,7 +9,7 @@ import (
 // setupOnly is a tree with no spec: projects, their tasks and a command.
 var setupOnly = projectCase{
 	name: "setup_only",
-	files: map[string]string{"index.heron": `import("std/impl@1", "std/process@1")
+	files: map[string]string{"index.spar": `import("std/impl@1", "std/process@1")
 
 | Ledger tools for a small shop.
 
@@ -32,7 +32,7 @@ web: project("./web") {
   }
 }
 `},
-	runs: []projectRun{{name: "standard", input: agents.Input{Level: "standard", Entry: "index.heron"}}},
+	runs: []projectRun{{name: "standard", input: agents.Input{Level: "standard", Entry: "index.spar"}}},
 }
 
 func TestProjectionSetupOnly(t *testing.T) {
@@ -52,7 +52,7 @@ func TestProjectionSetupOnly(t *testing.T) {
 // external one and one whose folder holds a hand-written file.
 var specFirst = projectCase{
 	name: "spec_first",
-	files: map[string]string{"index.heron": `import("std/doc@2", "std/agents@2", "std/impl@1", "std/process@1", "std/site@2", "std/spec@3")
+	files: map[string]string{"index.spar": `import("std/doc@2", "std/agents@2", "std/impl@1", "std/process@1", "std/site@2", "std/spec@3")
 
 | Payments and refunds for a small shop.
 
@@ -193,12 +193,12 @@ charge_money: skill(payments, level = Guidance.strict) {
 }
 `},
 	runs: []projectRun{
-		{name: "minimal", input: agents.Input{Level: "minimal", Entry: "index.heron",
+		{name: "minimal", input: agents.Input{Level: "minimal", Entry: "index.spar",
 			Taken: func(p string) bool { return p == "ops/AGENTS.md" }},
 			leave: []string{".agents/context/"}},
-		{name: "standard", input: agents.Input{Entry: "index.heron", Packs: []string{"payments", "audit"},
+		{name: "standard", input: agents.Input{Entry: "index.spar", Packs: []string{"payments", "audit"},
 			Taken: func(p string) bool { return p == "ops/AGENTS.md" }}},
-		{name: "max", input: agents.Input{Level: "max", Entry: "index.heron",
+		{name: "max", input: agents.Input{Level: "max", Entry: "index.spar",
 			Taken: func(p string) bool { return p == "ops/AGENTS.md" }},
 			leave: []string{".agents/context/"}},
 	},
@@ -211,7 +211,7 @@ func TestProjectionSpecFirst(t *testing.T) { goldenProjection(t, specFirst) }
 var splitTree = projectCase{
 	name: "split_tree",
 	files: map[string]string{
-		"spec/index.heron": `import("std/doc@2", "std/spec@3")
+		"spec/index.spar": `import("std/doc@2", "std/spec@3")
 
 @display("Shop")
 shop: package(version = "1.2.0", sealed = true) {
@@ -238,7 +238,7 @@ shop: package(version = "1.2.0", sealed = true) {
   }
 }
 `,
-		"index.heron": `import("std/impl@1", "std/process@1", "./spec/")
+		"index.spar": `import("std/impl@1", "std/process@1", "./spec/")
 
 | The shop app.
 
@@ -252,9 +252,9 @@ returns_app: project("./app") {
 }
 `},
 	runs: []projectRun{
-		{name: "minimal", input: agents.Input{Level: "minimal", Entry: "index.heron"}, leave: []string{".agents/context/"}},
-		{name: "standard", input: agents.Input{Level: "standard", Entry: "index.heron"}},
-		{name: "max", input: agents.Input{Level: "max", Entry: "index.heron"}, leave: []string{".agents/context/"}},
+		{name: "minimal", input: agents.Input{Level: "minimal", Entry: "index.spar"}, leave: []string{".agents/context/"}},
+		{name: "standard", input: agents.Input{Level: "standard", Entry: "index.spar"}},
+		{name: "max", input: agents.Input{Level: "max", Entry: "index.spar"}, leave: []string{".agents/context/"}},
 	},
 }
 
@@ -264,7 +264,7 @@ func TestProjectionSplitTree(t *testing.T) { goldenProjection(t, splitTree) }
 // project implements is in the root rules when that project is the root.
 var rootProject = projectCase{
 	name: "root_project",
-	files: map[string]string{"index.heron": `import("std/doc@2", "std/impl@1", "std/spec@3")
+	files: map[string]string{"index.spar": `import("std/doc@2", "std/impl@1", "std/spec@3")
 
 | A single program.
 
@@ -284,7 +284,7 @@ project(".") {
   implements = [shop]
 }
 `},
-	runs: []projectRun{{name: "standard", input: agents.Input{Entry: "index.heron"}}},
+	runs: []projectRun{{name: "standard", input: agents.Input{Entry: "index.spar"}}},
 }
 
 func TestProjectionRootProject(t *testing.T) { goldenProjection(t, rootProject) }

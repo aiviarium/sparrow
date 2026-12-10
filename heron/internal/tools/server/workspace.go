@@ -27,10 +27,10 @@ type Workspace struct {
 }
 
 // OpenWorkspace opens the workspace of an entry point, a file or a folder
-// with index.heron.
+// with index.spar.
 func OpenWorkspace(entry string, r *registry.Registry) (*Workspace, error) {
 	if st, err := os.Stat(entry); err == nil && st.IsDir() {
-		entry = filepath.Join(entry, "index.heron")
+		entry = filepath.Join(entry, "index.spar")
 	}
 	if _, err := os.Stat(entry); err != nil {
 		return nil, fmt.Errorf("no entry point %s", entry)

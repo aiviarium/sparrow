@@ -49,7 +49,7 @@ func TestCheckReportsGeneratedStale(t *testing.T) {
 		t.Fatalf("write: exit %d %s", code, errb)
 	}
 	src := strings.Replace(planTree, "Add a book to the library.", "Add a book to the library for members.", 1)
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	code, out, errb := runCheckCommand(t, r, dir)
@@ -88,7 +88,7 @@ func TestStalenessIsCLIOnly(t *testing.T) {
 		t.Fatalf("write: exit %d %s", code, errb)
 	}
 	src := strings.Replace(planTree, "Add a book to the library.", "Add a book to the library for members.", 1)
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	r := registry.New()

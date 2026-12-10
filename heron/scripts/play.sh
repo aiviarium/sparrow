@@ -24,7 +24,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-[ -f "examples/$example/index.heron" ] || { echo "play: no example $example; the examples are: $(cd examples && ls -d */ | tr -d / | tr '\n' ' ')" >&2; exit 2; }
+[ -f "examples/$example/index.spar" ] || { echo "play: no example $example; the examples are: $(cd examples && ls -d */ | tr -d / | tr '\n' ' ')" >&2; exit 2; }
 
 heron=${HERON_BIN:-$root/bin/heron}
 [ -x "$heron" ] || scripts/build.sh
@@ -37,13 +37,13 @@ mkdir -p "$dir"
 work="$dir/$example"
 rm -rf "$work"
 cp -r "examples/$example" "$work"
-rm -rf "$work/node_modules" "$work/.heron"
+rm -rf "$work/node_modules" "$work/.spar"
 (cd "$work" && git init -q -b main && git add -A && git -c user.name=play -c user.email=play@localhost commit -qm "$example")
 
 cd "$work"
 echo "== $work"
 "$heron" check . && echo "heron check: clean"
-"$heron" generate docs agents >/dev/null && echo "heron generate docs agents: .heron/docs/ and .heron/agents/"
+"$heron" generate docs agents >/dev/null && echo "heron generate docs agents: .spar/docs/ and .spar/agents/"
 
 log="$dir/.serve.log"
 "$heron" serve --addr "$addr" >"$log" &

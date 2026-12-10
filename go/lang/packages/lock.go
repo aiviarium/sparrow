@@ -23,9 +23,9 @@ import (
 )
 
 // LockFile is the lock's name at the project's root.
-const LockFile = "heron.lock"
+const LockFile = "spar.lock"
 
-// Lock is heron.lock: the packages a tree imports, pinned by version and
+// Lock is spar.lock: the packages a tree imports, pinned by version and
 // checksum, and the sources its projects name, pinned by commit. The file
 // is Heron, as on the Example tab:
 //

@@ -1,5 +1,5 @@
 # The context each Heron example of the spec checks in: the names it
-# assumes, from fixtures/context/<context>.heron, which become the
+# assumes, from fixtures/context/<context>.spar, which become the
 # outermost scope of the example's tree. An example whose tree includes or
 # imports files it doesn't show has them in fixtures/context/files/<key>/,
 # where fixture.txt names the example's own path. Keys are example node
@@ -25,12 +25,12 @@ sparrow.language.schemas.funcs_and_templates.source_example         scripting
 sparrow.language.schemas.kinds.std_scenarios_schema                 schemas
 sparrow.language.scripting.processes_and_files.scripting_processes  scripting
 sparrow.language.scripting.tasks.scripting_tasks                    scripting
-language.specifications.layout.specifications_feature_layout        specifications
-language.specifications.planning.specifications_planning            specifications
-language.specifications.priorities.priority_example#2               checks
-language.specifications.requirements.specifications_example         specifications
-language.std.agents.agents_example                                  checks
-language.std.impl.impl_projects                                     specifications
-tools.docs.extending.docs_configuration                             docs
-tools.agents.skills.skills_example#2                                checks
-tools.workflows.plan.workflows_example                              checks
+sparrow.heron.specifications.layout.specifications_feature_layout        specifications
+sparrow.heron.specifications.planning.specifications_planning            specifications
+sparrow.heron.specifications.priorities.priority_example#2               checks
+sparrow.heron.specifications.requirements.specifications_example         specifications
+sparrow.heron.std.agents.agents_example                                  checks
+sparrow.heron.std.impl.impl_projects                                     specifications
+sparrow.heron.tools.docs.extending.docs_configuration                             docs
+sparrow.heron.tools.agents.skills.skills_example#2                                checks
+sparrow.heron.tools.workflows.plan.workflows_example                              checks

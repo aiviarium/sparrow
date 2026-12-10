@@ -27,7 +27,7 @@ func Register(r *registry.Registry) {
 func command(env *registry.Env, args []string) int {
 	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
 	fs.SetOutput(env.Stderr)
-	entry := fs.String("entry", ".", "the entry point: a file, or a folder's index.heron")
+	entry := fs.String("entry", ".", "the entry point: a file, or a folder's index.spar")
 	profile := fs.String("profile", "", "the profile to read the tree in, default when empty")
 	if err := fs.Parse(args); err != nil {
 		return 2

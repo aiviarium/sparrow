@@ -37,8 +37,8 @@ func ExecGit(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// InstallFromLock installs every package from git that heron.lock under
-// root pins, at its pinned commit, into .heron/packages/, and checks each
+// InstallFromLock installs every package from git that spar.lock under
+// root pins, at its pinned commit, into .spar/packages/, and checks each
 // against its checksum. It reads nothing but the lock, so it runs before
 // the tree that imports the packages can check. A package already
 // installed with its pinned checksum is left alone.
@@ -64,7 +64,7 @@ func InstallFromLock(ctx context.Context, root string, git Git) (installed []str
 }
 
 // Install is `sparrow install` and the install of `heron run setup`: it
-// installs the git packages heron.lock under root pins, from the lock alone,
+// installs the git packages spar.lock under root pins, from the lock alone,
 // then pins and installs the git imports of the tree at entry that the lock
 // doesn't pin yet, all of them again with update, so the tree that imports
 // them checks. It returns the packages it installed from the lock and the
@@ -79,7 +79,7 @@ func Install(ctx context.Context, root string, entry resolve.FileID, update bool
 	return installed, pinned, err
 }
 
-// PinGitImports pins the git imports of a tree that heron.lock doesn't pin
+// PinGitImports pins the git imports of a tree that spar.lock doesn't pin
 // yet, or pins for another url, folder or tag, and installs them; with
 // update, imports of a major version move to its newest tag. It writes the
 // lock when a pin changed and returns the names it pinned.
@@ -155,7 +155,7 @@ func installPin(ctx context.Context, root, name string, pin Pin, git Git) (bool,
 		return false, nil
 	}
 	if pin.Commit == "" {
-		return false, fmt.Errorf("heron.lock pins %s from %s but no commit", name, pin.URL)
+		return false, fmt.Errorf("spar.lock pins %s from %s but no commit", name, pin.URL)
 	}
 	staged, err := stage(ctx, root, name, pin, git)
 	if err != nil {
@@ -167,7 +167,7 @@ func installPin(ctx context.Context, root, name string, pin Pin, git Git) (bool,
 		return false, err
 	}
 	if sum != pin.Checksum {
-		return false, fmt.Errorf("heron.lock pins %s at %s (%s), but that commit has %s; install again with --update to move the pin",
+		return false, fmt.Errorf("spar.lock pins %s at %s (%s), but that commit has %s; install again with --update to move the pin",
 			name, pin.Commit, pin.Checksum, sum)
 	}
 	return true, place(staged, root, name)

@@ -1,0 +1,53 @@
+@display("std/site")
+site: feature {
+  | The docs generator's configuration and what it's given to render: its styling, the
+  | site's areas, the layout each section uses, the components each slot shows, the modules that render kinds,
+  | the [lenses](#tools.docs.lenses.lens_kind) a site is read through, and the [authored pages](#heron.markup.authored_pages.authored_page) written for its readers. A
+  | tree enters its export once, as `site { … }`.
+  |
+  | Its surface is declared in `std/site/package.spar`. Its kinds, from [`config`](#site.config) on, and its
+  | category are in the [schema reference](#tools.docs.reference.schema_reference), each with what it contains and where it goes. They're
+  | specified in [the docs generator](#tools.docs.extending), [lenses](#tools.docs.lenses),
+  | [authored pages](#heron.markup.authored_pages) and [renderers](#tools.docs.renderers). Its types and its lenses are specified
+  | where their behaviour is:
+  |
+  | | Export                                       | Specified in                                       |
+  | | -------------------------------------------- | -------------------------------------------------- |
+  | | `LensFormat`, `KindMarks`                    | [lenses](#tools.docs.lenses)                       |
+  | | `area`, `tab`, `menu`, `group`               | [the site](#tools.docs.site)                       |
+  | | `user`, `contributor`, `explore`, `agent`    | [the standard lenses](#tools.docs.standard_lenses) |
+  | | `site`, `config`                             | [the docs generator](#tools.docs.extending)        |
+  | | `Version`, `Release`, `Change`, `changes`    | [versions](#tools.docs.versions)                   |
+  | | `ChangesError`                               | [versions](#tools.docs.versions.changes_read)      |
+
+  | This spec states 2.0, which `heron` contains in place of 1.x once it's built. 2.0 takes from
+  | `std/doc` what only a site renders: `title`, `tabs`, `tab`, `definitions`, `diagram`,
+  | `toc`, `excerpt`, the logic tags `if`, `else` and `for`, and the annotation `lens`, so
+  | `std/doc@2` is markup alone.
+
+  site_surface_2_0: rule(sparrow.language.system.checker) {
+    must {{ give `std/site` version 2.0 with the kinds and the annotation that leave `std/doc`, and resolve each of them in a file that imports `std/site@2` }}
+    then {{ `heron fix` adds `import("std/site@2")` to each file that uses one }}
+  }
+
+  standard_lenses_in_std: rule(sparrow.language.system.checker) {
+    must {{ resolve `user`, `contributor`, `explore` and `agent` in a tree that imports `std/site` as the lens nodes `std/site` declares, unless the tree declares its own of that name }}
+  }
+
+  area_in_docs: rule(sparrow.language.system.checker) {
+    must {{ accept `area(node, more…)` in a [site block](#tools.docs.extending.site_block) or a `group`, its `node` and each of `more` a reference to a node of the tree }}
+  }
+
+  area_in_docs_flags: rule(sparrow.language.system.checker) {
+    must {{ accept each reference flagged `<tab>` or `<menu>`, the flags of the group's `placement`, or neither, with an optional `title`, `icon` and `description`, each a string }}
+  }
+
+  group_in_docs: rule(sparrow.language.system.checker) {
+    must {{ accept `group(title)` in a [site block](#tools.docs.extending.site_block), its `title` a string, holding `area` nodes alone }}
+  }
+
+  lens_mark_from_doc: rule(sparrow.language.system.checker) {
+    must {{ resolve `@lens` as `std/doc`'s annotation, whose names are references to `std/site`'s lens nodes or a tree's own, and from `std/site@2` on as `std/site`'s own }}
+    then {{ the annotation and the kind are both called `lens`, each declared once }}
+  }
+}

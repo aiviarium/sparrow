@@ -33,17 +33,17 @@ const DefaultSteps = 1_000_000
 
 // root is where the caller's file systems are mounted: a path no tree on
 // disk is read from, since the loader reads nothing but the mounts.
-const root = "/.heron-library"
+const root = "/.sparrow-library"
 
 // Options say what a tree is made of.
 type Options struct {
 	// Files are the tree's files, and Entry the slash path of its entry
-	// file in them, as "plugin.heron".
+	// file in them, as "plugin.spar".
 	Files fs.FS
 	Entry string
 	// Packages are the packages the caller supplies, by the import entry
 	// a tree writes, as "git+https://github.com/acme/kinds//kinds@v1" or
-	// "acme/kinds@1". Each file system holds the package's package.heron
+	// "acme/kinds@1". Each file system holds the package's package.spar
 	// at its root.
 	Packages map[string]fs.FS
 	// Std names the standard packages a file of the tree or of a supplied
@@ -234,7 +234,7 @@ func Check(ctx context.Context, o Options) (*Tree, error) {
 		mount := root + "/packages/" + strconv.Itoa(i)
 		l.Mounts[mount] = o.Packages[spec]
 		t.mounts[mount] = spec
-		r.Supplied[key] = resolve.FileID(mount + "/package.heron")
+		r.Supplied[key] = resolve.FileID(mount + "/package.spar")
 	}
 	entry := resolve.FileID(path.Join(tree, path.Clean(o.Entry)))
 	done := make(chan struct{})

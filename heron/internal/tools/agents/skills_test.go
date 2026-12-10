@@ -16,7 +16,7 @@ import (
 	"github.com/aiviarium/sparrow/heron/internal/tools/docs"
 )
 
-const example = "../../../examples/skills/index.heron"
+const example = "../../../examples/skills/index.spar"
 
 func checked(t *testing.T, entry string) (*resolve.Tree, *check.Result) {
 	t.Helper()
@@ -503,7 +503,7 @@ over: skill {
 func writeTree(t *testing.T, src string) string {
 	t.Helper()
 	dir := t.TempDir()
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -518,10 +518,10 @@ func writeSplit(t *testing.T, spec, impl string) string {
 	if err := os.MkdirAll(filepath.Join(dir, "spec"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "spec", "index.heron"), []byte(spec), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "spec", "index.spar"), []byte(spec), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(p, []byte(impl), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -604,7 +604,7 @@ func TestRunSkillGolden(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(p, []byte(runTree), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -652,7 +652,7 @@ func TestSkillsFromPackages(t *testing.T) {
 	if err := os.MkdirAll(pkg, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(pkg, "package.heron"), []byte(`import("std/doc@2", "std/agents@2", "std/schema@1")
+	if err := os.WriteFile(filepath.Join(pkg, "package.spar"), []byte(`import("std/doc@2", "std/agents@2", "std/schema@1")
 
 review: package(version = "1.2") {
   team_skill: skill {
@@ -674,7 +674,7 @@ local: skill {
   when_it: trigger {{ doing a local task }}
 }
 `
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -756,7 +756,7 @@ own_check: task<check>(one.own) do {
   log("checked")
 }
 `
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -791,7 +791,7 @@ own_check: task<check>(one.own) do {
 // A skill named run_<workflow> clashes with the workflow's run skill.
 func TestRunSkillClash(t *testing.T) {
 	dir := t.TempDir()
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(p, []byte(`import("std/doc@2", "std/agents@2")
 
 run_wf: skill {

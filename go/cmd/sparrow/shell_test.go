@@ -25,11 +25,11 @@ func TestShellFixtures(t *testing.T) {
 	if out, errOut, code := langRun(t, dir, "generate", "openapi", "sparrow"); code != 0 {
 		t.Fatalf("generate: exit %d\n%s\n%s", code, out, errOut)
 	}
-	openapi, err := os.ReadFile(filepath.Join(dir, ".heron", "openapi", "acme.parcels.json"))
+	openapi, err := os.ReadFile(filepath.Join(dir, ".spar", "openapi", "acme.parcels.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := os.ReadFile(filepath.Join(dir, ".heron", "sparrow", "acme.parcels.sparrow"))
+	doc, err := os.ReadFile(filepath.Join(dir, ".spar", "sparrow", "acme.parcels.sparrow"))
 	if err != nil {
 		t.Fatal(err)
 	}

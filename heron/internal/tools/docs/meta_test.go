@@ -11,10 +11,10 @@ func publishingTree(t *testing.T, extra string) map[string]string {
 	t.Helper()
 	dir := t.TempDir()
 	for p, src := range map[string]string{
-		"spec/index.heron": subjectSpec,
-		"docs/index.heron": strings.Replace(subjectDocs, "subject = shop", "subject = shop\n  urls = \"clean\"\n  lenses = [user, contributor]"+extra, 1),
-		"docs/learn.heron": subjectLearn,
-		"docs/card.png":    "png",
+		"spec/index.spar": subjectSpec,
+		"docs/index.spar": strings.Replace(subjectDocs, "subject = shop", "subject = shop\n  urls = \"clean\"\n  lenses = [user, contributor]"+extra, 1),
+		"docs/learn.spar": subjectLearn,
+		"docs/card.png":   "png",
 	} {
 		p = filepath.Join(dir, p)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -24,7 +24,7 @@ func publishingTree(t *testing.T, extra string) map[string]string {
 			t.Fatal(err)
 		}
 	}
-	_, f := lensFiles(t, filepath.Join(dir, "docs/index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "docs/index.spar"))
 	return f
 }
 

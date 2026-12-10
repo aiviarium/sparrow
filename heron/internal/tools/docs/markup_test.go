@@ -39,10 +39,10 @@ guide: section {
   }}
 }
 `
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	n := s.Tree.Find("guide")
 	if n == nil {
 		t.Fatal("no guide")
@@ -74,10 +74,10 @@ guide: section {
 func TestLinkToImportedDeclaration(t *testing.T) {
 	dir := t.TempDir()
 	src := "import(\"std/doc@2\", \"std/spec@3\")\n\nguide: section {\n  | Write a [rule](#spec.rule).\n}\n"
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	f, err := s.RenderNode(s.Tree.Find("guide"))
 	if err != nil {
 		t.Fatal(err)
@@ -91,10 +91,10 @@ func TestLinkToImportedDeclaration(t *testing.T) {
 // node it declares, as `guide { … }` adds to `<section id="guide">`.
 func TestElementProseWithBlock(t *testing.T) {
 	dir := writeFiles(t, map[string]string{
-		"index.heron": "import(\"std/schema@1\", \"std/doc@2\")\n\np: package(version = \"1.0\") {\n  include(\"./g.heron.md\")\n  g {\n    a: section {}\n  }\n}\n",
-		"g.heron.md":  "<section id=\"g\" @display=\"Authoring\">\nHow to write it: which kind says what.\n</section>\n",
+		"index.spar": "import(\"std/schema@1\", \"std/doc@2\")\n\np: package(version = \"1.0\") {\n  include(\"./g.spar.md\")\n  g {\n    a: section {}\n  }\n}\n",
+		"g.spar.md":  "<section id=\"g\" @display=\"Authoring\">\nHow to write it: which kind says what.\n</section>\n",
 	})
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	if got := s.proseHTML(s.Tree.Find("p.g")); got != "<p>How to write it: which kind says what.</p>" {
 		t.Errorf("the element's text is lost beside a block: %q", got)
 	}

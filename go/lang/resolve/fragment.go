@@ -131,7 +131,7 @@ func (b *builder) fragment(f *File, n *Node, m ast.Declare, params *Scope, site 
 
 // fragmentSource reads the fragment file a fragment's `source` names,
 // relative to the declaring file, as `kinds(author: Ref(actor)):
-// fragment(on = [section], source = "./kinds.fragment.heron")`. The file is
+// fragment(on = [section], source = "./kinds.fragment.spar")`. The file is
 // the fragment's alone: it's never part of the tree.
 func (b *builder) fragmentSource(n *Node, typ ast.Type, site Site) *File {
 	t, ok := typ.(ast.NamedType)

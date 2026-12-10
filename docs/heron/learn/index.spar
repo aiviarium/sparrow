@@ -1,0 +1,14 @@
+include(
+  "./getting_started.spar.md",
+  "./howtos/",
+  "./concepts/",
+)
+
+@display("How-to guides")
+@icon("signpost")
+howtos {}
+
+@icon("lightbulb")
+concepts {}
+
+| Pages for people who use Heron to write, check and publish their own trees.

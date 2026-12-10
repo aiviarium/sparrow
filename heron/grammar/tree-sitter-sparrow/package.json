@@ -1,0 +1,21 @@
+{
+  "name": "tree-sitter-sparrow",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The tree-sitter grammar of the Sparrow language, for editors",
+  "scripts": {
+    "generate": "tree-sitter generate",
+    "test": "tree-sitter test"
+  },
+  "devDependencies": {
+    "tree-sitter-cli": "0.25.3"
+  },
+  "tree-sitter": [
+    {
+      "scope": "source.sparrow",
+      "file-types": ["spar"],
+      "highlights": "queries/highlights.scm",
+      "folds": "queries/folds.scm"
+    }
+  ]
+}

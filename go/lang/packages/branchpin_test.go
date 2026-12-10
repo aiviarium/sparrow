@@ -31,12 +31,12 @@ func TestBranchPinInstallsByCommit(t *testing.T) {
 	}
 	gitIn(repo, "init", "-q", "-b", "main")
 	os.MkdirAll(filepath.Join(repo, "spec"), 0o755)
-	os.WriteFile(filepath.Join(repo, "spec", "index.heron"), []byte("spec: package(version = \"0.5.0\") {}\n"), 0o644)
+	os.WriteFile(filepath.Join(repo, "spec", "index.spar"), []byte("spec: package(version = \"0.5.0\") {}\n"), 0o644)
 	gitIn(repo, "add", "-A")
 	gitIn(repo, "commit", "-qm", "spec")
 	commit := gitIn(repo, "rev-parse", "HEAD")
 	// A later commit on main, which the pin must not follow.
-	os.WriteFile(filepath.Join(repo, "spec", "later.heron"), []byte("x: section {}\n"), 0o644)
+	os.WriteFile(filepath.Join(repo, "spec", "later.spar"), []byte("x: section {}\n"), 0o644)
 	gitIn(repo, "add", "-A")
 	gitIn(repo, "commit", "-qm", "later")
 
@@ -55,7 +55,7 @@ func TestBranchPinInstallsByCommit(t *testing.T) {
 	p := lock.Packages[name]
 	p.Checksum = sum
 	lock.Packages[name] = p
-	os.RemoveAll(filepath.Join(root, ".heron"))
+	os.RemoveAll(filepath.Join(root, ".spar"))
 	if err := os.WriteFile(filepath.Join(root, LockFile), []byte(lock.Format()), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestBranchPinInstallsByCommit(t *testing.T) {
 	if err != nil || len(installed) != 1 {
 		t.Fatalf("install: %v %v", installed, err)
 	}
-	if _, err := os.Stat(filepath.Join(installDir(root, name), "later.heron")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(installDir(root, name), "later.spar")); !os.IsNotExist(err) {
 		t.Error("the install followed main past the pinned commit")
 	}
 	pinned, err := PinGitImports(context.Background(), root, []resolve.GitImport{{Name: name, URL: url, Path: "spec", Major: 0}}, false, git)
@@ -107,7 +107,7 @@ func TestUpdateMovesBranchPinToTagAtSameCommit(t *testing.T) {
 	}
 	gitIn(repo, "init", "-q", "-b", "main")
 	os.MkdirAll(filepath.Join(repo, "spec"), 0o755)
-	os.WriteFile(filepath.Join(repo, "spec", "index.heron"), []byte("spec: package(version = \"0.5.0\") {}\n"), 0o644)
+	os.WriteFile(filepath.Join(repo, "spec", "index.spar"), []byte("spec: package(version = \"0.5.0\") {}\n"), 0o644)
 	gitIn(repo, "add", "-A")
 	gitIn(repo, "commit", "-qm", "spec")
 	commit := gitIn(repo, "rev-parse", "HEAD")
@@ -165,7 +165,7 @@ func TestUpdateMovesBranchPinToBranchHead(t *testing.T) {
 	gitIn(repo, "commit", "-qm", "old")
 	gitIn(repo, "tag", "-a", "v0.6.0", "-m", "0.6.0")
 	os.MkdirAll(filepath.Join(repo, "spec"), 0o755)
-	os.WriteFile(filepath.Join(repo, "spec", "index.heron"), []byte("spec: package(version = \"0.5.0\") {}\n"), 0o644)
+	os.WriteFile(filepath.Join(repo, "spec", "index.spar"), []byte("spec: package(version = \"0.5.0\") {}\n"), 0o644)
 	gitIn(repo, "add", "-A")
 	gitIn(repo, "commit", "-qm", "spec")
 	commitA := gitIn(repo, "rev-parse", "HEAD")
@@ -186,7 +186,7 @@ func TestUpdateMovesBranchPinToBranchHead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	os.WriteFile(filepath.Join(repo, "spec", "later.heron"), []byte("x: section {}\n"), 0o644)
+	os.WriteFile(filepath.Join(repo, "spec", "later.spar"), []byte("x: section {}\n"), 0o644)
 	gitIn(repo, "add", "-A")
 	gitIn(repo, "commit", "-qm", "later")
 	commitB := gitIn(repo, "rev-parse", "HEAD")
@@ -199,7 +199,7 @@ func TestUpdateMovesBranchPinToBranchHead(t *testing.T) {
 	if got := after.Packages[name]; got.Ref != "main" || got.Commit != commitB {
 		t.Errorf("the pin is %+v, want main at %s", got, commitB)
 	}
-	if _, err := os.Stat(filepath.Join(installDir(root, name), "later.heron")); err != nil {
+	if _, err := os.Stat(filepath.Join(installDir(root, name), "later.spar")); err != nil {
 		t.Error("the install didn't move to the branch head")
 	}
 }

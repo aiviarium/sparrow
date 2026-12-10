@@ -162,7 +162,7 @@ func isValue(n *syntax.Node) bool {
 	return false
 }
 
-// proseFile projects a `.heron.md` file: headings open the sections they
+// proseFile projects a `.spar.md` file: headings open the sections they
 // declare, and text belongs to the section it's under.
 func (p *projector) proseFile(root *syntax.Node, owner *resolve.Node) {
 	var run []syntax.Elem

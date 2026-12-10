@@ -2,7 +2,7 @@
 
 Payments and refunds for a small shop.
 
-The spec is the source of truth: index.heron. Find and read it with the heron MCP tools (search, read, impact) or heron query; check it with heron check.
+The spec is the source of truth: index.spar. Find and read it with the heron MCP tools (search, read, impact) or heron query; check it with heron check.
 
 ## Projects
 

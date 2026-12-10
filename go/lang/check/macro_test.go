@@ -20,17 +20,17 @@ func checkSrc(t *testing.T, files map[string]string) *Result {
 			t.Fatal(err)
 		}
 	}
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	return NewSession().Check(id)
 }
 
 // The spec's resource_ops example: what the macro produces joins the
 // service body, so a reference to a produced call resolves.
 func TestMacroExpansion(t *testing.T) {
-	r := checkSrc(t, map[string]string{"index.heron": `import("std/types@3", "std/doc@2")
+	r := checkSrc(t, map[string]string{"index.spar": `import("std/types@3", "std/doc@2")
 
 // Adds a list and a get call for a resource, wherever a service body invokes it.
-resource_ops(name: String): macro = (heron)"""
+resource_ops(name: String): macro = (sparrow)"""
   list_${name}s(cursor?: String): call(List(${name.pascal}))
 
   get_$name(id: Int): call(${name.pascal})
@@ -67,21 +67,21 @@ func TestMacroFromSealedPackage(t *testing.T) {
 	pkg := `import("std/schema@1", "std/types@3", "std/doc@2")
 
 guides: package(version = "1.0", sealed = true) {
-  rules(author: Ref(note)): macro = (heron)"""
+  rules(author: Ref(note)): macro = (sparrow)"""
     one_behaviour: example($author) {{ Each rule states one behaviour: split it. }}
 
     | Text the guide adds.
     """
 
-  broken(author: Ref(note)): macro = (heron)"""
+  broken(author: Ref(note)): macro = (sparrow)"""
     ok: example($author) {{ do one thing }}
     bad: example($author) {{ see [missing] }}
     """
 }
 `
 	r := checkSrc(t, map[string]string{
-		"guides/index.heron": pkg,
-		"index.heron": `import("std/schema@1", "std/types@3", "std/doc@2", "./guides/")
+		"guides/index.spar": pkg,
+		"index.spar": `import("std/schema@1", "std/types@3", "std/doc@2", "./guides/")
 
 writer: note {{ Writes the spec. }}
 
@@ -109,8 +109,8 @@ see: section {{ As [guide.one_behaviour] says. }}
 	}
 
 	r = checkSrc(t, map[string]string{
-		"guides/index.heron": pkg,
-		"index.heron": `import("std/schema@1", "std/types@3", "std/doc@2", "./guides/")
+		"guides/index.spar": pkg,
+		"index.spar": `import("std/schema@1", "std/types@3", "std/doc@2", "./guides/")
 
 writer: note {{ Writes the spec. }}
 
@@ -122,7 +122,7 @@ guide: section {
 		t.Fatalf("diagnostics: %v", r.Diags)
 	}
 	d := r.Diags[0]
-	if !strings.HasSuffix(d.File, "index.heron") || strings.Contains(d.File, "guides") || !strings.Contains(d.Message, "line 2 of what broken produced") {
+	if !strings.HasSuffix(d.File, "index.spar") || strings.Contains(d.File, "guides") || !strings.Contains(d.Message, "line 2 of what broken produced") {
 		t.Fatalf("diagnostic %+v", d)
 	}
 }
@@ -130,9 +130,9 @@ guide: section {
 // A macro's arguments are checked against its parameters, and a macro that
 // fails to expand is reported at the invocation.
 func TestMacroInvocationErrors(t *testing.T) {
-	r := checkSrc(t, map[string]string{"index.heron": `import("std/types@3", "std/doc@2")
+	r := checkSrc(t, map[string]string{"index.spar": `import("std/types@3", "std/doc@2")
 
-fields(name: String): macro = (heron)"""
+fields(name: String): macro = (sparrow)"""
   ${name}_count: Int
 """
 
@@ -157,7 +157,7 @@ func TestMacroRefFromAnotherPackage(t *testing.T) {
 	guides := `import("std/schema@1", "std/types@3", "std/doc@2")
 
 guides: package(version = "1.0", sealed = true) {
-  rules(author: Ref(note)): macro = (heron)"""
+  rules(author: Ref(note)): macro = (sparrow)"""
     one_behaviour: example($author) {{ Split a rule that states two behaviours. }}
     """
 }
@@ -178,9 +178,9 @@ people: package(version = "1.0", sealed = true) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := checkSrc(t, map[string]string{
-				"guides/index.heron": guides,
-				"people/index.heron": c.people,
-				"index.heron": `import("std/schema@1", "std/types@3", "std/doc@2", "./guides/", "./people/")
+				"guides/index.spar": guides,
+				"people/index.spar": c.people,
+				"index.spar": `import("std/schema@1", "std/types@3", "std/doc@2", "./guides/", "./people/")
 
 editor: note {{ Writes the spec. }}
 
@@ -239,18 +239,18 @@ notes: section {{ [store.get_category] and [store.list_categorys] are produced. 
 	head := `import("std/types@3", "std/doc@2")
 
 `
-	want := checkSrc(t, map[string]string{"index.heron": head + "resource_ops(name: String): macro = (heron)\"\"\"\n  " + inline + "\n\"\"\"\n" + body})
+	want := checkSrc(t, map[string]string{"index.spar": head + "resource_ops(name: String): macro = (sparrow)\"\"\"\n  " + inline + "\n\"\"\"\n" + body})
 	if len(want.Diags) != 0 || len(want.Tree.Expansions) != 1 {
 		t.Fatalf("inline: %v", want.Diags)
 	}
 	r := checkSrc(t, map[string]string{
-		"index.heron": head + `include("./api/*.heron")
+		"index.spar": head + `include("./api/*.spar")
 
-resource_ops(name: String): macro(source = "./api/resource_ops.macro.heron")
+resource_ops(name: String): macro(source = "./api/resource_ops.macro.spar")
 ` + body,
 		// A pattern in include skips template files.
-		"api/resource_ops.macro.heron": tmpl,
-		"api/more.heron":               "other_ops(name: String): macro(source = \"./resource_ops.macro.heron\")\n",
+		"api/resource_ops.macro.spar": tmpl,
+		"api/more.spar":               "other_ops(name: String): macro(source = \"./resource_ops.macro.spar\")\n",
 	})
 	if len(r.Diags) != 0 {
 		t.Fatalf("diagnostics: %v", r.Diags)
@@ -262,7 +262,7 @@ resource_ops(name: String): macro(source = "./api/resource_ops.macro.heron")
 		t.Fatalf("templates %d, files %d", len(r.Tree.Templates), len(r.Tree.Files))
 	}
 	for _, f := range r.Tree.Files {
-		if strings.HasSuffix(string(f.ID), ".macro.heron") {
+		if strings.HasSuffix(string(f.ID), ".macro.spar") {
 			t.Fatal("a template file is one of the tree's files")
 		}
 	}
@@ -278,22 +278,22 @@ func TestMacroSourceErrors(t *testing.T) {
 		files map[string]string
 		want  string
 	}{
-		{"source and template", map[string]string{"index.heron": head + "m(x: String): macro(source = \"./m.macro.heron\") = (heron)\"\"\"\n  $x: section {}\n\"\"\"\n", "m.macro.heron": "$x: section {}\n"},
+		{"source and template", map[string]string{"index.spar": head + "m(x: String): macro(source = \"./m.macro.spar\") = (sparrow)\"\"\"\n  $x: section {}\n\"\"\"\n", "m.macro.spar": "$x: section {}\n"},
 			"macro m takes exactly one of a source, a template and a do body"},
-		{"source and do", map[string]string{"index.heron": head + "m(x: String): macro(source = \"./m.macro.heron\") do {\n  emit(source = x)\n}\n", "m.macro.heron": "$x: section {}\n"},
+		{"source and do", map[string]string{"index.spar": head + "m(x: String): macro(source = \"./m.macro.spar\") do {\n  emit(source = x)\n}\n", "m.macro.spar": "$x: section {}\n"},
 			"macro m takes exactly one of a source, a template and a do body"},
-		{"none", map[string]string{"index.heron": head + "m(x: String): macro\n"},
+		{"none", map[string]string{"index.spar": head + "m(x: String): macro\n"},
 			"macro m takes exactly one of a source, a template and a do body"},
-		{"missing file", map[string]string{"index.heron": head + "m(x: String): macro(source = \"./gone.macro.heron\")\n"},
-			"cannot read ./gone.macro.heron, the source of macro m: no such file"},
-		{"not a template file", map[string]string{"index.heron": head + "m(x: String): macro(source = \"./m.heron\")\n", "m.heron": "a: section {}\n"},
-			"the source of macro m is a template file, whose name ends in .macro.heron"},
-		{"not plain", map[string]string{"index.heron": head + "let n = \"m\"\nm(x: String): macro(source = \"./$n.macro.heron\")\n"},
+		{"missing file", map[string]string{"index.spar": head + "m(x: String): macro(source = \"./gone.macro.spar\")\n"},
+			"cannot read ./gone.macro.spar, the source of macro m: no such file"},
+		{"not a template file", map[string]string{"index.spar": head + "m(x: String): macro(source = \"./m.spar\")\n", "m.spar": "a: section {}\n"},
+			"the source of macro m is a template file, whose name ends in .macro.spar"},
+		{"not plain", map[string]string{"index.spar": head + "let n = \"m\"\nm(x: String): macro(source = \"./$n.macro.spar\")\n"},
 			"the source of macro m is a plain string"},
-		{"included", map[string]string{"index.heron": head + "include(\"./m.macro.heron\")\n", "m.macro.heron": "a: section {}\n"},
-			"./m.macro.heron is a template file: only a macro's source names it, and it's never included"},
-		{"an insert that doesn't parse", map[string]string{"index.heron": head + "m(x: String): macro(source = \"./m.macro.heron\")\n", "m.macro.heron": "${x: section {}\n"},
-			"m.macro.heron"},
+		{"included", map[string]string{"index.spar": head + "include(\"./m.macro.spar\")\n", "m.macro.spar": "a: section {}\n"},
+			"./m.macro.spar is a template file: only a macro's source names it, and it's never included"},
+		{"an insert that doesn't parse", map[string]string{"index.spar": head + "m(x: String): macro(source = \"./m.macro.spar\")\n", "m.macro.spar": "${x: section {}\n"},
+			"m.macro.spar"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			r := checkSrc(t, c.files)
@@ -303,10 +303,10 @@ func TestMacroSourceErrors(t *testing.T) {
 		})
 	}
 	dir := t.TempDir()
-	p := filepath.Join(dir, "m.macro.heron")
+	p := filepath.Join(dir, "m.macro.spar")
 	os.WriteFile(p, []byte("a: section {}\n"), 0o644)
 	id, _ := resolve.Canonical(p)
-	if r := NewSession().Check(id); !strings.Contains(fmt.Sprint(r.Diags), "m.macro.heron is a template file: only a macro's source names it, and it's never a tree's entry point") {
+	if r := NewSession().Check(id); !strings.Contains(fmt.Sprint(r.Diags), "m.macro.spar is a template file: only a macro's source names it, and it's never a tree's entry point") {
 		t.Fatalf("a template file as the entry point: %v", r.Diags)
 	}
 }

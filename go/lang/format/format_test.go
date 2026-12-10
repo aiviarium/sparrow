@@ -75,7 +75,7 @@ func TestLayout(t *testing.T) {
 		{"\n\n/// Doc\n  a: b\n\n\n", "/// Doc\na: b\n"},
 	}
 	for _, c := range cases {
-		if got := format.Source("t.heron", c.in); got != c.want {
+		if got := format.Source("t.spar", c.in); got != c.want {
 			t.Errorf("%q\n got %q\nwant %q", c.in, got, c.want)
 		}
 	}
@@ -103,7 +103,7 @@ func diff(a, b string) string {
 // and a node link isn't shortened.
 func TestLinksKept(t *testing.T) {
 	src := "a: section {\n  | See [b], [`a.b`] and [the b](#a.b).\n\n  b: section {}\n}\n"
-	if got := format.Source("t.heron", src); got != src {
+	if got := format.Source("t.spar", src); got != src {
 		t.Errorf("links changed:\n%s", diff(src, got))
 	}
 }
@@ -112,7 +112,7 @@ func TestLinksKept(t *testing.T) {
 // form stays Markdown and an element stays an element, in a prose file
 // and in `|` lines alike.
 func TestElementFormsKept(t *testing.T) {
-	for _, name := range []string{"index.heron", "guide.heron.md"} {
+	for _, name := range []string{"index.spar", "guide.spar.md"} {
 		b, err := os.ReadFile(filepath.Join("..", "..", "..", "heron", "internal", "tools", "docs", "testdata", "elements", name))
 		if err != nil {
 			t.Fatal(err)

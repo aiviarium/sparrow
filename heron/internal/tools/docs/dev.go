@@ -42,7 +42,7 @@ func devCommand(env *registry.Env, args []string, r *registry.Registry) int {
 	fl := flag.NewFlagSet("dev", flag.ContinueOnError)
 	fl.SetOutput(env.Stderr)
 	addr := fl.String("addr", "127.0.0.1:7341", "the address to listen on; port 0 picks a free one")
-	entry := fl.String("entry", ".", "the entry point: a file, or a directory's index.heron")
+	entry := fl.String("entry", ".", "the entry point: a file, or a directory's index.spar")
 	if err := fl.Parse(args); err != nil {
 		return 2
 	}
@@ -55,7 +55,7 @@ func devCommand(env *registry.Env, args []string, r *registry.Registry) int {
 		e = filepath.Join(env.Dir, e)
 	}
 	if st, err := os.Stat(e); err == nil && st.IsDir() {
-		e = filepath.Join(e, "index.heron")
+		e = filepath.Join(e, "index.spar")
 	}
 	id, err := resolve.Canonical(e)
 	if err != nil {

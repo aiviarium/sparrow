@@ -101,7 +101,7 @@ func exists(dir, name string) bool {
 }
 
 func TestRunParamsAndNeeds(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": tasksSrc})
+	dir := repo(t, map[string]string{"index.spar": tasksSrc})
 	code, out, errs := runHeron(t, dir, "", false, "deploy", "--count", "50", "--color=BLUE", "--tags", "a,b", "--tags", "c", "--dry")
 	if code != 0 || out != "deployed 50 BLUE a+b+c true\n" {
 		t.Fatalf("code %d, out %q, err %q", code, out, errs)
@@ -141,7 +141,7 @@ func TestRunParamsAndNeeds(t *testing.T) {
 
 // A check task runs by its path like any other task.
 func TestRunCheckTask(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": tasksSrc})
+	dir := repo(t, map[string]string{"index.spar": tasksSrc})
 	code, out, errs := runHeron(t, dir, "", false, "checked")
 	if code != 0 || out != "checked\n" {
 		t.Fatalf("code %d, out %q, err %q", code, out, errs)
@@ -151,7 +151,7 @@ func TestRunCheckTask(t *testing.T) {
 // A task's positional arguments are node references; a return type is the
 // named argument returns.
 func TestTaskRefsAndReturns(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": `import("std/spec@3", "std/types@3")
+	dir := repo(t, map[string]string{"index.spar": `import("std/spec@3", "std/types@3")
 
 r: rule {
   must {{ hold }}
@@ -174,7 +174,7 @@ by_return: task(returns = Int) do {
 		t.Fatalf("by_return: code %d, out %q, err %q", code, out, errs)
 	}
 
-	dir = repo(t, map[string]string{"index.heron": `import("std/types@3")
+	dir = repo(t, map[string]string{"index.spar": `import("std/types@3")
 
 bad: task(Int) do {
   return 2
@@ -187,7 +187,7 @@ bad: task(Int) do {
 }
 
 func TestRunUndoAndConfirm(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": tasksSrc})
+	dir := repo(t, map[string]string{"index.spar": tasksSrc})
 	code, _, errs := runHeron(t, dir, "", false, "--allow", "run:sh", "verify")
 	if code != 1 || !strings.Contains(errs, "verify failed") || exists(dir, "unmigrated.txt") {
 		t.Fatalf("failure without undo: %d %q", code, errs)
@@ -211,7 +211,7 @@ func TestRunUndoAndConfirm(t *testing.T) {
 }
 
 func TestRunIsRecorded(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": tasksSrc})
+	dir := repo(t, map[string]string{"index.spar": tasksSrc})
 	if code, _, errs := runHeron(t, dir, "", false, "deploy", "--count", "7", "--color", "RED"); code != 0 {
 		t.Fatalf("deploy: %d %q", code, errs)
 	}
@@ -252,7 +252,7 @@ func TestRunIsRecorded(t *testing.T) {
 // root project, std/impl's project at ".", and a task two others need runs
 // once, before both.
 func TestRunFindsRootProjectTasksAndRunsNeedsOnce(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": `import("std/impl@1")
+	dir := repo(t, map[string]string{"index.spar": `import("std/impl@1")
 
 project(".") {
   base: task do {
@@ -287,7 +287,7 @@ project(".") {
 		t.Errorf("a task without a result under --json: %d %q", code, out)
 	}
 	// A project at another path is no root project.
-	dir = repo(t, map[string]string{"index.heron": `import("std/impl@1")
+	dir = repo(t, map[string]string{"index.spar": `import("std/impl@1")
 
 svc: project("services/svc") {
   setup: task do {
@@ -371,7 +371,7 @@ ci.{
     Stage(name = "taskfail", tasks = [first, boom]),
     Stage(name = "after", tasks = [after_extra]),
   ]
-  audit = Audit(path = ".heron/ci-audit", keep = "1h")
+  audit = Audit(path = ".spar/ci-audit", keep = "1h")
 }
 `
 
@@ -379,7 +379,7 @@ func stageRecords(t *testing.T, dir string) []*records.Record {
 	t.Helper()
 	r := registry.New()
 	cli.Register(r)
-	rs, err := records.Open(dir, records.Config{Path: ".heron/ci-audit"}, r).List(records.RunKind)
+	rs, err := records.Open(dir, records.Config{Path: ".spar/ci-audit"}, r).List(records.RunKind)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +387,7 @@ func stageRecords(t *testing.T, dir string) []*records.Record {
 }
 
 func TestRunStageRunsNeedsAndGateOnce(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": stagesSrc})
+	dir := repo(t, map[string]string{"index.spar": stagesSrc})
 	code, _, errs := runHeron(t, dir, "", false, "--stage", "ok")
 	if code != 0 || errs != "base\nfirst\nsecond\ngate\n" {
 		t.Fatalf("code %d, err %q", code, errs)
@@ -416,7 +416,7 @@ func TestRunStageRunsNeedsAndGateOnce(t *testing.T) {
 }
 
 func TestRunStageUndoesOnTaskFailure(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": stagesSrc})
+	dir := repo(t, map[string]string{"index.spar": stagesSrc})
 	code, _, errs := runHeron(t, dir, "", false, "--allow", "run:sh", "--stage", "taskfail")
 	if code != 1 || !strings.Contains(errs, "boom failed") {
 		t.Fatalf("code %d, err %q", code, errs)
@@ -438,7 +438,7 @@ func TestRunStageUndoesOnTaskFailure(t *testing.T) {
 }
 
 func TestRunStageUndoesOnGateFailureAndNotTheGate(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": stagesSrc})
+	dir := repo(t, map[string]string{"index.spar": stagesSrc})
 	code, _, errs := runHeron(t, dir, "", false, "--allow", "run:sh", "--stage", "gatefail")
 	if code != 1 || !strings.Contains(errs, "gate_fail failed") {
 		t.Fatalf("code %d, err %q", code, errs)
@@ -457,7 +457,7 @@ func TestRunStageUndoesOnGateFailureAndNotTheGate(t *testing.T) {
 }
 
 func TestRunPipelineStopsAtTheFailedStage(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": stagesSrc})
+	dir := repo(t, map[string]string{"index.spar": stagesSrc})
 	code, _, errs := runHeron(t, dir, "", false, "--allow", "run:sh", "--pipeline")
 	if code != 1 || !strings.Contains(errs, "gate_fail failed") {
 		t.Fatalf("code %d, err %q", code, errs)
@@ -486,7 +486,7 @@ func TestRunPipelineStopsAtTheFailedStage(t *testing.T) {
 }
 
 func TestRunStageTimeoutFails(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": `import("std/ci@1", "std/process@1")
+	dir := repo(t, map[string]string{"index.spar": `import("std/ci@1", "std/process@1")
 
 slow: task do {
   run("sh", args = ["-c", "sleep 1"])
@@ -504,12 +504,12 @@ ci.{
 }
 
 func TestRunAuditConfigAndPrune(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": stagesSrc})
+	dir := repo(t, map[string]string{"index.spar": stagesSrc})
 	r := registry.New()
 	cli.Register(r)
-	old := records.Open(dir, records.Config{Path: ".heron/ci-audit", Keep: time.Hour}, r)
+	old := records.Open(dir, records.Config{Path: ".spar/ci-audit", Keep: time.Hour}, r)
 	old.Now = func() time.Time { return time.Now().Add(-2 * time.Hour) }
-	if _, err := old.Write(records.RunKind, map[string]any{"task": "old", "entry": "index.heron", "status": "ok"}); err != nil {
+	if _, err := old.Write(records.RunKind, map[string]any{"task": "old", "entry": "index.spar", "status": "ok"}); err != nil {
 		t.Fatal(err)
 	}
 	if code, _, errs := runHeron(t, dir, "", false, "--stage", "ok"); code != 0 {
@@ -522,19 +522,19 @@ func TestRunAuditConfigAndPrune(t *testing.T) {
 }
 
 func TestRunYesChecksAndFailingUndo(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": tasksSrc})
+	dir := repo(t, map[string]string{"index.spar": tasksSrc})
 	if code, _, errs := runHeron(t, dir, "", false, "--yes", "wipe"); code != 0 || !exists(dir, "wiped.txt") {
 		t.Errorf("--yes: %d %q", code, errs)
 	}
-	blocked := repo(t, map[string]string{"index.heron": tasksSrc, ".heron": "not a folder"})
+	blocked := repo(t, map[string]string{"index.spar": tasksSrc, ".spar": "not a folder"})
 	if code, _, errs := runHeron(t, blocked, "", false, "prepare"); code != 0 || !strings.Contains(errs, "the run wasn't recorded") {
 		t.Errorf("unrecorded run: %d %q", code, errs)
 	}
-	bad := repo(t, map[string]string{"index.heron": "a: task do {\n  log(nope)\n}\n"})
+	bad := repo(t, map[string]string{"index.spar": "a: task do {\n  log(nope)\n}\n"})
 	if code, _, errs := runHeron(t, bad, "", false, "a"); code != 1 || !strings.Contains(errs, "the tree doesn't check") {
 		t.Errorf("checked first: %d %q", code, errs)
 	}
-	needs := repo(t, map[string]string{"index.heron": `x: Int = 1
+	needs := repo(t, map[string]string{"index.spar": `x: Int = 1
 
 @needs(x)
 odd: task do {
@@ -544,7 +544,7 @@ odd: task do {
 	if code, _, errs := runHeron(t, needs, "", false, "odd"); code != 1 || !strings.Contains(errs, "expected task, got x") {
 		t.Errorf("needs a non-task: %d %q", code, errs)
 	}
-	undo := repo(t, map[string]string{"index.heron": `import("std/files@1", "std/process@1")
+	undo := repo(t, map[string]string{"index.spar": `import("std/files@1", "std/process@1")
 
 broken_undo: task do {
   run("sh", args = ["-c", "exit 2"])
@@ -580,7 +580,7 @@ last: task do {
 // <parallel> one gets the free CPUs as HERON_CPUS; a failure starts nothing
 // after it.
 func TestRunParallel(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": `import("std/process@1")
+	dir := repo(t, map[string]string{"index.spar": `import("std/process@1")
 
 a: task do {
   run("sh", args = ["-c", "sleep 0.5"])
@@ -644,7 +644,7 @@ after_broken: task do {
 		t.Errorf("a failure: code %d, err %q", code, errs)
 	}
 	// The run record has each task's CPUs, and the next run's order reads it.
-	recs, _ := filepath.Glob(filepath.Join(dir, ".heron", "audit", "run", "*.json"))
+	recs, _ := filepath.Glob(filepath.Join(dir, ".spar", "audit", "run", "*.json"))
 	if len(recs) == 0 {
 		t.Fatal("no run records")
 	}
@@ -655,7 +655,7 @@ after_broken: task do {
 // summary, with annotations for what failed.
 func TestRunReport(t *testing.T) {
 	dir := repo(t, map[string]string{
-		"index.heron": `import("std/process@1")
+		"index.spar": `import("std/process@1")
 
 ok: task do {
   log("fine")
@@ -704,7 +704,7 @@ exit 1
 // run_each puts its subtasks into the run's queue: they run at once, each
 // named after its task, and the first failure is thrown once all ended.
 func TestRunEach(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": `import("std/process@1")
+	dir := repo(t, map[string]string{"index.spar": `import("std/process@1")
 
 fan: task(returns = Int) do {
   let ps = run_each([

@@ -47,31 +47,31 @@ it("the extension activates and starts heron lsp", async () => {
   await until("the language client", () => api.client()?.isRunning());
 });
 
-it("a .heron file is heron and a .heron.md file is heron-md", async () => {
-  const a = await vscode.workspace.openTextDocument(file("index.heron"));
-  const b = await vscode.workspace.openTextDocument(file("guide.heron.md"));
-  ok(a.languageId === "heron", `index.heron is ${a.languageId}`);
-  ok(b.languageId === "heron-md", `guide.heron.md is ${b.languageId}`);
+it("a .spar file is sparrow and a .spar.md file is sparrow-md", async () => {
+  const a = await vscode.workspace.openTextDocument(file("index.spar"));
+  const b = await vscode.workspace.openTextDocument(file("guide.spar.md"));
+  ok(a.languageId === "sparrow", `index.spar is ${a.languageId}`);
+  ok(b.languageId === "sparrow-md", `guide.spar.md is ${b.languageId}`);
 });
 
-it("a macro's template file is heron, with no errors at its inserts, and an insert leads to the macro's parameter", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("note.macro.heron"));
+it("a macro's template file is sparrow, with no errors at its inserts, and an insert leads to the macro's parameter", async () => {
+  const doc = await vscode.workspace.openTextDocument(file("note.macro.spar"));
   await vscode.window.showTextDocument(doc);
-  ok(doc.languageId === "heron", `note.macro.heron is ${doc.languageId}`);
+  ok(doc.languageId === "sparrow", `note.macro.spar is ${doc.languageId}`);
   const locs = await until("a definition from $text", async () => {
     const l = await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>("vscode.executeDefinitionProvider", doc.uri, at(doc, "$text", 2));
     return l && l.length ? l : undefined;
   });
   const uri = (l: vscode.Location | vscode.LocationLink) => ("targetUri" in l ? l.targetUri : l.uri);
-  ok(uri(locs[0]).path.endsWith("/index.heron"), `definition: ${uri(locs[0]).path}`);
+  ok(uri(locs[0]).path.endsWith("/index.spar"), `definition: ${uri(locs[0]).path}`);
   const ds = vscode.languages.getDiagnostics(doc.uri);
-  ok(ds.length === 0, `diagnostics on note.macro.heron: ${JSON.stringify(ds.map((d) => d.message))}`);
+  ok(ds.length === 0, `diagnostics on note.macro.spar: ${JSON.stringify(ds.map((d) => d.message))}`);
 });
 
 it("diagnostics come from the language server", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("model.heron"));
+  const doc = await vscode.workspace.openTextDocument(file("model.spar"));
   await vscode.window.showTextDocument(doc);
-  const ds = await until("diagnostics on model.heron", () => {
+  const ds = await until("diagnostics on model.spar", () => {
     const d = vscode.languages.getDiagnostics(doc.uri);
     return d.length ? d : undefined;
   });
@@ -83,7 +83,7 @@ it("a Vale alert shows in diagnostics with Vale as its source", async () => {
     console.log("skip Vale alerts: vale isn't installed");
     return;
   }
-  const doc = await vscode.workspace.openTextDocument(file("vale.heron.md"));
+  const doc = await vscode.workspace.openTextDocument(file("vale.spar.md"));
   await vscode.window.showTextDocument(doc);
   const ds = await until("a Vale alert", () => {
     const d = vscode.languages.getDiagnostics(doc.uri).filter((x) => x.source === "Vale");
@@ -93,7 +93,7 @@ it("a Vale alert shows in diagnostics with Vale as its source", async () => {
 });
 
 it("hover shows a node's docs", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("index.heron"));
+  const doc = await vscode.workspace.openTextDocument(file("index.spar"));
   const hovers = await until("a hover", async () => {
     const h = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", doc.uri, at(doc, "#Order", 2));
     return h && h.length ? h : undefined;
@@ -103,14 +103,14 @@ it("hover shows a node's docs", async () => {
 });
 
 it("completion offers the tree's nodes in a link", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("index.heron"));
+  const doc = await vscode.workspace.openTextDocument(file("index.spar"));
   const list = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", doc.uri, at(doc, "#Order", 1));
   const labels = list.items.map((i) => (typeof i.label === "string" ? i.label : i.label.label));
   ok(labels.includes("Order"), `completion: ${labels.slice(0, 20).join(", ")}`);
 });
 
 it("the preview shows the node at the cursor and follows edits and the cursor", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("index.heron"));
+  const doc = await vscode.workspace.openTextDocument(file("index.spar"));
   const editor = await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
   const p = at(doc, "Read [the order]");
   editor.selection = new vscode.Selection(p, p);
@@ -124,13 +124,13 @@ it("the preview shows the node at the cursor and follows edits and the cursor", 
 });
 
 it("a preview whose page can't be rendered shows its error", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("gone.heron"));
+  const doc = await vscode.workspace.openTextDocument(file("gone.spar"));
   const editor = await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
   await vscode.commands.executeCommand("heron.openPreviewToSide");
   await previewWhere((s) => s.uri === doc.uri.toString() && !s.error && s.html.length > 0);
   // Remove the page and tell the server it closed, so its next render has
   // no file to render; the preview keeps the error the request answers with.
-  unlinkSync(file("gone.heron").fsPath);
+  unlinkSync(file("gone.spar").fsPath);
   const c = api.client();
   ok(c, "the language client isn't running");
   await c.sendNotification("textDocument/didClose", { textDocument: { uri: doc.uri.toString() } });

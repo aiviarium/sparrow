@@ -187,7 +187,7 @@ func New(entry, profile string) (*Engine, error) {
 		p = filepath.Join(dir, p)
 	}
 	if st, err := os.Stat(p); err == nil && st.IsDir() {
-		p = filepath.Join(p, "index.heron")
+		p = filepath.Join(p, "index.spar")
 	}
 	if _, err := os.Stat(p); err != nil {
 		return nil, &LoadError{Message: fmt.Sprintf("no entry point %s", entry)}

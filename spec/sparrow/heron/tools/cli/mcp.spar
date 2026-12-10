@@ -1,0 +1,34 @@
+mcp(
+  /// The [entry point](#sparrow.language.core_format.files.entry_point): a file, or a folder's `index.spar`, relative to the working
+  /// folder. With none, `.`.
+  @option(value = "file")
+  entry: String = ".",
+  /// The [profile](#sparrow.language.data.configuration.profile) to read the tree in, `default` when none
+  /// is given.
+  @option(value = "name")
+  profile?: String,
+): command("heron mcp", tools.mcp.one_query_layer, tools.mcp.mcp_tools, tools.mcp.mcp_sdk) {
+  | Serves the tree to an agent over the Model Context Protocol on standard input and output,
+  | under the tools `search`, `read`, `check`, `term`, `impact` and `workflow`. It answers
+  | from the same [query operations](#tools.mcp.query_op) as [`heron query`](#tools.cli.query), and
+  | runs until its input closes.
+
+  | Exits 0 when: the server's input closed and it stopped.
+  exit_1: error(500, id = "heron mcp exit 1") {
+    title = "the server failed"
+  }
+  exit_2: error(400, id = "heron mcp exit 2") {
+    title = "an unknown option"
+  }
+  exit_3: error(503, id = "heron mcp exit 3") {
+    title = "the entry point doesn't exist, or the tree can't be loaded"
+  }
+
+  example {{ `heron mcp --entry spec/index.spar` serves the spec tree as the six tools until the client closes the pipe. }}
+
+  stdio_only: rule(system.command_line) {
+    must_not {{ listen on a network address or offer a transport other than standard input and output }}
+    instead {{ serve stdio alone }}
+  }
+
+}

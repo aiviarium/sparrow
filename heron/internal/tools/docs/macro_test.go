@@ -11,10 +11,10 @@ import (
 // invoked.
 func TestMacrosRenderWhereInvoked(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron": `import("std/doc@2")
+		"index.spar": `import("std/doc@2")
 
 /// From a template.
-inline_notes(text: String): macro = (heron)"""
+inline_notes(text: String): macro = (sparrow)"""
   | $text
 """
 
@@ -24,7 +24,7 @@ do_notes(text: String): macro do {
 }
 
 /// From a template file.
-file_notes(text: String): macro(source = "./notes.macro.heron")
+file_notes(text: String): macro(source = "./notes.macro.spar")
 
 guide: section {
   inline_notes(text = "Inline words.")
@@ -32,16 +32,16 @@ guide: section {
   file_notes(text = "Filed words.")
 }
 `,
-		"notes.macro.heron": "| $text\n",
+		"notes.macro.spar": "| $text\n",
 	})
-	_, files := lensFiles(t, filepath.Join(dir, "index.heron"))
+	_, files := lensFiles(t, filepath.Join(dir, "index.spar"))
 	all := ""
 	for p, f := range files {
 		if strings.HasSuffix(p, ".html") || strings.HasSuffix(p, ".md") {
 			all += f
 		}
 	}
-	for _, w := range []string{"From a template", "From a do body", "From a template file", "notes.macro.heron"} {
+	for _, w := range []string{"From a template", "From a do body", "From a template file", "notes.macro.spar"} {
 		if strings.Contains(all, w) {
 			t.Errorf("a macro renders as a node: %q", w)
 		}

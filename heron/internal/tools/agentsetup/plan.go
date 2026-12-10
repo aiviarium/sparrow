@@ -329,7 +329,7 @@ func (p *planState) bootstrap() error {
 	if p.hasSpec {
 		entry := p.in.Entry
 		if entry == "" {
-			entry = "index.heron"
+			entry = "index.spar"
 		}
 		lines = append(lines, fmt.Sprintf("The spec is the source of truth: %s. Find and read it with the heron MCP tools (search, read, impact) or heron query; check it with heron check.", entry))
 	}

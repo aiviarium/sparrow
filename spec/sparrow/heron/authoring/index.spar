@@ -1,0 +1,61 @@
+import(
+  "std/schema@1", "std/spec@3",
+)
+
+authoring: package(version = "0.8.0", sealed = true) {
+  /// Writing each statement of a spec in the kind that says it, for whoever
+  /// writes the spec.
+  kinds(author: Ref(actor)): fragment(on = [section], source = "./kinds.fragment.spar")
+
+  /// Writing intent, requirements, the contract and their layout, for
+  /// whoever writes the spec and whoever builds from it.
+  specifications(author: Ref(actor), implementer: Ref(actor)): fragment(on = [section], source = "./specifications.fragment.spar")
+
+  /// Using the language's markup, data, APIs, schemas and code in a spec, for
+  /// whoever writes it.
+  language(author: Ref(actor)): fragment(on = [section], source = "./language.fragment.spar")
+
+  /// Writing a spec that an implementer can build from one subtree.
+  reading(author: Ref(actor), implementer: Ref(actor)): fragment(on = [section], source = "./reading.fragment.spar")
+
+  /// Changing a spec and building from it, for whoever writes it and whoever
+  /// builds what it states.
+  changing(author: Ref(actor), implementer: Ref(actor)): fragment(on = [section], source = "./changing.fragment.spar")
+
+  /// Writing what a coding agent reads: the AGENTS.md block, skills, triggers
+  /// and the rules a check should hold instead.
+  agents(author: Ref(actor)): fragment(on = [section], source = "./agents.fragment.spar")
+
+  /// Adopts the guide where it's invoked: its sections, with their rules
+  /// bound to the actor who writes the spec and the one who builds from it.
+  rules(author: Ref(actor), implementer: Ref(actor)): fragment(on = [section, package]) {
+    kinds: section {
+      kinds(author)
+    }
+
+    specifications: section {
+      specifications(author, implementer)
+    }
+
+    language: section {
+      language(author)
+    }
+
+    reading: section {
+      reading(author, implementer)
+    }
+
+    changing: section {
+      changing(author, implementer)
+    }
+
+    agents: section {
+      agents(author)
+    }
+  }
+
+  | A guide to writing a spec with Heron: which kind states what, how rules, references and
+  | layers are written, and how a spec is read, changed and built from. Its rules bind
+  | whoever writes the spec and whoever builds from it, the actors a spec passes when it
+  | adopts the guide, as `authoring.rules(author = actors.author, implementer = actors.implementer)`.
+}

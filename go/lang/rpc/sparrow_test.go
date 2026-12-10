@@ -91,11 +91,11 @@ func adminHashes(t *testing.T) (iface, facet string) {
 // contract, the interface with every id, and the facet that implements it.
 // Its interface hash and facet hash are the pinned vectors'.
 func TestSparrowHubAdmin(t *testing.T) {
-	src, err := os.ReadFile(filepath.Join("testdata", "hub_admin", "index.heron"))
+	src, err := os.ReadFile(filepath.Join("testdata", "hub_admin", "index.spar"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, res := build(t, map[string]string{"index.heron": string(src)})
+	m, res := build(t, map[string]string{"index.spar": string(src)})
 	if res.Diags.HasErrors() {
 		t.Fatalf("%s", diags(res))
 	}
@@ -240,7 +240,7 @@ acme_notes: sparrow.facet("acme.notes", version = "1.0.0", case = camel) {
 // inputs, byte streams, a notification, a tombstone, a core code and a
 // sigil of its own.
 func TestSparrowNotes(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": notesSrc})
+	m, res := build(t, map[string]string{"index.spar": notesSrc})
 	if res.Diags.HasErrors() {
 		t.Fatalf("%s", diags(res))
 	}
@@ -354,7 +354,7 @@ const shead = "import(\"std/types@3\", \"std/sparrow@3\")\n"
 // dynamic, uuid, symbol, alias definitions, annotations and sparse
 // structs.
 func TestSparrowDrift(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": shead + `
+	m, res := build(t, map[string]string{"index.spar": shead + `
 shop: service {
   get(id: Uuid): call(Item)
   tags(): call(Tags)
@@ -446,14 +446,14 @@ func TestSparrowDiagnostics(t *testing.T) {
 		"x: service {\n  a(t: T): call\n}\nT: type {\n  b: String\n}\nf: sparrow.facet(\"x\") {\n  service(x) {\n    a = method()\n  }\n  T = struct {\n    removed(c: String, after = z)\n  }\n}\n":     "T has no member z to keep removed(c) after",
 		"x: service {\n  a(t: T): call\n}\nT: type {\n  b: String\n}\nf: sparrow.facet(\"x\") {\n  service(x) {\n    a = method()\n  }\n  removed(Gone)\n}\n":                                            "has no type or sigil Gone",
 	} {
-		_, res := build(t, map[string]string{"index.heron": shead + src})
+		_, res := build(t, map[string]string{"index.spar": shead + src})
 		if got := diags(res); !strings.Contains(got, want) {
 			t.Errorf("%q:\ngot  %q\nwant %q", src, got, want)
 		}
 	}
 }
 
-// writeTree writes files to a folder and checks its index.heron.
+// writeTree writes files to a folder and checks its index.spar.
 func writeTree(t *testing.T, dir string, files map[string]string) (*rpc.Model, *check.Result) {
 	t.Helper()
 	for name, src := range files {
@@ -463,7 +463,7 @@ func writeTree(t *testing.T, dir string, files map[string]string) (*rpc.Model, *
 			t.Fatal(err)
 		}
 	}
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	res := check.NewSession().Check(id)
 	return rpc.Build(res.Tree, res.Checker), res
 }
@@ -473,7 +473,7 @@ func writeTree(t *testing.T, dir string, files map[string]string) (*rpc.Model, *
 // reordered are reported; the tombstone and a new version are not.
 func TestSparrowRelease(t *testing.T) {
 	dir := t.TempDir()
-	m, res := writeTree(t, dir, map[string]string{"index.heron": notesSrc})
+	m, res := writeTree(t, dir, map[string]string{"index.spar": notesSrc})
 	if res.Diags.HasErrors() {
 		t.Fatalf("%s", diags(res))
 	}
@@ -497,7 +497,7 @@ func TestSparrowRelease(t *testing.T) {
 	changed := strings.Replace(notesSrc, "  title: String\n  body?: String\n", "  title: String\n", 1)
 	changed = strings.Replace(changed, "    watch_note      = method<shared>()\n", "", 1)
 	changed = strings.Replace(changed, "    delete_note     = method()\n", "    delete_note     = method()\n    watch_note      = method<shared>()\n", 1)
-	m2, res := writeTree(t, dir, map[string]string{"index.heron": changed})
+	m2, res := writeTree(t, dir, map[string]string{"index.spar": changed})
 	if res.Diags.HasErrors() {
 		t.Fatalf("%s", diags(res))
 	}
@@ -518,14 +518,14 @@ func TestSparrowRelease(t *testing.T) {
 	}
 	// A tombstone keeps the slot; a new version is a new release.
 	kept := strings.Replace(changed, "  Note = struct {", "  Draft = struct {\n    removed(body?: String, after = title)\n  }\n\n  Note = struct {", 1)
-	m3, _ := writeTree(t, dir, map[string]string{"index.heron": kept})
+	m3, _ := writeTree(t, dir, map[string]string{"index.spar": kept})
 	for _, l := range m3.Lints {
 		if strings.Contains(l.Message, "Draft lost body") {
 			t.Errorf("the tombstone: %s", l.Message)
 		}
 	}
 	bumped := strings.Replace(changed, `version = "1.0.0"`, `version = "2.0.0"`, 1)
-	m4, _ := writeTree(t, dir, map[string]string{"index.heron": bumped})
+	m4, _ := writeTree(t, dir, map[string]string{"index.spar": bumped})
 	if len(m4.Lints) != 0 {
 		t.Errorf("a new version: %v", m4.Lints)
 	}
@@ -539,11 +539,11 @@ func TestSparrowRelease(t *testing.T) {
 // facet and hashes to its hash, its readable form, each interface, and the
 // schema.
 func TestSparrowFiles(t *testing.T) {
-	src, err := os.ReadFile(filepath.Join("testdata", "hub_admin", "index.heron"))
+	src, err := os.ReadFile(filepath.Join("testdata", "hub_admin", "index.spar"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, _ := build(t, map[string]string{"index.heron": string(src)})
+	m, _ := build(t, map[string]string{"index.spar": string(src)})
 	files, err := m.SparrowFiles()
 	if err != nil {
 		t.Fatal(err)
@@ -622,7 +622,7 @@ func ann(a schema.Annotations, key string) any { return rpc.AnnotationValue(a[ke
 // std/sparrow keeps its own copy of the core status codes, which must be
 // the table go/status carries.
 func TestSparrowCodes(t *testing.T) {
-	_, res := build(t, map[string]string{"index.heron": shead})
+	_, res := build(t, map[string]string{"index.spar": shead})
 	got := codeEnum(res.Tree, "std/sparrow", "Code")
 	n := 0
 	for c := status.Code(0); c.IsDefined(); c++ {
@@ -640,7 +640,7 @@ func TestSparrowCodes(t *testing.T) {
 // key, as plain text with its escapes resolved; a tombstone keeps its doc,
 // and a sparrow.ByteStream field is a byte stream.
 func TestSparrowDocKey(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": `import("std/types@3", "std/sparrow@3")
+	m, res := build(t, map[string]string{"index.spar": `import("std/types@3", "std/sparrow@3")
 
 /// Files.
 files: service {

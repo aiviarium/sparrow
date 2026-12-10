@@ -14,7 +14,7 @@ import (
 
 // schemaTree is a package of interface elements with kinds, annotations,
 // flags and categories of its own, and types with nested fields.
-const schemaTree = "testdata/schema/index.heron"
+const schemaTree = "testdata/schema/index.spar"
 
 // siteFiles renders a site and returns its files by path.
 func siteFiles(t *testing.T, s *Site) map[string]string {
@@ -151,14 +151,14 @@ func TestKindPage(t *testing.T) {
 	h := mainOf(panel)
 	mustHave(t, "panel", h,
 		`<p class="lead">A screen made of controls.</p>`,
-		`<dt>.heron</dt>`, `<dt>.heron.md</dt>`, `&lt;panel id=&#34;name&#34; title=&#34;…&#34;&gt;…&lt;/panel&gt;`,
+		`<dt>.spar</dt>`, `<dt>.spar.md</dt>`, `&lt;panel id=&#34;name&#34; title=&#34;…&#34;&gt;…&lt;/panel&gt;`,
 		`<dt>Layer</dt><dd>Contract</dd>`,
 		`<dt>Belongs to</dt><dd><a class="ref" href="_schema.html#doc.block"><code>block</code></a></dd>`,
 		`<dt>Goes inside</dt><dd>any kind that accepts <a class="ref" href="_schema.html#doc.block"><code>block</code></a></dd>`,
 		`<span class="hold-group"><a class="ref" href="_schema.html#ui.control"><code>control</code></a>: <a class="ref" href="_schema.ui.button.html"><code>button</code></a>, <a class="ref" href="_schema.ui.input.html"><code>input</code></a></span>`,
 		`other: <a class="ref" href="_schema.ui.footer.html"><code>footer</code></a> <span class="mark">at most 1</span>`,
 		`id="ui.panel.params"`, `<code class="fname">title</code>`,
-		`id="ui.panel.example"`, `role="tablist" aria-label="Example forms"`, `>.heron</button>`, `>.heron.md</button>`, `>Rendered</button>`,
+		`id="ui.panel.example"`, `role="tablist" aria-label="Example forms"`, `>.spar</button>`, `>.spar.md</button>`, `>Rendered</button>`,
 		`id="ui.panel.checked_by"`, `<code class="code-id">footer</code>`,
 		`id="ui.panel.used_in"`, `1 node of the tree`,
 	)
@@ -173,7 +173,7 @@ func TestKindPage(t *testing.T) {
 	footer := mainOf(f["_schema.ui.footer.html"])
 	mustHave(t, "footer", footer, `<dt>Goes inside</dt><dd><a class="ref" href="_schema.ui.panel.html"><code>panel</code></a></dd>`, `panel_example`)
 	// The fields a kind's body declares.
-	mustHave(t, "input", mainOf(f["_schema.ui.input.html"]), `id="ui.input.fields"`, `<code class="fname">placeholder</code>`)
+	mustHave(t, "input", mainOf(f["_schema.ui.input.html"]), `id="ui.input-fields"`, `<code class="fname">placeholder</code>`)
 	// References name categories by their names, never expanded.
 	rule := mainOf(f["_schema.spec.rule.html"])
 	mustHave(t, "rule", rule, `<dt>References</dt><dd><a class="ref" href="_schema.html#spec.motivation"><code>motivation</code></a>, <a class="ref" href="_schema.spec.actor.html"><code>actor</code></a>`)
@@ -195,21 +195,21 @@ func TestGeneratedExamples(t *testing.T) {
 			}
 			shown++
 			dir := t.TempDir()
-			for _, form := range []struct{ file, src string }{{"index.heron", ex.heron}, {"example.heron.md", ex.md}} {
+			for _, form := range []struct{ file, src string }{{"index.spar", ex.src}, {"example.spar.md", ex.md}} {
 				if form.src == "" {
 					continue
 				}
 				d := filepath.Join(dir, strings.ReplaceAll(form.file, ".", "_"))
 				os.MkdirAll(d, 0o755)
 				idx := ex.imports
-				if form.file == "index.heron" {
+				if form.file == "index.spar" {
 					idx += form.src + "\n"
 				} else {
-					idx += "include(\"./example.heron.md\")\n"
+					idx += "include(\"./example.spar.md\")\n"
 					os.WriteFile(filepath.Join(d, form.file), []byte(form.src+"\n"), 0o644)
 				}
-				os.WriteFile(filepath.Join(d, "index.heron"), []byte(idx), 0o644)
-				id, _ := resolve.Canonical(filepath.Join(d, "index.heron"))
+				os.WriteFile(filepath.Join(d, "index.spar"), []byte(idx), 0o644)
+				id, _ := resolve.Canonical(filepath.Join(d, "index.spar"))
 				if res := check.NewSession().Check(id); res.Diags.HasErrors() {
 					t.Errorf("%s: the %s example doesn't check: %v", k.Path(), form.file, res.Diags)
 				}
@@ -238,7 +238,7 @@ func TestGeneratedExamples(t *testing.T) {
 				}
 			}
 		}
-		if ex := s.example(k); k == nil || ex == nil || !strings.Contains(ex.heron, want) {
+		if ex := s.example(k); k == nil || ex == nil || !strings.Contains(ex.src, want) {
 			t.Errorf("%s: the example lacks %q", path, want)
 		}
 	}
@@ -250,12 +250,12 @@ func TestAnnotationPage(t *testing.T) {
 	t.Parallel()
 	f := siteFiles(t, site(t, schemaTree))
 	h := mainOf(f["_schema.ui.shortcut.html"])
-	mustHave(t, "shortcut", h, `<figcaption class="code-title"><span>index.heron</span>`,
+	mustHave(t, "shortcut", h, `<figcaption class="code-title"><span>index.spar</span>`,
 		`<dt>Attaches to</dt><dd><a class="ref" href="_schema.html#ui.control"><code>control</code></a></dd>`,
 		`<dt>Repeatable</dt><dd>No</dd>`, `<code class="fname">keys</code>`, `id="ui.shortcut.checked_by"`, `id="rules.one_shortcut--ui.shortcut"`)
 	mustHave(t, "@shortcut title", f["_schema.ui.shortcut.html"], `<h1 class="page-title">@shortcut</h1>`)
 	touch := mainOf(f["_schema.spec.touch.html"])
-	mustHave(t, "touch", touch, `<dt>Attaches to</dt><dd>any node</dd>`, `std/spec/package.heron`)
+	mustHave(t, "touch", touch, `<dt>Attaches to</dt><dd>any node</dd>`, `std/spec/package.spar`)
 	cov := mainOf(f["_schema.schema.highlight.html"])
 	mustHave(t, "highlight", cov, `<dt>Repeatable</dt><dd>No</dd>`)
 }
@@ -301,8 +301,8 @@ func TestTypeViews(t *testing.T) {
 	if !strings.Contains(v, "tls = Tls(") || !strings.Contains(v, "ports = [Port(number = 0)]") {
 		t.Errorf("the example value is %q", v)
 	}
-	os.WriteFile(filepath.Join(dir, "index.heron"), append(src, []byte("\n"+v+"\n")...), 0o644)
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	os.WriteFile(filepath.Join(dir, "index.spar"), append(src, []byte("\n"+v+"\n")...), 0o644)
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	if res := check.NewSession().Check(id); res.Diags.HasErrors() {
 		t.Errorf("the example value doesn't check: %v", res.Diags)
 	}
@@ -389,10 +389,10 @@ StoreError: error(400) {
   title = "the store can't serve it"
 }
 `
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	f := siteFiles(t, s)
 	h := mainOf(f["_schema.types.error.html"])
 	mustHave(t, "error", h,
@@ -427,10 +427,10 @@ ui: package(version = "1.0") {
   }
 }
 ` + schema
-		if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		s := site(t, filepath.Join(dir, "index.heron"))
+		s := site(t, filepath.Join(dir, "index.spar"))
 		var out []string
 		if s.schema != nil {
 			for _, p := range s.schema.pkgs {

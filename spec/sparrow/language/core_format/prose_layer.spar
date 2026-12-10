@@ -1,0 +1,87 @@
+@display("Prose")
+prose_layer: section {
+  | Prose is written in lines that start with `|`, in `{{ }}` blocks, or in whole [prose files](#language.core_format.prose_layer.prose_file), and documentation in lines that start with `///`. These forms use the same
+  | text, which the [Markup](#language.markup) section covers. The [grammar](#language.grammar.prose)
+  | says how it's read.
+
+  prose_body: term {{
+    A body written as `{{ … }}` in place of `{ … }`. Its content is prose without
+    prefixes, with the common indentation removed, up to the closing `}}`, and it's the
+    same text as the equivalent `|` lines. It also works as a value,
+    `rationale = {{ … }}`, and as a bare member, where it's the node's own text.
+  }}
+
+  prose_file: term {{
+    A file ending in `.spar.md`, with a prose root. It reads as Markdown with links,
+    `$` [insertions](#language.markup.inserts.insertion) and [kind elements](#language.markup.tags.component_tag). Its headings are sections, each named by
+    its `{#name}`, as `## Limits {#refund_limits}`; its elements with an `id` are nodes; and
+    fenced blocks marked `heron` outside an element are read in place as members of the
+    current section. Its
+    nodes go under the scope the file is included at.
+  }}
+
+  prose_lines: term {{
+    A node's own text, in lines starting with `|` among its other members. Consecutive
+    lines form one text, and a bare `|` separates paragraphs. After `=`, `|` starts a
+    prose value of the core type `Prose`.
+  }}
+
+  doc_lines: term {{
+    Consecutive `///` lines before a member. They join into its `@doc`, with the same text
+    rules as `|` lines, and a blank line ends them.
+  }}
+
+  docs_are_doc: rule(system.checker) {
+    must {{ attach [doc lines](#language.core_format.prose_layer.doc_lines) to the member after them as its `@doc` }}
+  }
+
+  prose_needs_a_kind: rule(system.checker) {
+    if {{ a node whose kind doesn't accept prose has `|` lines or a `{{ }}` body }}
+    must {{ report takes no prose }}
+  }
+
+  links_resolve: rule(system.checker) {
+    if {{ a link's `#path` doesn't name a node }}
+    must {{ report broken link with the closest name }}
+  }
+
+  tags_name_kinds: rule(system.checker) {
+    if {{ a tag doesn't name a kind in scope, or an attribute doesn't name a parameter of its kind }}
+    must {{ report unknown tag, or unknown attribute with the closest parameter }}
+  }
+
+  inserts_resolve: rule(system.checker) {
+    must {{ resolve an insert's path in the scope of the text it's written in, and report one that doesn't resolve as unknown name }}
+  }
+
+  headings_need_a_kind: rule(system.checker) {
+    if {{ a [prose file](#language.core_format.prose_layer.prose_file) has a heading and no kind with `heading = true` is in scope }}
+    must {{ report heading needs a kind }}
+  }
+
+  errors: section {
+    broken_link: error(422, id = "unresolved") {
+      title = "the link to #{path} doesn't resolve"
+      path: String
+      | Reported as [language.core_format.prose_layer.links_resolve] and [language.markup.links.node_links_resolve] say.
+    }
+
+    unknown_tag: error(422, id = "unresolved") {
+      title = "unknown tag <{name}>: a tag names a kind in scope"
+      name: String
+      | Reported as [language.core_format.prose_layer.tags_name_kinds] and [language.markup.tags.tags_are_kinds] say.
+    }
+
+    unknown_attribute: error(422, id = "unknown-argument") {
+      title = "<{kind}> takes no attribute {name}"
+      kind: String
+      name: String
+      | Reported as [language.core_format.prose_layer.tags_name_kinds] and [language.markup.tags.attributes_are_arguments] say.
+    }
+
+    heading_needs_kind: error(422, id = "unresolved") {
+      title = "a heading needs a kind with heading = true in scope, such as section from std/doc"
+      | Reported as [language.core_format.prose_layer.headings_need_a_kind] says.
+    }
+  }
+}

@@ -501,7 +501,7 @@ type Tree struct {
 	// Context is the outermost scope, if the tree was resolved against one.
 	Context *Scope
 	// Targets maps each string of an import or include directive to the
-	// file it names (a package's entry file, a folder's index.heron), and
+	// file it names (a package's entry file, a folder's index.spar), and
 	// each macro's source string to its template file, for go-to-definition
 	// from the string.
 	Targets map[*syntax.Node]FileID

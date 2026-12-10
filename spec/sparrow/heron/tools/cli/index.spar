@@ -1,0 +1,36 @@
+include(
+  "./check.spar",
+  "./fmt.spar",
+  "./lint.spar",
+  "./fix.spar",
+  "./run.spar",
+  "./plan.spar",
+  "./generate.spar",
+  "./agents.spar",
+  "./lsp.spar",
+  "./mcp.spar",
+  "./query.spar",
+  "./serve.spar",
+  "./dev.spar",
+  "./help.spar",
+  "./version.spar",
+)
+
+| The `heron` binary's subcommands, one reference each: usage, arguments, options, exit
+| codes and examples. `heron check`, `heron fmt` and `heron generate` are the
+| [language's commands](#sparrow.language.commands) of the `sparrow` binary, with Heron's
+| stages and targets added, and `lint`, `fix`, `run`, `plan`, `lsp`, `query`, `mcp`, `dev`,
+| `agents` and `serve` are Heron's own. Each is declared as a call is, its parameters its arguments and,
+| marked `@option`, its options, so its usage line is derived from its declaration.
+|
+| The commands share their conventions. Options come before the positional arguments and
+| take one dash or two, except `heron run`'s, which take two. No option has a short form
+| or reads an environment variable. `check`, `lint` and `fix` print diagnostics to standard output, one per
+| line, with paths relative to the working folder; `run` and `generate`, which check the
+| tree before they work, print its errors to standard error. Messages about the command
+| itself go to standard error, prefixed with `heron ‹command›:`. Exit status 2 is a usage error, 1 a failure of
+| what the command did, and 0 success.
+
+scriptable: goal(measure = "Every command exits with a status a script can act on.") {{
+  Scripts, CI jobs and agents drive Heron from the command line and know what happened from its exit status and output alone.
+}}

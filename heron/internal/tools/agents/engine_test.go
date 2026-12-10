@@ -15,7 +15,7 @@ func projected(t *testing.T, files map[string]string, in agents.Input) *agents.O
 	tr, res, _ := tree(t, files)
 	in.Tree, in.Checker = tr, res.Checker
 	if in.Entry == "" {
-		in.Entry = "index.heron"
+		in.Entry = "index.spar"
 	}
 	out, err := agents.Project(in)
 	if err != nil {
@@ -102,15 +102,15 @@ func TestProjectionIsDeterministic(t *testing.T) {
 		in.Packs = packs
 		same(t, fmt.Sprint("packs ", packs), want, projected(t, specFirst.files, in))
 	}
-	swapped := map[string]string{"index.heron": specFirst.files["index.heron"]}
+	swapped := map[string]string{"index.spar": specFirst.files["index.spar"]}
 	for _, s := range [][2]string{
 		{"implements = [payments, shared]", "implements = [shared, payments]"},
 		{"implements = [shared, refunds]", "implements = [refunds, shared]"},
 	} {
-		if !strings.Contains(swapped["index.heron"], s[0]) {
+		if !strings.Contains(swapped["index.spar"], s[0]) {
 			t.Fatalf("the case no longer holds %q", s[0])
 		}
-		swapped["index.heron"] = strings.Replace(swapped["index.heron"], s[0], s[1], 1)
+		swapped["index.spar"] = strings.Replace(swapped["index.spar"], s[0], s[1], 1)
 	}
 	// The agent export writes the tree as it is written, so it alone differs.
 	same(t, "implements shuffled", noContext(want), noContext(projected(t, swapped, base)))
@@ -147,7 +147,7 @@ func manyRules(n int) map[string]string {
 		fmt.Fprintf(&b, "r%02d: rule<critical> {\n  must {{ keep invariant %02d }}\n}\n\n", i, i)
 	}
 	b.WriteString("project(\".\") {}\n")
-	return map[string]string{"index.heron": b.String()}
+	return map[string]string{"index.spar": b.String()}
 }
 
 // The root rules keep to the level's length, drop rules from the end of
@@ -197,7 +197,7 @@ func TestFolderRulesBudget(t *testing.T) {
 		fmt.Fprintf(&b, "  r%02d: rule<high> {\n    must {{ keep invariant %02d }}\n  }\n\n", i, i)
 	}
 	b.WriteString("}\n\napp: project(\"./app\") {\n  implements = [big]\n}\n")
-	out := projected(t, map[string]string{"index.heron": b.String()}, agents.Input{Level: "minimal"})
+	out := projected(t, map[string]string{"index.spar": b.String()}, agents.Input{Level: "minimal"})
 	text := written(t, out, "app/AGENTS.md")
 	if n := strings.Count(text, "\n"); n > 40 {
 		t.Errorf("%d lines, over 40", n)
@@ -257,12 +257,12 @@ func skillDirs(out *agents.Output) []string {
 // A feature a project implements directly, and a critical or high feature,
 // get an implicit skill. Other features, and the features inside them, don't.
 func TestImplicitSkills(t *testing.T) {
-	out := projected(t, map[string]string{"index.heron": featuresSrc}, agents.Input{})
+	out := projected(t, map[string]string{"index.spar": featuresSrc}, agents.Input{})
 	if got, want := skillDirs(out), []string{"core", "payments"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("skills %v, want %v", got, want)
 	}
 	// A tree without a spec writes no implicit skill, and no spec line.
-	out = projected(t, map[string]string{"index.heron": `import("std/impl@1")
+	out = projected(t, map[string]string{"index.spar": `import("std/impl@1")
 
 | Just tools.
 
@@ -324,7 +324,7 @@ shop_pay: skill(shop.pay) {
   changing_pay: trigger {{ changing pay }}
 }
 `, outer, inner, huge)
-	out := projected(t, map[string]string{"index.heron": src}, agents.Input{})
+	out := projected(t, map[string]string{"index.spar": src}, agents.Input{})
 	dirs := skillDirs(out)
 	for _, d := range dirs {
 		if len(d) > 64 || strings.ContainsAny(d, "._") {
@@ -373,7 +373,7 @@ shop_pay: skill(shop.pay) {
 // a skill folder or plan that isn't generated is skipped.
 func TestTakenPaths(t *testing.T) {
 	taken := map[string]bool{".agents/skills/payments": true, "pay/AGENTS.md": true}
-	out := projected(t, map[string]string{"index.heron": featuresSrc}, agents.Input{
+	out := projected(t, map[string]string{"index.spar": featuresSrc}, agents.Input{
 		Taken: func(p string) bool { return taken[p] }})
 	if got, want := skillDirs(out), []string{"core"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("skills %v, want %v", got, want)

@@ -1,0 +1,14 @@
+@display("std/process")
+process: feature {
+  | Processes as a capability of a run: arguments are a list, so nothing is parsed or quoted by a shell.
+  |
+  | Its surface is declared in `std/process/package.spar`, whose types the API
+  | reference renders; each export is specified where its behaviour is:
+  |
+  | | Export           | Specified in                                                                                                                         |
+  | | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+  | | `run`, `Process` | [Processes](#language.scripting.processes_and_files.processes)                                                                       |
+  | | `run_each`, `Subtask` | [Processes](#language.scripting.processes_and_files.processes)                                                                  |
+  | | `ProcessError`   | [Processes](#language.scripting.processes_and_files.processes), [declared errors](#language.scripting.code.failures.declared_errors) |
+  | | `sh`             | [Quoting](#language.scripting.processes_and_files.quoting)                                                                           |
+}

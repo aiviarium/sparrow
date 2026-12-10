@@ -1,0 +1,392 @@
+lenses: section {
+  | One tree has readers who want different things from it: a developer who uses the product
+  | needs its pages and its reference, with each rule a line to open when they need it; a
+  | person who works on the product itself needs every rule in full, with its parts and its
+  | gaps. An agent or a reviewer wants the whole tree. A lens is one of these ways
+  | through the tree. Every lens of a site is rendered from the same checked tree in the same
+  | run, so no lens can drift from another. Lenses are declared in Heron, and a package
+  | adds its own beside the [standard lenses](#tools.docs.standard_lenses).
+
+  lens_kind: term {{
+    `name: lens { … }`, `std/site`'s kind for one way through a tree, named by its node's
+    name. Its fields: `title`, the name the lens switcher shows; `default`, whether the
+    lens is the one served at the site's root; `show`, the kinds and categories it renders
+    in full; `summarize`, the kinds it renders as one line that expands; `hide`, the kinds
+    it leaves out; `entry`, the [authored pages](#heron.markup.authored_pages.authored_page) its navigation puts
+    first; `depth`, how many levels of sections get pages of their own in it, in place of
+    the [site block](#tools.docs.extending.site_block)'s; `prefix`, the folder of the site its pages are written in;
+    `format`, what it's written as; `marks`, whether it reads [lens marks](#tools.docs.lenses.lens_mark); `budget`, the [size budget](#tools.agents.context.size_budget) of a file it writes in Markdown; and `kinds`, a `KindMarks`, whether it marks a node's kind with its icon, `ICON`, the default, or not at all, `NONE`.
+  }}
+
+  lens_format: term {{
+    `std/site`'s enum `LensFormat`, what a lens is written as: `HTML`, the default, as pages of
+    the site, or `MARKDOWN`, as the plain files of the [agent export](#tools.agents.context.agent_export).
+  }}
+
+  lens_mark: term {{
+    `@lens(names…)` on a node or a [prose run](#heron.markup.lens_marks.prose_run), or `@lens="names…"` on an
+    element: the [lenses](#tools.docs.lenses.lens_kind) the node or the block is for, each named by a reference to a
+    lens node.
+  }}
+
+  declaring: section {
+    | A lens is a node like any other: a package declares one where its readers need it, and
+    | a tree that declares a lens with the name of an imported one uses its own, as any name
+    | in scope shadows an imported one.
+
+    lens_fields: rule(sparrow.language.system.checker) {
+      must {{ check a lens's fields against `lens`'s declaration in `std/site`: `title` a `String`, `default` an optional `Bool`, `show`, `summarize`, `hide` and `entry` optional lists of references }}
+      example {{ `format = LensFormat.PDF` reports "LensFormat has no member PDF" }}
+    }
+
+    lens_fields_types: rule(sparrow.language.system.checker) {
+      must {{ check `depth` an optional `Int`, `prefix` a `String`, `format` an optional `LensFormat`, `marks` an optional `Bool`, `budget` an optional `Int` and `kinds` an optional `KindMarks` }}
+    }
+
+    lists_name_kinds: rule(sparrow.language.system.checker) {
+      if {{ an entry of a lens's `show`, `summarize` or `hide` names a node that's neither a kind nor a category }}
+      must {{ report not a kind at the entry }}
+    }
+
+    entry_names_pages: rule(sparrow.language.system.checker) {
+      if {{ an entry of a lens's `entry` names a node that isn't an [authored page](#heron.markup.authored_pages.authored_page) }}
+      must {{ report not an [authored page](#heron.markup.authored_pages.authored_page) at the entry }}
+    }
+
+    prefix_form: rule(sparrow.language.system.checker) {
+      if {{ a lens's `prefix` is anything but `""` or one path segment of lower-case letters, digits and `-` }}
+      must {{ report bad prefix at the prefix }}
+      example {{ `"contributor"` and `"explore"` are prefixes; `"/contributor/"`, `"Contributor"` and `"docs/contributor"` aren't }}
+    }
+
+    budget_form: rule(sparrow.language.system.checker) {
+      if {{ a lens's `budget` is below 500 }}
+      must {{ report bad budget at the budget }}
+      then {{ no [area file](#tools.agents.context.area_file) is split into parts smaller than a page of text }}
+    }
+
+    lens_names_resolve: rule(sparrow.language.system.checker) {
+      if {{ a name in a [lens mark](#tools.docs.lenses.lens_mark) or in a site block's `lenses` resolves to nothing in scope, or to a node that isn't a lens }}
+      must {{ report unknown lens with the lenses in scope, or not a lens, at the name, as an error }}
+    }
+
+    overriding: rule(sparrow.language.system.checker) {
+      while {{ a tree declares a lens with the name of a lens it imports, as `user` }}
+      must {{ resolve that name, in the [site block](#tools.docs.extending.site_block) and in every [lens mark](#tools.docs.lenses.lens_mark) of the tree, to the tree's own lens }}
+      then {{ a package overrides a standard lens by declaring one of the same name, and the standard one is left as it was for every other tree }}
+    }
+
+    @display("Declaring a lens")
+    declaring_a_lens: example {
+      | ```sparrow
+      | import("std/site@2", "std/spec@3")
+      |
+      | /// For the support team: the commands they run and the errors customers meet.
+      | support: lens {
+      |   title = "Support"
+      |   show = [site.authored, spec.command, types.error]
+      |   prefix = "support"
+      | }
+      |
+      | site {
+      |   lenses = [user, support, explore]
+      | }
+      | ```
+    }
+  }
+
+  choosing: section {
+    | The [site block](#tools.docs.extending.site_block) chooses which lenses a site builds and in what order the lens switcher
+    | lists them, as `site { lenses = [user, contributor, explore] }`.
+
+    lenses_built: rule(system.docs_generator) {
+      must {{ build one set of pages for each lens the site block's `lenses` lists, in one run, from the one checked tree }}
+    }
+
+    lenses_unset: rule(system.docs_generator) {
+      while {{ the [site block](#tools.docs.extending.site_block) sets no `lenses`, or the tree has no [site block](#tools.docs.extending.site_block) }}
+      must {{ build the `explore` lens alone, at the site's root, with no lens switcher }}
+      then {{ a tree that chooses no lens gets the full site it got before lenses existed }}
+    }
+
+    no_lens: rule(sparrow.language.system.checker) {
+      if {{ a [site block](#tools.docs.extending.site_block) sets `lenses` to an empty list }}
+      must {{ report an empty lens list at the list }}
+    }
+
+    one_default: rule(sparrow.language.system.checker) {
+      if {{ the lenses a [site block](#tools.docs.extending.site_block) lists don't include a lens whose `default` is true, or include more than one }}
+      must {{ report one default lens at the `lenses` list }}
+    }
+
+    default_at_root: rule(system.docs_generator) {
+      must {{ serve the default lens at the site's root, whatever its `prefix`, and every other lens of the list under its `prefix` }}
+    }
+
+    empty_prefix_only_default: rule(sparrow.language.system.checker) {
+      if {{ a lens of a site block's `lenses` other than its default one has the `prefix` `""` }}
+      must {{ report bad prefix at the `lenses` list, naming the lens }}
+    }
+
+    distinct_prefixes: rule(sparrow.language.system.checker) {
+      if {{ two lenses of a site block's `lenses`, neither of them its default one, have the same `prefix`, or one of them has the `prefix` of the `agent` lens in scope }}
+      must {{ report prefix taken at the `lenses` list }}
+    }
+
+    html_lenses_only: rule(sparrow.language.system.checker) {
+      if {{ a site block's `lenses` lists a lens whose `format` is `MARKDOWN` }}
+      must {{ report not a site lens at the entry }}
+      then {{ the site's lenses are its pages, and the [agent export](#tools.agents.context.agent_export) is written through the `agent` lens alone }}
+    }
+  }
+
+  what_a_lens_shows: section {
+    | A lens decides each node by its kind and by the [lens marks](#tools.docs.lenses.lens_mark) on it and above it. A
+    | node is rendered in full, rendered as a [summary line](#tools.docs.lenses.what_a_lens_shows.summary_line), or left out.
+
+    summary_line: term {{
+      A node rendered as one line at its anchor: a rule's badges and text, or else the node's
+      [display name](#sparrow.language.core_format.naming.display_name) and the first sentence of its prose, with a disclosure that opens the
+      node in full in place, without a script.
+    }}
+
+    named_nodes_decided: rule(system.docs_generator) {
+      must {{ decide each named node of the tree on its own, and render the nodes a node's prose builds, such as its paragraphs, lists, [tables](#sparrow.language.markup.components.table) and tags, with that node }}
+    }
+
+    kind_lists: rule(system.docs_generator) {
+      must {{ leave out a node whose kind the lens's `hide` names, render as a [summary line](#tools.docs.lenses.what_a_lens_shows.summary_line) a node whose kind `summarize` names, and render in full a node whose kind `show` names, by the first of these that holds }}
+      then {{ a list naming the kind itself takes precedence over one naming its category, and between two lists naming the same kind or category, `hide` takes precedence over `summarize` and `summarize` over `show` }}
+      example {{ with `show = [doc.block]` and `hide = [spec.rule]`, a rule is left out though its kind is a block }}
+    }
+
+    kind_lists_categories: rule(system.docs_generator) {
+      must {{ do the same with each of the kind's categories where none holds }}
+    }
+
+    unlisted_kinds: rule(system.docs_generator) {
+      while {{ a node's kind and its categories are in none of the lens's three lists }}
+      must {{ treat the node as its parent is treated, and treat a child of the tree's root as rendered in full when the lens sets no `show` and as left out when it does }}
+      then {{ `show` lists what a lens keeps: in a lens whose `show` names `site.authored` alone, a guide's own sections show with it, and the tree's sections don't }}
+    }
+
+    lens_depth: rule(system.docs_generator) {
+      while {{ a lens sets `depth` }}
+      must {{ give pages of their own, in that lens, to the sections and [folder scopes](#sparrow.language.core_format.mounts.folder_scope) less than its `depth` levels down, in place of the [site block](#tools.docs.extending.site_block)'s `depth`, and show a deeper section on its nearest ancestor's page, under its heading }}
+      then {{ a lens can give its reader fewer, longer pages than the [site block](#tools.docs.extending.site_block) gives the others }}
+    }
+
+    examples_follow_rule: rule(system.docs_generator) {
+      while {{ a lens leaves a rule out and keeps the kind of an example under the rule }}
+      must {{ leave the rule's examples out with it, unless an example has a [lens mark](#tools.docs.lenses.lens_mark) of its own that names the lens, and keep every example that isn't the rule's }}
+      then {{ a lens without rules doesn't show a rule's title as the empty heading of its examples }}
+      @display("A rule's example")
+      rule_example: example {
+        | ```sparrow
+        | import("std/site@2", "std/spec@3")
+        |
+        | reader: actor {{ Someone who follows a link. }}
+        |
+        | naming: section {
+        |   link_lookup: rule(reader) {
+        |     must {{ find a link's target by its path }}
+        |     example {{ `[Orders](#naming)` links this section }}
+        |   }
+        |
+        |   a_link: example {{ `[Orders](#naming)` }}
+        | }
+        |
+        | brief: lens {
+        |   title = "Brief"
+        |   default = true
+        |   hide = [spec.rule]
+        |   prefix = ""
+        | }
+        |
+        | site {
+        |   lenses = [brief, explore]
+        | }
+        | ```
+        |
+        | The `brief` lens shows `a_link` on the page of `naming`, and neither `link_lookup` nor its example.
+      }
+    }
+
+    containers_kept: rule(system.docs_generator) {
+      while {{ a lens leaves a section out and keeps a node below it }}
+      must {{ keep the section's heading, and its page where it's a [page node](#tools.docs.site.page_node), as the place of the nodes it keeps, without the section's own prose }}
+    }
+
+    empty_containers_dropped: rule(system.docs_generator) {
+      while {{ a lens doesn't show any of a section's or a [folder scope](#sparrow.language.core_format.mounts.folder_scope)'s subtree, neither a node below it nor a [prose run](#heron.markup.lens_marks.prose_run) of its own }}
+      must_not {{ give the section or the scope a heading, a page or a place in the navigation in that lens }}
+      then {{ a folder whose pages and prose are all marked for `contributor` has no empty page in `user` }}
+    }
+
+    marked_nodes: rule(system.docs_generator) {
+      while {{ a node or a [prose run](#heron.markup.lens_marks.prose_run) has a [lens mark](#tools.docs.lenses.lens_mark) }}
+      must {{ leave it, with its subtree, out of every lens the mark doesn't name, except `explore` and a lens whose `marks` is false }}
+    }
+
+    marks_unread: rule(system.docs_generator) {
+      while {{ a lens's `marks` is false }}
+      must {{ decide every node and [prose run](#heron.markup.lens_marks.prose_run) by the lens's kind lists alone, whatever [lens marks](#tools.docs.lenses.lens_mark) it has }}
+      then {{ a lens for every reader of the whole tree, as `agent` is, isn't narrowed by marks written for the site's audiences }}
+    }
+
+    mark_keeps_node: rule(system.docs_generator) {
+      while {{ a [lens mark](#tools.docs.lenses.lens_mark) names a lens whose lists would leave the marked node out }}
+      must {{ render the node in full in that lens }}
+      then {{ `@lens(support)` on a section shows the section and its prose in the `support` lens declared above, which doesn't show the tree's sections by their kind }}
+    }
+
+    marks_inherit: rule(system.docs_generator) {
+      while {{ a node or a [prose run](#heron.markup.lens_marks.prose_run) below a marked node doesn't have a [lens mark](#tools.docs.lenses.lens_mark) of its own }}
+      must {{ give it the lenses of the nearest marked node above it }}
+    }
+
+    inner_mark_narrows: rule(system.docs_generator) {
+      while {{ a marked node contains a node or a [prose run](#heron.markup.lens_marks.prose_run) marked with a lens its own mark doesn't name }}
+      must {{ leave the inner one out of that lens too }}
+      then {{ a [lens mark](#tools.docs.lenses.lens_mark) narrows the lenses of what's above it and never widens them }}
+    }
+
+    links_across_lenses: rule(system.docs_generator) {
+      while {{ a link on a page of one lens leads to a node that lens leaves out }}
+      must {{ link the node's anchor on its page in the first lens of the site's `lenses` that shows it, with that lens named only in the link's tooltip, as "Opens in the Contributor docs" }}
+      then {{ a user's page can link a part, which opens in `contributor`, and every link reads as its words alone }}
+    }
+  }
+
+  navigation: section {
+    | A lens has one navigation, the same in kind whatever the lens shows: the pages it
+    | keeps, as the tree nests them. The pages themselves are the same [page nodes](#tools.docs.site.page_node) in any
+    | lens that keeps them.
+
+    one_navigation: rule(system.docs_generator) {
+      must {{ list in each [site area](#tools.docs.site.site_area)'s navigation the pages the lens keeps in it, nested as the tree nests them and in the order the tree writes them, each branch a disclosure, with the current page's branch open }}
+      then {{ a lens's navigation reads the same way as any other's, and a label doesn't stand among the links of one level }}
+    }
+
+    one_navigation_entries: rule(system.docs_generator) {
+      must {{ list the pages its `entry` names first, in that order, at the top of their area's navigation, and not again in their place }}
+    }
+
+    one_home: rule(system.docs_generator) {
+      must {{ show on a lens's home page the site's title and the root's prose the lens keeps }}
+      then {{ the home page links to every top-level entry of its area, in every lens }}
+    }
+
+    one_home_primary: rule(system.docs_generator) {
+      must {{ show the first page its `entry` names, or else the first [authored page](#heron.markup.authored_pages.authored_page) it keeps, as the primary link, with the page's title and the first sentence of its prose }}
+    }
+
+    one_home_cards: rule(system.docs_generator) {
+      must {{ show a card for each other top-level entry of the navigation of the home page's [site area](#tools.docs.site.site_area), with the page's title, the icon its author gives it, and the first sentence of its prose where it has one }}
+    }
+
+    api_scopes_in_reference: rule(system.docs_generator) {
+      while {{ a section or a [folder scope](#sparrow.language.core_format.mounts.folder_scope) holds a service and no [page node](#tools.docs.site.page_node) of its own but the service's and those of the sections that contain only its errors, as a folder that describes one API does }}
+      must {{ put its page in the Reference [site area](#tools.docs.site.site_area), which lists the service, and leave it out of the navigation of every other area }}
+      then {{ an API is listed once, in the reference, and never as a page of the docs beside the pages a reader reads through }}
+    }
+
+    nav_by_area: rule(system.docs_generator) {
+      must {{ split each lens's navigation by [site area](#tools.docs.site.site_area), so each area's tab, or its entry of the [area switcher](#tools.docs.site.area_switcher), shows its part of the lens's navigation }}
+    }
+
+    site_pages_last: rule(system.docs_generator) {
+      must {{ list, at the bottom of the navigation of every [site area](#tools.docs.site.site_area), the lens's [site pages](#tools.docs.site.site_page) it has, as one group set apart from the area's own entries }}
+      then {{ the features, the errors and the glossary are a link away from every page, and none is listed twice }}
+    }
+
+    site_pages_last_order: rule(system.docs_generator) {
+      must {{ list the features, the errors, the glossary and the [gaps page](#heron.specifications.traceability.gaps_page), in that order, each once }}
+    }
+  }
+
+  errors: section {
+    @display("Bad budget")
+    bad_budget: error(422, id = "lens") {
+      title = "{lens}: a budget is at least 500 tokens, not {budget}"
+      lens: String
+      budget: String
+      | Reported as [tools.docs.lenses.declaring.budget_form] says.
+    }
+
+    @display("Not a site lens")
+    markdown_lens_listed: error(422, id = "lens") {
+      title = "{lens} is written as Markdown; a site's lenses are written as HTML, and heron agents writes the agent lens"
+      lens: String
+      | Reported as [tools.docs.lenses.choosing.html_lenses_only] says.
+    }
+
+    @display("Unknown lens")
+    unknown_lens: error(422, id = "unresolved") {
+      title = "unknown lens {name}; the lenses in scope are {names}"
+      name: String
+      names: String
+      | A [lens mark](#tools.docs.lenses.lens_mark) or a site block's `lenses` naming a lens that's declared nowhere in scope.
+      | Reported as [tools.docs.lenses.declaring.lens_names_resolve] says.
+    }
+
+    @display("Not a lens")
+    not_a_lens: error(422, id = "lens") {
+      title = "{name} is a {kind}, not a lens"
+      name: String
+      kind: String
+      | A [lens mark](#tools.docs.lenses.lens_mark) or a site block's `lenses` naming a node of another kind.
+      | Reported as [tools.docs.lenses.declaring.lens_names_resolve] says.
+    }
+
+    @display("Not a kind")
+    lens_not_a_kind: error(422, id = "lens") {
+      title = "{name} is a {kind}; a lens's {field} lists kinds and categories"
+      name: String
+      kind: String
+      field: String
+      | Reported as [tools.docs.lenses.declaring.lists_name_kinds] says.
+    }
+
+    @display("Not an authored page")
+    entry_not_a_page: error(422, id = "lens") {
+      title = "{name} is a {kind}; a lens's entry lists guides, how-tos, concepts and tutorials"
+      name: String
+      kind: String
+      | Reported as [tools.docs.lenses.declaring.entry_names_pages] says.
+    }
+
+    @display("No lens")
+    no_lens: error(422, id = "lens") {
+      title = "the site builds no lens: name at least one in lenses"
+      | Reported as [tools.docs.lenses.choosing.no_lens] says.
+    }
+
+    @display("One default lens")
+    one_default_lens: error(422, id = "lens") {
+      title = "a site has exactly one default lens; {count} of {names} set default = true"
+      count: String
+      names: String
+      | Set `default = true` on the lens the site's root serves, and on no other lens of the list.
+      | Reported as [tools.docs.lenses.choosing.one_default] says.
+    }
+
+    @display("Bad prefix")
+    bad_prefix: error(422, id = "lens") {
+      title = "{lens}: {reason}"
+      lens: String
+      reason: String
+      | A prefix is `""` or one lower-case path segment. The default lens alone is written at the root.
+      | Reported as [tools.docs.lenses.choosing.empty_prefix_only_default] and [tools.docs.lenses.declaring.prefix_form] say.
+    }
+
+    @display("Prefix taken")
+    prefix_taken: error(422, id = "lens") {
+      title = "{lens} and {other} are both served under {prefix}/"
+      lens: String
+      other: String
+      prefix: String
+      | Reported as [tools.docs.lenses.choosing.distinct_prefixes] says.
+    }
+  }
+}

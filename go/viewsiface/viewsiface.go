@@ -66,7 +66,7 @@ var decoded = sync.OnceValue(func() *schema.Interface {
 })
 
 // Interface returns the interface document sparrow.views 1.1.0, written in
-// Heron in spec/sparrow/views/contract.heron. It carries no annotations.
+// Heron in spec/sparrow/views/contract.spar. It carries no annotations.
 func Interface() *schema.Interface { return decoded().Clone() }
 
 var ifaceHash = sync.OnceValue(func() []byte {

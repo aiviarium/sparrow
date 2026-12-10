@@ -180,7 +180,7 @@ func ElementAnnotationsWith(f *File, tag *syntax.Node, sc *Scope, raw func(name 
 		if argStart < 0 {
 			head = len(src)
 		}
-		t := syntax.Parse("element.heron", src+"\nx: y\n")
+		t := syntax.Parse("element.spar", src+"\nx: y\n")
 		var ann *syntax.Node
 		t.Root.Walk(func(n *syntax.Node) bool {
 			if ann == nil && n.Kind == syntax.Annotation {

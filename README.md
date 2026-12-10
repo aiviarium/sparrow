@@ -39,7 +39,7 @@ test-vectors/              Test vectors, one JSON file per area, and their forma
 tools/vectorgen-go/        Go program that generates the vectors (canonical reference)
 tools/verify-js/           Independent Node.js verifier (cbor2 + node:crypto)
 e2e/browser/               Browser end-to-end test: a minimal page in headless Chromium (Playwright)
-index.heron                Sparrow's implementation tree: it imports spec/sparrow
+index.spar                Sparrow's implementation tree: it imports spec/sparrow
 scripts/                   check (every check), heron, pages, dist, public-check
 ```
 

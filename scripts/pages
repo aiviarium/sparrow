@@ -10,7 +10,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 mkdir -p "$1"
 out="$(cd "$1" && pwd)"
 rm -rf "${out:?}"/*
-# The generator writes .heron/docs under the directory it runs in.
+# The generator writes .spar/docs under the directory it runs in.
 mkdir -p "$root/.cache"
 work="$(mktemp -d "$root/.cache/pages.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
@@ -18,10 +18,10 @@ trap 'rm -rf "$work"' EXIT
 for site in sparrow heron; do
   mkdir -p "$work/$site"
   (cd "$work/$site" && "$root/.cache/bin/heron" generate --entry "$root/docs/$site" docs >/dev/null)
-  test -f "$work/$site/.heron/docs/index.html"
+  test -f "$work/$site/.spar/docs/index.html"
 done
-cp -r "$work/sparrow/.heron/docs/." "$out/"
+cp -r "$work/sparrow/.spar/docs/." "$out/"
 mkdir -p "$out/heron"
-cp -r "$work/heron/.heron/docs/." "$out/heron/"
+cp -r "$work/heron/.spar/docs/." "$out/heron/"
 touch "$out/.nojekyll"
 echo "$out: $(find "$out" -name '*.html' | wc -l | tr -d ' ') pages"

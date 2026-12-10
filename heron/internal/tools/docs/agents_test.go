@@ -60,8 +60,7 @@ var (
 // field numbers collide from the index and one file of Sparrow's.
 func TestAgentExportOfSpec(t *testing.T) {
 	t.Parallel() // a session and site of its own; the slow tests run at once
-	t.Run("spec", func(t *testing.T) { agentExportOfSpec(t, entries["spec"], false) })
-	t.Run("sparrow", func(t *testing.T) { agentExportOfSpec(t, sparrowEntry, true) })
+	agentExportOfSpec(t, entries["spec"], true)
 }
 
 func agentExportOfSpec(t *testing.T, entry string, language bool) {
@@ -134,10 +133,11 @@ func agentExportOfSpec(t *testing.T, entry string, language bool) {
 	if strings.Contains(idx, "language.apis.sparrow.numbering.md") {
 		t.Error("INDEX.md maps a file below a top area")
 	}
-	// Sparrow's package has more top areas than the spec package.
+	// Sparrow's package, with its language and Heron's sections, has more
+	// top areas than a spec of its own.
 	limit := 2000
 	if language {
-		limit = 3000
+		limit = 3500
 	}
 	if n := Tokens(files[0].Content); n > limit {
 		t.Errorf("INDEX.md is %d tokens, want at most %d", n, limit)
@@ -195,7 +195,7 @@ func stripFences(s string) string { return fenceRe.ReplaceAllString(s, "") }
 // that names no node is an error.
 func TestAgentContextPack(t *testing.T) {
 	t.Parallel() // a session and site of its own; the slow tests run at once
-	files := agentFiles(t, sparrowEntry, AgentOptions{Packs: []string{"language.apis.grpc"}})
+	files := agentFiles(t, entries["spec"], AgentOptions{Packs: []string{"language.apis.grpc"}})
 	p := files[len(files)-1]
 	if p.Path != "packs/language.apis.grpc.md" {
 		t.Fatalf("the last file is %s", p.Path)
@@ -225,7 +225,7 @@ func TestAgentUsecaseLines(t *testing.T) {
 	var uc string
 	for _, f := range files {
 		c := string(f.Content)
-		if i := strings.Index(c, "### usecase tools.vscode.fixing.fix_a_diagnostic"); i >= 0 {
+		if i := strings.Index(c, "### usecase heron.tools.vscode.fixing.fix_a_diagnostic"); i >= 0 {
 			uc = c[i:]
 			if j := strings.Index(uc[4:], "\n### "); j >= 0 {
 				uc = uc[:j+4]
@@ -236,9 +236,9 @@ func TestAgentUsecaseLines(t *testing.T) {
 		t.Fatal("no use case fix_a_diagnostic in the export")
 	}
 	for _, want := range []string{
-		"- actor [actors.author](actors.md#actors.author) · level user",
-		"- step 1 · by [system.editor_extension](system.md#system.editor_extension): ",
-		"- extension 1a · at step 1 · if The language server isn't running · by [system.editor_extension](system.md#system.editor_extension) · outcome fails: ",
+		"- actor [heron.actors.author](heron.actors.md#heron.actors.author) · level user",
+		"- step 1 · by [heron.system.editor_extension](heron.system.md#heron.system.editor_extension): ",
+		"- extension 1a · at step 1 · if The language server isn't running · by [heron.system.editor_extension](heron.system.md#heron.system.editor_extension) · outcome fails: ",
 		"· outcome back to 4: ",
 	} {
 		if !strings.Contains(uc, want) {
@@ -293,7 +293,7 @@ shop: package(version = "1.0") {
 
   @display("Placing an order")
   placing: example {
-    | ` + "```heron" + `
+    | ` + "```sparrow" + `
     | cart = ["book"]
     | ` + "```" + `
   }
@@ -330,7 +330,7 @@ func TestAgentExportSplitsAndOrders(t *testing.T) {
 	}
 	bulk.WriteString("    hint: guidance {{ Write rules short. They read better. }}\n")
 	dir := t.TempDir()
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(p, []byte(strings.Replace(agentTree, "BULK", bulk.String(), 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -415,10 +415,10 @@ func TestDocsSiteCarriesAgentExport(t *testing.T) {
 			got[f.Path] = string(f.Content)
 		}
 	}
-	if _, ok := got[".heron/docs/agents/INDEX.md"]; !ok {
+	if _, ok := got[".spar/docs/agents/INDEX.md"]; !ok {
 		t.Fatal("the site has no agents/INDEX.md")
 	}
-	if l := got[".heron/docs/llms.txt"]; !strings.Contains(l, "](agents/INDEX.md)") || strings.Contains(l, "](INDEX.md)") {
+	if l := got[".spar/docs/llms.txt"]; !strings.Contains(l, "](agents/INDEX.md)") || strings.Contains(l, "](INDEX.md)") {
 		t.Errorf("llms.txt at the site's root:\n%s", l)
 	}
 	for _, g := range r.Generators("agents") {
@@ -426,7 +426,7 @@ func TestDocsSiteCarriesAgentExport(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(files) < 3 || files[0].Path != ".heron/agents/INDEX.md" || files[len(files)-1].Path != ".heron/agents/.manifest" {
+		if len(files) < 3 || files[0].Path != ".spar/agents/INDEX.md" || files[len(files)-1].Path != ".spar/agents/.manifest" {
 			t.Errorf("the agents target wrote %d files, first %s", len(files), files[0].Path)
 		}
 	}
@@ -437,14 +437,14 @@ func TestDocsSiteCarriesAgentExport(t *testing.T) {
 // its doc comments; an example as its code block; and a node of a kind a
 // package declares as its prose and the arguments it sets.
 func TestAgentContractForms(t *testing.T) {
-	files := agentFiles(t, "../../../examples/parcels/index.heron", AgentOptions{})
+	files := agentFiles(t, "../../../examples/parcels/index.spar", AgentOptions{})
 	all := ""
 	for _, f := range files {
 		all += string(f.Content)
 	}
 	for _, want := range []string{
 		"### call parcels.get_parcel",
-		"```heron\nget_parcel(@path id: String, @header(\"Tenant\") tenant?: String): Parcel\n```",
+		"```sparrow\nget_parcel(@path id: String, @header(\"Tenant\") tenant?: String): Parcel\n```",
 		"- HTTP GET `/v1/parcels/:id`",
 		"- gRPC `/acme.parcels.v1.ParcelsService/GetParcel` (unary)",
 		"- JSON-RPC method `parcels.get`",
@@ -466,11 +466,11 @@ func TestAgentContractForms(t *testing.T) {
 	}
 	decl := all[i:]
 	decl = decl[:strings.Index(decl, "\n```\n")]
-	if !strings.Contains(decl, "```heron\n") || strings.Contains(decl, "///") {
+	if !strings.Contains(decl, "```sparrow\n") || strings.Contains(decl, "///") {
 		t.Errorf("a type is written as %q", decl)
 	}
 	dir := t.TempDir()
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(p, []byte(strings.Replace(agentTree, "BULK", "", 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -478,7 +478,7 @@ func TestAgentContractForms(t *testing.T) {
 	for _, f := range agentFiles(t, p, AgentOptions{}) {
 		all += string(f.Content)
 	}
-	for _, want := range []string{"### risk late\n\nParcels may arrive late.\n\n- level: high", "### example placing: Placing an order\n\n```heron\ncart = [\"book\"]\n```"} {
+	for _, want := range []string{"### risk late\n\nParcels may arrive late.\n\n- level: high", "### example placing: Placing an order\n\n```sparrow\ncart = [\"book\"]\n```"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("the export lacks %q:\n%s", want, all)
 		}

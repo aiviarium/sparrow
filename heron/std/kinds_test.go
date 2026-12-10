@@ -31,7 +31,7 @@ func checkDir(t *testing.T, files map[string]string) (*types.Checker, diag.List)
 			t.Fatal(err)
 		}
 	}
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	tr := resolve.New(resolve.NewLoader()).Resolve(id)
 	c, ds := types.Check(tr)
 	return c, append(append(diag.List{}, tr.Diags...), ds...)
@@ -47,7 +47,7 @@ func msgs(ds diag.List) []string {
 
 func check(t *testing.T, src string) []string {
 	t.Helper()
-	_, ds := checkDir(t, map[string]string{"index.heron": src})
+	_, ds := checkDir(t, map[string]string{"index.spar": src})
 	return msgs(ds)
 }
 
@@ -214,7 +214,7 @@ desk: service(late) {
 // and a quoted reference that names nothing are reported; and an
 // unquoted value is a syntax error that keeps the element.
 func TestElementsCheck(t *testing.T) {
-	_, ds := checkDir(t, map[string]string{"index.heron": `import("std/spec@3", "std/site@2")
+	_, ds := checkDir(t, map[string]string{"index.spar": `import("std/spec@3", "std/site@2")
 
 people: section {
   desk: actor<system> {{ The console. }}
@@ -270,7 +270,7 @@ bad: section {
 // is the annotation, as `@display="Three"` is `@display("Three")`, and
 // `refs="desk"` reaches desk as a link would.
 func TestElementVariadicAttribute(t *testing.T) {
-	c, ds := checkDir(t, map[string]string{"index.heron": `import("std/spec@3")
+	c, ds := checkDir(t, map[string]string{"index.spar": `import("std/spec@3")
 
 people: section {
   desk: actor<system> {{ The console. }}
@@ -355,7 +355,7 @@ site {
 // imported package declares one of that name, which is written qualified.
 func TestCoreAnnotationsWin(t *testing.T) {
 	c, ds := checkDir(t, map[string]string{
-		"index.heron": `import("std/spec@3", "./shell.heron")
+		"index.spar": `import("std/spec@3", "./shell.spar")
 
 @exit(3)
 E: error(500) {
@@ -367,7 +367,7 @@ F: error(500) {
   title = "y"
 }
 `,
-		"shell.heron": "import(\"std/schema@1\")\nshell: package(version = \"1.0\") {\n  exit(code: Int): annotation(on = [types.error])\n}\n",
+		"shell.spar": "import(\"std/schema@1\")\nshell: package(version = \"1.0\") {\n  exit(code: Int): annotation(on = [types.error])\n}\n",
 	})
 	if len(ds) > 0 {
 		t.Fatalf("%v", ds)
@@ -387,7 +387,7 @@ F: error(500) {
 // follows its body the same way.
 func TestKindsByBody(t *testing.T) {
 	c, ds := checkDir(t, map[string]string{
-		"index.heron": `import("std/spec@3", "std/site@2")
+		"index.spar": `import("std/spec@3", "std/site@2")
 
 r: rule {
   if {{ An unwanted situation. }}
@@ -399,9 +399,9 @@ s: rule {
   must {{ Hold. }}
 }
 
-include("./guide.heron.md")
+include("./guide.spar.md")
 `,
-		"guide.heron.md": "# Guide {#guide}\n\n<if test={true}>Shown.</if>\n\n```heron\nshown: if(test = true) {{ A logic tag. }}\n```\n",
+		"guide.spar.md": "# Guide {#guide}\n\n<if test={true}>Shown.</if>\n\n```sparrow\nshown: if(test = true) {{ A logic tag. }}\n```\n",
 	})
 	if got := msgs(ds); len(got) != 0 {
 		t.Fatalf("the bodies pick their kinds: %v", got)
@@ -505,10 +505,10 @@ f: sparrow.facet("acme.shop") {
   }
 }
 `
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	res := langcheck.NewSession().Check(id)
 	if res.Diags.HasErrors() {
 		t.Fatalf("%v", res.Diags)

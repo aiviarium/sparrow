@@ -47,12 +47,12 @@ func FuzzParse(f *testing.F) {
 	for _, b := range loadFixtures(f) {
 		f.Add(b.Name(), b.Content)
 	}
-	f.Add("x.heron", "a: b<c>(d = [1, {e = |f\n}]) {{ $g(h) <i j={k}>l</i> }}")
+	f.Add("x.spar", "a: b<c>(d = [1, {e = |f\n}]) {{ $g(h) <i j={k}>l</i> }}")
 	f.Fuzz(func(t *testing.T, name, src string) {
 		if len(name) > 0 && name[len(name)-1] == 'd' {
-			name = "f.heron.md"
+			name = "f.spar.md"
 		} else {
-			name = "f.heron"
+			name = "f.spar"
 		}
 		tr := syntax.Parse(name, src)
 		if got := tr.Root.Text(); got != src {

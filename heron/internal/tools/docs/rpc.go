@@ -951,7 +951,7 @@ func grpcurl(me *rpc.Method, ex rpcExample, server string, md [][2]string) strin
 // .proto files.
 func bufCurl(me *rpc.Method, ex rpcExample, server string, md [][2]string, protocol string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "buf curl --protocol %s --schema .heron/proto", protocol)
+	fmt.Fprintf(&b, "buf curl --protocol %s --schema .spar/proto", protocol)
 	if protocol == "grpc" {
 		b.WriteString(" --http2-prior-knowledge")
 	}

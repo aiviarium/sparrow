@@ -22,7 +22,7 @@ func build(t *testing.T, files map[string]string) (*rpc.Model, *check.Result) {
 		os.MkdirAll(filepath.Dir(p), 0o755)
 		os.WriteFile(p, []byte(src), 0o644)
 	}
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	res := check.NewSession().Check(id)
 	return rpc.Build(res.Tree, res.Checker), res
 }
@@ -31,7 +31,7 @@ func parcels(t *testing.T) (*rpc.Model, *check.Result) {
 	t.Helper()
 	root := filepath.Join("..", "..", "..", "heron", "examples", "parcels")
 	files := map[string]string{}
-	for _, f := range []string{"index.heron", "model.heron"} {
+	for _, f := range []string{"index.spar", "model.spar"} {
 		b, err := os.ReadFile(filepath.Join(root, f))
 		if err != nil {
 			t.Fatal(err)
@@ -188,7 +188,7 @@ const head = "import(\"std/types@3\", \"std/proto@3\")\n"
 // integer encodings, a message name a type already has, and the service
 // and method names authors set.
 func TestProjectionRules(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": head + `
+	m, res := build(t, map[string]string{"index.spar": head + `
 shop: service {
   list(cursor?: String): call(Page(Item))
   get(id: String, key: Bytes): call(GetRequest)
@@ -272,7 +272,7 @@ func TestProtoDiagnostics(t *testing.T) {
 		"x: service {\n  a(t: String | Int): call\n}\n" + fmt.Sprintf(bind, ""):                                     "a union expression other than T | Null",
 		"x: service {\n  a(u: U): call\n}\nU: union {\n  l: List(String)\n}\n" + fmt.Sprintf(bind, ""):              "a list or map can't be a variant of a union",
 	} {
-		_, res := build(t, map[string]string{"index.heron": head + src})
+		_, res := build(t, map[string]string{"index.spar": head + src})
 		if got := diags(res); !strings.Contains(got, want) {
 			t.Errorf("%q: got %q, want %q", src, got, want)
 		}
@@ -284,7 +284,7 @@ const jhead = "import(\"std/types@3\", \"std/jsonrpc@3\")\n"
 // JSON-RPC methods: names, params by name, by position and whole,
 // notifications, null results, framing and encoding.
 func TestJSONRPC(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": jhead + `
+	m, res := build(t, map[string]string{"index.spar": jhead + `
 ls: service {
   hover(p: P): call(String)
   shutdown(): call
@@ -346,7 +346,7 @@ func TestJSONRPCDiagnostics(t *testing.T) {
 		"x: service {\n  a(p: P, q: String): call\n}\nj: jsonrpc.binding(x) {\n  a = method(p = params())\n}\nP: type { u: String }\n": "params() places p, so it must be the only parameter of a, of a record type",
 		"x: service {\n  a(p: String): call\n}\nj: jsonrpc.binding(x) {\n  a = method(p = params())\n}\n":                              "params() places p, so it must be the only parameter of a",
 	} {
-		_, res := build(t, map[string]string{"index.heron": jhead + src})
+		_, res := build(t, map[string]string{"index.spar": jhead + src})
 		if got := diags(res); !strings.Contains(got, want) {
 			t.Errorf("%q: got %q, want %q", src, got, want)
 		}
@@ -355,7 +355,7 @@ func TestJSONRPCDiagnostics(t *testing.T) {
 
 // What the linter reports: JSON-RPC codes in the reserved range.
 func TestCodeLints(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/proto@3\", \"std/jsonrpc@3\")\n" + `
+	m, res := build(t, map[string]string{"index.spar": "import(\"std/types@3\", \"std/proto@3\", \"std/jsonrpc@3\")\n" + `
 x: service {
   @throws(Bare, Reserved, Server)
   a(): call(String)
@@ -431,7 +431,7 @@ func TestDerivedCodes(t *testing.T) {
 	if rpc.GRPCCode("") != "" {
 		t.Error("no status derives no code")
 	}
-	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/proto@3\", \"std/jsonrpc@3\")\nx: service {\n  @throws(Gone, Odd)\n  a(): call(String)\n}\ng: proto.service(x, \"a.v1\") {\n  code(Odd, INVALID_ARGUMENT)\n}\nj: jsonrpc.binding(x) {\n  code(Odd, -32602)\n}\nGone: error(404) {}\nOdd: error(422) {}\n"})
+	m, res := build(t, map[string]string{"index.spar": "import(\"std/types@3\", \"std/proto@3\", \"std/jsonrpc@3\")\nx: service {\n  @throws(Gone, Odd)\n  a(): call(String)\n}\ng: proto.service(x, \"a.v1\") {\n  code(Odd, INVALID_ARGUMENT)\n}\nj: jsonrpc.binding(x) {\n  code(Odd, -32602)\n}\nGone: error(404) {}\nOdd: error(422) {}\n"})
 	if res.Diags.HasErrors() {
 		t.Fatal(diags(res))
 	}
@@ -502,7 +502,7 @@ func TestProtoFiles(t *testing.T) {
 // every call has a streaming kind, whatever binds it.
 func TestStreamExamples(t *testing.T) {
 	src := "import(\"std/types@3\")\nP: type { x: Int }\nsvc: service {\n  nav(ps: Stream(P)): call(Stream(P)) {\n    ok: example {\n      ps = [P(x = 1), P(x = 2)]\n      returns = [P(x = 3)]\n    }\n    bad: example {\n      ps = P(x = 1)\n    }\n    worse: example {\n      ps = [\"x\"]\n    }\n  }\n  one(p: P): call(P)\n}\n"
-	_, res := build(t, map[string]string{"index.heron": src})
+	_, res := build(t, map[string]string{"index.spar": src})
 	got := diags(res)
 	if strings.Count(got, "expected a list of the stream's messages") != 1 || !strings.Contains(got, "expected P, got a string") {
 		t.Errorf("got %q", got)
@@ -525,7 +525,7 @@ func TestStreamExamples(t *testing.T) {
 // ordinary message of its members, the inherited ones flattened in after
 // its own, with its id, status and title, and the overrides it inherits.
 func TestErrorExtensionsFlattened(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/proto@3\", \"std/jsonrpc@3\", \"std/sparrow@3\")\n" + `
+	m, res := build(t, map[string]string{"index.spar": "import(\"std/types@3\", \"std/proto@3\", \"std/jsonrpc@3\", \"std/sparrow@3\")\n" + `
 x: service {
   @throws(StoreError)
   a(): call(String)

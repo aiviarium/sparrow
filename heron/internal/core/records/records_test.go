@@ -88,7 +88,7 @@ func TestSampleRecordKind(t *testing.T) {
 func TestRunRecorder(t *testing.T) {
 	clock := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
 	now := func() time.Time { clock = clock.Add(10 * time.Millisecond); return clock }
-	rec := records.NewRunRecorder("deploy", "/repo/index.heron", map[string]eval.Value{"count": int64(2)}, now)
+	rec := records.NewRunRecorder("deploy", "/repo/index.spar", map[string]eval.Value{"count": int64(2)}, now)
 	rec.StartTask("prepare", "needed")
 	rec.OnEvent(eval.Event{Kind: eval.EventProcess, Name: "pnpm", Args: map[string]eval.Value{"args": []eval.Value{"install"}},
 		Value: &eval.Record{Type: "Process", Fields: map[string]eval.Value{"exit": int64(0)}}})

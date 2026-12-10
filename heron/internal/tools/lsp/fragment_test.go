@@ -43,11 +43,11 @@ page: section {{ See [notes.health]. }}
 // member an invocation added as the fragment's.
 func TestFragments(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "kit", "index.heron"), fragKit)
-	write(t, filepath.Join(dir, "index.heron"), fragIndex)
+	write(t, filepath.Join(dir, "kit", "index.spar"), fragKit)
+	write(t, filepath.Join(dir, "index.spar"), fragIndex)
 	c := start(t, dir)
-	kitURI := lsptest.FileURI(filepath.Join(dir, "kit", "index.heron"))
-	indexURI := lsptest.FileURI(filepath.Join(dir, "index.heron"))
+	kitURI := lsptest.FileURI(filepath.Join(dir, "kit", "index.spar"))
+	indexURI := lsptest.FileURI(filepath.Join(dir, "index.spar"))
 	c.Open(indexURI, fragIndex)
 	noDiagnostics(t, c, "index")
 	c.Open(kitURI, fragKit)

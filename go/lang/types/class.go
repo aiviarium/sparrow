@@ -15,7 +15,7 @@ import (
 )
 
 // stdFile is the identity of a standard package's entry file.
-func stdFile(pkg string) resolve.FileID { return resolve.FileID("std:" + pkg + "/package.heron") }
+func stdFile(pkg string) resolve.FileID { return resolve.FileID("std:" + pkg + "/package.spar") }
 
 // IsStd reports whether n is the declaration at path in the standard
 // package pkg, such as IsStd(n, "schema", "schema.kind").

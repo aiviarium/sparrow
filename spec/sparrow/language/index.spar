@@ -1,0 +1,42 @@
+include(
+  "./core_format/",
+  "./grammar/",
+  "./schemas/",
+  "./markup/",
+  "./data/",
+  "./apis/",
+  "./scripting/",
+  "./std/",
+  "./exports/",
+  "./commands.spar",
+  "./library.spar.md",
+  "./system.spar",
+)
+
+core_format: feature(core_format.readable_tree) {}
+
+grammar: feature(grammar.forgiving_syntax) {}
+
+schemas: feature(schemas.packages_extend) {}
+
+markup: feature(markup.prose_stays_true) {}
+
+data: feature(data.typed_data) {}
+
+@display("APIs")
+apis: feature(apis.apis_described) {}
+
+scripting: feature(scripting.tasks_in_tree) {}
+
+@display("Standard packages")
+std: feature(std.batteries) {}
+
+described_once: goal(measure = "A service is written once, for every protocol.") {{
+  Teams write a service, its types and its calls once, in plain text files, and every
+  protocol, tool and client reads it from there.
+}}
+
+| The Heron language, the one source a Sparrow service is written in: the core format and its
+| grammar, the packages that give it kinds, data and types, prose markup, the API layer that
+| describes services for every protocol, the scripting layer, the standard packages, the files
+| the language exports for outside tooling and the library that embeds it in another program.

@@ -27,10 +27,10 @@ site {
 // /// line starts the next.
 func TestHomeAndDocComments(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(homeSrc), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(homeSrc), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	if s.Config.Depth != 3 {
 		t.Fatalf("depth %d, want 3", s.Config.Depth)
 	}

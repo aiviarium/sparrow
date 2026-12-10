@@ -559,6 +559,10 @@ func (s *Site) buildPages() {
 		s.Home.Layout = "hero"
 	}
 	s.add(s.Home)
+	if hn := s.homeNode(); hn != s.Tree.Root {
+		// The home page shows its node, so a link to that node opens it.
+		s.pageOf[hn], s.anchorOf[hn] = s.Home, s.Home
+	}
 
 	// Sections and documented scopes, in tree order, two levels deep.
 	var refSections []*Page
@@ -570,6 +574,12 @@ func (s *Site) buildPages() {
 				if s.leadsToImported(c) {
 					walk(c, parent, depth)
 				}
+				continue
+			}
+			if c == s.Config.Subject {
+				// The subject is the home page: its sections are the
+				// site's, as a package's are.
+				walk(c, parent, depth)
 				continue
 			}
 			k := s.kindPath(c)
@@ -751,7 +761,7 @@ func (s *Site) title() string {
 	}
 	if s.Tree.Entry != nil {
 		id := string(s.Tree.Entry.ID)
-		parts := strings.Split(strings.TrimSuffix(id, "/index.heron"), "/")
+		parts := strings.Split(strings.TrimSuffix(id, "/index.spar"), "/")
 		return sentenceCase(parts[len(parts)-1])
 	}
 	return "Heron"

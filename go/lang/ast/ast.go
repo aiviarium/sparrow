@@ -1,5 +1,5 @@
 // Package ast gives typed views over the syntax tree, one per node kind,
-// generated from grammar/heron.ungram so the kinds and the parser can't drift
+// generated from grammar/sparrow.ungram so the kinds and the parser can't drift
 // apart. Views are values wrapping a *syntax.Node; accessors return the zero
 // view (with a nil N) or nil when a child is absent.
 package ast

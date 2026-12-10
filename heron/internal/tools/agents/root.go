@@ -28,7 +28,7 @@ func lineBudget(l Level) int {
 // specLine is the line that points an agent at the spec.
 func specLine(entry string) string {
 	if entry == "" {
-		entry = "index.heron"
+		entry = "index.spar"
 	}
 	return "The spec is the source of truth: " + entry + ". Find and read it with the heron MCP tools (search, read, impact) or heron query; check it with heron check."
 }

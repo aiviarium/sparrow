@@ -42,10 +42,10 @@ async function start(out: vscode.OutputChannel): Promise<void> {
   const server: ServerOptions = { command: file, args: serverArgs, options: { cwd } };
   const options: LanguageClientOptions = {
     documentSelector: [
-      { scheme: "file", language: "heron" },
-      { scheme: "file", language: "heron-md" },
-      { scheme: "untitled", language: "heron" },
-      { scheme: "untitled", language: "heron-md" },
+      { scheme: "file", language: "sparrow" },
+      { scheme: "file", language: "sparrow-md" },
+      { scheme: "untitled", language: "sparrow" },
+      { scheme: "untitled", language: "sparrow-md" },
     ],
     outputChannel: out,
   };

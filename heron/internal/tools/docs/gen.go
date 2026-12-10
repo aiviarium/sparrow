@@ -33,7 +33,7 @@ var assets embed.FS
 
 // OutDir is where `heron generate docs` writes the site, relative to the
 // project directory. Released versions go under OutDir/v/<version>/.
-const OutDir = ".heron/docs"
+const OutDir = ".spar/docs"
 
 // Asset is a file the pages load.
 type Asset struct {
@@ -238,7 +238,7 @@ func buildSite(ctx context.Context, r *registry.Registry, t *resolve.Tree, c *ty
 		}
 		entry := m.Entry
 		if st, err := os.Stat(entry); err == nil && st.IsDir() {
-			entry = filepath.Join(entry, "index.heron")
+			entry = filepath.Join(entry, "index.spar")
 		}
 		id, err := resolve.Canonical(entry)
 		if err != nil {
@@ -405,7 +405,7 @@ func contentVersion(b []byte) string {
 }
 
 // AgentsDir is where `heron generate agents` writes the agent export.
-const AgentsDir = ".heron/agents"
+const AgentsDir = ".spar/agents"
 
 // PackKey is the generation input's option naming the node whose context
 // pack the agents target writes.

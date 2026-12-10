@@ -16,7 +16,7 @@ below); and the Web Profile server (section "Web Profile" below).
 | `hybridsig` | The composite signature `mldsa65-ed25519`, MLDSA65-Ed25519-SHA512 of RFC 10073 (sparrow.security.composite): ML-DSA-65 and Ed25519 over one message representative, valid only when both verify. Standard library only (`crypto/mldsa`). Tested against the RFC's published vectors (`testdata/`). |
 | `releasesig` | Release signatures (sparrow.compat.signatures): `SHA256SUMS.sig` is one line, `mldsa65-ed25519` and a `hybridsig` signature of `SHA256SUMS` with the context `aiviarium release SHA256SUMS`. `Check` passes a signature by a built-in key (`keys.txt`: the current key and, during a rotation, the next), fails a bad one with `ErrBadSignature`, and warns on a missing one. |
 | `names` | Name grammars: facet names, node IDs, imported names, principals (sparrow.schema.ids and sparrow.hub). |
-| `compat` | Release compatibility (`spec/sparrow/compat.heron`): the `release.json` manifest (`ParseManifest`, `Manifest.Validate`), `Check` of `requires` against `provides`, `Message` (and `ProtocolMessage`) as the one function that words a problem, `ProvidesFromSchema` from a hub's `sparrow.interfaces` annotation, and `FacetsImplementing` by interface name and caret range. Shared vectors: `compat.json`; the TypeScript twin is `compat.ts`. |
+| `compat` | Release compatibility (`spec/sparrow/compat.spar`): the `release.json` manifest (`ParseManifest`, `Manifest.Validate`), `Check` of `requires` against `provides`, `Message` (and `ProtocolMessage`) as the one function that words a problem, `ProvidesFromSchema` from a hub's `sparrow.interfaces` annotation, and `FacetsImplementing` by interface name and caret range. Shared vectors: `compat.json`; the TypeScript twin is `compat.ts`. |
 | `interfacesiface` | The `sparrow.interfaces` v1 interface, which serves interface documents by their hash: `Interface()`, `Facet(id)`, `InterfaceHash()`. |
 | `nodesiface` | The `sparrow.nodes` v1 interface, which tells a session which of its facets are offline: `Interface()`, `Facet(id)`, `InterfaceHash()`, `EncodeNodeStatus`, `DecodeNodeStatus`. |
 | `lang` | The Heron language core: the parser, checker, formatter, evaluator, resolver and the core standard packages (`lang/std`), the facet and protocol projections (`lang/rpc`) and their generators (`lang/gen`), git packages (`lang/packages`), and the `check`, `fmt`, `generate` and `install` commands (`lang/cli`, `lang/gen`). Other tools register what they add: check stages, standard-package sources, commands and setup steps. Nothing here imports `heron/`; a test fails if it does, and the core's tests read the spec and Heron's `std/spec` from the checkout. |
@@ -368,7 +368,7 @@ then signs in with it; a commit that names an unknown source is invalid. Unknown
 `AuthRefresh` as `["bearer", ticket]`. Details: sparrow.reference_server.web_profile.
 
 Assets are files a facet's manifest lists, such as the views of a facet written with
-`sparrow.facet(..., view_assets = true)`: `sparrow generate sparrow` writes them to `.heron/sparrow/assets/`,
+`sparrow.facet(..., view_assets = true)`: `sparrow generate sparrow` writes them to `.spar/sparrow/assets/`,
 named by their hash. `"assetsDir": "./assets"` is a directory of such files (any names; found by the hash
 of their contents), which the hub serves to callers whose facets reach them and reads the view assets from;
 the assets of a mounted facet come from its upstream, and those of a peer's from the peer, over the link

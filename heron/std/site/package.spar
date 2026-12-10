@@ -1,0 +1,483 @@
+// std/site: the site generator's configuration, page kinds and lenses, and
+// the markup only a site renders. A tree enters it as `site { … }`.
+import("std/schema@1", "std/grammar@1", "std/spec@3")
+
+site: package(version = "2.0", requires = ["std/doc@2", "std/spec@3"]) {
+  /// The site generator's configuration.
+  config: kind {
+    /// The theme package: `npm:<name>@<major>`, found in node_modules, a
+    /// folder such as "./theme", or "heron:flair", the theme Heron ships.
+    /// Its tokens, fonts, logo and CSS go in a `theme` layer after the
+    /// built-in theme, after those of the theme it extends.
+    theme?: String
+    /// How many levels of sections get pages of their own; 2 unless set.
+    /// Components, commands, use cases and screens get pages at any
+    /// depth.
+    depth?: Int
+    /// The package the site presents, when the tree imports it rather than
+    /// writing it: the site takes its title, home page and features from
+    /// it, and its pages no area holds are the Docs area's.
+    subject?: Ref(Any)
+    /// "clean" writes each page as a folder's index.html, linked by the
+    /// folder without .html, as `language/apis/`, for a web server; "files",
+    /// the default, writes flat .html files, which also open from disk.
+    urls?: String
+    /// The absolute address the site's root is served at, as
+    /// "https://example.com/shop/": canonical links, og:url and the sitemap
+    /// use it.
+    url?: String
+    /// An image shown when a page is shared, relative to this file.
+    image?: String
+    /// Whether the site writes the schema reference; true unless set.
+    reference?: Bool
+    /// The imported packages the schema reference lists beside the tree's
+    /// own, by import path, as "std/doc", or by a prefix ending in `*`, as
+    /// "std/*". A standard package named here is listed at its newest major
+    /// even where the tree doesn't import it. Unset, the reference lists
+    /// the tree's own packages alone.
+    schema?: List(String)
+    accept(kind = layout)
+    accept(kind = slot)
+    accept(kind = lens)
+    accept(kind = area)
+    accept(kind = group)
+    accept(kind = mount)
+    /// The lenses the site builds, in the order the lens switcher lists
+    /// them: the default one at the site's root and the others under their
+    /// prefix. Unset, the site builds `explore` alone, at its root.
+    lenses?: List(Ref(lens))
+    /// A func of the tree, run when the site is generated, that returns the
+    /// versions the version switch offers, as `List(Version)`. Unset, the
+    /// switch offers the builds already under `v/`.
+    versions?: Ref(Any)
+    /// A func of the tree, run when the site is generated, that returns the
+    /// releases the releases page lists, newest first, as `List(Release)`.
+    releases?: Ref(Any)
+  }
+
+  /// A version of the docs the version switch offers, built under
+  /// `v/‹name›/`.
+  Version: type {
+    name: String
+  }
+
+  /// A release of what the tree specifies, for the site's releases page.
+  Release: type {
+    version: String
+    /// When it was released, as `2026-11-29`.
+    date?: String
+    /// Where it's published.
+    url?: String
+    /// What changed, as plain text; a blank line starts a paragraph.
+    notes?: String
+    /// The nodes it added, changed and removed, as `changes(…)` returns
+    /// them.
+    changes?: List(Change)
+  }
+
+  /// A node that differs between two versions of a tree.
+  Change: type {
+    /// "added", "changed" or "removed".
+    change: String
+    /// The node's path from the tree's root, as `checkout.total`.
+    path: String
+    /// The path of the node's kind, as `spec.rule`.
+    kind: String
+    /// The node's display name.
+    title: String
+  }
+
+  /// The nodes that differ between the trees at two entry points, each a
+  /// file or a folder's `index.spar`, a relative one from the project's
+  /// root: those only `to` has, those whose own text changed, and those
+  /// only `from` has. `to` is the project's tree unless given.
+  @throws(ChangesError)
+  changes(from: String, to: String = "."): func(List(Change))
+
+  /// A tree `changes(…)` couldn't read, or that doesn't check.
+  ChangesError: error(400) {
+    title = "{path}: {message}"
+    message: String
+    path: String
+  }
+
+  /// The site of the tree, entered as `site { … }`.
+  site<export>: config
+
+  /// The layout the pages of some sections use: "docs", "api",
+  /// "changelog" or "landing".
+  layout(name: String): kind {
+    /// The sections, apis or scopes whose pages, and the pages below them,
+    /// take the layout.
+    sections: List(Ref(Any))
+  }
+
+  /// Components a place on every page shows: the page "header", the
+  /// "sidebar", or "before" and "after" the content. With `of`, "before"
+  /// and "after" are in that kind's renderer, around each node of it.
+  slot(name: String, of?: Ref(Any)): kind {
+    accept(prose)
+    accept(category = block)
+  }
+
+  /// A site built from the tree at `entry`, relative to this file, into
+  /// the folder `path` of this one, and shown as a card on the home page.
+  mount(path: String, entry: String): kind
+
+  /// A top-level node of the tree, or several, that get a site area of
+  /// their own, with its own navigation; its title and icon come from the
+  /// first node's @display and @icon unless the area sets them.
+  area(node: Ref(Any), more<variadic>: Ref(Any)): kind {
+    /// The area's title, in place of its first node's display name.
+    title?: String
+    /// The name of the area's icon, in place of its first node's @icon.
+    icon?: String
+    /// The sentence the top bar's menus and the area switcher describe the
+    /// area by, in place of the first sentence of its first node's prose.
+    description?: String
+  }
+
+  /// One of the alternatives of `tabs`. A site's `tab` flag and this kind
+  /// are one name, each found where it's written, the kind first.
+  tab<overload>(title: String): kind {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// Where an area is offered: as a tab in the top bar (the default), or
+  /// in the area switcher at the top of the sidebar, which lists the
+  /// switcher's areas with their icon and their description, or else the
+  /// first sentence of their prose.
+  tab<overload>: flag(on = [area], group = "placement")
+  menu: flag(on = [area], group = "placement")
+
+  /// An entry of the top bar, among the tabs where the site block writes
+  /// it, that opens a menu of its areas, each with its icon, its title and
+  /// its description, or else the first sentence of its first node's prose.
+  /// A group of one area is a tab of that area, titled `title`.
+  group(title: String): kind {
+    accept(kind = area)
+  }
+
+  /// What a lens is written as.
+  LensFormat: enum {
+    /// Pages of the site.
+    HTML: Self
+    /// Plain Markdown files for agents: the agent export.
+    MARKDOWN: Self
+  }
+
+  /// Whether a lens marks a node's kind.
+  KindMarks: enum {
+    /// With the kind's icon, labelled with the kind's name: before a
+    /// node's name and in the gutter beside the nodes a page defines.
+    ICON: Self
+    /// Not at all.
+    NONE: Self
+  }
+
+  /// A view of the site for one audience, built from the same tree as
+  /// every other: which kinds and categories it shows, which it sums up in
+  /// one line and which it leaves out, which pages it puts first and
+  /// where it's served. `@lens(…)` keeps a node or a prose block to some
+  /// lenses; explore shows everything.
+  lens<overload>: kind {
+    /// The lens's name in the switcher.
+    title: String
+    /// The lens served at the site's root; one per site.
+    default?: Bool
+    /// Kinds or categories rendered in full.
+    show?: List(Ref(Any))
+    /// Kinds rendered as one line, expandable.
+    summarize?: List(Ref(Any))
+    /// Kinds left out.
+    hide?: List(Ref(Any))
+    /// Authored pages shown first.
+    entry?: List(Ref(Any))
+    /// How many levels of sections get pages of their own in the lens, in
+    /// place of the site block's `depth`.
+    depth?: Int
+    /// The URL path segment the lens is served under; "" for the default.
+    prefix: String
+    /// What the lens is written as; HTML unless set.
+    format?: LensFormat
+    /// Whether `@lens(…)` marks naming other lenses leave nodes out of
+    /// this one; true unless set.
+    marks?: Bool
+    /// The size budget, in approximate tokens, of a file a Markdown lens
+    /// writes; 6000 unless set.
+    budget?: Int
+    /// Whether the lens marks a node's kind with its icon; ICON unless set.
+    kinds?: KindMarks
+  }
+
+  /// For the developers who use what a tree describes: the full
+  /// reference, each rule summed up in one line that opens in place, and
+  /// none of what's only about building the product, its actors and its
+  /// parts.
+  user: lens {
+    title = "User"
+    default = true
+    summarize = [spec.rule]
+    hide = [spec.actor, spec.part]
+    prefix = ""
+  }
+
+  /// For the people who work on the product itself: everything in full,
+  /// with its actors, its parts, its gaps and its contract coverage.
+  contributor: lens {
+    title = "Contributor"
+    prefix = "contributor"
+  }
+
+  /// Everything the tree holds, as the node tree.
+  explore: lens {
+    title = "Explore"
+    prefix = "explore"
+  }
+
+  /// For agents that build, change or review what the tree specifies:
+  /// every node but the authored pages, whatever the lens marks say, as
+  /// the plain Markdown files of the agent export.
+  agent: lens {
+    title = "Agents"
+    format = LensFormat.MARKDOWN
+    marks = false
+    hide = [authored]
+    budget = 6000
+    prefix = "agents"
+  }
+
+  // --- Markup only a site renders, which std/doc@1 held ---
+
+  /// The title of a part of a page.
+  title: kind {
+    accept(prose)
+    accept(category = doc.inline)
+  }
+
+  /// Alternatives, such as one example per language.
+  tabs: kind(in = [doc.block]) {
+    accept(kind = tab)
+  }
+
+  /// A glossary built from terms in scope.
+  definitions(of?: Ref(Any)): kind(in = [doc.block])
+
+  /// A lifecycle, flow or dependency graph drawn from nodes.
+  diagram(of: Ref(Any)): kind(in = [doc.block])
+
+  /// A table of contents for the enclosing section.
+  toc(depth?: Int): kind(in = [doc.block])
+
+  /// Another node's text, by reference.
+  excerpt(of: Ref(Any)): kind(in = [doc.block])
+
+  /// Shows a block when its test holds, with an optional else.
+  if(test: Bool): kind(in = [doc.block, doc.inline]) {
+    accept(prose)
+    accept(kind = else, max = 1)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  else: kind {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// Repeats a block for each item, with index and last available inside.
+  for(each: List(Any), as?: String): kind(in = [doc.block, doc.inline]) {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// Keeps a node or a prose block to some lenses of the docs: it shows
+  /// only in those, and explore shows everything. Each name is a lens the
+  /// tree declares or std/site ships.
+  lens<overload>(names<variadic>: Ref(Any)): annotation
+
+  /// Pages written for a lens's readers rather than derived from the
+  /// tree's structure. Each gets a page of its own; its examples are
+  /// checked as the spec's are, its links resolve, and `${path.field}`
+  /// shows the value of a spec node, failing the check once it's gone.
+  authored: category
+
+  /// A page that explains how to get something done with the system,
+  /// start to finish, in prose.
+  @icon("compass")
+  guide: kind(in = [authored, doc.block], heading = true) {
+    accept(prose)
+    accept(category = doc.block)
+    accept(kind = example)
+  }
+
+  /// A page that walks through one task in numbered steps.
+  @icon("signpost")
+  howto: kind(in = [authored, doc.block], heading = true) {
+    accept(prose)
+    accept(kind = step)
+    accept(category = doc.block)
+    accept(kind = example)
+  }
+
+  /// One step of a how-to or a tutorial, numbered in the order written.
+  step: kind(heading = true) {
+    accept(prose)
+    accept(category = doc.block)
+    accept(kind = example)
+  }
+
+  /// A page that explains an idea the reader needs before the reference
+  /// makes sense.
+  @icon("lightbulb")
+  concept: kind(in = [authored, doc.block], heading = true) {
+    accept(prose)
+    accept(category = doc.block)
+    accept(kind = example)
+  }
+
+  /// A page that teaches by building something, in numbered steps.
+  @icon("graduation-cap")
+  tutorial: kind(in = [authored, doc.block], heading = true) {
+    accept(prose)
+    accept(kind = step)
+    accept(category = doc.block)
+    accept(kind = example)
+  }
+
+  /// The site's home page: its heading, tagline, prose, blocks and
+  /// actions, then a card for each mounted site.
+  @icon("house")
+  home: kind(heading = true) {
+    tagline?: String
+    accept(prose)
+    accept(category = doc.block)
+    accept(kind = action)
+    accept(kind = example)
+  }
+
+  /// A button on the home page, labelled with its display name, leading
+  /// to the page of `to` or to the address `href`.
+  action: kind {
+    to?: Ref(Any)
+    href?: String
+  }
+
+  /// A page that's none of the others: an about page, a policy.
+  @icon("file-text")
+  page: kind(in = [authored, doc.block], heading = true) {
+    accept(prose)
+    accept(category = doc.block)
+    accept(kind = example)
+  }
+
+  /// A page published on a date, as "2026-11-29", by its authors.
+  @icon("newspaper")
+  article: kind(in = [authored, doc.block], heading = true) {
+    date: String
+    authors?: List(String)
+    accept(prose)
+    accept(category = doc.block)
+    accept(kind = example)
+  }
+
+  /// A page that lists its articles, newest first, with a feed of them.
+  @icon("rss")
+  blog: kind(in = [authored, doc.block], heading = true) {
+    accept(prose)
+    accept(kind = article)
+  }
+
+  /// An icon a node can show in the docs, by `@icon("name")`: a
+  /// monochrome SVG drawn in `currentColor`, read from `file`, relative to
+  /// the file that declares it. Its name is the node's name with each `_`
+  /// read as `-`. A package declares icons of its own beside these; a
+  /// tree's icon of the same name shadows an imported one.
+  svg_icon: kind {
+    file: String
+  }
+
+  /// A set of icons, so a package's icons stand apart from its other names.
+  icon_set: kind {
+    accept(kind = svg_icon)
+  }
+
+  /// The icons std/site offers, from Lucide (ISC license, icons/LICENSE).
+  lucide: icon_set {
+    arrow_right_left: svg_icon { file = "./icons/arrow-right-left.svg" }
+    bell: svg_icon { file = "./icons/bell.svg" }
+    blocks: svg_icon { file = "./icons/blocks.svg" }
+    book_a: svg_icon { file = "./icons/book-a.svg" }
+    book_open: svg_icon { file = "./icons/book-open.svg" }
+    box: svg_icon { file = "./icons/box.svg" }
+    braces: svg_icon { file = "./icons/braces.svg" }
+    check: svg_icon { file = "./icons/check.svg" }
+    circle_alert: svg_icon { file = "./icons/circle-alert.svg" }
+    circle_check: svg_icon { file = "./icons/circle-check.svg" }
+    circle_dashed: svg_icon { file = "./icons/circle-dashed.svg" }
+    circle_help: svg_icon { file = "./icons/circle-help.svg" }
+    circle_x: svg_icon { file = "./icons/circle-x.svg" }
+    code: svg_icon { file = "./icons/code.svg" }
+    compass: svg_icon { file = "./icons/compass.svg" }
+    database: svg_icon { file = "./icons/database.svg" }
+    eye: svg_icon { file = "./icons/eye.svg" }
+    file_code: svg_icon { file = "./icons/file-code.svg" }
+    file_text: svg_icon { file = "./icons/file-text.svg" }
+    files: svg_icon { file = "./icons/files.svg" }
+    flag: svg_icon { file = "./icons/flag.svg" }
+    folder_tree: svg_icon { file = "./icons/folder-tree.svg" }
+    git_branch: svg_icon { file = "./icons/git-branch.svg" }
+    globe: svg_icon { file = "./icons/globe.svg" }
+    graduation_cap: svg_icon { file = "./icons/graduation-cap.svg" }
+    hash: svg_icon { file = "./icons/hash.svg" }
+    history: svg_icon { file = "./icons/history.svg" }
+    house: svg_icon { file = "./icons/house.svg" }
+    info: svg_icon { file = "./icons/info.svg" }
+    key_round: svg_icon { file = "./icons/key-round.svg" }
+    languages: svg_icon { file = "./icons/languages.svg" }
+    layers: svg_icon { file = "./icons/layers.svg" }
+    layout_grid: svg_icon { file = "./icons/layout-grid.svg" }
+    library: svg_icon { file = "./icons/library.svg" }
+    lightbulb: svg_icon { file = "./icons/lightbulb.svg" }
+    list: svg_icon { file = "./icons/list.svg" }
+    list_checks: svg_icon { file = "./icons/list-checks.svg" }
+    lock: svg_icon { file = "./icons/lock.svg" }
+    map: svg_icon { file = "./icons/map.svg" }
+    message_square: svg_icon { file = "./icons/message-square.svg" }
+    milestone: svg_icon { file = "./icons/milestone.svg" }
+    network: svg_icon { file = "./icons/network.svg" }
+    newspaper: svg_icon { file = "./icons/newspaper.svg" }
+    notebook_pen: svg_icon { file = "./icons/notebook-pen.svg" }
+    octagon_alert: svg_icon { file = "./icons/octagon-alert.svg" }
+    package: svg_icon { file = "./icons/package.svg" }
+    palette: svg_icon { file = "./icons/palette.svg" }
+    plug: svg_icon { file = "./icons/plug.svg" }
+    puzzle: svg_icon { file = "./icons/puzzle.svg" }
+    radio: svg_icon { file = "./icons/radio.svg" }
+    route: svg_icon { file = "./icons/route.svg" }
+    rss: svg_icon { file = "./icons/rss.svg" }
+    scale: svg_icon { file = "./icons/scale.svg" }
+    search: svg_icon { file = "./icons/search.svg" }
+    send: svg_icon { file = "./icons/send.svg" }
+    server: svg_icon { file = "./icons/server.svg" }
+    settings: svg_icon { file = "./icons/settings.svg" }
+    shield: svg_icon { file = "./icons/shield.svg" }
+    signpost: svg_icon { file = "./icons/signpost.svg" }
+    square_function: svg_icon { file = "./icons/square-function.svg" }
+    tag: svg_icon { file = "./icons/tag.svg" }
+    target: svg_icon { file = "./icons/target.svg" }
+    terminal: svg_icon { file = "./icons/terminal.svg" }
+    triangle_alert: svg_icon { file = "./icons/triangle-alert.svg" }
+    type: svg_icon { file = "./icons/type.svg" }
+    user: svg_icon { file = "./icons/user.svg" }
+    users: svg_icon { file = "./icons/users.svg" }
+    variable: svg_icon { file = "./icons/variable.svg" }
+    workflow: svg_icon { file = "./icons/workflow.svg" }
+    wrench: svg_icon { file = "./icons/wrench.svg" }
+    zap: svg_icon { file = "./icons/zap.svg" }
+  }
+}

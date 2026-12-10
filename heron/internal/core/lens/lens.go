@@ -859,7 +859,7 @@ func kindName(c *types.Checker, n *resolve.Node) string {
 	return "node"
 }
 
-// checkExamples checks the Heron code blocks of an authored page's
+// checkExamples checks the Sparrow code blocks of an authored page's
 // examples, at any depth below it, each as a tree of its own.
 func checkExamples(c *types.Checker, page *resolve.Node, check ExampleChecker, ds *diag.List) {
 	var walk func(n *resolve.Node)
@@ -868,7 +868,7 @@ func checkExamples(c *types.Checker, page *resolve.Node, check ExampleChecker, d
 			if project.KindPath(c, ch) == "types.example" {
 				for _, p := range ch.Prose {
 					for _, f := range Fences(p.N) {
-						if f.Lang != "heron" {
+						if f.Lang != "sparrow" {
 							continue
 						}
 						if msg, line, ok := check(f.Code); !ok {

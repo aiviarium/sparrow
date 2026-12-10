@@ -34,7 +34,7 @@ func TestViews(t *testing.T) {
 			}
 			return true
 		})
-		if b.Mode == fixtures.ModeHeron && tr.Root.Kind == syntax.File {
+		if b.Mode == fixtures.ModeSparrow && tr.Root.Kind == syntax.File {
 			f := ast.File{N: tr.Root}
 			if len(f.Members()) == 0 {
 				t.Errorf("%s: no members", b.File)
@@ -44,7 +44,7 @@ func TestViews(t *testing.T) {
 }
 
 func TestAccessors(t *testing.T) {
-	tr := syntax.Parse("t.heron", "/// Doc.\ngauge: widget<large>(size = 3) {\n  label =| Hi.\n}")
+	tr := syntax.Parse("t.spar", "/// Doc.\ngauge: widget<large>(size = 3) {\n  label =| Hi.\n}")
 	d, ok := ast.File{N: tr.Root}.Members()[0].(ast.Declare)
 	if !ok {
 		t.Fatalf("not a declare: %T", ast.File{N: tr.Root}.Members()[0])

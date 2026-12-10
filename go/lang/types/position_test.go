@@ -16,11 +16,11 @@ import (
 var positionPkgs = map[string]string{
 	// widget is a kind, a flag and an annotation; zone is a category and a
 	// flag; shape and Shaped are types and flags.
-	"k.heron": "import(\"std/schema@1\")\n\nwidget: kind {\n  accept(prose)\n}\n",
-	"f.heron": "import(\"std/schema@1\")\n\nwidget: flag\nzone: flag\nshape: flag\nShaped: flag\n",
-	"a.heron": "import(\"std/schema@1\")\n\nwidget: annotation\n",
-	"c.heron": "import(\"std/schema@1\")\n\nzone: category\n",
-	"t.heron": "import(\"std/types@3\")\n\nshape: type {\n  a: Int\n}\n\nShaped: interface {\n  a: Int\n}\n",
+	"k.spar": "import(\"std/schema@1\")\n\nwidget: kind {\n  accept(prose)\n}\n",
+	"f.spar": "import(\"std/schema@1\")\n\nwidget: flag\nzone: flag\nshape: flag\nShaped: flag\n",
+	"a.spar": "import(\"std/schema@1\")\n\nwidget: annotation\n",
+	"c.spar": "import(\"std/schema@1\")\n\nzone: category\n",
+	"t.spar": "import(\"std/types@3\")\n\nshape: type {\n  a: Int\n}\n\nShaped: interface {\n  a: Int\n}\n",
 }
 
 const positionUses = `
@@ -59,9 +59,9 @@ h: holder {
 // or category, and implements = […] a type.
 func TestNamesResolveByPosition(t *testing.T) {
 	orders := [][]string{
-		{"./k.heron", "./f.heron", "./a.heron", "./c.heron", "./t.heron"},
-		{"./f.heron", "./a.heron", "./t.heron", "./c.heron", "./k.heron"},
-		{"./a.heron", "./f.heron", "./k.heron", "./t.heron", "./c.heron"},
+		{"./k.spar", "./f.spar", "./a.spar", "./c.spar", "./t.spar"},
+		{"./f.spar", "./a.spar", "./t.spar", "./c.spar", "./k.spar"},
+		{"./a.spar", "./f.spar", "./k.spar", "./t.spar", "./c.spar"},
 	}
 	for _, order := range orders {
 		dir := t.TempDir()
@@ -69,7 +69,7 @@ func TestNamesResolveByPosition(t *testing.T) {
 			os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644)
 		}
 		imports := `import("std/schema@1", "std/types@3", "` + strings.Join(order, `", "`) + `")` + "\n"
-		p := filepath.Join(dir, "index.heron")
+		p := filepath.Join(dir, "index.spar")
 		os.WriteFile(p, []byte(imports+positionUses), 0o644)
 		id, _ := resolve.Canonical(p)
 		tr := resolve.New(resolve.NewLoader()).Resolve(id)
@@ -89,24 +89,24 @@ func TestNamesResolveByPosition(t *testing.T) {
 			return filepath.Base(string(n.Decl.File.ID))
 		}
 		w := tr.Find("w")
-		if k := c.KindOf(w); from(k) != "k.heron" {
+		if k := c.KindOf(w); from(k) != "k.spar" {
 			t.Errorf("%v: the : slot took widget from %s", order, from(k))
 		}
-		if f, _ := c.ResolveFlag("widget", nil, w.Decl.Scope, w.Decl.File, -1); from(f) != "f.heron" {
+		if f, _ := c.ResolveFlag("widget", nil, w.Decl.Scope, w.Decl.File, -1); from(f) != "f.spar" {
 			t.Errorf("%v: <widget> took %s", order, from(f))
 		}
 		holder := tr.Find("holder")
-		if cs := c.Categories(holder); len(cs) != 1 || from(cs[0]) != "c.heron" {
+		if cs := c.Categories(holder); len(cs) != 1 || from(cs[0]) != "c.spar" {
 			t.Errorf("%v: in = [zone] took %v", order, froms(cs, from))
 		}
 		acc := c.acceptList(holder)
-		if len(acc) != 2 || from(acc[0].kind) != "k.heron" || from(acc[1].category) != "c.heron" {
+		if len(acc) != 2 || from(acc[0].kind) != "k.spar" || from(acc[1].category) != "c.spar" {
 			t.Errorf("%v: accept took %d entries", order, len(acc))
 		}
-		if on := c.On(tr.Find("pin")); len(on) != 1 || from(on[0]) != "k.heron" {
+		if on := c.On(tr.Find("pin")); len(on) != 1 || from(on[0]) != "k.spar" {
 			t.Errorf("%v: on = [widget] took %v", order, froms(on, from))
 		}
-		if is := c.Implements(tr.Find("Box")); len(is) != 1 || from(is[0]) != "t.heron" {
+		if is := c.Implements(tr.Find("Box")); len(is) != 1 || from(is[0]) != "t.spar" {
 			t.Errorf("%v: implements took %v", order, froms(is, from))
 		}
 		for _, f := range []string{"s", "l"} {
@@ -115,19 +115,19 @@ func TestNamesResolveByPosition(t *testing.T) {
 			if f == "l" {
 				d = c.argType(ft.Type, 0).decl
 			}
-			if !ok || from(d) != "t.heron" {
+			if !ok || from(d) != "t.spar" {
 				t.Errorf("%v: Box.%s's type took shape from %s", order, f, from(d))
 			}
 		}
-		if ps := c.Params(tr.Find("measure")); len(ps) != 1 || from(ps[0].Type.decl) != "t.heron" {
+		if ps := c.Params(tr.Find("measure")); len(ps) != 1 || from(ps[0].Type.decl) != "t.spar" {
 			t.Errorf("%v: a parameter's type took shape from %v", order, ps)
 		}
 		// What each written name refers to, as go-to-definition sees it.
 		src := imports + positionUses
 		wantRef := map[string]string{
-			"accept(kind = widget)": "k.heron", "accept(category = zone)": "c.heron", "in = [zone]": "c.heron",
-			"implements = [Shaped]": "t.heron", "s: shape": "t.heron", "List(shape)": "t.heron", "Ref(widget)": "k.heron",
-			"measure(s: shape)": "t.heron", "@widget": "a.heron", "w<widget, pin>: widget": "k.heron", "widget {{ An": "k.heron",
+			"accept(kind = widget)": "k.spar", "accept(category = zone)": "c.spar", "in = [zone]": "c.spar",
+			"implements = [Shaped]": "t.spar", "s: shape": "t.spar", "List(shape)": "t.spar", "Ref(widget)": "k.spar",
+			"measure(s: shape)": "t.spar", "@widget": "a.spar", "w<widget, pin>: widget": "k.spar", "widget {{ An": "k.spar",
 		}
 		seen := map[string]bool{}
 		for p, n := range c.Refs {

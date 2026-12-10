@@ -1051,7 +1051,7 @@ func isTTY(r io.Reader) bool {
 }
 
 // installGitPackages is setup's step before the check: it installs the git
-// packages heron.lock pins, from the lock alone, then pins and installs the
+// packages spar.lock pins, from the lock alone, then pins and installs the
 // git imports of the tree the lock doesn't pin yet (all of them again with
 // --update), so the tree that imports them checks and its setup task runs.
 func installGitPackages(env *registry.Env, entry resolve.FileID, params []string) error {
@@ -1063,7 +1063,7 @@ func installGitPackages(env *registry.Env, entry resolve.FileID, params []string
 	}
 	installed, pinned, err := packages.Install(context.Background(), env.Dir, entry, update, packages.ExecGit)
 	for _, name := range installed {
-		fmt.Fprintf(env.Stderr, "heron run: installed %s from heron.lock\n", name)
+		fmt.Fprintf(env.Stderr, "heron run: installed %s from spar.lock\n", name)
 	}
 	for _, name := range pinned {
 		fmt.Fprintf(env.Stderr, "heron run: pinned and installed %s\n", name)

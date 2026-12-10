@@ -18,7 +18,7 @@ import (
 // so the check runs here.
 func TestSparrowSpecPort(t *testing.T) {
 	root := filepath.Join("..", "..")
-	id, _ := resolve.Canonical(filepath.Join(root, "spec", "sparrow", "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join(root, "spec", "sparrow", "index.spar"))
 	res := langcheck.NewSession().Check(id)
 	if res.Diags.HasErrors() {
 		t.Fatalf("the Sparrow spec doesn't check: %v", res.Diags)

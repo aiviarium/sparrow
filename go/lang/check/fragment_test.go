@@ -33,7 +33,7 @@ kit: package(version = "1.0") {
     waiting_for: List(String)
   }
 
-  greeting(who: Ref(note)): fragment(on = [section], source = "./greeting.fragment.heron")
+  greeting(who: Ref(note)): fragment(on = [section], source = "./greeting.fragment.spar")
 }
 `
 
@@ -44,9 +44,9 @@ const greetingFragment = `greets: example(who) {{ greet the reader }}
 
 func kitFiles(index string) map[string]string {
 	return map[string]string{
-		"kit/index.heron":             kitPkg,
-		"kit/greeting.fragment.heron": greetingFragment,
-		"index.heron":                 index,
+		"kit/index.spar":             kitPkg,
+		"kit/greeting.fragment.spar": greetingFragment,
+		"index.spar":                 index,
 	}
 }
 
@@ -171,11 +171,11 @@ api: section {
 		}
 	}
 	for _, d := range r.Diags {
-		if strings.HasSuffix(d.File, ".fragment.heron") || strings.HasSuffix(d.File, "kit/index.heron") {
+		if strings.HasSuffix(d.File, ".fragment.spar") || strings.HasSuffix(d.File, "kit/index.spar") {
 			t.Errorf("reported in the fragment's files, not at the invocation: %v", d)
 		}
 		if d.Code == "conflict" || d.Code == "invocation" {
-			if len(d.Related) == 0 || !strings.HasSuffix(d.Related[0].File, "kit/index.heron") {
+			if len(d.Related) == 0 || !strings.HasSuffix(d.Related[0].File, "kit/index.spar") {
 				t.Errorf("no related information on the fragment's line: %v", d)
 			}
 		}
@@ -197,17 +197,17 @@ guide2: section {
   kit.greeting(who = writer)
 }
 `)
-	files["kit/greeting.fragment.heron"] = strings.Replace(greetingFragment, "example(who)", "examplez(who)", 1)
+	files["kit/greeting.fragment.spar"] = strings.Replace(greetingFragment, "example(who)", "examplez(who)", 1)
 	r := checkSrc(t, files)
 	if len(r.Diags) != 0 {
 		t.Fatalf("reported at an invocation:\n%s", messages(r.Diags))
 	}
-	r = checkEntry(t, files, "kit/index.heron")
+	r = checkEntry(t, files, "kit/index.spar")
 	n := 0
 	for _, d := range r.Diags {
 		if strings.Contains(d.Message, "examplez") {
 			n++
-			if !strings.HasSuffix(d.File, "greeting.fragment.heron") {
+			if !strings.HasSuffix(d.File, "greeting.fragment.spar") {
 				t.Errorf("reported away from the declaration: %v", d)
 			}
 		}
@@ -221,7 +221,7 @@ guide2: section {
 // parameter shadows a name in scope, and the body is tree, with no
 // inserts, no code and no directives.
 func TestFragmentDeclarationRules(t *testing.T) {
-	r := checkSrc(t, map[string]string{"index.heron": `import("std/schema@1", "std/types@3", "std/doc@2")
+	r := checkSrc(t, map[string]string{"index.spar": `import("std/schema@1", "std/types@3", "std/doc@2")
 
 loose: fragment(on = [section]) {
   | Loose.
@@ -281,9 +281,9 @@ api: section {
 		t.Fatalf("diagnostics: %v", r.Diags)
 	}
 	r = checkSrc(t, map[string]string{
-		"kit/index.heron":             kitPkg,
-		"kit/greeting.fragment.heron": greetingFragment,
-		"index.heron": `import("std/schema@1", "std/types@3", "std/doc@2", "./kit/")
+		"kit/index.spar":             kitPkg,
+		"kit/greeting.fragment.spar": greetingFragment,
+		"index.spar": `import("std/schema@1", "std/types@3", "std/doc@2", "./kit/")
 
 local: package(version = "1.0") {
   has_probes: fragment(on = [section]) {
@@ -312,9 +312,9 @@ outer: section {
 // A macro's on is checked before it expands: invoked in a body it doesn't
 // list, it isn't expanded, and the invocation is reported.
 func TestMacroOn(t *testing.T) {
-	r := checkSrc(t, map[string]string{"index.heron": `import("std/types@3", "std/doc@2")
+	r := checkSrc(t, map[string]string{"index.spar": `import("std/types@3", "std/doc@2")
 
-ops(name: String): macro(on = [types.service]) = (heron)"""
+ops(name: String): macro(on = [types.service]) = (sparrow)"""
   list_${name}s(): call
 """
 
@@ -338,9 +338,9 @@ guide: section {
 // Fragments invoking fragments are bounded, and a fragment may invoke a
 // macro, whose output is checked where it lands.
 func TestFragmentDepthAndMacros(t *testing.T) {
-	r := checkSrc(t, map[string]string{"index.heron": `import("std/schema@1", "std/types@3", "std/doc@2")
+	r := checkSrc(t, map[string]string{"index.spar": `import("std/schema@1", "std/types@3", "std/doc@2")
 
-ops(name: String): macro = (heron)"""
+ops(name: String): macro = (sparrow)"""
   list_${name}s(): call
 """
 

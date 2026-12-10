@@ -1,9 +1,0 @@
-include(
-  "./trees_files_and_packages.heron.md",
-  "./specs_and_projects.heron.md",
-  "./lenses.heron.md",
-  "./versioning.heron.md",
-  "./writing_prose.heron.md",
-)
-
-| The ideas the how-tos and the reference take for granted.

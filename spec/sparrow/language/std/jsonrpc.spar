@@ -1,0 +1,12 @@
+@display("std/jsonrpc")
+jsonrpc: feature {
+  | Binds services to JSON-RPC 2.0 methods and notifications, framed for HTTP, the language
+  | server protocol, length-prefixed streams or WebSockets.
+  |
+  | Its surface is declared in `std/jsonrpc/package.spar`. This spec states 3.0, imported
+  | as `std/jsonrpc@3`, whose `only` flag replaces 2.0's `all_calls`, binding a call without
+  | an entry by the [default mapping](#language.apis.transports.default_mapping) unless it's
+  | set, and whose error objects carry an error's members as `data.details`.
+  | The [binding kind](#language.apis.transports.binding_kind) `binding`, its `only` flag, its `method` and `notification` entries, the
+  | `params` placement, the `code` statement and their enums are specified in [JSON-RPC](#language.apis.jsonrpc).
+}

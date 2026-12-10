@@ -63,7 +63,7 @@ func Run(ctx context.Context, r *registry.Registry, in *Input, targets []string)
 		targets = r.Targets()
 	}
 	res := &Result{}
-	ignored := []string{"/.heron/"}
+	ignored := []string{"/.spar/"}
 	for _, t := range targets {
 		gens := r.Generators(t)
 		if len(gens) == 0 {
@@ -88,7 +88,7 @@ func Run(ctx context.Context, r *registry.Registry, in *Input, targets []string)
 				} else {
 					res.Unchanged = append(res.Unchanged, rel)
 				}
-				if f.Ignored && !strings.HasPrefix(rel, ".heron/") {
+				if f.Ignored && !strings.HasPrefix(rel, ".spar/") {
 					ignored = append(ignored, "/"+rel)
 				}
 			}
@@ -160,7 +160,7 @@ func Register(r *registry.Registry) {
 func command(env *registry.Env, args []string, r *registry.Registry) int {
 	fs := flag.NewFlagSet("generate", flag.ContinueOnError)
 	fs.SetOutput(env.Stderr)
-	entry := fs.String("entry", ".", "the entry point: a file, or a directory's index.heron")
+	entry := fs.String("entry", ".", "the entry point: a file, or a directory's index.spar")
 	profile := fs.String("profile", "", "the profile to read the tree in, default when empty")
 	fs.String("pack", "", "the stable ids of the nodes whose context packs to write; heron agents writes them")
 	fs.String("level", "", "the guidance level of the projection; heron agents writes it")
@@ -193,7 +193,7 @@ func command(env *registry.Env, args []string, r *registry.Registry) int {
 		e = filepath.Join(env.Dir, e)
 	}
 	if st, err := os.Stat(e); err == nil && st.IsDir() {
-		e = filepath.Join(e, "index.heron")
+		e = filepath.Join(e, "index.spar")
 	}
 	id, err := resolve.Canonical(e)
 	if err != nil {

@@ -68,9 +68,9 @@ want=$(awk -v f="$name" '$2 == f { print $1 }' "$tmp/SHA256SUMS")
 
 mkdir -p "$dir"
 # Replaced in one step, so a running heron keeps its old binary.
-cp "$tmp/$name" "$dir/.heron.new"
-chmod 0755 "$dir/.heron.new"
-mv -f "$dir/.heron.new" "$dir/heron"
+cp "$tmp/$name" "$dir/.spar.new"
+chmod 0755 "$dir/.spar.new"
+mv -f "$dir/.spar.new" "$dir/heron"
 
 echo "install: $dir/heron"
 "$dir/heron" version

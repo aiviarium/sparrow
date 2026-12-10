@@ -12,7 +12,7 @@ import (
 )
 
 func TestParcelsBindings(t *testing.T) {
-	id, _ := resolve.Canonical(filepath.Join("..", "..", "..", "heron", "examples", "parcels", "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join("..", "..", "..", "heron", "examples", "parcels", "index.spar"))
 	res := check.NewSession().Check(id)
 	if res.Diags.HasErrors() {
 		t.Fatalf("parcels doesn't check: %v", res.Diags)

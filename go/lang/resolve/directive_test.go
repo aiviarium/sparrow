@@ -14,20 +14,20 @@ import (
 // and leave no node behind.
 func TestDirectiveCalls(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron": `import("std/doc@2")
+		"index.spar": `import("std/doc@2")
 import("std/types@3")
-include("./a.heron")
-include("./b.heron")
+include("./a.spar")
+include("./b.spar")
 
 refunds.{
-  include("./r.heron")
+  include("./r.spar")
 }
 `,
-		"a.heron": "a = 1\n",
-		"b.heron": "b = 2\n",
-		"r.heron": "window = 30\n",
+		"a.spar": "a = 1\n",
+		"b.spar": "b = 2\n",
+		"r.spar": "window = 30\n",
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	wantNoDiags(t, tr)
 	var names []string
 	for _, c := range tr.Root.Children {
@@ -50,17 +50,17 @@ refunds.{
 // A package's body takes directives; any other body reports one.
 func TestDirectiveOutsideAFileBody(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron": `shop: package(version = "1.0") {
-  include("./a.heron")
+		"index.spar": `shop: package(version = "1.0") {
+  include("./a.spar")
 }
 
 x: section {
   import("std/doc@2")
 }
 `,
-		"a.heron": "a = 1\n",
+		"a.spar": "a = 1\n",
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	if tr.Find("shop.a") == nil {
 		t.Error("shop.a: the package body's include mounts nothing")
 	}
@@ -71,15 +71,15 @@ x: section {
 // include has no `as`.
 func TestDirectiveArguments(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron": `let v = "1"
+		"index.spar": `let v = "1"
 import("std/doc@${v}")
 import(true)
 import("std/doc@2", "std/types@3", as = both)
-include("./a.heron", as = a)
+include("./a.spar", as = a)
 `,
-		"a.heron": "a = 1\n",
+		"a.spar": "a = 1\n",
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	wantDiag(t, tr, "type: import entries are plain strings, without interpolation")
 	wantDiag(t, tr, "type: expected String, got true")
 	wantDiag(t, tr, "directive: an import with as takes exactly one entry")
@@ -89,13 +89,13 @@ include("./a.heron", as = a)
 // `as` makes an import visible under that name alone.
 func TestImportAs(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron": `import("./people/", as = staff)
+		"index.spar": `import("./people/", as = staff)
 
 intro = staff.ann
 `,
-		"people/index.heron": "ann = 1\n",
+		"people/index.spar": "ann = 1\n",
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	wantNoDiags(t, tr)
 	sc := tr.FileScope(tr.Entry.ID)
 	if b := sc.Lookup("staff", nil, -1); b.Node == nil || b.Node.Child("ann") == nil {
@@ -112,9 +112,9 @@ intro = staff.ann
 // The old form still works, with a deprecation warning whose fix writes
 // the call.
 func TestDeprecatedDirectives(t *testing.T) {
-	src := "import = [\"std/doc@2\"]\n\ninclude = [\n  \"./a.heron\", // a\n]\n"
-	dir := writeTree(t, map[string]string{"index.heron": src, "a.heron": "a = 1\n"})
-	tr := resolveDir(t, dir, "index.heron")
+	src := "import = [\"std/doc@2\"]\n\ninclude = [\n  \"./a.spar\", // a\n]\n"
+	dir := writeTree(t, map[string]string{"index.spar": src, "a.spar": "a = 1\n"})
+	tr := resolveDir(t, dir, "index.spar")
 	if tr.Find("a") == nil {
 		t.Error("the old include mounts nothing")
 	}
@@ -138,12 +138,12 @@ func TestDeprecatedDirectives(t *testing.T) {
 	if n != 2 {
 		t.Fatalf("%d deprecation warnings, want 2", n)
 	}
-	want := "import(\"std/doc@2\")\n\ninclude(\n  \"./a.heron\", // a\n)\n"
+	want := "import(\"std/doc@2\")\n\ninclude(\n  \"./a.spar\", // a\n)\n"
 	if src != want {
 		t.Errorf("fixed:\n%s\nwant:\n%s", src, want)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	wantNoDiags(t, resolveDir(t, dir, "index.heron"))
+	wantNoDiags(t, resolveDir(t, dir, "index.spar"))
 }

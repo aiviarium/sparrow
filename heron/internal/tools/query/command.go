@@ -24,7 +24,7 @@ func Register(r *registry.Registry) {
 func command(env *registry.Env, args []string) int {
 	fs := flag.NewFlagSet("query", flag.ContinueOnError)
 	fs.SetOutput(env.Stderr)
-	entry := fs.String("entry", ".", "the entry point: a file, or a folder's index.heron")
+	entry := fs.String("entry", ".", "the entry point: a file, or a folder's index.spar")
 	profile := fs.String("profile", "", "the profile to read the tree in, default when empty")
 	asJSON := fs.Bool("json", false, "print the result struct as JSON")
 	limit := fs.Int("limit", 10, "the most items a paged operation returns")

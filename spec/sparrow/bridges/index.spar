@@ -1,0 +1,46 @@
+include(
+  "./annotations.spar",
+  "./json.spar",
+  "./errors.spar",
+  "./http.spar",
+  "./jsonrpc.spar",
+  "./grpc.spar",
+  "./configuration.spar",
+  "./cases.spar",
+)
+
+@display("Reached over other protocols")
+other_protocols: goal(measure = "The parcels example, served by a node, answers the same over Sparrow, HTTP, JSON-RPC, gRPC, gRPC-Web and Connect, and through a second hub that bridges each of them back.") {{
+  Programs that speak HTTP, JSON-RPC, gRPC or Connect call a hub's facets, and a hub calls
+  servers that speak them as facets of its own, from the facets' schemas alone, so a system
+  joins others without a gateway written for it.
+}}
+
+@display("Described for explorers")
+explorable: goal(measure = "Stock explorers list and call every facet a caller sees, from OpenAPI, OpenRPC and gRPC reflection alone.") {{
+  Whoever looks at a hub with a stock API explorer finds every facet it may call, with its
+  types, descriptions and examples, as the hub's schema has them now.
+}}
+
+no_bidi_http: nongoal {{
+  Bidirectional streams over HTTP, JSON-RPC, gRPC-Web or Connect over HTTP/1.1, and byte
+  streams over any bridge. Those calls stay on Sparrow and gRPC.
+}}
+
+no_server_requests: nongoal {{
+  Requests from a JSON-RPC server to its client, such as a language server asking its editor.
+  A client bridge answers them with an error, and a hosted endpoint sends none.
+}}
+
+| A bridge carries a facet's calls over another protocol. The hub hosts HTTP, JSON-RPC,
+| gRPC, gRPC-Web and Connect for every facet a caller sees, and a node's link can be a
+| [client bridge](#bridges.configuration.client_bridge) that makes another protocol's server
+| a facet. Both directions follow one [mapping](#bridges.annotations): from a facet's schema
+| and its binding annotations, `sparrow.http`, `sparrow.jsonrpc` and `sparrow.proto`, with
+| defaults where they're absent, so the hub bridges facets it has no source for. A binding
+| in Heron writes those annotations; the annotations only place what the facet declares.
+|
+| Every method has a default HTTP route, `POST /sparrow/call/<facet>/<method>`.
+| The hub's [administration document](#hub_admin.document) turns hosting on and configures
+| client bridges; nothing about a bridge is static configuration but the commands a hub may
+| start.

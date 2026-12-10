@@ -10,31 +10,31 @@ import { cliCommands, generateArgs, generateTargets, heronCommand, notFoundMessa
 const root = join(__dirname, "../..");
 const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
-test("languages: heron for .heron and heron-md for .heron.md, each with its grammar", () => {
+test("languages: sparrow for .spar and sparrow-md for .spar.md, each with its grammar", () => {
   const langs = Object.fromEntries(manifest.contributes.languages.map((l: any) => [l.id, l]));
-  assert.deepEqual(langs.heron.extensions, [".heron"]);
-  assert.deepEqual(langs["heron-md"].extensions, [".heron.md"]);
+  assert.deepEqual(langs.sparrow.extensions, [".spar"]);
+  assert.deepEqual(langs["sparrow-md"].extensions, [".spar.md"]);
   const grammars = Object.fromEntries(manifest.contributes.grammars.map((g: any) => [g.language, g]));
-  assert.equal(grammars.heron.scopeName, "source.heron");
-  assert.equal(grammars["heron-md"].scopeName, "text.heron.markdown");
-  assert.deepEqual(grammars["heron-md"].embeddedLanguages, { "meta.embedded.block.heron": "heron" });
+  assert.equal(grammars.sparrow.scopeName, "source.sparrow");
+  assert.equal(grammars["sparrow-md"].scopeName, "text.sparrow.markdown");
+  assert.deepEqual(grammars["sparrow-md"].embeddedLanguages, { "meta.embedded.block.sparrow": "sparrow" });
 });
 
 test("grammars: the extension's are the published ones, as the generator writes them", () => {
-  for (const name of ["heron.tmLanguage.json", "heron-md.tmLanguage.json"]) {
+  for (const name of ["sparrow.tmLanguage.json", "sparrow-md.tmLanguage.json"]) {
     const built = readFileSync(join(root, "syntaxes", name), "utf8");
     const published = readFileSync(join(root, "../../grammar/textmate", name), "utf8");
     assert.equal(built, published, `${name} differs from grammar/textmate`);
   }
-  const md = readFileSync(join(root, "syntaxes/heron-md.tmLanguage.json"), "utf8");
-  assert.match(md, /"contentName": "meta\.embedded\.block\.heron"/);
+  const md = readFileSync(join(root, "syntaxes/sparrow-md.tmLanguage.json"), "utf8");
+  assert.match(md, /"contentName": "meta\.embedded\.block\.sparrow"/);
 });
 
-test("a macro's template file, name.macro.heron, is heron, and its inserts where a value stands are scoped as inserts", () => {
-  const langs = manifest.contributes.languages.filter((l: any) => l.extensions.some((e: string) => "kinds.macro.heron".endsWith(e)));
-  assert.deepEqual(langs.map((l: any) => l.id), ["heron"]);
-  const g = JSON.parse(readFileSync(join(root, "syntaxes/heron.tmLanguage.json"), "utf8"));
-  const insert = g.repository.structure.patterns.find((p: any) => p.name === "variable.other.insert.heron");
+test("a macro's template file, name.macro.spar, is sparrow, and its inserts where a value stands are scoped as inserts", () => {
+  const langs = manifest.contributes.languages.filter((l: any) => l.extensions.some((e: string) => "kinds.macro.spar".endsWith(e)));
+  assert.deepEqual(langs.map((l: any) => l.id), ["sparrow"]);
+  const g = JSON.parse(readFileSync(join(root, "syntaxes/sparrow.tmLanguage.json"), "utf8"));
+  const insert = g.repository.structure.patterns.find((p: any) => p.name === "variable.other.insert.sparrow");
   assert.ok(insert && new RegExp(insert.match).test("rule($author)"));
 });
 

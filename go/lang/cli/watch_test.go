@@ -33,7 +33,7 @@ func (s *syncBuf) String() string {
 // the node the edit touched.
 func TestCheckWatch(t *testing.T) {
 	dir := t.TempDir()
-	idx := filepath.Join(dir, "index.heron")
+	idx := filepath.Join(dir, "index.spar")
 	os.WriteFile(idx, []byte("import(\"std/doc@2\")\na: section {{ One. }}\nb: section {{ Two. }}\n"), 0o644)
 	var out, errb syncBuf
 	env := &registry.Env{Dir: dir, Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb}

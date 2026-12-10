@@ -34,9 +34,9 @@ and stays stopped until you run **Heron: Restart Language Server**.
 
 ## Features
 
-- **Languages.** `heron` for `.heron` files and `heron-md` for `.heron.md` prose files, with
+- **Languages.** `heron` for `.spar` files and `sparrow-md` for `.spar.md` prose files, with
   Heron's TextMate grammars, so a file is coloured before the server answers; the Heron
-  code in a `heron-md` file's `heron` fences is Heron. Line comments, brackets,
+  code in a `sparrow-md` file's `heron` fences is Heron. Line comments, brackets,
   auto-closing pairs and folding are configured for both.
 - **Language server.** `heron lsp --stdio`, started in the first workspace folder:
   diagnostics with their fixes as code actions, completion, hover, go to definition,

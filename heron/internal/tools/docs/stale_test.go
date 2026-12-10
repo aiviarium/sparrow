@@ -16,7 +16,7 @@ import (
 // and keeps the files no manifest lists.
 func TestStalePagesRemoved(t *testing.T) {
 	dir := t.TempDir()
-	entry := filepath.Join(dir, "index.heron")
+	entry := filepath.Join(dir, "index.spar")
 	run := func(src string) {
 		t.Helper()
 		if err := os.WriteFile(entry, []byte(src), 0o644); err != nil {

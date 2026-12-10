@@ -67,7 +67,7 @@ type harness struct {
 func load(t *testing.T, src string, reg *registry.Registry) *harness {
 	t.Helper()
 	dir := t.TempDir()
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +302,7 @@ demo: task<confirm> do {
 func TestMacros(t *testing.T) {
 	h := load(t, `import("std/types@3", "std/http@3")
 
-resource_ops(name: String, path: String): macro = (heron)"""
+resource_ops(name: String, path: String): macro = (sparrow)"""
   @http<get>("$path")
   list_${name}s(@query cursor?: String): op(Page(${name.pascal}))
   """
@@ -359,7 +359,7 @@ func TestCodeErrors(t *testing.T) {
 		{"f: func(Int) do {\n  return 1 / 0\n}\n", "f", "division by zero"},
 		// Int arithmetic that leaves the range of Int fails, located,
 		// rather than wrap around.
-		{"f: func(Int) do {\n  let big = 9223372036854775807\n  return big + 1\n}\n", "f", "index.heron:3:10: 9223372036854775807 + 1 overflows Int, a 64-bit integer"},
+		{"f: func(Int) do {\n  let big = 9223372036854775807\n  return big + 1\n}\n", "f", "index.spar:3:10: 9223372036854775807 + 1 overflows Int, a 64-bit integer"},
 		{"f: func(Int) do {\n  let small = -9223372036854775807\n  return small - 2\n}\n", "f", "-9223372036854775807 - 2 overflows Int"},
 		{"f: func(Int) do {\n  let big = 4294967296\n  return big * big\n}\n", "f", "4294967296 * 4294967296 overflows Int"},
 		{"f: func(Int) do {\n  let min = -9223372036854775807 - 1\n  return min / -1\n}\n", "f", "-9223372036854775808 / -1 overflows Int"},
@@ -377,7 +377,7 @@ func TestCodeErrors(t *testing.T) {
 	}
 	h := load(t, "f: func(Int) do {\n  return 1 + \"x\"\n}\n", nil)
 	_, err := h.call("f", nil)
-	if !strings.Contains(err.Error(), "index.heron:2:10:") {
+	if !strings.Contains(err.Error(), "index.spar:2:10:") {
 		t.Errorf("want a position, got %v", err)
 	}
 }

@@ -299,5 +299,5 @@ func (s *Site) typeValue(t *resolve.Node) string {
 func (c *Ctx) typeExample(t *resolve.Node, signature string) {
 	s := c.Site
 	v := s.typeValue(t)
-	c.W(`<div class="type-example">`, signature, s.codeFrame("heron", label("docs.views.value"), s.highlightSource(v), v), `</div>`)
+	c.W(`<div class="type-example">`, signature, s.codeFrame("sparrow", label("docs.views.value"), s.highlightSource(v), v), `</div>`)
 }

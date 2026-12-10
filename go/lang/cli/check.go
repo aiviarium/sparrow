@@ -27,7 +27,7 @@ func checkCommand(r *registry.Registry) registry.Command {
 }
 
 // Entries turns arguments into entry points: a file, or a directory's
-// index.heron, defaulting to index.heron in the working directory.
+// index.spar, defaulting to index.spar in the working directory.
 func Entries(env *registry.Env, args []string) ([]resolve.FileID, error) {
 	if len(args) == 0 {
 		args = []string{"."}
@@ -38,7 +38,7 @@ func Entries(env *registry.Env, args []string) ([]resolve.FileID, error) {
 			a = filepath.Join(env.Dir, a)
 		}
 		if st, err := os.Stat(a); err == nil && st.IsDir() {
-			a = filepath.Join(a, "index.heron")
+			a = filepath.Join(a, "index.spar")
 		}
 		if _, err := os.Stat(a); err != nil {
 			return nil, fmt.Errorf("no entry point %s", a)

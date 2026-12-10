@@ -29,7 +29,7 @@ What Sparrow and Heron do is specified in Heron, in `spec/`, and the code implem
   does, change the spec first.
 - Name the rules a commit implements in its body, as `sparrow.<section>.<rule>`.
 - `scripts/check specs` checks, lints and format-checks the spec, the docs and the two implementation
-  trees (`index.heron` at the root, and `heron/index.heron`) with the heron of this checkout. The
+  trees (`index.spar` at the root, and `heron/index.spar`) with the heron of this checkout. The
   Go tests of `heron/` read the spec from `spec/heron`, so a spec change is tested against the code at once.
 
 Test vectors, the admin interface document in `go/adminiface` and Heron's generated code are

@@ -1,0 +1,130 @@
+@display("std/impl")
+impl: feature {
+  | The implementation of a spec as projects: the units of code a repository holds, at paths
+  | from its root, and the spec nodes each one implements. The project at `"."` is the
+  | repository itself, and `heron run setup` runs its `setup` task. Only `std/impl` refers to
+  | a spec from the implementation's side. The spec never names it. It's the domain other
+  | systems build on, and it says nothing of how they work.
+  |
+  | Its surface is declared in `std/impl/package.spar`, whose types the API reference renders.
+  | A project is declared with its `project` kind, usually in the tree's entry file or a
+  | `projects.spar` beside it, and its path is relative to the repository's root.
+  | `install_packages` installs as [`sparrow install`](#sparrow.language.commands.sparrow_install) does.
+  | `ensure_toolchain`, `install_packages` and `generate` are the setup funcs
+  | [the interpreter](#sparrow.language.system.interpreter) backs, with the `Tool` and `SetupError` they return
+  | and throw.
+  |
+  | | Field        | Type                   | Says                                                            |
+  | | ------------ | ---------------------- | --------------------------------------------------------------- |
+  | | `implements` | `List(Ref(Any))`       | the spec nodes the project implements                           |
+  | | `paths`      | `Map(String, String)`  | a file pattern per subtree, narrowing it to part of the project |
+  | | `depends_on` | `List(Ref(project))`   | the projects it uses, the edges of the project graph            |
+  | | `members`    | `List(Ref(project))`   | the projects a group contains                                   |
+  | | `source`     | `Source`               | where an external project's code comes from                     |
+  | | `toolchain`  | `Map(String, String)`  | the tools it builds with and their versions                     |
+
+  project_kind: term {{
+    `project(path = …) { … }`, one unit of the implementation with code of its own, such as a
+    service, a library or an app, at a path from the repository's root. Its body sets the
+    fields above and holds the tasks that act on it.
+  }}
+
+  root_project: term {{
+    The project at `"."`, `project(".") { … }` at the root of the tree: the repository
+    itself. Its `toolchain` names the tools the repository builds with and their versions,
+    as `{ node = "22", pnpm = "10" }`, a version matching by its leading numbers, so `"22"`
+    takes any 22.x, and its `setup` task is the one `heron run setup` runs.
+  }}
+
+  project_group: term {{
+    A project with `members = […]`: the projects it groups.
+  }}
+
+  external_project: term {{
+    Code the implementation uses but doesn't own, such as a git submodule or a vendored copy:
+    `project<external>(path = …)`, pinned with `source = git(url, ref = …)`.
+  }}
+
+  git_source: term {{
+    `git(url, ref = …)`, `std/impl`'s func that returns a `Source`: the url, the ref as
+    written and, once `heron run setup` has resolved it, the commit. Setup checks the
+    source out at the project's path and `spar.lock` pins the commit.
+  }}
+
+  project_fields: rule(sparrow.language.system.checker) {
+    must {{ check a project's fields against `project`'s declaration, and its references to other projects as names in scope }}
+    example {{ `owner = "x"` reports "p (a project) has no field owner", and `depends_on = [nobody]` reports "unknown name nobody" }}
+  }
+
+  project_tasks: rule(sparrow.language.system.checker) {
+    must {{ accept tasks in a project's body, so the tasks that act on a project live in it }}
+  }
+
+  project_heading: rule(system.docs_generator) {
+    must {{ show a project with its path from the repository's root beside its name, and no path for the [root project](#heron.std.impl.root_project) }}
+    then {{ the root project's `"."` isn't shown, since it says nothing a reader needs }}
+  }
+
+  lock_pins_sources: rule(sparrow.language.system.interpreter) {
+    must {{ write each source's url, ref and the commit it resolved to into `spar.lock`, and read them back unchanged }}
+  }
+
+  external_read_only: rule(actors.implementer) {
+    must_not {{ change the code of an [external project](#heron.std.impl.external_project) }}
+    while {{ the scope of the work at hand leaves the [external project](#heron.std.impl.external_project) out }}
+  }
+
+  undeclared_dependency: rule(sparrow.language.system.linter) {
+    if {{ a project's code imports another project's code that its `depends_on` doesn't name }}
+    should {{ report undeclared dependency at the project }}
+  }
+
+  errors: section {
+    @display("Undeclared dependency")
+    undeclared_dependency: error<warning>(422, id = "project-dependency") {
+      title = "{project} uses {other} without naming it in depends_on"
+      project: String
+      other: String
+      | A dependency between projects that the project graph doesn't show.
+      | Reported as [heron.std.impl.undeclared_dependency] says.
+    }
+  }
+
+  @display("Projects")
+  impl_projects: example {
+    | ```sparrow
+    | import("std/impl@1")
+    |
+    | payments_svc: project(path = "services/payments") {
+    |   implements = [payments]
+    |   paths = { refunds = "src/refunds/**" }
+    |   depends_on = [shared_types, ledger]
+    | }
+    |
+    | shared_types: project(path = "packages/types") {}
+    |
+    | ledger: project<external>(path = "vendor/ledger") {
+    |   source = git("https://github.com/acme/ledger", ref = "v2.3.1")
+    | }
+    | ```
+  }
+
+  @display("The repository")
+  impl_repository: example {
+    | ```sparrow
+    | import("std/impl@1")
+    |
+    | project(".") {
+    |   toolchain = { node = "22", pnpm = "10" }
+    |
+    |   /// Installs the toolchain and the packages spar.lock pins, and writes the
+    |   /// generated files.
+    |   setup(install_toolchain: Bool = false): task do {
+    |     ensure_toolchain(toolchain, install = install_toolchain)
+    |     install_packages()
+    |     generate()
+    |   }
+    | }
+    | ```
+  }
+}

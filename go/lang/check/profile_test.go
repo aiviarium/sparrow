@@ -12,7 +12,7 @@ import (
 func profileTree(t *testing.T, src string) *Result {
 	t.Helper()
 	dir := t.TempDir()
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ kept: note {{ Kept in every profile. }}
 	} {
 		t.Run(profile, func(t *testing.T) {
 			dir := t.TempDir()
-			p := filepath.Join(dir, "index.heron")
+			p := filepath.Join(dir, "index.spar")
 			if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
 				t.Fatal(err)
 			}

@@ -34,7 +34,7 @@ func importGivesBack(t *testing.T, dir string) {
 	if err := run(out, "64-127,512-", files); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(out, "lib", "invite.heron")); filepath.Base(dir) == "acme" && err != nil {
+	if _, err := os.Stat(filepath.Join(out, "lib", "invite.spar")); filepath.Base(dir) == "acme" && err != nil {
 		t.Error("mesh's Invite, named like an interface's own, isn't in a file of its own:", err)
 	}
 	for _, f := range files {
@@ -44,7 +44,7 @@ func importGivesBack(t *testing.T, dir string) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			id, _ := resolve.Canonical(filepath.Join(out, name, "index.heron"))
+			id, _ := resolve.Canonical(filepath.Join(out, name, "index.spar"))
 			res := check.NewSession().Check(id)
 			if res.Diags.HasErrors() {
 				var sb strings.Builder

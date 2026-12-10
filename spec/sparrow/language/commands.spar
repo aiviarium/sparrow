@@ -1,0 +1,62 @@
+@display("Commands")
+@icon("terminal")
+commands: section {
+  | The language's commands are the `sparrow` binary's: `sparrow check`, `sparrow fmt`,
+  | `sparrow generate` and `sparrow install`. `heron` runs the same four, with the stages
+  | and targets of Heron's layers added, beside commands of its own. Options come before the
+  | positional arguments and take one dash or two. Diagnostics go to standard output, one a
+  | line, as `file:line:col: severity: message [code]` with paths relative to the working
+  | folder, and messages about the command itself to standard error, prefixed with
+  | `sparrow ‹command›:`. Exit status 2 is a usage error, 1 a failure of what the command
+  | did, and 0 success.
+
+  @display("Core packages")
+  core_packages: term {{
+    The standard packages built into `sparrow`, and so into `heron`: `std/core`,
+    `std/schema`, `std/types`, `std/doc`, `std/grammar`, `std/apis`, `std/http`,
+    `std/jsonrpc`, `std/proto`, `std/sparrow`, `std/json`, `std/cbor`, `std/csv`, `std/env`,
+    `std/files` and `std/process`.
+  }}
+
+  @display("Heron's packages")
+  heron_packages: term {{
+    The standard packages built into `heron` alone, for its specification, site,
+    implementation tracking, CI, agent and lint layers: `std/spec`, `std/site`, `std/impl`,
+    `std/ci`, `std/agents` and `std/lint`.
+  }}
+
+  sparrow_check: rule(system.command_line) {
+    must {{ check, as `sparrow check [--json] [--profile NAME] [ENTRY…]`, the tree of each entry point, `.` where none is given, through the parser and the checker, print every diagnostic of it and the packages it imports, and exit 1 when one of them is an error }}
+    example {{ `sparrow check api` checks the tree of `api/index.spar` }}
+  }
+
+  sparrow_fmt: rule(system.command_line) {
+    must {{ format, as `sparrow fmt [--check] [--stdout] [PATH…]`, the Heron files of each path, `.` where none is given, as [the formatter](#language.system.formatter) lays them out, and with `--check` write nothing and print each file that isn't formatted, exiting 1 when there is one }}
+  }
+
+  sparrow_generate: rule(system.generator) {
+    must {{ check the tree, as `sparrow generate [--entry FILE] [--profile NAME] [TARGET…]`, and write the files of each target named, of `sparrow`, `proto`, `openrpc`, `openapi`, `cddl` and `ts`, under `.spar/` in the working folder, and of `ts` alone where none is named }}
+    example {{ `sparrow generate sparrow proto` writes `.spar/sparrow/` and `.spar/proto/` }}
+  }
+
+  unknown_target: rule(system.generator) {
+    if {{ a target named isn't one the binary has }}
+    must {{ exit 2, naming it and the targets it has }}
+    example {{ `sparrow generate docs` reports `no target "docs"; targets: cddl, openapi, openrpc, proto, sparrow, ts` }}
+  }
+
+  sparrow_install: rule(system.command_line) {
+    must {{ install, as `sparrow install`, every package a tree imports from npm or git at the version and checksum `spar.lock` pins, resolving and pinning those it pins none for, and with `--update` resolve every import again to the newest version its major allows and write the new pins }}
+    then {{ a clone checks after one `sparrow install`, and `spar.lock` changes only when it's asked to }}
+  }
+
+  install_checksums: rule(system.command_line) {
+    if {{ a package's files don't have the checksum `spar.lock` pins }}
+    must {{ install nothing of it, and exit 1 naming the package and both checksums }}
+  }
+
+  same_commands: rule(system.command_line) {
+    must {{ give `heron check`, `heron fmt`, `heron generate` and the install that Heron's setup runs the behaviour of `sparrow`'s, with the same diagnostics for a tree that imports none of [Heron's packages](#language.commands.heron_packages), and Heron's own stages and targets added }}
+    then {{ a tree that checks with `sparrow` checks with `heron` }}
+  }
+}

@@ -152,10 +152,10 @@ func installPackages(ctx context.Context, c *registry.FuncCall, r *registry.Regi
 		if have.Git() {
 			// Installed from git before the tree checked, from the pin.
 			if !pinned || pin.URL != have.URL || pin.Path != have.Path {
-				return nil, fail("heron.lock doesn't pin %s from %s; run heron run setup to pin and install it", name, have.URL)
+				return nil, fail("spar.lock doesn't pin %s from %s; run heron run setup to pin and install it", name, have.URL)
 			}
 			if pin.Checksum != have.Checksum {
-				return nil, fail("heron.lock pins %s at %s (%s), but .heron/packages has %s; run heron run setup to install it again",
+				return nil, fail("spar.lock pins %s at %s (%s), but .spar/packages has %s; run heron run setup to install it again",
 					name, pin.Commit, pin.Checksum, have.Checksum)
 			}
 			have.Ref, have.Commit = pin.Ref, pin.Commit
@@ -178,7 +178,7 @@ func installPackages(ctx context.Context, c *registry.FuncCall, r *registry.Regi
 		case update:
 			pkgs[name] = fmt.Sprintf("moved %s to %s", pin.Version, have.Version)
 		default:
-			return nil, fail("heron.lock pins %s %s (%s), but this heron has %s (%s); update heron, or run setup with --update to move the pin",
+			return nil, fail("spar.lock pins %s %s (%s), but this heron has %s (%s); update heron, or run setup with --update to move the pin",
 				name, pin.Version, pin.Checksum, have.Version, have.Checksum)
 		}
 		lock.Packages[name] = have
@@ -259,7 +259,7 @@ func generate(ctx context.Context, r *registry.Registry, o Options) (any, error)
 	if err != nil {
 		return nil, fail("%v", err)
 	}
-	entries := []string{"/.heron/"}
+	entries := []string{"/.spar/"}
 	srcs, err := sources(ctx, m)
 	if err != nil {
 		return nil, err

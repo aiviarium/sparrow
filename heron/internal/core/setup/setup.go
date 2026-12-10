@@ -1,5 +1,5 @@
 // Package setup backs std/impl: the toolchain check, the packages and
-// sources pinned in heron.lock, and the generated files `heron run setup`
+// sources pinned in spar.lock, and the generated files `heron run setup`
 // writes. Its funcs run inside eval and reach the tree, the project's root
 // and processes through the machine that calls them, so a fake process
 // capability tests them and every process they start is in the run record.

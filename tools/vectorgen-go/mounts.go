@@ -2,7 +2,7 @@ package main
 
 import "strings"
 
-// Mounts (spec: spec/sparrow/hub.heron, hub.mounts.cases): which facets a
+// Mounts (spec: spec/sparrow/hub.spar, hub.mounts.cases): which facets a
 // mount lists, and the outcomes of calls through a mount.
 
 // mountSkipped is why a mount does not list an upstream's facet, "" when it

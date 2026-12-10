@@ -15,7 +15,7 @@ import (
 // suggestion, and leaves a diagnostic whose fixes are all suggestions, such
 // as a spelling correction, for the editor.
 func TestFixSkipsSuggestions(t *testing.T) {
-	f := filepath.Join(t.TempDir(), "a.heron")
+	f := filepath.Join(t.TempDir(), "a.spar")
 	if err := os.WriteFile(f, []byte("| the subtree's utilize\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestFixSkipsSuggestions(t *testing.T) {
 // TestFixSkipsOverlaps: of two fixes whose edits overlap, or start at one
 // offset, the first is applied and the second's finding is left.
 func TestFixSkipsOverlaps(t *testing.T) {
-	f := filepath.Join(t.TempDir(), "a.heron")
+	f := filepath.Join(t.TempDir(), "a.spar")
 	if err := os.WriteFile(f, []byte("| one two three\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -73,9 +73,9 @@ func TestFixCommandRewritesDirectives(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("index.heron", "import = [\"std/lint@1\"]\n\ninclude = [\n  \"./a.heron\",\n]\n")
-	write("a.heron", "include = [\"./b.heron\"]\n")
-	write("b.heron", "intro: section {{ Hello. }}\n")
+	write("index.spar", "import = [\"std/lint@1\"]\n\ninclude = [\n  \"./a.spar\",\n]\n")
+	write("a.spar", "include = [\"./b.spar\"]\n")
+	write("b.spar", "intro: section {{ Hello. }}\n")
 	r := registry.New()
 	Register(r)
 	var out, errb strings.Builder
@@ -87,8 +87,8 @@ func TestFixCommandRewritesDirectives(t *testing.T) {
 		t.Errorf("stderr %q", errb.String())
 	}
 	for name, want := range map[string]string{
-		"index.heron": "import(\"std/lint@1\")\n\ninclude(\n  \"./a.heron\",\n)\n",
-		"a.heron":     "include(\"./b.heron\")\n",
+		"index.spar": "import(\"std/lint@1\")\n\ninclude(\n  \"./a.spar\",\n)\n",
+		"a.spar":     "include(\"./b.spar\")\n",
 	} {
 		b, _ := os.ReadFile(filepath.Join(dir, name))
 		if string(b) != want {
@@ -112,9 +112,9 @@ func TestFixCommandMovesTreeToCurrentPackages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("index.heron", `import("std/doc@1", "std/lint@1", "std/site@2", "std/types@2")
+	write("index.spar", `import("std/doc@1", "std/lint@1", "std/site@2", "std/types@2")
 
-include("./rules.heron")
+include("./rules.spar")
 
 guide: section {
   | <toc depth="2" />
@@ -129,7 +129,7 @@ pages: site.tabs {
   one: site.tab("One")
 }
 `)
-	write("rules.heron", "early: rule {\n  must {{ accept it }}\n}\n")
+	write("rules.spar", "early: rule {\n  must {{ accept it }}\n}\n")
 	r := registry.New()
 	Register(r)
 	var out, errb strings.Builder
@@ -137,10 +137,10 @@ pages: site.tabs {
 	if code := langcli.Main(r, []string{"fix"}, env); code != 0 {
 		t.Fatalf("heron fix: exit %d\n%s%s", code, out.String(), errb.String())
 	}
-	b, _ := os.ReadFile(filepath.Join(dir, "index.heron"))
+	b, _ := os.ReadFile(filepath.Join(dir, "index.spar"))
 	for _, want := range []string{`import("std/lint@1", "std/site@2", "std/spec@3")`, "e: example {{ day 31 }}", "pages: site.tabs {", `one: site.tab("One")`} {
 		if !strings.Contains(string(b), want) {
-			t.Errorf("index.heron lacks %q:\n%s", want, b)
+			t.Errorf("index.spar lacks %q:\n%s", want, b)
 		}
 	}
 	out.Reset()
@@ -180,7 +180,7 @@ x_sparrow: sparrow.facet("acme.x") {
   }
 }
 `
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	r := registry.New()
@@ -190,7 +190,7 @@ x_sparrow: sparrow.facet("acme.x") {
 	if code := langcli.Main(r, []string{"fix"}, env); code != 0 {
 		t.Fatalf("heron fix: exit %d\n%s%s", code, out.String(), errb.String())
 	}
-	b, _ := os.ReadFile(filepath.Join(dir, "index.heron"))
+	b, _ := os.ReadFile(filepath.Join(dir, "index.spar"))
 	for _, want := range []string{
 		`"std/http@3", "std/proto@3", "std/jsonrpc@3", "std/sparrow@3"`,
 		"x_http: http.binding<only>(x) {",
@@ -198,11 +198,11 @@ x_sparrow: sparrow.facet("acme.x") {
 		"x_rpc: jsonrpc.binding(x) {}",
 	} {
 		if !strings.Contains(string(b), want) {
-			t.Errorf("index.heron lacks %q:\n%s", want, b)
+			t.Errorf("index.spar lacks %q:\n%s", want, b)
 		}
 	}
 	if strings.Contains(string(b), "gateway") || strings.Contains(string(b), "all_calls") {
-		t.Errorf("index.heron keeps what is gone:\n%s", b)
+		t.Errorf("index.spar keeps what is gone:\n%s", b)
 	}
 	out.Reset()
 	if code := langcli.Main(r, []string{"check"}, env); code != 0 || out.Len() > 0 {

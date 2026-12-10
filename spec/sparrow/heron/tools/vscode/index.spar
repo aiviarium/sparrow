@@ -1,0 +1,14 @@
+include(
+  "./client.spar.md",
+  "./languages.spar.md",
+  "./preview.spar.md",
+  "./commands.spar.md",
+  "./package.spar.md",
+  "./fixing.spar.md",
+  "./errors.spar",
+)
+
+| [The editor extension](#system.editor_extension) brings Heron to VS Code and the editors built on it,
+| such as Cursor and VSCodium. It's a client of [the language server](#system.language_server):
+| everything it knows about a tree comes from `heron lsp`. The editor never disagrees with
+| `heron check` and `heron lint`. It is packaged as one `.vsix` file.

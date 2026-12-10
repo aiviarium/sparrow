@@ -1,0 +1,82 @@
+// std/ci: the CI and development data a tree declares for its branches,
+// stages and audit records. `heron run --stage` and `--pipeline` read the
+// stages; CI providers and agents read the branches and retries.
+import("std/schema@1")
+
+ci: package(version = "1.0", requires = ["std/types@3"]) {
+  /// The tree's CI settings: branch policies, retries, timeout, stages and
+  /// where run records go.
+  ci<export>: Ci
+
+  /// The repository's one development process.
+  development<export>: Development
+
+  /// A branch policy for a CI provider: the branch glob it covers, which
+  /// tests run there, and whether the provider runs them remotely or locally.
+  BranchPolicy: type {
+    /// A glob over branch names, as "main" or "work/*".
+    branch: String
+    /// Which tests the branch runs.
+    tests: Tests
+    /// Where the tests run.
+    where: Where
+  }
+
+  /// Which tests a branch runs.
+  Tests: enum {
+    all: Self
+    changed: Self
+    optional: Self
+    none: Self
+  }
+
+  /// Where a branch's tests run.
+  Where: enum {
+    remote: Self
+    local: Self
+  }
+
+  /// A reference to a task, as `@needs` and `@undo` take.
+  TaskRef = Ref(task)
+
+  /// One stage of a pipeline: its tasks in order and the gate that must pass
+  /// before the stage is done.
+  Stage: type {
+    name: String
+    tasks: List(TaskRef)
+    gate?: TaskRef
+  }
+
+  /// Where run records go: the location every kind's records go under, an
+  /// optional age past which records are pruned, and locations by record kind.
+  Audit: type {
+    path: String = ".spar/audit"
+    keep?: Duration
+    paths: Map(String, String) = {}
+  }
+
+  /// What `heron plan` reads besides each task's `@paths`: the globs whose
+  /// change selects every task, and those of files no task is selected for.
+  Plan: type {
+    everything: List(String) = []
+    ignore: List(String) = []
+  }
+
+  /// The tree's CI settings.
+  Ci: type {
+    branches: List(BranchPolicy) = []
+    retries: Map(String, Int) = {}
+    timeout?: Duration
+    stages: List(Stage) = []
+    audit: Audit
+    plan: Plan
+  }
+
+  /// A repository's development process, with its commits.
+  Development: type {
+    commits: Commits
+  }
+
+  /// The commit rules a development process holds.
+  Commits: type
+}

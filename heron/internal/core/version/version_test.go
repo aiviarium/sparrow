@@ -8,16 +8,16 @@ import (
 )
 
 // TestVersionMatchesSpec: the spec version is the version of the spec
-// package in this repository (spec/heron), and the product version starts
+// package in this repository (spec/sparrow), and the product version starts
 // with it.
 func TestVersionMatchesSpec(t *testing.T) {
-	src, err := os.ReadFile("../../../../spec/heron/index.heron")
+	src, err := os.ReadFile("../../../../spec/sparrow/index.spar")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := regexp.MustCompile(`heron: package\(version = "([^"]+)"`).FindStringSubmatch(string(src))
+	m := regexp.MustCompile(`sparrow: package\(version = "([^"]+)"`).FindStringSubmatch(string(src))
 	if m == nil {
-		t.Fatal("spec/heron/index.heron declares no package version")
+		t.Fatal("spec/sparrow/index.spar declares no package version")
 	}
 	if Spec() != m[1] || !strings.HasPrefix(Version, m[1]+"+") {
 		t.Errorf("Version %q and Spec %q; the spec package is at %q", Version, Spec(), m[1])

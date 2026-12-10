@@ -10,8 +10,8 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
-// stdScheme names the embedded standard files: heron:/std/doc/package.heron
-// is the identity "std:doc/package.heron".
+// stdScheme names the embedded standard files: heron:/std/doc/package.spar
+// is the identity "std:doc/package.spar".
 const stdScheme = "heron:/std/"
 
 // fileID turns a document URI into the file's one canonical identity,

@@ -61,7 +61,7 @@ func writeIndex(t *testing.T, dir, src string) string {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	f := filepath.Join(dir, "index.heron")
+	f := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(f, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}

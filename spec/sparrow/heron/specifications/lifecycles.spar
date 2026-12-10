@@ -1,0 +1,70 @@
+lifecycles: section {
+  | A field whose value moves through states, such as a payment's status, is modelled once
+  | as a [lifecycle](#heron.specifications.lifecycles.lifecycle): its first state, its
+  | last ones and every change allowed between them. Ops point at the changes they make. The
+  | model never names the surface and the dependency runs from the surface to the model.
+
+  lifecycle: term {{
+    `states(field) { … }`, the lifecycle of an enum field such as `Payment.status`, with
+    `initial`, `terminal`, and one named `transition(from, to) { … }` per allowed change.
+  }}
+
+  transition_kind: term {{
+    `name: transition(from, to) { … }`, one allowed change between two variants of the enum
+    the [lifecycle](#heron.specifications.lifecycles.lifecycle) models. Its body takes the conditions a rule takes, such as `when` for what
+    causes it, but no strength: a transition is allowed, not required.
+  }}
+
+  performs_annotation: term {{
+    `capture(id: String): call(Payment, payment_lifecycle.captured)`, a call's
+    [hard reference](#heron.specifications.layers.references.hard_reference) to a transition
+    it may cause: a call that references a transition performs it.
+  }}
+
+  transition_variants: rule(sparrow.language.system.checker) {
+    must {{ resolve a transition's `from` and `to` as variants of their enum, and report an unknown one as unresolved }}
+    example {{ `transition(Status.OPEN, Status.GONE)` reports "Status has no member GONE" }}
+  }
+
+  transition_body: rule(sparrow.language.system.checker) {
+    must {{ report doesn't accept at a strength in a transition's body }}
+  }
+
+  lifecycle_view: rule(system.docs_generator) {
+    must {{ show a [lifecycle](#heron.specifications.lifecycles.lifecycle) as a diagram of its states and transitions, with a [table](#sparrow.language.markup.components.table) beside it of each transition's name, its from and to states and the calls that perform it }}
+    then {{ a transition without a call that performs it shows "No call" in the [table](#sparrow.language.markup.components.table) }}
+  }
+
+  lifecycle_field_enum: rule(sparrow.language.system.checker) {
+    if {{ the field a [lifecycle](#heron.specifications.lifecycles.lifecycle) names isn't of an enum type, or a transition's variants aren't of the field's enum }}
+    must {{ report not an enum field at the field or the variant }}
+  }
+
+  closed_model: rule(sparrow.language.system.interpreter) {
+    when {{ a run observes a change of a modelled field }}
+    must {{ fail the check of the run unless the change is a transition the call performing it references }}
+  }
+
+  lifecycle_lints: rule(sparrow.language.system.linter) {
+    should {{ report incomplete [lifecycle](#heron.specifications.lifecycles.lifecycle) for a state with no way in or out, a transition without a call that performs it, and a call that changes the field without referencing a transition }}
+  }
+
+  errors: section {
+    @display("Not an enum field")
+    not_enum_field: error(422, id = "lifecycle") {
+      title = "{field} isn't of an enum type, so it has no states"
+      field: String
+      | A [lifecycle](#heron.specifications.lifecycles.lifecycle) on a field whose values aren't a closed set.
+      | Reported as [heron.specifications.lifecycles.lifecycle_field_enum] says.
+    }
+
+    @display("Incomplete lifecycle")
+    incomplete_lifecycle: error<warning>(422, id = "lifecycle") {
+      title = "{state} of {lifecycle} can't be reached"
+      state: String
+      lifecycle: String
+      | A state, transition or call the [lifecycle](#heron.specifications.lifecycles.lifecycle) doesn't connect; the message names which.
+      | Reported as [heron.specifications.lifecycles.lifecycle_lints] says.
+    }
+  }
+}

@@ -52,7 +52,7 @@ func TestLoaders(t *testing.T) {
 	if got := CachedLoaded(res.Tree); len(got.Releases) != 2 {
 		t.Errorf("the result wasn't kept: %+v", got)
 	}
-	os.RemoveAll(filepath.Join(filepath.Dir(splitEntry), ".heron"))
+	os.RemoveAll(filepath.Join(filepath.Dir(splitEntry), ".spar"))
 }
 
 const failingLoader = `import("std/types@3", "std/site@2", "std/process@1")
@@ -73,7 +73,7 @@ func TestLoaderFailureUsesTheLastResult(t *testing.T) {
 	t.Setenv("HERON_CONFIG_DIR", t.TempDir())
 	t.Setenv("HERON_ALLOW", "")
 	dir := t.TempDir()
-	file := filepath.Join(dir, "index.heron")
+	file := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(file, []byte(failingLoader), 0o644); err != nil {
 		t.Fatal(err)
 	}

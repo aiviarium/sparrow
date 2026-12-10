@@ -10,7 +10,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
-// ungram reads grammar/heron.ungram: its token kinds, and each
+// ungram reads grammar/sparrow.ungram: its token kinds, and each
 // production's expression with its layout collapsed.
 func ungram(t *testing.T, path string) (tokens map[string]bool, prods map[string]string) {
 	t.Helper()
@@ -50,15 +50,15 @@ func ungram(t *testing.T, path string) (tokens map[string]bool, prods map[string
 }
 
 // The tree productions and tokens of spec/sparrow/language/grammar stay
-// equal to go/lang/grammar/heron.ungram, as the rule ungram_is_the_spec states, with
+// equal to go/lang/grammar/sparrow.ungram, as the rule ungram_is_the_spec states, with
 // each concern's productions in a grammar of its own, as the spec
 // repository's house rule grammar_per_concern says.
 func TestSpecGrammarIsUngram(t *testing.T) {
 	t.Parallel() // a session and site of its own; the slow tests run at once
 	// The label the spec's grammars give their source, the file beside the generator.
-	const source = "grammar/heron.ungram"
-	s := site(t, sparrowEntry)
-	wantTokens, wantProds := ungram(t, "../../../../go/lang/grammar/heron.ungram")
+	const source = "grammar/sparrow.ungram"
+	s := site(t, entries["spec"])
+	wantTokens, wantProds := ungram(t, "../../../../go/lang/grammar/sparrow.ungram")
 	gotTokens, gotProds := map[string]bool{}, map[string]string{}
 	grammars := 0
 	s.Tree.Walk(func(n *resolve.Node) {

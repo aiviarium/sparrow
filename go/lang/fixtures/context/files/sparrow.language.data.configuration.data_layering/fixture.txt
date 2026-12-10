@@ -1,1 +1,1 @@
-ci/local.heron
+ci/local.spar

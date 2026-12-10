@@ -53,7 +53,7 @@ func route(r *bridge.Route) string {
 // their shapes need, and with no binding annotations, so the bridges serve
 // it by their defaults.
 func TestDefaultFacet(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": fhead + `
+	m, res := build(t, map[string]string{"index.spar": fhead + `
 shop: package(version = "2.1") {
   orders: service {
     place_order(item_id: String, qty: Int): call(Order)
@@ -108,7 +108,7 @@ func TestDefaultFacetNames(t *testing.T) {
 		"acme: package(version = \"3.0\") {\n  inner: package {\n    inner: service {\n      a(): call\n    }\n  }\n}\n":                              "acme.inner@1.0.0",
 		"shop: package(version = \"2.1\") {\n  orders: service {\n    a(): call\n  }\n  refunds: service {\n    a(): call\n  }\n}\n":                  "shop.orders@2.1.0 shop.refunds@2.1.0",
 	} {
-		m, res := build(t, map[string]string{"index.heron": fhead + src})
+		m, res := build(t, map[string]string{"index.spar": fhead + src})
 		if res.Diags.HasErrors() {
 			t.Errorf("%q: %s", src, diags(res))
 			continue
@@ -127,7 +127,7 @@ func TestDefaultFacetNames(t *testing.T) {
 // facets, and a name of Sparrow's own is its to write.
 func TestDefaultFacetOverride(t *testing.T) {
 	const svc = "x: service {\n  a(): call\n}\n"
-	m, res := build(t, map[string]string{"index.heron": fhead + svc + "y: service {\n  b(): call\n}\nf: sparrow.facet(\"acme.f\") {\n  service(x) {\n    a = method<idempotent>()\n  }\n}\n"})
+	m, res := build(t, map[string]string{"index.spar": fhead + svc + "y: service {\n  b(): call\n}\nf: sparrow.facet(\"acme.f\") {\n  service(x) {\n    a = method<idempotent>()\n  }\n}\n"})
 	if res.Diags.HasErrors() {
 		t.Fatal(diags(res))
 	}
@@ -138,7 +138,7 @@ func TestDefaultFacetOverride(t *testing.T) {
 	if strings.Join(names, " ") != "y acme.f" {
 		t.Errorf("facets %v: x is in acme.f alone", names)
 	}
-	_, res = build(t, map[string]string{"index.heron": fhead + "sparrow: service {\n  a(): call\n}\n"})
+	_, res = build(t, map[string]string{"index.spar": fhead + "sparrow: service {\n  a(): call\n}\n"})
 	if got := diags(res); !strings.Contains(got, "sparrow would be the facet sparrow, a name of Sparrow's own") {
 		t.Errorf("a reserved name: %q", got)
 	}
@@ -165,7 +165,7 @@ vault: service(implements = [keys]) {
 // released one is an error.
 func TestServiceInterface(t *testing.T) {
 	dir := t.TempDir()
-	m, res := writeTree(t, dir, map[string]string{"index.heron": ifaceSrc})
+	m, res := writeTree(t, dir, map[string]string{"index.spar": ifaceSrc})
 	if res.Diags.HasErrors() {
 		t.Fatal(diags(res))
 	}
@@ -192,7 +192,7 @@ func TestServiceInterface(t *testing.T) {
 
 	// Reordering the service moves no id, since the lock holds them.
 	flipped := strings.Replace(ifaceSrc, "  list_keys(): call(Names)\n  drop_key(name: String): call\n", "  drop_key(name: String): call\n  list_keys(): call(Names)\n", 1)
-	m2, res := writeTree(t, dir, map[string]string{"index.heron": flipped})
+	m2, res := writeTree(t, dir, map[string]string{"index.spar": flipped})
 	if res.Diags.HasErrors() {
 		t.Fatal(diags(res))
 	}
@@ -200,14 +200,14 @@ func TestServiceInterface(t *testing.T) {
 		t.Error("reordering the interface's source moved its hash")
 	}
 	// Doc comments are no part of an interface.
-	m3, _ := writeTree(t, dir, map[string]string{"index.heron": strings.Replace(ifaceSrc, "/// Lists the keys.", "/// Lists them.", 1)})
+	m3, _ := writeTree(t, dir, map[string]string{"index.spar": strings.Replace(ifaceSrc, "/// Lists the keys.", "/// Lists them.", 1)})
 	if !bytes.Equal(m3.Interfaces[0].Hash, m.Interfaces[0].Hash) {
 		t.Error("a doc comment moved the interface's hash")
 	}
 
 	// A member added takes the next id, and the released ones keep theirs.
 	added := strings.Replace(ifaceSrc, "  list_keys(): call(Names)\n", "  add_key(name: String): call\n  list_keys(): call(Names)\n", 1)
-	m4, res := writeTree(t, dir, map[string]string{"index.heron": added})
+	m4, res := writeTree(t, dir, map[string]string{"index.spar": added})
 	if res.Diags.HasErrors() {
 		t.Fatal(diags(res))
 	}
@@ -221,7 +221,7 @@ func TestServiceInterface(t *testing.T) {
 
 	// Dropping one is an error: facets implement the interface.
 	dropped := strings.Replace(ifaceSrc, "  drop_key(name: String): call\n", "", 1)
-	_, res = writeTree(t, dir, map[string]string{"index.heron": dropped})
+	_, res = writeTree(t, dir, map[string]string{"index.spar": dropped})
 	if got := diags(res); !strings.Contains(got, "keys lost dropKey, a method of the released keys 1.0.0, which facets implement: keep it, or raise the major version") {
 		t.Errorf("a dropped method: %q", got)
 	}
@@ -229,7 +229,7 @@ func TestServiceInterface(t *testing.T) {
 
 // A binding of one protocol is written once for a service.
 func TestBridgedTwice(t *testing.T) {
-	_, res := build(t, map[string]string{"index.heron": fhead + `
+	_, res := build(t, map[string]string{"index.spar": fhead + `
 x: service {
   a(): call
 }
@@ -258,7 +258,7 @@ func TestUndeclaredMember(t *testing.T) {
 		"x: service {\n  a(): call(T)\n}\nT: type {\n  b: String\n}\nx_grpc: proto.service(x, \"a.v1\") {\n  field(T.c, 1)\n}\n":          "T has no member c",
 		"x: service {\n  a(): call(T)\n}\nT: type {\n  b: String\n}\nx_rpc: jsonrpc.binding(x) {\n  a = method(\"a\", p = params())\n}\n": "has no parameter p",
 	} {
-		_, res := build(t, map[string]string{"index.heron": fhead + src})
+		_, res := build(t, map[string]string{"index.spar": fhead + src})
 		if got := diags(res); !strings.Contains(got, want) {
 			t.Errorf("%q:\ngot  %q\nwant %q", src, got, want)
 		}
@@ -323,7 +323,7 @@ func TestParcelsBridged(t *testing.T) {
 // numbered by tag plus one, a notification none, and `only` leaves out the
 // calls without an entry.
 func TestBindingDefaults(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": fhead + `
+	m, res := build(t, map[string]string{"index.spar": fhead + `
 x: service {
   get_item(id: String): call(Item)
   poke(): notification
@@ -391,7 +391,7 @@ acme_things: sparrow.facet("acme.things", implements = things_v1) {
 	const described = "/// Things, kept \\<safe>.\n@display(\"Things\")\n@icon(\"box\")"
 	facet := func(head, body string) (*rpc.SparrowFacet, *rpc.SparrowFacet) {
 		t.Helper()
-		m, res := build(t, map[string]string{"index.heron": fmt.Sprintf(tree, head, body)})
+		m, res := build(t, map[string]string{"index.spar": fmt.Sprintf(tree, head, body)})
 		if res.Diags.HasErrors() {
 			t.Fatal(diags(res))
 		}
@@ -427,7 +427,7 @@ acme_things: sparrow.facet("acme.things", implements = things_v1) {
 	}
 
 	// Its ids and releases are its interface's, so sparrow.lock has no entry for it.
-	m, _ := build(t, map[string]string{"index.heron": fmt.Sprintf(tree, described, "")})
+	m, _ := build(t, map[string]string{"index.spar": fmt.Sprintf(tree, described, "")})
 	if lock, err := m.SparrowLockFor(); err != nil || lock != nil {
 		t.Errorf("sparrow.lock of a tree whose facet implements an interface: %s %v", lock, err)
 	}

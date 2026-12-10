@@ -1,0 +1,57 @@
+import("./authoring/")
+
+include(
+  "./guide.spar.md",
+  "./modes.spar.md",
+  "./specifications/",
+  "./markup/",
+  "./std/",
+  "./tools/",
+  "./actors.spar",
+  "./system.spar",
+)
+
+@icon("wrench")
+tools: feature(tools.tools_agree, actors.author) {}
+
+specifications: feature(specifications.specs_traceable) {}
+
+markup {}
+
+@display("Standard packages")
+std {}
+
+guide {
+  authoring.rules(author = actors.author, implementer = actors.implementer)
+}
+
+one_source: goal(measure = "Spec, tests and docs of a tree never disagree in CI.") {{
+  A team writes down what its system does once, as plain text it reviews like code, and
+  the checks, the tests and the docs all follow from it.
+}}
+
+agents_build_from_spec: goal(measure = "An implementer builds a part from its subtree alone.") {{
+  An [implementer](#actors.implementer) builds or changes a part of a system from its spec
+  alone, and builds only what the spec states.
+}}
+
+readers_served: goal(measure = "Each audience finds what it needs in its own lens.") {{
+  Everyone who reads a tree's docs, the developers who use what it describes, the people who
+  work on it and its implementers, gets pages written for them from the same tree.
+}}
+
+no_runtime: nongoal {{ Running the system a spec describes. Heron checks, runs tasks and documents, and leaves serving production traffic to the product. }}
+
+@lens(user)
+| Heron is what Sparrow's specifications are made with: kinds for terms, rules, goals and
+| tasks, the markup of the pages written for readers, and standard packages for specs, sites,
+| implementation tracking, CI and agents, all written in the [Sparrow language](#language) as
+| one tree of plain text files. One command, `heron`, checks the tree, runs its tasks and
+| builds documentation like this site from it, so the spec, the tests and the docs never
+| disagree.
+
+| Heron, the layer built on the [language](#language): the kinds a specification is written
+| in, the markup of the pages an author writes for readers, the standard packages for
+| specifications, sites, implementations, CI and agents, the guide its specs follow, and the
+| `heron` program that reads, checks, runs and documents a tree, as seen from outside. This
+| section doesn't say how the program is built.

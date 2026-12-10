@@ -8,7 +8,7 @@ import (
 )
 
 // compat.json: the release manifest, the check, its messages and the
-// finding of facets by name and range (spec: spec/sparrow/compat.heron).
+// finding of facets by name and range (spec: spec/sparrow/compat.spar).
 // The tables are the canonical cases of the spec, transcribed here; the
 // extra cases are marked as such.
 

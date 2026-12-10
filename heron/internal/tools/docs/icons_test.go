@@ -48,9 +48,9 @@ star: svg_icon { file = "./star.svg" }
 func writeIconTree(t *testing.T, src string) string {
 	t.Helper()
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644)
+	os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644)
 	os.WriteFile(filepath.Join(dir, "star.svg"), []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2l3 7h7l-6 4 2 7-6-4-6 4 2-7-6-4h7z"/></svg>`), 0o644)
-	return filepath.Join(dir, "index.heron")
+	return filepath.Join(dir, "index.spar")
 }
 
 // An icon mark names an icon a package declares: std/site's set, or the

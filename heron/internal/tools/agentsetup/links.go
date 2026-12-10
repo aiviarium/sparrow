@@ -32,7 +32,7 @@ func CheckLinks(files []File, skillsOut string) error {
 			resolved := path.Clean(path.Join(path.Dir(f.Path), target))
 			// A Cursor rule's links name the generated tree from the
 			// repository root, as the spec writes them.
-			if strings.HasPrefix(target, ".agents/") || strings.HasPrefix(target, ".cursor/") || strings.HasPrefix(target, ".heron/") {
+			if strings.HasPrefix(target, ".agents/") || strings.HasPrefix(target, ".cursor/") || strings.HasPrefix(target, ".spar/") {
 				resolved = path.Clean(target)
 			}
 			if !have[resolved] {

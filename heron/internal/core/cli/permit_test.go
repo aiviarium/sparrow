@@ -52,7 +52,7 @@ scratch: task do {
 `
 
 func TestRunNeedsAGrantForPrograms(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": permitSrc})
+	dir := repo(t, map[string]string{"index.spar": permitSrc})
 	code, _, errs := runHeron(t, dir, "", false, "shell")
 	if code != 1 || exists(dir, "ran.txt") || !strings.Contains(errs, "not allowed: run:sh") || !strings.Contains(errs, "--allow") {
 		t.Fatalf("no grant: %d %q", code, errs)
@@ -68,7 +68,7 @@ func TestRunNeedsAGrantForPrograms(t *testing.T) {
 }
 
 func TestRunAsksForAGrantOnATerminal(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": permitSrc})
+	dir := repo(t, map[string]string{"index.spar": permitSrc})
 	code, _, errs := runHeron(t, dir, "n\n", true, "shell")
 	if code != 1 || exists(dir, "ran.txt") || !strings.Contains(errs, "Allow shell to run sh? [y/N/always] ") {
 		t.Fatalf("declined: %d %q", code, errs)
@@ -79,11 +79,11 @@ func TestRunAsksForAGrantOnATerminal(t *testing.T) {
 }
 
 func TestRunTakesGrantsFromThePermissionsFile(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": permitSrc})
+	dir := repo(t, map[string]string{"index.spar": permitSrc})
 	other := t.TempDir()
 	conf := t.TempDir()
 	t.Setenv("HERON_CONFIG_DIR", conf)
-	file := filepath.Join(conf, "permissions.heron")
+	file := filepath.Join(conf, "permissions.spar")
 	write := func(src string) {
 		if err := os.WriteFile(file, []byte(src), 0o644); err != nil {
 			t.Fatal(err)
@@ -109,7 +109,7 @@ func TestRunTakesGrantsFromThePermissionsFile(t *testing.T) {
 }
 
 func TestRunGuardsFiles(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": permitSrc})
+	dir := repo(t, map[string]string{"index.spar": permitSrc})
 	if code, _, errs := runHeron(t, dir, "", false, "own"); code != 0 || !strings.Contains(errs, "yes") {
 		t.Fatalf("own files: %d %q", code, errs)
 	}
@@ -156,21 +156,21 @@ func TestRunGuardsFiles(t *testing.T) {
 }
 
 func TestRunRejectsABadGrant(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": permitSrc})
+	dir := repo(t, map[string]string{"index.spar": permitSrc})
 	if code, _, errs := runHeron(t, dir, "", false, "--allow", "pnpm", "shell"); code != 2 || !strings.Contains(errs, "isn't access:target") {
 		t.Fatalf("%d %q", code, errs)
 	}
 }
 
 func TestRunKeepsAnAlwaysAnswer(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": permitSrc})
+	dir := repo(t, map[string]string{"index.spar": permitSrc})
 	conf := t.TempDir()
 	t.Setenv("HERON_CONFIG_DIR", conf)
 	code, _, errs := runHeron(t, dir, "always\n", true, "shell")
 	if code != 0 || !strings.Contains(errs, "[y/N/always]") {
 		t.Fatalf("always: %d %q", code, errs)
 	}
-	b, err := os.ReadFile(filepath.Join(conf, "permissions.heron"))
+	b, err := os.ReadFile(filepath.Join(conf, "permissions.spar"))
 	if err != nil || !strings.Contains(string(b), `"run:sh"`) {
 		t.Fatalf("the file: %q %v", b, err)
 	}
@@ -182,7 +182,7 @@ func TestRunKeepsAnAlwaysAnswer(t *testing.T) {
 	if code, _, errs := runHeron(t, dir, "a\n", true, "outside", "--path", filepath.Join(t.TempDir(), "x")); code != 0 {
 		t.Fatalf("second: %d %q", code, errs)
 	}
-	b, _ = os.ReadFile(filepath.Join(conf, "permissions.heron"))
+	b, _ = os.ReadFile(filepath.Join(conf, "permissions.spar"))
 	if strings.Count(string(b), " = [") != 1 || !strings.Contains(string(b), `"write:`) {
 		t.Fatalf("one entry with both: %s", b)
 	}

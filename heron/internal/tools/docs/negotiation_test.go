@@ -80,10 +80,10 @@ reports_http: http.binding(reports, base_path = "/v1", encodings = [json.codec, 
 
 func TestNegotiatedRoutes(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(negotiationSrc), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(negotiationSrc), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	page := func(file string) string {
 		t.Helper()
 		p := s.PageByFile(file)

@@ -1,4 +1,4 @@
-// Package textmate builds the published TextMate grammars of Heron files
+// Package textmate builds the published TextMate grammars of Sparrow files
 // and prose files, the static grammar the VS Code extension colours with,
 // from token kinds that grammar/textmate/scopes.json maps to TextMate's
 // standard scope names. The
@@ -35,7 +35,7 @@ func Grammars(scopes map[string]string) (map[string][]byte, error) {
 		m(`\[`+"`"+`?[A-Za-z_]\w*(\.[A-Za-z_]\w*)*`+"`"+`?\](\([^)]*\))?`, "link"),
 		m(`\[[^\]]*\]\([^)]*\)`, "link"),
 		m("`+[^`]*`+", "string.code"),
-		map[string]any{"begin": `\$\{`, "end": `\}`, "name": "meta.interpolation.heron",
+		map[string]any{"begin": `\$\{`, "end": `\}`, "name": "meta.interpolation.sparrow",
 			"beginCaptures": map[string]any{"0": map[string]any{"name": sc("delimiter.interp")}},
 			"endCaptures":   map[string]any{"0": map[string]any{"name": sc("delimiter.interp")}},
 			"patterns":      []any{inc("#structure")}},
@@ -66,14 +66,14 @@ func Grammars(scopes map[string]string) (map[string][]byte, error) {
 			"endCaptures":   map[string]any{"0": map[string]any{"name": sc("string.quote")}},
 			"patterns": []any{
 				m(`\\.`, "string.escape"),
-				map[string]any{"begin": `\$\{`, "end": `\}`, "name": "meta.interpolation.heron",
+				map[string]any{"begin": `\$\{`, "end": `\}`, "name": "meta.interpolation.sparrow",
 					"beginCaptures": map[string]any{"0": map[string]any{"name": sc("delimiter.interp")}},
 					"endCaptures":   map[string]any{"0": map[string]any{"name": sc("delimiter.interp")}},
 					"patterns":      []any{inc("#structure")}},
 			}},
 		// An insert where a name or a value stands, as a template file's
 		// `rule($author)` and `list_${name}s`; a tree file has none.
-		map[string]any{"begin": `\$\{`, "end": `\}`, "name": "meta.interpolation.heron",
+		map[string]any{"begin": `\$\{`, "end": `\}`, "name": "meta.interpolation.sparrow",
 			"beginCaptures": map[string]any{"0": map[string]any{"name": sc("delimiter.interp")}},
 			"endCaptures":   map[string]any{"0": map[string]any{"name": sc("delimiter.interp")}},
 			"patterns":      []any{inc("#structure")}},
@@ -89,11 +89,11 @@ func Grammars(scopes map[string]string) (map[string][]byte, error) {
 		m(`[{}()\[\]<>]`, "delimiter.bracket"),
 		m(`[=:,.?|$#]`, "delimiter"),
 	}
-	heron := map[string]any{
+	src := map[string]any{
 		"$schema":   "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
-		"name":      "Heron",
-		"scopeName": "source.heron",
-		"fileTypes": []string{"heron"},
+		"name":      "Sparrow",
+		"scopeName": "source.sparrow",
+		"fileTypes": []string{"spar"},
 		"patterns":  []any{inc("#structure")},
 		"repository": map[string]any{
 			"structure": map[string]any{"patterns": structure},
@@ -116,11 +116,11 @@ func Grammars(scopes map[string]string) (map[string][]byte, error) {
 	}
 	md := map[string]any{
 		"$schema":   "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
-		"name":      "Heron prose",
-		"scopeName": "text.heron.markdown",
-		"fileTypes": []string{"heron.md"},
+		"name":      "Sparrow prose",
+		"scopeName": "text.sparrow.markdown",
+		"fileTypes": []string{"spar.md"},
 		"patterns": []any{
-			fence("heron", "source.heron"),
+			fence("sparrow", "source.sparrow"),
 			fence(`[\w.+-]*`, ""),
 			map[string]any{"match": `^(#{1,6})(\s.*?)(\{#[A-Za-z_]\w*\})?\s*$`, "captures": map[string]any{
 				"1": map[string]any{"name": sc("delimiter.markdown")},
@@ -131,11 +131,11 @@ func Grammars(scopes map[string]string) (map[string][]byte, error) {
 		},
 		"repository": map[string]any{
 			"prose":     map[string]any{"patterns": proseInline},
-			"structure": map[string]any{"patterns": []any{inc("source.heron#structure")}},
+			"structure": map[string]any{"patterns": []any{inc("source.sparrow#structure")}},
 		},
 	}
 	out := map[string][]byte{}
-	for name, g := range map[string]any{"heron.tmLanguage.json": heron, "heron-md.tmLanguage.json": md} {
+	for name, g := range map[string]any{"sparrow.tmLanguage.json": src, "sparrow-md.tmLanguage.json": md} {
 		var b bytes.Buffer
 		enc := json.NewEncoder(&b)
 		enc.SetEscapeHTML(false)

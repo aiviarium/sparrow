@@ -112,7 +112,7 @@ func answer(t *testing.T, method, url, body, lists string) map[string]any {
 func generated(t *testing.T, target string) (*rpc.Model, map[string]any) {
 	t.Helper()
 	files := map[string]string{}
-	for _, name := range []string{"index.heron", "model.heron"} {
+	for _, name := range []string{"index.spar", "model.spar"} {
 		b, err := os.ReadFile(filepath.Join("..", "..", "..", "heron", "examples", "parcels", name))
 		if err != nil {
 			t.Fatal(err)
@@ -125,7 +125,7 @@ func generated(t *testing.T, target string) (*rpc.Model, map[string]any) {
 	if _, err := Run(context.Background(), r, &Input{Tree: res.Tree, Checker: res.Checker, Dir: dir}, []string{target}); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(dir, ".heron", target, "acme.parcels.json"))
+	b, err := os.ReadFile(filepath.Join(dir, ".spar", target, "acme.parcels.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

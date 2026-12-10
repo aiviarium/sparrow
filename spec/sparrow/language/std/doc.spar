@@ -1,0 +1,27 @@
+@display("std/doc")
+doc: feature {
+  | The markup prose is written in, so Markdown's forms and tags build the same nodes.
+  | It's one of the [prelude packages](#language.core_format.imports.packages.prelude_packages). Every tree sees it without an import.
+  |
+  | Its surface is declared in `std/doc/package.spar`. Its categories, from
+  | [`block`](#doc.block) on, its kinds and its annotation are declared there, each
+  | with what it contains, where it goes and what attaches to it. They're specified in
+  | [Categories](#language.schemas.categories), [Long form](#language.markup.long_form),
+  | [From Markdown](#language.markup.from_markdown), [Components](#language.markup.components)
+  | and [links](#language.markup.links).
+  |
+  | Version 1.1 puts `section` in `std/core`'s `prioritized` category. A section takes a priority flag.
+  |
+  | This spec states 2.0, which the binary contains in place of 1.x once it's built. 2.0 is
+  | markup alone: `section`, `p`, `em`, `strong`, `strike`, `list`, `item`, `quote`, `code`,
+  | `table`, `row`, `cell`, `figure`, `caption`, `image`, `link`, `ref`, `divider`, `note`,
+  | `tip`, `warning`, `danger`, `details`, `math`, `span`, `kbd`, `abbr`, `sub`, `sup` and
+  | `footnote`. What only a site renders, `title`, `tabs`, `tab`, `definitions`, `diagram`,
+  | `toc`, `excerpt`, the [logic tags](#language.markup.components.logic_tags) `if`, `else`
+  | and `for`, and the annotation `lens`, moves to Heron's `std/site@2`.
+
+  doc_surface_2_0: rule(system.checker) {
+    must {{ give `std/doc` version 2.0 with the markup kinds above and none of those that move to `std/site@2` }}
+    then {{ prose written with markup alone reads the same, and a page that uses a site's kinds imports `std/site@2` }}
+  }
+}

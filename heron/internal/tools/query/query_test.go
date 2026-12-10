@@ -13,7 +13,7 @@ import (
 
 func testEngine(t *testing.T) *Engine {
 	t.Helper()
-	eng, err := New(filepath.Join("testdata", "tree", "index.heron"), "")
+	eng, err := New(filepath.Join("testdata", "tree", "index.spar"), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,7 +277,7 @@ func TestImpact(t *testing.T) {
 
 func TestCheckAndRecheck(t *testing.T) {
 	dir := copyTree(t, filepath.Join("testdata", "tree"))
-	eng, err := New(filepath.Join(dir, "index.heron"), "")
+	eng, err := New(filepath.Join(dir, "index.spar"), "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +288,7 @@ func TestCheckAndRecheck(t *testing.T) {
 	if len(before.Diagnostics) != 0 || !before.TreeChecks {
 		t.Fatalf("fixture diagnostics: %+v", before.Diagnostics)
 	}
-	shop := filepath.Join(dir, "shop.heron")
+	shop := filepath.Join(dir, "shop.spar")
 	src, err := os.ReadFile(shop)
 	if err != nil {
 		t.Fatal(err)
@@ -297,17 +297,17 @@ func TestCheckAndRecheck(t *testing.T) {
 	if err := os.WriteFile(shop, src, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	after, err := eng.Check(CheckIn{Paths: []string{"shop.heron"}})
+	after, err := eng.Check(CheckIn{Paths: []string{"shop.spar"}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if after.TreeChecks || len(after.Diagnostics) == 0 {
 		t.Fatalf("after the edit: %+v, tree_checks %v", after.Diagnostics, after.TreeChecks)
 	}
-	if !strings.HasSuffix(after.Diagnostics[0].File, "shop.heron") {
+	if !strings.HasSuffix(after.Diagnostics[0].File, "shop.spar") {
 		t.Errorf("diagnostic file %q", after.Diagnostics[0].File)
 	}
-	other, err := eng.Check(CheckIn{Paths: []string{"impl.heron"}})
+	other, err := eng.Check(CheckIn{Paths: []string{"impl.spar"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,7 +359,7 @@ func TestCLI(t *testing.T) {
 	if _, _, code = run("nope", "x"); code != 2 {
 		t.Errorf("unknown op: exit %d", code)
 	}
-	if _, stderr, code = run("--entry", filepath.Join(dir, "nope.heron"), "term", "x"); code != 3 {
+	if _, stderr, code = run("--entry", filepath.Join(dir, "nope.spar"), "term", "x"); code != 3 {
 		t.Errorf("missing entry: exit %d, stderr %q", code, stderr)
 	}
 	stdout, stderr, code = run("impact", "checkout.pay_once", "--json")

@@ -60,7 +60,7 @@ func TestRootRedirects(t *testing.T) {
 	if res.StatusCode != http.StatusFound || res.Header.Get("Location") != "/docs/" {
 		t.Errorf("/: %d %q", res.StatusCode, res.Header.Get("Location"))
 	}
-	for _, p := range []string{"/edit/specs/store/api.heron", "/assets/app.js"} {
+	for _, p := range []string{"/edit/specs/store/api.spar", "/assets/app.js"} {
 		if code, _ := get(t, ts.URL+p); code != 404 {
 			t.Errorf("%s: %d", p, code)
 		}

@@ -5,9 +5,9 @@ package std
 
 import "embed"
 
-// FS holds every standard package as <name>/package.heron and the files it
-// includes, such as doc/package.heron for std/doc. The binary contains one
+// FS holds every standard package as <name>/package.spar and the files it
+// includes, such as doc/package.spar for std/doc. The binary contains one
 // major version of each.
 //
-//go:embed */*.heron
+//go:embed */*.spar
 var FS embed.FS

@@ -1,0 +1,97 @@
+@display("Kind page")
+kind_page: screen(route = "/_schema.<kind>.html") {
+  | A kind's page in the [schema reference](#tools.docs.reference.schema_reference), after the element pages of MDN: what the
+  | kind is, how it's written, where it goes, what it holds, and a working example of it. The
+  | top bar and the sidebar are the [call page](#tools.docs.screens.op_page)'s.
+
+  lead: region(tools.docs.screens.kind_page.lead.kind_title, tools.docs.screens.kind_page.lead.both_forms) {
+    | The title, the first sentence of the kind's docs and how a node of it is written.
+
+    kind_title: rule(system.docs_generator) {
+      must {{ title the page with the kind's icon and its name, and open it with the first sentence of its docs, the rest of them after the summary }}
+    }
+
+    both_forms: rule(system.docs_generator) {
+      must {{ show how a node of the kind is written in a [Heron file](#sparrow.language.core_format.files.heron_file), as `name: rule(refs…) { … }`, and as an element of a [prose file](#sparrow.language.core_format.prose_layer.prose_file), as `<rule id="name" refs="…">…</rule>` }}
+    }
+
+    both_forms_params: rule(system.docs_generator) {
+      must {{ show each parameter by its name, an optional one as an attribute, the body as the kind accepts one }}
+    }
+
+    both_forms_structure: rule(system.docs_generator) {
+      must {{ show the [Heron file](#sparrow.language.core_format.files.heron_file) form alone for a kind that says `modes = [structure]` }}
+    }
+  }
+
+  summary: region(tools.docs.screens.kind_page.summary.summary_rows, tools.docs.screens.kind_page.summary.goes_inside, tools.docs.screens.kind_page.summary.holds, tools.docs.screens.kind_page.summary.kind_references, tools.docs.screens.kind_page.summary.kind_annotations, tools.docs.screens.kind_page.summary.kind_flags) {
+    | A block of facts, one row each, after the summary [table](#sparrow.language.markup.components.table) of an element page.
+
+    summary_rows: rule(system.docs_generator) {
+      must {{ show the rows `Layer`, `Belongs to`, `Goes inside`, `Holds`, `References`, `Annotations` and `Flags`, in that order, each only where it has a value }}
+    }
+
+    summary_rows_layer: rule(system.docs_generator) {
+      must {{ show the kind's [layer](#heron.specifications.layers.layer), its own or the one of the kind it extends, and the categories it joins, each linked to its anchor }}
+    }
+
+    goes_inside: rule(system.docs_generator) {
+      must {{ show under Goes inside the kinds that accept the kind by its name, linked, then, for each category it joins that some kind accepts, that category's name linked, as one phrase: "feature, section and any kind that accepts block" }}
+    }
+
+    holds: rule(system.docs_generator) {
+      must {{ show under Holds the kinds the kind accepts, those of each category it accepts grouped under the category's name and the others under Other, each linked and marked with its `max` }}
+      example {{ a rule has strength: `must`, `should`, `may`, `must_not` and `should_not`; condition: `when`, `while`, `if`, `then` and `instead`; and other: `rationale` and `example` }}
+    }
+
+    holds_content: rule(system.docs_generator) {
+      must {{ show the prose or code it accepts }}
+    }
+
+    kind_references: rule(system.docs_generator) {
+      must {{ show under References the kinds and categories the kind's [hard references](#heron.specifications.layers.references.hard_reference) can name, its `references` or those of the kind it extends }}
+    }
+
+    kind_references_shown: rule(system.docs_generator) {
+      must {{ show each kind linked to its page and each category by its name linked to its anchor, never expanded into its kinds }}
+    }
+
+    kind_annotations: rule(system.docs_generator) {
+      must {{ show under Annotations every annotation of a [schema package](#tools.docs.reference.schema_package) whose `on` names the kind or a category it joins, linked to its page, then those whose `on` names none, which attach to any node }}
+    }
+
+    kind_flags: rule(system.docs_generator) {
+      must {{ show under Flags every flag whose `on` names the kind or a category it joins, by its group, linked to its anchor, with the group's default marked where its declaration names one }}
+    }
+  }
+
+  parameters: region(tools.docs.screens.kind_page.parameters.kind_params, tools.docs.screens.kind_page.parameters.kind_fields) {
+    kind_params: rule(system.docs_generator) {
+      must {{ show the kind's parameters under Parameters as the call page shows a call's, with their types, whether each is required, their defaults and their docs }}
+    }
+
+    kind_fields: rule(system.docs_generator) {
+      must {{ show under Fields the named fields the kind's body declares, the prose fields among them, with their types, whether each is required and their docs }}
+    }
+  }
+
+  example: region(tools.docs.screens.kind_page.example.example_tabs) {
+    | The kind's example, as [generated examples](#tools.docs.reference.parts.generated_examples) says.
+
+    example_tabs: rule(system.docs_generator) {
+      must {{ show the kind's example under Example in three tabs, `.spar`, `.spar.md` and Rendered: its source in each form, and what the docs generator renders of it, a tab only where the form checks clean, and no Example where neither does }}
+    }
+  }
+
+  checked_by: region(tools.docs.screens.kind_page.checked_by.kind_rules) {
+    kind_rules: rule(system.docs_generator) {
+      must {{ list under Checked by the rules of the tree that link the kind in their text, each as its sentence linked to its place, with the ids of the errors whose prose links that rule }}
+    }
+  }
+
+  used_in: region(tools.docs.screens.kind_page.used_in.kind_uses) {
+    kind_uses: rule(system.docs_generator) {
+      must {{ show under Used in the number of nodes of the tree that are of the kind, and link each node whose text links the kind }}
+    }
+  }
+}

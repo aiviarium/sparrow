@@ -16,13 +16,13 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/registry"
 )
 
-// ValeVersion is the Vale release setup installs when heron.lock pins none.
+// ValeVersion is the Vale release setup installs when spar.lock pins none.
 const ValeVersion = "v3.28.1"
 
 // ValeModule is the Go module Vale installs from, through the Go proxy.
 const ValeModule = "github.com/vale-cli/vale/v3/cmd/vale"
 
-// SetupStep pins Vale in heron.lock and runs `vale sync`, for a repository
+// SetupStep pins Vale in spar.lock and runs `vale sync`, for a repository
 // with a .vale.ini at its root, so every machine and CI job lints with the
 // same Vale and the same styles.
 func SetupStep() registry.SetupStep {
@@ -48,7 +48,7 @@ func setupVale(ctx context.Context, root string, old *registry.ToolPin, update b
 		return nil, nil, err
 	}
 	if old != nil && old.Version != version && !update {
-		return nil, nil, fmt.Errorf("heron.lock pins Vale %s, but %s is %s; install it with `go install %s@%s`, or run setup with --update to move the pin",
+		return nil, nil, fmt.Errorf("spar.lock pins Vale %s, but %s is %s; install it with `go install %s@%s`, or run setup with --update to move the pin",
 			old.Version, bin, version, ValeModule, old.Version)
 	}
 	cmd := exec.CommandContext(ctx, bin, "--config="+config, "sync")

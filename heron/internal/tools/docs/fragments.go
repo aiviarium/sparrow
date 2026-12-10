@@ -36,7 +36,7 @@ func (s *Site) fragmentPage(c *Ctx) error {
 		return nil
 	}
 	c.W(`<section class="node fragment-page" id="`, attr(Anchor(f)), `">`)
-	c.W(s.codeFrame("heron", s.declFile(f), s.highlightDecl(f.Decl, true), dedent(strings.TrimSpace(declText(f)), declIndent(f.Decl))))
+	c.W(s.codeFrame("sparrow", s.declFile(f), s.highlightDecl(f.Decl, true), dedent(strings.TrimSpace(declText(f)), declIndent(f.Decl))))
 	if h := s.schemaDoc(f); h != "" {
 		c.W(`<div class="prose">`, h, `</div>`)
 	}

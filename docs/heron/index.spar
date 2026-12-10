@@ -1,0 +1,44 @@
+import(
+  "std/schema@1",
+  "std/site@2",
+  "../../spec/sparrow/",
+)
+
+heron_docs: package(version = "0.6.0") {
+  include(
+    "./learn/",
+  )
+
+  @icon("graduation-cap")
+  learn {}
+
+  | The pages for people who use Heron, and the site that shows them beside the spec.
+}
+
+site {
+  subject = sparrow.heron
+  urls = "clean"
+  url = "https://aiviarium.github.io/sparrow/heron/"
+  depth = 3
+  theme = "./theme"
+  schema = ["std/*"]
+  lenses = [user, contributor, explore]
+  area(heron_docs.learn)
+  group("Specification") {
+    area(sparrow.language) {
+      title = "Language"
+      description = "The Sparrow language Heron builds on, with its grammar, schemas, data, markup, APIs, scripting and standard packages."
+    }
+    area(sparrow.heron.specifications, sparrow.heron.markup, sparrow.heron.std) {
+      title = "Specifications"
+      description = "The specification kinds, the rendering of markup and the standard packages that Heron adds to the language."
+    }
+    area(sparrow.heron.tools)
+    area(sparrow.heron.modes)
+    area(sparrow.heron.actors, sparrow.heron.system) {
+      title = "Actors and system"
+      description = "The people, programs and agents around Heron, and the parts of the system its rules name."
+    }
+  }
+  area(sparrow.heron.guide)
+}

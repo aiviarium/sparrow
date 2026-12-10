@@ -70,12 +70,12 @@ func writeTree(t *testing.T, files map[string]string) string {
 func TestTheme(t *testing.T) {
 	sample, _ := filepath.Abs("../../../web/samples/docs-theme")
 	src := "import(\"std/doc@2\", \"std/site@2\")\n\nguide: section {\n  | Read me.\n}\n\nsite {\n  theme = \"npm:@heron/sample-docs-theme@1\"\n}\n"
-	dir := writeTree(t, map[string]string{"index.heron": src})
+	dir := writeTree(t, map[string]string{"index.spar": src})
 	os.MkdirAll(filepath.Join(dir, "node_modules", "@heron"), 0o755)
 	if err := os.Symlink(sample, filepath.Join(dir, "node_modules", "@heron", "sample-docs-theme")); err != nil {
 		t.Fatal(err)
 	}
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	if s.ThemeErr != nil {
 		t.Fatal(s.ThemeErr)
 	}
@@ -125,8 +125,8 @@ func TestTheme(t *testing.T) {
 		"npm:@acme/heron-theme@2":        "isn't installed",
 		"./nope":                         "no folder",
 	} {
-		os.WriteFile(filepath.Join(dir, "index.heron"), []byte(strings.Replace(src, "npm:@heron/sample-docs-theme@1", spec, 1)), 0o644)
-		s := site(t, filepath.Join(dir, "index.heron"))
+		os.WriteFile(filepath.Join(dir, "index.spar"), []byte(strings.Replace(src, "npm:@heron/sample-docs-theme@1", spec, 1)), 0o644)
+		s := site(t, filepath.Join(dir, "index.spar"))
 		if _, err := s.Files(); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: want %q, got %v", spec, want, err)
 		}
@@ -136,8 +136,8 @@ func TestTheme(t *testing.T) {
 // A changelog lists its sections as entries on its own page.
 func TestChangelogLayout(t *testing.T) {
 	src := "import(\"std/doc@2\", \"std/site@2\")\n\nchanges: section {\n  v1_1: section {\n    | Adds search.\n  }\n  v1_0: section {\n    | The first release.\n  }\n}\n\nsite {\n  layout(\"changelog\") {\n    sections = [changes]\n  }\n}\n"
-	dir := writeTree(t, map[string]string{"index.heron": src})
-	s := site(t, filepath.Join(dir, "index.heron"))
+	dir := writeTree(t, map[string]string{"index.spar": src})
+	s := site(t, filepath.Join(dir, "index.spar"))
 	p := s.PageByFile("changes.html")
 	if p == nil || p.Layout != "changelog" || len(p.Children) != 0 || s.PageByFile("changes.v1_1.html") != nil {
 		t.Fatalf("changes: %+v", p)

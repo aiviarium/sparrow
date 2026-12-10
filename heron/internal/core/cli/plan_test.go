@@ -62,7 +62,7 @@ func heronPlan(t *testing.T, dir string, args ...string) (int, string, string) {
 // heron plan selects the tasks whose @paths match a changed file, those
 // that need them, and only the given tier's.
 func TestPlan(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": planSrc, "api/a.go": "a", "web/x.ts": "x", "fuzz/f": "f"})
+	dir := repo(t, map[string]string{"index.spar": planSrc, "api/a.go": "a", "web/x.ts": "x", "fuzz/f": "f"})
 	git(t, dir, "init", "-q")
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-qm", "one")
@@ -125,7 +125,7 @@ web_test: task do {
 ci.plan.everything = ["tools.lock"]
 ci.plan.ignore = ["**/*.md"]
 `
-	dir := repo(t, map[string]string{"index.heron": src, "api/a.go": "a", "web/x.ts": "x", "tools.lock": "1"})
+	dir := repo(t, map[string]string{"index.spar": src, "api/a.go": "a", "web/x.ts": "x", "tools.lock": "1"})
 	write := func(name, body string) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {

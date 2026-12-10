@@ -16,10 +16,10 @@ func TestIncrementalRecomputation(t *testing.T) {
 	write := func(name, src string) {
 		os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644)
 	}
-	write("index.heron", "import(\"std/doc@2\")\ninclude(\"./a.heron\", \"./b.heron\")\n")
-	write("a.heron", "one: section {{ One. }}\ntwo: section {{ Two. }}\n")
-	write("b.heron", "three: section {{ Three, after [one](#one). }}\n")
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	write("index.spar", "import(\"std/doc@2\")\ninclude(\"./a.spar\", \"./b.spar\")\n")
+	write("a.spar", "one: section {{ One. }}\ntwo: section {{ Two. }}\n")
+	write("b.spar", "three: section {{ Three, after [one](#one). }}\n")
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	s := NewSession()
 
 	r := s.Check(id)
@@ -38,8 +38,8 @@ func TestIncrementalRecomputation(t *testing.T) {
 		t.Fatalf("an unchanged tree recomputed %d nodes and %d parses", s.Recomputed-first, s.Loader.Parses-parses)
 	}
 
-	// Prose in the last node of a.heron: one parse, one node.
-	write("a.heron", "one: section {{ One. }}\ntwo: section {{ Two, changed. }}\n")
+	// Prose in the last node of a.spar: one parse, one node.
+	write("a.spar", "one: section {{ One. }}\ntwo: section {{ Two, changed. }}\n")
 	s.Check(id)
 	if got := s.Recomputed - first; got != 1 {
 		t.Errorf("a prose edit recomputed %d nodes, want 1", got)
@@ -48,9 +48,9 @@ func TestIncrementalRecomputation(t *testing.T) {
 		t.Errorf("a prose edit reparsed %d files, want 1", got)
 	}
 
-	// A broken link in b.heron is found by rechecking b's node alone.
+	// A broken link in b.spar is found by rechecking b's node alone.
 	before := s.Recomputed
-	write("b.heron", "three: section {{ Three, after [one](#onee). }}\n")
+	write("b.spar", "three: section {{ Three, after [one](#onee). }}\n")
 	r = s.Check(id)
 	if got := s.Recomputed - before; got != 1 || len(r.Diags) != 1 {
 		t.Errorf("recomputed %d nodes with %v", got, r.Diags)
@@ -58,7 +58,7 @@ func TestIncrementalRecomputation(t *testing.T) {
 
 	// Structure changes: renaming a node rechecks every node.
 	before = s.Recomputed
-	write("a.heron", "uno: section {{ One. }}\ntwo: section {{ Two, changed. }}\n")
+	write("a.spar", "uno: section {{ One. }}\ntwo: section {{ Two, changed. }}\n")
 	r = s.Check(id)
 	if got := s.Recomputed - before; got != 4 {
 		t.Errorf("a structural edit recomputed %d nodes, want 4", got)

@@ -130,7 +130,7 @@ func (Net) Do(ctx context.Context, r eval.Request) (eval.Response, error) {
 		req.Header.Set(k, v)
 	}
 	if req.Header.Get("User-Agent") == "" {
-		req.Header.Set("User-Agent", "heron")
+		req.Header.Set("User-Agent", "sparrow")
 	}
 	resp, err := client.Do(req)
 	if err != nil {

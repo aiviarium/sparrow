@@ -52,15 +52,15 @@ func langTree(t *testing.T, files map[string]string) string {
 
 func TestLangCheck(t *testing.T) {
 	t.Parallel()
-	clean := langTree(t, map[string]string{"index.heron": "a: section {\n  | hello\n}\n"})
+	clean := langTree(t, map[string]string{"index.spar": "a: section {\n  | hello\n}\n"})
 	if out, errOut, code := langRun(t, clean, "check"); code != 0 || out != "" || errOut != "" {
 		t.Errorf("a clean tree: exit %d, stdout %q, stderr %q", code, out, errOut)
 	}
 
-	bad := langTree(t, map[string]string{"index.heron": "a: section {\n  x = 1\n}\n"})
+	bad := langTree(t, map[string]string{"index.spar": "a: section {\n  x = 1\n}\n"})
 	out, _, code := langRun(t, bad, "check")
 	line := strings.TrimSpace(out)
-	if code != 1 || !strings.HasPrefix(line, "index.heron:2:3: error: ") || !strings.HasSuffix(line, " [unknown-field]") || strings.Contains(line, "\n") {
+	if code != 1 || !strings.HasPrefix(line, "index.spar:2:3: error: ") || !strings.HasSuffix(line, " [unknown-field]") || strings.Contains(line, "\n") {
 		t.Errorf("a tree with one error: exit %d, stdout %q", code, out)
 	}
 	// The same line, as JSON.
@@ -73,12 +73,12 @@ func TestLangCheck(t *testing.T) {
 func TestLangFmtCheck(t *testing.T) {
 	t.Parallel()
 	const messy = "a: section {\n| hello\n}\n"
-	dir := langTree(t, map[string]string{"index.heron": messy, "tidy/index.heron": "b: section {\n  | hello\n}\n"})
+	dir := langTree(t, map[string]string{"index.spar": messy, "tidy/index.spar": "b: section {\n  | hello\n}\n"})
 	out, _, code := langRun(t, dir, "fmt", "--check")
-	if code != 1 || strings.TrimSpace(out) != "index.heron" {
-		t.Errorf("fmt --check: exit %d, stdout %q; want index.heron alone, exit 1", code, out)
+	if code != 1 || strings.TrimSpace(out) != "index.spar" {
+		t.Errorf("fmt --check: exit %d, stdout %q; want index.spar alone, exit 1", code, out)
 	}
-	if got, _ := os.ReadFile(filepath.Join(dir, "index.heron")); string(got) != messy {
+	if got, _ := os.ReadFile(filepath.Join(dir, "index.spar")); string(got) != messy {
 		t.Errorf("fmt --check wrote the file: %q", got)
 	}
 	if _, _, code := langRun(t, dir, "fmt"); code != 0 {
@@ -94,7 +94,7 @@ func TestLangFmtCheck(t *testing.T) {
 func parcelsDir(t *testing.T) string {
 	t.Helper()
 	files := map[string]string{}
-	for _, name := range []string{"index.heron", "model.heron"} {
+	for _, name := range []string{"index.spar", "model.spar"} {
 		b, err := os.ReadFile(filepath.Join("..", "..", "..", "heron", "examples", "parcels", name))
 		if err != nil {
 			t.Fatal(err)
@@ -115,11 +115,11 @@ func TestLangGenerateSparrow(t *testing.T) {
 		t.Fatalf("generate sparrow: exit %d\nstdout: %s\nstderr: %s", code, out, errOut)
 	}
 	for _, f := range []string{"acme.parcels.sparrow", "acme.parcels.json", "schema.sparrow", "schema.json"} {
-		if !strings.Contains(out, "wrote "+filepath.Join(".heron", "sparrow", f)) {
+		if !strings.Contains(out, "wrote "+filepath.Join(".spar", "sparrow", f)) {
 			t.Errorf("stdout does not name %s:\n%s", f, out)
 		}
 	}
-	doc, err := os.ReadFile(filepath.Join(dir, ".heron", "sparrow", "acme.parcels.sparrow"))
+	doc, err := os.ReadFile(filepath.Join(dir, ".spar", "sparrow", "acme.parcels.sparrow"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestLangGenerateSparrow(t *testing.T) {
 
 func TestLangGenerateUnknownTarget(t *testing.T) {
 	t.Parallel()
-	dir := langTree(t, map[string]string{"index.heron": "a: section {\n  | hello\n}\n"})
+	dir := langTree(t, map[string]string{"index.spar": "a: section {\n  | hello\n}\n"})
 	_, errOut, code := langRun(t, dir, "generate", "nosuch")
 	want := "sparrow generate: no target \"nosuch\"; targets: "
 	if code != 2 || !strings.HasPrefix(errOut, want) {
@@ -154,7 +154,7 @@ func TestLangGenerateUnknownTarget(t *testing.T) {
 			t.Errorf("the targets listed lack %s: %q", target, errOut)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".heron")); err == nil {
+	if _, err := os.Stat(filepath.Join(dir, ".spar")); err == nil {
 		t.Error("generate wrote files for an unknown target")
 	}
 }
@@ -173,7 +173,7 @@ func TestLangInstall(t *testing.T) {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
-	repo := langTree(t, map[string]string{"pkg/index.heron": "pkg: package(version = \"1.0.0\") {}\n"})
+	repo := langTree(t, map[string]string{"pkg/index.spar": "pkg: package(version = \"1.0.0\") {}\n"})
 	git(repo, "init", "-q", "-b", "main")
 	git(repo, "add", "-A")
 	git(repo, "commit", "-qm", "pkg")
@@ -182,34 +182,34 @@ func TestLangInstall(t *testing.T) {
 	// The tree imports the package by the repository's file url and a major
 	// version; the first install pins its newest tag.
 	imp := "git+file://" + filepath.ToSlash(repo) + "//pkg@v1"
-	dir := langTree(t, map[string]string{"index.heron": "import(\"" + imp + "\")\n\na: section {\n  | hello\n}\n"})
+	dir := langTree(t, map[string]string{"index.spar": "import(\"" + imp + "\")\n\na: section {\n  | hello\n}\n"})
 	_, errOut, code := langRun(t, dir, "install")
 	if code != 0 || !strings.Contains(errOut, "sparrow install: pinned and installed ") {
 		t.Fatalf("install: exit %d, stderr %q", code, errOut)
 	}
-	lock, err := os.ReadFile(filepath.Join(dir, "heron.lock"))
+	lock, err := os.ReadFile(filepath.Join(dir, "spar.lock"))
 	if err != nil || !strings.Contains(string(lock), "v1.0.0") {
-		t.Fatalf("heron.lock: %q, %v", lock, err)
+		t.Fatalf("spar.lock: %q, %v", lock, err)
 	}
-	installed, _ := filepath.Glob(filepath.Join(dir, ".heron", "packages", "*", "*", "*", "pkg", "index.heron"))
+	installed, _ := filepath.Glob(filepath.Join(dir, ".spar", "packages", "*", "*", "*", "pkg", "index.spar"))
 	if len(installed) == 0 {
-		installed, _ = filepath.Glob(filepath.Join(dir, ".heron", "packages", "*", "pkg", "index.heron"))
+		installed, _ = filepath.Glob(filepath.Join(dir, ".spar", "packages", "*", "pkg", "index.spar"))
 	}
 	if len(installed) != 1 {
-		t.Fatalf("the package is not installed under .heron/packages")
+		t.Fatalf("the package is not installed under .spar/packages")
 	}
 
 	// A clone has the lock and none of the packages: install fetches what the
 	// lock pins and changes nothing in it.
-	if err := os.RemoveAll(filepath.Join(dir, ".heron")); err != nil {
+	if err := os.RemoveAll(filepath.Join(dir, ".spar")); err != nil {
 		t.Fatal(err)
 	}
 	_, errOut, code = langRun(t, dir, "install")
-	if code != 0 || !strings.Contains(errOut, "sparrow install: installed ") || !strings.Contains(errOut, "from heron.lock") {
+	if code != 0 || !strings.Contains(errOut, "sparrow install: installed ") || !strings.Contains(errOut, "from spar.lock") {
 		t.Fatalf("install from the lock: exit %d, stderr %q", code, errOut)
 	}
-	if again, _ := os.ReadFile(filepath.Join(dir, "heron.lock")); string(again) != string(lock) {
-		t.Errorf("install changed heron.lock:\n%s\nbecame\n%s", lock, again)
+	if again, _ := os.ReadFile(filepath.Join(dir, "spar.lock")); string(again) != string(lock) {
+		t.Errorf("install changed spar.lock:\n%s\nbecame\n%s", lock, again)
 	}
 	if _, err := os.Stat(installed[0]); err != nil {
 		t.Errorf("the package was not installed again: %v", err)

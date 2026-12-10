@@ -11,7 +11,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const grammars = join(here, "../../grammar/textmate");
 
 mkdirSync(join(here, "syntaxes"), { recursive: true });
-for (const name of ["heron.tmLanguage.json", "heron-md.tmLanguage.json"]) {
+for (const name of ["sparrow.tmLanguage.json", "sparrow-md.tmLanguage.json"]) {
   copyFileSync(join(grammars, name), join(here, "syntaxes", name));
 }
 

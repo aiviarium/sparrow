@@ -66,7 +66,7 @@ reports_http: http.binding(reports, base_path = "/v1", encodings = [json.codec, 
 func checkSrc(t *testing.T, src string) *check.Result {
 	t.Helper()
 	dir := t.TempDir()
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -33,7 +33,7 @@ app: section {
 // reads an example written as an element with its arguments, in both.
 func TestConcurrentChecksSharePackage(t *testing.T) {
 	dir := t.TempDir()
-	for name, src := range map[string]string{"shop/index.heron": sharedSpec, "app/index.heron": sharedApp, "app2/index.heron": sharedApp} {
+	for name, src := range map[string]string{"shop/index.spar": sharedSpec, "app/index.spar": sharedApp, "app2/index.spar": sharedApp} {
 		p := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
@@ -46,7 +46,7 @@ func TestConcurrentChecksSharePackage(t *testing.T) {
 	s2 := &Session{Loader: s1.Loader, Resolver: s1.Resolver, memo: map[[32]byte]diag.List{}}
 	var trees []*resolve.Tree
 	for _, e := range []string{"app", "app2"} {
-		id, err := resolve.Canonical(filepath.Join(dir, e, "index.heron"))
+		id, err := resolve.Canonical(filepath.Join(dir, e, "index.spar"))
 		if err != nil {
 			t.Fatal(err)
 		}

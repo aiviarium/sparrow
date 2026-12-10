@@ -111,7 +111,7 @@ func run(heron, root string) error {
 		if err == nil && info.IsDir() && (info.Name() == "node_modules" || info.Name() == ".vale") {
 			return filepath.SkipDir
 		}
-		if err == nil && strings.HasSuffix(p, ".heron") {
+		if err == nil && strings.HasSuffix(p, ".spar") {
 			rel, _ := filepath.Rel(root, p)
 			files = append(files, rel)
 		}
@@ -127,14 +127,14 @@ func run(heron, root string) error {
 		return err
 	}
 
-	// Diagnostics: a break in model.heron shows in api.heron, which uses it.
-	model, api := "specs/store/model.heron", "specs/store/api.heron"
+	// Diagnostics: a break in model.spar shows in api.spar, which uses it.
+	model, api := "specs/store/model.spar", "specs/store/api.spar"
 	modelSrc := s.docs[s.uri(model)]
 	s.replace(model, strings.Replace(modelSrc, "OrderRequest: type", "OrderReq: type", 1))
 	c.Sync()
 	ds := c.Diagnostics(s.uri(api))
 	if len(ds) == 0 || ds[0].Source != "heron check" || !strings.Contains(ds[0].Message, "OrderRequest") {
-		return fmt.Errorf("a break in model.heron should show in api.heron: %v", ds)
+		return fmt.Errorf("a break in model.spar should show in api.spar: %v", ds)
 	}
 	s.replace(model, modelSrc)
 	if err := s.clean("after the fix"); err != nil {
@@ -192,8 +192,8 @@ func run(heron, root string) error {
 	if len(locs) != 1 || locs[0].URI != s.uri(model) || locs[0].Range.Start.Line != lsptest.At(modelSrc, "Order: type", 0, 0).Line {
 		return fmt.Errorf("definition of Order: %+v", locs)
 	}
-	indexSrc := s.docs[s.uri("specs/store/index.heron")]
-	if err := c.Call("textDocument/definition", pos(s.uri("specs/store/index.heron"), lsptest.At(indexSrc, "./api.heron", 0, 3)), &locs); err != nil {
+	indexSrc := s.docs[s.uri("specs/store/index.spar")]
+	if err := c.Call("textDocument/definition", pos(s.uri("specs/store/index.spar"), lsptest.At(indexSrc, "./api.spar", 0, 3)), &locs); err != nil {
 		return err
 	}
 	if len(locs) != 1 || locs[0].URI != s.uri(api) {

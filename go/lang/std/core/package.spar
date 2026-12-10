@@ -1,0 +1,124 @@
+// std/core: one of the prelude packages, with std/types and
+// std/doc, which every tree sees without an import. The Core format tab
+// names `variadic` and `export` as the core flags, the priority flags
+// `critical`, `high` and `low` among them, and `@doc`, `@display`,
+// `@icon` and `@throws` as the core annotations; funcs, macros and tasks are the code kinds of the
+// Core format and Scripting tabs, which use them without importing anything.
+// The primitive types, such as String and List, are built into the binary.
+import("std/schema@1", "std/types@3")
+
+core: package(version = "1.2") {
+  /// A parameter that takes any number of positional arguments or one list.
+  variadic: flag
+
+  /// A package node that an import mounts at the importing tree's root.
+  export: flag
+
+  /// Documentation, joined from `///` lines.
+  @highlight(token = "comment.doc")
+  doc: annotation {
+    accept(prose)
+  }
+
+  /// A display name of the node's own, for wording a name can't hold.
+  display(name: String): annotation
+
+  /// The icon the node shows in the docs, by the name of an icon a
+  /// package declares, such as std/site's `book-open`. On a kind, the icon
+  /// every node of the kind shows unless it names its own.
+  icon(name: String): annotation
+
+  /// The errors a node may raise: a call, every call of a service, a
+  /// command, a func or a task.
+  throws(errors<variadic>: Ref(Any)): annotation<repeatable>
+
+  /// Lints that don't report on this node or anything inside it.
+  lint(allow: List(String)): annotation
+
+  /// A logical function: parameters for its inputs, its result type first.
+  func(returns?: Any): kind {
+    accept(code)
+  }
+
+  /// Produces source from a template: an `=` template, a `do` body that
+  /// emits it, or the template file `source` names, relative to the
+  /// declaring file, the whole file its template. `on` and `expects` work
+  /// as for a fragment, so an invocation is checked before it expands.
+  @highlight(token = "macro")
+  macro(on?: List(Ref(kind)), source?: String): kind {
+    accept(code)
+    accept(kind = expects)
+  }
+
+  /// Something run on purpose, by path, with its params as options. Its
+  /// positional arguments are the nodes it relates to, and it returns a
+  /// value with `task(returns = T)`.
+  task(refs<variadic>?: Ref(Any), returns?: Any): kind {
+    accept(code)
+  }
+
+  /// Asks before the task runs.
+  confirm: flag(on = [task])
+
+  /// Also exposes the task to agent harnesses as a command.
+  command: flag(on = [task])
+
+  /// Marks a task that checks the spec nodes it names.
+  check: flag(on = [task])
+
+  /// Runs a tool that parallelises itself: besides its own CPU the task gets
+  /// the ones no other ready task wants, as `HERON_CPUS`.
+  parallel: flag(on = [task])
+
+  /// The files whose change affects the task, as globs from the tree's root,
+  /// for `heron plan`.
+  paths(globs<variadic>: String): annotation(on = [task])
+
+  /// The runs a task belongs to, such as `push` or `nightly`, for
+  /// `heron plan --tier`; a task without one is in every run.
+  tier(names<variadic>: String): annotation(on = [task])
+
+  /// Runs other tasks first.
+  needs(tasks<variadic>: Ref(task)): annotation(on = [task])
+
+  /// Names the task that reverses this one.
+  undo(task: Ref(task)): annotation(on = [task])
+
+  /// Time comes only from the clock, so runs are replayable.
+  clock: Clock
+
+  Clock: type {
+    now: Timestamp
+  }
+
+  /// Writes a line to the run's log.
+  log(message: String): func
+
+  /// Wraps a call that may throw, returning its result or its error.
+  attempt(value: Any): func(Result(Any, Any))
+
+  /// Text that a conversion such as `Int(s)` or `Float(s)` can't read as the
+  /// number asked for.
+  ParseError: error(400) {
+    title = "{message}"
+    message: String
+  }
+
+  /// Adds generated source in a macro's body.
+  emit(source: String): func
+
+  /// Sparrow source, as a macro's template embeds it: `(sparrow)"""…"""`.
+  sparrow: language(grammar = "source.sparrow")
+
+  // --- Priority ---
+
+  /// The kinds a priority flag stands on. A package's kind joins it by
+  /// listing it in `in`.
+  prioritized: category
+
+  /// A node that matters most: critical above high, and high above
+  /// normal. With no flag, a node is normal.
+  critical: flag(on = [prioritized], group = "priority")
+  high: flag(on = [prioritized], group = "priority")
+  low: flag(on = [prioritized], group = "priority")
+}

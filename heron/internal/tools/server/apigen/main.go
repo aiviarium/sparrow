@@ -6,7 +6,7 @@
 //	    -go internal/tools/server/api/api_gen.go -pkg api
 //
 // The API is the spec package's: its tools/server_api folder, checked in
-// the package's tree, which -base names ($HERON_SPECS_DIR's index.heron,
+// the package's tree, which -base names ($HERON_SPECS_DIR's index.spar,
 // or the installed package's, unless given).
 package main
 
@@ -21,7 +21,7 @@ import (
 )
 
 func main() {
-	base := flag.String("base", "", "the entry of the tree that declares spec_server (default: the spec package's index.heron)")
+	base := flag.String("base", "", "the entry of the tree that declares spec_server (default: the spec package's index.spar)")
 	root := flag.String("root", ".", "the repository root, whose spec package -base defaults to")
 	goOut := flag.String("go", "", "the Go file to write")
 	pkg := flag.String("pkg", "api", "the Go package name")
@@ -32,7 +32,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, "apigen:", err)
 			os.Exit(1)
 		}
-		*base = filepath.Join(dir, "index.heron")
+		*base = filepath.Join(dir, "index.spar")
 	}
 	a, err := spec.Load(*base)
 	if err == nil && *goOut != "" {

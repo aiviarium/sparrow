@@ -1,0 +1,248 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "fileTypes": [
+    "spar"
+  ],
+  "name": "Sparrow",
+  "patterns": [
+    {
+      "include": "#structure"
+    }
+  ],
+  "repository": {
+    "prose": {
+      "patterns": [
+        {
+          "match": "\\\\[$<\\[|\\]`\\\\*_#]",
+          "name": "constant.character.escape.sparrow"
+        },
+        {
+          "match": "\\[`?[A-Za-z_]\\w*(\\.[A-Za-z_]\\w*)*`?\\](\\([^)]*\\))?",
+          "name": "markup.underline.link.sparrow"
+        },
+        {
+          "match": "\\[[^\\]]*\\]\\([^)]*\\)",
+          "name": "markup.underline.link.sparrow"
+        },
+        {
+          "match": "`+[^`]*`+",
+          "name": "markup.inline.raw.string.sparrow"
+        },
+        {
+          "begin": "\\$\\{",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.sparrow"
+            }
+          },
+          "end": "\\}",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.sparrow"
+            }
+          },
+          "name": "meta.interpolation.sparrow",
+          "patterns": [
+            {
+              "include": "#structure"
+            }
+          ]
+        },
+        {
+          "match": "\\$[A-Za-z_][\\w.]*",
+          "name": "variable.other.insert.sparrow"
+        },
+        {
+          "begin": "(</?)([A-Za-z_][\\w.]*)",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.tag.sparrow"
+            },
+            "2": {
+              "name": "entity.name.tag.sparrow"
+            }
+          },
+          "end": "(/?>)",
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.tag.sparrow"
+            }
+          },
+          "patterns": [
+            {
+              "match": "@[A-Za-z_]\\w*",
+              "name": "entity.name.function.decorator.sparrow"
+            },
+            {
+              "match": "[A-Za-z_][\\w-]*",
+              "name": "entity.other.attribute-name.sparrow"
+            },
+            {
+              "match": "\"[^\"]*\"",
+              "name": "string.quoted.double.attribute.sparrow"
+            }
+          ]
+        },
+        {
+          "match": "\\*\\*|~~|\\*",
+          "name": "punctuation.definition.markdown.sparrow"
+        }
+      ]
+    },
+    "structure": {
+      "patterns": [
+        {
+          "match": "^\\s*///.*$",
+          "name": "comment.line.documentation.sparrow"
+        },
+        {
+          "match": "//.*$",
+          "name": "comment.line.double-slash.sparrow"
+        },
+        {
+          "begin": "^\\s*(\\|)(\\s*([-*+]|\\d+[.)])\\s)?|(=\\|)",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.prose.sparrow"
+            },
+            "3": {
+              "name": "punctuation.definition.markdown.sparrow"
+            },
+            "4": {
+              "name": "punctuation.definition.prose.sparrow"
+            }
+          },
+          "contentName": "text.prose.sparrow",
+          "end": "$",
+          "patterns": [
+            {
+              "include": "#prose"
+            }
+          ]
+        },
+        {
+          "begin": "\\{\\{",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.prose.sparrow"
+            }
+          },
+          "contentName": "text.prose.sparrow",
+          "end": "\\}\\}",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.prose.sparrow"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#prose"
+            }
+          ]
+        },
+        {
+          "match": "@[A-Za-z_][\\w.]*",
+          "name": "entity.name.function.decorator.sparrow"
+        },
+        {
+          "begin": "\"",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.sparrow"
+            }
+          },
+          "end": "\"",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.string.sparrow"
+            }
+          },
+          "name": "string.quoted.double.sparrow",
+          "patterns": [
+            {
+              "match": "\\\\.",
+              "name": "constant.character.escape.sparrow"
+            },
+            {
+              "begin": "\\$\\{",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.sparrow"
+                }
+              },
+              "end": "\\}",
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.sparrow"
+                }
+              },
+              "name": "meta.interpolation.sparrow",
+              "patterns": [
+                {
+                  "include": "#structure"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "begin": "\\$\\{",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.sparrow"
+            }
+          },
+          "end": "\\}",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.sparrow"
+            }
+          },
+          "name": "meta.interpolation.sparrow",
+          "patterns": [
+            {
+              "include": "#structure"
+            }
+          ]
+        },
+        {
+          "match": "\\$[A-Za-z_][\\w.]*",
+          "name": "variable.other.insert.sparrow"
+        },
+        {
+          "match": "`[^`]*`",
+          "name": "markup.inline.raw.string.sparrow"
+        },
+        {
+          "match": "\\b\\d+(\\.\\d+)?([a-z]+)?\\b",
+          "name": "constant.numeric.sparrow"
+        },
+        {
+          "match": "^\\s*(import|include)\\b",
+          "name": "keyword.control.sparrow"
+        },
+        {
+          "match": "\\b(do|let|if|else|for|in|return|true|false|null|and|or|not|match)\\b",
+          "name": "keyword.control.sparrow"
+        },
+        {
+          "match": "\\b[A-Z]\\w*",
+          "name": "entity.name.type.sparrow"
+        },
+        {
+          "match": "\\b[a-z_]\\w*",
+          "name": "variable.other.sparrow"
+        },
+        {
+          "match": "[{}()\\[\\]<>]",
+          "name": "punctuation.section.bracket.sparrow"
+        },
+        {
+          "match": "[=:,.?|$#]",
+          "name": "punctuation.separator.sparrow"
+        }
+      ]
+    }
+  },
+  "scopeName": "source.sparrow"
+}

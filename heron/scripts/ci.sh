@@ -11,7 +11,7 @@
 # Every way runs the same checks: a lane is a part of the check, never a
 # lighter version of it. The lanes share nothing they write, so they can run
 # at once; what they read is built first, once (the "needs" below). The spec
-# package and its docs are the repository's spec/heron and docs/heron.
+# package and Heron's docs are the repository's spec/sparrow and docs/heron.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD
@@ -193,7 +193,7 @@ lane_treesitter() {
   mkdir -p "$g"
   # tree-sitter-cli is in the repository's Bun workspace (need web).
   local ts=$root/../node_modules/.bin/tree-sitter
-  (cd grammar/tree-sitter-heron \
+  (cd grammar/tree-sitter-sparrow \
     && cp src/parser.c "$g/parser.c" && "$ts" generate \
     && diff -q "$g/parser.c" src/parser.c \
     && "$ts" test 2>/dev/null | tail -1 \
@@ -203,7 +203,7 @@ lane_treesitter() {
 lane_tree() {
   local heron=$bin/heron
   step "the trees and examples are formatted"
-  "$heron" fmt --check index.heron std examples internal/tools/server/api web/samples/docs-site ../go/lang/std ../go/lang/fixtures
+  "$heron" fmt --check index.spar std examples internal/tools/server/api web/samples/docs-site ../go/lang/std ../go/lang/fixtures
 
   step "the repository's tree (the spec package and the root project) and examples/ check and lint clean"
   "$heron" check . examples/petstore examples/parcels examples/suite web/samples/docs-site

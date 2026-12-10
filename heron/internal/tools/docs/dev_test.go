@@ -47,10 +47,10 @@ func get(t *testing.T, url string) (int, string, http.Header) {
 }
 
 func TestDev(t *testing.T) {
-	dir := writeFiles(t, map[string]string{"index.heron": devTree})
+	dir := writeFiles(t, map[string]string{"index.spar": devTree})
 	r := registry.New()
 	Register(r)
-	id, err := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, err := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestDev(t *testing.T) {
 	first, _ := d.state()
 
 	write := func(src string) {
-		if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -150,16 +150,16 @@ func TestDev(t *testing.T) {
 }
 
 func TestDevFirstBuildFails(t *testing.T) {
-	dir := writeFiles(t, map[string]string{"index.heron": "shop: package( {"})
+	dir := writeFiles(t, map[string]string{"index.spar": "shop: package( {"})
 	r := registry.New()
 	Register(r)
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	d := newDev(r, id, dir, io.Discard)
 	d.build()
 	srv := httptest.NewServer(d)
 	defer srv.Close()
 	code, body, _ := get(t, srv.URL+"/")
-	if code != 500 || !strings.Contains(body, "index.heron") || !strings.Contains(body, DevEvents) {
+	if code != 500 || !strings.Contains(body, "index.spar") || !strings.Contains(body, DevEvents) {
 		t.Errorf("%d\n%s", code, body)
 	}
 }

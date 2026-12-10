@@ -36,7 +36,7 @@ type exNode struct {
 
 // kindExample is what a kind's example tab shows, once worked out.
 type kindExample struct {
-	heron, md, rendered string
+	src, md, rendered string
 	// imports is the import(…) line the example is checked with.
 	imports string
 }
@@ -329,17 +329,17 @@ func (s *Site) checkExample(index, md, top string, render bool) *exampleCheck {
 		return r
 	}
 	defer os.RemoveAll(sub)
-	if err := os.WriteFile(filepath.Join(sub, "index.heron"), []byte(index), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(sub, "index.spar"), []byte(index), 0o644); err != nil {
 		r.diags.Errorf("", 0, 0, "example", "no file")
 		return r
 	}
 	if md != "" {
-		if err := os.WriteFile(filepath.Join(sub, "example.heron.md"), []byte(md), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(sub, "example.spar.md"), []byte(md), 0o644); err != nil {
 			r.diags.Errorf("", 0, 0, "example", "no file")
 			return r
 		}
 	}
-	id, err := resolve.Canonical(filepath.Join(sub, "index.heron"))
+	id, err := resolve.Canonical(filepath.Join(sub, "index.spar"))
 	if err != nil {
 		r.diags.Errorf("", 0, 0, "example", "no file")
 		return r
@@ -554,7 +554,7 @@ func (s *Site) exampleWith(k, ref *resolve.Node) *kindExample {
 	if len(res.diags) > 0 {
 		return nil
 	}
-	out := &kindExample{heron: strings.TrimRight(heron, "\n"), rendered: res.rendered, imports: imports}
+	out := &kindExample{src: strings.TrimRight(heron, "\n"), rendered: res.rendered, imports: imports}
 	if !s.Checker.StructureOnly(k) && !s.Checker.StructureOnly(top.kind) && (before == nil || !s.Checker.StructureOnly(before.kind)) {
 		var b strings.Builder
 		if before != nil {
@@ -563,7 +563,7 @@ func (s *Site) exampleWith(k, ref *resolve.Node) *kindExample {
 		}
 		top.mdText(&b)
 		md := b.String() + "\n"
-		if r := s.checkExample(imports+"include(\"./example.heron.md\")\n", md, top.name, false); len(r.diags) == 0 {
+		if r := s.checkExample(imports+"include(\"./example.spar.md\")\n", md, top.name, false); len(r.diags) == 0 {
 			out.md = strings.TrimRight(md, "\n")
 		}
 	}
@@ -576,7 +576,7 @@ func (s *Site) refsName(k, r *resolve.Node) bool {
 	return ok && s.Checker.Fits(r, refs)
 }
 
-// kindExample writes a kind's example in its tabs: `.heron`, `.heron.md`
+// kindExample writes a kind's example in its tabs: `.spar`, `.spar.md`
 // and Rendered, each where it checks clean.
 func (c *Ctx) kindExample(k *resolve.Node) {
 	s := c.Site
@@ -587,9 +587,9 @@ func (c *Ctx) kindExample(k *resolve.Node) {
 	type tab struct{ id, title, body string }
 	var tabs []tab
 	base := "example-" + strings.ReplaceAll(Anchor(k), ".", "-")
-	tabs = append(tabs, tab{base + "-heron", label("docs.schema.tab_heron"), s.codeFrame("heron", "index.heron", s.highlightSource(ex.heron), ex.heron)})
+	tabs = append(tabs, tab{base + "-heron", label("docs.schema.tab_heron"), s.codeFrame("sparrow", "index.spar", s.highlightSource(ex.src), ex.src)})
 	if ex.md != "" {
-		tabs = append(tabs, tab{base + "-md", label("docs.schema.tab_md"), s.codeFrame("heron", "example.heron.md", esc(ex.md), ex.md)})
+		tabs = append(tabs, tab{base + "-md", label("docs.schema.tab_md"), s.codeFrame("sparrow", "example.spar.md", esc(ex.md), ex.md)})
 	}
 	if ex.rendered != "" {
 		tabs = append(tabs, tab{base + "-rendered", label("docs.schema.tab_rendered"), `<div class="kind-rendered">` + ex.rendered + `</div>`})

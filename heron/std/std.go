@@ -14,10 +14,10 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
-// FS holds every standard package as <name>/package.heron and the files it
+// FS holds every standard package as <name>/package.spar and the files it
 // includes. The binary contains one major version of each.
 //
-//go:embed */*.heron site/icons
+//go:embed */*.spar site/icons
 var FS embed.FS
 
 func init() { resolve.AddStd(FS) }

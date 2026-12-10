@@ -16,7 +16,7 @@ import (
 func testEngine(t *testing.T, entry string) *query.Engine {
 	t.Helper()
 	if entry == "" {
-		entry = filepath.Join("..", "query", "testdata", "tree", "index.heron")
+		entry = filepath.Join("..", "query", "testdata", "tree", "index.spar")
 	}
 	eng, err := query.New(entry, "")
 	if err != nil {
@@ -113,7 +113,7 @@ func TestToolsAndDescriptions(t *testing.T) {
 // The workflow tool lists the workflows' names and descriptions, or one
 // plan as structured content and one line per step.
 func TestWorkflowTool(t *testing.T) {
-	cs := session(t, testEngine(t, filepath.Join("..", "..", "..", "examples", "skills", "index.heron")))
+	cs := session(t, testEngine(t, filepath.Join("..", "..", "..", "examples", "skills", "index.spar")))
 	list, res := call[query.WorkflowOut](t, cs, "workflow", query.WorkflowIn{})
 	if len(list.Workflows) != 1 || list.Workflows[0].Name != "review-then-fix" || list.Workflows[0].Description == "" {
 		t.Fatalf("workflow list: %+v", list)
@@ -201,12 +201,12 @@ func TestRecheckAfterEdit(t *testing.T) {
 	if err := copyTree(src, dir); err != nil {
 		t.Fatal(err)
 	}
-	cs := session(t, testEngine(t, filepath.Join(dir, "index.heron")))
+	cs := session(t, testEngine(t, filepath.Join(dir, "index.spar")))
 	before, _ := call[query.CheckOut](t, cs, "check", query.CheckIn{})
 	if !before.TreeChecks {
 		t.Fatalf("fixture doesn't check: %+v", before.Diagnostics)
 	}
-	shop := filepath.Join(dir, "shop.heron")
+	shop := filepath.Join(dir, "shop.spar")
 	b, err := os.ReadFile(shop)
 	if err != nil {
 		t.Fatal(err)

@@ -17,7 +17,7 @@ type Input struct {
 	Tree    *resolve.Tree
 	Checker *types.Checker
 	// Entry is the entry point's path as the spec line names it, or
-	// index.heron when empty.
+	// index.spar when empty.
 	Entry string
 	// Level is the guidance level of every output, as the command line
 	// names it. When empty, a skill's own level, then the tree's

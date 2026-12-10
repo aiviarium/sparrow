@@ -89,13 +89,13 @@ func (s *Session) hover(params json.RawMessage) (any, error) {
 		if t.local.Site.N != nil {
 			sig = strings.TrimSpace(t.local.Site.N.Text())
 		}
-		return Hover{Contents: MarkupContent{Kind: "markdown", Value: "```heron\n" + sig + "\n```\n\n" + kind}, Range: &rng}, nil
+		return Hover{Contents: MarkupContent{Kind: "markdown", Value: "```sparrow\n" + sig + "\n```\n\n" + kind}, Range: &rng}, nil
 	case t.node == nil:
 		return nil, nil
 	}
 	n := t.node
 	var b strings.Builder
-	b.WriteString("```heron\n" + signature(n) + "\n```")
+	b.WriteString("```sparrow\n" + signature(n) + "\n```")
 	// An icon's declaration: its picture.
 	if res := r.completed(); res != nil {
 		if ic := icon.Of(res.Tree, res.Checker).Get(icon.NameOf(n)); ic != nil && ic.Node == n {

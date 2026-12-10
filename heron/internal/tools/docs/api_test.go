@@ -60,10 +60,10 @@ refunds_http: http.binding(refunds, base_path = "/v1") {
 
 func TestOpPageParts(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(opSrc), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(opSrc), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	page := func(file string) string {
 		t.Helper()
 		p := s.PageByFile(file)
@@ -130,10 +130,10 @@ func TestOpPageParts(t *testing.T) {
 // come from.
 func TestErrorPage(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(opSrc), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(opSrc), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	p := s.PageByFile("NotFound.html")
 	if p == nil {
 		t.Fatal("no page for NotFound")

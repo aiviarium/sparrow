@@ -56,8 +56,8 @@ repo: project(".") {
 func machine(t *testing.T, p *procs) (*eval.Machine, *resolve.Tree) {
 	t.Helper()
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644)
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644)
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	res := check.NewSession().Check(id)
 	if res.Diags.HasErrors() {
 		t.Fatalf("doesn't check: %v", res.Diags)
@@ -104,19 +104,19 @@ func TestIgnoreBlock(t *testing.T) {
 	file := filepath.Join(dir, ".gitignore")
 	os.WriteFile(file, []byte("node_modules/\n*.log"), 0o644)
 	w := gen.IgnoreSection{Owner: gen.OwnerSetup}
-	if ch, err := w.WriteIgnore(dir, []string{"/.heron/"}); !ch || err != nil {
+	if ch, err := w.WriteIgnore(dir, []string{"/.spar/"}); !ch || err != nil {
 		t.Fatalf("first write: %v %v", ch, err)
 	}
-	if ch, _ := w.WriteIgnore(dir, []string{"/.heron/"}); ch {
+	if ch, _ := w.WriteIgnore(dir, []string{"/.spar/"}); ch {
 		t.Error("an unchanged block is rewritten")
 	}
 	b, _ := os.ReadFile(file)
 	os.WriteFile(file, append(b, []byte("dist/\n")...), 0o644)
-	if ch, _ := w.WriteIgnore(dir, []string{"/.heron/", "/vendor/x/"}); !ch {
+	if ch, _ := w.WriteIgnore(dir, []string{"/.spar/", "/vendor/x/"}); !ch {
 		t.Error("a changed block isn't written")
 	}
 	b, _ = os.ReadFile(file)
-	want := "node_modules/\n*.log\n\n" + gen.BlockBegin + "\n# from heron run setup\n/.heron/\n/vendor/x/\n" + gen.BlockEnd + "\ndist/\n"
+	want := "node_modules/\n*.log\n\n" + gen.BlockBegin + "\n# from heron run setup\n/.spar/\n/vendor/x/\n" + gen.BlockEnd + "\ndist/\n"
 	if string(b) != want {
 		t.Errorf("got %q", b)
 	}
@@ -127,8 +127,8 @@ func TestIgnoreBlock(t *testing.T) {
 // managed ignore block, and a second call writes nothing.
 func TestGenerateRunsEveryTarget(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte("import(\"std/impl@1\")\n\nrepo: project(\".\") {\n  gen: task(returns = List(String)) do {\n    return generate()\n  }\n}\n"), 0o644)
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	os.WriteFile(filepath.Join(dir, "index.spar"), []byte("import(\"std/impl@1\")\n\nrepo: project(\".\") {\n  gen: task(returns = List(String)) do {\n    return generate()\n  }\n}\n"), 0o644)
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	res := check.NewSession().Check(id)
 	if res.Diags.HasErrors() {
 		t.Fatalf("doesn't check: %v", res.Diags)
@@ -151,7 +151,7 @@ func TestGenerateRunsEveryTarget(t *testing.T) {
 		t.Errorf("out/x.txt: %q %v", b, err)
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, ".gitignore"))
-	for _, w := range []string{"# from heron generate\n/.heron/\n/out/x.txt\n", "# from heron run setup\n/.heron/\n"} {
+	for _, w := range []string{"# from heron generate\n/.spar/\n/out/x.txt\n", "# from heron run setup\n/.spar/\n"} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf(".gitignore has no %q: %s", w, b)
 		}

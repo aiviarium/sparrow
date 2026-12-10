@@ -23,7 +23,7 @@ func lintFiles(t *testing.T, files map[string]string) []string {
 	r := registry.New()
 	Register(r)
 	s := check.NewSession()
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	res := s.Check(id)
 	var out []string
 	for _, d := range res.Diags {
@@ -52,11 +52,11 @@ func wantOnly(t *testing.T, got []string, want ...string) {
 // stay quiet.
 func TestLintAfterMemoizedCheck(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte("let used = \"a\"\nx: section {\n  | Uses $used.\n}\n@lint(allow = [\"unused-let\"])\ny: section {\n  let quiet = 1\n}\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "index.spar"), []byte("let used = \"a\"\nx: section {\n  | Uses $used.\n}\n@lint(allow = [\"unused-let\"])\ny: section {\n  let quiet = 1\n}\n"), 0o644)
 	r := registry.New()
 	Register(r)
 	s := check.NewSession()
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	for i := 0; i < 2; i++ {
 		res := s.Check(id)
 		if ds := Run(r, res); len(ds) != 0 {
@@ -66,7 +66,7 @@ func TestLintAfterMemoizedCheck(t *testing.T) {
 }
 
 func TestUnusedLet(t *testing.T) {
-	wantOnly(t, lintFiles(t, map[string]string{"index.heron": `let used = "a"
+	wantOnly(t, lintFiles(t, map[string]string{"index.spar": `let used = "a"
 let unused = "b"
 x: section {
   | Uses $used.
@@ -75,7 +75,7 @@ x: section {
 }
 
 func TestAnnotationPlacement(t *testing.T) {
-	wantOnly(t, lintFiles(t, map[string]string{"index.heron": `import("std/spec@3")
+	wantOnly(t, lintFiles(t, map[string]string{"index.spar": `import("std/spec@3")
 
 @exit(3)
 NotFound: error(404) {
@@ -101,7 +101,7 @@ a: service {
 }
 
 func TestTagKind(t *testing.T) {
-	wantOnly(t, lintFiles(t, map[string]string{"index.heron": `import("std/schema@1")
+	wantOnly(t, lintFiles(t, map[string]string{"index.spar": `import("std/schema@1")
 listing: kind(modes = [structure]) {
   accept(prose)
 }
@@ -115,7 +115,7 @@ x: section {
 }
 
 func TestExampleParams(t *testing.T) {
-	wantOnly(t, lintFiles(t, map[string]string{"index.heron": `a: service {
+	wantOnly(t, lintFiles(t, map[string]string{"index.spar": `a: service {
   get(id: String, verbose?: Bool): call(String) {
     good: example {
       id = "1"
@@ -136,8 +136,8 @@ func TestExampleParams(t *testing.T) {
 // entry. @lint(allow) keeps a finding quiet.
 func TestRepeatedImportAndAllow(t *testing.T) {
 	wantOnly(t, lintFiles(t, map[string]string{
-		"index.heron": "import(\"std/lint@1\")\ninclude(\"./a.heron\")\n",
-		"a.heron":     "import(\"std/lint@1\")\n@lint(allow = [\"unused-let\"])\nx: section {\n  let quiet = 1\n}\n",
+		"index.spar": "import(\"std/lint@1\")\ninclude(\"./a.spar\")\n",
+		"a.spar":     "import(\"std/lint@1\")\n@lint(allow = [\"unused-let\"])\nx: section {\n  let quiet = 1\n}\n",
 	}), "repeated-import: std/lint is already imported")
 }
 
@@ -149,33 +149,33 @@ func TestPreludeImportFixes(t *testing.T) {
 	for _, tt := range []struct{ name, src, want string }{
 		{
 			"beside a later entry",
-			"import(\"std/doc@2\", \"std/site@2\")\ninclude(\"./a.heron\")\n",
-			"import(\"std/site@2\")\ninclude(\"./a.heron\")\n",
+			"import(\"std/doc@2\", \"std/site@2\")\ninclude(\"./a.spar\")\n",
+			"import(\"std/site@2\")\ninclude(\"./a.spar\")\n",
 		},
 		{
 			"the last entry",
-			"import(\"std/schema@1\", \"std/doc@2\")\ninclude(\"./a.heron\")\n",
-			"import(\"std/schema@1\")\ninclude(\"./a.heron\")\n",
+			"import(\"std/schema@1\", \"std/doc@2\")\ninclude(\"./a.spar\")\n",
+			"import(\"std/schema@1\")\ninclude(\"./a.spar\")\n",
 		},
 		{
 			"the only entry",
-			"import(\"std/doc@2\")\ninclude(\"./a.heron\")\n",
-			"include(\"./a.heron\")\n",
+			"import(\"std/doc@2\")\ninclude(\"./a.spar\")\n",
+			"include(\"./a.spar\")\n",
 		},
 		{
 			"two entries",
-			"import(\"std/doc@2\", \"std/types@3\")\ninclude(\"./a.heron\")\n",
-			"include(\"./a.heron\")\n",
+			"import(\"std/doc@2\", \"std/types@3\")\ninclude(\"./a.spar\")\n",
+			"include(\"./a.spar\")\n",
 		},
 		{
 			"an aliased entry is reported without a fix",
-			"import(\"std/doc@2\", as = staff)\ninclude(\"./a.heron\")\n",
-			"import(\"std/doc@2\", as = staff)\ninclude(\"./a.heron\")\n",
+			"import(\"std/doc@2\", as = staff)\ninclude(\"./a.spar\")\n",
+			"import(\"std/doc@2\", as = staff)\ninclude(\"./a.spar\")\n",
 		},
 	} {
 		files := map[string]string{
-			"index.heron": tt.src,
-			"a.heron":     "x: section {\n  | Text.\n}\n",
+			"index.spar": tt.src,
+			"a.spar":     "x: section {\n  | Text.\n}\n",
 		}
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -188,13 +188,13 @@ func TestPreludeImportFixes(t *testing.T) {
 			}
 			r := registry.New()
 			Register(r)
-			id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+			id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 			res := check.NewSession().Check(id)
 			if res.Diags.HasErrors() {
 				t.Fatalf("%v", res.Diags)
 			}
 			var got []string
-			src := files["index.heron"]
+			src := files["index.spar"]
 			fixed := src
 			for _, d := range Run(r, res) {
 				got = append(got, d.Code+": "+d.Message)
@@ -221,7 +221,7 @@ func TestPreludeImportFixes(t *testing.T) {
 // A check task names a node, and one inside a project names a node of the
 // subtrees that project implements.
 func TestCheckLints(t *testing.T) {
-	wantOnly(t, lintFiles(t, map[string]string{"index.heron": `import("std/impl@1", "std/spec@3")
+	wantOnly(t, lintFiles(t, map[string]string{"index.spar": `import("std/impl@1", "std/spec@3")
 
 area: feature {
   | An area.
@@ -312,7 +312,7 @@ crash: error(500, id = "x exit 3") {
   title = "a crash"
 }
 `
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	os.WriteFile(p, []byte(src), 0o644)
 	r := registry.New()
 	Register(r)

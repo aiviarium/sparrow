@@ -37,7 +37,7 @@ type Loaded struct {
 }
 
 // loadersCache keeps the last result of the loaders, used when one fails.
-const loadersCache = ".heron/cache/docs-loaders.json"
+const loadersCache = ".spar/cache/docs-loaders.json"
 
 // RunLoaders runs the funcs the tree's docs block names as versions and
 // releases, with the run's real capabilities and what the person running

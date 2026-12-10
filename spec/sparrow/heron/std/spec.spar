@@ -1,0 +1,38 @@
+@display("std/spec")
+spec: feature {
+  | The kinds a specification is written in, this one included, in its three [layers](#heron.specifications.layers.layer): the intent, the specification and the contract, with the references between them, [lifecycles](#heron.specifications.lifecycles.lifecycle) and planning.
+  | It's one of the [prelude packages](#sparrow.language.core_format.imports.packages.prelude_packages): every tree sees it without an import, and its kinds keep their paths, as `spec.rule`.
+  | It doesn't name a package outside the prelude: a kind of another package joins its categories by standing in them, as its kinds join `touchable`, which `std/types`'s calls and `std/grammar`'s productions reference.
+  |
+  | Its surface is declared in `std/spec/package.spar`. Its kinds, from [`rule`](#spec.rule) on, its
+  | annotations, flags and categories are in the [schema reference](#tools.docs.reference.schema_reference), each with what it contains,
+  | where it goes and what attaches to it. They're specified in
+  | [Intent](#heron.specifications.intent), [Features and context](#heron.specifications.context),
+  | [Requirements](#heron.specifications.requirements), [Use cases](#heron.specifications.usecases),
+  | [Contract](#heron.specifications.contract), [References](#heron.specifications.layers.references),
+  | [Lifecycles](#heron.specifications.lifecycles) and [Open questions](#heron.specifications.planning).
+  |
+  | Version 2.0 renames the open-question kind `open` to
+  | [`question`](#heron.specifications.planning.question_kind), whose old name met `std/types`'s `<open>` flag in the prelude.
+  | It moves the [priority](#heron.specifications.priorities.priority) flags to `std/core`, and its
+  | `feature`, `rule`, `goal`, `quality`, `guidance`, `usecase` and `scenario` stand in
+  | [`prioritized`](#heron.specifications.priorities.prioritized). It drops the annotation `@enforced`.
+  | A rule is enforced when a [check task](#sparrow.language.scripting.tasks.checks.check_task) of the implementation names it, as
+  | [Priorities and enforcement](#heron.specifications.priorities) says.
+
+  | This spec states 3.0, which `heron` contains in place of 2.0 once it's built. 3.0 leaves
+  | the prelude, so a tree that writes specification kinds imports it. It takes `touchable`,
+  | `exemplified` and `example` from `std/types@3`, which no longer imports it: its `rule`,
+  | `part`, `usecase`, `states` and `transition` stand in `types.touchable`, and its
+  | `scenario` in `types.exemplified`.
+
+  spec_surface_3_0: rule(sparrow.language.system.checker) {
+    must {{ give `std/spec` version 3.0 outside the prelude, importing `std/types@3`, with `rule`, `part`, `usecase`, `states` and `transition` in `types.touchable` and `scenario` in `types.exemplified` }}
+    then {{ `heron fix` adds `import("std/spec@3")` to each file of a tree that writes its kinds }}
+  }
+
+  spec_surface_2_0: rule(sparrow.language.system.checker) {
+    must {{ give `std/spec` version 2.0 with the kind `question` in place of `open`, without the [priority](#heron.specifications.priorities.priority) flags or `@enforced`, and with its [prioritized](#heron.specifications.priorities.prioritized) kinds in `prioritized` }}
+    then {{ a tree that writes `open(…)`, `spec.critical` or `@enforced` is reported, and any other tree reads the same as before }}
+  }
+}

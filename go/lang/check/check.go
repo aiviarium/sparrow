@@ -204,7 +204,7 @@ func interfaceHash(t *resolve.Tree) [32]byte {
 	for _, f := range files {
 		h.Write([]byte(f.ID))
 		h.Write([]byte{0})
-		if strings.HasSuffix(string(f.ID), ".heron.md") || f.Template != nil {
+		if strings.HasSuffix(string(f.ID), ".spar.md") || f.Template != nil {
 			h.Write(f.Hash[:])
 			continue
 		}
@@ -317,7 +317,7 @@ func CheckExample(src string) (string, int, bool) {
 		return "", 0, true
 	}
 	defer os.RemoveAll(dir)
-	path := filepath.Join(dir, "index.heron")
+	path := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
 		return "", 0, true
 	}

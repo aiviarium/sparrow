@@ -1377,7 +1377,7 @@ func (e *agentExport) op(n *resolve.Node) string {
 	if ret != "" {
 		sig += ": " + ret
 	}
-	out := "```heron\n" + sig + "\n```"
+	out := "```sparrow\n" + sig + "\n```"
 	var ls []string
 	if o.method != "" {
 		ls = append(ls, "HTTP "+o.method+" `"+o.base+o.path+"`")
@@ -1498,7 +1498,7 @@ func (e *agentExport) typeDecl(n *resolve.Node) string {
 			}
 			keep = append(keep, strings.TrimRight(l, " \t"))
 		}
-		out = append(out, "```heron\n"+strings.Join(keep, "\n")+"\n```")
+		out = append(out, "```sparrow\n"+strings.Join(keep, "\n")+"\n```")
 	}
 	return strings.Join(out, "\n\n")
 }

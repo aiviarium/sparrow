@@ -56,7 +56,11 @@ func (s *Site) slugOf(p *Page) string {
 		for top.Parent != nil && top.Parent.Parent != nil {
 			top = top.Parent
 		}
-		if resolve.IsPackageNode(top) {
+		if sub := s.Config.Subject; sub != nil && !resolve.IsPackageNode(sub) && below(p.Node, sub) {
+			// A subject that is a section is the site's root, as a
+			// package is.
+			parts = parts[strings.Count(sub.Path(), ".")+1:]
+		} else if resolve.IsPackageNode(top) {
 			parts = parts[1:]
 		}
 	}
@@ -64,6 +68,16 @@ func (s *Site) slugOf(p *Page) string {
 		parts[i] = slugText(x)
 	}
 	return strings.Join(parts, "/")
+}
+
+// below reports whether n is a node under anc.
+func below(n, anc *resolve.Node) bool {
+	for x := n.Parent; x != nil; x = x.Parent {
+		if x == anc {
+			return true
+		}
+	}
+	return false
 }
 
 func slugText(s string) string {

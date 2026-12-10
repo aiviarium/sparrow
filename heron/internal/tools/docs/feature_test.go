@@ -84,8 +84,8 @@ payments_grpc: proto.service(payments, "shop.v1") {
 // line and its parameters; and the agent export maps the features and
 // says which features a rule joins.
 func TestFeaturePages(t *testing.T) {
-	dir := writeTree(t, map[string]string{"index.heron": featureTree})
-	s := site(t, filepath.Join(dir, "index.heron"))
+	dir := writeTree(t, map[string]string{"index.spar": featureTree})
+	s := site(t, filepath.Join(dir, "index.spar"))
 	idx := pageHTML(t, s, "_features.html")
 	mustHave(t, "features page", idx, `>Refunds</a>`, `>Gifts</a>`, `>Safety</a>`, `security`, `Requirements 3`, `>Sell</a>`)
 	if strings.Index(idx, ">Refunds</a>") > strings.Index(idx, ">Gifts</a>") {
@@ -99,7 +99,7 @@ func TestFeaturePages(t *testing.T) {
 	cmd := pageHTML(t, s, "refunds.refund.html")
 	mustHave(t, "command page", cmd, `shop refund [--dry-run] &lt;payment&gt;`, `<code>-n</code><span class="sep">, </span><code>--dry-run</code>`, `<code>&lt;payment&gt;</code>`, `The payment to refund.`, `<code>3</code> another refund runs`)
 
-	files := agentFiles(t, filepath.Join(dir, "index.heron"), AgentOptions{})
+	files := agentFiles(t, filepath.Join(dir, "index.spar"), AgentOptions{})
 	in := string(fileByPath(files, "INDEX.md").Content)
 	mustHave(t, "agent index", in, "## Features", "- [Refunds](refunds.md#refunds): 3 requirements", "  - [Gifts](refunds.gifts.md#refunds.gifts): 1 requirements", "- [Safety](safety.md#safety): 1 requirements")
 	var all string

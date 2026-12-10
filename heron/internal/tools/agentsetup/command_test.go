@@ -82,7 +82,7 @@ func TestCheckAfterSpecChange(t *testing.T) {
 		t.Fatalf("write: exit %d %s", code, errb)
 	}
 	src := strings.Replace(planTree, "Add a book to the library.", "Add a book to the library for members.", 1)
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	code, out, _ := runCommand(t, r, dir, "--check")
@@ -102,7 +102,7 @@ func TestStaleFilesRemoved(t *testing.T) {
 		t.Fatalf("write: exit %d %s", code, errb)
 	}
 	src := planTree[:strings.Index(planTree, "add_book: skill")]
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	// A hand-written file beside the generated ones stays.
@@ -132,7 +132,7 @@ func TestStaleFilesRemoved(t *testing.T) {
 // managed block stay as they are.
 func TestIgnoreBlock(t *testing.T) {
 	dir := scratch(t, planTree)
-	ignore := "# heron:begin (managed by heron; edits inside are replaced)\n# from heron generate\n/.heron/\n# heron:end\n"
+	ignore := "# heron:begin (managed by heron; edits inside are replaced)\n# from heron generate\n/.spar/\n# heron:end\n"
 	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(ignore), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestIgnoreBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(data)
-	if !strings.Contains(text, "# from heron generate\n/.heron/\n") {
+	if !strings.Contains(text, "# from heron generate\n/.spar/\n") {
 		t.Errorf("the generate section changed:\n%s", text)
 	}
 	for _, want := range []string{
@@ -397,7 +397,7 @@ func TestUnknownAgentAndLevel(t *testing.T) {
 // The MCP entry is the spec's, whatever entry and profile the run reads.
 func TestMCPEntryIsFixed(t *testing.T) {
 	dir := scratch(t, planTree)
-	code, _, errb := runCommand(t, testRegistry(), dir, "--agent", "claude", "--entry", "index.heron", "--profile", "dev", "--yes")
+	code, _, errb := runCommand(t, testRegistry(), dir, "--agent", "claude", "--entry", "index.spar", "--profile", "dev", "--yes")
 	if code != 0 {
 		t.Fatalf("write: exit %d %s", code, errb)
 	}

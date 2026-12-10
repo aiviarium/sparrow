@@ -42,7 +42,7 @@ func TestShapes(t *testing.T) {
 		{"x =\n  | one\n  | two", "File(Set(Path ProseLines(ProseLine ProseLine)))"},
 		{"gauge {\n  owner.team = \"core\"\n}", "File(Enter(Path StructBody(Set(Path StringLit))))"},
 		{"example {{ day 30: accepted }}", "File(TextNode(Path ProseBlock))"},
-		{"refunds.{\n  include(\"./a.heron\")\n}", "File(Scope(Path StructBody(Invoke(Path Args(PositionalArg(StringLit))))))"},
+		{"refunds.{\n  include(\"./a.spar\")\n}", "File(Scope(Path StructBody(Invoke(Path Args(PositionalArg(StringLit))))))"},
 		{"@profile(local) .{\n  a = 1\n}", "File(Scope(Annotation(Path Args(PositionalArg(PathExpr(Path)))) StructBody(Set(Path Literal))))"},
 		{"Note = struct {\n  removed(after = id)\n}", "File(Set(Path PathExpr(Path) StructBody(Invoke(Path Args(NamedArg(PathExpr(Path)))))))"},
 		{"m = { a = 1 }", "File(Set(Path MapExpr(MapEntry(Path Literal))))"},
@@ -60,7 +60,7 @@ func TestShapes(t *testing.T) {
 			"File(Declare(Path NamedType(Path) DoBlock(Code(ExprStmt(IfExpr(PathExpr(Path) Code(ExprStmt(CallExpr(PathExpr(Path) Args))) Code(ExprStmt(CallExpr(PathExpr(Path) Args)))))))))"},
 		{"t: task do {\n  check(\"x\") {\n    expect(a)\n  }\n  node.field = 1\n}",
 			"File(Declare(Path NamedType(Path) DoBlock(Code(ExprStmt(CallExpr(PathExpr(Path) Args(PositionalArg(StringLit))) Code(ExprStmt(CallExpr(PathExpr(Path) Args(PositionalArg(PathExpr(Path))))))) AssignStmt(Path Literal)))))"},
-		{"m: macro = (heron)\"\"\"get_$name(@path id: Int)\"\"\"", "File(Value(Path NamedType(Path) CastExpr(NamedType(Path) StringLit(Insert(Path)))))"},
+		{"m: macro = (sparrow)\"\"\"get_$name(@path id: Int)\"\"\"", "File(Value(Path NamedType(Path) CastExpr(NamedType(Path) StringLit(Insert(Path)))))"},
 		{"s: section {\n  | <details>\n  |   <title>T</title>\n  | </details>\n}", "File(Declare(Path NamedType(Path) StructBody(ProseLines(ProseLine(Tag(Path Tag(Path TagClose(Path)) TagClose(Path)))))))"},
 		{"s: section {\n  | ~~~json\n  | {}\n  | ~~~\n}", "File(Declare(Path NamedType(Path) StructBody(ProseLines(ProseLine(Fence)))))"},
 		{"x = { a = 1, b = [2]\n  c = \"d\" }", "File(Set(Path MapExpr(MapEntry(Path Literal) MapEntry(Path ArrayExpr(Literal)) MapEntry(Path StringLit))))"},
@@ -69,7 +69,7 @@ func TestShapes(t *testing.T) {
 		{"a = [Link(x), \"$y.\"]", "File(Set(Path ArrayExpr(CallExpr(PathExpr(Path) Args(PositionalArg(PathExpr(Path)))) StringLit(Insert(Path)))))"},
 	}
 	for _, c := range cases {
-		tr := Parse("t.heron", c.src)
+		tr := Parse("t.spar", c.src)
 		if got := shape(tr.Root); got != c.want {
 			t.Errorf("%q\n got %s\nwant %s", c.src, got, c.want)
 		}

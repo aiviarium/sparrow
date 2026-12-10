@@ -1,4 +1,4 @@
-// compat.json (specs: sparrow/spec/compat.heron), transcribed independently of
+// compat.json (specs: sparrow/spec/compat.spar), transcribed independently of
 // the generator and of the libraries: the release manifest, the check, its
 // messages and the finding of facets by name and range.
 import { decode } from 'cbor2';

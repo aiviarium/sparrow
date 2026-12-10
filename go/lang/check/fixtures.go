@@ -40,8 +40,8 @@ type FixtureRun struct {
 // examples, each in the context fixtures/contexts.txt gives it, and
 // reports a pending list that names a key that's no checked block. With
 // core, it leaves out the examples that need Heron's standard packages,
-// which Heron's own tests check: those of Heron's spec and docs, and the
-// keys of Sparrow's language section that fixtures/heron.txt lists.
+// which Heron's own tests check: those of Heron's section and docs, and the
+// keys of the language section that fixtures/heron.txt lists.
 func CheckFixtures(t TB, root string, core bool) []FixtureRun {
 	t.Helper()
 	blocks, err := fixtures.Load(root)
@@ -55,11 +55,11 @@ func CheckFixtures(t TB, root string, core bool) []FixtureRun {
 	var out []FixtureRun
 	seen := map[string]bool{}
 	for _, b := range blocks {
-		if b.Mode != fixtures.ModeHeron && b.Mode != fixtures.ModeProse {
+		if b.Mode != fixtures.ModeSparrow && b.Mode != fixtures.ModeProse {
 			continue
 		}
 		seen[b.Key()] = true
-		if core && (!strings.HasPrefix(b.Key(), "sparrow.") || heron[b.Key()] != "") {
+		if core && (!strings.HasPrefix(b.Key(), "sparrow.language.") || heron[b.Key()] != "") {
 			continue
 		}
 		run := f.checkFixture(b, contexts[b.Key()])
@@ -114,7 +114,7 @@ type fixtureRunner struct {
 	blocks   []fixtures.Block
 	// contextDir is a copy of fixtures/context/ with every example of the
 	// spec beside it as examples/<name>, so a context can include an
-	// example it builds on, as "./examples/language.data.types.data_types.heron".
+	// example it builds on, as "./examples/language.data.types.data_types.spar".
 	contextDir string
 }
 
@@ -159,7 +159,7 @@ func (f *fixtureRunner) newSession() *Session {
 }
 
 // checkFixture checks one fixture against its context, if it has one:
-// fixtures/context/<context>.heron, whose names are the outermost scope of
+// fixtures/context/<context>.spar, whose names are the outermost scope of
 // the fixture's tree, and which may include the spec's examples it builds
 // on from ./examples/. Blocks with one context share a session.
 func (f *fixtureRunner) checkFixture(b fixtures.Block, context string) FixtureRun {
@@ -168,7 +168,7 @@ func (f *fixtureRunner) checkFixture(b fixtures.Block, context string) FixtureRu
 	if s == nil {
 		s = f.newSession()
 		if context != "" {
-			ctx := filepath.Join(f.contexts(), context+".heron")
+			ctx := filepath.Join(f.contexts(), context+".spar")
 			if _, err := os.Stat(ctx); err != nil {
 				t.Fatalf("fixtures/contexts.txt: %s names %s, which isn't in fixtures/context/", b.Key(), context)
 			}
@@ -200,7 +200,7 @@ func (f *fixtureRunner) checkFixture(b fixtures.Block, context string) FixtureRu
 			}
 			name := o.TemplateName()
 			if name == "" {
-				t.Fatalf("%s: a template or fragment file's block names itself on its first line, as // name.macro.heron", o.File)
+				t.Fatalf("%s: a template or fragment file's block names itself on its first line, as // name.macro.spar", o.File)
 			}
 			if err := os.WriteFile(filepath.Join(dir, name), []byte(o.Content), 0o644); err != nil {
 				t.Fatal(err)

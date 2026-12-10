@@ -1,11 +1,11 @@
 // Package fixtures reads the parser and checker fixtures from the example
-// nodes of the spec package (spec/heron), the language section of
-// Sparrow's spec package (spec/sparrow, its language/ folder) and the docs
-// package (docs/heron), their only source: every fenced code block in the
-// `|` lines of a `name: example { … }` node is one fixture, keyed by the
-// node's path, so changing an example changes what the implementation is
-// tested against. A key of the Sparrow package starts with "sparrow.", as
-// "sparrow.language.core_format.tour.format_tour". Nothing is copied.
+// nodes of the spec package (spec/sparrow: its language section and Heron's)
+// and the docs package (docs/heron), their only source: every fenced code
+// block in the `|` lines of a `name: example { … }` node is one fixture,
+// keyed by the node's path, so changing an example changes what the
+// implementation is tested against. A key of the spec package starts with
+// "sparrow.", as "sparrow.language.core_format.tour.format_tour". Nothing is
+// copied.
 package fixtures
 
 import (
@@ -22,13 +22,13 @@ import (
 
 // Modes a fixture can be in. Mode decides which checks apply.
 const (
-	ModeHeron    = "heron"          // a Heron file: parses clean, formats to itself, checks clean
-	ModeError    = "heron-error"    // Heron that shows an error on purpose: parses losslessly
-	ModeSketch   = "heron-sketch"   // Heron with elided parts (…): parses losslessly with recovery
-	ModeProse    = "heron-md"       // a prose file, .heron.md
-	ModeMacro    = "heron-macro"    // a macro's template file, .macro.heron: parses clean as one, formats to itself
-	ModeFragment = "heron-fragment" // a fragment file, .fragment.heron: parses clean, formats to itself
-	ModeOther    = "other"          // not Heron: a file tree, a grammar, TS, a commit message
+	ModeSparrow  = "sparrow"          // a Sparrow file: parses clean, formats to itself, checks clean
+	ModeError    = "sparrow-error"    // Heron that shows an error on purpose: parses losslessly
+	ModeSketch   = "sparrow-sketch"   // Heron with elided parts (…): parses losslessly with recovery
+	ModeProse    = "sparrow-md"       // a prose file, .spar.md
+	ModeMacro    = "sparrow-macro"    // a macro's template file, .macro.spar: parses clean as one, formats to itself
+	ModeFragment = "sparrow-fragment" // a fragment file, .fragment.spar: parses clean, formats to itself
+	ModeOther    = "other"            // not Heron: a file tree, a grammar, TS, a commit message
 )
 
 // Block is one fenced code block of an example node of the spec package.
@@ -44,7 +44,7 @@ type Block struct {
 	Mode  string `json:"mode"`
 	// File names the block in messages: the spec file holding it,
 	// relative to the package's folder, and the block's first line, as
-	// "language/specifications/priorities.heron:21".
+	// "language/specifications/priorities.spar:21".
 	File string `json:"file"`
 	// Source is the spec file's absolute path.
 	Source  string `json:"-"`
@@ -63,14 +63,14 @@ func (b Block) Key() string {
 // Ext is the extension of a file that holds the block.
 func (b Block) Ext() string {
 	switch b.Mode {
-	case ModeHeron, ModeError, ModeSketch:
-		return ".heron"
+	case ModeSparrow, ModeError, ModeSketch:
+		return ".spar"
 	case ModeProse:
-		return ".heron.md"
+		return ".spar.md"
 	case ModeMacro:
-		return ".macro.heron"
+		return ".macro.spar"
 	case ModeFragment:
-		return ".fragment.heron"
+		return ".fragment.spar"
 	}
 	switch b.Lang {
 	case "", "text":
@@ -80,7 +80,7 @@ func (b Block) Ext() string {
 }
 
 // Name is a file name for the block, unique among the fixtures, as
-// "sparrow.language.core_format.tour.format_tour.heron".
+// "sparrow.language.core_format.tour.format_tour.spar".
 func (b Block) Name() string {
 	name := b.Path
 	if b.Index > 1 {
@@ -91,11 +91,11 @@ func (b Block) Name() string {
 
 // IsHeron reports whether the fixture is Heron source of any mode.
 func (b Block) IsHeron() bool {
-	return b.Mode == ModeHeron || b.Mode == ModeError || b.Mode == ModeSketch || b.Mode == ModeProse || b.Mode == ModeMacro || b.Mode == ModeFragment
+	return b.Mode == ModeSparrow || b.Mode == ModeError || b.Mode == ModeSketch || b.Mode == ModeProse || b.Mode == ModeMacro || b.Mode == ModeFragment
 }
 
 // TemplateName is the file name a template or fragment file's block gives
-// itself on its first line, as `// resource_ops.macro.heron`, which the
+// itself on its first line, as `// resource_ops.macro.spar`, which the
 // example's Heron block names as a macro's or fragment's source; "" when
 // it gives none.
 func (b Block) TemplateName() string {
@@ -111,17 +111,11 @@ func (b Block) TemplateName() string {
 // the modes, the contexts, the pending list and the context files.
 func DataDir(root string) string { return filepath.Join(root, "lang", "fixtures") }
 
-// SpecDir is the folder of the spec package, spec/heron of the repository
-// whose Heron module is at root.
+// SpecDir is the folder of the spec package, spec/sparrow of the repository
+// whose Go module is at root. Its sections language/ and heron/ hold the
+// examples, the grammar and the rules the fixtures come from.
 func SpecDir(root string) (string, error) {
-	return packageDir(filepath.Join(root, "..", "spec", "heron"), "spec")
-}
-
-// SparrowDir is the folder of Sparrow's spec package, spec/sparrow, which
-// holds the language core's section, language/, with the examples, the
-// grammar and the rules the fixtures come from.
-func SparrowDir(root string) (string, error) {
-	return packageDir(filepath.Join(root, "..", "spec", "sparrow"), "Sparrow spec")
+	return packageDir(filepath.Join(root, "..", "spec", "sparrow"), "spec")
 }
 
 // DocsDir is the folder of the docs package, docs/heron: the site's tree,
@@ -131,7 +125,7 @@ func DocsDir(root string) (string, error) {
 }
 
 func packageDir(d, what string) (string, error) {
-	if _, err := os.Stat(filepath.Join(d, "index.heron")); err != nil {
+	if _, err := os.Stat(filepath.Join(d, "index.spar")); err != nil {
 		return "", fmt.Errorf("the %s package isn't at %s", what, d)
 	}
 	abs, err := filepath.Abs(d)
@@ -141,35 +135,31 @@ func packageDir(d, what string) (string, error) {
 	return filepath.EvalSymlinks(abs)
 }
 
-// DocsEntry is the docs package's index.heron, the site's entry point.
+// DocsEntry is the docs package's index.spar, the site's entry point.
 func DocsEntry(root string) (string, error) {
 	d, err := DocsDir(root)
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(d, "index.heron"), nil
+	return filepath.Join(d, "index.spar"), nil
 }
 
-// SpecEntry is the spec package's index.heron, which its tree checks from.
+// SpecEntry is the spec package's index.spar, which its tree checks from.
 func SpecEntry(root string) (string, error) {
 	d, err := SpecDir(root)
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(d, "index.heron"), nil
+	return filepath.Join(d, "index.spar"), nil
 }
 
 // Load reads the fixtures of the repository at root: the code blocks of
-// the example nodes of the spec package, of the language section of
-// Sparrow's spec package and of the docs package, by key, each in the mode
-// fixtures/modes.txt gives it or else its fence's default. A modes entry
-// that names no block is an error.
+// the example nodes of the spec package's language and heron sections and
+// of the docs package, by key, each in the mode fixtures/modes.txt gives it
+// or else its fence's default. A modes entry that names no block is an
+// error.
 func Load(root string) ([]Block, error) {
 	spec, err := SpecDir(root)
-	if err != nil {
-		return nil, err
-	}
-	sparrow, err := SparrowDir(root)
 	if err != nil {
 		return nil, err
 	}
@@ -182,22 +172,18 @@ func Load(root string) ([]Block, error) {
 	if err != nil {
 		return nil, err
 	}
-	var blocks []Block
-	for _, dir := range []string{spec, docs} {
-		b, err := FromPackage(dir)
-		if err != nil {
-			return nil, err
-		}
-		blocks = append(blocks, b...)
+	blocks, err := FromPackage(docs)
+	if err != nil {
+		return nil, err
 	}
-	// Sparrow's package holds more than the language core, whose examples
-	// are Heron's fixtures: the rest is Sparrow's own.
-	lang, err := FromPackage(sparrow)
+	// The spec package holds more than the language and Heron, whose
+	// examples are the fixtures: the rest is the protocol's own.
+	lang, err := FromPackage(spec)
 	if err != nil {
 		return nil, err
 	}
 	for _, b := range lang {
-		if strings.HasPrefix(b.Path, "language.") {
+		if strings.HasPrefix(b.Path, "language.") || strings.HasPrefix(b.Path, "heron.") {
 			b.Path = "sparrow." + b.Path
 			b.File = "sparrow/" + b.File
 			blocks = append(blocks, b)
@@ -225,7 +211,7 @@ func Load(root string) ([]Block, error) {
 // package in dir, with their node paths, sorted by key. Mode is left
 // empty.
 func FromPackage(dir string) ([]Block, error) {
-	entry, err := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	entry, err := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	if err != nil {
 		return nil, err
 	}
@@ -358,7 +344,7 @@ func ReadModes(path string) (map[string]string, error) {
 			return nil, fmt.Errorf("%s:%d: want \"example.path mode\"", path, n)
 		}
 		switch fields[1] {
-		case ModeHeron, ModeError, ModeSketch, ModeProse, ModeMacro, ModeFragment, ModeOther:
+		case ModeSparrow, ModeError, ModeSketch, ModeProse, ModeMacro, ModeFragment, ModeOther:
 		default:
 			return nil, fmt.Errorf("%s:%d: unknown mode %q", path, n, fields[1])
 		}
@@ -378,13 +364,13 @@ func Fields(line string) []string {
 
 func defaultMode(lang string) string {
 	switch lang {
-	case "", "text", "heron":
-		return ModeHeron
-	case "heron.md":
+	case "", "text", "sparrow":
+		return ModeSparrow
+	case "spar.md":
 		return ModeProse
-	case "macro.heron":
+	case "macro.spar":
 		return ModeMacro
-	case "fragment.heron":
+	case "fragment.spar":
 		return ModeFragment
 	}
 	return ModeOther

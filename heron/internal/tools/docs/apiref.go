@@ -194,7 +194,9 @@ func (s *Site) apiReference(ref *Area) []NavGroup {
 					title = f.Name
 				}
 			}
-			if n.Name == "" || !s.own(n) || s.hidden(n) || !s.kept(n) {
+			if n.Name == "" || !s.own(n) || s.hidden(n) || !s.kept(n) || !s.inTree(n) && !s.underImported(n) {
+				// Not a binding of what the site documents: a subject that
+				// is a section leaves its package's others out.
 				continue
 			}
 			if title == "" || annotation(s, n, "display") != nil {
@@ -263,7 +265,7 @@ func (s *Site) aliasPage(c *Ctx) error {
 	n := c.Node
 	c.W(`<section class="node type-page" id="`, attr(Anchor(n)), `">`)
 	x := s.readTypeExpr(n.Value, n.ValueSite, nil)
-	c.W(s.codeFrame("heron", s.relFile(n.Decl.File), `<span class="tk-type">`+esc(n.Name)+`</span> <span class="tk-punct">=</span> `+s.texprLinks(x), dedent(strings.TrimSpace(n.Decl.N.Text()), declIndent(n.Decl))))
+	c.W(s.codeFrame("sparrow", s.relFile(n.Decl.File), `<span class="tk-type">`+esc(n.Name)+`</span> <span class="tk-punct">=</span> `+s.texprLinks(x), dedent(strings.TrimSpace(n.Decl.N.Text()), declIndent(n.Decl))))
 	c.Prose(n)
 	c.usedBy(n)
 	c.W(`</section>`)

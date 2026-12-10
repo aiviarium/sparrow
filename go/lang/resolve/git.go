@@ -17,8 +17,8 @@ import (
 // After `git+` comes the repository's url; a `//` after the url's scheme
 // starts the package's folder inside the repository, and the version after
 // the last `@` is a major version or a tag. `heron run setup` pins the tag
-// and its commit in heron.lock and installs the folder at that commit into
-// .heron/packages/<Name>/, where the resolver finds it.
+// and its commit in spar.lock and installs the folder at that commit into
+// .spar/packages/<Name>/, where the resolver finds it.
 type GitImport struct {
 	Spec  string // the import string as written
 	URL   string // the repository, without `git+`
@@ -27,13 +27,13 @@ type GitImport struct {
 	Major int
 	// Name names the package: the url without its scheme, user or `.git`,
 	// then its folder, as "github.com/acme/specs/heron". It is the lock's
-	// key and the folder it is installed in under .heron/packages/.
+	// key and the folder it is installed in under .spar/packages/.
 	Name string
 }
 
 // PackagesDir is where `heron run setup` installs packages from git,
 // relative to the repository's root.
-const PackagesDir = ".heron/packages"
+const PackagesDir = ".spar/packages"
 
 var tagRE = regexp.MustCompile(`^v?(\d+)(\.\d+)*$`)
 
@@ -95,7 +95,7 @@ func (g GitImport) InstallDir(root string) string {
 	return filepath.Join(root, filepath.FromSlash(PackagesDir), filepath.FromSlash(g.Name))
 }
 
-// findGit finds an installed git package: under .heron/packages/ in the
+// findGit finds an installed git package: under .spar/packages/ in the
 // importing file's folder or a folder above it, or in a package directory.
 func (r *Resolver) findGit(g GitImport, from *File) FileID {
 	var dirs []string
@@ -111,7 +111,7 @@ func (r *Resolver) findGit(g GitImport, from *File) FileID {
 	}
 	dirs = append(dirs, r.PackageDirs...)
 	for _, d := range dirs {
-		for _, f := range []string{"package.heron", "index.heron"} {
+		for _, f := range []string{"package.spar", "index.spar"} {
 			id, err := join(d, g.Name+"/"+f)
 			if err == nil && r.Loader.exists(id) {
 				return id

@@ -9,7 +9,7 @@ import (
 // A render that fails answers its error, and no markup.
 func TestPreviewRenderFails(t *testing.T) {
 	s := NewSession(nil, Options{})
-	html, err := renderPreview(s, &check.Result{}, "x.heron", nil)
+	html, err := renderPreview(s, &check.Result{}, "x.spar", nil)
 	if err == nil || html != "" {
 		t.Errorf("a failed render: %q %v", html, err)
 	}

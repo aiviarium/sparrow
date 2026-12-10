@@ -1,0 +1,9 @@
+include(
+  "./text.spar.md",
+  "./rendering.spar.md",
+  "./prose_view.spar.md",
+  "./authored_pages.spar",
+  "./lens_marks.spar.md",
+)
+
+| What Heron adds to the [markup](#sparrow.language.markup) of the language: how the docs render it, the prose view that text linters read, the pages an author writes for readers of a site and the marks that show a node in a lens.

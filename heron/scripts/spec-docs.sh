@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Heron's own spec as its documentation site: `heron generate docs` on the
-# docs package (docs/heron, which imports spec/heron), written to
-# .heron/spec-docs/ here, then served with the URL printed.
+# docs package (docs/heron, which imports spec/sparrow), written to
+# .spar/spec-docs/ here, then served with the URL printed.
 #
 #   scripts/spec-docs.sh                 generate and serve the static site
 #   scripts/spec-docs.sh --live          serve the spec live in `heron serve` instead
@@ -27,7 +27,7 @@ while [ $# -gt 0 ]; do
 done
 
 spec=$root/../docs/heron
-bin=$root/.heron/bin
+bin=$root/.spar/bin
 mkdir -p "$bin"
 go build -o "$bin/heron" ./cmd/heron
 
@@ -38,14 +38,14 @@ if [ "$mode" = live ]; then
   exit
 fi
 
-# The generator writes .heron/docs under the directory it runs in, so it
-# runs in a scratch directory whose site then becomes .heron/spec-docs.
-site=$root/.heron/spec-docs
-work=$(mktemp -d "$root/.heron/spec-docs.XXXXXX")
+# The generator writes .spar/docs under the directory it runs in, so it
+# runs in a scratch directory whose site then becomes .spar/spec-docs.
+site=$root/.spar/spec-docs
+work=$(mktemp -d "$root/.spar/spec-docs.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 (cd "$work" && "$bin/heron" generate --entry "$spec" docs >/dev/null)
 rm -rf "$site"
-mv "$work/.heron/docs" "$site"
+mv "$work/.spar/docs" "$site"
 rm -rf "$work"
 test -f "$site/index.html"
 pages=$(find "$site" -name '*.html' | wc -l | tr -d ' ')

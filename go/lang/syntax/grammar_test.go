@@ -17,10 +17,10 @@ type grammarCase struct {
 func runGrammarCases(t *testing.T, cases []grammarCase) {
 	t.Helper()
 	for _, c := range cases {
-		name := "t.heron"
+		name := "t.spar"
 		src := c.src
 		if strings.HasPrefix(src, "md:") {
-			name, src = "t.heron.md", src[3:]
+			name, src = "t.spar.md", src[3:]
 		}
 		tr := Parse(name, src)
 		if got := shape(tr.Root); got != c.shape {
@@ -262,11 +262,11 @@ func TestProse(t *testing.T) {
 		{"e: code(lang = \"ts\") {{ Map<K> }}", "File(Declare(Path NamedType(Path Args(NamedArg(StringLit))) ProseBlock))", nil},
 		{"n: note {{ <b>x</b> }}", "File(Declare(Path NamedType(Path) ProseBlock(Tag(Path TagClose(Path)))))", nil},
 		// headings, heron_fences
-		{"md:# T {#t}\n\nText $a.\n\n```heron\nx: y\n```\n", "ProseFile(Heading Insert(Path) HeronFence(Declare(Path NamedType(Path))))", nil},
+		{"md:# T {#t}\n\nText $a.\n\n```sparrow\nx: y\n```\n", "ProseFile(Heading Insert(Path) HeronFence(Declare(Path NamedType(Path))))", nil},
 		{"md:####### seven\n#no\n", "ProseFile", nil},
 		// heron_fences: inside an element a heron fence is code
-		{"md:<x id=\"a\">\n```heron\ny: z\n```\n</x>\n", "ProseFile(Tag(Path TagAttr(StringLit) Fence TagClose(Path)))", nil},
-		{"md:```heron\nx: y\n", "ProseFile(HeronFence(Declare(Path NamedType(Path))))", []string{"expected the closing fence"}},
+		{"md:<x id=\"a\">\n```sparrow\ny: z\n```\n</x>\n", "ProseFile(Tag(Path TagAttr(StringLit) Fence TagClose(Path)))", nil},
+		{"md:```sparrow\nx: y\n", "ProseFile(HeronFence(Declare(Path NamedType(Path))))", []string{"expected the closing fence"}},
 	})
 }
 
@@ -307,7 +307,7 @@ func TestRecovery(t *testing.T) {
 // diagnostic at the offset where it starts, and the tree stays lossless.
 func TestRecoveryDepth(t *testing.T) {
 	src := "x = " + strings.Repeat("[", 300)
-	tr := Parse("t.heron", src)
+	tr := Parse("t.spar", src)
 	if tr.Root.Text() != src {
 		t.Fatal("not lossless")
 	}
@@ -327,8 +327,8 @@ func TestRecoveryDepth(t *testing.T) {
 // where the space after each `|` is the renderer's to remove.
 func TestFenceLines(t *testing.T) {
 	for _, c := range []struct{ name, src, want string }{
-		{"t.heron.md", "<x id=\"a\">\n```heron\na {\n\n  b\n}\n```\n</x>\n", "```heron|a {||  b|}|```"},
-		{"t.heron", "s: section {\n  | ```heron\n  | a {\n  |\n  |   b\n  | }\n  | ```\n}\n", " ```heron| a {||   b| }| ```"},
+		{"t.spar.md", "<x id=\"a\">\n```sparrow\na {\n\n  b\n}\n```\n</x>\n", "```sparrow|a {||  b|}|```"},
+		{"t.spar", "s: section {\n  | ```sparrow\n  | a {\n  |\n  |   b\n  | }\n  | ```\n}\n", " ```sparrow| a {||   b| }| ```"},
 	} {
 		var got []string
 		Parse(c.name, c.src).Root.Walk(func(n *Node) bool {

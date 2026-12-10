@@ -11,15 +11,15 @@ import (
 func root() string { return filepath.Join("..", "..") }
 
 func TestSpecExamplesParse(t *testing.T) {
-	src := "x: example {\n  | ```heron\n  | a = 1\n  |\n  |   b {{ c }}\n  | ```\n}\n"
-	got := SpecExamples("x.heron", src)
-	if len(got) != 1 || got[0].Content != "a = 1\n\n  b {{ c }}\n" || got[0].Name != "x" || got[0].Lang != "heron" || got[0].NameLine != 1 || got[0].Line != 3 {
+	src := "x: example {\n  | ```sparrow\n  | a = 1\n  |\n  |   b {{ c }}\n  | ```\n}\n"
+	got := SpecExamples("x.spar", src)
+	if len(got) != 1 || got[0].Content != "a = 1\n\n  b {{ c }}\n" || got[0].Name != "x" || got[0].Lang != "sparrow" || got[0].NameLine != 1 || got[0].Line != 3 {
 		t.Fatalf("got %#v", got)
 	}
 }
 
-// TestFixturesAreTheSpecExamples: every example node of the spec package
-// and of Sparrow's language section holds at least one code block, each is
+// TestFixturesAreTheSpecExamples: every example node of the spec package's
+// language and heron sections holds at least one code block, each is
 // found by its node's path, and the keys are unique.
 func TestFixturesAreTheSpecExamples(t *testing.T) {
 	r := root()
@@ -36,14 +36,13 @@ func TestFixturesAreTheSpecExamples(t *testing.T) {
 			t.Errorf("%s: two blocks have this key", b.Key())
 		}
 		seen[b.Key()] = true
-		if !strings.HasPrefix(b.Path, "sparrow.language.") && !strings.HasPrefix(b.Path, "language.") && !strings.HasPrefix(b.Path, "tools.") && !strings.HasPrefix(b.Path, "cli.") && !strings.HasPrefix(b.Path, "product.") && !strings.HasPrefix(b.Path, "learn.") && !strings.HasPrefix(b.Path, "guide.") {
+		if !strings.HasPrefix(b.Path, "sparrow.language.") && !strings.HasPrefix(b.Path, "sparrow.heron.") && !strings.HasPrefix(b.Path, "learn.") {
 			t.Errorf("%s (%s): not a path inside the spec package", b.Key(), b.File)
 		}
 	}
 	dir, _ := SpecDir(r)
-	files, _ := SpecFiles(dir)
-	sparrow, _ := SparrowDir(r)
-	more, _ := SpecFiles(filepath.Join(sparrow, "language"))
+	files, _ := SpecFiles(filepath.Join(dir, "language"))
+	more, _ := SpecFiles(filepath.Join(dir, "heron"))
 	files = append(files, more...)
 	for _, f := range files {
 		src, err := os.ReadFile(f)
@@ -55,12 +54,12 @@ func TestFixturesAreTheSpecExamples(t *testing.T) {
 			held[ex.NameLine] = true
 		}
 		fenced := make([]bool, strings.Count(string(src), "\n")+1)
-		if strings.HasSuffix(f, ".heron.md") {
+		if strings.HasSuffix(f, ".spar.md") {
 			fenced = InFence(string(src))
 		}
 		for i, line := range strings.Split(string(src), "\n") {
 			m := exampleOpenRE.FindStringSubmatch(line)
-			if m == nil && strings.HasSuffix(f, ".heron.md") {
+			if m == nil && strings.HasSuffix(f, ".spar.md") {
 				if em := exampleElementRE.FindStringSubmatch(line); em != nil {
 					m = []string{"", "", em[1]}
 				}

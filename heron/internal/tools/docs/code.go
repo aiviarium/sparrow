@@ -13,18 +13,18 @@ import (
 func (s *Site) codeBlock(lang, title, code string) string {
 	var body string
 	switch lang {
-	case "heron", "":
-		if lang == "heron" || looksHeron(code) {
+	case "sparrow", "":
+		if lang == "sparrow" || looksSparrow(code) {
 			body = s.highlightSource(code)
 		} else {
 			body = esc(code)
 		}
-	case "macro.heron":
-		// A macro's template file: Heron with inserts where names and
+	case "macro.spar":
+		// A macro's template file: Sparrow with inserts where names and
 		// values stand.
-		body = s.highlightFile("snippet.macro.heron", code)
-	case "fragment.heron":
-		body = s.highlightFile("snippet.fragment.heron", code)
+		body = s.highlightFile("snippet.macro.spar", code)
+	case "fragment.spar":
+		body = s.highlightFile("snippet.fragment.spar", code)
 	default:
 		// Any other language Chroma knows, coloured by the same classes.
 		if h, ok := highlightLang(lang, code); ok {
@@ -50,18 +50,18 @@ func (s *Site) codeFrame(lang, title, body, raw string) string {
 	return b.String()
 }
 
-func looksHeron(code string) bool {
+func looksSparrow(code string) bool {
 	return strings.Contains(code, ": ") && (strings.Contains(code, "{") || strings.Contains(code, "("))
 }
 
-// highlightInline highlights inline code that reads as a Heron path or
+// highlightInline highlights inline code that reads as a Sparrow path or
 // signature, and escapes anything else.
 func (s *Site) highlightInline(code string) string {
 	return esc(code)
 }
 
-// highlightSource highlights Heron source by its tokens.
-func (s *Site) highlightSource(code string) string { return s.highlightFile("snippet.heron", code) }
+// highlightSource highlights Sparrow source by its tokens.
+func (s *Site) highlightSource(code string) string { return s.highlightFile("snippet.spar", code) }
 
 // highlightFile highlights source read as a file of the given name is.
 func (s *Site) highlightFile(name, code string) string {

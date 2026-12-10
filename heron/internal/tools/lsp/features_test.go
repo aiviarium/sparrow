@@ -10,7 +10,7 @@ import (
 )
 
 const indexSrc = `import("std/schema@1", "std/spec@3")
-include("./model.heron")
+include("./model.spar")
 
 let greeting = "hi"
 
@@ -35,10 +35,10 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), indexSrc)
-	write(t, filepath.Join(dir, "model.heron"), modelSrc)
+	write(t, filepath.Join(dir, "index.spar"), indexSrc)
+	write(t, filepath.Join(dir, "model.spar"), modelSrc)
 	c := start(t, dir)
-	f := &fixture{c: c, dir: dir, indexURI: lsptest.FileURI(filepath.Join(dir, "index.heron")), modelURI: lsptest.FileURI(filepath.Join(dir, "model.heron"))}
+	f := &fixture{c: c, dir: dir, indexURI: lsptest.FileURI(filepath.Join(dir, "index.spar")), modelURI: lsptest.FileURI(filepath.Join(dir, "model.spar"))}
 	c.Open(f.indexURI, indexSrc)
 	noDiagnostics(t, c, "fixture")
 	return f
@@ -61,7 +61,7 @@ func TestHoverShowsDocs(t *testing.T) {
 	if err := f.c.Call("textDocument/hover", pos(f.indexURI, lsptest.At(indexSrc, "Order", 0, 1)), &h); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Order: type", "An order someone places.", "kind `type`", " · model.heron"} {
+	for _, want := range []string{"Order: type", "An order someone places.", "kind `type`", " · model.spar"} {
 		if !strings.Contains(h.Contents.Value, want) {
 			t.Errorf("hover lacks %q:\n%s", want, h.Contents.Value)
 		}
@@ -90,7 +90,7 @@ func TestDefinitionAcrossFilesAndFromImportStrings(t *testing.T) {
 		t.Fatalf("definition of a link: %+v", locs)
 	}
 	// From the include string to the file.
-	if err := f.c.Call("textDocument/definition", pos(f.indexURI, lsptest.At(indexSrc, "model.heron", 0, 2)), &locs); err != nil {
+	if err := f.c.Call("textDocument/definition", pos(f.indexURI, lsptest.At(indexSrc, "model.spar", 0, 2)), &locs); err != nil {
 		t.Fatal(err)
 	}
 	if len(locs) != 1 || locs[0].URI != f.modelURI {
@@ -100,7 +100,7 @@ func TestDefinitionAcrossFilesAndFromImportStrings(t *testing.T) {
 	if err := f.c.Call("textDocument/definition", pos(f.indexURI, lsptest.At(indexSrc, "std/schema@1", 0, 3)), &locs); err != nil {
 		t.Fatal(err)
 	}
-	if len(locs) != 1 || locs[0].URI != "heron:/std/schema/package.heron" {
+	if len(locs) != 1 || locs[0].URI != "heron:/std/schema/package.spar" {
 		t.Fatalf("definition of an import string: %+v", locs)
 	}
 	var src struct{ Text string }
@@ -109,14 +109,14 @@ func TestDefinitionAcrossFilesAndFromImportStrings(t *testing.T) {
 	}
 	// A URI that names no file: an invalid-parameters error, as the
 	// language server API's no_file says.
-	if err := f.c.Call("heron/source", map[string]any{"uri": "heron:/std/nothing.heron"}, &src); err == nil || !strings.Contains(err.Error(), "no file heron:/std/nothing.heron") || !strings.Contains(err.Error(), "-32602") {
+	if err := f.c.Call("heron/source", map[string]any{"uri": "heron:/std/nothing.spar"}, &src); err == nil || !strings.Contains(err.Error(), "no file heron:/std/nothing.spar") || !strings.Contains(err.Error(), "-32602") {
 		t.Fatalf("heron/source of no file: %v", err)
 	}
 	// A kind in the standard package.
 	if err := f.c.Call("textDocument/definition", pos(f.indexURI, lsptest.At(indexSrc, "section", 0, 2)), &locs); err != nil {
 		t.Fatal(err)
 	}
-	if len(locs) != 1 || locs[0].URI != "heron:/std/doc/package.heron" {
+	if len(locs) != 1 || locs[0].URI != "heron:/std/doc/package.spar" {
 		t.Fatalf("definition of a kind: %+v", locs)
 	}
 }
@@ -278,9 +278,9 @@ func TestCompletion(t *testing.T) {
 		t.Errorf("in an import: %v", l.labels())
 	}
 	// Files beside the importing file in an include string.
-	src = strings.Replace(indexSrc, `"./model.heron"`, `"./"`, 1)
+	src = strings.Replace(indexSrc, `"./model.spar"`, `"./"`, 1)
 	f.c.Replace(f.indexURI, src)
-	if l := complete(t, f.c, f.indexURI, lsptest.At(src, `"./"`, 0, 3), "/"); !l.has("./model.heron") {
+	if l := complete(t, f.c, f.indexURI, lsptest.At(src, `"./"`, 0, 3), "/"); !l.has("./model.spar") {
 		t.Errorf("in an include: %v", l.labels())
 	}
 	// The directives where a member starts at a file's root.
@@ -353,9 +353,9 @@ refunds: section {
 }
 `
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), src)
+	write(t, filepath.Join(dir, "index.spar"), src)
 	c := start(t, dir)
-	uri := lsptest.FileURI(filepath.Join(dir, "index.heron"))
+	uri := lsptest.FileURI(filepath.Join(dir, "index.spar"))
 	c.Open(uri, src)
 	noDiagnostics(t, c, "short links")
 	for _, at := range []lsptest.Position{lsptest.At(src, "[total]", 0, 2), lsptest.At(src, "checkout.total`", 0, 10)} {
@@ -382,7 +382,7 @@ refunds: section {
 // its heading and its elements' words are never keywords, variables,
 // numbers or types; Markdown's marks are operators.
 func TestProseSemanticTokens(t *testing.T) {
-	const idx = `include("./guide.heron.md")
+	const idx = `include("./guide.spar.md")
 `
 	const md = `# Refunds for orders {#refunds}
 
@@ -391,10 +391,10 @@ Refunds are asked for if the order is paid, and then in 2 days.
 <warning @lens="user">It can't be undone for in let.</warning>
 `
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), idx)
-	write(t, filepath.Join(dir, "guide.heron.md"), md)
+	write(t, filepath.Join(dir, "index.spar"), idx)
+	write(t, filepath.Join(dir, "guide.spar.md"), md)
 	c := start(t, dir)
-	uri := lsptest.FileURI(filepath.Join(dir, "guide.heron.md"))
+	uri := lsptest.FileURI(filepath.Join(dir, "guide.spar.md"))
 	c.Open(uri, md)
 	var toks struct{ Data []int }
 	if err := c.Call("textDocument/semanticTokens/full", map[string]any{"textDocument": map[string]any{"uri": uri}}, &toks); err != nil {
@@ -427,9 +427,9 @@ refunds: section {
 }
 `
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), src)
+	write(t, filepath.Join(dir, "index.spar"), src)
 	c := start(t, dir)
-	uri := lsptest.FileURI(filepath.Join(dir, "index.heron"))
+	uri := lsptest.FileURI(filepath.Join(dir, "index.spar"))
 	c.Open(uri, src)
 	noDiagnostics(t, c, "elements")
 	var locs []location
@@ -442,7 +442,7 @@ refunds: section {
 	if err := c.Call("textDocument/definition", pos(uri, lsptest.At(src, "<warning>", 0, 2)), &locs); err != nil {
 		t.Fatal(err)
 	}
-	if len(locs) != 1 || locs[0].URI != "heron:/std/doc/package.heron" {
+	if len(locs) != 1 || locs[0].URI != "heron:/std/doc/package.spar" {
 		t.Fatalf("definition of an element's name: %+v", locs)
 	}
 	var h struct {
@@ -523,9 +523,9 @@ refunds: feature(fast, customer) {
 
 customer: actor {{ Someone who paid. }}
 `
-	write(t, filepath.Join(dir, "index.heron"), src)
+	write(t, filepath.Join(dir, "index.spar"), src)
 	c := start(t, dir)
-	uri := lsptest.FileURI(filepath.Join(dir, "index.heron"))
+	uri := lsptest.FileURI(filepath.Join(dir, "index.spar"))
 	c.Open(uri, src)
 	l := complete(t, c, uri, lsptest.At(src, "rule(d)", 0, 6), "")
 	if !l.has("desk") || !l.has("fast") || !l.has("safety") || l.has("window") || l.has("late") {
@@ -593,9 +593,9 @@ late: rule(fast) {
   must {{ reject a late refund }}
 }
 `
-	write(t, filepath.Join(dir, "index.heron"), src)
+	write(t, filepath.Join(dir, "index.spar"), src)
 	c := start(t, dir)
-	uri := lsptest.FileURI(filepath.Join(dir, "index.heron"))
+	uri := lsptest.FileURI(filepath.Join(dir, "index.spar"))
 	c.Open(uri, src)
 	var h struct {
 		Contents struct{ Value string }
@@ -604,7 +604,7 @@ late: rule(fast) {
 		t.Fatal(err)
 	}
 	v := h.Contents.Value
-	if !strings.Contains(v, "its references name [`motivation`](heron:/std/spec/package.heron#L") || !strings.Contains(v, ") (category), [`audience`]("+uri+"#L4) (category)") {
+	if !strings.Contains(v, "its references name [`motivation`](heron:/std/spec/package.spar#L") || !strings.Contains(v, ") (category), [`audience`]("+uri+"#L4) (category)") {
 		t.Errorf("hover on a kind with categories:\n%s", v)
 	}
 	if strings.Contains(v, "`goal`") || strings.Contains(v, "`crew`") {
@@ -614,7 +614,7 @@ late: rule(fast) {
 		t.Fatal(err)
 	}
 	v = h.Contents.Value
-	if !strings.Contains(v, "its references name [`motivation`](heron:/std/spec/package.heron#L") || strings.Contains(v, "[`goal`]") {
+	if !strings.Contains(v, "its references name [`motivation`](heron:/std/spec/package.spar#L") || strings.Contains(v, "[`goal`]") {
 		t.Errorf("hover on std/spec's rule:\n%s", v)
 	}
 }
@@ -653,7 +653,7 @@ func TestPreviewRequest(t *testing.T) {
 	if p.Path != "" || !strings.Contains(p.HTML, "Guide") {
 		t.Errorf("preview of the file: %+v", p)
 	}
-	if err := f.c.Call("heron/preview", map[string]any{"uri": "file:///nowhere/x.heron", "position": lsptest.Position{}}, &p); err == nil || !strings.Contains(err.Error(), "-32602") {
+	if err := f.c.Call("heron/preview", map[string]any{"uri": "file:///nowhere/x.spar", "position": lsptest.Position{}}, &p); err == nil || !strings.Contains(err.Error(), "-32602") {
 		t.Errorf("preview of no file: %v", err)
 	}
 }
@@ -667,7 +667,7 @@ func TestMacroProducedNodes(t *testing.T) {
 writer: actor {{ Writes the spec. }}
 
 @lint(allow = ["macro-as-fragment"])
-house_guide(author: Ref(actor)): macro = (heron)"""
+house_guide(author: Ref(actor)): macro = (sparrow)"""
   one_behaviour: rule($author) {
     should {{ state one behaviour in a rule }}
   }
@@ -680,9 +680,9 @@ guide: section {
 see: section {{ As [guide.one_behaviour] says. }}
 `
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), src)
+	write(t, filepath.Join(dir, "index.spar"), src)
 	c := start(t, dir)
-	uri := lsptest.FileURI(filepath.Join(dir, "index.heron"))
+	uri := lsptest.FileURI(filepath.Join(dir, "index.spar"))
 	c.Open(uri, src)
 	noDiagnostics(t, c, "a macro's nodes")
 	at := lsptest.At(src, "one_behaviour]", 0, 2)
@@ -716,7 +716,7 @@ writer: actor {{ Writes the spec. }}
 
 /// The house rules.
 @lint(allow = ["macro-as-fragment"])
-house_guide(author: Ref(actor)): macro(source = "./house_guide.macro.heron")
+house_guide(author: Ref(actor)): macro(source = "./house_guide.macro.spar")
 
 guide: section {
   house_guide(author = writer)
@@ -729,11 +729,11 @@ see: section {{ As [guide.one_behaviour] says. }}
 }
 `
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), src)
-	write(t, filepath.Join(dir, "house_guide.macro.heron"), tmpl)
+	write(t, filepath.Join(dir, "index.spar"), src)
+	write(t, filepath.Join(dir, "house_guide.macro.spar"), tmpl)
 	c := start(t, dir)
-	uri := lsptest.FileURI(filepath.Join(dir, "index.heron"))
-	turi := lsptest.FileURI(filepath.Join(dir, "house_guide.macro.heron"))
+	uri := lsptest.FileURI(filepath.Join(dir, "index.spar"))
+	turi := lsptest.FileURI(filepath.Join(dir, "house_guide.macro.spar"))
 	c.Open(uri, src)
 	c.Open(turi, tmpl)
 	noDiagnostics(t, c, "a template file")

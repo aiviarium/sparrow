@@ -15,7 +15,7 @@ import (
 	"github.com/aiviarium/sparrow/heron/internal/core/lint"
 )
 
-const suiteEntry = "../../../examples/suite/index.heron"
+const suiteEntry = "../../../examples/suite/index.spar"
 
 var (
 	tabsRe    = regexp.MustCompile(`(?s)<nav class="tabs".*?</nav>`)
@@ -114,16 +114,16 @@ errors: section {
 // twice.
 func TestAPIScopesAndNavIcons(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(apiScopeTree), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(apiScopeTree), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "store_api"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "store_api", "index.heron"), []byte(apiScopeFolder), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "store_api", "index.spar"), []byte(apiScopeFolder), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	for _, p := range []string{"contributor/guide.html", "explore/guide.html"} {
 		nav := navTree(f[p])
 		mustNotHave(t, p+" nav", nav, `href="store_api.html"`, `href="store_api.errors.html"`)
@@ -207,10 +207,10 @@ site {
 // never in a hover card.
 func TestGapsAndContractCoverage(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(gapsTree), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(gapsTree), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	for _, l := range []string{"contributor/", "explore/"} {
 		gaps := f[l+"_gaps.html"]
 		mustHave(t, l+"gaps", gaps, `<details class="gap-group"><summary><code>lonely</code> <span class="gap-count">1</span>`, `href="index.html#lonely"`, `nothing serves lonely`)
@@ -293,8 +293,8 @@ site {
 // keeps one area of is a tab titled as the group; an area of several nodes lists each node's page
 // with the pages below it, titled and marked as the area says.
 func TestSiteGroups(t *testing.T) {
-	dir := writeFiles(t, map[string]string{"index.heron": groupTree})
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	dir := writeFiles(t, map[string]string{"index.spar": groupTree})
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	core := f["core.framing.html"]
 	tabs := tabsRe.FindString(core)
 	mustHave(t, "tabs", tabs,
@@ -328,7 +328,7 @@ func TestSiteUnclaimedSections(t *testing.T) {
 	checkWarnings := func(t *testing.T, files map[string]string) (diag.List, diag.List) {
 		t.Helper()
 		dir := writeFiles(t, files)
-		id, err := resolve.Canonical(filepath.Join(dir, "index.heron"))
+		id, err := resolve.Canonical(filepath.Join(dir, "index.spar"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -344,20 +344,20 @@ func TestSiteUnclaimedSections(t *testing.T) {
 
 	t.Run("unclaimed section warns", func(t *testing.T) {
 		unclaimed := strings.Replace(groupTree, "  group(\"Docs\") {\n    area(guide)\n  }\n", "", 1)
-		ws, lds := checkWarnings(t, map[string]string{"index.heron": unclaimed})
+		ws, lds := checkWarnings(t, map[string]string{"index.spar": unclaimed})
 		if len(ws) != 1 {
 			t.Fatalf("want 1 site warning, got %d: %+v", len(ws), ws)
 		}
 		if ws[0].Severity != diag.Warning || ws[0].Code != siteAreaLint || !strings.Contains(ws[0].Message, "section guide is in no area") || !strings.Contains(ws[0].Message, "area(...)") || !strings.Contains(ws[0].Message, "group(...)") {
 			t.Errorf("unexpected site warning: %+v", ws[0])
 		}
-		if len(lds) != 1 || lds[0].Severity != diag.Warning || lds[0].Code != siteAreaLint || lds[0].Message != ws[0].Message || !strings.HasSuffix(lds[0].File, "index.heron") {
+		if len(lds) != 1 || lds[0].Severity != diag.Warning || lds[0].Code != siteAreaLint || lds[0].Message != ws[0].Message || !strings.HasSuffix(lds[0].File, "index.spar") {
 			t.Errorf("unexpected lint diagnostics: %+v", lds)
 		}
 
 		// Also verify buildSite prints the warning to stderr without failing.
-		dir := writeFiles(t, map[string]string{"index.heron": unclaimed})
-		id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+		dir := writeFiles(t, map[string]string{"index.spar": unclaimed})
+		id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 		res := check.NewSession().Check(id)
 		r := registry.New()
 		Register(r)
@@ -417,7 +417,7 @@ site {
 }
 `
 		dir := t.TempDir()
-		for p, src := range map[string]string{"spec/index.heron": spec, "docs/index.heron": docsIdx} {
+		for p, src := range map[string]string{"spec/index.spar": spec, "docs/index.spar": docsIdx} {
 			fp := filepath.Join(dir, p)
 			if err := os.MkdirAll(filepath.Dir(fp), 0o755); err != nil {
 				t.Fatal(err)
@@ -426,7 +426,7 @@ site {
 				t.Fatal(err)
 			}
 		}
-		id, err := resolve.Canonical(filepath.Join(dir, "docs/index.heron"))
+		id, err := resolve.Canonical(filepath.Join(dir, "docs/index.spar"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -448,7 +448,7 @@ site {
 	})
 
 	t.Run("all sections claimed does not warn", func(t *testing.T) {
-		ws, lds := checkWarnings(t, map[string]string{"index.heron": groupTree})
+		ws, lds := checkWarnings(t, map[string]string{"index.spar": groupTree})
 		if len(ws) != 0 {
 			t.Errorf("want no site warnings, got %+v", ws)
 		}
@@ -459,7 +459,7 @@ site {
 
 	t.Run("no areas declared does not warn", func(t *testing.T) {
 		noAreas := strings.Split(groupTree, "\nsite {")[0] + "\nsite {}\n"
-		ws, lds := checkWarnings(t, map[string]string{"index.heron": noAreas})
+		ws, lds := checkWarnings(t, map[string]string{"index.spar": noAreas})
 		if len(ws) != 0 {
 			t.Errorf("want no site warnings, got %+v", ws)
 		}

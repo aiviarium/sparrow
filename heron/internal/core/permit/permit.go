@@ -73,7 +73,7 @@ func ParseList(s string) ([]Grant, error) {
 	return out, nil
 }
 
-// File is the permissions file: permissions.heron in HERON_CONFIG_DIR, or
+// File is the permissions file: permissions.spar in HERON_CONFIG_DIR, or
 // in heron's folder of the user's configuration.
 func File() string {
 	dir := os.Getenv(ConfigDirVar)
@@ -84,7 +84,7 @@ func File() string {
 		}
 		dir = filepath.Join(base, "heron")
 	}
-	return filepath.Join(dir, "permissions.heron")
+	return filepath.Join(dir, "permissions.spar")
 }
 
 // ReadFile reads the grants a permissions file lists for a project's root

@@ -104,12 +104,12 @@ func builtSite(t *testing.T, entry string) map[string]string {
 // articles and feed, and a project's site mounted in a folder.
 func TestOrganizationSite(t *testing.T) {
 	dir := writeFiles(t, map[string]string{
-		"index.heron":           orgSite,
-		"shop/spec/index.heron": subjectSpec,
-		"shop/docs/index.heron": subjectDocs,
-		"shop/docs/learn.heron": subjectLearn,
+		"index.spar":           orgSite,
+		"shop/spec/index.spar": subjectSpec,
+		"shop/docs/index.spar": subjectDocs,
+		"shop/docs/learn.spar": subjectLearn,
 	})
-	f := builtSite(t, filepath.Join(dir, "index.heron"))
+	f := builtSite(t, filepath.Join(dir, "index.spar"))
 	home := f["index.html"]
 	mustHave(t, "home", home,
 		`<p class="home-tagline">Specs and docs for every Acme project</p>`,
@@ -137,8 +137,8 @@ func TestOrganizationSite(t *testing.T) {
 }
 
 func TestMountErrors(t *testing.T) {
-	dir := writeFiles(t, map[string]string{"index.heron": orgSite})
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	dir := writeFiles(t, map[string]string{"index.spar": orgSite})
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	res := check.NewSession().Check(id)
 	r := registry.New()
 	Register(r)
@@ -161,8 +161,8 @@ one: home {
 
 two: home {}
 `
-	dir := writeFiles(t, map[string]string{"index.heron": src})
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	dir := writeFiles(t, map[string]string{"index.spar": src})
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	res := check.NewSession().Check(id)
 	var msgs []string
 	for _, d := range res.Diags {

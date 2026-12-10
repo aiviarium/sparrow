@@ -1,0 +1,49 @@
+include(
+  "./protocol.spar",
+  "./accounts.spar",
+  "./administration.spar",
+  "./secrets.spar",
+  "./storage.spar",
+  "./hardening.spar",
+  "./libraries.spar",
+)
+
+@display("Sign-in without an identity server")
+own_sign_in: goal(measure = "A program that embeds the provider signs its people in with no container, database server or other program beside it, and a hub trusts it through an issuer entry alone.") {{
+  A program on Sparrow signs its own people in, with passkeys and passwords, without an
+  identity server beside it. A hub trusts that sign-in as it trusts any OpenID Connect
+  provider, and the program's administrators manage its accounts from a client.
+}}
+
+no_flows_of_its_own: nongoal {{
+  A flow, grant, endpoint or claim of the provider's own. It follows OAuth 2.0 and OpenID
+  Connect as their RFCs and specifications state them, so any client written for a
+  standard provider works with it.
+}}
+
+no_federation: nongoal {{
+  Signing in through another identity provider, social sign-in, SAML, SCIM or dynamic
+  client registration. A program that needs one of those trusts an external issuer instead.
+}}
+
+no_service_accounts: nongoal {{
+  Service accounts, personal access tokens and the client credentials grant. A program that
+  acts for itself signs in to the hub with a key ([identity](#hub.identity)).
+}}
+
+no_mail: nongoal {{
+  Sending mail. An invite or a reset is a link that an administrator passes on.
+}}
+
+| Sparrow's embedded sign-in: an OpenID Connect [provider](#parts.provider) that is a library
+| of Sparrow's Go distribution, beside the hub and the clients. A program, the
+| [embedder](#parts.embedder), serves it at an HTTPS URL of its own, and a hub lists that URL
+| among its [trusted issuers](#hub.identity.trusted_issuer) like any other. The hub needs
+| nothing beyond the issuer entry: it names the provider's people
+| `user:<subject>@<issuer-id>` and their groups `group:<name>@<issuer-id>`, as for every
+| issuer ([identity](#hub.identity)).
+|
+| The embedder chooses the database, holds the sealing key, registers the clients, declares
+| the roles and offers the administration through an interface of its own. The provider
+| does the rest: the protocol, the accounts and their credentials, the keys, and the
+| hardening an endpoint open to the network needs.

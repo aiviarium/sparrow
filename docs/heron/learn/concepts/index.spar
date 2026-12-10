@@ -1,0 +1,9 @@
+include(
+  "./trees_files_and_packages.spar.md",
+  "./specs_and_projects.spar.md",
+  "./lenses.spar.md",
+  "./versioning.spar.md",
+  "./writing_prose.spar.md",
+)
+
+| The ideas the how-tos and the reference take for granted.

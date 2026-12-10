@@ -1,0 +1,8 @@
+// What the Specifications tab's excerpts assume: the payments model, and
+// the spec its planning and std/impl examples name.
+import("std/spec@3")
+
+include(
+  "./payments.spar",
+  "./examples/sparrow.heron.specifications.requirements.specifications_example.spar",
+)

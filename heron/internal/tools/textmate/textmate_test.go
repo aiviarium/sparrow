@@ -86,7 +86,7 @@ func TestScopedSamples(t *testing.T) {
 			Patterns []map[string]any
 		}
 	}
-	json.Unmarshal(built(t)["heron.tmLanguage.json"], &g)
+	json.Unmarshal(built(t)["sparrow.tmLanguage.json"], &g)
 	find := func(repo, scope, sample string) {
 		t.Helper()
 		for _, p := range g.Repository[repo].Patterns {
@@ -98,10 +98,10 @@ func TestScopedSamples(t *testing.T) {
 		}
 		t.Errorf("no %s pattern of %s matches %q", scope, repo, sample)
 	}
-	find("prose", "markup.underline.link.heron", "[system.editor_extension] underlines")
-	find("prose", "variable.other.insert.heron", "$kite.cli.sync.name")
-	find("structure", "keyword.control.heron", `import("std/doc@2")`)
-	find("structure", "entity.name.type.heron", "Order: type")
-	find("structure", "entity.name.function.decorator.heron", "@touch(x)")
-	find("structure", "variable.other.insert.heron", "rule($author)")
+	find("prose", "markup.underline.link.sparrow", "[system.editor_extension] underlines")
+	find("prose", "variable.other.insert.sparrow", "$kite.cli.sync.name")
+	find("structure", "keyword.control.sparrow", `import("std/doc@2")`)
+	find("structure", "entity.name.type.sparrow", "Order: type")
+	find("structure", "entity.name.function.decorator.sparrow", "@touch(x)")
+	find("structure", "variable.other.insert.sparrow", "rule($author)")
 }

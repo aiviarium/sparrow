@@ -14,7 +14,7 @@ export HERON_CONFIG_DIR="$tmp/config" HERON_ALLOW=run:sh
 
 repo="$tmp/repo"
 mkdir -p "$repo"
-cat >"$repo/index.heron" <<'EOF'
+cat >"$repo/index.spar" <<'EOF'
 import("std/files@1", "std/process@1", "std/ci@1")
 
 Size: enum {
@@ -131,7 +131,7 @@ code=0; heron run --undo-on-failure verify 2>"$tmp/err" || code=$?
 [ "$(order)" = "migrate seed unmigrate " ] || fail "@undo didn't run after the failure"
 
 echo "-- every run that started is recorded"
-python3 -I - "$repo/.heron/audit/run" <<'EOF' || fail "the run records are wrong"
+python3 -I - "$repo/.spar/audit/run" <<'EOF' || fail "the run records are wrong"
 import json, os, sys
 
 d = sys.argv[1]
@@ -159,7 +159,7 @@ echo "-- a failed gate undoes the stage's tasks and isn't undone"
 code=0; heron run --stage release 2>"$tmp/err" || code=$?
 [ $code -eq 1 ] && grep -q "undoing seed with unmigrate" "$tmp/err" || fail "a failed gate gave $code: $(cat "$tmp/err")"
 [ "$(order)" = "migrate seed gate_fail unmigrate " ] || fail "the stage's order is wrong"
-python3 -I - "$repo/.heron/audit/run" <<'EOF' || fail "the stage record is wrong"
+python3 -I - "$repo/.spar/audit/run" <<'EOF' || fail "the stage record is wrong"
 import json, os, sys
 
 d = sys.argv[1]

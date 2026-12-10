@@ -1,0 +1,13 @@
+include(
+  "./install.spar.md",
+  "./write_rules.spar.md",
+  "./define_an_api.spar.md",
+  "./describe_an_rpc_api.spar.md",
+  "./run_a_task.spar.md",
+  "./edit_in_vs_code.spar.md",
+  "./give_agents_the_spec.spar.md",
+  "./adopt_a_guide.spar.md",
+  "./split_spec_and_docs.spar.md",
+)
+
+| One task each, from installing heron to keeping a spec and its docs apart.

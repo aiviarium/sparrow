@@ -62,7 +62,7 @@ acme_things: sparrow.facet("acme.things", case = camel) {
 // An authored view lands in the facet's sparrow.views annotation as
 // viewsiface reads it, with the ids the facet gives what it names.
 func TestAuthoredViews(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": thingsTree})
+	m, res := build(t, map[string]string{"index.spar": thingsTree})
 	if res.Diags.HasErrors() {
 		t.Fatal(diags(res))
 	}
@@ -112,11 +112,11 @@ func TestAuthoredViews(t *testing.T) {
 // manifest in its sparrow.assets, which `generate sparrow` writes beside it
 // (sparrow.language.apis.sparrow.descriptions.view_assets).
 func TestViewAssets(t *testing.T) {
-	inline, res := build(t, map[string]string{"index.heron": thingsTree})
+	inline, res := build(t, map[string]string{"index.spar": thingsTree})
 	if res.Diags.HasErrors() {
 		t.Fatal(diags(res))
 	}
-	m, res := build(t, map[string]string{"index.heron": strings.Replace(thingsTree, `sparrow.facet("acme.things", case = camel)`, `sparrow.facet("acme.things", case = camel, view_assets = true)`, 1)})
+	m, res := build(t, map[string]string{"index.spar": strings.Replace(thingsTree, `sparrow.facet("acme.things", case = camel)`, `sparrow.facet("acme.things", case = camel, view_assets = true)`, 1)})
 	if res.Diags.HasErrors() {
 		t.Fatal(diags(res))
 	}
@@ -172,7 +172,7 @@ func TestViewAssets(t *testing.T) {
 
 // view_assets on a facet with no view to write is reported.
 func TestViewAssetsWithoutViews(t *testing.T) {
-	_, res := build(t, map[string]string{"index.heron": shead + `
+	_, res := build(t, map[string]string{"index.spar": shead + `
 things: service {
   get(id: String): call(String)
 }
@@ -191,7 +191,7 @@ acme_things: sparrow.facet("acme.things", view_assets = true) {
 // A facet names its views provider with views_from(…), as the annotation's
 // text.
 func TestViewsFrom(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": shead + `
+	m, res := build(t, map[string]string{"index.spar": shead + `
 things: service {
   get(id: String): call(String)
 }
@@ -252,7 +252,7 @@ acme_things: sparrow.facet("acme.things") {
 		"views_from(\"acme.things.views\")\n  view(\"a\", {body = []})":                                               `acme.things has views_from("acme.things.views") already`,
 		"views_from(\"a\")\n  views_from(\"b\")":                                                                      `acme.things has views_from("a") already`,
 	} {
-		_, res := build(t, map[string]string{"index.heron": facet(stmts)})
+		_, res := build(t, map[string]string{"index.spar": facet(stmts)})
 		got := diags(res)
 		if want == "" {
 			if res.Diags.HasErrors() {
@@ -322,7 +322,7 @@ func TestWatchDisplay(t *testing.T) {
 			return &viewsiface.Display{Path: []uint64{0}, Key: []uint64{0, 0}, Remove: []uint64{1}, Fields: [][]uint64{{1}}, Latest: true}
 		},
 	} {
-		m, res := build(t, map[string]string{"index.heron": watchView(display)})
+		m, res := build(t, map[string]string{"index.spar": watchView(display)})
 		if res.Diags.HasErrors() {
 			t.Fatalf("%s:\n%s", display, diags(res))
 		}
@@ -344,7 +344,7 @@ func TestWatchDisplayDiagnostics(t *testing.T) {
 		`{key = [changed, id], remove = [changed]}`:         "remove reaches a Thing, and key a string",
 		`{key = [changed, id], remove = [removed]}`:         "",
 	} {
-		_, res := build(t, map[string]string{"index.heron": watchView(display)})
+		_, res := build(t, map[string]string{"index.spar": watchView(display)})
 		got := diags(res)
 		if (want == "") == res.Diags.HasErrors() || !strings.Contains(got, want) {
 			t.Errorf("%s:\ngot  %q\nwant %q", display, got, want)
@@ -352,7 +352,7 @@ func TestWatchDisplayDiagnostics(t *testing.T) {
 	}
 	// A key means something for a stream alone.
 	src := strings.Replace(watchView("{}"), "call = {method = watch}, display = {}", "call = {method = get}, display = {key = [id]}", 1)
-	_, res := build(t, map[string]string{"index.heron": src})
+	_, res := build(t, map[string]string{"index.spar": src})
 	if got := diags(res); !strings.Contains(got, "key and remove are for the items of a stream") {
 		t.Errorf("a key on a unary call: %s", got)
 	}

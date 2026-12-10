@@ -1,7 +1,7 @@
 {
   "name": "heron",
   "displayName": "Heron",
-  "description": "Heron for VS Code: the language server, highlighting and a live docs preview.",
+  "description": "The Sparrow language in VS Code, through Heron: the language server, highlighting and a live docs preview.",
   "version": "0.1.0",
   "publisher": "aiviarium",
   "icon": "images/icon.png",
@@ -23,45 +23,45 @@
   "main": "./dist/extension.js",
   "browser": "./dist/web.js",
   "activationEvents": [
-    "workspaceContains:**/*.heron"
+    "workspaceContains:**/*.spar"
   ],
   "contributes": {
     "languages": [
       {
-        "id": "heron",
+        "id": "sparrow",
         "aliases": [
-          "Heron",
-          "heron"
+          "Sparrow",
+          "sparrow"
         ],
         "extensions": [
-          ".heron"
+          ".spar"
         ],
         "configuration": "./language-configuration.json"
       },
       {
-        "id": "heron-md",
+        "id": "sparrow-md",
         "aliases": [
-          "Heron Markdown",
-          "heron-md"
+          "Sparrow Markdown",
+          "sparrow-md"
         ],
         "extensions": [
-          ".heron.md"
+          ".spar.md"
         ],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "heron",
-        "scopeName": "source.heron",
-        "path": "./syntaxes/heron.tmLanguage.json"
+        "language": "sparrow",
+        "scopeName": "source.sparrow",
+        "path": "./syntaxes/sparrow.tmLanguage.json"
       },
       {
-        "language": "heron-md",
-        "scopeName": "text.heron.markdown",
-        "path": "./syntaxes/heron-md.tmLanguage.json",
+        "language": "sparrow-md",
+        "scopeName": "text.sparrow.markdown",
+        "path": "./syntaxes/sparrow-md.tmLanguage.json",
         "embeddedLanguages": {
-          "meta.embedded.block.heron": "heron"
+          "meta.embedded.block.sparrow": "sparrow"
         }
       }
     ],
@@ -102,7 +102,7 @@
       "editor/title": [
         {
           "command": "heron.openPreviewToSide",
-          "when": "editorLangId == heron || editorLangId == heron-md",
+          "when": "editorLangId == sparrow || editorLangId == sparrow-md",
           "group": "navigation"
         }
       ]

@@ -99,7 +99,7 @@ func signatures(res *check.Result) map[string]signature {
 }
 
 // registerChanges backs std/site' changes(from, to): the changes between
-// the trees at two entry points, each a file or a folder's index.heron, a
+// the trees at two entry points, each a file or a folder's index.spar, a
 // relative one from the project's root, read with the run's permissions.
 func registerChanges(r *registry.Registry) {
 	r.MustAddFunc(registry.Func{Name: "site.changes", Summary: "the changes between two versions of a tree", Call: func(ctx context.Context, c *registry.FuncCall) (any, error) {
@@ -121,7 +121,7 @@ func registerChanges(r *registry.Registry) {
 				}
 			}
 			if st, err := os.Stat(p); err == nil && st.IsDir() {
-				p = filepath.Join(p, "index.heron")
+				p = filepath.Join(p, "index.spar")
 			}
 			id, err := resolve.Canonical(p)
 			if err != nil {

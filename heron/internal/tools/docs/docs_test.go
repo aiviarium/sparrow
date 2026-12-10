@@ -35,22 +35,17 @@ func site(t *testing.T, entry string) *Site {
 }
 
 var entries = map[string]string{
-	"petstore": "../../../examples/petstore/index.heron",
-	"kinds":    "testdata/kinds/index.heron",
-	"schema":   "testdata/schema/index.heron",
+	"petstore": "../../../examples/petstore/index.spar",
+	"kinds":    "testdata/kinds/index.spar",
+	"schema":   "testdata/schema/index.spar",
 }
 
-// The spec package's entry, spec/heron of the repository, and Sparrow's,
-// spec/sparrow, whose language/ section specifies the language core.
+// The spec package's entry, spec/sparrow of the repository, whose
+// language/ section specifies the language and heron/ Heron.
 func init() {
 	if e, err := fixtures.SpecEntry(filepath.Join("..", "..", "..")); err == nil {
 		entries["spec"] = e
 	} else {
-		specMissing = err
-	}
-	if d, err := fixtures.SparrowDir(filepath.Join("..", "..", "..")); err == nil {
-		sparrowEntry = filepath.Join(d, "index.heron")
-	} else if specMissing == nil {
 		specMissing = err
 	}
 	// The spec's site: its docs package, which imports the spec and sets
@@ -61,10 +56,6 @@ func init() {
 		specMissing = err
 	}
 }
-
-// sparrowEntry is the entry of Sparrow's spec package. Its pages beyond the
-// language core aren't covered by the tests that run over every entry.
-var sparrowEntry string
 
 var specMissing error
 
@@ -303,10 +294,10 @@ func TestRendererRegistry(t *testing.T) {
 func TestDependencyGraph(t *testing.T) {
 	dir := t.TempDir()
 	src := "import(\"std/doc@2\", \"std/process@1\")\n\nbuild.{\n  compile: task do {\n    log(\"compile\")\n  }\n\n  @needs(compile)\n  test: task do {\n    log(\"test\")\n  }\n}\n"
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	f, err := s.RenderNode(s.Tree.Find("build"))
 	if err != nil {
 		t.Fatal(err)
@@ -357,7 +348,7 @@ func TestOpPage(t *testing.T) {
 // A project's heading shows its path from the tree's root, and nothing for
 // the root project, whose path "." says nothing.
 func TestProjectHeadingPath(t *testing.T) {
-	s := site(t, "../../../examples/petstore/index.heron")
+	s := site(t, "../../../examples/petstore/index.spar")
 	for name, want := range map[string]string{"petstore": "", "store_spec": "specs/store"} {
 		f, err := s.RenderNode(s.Tree.Find(name))
 		if err != nil {
@@ -378,10 +369,10 @@ func TestProjectHeadingPath(t *testing.T) {
 func TestNestedSignatureDedented(t *testing.T) {
 	dir := t.TempDir()
 	src := "import(\"std/doc@2\", \"std/process@1\")\n\nbuild.{\n  compile: task do {\n    log(\"compile\")\n  }\n}\n"
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	sig := regexp.MustCompile(`<[^>]*>`).ReplaceAllString(s.signature(s.Tree.Find("build.compile")), "")
 	lines := strings.Split(sig, "\n")
 	if len(lines) != 3 || !strings.HasPrefix(lines[1], "  ") || strings.HasPrefix(lines[1], "    ") || lines[2] != "}" {

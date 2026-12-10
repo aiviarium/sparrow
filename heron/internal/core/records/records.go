@@ -24,8 +24,8 @@ import (
 
 // DefaultPath is where records go when nothing configures a location,
 // relative to the project's root, as in the DevOps tab's
-// `audit { path = ".heron/audit/" }`.
-const DefaultPath = ".heron/audit"
+// `audit { path = ".spar/audit/" }`.
+const DefaultPath = ".spar/audit"
 
 // Config is where records are kept.
 type Config struct {

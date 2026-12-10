@@ -12,10 +12,10 @@ import (
 // any other git package; only a file import, whose Major is also 0, isn't.
 func TestPackagePinsKeepGitAtV0(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte("heron: package(version = \"0.1.0\") {}\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte("heron: package(version = \"0.1.0\") {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	entry := &resolve.File{ID: resolve.FileID(filepath.Join(dir, "index.heron"))}
+	entry := &resolve.File{ID: resolve.FileID(filepath.Join(dir, "index.spar"))}
 	g := &resolve.GitImport{URL: "https://example.test/acme/specs", Path: "heron/spec", Name: "example.test/acme/specs/heron/spec"}
 	tree := &resolve.Tree{Imports: []*resolve.Package{
 		{Name: g.Name, Major: 0, Version: "0.1.0", Git: g, Tree: &resolve.Tree{Entry: entry}},

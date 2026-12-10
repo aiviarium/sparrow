@@ -13,7 +13,7 @@ import (
 	"github.com/aiviarium/sparrow/heron/internal/tools/agents"
 )
 
-// tree writes a case's files into a folder, with the entry as index.heron,
+// tree writes a case's files into a folder, with the entry as index.spar,
 // and checks it.
 func tree(t *testing.T, files map[string]string) (*resolve.Tree, *check.Result, string) {
 	t.Helper()
@@ -27,7 +27,7 @@ func tree(t *testing.T, files map[string]string) (*resolve.Tree, *check.Result, 
 			t.Fatal(err)
 		}
 	}
-	id, err := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, err := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	if err != nil {
 		t.Fatal(err)
 	}

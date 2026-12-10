@@ -23,11 +23,11 @@ func workflowsServer(t *testing.T) (*httptest.Server, string) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	src, err := os.ReadFile("../../../examples/skills/index.heron")
+	src, err := os.ReadFile("../../../examples/skills/index.spar")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), src, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), src, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	r := registry.New()
@@ -55,7 +55,7 @@ func TestWorkflowsExport(t *testing.T) {
 	if code != 200 || json.Unmarshal([]byte(raw), &got) != nil || len(got.Files) == 0 {
 		t.Fatalf("workflows_export: %d %.300q", code, raw)
 	}
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	res := check.NewSession().Check(id)
 	want := map[string]string{}
 	for _, w := range workflows.Workflows(res.Tree, res.Checker) {

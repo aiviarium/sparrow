@@ -1,5 +1,5 @@
 // Package version is which heron this binary is: the product version, the
-// version of the Heron spec it implements, and its build's commit and
+// version of the Sparrow spec it implements, and its build's commit and
 // time. scripts/build.sh stamps Commit and Built with -ldflags -X; a plain
 // `go build` in a checkout takes them from the VCS stamp Go records.
 package version
@@ -12,8 +12,9 @@ import (
 
 // Version is the product version: the spec version it implements, then
 // the build counter after +. TestVersionMatchesSpec keeps its spec part
-// equal to the version of the spec package, spec/heron.
-var Version = "0.9.0+build1"
+// equal to the version of the spec package, spec/sparrow, whose heron
+// section Heron implements.
+var Version = "2.0.0-draft+build1"
 
 // Commit and Built are the commit the binary was built from and when, in
 // UTC as RFC 3339; empty unless stamped or recorded by Go.
@@ -22,7 +23,7 @@ var (
 	Built  = ""
 )
 
-// Spec is the version of the Heron spec this build implements: the
+// Spec is the version of the Sparrow spec this build implements: the
 // product version up to its build metadata.
 func Spec() string {
 	v, _, _ := strings.Cut(Version, "+")

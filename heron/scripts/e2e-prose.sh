@@ -10,7 +10,7 @@ go build -o "$tmp/heron" ./internal/core/lint/prose/words/heronwords
 export HERON_WORDS="simply=,utilize=use"
 mkdir "$tmp/p"; cd "$tmp/p"
 
-cat > index.heron <<'EOF'
+cat > index.spar <<'EOF'
 let simply = "x"
 
 /// Simply put, the guide.
@@ -34,9 +34,9 @@ set +e
 out=$("$tmp/heron" lint); code=$?
 set -e
 [ "$code" = 1 ] || fail "lint exited $code, want 1: $out"
-want='index.heron:3:5: warning: avoid "Simply" [Words.Flagged]
-index.heron:5:8: warning: avoid "utilize" [Words.Flagged]
-index.heron:8:17: warning: avoid "simply" [Words.Flagged]'
+want='index.spar:3:5: warning: avoid "Simply" [Words.Flagged]
+index.spar:5:8: warning: avoid "utilize" [Words.Flagged]
+index.spar:8:17: warning: avoid "simply" [Words.Flagged]'
 [ "$out" = "$want" ] || fail "lint printed
 $out
 want
@@ -68,7 +68,7 @@ quiet: section {
 }
 EOF
 )
-[ "$(cat index.heron)" = "$expected" ] || fail "fixed file differs:
-$(diff <(echo "$expected") index.heron)"
+[ "$(cat index.spar)" = "$expected" ] || fail "fixed file differs:
+$(diff <(echo "$expected") index.spar)"
 "$tmp/heron" check >/dev/null || fail "the fixed file doesn't check"
 echo "e2e-prose: ok"

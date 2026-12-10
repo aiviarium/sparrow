@@ -21,8 +21,8 @@
         "typescript": "5.9.3",
       },
     },
-    "heron/grammar/tree-sitter-heron": {
-      "name": "tree-sitter-heron",
+    "heron/grammar/tree-sitter-sparrow": {
+      "name": "tree-sitter-sparrow",
       "version": "0.1.0",
       "devDependencies": {
         "tree-sitter-cli": "0.25.3",
@@ -1104,7 +1104,7 @@
 
     "tree-sitter-cli": ["tree-sitter-cli@0.25.3", "", { "bin": { "tree-sitter": "cli.js" } }, "sha512-Bk6ZUXG+cKnwZpfR/te4NDrKld90p6350eqWlbLwSpV9/8vmL/x8LCw+3k7quY9oMDaYoMXHMvokXJbkM5A7bA=="],
 
-    "tree-sitter-heron": ["tree-sitter-heron@workspace:heron/grammar/tree-sitter-heron"],
+    "tree-sitter-sparrow": ["tree-sitter-sparrow@workspace:heron/grammar/tree-sitter-sparrow"],
 
     "tslib": ["tslib@2.9.1", "", {}, "sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA=="],
 

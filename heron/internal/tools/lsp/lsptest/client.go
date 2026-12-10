@@ -199,7 +199,7 @@ func (c *Client) Open(uri, text string) error {
 	c.versions[uri] = 1
 	c.mu.Unlock()
 	return c.Notify("textDocument/didOpen", map[string]any{"textDocument": map[string]any{
-		"uri": uri, "languageId": "heron", "version": 1, "text": text}})
+		"uri": uri, "languageId": "sparrow", "version": 1, "text": text}})
 }
 
 // Replace replaces a document's whole text.

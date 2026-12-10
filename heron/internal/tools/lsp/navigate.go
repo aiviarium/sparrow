@@ -248,7 +248,7 @@ func (s *Session) targetAt(id resolve.FileID, off int) (target, *result) {
 // templateTarget finds what an insert's name in a template file names:
 // the parameter, or another name, of the macro whose source the file is,
 // as `$author` names `author: Ref(actor)` of `kinds(author: Ref(actor)):
-// macro(source = "./kinds.macro.heron")`. The first macro that names the
+// macro(source = "./kinds.macro.spar")`. The first macro that names the
 // file and has the name answers.
 func (s *Session) templateTarget(r *result, id resolve.FileID, tok *syntax.Token, anc []*syntax.Node) target {
 	if tok.Kind != syntax.Ident {
@@ -419,7 +419,7 @@ func docText(n *resolve.Node) string {
 }
 
 // invocationOf names the invocation of a fragment that added a node, with
-// where it stands, as "added by `kit.probes()` at notes/service.heron:4",
+// where it stands, as "added by `kit.probes()` at notes/service.spar:4",
 // or "".
 func (s *Session) invocationOf(n *resolve.Node) string {
 	for x := n; x != nil; x = x.Parent {

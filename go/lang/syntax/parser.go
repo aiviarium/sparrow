@@ -8,25 +8,25 @@ import (
 
 // TemplateSuffix ends the name of a template file: a macro's source, the
 // whole file its template.
-const TemplateSuffix = ".macro.heron"
+const TemplateSuffix = ".macro.spar"
 
 // IsTemplate reports whether a file name is a template file's.
 func IsTemplate(name string) bool { return strings.HasSuffix(name, TemplateSuffix) }
 
 // FragmentSuffix ends the name of a fragment file: plain Heron, the body of
 // the fragment whose source names it.
-const FragmentSuffix = ".fragment.heron"
+const FragmentSuffix = ".fragment.spar"
 
 // IsFragmentFile reports whether a file name is a fragment file's.
 func IsFragmentFile(name string) bool { return strings.HasSuffix(name, FragmentSuffix) }
 
-// Parse parses a Heron file. A name ending in ".heron.md" is a prose file.
-// A template file, ending in ".macro.heron", is structure whose inserts
+// Parse parses a Heron file. A name ending in ".spar.md" is a prose file.
+// A template file, ending in ".macro.spar", is structure whose inserts
 // may stand where a name, a segment of one or a value does, as
 // `rule($author)` or `list_${name}s: op`, as the source they fill in is.
 func Parse(name, src string) *Tree {
 	p := &parser{src: src, tmpl: IsTemplate(name)}
-	if strings.HasSuffix(name, ".heron.md") {
+	if strings.HasSuffix(name, ".spar.md") {
 		p.proseFile()
 	} else {
 		m := p.mark()

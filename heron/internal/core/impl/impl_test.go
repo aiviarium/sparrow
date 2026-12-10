@@ -83,17 +83,17 @@ ledger: project<external>(path = "vendor/ledger") {
 // external flag and a git source, the project at "." among them; a field
 // it doesn't declare and a dependency that names nothing are reported.
 func TestImplProjects(t *testing.T) {
-	res := checkFiles(t, map[string]string{"index.heron": implKinds}, "index.heron")
+	res := checkFiles(t, map[string]string{"index.spar": implKinds}, "index.spar")
 	if ds := diagStrings(res); len(ds) > 0 {
 		t.Fatal(ds)
 	}
-	res = checkFiles(t, map[string]string{"index.heron": `import("std/impl@1")
+	res = checkFiles(t, map[string]string{"index.spar": `import("std/impl@1")
 
 p: project(path = "p") {
   owner = "x"
   depends_on = [nobody]
 }
-`}, "index.heron")
+`}, "index.spar")
 	wantDiagContaining(t, res, "p (a project) has no field owner")
 	wantDiagContaining(t, res, "unknown name nobody")
 }
@@ -125,7 +125,7 @@ no_receipt: error(422, id = "shop.NO_RECEIPT") {
   | Reported as [receipt] says.
 }
 `
-	res := checkFiles(t, map[string]string{"index.heron": src}, "index.heron")
+	res := checkFiles(t, map[string]string{"index.spar": src}, "index.spar")
 	if ds := diagStrings(res); len(ds) > 0 {
 		t.Fatal(ds)
 	}

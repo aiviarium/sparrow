@@ -34,7 +34,7 @@ shop: package(version = "1.0.0", sealed = true) {
 const subjectDocs = `import("std/schema@1", "std/doc@2", "std/site@2", "../spec/")
 
 shop_docs: package(version = "1.0.0") {
-  include("./learn.heron")
+  include("./learn.spar")
   | The pages for people who use the shop.
 }
 
@@ -56,9 +56,9 @@ const subjectLearn = `learn: section {
 func TestSiteSubject(t *testing.T) {
 	dir := t.TempDir()
 	for p, src := range map[string]string{
-		"spec/index.heron": subjectSpec,
-		"docs/index.heron": subjectDocs,
-		"docs/learn.heron": subjectLearn,
+		"spec/index.spar": subjectSpec,
+		"docs/index.spar": subjectDocs,
+		"docs/learn.spar": subjectLearn,
 	} {
 		p = filepath.Join(dir, p)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -68,14 +68,14 @@ func TestSiteSubject(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_, f := lensFiles(t, filepath.Join(dir, "docs/index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "docs/index.spar"))
 	mustHave(t, "home", f["index.html"], "<title>Shop", "The shop sells to shoppers")
 	mustHave(t, "features", f["_features.html"], `href="shop.checkout.html"`)
 	if f["shop.cli.html"] == "" {
 		t.Errorf("the subject's section has no page")
 	}
 	mustHave(t, "tabs", tabsRe.FindString(f["index.html"]), `>Learn</a>`)
-	files := agentFiles(t, filepath.Join(dir, "docs/index.heron"), AgentOptions{})
+	files := agentFiles(t, filepath.Join(dir, "docs/index.spar"), AgentOptions{})
 	mustHave(t, "llms.txt", string(files[1].Content), "# Shop", "Checkout", "Learn")
 }
 
@@ -102,9 +102,9 @@ func TestDropEmptyColumns(t *testing.T) {
 func TestCleanURLs(t *testing.T) {
 	dir := t.TempDir()
 	for p, src := range map[string]string{
-		"spec/index.heron": subjectSpec,
-		"docs/index.heron": strings.Replace(subjectDocs, "subject = shop", "subject = shop\n  urls = \"clean\"", 1),
-		"docs/learn.heron": subjectLearn,
+		"spec/index.spar": subjectSpec,
+		"docs/index.spar": strings.Replace(subjectDocs, "subject = shop", "subject = shop\n  urls = \"clean\"", 1),
+		"docs/learn.spar": subjectLearn,
 	} {
 		p = filepath.Join(dir, p)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -114,7 +114,7 @@ func TestCleanURLs(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	_, f := lensFiles(t, filepath.Join(dir, "docs/index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "docs/index.spar"))
 	page := f["checkout/index.html"]
 	if page == "" {
 		t.Fatalf("no checkout/index.html")

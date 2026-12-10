@@ -1,0 +1,24 @@
+include(
+  "./spec.spar",
+  "./site.spar",
+  "./lint.spar",
+  "./ci.spar",
+  "./agents.spar",
+  "./impl.spar",
+)
+
+| The standard packages that Heron adds to [the ones that come with the language](#sparrow.language.std). Each is Heron source under `std/` in the repository, a
+| [feature](#heron.specifications.context.feature_kind) here with its purpose and
+| where each of its exports is specified.
+| The package files are the one statement of the surface: the API reference renders their
+| types, and this tree links to them rather than repeating them. They're built into `heron`
+| alone ([Heron's packages](#sparrow.language.commands.heron_packages)), and a tree imports each
+| it uses: a spec imports `std/spec@3`, as `import("std/spec@3")`, since 3.0 leaves the
+| [prelude](#sparrow.language.core_format.imports.packages.prelude_packages).
+|
+| | Group                  | Packages                                                       |
+| | ---------------------- | -------------------------------------------------------------- |
+| | Specifications         | `std/spec`                                                     |
+| | Documentation          | `std/site`                                                     |
+| | Implementation         | `std/impl`, `std/ci`                                           |
+| | Agents and lints       | `std/agents`, `std/lint`                                       |

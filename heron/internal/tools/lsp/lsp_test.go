@@ -69,14 +69,14 @@ func repoRoot(t *testing.T) string {
 	return abs
 }
 
-// heronFiles lists the .heron and .heron.md files under a directory.
+// heronFiles lists the .spar and .spar.md files under a directory.
 func heronFiles(t *testing.T, dir string) []string {
 	var out []string
 	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err == nil && d.IsDir() && d.Name() == "node_modules" {
 			return filepath.SkipDir
 		}
-		if err == nil && !d.IsDir() && (strings.HasSuffix(p, ".heron") || strings.HasSuffix(p, ".heron.md")) {
+		if err == nil && !d.IsDir() && (strings.HasSuffix(p, ".spar") || strings.HasSuffix(p, ".spar.md")) {
 			out = append(out, p)
 		}
 		return nil
@@ -123,8 +123,9 @@ func spellings(t *testing.T, path, link, linkTarget string) []string {
 	return out
 }
 
-// specSet is the spec package, beside the Heron module in the repository.
-const specSet = "../spec/heron"
+// specSet is Heron's section of the spec package, beside the Heron module in
+// the repository.
+const specSet = "../spec/sparrow/heron"
 
 // Every file of the sample repository and of the spec package opens with zero
 // diagnostics, whatever URI spelling and order reach it, through an entry
@@ -157,7 +158,7 @@ func TestOpenEveryFileWithoutFalseDiagnostics(t *testing.T) {
 					sort.Sort(sort.Reverse(sort.StringSlice(fs)))
 				case 2:
 					// The entry first, then the rest.
-					entry := filepath.Join(root, set, "index.heron")
+					entry := filepath.Join(root, set, "index.spar")
 					sort.SliceStable(fs, func(i, j int) bool { return fs[i] == entry })
 				}
 				var opened []string
@@ -207,8 +208,8 @@ func write(t *testing.T, p, src string) {
 // changes on disk.
 func TestErrorsAppearClearAndReachImporters(t *testing.T) {
 	dir := t.TempDir()
-	lib := filepath.Join(dir, "lib", "index.heron")
-	app := filepath.Join(dir, "app", "index.heron")
+	lib := filepath.Join(dir, "lib", "index.spar")
+	app := filepath.Join(dir, "app", "index.spar")
 	libSrc := "/// The thing the app links to.\nthing: section {{ A thing. }}\n"
 	appSrc := "import(\"../lib/\")\n\nusage: section {{ See [the thing](#lib.thing). }}\n"
 	write(t, lib, libSrc)

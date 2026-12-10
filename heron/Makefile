@@ -28,4 +28,4 @@ test:
 	scripts/ci.sh
 
 clean:
-	rm -rf bin .heron/bin
+	rm -rf bin .spar/bin

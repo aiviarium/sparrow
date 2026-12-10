@@ -20,7 +20,7 @@ import (
 // FileID identifies a file canonically: one identity per file, whatever
 // spelling reached it. A file on disk is its cleaned absolute path with
 // symlinks resolved; an embedded standard file is "std:" and its path in the
-// embedded tree, such as "std:doc/package.heron".
+// embedded tree, such as "std:doc/package.spar".
 type FileID string
 
 const stdPrefix = "std:"
@@ -79,9 +79,9 @@ func (u stdFS) ReadDir(name string) ([]fs.DirEntry, error) {
 func (id FileID) IsStd() bool { return strings.HasPrefix(string(id), stdPrefix) }
 
 // StdEntry is the entry file of a standard package, such as
-// "std:types/package.heron": the one major version the binary contains.
+// "std:types/package.spar": the one major version the binary contains.
 func StdEntry(name string) FileID {
-	return FileID(stdPrefix + strings.TrimPrefix(name, "std/") + "/package.heron")
+	return FileID(stdPrefix + strings.TrimPrefix(name, "std/") + "/package.spar")
 }
 
 // stdVersionRe finds the version a standard package's node declares.
@@ -125,14 +125,14 @@ func StdImports() []string {
 }
 
 // StdPackage is the standard package an embedded package's entry file
-// declares, as "types" for "std:types/package.heron", or "" for any other
+// declares, as "types" for "std:types/package.spar", or "" for any other
 // file.
 func (id FileID) StdPackage() string {
 	s, ok := strings.CutPrefix(string(id), stdPrefix)
 	if !ok {
 		return ""
 	}
-	s, ok = strings.CutSuffix(s, "/package.heron")
+	s, ok = strings.CutSuffix(s, "/package.spar")
 	if !ok || strings.Contains(s, "/") {
 		return ""
 	}
@@ -203,7 +203,7 @@ type File struct {
 	Expansion *Expansion
 	// Template is a template file's text read as a template, a StringLit
 	// without quotes, with the diagnostics of its inserts; Tree is its
-	// structure, for the editor. Set on a file ending in .macro.heron.
+	// structure, for the editor. Set on a file ending in .macro.spar.
 	Template      *syntax.Node
 	TemplateDiags []syntax.Diagnostic
 }

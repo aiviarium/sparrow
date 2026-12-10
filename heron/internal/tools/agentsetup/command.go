@@ -40,7 +40,7 @@ func Register(r *registry.Registry) {
 func command(env *registry.Env, args []string) int {
 	fs := flag.NewFlagSet("agents", flag.ContinueOnError)
 	fs.SetOutput(env.Stderr)
-	entry := fs.String("entry", ".", "the entry point: a file, or a folder's index.heron")
+	entry := fs.String("entry", ".", "the entry point: a file, or a folder's index.spar")
 	profile := fs.String("profile", "", "the profile to read the tree in, default when empty")
 	agentList := fs.String("agent", "", "the agents to set up, comma-separated")
 	level := fs.String("level", "", "the guidance level of the projection")
@@ -359,7 +359,7 @@ func loadTree(dir, entry, profile string) (*Input, *check.Session, diag.List, er
 		p = filepath.Join(dir, p)
 	}
 	if st, err := os.Stat(p); err == nil && st.IsDir() {
-		p = filepath.Join(p, "index.heron")
+		p = filepath.Join(p, "index.spar")
 	}
 	if _, err := os.Stat(p); err != nil {
 		return nil, nil, nil, fmt.Errorf("no entry point %s", entry)
@@ -381,9 +381,9 @@ func loadTree(dir, entry, profile string) (*Input, *check.Session, diag.List, er
 			display = filepath.ToSlash(rel)
 		}
 	} else if entry == "." || entry == "" {
-		display = "index.heron"
+		display = "index.spar"
 	} else {
-		display = filepath.ToSlash(filepath.Join(entry, "index.heron"))
+		display = filepath.ToSlash(filepath.Join(entry, "index.spar"))
 	}
 	return &Input{Dir: dir, Entry: display, Profile: profile, Tree: res.Tree, Checker: res.Checker}, s, res.Diags, nil
 }

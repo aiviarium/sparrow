@@ -15,7 +15,7 @@ import (
 func RegisterInstall(r *registry.Registry) {
 	r.MustAddCommand(registry.Command{
 		Name:    "install",
-		Summary: "Installs the packages the tree imports from git as heron.lock pins them, and pins the ones it doesn't",
+		Summary: "Installs the packages the tree imports from git as spar.lock pins them, and pins the ones it doesn't",
 		Usage:   "[--update]",
 		Run:     func(env *registry.Env, args []string) int { return runInstall(env, args, r) },
 	})
@@ -40,7 +40,7 @@ func runInstall(env *registry.Env, args []string, r *registry.Registry) int {
 	}
 	installed, pinned, err := packages.Install(context.Background(), env.Dir, ids[0], *update, packages.ExecGit)
 	for _, name := range installed {
-		fmt.Fprintf(env.Stderr, "%s installed %s from heron.lock\n", prog, name)
+		fmt.Fprintf(env.Stderr, "%s installed %s from spar.lock\n", prog, name)
 	}
 	for _, name := range pinned {
 		fmt.Fprintf(env.Stderr, "%s pinned and installed %s\n", prog, name)

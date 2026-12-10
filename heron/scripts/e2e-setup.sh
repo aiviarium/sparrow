@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End to end: `heron run setup` on a fresh git copy of examples/petstore
 # installs the toolchain check, the pinned sources and the workspace, writes
-# heron.lock and the managed ignore block, and a second run changes nothing.
+# spar.lock and the managed ignore block, and a second run changes nothing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 here=$(pwd)
@@ -30,7 +30,7 @@ tagged=$(git -C "$tmp/mailer" rev-parse 'v1.8.0^{commit}')
 
 repo="$tmp/petstore"
 cp -r "$here/examples/petstore" "$repo"
-sed -i "s#https://github.com/petstore/mailer#file://$tmp/mailer#" "$repo/projects.heron"
+sed -i "s#https://github.com/petstore/mailer#file://$tmp/mailer#" "$repo/projects.spar"
 cd "$repo"
 git init -q
 git add -A
@@ -38,60 +38,60 @@ git commit -qm "a fresh checkout"
 
 echo "-- first run installs and writes"
 heron run setup >"$tmp/out1" 2>&1 || { cat "$tmp/out1"; fail "the first setup failed"; }
-[ -f heron.lock ] || fail "no heron.lock"
-grep -q '"std/impl" = { version = "1.0", checksum = "sha256:' heron.lock || fail "std/impl isn't pinned"
-grep -q "mailer = { url = \"file://$tmp/mailer\", ref = \"v1.8.0\", commit = \"$tagged\" }" heron.lock ||
-  { cat heron.lock; fail "mailer isn't pinned at v1.8.0"; }
+[ -f spar.lock ] || fail "no spar.lock"
+grep -q '"std/impl" = { version = "1.0", checksum = "sha256:' spar.lock || fail "std/impl isn't pinned"
+grep -q "mailer = { url = \"file://$tmp/mailer\", ref = \"v1.8.0\", commit = \"$tagged\" }" spar.lock ||
+  { cat spar.lock; fail "mailer isn't pinned at v1.8.0"; }
 # The setup step pins Vale, for the sample's .vale.ini, and syncs it.
-grep -q 'vale = { version = "v3.28.1", checksum = "sha256:' heron.lock || { cat heron.lock; fail "Vale isn't pinned"; }
-heron fmt --check heron.lock || fail "heron.lock isn't formatted"
-heron check heron.lock || fail "heron.lock doesn't check"
+grep -q 'vale = { version = "v3.28.1", checksum = "sha256:' spar.lock || { cat spar.lock; fail "Vale isn't pinned"; }
+heron fmt --check spar.lock || fail "spar.lock isn't formatted"
+heron check spar.lock || fail "spar.lock doesn't check"
 [ "$(git -C vendor/mailer rev-parse HEAD)" = "$tagged" ] || fail "vendor/mailer isn't at v1.8.0"
 grep -qx '# heron:begin (managed by heron; edits inside are replaced)' .gitignore || fail "no managed block"
 grep -qx '# from heron run setup' .gitignore || fail "the block has no section for setup"
-grep -qx '/.heron/' .gitignore || fail "the block doesn't ignore .heron/"
+grep -qx '/.spar/' .gitignore || fail "the block doesn't ignore .spar/"
 grep -qx '/vendor/mailer/' .gitignore || fail "the block doesn't ignore the checkout"
 grep -qx 'node_modules/' .gitignore || fail "the repository's own entry is lost"
 [ -d node_modules ] || fail "pnpm install didn't run"
-ls .heron/audit/run/*.json >/dev/null 2>&1 || fail "setup wasn't recorded"
-[ -f .heron/types.ts ] || fail "setup didn't run the generation targets"
-[ -z "$(git status --porcelain --untracked-files=all -- vendor .heron node_modules)" ] ||
+ls .spar/audit/run/*.json >/dev/null 2>&1 || fail "setup wasn't recorded"
+[ -f .spar/types.ts ] || fail "setup didn't run the generation targets"
+[ -z "$(git status --porcelain --untracked-files=all -- vendor .spar node_modules)" ] ||
   fail "generated paths aren't ignored"
 
 git add -A
 git commit -qm "after setup"
-stamp() { stat -c '%n %Y %s' heron.lock .gitignore; git -C vendor/mailer rev-parse HEAD; }
+stamp() { stat -c '%n %Y %s' spar.lock .gitignore; git -C vendor/mailer rev-parse HEAD; }
 before=$(stamp)
 
 echo "-- second run changes nothing"
 sleep 1
 heron run setup >"$tmp/out2" 2>&1 || { cat "$tmp/out2"; fail "the second setup failed"; }
 [ -z "$(git status --porcelain --untracked-files=all)" ] || { git status --short; fail "the second run changed files"; }
-[ "$(stamp)" = "$before" ] || fail "the second run rewrote heron.lock or .gitignore"
-[ "$(ls .heron/audit/run/*.json | wc -l)" -eq 2 ] || fail "each setup run isn't recorded"
+[ "$(stamp)" = "$before" ] || fail "the second run rewrote spar.lock or .gitignore"
+[ "$(ls .spar/audit/run/*.json | wc -l)" -eq 2 ] || fail "each setup run isn't recorded"
 
 echo "-- a pin that doesn't match fails, and --update moves it"
-sed -i 's/"std\/impl" = { version = "1.0", checksum = "sha256:./"std\/impl" = { version = "1.0", checksum = "sha256:X/' heron.lock
+sed -i 's/"std\/impl" = { version = "1.0", checksum = "sha256:./"std\/impl" = { version = "1.0", checksum = "sha256:X/' spar.lock
 if heron run setup >"$tmp/out3" 2>&1; then fail "a wrong pin was accepted"; fi
-grep -q "heron.lock pins std/impl" "$tmp/out3" || { cat "$tmp/out3"; fail "the wrong pin isn't named"; }
+grep -q "spar.lock pins std/impl" "$tmp/out3" || { cat "$tmp/out3"; fail "the wrong pin isn't named"; }
 heron run setup --update >/dev/null 2>&1 || fail "--update failed"
 [ -z "$(git status --porcelain)" ] || fail "--update didn't restore the pin"
 
 echo "-- a toolchain that doesn't match fails, naming the opt-in install"
-sed -i 's/pnpm = "10"/pnpm = "1"/' index.heron
+sed -i 's/pnpm = "10"/pnpm = "1"/' index.spar
 if heron run setup >"$tmp/out4" 2>&1; then fail "a wrong toolchain was accepted"; fi
 grep -q "wants pnpm 1, but found" "$tmp/out4" && grep -q -- "--install_toolchain" "$tmp/out4" ||
   { cat "$tmp/out4"; fail "the toolchain failure isn't explained"; }
-git checkout -q index.heron
+git checkout -q index.spar
 
-echo "-- a package from git installs from heron.lock before the tree is checked"
+echo "-- a package from git installs from spar.lock before the tree is checked"
 # A spec repository with its package in heron/, tagged, as a local git
 # repository so the test needs no network.
 specs="$tmp/specs"
 mkdir -p "$specs/heron"
 git init -q "$specs"
 spec_pkg() {
-  printf 'shop: package(version = "%s") {\n  /// The most widgets in a cart.\n  max_widgets<export>: Int = %s\n}\n' "$1" "$2" >"$specs/heron/package.heron"
+  printf 'shop: package(version = "%s") {\n  /// The most widgets in a cart.\n  max_widgets<export>: Int = %s\n}\n' "$1" "$2" >"$specs/heron/package.spar"
   git -C "$specs" add -A
   git -C "$specs" commit -qm "shop $1"
   git -C "$specs" tag -a "v$1" -m "v$1"
@@ -102,7 +102,7 @@ spec_pkg 1.1.0 4
 v110=$(git -C "$specs" rev-parse 'v1.1.0^{commit}')
 impl="$tmp/impl"
 mkdir -p "$impl"
-cat >"$impl/index.heron" <<EOF
+cat >"$impl/index.spar" <<EOF
 import("std/impl@1", "git+file://$specs//heron@v1")
 
 cart_limit: Int = max_widgets
@@ -121,28 +121,28 @@ if heron check . >"$tmp/out5" 2>&1; then fail "the tree checked before its packa
 grep -q "isn't installed yet" "$tmp/out5" || { cat "$tmp/out5"; fail "the missing package isn't explained"; }
 heron run setup >"$tmp/out6" 2>&1 || { cat "$tmp/out6"; fail "setup with a git package failed"; }
 pkg="${specs#/}/heron"
-grep -q "\"$pkg\" = { version = \"1.1.0\", checksum = \"sha256:[0-9a-f]*\", url = \"file://$specs\", path = \"heron\", ref = \"v1.1.0\", commit = \"$v110\" }" heron.lock ||
-  { cat heron.lock; fail "the git package isn't pinned at the newest v1 tag"; }
-[ -f ".heron/packages/$pkg/package.heron" ] || fail "the package isn't installed under .heron/packages"
+grep -q "\"$pkg\" = { version = \"1.1.0\", checksum = \"sha256:[0-9a-f]*\", url = \"file://$specs\", path = \"heron\", ref = \"v1.1.0\", commit = \"$v110\" }" spar.lock ||
+  { cat spar.lock; fail "the git package isn't pinned at the newest v1 tag"; }
+[ -f ".spar/packages/$pkg/package.spar" ] || fail "the package isn't installed under .spar/packages"
 heron check . >/dev/null || fail "the tree doesn't check once its package is installed"
-heron fmt --check heron.lock || fail "heron.lock isn't formatted"
-git add heron.lock
+heron fmt --check spar.lock || fail "spar.lock isn't formatted"
+git add spar.lock
 git commit -qm "pin the spec"
 # A fresh clone has only the lock: setup installs from it, at the pinned
 # commit, though the spec has a newer v1 tag by now.
 spec_pkg 1.2.0 5
-rm -rf .heron
+rm -rf .spar
 heron run setup >"$tmp/out7" 2>&1 || { cat "$tmp/out7"; fail "setup from the lock failed"; }
-grep -q "installed $pkg from heron.lock" "$tmp/out7" || { cat "$tmp/out7"; fail "the package wasn't installed from the lock"; }
-grep -q "max_widgets<export>: Int = 4" ".heron/packages/$pkg/package.heron" || fail "the install isn't the pinned commit"
-[ -z "$(git status --porcelain -- heron.lock)" ] || { git diff; fail "setup from the lock moved the pin"; }
+grep -q "installed $pkg from spar.lock" "$tmp/out7" || { cat "$tmp/out7"; fail "the package wasn't installed from the lock"; }
+grep -q "max_widgets<export>: Int = 4" ".spar/packages/$pkg/package.spar" || fail "the install isn't the pinned commit"
+[ -z "$(git status --porcelain -- spar.lock)" ] || { git diff; fail "setup from the lock moved the pin"; }
 heron run setup --update >"$tmp/out8" 2>&1 || { cat "$tmp/out8"; fail "setup --update failed"; }
-grep -q 'ref = "v1.2.0"' heron.lock || { cat heron.lock; fail "--update didn't move the pin to v1.2.0"; }
-grep -q "max_widgets<export>: Int = 5" ".heron/packages/$pkg/package.heron" || fail "--update didn't install v1.2.0"
+grep -q 'ref = "v1.2.0"' spar.lock || { cat spar.lock; fail "--update didn't move the pin to v1.2.0"; }
+grep -q "max_widgets<export>: Int = 5" ".spar/packages/$pkg/package.spar" || fail "--update didn't install v1.2.0"
 # An install that no longer matches its pin is installed again.
-echo "edited" >>".heron/packages/$pkg/package.heron"
+echo "edited" >>".spar/packages/$pkg/package.spar"
 heron run setup >/dev/null 2>&1 || fail "setup didn't repair an edited install"
-grep -q "edited" ".heron/packages/$pkg/package.heron" && fail "the edited install was kept"
+grep -q "edited" ".spar/packages/$pkg/package.spar" && fail "the edited install was kept"
 
 echo "-- a pulled project's setup can't run a program without a grant"
 code=0; (cd "$repo" && HERON_ALLOW= heron run setup) </dev/null >"$tmp/out9" 2>&1 || code=$?

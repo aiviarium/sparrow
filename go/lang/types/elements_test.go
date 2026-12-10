@@ -4,7 +4,7 @@ import "testing"
 
 // A kind whose body is code has no element form.
 func TestElementCode(t *testing.T) {
-	_, ds := checkDir(t, map[string]string{"index.heron": `import("std/doc@2")
+	_, ds := checkDir(t, map[string]string{"index.spar": `import("std/doc@2")
 
 s: section {
   | <task id="t">x</task>

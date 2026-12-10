@@ -49,7 +49,7 @@ func init() {
 		{"check", "check the trees of entry points (check [--json] [--watch] [--profile NAME] [ENTRY…])", langCommand("check")},
 		{"fmt", "format Heron files (fmt [--check] [--stdout] [PATH…])", langCommand("fmt")},
 		{"generate", "write the files of generation targets (generate [--entry FILE] [--profile NAME] [TARGET…])", langCommand("generate")},
-		{"install", "install the packages a tree imports as heron.lock pins them (install [--update])", langCommand("install")},
+		{"install", "install the packages a tree imports as spar.lock pins them (install [--update])", langCommand("install")},
 		{"version", "print the version (version [--json] for the release manifest)", versionMain},
 	}
 }

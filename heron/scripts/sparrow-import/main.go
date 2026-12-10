@@ -5,9 +5,9 @@
 //	go run ./scripts/sparrow-import -out DIR [-lib 64-127,512-] FILE.sparrow...
 //
 // Each FILE is one interface document in canonical CBOR. Each interface
-// becomes DIR/<name>/index.heron, a tree of its own; the types whose ids
+// becomes DIR/<name>/index.spar, a tree of its own; the types whose ids
 // fall in -lib, the libraries several interfaces share, are written once,
-// to DIR/lib.heron, which every tree includes, and must be the same in
+// to DIR/lib.spar, which every tree includes, and must be the same in
 // every document. Docs come back through doc_key = "doc"; any other
 // annotation is written where Heron can write one, and an interface that
 // needs what Heron can't write is refused, saying what.
@@ -121,7 +121,7 @@ func run(out, libSpec string, files []string) error {
 			}
 		}
 	}
-	// Library types go in lib.heron, which every tree includes, except
+	// Library types go in lib.spar, which every tree includes, except
 	// one with the name of some interface's own type, and those that reach
 	// it: they go in files by the interfaces that hold them, which only
 	// those include.
@@ -174,9 +174,9 @@ func run(out, libSpec string, files []string) error {
 	includes := map[string][]string{}
 	for _, k := range keys {
 		ts := groups[k]
-		file, of := "lib.heron", "the interfaces beside it"
+		file, of := "lib.spar", "the interfaces beside it"
 		if k != "" {
-			file, of = "lib/"+strings.ToLower(ts[0].Name)+".heron", strings.Join(users[ts[0].ID], ", ")
+			file, of = "lib/"+strings.ToLower(ts[0].Name)+".spar", strings.Join(users[ts[0].ID], ", ")
 		}
 		var buf bytes.Buffer
 		fmt.Fprintf(&buf, "// Library types of %s, written once. Generated from\n// their documents by heron's scripts/sparrow-import; edit it as source.\n", of)
@@ -204,7 +204,7 @@ func run(out, libSpec string, files []string) error {
 		if err != nil {
 			return fmt.Errorf("%s: %v", i.Name, err)
 		}
-		if err := writeFile(filepath.Join(out, i.Name, "index.heron"), src); err != nil {
+		if err := writeFile(filepath.Join(out, i.Name, "index.spar"), src); err != nil {
 			return err
 		}
 	}

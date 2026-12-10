@@ -1,0 +1,8 @@
+// std/http is needed only here, so it stays in this subtree.
+import("std/http@3")
+
+include(
+  "./model.spar",
+  "./api.spar",
+  "./orders/",         // orders/index.spar, mounted as orders
+)

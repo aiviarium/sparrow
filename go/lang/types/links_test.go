@@ -10,7 +10,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
-// checkDir resolves and checks the index.heron of a folder of files.
+// checkDir resolves and checks the index.spar of a folder of files.
 func checkDir(t *testing.T, files map[string]string) (*Checker, diag.List) {
 	t.Helper()
 	dir := t.TempDir()
@@ -21,7 +21,7 @@ func checkDir(t *testing.T, files map[string]string) (*Checker, diag.List) {
 			t.Fatal(err)
 		}
 	}
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	tr := resolve.New(resolve.NewLoader()).Resolve(id)
 	c, ds := Check(tr)
 	return c, append(append(diag.List{}, tr.Diags...), ds...)
@@ -32,7 +32,7 @@ func checkDir(t *testing.T, files map[string]string) (*Checker, diag.List) {
 // one that matches two nodes is an ambiguity with a suggested fix per
 // candidate, which `heron lint -fix` doesn't apply.
 func TestLinkLookup(t *testing.T) {
-	c, ds := checkDir(t, map[string]string{"index.heron": `import("std/doc@2")
+	c, ds := checkDir(t, map[string]string{"index.spar": `import("std/doc@2")
 
 a: section {
   thing: note {{ One. }}
@@ -85,14 +85,14 @@ c: section {
 // package; where the tree has none, the package's is used.
 func TestLinkLookupOwnTreeFirst(t *testing.T) {
 	c, ds := checkDir(t, map[string]string{
-		"lib/index.heron": `import("std/doc@2")
+		"lib/index.spar": `import("std/doc@2")
 
 lib: section {
   window: note {{ The package's. }}
   limit: note {{ Only the package's. }}
 }
 `,
-		"index.heron": `import("./lib/")
+		"index.spar": `import("./lib/")
 
 refunds: section {
   window: note {{ The tree's own. }}

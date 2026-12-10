@@ -4,7 +4,7 @@ A docs theme for Heron: a compact one-row header with the site areas as tabs, co
 
 Heron ships it, so a site names it without installing anything:
 
-```heron
+```sparrow
 site {
   theme = "heron:flair"
 }

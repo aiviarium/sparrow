@@ -63,7 +63,7 @@ func (c *Checker) element(n *resolve.Node) {
 		c.errorf(file, p, "unnamed", "<%s> declares a node and needs an id", strings.Join(segs, "."))
 	}
 	if c.acceptsMode(k, "code") && !c.acceptsMode(k, "prose") {
-		c.errorf(file, p, "element-code", "<%s>'s body is code; write it in a .heron file", strings.Join(segs, "."))
+		c.errorf(file, p, "element-code", "<%s>'s body is code; write it in a .spar file", strings.Join(segs, "."))
 	}
 	n.Annotations = c.elementAnnotations(n)
 	params := c.KindParams(k, n)
@@ -231,7 +231,7 @@ func (c *Checker) elementArgs(tag ast.Tag, params []Param, sc *resolve.Scope, fi
 		src.WriteString(val)
 	}
 	src.WriteString(")\n")
-	t := syntax.Parse("element.heron", src.String())
+	t := syntax.Parse("element.spar", src.String())
 	var args *syntax.Node
 	t.Root.Walk(func(x *syntax.Node) bool {
 		if args == nil && x.Kind == syntax.Args {

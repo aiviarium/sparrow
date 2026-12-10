@@ -4,6 +4,6 @@ node_modules/
 go/sparrow
 packages/*/dist/
 /dist/
-.heron/
+.spar/
 .cache/
 /tools/vectorgen-go/vectorgen-go

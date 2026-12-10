@@ -78,10 +78,10 @@ which_days: spec.question(owner = "finance") {{ Business days or calendar days? 
 
 func TestSpecKindsRender(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(specSrc), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(specSrc), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	render := func(path string) string {
 		t.Helper()
 		n := s.Tree.Find(path)
@@ -172,10 +172,10 @@ site {
 func treeFiles(t *testing.T, src string) map[string]string {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	files, err := s.Files()
 	if err != nil {
 		t.Fatal(err)
@@ -235,10 +235,10 @@ func TestOutlineListsGroupsAndExamples(t *testing.T) {
 // as a group without a subject.
 func TestHiddenSubjectGroupIsHeadless(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(groupSrc+groupLenses), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(groupSrc+groupLenses), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	mustHave(t, "user group", f["refunds.html"], `class="rule-group-head"`, ">Desk</a>")
 	h, ok := f["hidden/refunds.html"]
 	if !ok {
@@ -276,10 +276,10 @@ Note: type {
   about: Ref(audience)
 }
 `
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	s := site(t, filepath.Join(dir, "index.heron"))
+	s := site(t, filepath.Join(dir, "index.spar"))
 	for path, want := range map[string]string{
 		"team_rule": `<dt>References</dt><dd><a class="ref" href="_schema.html#spec.motivation"><code>motivation</code></a> <span class="kind">category</span><span class="sep">, </span><a class="ref" href="_schema.html#audience"><code>audience</code></a> <span class="kind">category</span></dd>`,
 		"Note":      `<span class="tk-type">Ref</span><span class="tk-punct">(</span><a class="ref code-ref" href="_schema.html#audience"><span class="tk-name">audience</span></a><span class="tk-punct">)</span>`,

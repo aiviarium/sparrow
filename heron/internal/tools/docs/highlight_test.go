@@ -60,8 +60,8 @@ func TestFencedCodeOnPage(t *testing.T) {
 		"  | {\"ok\": true, \"port\": 8080, \"name\": \"heron\"}\n" +
 		"  | ```\n" +
 		"}\n"
-	dir := writeFiles(t, map[string]string{"index.heron": tree})
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	dir := writeFiles(t, map[string]string{"index.spar": tree})
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	page := f["guide.html"]
 	blocks := regexp.MustCompile(`(?s)<figure class="code"><figcaption class="code-title"><span>(\w+)</span>.*?<pre><code>(.*?)</code></pre></figure>`).FindAllStringSubmatch(page, -1)
 	code := map[string]string{}

@@ -23,7 +23,7 @@ func fmtCommand(r *registry.Registry) registry.Command {
 
 // isHeronFile reports whether name is a Heron source or prose file.
 func isHeronFile(name string) bool {
-	return strings.HasSuffix(name, ".heron") || strings.HasSuffix(name, ".heron.md")
+	return strings.HasSuffix(name, ".spar") || strings.HasSuffix(name, ".spar.md")
 }
 
 // heronFiles expands paths into Heron files; directories are walked, and

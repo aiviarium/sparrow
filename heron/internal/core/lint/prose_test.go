@@ -46,7 +46,7 @@ func setup(t *testing.T, files map[string]string) (string, *check.Session, *regi
 
 func checkDir(t *testing.T, s *check.Session, dir string) *check.Result {
 	t.Helper()
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	res := s.Check(id)
 	if len(res.Diags) > 0 {
 		t.Fatalf("check: %v", res.Diags)
@@ -58,7 +58,7 @@ func checkDir(t *testing.T, s *check.Session, dir string) *check.Result {
 // text, never inside code, inserts, links or tag attributes, and its fixes
 // apply to the exact source range.
 func TestProseProvider(t *testing.T) {
-	dir, s, r := setup(t, map[string]string{"index.heron": proseSrc})
+	dir, s, r := setup(t, map[string]string{"index.spar": proseSrc})
 	res := checkDir(t, s, dir)
 	ds := RunWith(r, res, NewProseCache())
 	src := proseSrc
@@ -115,7 +115,7 @@ func TestProseAllow(t *testing.T) {
 		"@lint(allow = [\"Words.Flagged\"])\na: section {\n  | simply\n}\n" +
 		"@lint(allow = [\"Words\"])\nb: section {\n  | simply\n}\n" +
 		"c: section {\n  | simply\n}\n"
-	dir, s, r := setup(t, map[string]string{"index.heron": src})
+	dir, s, r := setup(t, map[string]string{"index.spar": src})
 	ds := RunWith(r, checkDir(t, s, dir), NewProseCache())
 	if len(ds) != 1 || !strings.HasPrefix(src[ds[0].Start:], "simply\n}\n") || ds[0].Start < strings.Index(src, "c: section") {
 		t.Fatalf("got %v", ds)
@@ -124,7 +124,7 @@ func TestProseAllow(t *testing.T) {
 
 // An edit re-lints only the paragraph it changed.
 func TestProseCache(t *testing.T) {
-	dir, s, r := setup(t, map[string]string{"index.heron": proseSrc})
+	dir, s, r := setup(t, map[string]string{"index.spar": proseSrc})
 	cache := NewProseCache()
 	res := checkDir(t, s, dir)
 	n := len(prose.Project(res.Tree, res.Checker))
@@ -137,7 +137,7 @@ func TestProseCache(t *testing.T) {
 		t.Fatalf("an unchanged tree re-linted %d regions", cache.Linted-n)
 	}
 	edited := strings.Replace(proseSrc, "runs on.", "runs on and on.", 1)
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(edited), 0o644)
+	os.WriteFile(filepath.Join(dir, "index.spar"), []byte(edited), 0o644)
 	res = checkDir(t, check.NewSession(), dir)
 	ds := RunWith(r, res, cache)
 	if cache.Linted != n+1 {
@@ -153,7 +153,7 @@ func TestProseCache(t *testing.T) {
 
 // The HTML rendering keeps structure and maps back to region text.
 func TestProseHTML(t *testing.T) {
-	dir, s, _ := setup(t, map[string]string{"index.heron": proseSrc})
+	dir, s, _ := setup(t, map[string]string{"index.spar": proseSrc})
 	res := checkDir(t, s, dir)
 	regions := prose.Project(res.Tree, res.Checker)
 	h := prose.RenderHTML(regions)

@@ -64,7 +64,7 @@ Workspace: type {
   name: String
 }
 `
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	os.WriteFile(p, []byte(src), 0o644)
 	id, _ := resolve.Canonical(p)
 	res := check.NewSession().Check(id)

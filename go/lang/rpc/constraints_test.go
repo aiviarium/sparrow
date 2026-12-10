@@ -32,7 +32,7 @@ Note: type {
 // as the descriptions read them, and the JSON Schema of the bridges carries
 // them as keywords (sparrow.language.apis.sparrow.descriptions.description_annotations).
 func TestConstraintsReachTheJSONSchema(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": constrained})
+	m, res := build(t, map[string]string{"index.spar": constrained})
 	if res.Diags.HasErrors() {
 		t.Fatal(diags(res))
 	}
@@ -100,7 +100,7 @@ func TestMisplacedConstraints(t *testing.T) {
 		"@format(phone) title: String":            "@format is email, uri, date, time or password",
 	} {
 		src := shead + "x: service {\n  a(t: T): call\n}\nT: type {\n  " + member + "\n}\n"
-		_, res := build(t, map[string]string{"index.heron": src})
+		_, res := build(t, map[string]string{"index.spar": src})
 		if got := diags(res); !strings.Contains(got, want) {
 			t.Errorf("%s:\ngot  %q\nwant %q", member, got, want)
 		}

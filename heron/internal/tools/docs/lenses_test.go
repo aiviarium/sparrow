@@ -37,7 +37,7 @@ func lensFiles(t *testing.T, entry string) (*Lenses, map[string]string) {
 	return ls, out
 }
 
-const kite = "testdata/lenses/index.heron"
+const kite = "testdata/lenses/index.spar"
 
 // iconSVG is an inline icon, which mustHave looks past: the markup a test
 // asserts reads the same with or without the icons beside it.
@@ -222,15 +222,15 @@ func TestElementLensMarks(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write("index.heron", `import("std/doc@2", "std/site@2", "std/spec@3")
+	write("index.spar", `import("std/doc@2", "std/site@2", "std/spec@3")
 
-include("./guide.heron.md")
+include("./guide.spar.md")
 
 site {
   lenses = [user, contributor, explore]
 }
 `)
-	write("guide.heron.md", `# Refunds {#refunds}
+	write("guide.spar.md", `# Refunds {#refunds}
 
 Everyone reads this.
 
@@ -242,7 +242,7 @@ Inline <em @lens="user">user-only words</em> in a sentence.
 
 <term id="window" @lens="contributor">The days a refund can be asked for.</term>
 `)
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	dev := f["contributor/refunds.html"]
 	mustHave(t, "dev", dev, "A refund moves the payment", "Inline", "in a sentence")
 	mustNotHave(t, "dev", dev, "Open the payment", "user-only words")
@@ -407,10 +407,10 @@ site {
 // heading of its example.
 func TestOutlineHeadings(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(outlineTree), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(outlineTree), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	outline := regexp.MustCompile(`(?s)<nav class="outline".*?</nav>`)
 	for _, p := range []string{"contributor/format.core.html", "explore/format.core.html"} {
 		ol := outline.FindString(f[p])
@@ -551,10 +551,10 @@ site {
   lenses = [user, support, explore]
 }
 `
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	mustHave(t, "support", f["support/cli.sync.html"], "Syncs a folder")
 	mustHave(t, "switcher", f["cli.sync.html"], `data-lens="support">Support</a>`)
 	// The tree's user shows commands only: the guide has no page there.
@@ -596,7 +596,7 @@ func TestShortLinksRender(t *testing.T) {
 // @name attributes its annotations; an element of a kind a Markdown form
 // builds renders as the form does, and `<ref>` as a short link does.
 func TestElementsRender(t *testing.T) {
-	_, f := lensFiles(t, "testdata/elements/index.heron")
+	_, f := lensFiles(t, "testdata/elements/index.spar")
 	// A prose file's text is its section's prose, its Markdown read as
 	// Markdown, a list item continued on an indented line included.
 	mustHave(t, "asking", f["explore/asking.html"], `<h1 class="page-title">Asking</h1>`, `<li>open the payment and read its state;</li>`)

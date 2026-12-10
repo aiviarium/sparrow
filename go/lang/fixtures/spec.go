@@ -26,7 +26,7 @@ var (
 // SpecExamples returns the fenced code blocks held in the `|` lines of the
 // `name: example { … }` nodes of a Heron file, with the `|` prefix removed.
 func SpecExamples(file, src string) []SpecExample {
-	if strings.HasSuffix(file, ".heron.md") {
+	if strings.HasSuffix(file, ".spar.md") {
 		return elementExamples(file, src)
 	}
 	var out []SpecExample
@@ -66,7 +66,7 @@ func SpecExamples(file, src string) []SpecExample {
 
 // SpecFiles lists the Heron files of a spec tree, in every folder below
 // its root, sorted. Folders whose names start with a dot, such as a
-// package's rendered .heron/, are skipped.
+// package's rendered .spar/, are skipped.
 func SpecFiles(root string) ([]string, error) {
 	var out []string
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -76,7 +76,7 @@ func SpecFiles(root string) ([]string, error) {
 		if d.IsDir() && p != root && strings.HasPrefix(d.Name(), ".") {
 			return filepath.SkipDir
 		}
-		if !d.IsDir() && (strings.HasSuffix(p, ".heron") || strings.HasSuffix(p, ".heron.md")) {
+		if !d.IsDir() && (strings.HasSuffix(p, ".spar") || strings.HasSuffix(p, ".spar.md")) {
 			out = append(out, p)
 		}
 		return nil

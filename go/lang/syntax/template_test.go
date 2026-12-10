@@ -21,7 +21,7 @@ func TestTemplateFile(t *testing.T) {
 		{"${name}_count: Int\n$members\n", "File(Declare(Path(Insert(PathExpr(Path))) NamedType(Path)) Invoke(Path(Insert(Path))))"},
 		{"| An [implementer](#$implementer) reads it.\n", "File(ProseLines(ProseLine(Insert(Path))))"},
 	} {
-		tr := Parse("kinds.macro.heron", c.src)
+		tr := Parse("kinds.macro.spar", c.src)
 		if len(tr.Diags) != 0 {
 			t.Errorf("%q: %v", c.src, tr.Diags)
 		}
@@ -32,7 +32,7 @@ func TestTemplateFile(t *testing.T) {
 			t.Errorf("%q: not lossless", c.src)
 		}
 	}
-	if tr := Parse("kinds.heron", "one: rule($author)\n"); len(tr.Diags) == 0 {
+	if tr := Parse("kinds.spar", "one: rule($author)\n"); len(tr.Diags) == 0 {
 		t.Error("an insert at a value's place parses in a tree file")
 	}
 }

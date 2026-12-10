@@ -31,10 +31,10 @@ func TestSealedPackage(t *testing.T) {
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
 			dir := writeTree(t, map[string]string{
-				"shop/index.heron": sealedSpec,
-				"app/index.heron":  "import(\"../shop/\")\n" + body,
+				"shop/index.spar": sealedSpec,
+				"app/index.spar":  "import(\"../shop/\")\n" + body,
 			})
-			tr := resolveDir(t, dir, "app/index.heron")
+			tr := resolveDir(t, dir, "app/index.spar")
 			wantDiag(t, tr, "sealed: ")
 			wantDiag(t, tr, "sealed package shop 2.1.3")
 		})
@@ -45,19 +45,19 @@ func TestSealedPackage(t *testing.T) {
 // unsealed package may be amended as before.
 func TestSealedPackageAllows(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"shop/index.heron": sealedSpec,
-		"app/index.heron":  "import(\"../shop/\")\nmine: section {}\nmine.{ x = 1 }\nshop_ref = shop.checkout.pay_once\n",
+		"shop/index.spar": sealedSpec,
+		"app/index.spar":  "import(\"../shop/\")\nmine: section {}\nmine.{ x = 1 }\nshop_ref = shop.checkout.pay_once\n",
 	})
-	wantNoDiags(t, resolveDir(t, dir, "app/index.heron"))
+	wantNoDiags(t, resolveDir(t, dir, "app/index.spar"))
 	// The sealed package's own tree amends itself freely.
 	dir = writeTree(t, map[string]string{
-		"shop/index.heron": strings.Replace(sealedSpec, "}\n}\n", "}\n  checkout.{ y = 1 }\n}\n", 1),
-		"app/index.heron":  "import(\"../shop/\")\n",
+		"shop/index.spar": strings.Replace(sealedSpec, "}\n}\n", "}\n  checkout.{ y = 1 }\n}\n", 1),
+		"app/index.spar":  "import(\"../shop/\")\n",
 	})
-	wantNoDiags(t, resolveDir(t, dir, "app/index.heron"))
+	wantNoDiags(t, resolveDir(t, dir, "app/index.spar"))
 	dir = writeTree(t, map[string]string{
-		"shop/index.heron": strings.Replace(sealedSpec, ", sealed = true", "", 1),
-		"app/index.heron":  "import(\"../shop/\")\nparts.cart.{\n  x: section {}\n}\n",
+		"shop/index.spar": strings.Replace(sealedSpec, ", sealed = true", "", 1),
+		"app/index.spar":  "import(\"../shop/\")\nparts.cart.{\n  x: section {}\n}\n",
 	})
-	wantNoDiags(t, resolveDir(t, dir, "app/index.heron"))
+	wantNoDiags(t, resolveDir(t, dir, "app/index.spar"))
 }

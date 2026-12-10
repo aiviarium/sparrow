@@ -41,10 +41,10 @@ func wantMessages(t *testing.T, got []string, want ...string) {
 // the qualified form picks one.
 func TestFlagsByKind(t *testing.T) {
 	kinds := "import(\"std/schema@1\")\ncase: kind\nsuite: kind\n"
-	a := "import(\"std/schema@1\", \"./kinds.heron\")\na: package(version = \"1.0\") {\n  slow: flag(on = [case])\n  quick: flag(on = [suite])\n}\n"
-	b := "import(\"std/schema@1\", \"./kinds.heron\")\nb: package(version = \"1.0\") {\n  slow: flag(on = [case])\n  slow_suite: flag(on = [suite])\n}\n"
+	a := "import(\"std/schema@1\", \"./kinds.spar\")\na: package(version = \"1.0\") {\n  slow: flag(on = [case])\n  quick: flag(on = [suite])\n}\n"
+	b := "import(\"std/schema@1\", \"./kinds.spar\")\nb: package(version = \"1.0\") {\n  slow: flag(on = [case])\n  slow_suite: flag(on = [suite])\n}\n"
 	got := messages(t, map[string]string{
-		"index.heron": `import("std/schema@1", "std/types@3", "./kinds.heron", "./a.heron", "./b.heron")
+		"index.spar": `import("std/schema@1", "std/types@3", "./kinds.spar", "./a.spar", "./b.spar")
 
 slow: suite
 one: case<a.slow>
@@ -57,9 +57,9 @@ e: error<warning>(400) {
 }
 f: type<warning>
 `,
-		"kinds.heron": kinds,
-		"a.heron":     a,
-		"b.heron":     b,
+		"kinds.spar": kinds,
+		"a.spar":     a,
+		"b.spar":     b,
 	})
 	wantMessages(t, got,
 		"ambiguous: <slow> is declared for case by more than one imported package: write <a.slow> or <b.slow>",
@@ -74,7 +74,7 @@ f: type<warning>
 // its parent. An error that extends itself and a retyped member are
 // reported.
 func TestErrorKind(t *testing.T) {
-	c, ds := checkDir(t, map[string]string{"index.heron": `import("std/types@3")
+	c, ds := checkDir(t, map[string]string{"index.spar": `import("std/types@3")
 
 Base: error<warning>(422, status_text = "Unprocessable") {
   title = "refused {id}"
@@ -151,7 +151,7 @@ Holder: type {
 // An error that extends none needs its status; one that extends another
 // inherits it.
 func TestErrorRequiredStatus(t *testing.T) {
-	got := messages(t, map[string]string{"index.heron": `import("std/types@3")
+	got := messages(t, map[string]string{"index.spar": `import("std/types@3")
 
 Root: error(id = "x") {
   title = "x"
@@ -169,7 +169,7 @@ Child: error(Base) {}
 // tagged union reports a variant with no tag to derive and a duplicate tag;
 // any union reports a type written twice; an untagged one needs no tags.
 func TestUnionVariants(t *testing.T) {
-	c, ds := checkDir(t, map[string]string{"index.heron": `import("std/types@3")
+	c, ds := checkDir(t, map[string]string{"index.spar": `import("std/types@3")
 
 Card: type {}
 BankTransfer: type {}
@@ -211,7 +211,7 @@ Tagged: union<tagged>(Card)
 // A flag whose `on` names an annotation resolves only on it, and a kind's
 // flag only on the kinds it attaches to: elsewhere each is unknown.
 func TestFlagsOnAnnotations(t *testing.T) {
-	got := messages(t, map[string]string{"index.heron": `import("std/schema@1", "std/doc@2")
+	got := messages(t, map[string]string{"index.spar": `import("std/schema@1", "std/doc@2")
 
 @insert<raw>
 x: section
@@ -227,7 +227,7 @@ quiet: flag
 // group is an error, wherever they're written, and flags of different groups
 // or of none go together.
 func TestFlagGroupOnce(t *testing.T) {
-	got := messages(t, map[string]string{"index.heron": `import("std/types@3")
+	got := messages(t, map[string]string{"index.spar": `import("std/types@3")
 
 e: error<warning, info>(400) {
   title = "x"

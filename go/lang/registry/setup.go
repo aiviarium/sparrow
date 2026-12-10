@@ -6,7 +6,7 @@ import (
 	"sort"
 )
 
-// ToolPin is a tool pinned in heron.lock's `tools` section: its version,
+// ToolPin is a tool pinned in spar.lock's `tools` section: its version,
 // and the checksum of the binary setup found.
 type ToolPin struct {
 	Version  string
@@ -15,12 +15,12 @@ type ToolPin struct {
 
 // SetupStep is a step `heron run setup` runs after pinning packages and
 // sources, for a tool a unit brings, such as Vale for prose linting. It
-// receives the repository's root and the pin heron.lock holds for it (nil
+// receives the repository's root and the pin spar.lock holds for it (nil
 // when there's none) and returns the pin to write, or nil when the
 // repository doesn't use the tool, and what it did, for the setup's
 // result. A pin that moved fails unless update is set.
 type SetupStep struct {
-	Name    string // the key in heron.lock's tools section
+	Name    string // the key in spar.lock's tools section
 	Summary string
 	Run     func(ctx context.Context, root string, old *ToolPin, update bool) (pin *ToolPin, result any, err error)
 }

@@ -41,7 +41,7 @@ func valeRepo(t *testing.T, index string) string {
 	write(t, filepath.Join(dir, ".vale.ini"), "StylesPath = styles\nMinAlertLevel = suggestion\nVocab = Team\n\n[*]\nBasedOnStyles = Vale, Team\n")
 	write(t, filepath.Join(dir, "styles/Team/Simple.yml"), "extends: substitution\nmessage: \"Use '%s' instead of '%s'.\"\nlevel: warning\nignorecase: true\naction:\n  name: replace\nswap:\n  utilize: use\n")
 	write(t, filepath.Join(dir, "styles/config/vocabularies/Team/accept.txt"), "Heron\n")
-	write(t, filepath.Join(dir, "index.heron"), index)
+	write(t, filepath.Join(dir, "index.spar"), index)
 	return dir
 }
 
@@ -56,7 +56,7 @@ func lintDir(t *testing.T, dir string, cache *lint.ProseCache) ([]finding, diag.
 	r := registry.New()
 	cli.Register(r)
 	prose.Register(r)
-	id, _ := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, _ := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	s := check.NewSession()
 	res := s.Check(id)
 	if res.Diags.HasErrors() {
@@ -151,7 +151,7 @@ lint {
 	os.MkdirAll(filepath.Join(dir, "conf"), 0o755)
 	os.Rename(filepath.Join(dir, ".vale.ini"), filepath.Join(dir, "conf/.vale.ini"))
 	os.Rename(filepath.Join(dir, "styles"), filepath.Join(dir, "conf/styles"))
-	write(t, filepath.Join(dir, "index.heron"), strings.Replace(src, `"./.vale.ini"`, `"./conf/.vale.ini"`, 1))
+	write(t, filepath.Join(dir, "index.spar"), strings.Replace(src, `"./.vale.ini"`, `"./conf/.vale.ini"`, 1))
 	if got, _ := lintDir(t, dir, lint.NewProseCache()); len(got) != 1 {
 		t.Fatalf("a config in another folder: %+v", got)
 	}
@@ -207,7 +207,7 @@ func TestVocabularyActionsAndCaching(t *testing.T) {
 	}
 	lintDir(t, dir, cache) // the vocabulary changed: every region again
 	// An edit to one region sends that region alone.
-	write(t, filepath.Join(dir, "index.heron"), strings.Replace(valeIndex, "Héllo wörld", "Hello world", 1))
+	write(t, filepath.Join(dir, "index.spar"), strings.Replace(valeIndex, "Héllo wörld", "Hello world", 1))
 	linted = cache.Linted
 	lintDir(t, dir, cache)
 	if n := cache.Linted - linted; n != 1 {
@@ -219,11 +219,11 @@ func TestVocabularyActionsAndCaching(t *testing.T) {
 // definition doesn't ask to link the term, and a rule's `<must>` is a must.
 func TestSpecLintsInProseFile(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), `import("std/lint@1", "std/spec@3")
+	write(t, filepath.Join(dir, "index.spar"), `import("std/lint@1", "std/spec@3")
 
-include("./refunds.heron.md")
+include("./refunds.spar.md")
 `)
-	write(t, filepath.Join(dir, "refunds.heron.md"), `# Refunds {#refunds}
+	write(t, filepath.Join(dir, "refunds.spar.md"), `# Refunds {#refunds}
 
 <goal id="refunds_work">Customers get their money back.</goal>
 
@@ -262,7 +262,7 @@ entry_point: term(aliases = ["entry point"]) {{ Where a tree starts. }}
 
 refunds: section {
   | Refunds count from the capture date, not when captured at, see the
-  | [capture date](#capture_date), place_order and the [guide](./missing.heron.md).
+  | [capture date](#capture_date), place_order and the [guide](./missing.spar.md).
 
   late: rule {
     must {{ the system should reject a late refund }}
@@ -288,7 +288,7 @@ refunds: section {
 
 func TestSpecLints(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), specIndex)
+	write(t, filepath.Join(dir, "index.spar"), specIndex)
 	got, _ := lintDir(t, dir, lint.NewProseCache())
 	var codes []string
 	for _, f := range got {
@@ -300,7 +300,7 @@ func TestSpecLints(t *testing.T) {
 		"Spec.UnlinkedTerm capture date",
 		"Spec.Synonym captured at",
 		"Spec.UnlinkedNode place_order",
-		"Spec.DeadLink [guide](./missing.heron.md)",
+		"Spec.DeadLink [guide](./missing.spar.md)",
 		"Spec.MustSaysShould should",
 		"Spec.VagueWord fast",
 	}
@@ -327,7 +327,7 @@ func TestSpecLints(t *testing.T) {
 		}
 	}
 	// Without std/lint, none of them run.
-	write(t, filepath.Join(dir, "index.heron"), strings.Replace(specIndex, "\"std/lint@1\", ", "", 1))
+	write(t, filepath.Join(dir, "index.spar"), strings.Replace(specIndex, "\"std/lint@1\", ", "", 1))
 	if got, _ := lintDir(t, dir, lint.NewProseCache()); len(got) != 0 {
 		t.Fatalf("without std/lint: %+v", got)
 	}
@@ -341,8 +341,8 @@ func TestBuiltinStyles(t *testing.T) {
 	needVale(t)
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, ".vale.ini"), "StylesPath = styles\nMinAlertLevel = suggestion\n\n[*]\nBasedOnStyles = Heron, AITells\nAITells.SemicolonUsage = NO\n")
-	write(t, filepath.Join(dir, "index.heron"), "include(\"./page.heron.md\")\n")
-	write(t, filepath.Join(dir, "page.heron.md"), "# Page {#page}\n\n<section id=\"part\">\nWe leverage the parser; it reads files.\n\n| Name | Value |\n| ---- | ----- |\n| a    | b     |\n</section>\n")
+	write(t, filepath.Join(dir, "index.spar"), "include(\"./page.spar.md\")\n")
+	write(t, filepath.Join(dir, "page.spar.md"), "# Page {#page}\n\n<section id=\"part\">\nWe leverage the parser; it reads files.\n\n| Name | Value |\n| ---- | ----- |\n| a    | b     |\n</section>\n")
 	fs, _ := lintDir(t, dir, lint.NewProseCache())
 	codes := map[string]bool{}
 	for _, f := range fs {
@@ -435,7 +435,7 @@ func nWords(n int) string { return strings.TrimSpace(strings.Repeat("word ", n))
 // however long, is no clause.
 func TestSpecLongClause(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@2", "std/lint@1", "std/spec@3")
+	write(t, filepath.Join(dir, "index.spar"), `import("std/doc@2", "std/lint@1", "std/spec@3")
 
 a: section {
   long: rule {
@@ -473,7 +473,7 @@ a: section {
 // code span isn't one.
 func TestSpecChainedClause(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@2", "std/lint@1", "std/spec@3")
+	write(t, filepath.Join(dir, "index.spar"), `import("std/doc@2", "std/lint@1", "std/spec@3")
 
 a: section {
   chained: rule {
@@ -508,7 +508,7 @@ a: section {
 // section's doesn't ask for this section's term.
 func TestSpecTermScope(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@2", "std/lint@1", "std/spec@3")
+	write(t, filepath.Join(dir, "index.spar"), `import("std/doc@2", "std/lint@1", "std/spec@3")
 
 a: section {
   column: term {{ A vertical arrangement. }}

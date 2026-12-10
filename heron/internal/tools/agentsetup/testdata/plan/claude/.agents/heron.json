@@ -4,7 +4,7 @@
   ],
   "files": {
     ".agents/AGENTS.md": {
-      "hash": "sha256:5e7e8d5bb5041e99471e8720b06eb6dfb603c15ede47c6600cfb7d3b178ad497",
+      "hash": "sha256:3f1baeb1c15cb889b73cf85cf04fac37335dba0fb887c3244441b327fff88783",
       "kind": "generated"
     },
     ".agents/context/INDEX.md": {
@@ -44,7 +44,7 @@
       "kind": "managed"
     },
     "AGENTS.md": {
-      "hash": "sha256:95dcfbc45ae8e34bc578a1784ea39863b22446b911fc4a198b034d2ec8099d21",
+      "hash": "sha256:a6b8a2d5ed7c2cd14c2c40b1d9a032c30bcb4f0476ea08f7500ceaa7e8b215ea",
       "kind": "managed"
     },
     "CLAUDE.md": {
@@ -52,7 +52,7 @@
       "kind": "managed"
     }
   },
-  "heron": "0.9.0+build1",
+  "heron": "2.0.0-draft+build1",
   "level": "",
   "packs": []
 }

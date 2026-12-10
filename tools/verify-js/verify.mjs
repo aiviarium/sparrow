@@ -1173,7 +1173,7 @@ function checkAdminInterface(v, iface) {
   check(eqTJ(svcs[0][2], ADMIN_METHODS.map(([id, n, i, o, f]) => [id, n, i, o, [], f, {}])), v, 'methods 0-8 with inputs, outputs and flags');
 }
 
-// directory.json (specs: sparrow/spec/directory/interface.heron), transcribed independently of the generator.
+// directory.json (specs: sparrow/spec/directory/interface.spar), transcribed independently of the generator.
 const DIRECTORY_TYPES = [
   [64, 'DirectoryEntry', 'struct'], [65, 'DirectoryEntries', 'alias'], [66, 'Principals', 'alias'], [67, 'DirectorySearch', 'struct'], [68, 'Avatar', 'struct'],
 ];
@@ -1306,7 +1306,7 @@ const HUB_FACETS = {
     types: [[0, 64, 'NodeStatus', [[0, 'offline', [0, 3], 0, {}]], 0, {}]],
     service: [0, 'Nodes', [[0, 'watch', 0, [3, 64], [], 0x10, {}]], {}],
   },
-  // sparrow.views (spec/sparrow/views/contract.heron). Scalars: 0 unit, 1 bool, 2 int, 3 uint, 6 string, 10 dynamic.
+  // sparrow.views (spec/sparrow/views/contract.spar). Scalars: 0 unit, 1 bool, 2 int, 3 uint, 6 string, 10 dynamic.
   'sparrow.views': {
     version: '1.1.0',
     types: [

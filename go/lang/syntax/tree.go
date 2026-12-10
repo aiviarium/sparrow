@@ -10,7 +10,7 @@ package syntax
 
 import "strings"
 
-//go:generate go run ../ast/internal/astgen -grammar ../grammar/heron.ungram -syntax kinds_gen.go -ast ../ast/nodes_gen.go
+//go:generate go run ../ast/internal/astgen -grammar ../grammar/sparrow.ungram -syntax kinds_gen.go -ast ../ast/nodes_gen.go
 
 // Kind is the kind of a node or a token. Token kinds come first.
 type Kind uint16

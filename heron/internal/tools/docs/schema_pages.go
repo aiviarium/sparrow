@@ -17,7 +17,7 @@ import (
 const treeAnchor = "schema-tree"
 
 // declFile is the file a declaration is written in, as its readers know
-// it: `std/spec/package.heron` for a standard package's.
+// it: `std/spec/package.spar` for a standard package's.
 func (s *Site) declFile(n *resolve.Node) string {
 	if n.Decl.File != nil && n.Decl.File.ID.IsStd() {
 		return "std/" + strings.TrimPrefix(string(n.Decl.File.ID), "std:")
@@ -656,7 +656,7 @@ func (s *Site) kindPage(c *Ctx) error {
 			c.paramsTable(ps)
 		}
 		if ms := s.members(k, nil); len(ms) > 0 {
-			c.Heading(2, Anchor(k)+".fields", label("docs.schema.fields"), "")
+			c.Heading(2, Anchor(k)+"-fields", label("docs.schema.fields"), "") // "-": a field may be named fields
 			c.fieldsTable(k, ms)
 		}
 	} else {
@@ -793,7 +793,7 @@ func (s *Site) annotationPage(c *Ctx) error {
 		return nil
 	}
 	c.W(`<section class="node annotation-page" id="`, attr(Anchor(a)), `">`)
-	c.W(s.codeFrame("heron", s.declFile(a), s.highlightDecl(a.Decl, true), dedent(strings.TrimSpace(declText(a)), declIndent(a.Decl))))
+	c.W(s.codeFrame("sparrow", s.declFile(a), s.highlightDecl(a.Decl, true), dedent(strings.TrimSpace(declText(a)), declIndent(a.Decl))))
 	if h := s.schemaDoc(a); h != "" {
 		c.W(`<div class="prose">`, h, `</div>`)
 	}

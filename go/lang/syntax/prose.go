@@ -416,7 +416,7 @@ func (p *parser) verbatimBlock() {
 	}
 }
 
-// proseFile parses a .heron.md file.
+// proseFile parses a .spar.md file.
 func (p *parser) proseFile() {
 	m := p.mark()
 	cx := &inlineCtx{file: true}
@@ -426,14 +426,14 @@ func (p *parser) proseFile() {
 }
 
 // lineStart handles what may begin a line in block and file mode: fences
-// and, in prose files, headings and heron fences.
+// and, in prose files, headings and sparrow fences.
 func (p *parser) lineStart(cx *inlineCtx) {
 	p.ws()
 	if n := fenceLen(p.src[p.pos:]); n > 0 {
 		info := strings.TrimSpace(p.src[p.pos+n : p.pos+restOfLine(p.src, p.pos)])
-		if cx.file && info == "heron" && cx.tags == 0 {
-			// Inside an element a heron fence is code, as an example's.
-			p.heronFence()
+		if cx.file && info == "sparrow" && cx.tags == 0 {
+			// Inside an element a sparrow fence is code, as an example's.
+			p.sparrowFence()
 			return
 		}
 		p.blockFence(cx)
@@ -470,7 +470,7 @@ func (p *parser) heading(n int) {
 	p.wrap(m, Heading)
 }
 
-func (p *parser) heronFence() {
+func (p *parser) sparrowFence() {
 	m := p.mark()
 	marker := p.src[p.pos : p.pos+fenceLen(p.src[p.pos:])]
 	p.tok(FenceLine, restOfLine(p.src, p.pos))

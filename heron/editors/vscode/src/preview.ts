@@ -20,7 +20,7 @@ export interface PreviewState {
   error?: string;
 }
 
-export const isHeron = (d: vscode.TextDocument) => d.languageId === "heron" || d.languageId === "heron-md";
+export const isHeron = (d: vscode.TextDocument) => d.languageId === "sparrow" || d.languageId === "sparrow-md";
 
 /** How long after an edit or a cursor move the preview asks again. */
 const delay = 100;
@@ -58,7 +58,7 @@ export class Preview implements vscode.Disposable {
   /** Opens the preview beside the editor, or shows it on that editor. */
   open(editor: vscode.TextEditor | undefined) {
     if (!editor || !isHeron(editor.document)) {
-      void vscode.window.showInformationMessage("Heron: open a .heron or .heron.md file to preview it.");
+      void vscode.window.showInformationMessage("Heron: open a .spar or .spar.md file to preview it.");
       return;
     }
     this.editor = editor;

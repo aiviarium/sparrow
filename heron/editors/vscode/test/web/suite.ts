@@ -40,21 +40,21 @@ it("the browser extension activates", async () => {
   ok(ext.isActive, "the extension didn't activate");
 });
 
-it("a .heron file is heron and a .heron.md file is heron-md in the browser", async () => {
-  const a = await vscode.workspace.openTextDocument(file("index.heron"));
-  const b = await vscode.workspace.openTextDocument(file("guide.heron.md"));
-  ok(a.languageId === "heron", `index.heron is ${a.languageId}`);
-  ok(b.languageId === "heron-md", `guide.heron.md is ${b.languageId}`);
+it("a .spar file is sparrow and a .spar.md file is sparrow-md in the browser", async () => {
+  const a = await vscode.workspace.openTextDocument(file("index.spar"));
+  const b = await vscode.workspace.openTextDocument(file("guide.spar.md"));
+  ok(a.languageId === "sparrow", `index.spar is ${a.languageId}`);
+  ok(b.languageId === "sparrow-md", `guide.spar.md is ${b.languageId}`);
 });
 
 it("a diagnostics command says it needs the desktop editor", async () => {
-  await vscode.workspace.openTextDocument(file("model.heron"));
+  await vscode.workspace.openTextDocument(file("model.spar"));
   const message = await messageOf("heron.check");
   ok(/needs the desktop editor/.test(message), `heron.check said ${JSON.stringify(message)}`);
 });
 
 it("opening the preview says it needs the desktop editor", async () => {
-  const doc = await vscode.workspace.openTextDocument(file("index.heron"));
+  const doc = await vscode.workspace.openTextDocument(file("index.spar"));
   await vscode.window.showTextDocument(doc);
   const message = await messageOf("heron.openPreviewToSide");
   ok(/needs the desktop editor/.test(message), `heron.openPreviewToSide said ${JSON.stringify(message)}`);

@@ -60,7 +60,7 @@ lane_go() {
   step go-check-sumtype; gopath=$(go env GOPATH); PATH="$PATH:$gopath/bin"; need go-check-sumtype "mise install"; go-check-sumtype ./...
   step "the language core's generated code is current"
   gen=$(mktemp -d "$root/.cache/gen.XXXXXX"); trap 'rm -rf "$gen"' EXIT
-  go run ./lang/ast/internal/astgen -grammar lang/grammar/heron.ungram \
+  go run ./lang/ast/internal/astgen -grammar lang/grammar/sparrow.ungram \
     -syntax "$gen/kinds_gen.go" -ast "$gen/nodes_gen.go"
   diff -q "$gen/kinds_gen.go" lang/syntax/kinds_gen.go
   diff -q "$gen/nodes_gen.go" lang/ast/nodes_gen.go
@@ -123,17 +123,17 @@ lane_shell() {
 lane_specs() {
   have vale && export HERON_REQUIRE_VALE=1 || echo "check: no Vale, so the prose lints are skipped"
   local t
-  for t in spec/sparrow spec/heron spec/authoring docs/sparrow docs/heron . heron go/adminiface/heron; do
+  for t in spec/sparrow docs/sparrow docs/heron . heron go/adminiface/heron; do
     step "$t: check, lint"; heron check "$t"; heron lint "$t"
   done
   step "fmt --check"
-  heron fmt --check spec docs index.heron heron/index.heron go/adminiface/heron
+  heron fmt --check spec docs index.spar heron/index.spar go/adminiface/heron
 }
 
 lane_lint() {
   step "no plan files: plans go into the spec or an issue"
   local plans
-  plans=$(git ls-files | grep -iE '(^|/)(plans|roadmap)/|(^|/)(plan|roadmap)[^/]*\.md$|(^|/)status\.md$' | grep -v '\.heron\.md$' || true)
+  plans=$(git ls-files | grep -iE '(^|/)(plans|roadmap)/|(^|/)(plan|roadmap)[^/]*\.md$|(^|/)status\.md$' | grep -v '\.spar\.md$' || true)
   [ -z "$plans" ] || { echo "$plans"; return 1; }
   step "go.work uses every Go module"
   [ "$(git ls-files '*go.mod' | xargs -n1 dirname | sed 's#^#./#' | sort)" = \

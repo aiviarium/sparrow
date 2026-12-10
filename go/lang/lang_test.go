@@ -16,7 +16,7 @@ import (
 
 const kindsImport = "git+https://example.com/acme//kinds@v1"
 
-var kinds = fstest.MapFS{"package.heron": {Data: []byte(`import("std/schema@1", "std/types@3")
+var kinds = fstest.MapFS{"package.spar": {Data: []byte(`import("std/schema@1", "std/types@3")
 
 kinds: package(version = "1.2.0") {
   HostType: enum {
@@ -51,7 +51,7 @@ func tree(files map[string]string) fstest.MapFS {
 func checkTree(t *testing.T, files map[string]string) *lang.Tree {
 	t.Helper()
 	tr, err := lang.Check(context.Background(), lang.Options{
-		Files: tree(files), Entry: "main.heron",
+		Files: tree(files), Entry: "main.spar",
 		Packages: map[string]iofs.FS{kindsImport: kinds},
 		Std:      []string{"std/schema", "std/types", "std/files"},
 	})
@@ -72,7 +72,7 @@ func errorsOf(tr *lang.Tree) string {
 }
 
 const main = `import("` + kindsImport + `", "std/files@1")
-include("./more.heron")
+include("./more.spar")
 
 /// The one thing.
 box: thing(name = "Box", hosts = [nest, workstation]) {
@@ -96,7 +96,7 @@ box: thing(name = "Box", hosts = [nest, workstation]) {
   }
 
   peek: task do {
-    return read("main.heron")
+    return read("main.spar")
   }
 
   spin: task do {
@@ -121,7 +121,7 @@ box: thing(name = "Box", hosts = [nest, workstation]) {
 `
 
 func TestNodes(t *testing.T) {
-	tr := checkTree(t, map[string]string{"main.heron": main, "more.heron": "/// Another.\nother: thing(name = \"Other\", size = 2)\n"})
+	tr := checkTree(t, map[string]string{"main.spar": main, "more.spar": "/// Another.\nother: thing(name = \"Other\", size = 2)\n"})
 	if e := errorsOf(tr); e != "" {
 		t.Fatal(e)
 	}
@@ -133,7 +133,7 @@ func TestNodes(t *testing.T) {
 	if !reflect.DeepEqual(box.Args, want) {
 		t.Errorf("box's args: %#v", box.Args)
 	}
-	if o := tr.Node("other"); o == nil || o.Args["size"] != int64(2) || o.File != "more.heron" || o.Doc != "Another." {
+	if o := tr.Node("other"); o == nil || o.Args["size"] != int64(2) || o.File != "more.spar" || o.Doc != "Another." {
 		t.Errorf("other: %+v", o)
 	}
 	lid := tr.Node("box.lid")
@@ -168,7 +168,7 @@ func TestNodes(t *testing.T) {
 }
 
 func TestCall(t *testing.T) {
-	tr := checkTree(t, map[string]string{"main.heron": main, "more.heron": ""})
+	tr := checkTree(t, map[string]string{"main.spar": main, "more.spar": ""})
 	ctx := context.Background()
 	r, err := tr.Call(ctx, "box.total", map[string]any{"n": 2, "config": map[string]any{"count": int64(5)}})
 	if err != nil {
@@ -189,8 +189,8 @@ func TestCall(t *testing.T) {
 }
 
 func TestClosed(t *testing.T) {
-	tr := checkTree(t, map[string]string{"main.heron": `import("git+https://example.com/acme//other@v1", "std/json@1")
-include("../outside.heron")
+	tr := checkTree(t, map[string]string{"main.spar": `import("git+https://example.com/acme//other@v1", "std/json@1")
+include("../outside.spar")
 `})
 	e := errorsOf(tr)
 	for _, want := range []string{"unknown package git+https://example.com/acme//other@v1", "unknown package std/json", "no such file"} {
@@ -198,7 +198,7 @@ include("../outside.heron")
 			t.Errorf("want %q in:\n%s", want, e)
 		}
 	}
-	_, err := lang.Check(context.Background(), lang.Options{Files: tree(map[string]string{"main.heron": ""}), Entry: "main.heron",
+	_, err := lang.Check(context.Background(), lang.Options{Files: tree(map[string]string{"main.spar": ""}), Entry: "main.spar",
 		Packages: map[string]iofs.FS{"std/types@3": kinds}})
 	if err == nil {
 		t.Error("a supplied package took a standard package's name")
@@ -223,7 +223,7 @@ box: thing(name = "Box") {
 // fail as a missing grant does (library_no_grants).
 func TestCallWithoutGrants(t *testing.T) {
 	tr, err := lang.Check(context.Background(), lang.Options{
-		Files: tree(map[string]string{"main.heron": reaching}), Entry: "main.heron",
+		Files: tree(map[string]string{"main.spar": reaching}), Entry: "main.spar",
 		Packages: map[string]iofs.FS{kindsImport: kinds},
 		Std:      []string{"std/schema", "std/types", "std/files", "std/process", "std/http"},
 	})
@@ -244,7 +244,7 @@ func TestCallWithoutGrants(t *testing.T) {
 // TestCallStopsWithContext: a call in a context that ended fails with the
 // context's error (library_bounded).
 func TestCallStopsWithContext(t *testing.T) {
-	tr := checkTree(t, map[string]string{"main.heron": main, "more.heron": ""})
+	tr := checkTree(t, map[string]string{"main.spar": main, "more.spar": ""})
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := tr.Call(cancelled, "box.spin", nil); !errors.Is(err, context.Canceled) {
@@ -278,10 +278,10 @@ func TestCheckStopsWithContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	files := &cancellingFS{
-		fs:     tree(map[string]string{"main.heron": `include("./more.heron")`, "more.heron": ""}),
+		fs:     tree(map[string]string{"main.spar": `include("./more.spar")`, "more.spar": ""}),
 		cancel: cancel,
 	}
-	_, err := lang.Check(ctx, lang.Options{Files: files, Entry: "main.heron"})
+	_, err := lang.Check(ctx, lang.Options{Files: files, Entry: "main.spar"})
 	if err != nil && !errors.Is(err, context.Canceled) {
 		t.Fatalf("a cancelled check: %v", err)
 	}

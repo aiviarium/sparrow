@@ -14,7 +14,7 @@ import (
 func checkSrc(t *testing.T, src string) *check.Result {
 	t.Helper()
 	dir := t.TempDir()
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ intro: section {
     }
 
     ok: example {
-      | ` + "```heron" + `
+      | ` + "```sparrow" + `
       | import("std/doc@2")
       | a: section {}
       | ` + "```" + `
@@ -382,7 +382,7 @@ cli: section {
 page: guide {
   | Run ${cli.sync.name}; --dry-run is ${cli.sync.dry_run} unless set. See [sync](#cli.sync).
 
-  | ` + "```heron" + `
+  | ` + "```sparrow" + `
   | not: checked {
   | ` + "```" + `
 

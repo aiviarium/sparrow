@@ -12,7 +12,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/types"
 )
 
-// TS writes `.heron/types.ts`, the TS types of every type and enum the
+// TS writes `.spar/types.ts`, the TS types of every type and enum the
 // project and its packages declare.
 func TS(in *Input) ([]registry.GeneratedFile, error) {
 	g := &tsGen{c: in.Checker}
@@ -56,7 +56,7 @@ func TS(in *Input) ([]registry.GeneratedFile, error) {
 	root.write(&b, "", true)
 
 	return []registry.GeneratedFile{
-		{Path: ".heron/types.ts", Content: []byte(b.String()), Ignored: true},
+		{Path: ".spar/types.ts", Content: []byte(b.String()), Ignored: true},
 	}, nil
 }
 

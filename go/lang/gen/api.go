@@ -19,11 +19,11 @@ import (
 // and for each facet the OpenAPI and OpenRPC documents the hub's HTTP and
 // JSON-RPC bridges would answer.
 const (
-	protoDir   = ".heron/proto"
-	sparrowDir = ".heron/sparrow"
-	cddlDir    = ".heron/cddl"
-	openAPIDir = ".heron/openapi"
-	openRPCDir = ".heron/openrpc"
+	protoDir   = ".spar/proto"
+	sparrowDir = ".spar/sparrow"
+	cddlDir    = ".spar/cddl"
+	openAPIDir = ".spar/openapi"
+	openRPCDir = ".spar/openrpc"
 )
 
 func registerAPI(r *registry.Registry) {

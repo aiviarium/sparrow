@@ -15,21 +15,21 @@ import (
 
 func TestIgnoreBlockKeepsTheRest(t *testing.T) {
 	in := "node_modules/\n"
-	once, _ := IgnoreBlock(in, OwnerGenerate, []string{"/.heron/", "/out.txt"})
+	once, _ := IgnoreBlock(in, OwnerGenerate, []string{"/.spar/", "/out.txt"})
 	if !strings.HasPrefix(once, "node_modules/\n\n"+BlockBegin+"\n# from heron generate\n") || !strings.Contains(once, "/out.txt\n"+BlockEnd) {
 		t.Fatalf("%q", once)
 	}
-	twice, _ := IgnoreBlock(once+"dist/\n", OwnerGenerate, []string{"/.heron/"})
+	twice, _ := IgnoreBlock(once+"dist/\n", OwnerGenerate, []string{"/.spar/"})
 	if strings.Contains(twice, "/out.txt") || !strings.HasSuffix(twice, "dist/\n") || strings.Count(twice, BlockBegin) != 1 {
 		t.Fatalf("%q", twice)
 	}
-	if again, _ := IgnoreBlock(twice, OwnerGenerate, []string{"/.heron/"}); again != twice {
+	if again, _ := IgnoreBlock(twice, OwnerGenerate, []string{"/.spar/"}); again != twice {
 		t.Fatal("not idempotent")
 	}
 	// Setup's section sits beside generate's, and neither erases the other.
-	both, _ := IgnoreBlock(twice, OwnerSetup, []string{"/.heron/", "/vendor/x/"})
-	both, _ = IgnoreBlock(both, OwnerGenerate, []string{"/.heron/", "/out.txt"})
-	want := "node_modules/\n\n" + BlockBegin + "\n# from heron generate\n/.heron/\n/out.txt\n# from heron run setup\n/.heron/\n/vendor/x/\n" + BlockEnd + "\ndist/\n"
+	both, _ := IgnoreBlock(twice, OwnerSetup, []string{"/.spar/", "/vendor/x/"})
+	both, _ = IgnoreBlock(both, OwnerGenerate, []string{"/.spar/", "/out.txt"})
+	want := "node_modules/\n\n" + BlockBegin + "\n# from heron generate\n/.spar/\n/out.txt\n# from heron run setup\n/.spar/\n/vendor/x/\n" + BlockEnd + "\ndist/\n"
 	if both != want {
 		t.Fatalf("got %q", both)
 	}
@@ -56,7 +56,7 @@ func checked(t *testing.T, files map[string]string) (*check.Result, string) {
 		os.MkdirAll(filepath.Dir(filepath.Join(dir, n)), 0o755)
 		os.WriteFile(filepath.Join(dir, n), []byte(s), 0o644)
 	}
-	id, err := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, err := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func checked(t *testing.T, files map[string]string) (*check.Result, string) {
 }
 
 func TestRunWritesTargetsAndTheBlock(t *testing.T) {
-	res, dir := checked(t, map[string]string{"index.heron": "import(\"std/types@3\")\n\nPet: type {\n  name: String\n}\n"})
+	res, dir := checked(t, map[string]string{"index.spar": "import(\"std/types@3\")\n\nPet: type {\n  name: String\n}\n"})
 	r := registry.New()
 	Register(r)
 	calls := 0
@@ -96,7 +96,7 @@ func TestRunWritesTargetsAndTheBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	ig, _ := os.ReadFile(filepath.Join(dir, ".gitignore"))
-	if !bytes.Contains(ig, []byte("/.heron/\n/out/names.txt\n")) {
+	if !bytes.Contains(ig, []byte("/.spar/\n/out/names.txt\n")) {
 		t.Fatalf("%s", ig)
 	}
 	again, err := Run(context.Background(), r, in, nil)
@@ -109,7 +109,7 @@ func TestRunWritesTargetsAndTheBlock(t *testing.T) {
 }
 
 func TestTSTypes(t *testing.T) {
-	res, dir := checked(t, map[string]string{"index.heron": `import("std/types@3")
+	res, dir := checked(t, map[string]string{"index.spar": `import("std/types@3")
 
 Status: enum {
   open: Self
@@ -128,7 +128,7 @@ Order: type {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 1 || files[0].Path != ".heron/types.ts" {
+	if len(files) != 1 || files[0].Path != ".spar/types.ts" {
 		t.Fatalf("files: %v", files)
 	}
 	types := string(files[0].Content)

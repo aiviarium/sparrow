@@ -27,7 +27,7 @@ func TestEveryStdPackageChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	major := func(dir string) string {
-		src, err := fs.ReadFile(resolve.StdFS(), dir+"/package.heron")
+		src, err := fs.ReadFile(resolve.StdFS(), dir+"/package.spar")
 		if err != nil {
 			return "1"
 		}
@@ -45,7 +45,7 @@ func TestEveryStdPackageChecks(t *testing.T) {
 	if len(imports) < 16 {
 		t.Fatalf("only %d standard packages: %v", len(imports), imports)
 	}
-	p := filepath.Join(t.TempDir(), "index.heron")
+	p := filepath.Join(t.TempDir(), "index.spar")
 	src := "import(" + strings.Join(imports, ", ") + ")\n"
 	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
 		t.Fatal(err)

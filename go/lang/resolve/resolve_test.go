@@ -62,17 +62,17 @@ func wantDiag(t *testing.T, tr *Tree, sub string) {
 // different spellings enters the tree once.
 func TestCanonicalIdentity(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"real/a.heron": "a_node = 1\n",
+		"real/a.spar": "a_node = 1\n",
 	})
 	link := filepath.Join(dir, "link")
 	if err := os.Symlink(filepath.Join(dir, "real"), link); err != nil {
 		t.Skip("symlinks unavailable:", err)
 	}
 	spellings := []string{
-		filepath.Join(dir, "real", "a.heron"),
-		filepath.Join(dir, "real", ".", "a.heron"),
-		filepath.Join(dir, "real", "..", "real", "a.heron"),
-		filepath.Join(link, "a.heron"),
+		filepath.Join(dir, "real", "a.spar"),
+		filepath.Join(dir, "real", ".", "a.spar"),
+		filepath.Join(dir, "real", "..", "real", "a.spar"),
+		filepath.Join(link, "a.spar"),
 	}
 	var first FileID
 	for i, s := range spellings {
@@ -92,21 +92,21 @@ func TestCanonicalIdentity(t *testing.T) {
 	if err := os.Chdir(dir); err != nil {
 		t.Fatal(err)
 	}
-	if id, _ := Canonical("link/a.heron"); id != first {
+	if id, _ := Canonical("link/a.spar"); id != first {
 		t.Errorf("relative spelling has identity %s, want %s", id, first)
 	}
 	// A file that doesn't exist yet gets the identity it will have.
-	want := FileID(filepath.Join(string(first.Dir()), "new.heron"))
-	if id, _ := Canonical(filepath.Join(link, "new.heron")); id != want {
+	want := FileID(filepath.Join(string(first.Dir()), "new.spar"))
+	if id, _ := Canonical(filepath.Join(link, "new.spar")); id != want {
 		t.Errorf("unsaved file has identity %s, want %s", id, want)
 	}
 
 	// Included through both spellings, the file joins the tree once.
 	root := writeTree(t, map[string]string{})
 	_ = root
-	idx := filepath.Join(dir, "index.heron")
-	os.WriteFile(idx, []byte(`include("./real/a.heron", "./link/a.heron", "./real/../real/a.heron")`+"\n"), 0o644)
-	tr := resolveDir(t, dir, "index.heron")
+	idx := filepath.Join(dir, "index.spar")
+	os.WriteFile(idx, []byte(`include("./real/a.spar", "./link/a.spar", "./real/../real/a.spar")`+"\n"), 0o644)
+	tr := resolveDir(t, dir, "index.spar")
 	wantNoDiags(t, tr)
 	if len(tr.Files) != 2 {
 		t.Fatalf("tree has %d files, want 2", len(tr.Files))
@@ -115,21 +115,21 @@ func TestCanonicalIdentity(t *testing.T) {
 
 func TestIncludeGuardAndMount(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron": `include("./model.heron", "./refunds/")
+		"index.spar": `include("./model.spar", "./refunds/")
 checks.{
-  include("./model.heron")
+  include("./model.spar")
 }
 `,
-		"model.heron":            "pet_kind = \"dog\"\n",
-		"refunds/index.heron":    "include(\"./*.heron\", \"!./draft.heron\")\n",
-		"refunds/window.heron":   "window_days = 30\n",
-		"refunds/draft.heron":    "draft_only = 1\n",
-		"refunds/sub/deep.heron": "deep = 1\n",
+		"model.spar":            "pet_kind = \"dog\"\n",
+		"refunds/index.spar":    "include(\"./*.spar\", \"!./draft.spar\")\n",
+		"refunds/window.spar":   "window_days = 30\n",
+		"refunds/draft.spar":    "draft_only = 1\n",
+		"refunds/sub/deep.spar": "deep = 1\n",
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	wantNoDiags(t, tr)
 	if tr.Find("pet_kind") == nil {
-		t.Error("model.heron should join the root flat")
+		t.Error("model.spar should join the root flat")
 	}
 	if tr.Find("checks.pet_kind") != nil {
 		t.Error("a second include must not copy the file")
@@ -152,11 +152,11 @@ checks.{
 
 func TestIncludeCycleIsFinite(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron": "include(\"./a.heron\")\n",
-		"a.heron":     "include(\"./b.heron\")\na_val = 1\n",
-		"b.heron":     "include(\"./a.heron\")\nb_val = 2\n",
+		"index.spar": "include(\"./a.spar\")\n",
+		"a.spar":     "include(\"./b.spar\")\na_val = 1\n",
+		"b.spar":     "include(\"./a.spar\")\nb_val = 2\n",
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	wantNoDiags(t, tr)
 	if tr.Find("a_val") == nil || tr.Find("b_val") == nil {
 		t.Error("both files of a cycle join the tree")
@@ -165,8 +165,8 @@ func TestIncludeCycleIsFinite(t *testing.T) {
 
 func TestDeclareEnterConflicts(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron": `import("./kinds.heron")
-include("./a.heron", "./b.heron")
+		"index.spar": `import("./kinds.spar")
+include("./a.spar", "./b.spar")
 
 // Entered before it's declared: resolution takes rounds.
 gauge {
@@ -179,11 +179,11 @@ gauge: widget {
 
 gauge: widget
 `,
-		"kinds.heron": "widget: kind\n",
-		"a.heron":     "shared = 1\n",
-		"b.heron":     "shared = 2\n",
+		"kinds.spar": "widget: kind\n",
+		"a.spar":     "shared = 1\n",
+		"b.spar":     "shared = 2\n",
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	wantDiag(t, tr, "gauge is declared twice")
 	wantDiag(t, tr, "shared is set in two files")
 	g := tr.Find("gauge")
@@ -200,11 +200,11 @@ gauge: widget
 
 func TestLaterAmendWinsWhenIncluded(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron":    "include(\"./base.heron\")\nretries = 3\nci.{\n  timeout = \"20m\"\n}\nci.timeout = \"30m\"\n",
-		"base.heron":     "retries = 1\n",
-		"settings.heron": "",
+		"index.spar":    "include(\"./base.spar\")\nretries = 3\nci.{\n  timeout = \"20m\"\n}\nci.timeout = \"30m\"\n",
+		"base.spar":     "retries = 1\n",
+		"settings.spar": "",
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	wantNoDiags(t, tr)
 	if v := tr.Find("retries").Value.Syntax().Text(); v != "3" {
 		t.Errorf("retries = %s, want the later amend 3", v)
@@ -215,17 +215,17 @@ func TestLaterAmendWinsWhenIncluded(t *testing.T) {
 }
 
 func TestSetTwiceInOneBody(t *testing.T) {
-	dir := writeTree(t, map[string]string{"index.heron": "a = 1\na = 2\n"})
-	wantDiag(t, resolveDir(t, dir, "index.heron"), "a is set twice in one body")
+	dir := writeTree(t, map[string]string{"index.spar": "a = 1\na = 2\n"})
+	wantDiag(t, resolveDir(t, dir, "index.spar"), "a is set twice in one body")
 }
 
 func TestMapsMergeAndAssignReplaces(t *testing.T) {
-	dir := writeTree(t, map[string]string{"index.heron": `ci.{
+	dir := writeTree(t, map[string]string{"index.spar": `ci.{
   retries = { main = 0, develop = 2 }
 }
 ci.retries.staging = 0
 `})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	wantNoDiags(t, tr)
 	for _, k := range []string{"main", "develop", "staging"} {
 		if tr.Find("ci.retries."+k) == nil {
@@ -236,12 +236,12 @@ ci.retries.staging = 0
 
 func TestScopedImports(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron":         "include(\"./ci.heron\", \"./docs.heron\")\n",
-		"ci.heron":            "import(\"./helpers/\")\nci_uses = 1\n",
-		"docs.heron":          "docs_uses = 1\n",
-		"helpers/index.heron": "helper: kind\n",
+		"index.spar":         "include(\"./ci.spar\", \"./docs.spar\")\n",
+		"ci.spar":            "import(\"./helpers/\")\nci_uses = 1\n",
+		"docs.spar":          "docs_uses = 1\n",
+		"helpers/index.spar": "helper: kind\n",
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	wantNoDiags(t, tr)
 	ci := tr.Find("ci_uses").Decl.Scope
 	docs := tr.Find("docs_uses").Decl.Scope
@@ -255,11 +255,11 @@ func TestScopedImports(t *testing.T) {
 
 func TestImportCycleIsAnError(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron": "import(\"./a.heron\")\n",
-		"a.heron":     "import(\"./b.heron\")\n",
-		"b.heron":     "import(\"./a.heron\")\n",
+		"index.spar": "import(\"./a.spar\")\n",
+		"a.spar":     "import(\"./b.spar\")\n",
+		"b.spar":     "import(\"./a.spar\")\n",
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	found := false
 	for _, d := range tr.PackageDiags() {
 		if strings.Contains(d.Message, "import cycle") {
@@ -273,31 +273,31 @@ func TestImportCycleIsAnError(t *testing.T) {
 
 func TestExportsMountOnce(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"pkgs/acme/ci/package.heron": `ci: package(version = "1.0") {
+		"pkgs/acme/ci/package.spar": `ci: package(version = "1.0") {
   Development: type
   development<export>: Development
 }
 `,
-		"pkgs/acme/other/package.heron": "development<export>: Thing\n",
-		"index.heron": `import("acme/ci@1")
-include("./more.heron")
+		"pkgs/acme/other/package.spar": "development<export>: Thing\n",
+		"index.spar": `import("acme/ci@1")
+include("./more.spar")
 development {
   max_open = 3
 }
 `,
-		"more.heron":  "import(\"acme/ci@1\")\n",
-		"clash.heron": "import(\"acme/ci@1\", \"acme/other@1\")\n",
+		"more.spar":  "import(\"acme/ci@1\")\n",
+		"clash.spar": "import(\"acme/ci@1\", \"acme/other@1\")\n",
 	})
 	r := New(NewLoader())
 	r.PackageDirs = []string{filepath.Join(dir, "pkgs")}
-	id, _ := Canonical(filepath.Join(dir, "index.heron"))
+	id, _ := Canonical(filepath.Join(dir, "index.spar"))
 	tr := r.Resolve(id)
 	wantNoDiags(t, tr)
 	d := tr.Find("development")
 	if d == nil || d.Shape != ShapeMounted || tr.Find("development.max_open") == nil {
 		t.Fatalf("development should be mounted once and entered: %+v", d)
 	}
-	id, _ = Canonical(filepath.Join(dir, "clash.heron"))
+	id, _ = Canonical(filepath.Join(dir, "clash.spar"))
 	wantDiag(t, r.Resolve(id), "two packages export development")
 }
 
@@ -305,17 +305,17 @@ development {
 // one is reported, never named from its text.
 func TestProseFileHeadings(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"guide.heron.md": "# Refund guide {#refund_guide}\n\nText.\n\n## Before you start {#before_you_start}\n\nMore.\n\n## Limits {#refund_limits}\n\n```heron\nlimit = 1\n```\n",
+		"guide.spar.md": "# Refund guide {#refund_guide}\n\nText.\n\n## Before you start {#before_you_start}\n\nMore.\n\n## Limits {#refund_limits}\n\n```sparrow\nlimit = 1\n```\n",
 	})
-	tr := resolveDir(t, dir, "guide.heron.md")
+	tr := resolveDir(t, dir, "guide.spar.md")
 	wantNoDiags(t, tr)
 	for _, p := range []string{"refund_guide", "refund_guide.before_you_start", "refund_guide.refund_limits.limit"} {
 		if tr.Find(p) == nil {
 			t.Errorf("%s missing", p)
 		}
 	}
-	dir = writeTree(t, map[string]string{"guide.heron.md": "# Refund guide\n\nText.\n"})
-	tr = resolveDir(t, dir, "guide.heron.md")
+	dir = writeTree(t, map[string]string{"guide.spar.md": "# Refund guide\n\nText.\n"})
+	tr = resolveDir(t, dir, "guide.spar.md")
 	if len(tr.Diags) != 1 || tr.Diags[0].Code != "unnamed" || tr.Find("refund_guide") != nil {
 		t.Errorf("a heading without a name: %v", tr.Diags)
 	}
@@ -327,10 +327,10 @@ func TestProseFileHeadings(t *testing.T) {
 // element's @name attributes are its annotations.
 func TestElementsDeclareNodes(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron": "include(\"./g.heron.md\")\n",
-		"g.heron.md":  "<howto id=\"h\" @display=\"How\">\nIntro with <em>stress</em>.\n\n<step id=\"a\">One.</step>\n\n<note>Aside.</note>\n</howto>\n\nText <kbd id=\"k\">K</kbd> and <kbd>L</kbd>.\n",
+		"index.spar": "include(\"./g.spar.md\")\n",
+		"g.spar.md":  "<howto id=\"h\" @display=\"How\">\nIntro with <em>stress</em>.\n\n<step id=\"a\">One.</step>\n\n<note>Aside.</note>\n</howto>\n\nText <kbd id=\"k\">K</kbd> and <kbd>L</kbd>.\n",
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	h := tr.Find("h")
 	if h == nil || h.Shape != ShapeElement || tr.Find("h.a") == nil || tr.Find("k") == nil {
 		t.Fatalf("nodes: %v", tr.Root.Children)
@@ -347,8 +347,8 @@ func TestElementsDeclareNodes(t *testing.T) {
 }
 
 func TestLocalsAreVisibleBelowOnly(t *testing.T) {
-	dir := writeTree(t, map[string]string{"index.heron": "a = 1\nlet base = 2\nb = 3\n"})
-	tr := resolveDir(t, dir, "index.heron")
+	dir := writeTree(t, map[string]string{"index.spar": "a = 1\nlet base = 2\nb = 3\n"})
+	tr := resolveDir(t, dir, "index.spar")
 	sc := tr.FileScope(tr.Entry.ID)
 	aStart, _ := tr.Find("a").Decl.Span()
 	bStart, _ := tr.Find("b").Decl.Span()
@@ -364,8 +364,8 @@ func TestLocalsAreVisibleBelowOnly(t *testing.T) {
 }
 
 func TestStdPackagesResolve(t *testing.T) {
-	dir := writeTree(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/schema@1\")\n"})
-	tr := resolveDir(t, dir, "index.heron")
+	dir := writeTree(t, map[string]string{"index.spar": "import(\"std/types@3\", \"std/schema@1\")\n"})
+	tr := resolveDir(t, dir, "index.spar")
 	wantNoDiags(t, tr)
 	if len(tr.PackageDiags()) > 0 {
 		t.Fatalf("std packages: %v", tr.PackageDiags())
@@ -382,11 +382,11 @@ func TestStdPackagesResolve(t *testing.T) {
 // states them: each names the entry and says what's wrong.
 func TestImportAndIncludeDiagnostics(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron": `import("std/nosuch@1", "std/doc", "std/doc@x", "std/doc@1", "std/spec@3", "npm:foo@1", "./nofile.heron")
-include("./missing.heron", 5)
+		"index.spar": `import("std/nosuch@1", "std/doc", "std/doc@x", "std/doc@1", "std/spec@3", "npm:foo@1", "./nofile.spar")
+include("./missing.spar", 5)
 `,
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	all := append(codes(tr), func() (out []string) {
 		for _, d := range tr.PackageDiags() {
 			out = append(out, d.Code+": "+d.Message)
@@ -400,8 +400,8 @@ include("./missing.heron", 5)
 		"std/doc@1: this binary contains std/doc@2; heron fix moves the tree to it",
 		"std/spec is a package of Heron's: check this tree with heron check",
 		"npm:foo@1: packages from npm and git are installed by `heron run setup`",
-		"cannot import ./nofile.heron: no such file",
-		"missing.heron: no such file",
+		"cannot import ./nofile.spar: no such file",
+		"missing.spar: no such file",
 		"expected String, got 5",
 	} {
 		found := false
@@ -420,10 +420,10 @@ include("./missing.heron", 5)
 // reaches a mounted name through the prefix, never bare.
 func TestMountedNamesArePrefixed(t *testing.T) {
 	dir := writeTree(t, map[string]string{
-		"index.heron":        "include(\"./orders/\")\n",
-		"orders/index.heron": "held = 1\n",
+		"index.spar":        "include(\"./orders/\")\n",
+		"orders/index.spar": "held = 1\n",
 	})
-	tr := resolveDir(t, dir, "index.heron")
+	tr := resolveDir(t, dir, "index.spar")
 	wantNoDiags(t, tr)
 	if tr.Find("orders.held") == nil {
 		t.Error("orders.held missing")
@@ -437,8 +437,8 @@ func TestMountedNamesArePrefixed(t *testing.T) {
 // import, at the majors the prelude names: std/core, std/types and std/doc.
 // The specification kinds aren't among them.
 func TestPreludePackagesResolve(t *testing.T) {
-	dir := writeTree(t, map[string]string{"index.heron": "uses = 1\n"})
-	tr := resolveDir(t, dir, "index.heron")
+	dir := writeTree(t, map[string]string{"index.spar": "uses = 1\n"})
+	tr := resolveDir(t, dir, "index.spar")
 	wantNoDiags(t, tr)
 	sc := tr.FileScope(tr.Entry.ID)
 	for _, n := range []string{"task", "type", "section", "example", "String"} {
@@ -458,8 +458,8 @@ func TestPreludePackagesResolve(t *testing.T) {
 // tree is read against that package meanwhile.
 func TestStdWrongMajorFix(t *testing.T) {
 	src := "import(\"std/types@2\")\nuses = 1\n"
-	dir := writeTree(t, map[string]string{"index.heron": src})
-	tr := resolveDir(t, dir, "index.heron")
+	dir := writeTree(t, map[string]string{"index.spar": src})
+	tr := resolveDir(t, dir, "index.spar")
 	var found bool
 	for _, d := range tr.Diags {
 		if len(d.Fixes) != 1 || len(d.Fixes[0].Edits) != 1 {

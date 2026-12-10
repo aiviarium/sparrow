@@ -6,7 +6,7 @@ package rpc
 // each interface as <interface>.interface.sparrow and .json; the schema of
 // every facet as schema.sparrow and schema.json; and the assets of a facet
 // that writes its views as assets (view_assets), each as assets/<hash in
-// hex>, all under .heron/sparrow/.
+// hex>, all under .spar/sparrow/.
 //
 // sparrow.lock, beside the tree's entry file and committed with it, holds
 // each facet's and service interface's readable form as released: generating writes a facet's

@@ -14,7 +14,7 @@ import (
 )
 
 // compat.json: the release manifest, the check, its messages and the
-// finding of facets by name and range (spec: spec/sparrow/compat.heron).
+// finding of facets by name and range (spec: spec/sparrow/compat.spar).
 
 func TestCompatAnnotationName(t *testing.T) {
 	if compat.InterfacesAnnotation != hub.InterfacesAnnotation {

@@ -1,0 +1,20 @@
+include(
+  "./intent.spar",
+  "./context.spar.md",
+  "./requirements.spar",
+  "./priorities.spar.md",
+  "./usecases.spar",
+  "./lifecycles.spar",
+  "./contract.spar",
+  "./layers.spar",
+  "./quality_checks.spar",
+  "./traceability.spar",
+  "./planning.spar.md",
+  "./layout.spar.md",
+)
+
+| The kinds a specification is written in, in three [layers](#heron.specifications.layers.layer): the intent, why the product exists and for whom; the specification, what must hold of it from outside; and the contract, the exact surface a consumer relies on. Then [lifecycles](#heron.specifications.lifecycles.lifecycle), the [layers](#heron.specifications.layers.layer) and the links between them, the checks a spec passes, the gaps the links leave, open questions and how a spec tree is laid out.
+
+specs_traceable: goal(measure = "Every requirement reaches a goal.") {{
+  Teams state what their product must do so that every requirement says why it exists and what implements it.
+}}

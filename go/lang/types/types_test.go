@@ -16,7 +16,7 @@ import (
 func check(t *testing.T, src string) []string {
 	t.Helper()
 	dir := t.TempDir()
-	p := filepath.Join(dir, "index.heron")
+	p := filepath.Join(dir, "index.spar")
 	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestStdPackagesCheckClean(t *testing.T) {
 			continue
 		}
 		major := "1"
-		if src, err := fs.ReadFile(resolve.StdFS(), e.Name()+"/package.heron"); err == nil {
+		if src, err := fs.ReadFile(resolve.StdFS(), e.Name()+"/package.spar"); err == nil {
 			if m := versionMajor.FindSubmatch(src); m != nil {
 				major = string(m[1])
 			}

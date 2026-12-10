@@ -5,13 +5,13 @@ import "testing"
 // A macro whose template inserts only whole arguments is a fragment in
 // all but name; one that builds a name from an argument stays a macro.
 func TestMacroAsFragment(t *testing.T) {
-	got := lintFiles(t, map[string]string{"index.heron": `import("std/schema@1", "std/spec@3")
+	got := lintFiles(t, map[string]string{"index.spar": `import("std/schema@1", "std/spec@3")
 
-builds(name: String): macro = (heron)"""
+builds(name: String): macro = (sparrow)"""
   list_${name}s(): call
 """
 
-static(who: Ref(actor), path: String): macro = (heron)"""
+static(who: Ref(actor), path: String): macro = (sparrow)"""
   greets: rule($who) {
     must {{ greet }}
   }
@@ -27,7 +27,7 @@ static(who: Ref(actor), path: String): macro = (heron)"""
 // fragment's declaration is: a finding there would repeat at every
 // invocation.
 func TestLintsSkipInvokedMembers(t *testing.T) {
-	got := lintFiles(t, map[string]string{"index.heron": `import("std/schema@1")
+	got := lintFiles(t, map[string]string{"index.spar": `import("std/schema@1")
 
 kit: package(version = "1.0") {
   lets: fragment(on = [section]) {

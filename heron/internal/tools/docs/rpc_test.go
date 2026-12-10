@@ -16,7 +16,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
-const parcelsEntry = "../../../examples/parcels/index.heron"
+const parcelsEntry = "../../../examples/parcels/index.spar"
 
 func parcelPages(t *testing.T) map[string]string {
 	t.Helper()
@@ -66,7 +66,7 @@ func TestBindingSwitch(t *testing.T) {
 		`data-binding="grpc" hidden>`, `data-lang="grpcurl"`, `data-lang="bufcurl"`,
 		`<span class="tk-kw">grpcurl</span>`, `parcels.example.com:443 acme.parcels.v1.ParcelsService/GetParcel`,
 		`-H &#39;tenant: acme&#39;`,
-		`buf</span> curl --protocol grpc --schema .heron/proto`,
+		`buf</span> curl --protocol grpc --schema .spar/proto`,
 		`curl</span> --get &#34;https://parcels.example.com/acme.parcels.v1.ParcelsService/GetParcel&#34;`, // GET for no side effects
 		`createConnectTransport`, `client.getParcel(`,
 		`&#34;method&#34;`, `parcels.get`, `&#34;jsonrpc&#34;`, // the envelope
@@ -227,7 +227,7 @@ func TestMessageTypePage(t *testing.T) {
 // an RPC service's never share a group.
 func TestTypesByAPI(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/apis@3", "std/http@3", "std/jsonrpc@3")
+	os.WriteFile(filepath.Join(dir, "index.spar"), []byte(`import("std/types@3", "std/apis@3", "std/http@3", "std/jsonrpc@3")
 
 cbor_codec: apis.encoding(media = "application/cbor")
 
@@ -251,7 +251,7 @@ A: type { x: String }
 P: type { y: String }
 R: type { z: String }
 `), 0o644)
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	nav := regexp.MustCompile(`(?s)<nav class="sidebar".*?</nav>`).FindString(f["web.a.html"])
 	// Each api's types right after its ops, in its own group, as a Types
 	// row that opens, closed unless the page is one of them.
@@ -290,24 +290,24 @@ func TestRPCGenerators(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{"acme.parcels.sparrow", "acme.parcels.json", "schema.sparrow", "schema.json"} {
-		if _, err := os.Stat(filepath.Join(dir, ".heron/sparrow", name)); err != nil {
+		if _, err := os.Stat(filepath.Join(dir, ".spar/sparrow", name)); err != nil {
 			t.Errorf("sparrow: %v", err)
 		}
 	}
-	src, err := os.ReadFile(filepath.Join(dir, ".heron/proto/acme/parcels/v1/parcels.proto"))
+	src, err := os.ReadFile(filepath.Join(dir, ".spar/proto/acme/parcels/v1/parcels.proto"))
 	if err != nil || !strings.Contains(string(src), "service ParcelsService {") {
 		t.Fatalf("proto: %v\n%s", err, src)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".heron/proto/buf.yaml")); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, ".spar/proto/buf.yaml")); err != nil {
 		t.Error("no buf.yaml")
 	}
 	// Run with no targets, neither is written.
 	dir2 := t.TempDir()
 	gen.Run(context.Background(), r, &gen.Input{Tree: res.Tree, Checker: res.Checker, Dir: dir2}, nil)
-	if _, err := os.Stat(filepath.Join(dir2, ".heron/proto")); err == nil {
+	if _, err := os.Stat(filepath.Join(dir2, ".spar/proto")); err == nil {
 		t.Error("proto ran without being asked for")
 	}
-	if _, err := os.Stat(filepath.Join(dir2, ".heron/sparrow")); err == nil {
+	if _, err := os.Stat(filepath.Join(dir2, ".spar/sparrow")); err == nil {
 		t.Error("sparrow ran without being asked for")
 	}
 }
@@ -316,12 +316,12 @@ func TestRPCGenerators(t *testing.T) {
 // in lower camel case, and json.key one member, in the docs.
 func TestJSONRPCNames(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/jsonrpc@3", "std/json@1")
+	os.WriteFile(filepath.Join(dir, "index.spar"), []byte(`import("std/types@3", "std/jsonrpc@3", "std/json@1")
 
 ls: service {
   hover(p: HoverParams): call(Hover) {
     over_a_name: example {
-      p = HoverParams(text_document = "file:///a.heron", line_number = 3)
+      p = HoverParams(text_document = "file:///a.spar", line_number = 3)
       returns = Hover(contents = "A name")
     }
   }
@@ -342,7 +342,7 @@ HoverParams: type {
 
 Hover: type { contents: String }
 `), 0o644)
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	h := f["ls.hover.html"]
 	mustHave(t, "hover", h, `<code class="fname">textDocument</code>`, `&#34;textDocument&#34;`, `&#34;line&#34;`, `Content-Length</span>`)
 	mustNotHave(t, "hover", h, `&#34;text_document&#34;`)
@@ -353,7 +353,7 @@ Hover: type { contents: String }
 // first, and apis with equal counts as declared.
 func TestAPIsBySize(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/http@3")
+	os.WriteFile(filepath.Join(dir, "index.spar"), []byte(`import("std/types@3", "std/http@3")
 
 small: service {
   a(): call(String)
@@ -381,7 +381,7 @@ also_http: http.binding(also, base_path = "/also") {
   d = get("/d")
 }
 `), 0o644)
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	nav := regexp.MustCompile(`(?s)<nav class="sidebar".*?</nav>`).FindString(f["big.b.html"])
 	b, s, a := strings.Index(nav, `>Big<`), strings.Index(nav, `>Small<`), strings.Index(nav, `>Also<`)
 	if b < 0 || s < 0 || a < 0 || !(b < s && s < a) {
@@ -432,7 +432,7 @@ func TestBindingPages(t *testing.T) {
 // display name.
 func TestReferenceGroups(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/schema@1", "std/types@3", "std/apis@3", "std/cbor@1")
+	os.WriteFile(filepath.Join(dir, "index.spar"), []byte(`import("std/schema@1", "std/types@3", "std/apis@3", "std/cbor@1")
 
 shop: package(version = "1.0") {
   Item: type {
@@ -470,7 +470,7 @@ shop: package(version = "1.0") {
   }
 }
 `), 0o644)
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	nav := regexp.MustCompile(`(?s)<nav class="sidebar".*?</nav>`).FindString(f["shop.orders.html"])
 	types := regexp.MustCompile(`(?s)data-key="types:shop\.Item\.html".*?</details>`).FindString(nav)
 	mustHave(t, "orders' types", types, `href="shop.Item.html"`, `href="shop.Items.html"`, `href="shop.Order.html"`)
@@ -487,7 +487,7 @@ func TestSubjectContracts(t *testing.T) {
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, "spec"), 0o755)
 	os.MkdirAll(filepath.Join(dir, "docs"), 0o755)
-	os.WriteFile(filepath.Join(dir, "spec", "index.heron"), []byte(`import("std/schema@1", "std/types@3", "std/apis@3", "std/http@3", "std/json@1", "std/cbor@1")
+	os.WriteFile(filepath.Join(dir, "spec", "index.spar"), []byte(`import("std/schema@1", "std/types@3", "std/apis@3", "std/http@3", "std/json@1", "std/cbor@1")
 
 shop: package(version = "1.0") {
   Item: type {
@@ -505,13 +505,13 @@ shop: package(version = "1.0") {
   item_file: format(cbor.codec, Item)
 }
 `), 0o644)
-	os.WriteFile(filepath.Join(dir, "docs", "index.heron"), []byte(`import("std/schema@1", "std/doc@2", "std/site@2", "../spec/")
+	os.WriteFile(filepath.Join(dir, "docs", "index.spar"), []byte(`import("std/schema@1", "std/doc@2", "std/site@2", "../spec/")
 
 site {
   subject = shop
 }
 `), 0o644)
-	_, f := lensFiles(t, filepath.Join(dir, "docs", "index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "docs", "index.spar"))
 	mustHave(t, "call page", f["shop.items.get.html"], `<dt>Bindings</dt><dd><a class="ref" href="shop.items_http.html"><code>items_http</code></a>`)
 	mustHave(t, "format page", f["shop.item_file.html"], `id="shop.item_file.cddl"`)
 	mustHave(t, "binding page", f["shop.items_http.html"], `<dt>Binding</dt><dd><code>http.binding</code></dd>`)
@@ -521,7 +521,7 @@ site {
 // and data, as the HTTP responses do.
 func TestJSONRPCErrorProse(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/jsonrpc@3")
+	os.WriteFile(filepath.Join(dir, "index.spar"), []byte(`import("std/types@3", "std/jsonrpc@3")
 
 files: service {
   @throws(NoFile)
@@ -541,7 +541,7 @@ NoFile: error(404, id = "files.NO_FILE") {
   | Returned when the URI names no file.
 }
 `), 0o644)
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	h := f["files.source.html"]
 	i := strings.Index(h, `<div class="responses rpc-errors">`)
 	if i < 0 {

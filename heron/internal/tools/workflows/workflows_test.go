@@ -36,7 +36,7 @@ func write(t *testing.T, files map[string]string) string {
 
 func checked(t *testing.T, dir string, pkgDirs ...string) *check.Result {
 	t.Helper()
-	id, err := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, err := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ review_then_fix: workflow {
 // The plan has the design's keys, orders steps after what they wait on,
 // and keeps a gate, a parallel step and a worktree step.
 func TestPlanGolden(t *testing.T) {
-	dir := write(t, map[string]string{"index.heron": planTree})
+	dir := write(t, map[string]string{"index.spar": planTree})
 	res := checked(t, dir)
 	all := workflows.Workflows(res.Tree, res.Checker)
 	if len(all) != 1 {
@@ -143,7 +143,7 @@ func TestPlanGolden(t *testing.T) {
 
 // A tree without a workflow writes nothing and says so.
 func TestWorkflowsNone(t *testing.T) {
-	dir := write(t, map[string]string{"index.heron": "import(\"std/doc@2\", \"std/spec@3\")\n\narea: feature {\n  | An area.\n}\n"})
+	dir := write(t, map[string]string{"index.spar": "import(\"std/doc@2\", \"std/spec@3\")\n\narea: feature {\n  | An area.\n}\n"})
 	var out strings.Builder
 	res, err := runTarget(t, dir, &out)
 	if err != nil || len(res.Written) != 0 || !strings.Contains(out.String(), "no workflows in the tree") {
@@ -156,7 +156,7 @@ func TestWorkflowsNone(t *testing.T) {
 
 // The manifest removes the plan of a workflow the tree no longer has.
 func TestManifestRemovesStale(t *testing.T) {
-	dir := write(t, map[string]string{"index.heron": planTree + `
+	dir := write(t, map[string]string{"index.spar": planTree + `
 other: workflow {
   | Another.
   ready: trigger {{ another }}
@@ -176,7 +176,7 @@ other: workflow {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(planTree), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(planTree), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := runTarget(t, dir, nil); err != nil {
@@ -193,7 +193,7 @@ other: workflow {
 
 // A plan file that isn't in the manifest is refused.
 func TestForeignFile(t *testing.T) {
-	dir := write(t, map[string]string{"index.heron": planTree})
+	dir := write(t, map[string]string{"index.spar": planTree})
 	if err := os.MkdirAll(filepath.Join(dir, ".agents/workflows"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestForeignFile(t *testing.T) {
 
 // skills.workflows is the folder when no --out is given.
 func TestTreeOut(t *testing.T) {
-	dir := write(t, map[string]string{"index.heron": `import("std/doc@2", "std/agents@2")
+	dir := write(t, map[string]string{"index.spar": `import("std/doc@2", "std/agents@2")
 
 skills.{
   workflows = "plans"
@@ -237,7 +237,7 @@ wf: workflow {
 // and two workflows that become one name are an error naming both.
 func TestFromPackages(t *testing.T) {
 	dir := write(t, map[string]string{
-		"pkgs/team/review/package.heron": `import("std/doc@2", "std/agents@2", "std/schema@1")
+		"pkgs/team/review/package.spar": `import("std/doc@2", "std/agents@2", "std/schema@1")
 
 review: package(version = "1.2") {
   team_review: workflow {
@@ -252,7 +252,7 @@ review: package(version = "1.2") {
   }
 }
 `,
-		"index.heron": `import("std/doc@2", "std/agents@2", "team/review@1")
+		"index.spar": `import("std/doc@2", "std/agents@2", "team/review@1")
 
 skills.{
   from = ["team/review@1"]
@@ -270,7 +270,7 @@ local_review: workflow {
 }
 `,
 	})
-	id, err := resolve.Canonical(filepath.Join(dir, "index.heron"))
+	id, err := resolve.Canonical(filepath.Join(dir, "index.spar"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ local_review: workflow {
 	}
 
 	// A clash with the tree's own workflow.
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/doc@2", "std/agents@2", "team/review@1")
+	if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(`import("std/doc@2", "std/agents@2", "team/review@1")
 
 skills.{
   from = ["team/review@1"]
@@ -326,7 +326,7 @@ team_review: workflow {
 // heron generate refuses the agent targets and their options: heron agents
 // writes those files.
 func TestGenerateRefusesAgentTargets(t *testing.T) {
-	dir := write(t, map[string]string{"index.heron": planTree})
+	dir := write(t, map[string]string{"index.spar": planTree})
 	r := registry.New()
 	cli.Register(r)
 	gen.Register(r)

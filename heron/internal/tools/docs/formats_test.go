@@ -10,7 +10,7 @@ import (
 // statements and CDDL, and a call whose result a format writes links it.
 func TestFormatPage(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/apis@3", "std/cbor@1")
+	os.WriteFile(filepath.Join(dir, "index.spar"), []byte(`import("std/types@3", "std/apis@3", "std/cbor@1")
 
 notes: service {
   export_all(): call(notes_archive.Archive)
@@ -34,7 +34,7 @@ Note: type {
   updated_at: Timestamp
 }
 `), 0o644)
-	_, f := lensFiles(t, filepath.Join(dir, "index.heron"))
+	_, f := lensFiles(t, filepath.Join(dir, "index.spar"))
 	h := f["notes_archive.html"]
 	mustHave(t, "format", h, `A CBOR file whose first element names it.`, `<code>cbor.codec</code>`, `<code>cbor.deterministic()</code>`, `CDDL`, `Archive = [&#34;acme-notes&#34;, notes: [* Note]]`, `updated_at: #6.1(int)`)
 	mustHave(t, "call", f["notes.export_all.html"], `Formats`, `notes_archive`)

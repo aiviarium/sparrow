@@ -14,7 +14,7 @@ tool that checks it. Both live here. The repository is public and trunk-based.
 | `packages/` | `sparrow` and `client`, the TypeScript packages |
 | `heron/` | Heron's Go module, on top of `go/lang`: the `heron` binary, the specification, docs and agent tooling, `std/` packages, the web assets and editor tooling |
 | `test-vectors/`, `tools/` | Wire vectors, their Go generator and their independent JS verifier |
-| `index.heron` | Sparrow's implementation tree: it imports `spec/sparrow` |
+| `index.spar` | Sparrow's implementation tree: it imports `spec/sparrow` |
 
 `go.work` joins the Go modules, and one Bun workspace at the root holds every JS package.
 `mise.toml` pins the tools; `mise install` gets them.

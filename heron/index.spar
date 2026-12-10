@@ -1,0 +1,13 @@
+// The Heron implementation's tree: the section of the spec it implements,
+// its docs package (the site's tree, whose examples the tests run too), both
+// read from this repository's spec/ and docs/, and the repository as its root
+// project. Nothing here amends the spec.
+import(
+  "std/impl@1",
+  "../spec/sparrow/",
+  "../docs/heron/",
+)
+
+project(".") {
+  implements = [sparrow.heron]
+}

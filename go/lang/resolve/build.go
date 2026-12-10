@@ -18,8 +18,8 @@ import (
 type Resolver struct {
 	Loader *Loader
 	// PackageDirs are searched for packages that aren't standard ones:
-	// "acme/widgets@1" is <dir>/acme/widgets/package.heron. This stands in
-	// for the registry until heron.lock and setup exist.
+	// "acme/widgets@1" is <dir>/acme/widgets/package.spar. This stands in
+	// for the registry until spar.lock and setup exist.
 	PackageDirs []string
 	// Context, when set, is the outermost scope of the trees Resolve reads
 	// (not of the packages they import), for excerpts that refer to names
@@ -667,7 +667,7 @@ func (b *builder) includes(site Site, entries []stringAt, target *Node, sc *Scop
 				if syntax.IsTemplate(string(id)) || syntax.IsFragmentFile(string(id)) {
 					continue
 				}
-				if strings.HasSuffix(string(id), ".heron") || strings.HasSuffix(string(id), ".heron.md") {
+				if strings.HasSuffix(string(id), ".spar") || strings.HasSuffix(string(id), ".spar.md") {
 					list = append(list, inc{id: id, site: ent.site})
 				}
 			}
@@ -680,7 +680,7 @@ func (b *builder) includes(site Site, entries []stringAt, target *Node, sc *Scop
 		}
 		if strings.HasSuffix(s, "/") || b.r.Loader.isDir(id) {
 			name := folderName(id)
-			idx, _ := join(string(id), "index.heron")
+			idx, _ := join(string(id), "index.spar")
 			list = append(list, inc{id: idx, mount: name, site: ent.site})
 			b.t.Targets[ent.site.N] = idx
 			continue
@@ -733,7 +733,7 @@ func displayPath(id FileID) string { return string(id) }
 // --- macro sources ---
 
 // macroSource reads the template file a macro's `source` argument names,
-// as `kinds(author: Ref(actor)): macro(source = "./kinds.macro.heron")`,
+// as `kinds(author: Ref(actor)): macro(source = "./kinds.macro.spar")`,
 // relative to the declaring file, with the tree's other files. The file
 // is the macro's alone: it's never part of the tree.
 func (b *builder) macroSource(n *Node, typ ast.Type, site Site) {
@@ -867,7 +867,7 @@ func (b *builder) pkg(spec string, from *File, site Site) *Package {
 		}
 		if strings.HasSuffix(spec, "/") || b.r.Loader.isDir(id) {
 			alias = folderName(id)
-			id, _ = join(string(id), "index.heron")
+			id, _ = join(string(id), "index.spar")
 		}
 		if !b.r.Loader.exists(id) {
 			b.errAt(site, "import", "cannot import %s: no such file", spec)
@@ -921,7 +921,7 @@ func (b *builder) pkg(spec string, from *File, site Site) *Package {
 			entry = StdEntry(name)
 		} else {
 			for _, d := range b.r.PackageDirs {
-				id, err := join(d, name+"/package.heron")
+				id, err := join(d, name+"/package.spar")
 				if err == nil && b.r.Loader.exists(id) {
 					entry = id
 					break

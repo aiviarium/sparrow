@@ -66,7 +66,7 @@ orphan: error(422) {
 // The gap lints and the layer's prose lints, each once.
 func TestGapAndLayerLints(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), gapsIndex)
+	write(t, filepath.Join(dir, "index.spar"), gapsIndex)
 	got, _ := lintDir(t, dir, lint.NewProseCache())
 	var codes []string
 	for _, f := range got {
@@ -103,7 +103,7 @@ func TestGapAndLayerLints(t *testing.T) {
 // rationale.
 func TestUnmotivated(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@2", "std/lint@1", "std/spec@3")
+	write(t, filepath.Join(dir, "index.spar"), `import("std/doc@2", "std/lint@1", "std/spec@3")
 
 desk: part {{ The console. }}
 
@@ -153,7 +153,7 @@ joins: rule(desk, refunds) {
 // from being an orphan; a soft @see doesn't.
 func TestOrphanCountsHardReferences(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@2", "std/lint@1", "std/spec@3", "std/types@3")
+	write(t, filepath.Join(dir, "index.spar"), `import("std/doc@2", "std/lint@1", "std/spec@3", "std/types@3")
 
 desk: part {{ The support console. }}
 
