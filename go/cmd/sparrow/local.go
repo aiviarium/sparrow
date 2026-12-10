@@ -79,6 +79,7 @@ func initLocal(dir string, port int) (string, error) {
 		"selfSigned": true,
 		"dataDir":    filepath.Join(dir, "data"),
 		"keys":       true,
+		"enroll":     true,
 		"web":        true,
 		"bootstrap":  []map[string]any{{"principal": k.Principal(), "credentialFile": token}},
 	})

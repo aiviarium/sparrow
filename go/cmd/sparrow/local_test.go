@@ -54,6 +54,11 @@ func TestInitLocalReusesFirstStart(t *testing.T) {
 	if cfg.Anonymous {
 		t.Fatal("anonymous access is on")
 	}
+	// A program on the machine can become a node with a token the
+	// administrator mints.
+	if !cfg.Enroll {
+		t.Fatal("enrolment is off")
+	}
 }
 
 // startLocal starts the local hub in dir and waits for its descriptor; done
