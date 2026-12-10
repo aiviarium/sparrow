@@ -1,4 +1,4 @@
-import("std/sparrow@2")
+import("std/sparrow@3")
 
 /// The interface through which a controller configures any hub.
 admin: service {

@@ -155,7 +155,7 @@ func TestSparrowHubAdmin(t *testing.T) {
 	}
 }
 
-const notesSrc = `import("std/types@3", "std/sparrow@2")
+const notesSrc = `import("std/types@3", "std/sparrow@3")
 
 notes: service {
   @throws(NoteNotFound)
@@ -212,7 +212,6 @@ InvalidNote: error(422) {
 
 acme_notes: sparrow.facet("acme.notes", version = "1.0.0", case = camel) {
   server("wss://notes.example.com/sparrow")
-  gateway("/sparrow/call")
 
   service(notes, name = "Notes") {
     get_note        = method<idempotent>()
@@ -245,7 +244,7 @@ func TestSparrowNotes(t *testing.T) {
 		t.Fatalf("%s", diags(res))
 	}
 	f := m.Facets[0]
-	if f.Name != "acme.notes" || f.ID != schema.FirstFreeFacetID || !f.Camel || f.Gateway != "/sparrow/call" || len(f.Servers) != 1 || f.Services[0].Name != "Notes" {
+	if f.Name != "acme.notes" || f.ID != schema.FirstFreeFacetID || !f.Camel || len(f.Servers) != 1 || f.Services[0].Name != "Notes" {
 		t.Fatalf("facet: %+v", f)
 	}
 	if len(f.Hash) != schema.HashLen || f.Hash[0] != schema.HashAlgSHA256 {
@@ -331,7 +330,7 @@ func TestSparrowParcels(t *testing.T) {
 		t.Fatalf("facets: %d", len(m.Facets))
 	}
 	f := m.Facets[0]
-	if f.Name != "acme.parcels" || f.Version != "1.0.0" || f.Def == nil || f.Gateway != "/sparrow/call" {
+	if f.Name != "acme.parcels" || f.Version != "1.0.0" || f.Def == nil {
 		t.Fatalf("facet: %+v %v", f, m.Diags)
 	}
 	if x := sparrowField(t, sparrowType(t, f, "Parcel"), "volumeCm3"); !x.Removed {
@@ -345,7 +344,7 @@ func TestSparrowParcels(t *testing.T) {
 	}
 }
 
-const shead = "import(\"std/types@3\", \"std/sparrow@2\")\n"
+const shead = "import(\"std/types@3\", \"std/sparrow@3\")\n"
 
 // The rows of the design doc's drift table that the other tests leave out:
 // dynamic, uuid, symbol, alias definitions, annotations and sparse
@@ -637,7 +636,7 @@ func TestSparrowCodes(t *testing.T) {
 // key, as plain text with its escapes resolved; a tombstone keeps its doc,
 // and a sparrow.ByteStream field is a byte stream.
 func TestSparrowDocKey(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": `import("std/types@3", "std/sparrow@2")
+	m, res := build(t, map[string]string{"index.heron": `import("std/types@3", "std/sparrow@3")
 
 /// Files.
 files: service {

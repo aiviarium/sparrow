@@ -1,10 +1,12 @@
 // std/apis: what a service's bindings share, from the APIs tab: the
 // interface transports implement, where a binding is served, and the
 // encodings its bodies are written in. A transport is declared in a package
-// beside the binding kinds it carries, and implemented in heron.
+// beside the binding kinds it carries, and implemented in heron. A binding
+// kind of a transport package binds every call of its service by the default
+// mapping, and with its `only` flag those it lists.
 import("std/schema@1")
 
-apis: package(version = "2.0", requires = ["std/types@3"]) {
+apis: package(version = "3.0", requires = ["std/types@3"]) {
   /// A protocol that carries a service's calls and notifications through
   /// the bindings its package declares.
   Transport: interface {

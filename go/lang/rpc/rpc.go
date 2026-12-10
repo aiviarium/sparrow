@@ -59,6 +59,7 @@ type Model struct {
 	sparrowFacets map[string]*SparrowFacet
 	sparrowIfaces map[string]*SparrowFacet
 	ifaceOf       map[*resolve.Node]*SparrowFacet
+	facetOf       map[*resolve.Node]*SparrowFacet
 	lock          *SparrowLock
 	fileOrder     map[resolve.FileID]int
 	sparrowOps    map[*resolve.Node]*SparrowMethod
@@ -253,8 +254,6 @@ type JSONAPI struct {
 	Batch    bool
 	Servers  []string
 	Methods  []*JSONMethod
-	// Bound reports whether the binding binds every call, with all_calls.
-	Bound bool
 	// Names are the names std/json's statements in the binding give its
 	// parameters and the members of the types they reach.
 	Names jsonnames.Names
@@ -660,6 +659,7 @@ func Build(t *resolve.Tree, c *types.Checker) *Model {
 		sparrowFacets: map[string]*SparrowFacet{},
 		sparrowIfaces: map[string]*SparrowFacet{},
 		ifaceOf:       map[*resolve.Node]*SparrowFacet{},
+		facetOf:       map[*resolve.Node]*SparrowFacet{},
 		fileOrder:     map[resolve.FileID]int{},
 		sparrowOps:    map[*resolve.Node]*SparrowMethod{},
 		typeIn:        map[*resolve.Node]*Message{},
@@ -698,6 +698,11 @@ func Build(t *resolve.Tree, c *types.Checker) *Model {
 		}
 		walk(sc.Node)
 	}
+	m.lock = readSparrowLock(t)
+	for i, f := range t.Files {
+		m.fileOrder[f.ID] = i
+	}
+	m.buildSparrowFacets(t)
 	for _, b := range m.Bindings.Bindings {
 		if b.Service == nil || !Own(b.Node) {
 			continue
@@ -711,26 +716,9 @@ func Build(t *resolve.Tree, c *types.Checker) *Model {
 			m.buildJSON(b)
 		}
 	}
-	for i, f := range t.Files {
-		m.fileOrder[f.ID] = i
-	}
-	m.lock = readSparrowLock(t)
-	for _, f := range m.Bindings.Facets {
-		if f.Kind == "sparrow.interface" && Own(f.Node) {
-			m.r.use(f.Node)
-			if x := m.buildSparrow(f, true); x != nil {
-				m.Interfaces = append(m.Interfaces, x)
-				m.ifaceOf[f.Node] = x
-			}
-		}
-	}
-	for _, f := range m.Bindings.Facets {
-		if f.Kind == "sparrow.facet" && Own(f.Node) {
-			m.r.use(f.Node)
-			if x := m.buildSparrow(f, false); x != nil {
-				m.Facets = append(m.Facets, x)
-			}
-		}
+	for _, f := range m.Facets {
+		m.annotate(f)
+		m.assembleSparrow(f)
 	}
 	m.finishSparrow()
 	m.reservedCodes()
@@ -742,7 +730,7 @@ func Build(t *resolve.Tree, c *types.Checker) *Model {
 func (m *Model) HTTPBound(op *resolve.Node) bool {
 	for _, e := range m.Bindings.EntriesOf(op) {
 		switch e.Binding.Transport {
-		case "http", "ws":
+		case "http":
 			return true
 		}
 	}
@@ -757,8 +745,8 @@ func entryArg(e *bind.Entry, index int, name string) ast.Expr {
 	return e.Args.Get(index, name)
 }
 
-// entrySite is where an entry is written, or its binding when all_calls
-// binds it.
+// entrySite is where an entry is written, or its binding when the default
+// mapping binds it.
 func entrySite(e *bind.Entry) resolve.Site {
 	if e.Site.N != nil {
 		return e.Site
@@ -770,11 +758,14 @@ func (m *Model) buildService(b *bind.Binding) {
 	r := m.r
 	api := b.Service
 	pkgExpr := b.Args.Get(1, "package")
-	if pkgExpr == nil {
-		return
-	}
 	pkgName := bind.Text(pkgExpr)
-	if !packageName.MatchString(pkgName) {
+	if pkgExpr == nil {
+		f := m.facetOf[api]
+		if f == nil {
+			return
+		}
+		pkgName = derivedPackage(f.Name, f.Version)
+	} else if !packageName.MatchString(pkgName) {
 		m.errorf(b.Args.SiteOf(pkgExpr), "proto", "%s isn't a protobuf package: write lower-case words joined by dots, as acme.parcels.v1", pkgName)
 		return
 	}
@@ -1119,7 +1110,17 @@ func (m *Model) typeMessage(pkg *Package, t Type) *Message {
 		}
 		fs = append(fs, x)
 	}
-	if Own(d) {
+	nums, tombs := m.tagNumbers(pkg, name)
+	tagged := Own(d) && nums != nil && !hasNumber(fs)
+	for _, p := range parts {
+		tagged = tagged && nums[p.node] > 0
+	}
+	if tagged {
+		for i, p := range parts {
+			fs[i].n = nums[p.node]
+		}
+		msg.Reserved = append(msg.Reserved, tombs...)
+	} else if Own(d) {
 		m.number(name, fs, msg.Reserved)
 	} else {
 		n := 0
@@ -1147,6 +1148,38 @@ func (m *Model) typeMessage(pkg *Package, t Type) *Message {
 		msg.Fields = append(msg.Fields, f)
 	}
 	return msg
+}
+
+func hasNumber(fs []numField) bool {
+	for _, f := range fs {
+		if f.has {
+			return true
+		}
+	}
+	return false
+}
+
+// tagNumbers are the numbers of a message's members where its package's
+// facet has the type and the binding numbers none: each member's tag plus
+// one, and the numbers of its tombstones to reserve
+// (sparrow.language.apis.grpc.numbering.auto_numbers).
+func (m *Model) tagNumbers(pkg *Package, name string) (map[*resolve.Node]int, []int) {
+	for _, s := range pkg.Services {
+		f := m.facetOf[s.API]
+		if f == nil || f.byKey[name] == nil {
+			continue
+		}
+		nums, tombs := map[*resolve.Node]int{}, []int(nil)
+		for _, x := range f.byKey[name].Fields {
+			if x.Removed {
+				tombs = append(tombs, int(x.Tag)+1)
+			} else if x.Node != nil {
+				nums[x.Node] = int(x.Tag) + 1
+			}
+		}
+		return nums, tombs
+	}
+	return nil, nil
 }
 
 // encoding applies field<sint> or field<fixed> to an integer field.
@@ -1497,7 +1530,7 @@ func (m *Model) errorsOf(op *resolve.Node, pkg *Package) []Error {
 func (m *Model) buildJSON(b *bind.Binding) {
 	r := m.r
 	api := b.Service
-	j := &JSONAPI{API: api, Binding: b, Framing: "http", Encoding: "json", Servers: b.Servers(), Bound: b.AllCalls, Names: jsonnames.Read(b.Stmts)}
+	j := &JSONAPI{API: api, Binding: b, Framing: "http", Encoding: "json", Servers: b.Servers(), Names: jsonnames.Read(b.Stmts)}
 	if v := bind.Variant(b.Args.Get(-1, "framing")); v != "" {
 		j.Framing = v
 	}
@@ -1522,6 +1555,9 @@ func (m *Model) buildJSON(b *bind.Binding) {
 			continue
 		}
 		jm := &JSONMethod{Op: op, API: j, Name: op.Name, ByPosition: apiPositional}
+		if sm := m.sparrowOps[op]; sm != nil {
+			jm.Name = sm.Name
+		}
 		if v := bind.Text(entryArg(e, 0, "name")); v != "" {
 			jm.Name = v
 		}
@@ -1545,7 +1581,12 @@ func (m *Model) buildJSON(b *bind.Binding) {
 			}
 		}
 		if streams && !jm.Notification {
-			m.errorf(entrySite(e), "jsonrpc", "%s streams, and a JSON-RPC method answers once", op.Name)
+			// A stream isn't carried by default: the hub answers it with
+			// unimplemented, as its bridge says.
+			if !e.Implicit {
+				m.errorf(entrySite(e), "jsonrpc", "%s streams, and a JSON-RPC method answers once", op.Name)
+			}
+			continue
 		}
 		for _, p := range params {
 			jp := JSONParam{Name: p.name, Wire: j.Names.Param(p.syn), Type: p.typ, Optional: p.optional, Doc: p.doc}

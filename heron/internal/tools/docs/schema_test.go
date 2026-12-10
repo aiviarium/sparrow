@@ -378,7 +378,7 @@ func TestBrandMarks(t *testing.T) {
 func TestOverloadedKindPage(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	src := `import("std/schema@1", "std/types@3", "std/doc@2", "std/proto@2", "std/sparrow@2", "std/jsonrpc@2", "std/site@2")
+	src := `import("std/schema@1", "std/types@3", "std/doc@2", "std/proto@3", "std/sparrow@3", "std/jsonrpc@3", "std/site@2")
 
 site {
   schema = ["std/*"]
@@ -442,8 +442,8 @@ ui: package(version = "1.0") {
 	for _, c := range []struct{ schema, want string }{
 		{"", "ui@0"},
 		{"site {\n  reference = false\n  schema = [\"std/*\"]\n}\n", ""},
-		{"site {\n  schema = [\"std/doc\", \"std/ht*\"]\n}\n", "ui@0 std/doc@2 std/http@2"},
-		{"site {\n  schema = [\"std/types\", \"std/sparrow\"]\n}\n", "ui@0 std/types@3 std/sparrow@2"},
+		{"site {\n  schema = [\"std/doc\", \"std/ht*\"]\n}\n", "ui@0 std/doc@2 std/http@3"},
+		{"site {\n  schema = [\"std/types\", \"std/sparrow\"]\n}\n", "ui@0 std/types@3 std/sparrow@3"},
 	} {
 		if got := strings.Join(groups(c.schema), " "); got != c.want {
 			t.Errorf("%q: the reference lists %q, want %q", c.schema, got, c.want)

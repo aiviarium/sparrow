@@ -1,8 +1,8 @@
 // std/cbor: CBOR encoding (RFC 8949) and the shapes CDDL (RFC 8610) writes,
 // from the Data tab.
-import("std/schema@1", "std/apis@2")
+import("std/schema@1", "std/apis@3")
 
-cbor: package(version = "1.0", requires = ["std/types@3", "std/apis@2"]) {
+cbor: package(version = "1.0", requires = ["std/types@3", "std/apis@3"]) {
   codec: apis.encoding(media = "application/cbor")
 
   /// How a record's member names become the keys of its map.

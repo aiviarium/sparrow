@@ -9,7 +9,7 @@ import (
 )
 
 // specSrc holds one of each kind std/spec gives a specification.
-const specSrc = `import("std/doc@2", "std/spec@3", "std/types@3", "std/http@2", "std/site@2")
+const specSrc = `import("std/doc@2", "std/spec@3", "std/types@3", "std/http@3", "std/site@2")
 
 Status: enum {
   OPEN: Self

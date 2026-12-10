@@ -20,7 +20,7 @@ func TestParcelsBindings(t *testing.T) {
 	set := bind.All(res.Tree, res.Checker)
 	var b strings.Builder
 	for _, x := range set.Bindings {
-		fmt.Fprintf(&b, "%s %s %s all=%v servers=%v\n", x.Name(), x.Transport, x.Kind, x.AllCalls, x.Servers())
+		fmt.Fprintf(&b, "%s %s %s only=%v servers=%v\n", x.Name(), x.Transport, x.Kind, x.Only, x.Servers())
 		for _, e := range x.Entries {
 			var places []string
 			for p, pl := range e.Place {
@@ -48,9 +48,9 @@ func TestParcelsBindings(t *testing.T) {
 	}
 	got := b.String()
 	for _, want := range []string{
-		"parcels_http http http.binding all=false servers=[https://parcels.example.com]",
+		"parcels_http http http.binding only=true servers=[https://parcels.example.com]",
 		"get_parcel get /parcels/:id [] implicit=false [tenant=header(Tenant)]",
-		"parcels_grpc proto proto.service all=true",
+		"parcels_grpc proto proto.service only=false",
 		"upload_scans   [] implicit=true",
 		". field id 1",
 		". reserved Parcel 4",
@@ -58,7 +58,6 @@ func TestParcelsBindings(t *testing.T) {
 		"parcels_sparrow sparrow sparrow.service",
 		"get_parcel method  [idempotent]",
 		"watch_parcel method  [shared]",
-		". gateway  /sparrow/call",
 		". sigil InvalidAddress ",
 	} {
 		if !strings.Contains(got, want) {

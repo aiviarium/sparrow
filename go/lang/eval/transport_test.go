@@ -10,7 +10,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/registry"
 )
 
-const transportSrc = `import("std/schema@1", "std/types@3", "std/apis@2")
+const transportSrc = `import("std/schema@1", "std/types@3", "std/apis@3")
 
 wire: package(version = "1.0") {
   carrier: apis.transport

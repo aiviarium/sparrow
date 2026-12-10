@@ -793,7 +793,7 @@ let url = (f) => "file://" + path.join(dir, f)
       if (await page.locator(".diagram-view [data-pane=table]").first().isHidden()) fail.push(`${f}: the table view doesn't show`)
     }
     // Examples and Try it.
-    if (src.includes("data-tryit") && /picker/.test(src) && !globalThis.tryDone) {
+    if (src.includes("data-tryit") && /picker/.test(src) && src.includes('data-lang="http"') && !globalThis.tryDone) {
       globalThis.tryDone = true
       await ready(f)
       await page.click(".examples [data-lang=http]")

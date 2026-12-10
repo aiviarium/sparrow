@@ -1311,7 +1311,7 @@ func (c *Checker) entryValue(e ast.Expr, f Field, sc *resolve.Scope, file *resol
 		if hint == "" {
 			hint = closestParam(bound, na.Ident().Text)
 		}
-		c.errorf(file, na.N, "unknown-argument", "%s takes no argument %s, and %s has no parameter %s%s", d.Name, na.Ident().Text, f.Name, na.Ident().Text, hint)
+		c.errorf(file, na.N, "binding", "%s has no parameter %s: a binding places what its call declares and adds nothing%s", f.Name, na.Ident().Text, hint)
 		c.expr(na.Expr(), sc, file, nil)
 		own = append(own[:i], own[i+1:]...)
 		i--

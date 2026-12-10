@@ -4,7 +4,7 @@ import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, isAbsolute, join } from "node:path";
 
 /** The built-in generation targets `heron generate` lists. */
-export const generateTargets = ["ts", "docs", "agents", "asyncapi", "proto", "openrpc", "sparrow"];
+export const generateTargets = ["ts", "docs", "agents", "proto", "openrpc", "sparrow"];
 
 /** The `heron` arguments of each command the extension runs in a task. */
 export const cliCommands: Record<string, { title: string; args: string[] }> = {

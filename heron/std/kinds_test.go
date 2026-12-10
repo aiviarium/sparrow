@@ -489,7 +489,7 @@ site {
 // drift table's deprecated row.
 func TestSparrowDeprecatedField(t *testing.T) {
 	dir := t.TempDir()
-	src := "import(\"std/sparrow@2\", \"std/spec@3\")\n" + `
+	src := "import(\"std/sparrow@3\", \"std/spec@3\")\n" + `
 shop: service {
   get(id: String): call(Item)
 }

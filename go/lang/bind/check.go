@@ -14,8 +14,9 @@ import (
 
 // Check reports what's wrong with a tree's contracts on every transport:
 // a notification that would need an answer, a service that implements
-// another without declaring what it declares, and an HTTP binding's
-// entries that don't say where everything goes or can't be negotiated.
+// another without declaring what it declares, a service with two bindings
+// of one protocol, and an HTTP binding's entries that don't say where
+// everything goes or can't be negotiated.
 func Check(t *resolve.Tree, c *types.Checker) diag.List {
 	var ds diag.List
 	errorf := func(s resolve.Site, code, format string, args ...any) {
@@ -26,6 +27,11 @@ func Check(t *resolve.Tree, c *types.Checker) diag.List {
 		}
 		ds.Errorf(file, start, end, code, format, args...)
 	}
+	type bridge struct {
+		svc       *resolve.Node
+		transport string
+	}
+	first := map[bridge]*Binding{}
 	project.Own(t, func(n *resolve.Node) bool {
 		switch {
 		case IsNotification(c, n):
@@ -33,7 +39,18 @@ func Check(t *resolve.Tree, c *types.Checker) diag.List {
 		case IsService(c, n):
 			implements(c, n, errorf)
 		case IsBinding(c, n):
-			if b := Read(c, n); b != nil && b.Transport == "http" {
+			b := Read(c, n)
+			if b == nil {
+				break
+			}
+			if k := (bridge{b.Service, b.Transport}); b.Service != nil && DefaultMapped(b.Transport) {
+				if prev := first[k]; prev != nil {
+					errorf(n.Decl, "binding", "%s has a %s binding already, %s: a facet carries one mapping for each protocol", b.Service.Name, b.Transport, prev.Name())
+				} else {
+					first[k] = b
+				}
+			}
+			if b.Transport == "http" {
 				checkHTTP(c, b, errorf)
 			}
 		}
@@ -68,7 +85,8 @@ func notification(c *types.Checker, n *resolve.Node, errorf reporter) {
 
 // implements reports a service that implements another but doesn't
 // declare each of its calls and notifications as it does. A service with
-// no calls or notifications of its own takes them as they are.
+// no calls or notifications of its own takes them as they are, and so does
+// one whose own are all others: it adds to the interface's.
 func implements(c *types.Checker, svc *resolve.Node, errorf reporter) {
 	ifaces := Implements(c, svc)
 	if len(ifaces) == 0 {
@@ -88,8 +106,16 @@ func implements(c *types.Checker, svc *resolve.Node, errorf reporter) {
 			errorf(svc.Decl, "implements", "%s can't implement itself", svc.Name)
 			continue
 		}
-		for _, m := range Members(c, i) {
+		members := Members(c, i)
+		redeclared := false
+		for _, m := range members {
+			redeclared = redeclared || own[m.Name] != nil
+		}
+		for _, m := range members {
 			mine := own[m.Name]
+			if !redeclared {
+				break
+			}
 			if mine == nil {
 				errorf(svc.Decl, "implements", "%s implements %s but doesn't declare %s: declare every call and notification of it, or none to take them as they are", svc.Name, i.Name, m.Name)
 				continue

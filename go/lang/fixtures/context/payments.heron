@@ -2,7 +2,7 @@
 // tab's model block is included, so its declarations are reused as written;
 // the rest stand for names the tabs use but none declares, kept as small as
 // the examples need.
-import("std/http@2")
+import("std/http@3")
 
 include("./examples/sparrow.language.data.types.data_types.heron")
 

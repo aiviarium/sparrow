@@ -29,7 +29,7 @@ func Register(r *registry.Registry) {
 		{Name: "repeated-import", Summary: "an import that an enclosing scope already makes", Run: wrap(repeatedImport)},
 		{Name: "rpc-code", Summary: "a JSON-RPC code in the reserved range", Run: wrap(rpcCodes)},
 		{Name: "redundant-code", Summary: "an override of an error's code that sets the code its status derives", Run: wrap(redundantCodes)},
-		{Name: "package-migration", Summary: "a name of std/spec or std/site written without importing it, or a qualified name that moved between the standard packages, with a fix that imports or renames it", Run: wrap(packageMigration)},
+		{Name: "package-migration", Summary: "a name of std/spec or std/site written without importing it, a qualified name that moved between the standard packages, or a binding or gateway statement of std 2.x, with a fix that imports, renames or rewrites it", Run: wrap(packageMigration)},
 		{Name: "macro-as-fragment", Summary: "a macro whose template inserts only whole arguments, which a fragment says as tree", Run: wrap(macroAsFragment)},
 		{Name: "sparrow-release", Summary: "a Sparrow facet that moves ids its released version in sparrow.lock gives: a field dropped without a tombstone, methods reordered", Run: wrap(sparrowRelease)},
 		{Name: "check-target", Summary: "a check task that names no node", Run: wrap(checkTarget)},

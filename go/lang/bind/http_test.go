@@ -13,7 +13,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
-const reportsTree = `import("std/types@3", "std/http@2", "std/json@1", "std/cbor@1")
+const reportsTree = `import("std/types@3", "std/http@3", "std/json@1", "std/cbor@1")
 
 reports: service {
   @throws(ReportNotFound)

@@ -1,15 +1,16 @@
 // std/sparrow: Sparrow protocol v2 facets and interfaces, from the APIs and
-// Data tabs. A facet binds contract services to the services of a Sparrow
-// facet, their calls and notifications to its methods, and the types they
-// reach to the facet's type definitions. It holds what an author decides:
-// names, the version, which calls are methods, their flags, inputs and
-// annotations. It holds no ids: they're assigned in the order written, so a
-// removed method, field or type keeps its slot with `removed(…)`. An
-// interface is the same with every id written, since conformance compares
-// ids and shapes byte for byte.
-import("std/schema@1", "std/apis@2")
+// Data tabs. Every service is a facet with nothing written for it; a facet
+// block overrides what the defaults give. It binds contract services to the
+// services of a Sparrow facet, their calls and notifications to its methods,
+// and the types they reach to the facet's type definitions, and holds what
+// an author decides: names, the version, which calls are methods, their
+// flags, inputs and annotations. It holds no ids: they're assigned in the
+// order written, so a removed method, field or type keeps its slot with
+// `removed(…)`. An interface is the same with every id written, since
+// conformance compares ids and shapes byte for byte.
+import("std/schema@1", "std/apis@3")
 
-sparrow: package(version = "2.0", requires = ["std/types@3", "std/apis@2"]) {
+sparrow: package(version = "3.0", requires = ["std/types@3", "std/apis@3"]) {
   /// Sparrow's status codes (core 8), numbered as its spec numbers them:
   /// gRPC's codes from 0 to 16, then the protocol's own. An error is
   /// answered with one from `cancelled` to `unauthenticated`; `ok` and the
@@ -54,7 +55,8 @@ sparrow: package(version = "2.0", requires = ["std/types@3", "std/apis@2"]) {
   /// output: its bytes travel as a byte token beside the message.
   ByteStream: type
 
-  /// A Sparrow facet: its name, its version, `1.0.0` where it's left out,
+  /// A Sparrow facet that overrides the default facet of the services it
+  /// names: its name, its version, `1.0.0` where it's left out,
   /// the case its names are written in, and the interface it implements,
   /// whose definitions it takes with their fixed ids. The node or hub
   /// assigns the facet id; the facet's types, services, methods and sigils
@@ -64,7 +66,6 @@ sparrow: package(version = "2.0", requires = ["std/types@3", "std/apis@2"]) {
   facet(name: String, version?: String, case?: Case, implements?: Ref(interface), doc_key?: String): kind(layer = Layer.CONTRACT) {
     accept(kind = service)
     accept(kind = apis.server)
-    accept(kind = gateway)
     accept(kind = code)
     accept(kind = sigil)
     accept(kind = symbol)
@@ -193,10 +194,4 @@ sparrow: package(version = "2.0", requires = ["std/types@3", "std/apis@2"]) {
 
   /// A key of the annotations of every method of the facet.
   method_annotation(key: String, value: Any): kind
-
-  /// The facet's HTTP gateway, as `gateway("/sparrow/call")`: a `POST` to
-  /// the path, the facet's name and the method's, with the input as JSON,
-  /// newline-delimited JSON for streams, and an HTTP status derived from
-  /// the code.
-  gateway(path: String): kind
 }

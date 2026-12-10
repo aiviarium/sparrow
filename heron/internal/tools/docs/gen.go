@@ -137,7 +137,6 @@ func (s *Site) DataJS() []byte { return s.dataJS() }
 // Register installs the docs renderers and the `docs` generation target.
 func Register(r *registry.Registry) {
 	registerRenderers(r)
-	registerAsyncAPI(r)
 	registerRPC(r)
 	registerAgents(r)
 	registerDev(r)
@@ -299,28 +298,6 @@ func buildSite(ctx context.Context, r *registry.Registry, t *resolve.Tree, c *ty
 	vj, _ := json.Marshal(versions)
 	files = append(files, File{Path: "versions.json", Content: append(vj, '\n')})
 	return files, ls, nil
-}
-
-// asyncAPIDir is where `heron generate asyncapi` writes its documents.
-const asyncAPIDir = ".heron/asyncapi"
-
-func registerAsyncAPI(r *registry.Registry) {
-	if err := r.SetGenerator(registry.Generator{Path: "docs.asyncapi", Target: "asyncapi", OnRequest: true, Generate: func(ctx context.Context, in any) ([]registry.GeneratedFile, error) {
-		gi := in.(*gen.Input)
-		var out []registry.GeneratedFile
-		docs := AsyncAPI(gi.Tree, gi.Checker)
-		names := make([]string, 0, len(docs))
-		for n := range docs {
-			names = append(names, n)
-		}
-		sort.Strings(names)
-		for _, n := range names {
-			out = append(out, registry.GeneratedFile{Path: asyncAPIDir + "/" + n, Content: docs[n], Ignored: true})
-		}
-		return out, nil
-	}}); err != nil {
-		panic(err)
-	}
 }
 
 // openRPCDir is where `heron generate openrpc` writes. The other targets

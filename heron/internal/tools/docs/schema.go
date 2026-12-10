@@ -270,7 +270,7 @@ var stdPackages = struct {
 }{pkgs: map[string]*resolve.Package{}}
 
 // loadStd resolves a standard package by its import string, as
-// "std/http@2", or returns nil.
+// "std/http@3", or returns nil.
 func loadStd(spec string) *resolve.Package {
 	stdPackages.Lock()
 	defer stdPackages.Unlock()

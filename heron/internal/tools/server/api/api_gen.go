@@ -38,7 +38,7 @@ type Service interface {
 // Routes binds each op to its handler on s.
 func Routes(s Service) []route.Route {
 	return []route.Route{
-		{Op: "spec_server.agent_export", Method: "GET", Path: "/api/v1/agents", Stream: false, Socket: false, Handler: func(w http.ResponseWriter, r *http.Request) {
+		{Op: "spec_server.agent_export", Method: "GET", Path: "/api/v1/agents", Stream: false, Handler: func(w http.ResponseWriter, r *http.Request) {
 			p_path := r.URL.Query().Get("path")
 			out, err := s.AgentExport(r.Context(), p_path)
 			if err != nil {
@@ -47,7 +47,7 @@ func Routes(s Service) []route.Route {
 			}
 			route.WriteJSON(w, out)
 		}},
-		{Op: "spec_server.skills_export", Method: "GET", Path: "/api/v1/skills", Stream: false, Socket: false, Handler: func(w http.ResponseWriter, r *http.Request) {
+		{Op: "spec_server.skills_export", Method: "GET", Path: "/api/v1/skills", Stream: false, Handler: func(w http.ResponseWriter, r *http.Request) {
 			p_level := r.URL.Query().Get("level")
 			p_skill := r.URL.Query().Get("skill")
 			out, err := s.SkillsExport(r.Context(), p_level, p_skill)
@@ -57,7 +57,7 @@ func Routes(s Service) []route.Route {
 			}
 			route.WriteJSON(w, out)
 		}},
-		{Op: "spec_server.workflows_export", Method: "GET", Path: "/api/v1/workflows", Stream: false, Socket: false, Handler: func(w http.ResponseWriter, r *http.Request) {
+		{Op: "spec_server.workflows_export", Method: "GET", Path: "/api/v1/workflows", Stream: false, Handler: func(w http.ResponseWriter, r *http.Request) {
 			p_workflow := r.URL.Query().Get("workflow")
 			out, err := s.WorkflowsExport(r.Context(), p_workflow)
 			if err != nil {

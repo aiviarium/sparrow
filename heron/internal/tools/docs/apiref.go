@@ -47,9 +47,6 @@ func (s *Site) apiReference(ref *Area) []NavGroup {
 				continue
 			}
 			m, _ := httpRoute(s, op)
-			if m == "" && wsRoute(s, op) != "" {
-				m = "WS"
-			}
 			if m == "" {
 				m = s.navMethod(op)
 			}

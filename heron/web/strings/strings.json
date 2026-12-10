@@ -137,7 +137,7 @@
       "negotiation": "Content negotiation",
       "sigils": "Sigils",
       "codes": "Error codes",
-      "gateway": "HTTP gateway",
+      "gateway": "Default HTTP route",
       "calls": "Calls"
     },
     "label": {
@@ -253,7 +253,7 @@
       "facet": "Facet",
       "facet_id": "Facet id",
       "facet_hash": "Facet hash",
-      "gateway": "HTTP gateway",
+      "gateway": "Default HTTP route",
       "method_id": "Method id",
       "service_id": "Service id",
       "flags": "Flags",

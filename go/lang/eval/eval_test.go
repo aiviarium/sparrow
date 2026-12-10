@@ -300,7 +300,7 @@ demo: task<confirm> do {
 }
 
 func TestMacros(t *testing.T) {
-	h := load(t, `import("std/types@3", "std/http@2")
+	h := load(t, `import("std/types@3", "std/http@3")
 
 resource_ops(name: String, path: String): macro = (heron)"""
   @http<get>("$path")

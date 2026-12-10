@@ -108,8 +108,8 @@ func Go(a *API, pkg string) ([]byte, error) {
 	b.WriteString("}\n\n")
 	b.WriteString("// Routes binds each op to its handler on s.\nfunc Routes(s Service) []route.Route {\n\treturn []route.Route{\n")
 	for _, op := range a.Ops {
-		fmt.Fprintf(&b, "\t\t{Op: %q, Method: %q, Path: %q, Stream: %v, Socket: %v, Handler: %s},\n",
-			"spec_server."+op.Name, op.Method, op.Path, op.Stream() != nil, op.Socket, a.goHandler(op))
+		fmt.Fprintf(&b, "\t\t{Op: %q, Method: %q, Path: %q, Stream: %v, Handler: %s},\n",
+			"spec_server."+op.Name, op.Method, op.Path, op.Stream() != nil, a.goHandler(op))
 	}
 	b.WriteString("\t}\n}\n")
 	src, err := format.Source(b.Bytes())
@@ -128,9 +128,6 @@ func (a *API) goParamType(p Param) string {
 
 func (a *API) goSig(op *Op) string {
 	name := goName(op.Name)
-	if op.Socket {
-		return name + "(w http.ResponseWriter, r *http.Request)"
-	}
 	ps := []string{"ctx context.Context"}
 	for _, p := range op.Params {
 		ps = append(ps, p.Name+" "+a.goParamType(p))
@@ -148,9 +145,6 @@ func (a *API) goSig(op *Op) string {
 
 func (a *API) goHandler(op *Op) string {
 	name := goName(op.Name)
-	if op.Socket {
-		return "func(w http.ResponseWriter, r *http.Request) { s." + name + "(w, r) }"
-	}
 	var b strings.Builder
 	b.WriteString("func(w http.ResponseWriter, r *http.Request) {\n")
 	args := []string{"r.Context()"}

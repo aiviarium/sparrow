@@ -148,3 +148,64 @@ pages: site.tabs {
 		t.Errorf("heron check after the fix: exit %d\n%s", code, out.String())
 	}
 }
+
+// `heron fix` moves bindings to the 3.0 packages of std/http, std/jsonrpc
+// and std/proto and keeps what they bound: one that listed calls gains
+// `only`, `all_calls` goes since every binding binds all by default now, one
+// that listed none stays, and a facet's `gateway(…)` statement goes. The
+// tree then checks clean.
+func TestFixCommandMovesBindings(t *testing.T) {
+	dir := t.TempDir()
+	src := `import("std/schema@1", "std/types@3", "std/http@2", "std/proto@2", "std/jsonrpc@2", "std/sparrow@2")
+
+x: service {
+  a(): call
+  b(): call
+}
+
+x_http: http.binding(x) {
+  a = get("/a")
+}
+
+x_grpc: proto.service<all_calls>(x, "a.v1") {}
+
+x_rpc: jsonrpc.binding(x) {}
+
+x_sparrow: sparrow.facet("acme.x") {
+  gateway("/sparrow/call")
+
+  service(x) {
+    a = method()
+    b = method()
+  }
+}
+`
+	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := registry.New()
+	Register(r)
+	var out, errb strings.Builder
+	env := &registry.Env{Dir: dir, Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb}
+	if code := langcli.Main(r, []string{"fix"}, env); code != 0 {
+		t.Fatalf("heron fix: exit %d\n%s%s", code, out.String(), errb.String())
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "index.heron"))
+	for _, want := range []string{
+		`"std/http@3", "std/proto@3", "std/jsonrpc@3", "std/sparrow@3"`,
+		"x_http: http.binding<only>(x) {",
+		`x_grpc: proto.service(x, "a.v1") {}`,
+		"x_rpc: jsonrpc.binding(x) {}",
+	} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("index.heron lacks %q:\n%s", want, b)
+		}
+	}
+	if strings.Contains(string(b), "gateway") || strings.Contains(string(b), "all_calls") {
+		t.Errorf("index.heron keeps what is gone:\n%s", b)
+	}
+	out.Reset()
+	if code := langcli.Main(r, []string{"check"}, env); code != 0 || out.Len() > 0 {
+		t.Errorf("heron check after the fix: exit %d\n%s", code, out.String())
+	}
+}

@@ -1,4 +1,4 @@
-import("std/apis@2", "std/cbor@1")
+import("std/apis@3", "std/cbor@1")
 
 // The notes example's archive format, with the contract type it reaches.
 

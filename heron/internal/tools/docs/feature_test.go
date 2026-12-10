@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const featureTree = `import("std/doc@2", "std/site@2", "std/spec@3", "std/types@3", "std/http@2", "std/proto@2")
+const featureTree = `import("std/doc@2", "std/site@2", "std/spec@3", "std/types@3", "std/http@3", "std/proto@3")
 
 sell: goal {{ Customers buy what they want. }}
 
@@ -73,7 +73,7 @@ payments_http: http.binding(payments) {
   create_refund = post("/refunds", payment = query())
 }
 
-payments_grpc: proto.service<all_calls>(payments, "shop.v1") {
+payments_grpc: proto.service(payments, "shop.v1") {
 }
 `
 

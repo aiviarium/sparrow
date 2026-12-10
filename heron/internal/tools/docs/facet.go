@@ -77,9 +77,6 @@ func (s *Site) facetPage(c *Ctx) error {
 		}
 		fact("docs.label.servers", strings.Join(us, " "))
 	}
-	if f.Gateway != "" {
-		fact("docs.label.gateway", `<code class="path">`+esc(f.Gateway)+`</code>`)
-	}
 	if a := annotationsHTML(f.Annotations); a != "" {
 		fact("docs.label.annotations", a)
 	}
@@ -194,12 +191,12 @@ func (s *Site) facetPage(c *Ctx) error {
 		c.refTable([]string{label("docs.col.error"), label("docs.col.code"), label("docs.label.error_detail")}, rows)
 	}
 
-	// The HTTP gateway: each method's call with curl.
-	if f.Gateway != "" {
+	// The default HTTP route: each method's call with curl.
+	{
 		var ex []string
 		for _, svc := range f.Services {
 			for _, m := range svc.Methods {
-				if m.Op == nil || m.ByteStream || m.GatewayPath() == "" {
+				if m.Op == nil || m.CallPath() == "" {
 					continue
 				}
 				o := s.readOp(m.Op)
@@ -442,7 +439,7 @@ func (s *Site) bindingPage(c *Ctx) error {
 		if e.Site.N != nil {
 			written = `<code>` + esc(strings.Join(strings.Fields(e.Site.N.Text()), " ")) + `</code>`
 		} else if e.Implicit {
-			written = `<code>all_calls</code>`
+			written = `default`
 		}
 		rows = append(rows, []string{call, written})
 	}

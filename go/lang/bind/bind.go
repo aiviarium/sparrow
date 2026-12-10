@@ -28,7 +28,7 @@ type Binding struct {
 	// block, an anonymous node.
 	Node *resolve.Node
 	// Kind is the binding kind's path in its package, as "http.binding",
-	// "proto.service", "jsonrpc.binding", "ws.socket" or
+	// "proto.service", "jsonrpc.binding" or
 	// "sparrow.service"; for a kind of another package, its path there.
 	Kind string
 	// Transport is the name of the package that declares the kind, as
@@ -42,11 +42,12 @@ type Binding struct {
 	// Args are the binding kind's arguments, Flags its flags.
 	Args  Args
 	Flags []string
-	// AllCalls is the all_calls flag: every call the binding doesn't list
-	// is bound too, with the kind's defaults.
-	AllCalls bool
+	// Only is the only flag: the binding binds the calls it lists and no
+	// others, where a binding of std/http, std/jsonrpc or std/proto binds
+	// every call it doesn't list by the default mapping.
+	Only bool
 	// Entries are the calls and notifications it exposes, in the order
-	// written; with all_calls, every one in the service's order.
+	// written; unless it's Only, every one in the service's order.
 	Entries []*Entry
 	// Stmts are the statements of its body, as server(…) and code(…).
 	Stmts []*Stmt
@@ -75,7 +76,7 @@ type Entry struct {
 	// Call is the call or notification it's named after.
 	Call *resolve.Node
 	// Kind is the name of the kind of the entry's value, as "get",
-	// "method" or "notification"; "" for one all_calls binds.
+	// "method" or "notification"; "" for one the default mapping binds.
 	Kind string
 	// Args are the value's own arguments, Flags its flags.
 	Args  Args
@@ -83,10 +84,10 @@ type Entry struct {
 	// Place holds where the entry places the call's parameters, by
 	// parameter name, as tenant = header("Tenant").
 	Place map[string]*Placement
-	// Site is the entry's `name = value` member; nil for one all_calls
-	// binds.
+	// Site is the entry's `name = value` member; nil for one the default
+	// mapping binds.
 	Site resolve.Site
-	// Implicit marks an entry all_calls binds.
+	// Implicit marks an entry the default mapping binds.
 	Implicit bool
 	// Stmts are the statements of the entry's block, as returns(…) in
 	// `create = post("/notes") { returns(…) }`.
@@ -293,7 +294,7 @@ func Read(c *types.Checker, n *resolve.Node) *Binding {
 	b.Kind, b.Transport, b.Package = kindName(c, n)
 	b.Args = argsOf(project.KindArgs(n), n.Decl)
 	b.Flags = project.KindFlags(n)
-	b.AllCalls = Has(b.Flags, "all_calls")
+	b.Only = Has(b.Flags, "only")
 	b.Service = c.EntryTarget(n)
 	listed := map[*resolve.Node]bool{}
 	for _, ch := range n.Children {
@@ -317,7 +318,7 @@ func Read(c *types.Checker, n *resolve.Node) *Binding {
 			}
 		}
 	}
-	if b.AllCalls && b.Service != nil {
+	if !b.Only && b.Service != nil && DefaultMapped(b.Transport) {
 		k := c.KindOf(n)
 		for _, m := range Members(c, b.Service) {
 			if listed[m] {
@@ -345,6 +346,13 @@ func Read(c *types.Checker, n *resolve.Node) *Binding {
 		})
 	}
 	return b
+}
+
+// DefaultMapped reports whether a transport's bindings map the calls they
+// list no entry for by the default mapping: std/http's, std/jsonrpc's and
+// std/proto's. A Sparrow facet lists the methods it has.
+func DefaultMapped(transport string) bool {
+	return transport == "http" || transport == "jsonrpc" || transport == "proto"
 }
 
 // Members are a service's calls and notifications in the order written,

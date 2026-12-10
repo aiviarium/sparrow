@@ -87,7 +87,7 @@ test("commands: check, lint, generate docs, and generate with the targets picked
   assert.deepEqual(cliCommands["heron.generateDocs"].args, ["generate", "docs"]);
   assert.deepEqual(generateArgs(["ts", "proto"]), ["generate", "ts", "proto"]);
   assert.deepEqual(generateArgs([]), ["generate"]);
-  assert.deepEqual(generateTargets, ["ts", "docs", "agents", "asyncapi", "proto", "openrpc", "sparrow"]);
+  assert.deepEqual(generateTargets, ["ts", "docs", "agents", "proto", "openrpc", "sparrow"]);
 });
 
 test("the preview's policy: nothing by default, style and script by nonce, no network", () => {

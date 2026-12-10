@@ -392,26 +392,6 @@ func basePath(s *Site, n *resolve.Node) string {
 	return ""
 }
 
-// wsRoute returns the WebSocket path of a service's first socket, or of a
-// call's message: its own path, or its socket's.
-func wsRoute(s *Site, n *resolve.Node) string {
-	for _, e := range s.rpc().Bindings.EntriesOf(n) {
-		if e.Binding.Transport != "ws" {
-			continue
-		}
-		if p := e.Args.String(0, "path"); p != "" {
-			return p
-		}
-		return e.Binding.Args.String(-1, "path")
-	}
-	for _, b := range s.rpc().Bindings.OfService(n) {
-		if b.Transport == "ws" {
-			return b.Args.String(-1, "path")
-		}
-	}
-	return ""
-}
-
 // servers are the URLs of a service's bindings, in order, each once.
 func servers(s *Site, svc *resolve.Node) []string {
 	var out []string

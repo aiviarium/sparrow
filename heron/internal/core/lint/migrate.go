@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/lang/ast"
+	"github.com/aiviarium/sparrow/go/lang/bind"
 	"github.com/aiviarium/sparrow/go/lang/diag"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/go/lang/syntax"
@@ -22,7 +24,16 @@ import (
 //     as site.title, site.toc and so on.
 //
 // The imports' majors are the resolver's to move: its finding on a wrong
-// major carries a fix of its own.
+// major carries a fix of its own. Moving a tree to the 3.0 packages of
+// std/http, std/jsonrpc and std/proto also changes what a binding binds, which
+// the migration keeps as it was:
+//
+//   - a binding that lists calls binds only those at 2.x, so it gains the
+//     flag `only`, which is the 3.0 way to say so; one that listed none
+//     stays as it is;
+//   - the flag `all_calls` of 2.x is every binding's default now, so it goes;
+//   - the statement `gateway("/sparrow/call")` of a Sparrow facet goes, since
+//     every method has the default route.
 
 // heronImports are the packages of Heron's that the prelude once, or std/doc,
 // supplied, as imported now.
@@ -63,6 +74,7 @@ func packageMigration(in *Input) {
 			own[string(f.ID)] = f
 		}
 	}
+	bindingMigration(in, own)
 	// seen is what an edit imports already, whichever name asks for it.
 	seen := map[string]bool{}
 	loader := resolve.New(resolve.NewLoader())
@@ -75,6 +87,13 @@ func packageMigration(in *Input) {
 		if to, ok := movedName(path); ok {
 			in.ReportFix(nil, f, start, start+len(path), diag.Warning, fmt.Sprintf("%s is written %s now", path, to),
 				[]diag.Fix{{Title: "write " + to, Edits: []diag.Edit{{File: string(f.ID), Start: start, End: start + len(path), New: to}}}})
+			continue
+		}
+		if path == "gateway" {
+			if a, b, ok := statementLine(f.Src, start, "gateway("); ok {
+				in.ReportFix(nil, f, start, start+len(path), diag.Warning, "gateway(…) is gone: every method has the default route",
+					[]diag.Fix{{Title: "remove the statement", Edits: []diag.Edit{{File: string(f.ID), Start: a, End: b}}}})
+			}
 			continue
 		}
 		first, _, _ := strings.Cut(path, ".")
@@ -93,6 +112,77 @@ func packageMigration(in *Input) {
 			}
 			break
 		}
+	}
+}
+
+// statementLine is the whole line of a statement that starts with a call, as
+// a range with its newline, when nothing else shares the line.
+func statementLine(src string, at int, call string) (int, int, bool) {
+	a := strings.LastIndexByte(src[:at], '\n') + 1
+	b := strings.IndexByte(src[at:], '\n')
+	if b < 0 {
+		b = len(src)
+	} else {
+		b += at + 1
+	}
+	line := strings.TrimSpace(src[a:b])
+	return a, b, strings.HasPrefix(line, call) && strings.HasSuffix(line, ")") && strings.TrimSpace(src[a:at]) == ""
+}
+
+// bindingMigration keeps what a binding binds across the 3.0 packages of
+// std/http, std/jsonrpc and std/proto: see the package migration.
+func bindingMigration(in *Input, own map[string]*resolve.File) {
+	// moved are the files whose imports of these packages the resolver moves
+	// in this pass: a binding in one of them, or in a file of the tree whose
+	// entry they are in, is one of 2.x.
+	moved := map[string]bool{}
+	for _, d := range in.Diags {
+		if d.Code == "import" {
+			for _, p := range []string{"std/http@", "std/jsonrpc@", "std/proto@"} {
+				moved[d.File] = moved[d.File] || strings.HasPrefix(d.Message, p)
+			}
+		}
+	}
+	for _, b := range bind.All(in.Tree, in.Checker).Bindings {
+		f := own[string(b.Node.Decl.File.ID)]
+		if f == nil || b.Node.Decl.N == nil || !bind.DefaultMapped(b.Transport) {
+			continue
+		}
+		nt, ok := (ast.Declare{N: b.Node.Decl.N}).Type().(ast.NamedType)
+		if !ok {
+			continue
+		}
+		var keep []string
+		dropped, listed := false, false
+		for _, t := range nt.Flags().Idents() {
+			if t.Text == "all_calls" {
+				dropped = true
+			} else {
+				keep = append(keep, t.Text)
+			}
+		}
+		for _, e := range b.Entries {
+			listed = listed || !e.Implicit
+		}
+		msg, title := "the flag all_calls is every binding's default now", "drop all_calls"
+		if !dropped && (moved[string(f.ID)] || moved[string(in.Tree.Entry.ID)]) && listed && !b.Only {
+			keep = append(keep, "only")
+			msg, title = "a binding binds every call by default now: only keeps it to the calls it lists", "add only"
+		} else if !dropped {
+			continue
+		}
+		start, end := 0, 0
+		if nt.Flags().N != nil {
+			start, end = nt.Flags().N.Span()
+		} else if ids := nt.Path().Idents(); len(ids) > 0 {
+			start = ids[len(ids)-1].End()
+			end = start
+		}
+		text := ""
+		if len(keep) > 0 {
+			text = "<" + strings.Join(keep, ", ") + ">"
+		}
+		in.ReportFix(b.Node, f, start, end, diag.Warning, msg, []diag.Fix{{Title: title, Edits: []diag.Edit{{File: string(f.ID), Start: start, End: end, New: text}}}})
 	}
 }
 

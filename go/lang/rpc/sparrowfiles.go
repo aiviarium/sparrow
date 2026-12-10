@@ -8,7 +8,7 @@ package rpc
 // .heron/sparrow/.
 //
 // sparrow.lock, beside the tree's entry file and committed with it, holds
-// each facet's readable form as released: generating writes a facet's
+// each facet's and service interface's readable form as released: generating writes a facet's
 // entry when the lock has none for its version, and keeps it while the
 // facet's version stays the same. The checker compares each facet with its
 // entry, since ids follow the order written: a field dropped without a
@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 
@@ -41,25 +42,32 @@ type SparrowLock struct {
 // LockedFacet is a facet's readable form, as generated and as the lock
 // records it.
 type LockedFacet struct {
-	ID       uint64        `json:"id,omitempty"`
-	Name     string        `json:"name"`
-	Version  string        `json:"version"`
-	Hash     string        `json:"hash"`
-	Services []jsonService `json:"services"`
-	Types    []jsonType    `json:"types"`
-	Sigils   []jsonSigil   `json:"sigils"`
-	Retired  []jsonRetired `json:"retired,omitempty"`
+	ID      uint64 `json:"id,omitempty"`
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Hash    string `json:"hash"`
+	// Interface marks a service interface, whose ids the lock holds still.
+	Interface bool          `json:"interface,omitempty"`
+	Services  []jsonService `json:"services"`
+	Types     []jsonType    `json:"types"`
+	Sigils    []jsonSigil   `json:"sigils"`
+	Retired   []jsonRetired `json:"retired,omitempty"`
 }
 
 const lockComment = "Written by heron generate sparrow: each facet as released, which the checker compares the facet with. A facet's entry is kept while its version stays the same."
 
 // facet returns a facet's entry, or nil.
-func (l *SparrowLock) facet(name string) *LockedFacet {
+func (l *SparrowLock) facet(name string) *LockedFacet { return l.entry(name, false) }
+
+// iface returns a service interface's entry, or nil.
+func (l *SparrowLock) iface(name string) *LockedFacet { return l.entry(name, true) }
+
+func (l *SparrowLock) entry(name string, iface bool) *LockedFacet {
 	if l == nil {
 		return nil
 	}
 	for _, f := range l.Facets {
-		if f.Name == name {
+		if f.Name == name && f.Interface == iface {
 			return f
 		}
 	}
@@ -185,7 +193,7 @@ func refString(r schema.TypeRef, types map[uint64]string) string {
 // readable is a facet's or interface's readable form.
 func (f *SparrowFacet) readable() *LockedFacet {
 	types, services, sigils := f.defs()
-	out := &LockedFacet{ID: f.ID, Name: f.Name, Version: f.Version, Hash: f.HashHex(), Services: []jsonService{}, Types: []jsonType{}, Sigils: []jsonSigil{}}
+	out := &LockedFacet{ID: f.ID, Name: f.Name, Version: f.Version, Hash: f.HashHex(), Interface: f.svcIface, Services: []jsonService{}, Types: []jsonType{}, Sigils: []jsonSigil{}}
 	names := map[uint64]string{}
 	for _, t := range types {
 		names[t.ID] = t.Name
@@ -341,14 +349,14 @@ func (m *Model) SparrowLockFor() ([]byte, error) {
 		l.Facets = append(l.Facets, m.lock.Facets...)
 	}
 	any := false
-	for _, f := range m.Facets {
-		if f.Def == nil {
+	for _, f := range append(append([]*SparrowFacet{}, m.Facets...), m.Interfaces...) {
+		if f.Def == nil && !(f.svcIface && f.IfaceDef != nil) {
 			continue
 		}
 		any = true
 		cur := f.readable()
 		cur.ID = 0
-		if old := l.facet(f.Name); old != nil {
+		if old := l.entry(f.Name, f.svcIface); old != nil {
 			if old.Version == f.Version {
 				continue
 			}
@@ -360,7 +368,10 @@ func (m *Model) SparrowLockFor() ([]byte, error) {
 	if !any {
 		return nil, nil
 	}
-	sort.SliceStable(l.Facets, func(i, j int) bool { return l.Facets[i].Name < l.Facets[j].Name })
+	sort.SliceStable(l.Facets, func(i, j int) bool {
+		a, b := l.Facets[i], l.Facets[j]
+		return a.Name < b.Name || a.Name == b.Name && !a.Interface && b.Interface
+	})
 	return jsonIndent(l)
 }
 
@@ -479,4 +490,134 @@ func (m *Model) methodSite(f *SparrowFacet, svc, method string) resolve.Site {
 		}
 	}
 	return f.node.Decl
+}
+
+// lockIDs gives a service interface the ids its entry in sparrow.lock of the
+// same major version records, and what it adds the next ids in the order
+// written: its services and methods, its types, and its enums' values.
+func (m *Model) lockIDs(f *SparrowFacet, own []*SparrowType) {
+	rel := f.Released
+	if rel != nil && schema.Major(rel.Version) != schema.Major(f.Version) {
+		rel = nil
+	}
+	if rel == nil {
+		rel = &LockedFacet{}
+	}
+	next := func(used map[uint64]bool, from uint64) uint64 {
+		for used[from] {
+			from++
+		}
+		used[from] = true
+		return from
+	}
+	svcs := map[uint64]bool{}
+	for _, rs := range rel.Services {
+		svcs[rs.ID] = true
+	}
+	for _, svc := range f.Services {
+		used := map[uint64]bool{}
+		svc.hasID = true
+		svc.ID = 0
+		var rm map[string]uint64
+		for _, rs := range rel.Services {
+			if rs.Name == svc.Name {
+				svc.ID, rm = rs.ID, map[string]uint64{}
+				for _, me := range rs.Methods {
+					rm[me.Name], used[me.ID] = me.ID, true
+				}
+			}
+		}
+		if rm == nil {
+			svc.ID = next(svcs, 0)
+		}
+		for _, me := range svc.Methods {
+			me.hasID = true
+			if id, ok := rm[me.Name]; ok {
+				me.ID = id
+			} else {
+				me.ID = next(used, 0)
+			}
+		}
+	}
+	types, sigils := map[uint64]bool{}, map[uint64]bool{}
+	for _, rt := range rel.Types {
+		types[rt.ID] = true
+	}
+	for _, rs := range rel.Sigils {
+		sigils[rs.ID] = true
+	}
+	for _, t := range own {
+		te := &typeEntry{id: -1, anns: schema.Annotations{}}
+		t.entry = te
+		for _, rt := range rel.Types {
+			if rt.Name == t.Name {
+				te.id = int64(rt.ID)
+			}
+		}
+		if te.id < 0 {
+			te.id = int64(next(types, 64))
+		}
+		for _, v := range t.Values {
+			id := int64(-1)
+			for _, rs := range rel.Sigils {
+				if rs.Name == v.Name {
+					id = int64(rs.ID)
+				}
+			}
+			if id < 0 {
+				id = int64(next(sigils, 64))
+			}
+			te.sigils = append(te.sigils, id)
+		}
+	}
+}
+
+// interfaceChanged reports a service interface that drops a member of its
+// released version or changes a member's wire shape.
+func (m *Model) interfaceChanged(f *SparrowFacet) {
+	rel := f.Released
+	if rel == nil || schema.Major(rel.Version) != schema.Major(f.Version) {
+		return
+	}
+	cur := f.readable()
+	at := f.node.Decl
+	problem := func(member, what string, lost bool) {
+		if lost {
+			m.errorf(at, "sparrow-release", "%s lost %s, a %s of the released %s %s, which facets implement: keep it, or raise the major version", f.Service.Name, member, what, rel.Name, rel.Version)
+		} else {
+			m.errorf(at, "sparrow-release", "%s changed %s of the released %s %s, which facets implement: keep its shape, or raise the major version", f.Service.Name, member, rel.Name, rel.Version)
+		}
+	}
+	for _, rs := range rel.Services {
+		for _, rm := range rs.Methods {
+			found := false
+			for _, cs := range cur.Services {
+				for _, cm := range cs.Methods {
+					if cs.Name == rs.Name && cm.Name == rm.Name {
+						found = true
+						if !reflect.DeepEqual(rm, cm) {
+							problem(rm.Name, "method", false)
+						}
+					}
+				}
+			}
+			if !found {
+				problem(rm.Name, "method", true)
+			}
+		}
+	}
+	for _, rt := range rel.Types {
+		found := false
+		for _, ct := range cur.Types {
+			if ct.Name == rt.Name {
+				found = true
+				if !reflect.DeepEqual(rt, ct) {
+					problem(rt.Name, "type", false)
+				}
+			}
+		}
+		if !found {
+			problem(rt.Name, "type", true)
+		}
+	}
 }

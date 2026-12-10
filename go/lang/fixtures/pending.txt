@@ -4,8 +4,4 @@
 # checking clean, so the list can't go stale.
 
 sparrow.language.markup.long_form.markup_prompt  waits for prompts of unit 4 (Agents)
-sparrow.language.apis.apis_and_ops.apis_example  waits for std/http@3 and std/proto@3 (a service is a facet)
-sparrow.language.apis.jsonrpc.jsonrpc_example  waits for std/jsonrpc@3 (a service is a facet)
-sparrow.language.apis.rpc.rpc_example  waits for std/apis@3, std/http@3 and std/proto@3 (a service is a facet)
-sparrow.language.apis.sparrow.interface_example  waits for std/sparrow@3 and service interfaces
-sparrow.language.apis.sparrow.sparrow_example  waits for std/sparrow@3 and its view statement
+sparrow.language.apis.sparrow.sparrow_example  waits for the view(…) statement of std/sparrow

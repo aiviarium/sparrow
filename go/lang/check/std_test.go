@@ -42,7 +42,7 @@ func TestEveryStdPackageChecks(t *testing.T) {
 			imports = append(imports, `"std/`+d.Name()+`@`+major(d.Name())+`"`)
 		}
 	}
-	if len(imports) < 17 {
+	if len(imports) < 16 {
 		t.Fatalf("only %d standard packages: %v", len(imports), imports)
 	}
 	p := filepath.Join(t.TempDir(), "index.heron")

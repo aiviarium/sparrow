@@ -1324,9 +1324,6 @@ func (e *agentExport) api(n *resolve.Node) string {
 	if b := basePath(s, n); b != "" {
 		ls = append(ls, "HTTP base path `"+b+"`")
 	}
-	if w := wsRoute(s, n); w != "" {
-		ls = append(ls, "websocket `"+w+"`")
-	}
 	if svc := s.rpc().ServiceOf(n); svc != nil {
 		ls = append(ls, "gRPC service `"+svc.FullName()+"` over "+strings.Join(svc.Protocols, ", "))
 	}
@@ -1384,9 +1381,6 @@ func (e *agentExport) op(n *resolve.Node) string {
 	var ls []string
 	if o.method != "" {
 		ls = append(ls, "HTTP "+o.method+" `"+o.base+o.path+"`")
-	}
-	if w := wsRoute(s, n); w != "" {
-		ls = append(ls, "websocket `"+o.base+w+"`")
 	}
 	meth := s.rpc().Method(n)
 	if meth != nil {

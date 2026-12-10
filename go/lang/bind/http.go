@@ -152,7 +152,7 @@ func (b *Binding) Encodings(c *types.Checker) []string {
 // HTTPRoute reads an entry of an http.binding as a route, or nil when it
 // isn't one or names no call.
 func HTTPRoute(c *types.Checker, e *Entry) *Route {
-	if e == nil || e.Call == nil || e.Binding == nil || e.Binding.Transport != "http" {
+	if e == nil || e.Call == nil || e.Implicit || e.Binding == nil || e.Binding.Transport != "http" {
 		return nil
 	}
 	r := &Route{Entry: e, Method: strings.ToUpper(e.Kind), Path: e.Args.String(0, "path"), Base: e.Binding.Args.String(-1, "base_path")}

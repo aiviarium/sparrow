@@ -1,5 +1,5 @@
 // What the docs tool's configuration excerpt assumes: the docs block
 // without its import, and the api its layout lists.
-import("std/http@2", "std/site@2")
+import("std/http@3", "std/site@2")
 
 store_api: service {}

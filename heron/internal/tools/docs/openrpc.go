@@ -2,9 +2,10 @@ package docs
 
 import (
 	"encoding/json"
-	"github.com/aiviarium/sparrow/go/lang/jsonnames"
 	"strconv"
+	"strings"
 
+	"github.com/aiviarium/sparrow/go/lang/jsonnames"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/go/lang/types"
 )
@@ -184,4 +185,122 @@ func (s *Site) openRPC(api *resolve.Node) *omap {
 	comp.set("schemas", schemas)
 	doc.set("components", comp)
 	return doc
+}
+
+func refTo(p string) map[string]any { return map[string]any{"$ref": p} }
+
+// schemaOf is the JSON Schema of a type as written; a declared type is a
+// reference to its component, which ref records.
+func (s *Site) schemaOf(x texpr, ref func(*resolve.Node)) any {
+	switch x.name {
+	case "String":
+		return map[string]any{"type": "string"}
+	case "Int":
+		return map[string]any{"type": "integer"}
+	case "Float", "Number":
+		return map[string]any{"type": "number"}
+	case "Bool":
+		return map[string]any{"type": "boolean"}
+	case "Timestamp":
+		return map[string]any{"type": "string", "format": "date-time"}
+	case "Duration":
+		return map[string]any{"type": "string"}
+	case "Any":
+		return map[string]any{}
+	case "List", "Set", "Stream":
+		if len(x.args) == 1 {
+			return map[string]any{"type": "array", "items": s.schemaOf(x.args[0], ref)}
+		}
+	case "Map":
+		if len(x.args) == 2 {
+			return map[string]any{"type": "object", "additionalProperties": s.schemaOf(x.args[1], ref)}
+		}
+	}
+	if len(x.union) > 0 {
+		var one []any
+		for _, u := range x.union {
+			one = append(one, s.schemaOf(u, ref))
+		}
+		return map[string]any{"oneOf": one}
+	}
+	if t := x.decl; t != nil && s.own(t) && s.isTypeDecl(t) {
+		ref(t)
+		return refTo("#/components/schemas/" + t.Name)
+	}
+	return map[string]any{}
+}
+
+// typeSchema is a declared type's component: an enum's values, or a
+// record's fields with their docs, its optional fields not required.
+func (s *Site) typeSchema(t *resolve.Node, ref func(*resolve.Node)) *omap {
+	out := &omap{}
+	if d := plainText(s.proseHTML(t)); d != "" {
+		out.set("description", d)
+	}
+	if s.kindPath(t) == "types.enum" {
+		var vals []string
+		for _, v := range t.Children {
+			if v.Name != "" {
+				vals = append(vals, v.Name)
+			}
+		}
+		out.set("type", "string")
+		out.set("enum", vals)
+		return out
+	}
+	if s.kindPath(t) == "types.union" && !s.Checker.UnionTagged(t) {
+		// An untagged union's values are one of its variants, told apart by
+		// their shape alone; its body names are labels only.
+		var one []any
+		for _, m := range s.members(t, nil) {
+			one = append(one, s.schemaOf(m.typ, ref))
+		}
+		out.set("oneOf", one)
+		return out
+	}
+	out.set("type", "object")
+	props := &omap{}
+	var required []string
+	for _, m := range s.members(t, nil) {
+		sc := s.schemaOf(m.typ, ref)
+		if m.node != nil {
+			if d := plainText(s.proseHTML(m.node)); d != "" {
+				if mm, ok := sc.(map[string]any); ok {
+					c := map[string]any{"description": d}
+					for k, v := range mm {
+						c[k] = v
+					}
+					sc = c
+				}
+			}
+		}
+		props.set(s.jsonNames.Member(m.node), sc)
+		if !m.optional && !m.typ.optional && m.def == nil {
+			required = append(required, m.name)
+		}
+	}
+	out.set("properties", props)
+	if len(required) > 0 {
+		out.set("required", required)
+	}
+	return out
+}
+
+// plainText is rendered HTML as text, its tags dropped and its entities
+// read.
+func plainText(h string) string {
+	var b strings.Builder
+	depth := 0
+	for _, r := range h {
+		switch {
+		case r == '<':
+			depth++
+		case r == '>' && depth > 0:
+			depth--
+		case depth == 0:
+			b.WriteRune(r)
+		}
+	}
+	r := strings.NewReplacer("&amp;", "&", "&lt;", "<", "&gt;", ">", "&#34;", `"`, "&#39;", "'", "&quot;", `"`)
+	return strings.Join(strings.Fields(r.Replace(b.String())), " ")
 }

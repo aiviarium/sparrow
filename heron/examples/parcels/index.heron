@@ -5,11 +5,11 @@
 // `heron generate sparrow` read it as the RPC example; the tests and the
 // docs' screenshots use it.
 import(
-  "std/apis@2",
-  "std/http@2",
-  "std/proto@2",
-  "std/jsonrpc@2",
-  "std/sparrow@2",
+  "std/apis@3",
+  "std/http@3",
+  "std/proto@3",
+  "std/jsonrpc@3",
+  "std/sparrow@3",
 )
 
 include("./model.heron")
@@ -101,7 +101,7 @@ parcels: service {
   }
 }
 
-parcels_http: http.binding(parcels, base_path = "/v1") {
+parcels_http: http.binding<only>(parcels, base_path = "/v1") {
   server("https://parcels.example.com")
 
   get_parcel = get("/parcels/:id", tenant = header("Tenant"))
@@ -109,7 +109,7 @@ parcels_http: http.binding(parcels, base_path = "/v1") {
   watch_parcel = get("/parcels/:id/events")
 }
 
-parcels_grpc: proto.service<all_calls>(parcels, "acme.parcels.v1", protocols = [grpc, grpc_web, connect]) {
+parcels_grpc: proto.service(parcels, "acme.parcels.v1", protocols = [grpc, grpc_web, connect]) {
   server("https://parcels.example.com")
 
   get_parcel = method(idempotency = no_side_effects, tenant = metadata("tenant"))
@@ -126,7 +126,7 @@ parcels_grpc: proto.service<all_calls>(parcels, "acme.parcels.v1", protocols = [
   code(InvalidAddress, INVALID_ARGUMENT)
 }
 
-parcels_rpc: jsonrpc.binding(parcels) {
+parcels_rpc: jsonrpc.binding<only>(parcels) {
   server("https://parcels.example.com")
 
   get_parcel = method("parcels.get")
@@ -137,7 +137,6 @@ parcels_rpc: jsonrpc.binding(parcels) {
 
 parcels_sparrow: sparrow.facet("acme.parcels", version = "1.0.0", case = camel) {
   server("https://parcels.example.com")
-  gateway("/sparrow/call")
 
   service(parcels) {
     get_parcel = method<idempotent>()

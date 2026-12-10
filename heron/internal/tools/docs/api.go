@@ -18,7 +18,7 @@ import (
 type opInfo struct {
 	node, api        *resolve.Node
 	method, path     string
-	base, ws         string
+	base             string
 	params           []opParam
 	returns          texpr
 	errors           []opError
@@ -68,7 +68,7 @@ type crossAnn struct {
 	on   *resolve.Node
 }
 
-var ownAnnotations = map[string]bool{"http": true, "throws": true, "display": true, "doc": true, "lint": true, "ws": true, "touch": true, "see": true, "proto": true, "jsonrpc": true, "sparrow": true, "retired": true, "server": true}
+var ownAnnotations = map[string]bool{"http": true, "throws": true, "display": true, "doc": true, "lint": true, "touch": true, "see": true, "proto": true, "jsonrpc": true, "sparrow": true, "retired": true, "server": true}
 
 // routeNames reports whether a route names a parameter, as /notes/:id
 // names id.
@@ -86,7 +86,6 @@ func (s *Site) readOp(op *resolve.Node) *opInfo {
 	o.method, o.path = httpRoute(s, op)
 	he := httpEntry(s, op)
 	o.base = basePath(s, op)
-	o.ws = wsRoute(s, op)
 	if he != nil {
 		if us := he.Binding.Servers(); len(us) > 0 {
 			o.server = us[0]
@@ -625,9 +624,6 @@ func renderAPI(c *Ctx) error {
 	if b := basePath(s, n); b != "" {
 		httpFacts = append(httpFacts, `<div class="fact"><dt>`+esc(label("docs.label.base_path"))+`</dt><dd><code>`+esc(b)+`</code></dd></div>`)
 	}
-	if w := wsRoute(s, n); w != "" {
-		httpFacts = append(httpFacts, `<div class="fact"><dt>`+esc(label("docs.label.socket"))+`</dt><dd><code>`+esc(w)+`</code></dd></div>`)
-	}
 	httpFacts = append(httpFacts, `<div class="fact"><dt>`+esc(label("docs.label.wire"))+`</dt><dd>`+esc(label("docs.label.wire_json"))+`</dd></div>`)
 	// The facts of every binding: the cross-cutting annotations.
 	var shared []string
@@ -694,9 +690,6 @@ func (c *Ctx) httpIndex(n *resolve.Node) {
 			continue // carried by its RPC bindings alone
 		}
 		_, p := httpRoute(s, op)
-		if p == "" {
-			p = wsRoute(s, op)
-		}
 		res := resource(p)
 		if _, ok := groups[res]; !ok {
 			order = append(order, res)
@@ -706,13 +699,7 @@ func (c *Ctx) httpIndex(n *resolve.Node) {
 	// One table, a row heading each group, so the columns line up; a
 	// column no op fills is left out.
 	route := func(op *resolve.Node) (string, string) {
-		m, p := httpRoute(s, op)
-		if m == "" {
-			if w := wsRoute(s, op); w != "" {
-				m, p = "WS", w
-			}
-		}
-		return m, p
+		return httpRoute(s, op)
 	}
 	hasMethod, hasPath := false, false
 	for _, ops := range groups {
@@ -855,8 +842,6 @@ func renderOp(c *Ctx) error {
 		}
 		c.W(esc(o.path), `</code><button type="button" class="icon-btn copy" data-island="copy" data-copy="`, attr(full), `" aria-label="`, attr(label("docs.action.copy")), `">`, iconCopy, `</button></div>`)
 		c.Island("copy")
-	} else if o.ws != "" {
-		c.W(`<div class="endpoint"><span class="method m-ws">WS</span><code class="path">`, esc(o.ws), `</code></div>`)
 	}
 	if httpShown {
 		c.bindClose(bs)
@@ -995,13 +980,10 @@ func (c *Ctx) httpBody(o *opInfo) {
 	}
 
 	// Messages of streams and sockets.
-	if o.stream || o.streamIn || o.ws != "" {
+	if o.stream || o.streamIn {
 		c.Heading(c.Level+1, Anchor(n)+".messages", label("docs.heading.messages"), "")
 		c.W(`<div class="table-wrap"><table><thead><tr><th>`, esc(label("docs.col.direction")), `</th><th>`, esc(label("docs.col.type")), `</th><th>`, esc(label("docs.col.framing")), `</th></tr></thead><tbody>`)
 		framing := label("docs.framing.sse")
-		if o.ws != "" {
-			framing = label("docs.framing.ws")
-		}
 		for _, p := range o.params {
 			if p.typ.name == "Stream" && len(p.typ.args) > 0 {
 				c.W(`<tr><td>`, esc(label("docs.direction.client")), `</td><td><code>`, p.typ.args[0].html, `</code></td><td>`, esc(framing), `</td></tr>`)
@@ -1298,9 +1280,7 @@ func (c *Ctx) opAside(o *opInfo, bs []string) {
 		b.WriteString(`</div>`)
 	}
 	b.WriteString(`<div class="panel-foot"><button type="button" class="icon-btn copy" data-island="copy" aria-label="` + attr(label("docs.action.copy")) + `">` + iconCopy + `</button>`)
-	served := o.api != nil && s.Opts.ServedOps[o.api.Name+"."+o.node.Name]
-	// The server's own API is tried only where that server serves the page.
-	if o.method != "" && (served || o.api == nil || o.api.Name != ServerAPI) {
+	if o.method != "" && s.tryable(o) {
 		b.WriteString(`<button type="button" class="btn primary" data-tryit>` + esc(label("docs.action.try")) + `</button>`)
 	}
 	b.WriteString(`</div></div>`)
@@ -1337,7 +1317,7 @@ func (c *Ctx) opAside(o *opInfo, bs []string) {
 	if o.server != "" {
 		data["server"] = o.server
 	}
-	if served {
+	if s.served(o) {
 		// Sent to the page's own origin, the server that publishes it.
 		data["served"] = true
 		data["stream"] = o.stream
@@ -1598,4 +1578,15 @@ func (s *Site) apiTypes(api *resolve.Node) []*resolve.Node {
 		}
 	}
 	return out
+}
+
+// served is whether the serving server publishes an op's page.
+func (s *Site) served(o *opInfo) bool {
+	return o.api != nil && s.Opts.ServedOps[o.api.Name+"."+o.node.Name]
+}
+
+// tryable is whether a page may offer to try an op. The server's own API is
+// tried only where that server serves the page.
+func (s *Site) tryable(o *opInfo) bool {
+	return o.api == nil || o.api.Name != ServerAPI || s.served(o)
 }

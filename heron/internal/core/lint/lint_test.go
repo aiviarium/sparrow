@@ -279,19 +279,19 @@ func TestStdLintsClean(t *testing.T) {
 // that differs is kept.
 func TestRedundantCode(t *testing.T) {
 	dir := t.TempDir()
-	src := `import("std/proto@2", "std/jsonrpc@2", "std/spec@3")
+	src := `import("std/proto@3", "std/jsonrpc@3", "std/spec@3")
 x: service {
   a(): call
 }
 
-x_grpc: proto.service<all_calls>(x, "a.v1") {
+x_grpc: proto.service(x, "a.v1") {
   code(Gone, NOT_FOUND)
   code(Odd, INVALID_ARGUMENT)
   // An inherited status derives the code too.
   code(OddChild, Code.FAILED_PRECONDITION)
 }
 
-x_rpc: jsonrpc.binding<all_calls>(x) {
+x_rpc: jsonrpc.binding(x) {
   code(Gone, -32004)
   code(Odd, -32602)
 }

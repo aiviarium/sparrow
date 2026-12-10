@@ -241,7 +241,7 @@ kit: package(version = "1.0") {
   }
 
   importing: fragment(on = [section]) {
-    import("std/http@2")
+    import("std/http@3")
   }
 
   nowhere: fragment(on = [section])

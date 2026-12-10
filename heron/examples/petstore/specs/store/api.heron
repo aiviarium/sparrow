@@ -41,7 +41,7 @@ store: service {
   )
 }
 
-store_http: http.binding(store, base_path = "/v2") {
+store_http: http.binding<only>(store, base_path = "/v2") {
   add_pet = post("/pets", pet = body())
   get_pet = get("/pets/:pet_id", pet_id = path())
   find_by_status = get("/pets/find_by_status", status = query(), cursor = query())

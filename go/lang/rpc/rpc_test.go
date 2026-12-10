@@ -182,7 +182,7 @@ func TestMessages(t *testing.T) {
 	}
 }
 
-const head = "import(\"std/types@3\", \"std/proto@2\")\n"
+const head = "import(\"std/types@3\", \"std/proto@3\")\n"
 
 // More of the projection: generic instances, the well-known types, the
 // integer encodings, a message name a type already has, and the service
@@ -196,7 +196,7 @@ shop: service {
   ping(): call
 }
 
-shop_grpc: proto.service<all_calls>(shop, "acme.shop.v1", name = "Shop") {
+shop_grpc: proto.service(shop, "acme.shop.v1", name = "Shop") {
   list = method("Find")
   get = method(key = metadata("x-key"))
   field<sint>(Item.delta, 1)
@@ -258,10 +258,10 @@ Item: type {
 // What the checker reports about gRPC bindings.
 func TestProtoDiagnostics(t *testing.T) {
 	const svc = "x: service {\n  a(t: T): call\n}\n"
-	const bind = "g: proto.service<all_calls>(x, \"a.v1\") {\n%s}\n"
+	const bind = "g: proto.service(x, \"a.v1\") {\n%s}\n"
 	for src, want := range map[string]string{
 		"x: service {\n  a(): call\n}\ng: proto.service(x, \"Acme-Parcels\") {\n  a = method()\n}\n":                "Acme-Parcels isn't a protobuf package",
-		"x: service {\n  a(s: Stream(String), b: String): call\n}\ng: proto.service<all_calls>(x, \"a.v1\") {}\n":   "a streams from the client, so b can only travel as metadata",
+		"x: service {\n  a(s: Stream(String), b: String): call\n}\ng: proto.service(x, \"a.v1\") {}\n":              "a streams from the client, so b can only travel as metadata",
 		svc + "T: type {\n  a: String\n  b: String\n}\n" + fmt.Sprintf(bind, "  field(T.a, 1)\n"):                   "T numbers some fields with field(…) and not b",
 		svc + "T: type {\n  a: String\n  b: String\n}\n" + fmt.Sprintf(bind, "  field(T.a, 1)\n  field(T.b, 1)\n"):  "b has number 1, which a already has in T",
 		svc + "T: type {\n  a: String\n}\n" + fmt.Sprintf(bind, "  field(T.a, 19000)\n"):                            "19000 can't number a",
@@ -279,7 +279,7 @@ func TestProtoDiagnostics(t *testing.T) {
 	}
 }
 
-const jhead = "import(\"std/types@3\", \"std/jsonrpc@2\")\n"
+const jhead = "import(\"std/types@3\", \"std/jsonrpc@3\")\n"
 
 // JSON-RPC methods: names, params by name, by position and whole,
 // notifications, null results, framing and encoding.
@@ -292,7 +292,7 @@ ls: service {
   move(a: Int, b: Int): call(Int)
 }
 
-ls_rpc: jsonrpc.binding<all_calls>(ls, framing = content_length, batch = true) {
+ls_rpc: jsonrpc.binding(ls, framing = content_length, batch = true) {
   hover = method("textDocument/hover", p = params())
   exit = notification("exit")
   move = method(params = by_position)
@@ -303,7 +303,7 @@ other: service {
   plain(): call
 }
 
-other_rpc: jsonrpc.binding(other) {
+other_rpc: jsonrpc.binding<only>(other) {
   lone = method()
 }
 
@@ -341,8 +341,8 @@ P: type { uri: String }
 // What the checker reports about JSON-RPC bindings.
 func TestJSONRPCDiagnostics(t *testing.T) {
 	for src, want := range map[string]string{
-		"x: service {\n  a(): call(String)\n  b(): call(String)\n}\nj: jsonrpc.binding<all_calls>(x) {\n  b = method(\"a\")\n}\n":      "b is the JSON-RPC method a, which a already is",
-		"x: service {\n  a(): call(Stream(String))\n}\nj: jsonrpc.binding<all_calls>(x) {}\n":                                          "a streams, and a JSON-RPC method answers once",
+		"x: service {\n  a(): call(String)\n  b(): call(String)\n}\nj: jsonrpc.binding(x) {\n  b = method(\"a\")\n}\n":                 "b is the JSON-RPC method a, which a already is",
+		"x: service {\n  a(): call(Stream(String))\n}\nj: jsonrpc.binding(x) {\n  a = method()\n}\n":                                   "a streams, and a JSON-RPC method answers once",
 		"x: service {\n  a(p: P, q: String): call\n}\nj: jsonrpc.binding(x) {\n  a = method(p = params())\n}\nP: type { u: String }\n": "params() places p, so it must be the only parameter of a, of a record type",
 		"x: service {\n  a(p: String): call\n}\nj: jsonrpc.binding(x) {\n  a = method(p = params())\n}\n":                              "params() places p, so it must be the only parameter of a",
 	} {
@@ -355,18 +355,18 @@ func TestJSONRPCDiagnostics(t *testing.T) {
 
 // What the linter reports: JSON-RPC codes in the reserved range.
 func TestCodeLints(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/proto@2\", \"std/jsonrpc@2\")\n" + `
+	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/proto@3\", \"std/jsonrpc@3\")\n" + `
 x: service {
   @throws(Bare, Reserved, Server)
   a(): call(String)
 }
 
-x_grpc: proto.service<all_calls>(x, "a.v1") {
+x_grpc: proto.service(x, "a.v1") {
   code(Reserved, INTERNAL)
   code(Server, INTERNAL)
 }
 
-x_rpc: jsonrpc.binding<all_calls>(x) {
+x_rpc: jsonrpc.binding(x) {
   code(Reserved, -32500)
   code(Server, -32050)
 }
@@ -431,7 +431,7 @@ func TestDerivedCodes(t *testing.T) {
 	if rpc.GRPCCode("") != "" {
 		t.Error("no status derives no code")
 	}
-	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/proto@2\", \"std/jsonrpc@2\")\nx: service {\n  @throws(Gone, Odd)\n  a(): call(String)\n}\ng: proto.service<all_calls>(x, \"a.v1\") {\n  code(Odd, INVALID_ARGUMENT)\n}\nj: jsonrpc.binding<all_calls>(x) {\n  code(Odd, -32602)\n}\nGone: error(404) {}\nOdd: error(422) {}\n"})
+	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/proto@3\", \"std/jsonrpc@3\")\nx: service {\n  @throws(Gone, Odd)\n  a(): call(String)\n}\ng: proto.service(x, \"a.v1\") {\n  code(Odd, INVALID_ARGUMENT)\n}\nj: jsonrpc.binding(x) {\n  code(Odd, -32602)\n}\nGone: error(404) {}\nOdd: error(422) {}\n"})
 	if res.Diags.HasErrors() {
 		t.Fatal(diags(res))
 	}
@@ -525,17 +525,17 @@ func TestStreamExamples(t *testing.T) {
 // ordinary message of its members, the inherited ones flattened in after
 // its own, with its id, status and title, and the overrides it inherits.
 func TestErrorExtensionsFlattened(t *testing.T) {
-	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/proto@2\", \"std/jsonrpc@2\", \"std/sparrow@2\")\n" + `
+	m, res := build(t, map[string]string{"index.heron": "import(\"std/types@3\", \"std/proto@3\", \"std/jsonrpc@3\", \"std/sparrow@3\")\n" + `
 x: service {
   @throws(StoreError)
   a(): call(String)
 }
 
-x_grpc: proto.service<all_calls>(x, "a.v1") {
+x_grpc: proto.service(x, "a.v1") {
   code(StoreError, FAILED_PRECONDITION)
 }
 
-x_rpc: jsonrpc.binding<all_calls>(x) {
+x_rpc: jsonrpc.binding(x) {
   code(StoreError, -32050)
 }
 

@@ -1,4 +1,4 @@
-import("std/apis@2", "std/cbor@1")
+import("std/apis@3", "std/cbor@1")
 
 // The contract of sparrow.hub.admin v1, from the design's Interfaces
 // section, and its config document as a format.

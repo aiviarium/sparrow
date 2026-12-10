@@ -206,7 +206,7 @@ include("../outside.heron")
 }
 
 // reaching reaches the world, so a call can check what the library grants.
-const reaching = `import("` + kindsImport + `", "std/files@1", "std/process@1", "std/http@2")
+const reaching = `import("` + kindsImport + `", "std/files@1", "std/process@1", "std/http@3")
 
 box: thing(name = "Box") {
   go: task do {

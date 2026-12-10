@@ -51,9 +51,8 @@ type Param struct {
 type Op struct {
 	Name    string // the op's name, such as get_record
 	Doc     string
-	Method  string // GET, POST, …; empty for a WebSocket
+	Method  string // GET, POST, …
 	Path    string // the full path, base path included
-	Socket  bool
 	Params  []Param
 	Returns *Type // the op's result; Stream(T) for streams
 }
@@ -122,18 +121,14 @@ func Load(entryPath string) (*API, error) {
 		}
 		a.Records = append(a.Records, r)
 	})
-	// The routes are the entries of the service's HTTP binding, and its
-	// sockets those of its WebSocket binding.
+	// The routes are the entries of the service's HTTP binding.
 	set := bind.All(res.Tree, c)
 	basePath := ""
-	var routes, sockets *bind.Binding
+	var routes *bind.Binding
 	for _, b := range set.OfService(server) {
-		switch {
-		case b.Transport == "http" && routes == nil:
+		if b.Transport == "http" && routes == nil {
 			routes = b
 			basePath = b.Args.String(-1, "base_path")
-		case b.Transport == "ws" && sockets == nil:
-			sockets = b
 		}
 	}
 	baseID := server.Decl.File.ID
@@ -142,14 +137,11 @@ func Load(entryPath string) (*API, error) {
 		if !emits(n) {
 			continue
 		}
-		var route, socket *bind.Entry
+		var route *bind.Entry
 		if routes != nil {
 			route = routes.Entry(n)
 		}
-		if sockets != nil {
-			socket = sockets.Entry(n)
-		}
-		op, err := opOf(n, route, socket, basePath)
+		op, err := opOf(n, route, basePath)
 		if err != nil {
 			return nil, err
 		}
@@ -163,22 +155,15 @@ func Load(entryPath string) (*API, error) {
 	return a, nil
 }
 
-func opOf(n *resolve.Node, route, socket *bind.Entry, basePath string) (*Op, error) {
+func opOf(n *resolve.Node, route *bind.Entry, basePath string) (*Op, error) {
 	d := ast.Declare{N: n.Decl.N}
 	op := &Op{Name: n.Name, Doc: docOf(n)}
-	switch {
-	case route != nil:
+	if route != nil && !route.Implicit {
 		op.Method = strings.ToUpper(route.Kind)
 		op.Path = route.Args.String(0, "path")
-	case socket != nil:
-		op.Socket = true
-		op.Path = socket.Args.String(0, "path")
-		if op.Path == "" {
-			op.Path = socket.Binding.Args.String(-1, "path")
-		}
 	}
-	if op.Path == "" || (!op.Socket && op.Method == "") {
-		return nil, fmt.Errorf("call %s has no route in the HTTP binding or message in the WebSocket binding", n.Name)
+	if op.Path == "" || op.Method == "" {
+		return nil, fmt.Errorf("call %s has no route in the HTTP binding", n.Name)
 	}
 	op.Path = basePath + op.Path
 	for _, p := range d.Params().Params() {
@@ -191,7 +176,7 @@ func opOf(n *resolve.Node, route, socket *bind.Entry, basePath string) (*Op, err
 				}
 			}
 		}
-		if pr.In == "" && !op.Socket {
+		if pr.In == "" {
 			return nil, fmt.Errorf("call %s: its route places %s neither with body(), query(), path() nor header()", n.Name, pr.Name)
 		}
 		op.Params = append(op.Params, pr)

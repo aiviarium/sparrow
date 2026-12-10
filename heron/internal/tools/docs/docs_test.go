@@ -72,6 +72,7 @@ var (
 	scriptRe = regexp.MustCompile(`(?s)<script.*?</script>|<style.*?</style>|<title>.*?</title>`)
 	attrRe   = regexp.MustCompile(`(?:aria-label|title|placeholder|alt)="([^"]*)"`)
 	wordRe   = regexp.MustCompile(`[\p{L}][\p{L}'’]*`)
+	digestRe = regexp.MustCompile(`\b[0-9a-f]{16,}\b`)
 )
 
 // visibleText returns the text a reader sees or hears on a page: text
@@ -130,7 +131,7 @@ func checkVisibleText(t *testing.T, name string, s *Site) {
 		return nil
 	})
 	// The values the renderer computes: HTTP statuses and request forms.
-	addWords("curl HTTP Content Type application json BASE_URL const result await")
+	addWords("curl HTTP Content Type application json BASE_URL const result await res new import Session session aiviarium")
 	{
 		local := map[string]bool{}
 		// The tree's files and its macros' template and fragment files.
@@ -170,12 +171,16 @@ func checkVisibleText(t *testing.T, name string, s *Site) {
 				continue
 			}
 			for _, text := range visibleText(string(f.Content)) {
-				for _, w := range wordRe.FindAllString(text, -1) {
-					lw := strings.ToLower(strings.TrimRight(w, "'’"))
-					lw = strings.TrimSuffix(strings.TrimSuffix(lw, "'s"), "’s")
-					if len([]rune(lw)) > 1 && !allowed[lw] && !local[lw] {
-						if _, ok := bad[w]; !ok {
-							bad[w] = f.Path
+				// A hash is computed, and a Sparrow name is a spec name
+				// in camel case: check the words it is made of.
+				for _, w := range wordRe.FindAllString(digestRe.ReplaceAllString(text, " "), -1) {
+					for _, w := range splitName(w) {
+						lw := strings.ToLower(strings.TrimRight(w, "'’"))
+						lw = strings.TrimSuffix(strings.TrimSuffix(lw, "'s"), "’s")
+						if len([]rune(lw)) > 1 && !allowed[lw] && !local[lw] {
+							if _, ok := bad[w]; !ok {
+								bad[w] = f.Path
+							}
 						}
 					}
 				}

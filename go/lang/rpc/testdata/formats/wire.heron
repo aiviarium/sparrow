@@ -1,4 +1,4 @@
-import("std/apis@2", "std/cbor@1")
+import("std/apis@3", "std/cbor@1")
 
 /// Every message a peer sends.
 wire: format(cbor.codec, Message) {

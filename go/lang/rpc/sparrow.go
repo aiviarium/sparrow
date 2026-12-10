@@ -1,6 +1,7 @@
 package rpc
 
-// The Sparrow binding of std/sparrow@2: a sparrow.facet holds service
+// The Sparrow projection of std/sparrow@3: a service is a facet, and a
+// sparrow.facet overrides it. A sparrow.facet holds service
 // blocks, each binding a contract service whose calls and notifications
 // are the facet's methods, and the types they reach are the facet's type
 // definitions. A facet writes no ids: they're assigned in the order
@@ -11,6 +12,7 @@ package rpc
 
 import (
 	"encoding/hex"
+	"maps"
 	"regexp"
 	"sort"
 	"strconv"
@@ -44,7 +46,7 @@ type SparrowFacet struct {
 	ID      uint64
 	Name    string
 	Version string
-	// Interface marks a sparrow.interface.
+	// Interface marks a sparrow.interface or a service interface.
 	Interface bool
 	// Camel is case = camel.
 	Camel    bool
@@ -60,9 +62,11 @@ type SparrowFacet struct {
 	// DocKey is its doc_key: the annotation its doc comments are written
 	// under, or "" for none.
 	DocKey string
-	// Servers are its server(…) URLs and Gateway its gateway(…) path.
+	// Servers are its server(…) URLs.
 	Servers []string
-	Gateway string
+	// Service is the service of a default facet or a service interface, or
+	// nil.
+	Service *resolve.Node
 	// Implements is the interface the facet implements, or nil.
 	Implements *SparrowFacet
 	// Def is the facet as built, and Hash its facet hash; for an
@@ -83,6 +87,8 @@ type SparrowFacet struct {
 	sparse  map[*resolve.Node]bool
 	entries map[*resolve.Node]*typeEntry
 	removed []*bind.Stmt
+	// svcIface marks a service interface: no annotations, ids from the lock.
+	svcIface bool
 }
 
 // HashHex is the facet or interface hash in lower-case hex.
@@ -236,6 +242,8 @@ type SparrowField struct {
 	Deprecated bool
 	Node       *resolve.Node
 	Doc        string
+	// Annotations are the description and binding annotations it carries.
+	Annotations schema.Annotations
 }
 
 // SparrowRef is a type reference: a built-in TypeId, a type of the facet,
@@ -321,8 +329,10 @@ type SparrowSigil struct {
 	Node *resolve.Node
 	// Error is the error of an error sigil.
 	Error *resolve.Node
-	stmt  *bind.Stmt
-	id    int64 // an interface's written id, or -1
+	// Annotations are the description and binding annotations it carries.
+	Annotations schema.Annotations
+	stmt        *bind.Stmt
+	id          int64 // an interface's written id, or -1
 }
 
 // typeEntry is a facet's entry for a type: `Note = struct { … }`.
@@ -450,19 +460,79 @@ func (m *Model) writtenID(f *SparrowFacet, e ast.Expr, at resolve.Site, what str
 	return n, true
 }
 
-// buildSparrow reads a facet or an interface and its service blocks.
-func (m *Model) buildSparrow(fn *bind.Facet, iface bool) *SparrowFacet {
-	name := fn.Args.String(0, "name")
-	at := fn.Node.Decl
+// facetOpts are what names a facet or an interface and says how it's built:
+// read from a sparrow.facet or sparrow.interface node's arguments, or given
+// for a service's default facet and a service interface.
+type facetOpts struct {
+	name, version string
+	iface         bool
+	camel         bool
+	docKey        string
+	implements    *SparrowFacet
+	at            resolve.Site
+	// service is the service of a default facet or a service interface, and
+	// svcIface marks the latter, whose ids the lock holds still.
+	service  *resolve.Node
+	svcIface bool
+}
+
+// readFacet reads the arguments of a sparrow.facet or sparrow.interface node.
+func (m *Model) readFacet(fn *bind.Facet, iface bool) (facetOpts, bool) {
+	o := facetOpts{name: fn.Args.String(0, "name"), version: DefaultSparrowVersion, iface: iface, at: fn.Node.Decl}
 	if e := fn.Args.Get(0, "name"); e != nil {
-		at = fn.Args.SiteOf(e)
+		o.at = fn.Args.SiteOf(e)
 	}
+	if !iface {
+		o.docKey = "sparrow.doc"
+	}
+	if e := fn.Args.Get(1, "version"); e != nil {
+		v := bind.Text(e)
+		if !sparrowVersion.MatchString(v) {
+			m.errorf(fn.Args.SiteOf(e), "sparrow", "%s isn't a version: write numbers joined by dots, as 1.2.0", v)
+		} else {
+			o.version = v
+		}
+	}
+	o.camel = bind.Variant(fn.Args.Get(-1, "case")) == "camel"
+	if e := fn.Args.Get(-1, "doc_key"); e != nil {
+		o.docKey = bind.Text(e)
+	}
+	if !iface {
+		if e := fn.Args.Get(-1, "implements"); e != nil {
+			t := project.RefTarget(m.r.c, e.Syntax(), fn.Node.Decl)
+			if x := m.ifaceOf[t]; x != nil && x.IfaceDef != nil {
+				o.implements = x
+			} else if t != nil {
+				m.errorf(fn.Args.SiteOf(e), "sparrow", "facet %s implements %s, which isn't a valid sparrow.interface", o.name, t.Name)
+			}
+		}
+	}
+	return o, true
+}
+
+// buildSparrow reads and assembles an interface.
+func (m *Model) buildSparrow(fn *bind.Facet, o facetOpts) *SparrowFacet {
+	f := m.readSparrow(fn, o)
+	if f != nil {
+		m.assembleSparrow(f)
+	}
+	return f
+}
+
+// readSparrow reads a facet or an interface and its service blocks, and
+// makes the definitions its methods reach, ready for annotations and ids.
+func (m *Model) readSparrow(fn *bind.Facet, o facetOpts) *SparrowFacet {
+	name, iface, at := o.name, o.iface, o.at
 	what := "facet"
 	if iface {
 		what = "interface"
 	}
 	if !names.IsFacetName(name) {
 		m.errorf(at, "sparrow", "%s isn't a valid %s name: write lower-case words, digits and hyphens joined by dots, as acme.parcels", name, what)
+		return nil
+	}
+	if o.service != nil && (name == "sparrow" || strings.HasPrefix(name, "sparrow.")) {
+		m.errorf(at, "sparrow", "%s would be the facet %s, a name of Sparrow's own: name its facet with a sparrow.facet block", o.service.Name, name)
 		return nil
 	}
 	seen := m.sparrowFacets
@@ -474,42 +544,27 @@ func (m *Model) buildSparrow(fn *bind.Facet, iface bool) *SparrowFacet {
 		return nil
 	}
 	f := &SparrowFacet{
-		Name: name, Version: DefaultSparrowVersion, Interface: iface, node: fn.Node, Binding: fn,
-		Annotations: schema.Annotations{}, MethodAnnotations: schema.Annotations{},
+		Name: name, Version: o.version, Interface: iface, Camel: o.camel, DocKey: o.docKey, Implements: o.implements, node: fn.Node, Binding: fn,
+		svcIface: o.svcIface, Service: o.service, Annotations: schema.Annotations{}, MethodAnnotations: schema.Annotations{},
 		byKey: map[string]*SparrowType{}, names: map[string]bool{}, codes: map[*resolve.Node]*bind.Stmt{},
 		sigils: map[*resolve.Node]*SparrowSigil{}, sparse: map[*resolve.Node]bool{}, entries: map[*resolve.Node]*typeEntry{},
 	}
 	seen[name] = f
-	if e := fn.Args.Get(1, "version"); e != nil {
-		v := bind.Text(e)
-		if !sparrowVersion.MatchString(v) {
-			m.errorf(fn.Args.SiteOf(e), "sparrow", "%s isn't a version: write numbers joined by dots, as 1.2.0", v)
-		} else {
-			f.Version = v
-		}
-	}
-	f.Camel = bind.Variant(fn.Args.Get(-1, "case")) == "camel"
-	f.DocKey = fn.Args.String(-1, "doc_key")
-	if !iface {
-		if e := fn.Args.Get(-1, "implements"); e != nil {
-			t := project.RefTarget(m.r.c, e.Syntax(), fn.Node.Decl)
-			if x := m.ifaceOf[t]; x != nil && x.IfaceDef != nil {
-				f.Implements = x
-			} else if t != nil {
-				m.errorf(fn.Args.SiteOf(e), "sparrow", "facet %s implements %s, which isn't a valid sparrow.interface", name, t.Name)
-			}
-		}
+	if o.svcIface {
+		f.Released = m.lock.iface(name)
+	} else if !iface {
 		f.Released = m.lock.facet(name)
 	}
 	m.sparrowStmts(f, fn.Stmts)
-	m.sparrowEntries(f)
+	if o.service == nil {
+		m.sparrowEntries(f)
+	}
 	for _, b := range fn.Services {
 		if b.Service != nil {
 			m.sparrowService(f, b)
 		}
 	}
 	m.reachSparrow(f)
-	m.assembleSparrow(f)
 	return f
 }
 
@@ -528,8 +583,6 @@ func (m *Model) sparrowStmts(f *SparrowFacet, ss []*bind.Stmt) {
 			if u := s.Args.String(0, "url"); u != "" {
 				f.Servers = append(f.Servers, u)
 			}
-		case "gateway":
-			f.Gateway = s.Args.String(0, "path")
 		case "code":
 			if s.Target == nil {
 				continue
@@ -800,6 +853,13 @@ func (m *Model) tombstone(x *resolve.Node) (tombstone, bool) {
 func (m *Model) sparrowService(f *SparrowFacet, b *bind.Binding) {
 	r := m.r
 	api := b.Service
+	if !f.Interface && f.Service == nil {
+		if other := m.facetOf[api]; other != nil {
+			m.errorf(b.Node.Decl, "sparrow", "%s is in facet %s already: a service is in one facet", api.Name, other.Name)
+			return
+		}
+		m.facetOf[api] = f
+	}
 	svc := &SparrowService{API: api, Binding: b, Facet: f, Name: b.Args.String(-1, "name"), Doc: DocOf(api), Annotations: schema.Annotations{}}
 	if svc.Name == "" {
 		svc.Name = Pascal(api.Name)
@@ -808,10 +868,19 @@ func (m *Model) sparrowService(f *SparrowFacet, b *bind.Binding) {
 		if id, ok := m.writtenID(f, e, b.Args.SiteOf(e), "service "+svc.Name); ok {
 			svc.ID, svc.hasID = uint64(id), true
 		}
-	} else if f.Interface {
+	} else if f.Interface && !f.svcIface {
 		m.errorf(b.Node.Decl, "sparrow-id", "service %s has no id: an interface writes every id, as service(%s, id = 0)", svc.Name, api.Name)
 	}
 	f.Services = append(f.Services, svc)
+	if b.Node == api {
+		// A default facet or a service interface: every call as written.
+		for _, e := range b.Entries {
+			meth := m.sparrowMethod(f, svc, e)
+			svc.Methods = append(svc.Methods, meth)
+			svc.slots = append(svc.slots, methodSlot{meth: meth})
+		}
+		return
+	}
 	for _, ch := range b.Node.Children {
 		switch ch.Shape {
 		case resolve.ShapeSet:
@@ -879,7 +948,7 @@ func (m *Model) sparrowMethod(f *SparrowFacet, svc *SparrowService, e *bind.Entr
 		if id, ok := m.writtenID(f, x, e.Args.SiteOf(x), "method "+meth.Name); ok {
 			meth.ID, meth.hasID = uint64(id), true
 		}
-	} else if f.Interface {
+	} else if f.Interface && !f.svcIface {
 		m.errorf(e.Site, "sparrow-id", "method %s has no id: an interface writes every id, as %s = method(0)", meth.Name, op.Name)
 	}
 	meth.Errors = m.errorsOf(op, nil)
@@ -1384,8 +1453,14 @@ func (m *Model) assembleSparrow(f *SparrowFacet) {
 		}
 		return a.id < b.id
 	})
+	if f.svcIface {
+		m.lockIDs(f, own)
+	}
 	b := newBuilder(f.Name, f.Version)
 	if f.Implements != nil {
+		if f.Implements.IfaceDef == nil {
+			return // its interface isn't valid, which is reported there
+		}
 		if err := b.Implement(f.Implements.IfaceDef); err != nil {
 			m.errorf(f.node.Decl, "sparrow", "facet %s can't implement %s: %v", f.Name, f.Implements.Name, err)
 			return
@@ -1442,6 +1517,7 @@ func (m *Model) assembleSparrow(f *SparrowFacet) {
 					if v.Node != nil {
 						f.doc(b.SigilAnnotations(v.ID), DocOf(v.Node))
 					}
+					maps.Copy(b.SigilAnnotations(v.ID), v.Annotations)
 				}
 			}
 		case f.Interface && id >= 0:
@@ -1472,7 +1548,9 @@ func (m *Model) assembleSparrow(f *SparrowFacet) {
 				if x.Removed {
 					fl |= schema.FieldRemoved
 				}
-				f.doc(addField(t.def, x.Tag, x.Name, x.Type.Ref(), fl).Annotations, x.Doc)
+				fd := addField(t.def, x.Tag, x.Name, x.Type.Ref(), fl)
+				f.doc(fd.Annotations, x.Doc)
+				maps.Copy(fd.Annotations, x.Annotations)
 			}
 		case schema.KindAlias:
 			t.def.Target = t.Target.Ref()
@@ -1506,6 +1584,7 @@ func (m *Model) assembleSparrow(f *SparrowFacet) {
 			sg = b.ErrorCode(s.Name)
 		}
 		s.ID = sg.ID
+		maps.Copy(sg.Annotations, s.Annotations)
 	}
 	var sigils []*SparrowSigil
 	for _, t := range own {
@@ -1605,6 +1684,9 @@ func (m *Model) assembleSparrow(f *SparrowFacet) {
 		}
 		f.IfaceDef, f.Hash = def, h
 		m.flagsFrom(f, def.Services)
+		if f.svcIface {
+			m.interfaceChanged(f)
+		}
 		return
 	}
 	def, err := b.Build()
@@ -1719,21 +1801,27 @@ func (m *Model) SparrowSchema() *schema.Schema {
 	return s.Canonical()
 }
 
-// GatewayPath is the path Sparrow's HTTP gateway takes a call of the
-// method at: the facet's gateway path, its name and the method's, with the
-// service's name before it where the facet has more than one. Empty when
-// the facet has no gateway or the method a byte stream, which the gateway
-// doesn't carry.
-func (m *SparrowMethod) GatewayPath() string {
-	f := m.Service.Facet
-	if f.Gateway == "" || m.ByteStream {
+// CallPath is the path of the hub's default HTTP route of the method,
+// POST /sparrow/call/<facet>/<method>, which names the method alone where no
+// earlier method of the facet has its name, else with its service's name and
+// a dot before it; empty for a byte stream, which no route carries
+// (sparrow.bridges.http.host.default_route).
+func (m *SparrowMethod) CallPath() string {
+	if m.ByteStream {
 		return ""
 	}
-	name := m.Name
-	if len(f.Services) > 1 {
-		name = m.Service.Name + "." + m.Name
+	f, name := m.Service.Facet, m.Name
+	for _, svc := range f.Services {
+		for _, x := range svc.Methods {
+			if x == m {
+				return "/sparrow/call/" + f.Name + "/" + name
+			}
+			if x.Name == name {
+				return "/sparrow/call/" + f.Name + "/" + m.Service.Name + "." + name
+			}
+		}
 	}
-	return strings.TrimRight(f.Gateway, "/") + "/" + f.Name + "/" + name
+	return ""
 }
 
 // SparrowCode is a core status code's number by its name, as not_found.

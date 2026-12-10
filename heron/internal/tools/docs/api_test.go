@@ -10,7 +10,7 @@ import (
 // opSrc is an api with every part an op page shows: parameters in each
 // location, a cross-cutting annotation, errors from the op, its api and
 // the errors that extend one, and streams.
-const opSrc = `import("std/schema@1", "std/types@3", "std/http@2", "std/ws@2")
+const opSrc = `import("std/schema@1", "std/types@3", "std/http@3")
 
 limits: package(version = "1.0") {
   rate_limit(per_minute: Int): annotation(on = [types.api, types.op])
@@ -56,20 +56,6 @@ refunds_http: http.binding(refunds, base_path = "/v1") {
   note = put("/refunds/:id/note", id = path(), body = query())
   ping = post("/ping")
 }
-
-refunds_ws: ws.socket(refunds) {
-  chat = message(path = "/chat")
-}
-
-live: service {
-  talk(messages: Stream(Event)): call(Stream(Event))
-  hear(): call(Stream(Event))
-}
-
-live_ws: ws.socket(live, path = "/live") {
-  talk = message(path = "/live/talk")
-  hear = message()
-}
 `
 
 func TestOpPageParts(t *testing.T) {
@@ -105,7 +91,7 @@ func TestOpPageParts(t *testing.T) {
 		},
 		"refunds.note.html":  {"Query parameters"}, // a parameter named body is just a parameter
 		"refunds.watch.html": {"Messages", "Server to client", "Server-sent events"},
-		"refunds.chat.html":  {"Client to server", "Server to client", "WebSocket messages"},
+		"refunds.chat.html":  {"Client to server", "Server to client"},
 	} {
 		h := page(file)
 		for _, want := range wants {
@@ -116,12 +102,6 @@ func TestOpPageParts(t *testing.T) {
 	}
 	if h := page("refunds.ping.html"); !strings.Contains(h, `<code class="status ok">204</code></div></div>`) {
 		t.Error("a call without a result doesn't answer 204 with no body")
-	}
-	if h := page("live.talk.html"); !strings.Contains(h, `<code class="path">/live/talk</code>`) {
-		t.Error("an op's own socket doesn't replace its api's")
-	}
-	if h := page("live.hear.html"); !strings.Contains(h, `<code class="path">/live</code>`) {
-		t.Error("an op without @ws doesn't open its api's socket")
 	}
 	if h := page("refunds.note.html"); strings.Contains(h, `id="refunds.note.body"`) {
 		t.Error("a scalar parameter named body is shown as the request body")

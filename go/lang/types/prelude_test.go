@@ -18,7 +18,7 @@ func msgs(ds diag.List) []string {
 // package in a kind slot: std/types' service is the baseline, and
 // std/proto's binding kind of that name is written qualified.
 func TestPreludeKindBeatsOptIn(t *testing.T) {
-	c, ds := checkDir(t, map[string]string{"index.heron": `import("std/proto@2")
+	c, ds := checkDir(t, map[string]string{"index.heron": `import("std/proto@3")
 
 notes: service {
   | Serves notes.

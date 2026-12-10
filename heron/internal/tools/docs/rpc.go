@@ -81,7 +81,7 @@ func (s *Site) apiBindings(api *resolve.Node) []string {
 
 func httpOr(s *Site, op *resolve.Node) bool {
 	m, _ := httpRoute(s, op)
-	return m != "" || wsRoute(s, op) != ""
+	return m != ""
 }
 
 func bindingTitle(b string) string {
@@ -284,7 +284,7 @@ func (s *Site) sparrowFacts(sm *rpc.SparrowMethod) []string {
 		}
 		facts = append(facts, `<div class="fact"><dt>`+esc(label("docs.label.flags"))+`</dt><dd>`+strings.Join(cs, " ")+`</dd></div>`)
 	}
-	if p := sm.GatewayPath(); p != "" {
+	if p := sm.CallPath(); p != "" {
 		facts = append(facts, `<div class="fact"><dt>`+esc(label("docs.label.gateway"))+`</dt><dd><span class="method m-post">POST</span> <code class="path">`+esc(p)+`</code></dd></div>`)
 	}
 	return facts
@@ -1679,7 +1679,7 @@ func (c *Ctx) sparrowAside(o *opInfo, bs []string) string {
 	var w strings.Builder
 	w.WriteString(`<div class="examples rpc-examples" data-island="examples" data-binding="` + bindSparrow + `"` + hidden + `>`)
 	w.WriteString(`<div class="panel"><div class="panel-head"><div class="seg" role="tablist" aria-label="` + attr(label("docs.label.language")) + `">`)
-	gw := sm.GatewayPath()
+	gw := sm.CallPath()
 	w.WriteString(`<button type="button" role="tab" aria-selected="true" data-lang="ts">` + esc(label("docs.lang.ts")) + `</button>`)
 	if gw != "" {
 		w.WriteString(`<button type="button" role="tab" aria-selected="false" data-lang="curl">` + esc(label("docs.lang.curl")) + `</button>`)
@@ -1718,7 +1718,7 @@ func (c *Ctx) sparrowAside(o *opInfo, bs []string) string {
 		w.WriteString(`</div>`)
 	}
 	w.WriteString(`<div class="panel-foot"><button type="button" class="icon-btn copy" data-island="copy" aria-label="` + attr(label("docs.action.copy")) + `">` + iconCopy + `</button>`)
-	if gw != "" {
+	if gw != "" && c.Site.tryable(o) {
 		c.Island("tryit")
 		w.WriteString(`<button type="button" class="btn primary" data-tryit>` + esc(label("docs.action.try")) + `</button>`)
 	}
@@ -1783,7 +1783,7 @@ func (c *Ctx) sparrowAside(o *opInfo, bs []string) string {
 	return w.String()
 }
 
-// gatewayBody is an example's input as Sparrow's HTTP gateway takes it:
+// gatewayBody is an example's input as Sparrow's default HTTP route takes it:
 // JSON, newline-delimited JSON for a stream, and nothing for unit.
 func gatewayBody(sm *rpc.SparrowMethod, o *opInfo, ex *opExample, indent bool) string {
 	in, items, has := sparrowInput(sm, o, ex)
@@ -1803,12 +1803,12 @@ func gatewayBody(sm *rpc.SparrowMethod, o *opInfo, ex *opExample, indent bool) s
 	return compact(jsonOf(in))
 }
 
-// gatewayCurl is an example's call through Sparrow's HTTP gateway with
+// gatewayCurl is an example's call through Sparrow's default HTTP route with
 // curl: a POST of the input as JSON, or newline-delimited JSON for a
 // stream, answered with JSON, newline-delimited JSON for a stream.
 func gatewayCurl(sm *rpc.SparrowMethod, o *opInfo, ex *opExample, server string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "curl -X POST \"%s%s\"", orBase(httpURL(server)), sm.GatewayPath())
+	fmt.Fprintf(&b, "curl -X POST \"%s%s\"", orBase(httpURL(server)), sm.CallPath())
 	body := gatewayBody(sm, o, ex, false)
 	switch {
 	case sm.Input.Kind == schema.RefStream:

@@ -54,7 +54,7 @@ func wantNone(t *testing.T, res *check.Result, nots ...string) {
 	}
 }
 
-const head = `import("std/spec@3", "std/grammar@1", "std/apis@2", "std/http@2")
+const head = `import("std/spec@3", "std/grammar@1", "std/apis@3", "std/http@3")
 
 self_service: goal {{ Customers fix a wrong charge themselves. }}
 

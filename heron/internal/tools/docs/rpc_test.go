@@ -227,7 +227,7 @@ func TestMessageTypePage(t *testing.T) {
 // an RPC service's never share a group.
 func TestTypesByAPI(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/apis@2", "std/http@2", "std/jsonrpc@2")
+	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/apis@3", "std/http@3", "std/jsonrpc@3")
 
 cbor_codec: apis.encoding(media = "application/cbor")
 
@@ -243,7 +243,7 @@ wire: service {
   call(p: P): call(R)
 }
 
-wire_rpc: jsonrpc.binding<all_calls>(wire, framing = length_prefixed, encoding = cbor_codec) {
+wire_rpc: jsonrpc.binding(wire, framing = length_prefixed, encoding = cbor_codec) {
   call = method(p = params())
 }
 
@@ -358,7 +358,7 @@ func TestRPCGenerators(t *testing.T) {
 // OpenRPC document.
 func TestJSONRPCNames(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/jsonrpc@2", "std/json@1")
+	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/jsonrpc@3", "std/json@1")
 
 ls: service {
   hover(p: HoverParams): call(Hover) {
@@ -370,7 +370,7 @@ ls: service {
   did_close(text_document: String): notification
 }
 
-ls_rpc: jsonrpc.binding<all_calls>(ls, framing = content_length) {
+ls_rpc: jsonrpc.binding(ls, framing = content_length) {
   json.keys(camel)
   json.key(HoverParams.line_number, "line")
   hover = method("textDocument/hover", p = params())
@@ -403,7 +403,7 @@ Hover: type { contents: String }
 // first, and apis with equal counts as declared.
 func TestAPIsBySize(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/http@2")
+	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/http@3")
 
 small: service {
   a(): call(String)
@@ -457,7 +457,6 @@ func TestBindingPages(t *testing.T) {
 	mustHave(t, "facet", facet,
 		`<code class="rpc-service">acme.parcels</code>`, `<code>sparrow.facet</code>`,
 		`<dt>Version</dt><dd><code>1.0.0</code></dd>`, `<dt>Case</dt><dd><code>camel</code></dd>`,
-		`<dt>HTTP gateway</dt><dd><code class="path">/sparrow/call</code></dd>`,
 		`id="parcels_sparrow.service.Parcels"`,
 		`<a class="ref" href="parcels.get_parcel.html"><code>getParcel</code></a>`,
 		`<code>idempotent</code>`, `<code>shared</code>`,
@@ -470,7 +469,7 @@ func TestBindingPages(t *testing.T) {
 		`<dt>Contract</dt><dd><a class="ref" href="parcels.html">`,
 		`<code>get_parcel = get(&#34;/parcels/:id&#34;, tenant = header(&#34;Tenant&#34;))</code>`)
 	grpc := mainOf(f["parcels_grpc.html"])
-	mustHave(t, "grpc binding", grpc, `<dt>Flags</dt><dd><code>all_calls</code></dd>`)
+	mustHave(t, "grpc binding", grpc, `<dt>Binding</dt><dd><code>proto.service</code></dd>`)
 	nav := regexp.MustCompile(`(?s)<nav class="sidebar".*?</nav>`).FindString(f["parcels.get_parcel.html"])
 	mustHave(t, "nav", nav, `<div class="label">Bindings</div>`, `href="parcels_http.html"`, `href="parcels_grpc.html"`, `href="parcels_rpc.html"`, `href="parcels_sparrow.html"`, `<span class="t">acme.parcels</span>`,
 		`<a class="label" href="parcels.html"`)
@@ -483,7 +482,7 @@ func TestBindingPages(t *testing.T) {
 // display name.
 func TestReferenceGroups(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/schema@1", "std/types@3", "std/apis@2", "std/cbor@1")
+	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/schema@1", "std/types@3", "std/apis@3", "std/cbor@1")
 
 shop: package(version = "1.0") {
   Item: type {
@@ -538,7 +537,7 @@ func TestSubjectContracts(t *testing.T) {
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, "spec"), 0o755)
 	os.MkdirAll(filepath.Join(dir, "docs"), 0o755)
-	os.WriteFile(filepath.Join(dir, "spec", "index.heron"), []byte(`import("std/schema@1", "std/types@3", "std/apis@2", "std/http@2", "std/json@1", "std/cbor@1")
+	os.WriteFile(filepath.Join(dir, "spec", "index.heron"), []byte(`import("std/schema@1", "std/types@3", "std/apis@3", "std/http@3", "std/json@1", "std/cbor@1")
 
 shop: package(version = "1.0") {
   Item: type {
@@ -572,7 +571,7 @@ site {
 // and data, as the HTTP responses do.
 func TestJSONRPCErrorProse(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/jsonrpc@2")
+	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/jsonrpc@3")
 
 files: service {
   @throws(NoFile)
@@ -581,7 +580,7 @@ files: service {
 
 SourceParams: type { uri: String }
 
-files_rpc: jsonrpc.binding<all_calls>(files, framing = content_length) {
+files_rpc: jsonrpc.binding(files, framing = content_length) {
   source = method("files/source", request = params())
   code(NoFile, -32602)
 }
