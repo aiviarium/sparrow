@@ -40,7 +40,7 @@ func viewsIface() []any {
 		unionDef(vLiteral, "Literal", list(variant(0, "bool", tBool, 0, nil), variant(1, "int", tInt, 0, nil), variant(2, "text", tString, 0, nil)), nil),
 		structDef(vShow, "Show", list(field(0, "call", vCall, opt, nil), field(1, "display", vDisplay, opt, nil)), 0, nil),
 		structDef(vDisplay, "Display", list(field(0, "path", vPath, opt, nil), field(1, "fields", tList(vPath), opt, nil),
-			field(2, "latest", tBool, opt, nil), field(3, "each", tList(vElement), opt, nil)), 0, nil),
+			field(2, "latest", tBool, opt, nil), field(3, "each", tList(vElement), opt, nil), field(4, "key", vPath, opt, nil), field(5, "remove", vPath, opt, nil)), 0, nil),
 		structDef(vForm, "Form", list(field(0, "call", vCall, 0, nil), field(1, "label", tString, opt, nil), field(2, "confirm", tString, opt, nil),
 			field(3, "result", vDisplay, opt, nil), field(4, "then", vViewLink, opt, nil)), 0, nil),
 		structDef(vViewLink, "ViewLink", list(field(0, "view", tString, 0, nil), field(1, "label", tString, opt, nil), field(2, "input", vViewInput, opt, nil)), 0, nil),
@@ -49,12 +49,12 @@ func viewsIface() []any {
 		structDef(vOpenView, "OpenView", list(field(0, "facet", tString, opt, nil), field(1, "view", tString, opt, nil), field(2, "input", tDynamic, opt, nil)), 0, nil),
 	)
 	open := method(0, "open", vOpenView, tStream(vView), nil, fOutputEnd, nil)
-	return ifaceDoc("sparrow.views", "1.0.0", types, list(service(0, "Views", list(open), nil)), nil)
+	return ifaceDoc("sparrow.views", "1.1.0", types, list(service(0, "Views", list(open), nil)), nil)
 }
 
 func viewsFacet(id int) []any {
 	i := viewsIface()
-	return facetDoc(id, "sparrow.views", "1.0.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
+	return facetDoc(id, "sparrow.views", "1.1.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
 }
 
 // The elements of a view, as the values they encode to.
@@ -69,14 +69,17 @@ func vGroupOf(title string, els ...any) []any {
 func vViewOf(els ...any) []any { return []any{nil, nil, list(els...)} }
 
 // viewJSON is the JSON form of a view, as the library writes it.
-func viewJSON(view []any) any {
-	f, err := schema.DecodeFacet(enc(viewsFacet(22)))
+func viewJSON(view []any) any { return jsonForm(viewsFacet(22), vView, view) }
+
+// jsonForm is the JSON form of a value of a type of a facet, as the library writes it.
+func jsonForm(facet []any, typ uint64, x []any) any {
+	f, err := schema.DecodeFacet(enc(facet))
 	must(err)
 	c, err := value.New(f)
 	must(err)
-	v, err := c.Decode(schema.Named(vView), enc(view))
+	v, err := c.Decode(schema.Named(typ), enc(x))
 	must(err)
-	return value.ToJSON(f, schema.Named(vView), v)
+	return value.ToJSON(f, schema.Named(typ), v)
 }
 
 // The types the cases of views.derived.cases share, by their IDs.
@@ -366,16 +369,56 @@ func descriptionVectors() []any {
 	return []any{words, titles, constraints, examples}
 }
 
+// watchedVectors are the canonical cases of views.rendering.watched: the
+// facet acme.things, whose method 0 watches its Event, replayed through a
+// Display. The entries are written by hand from the rules: each as the key
+// and the index of the item it draws, in the order the keys came.
+func watchedVectors() []any {
+	facet := facetNamed("acme.things", list(
+		structDef(64, "Thing", list(field(0, "id", tString, 0, nil), field(1, "name", tString, 0, nil), field(2, "state", tString, 0, nil)), 0, nil),
+		unionDef(65, "Event", list(variant(0, "changed", 64, 0, nil), variant(1, "removed", tString, 0, nil), variant(2, "synced", tUnit, 0, nil)), nil),
+	), nil, service(0, "Things", list(method(0, "watch", tUnit, tStream(65), nil, fIdempotent|fOutputEnd, nil)), nil))
+	if _, e := validateFacet(facet); e != nil {
+		panic(e)
+	}
+	changed := func(id, name, state string) []any { return []any{0, list(id, name, state)} }
+	removed := func(id string) []any { return []any{1, id} }
+	synced := []any{2, nil}
+	// A Display's fields are path, fields, latest, each, key and remove.
+	vector := func(name, desc string, display []any, items []any, entries ...any) O {
+		itemsJSON := []any{}
+		for _, x := range items {
+			itemsJSON = append(itemsJSON, jsonForm(facet, 65, x.([]any)))
+		}
+		return o("name", "views/watched/"+name, "description", desc, "spec", "views.rendering.watched", "type", "keyed_stream",
+			"facet", tj(facet), "method", 0, "display", tj(display), "display_cbor", hx(enc(display)), "display_json", jsonForm(viewsFacet(22), vDisplay, display),
+			"items", itemsJSON, "entries", entries)
+	}
+	entry := func(key string, item int) []any { return list(key, item) }
+	return []any{
+		vector("things", "The things a watch answers: a change of a thing replaces its entry where it stands, a removal drops the entry of its key, the removal of a key with none changes nothing, and the marker draws no entry. After each item, the entries are the keys with the item each draws.",
+			[]any{nil, list(list(0, 1), list(0, 2)), nil, nil, list(0, 0), list(1)},
+			list(changed("t1", "Lamp", "on"), changed("t2", "Desk", "on"), synced, changed("t1", "Lamp", "off"), removed("t2"), removed("t9"), changed("t3", "Fan", "on")),
+			list(entry("t1", 0)), list(entry("t1", 0), entry("t2", 1)), list(entry("t1", 0), entry("t2", 1)), list(entry("t1", 3), entry("t2", 1)),
+			list(entry("t1", 3)), list(entry("t1", 3)), list(entry("t1", 3), entry("t3", 6))),
+		vector("latest", "With latest the display keeps only the latest entry: an item that draws one replaces it, a removal of its key leaves none, and a removal of another key changes nothing.",
+			[]any{nil, nil, true, nil, list(0, 0), list(1)},
+			list(changed("t1", "Lamp", "on"), changed("t2", "Desk", "on"), removed("t1"), removed("t2"), changed("t3", "Fan", "on"), removed("t9")),
+			list(entry("t1", 0)), list(entry("t2", 1)), list(entry("t2", 1)), list(), list(entry("t3", 4)), list(entry("t3", 4))),
+	}
+}
+
 func viewsVectors() O {
 	vs := hubfacetVectors("views", viewsIface(), viewsFacet(22),
-		"The canonical interface document of sparrow.views v1, which the library generates from the spec's contract: the types View (64) to OpenView (77), no sigils, and service 0 Views with one method, 0 open, which takes an OpenView and returns a stream of View ([3, 64]); its flags are 0x10 (output end) and no other. The document is named sparrow.views, version \"1.0.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code.",
-		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 1.0.0, the interface's types and service, and implements the interface hash. It implements views/interface.",
+		"The canonical interface document of sparrow.views v1, which the library generates from the spec's contract: the types View (64) to OpenView (77), no sigils, and service 0 Views with one method, 0 open, which takes an OpenView and returns a stream of View ([3, 64]); its flags are 0x10 (output end) and no other. The document is named sparrow.views, version \"1.1.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code.",
+		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 1.1.0, the interface's types and service, and implements the interface hash. It implements views/interface.",
 		"views.contract, schema.interfaces, schema.canonical_form", "views.serving.hub_facet.views_facet, schema.interfaces")
 	for _, c := range derivedCases() {
 		vs = append(vs, derivedVector(c.name, c.spec, c.desc, c.facet(), c.level, vViewOf(c.want...)))
 	}
 	vs = append(vs, layoutVectors()...)
 	vs = append(vs, authoredVector())
+	vs = append(vs, watchedVectors()...)
 	vs = append(vs, descriptionVectors()...)
 	return o("area", "views", "vectors", vs)
 }

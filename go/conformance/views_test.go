@@ -67,6 +67,23 @@ func TestDerivedViews(t *testing.T) {
 	}, "derived_view")
 }
 
+// views.rendering.watched: the display a watch is replayed through is a Display
+// of the interface, and the library writes its JSON form as the vector does.
+func TestWatchedDisplays(t *testing.T) {
+	each(t, "views.json", func(t *testing.T, v vectors.Vector) {
+		views := viewsiface.Facet(22)
+		codec, err := value.New(views)
+		if err != nil {
+			t.Fatal(err)
+		}
+		display, err := codec.Decode(schema.Named(viewsiface.TypeDisplay), v.Hex("display_cbor"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sameJSON(t, value.ToJSON(views, schema.Named(viewsiface.TypeDisplay), display), v.Fields["display_json"])
+	}, "keyed_stream")
+}
+
 // annotationOf is the annotation a table row gives, as a facet holds it.
 func annotationOf(key string, hex *string) schema.Annotations {
 	ann := schema.Annotations{}

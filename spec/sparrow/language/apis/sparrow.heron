@@ -238,6 +238,11 @@ sparrow: feature {
       example {{ `views_from("views")` in the facet `acme.docs` makes `acme.docs.views` its provider }}
     }
 
+    watch_keys: rule(system.checker) {
+      must {{ read the `path`, `key` and `remove` of an authored display of a stream from each item of it, and report a `key` or `remove` on a display of another value, a `remove` with no `key`, and a `key` and a `remove` that reach values of different types }}
+      example {{ `display = {key = [changed, id], remove = [removed]}` over a stream of `Event { changed: Thing, removed: ThingId }` writes the tags of `changed` and its `id`, and of `removed` }}
+    }
+
     view_assets: rule(system.checker) {
       while {{ a facet's `sparrow.facet` sets `view_assets = true` }}
       must {{ write its `view(name, value)` statements, each checked as for the annotation, as [view assets](#sparrow.views.serving.view_assets) in place of its `sparrow.views` annotation: each view's bytes one `sparrow.view` asset of at most 1 MiB, a manifest that lists them in ascending order of name, and the manifest's hash as the facet's `sparrow.assets` annotation, and report a facet that has no `view(…)` statement }}

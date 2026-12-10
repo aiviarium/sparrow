@@ -1296,16 +1296,19 @@ function mountProblems(e, secrets, sources) {
 // The type ids of the scalar types: 3 uint, 7 bytes, 0 unit.
 const HUB_FACETS = {
   'sparrow.interfaces': {
+    version: '1.0.0',
     types: [],
     service: [0, 'Interfaces', [[0, 'get', 7, 7, [], IDEM, {}]], {}],
   },
   'sparrow.nodes': {
+    version: '1.0.0',
     // 64 NodeStatus: struct, one field 0 offline, list of uint; watch has flag 0x10 (output end) only.
     types: [[0, 64, 'NodeStatus', [[0, 'offline', [0, 3], 0, {}]], 0, {}]],
     service: [0, 'Nodes', [[0, 'watch', 0, [3, 64], [], 0x10, {}]], {}],
   },
   // sparrow.views (spec/sparrow/views/contract.heron). Scalars: 0 unit, 1 bool, 2 int, 3 uint, 6 string, 10 dynamic.
   'sparrow.views': {
+    version: '1.1.0',
     types: [
       [0, 64, 'View', [[0, 'title', 6, 1, {}], [1, 'input', 3, 1, {}], [2, 'body', [0, 65], 0, {}]], 0, {}],
       [2, 65, 'Element', [[0, 'text', 6, 0, {}], [1, 'show', 71, 0, {}], [2, 'form', 73, 0, {}], [3, 'action', 73, 0, {}], [4, 'link', 74, 0, {}], [5, 'group', 75, 0, {}]], {}],
@@ -1315,7 +1318,7 @@ const HUB_FACETS = {
       [2, 69, 'Source', [[0, 'item', 68, 0, {}], [1, 'input', 68, 0, {}], [2, 'value', 70, 0, {}]], {}],
       [2, 70, 'Literal', [[0, 'bool', 1, 0, {}], [1, 'int', 2, 0, {}], [2, 'text', 6, 0, {}]], {}],
       [0, 71, 'Show', [[0, 'call', 66, 1, {}], [1, 'display', 72, 1, {}]], 0, {}],
-      [0, 72, 'Display', [[0, 'path', 68, 1, {}], [1, 'fields', [0, 68], 1, {}], [2, 'latest', 1, 1, {}], [3, 'each', [0, 65], 1, {}]], 0, {}],
+      [0, 72, 'Display', [[0, 'path', 68, 1, {}], [1, 'fields', [0, 68], 1, {}], [2, 'latest', 1, 1, {}], [3, 'each', [0, 65], 1, {}], [4, 'key', 68, 1, {}], [5, 'remove', 68, 1, {}]], 0, {}],
       [0, 73, 'Form', [[0, 'call', 66, 0, {}], [1, 'label', 6, 1, {}], [2, 'confirm', 6, 1, {}], [3, 'result', 72, 1, {}], [4, 'then', 74, 1, {}]], 0, {}],
       [0, 74, 'ViewLink', [[0, 'view', 6, 0, {}], [1, 'label', 6, 1, {}], [2, 'input', 76, 1, {}]], 0, {}],
       [0, 75, 'Group', [[0, 'title', 6, 1, {}], [1, 'body', [0, 65], 0, {}]], 0, {}],
@@ -1333,7 +1336,7 @@ function checkHubfacets(v) {
   const name = iface[0];
   const want = HUB_FACETS[name];
   check(want !== undefined, v, `a known hub facet ${name}`);
-  checkEq(iface[1], '1.0.0', v, 'interface version');
+  checkEq(iface[1], want.version, v, 'interface version');
   const c = canonicalIface(iface);
   check(eqTJ(c[2], want.types), v, 'types');
   check(eqTJ(c[4], []), v, 'no sigils');
@@ -1343,7 +1346,7 @@ function checkHubfacets(v) {
     check(conforms(v.input, iface) === null, v, 'the facet conforms to the interface');
     checkEq(v.input[P.implements].$bytes, byName.get(v.interface).hash, v, 'implements = interface hash');
     checkEq(v.input[P.name], name, v, 'facet name');
-    checkEq(v.input[P.version], '1.0.0', v, 'facet version');
+    checkEq(v.input[P.version], want.version, v, 'facet version');
   }
   if (v.name === 'hubfacets/nodes/interface') checkNodesConstant(v);
 }
@@ -1384,6 +1387,9 @@ function checkViews(v) {
     case 'examples_table':
       for (const e of v.entries) check(eqTJ(examplesOf(decodeTJ(unhex(e.annotation_cbor))), e.examples), v, `${e.note}`);
       break;
+    case 'keyed_stream':
+      checkKeyedStream(v, types);
+      break;
     case 'authored_views':
       for (const e of v.entries) {
         const a = decodeTJ(unhex(e.annotation_cbor));
@@ -1393,6 +1399,45 @@ function checkViews(v) {
       break;
     default: check(false, v, `unknown type ${v.type}`);
   }
+}
+
+/**
+ * keyed_stream (spec/sparrow/views/rendering watched): the display is a Display, and the stream replayed
+ * through it, by this verifier's own reading of the rules, keeps the entries the vector gives after each item.
+ */
+function checkKeyedStream(v, types) {
+  expectOk(() => validateFacet(v.facet), v, 'JS facet validation');
+  roundTrip(v, v.display, v.display_cbor);
+  checkCanonical(v, v.display_cbor, 'display');
+  expectOk(() => checkValue(types, 72, v.display), v, 'a Display');
+  check(eqTJ(viewJSON(types, 72, v.display), v.display_json), v, 'JSON form of the display');
+  const own = new Map(v.facet[3].map((t) => [t[1], t]));
+  const method = v.facet[4].flatMap((svc) => svc[2]).find((m) => m[0] === v.method);
+  check(method && method[3][0] === 3, v, 'the method answers a stream');
+  // The part of a JSON value a path of tags reaches, through aliases and optionals; undefined where it is absent.
+  const read = (ref, x, path) => {
+    for (const tag of path) {
+      while (!Array.isArray(ref) && own.get(ref)?.[0] === 3) ref = own.get(ref)[3];
+      while (Array.isArray(ref) && ref[0] === 2) ref = ref[1];
+      const m = own.get(ref)?.[3].find((f) => f[0] === tag);
+      if (!m || x === null || typeof x !== 'object' || !(m[1] in x)) return undefined;
+      [ref, x] = [m[2], x[m[1]]];
+    }
+    return x ?? undefined;
+  };
+  const d = v.display_json;
+  const kept = new Map();
+  v.items.forEach((x, i) => {
+    const gone = d.remove && read(method[3][1], x, d.remove);
+    const key = d.key && read(method[3][1], x, d.key);
+    if (gone !== undefined) kept.delete(JSON.stringify(gone));
+    else if (key !== undefined) {
+      if (d.latest) kept.clear();
+      kept.set(JSON.stringify(key), i);
+    }
+    check(eqTJ([...kept].map(([k, n]) => [JSON.parse(k), n]), v.entries[i]), v, `entries after item ${i}: ${JSON.stringify([...kept])}`);
+  });
+  checkEq(v.entries.length, v.items.length, v, 'entries after each item');
 }
 
 // ---------------------------------------------------------------------------

@@ -22,7 +22,7 @@ import (
 // FacetName is the interface's and the facet's name; Version their version.
 const (
 	FacetName = "sparrow.views"
-	Version   = "1.0.0"
+	Version   = "1.1.0"
 )
 
 // TypeIds of the interface (sparrow.views.serving).
@@ -65,7 +65,7 @@ var decoded = sync.OnceValue(func() *schema.Interface {
 	return i
 })
 
-// Interface returns the interface document sparrow.views 1.0.0, written in
+// Interface returns the interface document sparrow.views 1.1.0, written in
 // Heron in spec/sparrow/views/contract.heron. It carries no annotations.
 func Interface() *schema.Interface { return decoded().Clone() }
 
@@ -82,7 +82,7 @@ var ifaceHash = sync.OnceValue(func() []byte {
 func InterfaceHash() []byte { return append([]byte{}, ifaceHash()...) }
 
 // Facet returns the facet a hub publishes under the given facet ID: name
-// sparrow.views, version 1.0.0, implementing Interface.
+// sparrow.views, version 1.1.0, implementing Interface.
 func Facet(id uint64) *schema.Facet {
 	i := Interface()
 	return &schema.Facet{

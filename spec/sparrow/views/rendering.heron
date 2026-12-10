@@ -35,6 +35,70 @@ rendering: section {
     }
   }
 
+  @display("Watched streams")
+  watched: section {
+    | A method that watches something answers a stream of events: first the things there are,
+    | then a marker that all of them were sent, then each change. A union holds the three
+    | kinds, as in `Event { changed: Thing, removed: ThingId, synced: Unit }`. Drawn item by
+    | item, the marker is an empty row, each change is another row and a removal leaves its
+    | row. A `Display` with a `key` draws one entry for each thing instead. For a facet whose
+    | method 2 watches `Event`, with `changed`, `removed` and `synced` its variants 0, 1 and 2,
+    | and `Thing` with the fields `id`, `name` and `state`, as 0, 1 and 2:
+    |
+    | ```json
+    | {"show": {"call": {"method": 2}, "display": {
+    |   "key": [0, 0], "remove": [1], "fields": [[0, 1], [0, 2]],
+    |   "each": [{"link": {"view": "thing", "input": {"type": 64,
+    |     "set": [{"to": [0], "from": {"item": [0, 0]}}]}}}]
+    | }}}
+    | ```
+
+    @display("Entry")
+    entry: term {{
+      What a display draws for one item of a stream: the part its `path` reaches, shown as
+      `fields` and `each` say, with the item at hand for the `each` elements as for any item.
+    }}
+
+    keyed_entries: rule(parts.renderer) {
+      when {{ a display with a `key` shows a stream }}
+      must {{ read the key of each item as the part its `key` path reaches, and keep at most one [entry](#views.rendering.watched.entry) for each key, in the order its key first came, a later item with the same key replacing the entry where it stands }}
+      then {{ a change of a thing redraws its row and moves no other }}
+    }
+
+    removed_entries: rule(parts.renderer) {
+      when {{ the `remove` path of a display with a `key` reaches a value in an item }}
+      must {{ draw no entry for the item, and drop the entry whose key is that value, if there is one }}
+      then {{ a removal of a thing that was never drawn changes nothing }}
+    }
+
+    keyless_items: rule(parts.renderer) {
+      when {{ neither the `key` path nor the `remove` path of a display reaches a value in an item }}
+      must {{ draw nothing for it, not even a note that there is nothing to show }}
+      then {{ the marker that ends the things there are, as `synced`, draws no entry }}
+    }
+
+    keyed_path: rule(parts.renderer) {
+      must {{ read the `path`, the `key` and the `remove` of a display from each item of a stream, apply its `fields` and `each` to the part `path` reaches, and, with `latest`, keep only the latest entry, so that a removal of its key leaves none }}
+    }
+
+    key_types: rule(parts.renderer) {
+      if {{ the `key` or the `remove` path of a display of a stream doesn't lead through the type of its items, the two reach values of different types, or there is a `remove` and no `key` }}
+      must {{ count the element as unresolved }}
+    }
+
+    key_other_values: rule(parts.renderer) {
+      must {{ ignore the `key` and the `remove` of a display of a value that isn't a stream, and draw it as it would without them }}
+    }
+
+    new_call: rule(parts.renderer) {
+      must {{ keep the entries of a call alone: a stream that a call opens again starts with none }}
+    }
+
+    published_cases: rule {
+      must {{ publish, as a reference implementation, test vectors that replay a stream of `Event { changed: Thing, removed: ThingId, synced: Unit }` through a display with a `key` and a `remove`, once with and once without `latest`, covering a change that replaces an entry, a removal of an entry and of a key with none, and the marker, and give the entries kept after each item }}
+    }
+  }
+
   @display("Calls")
   calls: section {
     show_calls: rule(parts.renderer) {

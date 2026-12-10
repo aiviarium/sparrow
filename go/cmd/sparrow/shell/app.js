@@ -2,7 +2,7 @@
 // explorer and draws what view.js plans. Where it is lives in the address's
 // fragment, so a link, a reload and back and forward all work. It talks to
 // the hub through the hosted HTTP bridge alone.
-import { checkForm, describe, explorer, formInput, groups, hashOf, kind, members, openBody, plan, present, problem, reloadable, request, routeOf, shape, thenLink, title, valueTitle, viewsRoute, words } from './view.js'
+import { checkForm, describe, explorer, follow, formInput, groups, hashOf, keyed, kind, members, openBody, plan, present, problem, reloadable, request, routeOf, shape, thenLink, title, valueTitle, viewsRoute, words } from './view.js'
 
 const kids = (list) => list.flat().filter((x) => x != null && x !== false) // `a && b` leaves out what isn't there
 const el = (tag, attrs = {}, ...rest) => {
@@ -304,6 +304,11 @@ function failure(f, e) {
 
 // -- Shows.
 
+// The items of a stream drawn into a box as they arrive.
+const stream = (box, items, n, schema, display, c, kept) =>
+  follow(box, items, display, (x) => keyed(model, schema, x, display), () => el('div'),
+    (into, x) => blocks(into, present(model, n.f, schema, x, display, n.at), c, kept))
+
 function showNode(n, c, kept) {
   const list = el('div')
   const status = el('div', { class: 'status' })
@@ -319,10 +324,7 @@ function showNode(n, c, kept) {
       }
       list.replaceChildren()
       status.replaceChildren(live())
-      for await (const x of out) {
-        if (n.display?.latest) list.replaceChildren()
-        blocks(list, present(model, n.f, n.schema, x, n.display, n.at), c, kept)
-      }
+      await stream(list, out, n, n.schema, n.display, c, kept)
       status.replaceChildren(note('The stream ended.'))
     } catch (e) {
       if (e.name !== 'AbortError') status.replaceChildren(failure(n.f, e))
@@ -377,8 +379,10 @@ function formNode(n, c, kept) {
     try {
       const result = await call(n.me, formInput(model, n, entered), c.abort.signal)
       if (n.me.outStream) {
+        const list = el('div')
+        out.append(list)
         status.replaceChildren(live())
-        for await (const x of result) blocks(out, present(model, n.f, n.me.output, x, n.result, n.at), c, kept)
+        await stream(list, result, n, n.me.output, n.result, c, kept)
         status.replaceChildren(note('The stream ended.'))
       } else if (n.then) {
         const l = thenLink(model, n, result)

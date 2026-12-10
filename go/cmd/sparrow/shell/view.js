@@ -331,6 +331,8 @@ function show(m, f, x, at) {
   const c = resolveCall(m, f, x.call, at)
   if (c.error) return note(c.error)
   if (c.me.inStream) return note(`${c.me.title} takes a stream, which a view can't show`)
+  const bad = keyProblem(m, c.me, x.display)
+  if (bad) return note(bad)
   return { t: 'show', me: c.me, input: c.input, schema: c.me.output, display: x.display, f, at }
 }
 
@@ -338,6 +340,8 @@ function form(t, m, f, x, at) {
   const c = resolveCall(m, f, x.call, at)
   if (c.error) return note(c.error)
   const { me } = c
+  const bad = keyProblem(m, me, x.result)
+  if (bad) return note(bad)
   const out = { t, me, f, at, label: x.label ?? me.title, confirm: x.confirm, result: x.result, then: x.then, base: c.input, entries: [] }
   if (t === 'action') return out
   if (me.inStream || reachesDynamic(m, me.input)) return note(`${me.title} can't be drawn as a form: its input reaches a stream or a dynamic value`)
@@ -509,6 +513,62 @@ const fields = (m, f, item, x, paths) => ({
     return t && c !== undefined ? [[title(t.schema, t.names.at(-1) ?? ''), draw(m, f, t.schema, c)]] : []
   }),
 })
+
+// -- Watched streams (sparrow.views.rendering.watched).
+
+// What is wrong with the key and remove of a display of a call's stream, or nothing (key_types).
+function keyProblem(m, me, d) {
+  if (!me.outStream || (!d?.key && !d?.remove)) return undefined
+  if (!d.key) return `${me.title} is shown with a remove and no key`
+  const [k, r] = [d.key, d.remove].map((p) => p && typeAt(m, me.output, p))
+  if (!k || (d.remove && !r)) return `the key or the remove of ${me.title} leads nowhere from the items of its stream`
+  if (r && sig(m, k.schema) !== sig(m, r.schema)) return `the key and the remove of ${me.title} reach values of different types`
+  return undefined
+}
+
+/**
+ * What an item of a stream does to the entries its display keeps: `{ key }`
+ * where it draws the entry of that key, `{ remove }` where it drops the entry
+ * of one, and nothing where it draws nothing (keyed_entries, removed_entries
+ * and keyless_items). A key is the JSON text of the value that is the key.
+ */
+export function keyed(m, s, x, display) {
+  const at = (path) => (path && valueAt(m, s, x, path)) ?? undefined
+  const gone = at(display.remove)
+  if (gone !== undefined) return { remove: JSON.stringify(gone) }
+  const key = at(display.key)
+  return key === undefined ? undefined : { key: JSON.stringify(key) }
+}
+
+/**
+ * Draws the items of a stream into a box as they arrive (sparrow.views.rendering.watched).
+ * With the display's `key` there is one entry for each key, replaced where it stands by
+ * a later item of the key and dropped by a removal, and an item that is neither draws
+ * nothing; with `latest` only the latest entry is kept. `decide` says what an item does
+ * (`keyed`), `make` makes the node of an entry and `draw` draws an item into a node.
+ */
+export async function follow(box, items, display, decide, make, draw) {
+  const entries = new Map()
+  for await (const x of items) {
+    const k = display?.key ? decide(x) : {}
+    if (!k) continue
+    if (k.remove !== undefined) {
+      entries.get(k.remove)?.remove()
+      entries.delete(k.remove)
+      continue
+    }
+    if (display?.latest) {
+      box.replaceChildren()
+      entries.clear()
+    }
+    const into = k.key === undefined ? box : make()
+    draw(into, x)
+    if (k.key === undefined) continue
+    const old = entries.get(k.key)
+    old ? old.replaceWith(into) : box.append(into)
+    entries.set(k.key, into)
+  }
+}
 
 // -- Calls and errors.
 

@@ -85,6 +85,13 @@ Display: type {
   latest?: Bool
   /// Elements shown with each item, the item at hand for them.
   each?: List(Element)
+  /// For a stream: the part of each item, read as `path` is, that says which
+  /// thing it is. A later item with the same key replaces the earlier one's
+  /// entry where it stands, and an item with none draws no entry.
+  key?: Path
+  /// For a stream with a `key`: the part of an item, read as `path` is, that
+  /// holds the key of the entry to drop. The item draws nothing else.
+  remove?: Path
 }
 
 /// A call a person or an agent makes from a view.
@@ -157,7 +164,7 @@ OwnViews: error(412) {
   title = "The facet implements sparrow.views: open its views on it."
 }
 
-views_v1: sparrow.interface("sparrow.views", version = "1.0.0", case = camel) {
+views_v1: sparrow.interface("sparrow.views", version = "1.1.0", case = camel) {
   service(sparrow_views, id = 0, name = "Views") {
     open = method<unwrap>(0)
   }

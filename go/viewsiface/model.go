@@ -89,6 +89,8 @@ type Display struct {
 	Fields [][]uint64
 	Latest bool
 	Each   []Element
+	Key    []uint64 // a stream's items are kept by the part it reaches; none when nil
+	Remove []uint64 // the part of an item that holds the key to drop; none when nil
 }
 
 // Form is a call a person or an agent makes from a view: an ElementForm asks
@@ -311,6 +313,12 @@ func (d *Display) value() value.Struct {
 	if d.Each != nil {
 		s[3] = list(d.Each, Element.value)
 	}
+	if d.Key != nil {
+		s[4] = pathValue(d.Key)
+	}
+	if d.Remove != nil {
+		s[5] = pathValue(d.Remove)
+	}
 	return s
 }
 
@@ -319,7 +327,7 @@ func displayOf(x any) *Display {
 	if !ok {
 		return nil
 	}
-	d := &Display{Path: pathOf(s[0]), Fields: listOf(s[1], pathOf), Each: listOf(s[3], elementOf)}
+	d := &Display{Path: pathOf(s[0]), Fields: listOf(s[1], pathOf), Each: listOf(s[3], elementOf), Key: pathOf(s[4]), Remove: pathOf(s[5])}
 	d.Latest, _ = s[2].(bool)
 	return d
 }

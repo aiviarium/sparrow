@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { check, checkForm, describe, draw, explorer, formInput, groups, hashOf, openBody, plan, present, problem, reloadable, request, routeOf, thenLink, valueTitle, viewsRoute, words } from '../view.js'
+import { check, checkForm, describe, draw, explorer, follow, formInput, groups, hashOf, keyed, openBody, plan, present, problem, reloadable, request, routeOf, thenLink, valueTitle, viewsRoute, words } from '../view.js'
 import { openapi } from './facet.mjs'
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -156,6 +156,88 @@ test('a display with nothing to show says what is missing', () => {
   assert.deepEqual([none.blocks.length, none.list], [0, true]) // a list with no items
   const absent = present(m, d, d.methods[1].input, { id: 'a' }, { path: [1] }) // a note that isn't there
   assert.deepEqual([absent.blocks.length, absent.list], [0, false])
+})
+
+// The facet `acme.things`: a watch answers the things there are, then a marker that all were sent, then each change; forget drops a thing.
+const things = () => {
+  const m = describe(openapi([16, 'acme.things', '1.0.0', [
+    [0, 64, 'Thing', [[0, 'id', 6, 0, {}], [1, 'name', 6, 0, {}], [2, 'state', 6, 0, {}]], 0, {}],
+    [2, 65, 'Event', [[0, 'changed', 64, 0, {}], [1, 'removed', 6, 0, {}], [2, 'synced', 0, 0, {}]], {}],
+    [0, 66, 'Forget', [[0, 'id', 6, 0, {}]], 0, {}],
+  ], [[0, 'Things', [[0, 'watch', 0, [3, 65], [], 0x11, {}], [1, 'forget', 66, 0, [], 0, {}]], {}]], [], null, [], {}]))
+  return [m, m.facets['acme.things']]
+}
+const changed = (id, name, state) => ({ changed: { id, name, state } })
+const events = [changed('t1', 'Lamp', 'on'), changed('t2', 'Desk', 'on'), { synced: null }, changed('t1', 'Lamp', 'off'), { removed: 't2' }, { removed: 't9' }]
+const forget = (id) => ({ action: { call: { method: 1, set: [{ to: [0], from: { item: id } }] }, label: 'Forget' } })
+
+// What the page's nodes do for a stream: a box of nodes, each of which can be replaced or removed.
+class Node {
+  constructor(item) {
+    this.kids = []
+    this.item = item
+  }
+  append(...ns) { ns.forEach((n) => { n.parent = this; this.kids.push(n) }) }
+  replaceChildren() { this.kids = [] }
+  replaceWith(n) { n.parent = this.parent; this.parent.kids[this.parent.kids.indexOf(this)] = n }
+  remove() { this.parent.kids.splice(this.parent.kids.indexOf(this), 1) }
+}
+async function* from(xs) { yield* xs }
+
+// The items a display of method 0 draws of a stream, in order, each as the items it was drawn from.
+async function drawn(m, t, display, items) {
+  const [n] = plan(m, t, [{ show: { call: { method: 0 }, display } }])
+  assert.equal(n.t, 'show')
+  const box = new Node()
+  await follow(box, from(items), n.display, (x) => keyed(m, n.schema, x, n.display), () => new Node(), (into, x) => into.append(new Node(x)))
+  return box.kids.map((k) => (k.kids.length ? k.kids[0].item : k.item))
+}
+
+test('a watch with a key draws an entry for each thing: a change replaces it, a removal drops it, the marker draws nothing', async () => {
+  const [m, t] = things()
+  const whole = { key: [0, 0], remove: [1], fields: [[0, 1], [0, 2]], each: [forget([0, 0])] } // the item is the event
+  const viaPath = { key: [0, 0], remove: [1], path: [0], fields: [[1], [2]], each: [forget([0])] } // the item is the thing a change holds
+  for (const display of [whole, viaPath]) {
+    const [shown] = plan(m, t, [{ show: { call: { method: 0 }, display } }])
+    assert.deepEqual(events.map((x) => keyed(m, shown.schema, x, shown.display)),
+      [{ key: '"t1"' }, { key: '"t2"' }, undefined, { key: '"t1"' }, { remove: '"t2"' }, { remove: '"t9"' }])
+    // What a change draws is its own: the later change of t1 has the state it ended in, and its button forgets t1.
+    const [block] = present(m, t, shown.schema, events[3], shown.display, shown.at).blocks
+    assert.deepEqual(block.tree.f, [['Name', { k: 'text', v: 'Lamp' }], ['State', { k: 'text', v: 'off' }]])
+    assert.equal(request(m, block.each[0].me, formInput(m, block.each[0], {})).body, '{"id":"t1"}')
+    // The page keeps t1 with its last change, and t2 is gone; every thing there is stays.
+    assert.deepEqual(await drawn(m, t, display, events.slice(0, 5)), [events[3]])
+    assert.deepEqual(await drawn(m, t, display, events.slice(0, 2)), events.slice(0, 2))
+  }
+})
+
+test('a stream without a key draws every item, and with latest only the latest', async () => {
+  const [m, t] = things()
+  assert.deepEqual(await drawn(m, t, {}, events), events)
+  assert.deepEqual(await drawn(m, t, { latest: true }, events), [events.at(-1)])
+})
+
+for (const v of vectors.filter((x) => x.type === 'keyed_stream')) {
+  test(`the watch ${v.name} keeps the entries the vector gives after each item`, async () => {
+    const m = describe(openapi(v.facet))
+    const fc = m.facets[v.facet[1]]
+    for (let i = 0; i < v.items.length; i++) {
+      const kept = await drawn(m, fc, v.display_json, v.items.slice(0, i + 1))
+      assert.deepEqual(kept.map((x) => v.items.indexOf(x)), v.entries[i].map(([, n]) => n), `after item ${i}`)
+    }
+  })
+}
+
+test('a key and a remove that cannot work are a note, and a value that is no stream ignores them', () => {
+  const [m, t] = things()
+  const one = (el) => plan(m, t, [el])[0].t
+  const show = (display, method = 0) => ({ show: { call: { method }, display } })
+  assert.equal(one(show({ key: [0, 0], remove: [1] })), 'show')
+  assert.equal(one(show({ remove: [1] })), 'note') // nothing to say which entry
+  assert.equal(one(show({ key: [0, 7] })), 'note') // leads nowhere
+  assert.equal(one(show({ key: [0, 0], remove: [0] })), 'note') // a thing and a string are no key of one kind
+  assert.equal(one({ form: { call: { method: 0 }, result: { key: [0, 0], remove: [7] } } }), 'note') // a form's result too
+  assert.equal(one(show({ key: [7] }, 1)), 'show') // forget answers no stream
 })
 
 test('an error draws its status, its message and its details by their type', () => {

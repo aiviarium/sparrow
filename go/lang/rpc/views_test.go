@@ -9,6 +9,7 @@ import (
 
 	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/lang/rpc"
 	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
@@ -262,5 +263,97 @@ acme_things: sparrow.facet("acme.things") {
 		if !strings.Contains(got, want) {
 			t.Errorf("%s:\ngot  %q\nwant %q", stmts, got, want)
 		}
+	}
+}
+
+// The facet of a watch: a stream of events, first the things there are, then
+// a marker, then each change.
+const watchTree = shead + `
+things: service {
+  get(id: String): call(Thing)
+  watch(): call(Stream(Event))
+  forget(id: String): call
+}
+
+Thing: type {
+  id: String
+  name: String
+  state: String
+}
+
+Synced: type {}
+
+Event: union {
+  changed: Thing
+  removed: String
+  synced: Synced
+}
+
+acme_things: sparrow.facet("acme.things", case = camel) {
+  service(things) {
+    get = method<idempotent>()
+    watch = method<idempotent>()
+    forget = method()
+  }
+
+  view("", {
+    body = [{show = {call = {method = watch}, display = DISPLAY}}],
+  })
+}
+`
+
+func watchView(display string) string { return strings.Replace(watchTree, "DISPLAY", display, 1) }
+
+// A display of a stream reads its path, key and remove from each item, so an
+// event's variants are followed by name and each compiles to its tag
+// (sparrow.language.apis.sparrow.descriptions.watch_keys).
+func TestWatchDisplay(t *testing.T) {
+	forget := func(m *rpc.Model) viewsiface.Element {
+		call := viewsiface.Call{Method: sparrowMethod(t, m, "forget").ID, Set: []viewsiface.Assign{{To: []uint64{0}, From: viewsiface.Source{Tag: viewsiface.SourceItem, Path: []uint64{0, 0}}}}}
+		return viewsiface.Element{Tag: viewsiface.ElementAction, Form: viewsiface.Form{Call: call, Label: "Forget"}}
+	}
+	for display, want := range map[string]func(m *rpc.Model) *viewsiface.Display{
+		// An event is the item: its variants are followed by name.
+		`{key = [changed, id], remove = [removed], fields = [[changed, name], [changed, state]], each = [{action = {call = {method = forget, set = [{to = [id], from = {item = [changed, id]}}]}, label = "Forget"}}]}`: func(m *rpc.Model) *viewsiface.Display {
+			return &viewsiface.Display{Key: []uint64{0, 0}, Remove: []uint64{1}, Fields: [][]uint64{{0, 1}, {0, 2}}, Each: []viewsiface.Element{forget(m)}}
+		},
+		// A path starts at an item too, and the fields and the elements after it at the part it reaches.
+		`{path = [changed], key = [changed, id], remove = [removed], fields = [[name]], latest = true}`: func(*rpc.Model) *viewsiface.Display {
+			return &viewsiface.Display{Path: []uint64{0}, Key: []uint64{0, 0}, Remove: []uint64{1}, Fields: [][]uint64{{1}}, Latest: true}
+		},
+	} {
+		m, res := build(t, map[string]string{"index.heron": watchView(display)})
+		if res.Diags.HasErrors() {
+			t.Fatalf("%s:\n%s", display, diags(res))
+		}
+		view, err := viewsiface.Decode(viewsiface.Authored(m.Facets[0].Def.Annotations)[""])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := view.Body[0].Show.Display; !reflect.DeepEqual(got, want(m)) {
+			t.Errorf("%s:\ngot  %+v\nwant %+v", display, got, want(m))
+		}
+	}
+}
+
+// A key and a remove that can't work are reported where they are written.
+func TestWatchDisplayDiagnostics(t *testing.T) {
+	for display, want := range map[string]string{
+		`{key = [changed, name], remove = [changed, nope]}`: "Thing has no member nope",
+		`{remove = [removed]}`:                              "a display with a remove has a key",
+		`{key = [changed, id], remove = [changed]}`:         "remove reaches a Thing, and key a string",
+		`{key = [changed, id], remove = [removed]}`:         "",
+	} {
+		_, res := build(t, map[string]string{"index.heron": watchView(display)})
+		got := diags(res)
+		if (want == "") == res.Diags.HasErrors() || !strings.Contains(got, want) {
+			t.Errorf("%s:\ngot  %q\nwant %q", display, got, want)
+		}
+	}
+	// A key means something for a stream alone.
+	src := strings.Replace(watchView("{}"), "call = {method = watch}, display = {}", "call = {method = get}, display = {key = [id]}", 1)
+	_, res := build(t, map[string]string{"index.heron": src})
+	if got := diags(res); !strings.Contains(got, "key and remove are for the items of a stream") {
+		t.Errorf("a key on a unary call: %s", got)
 	}
 }

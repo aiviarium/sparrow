@@ -336,10 +336,17 @@ func (v *viewCompiler) link(e ast.Expr, item atHand) viewsiface.ViewLink {
 	return out
 }
 
-// display compiles a Display of a value of type shown.
+// display compiles a Display of a value of type shown. Over a stream, its
+// path, key and remove start at each item
+// (sparrow.views.rendering.watched.keyed_path).
 func (v *viewCompiler) display(e ast.Expr, shown atHand) *viewsiface.Display {
-	mm := v.members(e, "a display", "path", "fields", "latest", "each")
+	mm := v.members(e, "a display", "path", "fields", "latest", "each", "key", "remove")
 	out := &viewsiface.Display{}
+	stream := shown.set && shown.ref.Kind == schema.RefStream
+	if stream {
+		shown = at(*shown.ref.Elem)
+	}
+	whole := shown
 	if mm["path"] != nil {
 		out.Path, shown = v.path(mm["path"], shown, "the value shown")
 	}
@@ -358,7 +365,29 @@ func (v *viewCompiler) display(e ast.Expr, shown atHand) *viewsiface.Display {
 		out.Latest = v.boolean(mm["latest"], "latest")
 	}
 	out.Each = v.body(mm["each"], item)
+	v.keys(e, mm, out, whole, stream)
 	return out
+}
+
+// keys compiles the key and the remove of a display of a stream whose items
+// are of type whole, and checks that they reach values of the same type
+// (sparrow.views.rendering.watched.key_types).
+func (v *viewCompiler) keys(e ast.Expr, mm map[string]ast.Expr, out *viewsiface.Display, whole atHand, stream bool) {
+	var key, remove atHand
+	if mm["key"] != nil {
+		out.Key, key = v.path(mm["key"], whole, "each item")
+	}
+	if mm["remove"] != nil {
+		out.Remove, remove = v.path(mm["remove"], whole, "each item")
+	}
+	switch {
+	case (mm["key"] != nil || mm["remove"] != nil) && !stream:
+		v.errorf(e, "key and remove are for the items of a stream, and this display shows another value")
+	case mm["remove"] != nil && mm["key"] == nil:
+		v.errorf(mm["remove"], "a display with a remove has a key: remove names the entry to drop by its key")
+	case key.set && remove.set && plain(key.ref).String() != plain(remove.ref).String():
+		v.errorf(mm["remove"], "remove reaches a %s, and key a %s: both are the key of an entry", plain(remove.ref), plain(key.ref))
+	}
 }
 
 // call compiles a Call and finds its method.
@@ -566,38 +595,30 @@ func (m *Model) memberNamed(t *SparrowType, name string) *SparrowField {
 	return nil
 }
 
-// through is the struct, union or other type a reference names after its
-// optionals and aliases.
-func through(r SparrowRef) *SparrowType {
+// plain is a reference after its optionals and aliases.
+func plain(r SparrowRef) SparrowRef {
 	for i := 0; i < 8; i++ {
 		switch {
 		case r.Kind == schema.RefOptional:
 			r = *r.Elem
 		case r.Kind == schema.RefNamed && r.Type != nil && r.Type.Kind == schema.KindAlias:
 			r = r.Type.Target
-		case r.Kind == schema.RefNamed:
-			return r.Type
 		default:
-			return nil
+			return r
 		}
 	}
-	return nil
+	return r
 }
+
+// through is the struct, union or other type a reference names after its
+// optionals and aliases.
+func through(r SparrowRef) *SparrowType { return plain(r).Type }
 
 // elemOf is the item of a list or stream, after optionals and aliases; any
 // other value is its own item (sparrow.views.model.item_at_hand).
 func elemOf(r SparrowRef) SparrowRef {
-	for i := 0; i < 8; i++ {
-		switch {
-		case r.Kind == schema.RefOptional:
-			r = *r.Elem
-		case r.Kind == schema.RefNamed && r.Type != nil && r.Type.Kind == schema.KindAlias:
-			r = r.Type.Target
-		case r.Kind == schema.RefList || r.Kind == schema.RefStream:
-			return *r.Elem
-		default:
-			return r
-		}
+	if r = plain(r); r.Kind == schema.RefList || r.Kind == schema.RefStream {
+		return *r.Elem
 	}
 	return r
 }

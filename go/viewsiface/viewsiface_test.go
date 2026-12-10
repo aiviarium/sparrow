@@ -26,13 +26,13 @@ func TestFacetImplementsInterface(t *testing.T) {
 
 // every is a view with every element, source and literal the model has.
 func every() *View {
-	item := Display{Path: []uint64{0}, Fields: [][]uint64{{0}, {1, 2}}, Latest: true, Each: []Element{
+	item := Display{Path: []uint64{0}, Fields: [][]uint64{{0}, {1, 2}}, Latest: true, Key: []uint64{0, 1}, Remove: []uint64{2}, Each: []Element{
 		{Tag: ElementAction, Form: Form{Call: Call{Method: 1, Set: []Assign{{To: []uint64{0}, From: Source{Tag: SourceItem, Path: []uint64{0}}}}}, Label: "Cancel", Confirm: "Sure?"}},
 	}}
 	return &View{Title: "Parcels", Input: 6, Body: []Element{
 		{Tag: ElementText, Text: ""},
 		{Tag: ElementShow, Show: Show{Call: &Call{Method: 0}, Display: &item}},
-		{Tag: ElementShow, Show: Show{Display: &Display{Path: []uint64{}}}},
+		{Tag: ElementShow, Show: Show{Display: &Display{Path: []uint64{}, Key: []uint64{}}}},
 		{Tag: ElementForm, Form: Form{Call: Call{Method: 2, Set: []Assign{
 			{To: []uint64{}, From: Source{Tag: SourceInput, Path: []uint64{}}},
 			{To: []uint64{1}, From: Source{Tag: SourceValue, Value: Literal{Tag: LiteralBool, Bool: true}}},
