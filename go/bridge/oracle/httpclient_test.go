@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"strconv"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -173,15 +172,16 @@ func TestHTTPClientBridgeCallsAServer(t *testing.T) {
 		code    status.Code
 		message string
 	}{
-		{"gone", status.NotFound, "no such item"},
+		// The message is the body as text, as the server wrote it, with the line ending its writers add.
+		{"gone", status.NotFound, "no such item\n"},
 		{"taken", status.AlreadyExists, "the item is taken"},
-		{"slow", status.ResourceExhausted, "slow down"},
-		{"boom", status.Internal, `{"oops":true}`},
-		{"down", status.Unavailable, "closed for the night"},
+		{"slow", status.ResourceExhausted, "slow down\n"},
+		{"boom", status.Internal, "{\"oops\":true}\n"},
+		{"down", status.Unavailable, "closed for the night\n"},
 	} {
 		t.Run("a failure: "+c.id, func(t *testing.T) {
 			_, err := b.call("describe", value.Struct{0: c.id})
-			if code, msg := failed(t, err); code != c.code || strings.TrimSpace(msg) != c.message {
+			if code, msg := failed(t, err); code != c.code || msg != c.message {
 				t.Errorf("got %d %q, want %d %q", code, msg, c.code, c.message)
 			}
 		})

@@ -161,7 +161,7 @@ http: section {
     }
 
     client_problems: rule(parts.hub) {
-      must {{ read a failure's status from the `code` of an `application/problem+json` body and its details from its `details`, its message from its `detail`, or otherwise from at most the first 1 KiB of the body as text ([errors from a server](#bridges.errors.inverse)) }}
+      must {{ read a failure's status from the `code` of an `application/problem+json` body and its details from its `details`, its message from its `detail`, or otherwise from at most the first 1 KiB of the body as text, as it is, with its white space ([errors from a server](#bridges.errors.inverse)) }}
     }
   }
 }

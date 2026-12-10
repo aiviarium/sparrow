@@ -202,7 +202,7 @@ func (h *httpCaller) stream(ctx context.Context, c *session.ServerCall, m *bridg
 
 // failure reads the failure an answer is (sparrow.bridges.http.client.client_problems):
 // its status from the `code` of a problem, its message from the `detail`,
-// and else the first KiB of the body.
+// and else the first KiB of the body, as it is.
 func (h *httpCaller) failure(c *session.ServerCall, m *bridge.Method, resp *http.Response) error {
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, maxAnswer))
 	var p map[string]any
@@ -211,7 +211,7 @@ func (h *httpCaller) failure(c *session.ServerCall, m *bridge.Method, resp *http
 			p, _ = j.(map[string]any)
 		}
 	}
-	text := strings.TrimSpace(string(data[:min(len(data), 1024)]))
+	text := string(data[:min(len(data), 1024)])
 	if text == "" {
 		text = http.StatusText(resp.StatusCode)
 	}
