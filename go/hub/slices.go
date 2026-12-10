@@ -349,6 +349,7 @@ func (h *Hub) sliceEnv(id string) admin.ValidateEnv {
 func (h *Hub) hubEnv() admin.ValidateEnv {
 	return admin.ValidateEnv{
 		CredentialSource: h.credentialSource,
+		Web:              h.o.Web,
 		SliceDocs: func(id string) []*admin.Config {
 			h.mu.Lock()
 			s := h.sliceByIDLocked(id)

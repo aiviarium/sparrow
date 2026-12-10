@@ -34,6 +34,10 @@ const (
 	adMount
 	adMountKey
 	adMountLogin
+	adHosting
+	adProtocol
+	adBridge
+	adEndpoint
 )
 
 const (
@@ -47,9 +51,14 @@ const (
 	sgView
 	sgUse
 	sgManage
+	sgHTTP
+	sgJSONRPC
+	sgGRPC
+	sgGRPCWeb
+	sgConnect
 )
 
-// adminTypes are types 64-86 of sparrow.hub_admin.interface.types. An optional field has flag 0x1
+// adminTypes are types 64-90 of sparrow.hub_admin.interface.types. An optional field has flag 0x1
 // and its plain type (sparrow.hub_admin.interface).
 func adminTypes() []any {
 	of := func(tag int, name string, t any) []any { return field(tag, name, t, ffOptional, nil) }
@@ -61,6 +70,7 @@ func adminTypes() []any {
 			of(2, "extensions", tMap(tString, tBytes)),
 			of(3, "grants", tList(adGrant)),
 			of(4, "slices", tMap(tString, adSlice)),
+			of(5, "host", adHosting),
 		), 0, nil),
 		structDef(adNodeConfig, "NodeConfig", list(
 			rf(0, "link", adLink),
@@ -72,6 +82,7 @@ func adminTypes() []any {
 			variant(0, "dial", adDial, 0, nil),
 			variant(1, "credential", tString, 0, nil),
 			variant(2, "mount", adMount, 0, nil),
+			variant(3, "bridge", adBridge, 0, nil),
 		), nil),
 		structDef(adDial, "Dial", list(rf(0, "url", tString), rf(1, "pin", tBytes), rf(2, "credential", tString)), 0, nil),
 		structDef(adSnapshot, "Snapshot", list(
@@ -102,6 +113,13 @@ func adminTypes() []any {
 		), nil),
 		structDef(adMountKey, "MountKey", list(rf(0, "url", tString), rf(1, "secret", tString), of(2, "pin", tBytes)), 0, nil),
 		structDef(adMountLogin, "MountLogin", list(rf(0, "origin", tString), rf(1, "source", tString), of(2, "pin", tBytes)), 0, nil),
+		structDef(adHosting, "Hosting", list(rf(0, "protocols", tList(adProtocol)), of(1, "anonymousRate", tUint), of(2, "trustForwarded", tBool)), 0, nil),
+		enumDef(adProtocol, "Protocol", list(sgHTTP, sgJSONRPC, sgGRPC, sgGRPCWeb, sgConnect), nil),
+		structDef(adBridge, "Bridge", list(
+			rf(0, "protocol", adProtocol), rf(1, "at", adEndpoint), rf(2, "facet", tBytes),
+			of(3, "secret", tString), of(4, "header", tString), of(5, "pin", tBytes),
+		), 0, nil),
+		unionDef(adEndpoint, "Endpoint", list(variant(0, "url", tString, 0, nil), variant(1, "command", tString, 0, nil)), nil),
 	)
 }
 
@@ -112,6 +130,8 @@ func adminSigils() []any {
 		sigil(sgConnected, "NodeState.connected", 0, nil), sigil(sgOffline, "NodeState.offline", 0, nil),
 		sigil(sgDisabled, "NodeState.disabled", 0, nil), sigil(sgRemoved, "NodeState.removed", 0, nil),
 		sigil(sgView, "Level.view", 0, nil), sigil(sgUse, "Level.use", 0, nil), sigil(sgManage, "Level.manage", 0, nil),
+		sigil(sgHTTP, "Protocol.http", 0, nil), sigil(sgJSONRPC, "Protocol.jsonrpc", 0, nil), sigil(sgGRPC, "Protocol.grpc", 0, nil),
+		sigil(sgGRPCWeb, "Protocol.grpcWeb", 0, nil), sigil(sgConnect, "Protocol.connect", 0, nil),
 	)
 }
 
@@ -138,12 +158,12 @@ func adminMethods(an ann) []any {
 // adminIface: the interface carries no annotations; the facet adds the
 // sparrow.level hint (sparrow.hub_admin.facet), which conformance ignores.
 func adminIface() []any {
-	return ifaceDoc("sparrow.hub.admin", "1.3.0", adminTypes(),
+	return ifaceDoc("sparrow.hub.admin", "1.4.0", adminTypes(),
 		list(service(0, "Admin", adminMethods(nil), nil)), adminSigils())
 }
 
 func adminFacet(id int) []any {
-	return facetDoc(id, "sparrow.hub.admin", "1.3.0", adminTypes(),
+	return facetDoc(id, "sparrow.hub.admin", "1.4.0", adminTypes(),
 		list(service(0, "Admin", adminMethods(ann{"sparrow.level": "manage"}), nil)), adminSigils(),
 		ifaceHash(adminIface()), nil, nil)
 }
@@ -178,7 +198,7 @@ func adminVectors() O {
 		panic(e)
 	}
 	ic := canonicalIface(iface)
-	add(o("name", "admin/interface", "description", "The canonical interface document of sparrow.hub.admin v1 (sparrow.hub_admin.interface): types 64-86, enum sigils 64-73 (kind 0), service 0 Admin with methods 0-8. Method flags: 0x1 (idempotent) on get, validate, confirm, deleteSecret and listSecrets; 0x10 on watch, whose output is [3, Event]; no other flags. An optional field has flag 0x1 and its plain type. The interface document is named sparrow.hub.admin, version \"1.3.0\", carries no annotations, and its methods list no errors, since every error they use is a core code (sparrow.hub_admin.interface).",
+	add(o("name", "admin/interface", "description", "The canonical interface document of sparrow.hub.admin v1 (sparrow.hub_admin.interface): types 64-90, enum sigils 64-78 (kind 0), service 0 Admin with methods 0-8. Method flags: 0x1 (idempotent) on get, validate, confirm, deleteSecret and listSecrets; 0x10 on watch, whose output is [3, Event]; no other flags. An optional field has flag 0x1 and its plain type. The interface document is named sparrow.hub.admin, version \"1.4.0\", carries no annotations, and its methods list no errors, since every error they use is a core code (sparrow.hub_admin.interface).",
 		"spec", "hub_admin.interface, schema.interfaces, schema.canonical_form", "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
 		"hash", hx(ifaceHash(iface)), "expected_valid", true))
 
@@ -191,7 +211,7 @@ func adminVectors() O {
 	}
 	fc := canonicalFacet(f)
 	fhb := enc(facetHashInput(f))
-	add(o("name", "admin/facet", "description", "A hub's sparrow.hub.admin facet, version 1.3.0, under facet ID 20 (the hub's choice). It implements admin/interface and adds the hint annotation \"sparrow.level\": \"manage\" to every method (sparrow.hub_admin.facet); annotations are not part of wire shapes, so it conforms.",
+	add(o("name", "admin/facet", "description", "A hub's sparrow.hub.admin facet, version 1.4.0, under facet ID 20 (the hub's choice). It implements admin/interface and adds the hint annotation \"sparrow.level\": \"manage\" to every method (sparrow.hub_admin.facet); annotations are not part of wire shapes, so it conforms.",
 		"spec", "hub_admin.facet, schema.interfaces", "type", "facet",
 		"input", tj(f), "canonical", tj(fc), "canonical_cbor", hx(enc(fc)),
 		"hash_input_diag", diag(fhb), "hash_input_cbor", hx(fhb), "facet_hash", hx(facetHash(f)),
@@ -236,6 +256,16 @@ func adminVectors() O {
 		"lab":    []any{[]any{2, []any{1, []any{"https://lab.example.com:8443", "desktop", adminPin}}}},
 	}}
 	valueVec("admin/value/config-mounts", "A Config (type 64) with four mounts, each a Link (field 0) of variant 2 (mount) holding a Mount union (type 84): office, a key mount (variant 0, MountKey type 85) at a wss session endpoint with the secret office-key and no pin (trailing null omitted); depot, a key mount at an https endpoint with a 32-byte pin; home, a login mount (variant 1, MountLogin type 86) at a web origin with the credential source desktop, no pin, and enabled false; and lab, a login mount at an origin with a port and a 32-byte pin.", adConfig, "see description", mounts)
+	sensor := facetDoc(20, "acme.sensor", "1.0.0", nil, list(service(0, "sensor", list(method(0, "read", tUnit, tUint, nil, fIdempotent, nil)), nil)), nil, nil, nil, nil)
+	hosted := []any{
+		map[string]any{
+			"depot":  []any{[]any{3, []any{sgHTTP, []any{0, "https://depot.example.com/sparrow/http/acme.sensor"}, enc(canonicalFacet(sensor)), "depot-token", "X-Api-Key", adminPin}}},
+			"office": []any{[]any{3, []any{sgJSONRPC, []any{1, "lsp-bridge"}, enc(canonicalFacet(sensor))}}, nil, false},
+		},
+		nil, nil, nil, nil,
+		[]any{[]any{sgHTTP, sgJSONRPC, sgGRPCWeb}, 120, true},
+	}
+	valueVec("admin/value/config-host", "A Config (type 64) that turns hosting on and holds two client bridges. host (field 5, Hosting type 87) lists the protocols http, jsonrpc and grpcWeb (Protocol sigils 74, 75 and 77), anonymousRate 120 and trustForwarded true; its trailing fields are omitted when absent. depot is a bridge (Link variant 3, Bridge type 89) of the protocol http (sigil 74) at an https URL (Endpoint variant 0, type 90), whose facet (field 2) is the canonical encoding of an acme.sensor facet, with the secret depot-token, the header X-Api-Key and a 32-byte pin. office is a bridge of jsonrpc (sigil 75) at a bridge command (Endpoint variant 1) named lsp-bridge, with no secret, header or pin (trailing nulls omitted), and enabled false.", adConfig, "see description", hosted)
 	problems := []any{
 		[]any{[]any{"nodes", "acme.charts", "link", "credential"}, "secret \"charts-link\" is not stored"},
 		[]any{[]any{"nodes", "acme.notes", "link", "dial", "pin"}, "Dial.pin must be 32 bytes"},

@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"bytes"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/aiviarium/sparrow/go/adminiface"
 	"github.com/aiviarium/sparrow/go/names"
+	"github.com/aiviarium/sparrow/go/schema"
 )
 
 // ErrUnsupported is returned by the ValidateEnv extension hook for an
@@ -28,6 +30,12 @@ type ValidateEnv struct {
 	// credential source of that name, for login mounts. Nil means it has
 	// none, so every login mount is invalid.
 	CredentialSource func(name string) bool
+	// Web reports that the hub serves the Web Profile, which the hosted
+	// protocols need (sparrow.bridges.configuration.valid_hosting).
+	Web bool
+	// BridgeCommand reports whether the hub's static configuration has a
+	// bridge command of that name. Nil means it has none.
+	BridgeCommand func(name string) bool
 	// Extension checks one extension: node is "" for the document's own
 	// extensions. It returns ErrUnsupported for an unknown key, or another
 	// error for invalid contents.
@@ -138,6 +146,16 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 			default:
 				add(fmt.Sprintf("unknown mount variant %d", m.UnknownTag), mp...)
 			}
+		case l.Bridge != nil:
+			p := append(lp, "bridge")
+			if n.IsPeer() {
+				add("a bridge is never a peer link", append(np, "peer")...)
+			}
+			validateBridge(l.Bridge, env, p, add)
+			if l.Bridge.Secret != "" {
+				named = append(named, linkSecret{id, l.Bridge.Secret, append(p, "secret"), false})
+			}
+			add("client bridges are not supported yet", p...)
 		default:
 			add(fmt.Sprintf("unknown link variant %d", l.UnknownTag), lp...)
 		}
@@ -202,8 +220,12 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 		if len(c.Extensions) > 0 {
 			add("a slice document holds no extensions", "extensions")
 		}
+		if c.Host != nil {
+			add("a slice document holds no host", "host")
+		}
 		return ps
 	}
+	validateHost(c.Host, env, add)
 	for _, k := range sortedKeys(c.Defaults) {
 		p := []string{"defaults", hex.EncodeToString([]byte(k))}
 		if k == adminHash {
@@ -220,6 +242,95 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 		checkExtension(env, "", k, c.Extensions[k], []string{"extensions", k}, add)
 	}
 	return ps
+}
+
+// validateHost checks the hosted protocols
+// (sparrow.bridges.configuration.valid_hosting).
+func validateHost(h *Hosting, env ValidateEnv, add func(string, ...string)) {
+	if h == nil {
+		return
+	}
+	seen := map[Protocol]bool{}
+	for i, p := range h.Protocols {
+		path := []string{"host", "protocols", strconv.Itoa(i)}
+		switch {
+		case !p.Valid():
+			add(fmt.Sprintf("unknown protocol %d", uint64(p)), path...)
+		case seen[p]:
+			add(fmt.Sprintf("%s is listed twice", p), path...)
+		}
+		seen[p] = true
+	}
+	if len(h.Protocols) > 0 && !env.Web {
+		add("hosted protocols need the Web Profile, which this hub doesn't serve", "host", "protocols")
+	}
+}
+
+// validateBridge checks a client bridge
+// (sparrow.bridges.configuration.valid_bridges).
+func validateBridge(b *Bridge, env ValidateEnv, p []string, add func(string, ...string)) {
+	if !b.Protocol.Valid() {
+		add(fmt.Sprintf("unknown protocol %d", uint64(b.Protocol)), append(p, "protocol")...)
+	}
+	ap := append(p, "at")
+	switch {
+	case b.At.URL != nil:
+		u, err := url.Parse(*b.At.URL)
+		ok := err == nil && u.Host != "" && (u.Scheme == "https" || u.Scheme == "wss" && b.Protocol == JSONRPC)
+		if !ok {
+			add("url must be an https URL, or a wss URL for jsonrpc", append(ap, "url")...)
+		}
+	case b.At.Command != nil:
+		cp := append(ap, "command")
+		if b.Protocol != JSONRPC {
+			add("a command is only for jsonrpc", cp...)
+		}
+		if env.BridgeCommand == nil || !env.BridgeCommand(*b.At.Command) {
+			add(fmt.Sprintf("bridge command %q is not available", *b.At.Command), cp...)
+		}
+		if b.Secret != "" {
+			add("a command has no secret", append(p, "secret")...)
+		}
+	default:
+		add(fmt.Sprintf("unknown endpoint variant %d", b.At.UnknownTag), ap...)
+	}
+	validateBridgeFacet(b.Facet, append(p, "facet"), add)
+	validatePin(b.Pin, p, add)
+	if b.Header != "" && !validHeaderName(b.Header) {
+		add("header must be an HTTP field name", append(p, "header")...)
+	}
+}
+
+// validateBridgeFacet checks that a bridge's facet is the canonical
+// encoding of a valid facet whose name could be a node's.
+func validateBridgeFacet(b []byte, p []string, add func(string, ...string)) {
+	f, err := schema.DecodeFacet(b)
+	if err != nil {
+		add(fmt.Sprintf("not an encoded facet: %v", err), p...)
+		return
+	}
+	probe := f.Clone()
+	if probe.ID == 0 {
+		probe.ID = schema.FirstFreeFacetID
+	}
+	if err := probe.Validate(); err != nil {
+		add(fmt.Sprintf("not a valid facet: %v", err), p...)
+	} else if c, err := f.CanonicalBytes(); err != nil || !bytes.Equal(c, b) {
+		add("not the canonical encoding of the facet", p...)
+	}
+	if !names.IsNodeID(f.Name) || IsReservedNodeID(f.Name) {
+		add(fmt.Sprintf("facet name %q must follow the node-ID grammar, without a slash, and not be sparrow or sparrow.*", f.Name), p...)
+	}
+}
+
+// validHeaderName reports whether s is an HTTP field name: a token.
+func validHeaderName(s string) bool {
+	for _, c := range s {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("!#$%&'*+-.^_`|~", c)) {
+			return false
+		}
+	}
+	return s != ""
 }
 
 func validateGrants(c *Config, sl *SliceEnv, add func(string, ...string)) {
@@ -380,6 +491,9 @@ func References(c *Config) map[string]bool {
 		}
 		if m := n.Link.Mount; m != nil && m.Key != nil {
 			secrets[m.Key.Secret] = true
+		}
+		if b := n.Link.Bridge; b != nil && b.Secret != "" {
+			secrets[b.Secret] = true
 		}
 	}
 	return secrets

@@ -111,6 +111,10 @@ type Options struct {
 	// New refuses a bootstrap administrator or a static token whose
 	// principal's "@" suffix is one of them.
 	TrustedIssuers []string
+	// Web says the hub's listeners serve the Web Profile, so its document
+	// may turn on hosted protocols
+	// (sparrow.bridges.configuration.valid_hosting).
+	Web bool
 	// Anonymous accepts sessions without a credential as the principal
 	// AnonymousPrincipal. Grants to "*" then include them.
 	Anonymous bool

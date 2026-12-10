@@ -1004,7 +1004,7 @@ func TestSliceFacetsAndDefaults(t *testing.T) {
 		t.Fatalf("admin sees %v", got)
 	}
 	for _, f := range withoutInterfaces(admView).Facets {
-		if f.Version != "1.3.0" || !bytes.Equal(f.Implements, adminiface.InterfaceHash()) {
+		if f.Version != adminiface.Version || !bytes.Equal(f.Implements, adminiface.InterfaceHash()) {
 			t.Fatalf("%s %s", f.Name, f.Version)
 		}
 		for _, m := range f.Services[0].Methods {

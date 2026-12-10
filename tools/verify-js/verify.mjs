@@ -973,12 +973,13 @@ const ADMIN_TYPES = [
   [69, 'CommitRequest', 'struct'], [70, 'ValidateRequest', 'struct'], [71, 'Problem', 'struct'], [72, 'Problems', 'alias'], [73, 'Secret', 'struct'],
   [74, 'Names', 'alias'], [75, 'Event', 'union'], [76, 'RevisionEvent', 'struct'], [77, 'RevisionState', 'enum'], [78, 'NodeEvent', 'struct'],
   [79, 'NodeState', 'enum'], [80, 'QuarantinedFacet', 'struct'], [81, 'Grant', 'struct'], [82, 'Level', 'enum'], [83, 'Slice', 'struct'],
-  [84, 'Mount', 'union'], [85, 'MountKey', 'struct'], [86, 'MountLogin', 'struct'],
+  [84, 'Mount', 'union'], [85, 'MountKey', 'struct'], [86, 'MountLogin', 'struct'], [87, 'Hosting', 'struct'], [88, 'Protocol', 'enum'],
+  [89, 'Bridge', 'struct'], [90, 'Endpoint', 'union'],
 ];
 const ADMIN_FIELDS = { // type -> [tag, name, type, optional]
-  64: [[0, 'nodes', [1, 6, 65]], [1, 'defaults', [1, 7, 6], 1], [2, 'extensions', [1, 6, 7], 1], [3, 'grants', [0, 81], 1], [4, 'slices', [1, 6, 83], 1]],
+  64: [[0, 'nodes', [1, 6, 65]], [1, 'defaults', [1, 7, 6], 1], [2, 'extensions', [1, 6, 7], 1], [3, 'grants', [0, 81], 1], [4, 'slices', [1, 6, 83], 1], [5, 'host', 87, 1]],
   65: [[0, 'link', 66], [1, 'peer', 1, 1], [2, 'enabled', 1, 1], [3, 'extensions', [1, 6, 7], 1]],
-  66: [[0, 'dial', 67], [1, 'credential', 6], [2, 'mount', 84]],
+  66: [[0, 'dial', 67], [1, 'credential', 6], [2, 'mount', 84], [3, 'bridge', 89]],
   67: [[0, 'url', 6], [1, 'pin', 7], [2, 'credential', 6]],
   68: [[0, 'revision', 3], [1, 'config', 64], [2, 'state', 77], [3, 'confirmInMs', 3, 1]],
   69: [[0, 'base', 3], [1, 'config', 64], [2, 'confirmWithinMs', 3]],
@@ -994,11 +995,15 @@ const ADMIN_FIELDS = { // type -> [tag, name, type, optional]
   84: [[0, 'key', 85], [1, 'login', 86]],
   85: [[0, 'url', 6], [1, 'secret', 6], [2, 'pin', 7, 1]],
   86: [[0, 'origin', 6], [1, 'source', 6], [2, 'pin', 7, 1]],
+  87: [[0, 'protocols', [0, 88]], [1, 'anonymousRate', 3, 1], [2, 'trustForwarded', 1, 1]],
+  89: [[0, 'protocol', 88], [1, 'at', 90], [2, 'facet', 7], [3, 'secret', 6, 1], [4, 'header', 6, 1], [5, 'pin', 7, 1]],
+  90: [[0, 'url', 6], [1, 'command', 6]],
 };
 const ADMIN_ALIASES = { 72: [0, 71], 74: [0, 6] };
-const ADMIN_ENUMS = { 77: [64, 65, 66], 79: [67, 68, 69, 70], 82: [71, 72, 73] };
+const ADMIN_ENUMS = { 77: [64, 65, 66], 79: [67, 68, 69, 70], 82: [71, 72, 73], 88: [74, 75, 76, 77, 78] };
 const ADMIN_SIGILS = ['RevisionState.pending', 'RevisionState.confirmed', 'RevisionState.rolledBack',
-  'NodeState.connected', 'NodeState.offline', 'NodeState.disabled', 'NodeState.removed', 'Level.view', 'Level.use', 'Level.manage'];
+  'NodeState.connected', 'NodeState.offline', 'NodeState.disabled', 'NodeState.removed', 'Level.view', 'Level.use', 'Level.manage',
+  'Protocol.http', 'Protocol.jsonrpc', 'Protocol.grpc', 'Protocol.grpcWeb', 'Protocol.connect'];
 const IDEM = 0x1;
 const ADMIN_METHODS = [ // id, name, input, output, flags
   [0, 'get', 0, 68, IDEM], [1, 'validate', 70, 72, IDEM], [2, 'commit', 69, 3, 0], [3, 'confirm', 3, 0, IDEM],
@@ -1009,9 +1014,9 @@ const KIND_NAMES = ['struct', 'enum', 'union', 'alias'];
 
 function checkAdminInterface(v, iface) {
   checkEq(iface[0], 'sparrow.hub.admin', v, 'interface name');
-  checkEq(iface[1], '1.3.0', v, 'interface version');
+  checkEq(iface[1], '1.4.0', v, 'interface version');
   const types = canonicalIface(iface)[2];
-  check(eqTJ(types.map((t) => [t[1], t[2], KIND_NAMES[t[0]]]), ADMIN_TYPES), v, 'types 64-86 with names and kinds');
+  check(eqTJ(types.map((t) => [t[1], t[2], KIND_NAMES[t[0]]]), ADMIN_TYPES), v, 'types 64-90 with names and kinds');
   for (const t of types) {
     if (ADMIN_FIELDS[t[1]]) {
       const want = ADMIN_FIELDS[t[1]].map(([tag, name, ty, optional]) => [tag, name, ty, optional ? 1 : 0, {}]); // optional: flag 0x1, plain type
@@ -1022,7 +1027,7 @@ function checkAdminInterface(v, iface) {
     if (ADMIN_ENUMS[t[1]]) check(eqTJ(t[3], ADMIN_ENUMS[t[1]]), v, `enum ${t[1]}`);
   }
   const sig = canonicalIface(iface)[4];
-  check(eqTJ(sig, ADMIN_SIGILS.map((n, i) => [64 + i, n, 0, {}])), v, 'sigils 64-73, kind 0');
+  check(eqTJ(sig, ADMIN_SIGILS.map((n, i) => [64 + i, n, 0, {}])), v, 'sigils 64-78, kind 0');
   const svcs = canonicalIface(iface)[3];
   checkEq(svcs.length, 1, v, 'one service');
   checkEq(svcs[0][0], 0, v, 'service 0');

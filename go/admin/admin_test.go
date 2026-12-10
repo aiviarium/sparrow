@@ -1095,3 +1095,108 @@ func TestValidateSliceEnv(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+// A document that turns hosting on and holds a client bridge round-trips
+// through its encoding and its JSON form, and validates by
+// sparrow.bridges.configuration.
+func TestHostingAndBridges(t *testing.T) {
+	t.Parallel()
+	sensor := &schema.Facet{Name: "acme.sensor", Version: "1.0.0", Services: []schema.Service{{Name: "sensor", Methods: []schema.Method{
+		{Name: "read", Input: schema.Named(schema.TypeUnit), Output: schema.Named(schema.TypeUint)}}}}}
+	enc, err := sensor.CanonicalBytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := bytes.Repeat([]byte{9}, 32)
+	c := &Config{Nodes: map[string]*NodeConfig{
+		"depot":  {Link: Bridged(Bridge{Protocol: HTTP, At: Endpoint{URL: ptr("https://depot.example.com/sparrow/http/acme.sensor")}, Facet: enc, Secret: "depot-token", Header: "X-Api-Key", Pin: pin})},
+		"office": {Link: Bridged(Bridge{Protocol: JSONRPC, At: Endpoint{Command: ptr("lsp-bridge")}, Facet: enc})},
+	}, Host: &Hosting{Protocols: []Protocol{HTTP, JSONRPC}, AnonymousRate: ptr(uint64(0)), TrustForwarded: ptr(true)}}
+	b := c.Encode()
+	d, err := DecodeConfig(b)
+	if err != nil || !d.Equal(c) || !reflect.DeepEqual(d.Host, c.Host) {
+		t.Fatalf("round trip: %v", err)
+	}
+	codec, _ := value.New(adminiface.Facet(16))
+	if _, err := codec.Decode(schema.Named(adminiface.TypeConfig), b); err != nil {
+		t.Fatal(err)
+	}
+	j, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c2 Config
+	if err := json.Unmarshal(j, &c2); err != nil || !c2.Equal(c) {
+		t.Fatalf("JSON round trip: %v\n%s", err, j)
+	}
+	if h := (*Hosting)(nil); h.Rate() != DefaultAnonymousRate || h.Hosts(HTTP) || h.Forwarded() {
+		t.Error("no hosting is the defaults")
+	}
+	if got := c.Host.Rate(); got != 0 {
+		t.Errorf("a rate of 0 is %d", got)
+	}
+	if _, err := DecodeConfig(append([]byte{0x86, 0xa0, 0xf6, 0xf6, 0xf6, 0xf6, 0x81, 0x81}, 0x18, 99)); err == nil {
+		t.Error("protocol 99 decoded")
+	}
+
+	env := ValidateEnv{Web: true, BridgeCommand: func(n string) bool { return n == "lsp-bridge" },
+		SecretExists: func(n string) bool { return n == "depot-token" }}
+	bridge := func(mut func(b *Bridge)) *Config {
+		b := Bridge{Protocol: HTTP, At: Endpoint{URL: ptr("https://depot.example.com/x")}, Facet: enc}
+		mut(&b)
+		return &Config{Nodes: map[string]*NodeConfig{"depot": {Link: Bridged(b)}}}
+	}
+	for _, tc := range []struct {
+		name string
+		cfg  *Config
+		env  func(*ValidateEnv)
+		want []string // the paths, joined by "/", of the problems
+	}{
+		{"hosting", &Config{Nodes: map[string]*NodeConfig{}, Host: &Hosting{Protocols: []Protocol{HTTP, Connect}}}, nil, nil},
+		{"hosting needs the web profile", &Config{Nodes: map[string]*NodeConfig{}, Host: &Hosting{Protocols: []Protocol{HTTP}}}, func(e *ValidateEnv) { e.Web = false }, []string{"host/protocols"}},
+		{"hosting nothing needs no web profile", &Config{Nodes: map[string]*NodeConfig{}, Host: &Hosting{}}, func(e *ValidateEnv) { e.Web = false }, nil},
+		{"a protocol twice", &Config{Nodes: map[string]*NodeConfig{}, Host: &Hosting{Protocols: []Protocol{HTTP, GRPC, HTTP}}}, nil, []string{"host/protocols/2"}},
+		{"a protocol that doesn't exist", &Config{Nodes: map[string]*NodeConfig{}, Host: &Hosting{Protocols: []Protocol{79}}}, nil, []string{"host/protocols/0"}},
+		{"a good bridge is not supported yet", bridge(func(b *Bridge) { b.Secret = "depot-token"; b.Header = "X-Api-Key" }), nil, []string{"nodes/depot/link/bridge"}},
+		{"a url that is http", bridge(func(b *Bridge) { b.At.URL = ptr("http://depot.example.com/x") }), nil, []string{"nodes/depot/link/bridge/at/url", "nodes/depot/link/bridge"}},
+		{"wss for http", bridge(func(b *Bridge) { b.At.URL = ptr("wss://depot.example.com/x") }), nil, []string{"nodes/depot/link/bridge/at/url", "nodes/depot/link/bridge"}},
+		{"wss for jsonrpc", bridge(func(b *Bridge) { b.Protocol = JSONRPC; b.At.URL = ptr("wss://depot.example.com/x") }), nil, []string{"nodes/depot/link/bridge"}},
+		{"a command for http", bridge(func(b *Bridge) { b.At = Endpoint{Command: ptr("lsp-bridge")} }), nil, []string{"nodes/depot/link/bridge/at/command", "nodes/depot/link/bridge"}},
+		{"a command the hub lacks", bridge(func(b *Bridge) { b.Protocol = JSONRPC; b.At = Endpoint{Command: ptr("nope")} }), nil, []string{"nodes/depot/link/bridge/at/command", "nodes/depot/link/bridge"}},
+		{"a command with a secret", bridge(func(b *Bridge) {
+			b.Protocol = JSONRPC
+			b.At = Endpoint{Command: ptr("lsp-bridge")}
+			b.Secret = "depot-token"
+		}), nil, []string{"nodes/depot/link/bridge/secret", "nodes/depot/link/bridge"}},
+		{"a secret that isn't stored", bridge(func(b *Bridge) { b.Secret = "missing" }), nil, []string{"nodes/depot/link/bridge/secret", "nodes/depot/link/bridge"}},
+		{"a pin of 31 bytes", bridge(func(b *Bridge) { b.Pin = pin[:31] }), nil, []string{"nodes/depot/link/bridge/pin", "nodes/depot/link/bridge"}},
+		{"a header that isn't a field name", bridge(func(b *Bridge) { b.Header = "X Key" }), nil, []string{"nodes/depot/link/bridge/header", "nodes/depot/link/bridge"}},
+		{"a facet that isn't one", bridge(func(b *Bridge) { b.Facet = []byte{0x01} }), nil, []string{"nodes/depot/link/bridge/facet", "nodes/depot/link/bridge"}},
+		{"a bridge that is a peer", func() *Config {
+			c := bridge(func(*Bridge) {})
+			c.Nodes["depot"].Peer = ptr(true)
+			return c
+		}(), nil, []string{"nodes/depot/peer", "nodes/depot/link/bridge"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := env
+			if tc.env != nil {
+				tc.env(&e)
+			}
+			var got []string
+			for _, p := range Validate(tc.cfg, e) {
+				got = append(got, strings.Join(p.Path, "/"))
+			}
+			sort.Strings(got)
+			sort.Strings(tc.want)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("problems at %v, want %v", got, tc.want)
+			}
+		})
+	}
+	// A slice's document has no host.
+	slice := &Config{Nodes: map[string]*NodeConfig{}, Host: &Hosting{}}
+	if ps := Validate(slice, ValidateEnv{Slice: &SliceEnv{ID: "fleet", Scopes: [][]string{{"fleet.*"}}}}); len(ps) != 1 || ps[0].Path[0] != "host" {
+		t.Errorf("slice document: %v", ps)
+	}
+}

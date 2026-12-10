@@ -35,7 +35,88 @@ type Config struct {
 	// Slices defines the slices other controllers manage, by slice ID. An
 	// empty map is absent.
 	Slices map[string]*Slice
+	// Host says which protocols the hub hosts besides Sparrow
+	// (sparrow.bridges.configuration); nil hosts none. Only the hub's own
+	// document has it.
+	Host *Hosting
 }
+
+// Protocol is a protocol a hub hosts or bridges besides Sparrow (type 88).
+// Its encoding is that of its sigil, as for Level.
+type Protocol uint64
+
+// Protocols (sigils 74-78).
+const (
+	HTTP     = Protocol(adminiface.SigilHTTP)
+	JSONRPC  = Protocol(adminiface.SigilJSONRPC)
+	GRPC     = Protocol(adminiface.SigilGRPC)
+	GRPCWeb  = Protocol(adminiface.SigilGRPCWeb)
+	Connect  = Protocol(adminiface.SigilConnect)
+	lastProt = Connect
+)
+
+var protocolNames = map[Protocol]string{HTTP: "http", JSONRPC: "jsonrpc", GRPC: "grpc", GRPCWeb: "grpcWeb", Connect: "connect"}
+
+// String returns the value name alone, as Level does: http, jsonrpc, grpc,
+// grpcWeb or connect.
+func (p Protocol) String() string {
+	if n, ok := protocolNames[p]; ok {
+		return n
+	}
+	return fmt.Sprintf("Protocol(%d)", uint64(p))
+}
+
+// ParseProtocol reads a protocol's value name.
+func ParseProtocol(s string) (Protocol, error) {
+	for p, n := range protocolNames {
+		if n == s {
+			return p, nil
+		}
+	}
+	return 0, fmt.Errorf("admin: unknown protocol %q (want http, jsonrpc, grpc, grpcWeb or connect)", s)
+}
+
+// Valid reports whether the protocol is one this version defines.
+func (p Protocol) Valid() bool { return p >= HTTP && p <= lastProt }
+
+// DefaultAnonymousRate is the anonymous calls a source may start a minute
+// when a document leaves Hosting.AnonymousRate out.
+const DefaultAnonymousRate = 60
+
+// Hosting (type 87) says what the hub hosts besides Sparrow.
+type Hosting struct {
+	// Protocols are the hosted protocols; none when empty.
+	Protocols []Protocol
+	// AnonymousRate is the anonymous calls one source may start a minute,
+	// over every hosted protocol; nil leaves it at DefaultAnonymousRate.
+	AnonymousRate *uint64
+	// TrustForwarded takes a call's source from the first entry of
+	// X-Forwarded-For.
+	TrustForwarded *bool
+}
+
+// Hosts reports whether the protocol is listed.
+func (h *Hosting) Hosts(p Protocol) bool {
+	if h != nil {
+		for _, q := range h.Protocols {
+			if q == p {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Rate returns the anonymous calls a minute one source may start.
+func (h *Hosting) Rate() uint64 {
+	if h == nil || h.AnonymousRate == nil {
+		return DefaultAnonymousRate
+	}
+	return *h.AnonymousRate
+}
+
+// Forwarded reports whether to trust X-Forwarded-For.
+func (h *Hosting) Forwarded() bool { return h != nil && h.TrustForwarded != nil && *h.TrustForwarded }
 
 // Level is the level of a grant. Its encoding is that of its sigil, as for
 // RevisionState.
@@ -106,13 +187,15 @@ func (n *NodeConfig) IsEnabled() bool { return n.Enabled == nil || *n.Enabled }
 func (n *NodeConfig) IsPeer() bool { return n.Peer != nil && *n.Peer }
 
 // Link is the Link union (type 66): exactly one of Dial (the hub dials
-// the node), Credential (the secret a node that dials in presents) or Mount
-// (the hub is a client of another hub), or a variant this hub does not know
+// the node), Credential (the secret a node that dials in presents), Mount
+// (the hub is a client of another hub) or Bridge (the hub is a client of a
+// server of another protocol), or a variant this hub does not know
 // (UnknownTag, kept as Unknown).
 type Link struct {
 	Dial       *Dial
 	Credential *string
 	Mount      *Mount
+	Bridge     *Bridge
 	UnknownTag uint64
 	Unknown    cbor.Raw
 }
@@ -125,6 +208,33 @@ func Dialed(d Dial) Link { return Link{Dial: &d} }
 
 // Mounted returns a Link that mounts another hub.
 func Mounted(m Mount) Link { return Link{Mount: &m} }
+
+// Bridged returns a Link that bridges a server of another protocol.
+func Bridged(b Bridge) Link { return Link{Bridge: &b} }
+
+// Bridge (type 89) makes a server of another protocol one facet of the hub
+// (sparrow.bridges.configuration.client_bridge).
+type Bridge struct {
+	Protocol Protocol
+	At       Endpoint
+	// Facet is the canonical encoding of the facet the bridge serves.
+	Facet []byte
+	// Secret names the stored secret presented as the credential; empty when
+	// absent.
+	Secret string
+	// Header is the request header the secret is sent in; empty when absent.
+	Header string
+	Pin    []byte // nil when absent
+}
+
+// Endpoint is the Endpoint union (type 90): exactly one of URL or Command, or
+// a variant this hub does not know (UnknownTag, kept as Unknown).
+type Endpoint struct {
+	URL        *string
+	Command    *string
+	UnknownTag uint64
+	Unknown    cbor.Raw
+}
 
 // Mount is the Mount union (type 84): exactly one of Key or Login, or a
 // variant this hub does not know (UnknownTag, kept as Unknown).
@@ -298,7 +408,26 @@ func (c *Config) AppendTo(dst []byte) []byte {
 		}
 		slices = appendMap(nil, es)
 	}
-	return appendStruct(dst, appendMap(nil, nodes), defaults, encStringBytesMap(c.Extensions), grants, slices)
+	return appendStruct(dst, appendMap(nil, nodes), defaults, encStringBytesMap(c.Extensions), grants, slices, c.Host.encode())
+}
+
+// encode returns the encoding of Hosting (type 87), nil when absent.
+func (h *Hosting) encode() []byte {
+	if h == nil {
+		return nil
+	}
+	protocols := cbor.AppendArrayHead(nil, len(h.Protocols))
+	for _, p := range h.Protocols {
+		protocols = cbor.AppendUint(protocols, uint64(p))
+	}
+	var rate, forwarded []byte
+	if h.AnonymousRate != nil {
+		rate = uintv(*h.AnonymousRate)
+	}
+	if h.TrustForwarded != nil {
+		forwarded = boolv(*h.TrustForwarded)
+	}
+	return appendStruct(nil, protocols, rate, forwarded)
 }
 
 // AppendTo appends the canonical encoding of a NodeConfig (type 65).
@@ -326,12 +455,36 @@ func (l *Link) AppendTo(dst []byte) []byte {
 	case l.Mount != nil:
 		dst = cbor.AppendUint(dst, adminiface.LinkMount)
 		return l.Mount.AppendTo(dst)
+	case l.Bridge != nil:
+		dst = cbor.AppendUint(dst, adminiface.LinkBridge)
+		return l.Bridge.AppendTo(dst)
 	}
 	dst = cbor.AppendUint(dst, l.UnknownTag)
 	if l.Unknown == nil {
 		return cbor.AppendNull(dst)
 	}
 	return append(dst, l.Unknown...)
+}
+
+// AppendTo appends the canonical encoding of a Bridge (type 89).
+func (b *Bridge) AppendTo(dst []byte) []byte {
+	return appendStruct(dst, uintv(uint64(b.Protocol)), b.At.encode(), bstr(b.Facet), optStr(b.Secret), optStr(b.Header), optBytes(b.Pin))
+}
+
+// encode returns the Endpoint union (type 90).
+func (e *Endpoint) encode() []byte {
+	dst := cbor.AppendArrayHead(nil, 2)
+	switch {
+	case e.URL != nil:
+		return cbor.AppendText(cbor.AppendUint(dst, adminiface.EndpointURL), *e.URL)
+	case e.Command != nil:
+		return cbor.AppendText(cbor.AppendUint(dst, adminiface.EndpointCommand), *e.Command)
+	}
+	dst = cbor.AppendUint(dst, e.UnknownTag)
+	if e.Unknown == nil {
+		return cbor.AppendNull(dst)
+	}
+	return append(dst, e.Unknown...)
 }
 
 // AppendTo appends the Mount union (type 84).
@@ -541,7 +694,7 @@ func DecodeConfig(b []byte) (*Config, error) {
 
 func (r *dec) config() *Config {
 	c := &Config{}
-	r.structFields(5, func(i int) {
+	r.structFields(6, func(i int) {
 		switch i {
 		case 0:
 			r.push("nodes")
@@ -605,12 +758,62 @@ func (r *dec) config() *Config {
 				}
 			}
 			r.pop()
+		case 5:
+			r.push("host")
+			if !r.null() {
+				c.Host = r.hosting()
+			}
+			r.pop()
 		}
 	})
 	if c.Nodes == nil && r.err == nil {
 		r.fail("nodes is required")
 	}
 	return c
+}
+
+func (r *dec) protocol() Protocol {
+	p := Protocol(r.uint())
+	if !p.Valid() && r.err == nil {
+		r.fail("unknown protocol %d", uint64(p))
+	}
+	return p
+}
+
+func (r *dec) hosting() *Hosting {
+	h := &Hosting{}
+	seen := 0
+	r.structFields(3, func(i int) {
+		seen++
+		switch i {
+		case 0:
+			r.push("protocols")
+			n := r.array()
+			h.Protocols = make([]Protocol, 0, n)
+			for j := 0; j < n && r.err == nil; j++ {
+				r.push(strconv.Itoa(j))
+				h.Protocols = append(h.Protocols, r.protocol())
+				r.pop()
+			}
+		case 1:
+			r.push("anonymousRate")
+			if !r.null() {
+				v := r.uint()
+				h.AnonymousRate = &v
+			}
+		case 2:
+			r.push("trustForwarded")
+			if !r.null() {
+				v := r.boolean()
+				h.TrustForwarded = &v
+			}
+		}
+		r.pop()
+	})
+	if seen < 1 && r.err == nil {
+		r.fail("protocols is required")
+	}
+	return h
 }
 
 func (r *dec) grant() Grant {
@@ -723,11 +926,78 @@ func (r *dec) link() Link {
 		r.push("mount")
 		l.Mount = r.mount()
 		r.pop()
+	case adminiface.LinkBridge:
+		r.push("bridge")
+		l.Bridge = r.bridge()
+		r.pop()
 	default:
 		l.UnknownTag = tag
 		l.Unknown = r.raw()
 	}
 	return l
+}
+
+func (r *dec) bridge() *Bridge {
+	b := &Bridge{}
+	seen := 0
+	r.structFields(6, func(i int) {
+		seen++
+		switch i {
+		case 0:
+			r.push("protocol")
+			b.Protocol = r.protocol()
+		case 1:
+			r.push("at")
+			b.At = r.endpoint()
+		case 2:
+			r.push("facet")
+			b.Facet = r.bytes()
+		case 3:
+			r.push("secret")
+			if !r.null() {
+				b.Secret = r.text()
+			}
+		case 4:
+			r.push("header")
+			if !r.null() {
+				b.Header = r.text()
+			}
+		case 5:
+			r.push("pin")
+			if !r.null() {
+				b.Pin = r.bytes()
+			}
+		}
+		r.pop()
+	})
+	if seen < 3 && r.err == nil {
+		r.fail("protocol, at and facet are required")
+	}
+	return b
+}
+
+func (r *dec) endpoint() Endpoint {
+	var e Endpoint
+	if n := r.array(); n != 2 && r.err == nil {
+		r.fail("a union is [tag, value]")
+		return e
+	}
+	switch tag := r.uint(); tag {
+	case adminiface.EndpointURL:
+		r.push("url")
+		u := r.text()
+		e.URL = &u
+		r.pop()
+	case adminiface.EndpointCommand:
+		r.push("command")
+		c := r.text()
+		e.Command = &c
+		r.pop()
+	default:
+		e.UnknownTag = tag
+		e.Unknown = r.raw()
+	}
+	return e
 }
 
 func (r *dec) mount() *Mount {

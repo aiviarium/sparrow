@@ -18,7 +18,7 @@ import (
 // Name is the interface's and the facet's name; Version their version.
 const (
 	Name    = "sparrow.hub.admin"
-	Version = "1.3.0"
+	Version = "1.4.0"
 )
 
 // TypeIds (sparrow.hub_admin.interface.types).
@@ -46,16 +46,20 @@ const (
 	TypeMount            uint64 = 84
 	TypeMountKey         uint64 = 85
 	TypeMountLogin       uint64 = 86
+	TypeHosting          uint64 = 87
+	TypeProtocol         uint64 = 88
+	TypeBridge           uint64 = 89
+	TypeEndpoint         uint64 = 90
 )
 
 // Field tags of the structs and variant tags of the unions.
 const (
-	ConfigNodes, ConfigDefaults, ConfigExtensions, ConfigGrants, ConfigSlices uint64 = 0, 1, 2, 3, 4
+	ConfigNodes, ConfigDefaults, ConfigExtensions, ConfigGrants, ConfigSlices, ConfigHost uint64 = 0, 1, 2, 3, 4, 5
 
 	NodeConfigLink, NodeConfigPeer, NodeConfigEnabled, NodeConfigExtensions uint64 = 0, 1, 2, 3
 
-	LinkDial, LinkCredential, LinkMount uint64 = 0, 1, 2
-	DialURL, DialPin, DialCredential    uint64 = 0, 1, 2
+	LinkDial, LinkCredential, LinkMount, LinkBridge uint64 = 0, 1, 2, 3
+	DialURL, DialPin, DialCredential                uint64 = 0, 1, 2
 
 	SnapshotRevision, SnapshotConfig, SnapshotState, SnapshotConfirmInMs uint64 = 0, 1, 2, 3
 	CommitBase, CommitConfig, CommitConfirmWithinMs                      uint64 = 0, 1, 2
@@ -73,9 +77,14 @@ const (
 	MountKey, MountLogin                              uint64 = 0, 1
 	MountKeyURL, MountKeySecret, MountKeyPin          uint64 = 0, 1, 2
 	MountLoginOrigin, MountLoginSource, MountLoginPin uint64 = 0, 1, 2
+
+	HostingProtocols, HostingAnonymousRate, HostingTrustForwarded                uint64 = 0, 1, 2
+	BridgeProtocol, BridgeAt, BridgeFacet, BridgeSecret, BridgeHeader, BridgePin uint64 = 0, 1, 2, 3, 4, 5
+	EndpointURL, EndpointCommand                                                 uint64 = 0, 1
 )
 
-// Sigils: the enum values of RevisionState, NodeState and Level, all kind 0.
+// Sigils: the enum values of RevisionState, NodeState, Level and Protocol,
+// all kind 0.
 const (
 	SigilPending    uint64 = 64
 	SigilConfirmed  uint64 = 65
@@ -87,6 +96,11 @@ const (
 	SigilView       uint64 = 71
 	SigilUse        uint64 = 72
 	SigilManage     uint64 = 73
+	SigilHTTP       uint64 = 74
+	SigilJSONRPC    uint64 = 75
+	SigilGRPC       uint64 = 76
+	SigilGRPCWeb    uint64 = 77
+	SigilConnect    uint64 = 78
 )
 
 // ServiceAdmin is the interface's only service.
@@ -122,11 +136,11 @@ var decoded = sync.OnceValue(func() *schema.Interface {
 	return i
 })
 
-// Types returns types 64-86. An optional field has flag 0x1 and its plain
+// Types returns types 64-90. An optional field has flag 0x1 and its plain
 // type.
 func Types() []schema.TypeDef { return Interface().Types }
 
-// Sigils returns sigils 64-73, all kind 0 (enum values), each named after
+// Sigils returns sigils 64-78, all kind 0 (enum values), each named after
 // its enum (sparrow.schema.interfaces).
 func Sigils() []schema.Sigil { return Interface().Sigils }
 
@@ -147,7 +161,7 @@ func Methods(ann schema.Annotations) []schema.Method {
 	return ms
 }
 
-// Interface returns the interface document sparrow.hub.admin 1.3.0, written
+// Interface returns the interface document sparrow.hub.admin 1.4.0, written
 // in Heron in heron/index.heron. It carries no annotations; Facet adds the
 // sparrow.level hint.
 func Interface() *schema.Interface { return decoded().Clone() }
@@ -172,7 +186,7 @@ var manage = []byte{0x66, 'm', 'a', 'n', 'a', 'g', 'e'}
 const SliceFacetPrefix = "sparrow.hub.slice."
 
 // Facet returns the facet a hub publishes under the given facet ID: name
-// sparrow.hub.admin, version 1.3.0, implementing Interface, with the hint
+// sparrow.hub.admin, version 1.4.0, implementing Interface, with the hint
 // annotation "sparrow.level": "manage" on every method (sparrow.hub_admin.facet).
 func Facet(id uint64) *schema.Facet { return facetNamed(id, Name) }
 

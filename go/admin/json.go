@@ -19,7 +19,8 @@ import (
 //	  "defaults":   {"<hex interface hash>": "facet.name"},
 //	  "extensions": {"key": "<hex CBOR>"},
 //	  "grants":     [{"principal": "user:ada@login.example.com", "target": "acme.*", "level": "use"}],
-//	  "slices":     {"fleet": {"scope": ["fleet.*", "host.*"]}}
+//	  "slices":     {"fleet": {"scope": ["fleet.*", "host.*"]}},
+//	  "host":       {"protocols": ["http"], "anonymousRate": 60, "trustForwarded": false}
 //	}
 //
 // A node's link may also be a mount of another hub:
@@ -27,7 +28,13 @@ import (
 //	{"link": {"mount": {"key": {"url": "wss://...", "secret": "secret-name", "pin": "<hex>"}}}}
 //	{"link": {"mount": {"login": {"origin": "https://...", "source": "source-name", "pin": "<hex>"}}}}
 //
-// where pin is left out when absent.
+// where pin is left out when absent, or a client bridge of another protocol:
+//
+//	{"link": {"bridge": {"protocol": "http", "at": {"url": "https://..."}, "facet": "<hex>",
+//	                     "secret": "secret-name", "header": "X-Key", "pin": "<hex>"}}}
+//
+// where "at" is {"url": ...} or {"command": ...}, and secret, header and pin
+// are left out when absent.
 //
 // Struct fields are keys named as in the interface (sparrow.hub_admin.interface.types), a
 // union is an object with its variant name as the only key, and byte
@@ -40,6 +47,27 @@ type jsonConfig struct {
 	Extensions *map[string]string    `json:"extensions,omitempty"`
 	Grants     []jsonGrant           `json:"grants,omitempty"`
 	Slices     map[string]*jsonSlice `json:"slices,omitempty"`
+	Host       *jsonHost             `json:"host,omitempty"`
+}
+
+type jsonHost struct {
+	Protocols      []string `json:"protocols"`
+	AnonymousRate  *uint64  `json:"anonymousRate,omitempty"`
+	TrustForwarded *bool    `json:"trustForwarded,omitempty"`
+}
+
+type jsonBridge struct {
+	Protocol string       `json:"protocol"`
+	At       jsonEndpoint `json:"at"`
+	Facet    string       `json:"facet"`
+	Secret   string       `json:"secret,omitempty"`
+	Header   string       `json:"header,omitempty"`
+	Pin      *string      `json:"pin,omitempty"`
+}
+
+type jsonEndpoint struct {
+	URL     *string `json:"url,omitempty"`
+	Command *string `json:"command,omitempty"`
 }
 
 type jsonGrant struct {
@@ -63,9 +91,10 @@ type jsonNode struct {
 // and {} an empty map, two different documents.
 
 type jsonLink struct {
-	Dial       *jsonDial  `json:"dial,omitempty"`
-	Credential *string    `json:"credential,omitempty"`
-	Mount      *jsonMount `json:"mount,omitempty"`
+	Dial       *jsonDial   `json:"dial,omitempty"`
+	Credential *string     `json:"credential,omitempty"`
+	Mount      *jsonMount  `json:"mount,omitempty"`
+	Bridge     *jsonBridge `json:"bridge,omitempty"`
 }
 
 type jsonMount struct {
@@ -143,6 +172,16 @@ func (c *Config) MarshalJSON() ([]byte, error) {
 		}
 		j.Defaults = &d
 	}
+	if h := c.Host; h != nil {
+		jh := &jsonHost{Protocols: []string{}, AnonymousRate: h.AnonymousRate, TrustForwarded: h.TrustForwarded}
+		for _, p := range h.Protocols {
+			if !p.Valid() {
+				return nil, fmt.Errorf("host: protocol %d has no JSON form", uint64(p))
+			}
+			jh.Protocols = append(jh.Protocols, p.String())
+		}
+		j.Host = jh
+	}
 	for _, g := range c.Grants {
 		if g.Level != LevelView && g.Level != LevelUse && g.Level != LevelManage {
 			return nil, fmt.Errorf("grant of %s on %s: level %d has no JSON form", g.Principal, g.Target, uint8(g.Level))
@@ -176,7 +215,14 @@ func (c *Config) MarshalJSON() ([]byte, error) {
 			}
 			jn.Link.Mount = jm
 		}
-		if n.Link.Dial == nil && n.Link.Credential == nil && n.Link.Mount == nil {
+		if b := n.Link.Bridge; b != nil {
+			if !b.Protocol.Valid() || b.At.URL == nil && b.At.Command == nil {
+				return nil, fmt.Errorf("node %s: the bridge has no JSON form", id)
+			}
+			jn.Link.Bridge = &jsonBridge{Protocol: b.Protocol.String(), At: jsonEndpoint{b.At.URL, b.At.Command},
+				Facet: hex.EncodeToString(b.Facet), Secret: b.Secret, Header: b.Header, Pin: hexPin(b.Pin)}
+		}
+		if n.Link.Dial == nil && n.Link.Credential == nil && n.Link.Mount == nil && n.Link.Bridge == nil {
 			return nil, fmt.Errorf("node %s: link variant %d has no JSON form", id, n.Link.UnknownTag)
 		}
 		j.Nodes[id] = jn
@@ -205,6 +251,16 @@ func (c *Config) UnmarshalJSON(b []byte) error {
 				return fmt.Errorf("defaults key %q: %v", k, err)
 			}
 			out.Defaults[string(h)] = v
+		}
+	}
+	if h := j.Host; h != nil {
+		out.Host = &Hosting{Protocols: []Protocol{}, AnonymousRate: h.AnonymousRate, TrustForwarded: h.TrustForwarded}
+		for _, name := range h.Protocols {
+			p, err := ParseProtocol(name)
+			if err != nil {
+				return fmt.Errorf("host: %v", err)
+			}
+			out.Host.Protocols = append(out.Host.Protocols, p)
 		}
 	}
 	for i, g := range j.Grants {
@@ -238,14 +294,20 @@ func (c *Config) UnmarshalJSON(b []byte) error {
 			return fmt.Errorf("node %s: %v", id, err)
 		}
 		set := 0
-		for _, ok := range []bool{jn.Link.Dial != nil, jn.Link.Credential != nil, jn.Link.Mount != nil} {
+		for _, ok := range []bool{jn.Link.Dial != nil, jn.Link.Credential != nil, jn.Link.Mount != nil, jn.Link.Bridge != nil} {
 			if ok {
 				set++
 			}
 		}
 		switch l := jn.Link; {
 		case set != 1:
-			return fmt.Errorf("node %s: link is one of {\"dial\": ...}, {\"credential\": ...} and {\"mount\": ...}", id)
+			return fmt.Errorf("node %s: link is one of {\"dial\": ...}, {\"credential\": ...}, {\"mount\": ...} and {\"bridge\": ...}", id)
+		case l.Bridge != nil:
+			b, err := l.Bridge.toBridge()
+			if err != nil {
+				return fmt.Errorf("node %s: %v", id, err)
+			}
+			n.Link = Bridged(b)
 		case l.Mount != nil:
 			m, err := l.Mount.toMount()
 			if err != nil {
@@ -283,4 +345,23 @@ func (jm *jsonMount) toMount() (Mount, error) {
 		return Mount{Login: &MountLogin{Origin: jm.Login.Origin, Source: jm.Login.Source, Pin: pin}}, nil
 	}
 	return Mount{}, fmt.Errorf("mount is one of {\"key\": ...} and {\"login\": ...}")
+}
+
+func (jb *jsonBridge) toBridge() (Bridge, error) {
+	p, err := ParseProtocol(jb.Protocol)
+	if err != nil {
+		return Bridge{}, err
+	}
+	facet, err := hex.DecodeString(jb.Facet)
+	if err != nil {
+		return Bridge{}, fmt.Errorf("bridge facet: %v", err)
+	}
+	pin, err := unhexPin(jb.Pin)
+	if err != nil {
+		return Bridge{}, fmt.Errorf("bridge pin: %v", err)
+	}
+	if (jb.At.URL == nil) == (jb.At.Command == nil) {
+		return Bridge{}, fmt.Errorf("bridge at is one of {\"url\": ...} and {\"command\": ...}")
+	}
+	return Bridge{Protocol: p, At: Endpoint{URL: jb.At.URL, Command: jb.At.Command}, Facet: facet, Secret: jb.Secret, Header: jb.Header, Pin: pin}, nil
 }

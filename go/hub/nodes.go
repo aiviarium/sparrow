@@ -543,6 +543,18 @@ func (h *Hub) Apply(cfg *admin.Config, rev uint64) {
 	}
 }
 
+// Hosting returns what the applied document hosts besides Sparrow
+// (sparrow.bridges.configuration.hosting_off), nil for nothing. It is shared:
+// callers must not change it.
+func (h *Hub) Hosting() *admin.Hosting {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.cfg == nil {
+		return nil
+	}
+	return h.cfg.Host
+}
+
 // merge switches the hub to the documents it holds: its own and every
 // slice's, whose nodes, grants and interface documents it merges. origin is
 // the slice whose revision caused it, or "" for the hub's own document. The
