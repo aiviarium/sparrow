@@ -43,7 +43,12 @@ json: section {
   }
 
   json_reading: rule {
-    must {{ read a value from the JSON its type gives, also in the forms the table reads, and refuse with `invalid_argument`, naming the path to the value, a member a struct doesn't have, a required field that's absent, a union object with other than one member, and a value of another form }}
+    must {{ read a value from the JSON its type gives, also in the forms the table reads, and refuse with `invalid_argument`, naming the path to the value, a member a struct doesn't have, a required field that's absent and isn't a list, a set or a map, a union object with other than one member, and a value of another form }}
+  }
+
+  json_absent_collection: rule {
+    must {{ read a struct's absent field of a list, set or map type as empty, as protobuf's JSON mapping reads a repeated field, so that `{}` is a valid input for a method whose only field is a list }}
+    then {{ writing is unchanged: a value of such a field is always written, even when it's empty }}
   }
 
   @display("JSON Schema")
@@ -53,7 +58,7 @@ json: section {
     | forms from it.
 
     schema_by_type: rule(parts.hub) {
-      must {{ describe each type by the JSON Schema of its JSON form: `unit` as `{"type": "null"}`, `int` and `uint` as an `integer`, `uint` with `"minimum": 0`, floats as a `number`, `bytes` as a `string` with `"contentEncoding": "base64"`, `timestamp` as a `string` with `"format": "date-time"`, `uuid` as a `string` with `"format": "uuid"`, an enum as a `string` with `enum` listing its values' names, a struct as an `object` with its fields as `properties`, its required fields as `required` and `"additionalProperties": false`, a union as a `oneOf` of one object for each variant with that one member required, a list as an `array`, a string-keyed map as an `object` with `additionalProperties`, any other map as an `array` of two-item `prefixItems` arrays, `optional<T>` as an `anyOf` of `T` and `null`, and each named type as a `$ref` to its own schema }}
+      must {{ describe each type by the JSON Schema of its JSON form: `unit` as `{"type": "null"}`, `int` and `uint` as an `integer`, `uint` with `"minimum": 0`, floats as a `number`, `bytes` as a `string` with `"contentEncoding": "base64"`, `timestamp` as a `string` with `"format": "date-time"`, `uuid` as a `string` with `"format": "uuid"`, an enum as a `string` with `enum` listing its values' names, a struct as an `object` with its fields as `properties`, its required fields other than lists, sets and maps as `required` and `"additionalProperties": false`, a union as a `oneOf` of one object for each variant with that one member required, a list as an `array`, a string-keyed map as an `object` with `additionalProperties`, any other map as an `array` of two-item `prefixItems` arrays, `optional<T>` as an `anyOf` of `T` and `null`, and each named type as a `$ref` to its own schema }}
     }
 
     schema_descriptions: rule(parts.hub) {

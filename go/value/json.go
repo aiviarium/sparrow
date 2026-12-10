@@ -29,7 +29,7 @@ import (
 //	symbol               its sigil's name, or its text
 //	dynamic              {"type": <TypeId>, "value": <the value's JSON form by that type>}
 //	enum                 its value's name, the sigil's after the enum's name and a dot; also read from the whole sigil name
-//	struct               object of fields by JSON name, absent optional fields left out
+//	struct               object of fields by JSON name, absent optional fields left out; an absent list or map reads as empty
 //	union                object with one member, the variant's JSON name
 //	alias                the target's form
 //	list                 array
@@ -179,6 +179,10 @@ func (j *JSON) resolve(t schema.TypeRef) schema.TypeRef {
 	}
 	return t
 }
+
+// collection reports whether t is a list or a map, which JSON reads as empty
+// where a struct's field is absent.
+func collection(t schema.TypeRef) bool { return t.Kind == schema.RefList || t.Kind == schema.RefMap }
 
 func isString(t schema.TypeRef) bool { return t.Kind == schema.RefNamed && t.ID == schema.TypeString }
 
@@ -398,7 +402,15 @@ func (j *JSON) readStruct(td *schema.TypeDef, x any, path string, depth int) (an
 	if !td.Sparse() {
 		for i := range td.Fields {
 			fd := &td.Fields[i]
-			if _, ok := out[fd.Tag]; !ok && !fd.Optional() && !nullable(fd.Type) && !fd.Removed() {
+			if _, ok := out[fd.Tag]; ok || fd.Optional() || nullable(fd.Type) || fd.Removed() {
+				continue
+			}
+			switch j.resolve(fd.Type).Kind {
+			case schema.RefList:
+				out[fd.Tag] = []any{}
+			case schema.RefMap:
+				out[fd.Tag] = cbor.Map{}
+			default:
 				return nil, jerr(path, "%s needs %q", td.Name, j.FieldName(td, fd))
 			}
 		}

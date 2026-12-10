@@ -71,6 +71,10 @@ export function jsonForm(facet, protocol) {
   };
   const nullable = (ref) => ref === 0 || (Array.isArray(ref) && ref[0] === 2);
   const stringKeyed = (ref) => unalias(ref) === 6;
+  const emptyJSON = (ref) => {
+    const r = unalias(ref);
+    return Array.isArray(r) && r[0] < 2 ? (r[0] === 1 && stringKeyed(r[1]) ? {} : []) : undefined;
+  };
   const enumValue = (t, name) => (name.startsWith(`${t[2]}.`) ? name.slice(t[2].length + 1) : name);
 
   function write(ref, v) {
@@ -140,7 +144,7 @@ export function jsonForm(facet, protocol) {
           if (!Array.isArray(x) || !x.every((e) => Array.isArray(e) && e.length === 2)) bad('an array of [key, value] arrays is expected');
           entries = x.map(([k, e], i) => [read(ref[1], k, `${path}[${i}][0]`), read(ref[2], e, `${path}[${i}][1]`)]);
           entries.sort((a, b) => Buffer.compare(Buffer.from(encTJ(a[0])), Buffer.from(encTJ(b[0]))));
-          return { $map: entries };
+          return entries.length ? { $map: entries } : {}; // an empty map has no key that isn't text
         }
         case 2: return x === null ? null : read(ref[1], x, path);
         default: throw new Error(`${JSON.stringify(ref)} is not a value type`);
@@ -201,7 +205,10 @@ export function jsonForm(facet, protocol) {
           slots[f[0]] = read(f[2], x[k], `${path}.${k}`);
         }
         for (const f of fields) {
-          if (slots[f[0]] === undefined && !(f[3] & OPTIONAL) && !nullable(f[2])) bad(`${t[2]} needs ${JSON.stringify(jname(f))}`);
+          if (slots[f[0]] !== undefined || f[3] & OPTIONAL || nullable(f[2])) continue;
+          const empty = emptyJSON(f[2]); // an absent list or map reads as empty
+          if (empty === undefined) bad(`${t[2]} needs ${JSON.stringify(jname(f))}`);
+          slots[f[0]] = read(f[2], empty, `${path}.${jname(f)}`);
         }
         const out = Array.from({ length: slots.length }, (_, i) => slots[i] ?? null);
         while (out.length && out[out.length - 1] === null) out.pop();

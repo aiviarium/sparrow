@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/aiviarium/sparrow/go/cbor"
@@ -266,5 +267,44 @@ func TestJSONSchema(t *testing.T) {
 	opt := j.Schema(schema.Optional(schema.List(schema.Named(schema.TypeBytes))), ref)
 	if got, want := string(mustJSON(opt)), `{"anyOf":[{"items":{"contentEncoding":"base64","type":"string"},"type":"array"},{"type":"null"}]}`; got != want {
 		t.Fatalf("optional: %s", got)
+	}
+}
+
+// A list or a map that is absent reads as empty, through an alias too, and the
+// schema of the type doesn't require it (sparrow.bridges.json.json_absent_collection).
+func TestJSONAbsentCollections(t *testing.T) {
+	f := &schema.Facet{Name: "t", Version: "1.0.0", Types: []schema.TypeDef{
+		{Kind: schema.KindAlias, ID: 64, Name: "Ids", Target: schema.List(schema.Named(schema.TypeString))},
+		{Kind: schema.KindStruct, ID: 65, Name: "Watch", Fields: []schema.Field{
+			{Tag: 0, Name: "ids", Type: schema.Named(64)},
+			{Tag: 1, Name: "scores", Type: schema.MapOf(schema.Named(schema.TypeString), schema.Named(schema.TypeUint))},
+			{Tag: 2, Name: "grid", Type: schema.MapOf(schema.Named(schema.TypeUint), schema.Named(schema.TypeString))},
+			{Tag: 3, Name: "name", Type: schema.Named(schema.TypeString)},
+		}},
+	}}
+	if err := f.Seal(); err != nil {
+		t.Fatal(err)
+	}
+	j := NewJSON(f, "")
+	got, err := j.Read(schema.Named(65), decodeJSON(t, `{"name":"a"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := string(mustJSON(j.Write(schema.Named(65), got))); out != `{"grid":[],"ids":[],"name":"a","scores":{}}` {
+		t.Fatalf("read as %s", out)
+	}
+	c, err := New(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Encode(schema.Named(65), got); err != nil {
+		t.Fatalf("the empty collections don't encode: %v", err)
+	}
+	if _, err := j.Read(schema.Named(65), decodeJSON(t, `{"ids":["a"]}`)); err == nil || !strings.Contains(err.Error(), `needs "name"`) {
+		t.Fatalf("an absent string field: %v", err)
+	}
+	ref := func(td *schema.TypeDef) string { return "#/$defs/" + td.Name }
+	if got, want := string(mustJSON(j.Definition(f.Type(65), ref)["required"])), `["name"]`; got != want {
+		t.Fatalf("required: %s", got)
 	}
 }

@@ -2747,6 +2747,60 @@
       "json": "{\"id\": \"p1\", \"color\": \"red\", \"choice\": {\"num\": 7}, \"total\": 3, \"tags\": [\"a\", \"b\"], \"scores\": {\"x\": 1}, \"grid\": [[1, \"one\"]], \"blob\": \"AAEC/w==\", \"at\": \"2025-12-01T08:00:00Z\", \"uid\": \"123e4567-e89b-12d3-a456-426614174000\", \"ratio\": 1.5, \"small\": 0.25, \"tag\": \"ready\", \"extra\": {\"type\": 3, \"value\": 5}, \"flag\": true, \"maybe\": null, \"delta\": -4}"
     },
     {
+      "name": "bridges/json/struct-absent-collections",
+      "description": "A list or a map that is empty is written, and an absent one is read as empty.",
+      "spec": "bridges.json.json_absent_collection",
+      "type": "json_form",
+      "facet": "bridges/shapes/facet",
+      "ref": 67,
+      "protocol": "http",
+      "value": [
+        "p1",
+        64,
+        [
+          1,
+          7
+        ],
+        3,
+        null,
+        [],
+        {},
+        {},
+        {
+          "$bytes": "000102ff"
+        },
+        {
+          "$tag": 1,
+          "value": 1764576000
+        },
+        {
+          "$tag": 37,
+          "value": {
+            "$bytes": "123e4567e89b12d3a456426614174000"
+          }
+        },
+        {
+          "$float": "1.5"
+        },
+        {
+          "$float": "0.25"
+        },
+        66,
+        [
+          3,
+          5
+        ],
+        true,
+        null,
+        -4
+      ],
+      "cbor": "92627031184082010703f680a0a044000102ffc11a692d4b00d82550123e4567e89b12d3a456426614174000f93e00f934001842820305f5f623",
+      "json": "{\"id\": \"p1\", \"color\": \"red\", \"choice\": {\"n\": 7}, \"totalCount\": 3, \"tags\": [], \"scores\": {}, \"grid\": [], \"blob\": \"AAEC/w==\", \"at\": \"2025-12-01T08:00:00Z\", \"uid\": \"123e4567-e89b-12d3-a456-426614174000\", \"ratio\": 1.5, \"small\": 0.25, \"tag\": \"ready\", \"extra\": {\"type\": 3, \"value\": 5}, \"flag\": true, \"maybe\": null, \"delta\": -4}",
+      "reads": [
+        "{\"id\": \"p1\", \"color\": \"red\", \"choice\": {\"n\": 7}, \"totalCount\": 3, \"blob\": \"AAEC/w==\", \"at\": \"2025-12-01T08:00:00Z\", \"uid\": \"123e4567-e89b-12d3-a456-426614174000\", \"ratio\": 1.5, \"small\": 0.25, \"tag\": \"ready\", \"extra\": {\"type\": 3, \"value\": 5}, \"flag\": true, \"maybe\": null, \"delta\": -4}"
+      ]
+    },
+    {
       "name": "bridges/json/refused/unknown-member",
       "description": "A member the struct doesn't have is refused.",
       "spec": "bridges.json.json_reading",

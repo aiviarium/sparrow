@@ -253,8 +253,7 @@
         "required": [
           "id",
           "status",
-          "weight_grams",
-          "labels"
+          "weight_grams"
         ],
         "type": "object",
         "x-sparrow-tags": {
@@ -448,6 +447,16 @@
           "200": {
             "content": {
               "application/json": {
+                "examples": {
+                  "to_a_locker": {
+                    "value": {
+                      "id": "p_2001",
+                      "labels": {},
+                      "status": "LABELLED",
+                      "weight_grams": 800
+                    }
+                  }
+                },
                 "schema": {
                   "$ref": "#/components/schemas/acme.parcels.Parcel"
                 }

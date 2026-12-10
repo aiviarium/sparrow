@@ -101,7 +101,7 @@ func (s schemer) definition(td *schema.TypeDef) obj {
 				continue
 			}
 			props[s.j.FieldName(td, fd)] = s.member(fd)
-			if !td.Sparse() && !fd.Optional() && !nullable(fd.Type) {
+			if !td.Sparse() && !fd.Optional() && !nullable(fd.Type) && !collection(s.j.resolve(fd.Type)) {
 				required = append(required, s.j.FieldName(td, fd))
 			}
 		}

@@ -197,6 +197,10 @@ func jsonFormVectors() []any {
 	const recordJSON = `{"id": "p1", "color": "red", "choice": {"n": 7}, "totalCount": 3, "tags": ["a", "b"], "scores": {"x": 1}, "grid": [[1, "one"]], ` +
 		`"blob": "AAEC/w==", "at": "2025-12-01T08:00:00Z", "uid": "123e4567-e89b-12d3-a456-426614174000", "ratio": 1.5, "small": 0.25, ` +
 		`"tag": "ready", "extra": {"type": 3, "value": 5}, "flag": true, "maybe": null, "delta": -4}`
+	// The record again with its list and its maps empty: the JSON leaves them out.
+	const collections = `"tags": ["a", "b"], "scores": {"x": 1}, "grid": [[1, "one"]]`
+	emptied := append(list(), record...)
+	emptied[5], emptied[6], emptied[7] = list(), m{}, map[any]any{}
 	f := func(name, desc, spec string, ref any, v any, json string, reads ...string) O {
 		return formVector(name, desc, spec, "shapes", ref, "http", v, json, reads...)
 	}
@@ -243,6 +247,8 @@ func jsonFormVectors() []any {
 			`{"id": "p1", "color": "red", "choice": {"num": 7}, "total": 3, "tags": ["a", "b"], "scores": {"x": 1}, "grid": [[1, "one"]], `+
 				`"blob": "AAEC/w==", "at": "2025-12-01T08:00:00Z", "uid": "123e4567-e89b-12d3-a456-426614174000", "ratio": 1.5, "small": 0.25, `+
 				`"tag": "ready", "extra": {"type": 3, "value": 5}, "flag": true, "maybe": null, "delta": -4}`),
+		formVector("struct-absent-collections", "A list or a map that is empty is written, and an absent one is read as empty.", "json_absent_collection", "shapes", shRecord, "http", emptied,
+			withMember(recordJSON, collections, `"tags": [], "scores": {}, "grid": []`), withMember(recordJSON, collections+", ", "")),
 		refusedVector("unknown-member", "A member the struct doesn't have is refused.", "shapes", shFilter, `{"owner": "a", "extra": 1}`, "$"),
 		refusedVector("missing-field", "A required field that is absent is refused.", "shapes", shFilter, `{"tags": ["a"]}`, "$"),
 		refusedVector("wrong-form", "A value of another form is refused, with the path to it.", "shapes", shRecord, withMember(recordJSON, `"totalCount": 3`, `"totalCount": "x"`), "$.totalCount"),

@@ -78,7 +78,9 @@ model: section {
   @display("Inputs")
   inputs: section {
     | A [`Call`](#Call) names a method, and its `set` fills parts of the method's input
-    | from values at hand. A form asks for the rest.
+    | from values at hand. A form asks for the rest. What nothing fills stays unset, and the
+    | [JSON form](#bridges.json.json_absent_collection) reads an unset list, set or map as
+    | empty, so a call whose input has one needs no `set` for it.
 
     assign_sources: rule(parts.renderer) {
       must {{ fill each `Assign` of a call, in order, by setting the part of the input its `to` path reaches to the value of its source: the part its path reaches of the [item at hand](#views.model.item_at_hand) for `item`, of the view's input for `input`, and the converted literal for `value` }}
