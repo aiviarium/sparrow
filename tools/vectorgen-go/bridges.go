@@ -97,6 +97,9 @@ const (
 	shDescribe
 	shDescribed
 	shSearch
+	shMatrix
+	shPickRequest
+	shPick
 )
 
 const (
@@ -129,6 +132,9 @@ func shapesFacet() []any {
 		structDef(shDescribe, "DescribeRequest", list(req(0, "id", tString)), 0, nil),
 		structDef(shDescribed, "Described", list(req(0, "etag", tString), req(1, "summary", tString), req(2, "count", tUint)), 0, nil),
 		structDef(shSearch, "SearchRequest", list(opt(0, "filter", shFilter), opt(1, "page", tUint)), 0, nil),
+		structDef(shMatrix, "Matrix", list(req(0, "rows", tList(tList(tUint)))), 0, nil),
+		structDef(shPickRequest, "PickRequest", list(req(0, "pick", shPick)), 0, nil),
+		unionDef(shPick, "Pick", list(variant(0, "one", tString, 0, nil), variant(1, "many", tList(tString), 0, nil)), nil),
 	)
 	// Placements of params: by position; the one field `filter` as the whole
 	// of params; bad ones, which count as absent (a placement that isn't one,
@@ -144,6 +150,9 @@ func shapesFacet() []any {
 		method(4, "describe", shDescribe, shDescribed, nil, fIdempotent, ann{"sparrow.http": m{"method": 0, "path": "/items/:id/description", "out": m{"etag": "header:ETag"}},
 			"sparrow.jsonrpc": m{"name": "items.describe", "params": "field:nope"}}),
 		method(5, "search", shSearch, tList(shRecord), nil, fIdempotent, ann{"sparrow.jsonrpc": m{"name": "items.search", "params": "field:filter"}}),
+		// Two methods that gRPC can't write: a list of lists, and a list as a variant.
+		method(6, "matrix", shMatrix, tUnit, nil, 0, nil),
+		method(7, "pick", shPickRequest, tUnit, nil, 0, nil),
 	)
 	sigils := list(sigil(sgRedColor, "Color.red", 0, nil), sigil(sgLightBlue, "Color.light_blue", 0, nil), sigil(sgReady, "ready", 2, nil))
 	return facetDoc(2, "acme.shapes", "1.0.0", types, list(service(0, "items", methods, nil)), sigils, nil, nil, nil)
@@ -294,6 +303,8 @@ func httpRoutesVectors() []any {
 				route("store", "unary", "POST /sparrow/call/acme.shapes/store", "POST /sparrow/http/acme.shapes/items/raw", 201),
 				route("describe", "unary", "POST /sparrow/call/acme.shapes/describe", "GET /sparrow/http/acme.shapes/items/:id/description", 200),
 				route("search", "unary", "POST /sparrow/call/acme.shapes/search", "", 200),
+				route("matrix", "unary", "POST /sparrow/call/acme.shapes/matrix", "", 204),
+				route("pick", "unary", "POST /sparrow/call/acme.shapes/pick", "", 204),
 			)),
 	)
 }
@@ -425,6 +436,8 @@ func jsonrpcMethodsVectors() []any {
 				rpcMethod("store", "unary", "items.store", "by_name"),
 				rpcMethod("describe", "unary", "describe", "by_name"),
 				rpcMethod("search", "unary", "items.search", "field:filter"),
+				rpcMethod("matrix", "unary", "matrix", "by_name"),
+				rpcMethod("pick", "unary", "pick", "by_name"),
 			)),
 	)
 }
@@ -512,7 +525,7 @@ func bridgesVectors() O {
 		facetVector("bridges/parcels/facet", "The facet acme.parcels of sparrow.bridges.cases with the annotations its Heron bindings write: the base path /v1; getParcel at GET /parcels/:id with tenant in the header Tenant, named parcels.get over JSON-RPC and no_side_effects over gRPC; ParcelNotFound with the status 404; InvalidAddress, a sigil, with the status 422, the JSON-RPC code -32010 and the gRPC code INVALID_ARGUMENT.", parcelsFacet()),
 		facetVector("bridges/shapes/facet", "The facet acme.shapes: a struct with a field of every type of the JSON form, and routes that place the input in the path, the query, a header and the body.", shapesFacet()),
 	)
-	for _, g := range [][]any{jsonFormVectors(), httpRoutesVectors(), httpInputVectors(), httpOutputVectors(), httpErrorVectors(), jsonrpcMethodsVectors(), jsonrpcParamsVectors(), jsonrpcErrorVectors()} {
+	for _, g := range [][]any{jsonFormVectors(), httpRoutesVectors(), httpInputVectors(), httpOutputVectors(), httpErrorVectors(), jsonrpcMethodsVectors(), jsonrpcParamsVectors(), jsonrpcErrorVectors(), protoVectors(), grpcErrorVectors()} {
 		vs = append(vs, g...)
 	}
 	return o("area", "bridges", "vectors", vs)

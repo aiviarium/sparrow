@@ -22,6 +22,7 @@ import { checkCompat } from './lib/compat.mjs';
 import { Refusal, canon, jsonForm, parseJSON, tree } from './lib/jsonform.mjs';
 import { coreStatus, httpInput, httpOutput, httpRoutes, httpStatus } from './lib/httpmap.mjs';
 import { jsonrpcCode, jsonrpcError, jsonrpcInput, jsonrpcMethods } from './lib/jsonrpcmap.mjs';
+import { GRPC_NUMBER, derivedPackage, failureStatus, grpcCode, protoMapping } from './lib/protomap.mjs';
 import {
   compositePublicFromSeed, compositeRepresentative, compositeVerify, ed25519Sign, ed25519Verify, hasMLDSA,
   privateKeyFromSeed, publicKeyRaw, sha256,
@@ -1012,6 +1013,44 @@ function checkBridges(v) {
       for (const c of v.cases) {
         const got = jsonrpcError(facet, c.code, c.details, c.message, c.details_json === null ? null : parseJSON(c.details_json));
         sameTree(got, tree(c.error), `${c.code}: error object`);
+      }
+      break;
+    case 'proto_package':
+      for (const c of v.cases) checkEq(derivedPackage(c.listed, c.version), c.package, v, `package of ${c.listed} ${c.version}`);
+      break;
+    case 'proto_methods': {
+      const got = protoMapping(facet);
+      checkEq(got.package, v.package, v, 'package');
+      sameTree(tree(got.methods), tree(v.methods), 'methods');
+      break;
+    }
+    case 'proto_messages': {
+      const got = protoMapping(facet);
+      const byName = (xs) => [...xs].sort((a, b) => (a.name < b.name ? -1 : 1));
+      sameTree(tree(byName(got.messages)), tree(byName(v.messages)), 'messages');
+      sameTree(tree(byName(got.enums)), tree(byName(v.enums)), 'enums');
+      break;
+    }
+    case 'grpc_code_core': {
+      const none = [0, '', '', [], [], [], null, null, {}];
+      for (const c of v.codes) {
+        checkEq(grpcCode(none, c.code, null), c.grpc_code, v, `code of ${c.code}`);
+        checkEq(GRPC_NUMBER[c.grpc_code], c.number, v, `number of ${c.grpc_code}`);
+      }
+      break;
+    }
+    case 'grpc_error':
+      // A status name is the core code's or the sigil's, which is the code the case names.
+      for (const c of v.cases) {
+        checkEq(grpcCode(facet, c.code, c.details), c.grpc_code, v, `${c.code}: code`);
+        checkEq(c.reason, c.code, v, `${c.code}: reason`);
+      }
+      break;
+    case 'from_failure':
+      for (const c of v.cases) {
+        const got = failureStatus(facet, c.method, c.via, c.name, c.number);
+        checkEq(got.code, c.code, v, `${c.method} ${c.via} ${c.name} ${c.number}: code`);
+        checkEq(got.details, c.details, v, `${c.method} ${c.via} ${c.name} ${c.number}: details`);
       }
       break;
     default: check(false, v, `unknown type ${v.type}`);

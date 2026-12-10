@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"reflect"
+	"sort"
 	"strings"
 	"testing"
 
@@ -15,10 +17,12 @@ import (
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
 	"github.com/aiviarium/sparrow/go/value"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // bridges.json: the example facets, the JSON form of their values and the
-// HTTP and JSON-RPC mappings of their methods (sparrow.bridges).
+// HTTP, JSON-RPC and protobuf mappings of their methods, and the codes of
+// their errors (sparrow.bridges).
 
 // normalized is a JSON value written as encoding/json writes it, numbers as
 // they are, so that two values of one JSON compare equal.
@@ -492,4 +496,267 @@ func TestJSONRPCErrors(t *testing.T) {
 			}
 		}
 	}, "jsonrpc_error")
+}
+
+// sigilCode finds the code of a facet's error sigil, or a core code, by name.
+func sigilCode(f *schema.Facet, name string) (status.Code, bool) {
+	if c, ok := status.ByName(name); ok {
+		return c, true
+	}
+	for _, sg := range f.Sigils {
+		if sg.Name == name {
+			return status.Code(sg.ID), true
+		}
+	}
+	return 0, false
+}
+
+// typeID finds the ID of a facet's type by name, 0 for none.
+func typeID(f *schema.Facet, name *string) uint64 {
+	if name != nil {
+		for _, td := range f.Types {
+			if td.Name == *name {
+				return td.ID
+			}
+		}
+	}
+	return 0
+}
+
+func TestProtoPackages(t *testing.T) {
+	each(t, "bridges.json", func(t *testing.T, v vectors.Vector) {
+		var cases []struct{ Listed, Version, Package string }
+		v.Into("cases", &cases)
+		for _, w := range cases {
+			if got := bridge.DerivedPackage(w.Listed, w.Version); got != w.Package {
+				t.Errorf("%s %s: %s, want %s", w.Listed, w.Version, got, w.Package)
+			}
+		}
+	}, "proto_package")
+}
+
+func TestProtoMethods(t *testing.T) {
+	each(t, "bridges.json", func(t *testing.T, v vectors.Vector) {
+		f := bridgeFacet(t, v)
+		bf := bridge.For(f)
+		p := bf.Proto(f.Name, false)
+		if p.Package != v.String("package") {
+			t.Errorf("package %s, want %s", p.Package, v.String("package"))
+		}
+		var methods []struct {
+			Method, Path, Request, Response string
+			ConnectGET                      bool `json:"connect_get"`
+			Metadata                        map[string]string
+			TimeoutMs                       uint64 `json:"timeout_ms"`
+		}
+		v.Into("methods", &methods)
+		if len(methods) != len(bf.Methods) {
+			t.Fatalf("%d methods, the facet has %d", len(methods), len(bf.Methods))
+		}
+		carried := 0
+		for _, w := range methods {
+			m := bf.Lookup(w.Method)
+			if m == nil {
+				t.Fatalf("no method %s", w.Method)
+			}
+			pm := p.Method(m)
+			if w.Path == "" {
+				if pm != nil {
+					t.Errorf("%s is carried as %s", w.Method, pm.Path)
+				}
+				continue
+			}
+			carried++
+			if pm == nil {
+				t.Errorf("%s is not carried", w.Method)
+				continue
+			}
+			meta := map[string]string{}
+			for _, mt := range pm.Meta {
+				meta[mt.Name] = mt.Field.Name
+			}
+			if pm.Path != w.Path || p.Lookup(w.Path) != pm || string(pm.Req.FullName()) != w.Request || string(pm.Resp.FullName()) != w.Response ||
+				pm.NoSideEffects != w.ConnectGET || pm.TimeoutMs != w.TimeoutMs || !reflect.DeepEqual(meta, w.Metadata) {
+				t.Errorf("%s: %s %s %s get %v timeout %d metadata %v; want %+v", w.Method, pm.Path, pm.Req.FullName(), pm.Resp.FullName(), pm.NoSideEffects, pm.TimeoutMs, meta, w)
+			}
+		}
+		if len(p.Methods) != carried {
+			t.Errorf("%d methods are carried, want %d", len(p.Methods), carried)
+		}
+	}, "proto_methods")
+}
+
+// protoKind writes the type of a field or of a map's key or value: a scalar
+// by its name, or a message or an enum by its full name.
+func protoKind(fd protoreflect.FieldDescriptor) string {
+	switch {
+	case fd.Message() != nil:
+		return string(fd.Message().FullName())
+	case fd.Enum() != nil:
+		return string(fd.Enum().FullName())
+	}
+	return fd.Kind().String()
+}
+
+func protoType(fd protoreflect.FieldDescriptor) string {
+	switch {
+	case fd.IsMap():
+		return "map<" + protoKind(fd.MapKey()) + ", " + protoKind(fd.MapValue()) + ">"
+	case fd.IsList():
+		return "repeated " + protoKind(fd)
+	case fd.HasOptionalKeyword():
+		return "optional " + protoKind(fd)
+	}
+	return protoKind(fd)
+}
+
+func TestProtoMessages(t *testing.T) {
+	type field struct {
+		Name, Type, Oneof string
+		Number            int
+	}
+	type message struct {
+		Name     string
+		Fields   []field
+		Reserved []int
+	}
+	type enum struct {
+		Name   string
+		Values []struct {
+			Name   string
+			Number int
+		}
+		Reserved []int
+	}
+	each(t, "bridges.json", func(t *testing.T, v vectors.Vector) {
+		f := bridgeFacet(t, v)
+		file := bridge.For(f).Proto(f.Name, false).File
+		var messages []message
+		var enums []enum
+		v.Into("messages", &messages)
+		v.Into("enums", &enums)
+		got := map[string]message{}
+		for i := 0; i < file.Messages().Len(); i++ {
+			md := file.Messages().Get(i)
+			m := message{Name: string(md.FullName())}
+			for j := 0; j < md.Fields().Len(); j++ {
+				fd := md.Fields().Get(j)
+				x := field{Name: string(fd.Name()), Number: int(fd.Number()), Type: protoType(fd)}
+				if o := fd.ContainingOneof(); o != nil && !o.IsSynthetic() {
+					x.Oneof = string(o.Name())
+				}
+				m.Fields = append(m.Fields, x)
+			}
+			for j := 0; j < md.ReservedRanges().Len(); j++ {
+				r := md.ReservedRanges().Get(j)
+				for n := r[0]; n < r[1]; n++ {
+					m.Reserved = append(m.Reserved, int(n))
+				}
+			}
+			got[m.Name] = m
+		}
+		for _, w := range messages {
+			g, ok := got[w.Name]
+			delete(got, w.Name)
+			if !ok {
+				t.Errorf("no message %s", w.Name)
+			} else if !reflect.DeepEqual(g.Fields, w.Fields) || !equalNumbers(g.Reserved, w.Reserved) {
+				t.Errorf("%s: %+v, want %+v", w.Name, g, w)
+			}
+		}
+		for name := range got {
+			if !strings.HasSuffix(name, "Entry") { // the entries of maps, nested in their messages
+				t.Errorf("message %s is not in the vector", name)
+			}
+		}
+		if file.Enums().Len() != len(enums) {
+			t.Errorf("%d enums, want %d", file.Enums().Len(), len(enums))
+		}
+		for _, w := range enums {
+			ed := file.Enums().ByName(protoreflect.Name(w.Name[strings.LastIndexByte(w.Name, '.')+1:]))
+			if ed == nil || string(ed.FullName()) != w.Name {
+				t.Errorf("no enum %s", w.Name)
+				continue
+			}
+			var res []int
+			for j := 0; j < ed.ReservedRanges().Len(); j++ {
+				r := ed.ReservedRanges().Get(j)
+				for n := r[0]; n <= r[1]; n++ {
+					res = append(res, int(n))
+				}
+			}
+			if ed.Values().Len() != len(w.Values) || !equalNumbers(res, w.Reserved) {
+				t.Errorf("%s: %d values, reserved %v; want %d, %v", w.Name, ed.Values().Len(), res, len(w.Values), w.Reserved)
+				continue
+			}
+			for j, x := range w.Values {
+				if ev := ed.Values().Get(j); string(ev.Name()) != x.Name || int(ev.Number()) != x.Number {
+					t.Errorf("%s value %d: %s = %d, want %s = %d", w.Name, j, ev.Name(), ev.Number(), x.Name, x.Number)
+				}
+			}
+		}
+	}, "proto_messages")
+}
+
+func equalNumbers(a, b []int) bool {
+	sort.Ints(a)
+	sort.Ints(b)
+	return len(a) == len(b) && (len(a) == 0 || reflect.DeepEqual(a, b))
+}
+
+func TestGRPCErrors(t *testing.T) {
+	each(t, "bridges.json", func(t *testing.T, v vectors.Vector) {
+		var codes []struct {
+			Code     string
+			GRPCCode string `json:"grpc_code"`
+			Number   uint32
+		}
+		v.Into("codes", &codes)
+		for _, w := range codes {
+			c, ok := status.ByName(w.Code)
+			got := (*bridge.Facet)(nil).GRPCCode(c, 0)
+			if !ok || got != w.Number || bridge.GRPCName(got) != w.GRPCCode {
+				t.Errorf("%s: %s (%d), want %s (%d)", w.Code, bridge.GRPCName(got), got, w.GRPCCode, w.Number)
+			}
+		}
+	}, "grpc_code_core")
+
+	each(t, "bridges.json", func(t *testing.T, v vectors.Vector) {
+		f := bridgeFacet(t, v)
+		bf := bridge.For(f)
+		var cases []struct {
+			Code     string
+			Details  *string
+			GRPCCode string `json:"grpc_code"`
+			Reason   string
+		}
+		v.Into("cases", &cases)
+		for _, w := range cases {
+			code, ok := sigilCode(f, w.Code)
+			details := typeID(f, w.Details)
+			if got := bridge.GRPCName(bf.GRPCCode(code, details)); !ok || got != w.GRPCCode || bf.Status(code, details).Name != w.Reason {
+				t.Errorf("%s: %s with the reason %s, want %s with %s", w.Code, got, bf.Status(code, details).Name, w.GRPCCode, w.Reason)
+			}
+		}
+	}, "grpc_error")
+
+	each(t, "bridges.json", func(t *testing.T, v vectors.Vector) {
+		f := bridgeFacet(t, v)
+		bf := bridge.For(f)
+		var cases []struct {
+			Method, Via, Name string
+			Number            int
+			Code              string
+			Details           *string
+		}
+		v.Into("cases", &cases)
+		vias := map[string]bridge.Via{"http": bridge.ViaHTTP, "jsonrpc": bridge.ViaJSONRPC, "grpc": bridge.ViaGRPC}
+		for _, w := range cases {
+			code, details := bf.FromFailure(bf.Lookup(w.Method), vias[w.Via], w.Name, w.Number)
+			want, ok := sigilCode(f, w.Code)
+			if !ok || code != want || details != typeID(f, w.Details) {
+				t.Errorf("%s over %s: %s %q number %d: %v with details %d, want %s with %v", w.Method, w.Via, w.Name, w.Name, w.Number, code, details, w.Code, w.Details)
+			}
+		}
+	}, "from_failure")
 }

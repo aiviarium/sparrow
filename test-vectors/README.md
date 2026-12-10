@@ -16,7 +16,7 @@ by [`tools/verify-js`](../tools/verify-js) and by the Go library's conformance t
 | `status.json` | Core status codes and their WebTransport / WebSocket codes | session.shutdown, status |
 | `hub.json` | Forwarding (Request, Response, Error relay), node calls with a context, the hub's schema for a node, node IDs, facet ownership, principals, subject encoding, grant targets, acting principals, static principals, a key credential, gaining interface documents, offline facets, the facets a mount lists and the outcomes of calls through a mount | hub |
 | `admin.json` | The `sparrow.hub.admin` v1 interface and its hash, an admin facet, Config (with mounts) / CommitRequest / Snapshot / Event / Problems values, a `commit` Error with Problems, the validation of slices and of mounts | hub_admin.configuration, hub_admin.document, hub_admin.interface |
-| `bridges.json` | Two facets with their binding annotations (`acme.parcels`, `acme.shapes`); the JSON form of every type, written and read, and the JSON a reader refuses; the HTTP routes, the input a request makes, the response an output makes, and the HTTP status of every core code and of a facet's errors | bridges.json, bridges.http, bridges.errors, bridges.annotations, bridges.cases |
+| `bridges.json` | Three facets with their binding annotations (`acme.parcels`, `acme.shapes`, `acme.depot`); the JSON form of every type, written and read, and the JSON a reader refuses; the HTTP routes, the input a request makes, the response an output makes, and the HTTP status of every core code and of a facet's errors; the protobuf packages, services, methods and messages, the gRPC code of every core code and of a facet's errors, and how a client bridge reads a failure | bridges.json, bridges.http, bridges.jsonrpc, bridges.grpc, bridges.errors, bridges.annotations, bridges.cases |
 | `directory.json` | The `sparrow.directory` v1 interface and its hash | directory.interface |
 | `hubfacets.json` | The `sparrow.interfaces` v1 and `sparrow.nodes` v1 interfaces, their hashes and facets | hub_facets |
 | `views.json` | The `sparrow.views` v1 interface, its hash and facet; the main views derived from facets (every canonical case, with the `acme.parcels` example), as a facet in and a view out, in its encoding and its JSON form; names in words, titles, constraints and examples; the views a facet authors | views |
@@ -114,6 +114,12 @@ must also accept other key orders.
 | `http_output` | `facet` and `cases`: a `method`, its `output` in the JSON form, and the response it makes: `status`, `headers` and `body` |
 | `http_status_core` | `codes`: each core code and its HTTP `status` |
 | `http_status` | `facet` and `cases`: an error's `code` (core, or a sigil's name), the struct of its `details` (or `null`), its `status` and the `name` of its status |
+| `proto_package` | `cases`: the `listed` name of a facet, its `version` and the `package` derived from them |
+| `proto_methods` | `facet`, its `package`, and `methods`: each method's gRPC `path` (`null` where gRPC doesn't carry it), the full names of its `request` and `response` messages, whether Connect serves it by GET (`connect_get`), the input fields sent as `metadata` (metadata key to field) and its `timeout_ms` where it has one |
+| `proto_messages` | `facet`, `messages` (a full `name`, its `fields` with `name`, `number`, `type` as `string`, `repeated string`, `optional uint64`, `map<string, uint64>` or a full name, and the `oneof` a variant is in, and the `reserved` numbers) and `enums` (`name`, `values`, `reserved`), in any order |
+| `grpc_code_core` | `codes`: each core code, its `grpc_code` and the `number` of that code |
+| `grpc_error` | `facet` and `cases`: an error's `code` (core, or a sigil's name), the struct of its `details` (or `null`), the `grpc_code` it is answered with and its `reason`, the status name |
+| `from_failure` | `facet` and `cases`: a failure of a `method` over `via` (`http`, `jsonrpc` or `grpc`), the status `name` it names (empty for none) and the `number` of the protocol's own code, and the `code` and the struct of the `details` (or `null`) a client bridge reads it as |
 
 Error and reason codes (`incompatible_change`, `key_revoked`, …) are a vocabulary for these files
 only, not part of the protocol.

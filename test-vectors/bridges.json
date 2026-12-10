@@ -1311,6 +1311,69 @@
             ],
             0,
             {}
+          ],
+          [
+            0,
+            74,
+            "Matrix",
+            [
+              [
+                0,
+                "rows",
+                [
+                  0,
+                  [
+                    0,
+                    3
+                  ]
+                ],
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ],
+          [
+            0,
+            75,
+            "PickRequest",
+            [
+              [
+                0,
+                "pick",
+                76,
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ],
+          [
+            2,
+            76,
+            "Pick",
+            [
+              [
+                0,
+                "one",
+                6,
+                0,
+                {}
+              ],
+              [
+                1,
+                "many",
+                [
+                  0,
+                  6
+                ],
+                0,
+                {}
+              ]
+            ],
+            {}
           ]
         ],
         [
@@ -1432,6 +1495,24 @@
                     "params": "field:filter"
                   }
                 }
+              ],
+              [
+                6,
+                "matrix",
+                74,
+                0,
+                [],
+                0,
+                {}
+              ],
+              [
+                7,
+                "pick",
+                75,
+                0,
+                [],
+                0,
+                {}
               ]
             ],
             {}
@@ -1829,6 +1910,69 @@
             ],
             0,
             {}
+          ],
+          [
+            0,
+            74,
+            "Matrix",
+            [
+              [
+                0,
+                "rows",
+                [
+                  0,
+                  [
+                    0,
+                    3
+                  ]
+                ],
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ],
+          [
+            0,
+            75,
+            "PickRequest",
+            [
+              [
+                0,
+                "pick",
+                76,
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ],
+          [
+            2,
+            76,
+            "Pick",
+            [
+              [
+                0,
+                "one",
+                6,
+                0,
+                {}
+              ],
+              [
+                1,
+                "many",
+                [
+                  0,
+                  6
+                ],
+                0,
+                {}
+              ]
+            ],
+            {}
           ]
         ],
         [
@@ -1950,6 +2094,24 @@
                     "params": "field:filter"
                   }
                 }
+              ],
+              [
+                6,
+                "matrix",
+                74,
+                0,
+                [],
+                0,
+                {}
+              ],
+              [
+                7,
+                "pick",
+                75,
+                0,
+                [],
+                0,
+                {}
               ]
             ],
             {}
@@ -1979,10 +2141,10 @@
         [],
         {}
       ],
-      "canonical_cbor": "89026b61636d652e73686170657365312e302e308a8501184065436f6c6f728218401841a0850218416643686f69636582850064746578740600a0850165636f756e740300a26c73706172726f772e68747470a1646e616d65616e6f73706172726f772e6a736f6e727063a1646e616d65636e756da08503184262496406a086001843665265636f7264928500626964184200a0850165636f6c6f72184000a085026663686f696365184100a085036b746f74616c5f636f756e740300a26c73706172726f772e68747470a1646e616d656a746f74616c436f756e746f73706172726f772e6a736f6e727063a1646e616d6565746f74616c8504646e6f74650601a08505647461677382000600a085066673636f7265738301060300a0850764677269648301030600a0850864626c6f620700a085096261740800a0850a637569640900a0850b65726174696f0500a0850c65736d616c6c0400a0850d637461670b00a0850e6565787472610a00a0850f64666c61670100a08510656d6179626582020300a085116564656c74610200a000a0860018446646696c746572848500656f776e65720600a08501647461677382000601a08502656c696d69740301a085036573696e63650801a000a0860018456d52656d6f7665526571756573748285006269640600a0850165666f7263650101a000a0860018466e5265706c616365526571756573748385006269640600a08501646e616d650600a0850265636f756e740300a000a0860018476f4465736372696265526571756573748185006269640600a000a0860018486944657363726962656483850064657461670600a085016773756d6d6172790600a0850265636f756e740300a000a0860018496d536561726368526571756573748285006666696c746572184401a0850164706167650301a000a0818400656974656d738687006466696e641844820018438001a26c73706172726f772e68747470a26470617468662f6974656d73666d6574686f64006f73706172726f772e6a736f6e727063a2646e616d656a6974656d732e66696e6466706172616d736b62795f706f736974696f6e87016672656d6f76651845008000a26c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64046f73706172726f772e6a736f6e727063a1646e616d656a7270632e72656d6f76658702677265706c616365184618438000a26c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64026f73706172726f772e6a736f6e727063a2646e616d656d6974656d732e7265706c61636566706172616d736a62795f6e6f7468696e6787036573746f726507068000a26c73706172726f772e68747470a464706174686a2f6974656d732f726177666d6574686f64016673746174757318c967616363657074738178186170706c69636174696f6e2f6f637465742d73747265616d6f73706172726f772e6a736f6e727063a1646e616d656b6974656d732e73746f72658704686465736372696265184718488001a26c73706172726f772e68747470a3636f7574a164657461676b6865616465723a455461676470617468762f6974656d732f3a69642f6465736372697074696f6e666d6574686f64006f73706172726f772e6a736f6e727063a2646e616d656e6974656d732e646573637269626566706172616d736a6669656c643a6e6f70658705667365617263681849820018438001a16f73706172726f772e6a736f6e727063a2646e616d656c6974656d732e73656172636866706172616d736c6669656c643a66696c746572a08384184069436f6c6f722e72656400a084184170436f6c6f722e6c696768745f626c756500a084184265726561647902a0f680a0",
-      "hash_input_diag": "[0, \"\", \"1.0.0\", [[1, 64, \"Color\", [64, 65], {}], [2, 65, \"Choice\", [[0, \"text\", 6, 0, {}], [1, \"count\", 3, 0, {\"sparrow.http\": {\"name\": \"n\"}, \"sparrow.jsonrpc\": {\"name\": \"num\"}}]], {}], [3, 66, \"Id\", 6, {}], [0, 67, \"Record\", [[0, \"id\", 66, 0, {}], [1, \"color\", 64, 0, {}], [2, \"choice\", 65, 0, {}], [3, \"total_count\", 3, 0, {\"sparrow.http\": {\"name\": \"totalCount\"}, \"sparrow.jsonrpc\": {\"name\": \"total\"}}], [4, \"note\", 6, 1, {}], [5, \"tags\", [0, 6], 0, {}], [6, \"scores\", [1, 6, 3], 0, {}], [7, \"grid\", [1, 3, 6], 0, {}], [8, \"blob\", 7, 0, {}], [9, \"at\", 8, 0, {}], [10, \"uid\", 9, 0, {}], [11, \"ratio\", 5, 0, {}], [12, \"small\", 4, 0, {}], [13, \"tag\", 11, 0, {}], [14, \"extra\", 10, 0, {}], [15, \"flag\", 1, 0, {}], [16, \"maybe\", [2, 3], 0, {}], [17, \"delta\", 2, 0, {}]], 0, {}], [0, 68, \"Filter\", [[0, \"owner\", 6, 0, {}], [1, \"tags\", [0, 6], 1, {}], [2, \"limit\", 3, 1, {}], [3, \"since\", 8, 1, {}]], 0, {}], [0, 69, \"RemoveRequest\", [[0, \"id\", 6, 0, {}], [1, \"force\", 1, 1, {}]], 0, {}], [0, 70, \"ReplaceRequest\", [[0, \"id\", 6, 0, {}], [1, \"name\", 6, 0, {}], [2, \"count\", 3, 0, {}]], 0, {}], [0, 71, \"DescribeRequest\", [[0, \"id\", 6, 0, {}]], 0, {}], [0, 72, \"Described\", [[0, \"etag\", 6, 0, {}], [1, \"summary\", 6, 0, {}], [2, \"count\", 3, 0, {}]], 0, {}], [0, 73, \"SearchRequest\", [[0, \"filter\", 68, 1, {}], [1, \"page\", 3, 1, {}]], 0, {}]], [[0, \"items\", [[0, \"find\", 68, [0, 67], [], 1, {\"sparrow.http\": {\"path\": \"/items\", \"method\": 0}, \"sparrow.jsonrpc\": {\"name\": \"items.find\", \"params\": \"by_position\"}}], [1, \"remove\", 69, 0, [], 0, {\"sparrow.http\": {\"path\": \"/items/:id\", \"method\": 4}, \"sparrow.jsonrpc\": {\"name\": \"rpc.remove\"}}], [2, \"replace\", 70, 67, [], 0, {\"sparrow.http\": {\"path\": \"/items/:id\", \"method\": 2}, \"sparrow.jsonrpc\": {\"name\": \"items.replace\", \"params\": \"by_nothing\"}}], [3, \"store\", 7, 6, [], 0, {\"sparrow.http\": {\"path\": \"/items/raw\", \"method\": 1, \"status\": 201, \"accepts\": [\"application/octet-stream\"]}, \"sparrow.jsonrpc\": {\"name\": \"items.store\"}}], [4, \"describe\", 71, 72, [], 1, {\"sparrow.http\": {\"out\": {\"etag\": \"header:ETag\"}, \"path\": \"/items/:id/description\", \"method\": 0}, \"sparrow.jsonrpc\": {\"name\": \"items.describe\", \"params\": \"field:nope\"}}], [5, \"search\", 73, [0, 67], [], 1, {\"sparrow.jsonrpc\": {\"name\": \"items.search\", \"params\": \"field:filter\"}}]], {}]], [[64, \"Color.red\", 0, {}], [65, \"Color.light_blue\", 0, {}], [66, \"ready\", 2, {}]], null, [], {}]",
-      "hash_input_cbor": "89006065312e302e308a8501184065436f6c6f728218401841a0850218416643686f69636582850064746578740600a0850165636f756e740300a26c73706172726f772e68747470a1646e616d65616e6f73706172726f772e6a736f6e727063a1646e616d65636e756da08503184262496406a086001843665265636f7264928500626964184200a0850165636f6c6f72184000a085026663686f696365184100a085036b746f74616c5f636f756e740300a26c73706172726f772e68747470a1646e616d656a746f74616c436f756e746f73706172726f772e6a736f6e727063a1646e616d6565746f74616c8504646e6f74650601a08505647461677382000600a085066673636f7265738301060300a0850764677269648301030600a0850864626c6f620700a085096261740800a0850a637569640900a0850b65726174696f0500a0850c65736d616c6c0400a0850d637461670b00a0850e6565787472610a00a0850f64666c61670100a08510656d6179626582020300a085116564656c74610200a000a0860018446646696c746572848500656f776e65720600a08501647461677382000601a08502656c696d69740301a085036573696e63650801a000a0860018456d52656d6f7665526571756573748285006269640600a0850165666f7263650101a000a0860018466e5265706c616365526571756573748385006269640600a08501646e616d650600a0850265636f756e740300a000a0860018476f4465736372696265526571756573748185006269640600a000a0860018486944657363726962656483850064657461670600a085016773756d6d6172790600a0850265636f756e740300a000a0860018496d536561726368526571756573748285006666696c746572184401a0850164706167650301a000a0818400656974656d738687006466696e641844820018438001a26c73706172726f772e68747470a26470617468662f6974656d73666d6574686f64006f73706172726f772e6a736f6e727063a2646e616d656a6974656d732e66696e6466706172616d736b62795f706f736974696f6e87016672656d6f76651845008000a26c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64046f73706172726f772e6a736f6e727063a1646e616d656a7270632e72656d6f76658702677265706c616365184618438000a26c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64026f73706172726f772e6a736f6e727063a2646e616d656d6974656d732e7265706c61636566706172616d736a62795f6e6f7468696e6787036573746f726507068000a26c73706172726f772e68747470a464706174686a2f6974656d732f726177666d6574686f64016673746174757318c967616363657074738178186170706c69636174696f6e2f6f637465742d73747265616d6f73706172726f772e6a736f6e727063a1646e616d656b6974656d732e73746f72658704686465736372696265184718488001a26c73706172726f772e68747470a3636f7574a164657461676b6865616465723a455461676470617468762f6974656d732f3a69642f6465736372697074696f6e666d6574686f64006f73706172726f772e6a736f6e727063a2646e616d656e6974656d732e646573637269626566706172616d736a6669656c643a6e6f70658705667365617263681849820018438001a16f73706172726f772e6a736f6e727063a2646e616d656c6974656d732e73656172636866706172616d736c6669656c643a66696c746572a08384184069436f6c6f722e72656400a084184170436f6c6f722e6c696768745f626c756500a084184265726561647902a0f680a0",
-      "facet_hash": "01c6041ecff7ddcc58e68283de4158fefc4f6a72df82ba5b975521eed044279a66"
+      "canonical_cbor": "89026b61636d652e73686170657365312e302e308d8501184065436f6c6f728218401841a0850218416643686f69636582850064746578740600a0850165636f756e740300a26c73706172726f772e68747470a1646e616d65616e6f73706172726f772e6a736f6e727063a1646e616d65636e756da08503184262496406a086001843665265636f7264928500626964184200a0850165636f6c6f72184000a085026663686f696365184100a085036b746f74616c5f636f756e740300a26c73706172726f772e68747470a1646e616d656a746f74616c436f756e746f73706172726f772e6a736f6e727063a1646e616d6565746f74616c8504646e6f74650601a08505647461677382000600a085066673636f7265738301060300a0850764677269648301030600a0850864626c6f620700a085096261740800a0850a637569640900a0850b65726174696f0500a0850c65736d616c6c0400a0850d637461670b00a0850e6565787472610a00a0850f64666c61670100a08510656d6179626582020300a085116564656c74610200a000a0860018446646696c746572848500656f776e65720600a08501647461677382000601a08502656c696d69740301a085036573696e63650801a000a0860018456d52656d6f7665526571756573748285006269640600a0850165666f7263650101a000a0860018466e5265706c616365526571756573748385006269640600a08501646e616d650600a0850265636f756e740300a000a0860018476f4465736372696265526571756573748185006269640600a000a0860018486944657363726962656483850064657461670600a085016773756d6d6172790600a0850265636f756e740300a000a0860018496d536561726368526571756573748285006666696c746572184401a0850164706167650301a000a08600184a664d617472697881850064726f7773820082000300a000a08600184b6b5069636b52657175657374818500647069636b184c00a000a08502184c645069636b828500636f6e650600a08501646d616e7982000600a0a0818400656974656d738887006466696e641844820018438001a26c73706172726f772e68747470a26470617468662f6974656d73666d6574686f64006f73706172726f772e6a736f6e727063a2646e616d656a6974656d732e66696e6466706172616d736b62795f706f736974696f6e87016672656d6f76651845008000a26c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64046f73706172726f772e6a736f6e727063a1646e616d656a7270632e72656d6f76658702677265706c616365184618438000a26c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64026f73706172726f772e6a736f6e727063a2646e616d656d6974656d732e7265706c61636566706172616d736a62795f6e6f7468696e6787036573746f726507068000a26c73706172726f772e68747470a464706174686a2f6974656d732f726177666d6574686f64016673746174757318c967616363657074738178186170706c69636174696f6e2f6f637465742d73747265616d6f73706172726f772e6a736f6e727063a1646e616d656b6974656d732e73746f72658704686465736372696265184718488001a26c73706172726f772e68747470a3636f7574a164657461676b6865616465723a455461676470617468762f6974656d732f3a69642f6465736372697074696f6e666d6574686f64006f73706172726f772e6a736f6e727063a2646e616d656e6974656d732e646573637269626566706172616d736a6669656c643a6e6f70658705667365617263681849820018438001a16f73706172726f772e6a736f6e727063a2646e616d656c6974656d732e73656172636866706172616d736c6669656c643a66696c7465728706666d6174726978184a008000a08707647069636b184b008000a0a08384184069436f6c6f722e72656400a084184170436f6c6f722e6c696768745f626c756500a084184265726561647902a0f680a0",
+      "hash_input_diag": "[0, \"\", \"1.0.0\", [[1, 64, \"Color\", [64, 65], {}], [2, 65, \"Choice\", [[0, \"text\", 6, 0, {}], [1, \"count\", 3, 0, {\"sparrow.http\": {\"name\": \"n\"}, \"sparrow.jsonrpc\": {\"name\": \"num\"}}]], {}], [3, 66, \"Id\", 6, {}], [0, 67, \"Record\", [[0, \"id\", 66, 0, {}], [1, \"color\", 64, 0, {}], [2, \"choice\", 65, 0, {}], [3, \"total_count\", 3, 0, {\"sparrow.http\": {\"name\": \"totalCount\"}, \"sparrow.jsonrpc\": {\"name\": \"total\"}}], [4, \"note\", 6, 1, {}], [5, \"tags\", [0, 6], 0, {}], [6, \"scores\", [1, 6, 3], 0, {}], [7, \"grid\", [1, 3, 6], 0, {}], [8, \"blob\", 7, 0, {}], [9, \"at\", 8, 0, {}], [10, \"uid\", 9, 0, {}], [11, \"ratio\", 5, 0, {}], [12, \"small\", 4, 0, {}], [13, \"tag\", 11, 0, {}], [14, \"extra\", 10, 0, {}], [15, \"flag\", 1, 0, {}], [16, \"maybe\", [2, 3], 0, {}], [17, \"delta\", 2, 0, {}]], 0, {}], [0, 68, \"Filter\", [[0, \"owner\", 6, 0, {}], [1, \"tags\", [0, 6], 1, {}], [2, \"limit\", 3, 1, {}], [3, \"since\", 8, 1, {}]], 0, {}], [0, 69, \"RemoveRequest\", [[0, \"id\", 6, 0, {}], [1, \"force\", 1, 1, {}]], 0, {}], [0, 70, \"ReplaceRequest\", [[0, \"id\", 6, 0, {}], [1, \"name\", 6, 0, {}], [2, \"count\", 3, 0, {}]], 0, {}], [0, 71, \"DescribeRequest\", [[0, \"id\", 6, 0, {}]], 0, {}], [0, 72, \"Described\", [[0, \"etag\", 6, 0, {}], [1, \"summary\", 6, 0, {}], [2, \"count\", 3, 0, {}]], 0, {}], [0, 73, \"SearchRequest\", [[0, \"filter\", 68, 1, {}], [1, \"page\", 3, 1, {}]], 0, {}], [0, 74, \"Matrix\", [[0, \"rows\", [0, [0, 3]], 0, {}]], 0, {}], [0, 75, \"PickRequest\", [[0, \"pick\", 76, 0, {}]], 0, {}], [2, 76, \"Pick\", [[0, \"one\", 6, 0, {}], [1, \"many\", [0, 6], 0, {}]], {}]], [[0, \"items\", [[0, \"find\", 68, [0, 67], [], 1, {\"sparrow.http\": {\"path\": \"/items\", \"method\": 0}, \"sparrow.jsonrpc\": {\"name\": \"items.find\", \"params\": \"by_position\"}}], [1, \"remove\", 69, 0, [], 0, {\"sparrow.http\": {\"path\": \"/items/:id\", \"method\": 4}, \"sparrow.jsonrpc\": {\"name\": \"rpc.remove\"}}], [2, \"replace\", 70, 67, [], 0, {\"sparrow.http\": {\"path\": \"/items/:id\", \"method\": 2}, \"sparrow.jsonrpc\": {\"name\": \"items.replace\", \"params\": \"by_nothing\"}}], [3, \"store\", 7, 6, [], 0, {\"sparrow.http\": {\"path\": \"/items/raw\", \"method\": 1, \"status\": 201, \"accepts\": [\"application/octet-stream\"]}, \"sparrow.jsonrpc\": {\"name\": \"items.store\"}}], [4, \"describe\", 71, 72, [], 1, {\"sparrow.http\": {\"out\": {\"etag\": \"header:ETag\"}, \"path\": \"/items/:id/description\", \"method\": 0}, \"sparrow.jsonrpc\": {\"name\": \"items.describe\", \"params\": \"field:nope\"}}], [5, \"search\", 73, [0, 67], [], 1, {\"sparrow.jsonrpc\": {\"name\": \"items.search\", \"params\": \"field:filter\"}}], [6, \"matrix\", 74, 0, [], 0, {}], [7, \"pick\", 75, 0, [], 0, {}]], {}]], [[64, \"Color.red\", 0, {}], [65, \"Color.light_blue\", 0, {}], [66, \"ready\", 2, {}]], null, [], {}]",
+      "hash_input_cbor": "89006065312e302e308d8501184065436f6c6f728218401841a0850218416643686f69636582850064746578740600a0850165636f756e740300a26c73706172726f772e68747470a1646e616d65616e6f73706172726f772e6a736f6e727063a1646e616d65636e756da08503184262496406a086001843665265636f7264928500626964184200a0850165636f6c6f72184000a085026663686f696365184100a085036b746f74616c5f636f756e740300a26c73706172726f772e68747470a1646e616d656a746f74616c436f756e746f73706172726f772e6a736f6e727063a1646e616d6565746f74616c8504646e6f74650601a08505647461677382000600a085066673636f7265738301060300a0850764677269648301030600a0850864626c6f620700a085096261740800a0850a637569640900a0850b65726174696f0500a0850c65736d616c6c0400a0850d637461670b00a0850e6565787472610a00a0850f64666c61670100a08510656d6179626582020300a085116564656c74610200a000a0860018446646696c746572848500656f776e65720600a08501647461677382000601a08502656c696d69740301a085036573696e63650801a000a0860018456d52656d6f7665526571756573748285006269640600a0850165666f7263650101a000a0860018466e5265706c616365526571756573748385006269640600a08501646e616d650600a0850265636f756e740300a000a0860018476f4465736372696265526571756573748185006269640600a000a0860018486944657363726962656483850064657461670600a085016773756d6d6172790600a0850265636f756e740300a000a0860018496d536561726368526571756573748285006666696c746572184401a0850164706167650301a000a08600184a664d617472697881850064726f7773820082000300a000a08600184b6b5069636b52657175657374818500647069636b184c00a000a08502184c645069636b828500636f6e650600a08501646d616e7982000600a0a0818400656974656d738887006466696e641844820018438001a26c73706172726f772e68747470a26470617468662f6974656d73666d6574686f64006f73706172726f772e6a736f6e727063a2646e616d656a6974656d732e66696e6466706172616d736b62795f706f736974696f6e87016672656d6f76651845008000a26c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64046f73706172726f772e6a736f6e727063a1646e616d656a7270632e72656d6f76658702677265706c616365184618438000a26c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64026f73706172726f772e6a736f6e727063a2646e616d656d6974656d732e7265706c61636566706172616d736a62795f6e6f7468696e6787036573746f726507068000a26c73706172726f772e68747470a464706174686a2f6974656d732f726177666d6574686f64016673746174757318c967616363657074738178186170706c69636174696f6e2f6f637465742d73747265616d6f73706172726f772e6a736f6e727063a1646e616d656b6974656d732e73746f72658704686465736372696265184718488001a26c73706172726f772e68747470a3636f7574a164657461676b6865616465723a455461676470617468762f6974656d732f3a69642f6465736372697074696f6e666d6574686f64006f73706172726f772e6a736f6e727063a2646e616d656e6974656d732e646573637269626566706172616d736a6669656c643a6e6f70658705667365617263681849820018438001a16f73706172726f772e6a736f6e727063a2646e616d656c6974656d732e73656172636866706172616d736c6669656c643a66696c7465728706666d6174726978184a008000a08707647069636b184b008000a0a08384184069436f6c6f722e72656400a084184170436f6c6f722e6c696768745f626c756500a084184265726561647902a0f680a0",
+      "facet_hash": "0112c618ba0061fef1baa2570b3ace9af1aae0b8c33a87359918df2c486808ddd0"
     },
     {
       "name": "bridges/json/unit",
@@ -2767,6 +2929,20 @@
           "default": "POST /sparrow/call/acme.shapes/search",
           "route": null,
           "status": 200
+        },
+        {
+          "method": "matrix",
+          "shape": "unary",
+          "default": "POST /sparrow/call/acme.shapes/matrix",
+          "route": null,
+          "status": 204
+        },
+        {
+          "method": "pick",
+          "shape": "unary",
+          "default": "POST /sparrow/call/acme.shapes/pick",
+          "route": null,
+          "status": 204
         }
       ]
     },
@@ -3281,6 +3457,18 @@
           "shape": "unary",
           "name": "items.search",
           "params": "field:filter"
+        },
+        {
+          "method": "matrix",
+          "shape": "unary",
+          "name": "matrix",
+          "params": "by_name"
+        },
+        {
+          "method": "pick",
+          "shape": "unary",
+          "name": "pick",
+          "params": "by_name"
         }
       ]
     },
@@ -3591,6 +3779,2271 @@
             },
             "message": "Not here."
           }
+        }
+      ]
+    },
+    {
+      "name": "bridges/grpc/package",
+      "description": "The package of a facet that names none: its name as the hub lists it, with `/` written `.`, `-` written `_` and `_` put before a segment that starts with a digit, then `.v` and the major version.",
+      "spec": "bridges.grpc.derived_package",
+      "type": "proto_package",
+      "cases": [
+        {
+          "listed": "acme.parcels",
+          "version": "1.0.0",
+          "package": "acme.parcels.v1"
+        },
+        {
+          "listed": "acme.parcels",
+          "version": "0.4.2",
+          "package": "acme.parcels.v0"
+        },
+        {
+          "listed": "acme.parcels",
+          "version": "12.0.1",
+          "package": "acme.parcels.v12"
+        },
+        {
+          "listed": "edge-1/acme.parcels",
+          "version": "1.0.0",
+          "package": "edge_1.acme.parcels.v1"
+        },
+        {
+          "listed": "7-lakes/acme.3d",
+          "version": "2.1.0",
+          "package": "_7_lakes.acme._3d.v2"
+        }
+      ]
+    },
+    {
+      "name": "bridges/grpc/parcels/methods",
+      "description": "The gRPC methods of acme.parcels: each service is its name and `Service`, each method its name in upper camel case; a notification is not carried; getParcel is served by GET over Connect and takes `tenant` from metadata, so its request has no such field; a method whose input is a struct has its fields as the request, and the output is the one field of the response, named after its type.",
+      "spec": "bridges.grpc.messages.package_and_service, bridges.grpc.messages.request_message, bridges.grpc.messages.response_message, bridges.grpc.host.connect_get, bridges.annotations.carried_method",
+      "type": "proto_methods",
+      "facet": "bridges/parcels/facet",
+      "package": "acme.parcels.v1",
+      "methods": [
+        {
+          "method": "getParcel",
+          "path": "/acme.parcels.v1.ParcelsService/GetParcel",
+          "request": "acme.parcels.v1.GetParcelRequest",
+          "response": "acme.parcels.v1.GetParcelResponse",
+          "connect_get": true,
+          "metadata": {
+            "tenant": "tenant"
+          }
+        },
+        {
+          "method": "createLabel",
+          "path": "/acme.parcels.v1.ParcelsService/CreateLabel",
+          "request": "acme.parcels.v1.CreateLabelRequest",
+          "response": "acme.parcels.v1.CreateLabelResponse",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "watchParcel",
+          "path": "/acme.parcels.v1.ParcelsService/WatchParcel",
+          "request": "acme.parcels.v1.WatchParcelRequest",
+          "response": "acme.parcels.v1.WatchParcelResponse",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "uploadScans",
+          "path": "/acme.parcels.v1.ParcelsService/UploadScans",
+          "request": "acme.parcels.v1.UploadScansRequest",
+          "response": "acme.parcels.v1.UploadScansResponse",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "navigate",
+          "path": "/acme.parcels.v1.ParcelsService/Navigate",
+          "request": "acme.parcels.v1.NavigateRequest",
+          "response": "acme.parcels.v1.NavigateResponse",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "labelImage",
+          "path": "/acme.parcels.v1.ParcelsService/LabelImage",
+          "request": "acme.parcels.v1.LabelImageRequest",
+          "response": "acme.parcels.v1.LabelImageResponse",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "acknowledge",
+          "path": null,
+          "request": null,
+          "response": null
+        }
+      ]
+    },
+    {
+      "name": "bridges/grpc/parcels/messages",
+      "description": "The messages and enums of acme.parcels: a struct is a message of its name with fields numbered by tag plus one, an enum has `STATE_UNSPECIFIED` = 0 and values numbered from 1, a timestamp is `google.protobuf.Timestamp`, and a stream's item is the message's one field. The struct of an error's details is a message too.",
+      "spec": "bridges.grpc.messages.type_messages, bridges.grpc.messages.scalars, bridges.grpc.messages.response_message",
+      "type": "proto_messages",
+      "facet": "bridges/parcels/facet",
+      "messages": [
+        {
+          "name": "acme.parcels.v1.GetParcelRequest",
+          "fields": [
+            {
+              "name": "id",
+              "number": 1,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.GetParcelResponse",
+          "fields": [
+            {
+              "name": "parcel",
+              "number": 1,
+              "type": "acme.parcels.v1.Parcel"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.CreateLabelRequest",
+          "fields": [
+            {
+              "name": "request",
+              "number": 1,
+              "type": "acme.parcels.v1.LabelRequest"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.CreateLabelResponse",
+          "fields": [
+            {
+              "name": "label",
+              "number": 1,
+              "type": "acme.parcels.v1.Label"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.WatchParcelRequest",
+          "fields": [
+            {
+              "name": "id",
+              "number": 1,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.WatchParcelResponse",
+          "fields": [
+            {
+              "name": "parcel_event",
+              "number": 1,
+              "type": "acme.parcels.v1.ParcelEvent"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.UploadScansRequest",
+          "fields": [
+            {
+              "name": "code",
+              "number": 1,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.UploadScansResponse",
+          "fields": [
+            {
+              "name": "upload_result",
+              "number": 1,
+              "type": "acme.parcels.v1.UploadResult"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.NavigateRequest",
+          "fields": [
+            {
+              "name": "lat",
+              "number": 1,
+              "type": "int64"
+            },
+            {
+              "name": "lon",
+              "number": 2,
+              "type": "int64"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.NavigateResponse",
+          "fields": [
+            {
+              "name": "waypoint",
+              "number": 1,
+              "type": "acme.parcels.v1.Waypoint"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.LabelImageRequest",
+          "fields": [
+            {
+              "name": "id",
+              "number": 1,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.LabelImageResponse",
+          "fields": [
+            {
+              "name": "value",
+              "number": 1,
+              "type": "bytes"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.Address",
+          "fields": [
+            {
+              "name": "street",
+              "number": 1,
+              "type": "string"
+            },
+            {
+              "name": "city",
+              "number": 2,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.Parcel",
+          "fields": [
+            {
+              "name": "id",
+              "number": 1,
+              "type": "string"
+            },
+            {
+              "name": "state",
+              "number": 2,
+              "type": "acme.parcels.v1.State"
+            },
+            {
+              "name": "weight_grams",
+              "number": 3,
+              "type": "uint64"
+            },
+            {
+              "name": "address",
+              "number": 4,
+              "type": "acme.parcels.v1.Address"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.ParcelNotFound",
+          "fields": [
+            {
+              "name": "id",
+              "number": 1,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.LabelRequest",
+          "fields": [
+            {
+              "name": "address",
+              "number": 1,
+              "type": "acme.parcels.v1.Address"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.Label",
+          "fields": [
+            {
+              "name": "id",
+              "number": 1,
+              "type": "string"
+            },
+            {
+              "name": "service",
+              "number": 2,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.ParcelEvent",
+          "fields": [
+            {
+              "name": "at",
+              "number": 1,
+              "type": "google.protobuf.Timestamp"
+            },
+            {
+              "name": "what",
+              "number": 2,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.UploadResult",
+          "fields": [
+            {
+              "name": "accepted",
+              "number": 1,
+              "type": "uint64"
+            }
+          ]
+        },
+        {
+          "name": "acme.parcels.v1.Waypoint",
+          "fields": [
+            {
+              "name": "lat",
+              "number": 1,
+              "type": "int64"
+            },
+            {
+              "name": "lon",
+              "number": 2,
+              "type": "int64"
+            }
+          ]
+        }
+      ],
+      "enums": [
+        {
+          "name": "acme.parcels.v1.State",
+          "values": [
+            {
+              "name": "STATE_UNSPECIFIED",
+              "number": 0
+            },
+            {
+              "name": "STATE_IN_TRANSIT",
+              "number": 1
+            },
+            {
+              "name": "STATE_DELIVERED",
+              "number": 2
+            }
+          ],
+          "reserved": []
+        }
+      ]
+    },
+    {
+      "name": "bridges/grpc/shapes/methods",
+      "description": "The gRPC methods of acme.shapes: a unit output is `google.protobuf.Empty`; an input that isn't a struct is the one field `value` of the request. `matrix` reaches a list of lists and `pick` a union with a list as a variant, so gRPC doesn't carry them.",
+      "spec": "bridges.grpc.messages.request_message, bridges.grpc.messages.response_message, bridges.grpc.messages.unmappable",
+      "type": "proto_methods",
+      "facet": "bridges/shapes/facet",
+      "package": "acme.shapes.v1",
+      "methods": [
+        {
+          "method": "find",
+          "path": "/acme.shapes.v1.ItemsService/Find",
+          "request": "acme.shapes.v1.FindRequest",
+          "response": "acme.shapes.v1.FindResponse",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "remove",
+          "path": "/acme.shapes.v1.ItemsService/Remove",
+          "request": "acme.shapes.v1.RemoveRequest",
+          "response": "google.protobuf.Empty",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "replace",
+          "path": "/acme.shapes.v1.ItemsService/Replace",
+          "request": "acme.shapes.v1.ReplaceRequest",
+          "response": "acme.shapes.v1.ReplaceResponse",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "store",
+          "path": "/acme.shapes.v1.ItemsService/Store",
+          "request": "acme.shapes.v1.StoreRequest",
+          "response": "acme.shapes.v1.StoreResponse",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "describe",
+          "path": "/acme.shapes.v1.ItemsService/Describe",
+          "request": "acme.shapes.v1.DescribeRequest",
+          "response": "acme.shapes.v1.DescribeResponse",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "search",
+          "path": "/acme.shapes.v1.ItemsService/Search",
+          "request": "acme.shapes.v1.SearchRequest",
+          "response": "acme.shapes.v1.SearchResponse",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "matrix",
+          "path": null,
+          "request": null,
+          "response": null
+        },
+        {
+          "method": "pick",
+          "path": null,
+          "request": null,
+          "response": null
+        }
+      ]
+    },
+    {
+      "name": "bridges/grpc/shapes/messages",
+      "description": "The messages of acme.shapes: a field of every type. An optional field has presence, a list is repeated, a map has its key and value types, an alias is its target, a `dynamic` is an Any, a uuid and a symbol are strings, a union is a message with one oneof named after it, and a message's map is not a message of its own.",
+      "spec": "bridges.grpc.messages.type_messages, bridges.grpc.messages.scalars",
+      "type": "proto_messages",
+      "facet": "bridges/shapes/facet",
+      "messages": [
+        {
+          "name": "acme.shapes.v1.FindRequest",
+          "fields": [
+            {
+              "name": "owner",
+              "number": 1,
+              "type": "string"
+            },
+            {
+              "name": "tags",
+              "number": 2,
+              "type": "repeated string"
+            },
+            {
+              "name": "limit",
+              "number": 3,
+              "type": "optional uint64"
+            },
+            {
+              "name": "since",
+              "number": 4,
+              "type": "google.protobuf.Timestamp"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.FindResponse",
+          "fields": [
+            {
+              "name": "items",
+              "number": 1,
+              "type": "repeated acme.shapes.v1.Record"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.RemoveRequest",
+          "fields": [
+            {
+              "name": "id",
+              "number": 1,
+              "type": "string"
+            },
+            {
+              "name": "force",
+              "number": 2,
+              "type": "optional bool"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.ReplaceRequest",
+          "fields": [
+            {
+              "name": "id",
+              "number": 1,
+              "type": "string"
+            },
+            {
+              "name": "name",
+              "number": 2,
+              "type": "string"
+            },
+            {
+              "name": "count",
+              "number": 3,
+              "type": "uint64"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.ReplaceResponse",
+          "fields": [
+            {
+              "name": "record",
+              "number": 1,
+              "type": "acme.shapes.v1.Record"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.StoreRequest",
+          "fields": [
+            {
+              "name": "value",
+              "number": 1,
+              "type": "bytes"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.StoreResponse",
+          "fields": [
+            {
+              "name": "value",
+              "number": 1,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.DescribeRequest",
+          "fields": [
+            {
+              "name": "id",
+              "number": 1,
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.DescribeResponse",
+          "fields": [
+            {
+              "name": "described",
+              "number": 1,
+              "type": "acme.shapes.v1.Described"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.SearchRequest",
+          "fields": [
+            {
+              "name": "filter",
+              "number": 1,
+              "type": "acme.shapes.v1.Filter"
+            },
+            {
+              "name": "page",
+              "number": 2,
+              "type": "optional uint64"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.SearchResponse",
+          "fields": [
+            {
+              "name": "items",
+              "number": 1,
+              "type": "repeated acme.shapes.v1.Record"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.Choice",
+          "fields": [
+            {
+              "name": "text",
+              "number": 1,
+              "type": "string",
+              "oneof": "choice"
+            },
+            {
+              "name": "count",
+              "number": 2,
+              "type": "uint64",
+              "oneof": "choice"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.Record",
+          "fields": [
+            {
+              "name": "id",
+              "number": 1,
+              "type": "string"
+            },
+            {
+              "name": "color",
+              "number": 2,
+              "type": "acme.shapes.v1.Color"
+            },
+            {
+              "name": "choice",
+              "number": 3,
+              "type": "acme.shapes.v1.Choice"
+            },
+            {
+              "name": "total_count",
+              "number": 4,
+              "type": "uint64"
+            },
+            {
+              "name": "note",
+              "number": 5,
+              "type": "optional string"
+            },
+            {
+              "name": "tags",
+              "number": 6,
+              "type": "repeated string"
+            },
+            {
+              "name": "scores",
+              "number": 7,
+              "type": "map<string, uint64>"
+            },
+            {
+              "name": "grid",
+              "number": 8,
+              "type": "map<uint64, string>"
+            },
+            {
+              "name": "blob",
+              "number": 9,
+              "type": "bytes"
+            },
+            {
+              "name": "at",
+              "number": 10,
+              "type": "google.protobuf.Timestamp"
+            },
+            {
+              "name": "uid",
+              "number": 11,
+              "type": "string"
+            },
+            {
+              "name": "ratio",
+              "number": 12,
+              "type": "double"
+            },
+            {
+              "name": "small",
+              "number": 13,
+              "type": "float"
+            },
+            {
+              "name": "tag",
+              "number": 14,
+              "type": "string"
+            },
+            {
+              "name": "extra",
+              "number": 15,
+              "type": "google.protobuf.Any"
+            },
+            {
+              "name": "flag",
+              "number": 16,
+              "type": "bool"
+            },
+            {
+              "name": "maybe",
+              "number": 17,
+              "type": "optional uint64"
+            },
+            {
+              "name": "delta",
+              "number": 18,
+              "type": "int64"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.Filter",
+          "fields": [
+            {
+              "name": "owner",
+              "number": 1,
+              "type": "string"
+            },
+            {
+              "name": "tags",
+              "number": 2,
+              "type": "repeated string"
+            },
+            {
+              "name": "limit",
+              "number": 3,
+              "type": "optional uint64"
+            },
+            {
+              "name": "since",
+              "number": 4,
+              "type": "google.protobuf.Timestamp"
+            }
+          ]
+        },
+        {
+          "name": "acme.shapes.v1.Described",
+          "fields": [
+            {
+              "name": "etag",
+              "number": 1,
+              "type": "string"
+            },
+            {
+              "name": "summary",
+              "number": 2,
+              "type": "string"
+            },
+            {
+              "name": "count",
+              "number": 3,
+              "type": "uint64"
+            }
+          ]
+        }
+      ],
+      "enums": [
+        {
+          "name": "acme.shapes.v1.Color",
+          "values": [
+            {
+              "name": "COLOR_UNSPECIFIED",
+              "number": 0
+            },
+            {
+              "name": "COLOR_RED",
+              "number": 1
+            },
+            {
+              "name": "COLOR_LIGHT_BLUE",
+              "number": 2
+            }
+          ],
+          "reserved": []
+        }
+      ]
+    },
+    {
+      "name": "bridges/depot/facet",
+      "description": "The facet acme.depot: the `sparrow.proto` annotations a protobuf mapping reads. A level's enum value numbered 5 and its numbers 3 and 4 reserved; a struct with the field numbers 10, the scalars sint64 and fixed32 and the number 20 reserved; a union variant numbered 7; a service named Depot, a method named Hold whose request holds the whole input as `item`, with a deadline and idempotent; a method with no side effects; a service named report_service; two methods that reach a list of lists and an optional that isn't a field's whole type; and errors with statuses.",
+      "spec": "bridges.cases, bridges.annotations",
+      "type": "facet",
+      "input": [
+        3,
+        "acme.depot",
+        "1.4.0",
+        [
+          [
+            1,
+            64,
+            "Level",
+            [
+              64,
+              65
+            ],
+            {
+              "sparrow.proto": {
+                "reserved": [
+                  3,
+                  4
+                ]
+              }
+            }
+          ],
+          [
+            0,
+            65,
+            "Stock",
+            [
+              [
+                0,
+                "sku",
+                6,
+                0,
+                {
+                  "sparrow.proto": {
+                    "number": 10
+                  }
+                }
+              ],
+              [
+                1,
+                "qty",
+                2,
+                0,
+                {
+                  "sparrow.proto": {
+                    "type": "sint64"
+                  }
+                }
+              ],
+              [
+                2,
+                "code",
+                3,
+                0,
+                {
+                  "sparrow.proto": {
+                    "type": "fixed32"
+                  }
+                }
+              ],
+              [
+                3,
+                "level",
+                64,
+                0,
+                {}
+              ],
+              [
+                4,
+                "labels",
+                [
+                  1,
+                  6,
+                  6
+                ],
+                0,
+                {}
+              ],
+              [
+                5,
+                "counts",
+                [
+                  1,
+                  1,
+                  3
+                ],
+                0,
+                {}
+              ],
+              [
+                6,
+                "seen",
+                8,
+                1,
+                {}
+              ]
+            ],
+            0,
+            {
+              "sparrow.proto": {
+                "reserved": [
+                  20
+                ]
+              }
+            }
+          ],
+          [
+            2,
+            66,
+            "Placement",
+            [
+              [
+                0,
+                "bin",
+                6,
+                0,
+                {}
+              ],
+              [
+                1,
+                "row",
+                3,
+                0,
+                {
+                  "sparrow.proto": {
+                    "number": 7
+                  }
+                }
+              ]
+            ],
+            {}
+          ],
+          [
+            0,
+            67,
+            "HoldInput",
+            [
+              [
+                0,
+                "sku",
+                6,
+                0,
+                {}
+              ],
+              [
+                1,
+                "count",
+                3,
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ],
+          [
+            0,
+            68,
+            "SummaryResponse",
+            [
+              [
+                0,
+                "total",
+                3,
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ],
+          [
+            0,
+            69,
+            "Grid",
+            [
+              [
+                0,
+                "cells",
+                [
+                  0,
+                  [
+                    0,
+                    6
+                  ]
+                ],
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ],
+          [
+            0,
+            70,
+            "Sparse",
+            [
+              [
+                0,
+                "slots",
+                [
+                  0,
+                  [
+                    2,
+                    3
+                  ]
+                ],
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ]
+        ],
+        [
+          [
+            0,
+            "warehouse",
+            [
+              [
+                0,
+                "receive",
+                65,
+                65,
+                [
+                  66,
+                  67,
+                  68,
+                  69
+                ],
+                0,
+                {}
+              ],
+              [
+                1,
+                "holdItem",
+                67,
+                64,
+                [
+                  67,
+                  70
+                ],
+                0,
+                {
+                  "sparrow.proto": {
+                    "name": "Hold",
+                    "request": "item",
+                    "timeoutMs": 2500,
+                    "idempotency": 1
+                  }
+                }
+              ],
+              [
+                2,
+                "place",
+                66,
+                0,
+                [],
+                0,
+                {}
+              ],
+              [
+                3,
+                "count",
+                0,
+                3,
+                [],
+                1,
+                {
+                  "sparrow.proto": {
+                    "idempotency": 0
+                  }
+                }
+              ],
+              [
+                4,
+                "levels",
+                0,
+                [
+                  3,
+                  64
+                ],
+                [],
+                16,
+                {}
+              ],
+              [
+                5,
+                "grid",
+                69,
+                0,
+                [],
+                0,
+                {}
+              ],
+              [
+                6,
+                "sparse",
+                70,
+                0,
+                [],
+                0,
+                {}
+              ]
+            ],
+            {
+              "sparrow.proto": {
+                "name": "Depot"
+              }
+            }
+          ],
+          [
+            1,
+            "report_service",
+            [
+              [
+                7,
+                "summary",
+                0,
+                68,
+                [],
+                0,
+                {}
+              ]
+            ],
+            {}
+          ]
+        ],
+        [
+          [
+            64,
+            "Level.low",
+            0,
+            {
+              "sparrow.proto": {
+                "number": 5
+              }
+            }
+          ],
+          [
+            65,
+            "Level.high",
+            0,
+            {}
+          ],
+          [
+            66,
+            "OutOfStock",
+            1,
+            {
+              "sparrow.error": {
+                "status": 409
+              }
+            }
+          ],
+          [
+            67,
+            "Backordered",
+            1,
+            {
+              "sparrow.error": {
+                "status": 422
+              }
+            }
+          ],
+          [
+            68,
+            "Overloaded",
+            1,
+            {
+              "sparrow.error": {
+                "status": 503
+              }
+            }
+          ],
+          [
+            69,
+            "Broken",
+            1,
+            {}
+          ],
+          [
+            70,
+            "Delayed",
+            1,
+            {
+              "sparrow.error": {
+                "status": 422
+              }
+            }
+          ]
+        ],
+        null,
+        [],
+        {}
+      ],
+      "canonical": [
+        3,
+        "acme.depot",
+        "1.4.0",
+        [
+          [
+            1,
+            64,
+            "Level",
+            [
+              64,
+              65
+            ],
+            {
+              "sparrow.proto": {
+                "reserved": [
+                  3,
+                  4
+                ]
+              }
+            }
+          ],
+          [
+            0,
+            65,
+            "Stock",
+            [
+              [
+                0,
+                "sku",
+                6,
+                0,
+                {
+                  "sparrow.proto": {
+                    "number": 10
+                  }
+                }
+              ],
+              [
+                1,
+                "qty",
+                2,
+                0,
+                {
+                  "sparrow.proto": {
+                    "type": "sint64"
+                  }
+                }
+              ],
+              [
+                2,
+                "code",
+                3,
+                0,
+                {
+                  "sparrow.proto": {
+                    "type": "fixed32"
+                  }
+                }
+              ],
+              [
+                3,
+                "level",
+                64,
+                0,
+                {}
+              ],
+              [
+                4,
+                "labels",
+                [
+                  1,
+                  6,
+                  6
+                ],
+                0,
+                {}
+              ],
+              [
+                5,
+                "counts",
+                [
+                  1,
+                  1,
+                  3
+                ],
+                0,
+                {}
+              ],
+              [
+                6,
+                "seen",
+                8,
+                1,
+                {}
+              ]
+            ],
+            0,
+            {
+              "sparrow.proto": {
+                "reserved": [
+                  20
+                ]
+              }
+            }
+          ],
+          [
+            2,
+            66,
+            "Placement",
+            [
+              [
+                0,
+                "bin",
+                6,
+                0,
+                {}
+              ],
+              [
+                1,
+                "row",
+                3,
+                0,
+                {
+                  "sparrow.proto": {
+                    "number": 7
+                  }
+                }
+              ]
+            ],
+            {}
+          ],
+          [
+            0,
+            67,
+            "HoldInput",
+            [
+              [
+                0,
+                "sku",
+                6,
+                0,
+                {}
+              ],
+              [
+                1,
+                "count",
+                3,
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ],
+          [
+            0,
+            68,
+            "SummaryResponse",
+            [
+              [
+                0,
+                "total",
+                3,
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ],
+          [
+            0,
+            69,
+            "Grid",
+            [
+              [
+                0,
+                "cells",
+                [
+                  0,
+                  [
+                    0,
+                    6
+                  ]
+                ],
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ],
+          [
+            0,
+            70,
+            "Sparse",
+            [
+              [
+                0,
+                "slots",
+                [
+                  0,
+                  [
+                    2,
+                    3
+                  ]
+                ],
+                0,
+                {}
+              ]
+            ],
+            0,
+            {}
+          ]
+        ],
+        [
+          [
+            0,
+            "warehouse",
+            [
+              [
+                0,
+                "receive",
+                65,
+                65,
+                [
+                  66,
+                  67,
+                  68,
+                  69
+                ],
+                0,
+                {}
+              ],
+              [
+                1,
+                "holdItem",
+                67,
+                64,
+                [
+                  67,
+                  70
+                ],
+                0,
+                {
+                  "sparrow.proto": {
+                    "name": "Hold",
+                    "request": "item",
+                    "timeoutMs": 2500,
+                    "idempotency": 1
+                  }
+                }
+              ],
+              [
+                2,
+                "place",
+                66,
+                0,
+                [],
+                0,
+                {}
+              ],
+              [
+                3,
+                "count",
+                0,
+                3,
+                [],
+                1,
+                {
+                  "sparrow.proto": {
+                    "idempotency": 0
+                  }
+                }
+              ],
+              [
+                4,
+                "levels",
+                0,
+                [
+                  3,
+                  64
+                ],
+                [],
+                16,
+                {}
+              ],
+              [
+                5,
+                "grid",
+                69,
+                0,
+                [],
+                0,
+                {}
+              ],
+              [
+                6,
+                "sparse",
+                70,
+                0,
+                [],
+                0,
+                {}
+              ]
+            ],
+            {
+              "sparrow.proto": {
+                "name": "Depot"
+              }
+            }
+          ],
+          [
+            1,
+            "report_service",
+            [
+              [
+                7,
+                "summary",
+                0,
+                68,
+                [],
+                0,
+                {}
+              ]
+            ],
+            {}
+          ]
+        ],
+        [
+          [
+            64,
+            "Level.low",
+            0,
+            {
+              "sparrow.proto": {
+                "number": 5
+              }
+            }
+          ],
+          [
+            65,
+            "Level.high",
+            0,
+            {}
+          ],
+          [
+            66,
+            "OutOfStock",
+            1,
+            {
+              "sparrow.error": {
+                "status": 409
+              }
+            }
+          ],
+          [
+            67,
+            "Backordered",
+            1,
+            {
+              "sparrow.error": {
+                "status": 422
+              }
+            }
+          ],
+          [
+            68,
+            "Overloaded",
+            1,
+            {
+              "sparrow.error": {
+                "status": 503
+              }
+            }
+          ],
+          [
+            69,
+            "Broken",
+            1,
+            {}
+          ],
+          [
+            70,
+            "Delayed",
+            1,
+            {
+              "sparrow.error": {
+                "status": 422
+              }
+            }
+          ]
+        ],
+        null,
+        [],
+        {}
+      ],
+      "canonical_cbor": "89036a61636d652e6465706f7465312e342e308785011840654c6576656c8218401841a16d73706172726f772e70726f746fa1687265736572766564820304860018416553746f636b87850063736b750600a16d73706172726f772e70726f746fa1666e756d6265720a8501637174790200a16d73706172726f772e70726f746fa164747970656673696e743634850264636f64650300a16d73706172726f772e70726f746fa1647479706567666978656433328503656c6576656c184000a08504666c6162656c738301060600a0850566636f756e74738301010300a08506647365656e0801a000a16d73706172726f772e70726f746fa168726573657276656481148502184269506c6163656d656e748285006362696e0600a0850163726f770300a16d73706172726f772e70726f746fa1666e756d62657207a08600184369486f6c64496e70757482850063736b750600a0850165636f756e740300a000a0860018446f53756d6d617279526573706f6e736581850065746f74616c0300a000a08600184564477269648185006563656c6c73820082000600a000a0860018466653706172736581850065736c6f7473820082020300a000a08284006977617265686f75736587870067726563656976651841184184184218431844184500a0870168686f6c644974656d18431840821843184600a16d73706172726f772e70726f746fa4646e616d6564486f6c646772657175657374646974656d6974696d656f75744d731909c46b6964656d706f74656e637901870265706c6163651842008000a0870365636f756e7400038001a16d73706172726f772e70726f746fa16b6964656d706f74656e6379008704666c6576656c7300820318408010a0870564677269641845008000a08706667370617273651846008000a0a16d73706172726f772e70726f746fa1646e616d65654465706f7484016e7265706f72745f736572766963658187076773756d6d6172790018448000a0a087841840694c6576656c2e6c6f7700a16d73706172726f772e70726f746fa1666e756d626572058418416a4c6576656c2e6869676800a08418426a4f75744f6653746f636b01a16d73706172726f772e6572726f72a1667374617475731901998418436b4261636b6f72646572656401a16d73706172726f772e6572726f72a1667374617475731901a68418446a4f7665726c6f6164656401a16d73706172726f772e6572726f72a1667374617475731901f78418456642726f6b656e01a08418466744656c6179656401a16d73706172726f772e6572726f72a1667374617475731901a6f680a0",
+      "hash_input_diag": "[0, \"\", \"1.4.0\", [[1, 64, \"Level\", [64, 65], {\"sparrow.proto\": {\"reserved\": [3, 4]}}], [0, 65, \"Stock\", [[0, \"sku\", 6, 0, {\"sparrow.proto\": {\"number\": 10}}], [1, \"qty\", 2, 0, {\"sparrow.proto\": {\"type\": \"sint64\"}}], [2, \"code\", 3, 0, {\"sparrow.proto\": {\"type\": \"fixed32\"}}], [3, \"level\", 64, 0, {}], [4, \"labels\", [1, 6, 6], 0, {}], [5, \"counts\", [1, 1, 3], 0, {}], [6, \"seen\", 8, 1, {}]], 0, {\"sparrow.proto\": {\"reserved\": [20]}}], [2, 66, \"Placement\", [[0, \"bin\", 6, 0, {}], [1, \"row\", 3, 0, {\"sparrow.proto\": {\"number\": 7}}]], {}], [0, 67, \"HoldInput\", [[0, \"sku\", 6, 0, {}], [1, \"count\", 3, 0, {}]], 0, {}], [0, 68, \"SummaryResponse\", [[0, \"total\", 3, 0, {}]], 0, {}], [0, 69, \"Grid\", [[0, \"cells\", [0, [0, 6]], 0, {}]], 0, {}], [0, 70, \"Sparse\", [[0, \"slots\", [0, [2, 3]], 0, {}]], 0, {}]], [[0, \"warehouse\", [[0, \"receive\", 65, 65, [66, 67, 68, 69], 0, {}], [1, \"holdItem\", 67, 64, [67, 70], 0, {\"sparrow.proto\": {\"name\": \"Hold\", \"request\": \"item\", \"timeoutMs\": 2500, \"idempotency\": 1}}], [2, \"place\", 66, 0, [], 0, {}], [3, \"count\", 0, 3, [], 1, {\"sparrow.proto\": {\"idempotency\": 0}}], [4, \"levels\", 0, [3, 64], [], 16, {}], [5, \"grid\", 69, 0, [], 0, {}], [6, \"sparse\", 70, 0, [], 0, {}]], {\"sparrow.proto\": {\"name\": \"Depot\"}}], [1, \"report_service\", [[7, \"summary\", 0, 68, [], 0, {}]], {}]], [[64, \"Level.low\", 0, {\"sparrow.proto\": {\"number\": 5}}], [65, \"Level.high\", 0, {}], [66, \"OutOfStock\", 1, {\"sparrow.error\": {\"status\": 409}}], [67, \"Backordered\", 1, {\"sparrow.error\": {\"status\": 422}}], [68, \"Overloaded\", 1, {\"sparrow.error\": {\"status\": 503}}], [69, \"Broken\", 1, {}], [70, \"Delayed\", 1, {\"sparrow.error\": {\"status\": 422}}]], null, [], {}]",
+      "hash_input_cbor": "89006065312e342e308785011840654c6576656c8218401841a16d73706172726f772e70726f746fa1687265736572766564820304860018416553746f636b87850063736b750600a16d73706172726f772e70726f746fa1666e756d6265720a8501637174790200a16d73706172726f772e70726f746fa164747970656673696e743634850264636f64650300a16d73706172726f772e70726f746fa1647479706567666978656433328503656c6576656c184000a08504666c6162656c738301060600a0850566636f756e74738301010300a08506647365656e0801a000a16d73706172726f772e70726f746fa168726573657276656481148502184269506c6163656d656e748285006362696e0600a0850163726f770300a16d73706172726f772e70726f746fa1666e756d62657207a08600184369486f6c64496e70757482850063736b750600a0850165636f756e740300a000a0860018446f53756d6d617279526573706f6e736581850065746f74616c0300a000a08600184564477269648185006563656c6c73820082000600a000a0860018466653706172736581850065736c6f7473820082020300a000a08284006977617265686f75736587870067726563656976651841184184184218431844184500a0870168686f6c644974656d18431840821843184600a16d73706172726f772e70726f746fa4646e616d6564486f6c646772657175657374646974656d6974696d656f75744d731909c46b6964656d706f74656e637901870265706c6163651842008000a0870365636f756e7400038001a16d73706172726f772e70726f746fa16b6964656d706f74656e6379008704666c6576656c7300820318408010a0870564677269641845008000a08706667370617273651846008000a0a16d73706172726f772e70726f746fa1646e616d65654465706f7484016e7265706f72745f736572766963658187076773756d6d6172790018448000a0a087841840694c6576656c2e6c6f7700a16d73706172726f772e70726f746fa1666e756d626572058418416a4c6576656c2e6869676800a08418426a4f75744f6653746f636b01a16d73706172726f772e6572726f72a1667374617475731901998418436b4261636b6f72646572656401a16d73706172726f772e6572726f72a1667374617475731901a68418446a4f7665726c6f6164656401a16d73706172726f772e6572726f72a1667374617475731901f78418456642726f6b656e01a08418466744656c6179656401a16d73706172726f772e6572726f72a1667374617475731901a6f680a0",
+      "facet_hash": "01d0c7bcbd899d24951c3d3eee462799bd8973ad89f290a39e53015e9e99da2f15"
+    },
+    {
+      "name": "bridges/grpc/depot/methods",
+      "description": "The annotations name a service (`Depot`, where `report_service` already ends in `Service`), a method (`Hold`, with its request's one field `item`) and give a deadline and an idempotency; a method with no side effects is served by GET; a response whose name a type of the facet has takes the service's name first; a list of lists and a list of optionals can't be written, so those methods aren't carried.",
+      "spec": "bridges.grpc.messages.package_and_service, bridges.grpc.messages.request_message, bridges.grpc.messages.response_message, bridges.grpc.messages.unmappable, bridges.grpc.host.connect_get, bridges.grpc.host.grpc_calls",
+      "type": "proto_methods",
+      "facet": "bridges/depot/facet",
+      "package": "acme.depot.v1",
+      "methods": [
+        {
+          "method": "receive",
+          "path": "/acme.depot.v1.Depot/Receive",
+          "request": "acme.depot.v1.ReceiveRequest",
+          "response": "acme.depot.v1.ReceiveResponse",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "holdItem",
+          "path": "/acme.depot.v1.Depot/Hold",
+          "request": "acme.depot.v1.HoldRequest",
+          "response": "acme.depot.v1.HoldResponse",
+          "connect_get": false,
+          "metadata": {},
+          "timeout_ms": 2500
+        },
+        {
+          "method": "place",
+          "path": "/acme.depot.v1.Depot/Place",
+          "request": "acme.depot.v1.PlaceRequest",
+          "response": "google.protobuf.Empty",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "count",
+          "path": "/acme.depot.v1.Depot/Count",
+          "request": "google.protobuf.Empty",
+          "response": "acme.depot.v1.CountResponse",
+          "connect_get": true,
+          "metadata": {}
+        },
+        {
+          "method": "levels",
+          "path": "/acme.depot.v1.Depot/Levels",
+          "request": "google.protobuf.Empty",
+          "response": "acme.depot.v1.LevelsResponse",
+          "connect_get": false,
+          "metadata": {}
+        },
+        {
+          "method": "grid",
+          "path": null,
+          "request": null,
+          "response": null
+        },
+        {
+          "method": "sparse",
+          "path": null,
+          "request": null,
+          "response": null
+        },
+        {
+          "method": "summary",
+          "path": "/acme.depot.v1.ReportService/Summary",
+          "request": "google.protobuf.Empty",
+          "response": "acme.depot.v1.ReportServiceSummaryResponse",
+          "connect_get": false,
+          "metadata": {}
+        }
+      ]
+    },
+    {
+      "name": "bridges/grpc/depot/messages",
+      "description": "Numbers by annotation, else by tag plus one; a field's `type` names the integer scalar it is written as; a struct's and an enum's `reserved` numbers are reserved; an enum value is numbered by annotation, else by its place from 1; a request that holds the whole input names its one field by the annotation (`item`) or is `value` for an input that isn't a struct.",
+      "spec": "bridges.grpc.messages.type_messages, bridges.grpc.messages.scalars, bridges.grpc.messages.request_message, bridges.grpc.messages.response_message",
+      "type": "proto_messages",
+      "facet": "bridges/depot/facet",
+      "messages": [
+        {
+          "name": "acme.depot.v1.ReceiveRequest",
+          "fields": [
+            {
+              "name": "sku",
+              "number": 10,
+              "type": "string"
+            },
+            {
+              "name": "qty",
+              "number": 2,
+              "type": "sint64"
+            },
+            {
+              "name": "code",
+              "number": 3,
+              "type": "fixed32"
+            },
+            {
+              "name": "level",
+              "number": 4,
+              "type": "acme.depot.v1.Level"
+            },
+            {
+              "name": "labels",
+              "number": 5,
+              "type": "map<string, string>"
+            },
+            {
+              "name": "counts",
+              "number": 6,
+              "type": "map<bool, uint64>"
+            },
+            {
+              "name": "seen",
+              "number": 7,
+              "type": "google.protobuf.Timestamp"
+            }
+          ]
+        },
+        {
+          "name": "acme.depot.v1.ReceiveResponse",
+          "fields": [
+            {
+              "name": "stock",
+              "number": 1,
+              "type": "acme.depot.v1.Stock"
+            }
+          ]
+        },
+        {
+          "name": "acme.depot.v1.HoldRequest",
+          "fields": [
+            {
+              "name": "item",
+              "number": 1,
+              "type": "acme.depot.v1.HoldInput"
+            }
+          ]
+        },
+        {
+          "name": "acme.depot.v1.HoldResponse",
+          "fields": [
+            {
+              "name": "level",
+              "number": 1,
+              "type": "acme.depot.v1.Level"
+            }
+          ]
+        },
+        {
+          "name": "acme.depot.v1.PlaceRequest",
+          "fields": [
+            {
+              "name": "value",
+              "number": 1,
+              "type": "acme.depot.v1.Placement"
+            }
+          ]
+        },
+        {
+          "name": "acme.depot.v1.CountResponse",
+          "fields": [
+            {
+              "name": "value",
+              "number": 1,
+              "type": "uint64"
+            }
+          ]
+        },
+        {
+          "name": "acme.depot.v1.LevelsResponse",
+          "fields": [
+            {
+              "name": "level",
+              "number": 1,
+              "type": "acme.depot.v1.Level"
+            }
+          ]
+        },
+        {
+          "name": "acme.depot.v1.ReportServiceSummaryResponse",
+          "fields": [
+            {
+              "name": "summary_response",
+              "number": 1,
+              "type": "acme.depot.v1.SummaryResponse"
+            }
+          ]
+        },
+        {
+          "name": "acme.depot.v1.Stock",
+          "fields": [
+            {
+              "name": "sku",
+              "number": 10,
+              "type": "string"
+            },
+            {
+              "name": "qty",
+              "number": 2,
+              "type": "sint64"
+            },
+            {
+              "name": "code",
+              "number": 3,
+              "type": "fixed32"
+            },
+            {
+              "name": "level",
+              "number": 4,
+              "type": "acme.depot.v1.Level"
+            },
+            {
+              "name": "labels",
+              "number": 5,
+              "type": "map<string, string>"
+            },
+            {
+              "name": "counts",
+              "number": 6,
+              "type": "map<bool, uint64>"
+            },
+            {
+              "name": "seen",
+              "number": 7,
+              "type": "google.protobuf.Timestamp"
+            }
+          ],
+          "reserved": [
+            20
+          ]
+        },
+        {
+          "name": "acme.depot.v1.Placement",
+          "fields": [
+            {
+              "name": "bin",
+              "number": 1,
+              "type": "string",
+              "oneof": "placement"
+            },
+            {
+              "name": "row",
+              "number": 7,
+              "type": "uint64",
+              "oneof": "placement"
+            }
+          ]
+        },
+        {
+          "name": "acme.depot.v1.HoldInput",
+          "fields": [
+            {
+              "name": "sku",
+              "number": 1,
+              "type": "string"
+            },
+            {
+              "name": "count",
+              "number": 2,
+              "type": "uint64"
+            }
+          ]
+        },
+        {
+          "name": "acme.depot.v1.SummaryResponse",
+          "fields": [
+            {
+              "name": "total",
+              "number": 1,
+              "type": "uint64"
+            }
+          ]
+        }
+      ],
+      "enums": [
+        {
+          "name": "acme.depot.v1.Level",
+          "values": [
+            {
+              "name": "LEVEL_UNSPECIFIED",
+              "number": 0
+            },
+            {
+              "name": "LEVEL_LOW",
+              "number": 5
+            },
+            {
+              "name": "LEVEL_HIGH",
+              "number": 2
+            }
+          ],
+          "reserved": [
+            3,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bridges/grpc/errors/core",
+      "description": "The gRPC code of each core code, and its number.",
+      "spec": "bridges.errors.hosted_grpc_code",
+      "type": "grpc_code_core",
+      "codes": [
+        {
+          "code": "cancelled",
+          "grpc_code": "CANCELLED",
+          "number": 1
+        },
+        {
+          "code": "unknown",
+          "grpc_code": "UNKNOWN",
+          "number": 2
+        },
+        {
+          "code": "internal",
+          "grpc_code": "INTERNAL",
+          "number": 13
+        },
+        {
+          "code": "data_loss",
+          "grpc_code": "DATA_LOSS",
+          "number": 15
+        },
+        {
+          "code": "invalid_argument",
+          "grpc_code": "INVALID_ARGUMENT",
+          "number": 3
+        },
+        {
+          "code": "out_of_range",
+          "grpc_code": "OUT_OF_RANGE",
+          "number": 11
+        },
+        {
+          "code": "failed_precondition",
+          "grpc_code": "FAILED_PRECONDITION",
+          "number": 9
+        },
+        {
+          "code": "deadline_exceeded",
+          "grpc_code": "DEADLINE_EXCEEDED",
+          "number": 4
+        },
+        {
+          "code": "not_found",
+          "grpc_code": "NOT_FOUND",
+          "number": 5
+        },
+        {
+          "code": "already_exists",
+          "grpc_code": "ALREADY_EXISTS",
+          "number": 6
+        },
+        {
+          "code": "aborted",
+          "grpc_code": "ABORTED",
+          "number": 10
+        },
+        {
+          "code": "permission_denied",
+          "grpc_code": "PERMISSION_DENIED",
+          "number": 7
+        },
+        {
+          "code": "resource_exhausted",
+          "grpc_code": "RESOURCE_EXHAUSTED",
+          "number": 8
+        },
+        {
+          "code": "unimplemented",
+          "grpc_code": "UNIMPLEMENTED",
+          "number": 12
+        },
+        {
+          "code": "unavailable",
+          "grpc_code": "UNAVAILABLE",
+          "number": 14
+        },
+        {
+          "code": "unauthenticated",
+          "grpc_code": "UNAUTHENTICATED",
+          "number": 16
+        },
+        {
+          "code": "protocol_error",
+          "grpc_code": "INTERNAL",
+          "number": 13
+        },
+        {
+          "code": "schema_mismatch",
+          "grpc_code": "FAILED_PRECONDITION",
+          "number": 9
+        },
+        {
+          "code": "unsupported_version",
+          "grpc_code": "UNIMPLEMENTED",
+          "number": 12
+        },
+        {
+          "code": "not_ready",
+          "grpc_code": "UNAVAILABLE",
+          "number": 14
+        },
+        {
+          "code": "going_away",
+          "grpc_code": "UNAVAILABLE",
+          "number": 14
+        },
+        {
+          "code": "message_too_large",
+          "grpc_code": "RESOURCE_EXHAUSTED",
+          "number": 8
+        }
+      ]
+    },
+    {
+      "name": "bridges/grpc/errors/parcels",
+      "description": "The gRPC code and the reason of an error of acme.parcels: the `code` of the sparrow.proto of its sigil or details' struct, or else the core code's, and for a sigil the code its status derives; the reason is the status name, the core code's or the sigil's.",
+      "spec": "bridges.errors.hosted_grpc_code, bridges.grpc.host.grpc_status, bridges.errors.status_name",
+      "type": "grpc_error",
+      "facet": "bridges/parcels/facet",
+      "cases": [
+        {
+          "code": "not_found",
+          "details": "ParcelNotFound",
+          "grpc_code": "NOT_FOUND",
+          "reason": "not_found"
+        },
+        {
+          "code": "invalid_argument",
+          "details": "ParcelNotFound",
+          "grpc_code": "INVALID_ARGUMENT",
+          "reason": "invalid_argument"
+        },
+        {
+          "code": "InvalidAddress",
+          "details": null,
+          "grpc_code": "INVALID_ARGUMENT",
+          "reason": "InvalidAddress"
+        },
+        {
+          "code": "unavailable",
+          "details": null,
+          "grpc_code": "UNAVAILABLE",
+          "reason": "unavailable"
+        },
+        {
+          "code": "message_too_large",
+          "details": null,
+          "grpc_code": "RESOURCE_EXHAUSTED",
+          "reason": "message_too_large"
+        }
+      ]
+    },
+    {
+      "name": "bridges/grpc/errors/depot",
+      "description": "A sigil without a `sparrow.proto` code has the code its error status derives: 409 `ALREADY_EXISTS`, another 4xx `FAILED_PRECONDITION`, 503 `UNAVAILABLE`, and a sigil without a status, 500, `INTERNAL`.",
+      "spec": "bridges.errors.hosted_grpc_code, bridges.errors.error_status",
+      "type": "grpc_error",
+      "facet": "bridges/depot/facet",
+      "cases": [
+        {
+          "code": "OutOfStock",
+          "details": null,
+          "grpc_code": "ALREADY_EXISTS",
+          "reason": "OutOfStock"
+        },
+        {
+          "code": "Backordered",
+          "details": null,
+          "grpc_code": "FAILED_PRECONDITION",
+          "reason": "Backordered"
+        },
+        {
+          "code": "Overloaded",
+          "details": null,
+          "grpc_code": "UNAVAILABLE",
+          "reason": "Overloaded"
+        },
+        {
+          "code": "Broken",
+          "details": null,
+          "grpc_code": "INTERNAL",
+          "reason": "Broken"
+        }
+      ]
+    },
+    {
+      "name": "bridges/grpc/errors/inverse-parcels",
+      "description": "A client bridge reads a failure of acme.parcels: the status it names, by a status name or an error's id, else the one error the method lists whose status or protocol code is the failure's, else the core code its status derives.",
+      "spec": "bridges.errors.inverse.named_status, bridges.errors.inverse.status_from_code",
+      "type": "from_failure",
+      "facet": "bridges/parcels/facet",
+      "cases": [
+        {
+          "method": "getParcel",
+          "via": "http",
+          "name": "not_found",
+          "number": 404,
+          "code": "not_found",
+          "details": "ParcelNotFound"
+        },
+        {
+          "method": "getParcel",
+          "via": "http",
+          "name": "parcels.ParcelNotFound",
+          "number": 404,
+          "code": "not_found",
+          "details": "ParcelNotFound"
+        },
+        {
+          "method": "getParcel",
+          "via": "grpc",
+          "name": "InvalidAddress",
+          "number": 3,
+          "code": "InvalidAddress",
+          "details": null
+        },
+        {
+          "method": "createLabel",
+          "via": "http",
+          "name": "",
+          "number": 422,
+          "code": "InvalidAddress",
+          "details": null
+        },
+        {
+          "method": "createLabel",
+          "via": "jsonrpc",
+          "name": "",
+          "number": -32010,
+          "code": "InvalidAddress",
+          "details": null
+        },
+        {
+          "method": "createLabel",
+          "via": "grpc",
+          "name": "",
+          "number": 3,
+          "code": "InvalidAddress",
+          "details": null
+        },
+        {
+          "method": "createLabel",
+          "via": "http",
+          "name": "",
+          "number": 404,
+          "code": "not_found",
+          "details": "ParcelNotFound"
+        },
+        {
+          "method": "getParcel",
+          "via": "http",
+          "name": "",
+          "number": 422,
+          "code": "failed_precondition",
+          "details": null
+        },
+        {
+          "method": "getParcel",
+          "via": "jsonrpc",
+          "name": "",
+          "number": -32004,
+          "code": "not_found",
+          "details": "ParcelNotFound"
+        },
+        {
+          "method": "getParcel",
+          "via": "jsonrpc",
+          "name": "",
+          "number": -32601,
+          "code": "unimplemented",
+          "details": null
+        },
+        {
+          "method": "getParcel",
+          "via": "jsonrpc",
+          "name": "",
+          "number": -32603,
+          "code": "internal",
+          "details": null
+        },
+        {
+          "method": "getParcel",
+          "via": "grpc",
+          "name": "",
+          "number": 14,
+          "code": "unavailable",
+          "details": null
+        }
+      ]
+    },
+    {
+      "name": "bridges/grpc/errors/inverse-depot",
+      "description": "A failure that names no status is the one listed error that has its number; where two do, as `Backordered` and `Delayed` for 422, or where the number is the code of two, as -32603 for `Overloaded` and `Broken`, it is the core code its number derives.",
+      "spec": "bridges.errors.inverse.status_from_code",
+      "type": "from_failure",
+      "facet": "bridges/depot/facet",
+      "cases": [
+        {
+          "method": "receive",
+          "via": "http",
+          "name": "",
+          "number": 409,
+          "code": "OutOfStock",
+          "details": null
+        },
+        {
+          "method": "receive",
+          "via": "http",
+          "name": "",
+          "number": 422,
+          "code": "Backordered",
+          "details": null
+        },
+        {
+          "method": "receive",
+          "via": "http",
+          "name": "",
+          "number": 503,
+          "code": "Overloaded",
+          "details": null
+        },
+        {
+          "method": "receive",
+          "via": "http",
+          "name": "",
+          "number": 500,
+          "code": "Broken",
+          "details": null
+        },
+        {
+          "method": "receive",
+          "via": "grpc",
+          "name": "",
+          "number": 6,
+          "code": "OutOfStock",
+          "details": null
+        },
+        {
+          "method": "receive",
+          "via": "grpc",
+          "name": "",
+          "number": 9,
+          "code": "Backordered",
+          "details": null
+        },
+        {
+          "method": "receive",
+          "via": "jsonrpc",
+          "name": "",
+          "number": -32009,
+          "code": "OutOfStock",
+          "details": null
+        },
+        {
+          "method": "receive",
+          "via": "jsonrpc",
+          "name": "",
+          "number": -32603,
+          "code": "internal",
+          "details": null
+        },
+        {
+          "method": "holdItem",
+          "via": "http",
+          "name": "",
+          "number": 422,
+          "code": "failed_precondition",
+          "details": null
+        },
+        {
+          "method": "holdItem",
+          "via": "grpc",
+          "name": "",
+          "number": 9,
+          "code": "failed_precondition",
+          "details": null
+        },
+        {
+          "method": "holdItem",
+          "via": "http",
+          "name": "Delayed",
+          "number": 500,
+          "code": "Delayed",
+          "details": null
         }
       ]
     }

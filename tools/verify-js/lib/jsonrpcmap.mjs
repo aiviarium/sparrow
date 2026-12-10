@@ -95,7 +95,7 @@ export function jsonrpcInput(facet, form, name, params) {
 }
 
 /** The status of an Error of the facet: its HTTP status, its name and its id. `details` is the name of the type of its details. */
-function errorStatus(facet, code, details) {
+export function errorStatus(facet, code, details) {
   const sigil = facet[5].find((s) => s[2] === SIGIL_ERROR && s[1] === code);
   if (sigil) return { status: sigil[3]['sparrow.error']?.status ?? 500, id: sigil[3]['sparrow.error']?.id ?? code, annotations: sigil[3] };
   const t = details ? facet[3].find((x) => x[2] === details) : null;
