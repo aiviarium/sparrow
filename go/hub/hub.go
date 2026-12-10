@@ -126,9 +126,6 @@ type Options struct {
 	// the hub sends AuthStatus (sparrow.session.control: at least 60 s); default 60 s. Expiry
 	// runs on Clock.
 	ExpiryWarning time.Duration
-	// Web publishes the top-level web.* annotations of the document
-	// extension ref.web (sparrow.web.modules.client_configuration).
-	Web bool
 	// ConnectTimeout bounds how long a call waits for a node that is not
 	// connected (sparrow.hub.offline); default 10 s. It runs on Clock.
 	ConnectTimeout time.Duration
@@ -386,7 +383,7 @@ func New(o Options) (*Hub, error) {
 		return nil, err
 	}
 	h.adm, err = admin.NewManager(admin.Options{Store: o.Store, Clock: o.Clock, Logger: h.log,
-		Extension: h.validateExtension, Lock: &h.commitMu, Env: h.hubEnv, OnConfirm: h.onHubConfirm})
+		Lock: &h.commitMu, Env: h.hubEnv, OnConfirm: h.onHubConfirm})
 	if err != nil {
 		return nil, err
 	}

@@ -7,7 +7,7 @@ func TestGrammars(t *testing.T) {
 		"": false, "Acme": false, "acme..charts": false, ".acme": false, "acme.": false, "acme_charts": false,
 		"acme/charts": false, "café": false, "a b": false}
 	for s, want := range ids {
-		if IsNodeID(s) != want || IsModuleID(s) != want {
+		if IsNodeID(s) != want {
 			t.Errorf("IsNodeID(%q) != %v", s, want)
 		}
 	}
@@ -20,10 +20,6 @@ func TestGrammars(t *testing.T) {
 	}
 	if !OwnedBy("acme.charts", "acme.charts.admin") || OwnedBy("acme.charts", "acme.chartsx") || OwnedBy("acme.charts", "acme") {
 		t.Error("OwnedBy")
-	}
-	if !ModuleInFacet("hub-b/acme.charts", "acme.charts.ui") || ModuleInFacet("acme.charts", "hub-b/acme.charts.ui") ||
-		ModuleInFacet("acme.charts", "acme.chartsx") || !ModuleInFacet("acme.charts", "acme.charts") {
-		t.Error("ModuleInFacet")
 	}
 	if !IsASCII("PanelConfig") || IsASCII("Grüße") {
 		t.Error("IsASCII")

@@ -9,10 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/aiviarium/sparrow/go/cbor"
-	"github.com/aiviarium/sparrow/go/internal/fuzzseed"
 	"github.com/aiviarium/sparrow/go/names"
-	"github.com/aiviarium/sparrow/go/schema"
 )
 
 var fuzzKey = ed25519.NewKeyFromSeed(bytes.Repeat([]byte{7}, 32))
@@ -77,99 +74,4 @@ func checkClaims(t *testing.T, c *Claims, now time.Time) {
 	case !names.IsPrincipal(c.Subject) || c.LoginSession == "" || c.ID == "":
 		t.Fatalf("accepted claims %+v", c)
 	}
-}
-
-// FuzzManifest decodes manifests: an accepted manifest is in Core
-// Deterministic Encoding, every hash is in the hash format and every kind
-// follows the grammar of kinds.
-func FuzzManifest(f *testing.F) {
-	f.Add(EncodeManifest(&Manifest{Assets: []AssetEntry{}}))
-	f.Add(EncodeManifest(&Manifest{Assets: []AssetEntry{
-		moduleAsset("acme.charts.ui", "1.4.2", "^3.1", []byte("// module")),
-	}}))
-	for _, b := range fuzzseed.Hex("assets.json") {
-		f.Add(b)
-	}
-	f.Fuzz(func(t *testing.T, b []byte) {
-		m, err := DecodeManifest(b)
-		if err != nil {
-			return
-		}
-		if !cbor.IsCanonical(b, cbor.Options{NoFloats: true}) {
-			t.Fatal("accepted a manifest that is not in Core Deterministic Encoding")
-		}
-		for i := range m.Assets {
-			e := &m.Assets[i]
-			if !isAssetHash(e.Hash) || !names.IsNodeID(e.Kind) {
-				t.Fatalf("entry checks: %+v", e)
-			}
-		}
-		// Re-encoding is deterministic, itself a valid manifest, and
-		// idempotent (unknown keys the format does not name are dropped
-		// once and stay dropped).
-		out := EncodeManifest(m)
-		if !cbor.IsCanonical(out, cbor.Options{NoFloats: true}) {
-			t.Fatal("the manifest encoder is not deterministic")
-		}
-		m2, err := DecodeManifest(out)
-		if err != nil {
-			t.Fatalf("a re-encoded manifest is not valid: %v", err)
-		}
-		if !bytes.Equal(EncodeManifest(m2), out) {
-			t.Fatal("re-encoding is not idempotent")
-		}
-	})
-}
-
-// FuzzTopLevel parses ref.web annotation maps and accepts the modules of a
-// schema carrying them: no panics.
-func FuzzTopLevel(f *testing.F) {
-	m := cbor.AppendMapHead(nil, 1)
-	m = cbor.AppendRaw(cbor.AppendText(m, AnnApply), cbor.AppendText(nil, "hot"))
-	f.Add(m)
-	for _, b := range fuzzseed.Hex("assets.json") {
-		f.Add(b)
-	}
-	f.Fuzz(func(t *testing.T, b []byte) {
-		anns, err := ParseTopLevel(b)
-		if err != nil {
-			return
-		}
-		sc := &schema.Schema{Format: schema.Format, Name: "t", Version: "1", Annotations: anns}
-		_, _ = Accept(sc.Canonical(), map[string]*Manifest{}, "3.1.0")
-	})
-}
-
-// FuzzRange parses hostApi ranges: a range made of one full version with
-// any operator that includes equality contains that version, and Contains
-// never panics.
-func FuzzRange(f *testing.F) {
-	for _, s := range []string{"^3.1", "^0.2.3", "~3.1", ">=3.0.0 <4", "3.x || 5", "*", "3.2.0-rc.1", "<=1", ">2.1", "=1.2.3"} {
-		f.Add(s, "3.1.0")
-	}
-	f.Add("^18446744073709551615.0.0", "18446744073709551615.0.0")
-	f.Add("~1.18446744073709551615", "1.18446744073709551615.0")
-	f.Fuzz(func(t *testing.T, r, v string) {
-		rg, err := ParseRange(r)
-		if err != nil {
-			return
-		}
-		_ = rg.Contains(v)
-		ver, err := ParseVersion(v)
-		if err != nil {
-			return
-		}
-		if len(ver.Pre) > 0 || ver.Build != "" {
-			return
-		}
-		for _, op := range []string{"", "=", ">=", "<=", "^", "~"} {
-			q, err := ParseRange(op + v)
-			if err != nil {
-				t.Fatalf("%q does not parse: %v", op+v, err)
-			}
-			if !q.Contains(v) {
-				t.Fatalf("%q does not contain %q", op+v, v)
-			}
-		}
-	})
 }

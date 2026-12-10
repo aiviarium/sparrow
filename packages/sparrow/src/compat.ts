@@ -353,11 +353,6 @@ export function protocolMessage(self: Self, versions: number[], offered: number[
   return `The hub speaks Sparrow protocol ${server}, and ${me(self)} speaks ${client}. ${action}.`;
 }
 
-/** Words a 426 of /connect: `min` is the minimum host API the hub is configured with and `have` the client's own. */
-export function hostApiMessage(self: Self, min: string, have: string): string {
-  return `The hub needs host API ${min}, and ${me(self)} has ${have}. Update ${meName(self)}.`;
-}
-
 // ---------------------------------------------------------------------------
 // Facets by name and range
 

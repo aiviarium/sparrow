@@ -15,15 +15,15 @@ below); and the Web Profile server (section "Web Profile" below).
 | `value` | Schema-driven payload encoder/decoder: positional structs with trailing-null omission, sparse structs, enums, unions, `dynamic`, `symbol`, byte-stream tokens. |
 | `hybridsig` | The composite signature `mldsa65-ed25519`, MLDSA65-Ed25519-SHA512 of RFC 10073 (sparrow.security.composite): ML-DSA-65 and Ed25519 over one message representative, valid only when both verify. Standard library only (`crypto/mldsa`). Tested against the RFC's published vectors (`testdata/`). |
 | `releasesig` | Release signatures (sparrow.compat.signatures): `SHA256SUMS.sig` is one line, `mldsa65-ed25519` and a `hybridsig` signature of `SHA256SUMS` with the context `aiviarium release SHA256SUMS`. `Check` passes a signature by a built-in key (`keys.txt`: the current key and, during a rotation, the next), fails a bad one with `ErrBadSignature`, and warns on a missing one. |
-| `names` | Name grammars: facet names, node IDs, module ids, imported names, principals (sparrow.schema.ids, sparrow.web.modules and sparrow.hub). |
-| `compat` | Release compatibility (`spec/sparrow/compat.heron`): the `release.json` manifest (`ParseManifest`, `Manifest.Validate`), `Check` of `requires` against `provides`, `Message` (and `ProtocolMessage`, `HostAPIMessage`) as the one function that words a problem, `ProvidesFromSchema` from a hub's `sparrow.interfaces` annotation, and `FacetsImplementing` by interface name and caret range. Shared vectors: `compat.json`; the TypeScript twin is `compat.ts`. |
+| `names` | Name grammars: facet names, node IDs, imported names, principals (sparrow.schema.ids and sparrow.hub). |
+| `compat` | Release compatibility (`spec/sparrow/compat.heron`): the `release.json` manifest (`ParseManifest`, `Manifest.Validate`), `Check` of `requires` against `provides`, `Message` (and `ProtocolMessage`) as the one function that words a problem, `ProvidesFromSchema` from a hub's `sparrow.interfaces` annotation, and `FacetsImplementing` by interface name and caret range. Shared vectors: `compat.json`; the TypeScript twin is `compat.ts`. |
 | `interfacesiface` | The `sparrow.interfaces` v1 interface, which serves interface documents by their hash: `Interface()`, `Facet(id)`, `InterfaceHash()`. |
 | `nodesiface` | The `sparrow.nodes` v1 interface, which tells a session which of its facets are offline: `Interface()`, `Facet(id)`, `InterfaceHash()`, `EncodeNodeStatus`, `DecodeNodeStatus`. |
 | `adminiface` | The `sparrow.hub.admin` v1 interface (sparrow.hub_admin): `Interface()`, `Facet(id)`, `InterfaceHash()`, type, method and sigil IDs. |
 | `session`, `transport/...`, `node`, `sparrow echo` | See `session/README.md`. The bindings are `transport/webtransport`, `transport/websocket`, `transport/pipe` (sparrow.streams.pipe: a process the program starts, or its own standard input and output; the hub does not use it) and `transport/mem` (tests). `sparrow echo` dials in to a hub (`-hub`) or waits to be dialed (`-listen`). |
 | `admin` | `sparrow.hub.admin` v1: the document (CBOR and JSON forms), validation, revisions, confirmation and rollback, stored secrets, watch, persistence in a data directory, the facet handler and a client. One `Manager` serves the hub's document and each slice's, which share a lock (`Options.Lock`), and take what depends on the other documents from `Options.Env`. Revision and node states are the sigils `RevisionState.*` and `NodeState.*`; their `String` methods, and the JSON output of `sparrow admin`, give the value name alone (`pending`, `connected`, ...). |
 | `hub` | The Hub Profile (sparrow.hub): node links (nodes dial in, or the hub dials them; it never starts nodes), composition, authorization, forwarding, call contexts, offline nodes, federation, and the controller slices of its document (a manager and the facet `sparrow.hub.slice.<id>` each, state in `slices/<id>/` of the data directory). |
-| `web` | The Web Profile (sparrow.web): `/sparrow/connect`, tickets, the schema resource and the asset endpoint (sparrow.assets), the `web.*` annotations, web modules as manifest entries (sparrow.web.modules), and a client that checks what it fetches against its hash. |
+| `web` | The Web Profile (sparrow.web): `/sparrow/connect`, tickets, the schema resource, and a client that checks what it fetches against its hash. |
 | `cmd/sparrow` | The `sparrow` program: `sparrow hub` (the reference server), `sparrow admin` (a controller for `sparrow.hub.admin`), `sparrow echo` (an example node) and the client commands. |
 | `cmd/relsign` | Release signing in CI. `relsign keygen FILE` makes the release key: it writes the private key to FILE (mode 0600) and prints the line for `releasesig/keys.txt`. `relsign sign SHA256SUMS` signs with the key in `$AIVIARIUM_RELEASE_SIGNING_KEY` (never an argument), and refuses a key that `keys.txt` doesn't list. `relsign verify SHA256SUMS` checks a release. |
 | `cmd/sparrow-interop` | Tests only: the Go side of the TypeScript interop tests (`../packages/sparrow/test/interop.test.ts`) over the pipe binding, as the started client (`client`) or the starting server (`server CMD...`). |
@@ -89,7 +89,7 @@ string of `../test-vectors` (`internal/fuzzseed`) and from hand-written inputs:
 | `session` | `FuzzClientHandshake`, `FuzzServerHandshake` (arbitrary first messages each way), `FuzzServerMessages` (an established session) |
 | `schema` | `FuzzSchema` (schema, facet, interface, delta, type ref; canonical form and hashes), `FuzzDelta` (deltas applied to valid schemas), `FuzzFacetPair` (compatibility, conformance) |
 | `value` | `FuzzDecode` (a fixed facet), `FuzzDecodeWithFacet` (arbitrary facet, type and value) |
-| `web` | `FuzzTicket` (JWT tickets), `FuzzEntry`, `FuzzTopLevel` (`ref.web`, acceptance), `FuzzRange` (hostApi) |
+| `web` | `FuzzTicket` (JWT tickets) |
 | `hybridsig` | `FuzzVerify` (public keys and signatures) |
 | `names` | `FuzzNames` (every grammar against a regular expression) |
 | `admin` | `FuzzDecode` (document, CommitRequest, validation, JSON form), `FuzzConfigJSON` |
@@ -285,15 +285,6 @@ Choices worth knowing (details in sparrow.reference_server):
   that came from a peer, or that a node makes with the context of one, is never forwarded over a mount,
   and mounted facets are never listed to a peer. `Hub.Redial(id)` makes a mount try again at once, and
   `Hub.LinkEndpoint(id)` names the endpoint its session uses.
-- Assets of mounted facets: `Hub.AssetSource(next)` is a `web.AssetSource` for the hub's Web Profile
-  server (`web.ServerOptions.Assets`). A hash a listed mounted facet reaches (its manifest, or an entry
-  of it) is fetched from `<origin>/sparrow/assets/<hash>` of the upstream, with `Authorization: Bearer`
-  and a token of the credential source for a login mount (a refused token is renewed once), and with no
-  credential for a key mount, whose origin is its session URL's (so a key mount serves public assets
-  only). The facet's manifest is fetched the same way and kept decoded by its hash. The bytes are served
-  only when they have the hash and the size their entry names. A fetch takes at most 15 s and 16 MiB,
-  verified assets are kept in a 64 MiB LRU, and a failure is logged and makes the asset not found. Every
-  other hash goes to `next`. `sparrow hub` wires it in front of `assetsDir`.
 - Contexts are 16 random bytes, bound to the node link they were issued on, valid while the call is
   open and 2 s after (never after its deadline); when the grace period ends the hub ends nested calls
   still carrying it with `permission_denied` (Error to the node, Cancel to the callee).
@@ -349,11 +340,11 @@ cat > hub.json <<'JSON'
 { "webtransport": "127.0.0.1:4433", "websocket": "127.0.0.1:4434", "selfSigned": true, "dataDir": "./data",
   "bootstrap": [{"principal": "user:admin", "credential": "change-me"}],
   "tokens": [{"token": "alice", "principal": "user:alice"}],
-  "web": {"assetsDir": "./assets", "minHostApi": "3.0.0"} }
+  "web": true }
 JSON
 bin/sparrow hub -config hub.json -addr-file addrs.json     # addrs.json gets "web": "https://127.0.0.1:4434"
 curl -k -H 'Authorization: Bearer alice' -H 'Content-Type: application/json' \
-     -d '{"client": {"name": "x", "hostApi": "3.2.0"}}' https://127.0.0.1:4434/sparrow/connect
+     -d '{"client": {"name": "x"}}' https://127.0.0.1:4434/sparrow/connect
 ```
 
 A login mount's tokens come from a credential source of the static file,
@@ -363,13 +354,9 @@ link is `{"mount": {"login": {"origin": "https://hub.example.com", "source": "of
 then signs in with it; a commit that names an unknown source is invalid. Unknown keys are refused.
 
 `"web": true` turns the profile on with the defaults. Package `web` serves `POST /sparrow/connect`
-(static bearer tokens, or any `web.Authenticator`), `GET /sparrow/schema/{hash}` and
-`GET /sparrow/assets/{hash}` on both listeners; tickets go in `Hello` and `AuthRefresh` as
-`["bearer", ticket]`. Asset files live in `assetsDir` under any name and are found by content hash;
-the facets' manifests name them, and a facet names its manifest by its hash in `sparrow.assets`. The
-document extension `ref.web` (a CBOR map of `web.*` annotations) puts `web.apply` and client
-configuration at the top level of every schema. `sparrow echo -asset-manifest file.cbor` names a
-manifest. Details: sparrow.reference_server.web_profile.
+(static bearer tokens, or any `web.Authenticator`) and
+`GET /sparrow/schema/{hash}` on both listeners; tickets go in `Hello` and `AuthRefresh` as
+`["bearer", ticket]`. Details: sparrow.reference_server.web_profile.
 
 People sign in through trusted issuers, a list in the static file (changing it needs a restart):
 `"issuers": [{"issuer": "https://login.example.com", "clientId": "…", "audience": "…"}]`. Each has an

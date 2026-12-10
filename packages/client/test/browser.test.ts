@@ -4,9 +4,8 @@
 //   - real window.fetch (CORS + Authorization), real WebCrypto Ed25519
 //   - real HTTP/3 WebTransport (default, with serverCertificateHashes) + leased streams
 //   - real WebSocket fallback when WebTransport is disabled
-//   - real blob: URL ESM import() and hash-verified host.assets.url() CSS loading
-//   - a reload that loads the same modules again
-//   - live SchemaUpdate hot-dispose & hot-reload, plus Alice/Bob policy isolation
+//   - a reload that connects again
+//   - live SchemaUpdates as a node is disabled and enabled, plus Alice/Bob policy isolation
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
@@ -15,7 +14,7 @@ import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { eventually, writeModuleBundle } from './helpers.js';
+import { eventually } from './helpers.js';
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const GO_DIR = join(ROOT_DIR, 'go');
@@ -123,7 +122,7 @@ async function launchCDP(bin: string, profileDir: string) {
   };
 }
 
-describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocket + blob ESM)', () => {
+describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocket)', () => {
   let workDir = '';
   let hubBin = '';
   let adminBin = '';
@@ -151,52 +150,9 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
     if (workDir) rmSync(workDir, { recursive: true, force: true });
   });
 
-  it('connects over WebTransport by default, falls back to WebSocket, loads blob ESM + CSS assets, and reconciles live SchemaUpdates', async () => {
-    const modsDir = join(workDir, 'mods');
+  it('connects over WebTransport by default, falls back to WebSocket, and follows live SchemaUpdates', async () => {
     const dataDir = join(workDir, 'data');
-    mkdirSync(modsDir, { recursive: true });
     mkdirSync(dataDir, { recursive: true });
-
-    const cssBytes = new TextEncoder().encode('.feat-badge { color: rgb(52, 211, 153); }\n');
-
-    const shellCode = `
-      export default function register(host) {
-        const root = host.shared.mount;
-        root.innerHTML = '<div id="slots"></div>';
-        const slots = root.querySelector('#slots');
-        const map = new Map();
-        host.provide('shell.ui', {
-          add(id, html) {
-            const el = document.createElement('div');
-            el.dataset.mod = id;
-            el.innerHTML = html;
-            slots.appendChild(el);
-            map.set(id, el);
-            return () => { el.remove(); map.delete(id); };
-          },
-          count() { return map.size; },
-        });
-        host.onDispose(() => { root.innerHTML = ''; });
-      }
-    `;
-    const featCode = `
-      export default async function register(host) {
-        const cssUrl = await host.assets.url('feat.css');
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = cssUrl;
-        document.head.appendChild(link);
-        const who = await host.session.call('feat', 'whoami');
-        const rev = await host.session.call('feat', 'reverse', 'Sparrow');
-        const remove = host.get('shell.ui').add(host.module.id, '<span class="feat-badge">' + who + ':' + rev + '</span>');
-        host.onDispose(() => { remove(); link.remove(); });
-      }
-    `;
-
-    const shellCbor = join(workDir, 'shell.cbor');
-    const featCbor = join(workDir, 'feat.cbor');
-    writeModuleBundle(modsDir, shellCbor, 'shell.app', '1.0.0', [], shellCode);
-    writeModuleBundle(modsDir, featCbor, 'feat.ui', '1.0.0', ['shell.app'], featCode, { 'feat.css': { bytes: cssBytes, mediaType: 'text/css' } });
 
     const hubCfg = join(workDir, 'hub.json');
     const addrFile = join(workDir, 'addrs.json');
@@ -213,7 +169,7 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
           { token: 'alice-token', principal: 'user:alice', groups: ['group:all', 'group:beta'] },
           { token: 'bob-token', principal: 'user:bob', groups: ['group:all'] },
         ],
-        web: { assetsDir: modsDir, minHostApi: '3.0.0' },
+        web: true,
         allowedOrigins: ['*'],
         log: 'warn',
       }),
@@ -247,21 +203,19 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
     };
     commit(true);
 
-    procs.push(spawn(echoBin, ['echo', '-id', 'shell', '-hub', addrs.websocket, '-credential', 'shell-secret', '-asset-manifest', shellCbor, '-backoff', '50ms'], { stdio: 'ignore' }));
-    const featArgs = ['echo', '-id', 'feat', '-hub', addrs.websocket, '-credential', 'feat-secret', '-asset-manifest', featCbor, '-backoff', '50ms'];
+    procs.push(spawn(echoBin, ['echo', '-id', 'shell', '-hub', addrs.websocket, '-credential', 'shell-secret', '-backoff', '50ms'], { stdio: 'ignore' }));
+    const featArgs = ['echo', '-id', 'feat', '-hub', addrs.websocket, '-credential', 'feat-secret', '-backoff', '50ms'];
     const featNode = spawn(echoBin, featArgs, { stdio: 'ignore' });
     procs.push(featNode);
 
     const html = `<!doctype html><html><head><meta charset="utf-8" />
       <script type="importmap">{"imports":{"@aiviarium/sparrow":"/packages/sparrow/dist/index.js","@aiviarium/sparrow-client":"/packages/client/dist/index.js"}}</script>
-      </head><body><div id="mount"></div><script type="module">
-        import { createHull } from '@aiviarium/sparrow-client';
-        window.bootHull = async ({ token, disableWT }) => {
-          if (window._hull) await window._hull.stop();
-          const hull = createHull({
+      </head><body><script type="module">
+        import { createHubConnection } from '@aiviarium/sparrow-client';
+        window.connectAs = async ({ token, disableWT }) => {
+          if (window._conn) await window._conn.stop();
+          const conn = createHubConnection({
             baseUrl: ${JSON.stringify(addrs.web)},
-            hostApi: '3.2.0',
-            shared: { mount: document.getElementById('mount') },
             WebTransport: disableWT ? undefined : globalThis.WebTransport,
             connectTransport: disableWT
               ? async (ep, opts) => {
@@ -272,10 +226,11 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
             authorize: ({ headers }) => { headers.Authorization = 'Bearer ' + token; },
             reconnect: false,
           });
-          window._hull = hull;
-          await hull.start();
-          return { binding: hull.state.binding, modules: hull.loadedModules().map((m) => m.id) };
+          window._conn = conn;
+          await conn.start();
+          return { binding: conn.state.binding, facets: window.facetNames() };
         };
+        window.facetNames = () => window._conn.schema.facets.map((f) => f.name).filter((n) => !n.startsWith('sparrow')).sort();
       </script></body></html>`;
 
     const MIME: Record<string, string> = { '.js': 'text/javascript', '.html': 'text/html', '.map': 'application/json' };
@@ -310,64 +265,50 @@ describe.skipIf(!runBrowser)('real Chromium browser E2E (WebTransport + WebSocke
       await cdp.send('Page.navigate', { url: `http://127.0.0.1:${pagePort}/` });
       await new Promise((r) => setTimeout(r, 400));
 
-      // 1. Alice connects over WebTransport (default) and boots shell.app + feat.ui + feat.css.
-      const r1 = await cdp.evalJS<{ binding: string; modules: string[] }>(`window.bootHull({ token: 'alice-token', disableWT: false })`);
-      expect(r1.binding).toBe('webtransport');
-      const waitText = async (substr: string) => {
-        const deadline = Date.now() + 10_000;
-        while (Date.now() < deadline) {
-          const t = await cdp.evalJS<string>(`document.getElementById('mount').innerText`);
-          if (t.includes(substr)) return t;
-          await new Promise((r) => setTimeout(r, 100));
-        }
-        throw new Error(`timed out waiting for ${substr}`);
-      };
-      await waitText('user:alice:worrapS');
-      const color = await cdp.evalJS<string>(`getComputedStyle(document.querySelector('.feat-badge')).color`);
-      expect(color).toBe('rgb(52, 211, 153)');
-
-      // 2. Disable feat on hub -> hot-dispose in browser.
-      commit(false);
-      {
-        const deadline = Date.now() + 10_000;
-        while (Date.now() < deadline) {
-          const mods = await cdp.evalJS<string[]>(`window._hull.loadedModules().map((m) => m.id)`);
-          if (mods.length === 1 && mods[0] === 'shell.app') break;
-          await new Promise((r) => setTimeout(r, 100));
-        }
-        expect(await cdp.evalJS<string[]>(`window._hull.loadedModules().map((m) => m.id)`)).toEqual(['shell.app']);
-      }
-
-      // 3. Re-enable feat -> hot-reload in browser.
-      commit(true);
-      await waitText('user:alice:worrapS');
-
-      // 3b. sparrow.nodes: the feat node dies -> the page sees it offline, and online again when it dials back in.
-      const waitFor = async (expr: string, what: string) => {
-        const deadline = Date.now() + 15_000;
+      const waitFor = async (expr: string, what: string, ms = 15_000) => {
+        const deadline = Date.now() + ms;
         while (Date.now() < deadline) {
           if (await cdp.evalJS<boolean>(expr)) return;
           await new Promise((r) => setTimeout(r, 50));
         }
         throw new Error(`timed out waiting for ${what}`);
       };
-      expect(await cdp.evalJS<boolean>(`window._hull.isOffline('feat')`)).toBe(false);
+
+      // 1. Alice connects over WebTransport (default), sees shell and feat, and calls feat.
+      const r1 = await cdp.evalJS<{ binding: string; facets: string[] }>(`window.connectAs({ token: 'alice-token', disableWT: false })`);
+      expect(r1.binding).toBe('webtransport');
+      await waitFor(`window.facetNames().includes('feat')`, 'feat in the page');
+      expect(await cdp.evalJS<string>(`window._conn.session.call('feat', 'whoami')`)).toBe('user:alice');
+      expect(await cdp.evalJS<string>(`window._conn.session.call('feat', 'reverse', 'Sparrow')`)).toBe('worrapS');
+
+      // 2. Disable feat on the hub -> it leaves the page's schema.
+      commit(false);
+      await waitFor(`!window.facetNames().includes('feat')`, 'feat to leave the schema');
+      expect(await cdp.evalJS<string[]>(`window.facetNames()`)).toEqual(['shell']);
+
+      // 3. Re-enable feat -> it is back, and callable.
+      commit(true);
+      await waitFor(`window.facetNames().includes('feat')`, 'feat back in the schema');
+      expect(await cdp.evalJS<string>(`window._conn.session.call('feat', 'reverse', 'Sparrow')`)).toBe('worrapS');
+
+      // 3b. sparrow.nodes: the feat node dies -> the page sees it offline, and online again when it dials back in.
+      expect(await cdp.evalJS<boolean>(`window._conn.isOffline('feat')`)).toBe(false);
       featNode.kill('SIGKILL');
-      await waitFor(`window._hull.isOffline('feat')`, 'feat offline in the page');
-      expect(await cdp.evalJS<boolean>(`window._hull.isOffline('shell')`)).toBe(false);
+      await waitFor(`window._conn.isOffline('feat')`, 'feat offline in the page');
+      expect(await cdp.evalJS<boolean>(`window._conn.isOffline('shell')`)).toBe(false);
       const featAgain = spawn(echoBin, featArgs, { stdio: 'ignore' });
       procs.push(featAgain);
-      await waitFor(`!window._hull.isOffline('feat')`, 'feat online again in the page');
+      await waitFor(`!window._conn.isOffline('feat')`, 'feat online again in the page');
 
-      // 4. Bob connects over WebSocket fallback -> only sees shell.app.
-      const rBob = await cdp.evalJS<{ binding: string; modules: string[] }>(`window.bootHull({ token: 'bob-token', disableWT: true })`);
+      // 4. Bob connects over the WebSocket fallback -> only sees shell.
+      const rBob = await cdp.evalJS<{ binding: string; facets: string[] }>(`window.connectAs({ token: 'bob-token', disableWT: true })`);
       expect(rBob.binding).toBe('websocket');
-      expect(rBob.modules).toEqual(['shell.app']);
+      expect(rBob.facets).toEqual(['shell']);
 
-      // 5. Alice reloads over WebTransport.
-      const rReload = await cdp.evalJS<{ binding: string; modules: string[] }>(`window.bootHull({ token: 'alice-token', disableWT: false })`);
+      // 5. Alice reconnects over WebTransport.
+      const rReload = await cdp.evalJS<{ binding: string; facets: string[] }>(`window.connectAs({ token: 'alice-token', disableWT: false })`);
       expect(rReload.binding).toBe('webtransport');
-      expect(rReload.modules).toEqual(['shell.app', 'feat.ui']);
+      expect(rReload.facets).toEqual(['feat', 'shell']);
 
       expect(cdp.errors).toEqual([]);
     } finally {

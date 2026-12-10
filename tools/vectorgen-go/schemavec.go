@@ -218,7 +218,7 @@ func chartsFacet(o chartsOpts) []any {
 			themeMethods = append(themeMethods, draw)
 		}
 		services = append(services, service(1, "Themes", themeMethods, nil))
-		an = ann{"doc": "Chart rendering.", "sparrow.assets": chartsManifestHash()}
+		an = ann{"doc": "Chart rendering."}
 	}
 	var impl []byte
 	if o.implements {
@@ -235,7 +235,7 @@ func chartsV1() []any {
 
 func serverSchemaInput() []any {
 	return schemaDoc("acme.host", "2026.12.1", list(notesV1(), chartsV1()),
-		ann{"web.apply": "reload"})
+		ann{"ui.layout": "wide"})
 }
 
 func clientSchemaInput() []any {
@@ -270,7 +270,7 @@ func deltaB() []any {
 	return []any{
 		[]any{1, facetCharts},
 		[]any{0, chartsV2()},
-		[]any{2, ann{"web.apply": "hot"}},
+		[]any{2, ann{"ui.layout": "compact"}},
 	}
 }
 
@@ -354,7 +354,7 @@ func schemaVectors() O {
 			"hash_input_diag", diag(hb), "hash_input_cbor", hx(hb), "facet_hash", hx(facetHash(p))))
 	}
 	facetVec("facet/acme-notes", "Facet 16 'acme.notes': a struct with a tombstoned field (tag 5, flag 0x4) and a deprecated field, a sparse struct, an enum, a union, an alias, two services, method flags incl. 0x8 and 0x10, sigils of all three kinds, retired IDs. Input unsorted.", notesV1())
-	facetVec("facet/acme-charts", "Facet 17 'acme.charts': implements interface acme.charts.Renderer under its own names and annotations, adds a type and a service of its own, and names its asset manifest in sparrow.assets.", chartsV1())
+	facetVec("facet/acme-charts", "Facet 17 'acme.charts': implements interface acme.charts.Renderer under its own names and annotations, and adds a type and a service of its own.", chartsV1())
 
 	iface := rendererIface()
 	ic := canonicalIface(iface)
@@ -481,7 +481,7 @@ func schemaVectors() O {
 			"facet_hashes", facetHashes(input),
 			"hash_input", tj(hi), "hash_input_diag", diag(hb), "hash_input_cbor", hx(hb), "hash", hx(schemaHash(input))))
 	}
-	schemaVec("schema/server-base", "Server schema 'acme.host' with facets 16 (acme.notes) and 17 (acme.charts), listed by ID as sparrow.schema.ids requires (their contents unsorted), and top-level web.* annotations (web.apply, web.keys with the acme certificate, web.revoked). The schema hash covers [format, name, version, [* [facet_id, facet_name, facet_hash]], annotations].", serverSchemaInput())
+	schemaVec("schema/server-base", "Server schema 'acme.host' with facets 16 (acme.notes) and 17 (acme.charts), listed by ID as sparrow.schema.ids requires (their contents unsorted), and a top-level annotation (ui.layout). The schema hash covers [format, name, version, [* [facet_id, facet_name, facet_hash]], annotations].", serverSchemaInput())
 	// A facet with an ID this spec does not define: ignored by every
 	// check, but the schema hash still covers it
 	// (schema.ids.unknown_reserved_facets).
@@ -634,7 +634,7 @@ func schemaVectors() O {
 		{"schema/delta-invalid-major-in-place", "Replace facet 16 in place with version 2.0.0. A new major version is a new facet (sparrow.hub.composition), so an in-place replace across majors is rejected.",
 			"schema/delta-1-replace-facet", "major_version_changed", r.a, []any{[]any{0, mod(func(p []any) { p[pVersion] = "2.0.0" })}}},
 		{"schema/delta-invalid-float", "Top-level annotations containing a float. Canonical data MUST NOT contain floats (sparrow.encoding.canonical).",
-			"schema/delta-1-replace-facet", "float_in_canonical_data", r.a, []any{[]any{2, ann{"web.apply": "hot", "ui.scale": 1.5}}}},
+			"schema/delta-1-replace-facet", "float_in_canonical_data", r.a, []any{[]any{2, ann{"ui.layout": "compact", "ui.scale": 1.5}}}},
 		{"schema/delta-invalid-facet-name-non-ascii", "Add a facet named 'acme.caf\u00e9'. Facet names match [a-z0-9-]+(\\.[a-z0-9-]+)*, ASCII only (sparrow.schema.ids).",
 			"schema/delta-1-replace-facet", "invalid_name", r.a, []any{[]any{0, facetDoc(19, "acme.caf\u00e9", "1.0.0", nil, nil, nil, nil, nil, nil)}}},
 		{"schema/delta-invalid-facet-name-uppercase", "Add a facet named 'Acme.Tools': upper case is outside the facet-name grammar.",

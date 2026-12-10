@@ -20,7 +20,7 @@ import {
 import { checkValue } from './lib/value.mjs';
 import { checkCompat } from './lib/compat.mjs';
 import {
-  assetHash, compositePublicFromSeed, compositeRepresentative, compositeVerify, ed25519Sign, ed25519Verify, hasMLDSA, moduleInFacet,
+  compositePublicFromSeed, compositeRepresentative, compositeVerify, ed25519Sign, ed25519Verify, hasMLDSA,
   privateKeyFromSeed, publicKeyRaw, sha256,
 } from './lib/signing.mjs';
 
@@ -524,144 +524,6 @@ function checkSchema(v) {
 }
 
 // ---------------------------------------------------------------------------
-// assets.json
-
-const ASSET_KIND = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/;
-
-/** A field of a decoded CBOR map, however the decoder represents it. */
-const field = (m, k) => (m instanceof Map ? m.get(k) : m?.[k]);
-const hasField = (m, k) => (m instanceof Map ? m.has(k) : m !== null && typeof m === 'object' && k in m);
-const mapValues = (m) => (m instanceof Map ? [...m.values()] : Object.values(m ?? {}));
-
-/** A CBOR map with text keys (Map(String, Any)), however the decoder represents it. */
-function textKeyedMap(v) {
-  if (v instanceof Map) return [...v.keys()].every((k) => typeof k === 'string');
-  return v !== null && typeof v === 'object' && !Array.isArray(v) && !(v instanceof Uint8Array);
-}
-
-/** Reads the meta of a web.module entry (web_module): a semver version, a
- * hostApi range, deps of module ids, load, and files naming web.file
- * entries of the same manifest. */
-function moduleMetaOk(e, fileHashes) {
-  const meta = field(e, 'meta');
-  if (meta === undefined || meta === null) return false;
-  const version = field(meta, 'version');
-  if (typeof version !== 'string' || !/^\d+\.\d+\.\d+/.test(version)) return false;
-  if (typeof field(meta, 'hostApi') !== 'string') return false;
-  const deps = field(meta, 'deps');
-  if (deps !== undefined && !Array.isArray(deps)) return false;
-  const load = field(meta, 'load');
-  if (load !== undefined && load !== 'eager' && load !== 'lazy') return false;
-  const files = field(meta, 'files');
-  if (files !== undefined) {
-    for (const h of mapValues(files)) {
-      if (!(h instanceof Uint8Array) || h.length !== 33 || h[0] !== 1 || !fileHashes.has(hex(h))) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
-function checkAssets(v) {
-  switch (v.type) {
-    case 'manifest_case': {
-      const b = unhex(v.manifest_cbor);
-      checkEq(b.length, v.manifest_length, v, 'manifest length');
-      checkEq(hex(assetHash(b)), v.manifest_hash, v, 'manifest hash');
-      checkEq(`/sparrow/assets/${Buffer.from(unhex(v.manifest_hash)).toString('base64url')}`, v.asset_url, v, 'asset url');
-      // A valid manifest is at most 1 MiB, in Core Deterministic Encoding
-      // (which the CDE decoder enforces), and every entry has the keys the
-      // asset_manifest format requires, with the types it gives.
-      let decoded = null;
-      let valid = b.length <= 2 ** 20;
-      if (valid) {
-        try {
-          decoded = decodeCDE(b);
-        } catch {
-          valid = false;
-        }
-      }
-      let entries = null;
-      if (valid) {
-        entries = valid ? field(decoded, 'assets') : null;
-        valid = Array.isArray(entries) && entries.every(
-          (e) => e !== null && typeof e === 'object' && !Array.isArray(e)
-            && field(e, 'hash') instanceof Uint8Array && field(e, 'hash').length === 33 && field(e, 'hash')[0] === 1
-            && typeof field(e, 'kind') === 'string' && ASSET_KIND.test(field(e, 'kind'))
-            && typeof field(e, 'mediaType') === 'string'
-            && Number.isInteger(field(e, 'size'))
-            && (field(e, 'meta') === undefined || textKeyedMap(field(e, 'meta'))),
-        );
-      }
-      checkEq(valid, v.valid, v, 'manifest validity');
-      if (!valid) break;
-      for (const e of entries) {
-        check(e !== null && typeof e === 'object' && !Array.isArray(e), v, 'an entry is a map');
-        const hash = field(e, 'hash');
-        check(hash instanceof Uint8Array && hash.length === 33 && hash[0] === 1, v, 'entry hash format');
-        check(typeof field(e, 'kind') === 'string' && ASSET_KIND.test(field(e, 'kind')), v, `kind grammar: ${field(e, 'kind')}`);
-        check(typeof field(e, 'mediaType') === 'string', v, 'mediaType is text');
-        check(Number.isInteger(field(e, 'size')), v, 'size is an integer');
-      }
-      // The modules the client uses, and the ones it skips.
-      const fileHashes = new Set(entries.filter((e) => field(e, 'kind') === 'web.file').map((e) => hex(field(e, 'hash'))));
-      const uses = [];
-      const skipped = [];
-      for (const e of entries) {
-        if (field(e, 'kind') !== 'web.module') continue;
-        const id = field(e, 'name');
-        const ok = typeof id === 'string' && moduleInFacet(v.facet_name, id) && moduleMetaOk(e, fileHashes);
-        if (ok) uses.push(id);
-        else skipped.push(id ?? '');
-      }
-      check(eqTJ([...uses].sort(), [...v.client_uses].sort()), v, `the client uses ${JSON.stringify(uses)}`);
-      check(eqTJ([...skipped].sort(), [...v.skipped_modules].sort()), v, `the client skips ${JSON.stringify(skipped)}`);
-      break;
-    }
-    case 'asset_reference': {
-      // A facet's sparrow.assets must be a byte string holding a hash in
-      // the hash format (assets.reference).
-      const d = decode(unhex(v.annotation_cbor));
-      const ok = d instanceof Uint8Array && d.length === 33 && d[0] === 1;
-      checkEq(ok, v.expected_ok, v, 'reference shape');
-      if (v.expected_ok) checkEq(hex(d), v.hash, v, 'the reference names the manifest');
-      break;
-    }
-    case 'module_scope':
-      checkEq(moduleInFacet(v.facet_name, v.module_id), v.expected_valid, v, 'module id within facet name');
-      break;
-    case 'facet_web_keys': {
-      // A facet carries no web.* key a client honours: it ignores them all.
-      const keys = Object.keys(v.facet_annotations).filter((k) => k.startsWith('web.'));
-      check(eqTJ([], v.honoured_web_keys), v, 'no honoured keys');
-      check(eqTJ(keys.sort(), [...v.ignored_web_keys].sort()), v, 'ignored keys');
-      break;
-    }
-    default: check(false, v, `unknown type ${v.type}`);
-  }
-}
-
-function checkSchemaAssets() {
-  // Every manifest a facet of the server schema names is an assets vector,
-  // and its modules are named after the facet.
-  const base = byName.get('schema/server-base');
-  const fake = { name: 'schema/server-base (sparrow.assets)' };
-  for (const p of base.input[3]) {
-    const ref = p[P.ann]['sparrow.assets'];
-    if (!ref) continue;
-    check(ref.$bytes !== undefined, fake, 'sparrow.assets is a byte string');
-    const vec = [...byName.values()].find((x) => x.type === 'manifest_case' && x.manifest_hash === ref.$bytes);
-    check(Boolean(vec), fake, `the manifest of ${p[P.name]} is an assets vector`);
-    if (!vec) continue;
-    checkEq(vec.valid, true, fake, 'the schema names a valid manifest');
-    for (const id of vec.client_uses) {
-      check(moduleInFacet(p[P.name], id), fake, `module ${id} in facet ${p[P.name]}`);
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
 // status.json
 
 const CORE_NAMES = ['ok', 'cancelled', 'unknown', 'invalid_argument', 'deadline_exceeded', 'not_found', 'already_exists',
@@ -1069,7 +931,6 @@ const dispatch = {
   'calls.json': (v) => (v.type === 'unimplemented' ? checkUnimplemented(v) : checkMessage(v)),
   'credit.json': checkCredit,
   'schema.json': checkSchema,
-  'assets.json': checkAssets,
   'status.json': checkStatus,
   'hub.json': checkHub,
   'admin.json': checkAdmin,
@@ -1517,9 +1378,6 @@ for (const [f, doc] of Object.entries(files)) {
   const before = failures.length;
   for (const v of doc.vectors) {
     try { fn(v, doc); } catch (e) { failures.push(`${v.name}: exception ${e.stack}`); }
-  }
-  if (f === 'schema.json') {
-    try { checkSchemaAssets(); } catch (e) { failures.push(`schema assets: exception ${e.stack}`); }
   }
   total += doc.vectors.length;
   console.log(`${f.padEnd(16)} ${String(doc.vectors.length).padStart(3)} vectors  ${failures.length === before ? 'ok' : `${failures.length - before} FAILED`}`);

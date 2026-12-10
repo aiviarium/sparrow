@@ -1,8 +1,7 @@
 // Conformance: every vector of ../test-vectors in the areas this library
 // covers (encoding, framing, handshake, calls, credit, schema, status, admin
-// interface values, the interfaces of the hub facets). assets.json (assets,
-// tested in @aiviarium/sparrow-client) and hub.json (Hub Profile forwarding, and the hub's
-// gaining of interface documents, its offline facets and its mounts) are out of scope and skipped explicitly; the
+// interface values, the interfaces of the hub facets). hub.json (Hub Profile forwarding, and the hub's
+// gaining of interface documents, its offline facets and its mounts) is out of scope and skipped explicitly; the
 // coverage is printed at the end.
 import { afterAll, describe, expect, it } from 'vitest';
 import { Float, Writer, bytesEqual, decode, encode, isCanonical, Reader } from '../src/cbor.js';
@@ -597,8 +596,8 @@ describe('hubfacets.json (interface documents of the hub facets; schema layer on
 });
 
 describe('out of scope', () => {
-  for (const f of ['assets.json', 'hub.json']) {
-    it(`${f} is skipped (assets are the client package's; Hub Profile forwarding is out of scope)`, () => {
+  for (const f of ['hub.json']) {
+    it(`${f} is skipped (Hub Profile forwarding is out of scope)`, () => {
       for (const v of loadVectors(f).vectors) {
         void v;
         count(f, false);

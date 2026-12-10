@@ -191,7 +191,7 @@ func reservedFacet() *Facet {
 
 func baseSchema() *Schema {
 	return &Schema{Format: 2, Name: "acme.host", Version: "1", Facets: []Facet{*reservedFacet(), *base()},
-		Annotations: Annotations{"web.apply": cbor.AppendText(nil, "hot")}}
+		Annotations: Annotations{"ui.layout": cbor.AppendText(nil, "compact")}}
 }
 
 func TestValidateSchema(t *testing.T) {

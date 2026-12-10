@@ -30,7 +30,6 @@ import (
 	"github.com/aiviarium/sparrow/go/transport"
 	"github.com/aiviarium/sparrow/go/transport/websocket"
 	"github.com/aiviarium/sparrow/go/transport/webtransport"
-	"github.com/aiviarium/sparrow/go/web"
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
@@ -155,7 +154,7 @@ type nodeFacet struct {
 }
 
 // checkNodeFacets checks a node's schema (sparrow.hub.node_links and sparrow.hub.composition): structural rules
-// (node-ID prefix, no re-exported imports, a valid sparrow.assets reference) return an error
+// (node-ID prefix, no re-exported imports) return an error
 // carrying the GoAway code; per-facet compatibility and implements failures
 // quarantine only the offending facet rather than refusing the node.
 func (h *Hub) checkNodeFacets(n *node, sc *schema.Schema) ([]nodeFacet, []admin.QuarantinedFacet, error) {
@@ -204,13 +203,6 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 		// its checks are skipped and nothing is called on it
 		// (schema.ids.unknown_reserved_facets).
 		reserved := f.ID < schema.FirstFreeFacetID
-		if !reserved {
-			if err := web.CheckFacet(f); err != nil {
-				// A facet's manifest reference must be well formed
-				// (sparrow.assets.reference.malformed_reference).
-				return nil, nil, &session.Error{Code: status.InvalidArgument, Message: err.Error()}
-			}
-		}
 		k := facetKey{node: n.id, name: f.Name, major: schema.Major(f.Version)}
 		nf := nodeFacet{local: f.ID, key: k, def: sealed(f)}
 		if id, ok := h.tab.lookup(k); ok {
@@ -779,21 +771,6 @@ func (h *Hub) reconfigure(n *node, old *admin.NodeConfig, moved bool) {
 		n.stopLink("node reconfigured")
 		n.begin()
 	}
-}
-
-// WebExtension is the document extension holding the top-level web.*
-// schema annotations (web.apply and client configuration) a hub with the
-// Web Profile publishes: a CBOR map from annotation key to value
-// (sparrow.web.modules.client_configuration).
-const WebExtension = "ref.web"
-
-func (h *Hub) validateExtension(nodeID, key string, v []byte) error {
-	switch {
-	case nodeID == "" && key == WebExtension && h.o.Web:
-		_, err := web.ParseTopLevel(v)
-		return err
-	}
-	return admin.ErrUnsupported
 }
 
 // begin starts a new or newly enabled node as its configuration says: a

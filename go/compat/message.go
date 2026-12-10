@@ -75,12 +75,6 @@ func ProtocolMessage(self Self, versions, offered []uint64) string {
 	return "The hub speaks Sparrow protocol " + itoa(server) + ", and " + self.me() + " speaks " + itoa(client) + ". " + action + "."
 }
 
-// HostAPIMessage words a 426 of /connect: min is the minimum host API the
-// hub is configured with and have the client's own.
-func HostAPIMessage(self Self, min, have string) string {
-	return "The hub needs host API " + min + ", and " + self.me() + " has " + have + ". Update " + self.meName() + "."
-}
-
 func maxOf(xs []uint64) uint64 {
 	var m uint64
 	for _, x := range xs {

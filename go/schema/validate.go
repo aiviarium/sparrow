@@ -434,8 +434,8 @@ type ValidateOptions struct {
 
 // Validate checks a received schema document (sparrow.schema.canonical_form, rule 3, and
 // sparrow.schema.ids): the format, no floats anywhere, facets listed sorted by ID,
-// unique facet IDs and names, no reserved facet ID other than 1, facet 1
-// matching sparrow.web by name and facet hash, and every facet valid.
+// unique facet IDs and names, and every facet valid. A facet with a reserved
+// ID is ignored, not checked.
 func (s *Schema) Validate() error { return s.ValidateWith(ValidateOptions{}) }
 
 // checkOrder checks that the facets are listed sorted by ID, without

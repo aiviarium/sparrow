@@ -15,7 +15,6 @@ import (
 	"github.com/aiviarium/sparrow/go/nodesiface"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
-	"github.com/aiviarium/sparrow/go/web"
 )
 
 type viewKind int
@@ -388,15 +387,6 @@ func (h *Hub) viewForLocked(v *viewer) *schema.Schema {
 	}
 	if q := v.quarantinedLocked(); len(q) > 0 {
 		sc.Annotations[session.QuarantinedAnnotation] = quarantinedAnnotation(q)
-	}
-	if h.o.Web && h.cfg != nil {
-		if v, ok := h.cfg.Extensions[WebExtension]; ok {
-			if anns, err := web.ParseTopLevel(v); err == nil {
-				for k, a := range anns {
-					sc.Annotations[k] = a
-				}
-			}
-		}
 	}
 	return sc
 }

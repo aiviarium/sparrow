@@ -14,7 +14,7 @@ import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { eventually, writeModuleBundle } from './helpers.js';
+import { eventually } from './helpers.js';
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const GO_DIR = join(ROOT_DIR, 'go');
@@ -136,11 +136,9 @@ describe.skipIf(!runStress)('real Chromium browser stress test (file transfers +
     tmp = mkdtempSync(join(tmpdir(), 'sparrow-stress-'));
     const binDir = join(tmp, 'bin');
     const storeDir = join(tmp, 'store');
-    const modsDir = join(tmp, 'mods');
     const profileDir = join(tmp, 'chrome-profile');
     mkdirSync(binDir, { recursive: true });
     mkdirSync(storeDir, { recursive: true });
-    mkdirSync(modsDir, { recursive: true });
     mkdirSync(profileDir, { recursive: true });
 
     const hubBin = join(binDir, 'sparrow');
@@ -148,19 +146,7 @@ describe.skipIf(!runStress)('real Chromium browser stress test (file transfers +
     const echoBin = join(binDir, 'sparrow');
     execFileSync('go', ['build', '-o', hubBin, './cmd/sparrow'], { cwd: GO_DIR, stdio: 'pipe' });
 
-    writeModuleBundle(
-      modsDir,
-      join(tmp, 'files-manifest.cbor'),
-      'files.app',
-      '1.0.0',
-      [],
-      `export default function register(host) {
-        window.__stressHost = host;
-        host.onDispose(() => { window.__stressHost = null; });
-      }`,
-    );
-
-    // Start static server for the hull page + dist bundles.
+    // Start static server for the page + dist bundles.
     httpSrv = http.createServer((req, res) => {
       const urlPath = (req.url || '/').split('?')[0];
       if (urlPath === '/favicon.ico') {
@@ -172,20 +158,19 @@ describe.skipIf(!runStress)('real Chromium browser stress test (file transfers +
         const html = `<!doctype html><html><body><script type="importmap">
 {"imports":{"@aiviarium/sparrow":"/sparrow/index.js","@aiviarium/sparrow/websocket":"/sparrow/transport/websocket.js","@aiviarium/sparrow/webtransport":"/sparrow/transport/webtransport.js","@aiviarium/sparrow-client":"/client/index.js"}}
 </script><script type="module">
-import { createHull } from '@aiviarium/sparrow-client';
+import { createHubConnection } from '@aiviarium/sparrow-client';
 window.__hubUrl = '${hubHttpUrl}';
-window.__hull = null;
+window.__conn = null;
 window.__origWT = window.WebTransport;
 window.__connect = async (mode) => {
-  if (window.__hull) { await window.__hull.stop(); window.__hull = null; }
+  if (window.__conn) { await window.__conn.stop(); window.__conn = null; }
   if (mode === 'ws') { window.WebTransport = undefined; } else { window.WebTransport = window.__origWT; }
-  const h = createHull({
+  const h = createHubConnection({
     baseUrl: window.__hubUrl,
     authorize: ({ headers }) => { headers.Authorization = 'Bearer alice-tok'; },
-    hostApi: '3.1.0',
     reconnect: false,
   });
-  window.__hull = h;
+  window.__conn = h;
   await h.start();
   return h.state.binding;
 };
@@ -219,7 +204,7 @@ window.__ready = true;
       dataDir: storeDir,
       bootstrap: [{ principal: 'user:admin', credential: 'admin-tok' }],
       tokens: [{ token: 'alice-tok', principal: 'user:alice' }],
-      web: { assetsDir: modsDir, minHostApi: '3.0.0' },
+      web: true,
       allowedOrigins: ['*'],
       log: 'warn',
     };
@@ -246,7 +231,7 @@ window.__ready = true;
 
     filesProc = spawn(
       echoBin,
-      ['echo', '-id', 'files', '-hub', addrs.websocket, '-credential', 'files-cred', '-asset-manifest', join(tmp, 'files-manifest.cbor'), '-backoff', '50ms'],
+      ['echo', '-id', 'files', '-hub', addrs.websocket, '-credential', 'files-cred', '-backoff', '50ms'],
       { stdio: ['ignore', 'ignore', 'pipe'] },
     );
     let filesErr = '';
@@ -262,7 +247,7 @@ window.__ready = true;
     expect(t0).toBe('webtransport');
     let hasFiles = false;
     for (let i = 0; i < 100; i++) {
-      if (await chrome.evalJS<boolean>(`Boolean(window.__hull?.session?.peerFacet('files'))`)) {
+      if (await chrome.evalJS<boolean>(`Boolean(window.__conn?.session?.peerFacet('files'))`)) {
         hasFiles = true;
         break;
       }
@@ -298,7 +283,7 @@ window.__ready = true;
         burstMs: number;
         cancelAlive: string;
       }>(`(async () => {
-        const sess = window.__hull.session;
+        const sess = window.__conn.session;
         if (!sess.peerFacet('files')) throw new Error('files facet not present');
         const SIZE = 32 * 1024 * 1024;
         const p95 = (arr) => {

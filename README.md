@@ -32,7 +32,7 @@ go/                        Sparrow's Go module: libraries, the hub and the sparr
 signin/, upgrade/          Go modules a server that embeds the hub shares: sign-in providers, self-upgrade
 packages/                  The TypeScript packages, in one Bun workspace with Heron's JS packages:
   sparrow/                   @aiviarium/sparrow: CBOR, wire format, schemas, sessions, pipe/WebSocket/memory bindings
-  client/                    @aiviarium/sparrow-client: Web Profile client and the hull
+  client/                    @aiviarium/sparrow-client: Web Profile connection manager
 heron/                     Heron's Go module: the heron command, its standard packages, docs theme, editor tooling
 test-vectors/              Test vectors, one JSON file per area, and their format (README.md); scenarios/ holds
                            behaviour scenarios, scripted message sequences with expected outcomes
@@ -79,7 +79,7 @@ The spec (sparrow.schema.canonical_form) requires reference implementations to p
 interfaces, schemas, deltas and their hashes, so Go and JavaScript can confirm they agree. The vectors
 cover encoding (including the nesting limit), framing, the handshake and
 `params`, call and control messages, credit accounting, facets, interfaces, schemas, their hashes and
-deltas, web-module entries, status codes, Hub Profile forwarding and the `sparrow.hub.admin` interface.
+deltas, status codes, Hub Profile forwarding and the `sparrow.hub.admin` interface.
 Behaviour scenarios in `test-vectors/scenarios/` script whole message sequences for session tests. See [`test-vectors/README.md`](test-vectors/README.md) for the file format and the
 assumptions behind them.
 
@@ -108,7 +108,7 @@ node verify.mjs ../../test-vectors
 The verifier also checks every scenario message. It re-encodes and decodes every CBOR item with cbor2 (a different CBOR implementation
 from the generator's fxamacker/cbor). It recomputes schema canonical forms, deltas and hashes from
 the inputs, re-derives keys, key_ids and Ed25519 signatures with `node:crypto`, and verifies the ML-DSA-65 half of composite signatures with it (which is why it needs Node 24.7), and re-runs the
-module acceptance, interface conformance, compatibility and hub forwarding rules. It exits non-zero
+interface conformance, compatibility and hub forwarding rules. It exits non-zero
 on any disagreement.
 
 ## Releases

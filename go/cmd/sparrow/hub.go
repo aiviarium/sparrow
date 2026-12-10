@@ -91,7 +91,7 @@ type Config struct {
 	// web; a peer hub may name their people either way.
 	Issuers []IssuerConfig `json:"issuers"`
 	// Web turns on the Web Profile: POST /sparrow/connect,
-	// /sparrow/schema/{hash} and /sparrow/assets/{hash} on both listeners.
+	// /sparrow/schema/{hash} on both listeners.
 	// `true` or an object (WebConfig).
 	Web WebConfig `json:"web"`
 	// PublicURL is the hub's origin as people and programs reach it, such as
@@ -233,11 +233,6 @@ type WebConfig struct {
 	// SessionLifetimeMs is the login session of a static token (default
 	// 8 h).
 	SessionLifetimeMs uint64 `json:"sessionLifetimeMs"`
-	// AssetsDir is a directory of asset files, found by the hash of their
-	// contents, which the facets' manifests name.
-	AssetsDir string `json:"assetsDir"`
-	// MinHostAPI is the lowest client hostApi served (426 below it).
-	MinHostAPI string `json:"minHostApi"`
 }
 
 // IssuerConfig is a trusted issuer (sparrow.hub.authorization): an OpenID Connect
@@ -512,7 +507,7 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		}
 	}
 	ms := func(v uint64) time.Duration { return time.Duration(v) * time.Millisecond }
-	o := hub.Options{Store: store, SchemaName: c.SchemaName, Web: c.Web.Enabled, Logger: log, ConnectTimeout: ms(c.ConnectTimeoutMs),
+	o := hub.Options{Store: store, SchemaName: c.SchemaName, Logger: log, ConnectTimeout: ms(c.ConnectTimeoutMs),
 		RedialBackoff: ms(c.RedialBackoffMs), RedialBackoffMax: ms(c.RedialBackoffMaxMs), DialTimeout: ms(c.DialTimeoutMs)}
 	for _, b := range c.Bootstrap {
 		o.Bootstrap = append(o.Bootstrap, hub.Credential{Principal: b.Principal, Token: b.Credential})
@@ -568,7 +563,7 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 	var webSrv *web.Server
 	var gw *gateway.Gateway
 	if c.Web.Enabled {
-		so := web.ServerOptions{Tickets: tickets, Host: h, Logger: log, AllowedOrigins: c.AllowedOrigins, MinHostAPI: c.Web.MinHostAPI,
+		so := web.ServerOptions{Tickets: tickets, Host: h, Logger: log, AllowedOrigins: c.AllowedOrigins,
 			Endpoints: web.Endpoints{WebTransport: addrs.WebTransport, WebSocket: addrs.WebSocket}}
 		st := &web.StaticTokens{SessionLifetime: time.Duration(c.Web.SessionLifetimeMs) * time.Millisecond}
 		for _, t := range c.Tokens {
@@ -624,11 +619,6 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			sum := sha256.Sum256(certs.self.Certificate[0])
 			so.CertHashes = [][]byte{sum[:]}
 		}
-		var dir web.AssetSource
-		if c.Web.AssetsDir != "" {
-			dir = &web.AssetDir{Dir: c.Web.AssetsDir}
-		}
-		so.Assets = h.AssetSource(dir)
 		if webSrv, err = web.NewServer(so); err != nil {
 			h.Close(time.Second)
 			closeListeners()

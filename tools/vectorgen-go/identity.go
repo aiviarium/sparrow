@@ -6,6 +6,7 @@ import (
 	"crypto/mldsa"
 	"crypto/sha256"
 	"crypto/sha512"
+	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 )
@@ -17,6 +18,22 @@ const (
 	kcAudience = "https://hub.example.com:7443"
 	kcSignedAt = 1795737600 // the time of the verification context above: 2026-11-27T00:00:00Z
 )
+
+// testKey is a TEST-ONLY Ed25519 key whose seed is a trivial byte pattern.
+type testKey struct {
+	label string
+	seed  []byte
+	priv  ed25519.PrivateKey
+	pub   ed25519.PublicKey
+}
+
+func mkKey(label string, b byte) *testKey {
+	seed := bytes.Repeat([]byte{b}, 32)
+	priv := ed25519.NewKeyFromSeed(seed)
+	return &testKey{label, seed, priv, priv.Public().(ed25519.PublicKey)}
+}
+
+func b64url(b []byte) string { return base64.RawURLEncoding.EncodeToString(b) }
 
 type keyCredentialResult struct {
 	vector      O

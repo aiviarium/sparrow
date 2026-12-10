@@ -73,7 +73,6 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 function words(v) {
   const me = `${cap(v.component)} ${v.version}`;
   const meName = cap(v.component);
-  if (v.type === 'host-api-message') return `The hub needs host API ${v.min}, and ${me} has ${v.have}. Update ${meName}.`;
   if (v.type === 'protocol-message') {
     const server = Math.max(...v.versions);
     const client = Math.max(...v.offered);
@@ -184,7 +183,6 @@ export function checkCompat(v, c) {
       break;
     case 'message':
     case 'protocol-message':
-    case 'host-api-message':
       c.checkEq(words(v), v.message, v, 'message');
       break;
     case 'provides':

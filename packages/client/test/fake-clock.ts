@@ -1,4 +1,4 @@
-// A fake clock for the hull's timers and its sessions' (HullOptions.clock); the same as the sparrow package's test one.
+// A fake clock for the connection's timers and its sessions' (HubConnectionOptions.clock); the same as the sparrow package's test one.
 import type { Clock } from '@aiviarium/sparrow';
 
 interface Pending {

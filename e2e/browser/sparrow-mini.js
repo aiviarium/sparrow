@@ -229,7 +229,7 @@ export async function connect(base, token) {
   const r = await fetch(base + '/sparrow/connect', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-    body: JSON.stringify({ client: { name: 'browser-e2e', version: '1.0.0', hostApi: '3.2.0' } }),
+    body: JSON.stringify({ client: { name: 'browser-e2e', version: '1.0.0' } }),
   });
   if (!r.ok) throw new Error('/connect: HTTP ' + r.status + ' ' + (await r.text()));
   return r.json();

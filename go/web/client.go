@@ -123,9 +123,9 @@ func redirectTarget(req *http.Request, resp *http.Response) string {
 	return loc.String()
 }
 
-// Connect posts a connect request (sparrow.web.connect). A program that loads no modules,
-// such as a hub opening a mount, passes a ClientInfo with no Name, and the
-// request then carries no client.
+// Connect posts a connect request (sparrow.web.connect). A program that
+// names no client, such as a hub opening a mount, passes a ClientInfo with
+// no Name, and the request then carries no client.
 func (c *Client) Connect(ctx context.Context, info ClientInfo, knownSchemaHash []byte) (*ConnectResponse, error) {
 	var req ConnectRequest
 	if info.Name != "" {
@@ -181,28 +181,4 @@ func (c *Client) Schema(ctx context.Context, ref string, hash []byte) (*schema.S
 		return nil, nil, errors.New("web: the schema does not match its hash")
 	}
 	return sc, b, nil
-}
-
-// Asset fetches an asset by its hash and checks its bytes against that hash
-// before anything uses them (sparrow.assets.using.check_before_use). It also
-// returns the response headers (Cache-Control).
-func (c *Client) Asset(ctx context.Context, hash []byte) ([]byte, http.Header, error) {
-	b, hdr, err := c.do(ctx, http.MethodGet, AssetURL(hash), nil)
-	if err != nil {
-		return nil, hdr, err
-	}
-	if !bytes.Equal(AssetHash(b), hash) {
-		return nil, hdr, errors.New("web: the asset does not match its hash")
-	}
-	return b, hdr, nil
-}
-
-// Manifest fetches and checks the manifest a facet names, from the same
-// asset endpoint as any other asset (sparrow.assets.using.own_host).
-func (c *Client) Manifest(ctx context.Context, hash []byte) (*Manifest, error) {
-	b, _, err := c.Asset(ctx, hash)
-	if err != nil {
-		return nil, err
-	}
-	return DecodeManifest(b)
 }

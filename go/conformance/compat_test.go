@@ -98,12 +98,6 @@ func TestCompatMessages(t *testing.T) {
 			t.Fatalf("message %q, want %q", got, v.String("message"))
 		}
 	}, "protocol-message")
-	each(t, "compat.json", func(t *testing.T, v vectors.Vector) {
-		self := compat.Self{Name: v.String("component"), Version: v.String("version")}
-		if got := compat.HostAPIMessage(self, v.String("min"), v.String("have")); got != v.String("message") {
-			t.Fatalf("message %q, want %q", got, v.String("message"))
-		}
-	}, "host-api-message")
 }
 
 // annotated returns a schema whose sparrow.interfaces annotation is the

@@ -1,18 +1,7 @@
-// Independent Ed25519 / key_id / module acceptance logic (sparrow.web.signing),
-// using Node's crypto only.
+// Independent Ed25519 and composite signature logic, using Node's crypto only.
 
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import { concat, encTJ, hex, unhex, u8eq } from './cbor.mjs';
-
-const MODULE_ID = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/;
-
-/** 9.4: module id follows the facet-name grammar and equals the facet name
- * (minus any '<peer-id>/') or starts with it and a dot. */
-export function moduleInFacet(facetName, moduleId) {
-  const i = facetName.indexOf('/');
-  const name = i >= 0 ? facetName.slice(i + 1) : facetName;
-  return MODULE_ID.test(moduleId) && (moduleId === name || moduleId.startsWith(`${name}.`));
-}
 
 const PKCS8_ED25519_PREFIX = unhex('302e020100300506032b657004220420');
 const SPKI_ED25519_PREFIX = unhex('302a300506032b6570032100');
@@ -30,8 +19,6 @@ const publicKeyObject = (raw) =>
   createPublicKey({ key: Buffer.from(concat(SPKI_ED25519_PREFIX, raw)), format: 'der', type: 'spki' });
 
 export const sha256 = (b) => new Uint8Array(createHash('sha256').update(b).digest());
-/** The hash of an asset's bytes in schema-hash format: 0x01 || SHA-256. */
-export const assetHash = (b) => concat([0x01], sha256(b));
 
 export const ed25519Sign = (seed, msg) => new Uint8Array(sign(null, Buffer.from(msg), privateKeyFromSeed(seed)));
 export const ed25519Verify = (pub, msg, sig) => verify(null, Buffer.from(msg), publicKeyObject(pub), Buffer.from(sig));

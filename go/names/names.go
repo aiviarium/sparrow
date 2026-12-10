@@ -1,12 +1,12 @@
 // Package names checks the ASCII name grammars of Sparrow: facet names,
-// node IDs and module ids (sparrow.schema.ids, sparrow.web.modules and sparrow.hub.node_links), imported facet names
+// node IDs (sparrow.schema.ids and sparrow.hub.node_links), imported facet names
 // (sparrow.hub.federation) and principals (sparrow.hub.authorization).
 package names
 
 import "strings"
 
 // IsNodeID reports whether s matches [a-z0-9-]+(\.[a-z0-9-]+)*, the grammar
-// of node IDs, facet names and module ids.
+// of node IDs and facet names.
 func IsNodeID(s string) bool {
 	if s == "" {
 		return false
@@ -24,10 +24,6 @@ func IsNodeID(s string) bool {
 	}
 	return true
 }
-
-// IsModuleID reports whether s follows the module id grammar (the same as
-// node IDs).
-func IsModuleID(s string) bool { return IsNodeID(s) }
 
 // SplitPeer splits an imported facet name "<peer-id>/<name>" into its peer
 // ID and local name. A name without "/" returns peer "".
@@ -55,18 +51,6 @@ func Imported(peerID, name string) string { return peerID + "/" + name }
 // name equals the node ID or starts with the node ID and a dot (sparrow.hub.node_links).
 func OwnedBy(nodeID, facetName string) bool {
 	return facetName == nodeID || strings.HasPrefix(facetName, nodeID+".")
-}
-
-// ModuleInFacet reports whether a facet may ship a module with this id in
-// its web.modules annotation (sparrow.web.modules): the id follows the module grammar and
-// equals the facet's name or starts with it and a dot, ignoring any
-// "<peer-id>/" prefix a hub added.
-func ModuleInFacet(facetName, moduleID string) bool {
-	_, local := SplitPeer(facetName)
-	if !IsModuleID(moduleID) {
-		return false
-	}
-	return moduleID == local || strings.HasPrefix(moduleID, local+".")
 }
 
 // IsASCII reports whether s holds only ASCII characters, as names of types,

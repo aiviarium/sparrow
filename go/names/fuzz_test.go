@@ -40,9 +40,6 @@ func FuzzNames(f *testing.F) {
 		if IsNodeID(s) != reNodeID.MatchString(s) {
 			t.Fatalf("IsNodeID(%q) = %v", s, IsNodeID(s))
 		}
-		if IsModuleID(s) != IsNodeID(s) {
-			t.Fatal("IsModuleID")
-		}
 		if IsFacetName(s) != reFacet.MatchString(s) {
 			t.Fatalf("IsFacetName(%q) = %v", s, IsFacetName(s))
 		}
@@ -77,9 +74,6 @@ func FuzzNames(f *testing.F) {
 			}
 			if peer, local := SplitPeer(im); peer != other || local != s {
 				t.Fatal("SplitPeer(Imported)")
-			}
-			if ModuleInFacet(im, s) != ModuleInFacet(s, s) || !ModuleInFacet(s, s) {
-				t.Fatal("ModuleInFacet ignores the peer prefix")
 			}
 			if !IsPrincipal(NodePrincipal(s)) {
 				t.Fatal("NodePrincipal")

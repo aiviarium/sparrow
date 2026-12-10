@@ -194,7 +194,7 @@ export class OidcClient {
     return this.tokens.accessToken;
   }
 
-  /** Returns a Hull-compatible `authorize` hook. */
+  /** Returns a HubConnection-compatible `authorize` hook. */
   authorize(): (req: { headers: Record<string, string> }) => Promise<void> {
     return async ({ headers }) => {
       const tok = await this.getAccessToken();

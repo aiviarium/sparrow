@@ -1,19 +1,18 @@
-# Sparrow Web Client & Empty Hull (`@aiviarium/sparrow-client`)
+# Sparrow Web Client (`@aiviarium/sparrow-client`)
 
-Minimal, design-agnostic Web Profile client (sparrow.web) built on top of `@aiviarium/sparrow`:
+A small connection manager for the Sparrow Web Profile (sparrow.web), built on `@aiviarium/sparrow`. It has no UI and no CSS, and it loads no code from the hub.
 
-- **Versions (`semver.ts`)**: semver 2.0, `hostApi` ranges, file hashes and `web.*` facet key filtering.
-- **Web Profile HTTP Client (`web.ts`)**: `/sparrow/connect`, ticket refresh, hash-verified schema & module/asset fetching, and `acceptModules` (the `hostApi` check).
-- **Transport Selection (`transport.ts`)**: WebTransport by default with WebSocket fallback and per-origin preference caching (sparrow.streams.selection).
-- **Empty Hull & Glue (`hull.ts`)**: `createHull` / `Hull` and `ModuleHost` — connects to a Sparrow hub, checks and topologically loads its ESM modules (including a primary shell module and dynamically dialed-in feature modules), handles `SchemaUpdate` reconciliation (`web.apply`), `AuthStatus` / `AuthRefresh`, and exposes a framework-agnostic `shared` runtime bag and `CapabilityRegistry` without baking in UI components or CSS.
+- **Web Profile HTTP client (`web.ts`)**: `WebClient` posts `/sparrow/connect`, refreshes tickets and fetches the schema resource, which it checks against its hash.
+- **Transport selection (`transport.ts`)**: WebTransport by default with WebSocket fallback and per-origin preference caching (sparrow.streams.selection).
+- **Connection (`connection.ts`)**: `createHubConnection` / `HubConnection` connects to a hub, keeps the session and its schema current as `SchemaUpdate`s arrive, reconnects with backoff, and handles `AuthStatus` / `AuthRefresh`.
+- **Sign-in (`oidc.ts`, `connect-uri.ts`)**: the OpenID Connect sign-in against the hub's `/sparrow/auth`, and connect URIs.
+- **Offline facets (`nodes.ts`)**: `watchNodeStatus` and `decodeNodeStatus` for `sparrow.nodes`.
 
-**Connection states.** `hull.state.status` is `connecting` while a handshake or the schema reconcile runs, `connected` only once the session is ready (the hub's schema fetched, verified and applied, so `host.schema` is current; the modules load right after: `hull.session` and `host.session` are never a half-ready session), `disconnected` after a drop or a failed attempt, and `stopped`. Modules that need the hub call `await host.waitReady({ timeoutMs, signal })` instead of reading `host.session` and throwing while it comes up; it rejects with `unavailable` (`notDispatched`) naming what it waited for. It never retries a call: whether to repeat a write is the caller's decision. Reconnects wait from `minDelayMs` doubling to `maxDelayMs`, each with jitter, and start over after a successful connect; a GoAway's `retryAfterMs` replaces the step.
+**Connection states.** `conn.state.status` is `connecting` while a handshake runs, `connected` only once the session is ready (the hub's schema fetched, verified and applied, so `conn.schema` is current: `conn.session` is never a half-ready session), `disconnected` after a drop or a failed attempt, and `stopped`. Code that needs the hub calls `await conn.waitReady({ timeoutMs, signal })` instead of reading `conn.session` and failing while it comes up; it rejects with `unavailable` (`notDispatched`) naming what it waited for. It never retries a call: whether to repeat a write is the caller's decision. Reconnects wait from `minDelayMs` doubling to `maxDelayMs`, each with jitter, and start over after a successful connect; a GoAway's `retryAfterMs` replaces the step. `conn.onSchemaChange(cb)` and `conn.onConnectionChange(cb)` (or the same names in the options) report each new schema and each state change.
 
-**Offline facets.** When the hub lists `sparrow.nodes`, the hull watches it whenever the state is `connected`. `host.isOffline(facet)` (an ID or a name) says whether the hub reports that facet's node as down, and `host.onNodeStatusChange(cb)` gets the set of offline IDs each time it changes. IDs that the schema doesn't list yet are kept. A dropped connection clears the set, so a facet is never shown offline over a link that is itself down: read `hull.state` for that. `watchNodeStatus` and `decodeNodeStatus` are exported for code that holds a session without a hull.
+**Offline facets.** When the hub lists `sparrow.nodes`, the connection watches it whenever the state is `connected`. `conn.isOffline(facet)` (an ID or a name) says whether the hub reports that facet's node as down, and `conn.onNodeStatusChange(cb)` gets the set of offline IDs each time it changes. IDs that the schema doesn't list yet are kept. A dropped connection clears the set, so a facet is never shown offline over a link that is itself down: read `conn.state` for that. `watchNodeStatus` and `decodeNodeStatus` are exported for code that holds a session without a connection.
 
-This package has no UI and no CSS: an application brings its own, and mounts its own modules beside the hub's with `hull.mountLocal`.
-
-**Modules.** The hull keeps one registry of modules, the hub's (web.module entries of a facet's asset manifest, `sparrow.assets`) and the page's (`mountLocal`), by identity: a module's facet and id. `hull.loadedModules()` lists every module mounted now with its `source` (`hub` or `local`), in mount order, and `hull.onModulesChange(cb)` (or `onModulesChanged` in the options) gets the list each time a module mounts or goes. A hub module with the identity of a page module replaces it while the hub offers it, and the page's runs again once the hub's goes. A module unmounted while one of its lazy parts loads leaves nothing mounted, and `loadLazy` rejects. A schema update that waits for the user (`web.apply` `prompt` or `reload`) becomes the hull's schema only once it is applied. The hull keeps nothing between page loads: each start fetches the hub's schema, manifests and modules, which the browser caches by hash.
+The connection keeps nothing between page loads: each start fetches the hub's schema, which the browser caches by hash.
 
 ```sh
 bun install       # at the repository root, once
@@ -21,7 +20,7 @@ npm run typecheck
 npm test
 
 # Include the real Chromium browser E2E test (WebTransport, WebSocket fallback,
-# blob ESM, CSS assets, live SchemaUpdate):
+# live SchemaUpdate):
 SPARROW_BROWSER=1 npm test
 
 # Opt-in stress suites (skipped in default CI):

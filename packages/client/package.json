@@ -1,7 +1,7 @@
 {
   "name": "@aiviarium/sparrow-client",
   "version": "0.1.0",
-  "description": "Minimal Sparrow Web Profile client and the empty module hull.",
+  "description": "Minimal Sparrow Web Profile client: a connection manager.",
   "license": "MIT OR Apache-2.0",
   "type": "module",
   "engines": {

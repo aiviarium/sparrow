@@ -186,8 +186,6 @@ func compatMessageVectors() []any {
 	goaway("goaway-update-client", []int{3}, []int{1, 2}, "The hub speaks Sparrow protocol 3, and Gizmo 0.4.0 speaks 2. Update Gizmo.")
 	goaway("extra-goaway-hub-in-between", []int{2}, []int{1, 3}, "The hub speaks Sparrow protocol 2, and Gizmo 0.4.0 speaks 3. Update Gizmo.")
 	goaway("extra-goaway-highest-of-several", []int{1, 2}, []int{3, 4}, "The hub speaks Sparrow protocol 2, and Gizmo 0.4.0 speaks 4. Upgrade the hub.")
-	vs = append(vs, o("name", "compat/message/host-api-426", "description", "A 426 of /connect, worded for a person.", "spec", sp, "type", "host-api-message",
-		"component", "gizmo", "version", "0.4.0", "min", "3.1.0", "have", "3.0.0", "message", "The hub needs host API 3.1.0, and Gizmo 0.4.0 has 3.0.0. Update Gizmo."))
 	return vs
 }
 

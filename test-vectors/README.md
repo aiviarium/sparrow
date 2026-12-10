@@ -14,12 +14,11 @@ by [`tools/verify-js`](../tools/verify-js) and by the Go library's conformance t
 | `credit.json` | Bytes each message counts against credit, and credit sequences: a small window, messages that count zero bytes, a violation | rpc.flow_control |
 | `schema.json` | Facets and facet hashes, interfaces and their hashes (references inside tombstones), conformance pass/fail, schemas and schema hashes, facet references, facet-hash invariance, valid and invalid deltas, a reserved facet a peer ignores, the scenario schema | schema |
 | `status.json` | Core status codes and their WebTransport / WebSocket codes | session.shutdown, status |
-| `assets.json` | The canonical manifest cases (assets.cases): manifests and their hashes, what a client uses and skips; the facet's `sparrow.assets` reference and its malformed forms; module-id scope rules; the `web.*` keys a facet may carry | assets, web.modules |
 | `hub.json` | Forwarding (Request, Response, Error relay), node calls with a context, the hub's schema for a node, node IDs, facet ownership, principals, subject encoding, grant targets, acting principals, static principals, a key credential, gaining interface documents, offline facets, the facets a mount lists and the outcomes of calls through a mount | hub |
 | `admin.json` | The `sparrow.hub.admin` v1 interface and its hash, an admin facet, Config (with mounts) / CommitRequest / Snapshot / Event / Problems values, a `commit` Error with Problems, the validation of slices and of mounts | hub_admin.configuration, hub_admin.document, hub_admin.interface |
 | `directory.json` | The `sparrow.directory` v1 interface and its hash | directory.interface |
 | `hubfacets.json` | The `sparrow.interfaces` v1 and `sparrow.nodes` v1 interfaces, their hashes and facets | hub_facets |
-| `compat.json` | The release manifest (`release.json`: valid, unknown schema, missing fields, malformed values), the check of `requires` against `provides` (every kind and severity, caret ranges of major 0, the order of problems), the messages of the problems and of the protocol and host API errors, `provides` read from the `sparrow.interfaces` annotation, and facets found by interface name and range | compat |
+| `compat.json` | The release manifest (`release.json`: valid, unknown schema, missing fields, malformed values), the check of `requires` against `provides` (every kind and severity, caret ranges of major 0, the order of problems), the messages of the problems and of the protocol errors, `provides` read from the `sparrow.interfaces` annotation, and facets found by interface name and range | compat |
 | `scenarios/` | Behaviour scenarios: scripted message sequences between two peers with expected outcomes (format in [`scenarios/README.md`](scenarios/README.md)) | streams, session, schema, rpc |
 
 ## File format
@@ -97,13 +96,6 @@ must also accept other key orders.
 | `schema` | `input`, `canonical`, `canonical_cbor`, `facet_hashes`, `hash_input` (`[format, name, version, [* [id, name, facet_hash]], annotations]`), `hash_input_cbor`, `hash` |
 | `facet_hash_invariance` | `schema_a`, `schema_b`, `facet_hash` (equal in both), `schema_hash_a`, `schema_hash_b` (different) |
 | `delta` | `from` (vector name), `from_hash`, `delta`, `expected_valid`. Valid: `epoch`, `removed_facet_ids_after`, `canonical_cbor`, `facet_hashes`, `hash`, `schema_update`. Invalid: `expected_error`, `error_detail` |
-| `key` | `seed` (TEST ONLY), `public_key`, `sha256_public_key`, `key_id` |
-| `certificate`, `revocation`, `module` | `signer_seed`, `domain`, `unsigned`, `signed_value` (`[domain, unsigned]`), `signed_bytes` (its canonical CBOR), `signature`, the complete signed value |
-| `verify` | `module`, `revocation` (the list in effect), `expected_valid`, `expected_reason`, against the file's `verification_context` |
-| `module_scope` | `facet_name`, `module_id`, `expected_valid` |
-| `facet_web_keys` | `facet_annotations`, `honoured_web_keys`, `ignored_web_keys` |
-| `manifest_case` | `facet_name`, `manifest_cbor` (or `manifest` as typed JSON), `manifest_length`, `manifest_hash`, `asset_url`, `valid`, `client_uses`, `skipped_modules` |
-| `asset_reference` | `annotation_cbor`, `hash`, `expected_ok` |
 | `schema_sent` | a schema as received that must be rejected (`expected_error`) |
 | `unimplemented` | a `request` naming a missing facet or method and the `error` answering it |
 | `reason_truncation` | `cases`: reason, limit and the truncated reason |
@@ -130,7 +122,7 @@ Points of the spec an implementer is most likely to trip over:
 3. Wire shapes clear names, annotations and the hint flags (method 0x1, 0x4; field 0x2). A service is
    compared without its method list, then each interface method on its own. An interface contains
    exactly what its services reach, and references inside tombstones reach nothing.
-4. Facet names, node IDs and module ids follow `[a-z0-9-]+(\.[a-z0-9-]+)*` (an imported facet name may
+4. Facet names and node IDs follow `[a-z0-9-]+(\.[a-z0-9-]+)*` (an imported facet name may
    carry a `<peer-id>/` prefix). Names of types, services, methods, fields, variants and sigils are
    ASCII. TypeIds 12–31 are reserved; a schema that uses one is invalid.
 5. A notification (method flag 0x2) has output `unit` and no `[4]` in its input.

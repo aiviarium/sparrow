@@ -2,8 +2,7 @@
 // definitions, services, methods, sigils and interfaces; their CBOR codec;
 // canonical form and hashes (sparrow.schema.canonical_form); validation (sparrow.schema); the compatibility
 // check between versions of a facet (sparrow.schema.evolution); interface conformance on wire
-// shapes (sparrow.schema.interfaces); deltas and per-session schema state (sparrow.schema.canonical_form); the built-in facet
-// 1, sparrow.web (sparrow.web.modules); and a facet builder.
+// shapes (sparrow.schema.interfaces); deltas and per-session schema state (sparrow.schema.canonical_form); and a facet builder.
 
 import { CborError, bytesEqual, containsFloat, decode, encode, stripSelfDescribed, type DecodeOptions } from './cbor.js';
 import { sha256 } from './sha256.js';
@@ -886,7 +885,7 @@ export function schemaHash(s: Schema): Uint8Array {
 
 const NODE_ID = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/;
 
-/** [a-z0-9-]+(\.[a-z0-9-]+)*: node IDs, facet names and module ids. */
+/** [a-z0-9-]+(\.[a-z0-9-]+)*: node IDs and facet names. */
 export function isNodeId(s: string): boolean {
   return NODE_ID.test(s);
 }

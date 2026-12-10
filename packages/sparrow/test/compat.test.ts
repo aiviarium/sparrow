@@ -40,7 +40,6 @@ describe('compat.json messages', () => {
     });
   }
   for (const v of of('protocol-message')) it(v.name, () => expect(compat.protocolMessage(self(v), v.versions, v.offered)).toBe(v.message));
-  for (const v of of('host-api-message')) it(v.name, () => expect(compat.hostApiMessage(self(v), v.min, v.have)).toBe(v.message));
 });
 
 // The schema of a vector: its facets and the annotation as the hub encodes it.

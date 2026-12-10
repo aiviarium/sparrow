@@ -27,7 +27,6 @@ func main() {
 		{"calls.json", callVectors},
 		{"credit.json", creditVectors},
 		{"schema.json", schemaVectors},
-		{"assets.json", assetVectors},
 		{"status.json", statusVectors},
 		{"hub.json", hubVectors},
 		{"admin.json", adminVectors},

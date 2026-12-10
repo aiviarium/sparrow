@@ -1,4 +1,4 @@
-// sparrow.nodes in the client: the interface hash, the decoder, the watch, and the hull's offline set (isOffline and
+// sparrow.nodes in the client: the interface hash, the decoder, the watch, and the connection's offline set (isOffline and
 // onNodeStatusChange) over a hub whose status the test sets.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -7,15 +7,14 @@ import { describe, expect, it } from 'vitest';
 import { FacetBuilder, cbor, makeSchema, memPair, schema as spSchema, Session } from '@aiviarium/sparrow';
 import {
   NODES_INTERFACE_HASH,
-  createHull,
+  createHubConnection,
   decodeNodeStatus,
   watchNodeStatus,
-  type Hull,
-  type ModuleHost,
+  type HubConnection,
 } from '../src/index.js';
 import { FakeClock, flush } from './fake-clock.js';
 import { eventually } from './helpers.js';
-import { buildTestServer, makeModule, nodeStatusSource, nodesFacet } from './hub-fixtures.js';
+import { buildTestServer, nodeStatusSource, nodesFacet } from './hub-fixtures.js';
 
 const VECTORS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'test-vectors', 'hubfacets.json');
 
@@ -24,27 +23,19 @@ function featFacet(id: number, name: string) {
 }
 
 function setup(facets = [featFacet(17, 'feat.a'), featFacet(18, 'feat.b'), nodesFacet(21)]) {
-  const mod = makeModule('shell.app', '1.0.0');
-  const shell = new FacetBuilder('shell.app', '1.0.0', { id: 16, annotations: { 'sparrow.assets': mod.ref } }).build();
-  const srv = buildTestServer([shell, ...facets]);
-  srv.serve(mod);
-  const hosts: ModuleHost[] = [];
+  const srv = buildTestServer(facets);
   const clock = new FakeClock();
-  const hull: Hull = createHull({
+  const conn: HubConnection = createHubConnection({
     baseUrl: 'https://mock.local',
-    hostApi: '3.2.0',
     fetch: srv.fetchMock,
     connectTransport: srv.connectTransport,
-    importer: async () => (host: ModuleHost) => {
-      hosts.push(host);
-    },
     clock,
     random: () => 0,
     reconnect: { minDelayMs: 100, maxDelayMs: 1000 },
   });
   const seen: number[][] = [];
-  hull.onNodeStatusChange((s) => seen.push([...s].sort((a, b) => a - b)));
-  return { hull, srv, clock, hosts, seen };
+  conn.onNodeStatusChange((s) => seen.push([...s].sort((a, b) => a - b)));
+  return { conn, srv, clock, seen };
 }
 
 describe('sparrow.nodes constants and decoding', () => {
@@ -103,91 +94,90 @@ describe('watchNodeStatus', () => {
   });
 });
 
-describe('the hull keeps the offline set', () => {
+describe('the connection keeps the offline set', () => {
   it('follows facets going down and up, by ID and by name', async () => {
-    const { hull, srv, hosts, seen } = setup();
-    await hull.start();
-    const host = hosts[0];
+    const { conn, srv, seen } = setup();
+    await conn.start();
     await eventually(() => srv.nodes.watches === 1, 'the watch');
-    expect(host.isOffline(17)).toBe(false);
+    expect(conn.isOffline(17)).toBe(false);
     srv.nodes.set([17]);
-    await eventually(() => host.isOffline(17), 'feat.a offline');
-    expect(host.isOffline('feat.a')).toBe(true);
-    expect(host.isOffline('feat.b')).toBe(false);
-    expect(host.isOffline('nope')).toBe(false);
+    await eventually(() => conn.isOffline(17), 'feat.a offline');
+    expect(conn.isOffline('feat.a')).toBe(true);
+    expect(conn.isOffline('feat.b')).toBe(false);
+    expect(conn.isOffline('nope')).toBe(false);
     srv.nodes.set([17, 18]);
-    await eventually(() => host.isOffline(18), 'feat.b offline');
+    await eventually(() => conn.isOffline(18), 'feat.b offline');
     srv.nodes.set([]);
-    await eventually(() => !host.isOffline('feat.a') && !host.isOffline(18), 'both online');
+    await eventually(() => !conn.isOffline('feat.a') && !conn.isOffline(18), 'both online');
     expect(seen).toEqual([[17], [17, 18], []]);
-    await hull.stop();
+    await conn.stop();
   });
 
-  it('tells a module listener, and stops telling it once it unsubscribes', async () => {
-    const { hull, srv, hosts } = setup();
-    await hull.start();
+  it('tells a listener, and stops telling it once it unsubscribes', async () => {
+    const { conn, srv } = setup();
+    await conn.start();
     const got: number[][] = [];
-    const off = hosts[0].onNodeStatusChange((s) => got.push([...s]));
+    const off = conn.onNodeStatusChange((s) => got.push([...s]));
     srv.nodes.set([18]);
     await eventually(() => got.length === 1, 'the listener');
     expect(got).toEqual([[18]]);
     off();
     srv.nodes.set([]);
-    await eventually(() => !hull.isOffline(18), 'the set to clear');
+    await eventually(() => !conn.isOffline(18), 'the set to clear');
     expect(got).toHaveLength(1);
-    await hull.stop();
+    await conn.stop();
   });
 
   it('keeps IDs the schema does not list yet, and the set across a schema update', async () => {
-    const { hull, srv, hosts } = setup();
-    await hull.start();
+    const { conn, srv } = setup();
+    await conn.start();
     srv.nodes.set([19, 17]);
-    await eventually(() => hull.isOffline(19), 'an unlisted ID');
-    expect(hull.isOffline(17)).toBe(true);
+    await eventually(() => conn.isOffline(19), 'an unlisted ID');
+    expect(conn.isOffline(17)).toBe(true);
     await srv.updateSchema([featFacet(17, 'feat.a'), featFacet(18, 'feat.b'), featFacet(19, 'feat.c'), nodesFacet(21)]);
-    await eventually(() => hull.schema.facets.some((f) => f.id === 19), 'the schema update');
-    expect(hosts[0].isOffline('feat.c')).toBe(true);
-    expect(hosts[0].isOffline(17)).toBe(true);
+    await eventually(() => conn.schema.facets.some((f) => f.id === 19), 'the schema update');
+    expect(conn.isOffline('feat.c')).toBe(true);
+    expect(conn.isOffline(17)).toBe(true);
     expect(srv.nodes.watches).toBe(1);
-    await hull.stop();
+    await conn.stop();
   });
 
   it('clears the set and tells listeners when the link drops, and starts again on reconnect', async () => {
-    const { hull, srv, clock, seen } = setup();
-    await hull.start();
+    const { conn, srv, clock, seen } = setup();
+    await conn.start();
     srv.nodes.set([17]);
-    await eventually(() => hull.isOffline(17), 'feat.a offline');
+    await eventually(() => conn.isOffline(17), 'feat.a offline');
     await srv.dropLink();
     await flush();
-    await eventually(() => hull.state.status === 'disconnected', `the drop (${hull.state.status})`);
-    expect(hull.isOffline(17)).toBe(false);
+    await eventually(() => conn.state.status === 'disconnected', `the drop (${conn.state.status})`);
+    expect(conn.isOffline(17)).toBe(false);
     expect(seen).toEqual([[17], []]);
     await eventually(() => srv.nodes.watches === 0, 'the old watch to end');
     srv.nodes.set([18]);
-    for (let i = 0; i < 20 && hull.state.status !== 'connected'; i++) {
+    for (let i = 0; i < 20 && conn.state.status !== 'connected'; i++) {
       await clock.advance(1000);
-      if (hull.state.status === 'connecting') await eventually(() => hull.state.status !== 'connecting', 'the attempt');
+      if (conn.state.status === 'connecting') await eventually(() => conn.state.status !== 'connecting', 'the attempt');
     }
-    await eventually(() => hull.isOffline(18), 'the new status');
-    expect(hull.isOffline(17)).toBe(false);
-    await hull.stop();
+    await eventually(() => conn.isOffline(18), 'the new status');
+    expect(conn.isOffline(17)).toBe(false);
+    await conn.stop();
   });
 
   it('has nothing offline, and starts no watch, against a hub without sparrow.nodes', async () => {
-    const { hull, srv, seen } = setup([featFacet(17, 'feat.a')]);
-    await hull.start();
+    const { conn, srv, seen } = setup([featFacet(17, 'feat.a')]);
+    await conn.start();
     expect(srv.nodes.watches).toBe(0);
-    expect(hull.isOffline(17)).toBe(false);
+    expect(conn.isOffline(17)).toBe(false);
     expect(seen).toEqual([]);
-    await hull.stop();
+    await conn.stop();
   });
 
   it('starts the watch when a schema update adds the facet', async () => {
-    const { hull, srv } = setup([featFacet(17, 'feat.a')]);
-    await hull.start();
+    const { conn, srv } = setup([featFacet(17, 'feat.a')]);
+    await conn.start();
     srv.nodes.set([17]);
     await srv.updateSchema([featFacet(17, 'feat.a'), nodesFacet(21)]);
-    await eventually(() => hull.isOffline(17), 'the watch after the update');
-    await hull.stop();
+    await eventually(() => conn.isOffline(17), 'the watch after the update');
+    await conn.stop();
   });
 });

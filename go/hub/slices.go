@@ -59,7 +59,7 @@ func (h *Hub) openSlice(id string) (*slice, error) {
 		return nil, err
 	}
 	mgr, err := admin.NewManager(admin.Options{Store: st, Clock: h.o.Clock, Logger: h.log.With("slice", id),
-		Extension: h.validateExtension, Lock: &h.commitMu, Env: func() admin.ValidateEnv { return h.sliceEnv(id) }})
+		Lock: &h.commitMu, Env: func() admin.ValidateEnv { return h.sliceEnv(id) }})
 	if err != nil {
 		return nil, fmt.Errorf("hub: slice %q: %w", id, err)
 	}

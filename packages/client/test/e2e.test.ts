@@ -1,11 +1,10 @@
 // End-to-end test against real sparrow hub, sparrow admin, and sparrow echo processes:
 // - Hub starts with Web Profile enabled and two concurrent users (alice & bob).
-// - Dial-in node "shell" ships a primary shell module ("shell.app") providing a UI registry capability.
-// - Both alice and bob connect concurrently with Hull and boot "shell.app".
-// - Dynamically register & dial in a second node "feat" via sparrow.hub.admin shipping "feat.ui" (deps: ["shell.app"]).
-// - alice receives SchemaUpdate, fetches/verifies/loads "feat.ui" over HTTP, registers a contribution into "shell.app",
-//   and executes an RPC call to backend node "feat". bob (no grant on "feat") does not see or load "feat.ui".
-// - Disabling "feat" via sparrow.hub.admin cleanly disposes "feat.ui" and removes its UI contribution on alice.
+// - Dial-in node "shell" is visible to both; both connect concurrently and call it.
+// - Dynamically register & dial in a second node "feat" via sparrow.hub.admin. alice (group:beta) receives the
+//   SchemaUpdate and calls it; bob (no grant on "feat") does not see it.
+// - alice sees "feat" offline when its node dies and online when it dials in again (sparrow.nodes).
+// - Disabling "feat" via sparrow.hub.admin removes it from alice's schema.
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,21 +12,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import {
-  createHull,
-  type ModuleEntry,
-  type ModuleImporter,
-} from '../src/index.js';
-import { eventually, writeModuleBundle } from './helpers.js';
+import { createHubConnection } from '../src/index.js';
+import { eventually } from './helpers.js';
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const GO_DIR = join(ROOT_DIR, 'go');
 const skip = Boolean(process.env.SPARROW_SKIP_GO);
-
-const dataUrlImporter: ModuleImporter = async (_entry: ModuleEntry, bytes: Uint8Array) => {
-  const url = `data:text/javascript;base64,${Buffer.from(bytes).toString('base64')}`;
-  return (await import(url)) as { default: any };
-};
 
 describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', () => {
   let workDir = '';
@@ -75,47 +65,11 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
     });
   }
 
-  it('hosts primary shell module + dynamically dialed feature module for multiple concurrent users', async () => {
-    const modsDir = join(workDir, 'mods');
+  it('keeps two concurrent users on their own schemas as nodes come, go and are disabled', async () => {
     const dataDir = join(workDir, 'data');
-    mkdirSync(modsDir, { recursive: true });
     mkdirSync(dataDir, { recursive: true });
 
-    // 1. Primary shell module ("shell.app"): exposes a framework-agnostic UI contribution registry via host.provide.
-    const shellCode = `
-      export default function register(host) {
-        const contributions = new Map();
-        const registry = {
-          add(id, data) {
-            contributions.set(id, data);
-            return () => contributions.delete(id);
-          },
-          list() {
-            return Array.from(contributions.entries());
-          },
-          principal: host.shared.userLabel,
-        };
-        host.provide('shell.ui', registry);
-      }
-    `;
-    const shellCborPath = join(workDir, 'shell-manifest.cbor');
-    writeModuleBundle(modsDir, shellCborPath, 'shell.app', '1.0.0', [], shellCode);
-
-    // 2. Feature module ("feat.ui"): depends on "shell.app", calls its own backend facet ("feat:echo"),
-    //    and registers a contribution into "shell.ui".
-    const featCode = `
-      export default async function register(host) {
-        const reply = await host.session.call('feat', 'echo', 'hello-from-' + host.shared.userLabel);
-        const ui = host.get('shell.ui');
-        if (!ui) throw new Error('shell.ui capability missing');
-        const remove = ui.add(host.module.id, { reply, facet: host.module.facet });
-        host.onDispose(() => remove());
-      }
-    `;
-    const featCborPath = join(workDir, 'feat-manifest.cbor');
-    writeModuleBundle(modsDir, featCborPath, 'feat.ui', '1.0.0', ['shell.app'], featCode);
-
-    // 3. Start sparrow hub with plain HTTP/WebSocket listener and Web Profile enabled.
+    // 1. Start sparrow hub with plain HTTP/WebSocket listener and Web Profile enabled.
     const hubCfgPath = join(workDir, 'hub.json');
     const addrPath = join(workDir, 'addrs.json');
     writeFileSync(
@@ -129,10 +83,7 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
           { token: 'alice-token', principal: 'user:alice', groups: ['group:all', 'group:beta'] },
           { token: 'bob-token', principal: 'user:bob', groups: ['group:all'] },
         ],
-        web: {
-          assetsDir: modsDir,
-          minHostApi: '3.0.0',
-        },
+        web: true,
         allowedOrigins: ['*'],
         log: 'warn',
         shutdownGraceMs: 2000,
@@ -152,7 +103,7 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
 
     const addrs = JSON.parse(readFileSync(addrPath, 'utf8')) as { websocket: string; web: string };
 
-    // 4. Configure secrets and initial node "shell" (visible to group:all).
+    // 2. Configure secrets and initial node "shell" (visible to group:all).
     runAdmin(addrs.websocket, ['set-secret', 'shell-cred', 'shell-secret']);
     runAdmin(addrs.websocket, ['set-secret', 'feat-cred', 'feat-secret']);
 
@@ -178,43 +129,33 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
       '-id', 'shell',
       '-hub', addrs.websocket,
       '-credential', 'shell-secret',
-      '-asset-manifest', shellCborPath,
       '-backoff', '50ms',
       '-backoff-max', '200ms',
     ]);
 
-    // 5. Connect two concurrent users via Hull (alice & bob).
-    const makeUserHull = (token: string, label: string) =>
-      createHull({
+    // 3. Connect two concurrent users (alice & bob).
+    const connectUser = (token: string) =>
+      createHubConnection({
         baseUrl: addrs.web,
-        hostApi: '3.2.0',
-        shared: { userLabel: label },
         authorize: ({ headers }) => {
           headers.Authorization = `Bearer ${token}`;
         },
         WebSocket: WebSocket as unknown as new (url: string, p?: string | string[]) => any,
-        importer: dataUrlImporter,
         reconnect: false,
       });
 
-    // Wait until hub lists the shell node before booting clients (or hull handles SchemaUpdate dynamically too).
-    const alice = makeUserHull('alice-token', 'alice');
-    const bob = makeUserHull('bob-token', 'bob');
-
+    const alice = connectUser('alice-token');
+    const bob = connectUser('bob-token');
     await Promise.all([alice.start(), bob.start()]);
 
-    await eventually(
-      () => alice.loadedModules().some((m) => m.id === 'shell.app') && bob.loadedModules().some((m) => m.id === 'shell.app'),
-      'both users booted shell.app',
-      15_000,
-    );
+    const facetNames = (c: typeof alice) => c.schema.facets.map((f) => f.name).filter((n) => !n.startsWith('sparrow'));
+    await eventually(() => facetNames(alice).includes('shell') && facetNames(bob).includes('shell'), 'both users see shell', 15_000);
+    expect(await alice.session!.call('shell', 'echo', 'hello-alice')).toBe('hello-alice');
+    expect(await bob.session!.call('shell', 'echo', 'hello-bob')).toBe('hello-bob');
+    expect(facetNames(alice)).toEqual(['shell']);
+    expect(facetNames(bob)).toEqual(['shell']);
 
-    const aliceShell = alice.capabilities.get<{ list(): Array<[string, any]> }>('shell.ui')!;
-    const bobShell = bob.capabilities.get<{ list(): Array<[string, any]> }>('shell.ui')!;
-    expect(aliceShell.list()).toEqual([]);
-    expect(bobShell.list()).toEqual([]);
-
-    // 6. Dynamically install a new feature node "feat" via sparrow.hub.admin and dial it in.
+    // 4. Dynamically install a new feature node "feat" via sparrow.hub.admin and dial it in.
     const doc2Path = join(workDir, 'doc2.json');
     writeFileSync(
       doc2Path,
@@ -237,22 +178,17 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
       '-id', 'feat',
       '-hub', addrs.websocket,
       '-credential', 'feat-secret',
-      '-asset-manifest', featCborPath,
       '-backoff', '50ms',
       '-backoff-max', '200ms',
     ];
     const featNode = spawnManaged(echoBin, featArgs);
 
-    // alice (in group:beta) receives SchemaUpdate, fetches/verifies feat.ui, runs RPC to feat, and registers UI contribution.
-    await eventually(() => aliceShell.list().length === 1, 'alice feat.ui registered into shell.ui', 15_000);
-    expect(alice.loadedModules().map((m) => m.id)).toEqual(['shell.app', 'feat.ui']);
-    expect(aliceShell.list()).toEqual([['feat.ui', { reply: 'hello-from-alice', facet: 'feat' }]]);
+    // alice (in group:beta) receives the SchemaUpdate and calls feat; bob (not in group:beta) never sees it.
+    await eventually(() => facetNames(alice).includes('feat'), 'alice sees feat', 15_000);
+    expect(await alice.session!.call('feat', 'echo', 'hello-alice')).toBe('hello-alice');
+    expect(facetNames(bob)).toEqual(['shell']);
 
-    // bob (not in group:beta) must NOT see or load feat.ui.
-    expect(bob.loadedModules().map((m) => m.id)).toEqual(['shell.app']);
-    expect(bobShell.list()).toEqual([]);
-
-    // 6b. sparrow.nodes: alice's host sees "feat" go offline when its node dies, and online when it dials in again.
+    // 5. sparrow.nodes: alice sees "feat" go offline when its node dies, and online when it dials in again.
     // Bob cannot see feat, so it is never offline to him.
     const featFacetId = alice.schema.facets.find((f) => f.name === 'feat')!.id;
     const aliceStatus: number[][] = [];
@@ -263,14 +199,13 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
     expect(alice.isOffline(featFacetId)).toBe(true);
     expect(alice.isOffline('shell')).toBe(false);
     expect(bob.isOffline('shell')).toBe(false);
-    expect(alice.loadedModules().map((m) => m.id)).toEqual(['shell.app', 'feat.ui']);
     spawnManaged(echoBin, featArgs);
     await eventually(() => !alice.isOffline('feat'), 'alice sees feat online again', 15_000);
     expect(aliceStatus[0]).toEqual([featFacetId]);
     expect(aliceStatus[aliceStatus.length - 1]).toEqual([]);
     stopStatus();
 
-    // 7. Disable "feat" via sparrow.hub.admin -> alice cleanly disposes feat.ui and removes its contribution.
+    // 6. Disable "feat" via sparrow.hub.admin -> alice's schema loses it.
     const doc3Path = join(workDir, 'doc3.json');
     writeFileSync(
       doc3Path,
@@ -287,9 +222,8 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
     );
     runAdmin(addrs.websocket, ['commit', doc3Path]);
 
-    await eventually(() => alice.loadedModules().length === 1, 'alice feat.ui disposed on disable', 15_000);
-    expect(alice.loadedModules().map((m) => m.id)).toEqual(['shell.app']);
-    expect(aliceShell.list()).toEqual([]);
+    await eventually(() => !facetNames(alice).includes('feat'), 'feat leaves alice\'s schema on disable', 15_000);
+    expect(facetNames(alice)).toEqual(['shell']);
 
     await Promise.all([alice.stop(), bob.stop()]);
   }, 60_000);

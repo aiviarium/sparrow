@@ -177,10 +177,10 @@ func (p *hubProc) client(t *testing.T, url, token string, known *session.Config)
 // echoDialIn starts examples/echo-node as its own process, dialing in to
 // the hub over WebTransport with the hub's SPKI pin and the given link
 // credential; it redials whenever its session ends.
-func (p *hubProc) echoDialIn(t *testing.T, id, cred string, extra ...string) *testutil.Proc {
+func (p *hubProc) echoDialIn(t *testing.T, id, cred string) *testutil.Proc {
 	t.Helper()
-	args := append([]string{"-id", id, "-hub", p.addrs.WebTransport, "-hub-pin", p.addrs.Pin, "-credential", cred, "-backoff", "5ms", "-backoff-max", "50ms", "-attempt-timeout", "2s"}, extra...)
-	return testutil.StartProc(t, "echo-node "+id, sparrowBin, append([]string{"echo"}, args...)...)
+	return testutil.StartProc(t, "echo-node "+id, sparrowBin, "echo", "-id", id, "-hub", p.addrs.WebTransport, "-hub-pin", p.addrs.Pin,
+		"-credential", cred, "-backoff", "5ms", "-backoff-max", "50ms", "-attempt-timeout", "2s")
 }
 
 // echoListening starts examples/echo-node as its own process waiting to be

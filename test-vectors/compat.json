@@ -950,17 +950,6 @@
       "message": "The hub speaks Sparrow protocol 2, and Gizmo 0.4.0 speaks 4. Upgrade the hub."
     },
     {
-      "name": "compat/message/host-api-426",
-      "description": "A 426 of /connect, worded for a person.",
-      "spec": "compat.check.messages.message_cases",
-      "type": "host-api-message",
-      "component": "gizmo",
-      "version": "0.4.0",
-      "min": "3.1.0",
-      "have": "3.0.0",
-      "message": "The hub needs host API 3.1.0, and Gizmo 0.4.0 has 3.0.0. Update Gizmo."
-    },
-    {
       "name": "compat/provides/one-each",
       "description": "Each name with its version.",
       "spec": "compat.check.provides_from_schema",
