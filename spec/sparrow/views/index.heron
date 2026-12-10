@@ -45,12 +45,14 @@ no_ui_modules: nongoal {{
 | [renderer](#parts.renderer) draws it and makes the calls; nothing in a view runs.
 |
 | Every facet has views. The hub serves them from its `sparrow.views` facet: a facet's
-| authored views travel in its definition, as its `sparrow.views` annotation, and a facet with
-| none gets a view [derived](#views.derived) from its schema. A facet that builds its views
+| authored views travel in its definition, as its `sparrow.views` annotation or as the
+| [view assets](#views.serving.view_assets) its manifest lists, and a facet with none gets a
+| view [derived](#views.derived) from its schema. A facet that builds its views
 | as it runs implements `sparrow.views` itself. Either way a view arrives over one streaming
 | call, at once and again whenever it changes, so it is the same value over Sparrow, over
 | every [bridge](#bridges) and to every renderer.
 |
-| A static view is part of its facet's definition, so it arrives, changes and leaves with the
-| facet, under the facet's hash, and a node needs no way to hand files to its hub. No facet
-| brings code or files to its clients.
+| A static view is part of its facet's definition, or an [asset](#assets) the definition names
+| by hash, so it arrives, changes and leaves with the facet, under the facet's hash. A node
+| hands no file to its hub over its link: the hub gets a view asset where it gets every asset.
+| No facet brings code to its clients.

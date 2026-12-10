@@ -18,6 +18,7 @@ import (
 
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/interfacesiface"
@@ -64,10 +65,21 @@ type upstream struct {
 	tk     *web.Tickets
 	web    *web.Server
 
-	acme   *nd.Node
-	calls  atomic.Int32 // calls that reached the node's methods
-	seenMu sync.Mutex
-	seen   []string // "<principal>" of each whoami
+	acme *nd.Node
+	// manifest, when set before the node dials in, is the asset manifest
+	// acme.notes names in sparrow.assets, and files what the upstream
+	// serves by hash (the manifest's own bytes included).
+	manifest *assets.Manifest
+	files    fileMap
+	public   bool // the anonymous view lists acme.notes
+	// override answers /sparrow/assets requests instead of the Web Profile; modAuth
+	// records each one's Authorization header.
+	override http.HandlerFunc
+	modMu    sync.Mutex
+	modAuth  []string
+	calls    atomic.Int32 // calls that reached the node's methods
+	seenMu   sync.Mutex
+	seen     []string // "<principal>" of each whoami
 }
 
 // newUpstream starts an upstream. Its hub grants the mount's principals
@@ -80,6 +92,12 @@ func newUpstream(t *testing.T, tune func(*Options)) *upstream {
 // tickets with another key than the hub verifies them with, so that every
 // ticket is refused at the start of a session.
 func newUpstreamTickets(t *testing.T, tune func(*Options), split bool) *upstream {
+	return newUpstreamSetup(t, tune, split, nil)
+}
+
+// newUpstreamSetup is newUpstreamTickets; setup changes the upstream before
+// its web server and node start.
+func newUpstreamSetup(t *testing.T, tune func(*Options), split bool, setup func(*upstream)) *upstream {
 	t.Helper()
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
 	tk := &web.Tickets{Key: key, Audience: "test-edge"}
@@ -95,9 +113,27 @@ func newUpstreamTickets(t *testing.T, tune func(*Options), split bool) *upstream
 			tune(o)
 		}
 	})
-	u := &upstream{f: f, tk: tk}
+	u := &upstream{f: f, tk: tk, files: fileMap{}}
+	if setup != nil {
+		setup(u)
+	}
+	if u.manifest != nil {
+		mb := assets.Encode(u.manifest)
+		u.files[string(assets.Hash(mb))] = mb
+	}
 	mux := http.NewServeMux()
-	u.srv = httptest.NewUnstartedServer(mux)
+	u.srv = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, web.AssetsPath) {
+			u.modMu.Lock()
+			u.modAuth = append(u.modAuth, r.Header.Get("Authorization"))
+			u.modMu.Unlock()
+			if u.override != nil {
+				u.override(w, r)
+				return
+			}
+		}
+		mux.ServeHTTP(w, r)
+	}))
 	u.srv.Config.ErrorLog = log.New(io.Discard, "", 0)
 	u.srv.StartTLS()
 	t.Cleanup(u.srv.Close)
@@ -107,7 +143,7 @@ func newUpstreamTickets(t *testing.T, tune func(*Options), split bool) *upstream
 	mux.Handle("/sparrow/ws", f.h.WebSocketHandler(func(*http.Request) bool { return true }))
 	auth := &web.StaticTokens{Tokens: []web.StaticToken{{Token: "ada-token", Principal: ada}}, SessionLifetime: time.Hour}
 	var err error
-	u.web, err = web.NewServer(web.ServerOptions{Tickets: issuer, Auth: auth, Host: f.h, Endpoints: web.Endpoints{WebSocket: u.wss}})
+	u.web, err = web.NewServer(web.ServerOptions{Tickets: issuer, Auth: auth, Host: f.h, Assets: assets.NewReader(u.files), Endpoints: web.Endpoints{WebSocket: u.wss}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,6 +151,9 @@ func newUpstreamTickets(t *testing.T, tune func(*Options), split bool) *upstream
 
 	f.secret("acme-1", "cred-acme")
 	gs := policy(grant(mountKeyPrincipal(t), "acme.*", "use"), grant(ada, "acme.*", "use"))
+	if u.public {
+		gs = append(gs, grant("*", "acme.notes", "use"))
+	}
 	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")}, Grants: gs})
 	u.acme, err = dialInNode(t, f, "websocket", "acme", "cred-acme", u.notesFacet(), u.acmeFacet())
 	if err != nil {
@@ -128,6 +167,9 @@ func newUpstreamTickets(t *testing.T, tune func(*Options), split bool) *upstream
 // caller is, and danger needs manage.
 func (u *upstream) notesFacet() *nd.Facet {
 	b := nd.NewFacet("acme.notes", "1.0.0")
+	if u.manifest != nil {
+		b.Annotation(assets.Annotation, cbor.AppendBytes(nil, assets.Hash(assets.Encode(u.manifest))))
+	}
 	svc := b.Service("Notes")
 	svc.Method("ping", nd.Unit, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) {
 		u.calls.Add(1)

@@ -2,6 +2,7 @@
 // Mirrors go/web/client.go.
 
 import { cbor, schema as spSchema, type Schema } from '@aiviarium/sparrow';
+import { assetHash, assetUrl, decodeManifest, MAX_ASSET, MAX_MANIFEST, type AssetManifest } from './assets.js';
 
 export const CONNECT_PATH = '/sparrow/connect';
 export const SCHEMA_PATH = '/sparrow/schema/';
@@ -145,5 +146,37 @@ export class WebClient {
       throw new Error('web: fetched schema does not match its expected hash');
     }
     return { schema: sc, raw };
+  }
+
+  /** Fetches an asset by its hash and checks its bytes against the hash (sparrow.assets.using.check_before_use). */
+  async fetchAsset(hash: Uint8Array, signal?: AbortSignal): Promise<{ bytes: Uint8Array; mediaType: string | null }> {
+    const res = await this.request('GET', assetUrl(hash), undefined, signal);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.length > MAX_ASSET || !cbor.bytesEqual(assetHash(bytes), hash)) {
+      throw new Error(`web: asset ${encodeHash(hash)} does not match its hash`);
+    }
+    return { bytes, mediaType: res.headers.get('content-type') };
+  }
+
+  /**
+   * Fetches a facet's manifest by its hash. The bytes must have the hash. A manifest that is not valid throws
+   * InvalidManifestError, which a caller tells apart from a fetch failure (sparrow.assets.using.invalid_manifest).
+   */
+  async fetchManifest(hash: Uint8Array, signal?: AbortSignal): Promise<AssetManifest> {
+    const { bytes } = await this.fetchAsset(hash, signal);
+    if (bytes.length > MAX_MANIFEST) throw new InvalidManifestError('the manifest is over 1 MiB');
+    try {
+      return decodeManifest(bytes);
+    } catch (err) {
+      throw new InvalidManifestError((err as Error).message);
+    }
+  }
+}
+
+/** A manifest whose bytes have their hash but are not a valid manifest: the facet's assets are not used. */
+export class InvalidManifestError extends Error {
+  constructor(reason: string) {
+    super(reason);
+    this.name = 'InvalidManifestError';
   }
 }

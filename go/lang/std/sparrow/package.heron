@@ -67,9 +67,11 @@ sparrow: package(version = "3.0", requires = ["std/types@3", "std/apis@3"]) {
   /// whose definitions it takes with their fixed ids. The node or hub
   /// assigns the facet id; the facet's types, services, methods and sigils
   /// take ids in the order written. With `doc_key`, each doc comment is
-  /// written as an annotation under that key.
+  /// written as an annotation under that key. With `view_assets`, the
+  /// facet's views are written as assets, not in its `sparrow.views`
+  /// annotation.
   @icon("radio")
-  facet(name: String, version?: String, case?: Case, implements?: Ref(interface), doc_key?: String): kind(layer = Layer.CONTRACT) {
+  facet(name: String, version?: String, case?: Case, implements?: Ref(interface), doc_key?: String, view_assets?: Bool): kind(layer = Layer.CONTRACT) {
     accept(kind = service)
     accept(kind = apis.server)
     accept(kind = code)

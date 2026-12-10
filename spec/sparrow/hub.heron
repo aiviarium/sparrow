@@ -1004,6 +1004,12 @@ hub: feature(sparrow.self_describing, sparrow.neutral_core) {
       must {{ treat a mount as a node it dials: list its last known facets, keep its session open, and let calls wait for it, as [offline nodes](#hub.offline) describe }}
     }
 
+    mounted_assets: rule(parts.host) {
+      when {{ it needs an asset [reachable](#assets.reachable) from a mounted facet, the facet's manifest included, whose bytes it does not hold }}
+      must {{ fetch it from the upstream's [asset endpoint](#assets.endpoint) with the same hash, at a login mount's `origin` or at the origin of a key mount's `url`, with `Authorization: Bearer` and a token from a login mount's credential source or with no credential for a key mount, and use it only when its bytes have that hash }}
+      then {{ a client gets a mounted facet's assets, of every kind, from the hub it is connected to, as it gets any other's, and the hub's views facet serves a mounted facet's view assets }}
+    }
+
     narrow_mount_grants: rule(parts.controller) {
       should {{ grant a mount's facets only to the principals who may act as its mount principal at the upstream }}
       rationale {{ Every call through a mount acts as the mount principal at the upstream. }}

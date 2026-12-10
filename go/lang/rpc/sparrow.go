@@ -28,7 +28,6 @@ import (
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
-	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
 // DefaultSparrowVersion is a facet's version when it sets none.
@@ -91,6 +90,10 @@ type SparrowFacet struct {
 	// views are its view(…) statements, and viewsFrom its views_from(…).
 	views     []*bind.Stmt
 	viewsFrom *bind.Stmt
+	// viewAssets is view_assets: its views are written as assets, which
+	// Assets holds, the manifest last.
+	viewAssets bool
+	Assets     []File
 	// svcIface marks a service interface: no annotations, ids from the lock.
 	svcIface bool
 }
@@ -472,6 +475,7 @@ type facetOpts struct {
 	iface         bool
 	camel         bool
 	docKey        string
+	viewAssets    bool
 	implements    *SparrowFacet
 	at            resolve.Site
 	// service is the service of a default facet or a service interface, and
@@ -501,6 +505,7 @@ func (m *Model) readFacet(fn *bind.Facet, iface bool) (facetOpts, bool) {
 	if e := fn.Args.Get(-1, "doc_key"); e != nil {
 		o.docKey = bind.Text(e)
 	}
+	o.viewAssets = bind.Text(fn.Args.Get(-1, "view_assets")) == "true"
 	if !iface {
 		if e := fn.Args.Get(-1, "implements"); e != nil {
 			t := project.RefTarget(m.r.c, e.Syntax(), fn.Node.Decl)
@@ -548,7 +553,7 @@ func (m *Model) readSparrow(fn *bind.Facet, o facetOpts) *SparrowFacet {
 		return nil
 	}
 	f := &SparrowFacet{
-		Name: name, Version: o.version, Interface: iface, Camel: o.camel, DocKey: o.docKey, Implements: o.implements, node: fn.Node, Binding: fn,
+		Name: name, Version: o.version, Interface: iface, Camel: o.camel, DocKey: o.docKey, viewAssets: o.viewAssets, Implements: o.implements, node: fn.Node, Binding: fn,
 		svcIface: o.svcIface, Service: o.service, Annotations: schema.Annotations{}, MethodAnnotations: schema.Annotations{},
 		byKey: map[string]*SparrowType{}, names: map[string]bool{}, codes: map[*resolve.Node]*bind.Stmt{},
 		sigils: map[*resolve.Node]*SparrowSigil{}, sparse: map[*resolve.Node]bool{}, entries: map[*resolve.Node]*typeEntry{},
@@ -1675,8 +1680,8 @@ func (m *Model) assembleSparrow(f *SparrowFacet) {
 	}
 	sort.SliceStable(f.Types, func(i, j int) bool { return f.Types[i].ID < f.Types[j].ID })
 	if !f.Interface {
-		if raw := m.viewsAnnotation(f); raw != nil {
-			b.Annotate(viewsiface.Annotation, raw)
+		if key, raw := m.viewsAnnotation(f); raw != nil {
+			b.Annotate(key, raw)
 		}
 	}
 	if m.reported(f) {

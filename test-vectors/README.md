@@ -20,6 +20,7 @@ by [`tools/verify-js`](../tools/verify-js) and by the Go library's conformance t
 | `directory.json` | The `sparrow.directory` v1 interface and its hash | directory.interface |
 | `hubfacets.json` | The `sparrow.interfaces` v1 and `sparrow.nodes` v1 interfaces, their hashes and facets | hub_facets |
 | `views.json` | The `sparrow.views` v1 interface, its hash and facet; the main views derived from facets (every canonical case, with the `acme.parcels` example), as a facet in and a view out, in its encoding and its JSON form; names in words, titles, constraints and examples; the views a facet authors | views |
+| `assets.json` | Manifests and their hashes: valid and invalid, and the `sparrow.view` entries a client uses, skips and takes first of a name; a facet's `sparrow.assets` reference and its malformed forms; a facet whose views are view assets, with each view's bytes, the manifest and the annotation | assets, views.serving.view_assets |
 | `compat.json` | The release manifest (`release.json`: valid, unknown schema, missing fields, malformed values), the check of `requires` against `provides` (every kind and severity, caret ranges of major 0, the order of problems), the messages of the problems and of the protocol errors, `provides` read from the `sparrow.interfaces` annotation, and facets found by interface name and range | compat |
 | `scenarios/` | Behaviour scenarios: scripted message sequences between two peers with expected outcomes (format in [`scenarios/README.md`](scenarios/README.md)) | streams, session, schema, rpc |
 
@@ -106,6 +107,9 @@ must also accept other key orders.
 | `name_in_words`, `title_table` | `entries`: a `name` and its `words`; or a `name`, the `annotation_cbor` of its `sparrow.title` (`null`: none) and the `title` shown |
 | `constraints_table`, `examples_table` | `entries`: the `annotation_cbor` of a `sparrow.constraints` or a `sparrow.examples` and what it holds (`constraints`, with bounds as text and counts as numbers, or `examples`), `null` where the annotation is malformed and so ignored |
 | `authored_views` | `entries`: the `annotation_cbor` of a facet's `sparrow.views` and the `names` of the views it authors, ascending; none where it is malformed |
+| `manifest_case` | `facet_name`, `manifest_cbor` (or `manifest` as typed JSON), `manifest_length`, `manifest_hash`, `asset_url`, `valid`, `client_uses` (the view assets a client uses: `name` and `hash`) |
+| `asset_reference` | `annotation_cbor`, `hash`, `expected_ok` |
+| `view_asset_facet` | `facet_name`, `views` (each: `view_name`, `view_cbor`, `view`, its JSON form, `hash`, `asset_url`), `manifest_cbor`, `manifest_hash` and the `annotation_cbor` of the facet's `sparrow.assets` |
 | `admin_value` (admin) | `interface`, `type_id`, `type_name`, `value`, `diag`, `cbor`: a value of an interface type, encoded as sparrow.encoding.values says |
 | `json_form` (bridges) | `facet` (vector name), `ref` (the type, a type-ref), `protocol` (`http`, `jsonrpc` or empty: the JSON names of its annotation, else the Sparrow names), `value` (typed JSON), `cbor`, `json` (the text the JSON form writes) and optional `reads`, other texts that read as the same value |
 | `json_refused` | `facet`, `ref`, `protocol`, a `json` text the JSON form refuses with `invalid_argument` and the `path` it names |

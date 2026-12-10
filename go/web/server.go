@@ -1,11 +1,14 @@
 // Package web implements the hub side of the Sparrow Web Profile (
 // sparrow.web): POST /sparrow/connect with pluggable HTTP authentication and
 // single-use HMAC tickets (sparrow.web.connect and sparrow.web.tickets), the
-// schema resource (sparrow.web.resources) with its caching rules, and a
+// schema resource and the asset endpoint (sparrow.web.resources,
+// sparrow.assets.endpoint) with their caching rules and hash checks, and a
 // client (Client) that follows the browser rules.
 package web
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -17,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
 )
@@ -26,6 +30,7 @@ const (
 	AuthPath    = "/sparrow/auth"
 	ConnectPath = "/sparrow/connect"
 	SchemaPath  = "/sparrow/schema/"
+	AssetsPath  = assets.Path
 )
 
 // Host is what the Web Profile server needs from the hub.
@@ -54,12 +59,17 @@ type ServerOptions struct {
 	// AllowedOrigins are origins allowed besides the endpoint's own; "*"
 	// allows every origin. Requests from them get CORS headers.
 	AllowedOrigins []string
+	// Assets is where the bytes of assets come from, the hub's own store
+	// and the upstreams of its mounts first (sparrow.assets.endpoint.any_source);
+	// with none, no asset is available.
+	Assets *assets.Reader
 	// AuthInfo is optional public auth discovery metadata served at GET /sparrow/auth.
 	AuthInfo *AuthDiscovery
 	Logger   *slog.Logger
 }
 
-// Server serves /sparrow/auth, /sparrow/connect and /sparrow/schema/{hash}.
+// Server serves /sparrow/auth, /sparrow/connect, /sparrow/schema/{hash} and
+// /sparrow/assets/{hash}.
 type Server struct {
 	o   ServerOptions
 	log *slog.Logger
@@ -92,7 +102,7 @@ func NewServer(o ServerOptions) (*Server, error) {
 // Tickets returns the ticket issuer and verifier.
 func (s *Server) Tickets() *Tickets { return s.o.Tickets }
 
-// ServeHTTP routes the three resources.
+// ServeHTTP routes the four resources.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !s.cors(w, r) {
 		http.Error(w, "origin not allowed", http.StatusForbidden)
@@ -109,6 +119,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.connect(w, r)
 	case strings.HasPrefix(r.URL.Path, SchemaPath):
 		s.schema(w, r)
+	case strings.HasPrefix(r.URL.Path, AssetsPath):
+		s.assets(w, r)
 	default:
 		http.NotFound(w, r)
 	}
@@ -119,6 +131,7 @@ func (s *Server) Mount(mux *http.ServeMux) {
 	mux.Handle(AuthPath, s)
 	mux.Handle(ConnectPath, s)
 	mux.Handle(SchemaPath, s)
+	mux.Handle(AssetsPath, s)
 }
 
 func (s *Server) authInfo(w http.ResponseWriter, r *http.Request) {
@@ -363,6 +376,160 @@ func (s *Server) schema(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, "+immutable)
 	w.Header().Set("ETag", `"`+b64.EncodeToString(hash)+`"`)
 	_, _ = w.Write(b)
+}
+
+// ---------------------------------------------------------------------------
+// /sparrow/assets/{hash} (sparrow.assets.endpoint)
+// ---------------------------------------------------------------------------
+
+// reach reports what sc says about a hash (sparrow.assets.endpoint): the media
+// types and sizes of the entries that reach it, whether it is a facet's
+// manifest itself, whether any facet the schema lists reaches it, and
+// whether a manifest needed to decide could not be obtained.
+func (s *Server) reach(ctx context.Context, sc *schema.Schema, hash []byte) (mediaTypes []string, sizes []uint64, isManifest, found, unavailable bool) {
+	for i := range sc.Facets {
+		mh, ok, err := assets.ManifestHash(&sc.Facets[i])
+		if err != nil || !ok {
+			// A malformed reference reaches nothing: the hub refuses such a
+			// facet, so a schema a host serves lists none.
+			continue
+		}
+		if bytes.Equal(mh, hash) {
+			// The manifest itself is reachable whatever its entries say:
+			// its own bytes may still be served by its hash.
+			isManifest = true
+			found = true
+		}
+		m, valid, have := s.o.Assets.Manifest(ctx, mh)
+		if !have {
+			// A manifest the schema needs to decide whose bytes the host
+			// cannot get (sparrow.assets.endpoint.unavailable_asset).
+			unavailable = true
+			continue
+		}
+		if !valid {
+			// An invalid manifest counts as no entries.
+			continue
+		}
+		for j := range m.Assets {
+			if e := &m.Assets[j]; bytes.Equal(e.Hash, hash) {
+				mediaTypes = append(mediaTypes, e.MediaType)
+				sizes = append(sizes, e.Size)
+				found = true
+			}
+		}
+	}
+	return mediaTypes, sizes, isManifest, found, unavailable && !found
+}
+
+func (s *Server) assets(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "GET only", http.StatusMethodNotAllowed)
+		return
+	}
+	hs := strings.TrimPrefix(r.URL.Path, AssetsPath)
+	hash, err := b64.DecodeString(hs)
+	if err != nil || !assets.IsHash(hash) || strings.Contains(hs, "/") {
+		http.NotFound(w, r)
+		return
+	}
+	// The order is fixed. Public first: a hash the anonymous view reaches,
+	// and only that one, needs no login (sparrow.assets.endpoint.asset_authentication).
+	if anon, err := s.o.Host.SchemaFor("", nil); err == nil && anon != nil {
+		mt, sizes, isManifest, found, _ := s.reach(r.Context(), anon, hash)
+		if found {
+			s.serveAsset(r.Context(), w, hash, mt, sizes, isManifest, true)
+			return
+		}
+	} else if err != nil {
+		s.log.Error("web: cannot compose the anonymous schema", "err", err)
+	}
+	// Every other hash needs the same authentication as /connect, before
+	// the host says whether it holds it: a request without a sign-in learns
+	// nothing about which hashes a protected host holds.
+	login, err := s.o.Auth.Authenticate(r)
+	if err != nil || login == nil {
+		http.Error(w, "log in again", http.StatusUnauthorized)
+		return
+	}
+	sc, err := s.o.Host.SchemaFor(login.Principal, login.Groups)
+	if err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	mt, sizes, isManifest, found, unavailable := s.reach(r.Context(), sc, hash)
+	if unavailable {
+		s.unavailable(w)
+		return
+	}
+	if !found {
+		// No facet this requester sees reaches the hash, whether or not
+		// the host holds the bytes (sparrow.assets.endpoint.unreachable_not_found).
+		w.Header().Set("Cache-Control", "no-store")
+		http.Error(w, "no facet you see reaches this asset", http.StatusNotFound)
+		return
+	}
+	s.serveAsset(r.Context(), w, hash, mt, sizes, isManifest, false)
+}
+
+// serveAsset serves the bytes of an asset the requester's schema reaches,
+// with the entries' media type (sparrow.assets.endpoint.asset_media_type) and
+// the caching and sandbox headers (asset_caching, no_sniffing, sandboxed_assets).
+func (s *Server) serveAsset(ctx context.Context, w http.ResponseWriter, hash []byte, mediaTypes []string, sizes []uint64, isManifest, public bool) {
+	b, ok := s.o.Assets.Open(ctx, hash)
+	if !ok {
+		s.unavailable(w)
+		return
+	}
+	for _, size := range sizes {
+		if uint64(len(b)) != size {
+			// The bytes do not have the size every entry that reaches them
+			// names, which serves like a hash mismatch
+			// (sparrow.assets.endpoint.check_before_serving).
+			s.log.Error("web: asset bytes do not match their entry's size", "hash", b64.EncodeToString(hash), "size", size)
+			s.unavailable(w)
+			return
+		}
+	}
+	ct := "application/octet-stream"
+	if mt, ok := commonMediaType(mediaTypes); ok {
+		ct = mt
+	} else if len(mediaTypes) == 0 && isManifest {
+		ct = "application/cbor"
+	}
+	h := w.Header()
+	cc := "private, " + immutable
+	if public {
+		cc = "public, " + immutable
+	}
+	h.Set("Content-Type", ct)
+	h.Set("Cache-Control", cc)
+	h.Set("ETag", `"`+b64.EncodeToString(hash)+`"`)
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Security-Policy", "sandbox")
+	_, _ = w.Write(b)
+}
+
+// commonMediaType returns the media type every reaching entry gives, and
+// false when there are none or they disagree
+// (sparrow.assets.endpoint.asset_media_type).
+func commonMediaType(types []string) (string, bool) {
+	if len(types) == 0 {
+		return "", false
+	}
+	for _, t := range types[1:] {
+		if t != types[0] {
+			return "", false
+		}
+	}
+	return types[0], true
+}
+
+// unavailable answers AssetUnavailable, with nothing cached
+// (sparrow.assets.endpoint.unavailable_asset).
+func (s *Server) unavailable(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	http.Error(w, "the host cannot serve this asset now", http.StatusServiceUnavailable)
 }
 
 // EncodeHash is the base64url (no padding) form of a hash used in JSON and

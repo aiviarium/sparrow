@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/schema"
 )
 
@@ -181,4 +182,28 @@ func (c *Client) Schema(ctx context.Context, ref string, hash []byte) (*schema.S
 		return nil, nil, errors.New("web: the schema does not match its hash")
 	}
 	return sc, b, nil
+}
+
+// Asset fetches an asset by its hash and checks its bytes against that hash
+// before anything uses them (sparrow.assets.using.check_before_use). It also
+// returns the response headers (Cache-Control).
+func (c *Client) Asset(ctx context.Context, hash []byte) ([]byte, http.Header, error) {
+	b, hdr, err := c.do(ctx, http.MethodGet, assets.URL(hash), nil)
+	if err != nil {
+		return nil, hdr, err
+	}
+	if !bytes.Equal(assets.Hash(b), hash) {
+		return nil, hdr, errors.New("web: the asset does not match its hash")
+	}
+	return b, hdr, nil
+}
+
+// Manifest fetches and checks the manifest a facet names, from the same asset
+// endpoint as any other asset (sparrow.assets.using.own_host).
+func (c *Client) Manifest(ctx context.Context, hash []byte) (*assets.Manifest, error) {
+	b, _, err := c.Asset(ctx, hash)
+	if err != nil {
+		return nil, err
+	}
+	return assets.Decode(b)
 }

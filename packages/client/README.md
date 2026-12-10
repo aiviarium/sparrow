@@ -2,7 +2,8 @@
 
 A small connection manager for the Sparrow Web Profile (sparrow.web), built on `@aiviarium/sparrow`. It has no UI and no CSS, and it loads no code from the hub.
 
-- **Web Profile HTTP client (`web.ts`)**: `WebClient` posts `/sparrow/connect`, refreshes tickets and fetches the schema resource, which it checks against its hash.
+- **Web Profile HTTP client (`web.ts`)**: `WebClient` posts `/sparrow/connect`, refreshes tickets and fetches the schema resource and assets, which it checks against their hash.
+- **Assets (`assets.ts`)**: the manifest a facet's `sparrow.assets` annotation names (`facetManifestHash`, `decodeManifest`, `WebClient.fetchManifest`), `assetHash` and `assetUrl`, and `viewAssets`, the `sparrow.view` entries of a manifest by view name. A client ignores kinds it does not know.
 - **Transport selection (`transport.ts`)**: WebTransport by default with WebSocket fallback and per-origin preference caching (sparrow.streams.selection).
 - **Connection (`connection.ts`)**: `createHubConnection` / `HubConnection` connects to a hub, keeps the session and its schema current as `SchemaUpdate`s arrive, reconnects with backoff, and handles `AuthStatus` / `AuthRefresh`.
 - **Sign-in (`oidc.ts`, `connect-uri.ts`)**: the OpenID Connect sign-in against the hub's `/sparrow/auth`, and connect URIs.

@@ -72,7 +72,7 @@ encoding: feature(sparrow.compact) {
     | Ordinary messages need not sort map keys, since structs are arrays and maps are rare.
 
     canonical_data: term {{
-      Schema documents and any other value that is hashed or signed.
+      Schema documents, asset manifests and any other value that is hashed or signed.
     }}
 
     deterministic: rule(parts.peer) {

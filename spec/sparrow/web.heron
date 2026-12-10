@@ -2,9 +2,10 @@
 @icon("globe")
 web: feature(sparrow.browser_compatible) {
   | The web profile binds the core to browsers: users log in with normal HTTP authentication,
-  | `/connect` trades that login for a short-lived ticket, and schemas are cacheable HTTP
-  | resources. A browser draws facets with a stock renderer from their [views](#views), and
-  | no facet ships code to it. Everything here is optional for non-browser uses of the core.
+  | `/connect` trades that login for a short-lived ticket, and schemas and [assets](#assets)
+  | are cacheable HTTP resources. A browser draws facets with a stock renderer from their
+  | [views](#views), and no facet ships code to it. Everything here is optional for
+  | non-browser uses of the core.
 
   @display("Connect endpoint")
   connect: section {
@@ -47,7 +48,7 @@ web: feature(sparrow.browser_compatible) {
     | [`sparrow_connect_http`](#sparrow_connect_http) binds it to HTTP.
 
     base64url_hashes: rule(parts.host) {
-      must {{ write hashes in JSON and in URLs (the `{hash}` of the [schema resource](#web.resources)) as base64url without padding }}
+      must {{ write hashes in JSON and in URLs (the `{hash}` of the [schema resource](#web.resources) and of the [asset endpoint](#assets.endpoint)) as base64url without padding }}
     }
 
     csrf_safe: rule(parts.host) {
@@ -137,7 +138,8 @@ web: feature(sparrow.browser_compatible) {
     | `GET /sparrow/schema/{hash}` serves a schema as `application/cbor`. Since a hash never
     | changes meaning, Service Workers and CDNs can cache a schema forever. Schemas that vary by
     | permission (a user who cannot see the admin plugin gets a schema without it) have
-    | different hashes, so caching stays correct.
+    | different hashes, so caching stays correct. [Assets](#assets) are the profile's other
+    | cacheable resource.
     |
     | [`sparrow_resources`](#sparrow_resources) states the resource as a contract and
     | [`sparrow_resources_http`](#sparrow_resources_http) binds it to HTTP.

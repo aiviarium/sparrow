@@ -1,8 +1,9 @@
 @display("Security considerations")
 @icon("shield")
 security: section {
-  | No facet pushes code to clients: a [view](#views) is a value a renderer draws, and nothing
-  | in it runs. The risks are the usual ones for a binary protocol that parses untrusted input.
+  | Sparrow defines no way for a facet to push code to clients: a [view](#views) is a value a
+  | renderer draws, and nothing in it runs, and the one kind of [asset](#assets) Sparrow defines
+  | is a view. The risks are the usual ones for a binary protocol that parses untrusted input.
   |
   | | Threat                                                                                   | Mitigation                                                                                                                                                                                                                           |
   | | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -25,6 +26,7 @@ security: section {
   | | Someone other than the hub connecting to a node or service and forging principal metadata | The hub authenticates to every service it dials, and nodes honour principal and context only on an authenticated hub link ([node links](#hub.node_links)).                                                                     |
   | | Replaying a link credential or impersonating a node                                      | Each node has one link direction; the hub verifies a dialed node's key pin on every connection; credentials named in the hub's configuration are pairwise distinct, so none presented to one party is accepted from another ([node links](#hub.node_links), [the document](#hub_admin.document)). |
   | | A forged interface document making a facet seem to implement an interface               | Documents are addressed by the hash the hub computes itself, and kept only for a hash a listed facet claims ([interface documents](#hub.interface_documents)). |
+  | | An upstream, a store or a cache altering an asset | Assets are named by their hash. The host checks the bytes before it serves them and the client before it uses them, and a hash no facet the requester sees reaches is never served ([assets](#assets)). |
 
   plugin_namespaces: rule(parts.host) {
     should {{ give each plugin its own service namespace and check permissions per method }}

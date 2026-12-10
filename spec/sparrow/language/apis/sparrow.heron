@@ -238,6 +238,13 @@ sparrow: feature {
       example {{ `views_from("views")` in the facet `acme.docs` makes `acme.docs.views` its provider }}
     }
 
+    view_assets: rule(system.checker) {
+      while {{ a facet's `sparrow.facet` sets `view_assets = true` }}
+      must {{ write its `view(name, value)` statements, each checked as for the annotation, as [view assets](#sparrow.views.serving.view_assets) in place of its `sparrow.views` annotation: each view's bytes one `sparrow.view` asset of at most 1 MiB, a manifest that lists them in ascending order of name, and the manifest's hash as the facet's `sparrow.assets` annotation, and report a facet that has no `view(…)` statement }}
+      then {{ the facet's hash moves with its views, as it does when they're in the annotation }}
+      example {{ `sparrow.facet("acme.docs", view_assets = true)` with a main view and a view `detail` lists two `sparrow.view` entries, the main view's with no `name`, and the other named `detail` }}
+    }
+
     views_or_provider: rule(system.checker) {
       if {{ a facet has both `view(…)` statements and a `views_from(…)`, more than one `views_from(…)`, or two views of one name }}
       must {{ report conflicting views at the second }}

@@ -46,11 +46,22 @@ decisions: section {
     |   capability ([WebTransport binding](#streams.webtransport)).
     | - **Compression:** none. Numeric IDs and positional structs already remove most redundancy;
     |   a later profile may negotiate compression through `caps`.
-    | - **No code in clients:** a facet brings no code or files to its clients. People reach it
-    |   through [views](#views), values a stock renderer draws, or through a [bridge](#bridges),
-    |   so a compromised node can't run code in a client, and nothing about a facet needs a
-    |   file store on the hub or a way to hand files to it. Web modules and the assets that
-    |   carried them were removed for this.
+    | - **Assets:** a facet names one [manifest](#assets.manifest) by hash, and the manifest
+    |   lists its assets by hash, kind and media type. A schema carries one hash per facet
+    |   however many files the facet brings, a hash never changes meaning so every cache keeps
+    |   an asset forever, and hosts and hubs serve every kind alike. A manifest is flat, and a
+    |   node has no way to hand assets to its hub over its link: the hub gets them from its own
+    |   store or from the upstream of a mount, and checks them against their hash wherever
+    |   they come from. An asset is at most 16 MiB, since every party holds it whole while it
+    |   checks it.
+    | - **No code in clients:** Sparrow defines no kind of asset whose bytes a client runs. People
+    |   reach a facet through [views](#views), values a stock renderer draws, or through a
+    |   [bridge](#bridges), so a compromised node can't run code in a client. Web modules, which
+    |   were an asset kind that ran in the client, and the host API they needed were removed for
+    |   this; the assets stayed. The one kind Sparrow defines is [`sparrow.view`](#views.serving.view_assets),
+    |   a static view written in Sparrow's own format. A client ignores the kinds it doesn't
+    |   know, so a component that wants another kind may define it, and the clients that know it
+    |   use it; the hub serves every kind alike and runs none.
     | - **No `sparrow.web` facet:** facet 1 carried `moduleRejected`, a client's report of a
     |   module it skipped, which only the hub's log read, while the person who needs to know
     |   uses the client, which shows the problem itself. Without it, every schema has one facet

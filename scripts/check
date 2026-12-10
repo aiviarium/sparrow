@@ -152,7 +152,7 @@ lane_fuzz() {
   # FUZZ_PKGS and FUZZTIME narrow and shorten it.
   cd go
   local pkg targets t
-  for pkg in ${FUZZ_PKGS:-admin cbor hub hybridsig names schema session transport/pipe value web wire}; do
+  for pkg in ${FUZZ_PKGS:-admin assets cbor hub hybridsig names schema session transport/pipe value web wire}; do
     targets=$(go test -list '^Fuzz' "./$pkg" | grep '^Fuzz' || true)
     [ -n "$targets" ] || { echo "no fuzz targets in $pkg"; return 1; }
     for t in $targets; do

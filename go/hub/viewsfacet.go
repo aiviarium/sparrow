@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
@@ -17,8 +18,9 @@ import (
 
 // The hub's views facet (sparrow.views.serving.hub_facet): sparrow.views v1,
 // open to every principal by the fixed grant. open streams the view of a
-// facet the caller's schema lists: the facet's authored view of that name, or
-// for its main view the one derived for the caller, and the whole view again
+// facet the caller's schema lists: the facet's authored view of that name, from
+// its annotation or its view assets, or for its main view the one derived for
+// the caller, and the whole view again
 // whenever it would change. A facet that serves its own views, or names the
 // facet that builds them, is the facet's own business: the hub answers for
 // the latter as for a facet without authored views (provider_not_served).
@@ -96,7 +98,7 @@ func (h *Hub) currentView(ctx context.Context, v *viewer, actors []Actor, req vi
 			}
 			continue
 		}
-		return h.answerView(def, actors, req.View)
+		return h.answerView(ctx, def, actors, req.View)
 	}
 }
 
@@ -119,13 +121,21 @@ func (v *viewer) facetNamed(name string) (def *schema.Facet, pending bool) {
 	return nil, false
 }
 
-// answerView answers which_view: the authored view of that name, or the derived
+// answerView answers which_view: the authored view of that name, from the
+// annotation or else from the view assets (one_namespace), or the derived
 // main view of a facet that authors none, built for what the acting
 // principals may call.
-func (h *Hub) answerView(def *schema.Facet, actors []Actor, name string) (cbor.Raw, error) {
+func (h *Hub) answerView(ctx context.Context, def *schema.Facet, actors []Actor, name string) (cbor.Raw, error) {
 	authored := viewsiface.Authored(def.Annotations)
 	if raw, ok := authored[name]; ok {
 		return raw, nil
+	}
+	files, err := h.viewAssets(ctx, def)
+	if err != nil {
+		return nil, err
+	}
+	if e, ok := files[name]; ok {
+		return h.viewAsset(ctx, def, e)
 	}
 	if name != "" {
 		return nil, viewsErr(status.NotFound, "%s authors no view %q", def.Name, name)
@@ -145,5 +155,43 @@ func (h *Hub) answerView(def *schema.Facet, actors []Actor, name string) (cbor.R
 		}
 		return true
 	}
-	return viewsiface.Encode(viewsiface.Derive(def, slices.Sorted(maps.Keys(authored)), allowed))
+	names := map[string]cbor.Raw{}
+	maps.Copy(names, authored)
+	for n := range files {
+		names[n] = nil
+	}
+	return viewsiface.Encode(viewsiface.Derive(def, slices.Sorted(maps.Keys(names)), allowed))
+}
+
+// viewAssets is the view assets of a facet's manifest by name, read through
+// the hub's assets. A facet with none, a malformed reference (which the hub
+// refuses a node's facet for) or a manifest that is not valid brings none;
+// a manifest the hub cannot get fails the call (unavailable_assets).
+func (h *Hub) viewAssets(ctx context.Context, def *schema.Facet) (map[string]assets.Entry, error) {
+	mh, ok, err := assets.ManifestHash(def)
+	if err != nil || !ok {
+		return nil, nil
+	}
+	m, valid, found := h.assets.Manifest(ctx, mh)
+	switch {
+	case !found:
+		return nil, viewsErr(status.Unavailable, "the hub cannot get the assets %s names", def.Name)
+	case !valid:
+		return nil, nil
+	}
+	return viewsiface.AssetViews(m), nil
+}
+
+// viewAsset is the view a usable entry names: its bytes, checked against the
+// hash and the size the entry gives, which must decode as a View
+// (unavailable_assets, not_a_view).
+func (h *Hub) viewAsset(ctx context.Context, def *schema.Facet, e assets.Entry) (cbor.Raw, error) {
+	b, ok := h.assets.Open(ctx, e.Hash)
+	if !ok || uint64(len(b)) != e.Size {
+		return nil, viewsErr(status.Unavailable, "the hub cannot get the view %q of %s", e.Name, def.Name)
+	}
+	if _, err := viewsiface.Decode(b); err != nil {
+		return nil, viewsErr(status.Internal, "the view %q of %s is not a View: %v", e.Name, def.Name, err)
+	}
+	return b, nil
 }

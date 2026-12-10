@@ -22,6 +22,7 @@ import (
 	"github.com/quic-go/quic-go"
 
 	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
@@ -159,7 +160,7 @@ type nodeFacet struct {
 }
 
 // checkNodeFacets checks a node's schema (sparrow.hub.node_links and sparrow.hub.composition): structural rules
-// (node-ID prefix, no re-exported imports) return an error
+// (node-ID prefix, no re-exported imports, a valid sparrow.assets reference) return an error
 // carrying the GoAway code; per-facet compatibility and implements failures
 // quarantine only the offending facet rather than refusing the node.
 func (h *Hub) checkNodeFacets(n *node, sc *schema.Schema) ([]nodeFacet, []admin.QuarantinedFacet, error) {
@@ -208,6 +209,13 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 		// its checks are skipped and nothing is called on it
 		// (schema.ids.unknown_reserved_facets).
 		reserved := f.ID < schema.FirstFreeFacetID
+		if !reserved {
+			if err := assets.CheckFacet(f); err != nil {
+				// A facet's manifest reference must be well formed
+				// (sparrow.assets.reference.malformed_reference).
+				return nil, nil, &session.Error{Code: status.InvalidArgument, Message: err.Error()}
+			}
+		}
 		k := facetKey{node: n.id, name: f.Name, major: schema.Major(f.Version)}
 		nf := nodeFacet{local: f.ID, key: k, def: sealed(f)}
 		if id, ok := h.tab.lookup(k); ok {

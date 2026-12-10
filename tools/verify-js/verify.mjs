@@ -24,7 +24,7 @@ import { coreStatus, httpInput, httpOutput, httpRoutes, httpStatus } from './lib
 import { jsonrpcCode, jsonrpcError, jsonrpcInput, jsonrpcMethods } from './lib/jsonrpcmap.mjs';
 import { GRPC_NUMBER, derivedPackage, failureStatus, grpcCode, protoMapping } from './lib/protomap.mjs';
 import {
-  compositePublicFromSeed, compositeRepresentative, compositeVerify, ed25519Sign, ed25519Verify, hasMLDSA,
+  assetHash, compositePublicFromSeed, compositeRepresentative, compositeVerify, ed25519Sign, ed25519Verify, hasMLDSA,
   privateKeyFromSeed, publicKeyRaw, sha256,
 } from './lib/signing.mjs';
 
@@ -1072,6 +1072,7 @@ const dispatch = {
   'directory.json': checkDirectory,
   'hubfacets.json': checkHubfacets,
   'views.json': checkViews,
+  'assets.json': checkAssets,
   'compat.json': (v) => checkCompat(v, { check, checkEq }),
   'bridges.json': checkBridges,
 };
@@ -1350,8 +1351,10 @@ function checkHubfacets(v) {
 // views.json (spec/sparrow/views). The derived views are tested as values: the verifier checks that each
 // facet is valid, that its view is a View in canonical encoding and that its JSON form is the view's, and
 // leaves the derivation to the implementations. The descriptions it does check, by its own reading of the rules.
+const viewTypes = () => new Map(canonicalIface(byName.get('views/interface').input)[2].map((t) => [t[1], t]));
+
 function checkViews(v) {
-  const types = new Map(canonicalIface(byName.get('views/interface').input)[2].map((t) => [t[1], t]));
+  const types = viewTypes();
   const asView = (x) => { checkValue(types, 64, x); return true; };
   switch (v.type) {
     case 'interface':
@@ -1388,6 +1391,106 @@ function checkViews(v) {
         check(eqTJ(named ? Object.keys(a).sort() : [], e.names), v, `${e.note}`);
       }
       break;
+    default: check(false, v, `unknown type ${v.type}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// assets.json (spec/sparrow/assets, spec/sparrow/views/serving view_assets)
+
+const ASSET_KIND = /^[a-z0-9-]+(\.[a-z0-9-]+)*$/;
+const VIEW_NAME = /^([a-z0-9-]+(\.[a-z0-9-]+)*)?$/;
+const assetUrl = (hash) => `/sparrow/assets/${Buffer.from(hash).toString('base64url')}`;
+const isHashBytes = (h) => h instanceof Uint8Array && h.length === 33 && h[0] === 1;
+
+/** A field of a decoded CBOR map, however the decoder represents it. */
+const field = (m, k) => (m instanceof Map ? m.get(k) : m?.[k]);
+
+/** A CBOR map with text keys, however the decoder represents it. */
+function textKeyedMap(m) {
+  if (m instanceof Map) return [...m.keys()].every((k) => typeof k === 'string');
+  return m !== null && typeof m === 'object' && !Array.isArray(m) && !(m instanceof Uint8Array);
+}
+
+/** The entries of a manifest, or null when the bytes are not a valid manifest: at most 1 MiB, in Core
+ * Deterministic Encoding, and every entry with the keys the asset_manifest format requires, with its types. */
+function manifestEntries(b) {
+  if (b.length > 2 ** 20) return null;
+  let m;
+  try { m = decodeCDE(b); } catch { return null; }
+  const entries = field(m, 'assets');
+  const ok = Array.isArray(entries) && entries.every((e) => textKeyedMap(e)
+    && isHashBytes(field(e, 'hash'))
+    && typeof field(e, 'kind') === 'string' && ASSET_KIND.test(field(e, 'kind'))
+    && typeof field(e, 'mediaType') === 'string'
+    && Number.isInteger(field(e, 'size')) && field(e, 'size') >= 0
+    && (field(e, 'name') === undefined || typeof field(e, 'name') === 'string')
+    && (field(e, 'meta') === undefined || textKeyedMap(field(e, 'meta'))));
+  return ok ? entries : null;
+}
+
+/** The view assets a client uses: the first usable sparrow.view entry of each name. */
+function usedViews(entries) {
+  const used = new Map();
+  for (const e of entries) {
+    const name = field(e, 'name') ?? '';
+    if (field(e, 'kind') !== 'sparrow.view' || field(e, 'mediaType') !== 'application/cbor' || field(e, 'size') > 2 ** 20
+      || !VIEW_NAME.test(name) || used.has(name)) continue;
+    used.set(name, hex(field(e, 'hash')));
+  }
+  return used;
+}
+
+function checkAssets(v) {
+  switch (v.type) {
+    case 'manifest_case': {
+      const b = unhex(v.manifest_cbor);
+      checkEq(b.length, v.manifest_length, v, 'manifest length');
+      checkEq(hex(assetHash(b)), v.manifest_hash, v, 'manifest hash');
+      checkEq(assetUrl(unhex(v.manifest_hash)), v.asset_url, v, 'asset url');
+      if (v.manifest) roundTrip(v, v.manifest, v.manifest_cbor);
+      const entries = manifestEntries(b);
+      checkEq(entries !== null, v.valid, v, 'manifest validity');
+      if (!entries) break;
+      const uses = [...usedViews(entries)].map(([name, hash]) => ({ name, hash })).sort((a, c) => (a.name < c.name ? -1 : 1));
+      check(eqTJ(uses, [...v.client_uses].sort((a, c) => (a.name < c.name ? -1 : 1))), v, `the client uses ${JSON.stringify(uses)}`);
+      break;
+    }
+    case 'asset_reference': {
+      // A facet's sparrow.assets is a byte string holding a hash in the hash format.
+      const d = decode(unhex(v.annotation_cbor));
+      checkEq(isHashBytes(d), v.expected_ok, v, 'reference shape');
+      if (v.expected_ok) checkEq(hex(d), v.hash, v, 'the reference names the manifest');
+      break;
+    }
+    case 'view_asset_facet': {
+      // Each file is one View: canonical, of the views interface, with the JSON form the vector gives; the
+      // manifest lists the files in order and the annotation names it by its hash.
+      const types = viewTypes();
+      const entries = manifestEntries(unhex(v.manifest_cbor));
+      check(entries !== null, v, 'the manifest is valid');
+      if (!entries) break;
+      checkEq(entries.length, v.views.length, v, 'one entry per view');
+      v.views.forEach((w, i) => {
+        const b = unhex(w.view_cbor);
+        const tj = decodeTJ(b);
+        checkCanonical(v, w.view_cbor, `view ${w.view_name}`);
+        expectOk(() => checkValue(types, 64, tj), v, `view ${w.view_name} is a View`);
+        check(eqTJ(viewJSON(types, 64, tj), w.view), v, `view ${w.view_name} JSON form`);
+        checkEq(hex(assetHash(b)), w.hash, v, `view ${w.view_name} hash`);
+        checkEq(assetUrl(unhex(w.hash)), w.asset_url, v, `view ${w.view_name} url`);
+        const e = entries[i];
+        checkEq(hex(field(e, 'hash')), w.hash, v, `entry ${i} hash`);
+        checkEq(field(e, 'kind'), 'sparrow.view', v, `entry ${i} kind`);
+        checkEq(field(e, 'mediaType'), 'application/cbor', v, `entry ${i} media type`);
+        checkEq(field(e, 'size'), b.length, v, `entry ${i} size`);
+        checkEq(field(e, 'name') ?? '', w.view_name, v, `entry ${i} name`);
+      });
+      checkEq(hex(assetHash(unhex(v.manifest_cbor))), v.manifest_hash, v, 'manifest hash');
+      const ref = decode(unhex(v.annotation_cbor));
+      check(isHashBytes(ref) && hex(ref) === v.manifest_hash, v, 'the annotation names the manifest');
+      break;
+    }
     default: check(false, v, `unknown type ${v.type}`);
   }
 }

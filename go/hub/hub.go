@@ -26,6 +26,7 @@ import (
 
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/adminiface"
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/interfacesiface"
@@ -148,6 +149,11 @@ type Options struct {
 	// Interfaces are interface documents the hub's static configuration
 	// gives it, held beside the ones nodes and peers bring on their links.
 	Interfaces []*schema.Interface
+	// Assets is the hub's own store of asset bytes, by hash, such as an
+	// assets.Dir (sparrow.assets.endpoint.any_source). The hub serves the
+	// assets of facets from it, those of mounted facets from their upstreams
+	// first, and reads the view assets of facets from it.
+	Assets assets.Source
 	// CredentialSources looks up the credential source a login mount names
 	// (hub.mounts.login_mount), the sources of the hub's static
 	// configuration: the source of the bearer token the mount presents at
@@ -215,6 +221,7 @@ const AnonymousPrincipal = "anon:public"
 type Hub struct {
 	o       Options
 	trusted map[string]struct{} // o.TrustedIssuers, set once by New
+	assets  *assets.Reader      // the hub's assets: those of mounts, then Options.Assets
 
 	log   *slog.Logger
 	clock session.Clock
@@ -351,6 +358,7 @@ func New(o Options) (*Hub, error) {
 	if h.clock == nil {
 		h.clock = session.RealClock{}
 	}
+	h.assets = assets.NewReader(newMountAssets(h, o.Assets))
 	h.ctx, h.stop = context.WithCancel(context.Background())
 	boot := map[string]bool{}
 	for _, b := range o.Bootstrap {

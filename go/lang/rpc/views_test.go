@@ -1,10 +1,13 @@
 package rpc_test
 
 import (
+	"bytes"
+	"encoding/hex"
 	"reflect"
 	"strings"
 	"testing"
 
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/viewsiface"
 )
@@ -100,6 +103,87 @@ func TestAuthoredViews(t *testing.T) {
 		if err != nil || !reflect.DeepEqual(got, w) {
 			t.Errorf("view %q (%v):\ngot  %+v\nwant %+v", n, err, got, w)
 		}
+	}
+}
+
+// A facet with view_assets writes the bytes of each view, as the annotation
+// would hold them, as a view asset, lists them in a manifest, and names the
+// manifest in its sparrow.assets, which `generate sparrow` writes beside it
+// (sparrow.language.apis.sparrow.descriptions.view_assets).
+func TestViewAssets(t *testing.T) {
+	inline, res := build(t, map[string]string{"index.heron": thingsTree})
+	if res.Diags.HasErrors() {
+		t.Fatal(diags(res))
+	}
+	m, res := build(t, map[string]string{"index.heron": strings.Replace(thingsTree, `sparrow.facet("acme.things", case = camel)`, `sparrow.facet("acme.things", case = camel, view_assets = true)`, 1)})
+	if res.Diags.HasErrors() {
+		t.Fatal(diags(res))
+	}
+	f := m.Facets[0]
+	if _, ok := f.Def.Annotations[viewsiface.Annotation]; ok {
+		t.Fatal("the facet still carries its views in the annotation")
+	}
+	var manifest []byte
+	byHash := map[string][]byte{}
+	for _, a := range f.Assets {
+		h := assets.Hash(a.Content)
+		if a.Path != "assets/"+hex.EncodeToString(h) {
+			t.Errorf("asset %s is not named by its hash", a.Path)
+		}
+		byHash[string(h)] = a.Content
+		manifest = a.Content // the manifest is written last
+	}
+	d := cbor.NewDecoder(f.Def.Annotations[assets.Annotation])
+	if h, err := d.Bytes(); err != nil || !bytes.Equal(h, assets.Hash(manifest)) {
+		t.Fatalf("sparrow.assets does not name the manifest: %x, %v", h, err)
+	}
+	mf, err := assets.Decode(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The views are the ones the annotation holds, by name; the main view's
+	// entry has no name.
+	want := viewsiface.Authored(inline.Facets[0].Def.Annotations)
+	var got []string
+	for name, e := range viewsiface.AssetViews(mf) {
+		got = append(got, name)
+		if e.Kind != viewsiface.AssetKind || !bytes.Equal(byHash[string(e.Hash)], want[name]) {
+			t.Errorf("view %q: the asset is not the encoded view the annotation would hold", name)
+		}
+	}
+	if len(got) != 2 || len(want) != 2 || mf.Assets[0].Name != "" || mf.Assets[1].Name != "thing" {
+		t.Errorf("manifest lists %v for views %v", mf.Assets, got)
+	}
+	files, err := m.SparrowFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	written := map[string]bool{}
+	for _, file := range files {
+		written[file.Path] = true
+	}
+	for _, a := range f.Assets {
+		if !written[a.Path] {
+			t.Errorf("generate sparrow does not write %s", a.Path)
+		}
+	}
+}
+
+// view_assets on a facet with no view to write is reported.
+func TestViewAssetsWithoutViews(t *testing.T) {
+	_, res := build(t, map[string]string{"index.heron": shead + `
+things: service {
+  get(id: String): call(String)
+}
+
+acme_things: sparrow.facet("acme.things", view_assets = true) {
+  service(things) {
+    get = method()
+  }
+}
+`})
+	if !strings.Contains(diags(res), "authors no view") {
+		t.Fatalf("diagnostics: %s", diags(res))
 	}
 }
 

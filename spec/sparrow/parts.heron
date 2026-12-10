@@ -59,8 +59,8 @@ parts: section {
   }}
 
   host: part {{
-    The application that serves the Web Profile's HTTP resources (`/connect` and schemas)
-    with the authentication it already has.
+    The application that serves the Web Profile's HTTP resources (`/connect`, schemas and
+    assets) with the authentication it already has.
   }}
 
   renderer: part {{

@@ -27,6 +27,11 @@ Every name, id and tag in them is the one [Sparrow](#language.apis.sparrow) give
 <must>write `schema.json` as the document's name, version and hash in hex and its facets with their ids and hashes</must>
 </rule>
 
+<rule id="sparrow_assets" refs="system.generator">
+<must>write, for a facet with [view assets](#language.apis.sparrow.descriptions), its manifest and each view asset as `.heron/sparrow/assets/<hash>`, the hash in hex, each file's bytes the asset's</must>
+<then>a hub whose `assetsDir` is that folder serves them, since it finds a file by the hash of its contents</then>
+</rule>
+
 <rule id="sparrow_lock" refs="system.generator">
 <must>write `sparrow.lock` beside the tree's entry file, adding each facet's JSON where the lock has no entry for its version, and keeping an entry while the facet's version stays the same, as [releases](#language.apis.sparrow.releases) says</must>
 <then>committed with the tree, the lock records what peers of each released version read, and the checker compares the facet with it</then>

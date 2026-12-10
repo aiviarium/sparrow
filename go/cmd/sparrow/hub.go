@@ -38,6 +38,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/bridge/bridgeclient"
 	"github.com/aiviarium/sparrow/go/bridge/grpchost"
 	"github.com/aiviarium/sparrow/go/bridge/host"
@@ -99,7 +100,7 @@ type Config struct {
 	// web; a peer hub may name their people either way.
 	Issuers []IssuerConfig `json:"issuers"`
 	// Web turns on the Web Profile: POST /sparrow/connect,
-	// /sparrow/schema/{hash} on both listeners.
+	// /sparrow/schema/{hash} and /sparrow/assets/{hash} on both listeners.
 	// `true` or an object (WebConfig).
 	Web WebConfig `json:"web"`
 	// PublicURL is the hub's origin as people and programs reach it, such as
@@ -119,6 +120,11 @@ type Config struct {
 	// Anonymous accepts sessions and hosted calls without a credential, as
 	// anon:public; grants to "*" include them.
 	Anonymous bool `json:"anonymous"`
+	// AssetsDir is a directory of asset files, found by the hash of their
+	// contents, which the facets' manifests name: the hub serves them with
+	// web on and reads the view assets of facets from them
+	// (sparrow.assets.endpoint.any_source).
+	AssetsDir string `json:"assetsDir"`
 	// WebDir is a directory served at / when web is on: a client's web
 	// build, for people who open the hub in a browser. "" serves the
 	// built-in shell, which signs in, lists the facets and draws their views.
@@ -519,6 +525,9 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 	ms := func(v uint64) time.Duration { return time.Duration(v) * time.Millisecond }
 	o := hub.Options{Store: store, SchemaName: c.SchemaName, Logger: log, Web: c.Web.Enabled, ConnectTimeout: ms(c.ConnectTimeoutMs),
 		RedialBackoff: ms(c.RedialBackoffMs), RedialBackoffMax: ms(c.RedialBackoffMaxMs), DialTimeout: ms(c.DialTimeoutMs)}
+	if c.AssetsDir != "" {
+		o.Assets = &assets.Dir{Path: c.AssetsDir}
+	}
 	for _, b := range c.Bootstrap {
 		o.Bootstrap = append(o.Bootstrap, hub.Credential{Principal: b.Principal, Token: b.Credential})
 	}
@@ -582,7 +591,7 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 	var webSrv *web.Server
 	var bridges []interface{ Mount(*http.ServeMux) }
 	if c.Web.Enabled {
-		so := web.ServerOptions{Tickets: tickets, Host: h, Logger: log, AllowedOrigins: c.AllowedOrigins,
+		so := web.ServerOptions{Tickets: tickets, Host: h, Logger: log, AllowedOrigins: c.AllowedOrigins, Assets: h.Assets(),
 			Endpoints: web.Endpoints{WebTransport: addrs.WebTransport, WebSocket: addrs.WebSocket}}
 		st := &web.StaticTokens{SessionLifetime: time.Duration(c.Web.SessionLifetimeMs) * time.Millisecond}
 		for _, t := range c.Tokens {

@@ -18,7 +18,7 @@ reference_server: section {
     | | `node` | A small library for writing nodes and clients: publish facets, serve methods, call others |
     | | `hub` | Composition, forwarding, call contexts, authorization, node links, offline nodes, federation |
     | | `admin` | The `sparrow.hub.admin` facet, persistence and reconciliation |
-    | | `web` | `/connect`, tickets and the schema resource *(implementation: also a Go client that follows the browser rules of 9.5 and 9.6)* |
+    | | `web` | `/connect`, tickets, the schema resource and the asset endpoint *(implementation: also the manifest format, and a Go client that follows the browser rules of 9.5 and 9.6)* |
     | | `bridge` | The [bridges](#bridges): the JSON form, the hosted protocols and the client bridges |
     | | `cmd/sparrow` | The `sparrow` program; `sparrow hub` is the server |
     | | `sparrow admin` | *(implementation)* A command-line controller: get, validate, commit (and confirm over a new session), confirm, rollback, secrets, watch |
@@ -87,7 +87,7 @@ reference_server: section {
 
   @display("5. Web Profile")
   web_profile: guidance {
-    | The hub serves `POST /sparrow/connect` (tickets are JWTs with HMAC-SHA256, bound to the hub instance) and `GET /sparrow/schema/{hash}`. How users log in before `/connect` is pluggable; the reference implementation ships a static-token authenticator for development and tests.
+    | The hub serves `POST /sparrow/connect` (tickets are JWTs with HMAC-SHA256, bound to the hub instance), `GET /sparrow/schema/{hash}` and `GET /sparrow/assets/{hash}`. How users log in before `/connect` is pluggable; the reference implementation ships a static-token authenticator for development and tests.
     |
     | *(implementation)* Package `web`, mounted on both listeners when the static file sets `web`:
     |
@@ -95,7 +95,8 @@ reference_server: section {
     | - **Tickets:** JWTs with header `{"alg": "HS256", "typ": "JWT", "kid": ...}` and the claims `sub` (the principal), `sid`, `aud`, `exp`, `iat`, `jti`, `sexp`, plus `groups` when the login has groups, so the edge authorizes without asking the host. `aud` is the edge instance (`web.audience`, default the WebTransport endpoint URL); `exp` is `ticketLifetimeMs` after issue (default 45 s, at most 60 s); a ticket whose `exp` is more than 60 s after `iat` is refused. The HMAC key is HKDF-SHA256 of a 32-byte seed with the info `sparrow ticket v2`; the seed comes from `ticketKeyFile` (64 hex digits) or is made at start. Only the hub that issued a ticket verifies it, so a symmetric key serves, and it needs no post-quantum signature. Tickets are presented as `["bearer", ticket]` in `Hello` and `AuthRefresh` and used once: the `jti` is recorded until `exp` (in memory; `web.JTIStore` for edges that share a hostname). The refresh form needs the URL of one of this edge's endpoints and answers `{"ticket": ...}` only.
     | - **`/connect` answer:** `endpoints` lists WebTransport first, then WebSocket; `serverCertificateHashes` is a list of base64url SHA-256 certificate hashes when the hub runs with `selfSigned`, otherwise `null`; `schemaHash` is the hash of the schema a session of this login gets.
     | - **Schemas** are served only to a principal whose schema has that hash, as `application/cbor`, `private, max-age=31536000, immutable` (schemas vary by permission here).
-    | - **Client:** `web.Client` (`Connect`, `Refresh`, `Schema`, each checking hashes).
+    | - **Assets** come from the upstreams of mounts for the facets a mount lists, and otherwise from `assetsDir`, any file names, found by the hash of their contents (0x01 ‖ SHA-256). An asset is served only if a facet the requester sees reaches it; it is `public` when the anonymous view (only `*` grants) reaches it, and then needs no login, otherwise `private` and needs one. Decoded manifests are kept by hash. The bytes are checked against the hash before every response; a mismatch is a 503, never the bytes. Assets fetched from an upstream are kept in memory, least recently used first out, up to 64 MiB; each fetch has 15 s, and an asset over 16 MiB is refused ([large assets](#assets.endpoint.large_assets)). The hub's views facet reads a facet's view assets from the same source.
+    | - **Client:** `web.Client` (`Connect`, `Refresh`, `Schema`, `Asset`, `Manifest`, each checking hashes).
   }
 
   @display("5a. The sparrow program (implementation)")

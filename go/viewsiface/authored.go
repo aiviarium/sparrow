@@ -3,6 +3,7 @@ package viewsiface
 import (
 	"regexp"
 
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/schema"
 )
@@ -64,4 +65,38 @@ func AuthoredAnnotation(views map[string]*View) (cbor.Raw, error) {
 		b = append(cbor.AppendText(b, n), r...)
 	}
 	return b, nil
+}
+
+// View assets (sparrow.views.serving.view_assets): a facet's static views as
+// assets of the kind AssetKind, whose bytes are one encoded View.
+const (
+	// AssetKind is the kind of a view asset.
+	AssetKind = "sparrow.view"
+	// AssetMediaType is the media type of its entry.
+	AssetMediaType = "application/cbor"
+	// MaxAsset is the most a view asset may take.
+	MaxAsset = 1 << 20
+)
+
+// AssetEntry is the manifest entry of a view asset: name is the view's name,
+// left out of the entry for the main view, and b its encoding.
+func AssetEntry(name string, b []byte) assets.Entry {
+	return assets.Entry{Hash: assets.Hash(b), Kind: AssetKind, MediaType: AssetMediaType, Size: uint64(len(b)), Name: name}
+}
+
+// AssetViews returns the view assets of a valid manifest by view name: the
+// first usable entry of each name, where an entry is usable when it has the
+// media type and size and the name of a view asset
+// (sparrow.views.serving.view_assets.unusable_entry and one_namespace).
+func AssetViews(m *assets.Manifest) map[string]assets.Entry {
+	out := map[string]assets.Entry{}
+	for _, e := range m.Assets {
+		if e.Kind != AssetKind || e.MediaType != AssetMediaType || e.Size > MaxAsset || !ValidName(e.Name) {
+			continue
+		}
+		if _, ok := out[e.Name]; !ok {
+			out[e.Name] = e
+		}
+	}
+	return out
 }

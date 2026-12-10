@@ -29,9 +29,10 @@ serving: section {
 
   @display("Authored views")
   authored_views: term {{
-    The views a facet's `sparrow.views` annotation holds: a map from [view name](#views.model.view_name)
-    to a view, each written in the Sparrow encoding of the `View` type of `sparrow.views` v1,
-    compiled with the facet from the source its author wrote.
+    The views a facet brings with its definition, by [view name](#views.model.view_name): those
+    its `sparrow.views` annotation holds, a map from name to a view, and those of its [view
+    assets](#views.serving.view_assets). Each is written in the Sparrow encoding of the `View`
+    type of `sparrow.views` v1, compiled with the facet from the source its author wrote.
   }}
 
   @display("Views provider")
@@ -80,7 +81,7 @@ serving: section {
     }
 
     provider_not_served: rule(parts.hub) {
-      must {{ answer `open` on its views facet for a facet whose `sparrow.views` names a provider as for a facet without authored views, with the view it derives }}
+      must {{ answer `open` on its views facet for a facet whose `sparrow.views` names a provider as for a facet whose annotation holds no views, with its [view assets](#views.serving.view_assets) or the view it derives }}
       then {{ the hub never forwards a view, and a renderer that can't reach the provider still draws the facet }}
     }
   }
@@ -125,6 +126,55 @@ serving: section {
 
     coalesced_views: rule(parts.hub) {
       may {{ skip a view that a newer one replaces before it is sent }}
+    }
+  }
+
+  @display("View assets")
+  view_assets: section {
+    | A facet can bring its static views as [assets](#assets) instead of in its annotation, so
+    | its schema carries one hash for all of them, however large they are. A
+    | [view asset](#views.serving.view_assets.view_asset) is an entry of the facet's
+    | [manifest](#assets.manifest) whose bytes are one `View`, written as the same Sparrow
+    | encoding as a view of the annotation, with ids that are the facet's own. A facet authors
+    | its views the same way either way, with `view(name, value)` in Heron, and the tools put
+    | them in the annotation or in assets ([descriptions and views](#language.apis.sparrow.descriptions)).
+
+    @display("View asset")
+    view_asset: term {{
+      An asset of the kind `sparrow.view`: its entry's `name` is the view's name, left out for
+      the [main view](#views.model.main_view), its `mediaType` is `application/cbor`, and its
+      bytes are one `View`.
+    }}
+
+    view_asset_entry: rule(parts.owner) {
+      must {{ give a `sparrow.view` entry the media type `application/cbor`, a `size` of at most 1 MiB and a `name` that is a [view name](#views.model.view_name), left out for the main view, and encode the view as [canonical data](#encoding.canonical.canonical_data) }}
+      then {{ two builds of the same view give the same hash }}
+    }
+
+    unusable_entry: rule(parts.hub) {
+      if {{ a `sparrow.view` entry has another media type than `application/cbor`, a `size` over 1 MiB or a `name` that is no view name }}
+      must {{ count it as no view of the facet }}
+    }
+
+    one_namespace: rule(parts.hub) {
+      must {{ serve a facet's views by name from one set: the view of the annotation where it holds one of that name, and otherwise that of the first usable `sparrow.view` entry of that name in the facet's manifest, which counts only while it is a [valid manifest](#assets.valid_manifest) }}
+      then {{ a name never means two views, the facet's definition outranks a file where both hold one, and a derived main view links every name once }}
+    }
+
+    not_a_view: rule(parts.hub) {
+      if {{ the bytes of a usable `sparrow.view` entry, which have their hash, do not decode as a `View` }}
+      must {{ fail the `open` call for its name with `Error(internal)` }}
+    }
+
+    unavailable_assets: rule(parts.hub) {
+      if {{ a view needs the facet's manifest or a view asset whose bytes the hub cannot get, or whose bytes do not match their hash and the entry's `size` }}
+      must {{ fail the `open` call with `Error(unavailable)`, and serve no bytes that do not match }}
+      then {{ a renderer opens the view again later }}
+    }
+
+    direct_fetch: rule(parts.renderer) {
+      may {{ fetch a view asset by its hash from the [asset endpoint](#assets.endpoint) instead of opening it on the hub's views facet, check its bytes ([using assets](#assets.using)), settle names as the hub does and keep the view for as long as it likes }}
+      then {{ a view asset never changes, so every cache keeps it }}
     }
   }
 

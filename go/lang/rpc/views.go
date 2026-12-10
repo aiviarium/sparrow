@@ -10,9 +10,13 @@ package rpc
 // reported at its place.
 
 import (
+	"encoding/hex"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/lang/ast"
 	"github.com/aiviarium/sparrow/go/lang/bind"
@@ -60,11 +64,17 @@ func (m *Model) viewStmt(f *SparrowFacet, s *bind.Stmt) {
 	}
 }
 
-// viewsAnnotation is the value of the facet's `sparrow.views`, or nil.
-func (m *Model) viewsAnnotation(f *SparrowFacet) cbor.Raw {
+// viewsAnnotation is the annotation that carries the facet's views, with its
+// key, or nil: its `sparrow.views`, or with view_assets its `sparrow.assets`,
+// which names the manifest of the views written as assets.
+func (m *Model) viewsAnnotation(f *SparrowFacet) (string, cbor.Raw) {
+	if f.viewAssets && len(f.views) == 0 {
+		m.errorf(f.node.Decl, "sparrow", "%s sets view_assets, but authors no view(…) to write as an asset", f.Name)
+		return "", nil
+	}
 	if f.viewsFrom != nil {
 		raw, _ := cbor.Encode(f.viewsFrom.Args.String(0, "name"))
-		return raw
+		return viewsiface.Annotation, raw
 	}
 	authored := map[string]*viewsiface.View{}
 	for _, s := range f.views {
@@ -74,7 +84,10 @@ func (m *Model) viewsAnnotation(f *SparrowFacet) cbor.Raw {
 		}
 	}
 	if len(authored) == 0 {
-		return nil
+		return "", nil
+	}
+	if f.viewAssets {
+		return m.viewAssetsAnnotation(f, authored)
 	}
 	raw, err := viewsiface.AuthoredAnnotation(authored)
 	switch {
@@ -83,9 +96,41 @@ func (m *Model) viewsAnnotation(f *SparrowFacet) cbor.Raw {
 	case len(raw) > maxViews:
 		m.errorf(f.views[0].Site(), "sparrow", "the views of %s take %d bytes, over the 64 KiB an annotation may hold", f.Name, len(raw))
 	default:
-		return raw
+		return viewsiface.Annotation, raw
 	}
-	return nil
+	return "", nil
+}
+
+// viewAssetsAnnotation writes a facet's views as assets
+// (sparrow.language.apis.sparrow.descriptions.view_assets): each view's bytes,
+// and the manifest that lists them in ascending order of name, are the
+// facet's Assets, and the manifest's hash is the value of its
+// `sparrow.assets`.
+func (m *Model) viewAssetsAnnotation(f *SparrowFacet, authored map[string]*viewsiface.View) (string, cbor.Raw) {
+	var man assets.Manifest
+	var files []File
+	for _, name := range slices.Sorted(maps.Keys(authored)) {
+		raw, err := viewsiface.Encode(authored[name])
+		switch {
+		case err != nil:
+			m.errorf(f.views[0].Site(), "sparrow", "the view %q of %s can't be encoded: %v", name, f.Name, err)
+			return "", nil
+		case len(raw) > viewsiface.MaxAsset:
+			m.errorf(f.views[0].Site(), "sparrow", "the view %q of %s takes %d bytes, over the 1 MiB a view asset may take", name, f.Name, len(raw))
+			return "", nil
+		}
+		man.Assets = append(man.Assets, viewsiface.AssetEntry(name, raw))
+		files = append(files, assetFile(raw))
+	}
+	manifest := assets.Encode(&man)
+	f.Assets = append(files, assetFile(manifest))
+	return assets.Annotation, cbor.AppendBytes(nil, assets.Hash(manifest))
+}
+
+// assetFile is an asset as `heron generate sparrow` writes it: named by its
+// hash in hex.
+func assetFile(b []byte) File {
+	return File{Path: "assets/" + hex.EncodeToString(assets.Hash(b)), Content: b}
 }
 
 // viewCompiler compiles the value of one view(…) statement.

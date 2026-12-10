@@ -3,9 +3,10 @@ package rpc
 // What `heron generate sparrow` writes, and the released versions it
 // records. Each facet is written as its canonical CBOR, <facet>.sparrow,
 // beside a readable JSON form, <facet>.json, with the ids the order gave;
-// each interface as <interface>.interface.sparrow and .json; and the
-// schema of every facet as schema.sparrow and schema.json, all under
-// .heron/sparrow/.
+// each interface as <interface>.interface.sparrow and .json; the schema of
+// every facet as schema.sparrow and schema.json; and the assets of a facet
+// that writes its views as assets (view_assets), each as assets/<hash in
+// hex>, all under .heron/sparrow/.
 //
 // sparrow.lock, beside the tree's entry file and committed with it, holds
 // each facet's and service interface's readable form as released: generating writes a facet's
@@ -295,6 +296,7 @@ func (m *Model) SparrowFiles() ([]File, error) {
 	if err := s.Validate(); err != nil {
 		return nil, fmt.Errorf("the Sparrow schema isn't valid: %w", err)
 	}
+	written := map[string]bool{}
 	for _, f := range m.Facets {
 		b, err := f.Def.CanonicalBytes()
 		if err != nil {
@@ -305,6 +307,12 @@ func (m *Model) SparrowFiles() ([]File, error) {
 			return nil, err
 		}
 		out = append(out, File{Path: f.Name + ".sparrow", Content: b}, File{Path: f.Name + ".json", Content: j})
+		for _, a := range f.Assets {
+			if !written[a.Path] {
+				written[a.Path] = true
+				out = append(out, a)
+			}
+		}
 	}
 	b, err := s.CanonicalBytes()
 	if err != nil {

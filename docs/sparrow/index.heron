@@ -66,6 +66,7 @@ site {
       description = "What every peer speaks: encoding, streams, sessions, schemas, calls, status codes and security, with the decisions behind them."
     }
     area(sparrow.web)
+    area(sparrow.assets)
     area(sparrow.hub)
     area(sparrow.compat)
     area(sparrow.sign_in)

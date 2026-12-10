@@ -18,7 +18,7 @@ The spec has three layers:
   [RPC messages](#sparrow.rpc) and [status codes](#sparrow.status). It says nothing about
   authentication methods, HTTP endpoints or UI.
 - **Profiles**, which bind the core to an environment: the [Sparrow Web Profile](#sparrow.web)
-  for browsers, with tickets and cacheable schemas, and the
+  for browsers, with tickets, cacheable schemas and [assets](#sparrow.assets), and the
   [Sparrow Hub Profile](#sparrow.hub), where a hub combines the facets of many nodes and
   forwards calls without decoding their payloads.
 - **Companion**: [Sparrow Hub Administration](#sparrow.hub_admin), the interface through which

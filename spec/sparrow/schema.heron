@@ -115,7 +115,7 @@ schema: feature(sparrow.self_describing) {
     }
 
     reserved_annotations: rule {
-      must {{ keep annotation keys starting with `sparrow.` reserved for this spec: the facet annotations `sparrow.defaults`, `sparrow.interfaces` and `sparrow.quarantined` ([composition](#hub.composition)), `sparrow.interfaceDocuments` ([interface documents](#hub.interface_documents)) and `sparrow.views` ([serving views](#views.serving)), the hint `sparrow.level` ([authorization](#hub.authorization)), the descriptions `sparrow.title`, `sparrow.doc`, `sparrow.icon`, `sparrow.examples` and `sparrow.constraints` ([descriptions](#views.descriptions)), and the binding annotations `sparrow.http`, `sparrow.jsonrpc`, `sparrow.proto` and `sparrow.error` ([the mapping](#bridges.annotations)) }}
+      must {{ keep annotation keys starting with `sparrow.` reserved for this spec: the facet annotation `sparrow.assets` ([assets](#assets.reference)), the facet annotations `sparrow.defaults`, `sparrow.interfaces` and `sparrow.quarantined` ([composition](#hub.composition)), `sparrow.interfaceDocuments` ([interface documents](#hub.interface_documents)) and `sparrow.views` ([serving views](#views.serving)), the hint `sparrow.level` ([authorization](#hub.authorization)), the descriptions `sparrow.title`, `sparrow.doc`, `sparrow.icon`, `sparrow.examples` and `sparrow.constraints` ([descriptions](#views.descriptions)), and the binding annotations `sparrow.http`, `sparrow.jsonrpc`, `sparrow.proto` and `sparrow.error` ([the mapping](#bridges.annotations)) }}
     }
   }
 
