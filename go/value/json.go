@@ -646,8 +646,13 @@ func (j *JSON) write(t schema.TypeRef, v any, depth int) any {
 		out := make(map[string]any, len(s))
 		for i := range td.Fields {
 			fd := &td.Fields[i]
-			if x, ok := s[fd.Tag]; ok && !fd.Removed() && !(x == nil && fd.Optional()) {
+			x, ok := s[fd.Tag]
+			switch {
+			case fd.Removed():
+			case ok && !(x == nil && fd.Optional()):
 				out[j.FieldName(td, fd)] = j.write(fd.Type, x, depth+1)
+			case !ok && !fd.Optional() && nullable(fd.Type):
+				out[j.FieldName(td, fd)] = nil // a value that is null, not an optional field that is absent
 			}
 		}
 		return out

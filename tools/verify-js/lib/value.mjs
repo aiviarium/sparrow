@@ -81,7 +81,8 @@ export function checkValue(types, ref, v, path = '$') {
         const at = `${path}.${f[1]}`;
         if (f[3] & REMOVED) { if (x !== null) throw new Error(`${at}: tombstone slot must be null`); continue; }
         if (x === null) {
-          if (!(f[3] & OPTIONAL) && f[2] !== 0) throw new Error(`${at}: required field is absent`);
+          // null is a value of unit and of optional<T>; for any other required field it is absence
+          if (!(f[3] & OPTIONAL) && f[2] !== 0 && !(Array.isArray(f[2]) && f[2][0] === 2)) throw new Error(`${at}: required field is absent`);
           continue;
         }
         checkValue(types, f[2], x, at);

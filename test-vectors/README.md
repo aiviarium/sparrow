@@ -16,6 +16,7 @@ by [`tools/verify-js`](../tools/verify-js) and by the Go library's conformance t
 | `status.json` | Core status codes and their WebTransport / WebSocket codes | session.shutdown, status |
 | `hub.json` | Forwarding (Request, Response, Error relay), node calls with a context, the hub's schema for a node, node IDs, facet ownership, principals, subject encoding, grant targets, acting principals, static principals, a key credential, gaining interface documents, offline facets, the facets a mount lists and the outcomes of calls through a mount | hub |
 | `admin.json` | The `sparrow.hub.admin` v1 interface and its hash, an admin facet, Config (with mounts) / CommitRequest / Snapshot / Event / Problems values, a `commit` Error with Problems, the validation of slices and of mounts | hub_admin.configuration, hub_admin.document, hub_admin.interface |
+| `bridges.json` | Two facets with their binding annotations (`acme.parcels`, `acme.shapes`); the JSON form of every type, written and read, and the JSON a reader refuses; the HTTP routes, the input a request makes, the response an output makes, and the HTTP status of every core code and of a facet's errors | bridges.json, bridges.http, bridges.errors, bridges.annotations, bridges.cases |
 | `directory.json` | The `sparrow.directory` v1 interface and its hash | directory.interface |
 | `hubfacets.json` | The `sparrow.interfaces` v1 and `sparrow.nodes` v1 interfaces, their hashes and facets | hub_facets |
 | `compat.json` | The release manifest (`release.json`: valid, unknown schema, missing fields, malformed values), the check of `requires` against `provides` (every kind and severity, caret ranges of major 0, the order of problems), the messages of the problems and of the protocol errors, `provides` read from the `sparrow.interfaces` annotation, and facets found by interface name and range | compat |
@@ -101,6 +102,13 @@ must also accept other key orders.
 | `reason_truncation` | `cases`: reason, limit and the truncated reason |
 | `forward`, `forward_notification`, `relay`, `message_with_principals`, `schema_view` | Hub messages on both hops; see each description |
 | `admin_value` (admin) | `interface`, `type_id`, `type_name`, `value`, `diag`, `cbor`: a value of an interface type, encoded as sparrow.encoding.values says |
+| `json_form` (bridges) | `facet` (vector name), `ref` (the type, a type-ref), `protocol` (`http`, `jsonrpc` or empty: the JSON names of its annotation, else the Sparrow names), `value` (typed JSON), `cbor`, `json` (the text the JSON form writes) and optional `reads`, other texts that read as the same value |
+| `json_refused` | `facet`, `ref`, `protocol`, a `json` text the JSON form refuses with `invalid_argument` and the `path` it names |
+| `http_routes` | `facet` and `methods`: each method's `shape`, its `default` route (`null` where a bidi stream isn't carried), its annotated `route` (`null` for none, and for a client stream), and the `status` of a success (0 where not carried) |
+| `http_input` | `facet` and `cases`: a `method`, the `request` (`verb`, `path` after the facet root, `query` of lists, `headers`, `body` text or `body_hex`) and the `input` it makes, in the JSON form |
+| `http_output` | `facet` and `cases`: a `method`, its `output` in the JSON form, and the response it makes: `status`, `headers` and `body` |
+| `http_status_core` | `codes`: each core code and its HTTP `status` |
+| `http_status` | `facet` and `cases`: an error's `code` (core, or a sigil's name), the struct of its `details` (or `null`), its `status` and the `name` of its status |
 
 Error and reason codes (`incompatible_change`, `key_revoked`, …) are a vocabulary for these files
 only, not part of the protocol.

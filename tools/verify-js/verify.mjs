@@ -19,6 +19,8 @@ import {
 } from './lib/schema.mjs';
 import { checkValue } from './lib/value.mjs';
 import { checkCompat } from './lib/compat.mjs';
+import { Refusal, canon, jsonForm, parseJSON, tree } from './lib/jsonform.mjs';
+import { coreStatus, httpInput, httpOutput, httpRoutes, httpStatus } from './lib/httpmap.mjs';
 import {
   compositePublicFromSeed, compositeRepresentative, compositeVerify, ed25519Sign, ed25519Verify, hasMLDSA,
   privateKeyFromSeed, publicKeyRaw, sha256,
@@ -923,6 +925,69 @@ function checkHub(v) {
 }
 
 // ---------------------------------------------------------------------------
+// bridges.json (sparrow.bridges)
+
+function checkBridges(v) {
+  if (v.type === 'facet') return checkSchema(v);
+  const facet = v.facet && byName.get(v.facet).input;
+  const sameTree = (got, want, what) => check(canon(got) === canon(want), v, `${what}: got ${canon(got)}, want ${canon(want)}`);
+  switch (v.type) {
+    case 'json_form': {
+      const f = jsonForm(facet, v.protocol);
+      expectOk(() => checkValue(f.types, v.ref, v.value), v, 'the value fits its type');
+      checkEq(hex(encTJ(v.value)), v.cbor, v, 'cbor');
+      sameTree(f.write(v.ref, v.value), parseJSON(v.json), 'written JSON');
+      for (const text of [v.json, ...(v.reads ?? [])]) {
+        let got;
+        try { got = f.read(v.ref, parseJSON(text)); } catch (e) { check(false, v, `reading ${text}: ${e.message}`); continue; }
+        check(eqTJ(got, v.value), v, `${text} reads as ${JSON.stringify(got)}`);
+      }
+      break;
+    }
+    case 'json_refused': {
+      let refused = null;
+      try { jsonForm(facet, v.protocol).read(v.ref, parseJSON(v.json)); } catch (e) { if (!(e instanceof Refusal)) throw e; refused = e; }
+      check(refused !== null, v, 'the JSON is read');
+      if (refused) checkEq(refused.path, v.path, v, 'path of the refusal');
+      break;
+    }
+    case 'http_routes':
+      check(eqTJ(httpRoutes(facet), v.methods), v, `routes ${JSON.stringify(httpRoutes(facet))}`);
+      break;
+    case 'http_input': {
+      const f = jsonForm(facet, 'http');
+      for (const c of v.cases) {
+        const got = httpInput(facet, f, c.method, c.request);
+        sameTree(got, tree(c.input), `${c.method}: input`);
+        expectOk(() => f.read(f.unalias(facet[4].flatMap((s) => s[2]).find((m) => m[1] === c.method)[2]), got), v, `${c.method}: the input reads`);
+      }
+      break;
+    }
+    case 'http_output': {
+      const f = jsonForm(facet, 'http');
+      for (const c of v.cases) {
+        const got = httpOutput(facet, f, c.method, tree(c.output));
+        checkEq(got.status, c.status, v, `${c.method}: status`);
+        sameTree(got.headers, c.headers, `${c.method}: headers`);
+        sameTree(got.body, tree(c.body), `${c.method}: body`);
+      }
+      break;
+    }
+    case 'http_status_core':
+      for (const c of v.codes) checkEq(coreStatus(c.code), c.status, v, `status of ${c.code}`);
+      break;
+    case 'http_status':
+      for (const c of v.cases) {
+        const got = httpStatus(facet, c.code, c.details);
+        checkEq(got.status, c.status, v, `${c.code}: status`);
+        checkEq(got.name, c.name, v, `${c.code}: name`);
+      }
+      break;
+    default: check(false, v, `unknown type ${v.type}`);
+  }
+}
+
+// ---------------------------------------------------------------------------
 
 const dispatch = {
   'encoding.json': checkEncoding,
@@ -937,6 +1002,7 @@ const dispatch = {
   'directory.json': checkDirectory,
   'hubfacets.json': checkHubfacets,
   'compat.json': (v) => checkCompat(v, { check, checkEq }),
+  'bridges.json': checkBridges,
 };
 
 // ---------------------------------------------------------------------------
