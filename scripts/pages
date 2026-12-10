@@ -11,6 +11,7 @@ mkdir -p "$1"
 out="$(cd "$1" && pwd)"
 rm -rf "${out:?}"/*
 # The generator writes .heron/docs under the directory it runs in.
+mkdir -p "$root/.cache"
 work="$(mktemp -d "$root/.cache/pages.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 "$root/scripts/heron" version >/dev/null
