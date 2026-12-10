@@ -13,7 +13,7 @@ const OPTIONAL = 1
 const REMOVED = 4
 
 export function openapi(facet) {
-  const [, name, , types, services, sigils] = facet
+  const [, name, version, types, services, sigils] = facet
   const named = new Map(types.map((t) => [t[1], t]))
   const sigil = new Map(sigils.map((s) => [s[0], s[1]]))
   const ref = (id) => ({ $ref: `#/components/schemas/${name}.${named.get(id)[2]}` })
@@ -40,7 +40,7 @@ export function openapi(facet) {
   }
   const paths = {}
   for (const [, , methods] of services) {
-    for (const [id, mname, input, output] of methods) {
+    for (const [id, mname, input, output, , flags] of methods) {
       if (Array.isArray(input) && input[0] === 4 || Array.isArray(output) && output[0] === 4) continue // a byte stream has no route
       const body = Array.isArray(input) && input[0] === 3
         ? { 'application/json': { schema: { type: 'array', items: schema(input[1]) } }, 'application/x-ndjson': { schema: schema(input[1]) } }
@@ -48,11 +48,11 @@ export function openapi(facet) {
       const out = schema(output)
       const streamed = Array.isArray(output) && output[0] === 3
       paths[`/sparrow/call/${name}/${mname}`] = { post: {
-        operationId: `${name}/${mname}`, tags: [name], summary: words(mname), 'x-sparrow-method': id,
+        operationId: `${name}/${mname}`, tags: [name], summary: words(mname), 'x-sparrow-method': id, 'x-sparrow-idempotent': flags & 1 ? true : undefined,
         requestBody: { required: true, content: body },
         responses: { 200: { content: output === 0 ? undefined : streamed ? { 'application/x-ndjson': { schema: out } } : { 'application/json': { schema: out } } } },
       } }
     }
   }
-  return { openapi: '3.1.0', tags: [{ name }], paths, components: { schemas } }
+  return { openapi: '3.1.0', tags: [{ name, 'x-sparrow-version': version, 'x-sparrow-title': name }], paths, components: { schemas } }
 }

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { check, checkForm, describe, draw, explorer, formInput, groups, hashOf, openBody, plan, present, problem, reloadable, request, routeOf, thenLink, viewsRoute, words } from '../view.js'
+import { check, checkForm, describe, draw, explorer, formInput, groups, hashOf, openBody, plan, present, problem, reloadable, request, routeOf, thenLink, valueTitle, viewsRoute, words } from '../view.js'
 import { openapi } from './facet.mjs'
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -176,14 +176,29 @@ const forms = {
     'acme.forms.Order': { type: 'object', required: ['items'], additionalProperties: false, 'x-sparrow-type': 65, 'x-sparrow-tags': { items: 0, pay: 1 },
       properties: { items: { type: 'array', items: { $ref: '#/components/schemas/acme.forms.Item' }, minItems: 1 }, pay: { oneOf: [{ type: 'object', properties: { card: { type: 'string', minLength: 4 } }, required: ['card'] }, { type: 'object', properties: { cash: { type: 'null' } }, required: ['cash'] }], 'x-sparrow-tags': { card: 0, cash: 1 } } } },
   } },
-  tags: [{ name: 'acme.forms', description: 'Orders of items.' }],
-  paths: { '/sparrow/call/acme.forms/order': { post: { operationId: 'acme.forms/order', tags: ['acme.forms'], summary: 'Order', description: 'Places an order.', 'x-sparrow-method': 0,
+  tags: [{ name: 'acme.forms', description: 'Orders of items.', 'x-sparrow-version': '2.1.0', 'x-sparrow-title': 'Order forms', 'x-sparrow-icon': 'package', 'x-sparrow-views': ['audit', 'track'] }],
+  paths: { '/sparrow/call/acme.forms/order': { post: { operationId: 'acme.forms/order', tags: ['acme.forms'], summary: 'Order', description: 'Places an order.', 'x-sparrow-method': 0, 'x-sparrow-idempotent': true,
     requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/acme.forms.Order' } } } }, responses: { 200: {} } } } },
 }
 
 test('the document gives a facet its description, its methods theirs and the hub its title', () => {
   const m = describe(forms)
   assert.deepEqual([m.title, m.facets['acme.forms'].description, m.facets['acme.forms'].methods[0].description], ['Hub', 'Orders of items.', 'Places an order.'])
+})
+
+test('the document gives a facet its version, title, icon and views, and a method whether it is idempotent', () => {
+  const m = describe(forms)
+  const { version, title, icon, views, methods } = m.facets['acme.forms']
+  assert.deepEqual([version, title, icon, views, methods[0].idempotent], ['2.1.0', 'Order forms', 'package', ['audit', 'track'], true])
+  const plain = describe({ tags: [{ name: 'acme.plain' }], paths: {}, components: {} }).facets['acme.plain']
+  assert.deepEqual([plain.title, plain.icon, plain.views, plain.own], ['acme.plain', undefined, undefined, false]) // a facet that describes nothing is its name
+})
+
+test('an enum value is drawn under its title, or else its name in words', () => {
+  const m = describe({ tags: [{ name: 'acme.state' }], paths: {}, components: { schemas: { 'acme.state.State': { type: 'string', enum: ['packed', 'on_the_way'], 'x-sparrow-type': 64, 'x-sparrow-titles': { on_the_way: 'On its way' } } } } })
+  const s = { $ref: '#/components/schemas/acme.state.State' }
+  assert.deepEqual(['on_the_way', 'packed'].map((v) => draw(m, m.facets['acme.state'], s, v).v), ['On its way', 'Packed'])
+  assert.deepEqual(['on_the_way', 'packed'].map((v) => valueTitle(m.schemas['acme.state.State'], v)), ['On its way', 'Packed'])
 })
 
 test('a value is checked against its constraints, and each failure says where', () => {
@@ -215,12 +230,13 @@ test('a form checks what was entered, by entry', () => {
 })
 
 test('facets are listed in groups by their dotted prefix, as a filter leaves them', () => {
-  const facet = (name, description) => [name, { name, description }]
-  const m = { facets: Object.fromEntries([facet('sparrow.views'), facet('acme.parcels', 'Tracks parcels.'), facet('echo'), facet('office/acme.docs'), facet('acme.desk'), facet('sparrow.hub.admin')]) }
+  const facet = (name, description, title = name) => [name, { name, description, title }]
+  const m = { facets: Object.fromEntries([facet('sparrow.views'), facet('acme.parcels', 'Tracks parcels.'), facet('echo'), facet('office/acme.docs'), facet('acme.desk', undefined, 'Front desk'), facet('sparrow.hub.admin')]) }
   assert.deepEqual(groups(m).map((g) => [g.prefix, g.names]), [
     ['', ['echo']], ['acme', ['acme.desk', 'acme.parcels']], ['office/acme', ['office/acme.docs']], ['sparrow', ['sparrow.views']], ['sparrow.hub', ['sparrow.hub.admin']],
   ])
   assert.deepEqual(groups(m, ' DESK ').map((g) => g.names), [['acme.desk']]) // by name, in any case
+  assert.deepEqual(groups(m, 'front').map((g) => g.names), [['acme.desk']]) // by title
   assert.deepEqual(groups(m, 'tracks').map((g) => g.names), [['acme.parcels']]) // or by description
   assert.deepEqual(groups(m, 'nothing like it'), [])
 })
@@ -237,15 +253,28 @@ test('the address names the facet, the view and its input, and reads back as it 
 })
 
 test('the explorer is a view of every method, which the renderer draws as any other', () => {
-  const view = explorer(f)
+  const view = explorer(parcels, f)
   assert.deepEqual(view.body.map((g) => g.group.title), ['Get parcel', 'Create label', 'Watch parcel', 'Upload scans']) // in MethodId order
   const nodes = plan(parcels, f, view.body)
   assert.deepEqual(nodes.map((n) => n.body.map((x) => x.t)), [['form'], ['form'], ['form'], ['note']]) // a stream can't be a form, and says so
   assert.equal(nodes[2].body[0].me.name, 'watchParcel')
   const [m, d] = desk()
   const withDoc = { ...d, methods: { 0: { ...d.methods[0], description: 'Lists the rows.' } } }
-  assert.deepEqual(explorer(withDoc).body[0].group.body.map((x) => Object.keys(x)[0]), ['text', 'form']) // the description first
-  assert.equal(plan(m, d, explorer(d).body).length, 2)
+  assert.deepEqual(explorer(m, withDoc).body[0].group.body.map((x) => Object.keys(x)[0]), ['text', 'show']) // the description first
+})
+
+// What the document can't tell, an optional field from a required one that may be null, is a form where the derived view has a show.
+test('the explorer gives each method the element a derived view gives it', () => {
+  const nodes = (els) => els.flatMap((e) => (e.group ? nodes(e.group.body) : [e]))
+  for (const v of vectors.filter((x) => x.type === 'derived_view' && x.name !== 'views/derived/idempotent-required-nullable')) {
+    const m = describe(openapi(v.facet))
+    const fc = m.facets[v.facet[1]]
+    const mine = Object.fromEntries(explorer(m, fc).body.map((g) => [g.group.body.at(-1)[Object.keys(g.group.body.at(-1))[0]].call.method, g.group.body.at(-1)]))
+    for (const e of nodes(v.view_json.body).filter((x) => x.show || x.form || x.action)) {
+      const want = e.show ?? e.form ?? e.action
+      assert.deepEqual(mine[want.call.method], e, v.name)
+    }
+  }
 })
 
 test('a facet opens its views where it, its provider or the hub serves them', () => {

@@ -4,7 +4,9 @@
 //
 // A view names methods, types and fields by id. The document carries them as
 // x-sparrow-method, x-sparrow-type and x-sparrow-tags, and the JSON Schema
-// of every type says the rest.
+// of every type says the rest. A facet's tag also says its version, title,
+// icon and views, a method whether it is idempotent, and an enum the titles
+// of its values (sparrow.bridges.http.openapi).
 
 /** A name in words (sparrow.views.descriptions.name_in_words). */
 export function words(name) {
@@ -42,7 +44,10 @@ export function describe(doc) {
   const schemas = doc.components?.schemas ?? {}
   const facets = {}
   for (const t of doc.tags ?? []) {
-    facets[t.name] = { name: t.name, description: t.description, own: !!t['x-sparrow-own-views'], provider: t['x-sparrow-views-provider'], methods: {}, types: {} }
+    facets[t.name] = {
+      name: t.name, description: t.description, version: t['x-sparrow-version'], title: t['x-sparrow-title'] ?? t.name, icon: t['x-sparrow-icon'],
+      own: !!t['x-sparrow-own-views'], provider: t['x-sparrow-views-provider'], views: t['x-sparrow-views'], methods: {}, types: {},
+    }
   }
   for (const [key, schema] of Object.entries(schemas)) {
     const name = key.slice(0, key.lastIndexOf('.'))
@@ -61,6 +66,7 @@ export function describe(doc) {
       name: op.operationId.slice(f.name.length + 1),
       title: op.summary,
       description: op.description,
+      idempotent: !!op['x-sparrow-idempotent'],
       input: (body['application/x-ndjson'] ?? body['application/json'])?.schema ?? { type: 'null' },
       inStream: !!body['application/x-ndjson'],
       output: (ok['application/x-ndjson'] ?? ok['application/json'])?.schema ?? { type: 'null' },
@@ -76,13 +82,13 @@ export function describe(doc) {
  * The facets to list for a filter, in groups by the dotted prefix of their
  * names (their name up to the last dot, none for a name without one): the
  * group of no prefix first, then by prefix, each group's facets by name.
- * A facet matches where its name or its description holds the filter.
+ * A facet matches where its name, title or description holds the filter.
  */
 export function groups(m, filter = '') {
   const q = filter.trim().toLowerCase()
   const by = new Map()
   for (const f of Object.values(m.facets)) {
-    if (q && !`${f.name}\n${f.description ?? ''}`.toLowerCase().includes(q)) continue
+    if (q && !`${f.name}\n${f.title}\n${f.description ?? ''}`.toLowerCase().includes(q)) continue
     const prefix = f.name.slice(0, Math.max(f.name.lastIndexOf('.'), 0))
     by.set(prefix, [...(by.get(prefix) ?? []), f.name])
   }
@@ -111,11 +117,21 @@ export function hashOf({ facet, view, input, api }) {
   return '#' + p
 }
 
-/** The explorer of a facet (sparrow.views.rendering.finding.explorer_view): a view with a group for each method, in MethodId order, holding its description and a form of its call. */
-export function explorer(f) {
-  const body = Object.values(f.methods).sort((a, b) => a.id - b.id).map((me) => ({
-    group: { title: me.title, body: [...(me.description ? [{ text: me.description }] : []), { form: { call: { method: me.id } } }] },
-  }))
+/**
+ * The explorer of a facet (sparrow.views.rendering.finding.explorer_view): a
+ * view with a group for each method, in MethodId order, holding its
+ * description and the element a derived view has for it: a show of an
+ * idempotent method with nothing to fill, an action where the input is unit,
+ * and otherwise a form.
+ */
+export function explorer(m, f) {
+  const body = Object.values(f.methods).sort((a, b) => a.id - b.id).map((me) => {
+    const call = { call: { method: me.id } }
+    const k = kind(shape(m, me.input))
+    const nothing = !me.inStream && (k === 'unit' || (k === 'struct' && !shape(m, me.input).required?.length))
+    const element = me.idempotent && nothing ? { show: call } : k === 'unit' ? { action: call } : { form: call }
+    return { group: { title: me.title, body: [...(me.description ? [{ text: me.description }] : []), element] } }
+  })
   return { body }
 }
 
@@ -162,6 +178,9 @@ export function members(m, s) {
 
 /** The title of a field, a variant or a value: its own, or its name in words. */
 export const title = (s, name) => s?.title ?? words(name)
+
+/** The title of an enum's value: the document's, or else its name in words. */
+export const valueTitle = (u, v) => u['x-sparrow-titles']?.[v] ?? words(v)
 
 const step = (m, s, tag) => {
   const hit = members(m, s).find((x) => x[1] === tag)
@@ -435,7 +454,7 @@ export function draw(m, f, s, v) {
       const hit = members(m, u).find((x) => x[0] === name)
       return { k: 'variant', title: hit ? title(hit[2], name) : name, v: draw(m, f, hit?.[2], v[name]) }
     }
-    case 'enum': return { k: 'text', v: words(v) }
+    case 'enum': return { k: 'text', v: valueTitle(u, v) }
     case 'list': {
       const item = shape(m, u.items)
       if (kind(item) !== 'struct') return { k: 'list', items: v.map((x) => draw(m, f, u.items, x)) }

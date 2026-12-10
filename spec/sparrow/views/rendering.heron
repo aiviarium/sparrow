@@ -121,9 +121,18 @@ rendering: section {
       should {{ keep the facet, the view and the view's input it draws in the address it is opened at, so that opening the address again, going back and going forward, and sending the address to someone with access, show the same view with the same input }}
     }
 
+    facet_list: rule(parts.renderer) {
+      should {{ list the facets a person can open by their [titles](#views.descriptions.title), each with its `sparrow.icon` where it has one and its version, and let a person narrow the list by name, title and description }}
+    }
+
+    view_list: rule(parts.renderer) {
+      should {{ list the views a facet authors by their names, as links that open them beside its main view, wherever the renderer knows the names }}
+      then {{ a renderer that reads an [HTTP bridge's document](#bridges.http.openapi) knows them for every facet the hub's views facet serves, and none for a facet that builds its own }}
+    }
+
     explorer_view: rule(parts.renderer) {
-      may {{ offer for a facet an explorer drawn as any view is: a `View` without `title` and `input` whose `body` holds, for each method of the facet the caller may call, in ascending MethodId order, a `group` titled with the method's [title](#views.descriptions.title), holding the method's description as a `text`, where it has one, and then a `form` of the method with no `set` }}
-      then {{ it makes no call until the button of a form is pressed, and a method whose input can't be drawn as a form is a note in its group }}
+      may {{ offer for a facet an explorer drawn as any view is: a `View` without `title` and `input` whose `body` holds, for each method of the facet the caller may call, in ascending MethodId order, a `group` titled with the method's [title](#views.descriptions.title), holding the method's description as a `text`, where it has one, and then the element a [derived view](#views.derived) has for the method: a `show` for an idempotent method with [nothing to fill](#views.derived.nothing_to_fill), an `action` for another whose input is `unit`, and a `form` for every other }}
+      then {{ a method whose input can't be drawn as a form is a note in its group, and the calls of a group's `show` elements are made when the group is drawn, which may be when a person opens it }}
     }
   }
 

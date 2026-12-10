@@ -2,7 +2,7 @@
 // explorer and draws what view.js plans. Where it is lives in the address's
 // fragment, so a link, a reload and back and forward all work. It talks to
 // the hub through the hosted HTTP bridge alone.
-import { checkForm, describe, explorer, formInput, groups, hashOf, kind, members, openBody, plan, present, problem, reloadable, request, routeOf, shape, thenLink, title, viewsRoute, words } from './view.js'
+import { checkForm, describe, explorer, formInput, groups, hashOf, kind, members, openBody, plan, present, problem, reloadable, request, routeOf, shape, thenLink, title, valueTitle, viewsRoute, words } from './view.js'
 
 const kids = (list) => list.flat().filter((x) => x != null && x !== false) // `a && b` leaves out what isn't there
 const el = (tag, attrs = {}, ...rest) => {
@@ -18,6 +18,13 @@ const put = (parent, ...rest) => parent.replaceChildren(...kids(rest))
 const $ = (id) => document.getElementById(id)
 const note = (text, cls = '') => el('p', { class: ('note ' + cls).trim() }, text)
 const live = () => el('span', { class: 'live' }, 'Live')
+// A facet's mark: a tile of the first letter of its icon's name, or of its title, in a colour the icon's name gives. The name is on it as data-icon, for a style that draws icons.
+const icon = (f) => {
+  const name = f.icon ?? f.title
+  const hue = [...name].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) % 360, 0)
+  return el('span', { class: 'icon', 'data-icon': f.icon, title: f.icon, 'aria-hidden': 'true', style: `--hue:${hue}` }, [...name][0].toUpperCase())
+}
+const version = (f) => f.version && el('small', { class: 'ver' }, 'v' + f.version)
 const main = $('view')
 let token = ''
 let model = null
@@ -151,12 +158,15 @@ function drawNav(r) {
   const shown = groups(model, $('filter').value)
   put($('facets'),
     shown.map((g) =>
-      el('section', {}, g.prefix && el('h2', {}, g.prefix), el('ul', {}, g.names.map((name) =>
-        el('li', {}, el('a', { href: hashOf({ facet: name }), 'aria-current': name === r.facet ? 'page' : undefined }, g.prefix ? name.slice(g.prefix.length + 1) : name)))))),
+      el('section', {}, g.prefix && el('h2', {}, g.prefix), el('ul', {}, g.names.map((name) => {
+        const f = model.facets[name]
+        return el('li', {}, el('a', { href: hashOf({ facet: name }), title: name, 'aria-current': name === r.facet ? 'page' : undefined },
+          icon(f), el('span', { class: 'name' }, f.title === name && g.prefix ? name.slice(g.prefix.length + 1) : f.title), version(f)))
+      })))),
     !shown.length && note('No facet matches.'))
 }
 
-// The page of a facet: where it is, its description, then its main or named view, or its explorer.
+// The page of a facet: where it is, its description, its views by name and its API, then the view or the explorer.
 function openFacet(r) {
   ctx?.abort.abort()
   const f = model.facets[r.facet]
@@ -168,18 +178,22 @@ function openFacet(r) {
     el('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, tab('Facets', {}), ' / ', here ? [tab(r.facet, { facet: r.facet }), ' / ', here] : r.facet),
     c.h1,
     !r.view && f.description && el('p', { class: 'doc' }, f.description),
-    el('nav', { class: 'tabs' }, tab('Views', { facet: r.facet }, !r.api), tab('API', { facet: r.facet, api: true }, r.api)),
+    el('nav', { class: 'tabs' }, tab('Main view', { facet: r.facet }, !r.api && !r.view),
+      (f.views ?? []).map((v) => tab(words(v), { facet: r.facet, view: v }, !r.api && r.view === v)), tab('API', { facet: r.facet, api: true }, r.api)),
     c.body,
   )
-  if (r.api) return paint(c, explorer(f))
+  heading(c, f.title)
+  if (r.api) return paint(c, explorer(model, f))
   const t = r.input && f.types[r.input.type]
   return openView(c, r.view, t && { type: r.input.type, schema: t.schema, value: r.input.value })
 }
 
+// The page's heading: the facet's mark, the view's title and the facet's version.
+const heading = (c, text) => put(c.h1, icon(model.facets[c.listed]), el('span', {}, text), version(model.facets[c.listed]))
+
 // -- Opening a view (sparrow.views.serving.which_facet, rendering.changes).
 
 async function openView(c, name, input) {
-  c.h1.textContent = c.listed
   c.body.replaceChildren(note('Opening...', 'busy'))
   let route = viewsRoute(model, c.listed)
   let said
@@ -215,7 +229,7 @@ function paint(c, v, input, said) {
   const kept = c.forms.map((x) => ({ id: x.id, values: x.read(), taken: false }))
   c.forms = []
   c.shows = []
-  c.h1.textContent = v.title ?? c.listed
+  heading(c, v.title ?? model.facets[c.listed].title)
   put(c.body, said && note(said))
   if (input?.type !== v.input) {
     c.body.append(note(v.input === undefined ? 'The view takes no input, and the link built one.' : 'The view takes an input, and the link built none or another.'))
@@ -226,6 +240,7 @@ function paint(c, v, input, said) {
 
 function mount(nodes, parent, c, kept) {
   for (const n of nodes) parent.append(node(n, c, kept))
+  return parent
 }
 
 function node(n, c, kept) {
@@ -233,8 +248,9 @@ function node(n, c, kept) {
     case 'text': return el('p', {}, n.text)
     case 'note': return note(n.text)
     case 'group': {
-      const g = c.fold ? el('details', {}, el('summary', {}, n.title)) : el('section', {}, n.title && el('h2', {}, n.title))
-      mount(n.body, g, c, kept)
+      if (!c.fold) return mount(n.body, el('section', {}, n.title && el('h2', {}, n.title)), c, kept)
+      const g = el('details', {}, el('summary', {}, n.title)) // drawn, and its calls made, when it is opened
+      g.addEventListener('toggle', () => mount(n.body, g, c, kept), { once: true })
       return g
     }
     case 'link': return el('p', {}, el('a', { href: hashOf({ facet: c.listed, view: n.view, input: n.input }) }, n.label))
@@ -410,7 +426,7 @@ function entry(s, init, required = true) {
       return field(i, () => i.checked, i)
     }
     case 'enum': {
-      const sel = el('select', {}, u.enum.map((v) => el('option', { value: v, selected: v === init }, words(v))))
+      const sel = el('select', {}, u.enum.map((v) => el('option', { value: v, selected: v === init }, valueTitle(u, v))))
       return field(sel, () => sel.value, sel)
     }
     case 'number': {
