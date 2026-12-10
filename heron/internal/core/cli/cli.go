@@ -5,9 +5,14 @@ package cli
 import (
 	langcli "github.com/aiviarium/sparrow/go/lang/cli"
 	"github.com/aiviarium/sparrow/go/lang/registry"
+	// The commands that check trees need Heron's check stages, which register
+	// when linked.
+	_ "github.com/aiviarium/sparrow/heron/internal/core/icon"
+	_ "github.com/aiviarium/sparrow/heron/internal/core/lens"
 	"github.com/aiviarium/sparrow/heron/internal/core/lint"
 	"github.com/aiviarium/sparrow/heron/internal/core/records"
 	"github.com/aiviarium/sparrow/heron/internal/core/setup"
+	_ "github.com/aiviarium/sparrow/heron/internal/core/specmodel"
 )
 
 // Register installs the commands and core lints of the heron binary.

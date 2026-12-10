@@ -12,6 +12,11 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/check"
 	"github.com/aiviarium/sparrow/go/lang/diag"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
+	// The check every Heron tree goes through: its stages and standard
+	// packages register when linked.
+	_ "github.com/aiviarium/sparrow/heron/internal/core/icon"
+	_ "github.com/aiviarium/sparrow/heron/internal/core/lens"
+	_ "github.com/aiviarium/sparrow/heron/internal/core/specmodel"
 )
 
 // Type is a type as written: List(Node), String?.

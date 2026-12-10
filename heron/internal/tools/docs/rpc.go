@@ -16,7 +16,7 @@ import (
 
 // The RPC views: an op's gRPC, Connect, JSON-RPC and Sparrow bindings
 // beside its HTTP one, a service's index, and a message's protobuf and JSON forms.
-// The projection itself is internal/core/rpc's, the one the checker and
+// The projection itself is go/lang/rpc's, the one the checker and
 // the generators read.
 
 // Binding keys, in the order the switch shows them.
