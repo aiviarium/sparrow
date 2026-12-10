@@ -17,11 +17,17 @@ rendering: section {
     }
 
     draw_values: rule(parts.renderer) {
-      must {{ draw a value by its type: a struct as its fields in tag order, each under its [title](#views.descriptions.title), leaving out tombstones and absent optional fields; a list, a set of items or a stream as its items in order; a map as its entries; a union as its variant's title and value; an enum value as its title; `unit` as nothing; `bytes` as their length; a `dynamic` value by the type it names; and every other built-in type as its text }}
+      must {{ draw a value by its type: a struct as its fields in tag order, each under its [title](#views.descriptions.title), leaving out tombstones and absent optional fields; a list of structs as a table with a row for each item and a column for each of the struct's fields in tag order, under its title, with an empty cell for an absent optional field; any other list, a set of items or a stream as its items in order; a map as its entries; a union as its variant's title and value; an enum value as its title; `unit` as nothing; `bytes` as their length; a `dynamic` value by the type it names; and every other built-in type as its text }}
+    }
+
+    nothing_to_show: rule(parts.renderer) {
+      must {{ say that a list or a map has no items or entries, and that a `show` has nothing to show where the part its display reaches is absent, instead of drawing nothing }}
+      rationale {{ A view that shows only its title leaves the person unsure whether something went wrong or there is nothing yet. }}
     }
 
     display_options: rule(parts.renderer) {
       must {{ draw, for a `Display`, the part of the value its `path` reaches, only the parts its `fields` reach of each struct item, in their order, only the latest item of a stream when `latest` is true, and the elements of its `each` with each [item](#views.model.item_at_hand) }}
+      then {{ where the part is a list of structs, the table of its items has a column for each of the `fields`, or for every field without them, and the elements of an item's `each` stand in the row of the item }}
     }
 
     may_ignore: rule(parts.renderer) {
@@ -35,6 +41,10 @@ rendering: section {
       must {{ make the call of a `show` when it draws the element, with the input its `set` fills, and draw the result, or for a stream each item as it arrives, then that the stream ended and the error it ended with, if any }}
     }
 
+    stream_live: rule(parts.renderer) {
+      must {{ mark a stream as live while its call is open, and replace the mark with the end of the stream or the error it ended with }}
+    }
+
     reload_shows: rule(parts.renderer) {
       must {{ make the calls of a view's `show` elements whose output isn't a stream again after a call of a `form` or `action` of the view succeeds, and when the view is redrawn from a new `View` }}
     }
@@ -45,6 +55,10 @@ rendering: section {
 
     entries_by_type: rule(parts.renderer) {
       must {{ let each entry take exactly the values of its type: a choice of values for an enum, a choice of variant and then its value for a union, items to add and remove for a list, keys and values for a map, an entry for each field of a struct, and a way to leave an optional field unset; and refuse to draw a form whose input reaches `dynamic`, `[4]` or a stream, drawing a note instead }}
+    }
+
+    entry_help: rule(parts.renderer) {
+      should {{ label each entry with its title, draw its description beside it as help, and mark the entries of required fields }}
     }
 
     action_button: rule(parts.renderer) {
@@ -61,14 +75,18 @@ rendering: section {
       rationale {{ Only whoever presses a button knows whether doing it twice is safe. }}
     }
 
+    call_running: rule(parts.renderer) {
+      must {{ show that the call a button made is running until its result or its error is drawn, and let the button make no other call meanwhile }}
+    }
+
     form_results: rule(parts.renderer) {
       when {{ the call of a `form` or `action` succeeds }}
-      must {{ open the view its `then` links to with the result as the [item at hand](#views.model.item_at_hand), or, without `then`, draw the result as its `result` says, nothing for a `unit` result, and each item as it arrives for a stream }}
+      must {{ open the view its `then` links to with the result as the [item at hand](#views.model.item_at_hand), or, without `then`, draw the result as its `result` says, that it succeeded for a `unit` result, and each item as it arrives for a stream }}
     }
 
     call_errors: rule(parts.renderer) {
       when {{ a call a view binds fails }}
-      must {{ draw, where its element is, the status's [title](#views.descriptions.title), its sigil's for an error of the facet or the core code's name, the error's message, and its details by their type when they are a `dynamic` value }}
+      must {{ draw, where its element is, the status's [title](#views.descriptions.title), its sigil's for an error of the facet or the core code's name, with the code's name, the error's message, and its details by their type, drawn as any value is, when they are a `dynamic` value }}
     }
   }
 
@@ -91,6 +109,21 @@ rendering: section {
     schema_follows: rule(parts.renderer) {
       when {{ its schema changes the definition of a facet whose view it draws }}
       must {{ read the view against the new definition, as it reads every view against the current schema }}
+    }
+  }
+
+  @display("Finding a view")
+  finding: section {
+    | A renderer that lists the facets of a system also lets a person find a view again and
+    | try every method of a facet.
+
+    address: rule(parts.renderer) {
+      should {{ keep the facet, the view and the view's input it draws in the address it is opened at, so that opening the address again, going back and going forward, and sending the address to someone with access, show the same view with the same input }}
+    }
+
+    explorer_view: rule(parts.renderer) {
+      may {{ offer for a facet an explorer drawn as any view is: a `View` without `title` and `input` whose `body` holds, for each method of the facet the caller may call, in ascending MethodId order, a `group` titled with the method's [title](#views.descriptions.title), holding the method's description as a `text`, where it has one, and then a `form` of the method with no `set` }}
+      then {{ it makes no call until the button of a form is pressed, and a method whose input can't be drawn as a form is a note in its group }}
     }
   }
 
