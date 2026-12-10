@@ -11,9 +11,9 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/diag"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/go/lang/rpc"
-	schema "github.com/aiviarium/sparrow/go/lang/rpc/sparrowschema"
 	"github.com/aiviarium/sparrow/go/lang/syntax"
 	"github.com/aiviarium/sparrow/go/lang/types"
+	"github.com/aiviarium/sparrow/go/schema"
 	_ "github.com/aiviarium/sparrow/heron/std"
 )
 
