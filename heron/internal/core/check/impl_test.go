@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/aiviarium/sparrow/heron/internal/core/check"
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
+	"github.com/aiviarium/sparrow/heron/internal/core/impl"
 	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 )
 
@@ -133,7 +133,7 @@ no_receipt: error(422, id = "shop.NO_RECEIPT") {
 	for _, name := range []string{"pay_once", "receipt", "look"} {
 		rules = append(rules, res.Tree.Root.Child(name))
 	}
-	if done, all := project.ContractCoverage(res.Checker, rules, project.CarriedOut(res.Tree, res.Checker)); done != 1 || all != 2 {
+	if done, all := impl.ContractCoverage(res.Checker, rules, impl.CarriedOut(res.Tree, res.Checker)); done != 1 || all != 2 {
 		t.Errorf("contract coverage: %d of %d, want 1 of 2", done, all)
 	}
 }

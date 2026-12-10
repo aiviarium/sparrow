@@ -1,14 +1,18 @@
-package project
+// Package impl reads the std/impl projects of a tree and the nodes they
+// implement, and how much of a contract their entries carry out.
+package impl
 
 import (
 	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/syntax"
 	"github.com/aiviarium/sparrow/heron/internal/core/types"
+
+	"github.com/aiviarium/sparrow/heron/internal/core/project"
 )
 
 // IsProject reports whether a node is a std/impl project.
 func IsProject(c *types.Checker, n *resolve.Node) bool {
-	return n != nil && KindPath(c, n) == "impl.project"
+	return n != nil && project.KindPath(c, n) == "impl.project"
 }
 
 // Projects are the tree's own std/impl projects in tree order, the project
@@ -18,7 +22,7 @@ func Projects(t *resolve.Tree, c *types.Checker) []*resolve.Node {
 	if t == nil {
 		return out
 	}
-	Own(t, func(n *resolve.Node) bool {
+	project.Own(t, func(n *resolve.Node) bool {
 		if IsProject(c, n) {
 			out = append(out, n)
 		}
@@ -30,7 +34,7 @@ func Projects(t *resolve.Tree, c *types.Checker) []*resolve.Node {
 // ProjectPath is the folder a project stands for as written, such as
 // "./payments", or "" when it names none.
 func ProjectPath(c *types.Checker, proj *resolve.Node) string {
-	if e := KindArg(c, proj, "path"); e != nil {
+	if e := project.KindArg(c, proj, "path"); e != nil {
 		if s, ok := resolve.StringValue(e.Syntax()); ok {
 			return s
 		}
@@ -60,9 +64,9 @@ func PathRules(c *types.Checker, proj *resolve.Node) []PathRule {
 	}
 	var out []PathRule
 	for _, e := range ch.Children {
-		target := RefTarget(c, e.Decl.N, e.Decl)
+		target := project.RefTarget(c, e.Decl.N, e.Decl)
 		if target == nil && e.ValueSite.N != nil {
-			target = RefTarget(c, e.ValueSite.N, e.ValueSite)
+			target = project.RefTarget(c, e.ValueSite.N, e.ValueSite)
 		}
 		out = append(out, PathRule{Target: target, Pattern: entryPattern(e)})
 	}

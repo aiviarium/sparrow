@@ -1,8 +1,10 @@
-package project
+package impl
 
 import (
 	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/types"
+
+	"github.com/aiviarium/sparrow/heron/internal/core/project"
 )
 
 // Contract coverage: of the rules about the boundary, those whose subject
@@ -14,12 +16,12 @@ import (
 func CarriedOut(t *resolve.Tree, c *types.Checker) map[*resolve.Node]bool {
 	out := map[*resolve.Node]bool{}
 	t.Walk(func(n *resolve.Node) {
-		for _, x := range Carried(c, n) {
+		for _, x := range project.Carried(c, n) {
 			out[x] = true
 		}
 		// An error's prose links the rules that say when it's reported.
-		if KindPath(c, n) == "types.error" {
-			for _, x := range ErrorRules(c, n) {
+		if project.KindPath(c, n) == "types.error" {
+			for _, x := range project.ErrorRules(c, n) {
 				out[x] = true
 			}
 		}
@@ -31,11 +33,11 @@ func CarriedOut(t *resolve.Tree, c *types.Checker) map[*resolve.Node]bool {
 // counts: one whose subject is a part, or the system when it names no
 // actor, persona or part.
 func AboutBoundary(c *types.Checker, n *resolve.Node) bool {
-	if KindPath(c, n) != "spec.rule" {
+	if project.KindPath(c, n) != "spec.rule" {
 		return false
 	}
-	s := Subject(c, n)
-	return s == nil || KindPath(c, s) == "spec.part"
+	s := project.Subject(c, n)
+	return s == nil || project.KindPath(c, s) == "spec.part"
 }
 
 // ContractCoverage counts, among the nodes given, the rules about the

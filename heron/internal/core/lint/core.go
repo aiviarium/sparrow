@@ -8,6 +8,7 @@ import (
 	"github.com/aiviarium/sparrow/heron/internal/core/ast"
 	"github.com/aiviarium/sparrow/heron/internal/core/bind"
 	"github.com/aiviarium/sparrow/heron/internal/core/diag"
+	"github.com/aiviarium/sparrow/heron/internal/core/impl"
 	"github.com/aiviarium/sparrow/heron/internal/core/project"
 	"github.com/aiviarium/sparrow/heron/internal/core/registry"
 	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
@@ -497,7 +498,7 @@ func checkScope(in *Input) {
 		if proj == nil {
 			return true
 		}
-		roots := project.Implements(c, proj)
+		roots := impl.Implements(c, proj)
 		for _, target := range project.ArgRefs(c, n) {
 			if !inSubtree(target, roots) {
 				in.Report(n, n.Decl, diag.Warning, fmt.Sprintf(

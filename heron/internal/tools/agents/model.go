@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/aiviarium/sparrow/heron/internal/core/impl"
 	"github.com/aiviarium/sparrow/heron/internal/core/project"
 	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/types"
@@ -43,7 +44,7 @@ type proj struct {
 	external bool
 	// implements are the nodes it names, in tree order, each once.
 	implements []*resolve.Node
-	paths      []project.PathRule
+	paths      []impl.PathRule
 	// checks are the check tasks inside it, in tree order.
 	checks []*resolve.Node
 }
@@ -200,16 +201,16 @@ func (m *model) subtree(n *resolve.Node) []*resolve.Node {
 // readProjects reads the std/impl projects in tree order and maps each node
 // to the projects that implement it.
 func (m *model) readProjects() error {
-	for _, n := range project.Projects(m.t, m.c) {
+	for _, n := range impl.Projects(m.t, m.c) {
 		p := &proj{node: n, external: types.HasKindFlag(n, "external")}
-		raw := strings.TrimSpace(project.ProjectPath(m.c, n))
+		raw := strings.TrimSpace(impl.ProjectPath(m.c, n))
 		clean, err := cleanFolder(raw)
 		if err != nil {
 			return fmt.Errorf("project %s: %w", projectLabel(n), err)
 		}
 		p.path, p.root = clean, clean == "."
 		seen := map[*resolve.Node]bool{}
-		for _, t := range project.Implements(m.c, n) {
+		for _, t := range impl.Implements(m.c, n) {
 			t = project.Origin(t)
 			if !seen[t] {
 				seen[t] = true
@@ -217,7 +218,7 @@ func (m *model) readProjects() error {
 			}
 		}
 		sort.SliceStable(p.implements, func(i, j int) bool { return m.before(p.implements[i], p.implements[j]) })
-		for _, r := range project.PathRules(m.c, n) {
+		for _, r := range impl.PathRules(m.c, n) {
 			if r.Target != nil {
 				r.Target = project.Origin(r.Target)
 			}

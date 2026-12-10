@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aiviarium/sparrow/heron/internal/core/impl"
 	"github.com/aiviarium/sparrow/heron/internal/core/lens"
-	"github.com/aiviarium/sparrow/heron/internal/core/project"
 	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/tools/prose"
 )
@@ -144,9 +144,9 @@ func (s *Site) contractCoverage(f *resolve.Node) (done, all int) {
 		return 0, 0
 	}
 	if s.carried == nil {
-		s.carried = project.CarriedOut(s.Tree, s.Checker)
+		s.carried = impl.CarriedOut(s.Tree, s.Checker)
 	}
-	return project.ContractCoverage(s.Checker, s.featureRequirements(f), s.carried)
+	return impl.ContractCoverage(s.Checker, s.featureRequirements(f), s.carried)
 }
 
 // coverageFigure is a contract coverage figure, "N of M".

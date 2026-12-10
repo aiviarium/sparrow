@@ -3,6 +3,7 @@ package query
 import (
 	"strings"
 
+	"github.com/aiviarium/sparrow/heron/internal/core/impl"
 	"github.com/aiviarium/sparrow/heron/internal/core/project"
 	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/specmodel"
@@ -95,7 +96,7 @@ func (e *Engine) implementedBy(n *resolve.Node) []*resolve.Node {
 		if project.KindPath(e.res.Checker, x) != "impl.project" {
 			return true
 		}
-		for _, t := range project.Implements(e.res.Checker, x) {
+		for _, t := range impl.Implements(e.res.Checker, x) {
 			if isAncestor(t, n) {
 				out = append(out, x)
 				break

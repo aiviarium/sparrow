@@ -16,6 +16,7 @@ import (
 
 	"github.com/aiviarium/sparrow/heron/internal/core/ast"
 	"github.com/aiviarium/sparrow/heron/internal/core/check"
+	"github.com/aiviarium/sparrow/heron/internal/core/impl"
 	"github.com/aiviarium/sparrow/heron/internal/core/project"
 	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
 	"github.com/aiviarium/sparrow/heron/internal/core/specmodel"
@@ -974,7 +975,7 @@ func (e *Engine) searchFile(file string) []*resolve.Node {
 		if dir != "" {
 			rel = strings.TrimPrefix(file, dir+"/")
 		}
-		rules := project.PathRules(e.res.Checker, n)
+		rules := impl.PathRules(e.res.Checker, n)
 		if len(rules) > 0 {
 			for _, r := range rules {
 				if r.Target != nil && globMatch(r.Pattern, rel) && !seen[r.Target] {
@@ -984,7 +985,7 @@ func (e *Engine) searchFile(file string) []*resolve.Node {
 			}
 			return true
 		}
-		for _, t := range project.Implements(e.res.Checker, n) {
+		for _, t := range impl.Implements(e.res.Checker, n) {
 			if !seen[t] {
 				seen[t] = true
 				out = append(out, t)
