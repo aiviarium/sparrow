@@ -31,6 +31,7 @@ import (
 	"github.com/aiviarium/sparrow/go/transport/websocket"
 	"github.com/aiviarium/sparrow/go/transport/webtransport"
 	"github.com/aiviarium/sparrow/go/value"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
@@ -237,7 +238,8 @@ func runHubScenario(t *testing.T, binding string, sc *hscenario) {
 		o.AdminFacetID = 1000
 		o.interfacesFacetID = 1001
 		o.nodesFacetID = 1002
-		o.hideOwn = map[string]bool{interfacesiface.FacetName: true, nodesiface.FacetName: true}
+		o.viewsFacetID = 1003
+		o.hideOwn = map[string]bool{interfacesiface.FacetName: true, nodesiface.FacetName: true, viewsiface.FacetName: true}
 		o.Tokens = append(o.Tokens, Credential{Token: "v4.public.TEST-ONLY-TICKET", Principal: "user:scenario"})
 		params := sc.Given.ServerParams
 		o.Session = func(c *session.Config) {

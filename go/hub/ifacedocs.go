@@ -12,6 +12,7 @@ import (
 	"github.com/aiviarium/sparrow/go/interfacesiface"
 	"github.com/aiviarium/sparrow/go/nodesiface"
 	"github.com/aiviarium/sparrow/go/schema"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
 // fileInterfaces holds the gained interface documents in the data
@@ -38,7 +39,7 @@ type docStore struct {
 
 func newDocStore() *docStore {
 	d := &docStore{builtin: map[string]document{}, static: map[string]document{}, gained: map[string]document{}}
-	for _, i := range []*schema.Interface{adminiface.Interface(), interfacesiface.Interface(), nodesiface.Interface()} {
+	for _, i := range []*schema.Interface{adminiface.Interface(), interfacesiface.Interface(), nodesiface.Interface(), viewsiface.Interface()} {
 		if doc, h, err := newDocument(i); err == nil {
 			d.builtin[string(h)] = doc
 		}

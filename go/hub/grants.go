@@ -11,6 +11,7 @@ import (
 	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/nodesiface"
 	"github.com/aiviarium/sparrow/go/schema"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
 // Actor is one acting principal (sparrow.hub.authorization) with the groups its
@@ -109,7 +110,7 @@ func MethodLevel(m *schema.Method) string {
 // documents and the fixed grants, and by nothing else.
 //
 // The standard fixed grants are use for everyone on
-// sparrow.interfaces and sparrow.nodes, and manage
+// sparrow.interfaces, sparrow.nodes and sparrow.views, and manage
 // for the bootstrap administrators on sparrow.hub.admin and on every slice
 // facet. The hub states more for its own facet sparrow.hub.enroll (rule
 // own_fixed_grants), when it publishes one: every key principal sees it and
@@ -140,7 +141,7 @@ func (d *decider) fixedLevel(a Actor, f FacetRef) admin.Level {
 		return admin.LevelNone
 	}
 	switch {
-	case f.Name == interfacesiface.FacetName, f.Name == nodesiface.FacetName:
+	case f.Name == interfacesiface.FacetName, f.Name == nodesiface.FacetName, f.Name == viewsiface.FacetName:
 		return admin.LevelUse
 	case f.Name == adminiface.Name || strings.HasPrefix(f.Name, adminiface.SliceFacetPrefix):
 		if d.bootstrap[a.Principal] {

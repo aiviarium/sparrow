@@ -13,6 +13,7 @@ import (
 	"github.com/aiviarium/sparrow/go/nodesiface"
 	"github.com/aiviarium/sparrow/go/session"
 	"github.com/aiviarium/sparrow/go/status"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
@@ -97,7 +98,7 @@ func TestFederation(t *testing.T) {
 	// imported it before proxy dialed in, so the schema that brought
 	// hub-a/proxy would have carried it.
 	for i := range carolish.Session().PeerSchema().Schema().Facets {
-		if n := carolish.Session().PeerSchema().Schema().Facets[i].Name; n != "hub-a/proxy" && n != interfacesiface.FacetName && n != nodesiface.FacetName {
+		if n := carolish.Session().PeerSchema().Schema().Facets[i].Name; n != "hub-a/proxy" && n != interfacesiface.FacetName && n != nodesiface.FacetName && n != viewsiface.FacetName {
 			t.Fatalf("hub-c lists %q", n)
 		}
 	}

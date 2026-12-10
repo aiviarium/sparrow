@@ -15,6 +15,7 @@ import (
 	"github.com/aiviarium/sparrow/go/nodesiface"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/session"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
 type viewKind int
@@ -183,6 +184,9 @@ func (h *Hub) hubFacetsLocked() []listedFacet {
 		nf := nodesiface.Facet(h.nodesID)
 		_ = nf.Seal()
 		h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: h.nodesID, Name: nf.Name, Def: nf}, def: nf, verified: true})
+		vf := viewsiface.Facet(h.viewsID)
+		_ = vf.Seal()
+		h.ownFacets = append(h.ownFacets, listedFacet{ref: FacetRef{ID: h.viewsID, Name: vf.Name, Def: vf}, def: vf, verified: true})
 		if h.enr != nil {
 			ef := h.enr.def.Clone()
 			ef.ID = h.enrollID

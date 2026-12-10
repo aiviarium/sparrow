@@ -13,6 +13,7 @@ import (
 	"github.com/aiviarium/sparrow/go/internal/testutil"
 	"github.com/aiviarium/sparrow/go/nodesiface"
 	"github.com/aiviarium/sparrow/go/schema"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
 func TestGrantDecider(t *testing.T) {
@@ -207,13 +208,13 @@ func facetNames(s *schema.Schema) []string {
 	return out
 }
 
-// withoutInterfaces is a view without sparrow.interfaces and sparrow.nodes,
-// which every session sees: for tests of what the grants decide.
+// withoutInterfaces is a view without sparrow.interfaces, sparrow.nodes and
+// sparrow.views, which every session sees: for tests of what the grants decide.
 func withoutInterfaces(s *schema.Schema) *schema.Schema {
 	c := *s
 	c.Facets = nil
 	for _, f := range s.Facets {
-		if f.Name != interfacesiface.FacetName && f.Name != nodesiface.FacetName {
+		if f.Name != interfacesiface.FacetName && f.Name != nodesiface.FacetName && f.Name != viewsiface.FacetName {
 			c.Facets = append(c.Facets, f)
 		}
 	}
@@ -330,20 +331,20 @@ func TestComposition(t *testing.T) {
 	if got := facetNames(withoutInterfaces(bob)); len(got) != 1 || got[0] != "acme" {
 		t.Fatalf("bob sees %v", got)
 	}
-	// Only the hub's own sparrow.interfaces and sparrow.nodes are named and
-	// have a default.
+	// Only the hub's own sparrow.interfaces, sparrow.nodes and sparrow.views
+	// are named and have a default.
 	for _, key := range []string{DefaultsAnnotation, InterfacesAnnotation} {
 		m, err := cbor.Decode(bob.Annotations[key], cbor.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		mp := m.(cbor.Map)
-		if len(mp) != 2 {
+		if len(mp) != 3 {
 			t.Fatalf("%s names %d interfaces without a visible implementation", key, len(mp))
 		}
-		for _, h := range [][]byte{interfacesiface.InterfaceHash(), nodesiface.InterfaceHash()} {
+		for _, h := range [][]byte{interfacesiface.InterfaceHash(), nodesiface.InterfaceHash(), viewsiface.InterfaceHash()} {
 			if _, ok := mp.Get(h); !ok {
-				t.Fatalf("%s names an interface other than sparrow.interfaces and sparrow.nodes", key)
+				t.Fatalf("%s names an interface other than the hub's own", key)
 			}
 		}
 	}
@@ -445,7 +446,7 @@ func TestSharedViews(t *testing.T) {
 	if c, _ := h.counters(); c-c0 != 1 || s1 != s2 {
 		t.Fatalf("two alice sessions composed %d views", c-c0)
 	}
-	if got := facetNames(h.viewFor(b)); len(got) != 3 || got[0] != "sparrow.interfaces" || got[1] != "sparrow.nodes" || got[2] != "charts.svg" {
+	if got := facetNames(h.viewFor(b)); len(got) != 4 || got[0] != "sparrow.interfaces" || got[1] != "sparrow.nodes" || got[2] != "sparrow.views" || got[3] != "charts.svg" {
 		t.Fatalf("bob sees %v", got)
 	}
 	// acme changes: only alice's sessions are affected, and bob's view is

@@ -906,7 +906,7 @@ func TestMergedAcrossSlices(t *testing.T) {
 	}
 	// The grants of every document apply.
 	alice := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:alice"}})
-	if got := sortedNames(alice); !reflect.DeepEqual(got, []string{"acme", "fleet", "fleet.png", "sparrow.interfaces", "sparrow.nodes", "store"}) {
+	if got := sortedNames(alice); !reflect.DeepEqual(got, []string{"acme", "fleet", "fleet.png", "sparrow.interfaces", "sparrow.nodes", "sparrow.views", "store"}) {
 		t.Fatalf("alice sees %v", got)
 	}
 	eng := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:carol", Groups: []string{"group:eng"}}})
@@ -1000,7 +1000,7 @@ func TestSliceFacetsAndDefaults(t *testing.T) {
 	}
 	// The bootstrap administrator has manage on every slice facet.
 	admView := h.viewFor(&viewer{h: h, kind: viewClient, actor: Actor{Principal: "user:admin"}})
-	if got := facetNames(admView); !reflect.DeepEqual(got, []string{"sparrow.interfaces", "sparrow.nodes", "sparrow.hub.slice.store", "sparrow.hub.slice.fleet", "sparrow.hub.admin"}) && !reflect.DeepEqual(got, []string{"sparrow.interfaces", "sparrow.nodes", "sparrow.hub.slice.fleet", "sparrow.hub.slice.store", "sparrow.hub.admin"}) {
+	if got := facetNames(admView); !reflect.DeepEqual(got, []string{"sparrow.interfaces", "sparrow.nodes", "sparrow.views", "sparrow.hub.slice.store", "sparrow.hub.slice.fleet", "sparrow.hub.admin"}) && !reflect.DeepEqual(got, []string{"sparrow.interfaces", "sparrow.nodes", "sparrow.views", "sparrow.hub.slice.fleet", "sparrow.hub.slice.store", "sparrow.hub.admin"}) {
 		t.Fatalf("admin sees %v", got)
 	}
 	for _, f := range withoutInterfaces(admView).Facets {

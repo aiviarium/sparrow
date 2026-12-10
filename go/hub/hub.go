@@ -38,6 +38,7 @@ import (
 	"github.com/aiviarium/sparrow/go/transport"
 	"github.com/aiviarium/sparrow/go/transport/websocket"
 	"github.com/aiviarium/sparrow/go/transport/webtransport"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
@@ -187,6 +188,7 @@ type Options struct {
 	hideOwn           map[string]bool
 	interfacesFacetID uint64
 	nodesFacetID      uint64
+	viewsFacetID      uint64
 }
 
 // AnonymousPrincipal is the principal of a session without a credential
@@ -220,8 +222,10 @@ type Hub struct {
 	ifacesH    session.Handler
 	ifacesID   uint64
 	nodesID    uint64
+	viewsID    uint64
 	// statusCh is closed, and replaced, whenever the offline state of any
-	// facet may have changed: the watches of sparrow.nodes wait on it.
+	// facet, or what a session may call, may have changed: the watches of
+	// sparrow.nodes and the views of sparrow.views wait on it.
 	statusCh  chan struct{}
 	calls     map[*activeCall]struct{}
 	contexts  map[string]*callContext
@@ -370,6 +374,11 @@ func New(o Options) (*Hub, error) {
 		tab.fix(nk, o.nodesFacetID)
 	}
 	h.nodesID = tab.allocate(nk)
+	vk := facetKey{node: "", name: viewsiface.FacetName, major: schema.Major(viewsiface.Version)}
+	if o.viewsFacetID != 0 {
+		tab.fix(vk, o.viewsFacetID)
+	}
+	h.viewsID = tab.allocate(vk)
 	for _, i := range o.Interfaces {
 		if err := i.Validate(); err != nil {
 			return nil, fmt.Errorf("hub: Options.Interfaces: %q: %w", i.Name, err)
@@ -682,6 +691,9 @@ func (h *Hub) authRefresh(ctx context.Context, v *viewer, s *session.Session, a 
 	h.armExpiry(v, s)
 	if groupsChanged {
 		go func() { // permissions changed (sparrow.session.control)
+			h.mu.Lock()
+			h.statusChangedLocked() // the views derived for the session
+			h.mu.Unlock()
 			v.refresh()
 			h.recheckCalls()
 		}()
