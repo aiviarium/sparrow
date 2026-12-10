@@ -256,23 +256,12 @@ func input(t *target, jn *value.JSON, r *http.Request, body []byte) (in any, ite
 		}
 		return nil, items, nil
 	}
-	q := &bridge.Request{Path: t.path, Query: r.URL.Query(), Header: r.Header}
-	switch {
-	case t.r.RawIn(r.Header.Get("Content-Type")):
-		q.Body, q.HasBody = base64.StdEncoding.EncodeToString(body), true
-	case len(bytes.TrimSpace(body)) > 0:
-		var err error
-		if q.Body, err = decodeJSON(body); err != nil {
-			return nil, nil, refuse(status.InvalidArgument, "the body is not JSON: %v", err)
-		}
-		q.HasBody = true
-	}
-	j, err := t.r.Input(q)
-	if err == nil && j == nil && t.bf.Struct(m.Input) != nil {
-		j = map[string]any{} // a struct with nothing to put in it
-	}
+	q, err := t.r.Request(r, t.path, body)
 	if err == nil {
-		in, err = jn.Read(m.Input, j)
+		var j any
+		if j, err = t.r.Input(q); err == nil {
+			in, err = jn.Read(m.Input, j)
+		}
 	}
 	if err != nil {
 		return nil, nil, refuse(status.InvalidArgument, "%v", err)
@@ -369,19 +358,6 @@ func names(accept, media string) bool {
 	return false
 }
 
-func decodeJSON(b []byte) (any, error) {
-	d := json.NewDecoder(bytes.NewReader(b))
-	d.UseNumber()
-	var v any
-	if err := d.Decode(&v); err != nil {
-		return nil, err
-	}
-	if d.More() {
-		return nil, errors.New("more than one JSON value")
-	}
-	return v, nil
-}
-
 // streamItems reads a JSON array or newline-delimited JSON.
 func streamItems(b []byte) ([]any, error) {
 	t := bytes.TrimSpace(b)
@@ -389,7 +365,7 @@ func streamItems(b []byte) ([]any, error) {
 		return nil, nil
 	}
 	if t[0] == '[' {
-		v, err := decodeJSON(t)
+		v, err := bridge.DecodeJSON(t)
 		if err != nil {
 			return nil, err
 		}
@@ -403,7 +379,7 @@ func streamItems(b []byte) ([]any, error) {
 		if len(line) == 0 {
 			continue
 		}
-		v, err := decodeJSON(line)
+		v, err := bridge.DecodeJSON(line)
 		if err != nil {
 			return nil, err
 		}

@@ -1,7 +1,10 @@
 package bridge
 
 import (
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"mime"
 	"net/http"
 	"net/url"
@@ -484,11 +487,47 @@ type Request struct {
 	HasBody bool
 }
 
+// Request reads the parts of an HTTP request that carry a call's input:
+// the body as JSON, or as the raw bytes of a body that is one
+// (sparrow.bridges.http.host.raw_bodies). path holds the path parameters of
+// the matched route.
+func (r *Route) Request(h *http.Request, path map[string]string, body []byte) (*Request, error) {
+	q := &Request{Path: path, Query: h.URL.Query(), Header: h.Header}
+	switch {
+	case r.RawIn(h.Header.Get("Content-Type")):
+		q.Body, q.HasBody = base64.StdEncoding.EncodeToString(body), true
+	case len(bytes.TrimSpace(body)) > 0:
+		var err error
+		if q.Body, err = DecodeJSON(body); err != nil {
+			return nil, &value.JSONError{Path: "$", Msg: "the body is not JSON: " + err.Error()}
+		}
+		q.HasBody = true
+	}
+	return q, nil
+}
+
+// DecodeJSON decodes one JSON value, with numbers kept as written.
+func DecodeJSON(b []byte) (any, error) {
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	var v any
+	if err := d.Decode(&v); err != nil {
+		return nil, err
+	}
+	if d.More() {
+		return nil, errors.New("more than one JSON value")
+	}
+	return v, nil
+}
+
 // Input assembles the JSON form of a call's input from a request, to be
 // read with the method's types (sparrow.bridges.http.host.input_placement).
 // A value that is no object where one is due is refused.
 func (r *Route) Input(q *Request) (any, error) {
 	if r.Body == WholeBody {
+		if !q.HasBody && r.Struct != nil {
+			return map[string]any{}, nil // a struct with nothing to put in it
+		}
 		return q.Body, nil
 	}
 	if r.Struct == nil {

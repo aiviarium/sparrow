@@ -305,7 +305,7 @@ func (d *facetDoc) examples(m *bridge.Method, r *bridge.Route) map[string]obj {
 		if stream {
 			t = schema.TypeRef{Kind: schema.RefList, Elem: &t}
 		}
-		j, err := decodeJSON([]byte(text))
+		j, err := bridge.DecodeJSON([]byte(text))
 		if err != nil {
 			return nil, false
 		}
