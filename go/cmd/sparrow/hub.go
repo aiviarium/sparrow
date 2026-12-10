@@ -639,7 +639,15 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			auths = append(auths, st)
 			authInfo.Modes = append(authInfo.Modes, "bearer")
 		}
-		so.Auth = auths
+		// A bootstrap administrator signs in with the credential at /connect and at the
+		// hosted protocols, as in a session; the discovery document names it no mode.
+		boot := &web.StaticTokens{SessionLifetime: st.SessionLifetime}
+		for _, b := range c.Bootstrap {
+			if b.Credential != "" {
+				boot.Tokens = append(boot.Tokens, web.StaticToken{Token: b.Credential, Principal: b.Principal})
+			}
+		}
+		so.Auth = append(web.MultiAuthenticator{boot}, auths...)
 		so.AuthInfo = authInfo
 		// Browsers pin by hash only a certificate of at most two weeks,
 		// the self-signed one; anything else they verify.
@@ -652,15 +660,7 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			closeListeners()
 			return err
 		}
-		// Bootstrap administrators may call hosted protocols with their
-		// credential, like a session.
-		boot := &web.StaticTokens{SessionLifetime: time.Hour}
-		for _, b := range c.Bootstrap {
-			if b.Credential != "" {
-				boot.Tokens = append(boot.Tokens, web.StaticToken{Token: b.Credential, Principal: b.Principal})
-			}
-		}
-		hosted := host.New(host.Options{Hub: h, Auth: append(web.MultiAuthenticator{boot}, auths...), Tickets: tickets,
+		hosted := host.New(host.Options{Hub: h, Auth: so.Auth, Tickets: tickets,
 			Anonymous: c.Anonymous, Logger: log})
 		defer hosted.Close()
 		bridges = append(bridges, httphost.New(hosted), jsonrpchost.New(hosted, checkOrigin), grpchost.New(hosted))
