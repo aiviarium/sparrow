@@ -219,7 +219,7 @@ func TestVocabularyActionsAndCaching(t *testing.T) {
 // definition doesn't ask to link the term, and a rule's `<must>` is a must.
 func TestSpecLintsInProseFile(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), `import("std/lint@1")
+	write(t, filepath.Join(dir, "index.heron"), `import("std/lint@1", "std/spec@3")
 
 include("./refunds.heron.md")
 `)
@@ -247,7 +247,7 @@ The day the payment is captured, which is the capture date.
 	}
 }
 
-const specIndex = `import("std/lint@1")
+const specIndex = `import("std/lint@1", "std/spec@3")
 
 refunds_work: goal {{ Customers get their money back. }}
 
@@ -327,7 +327,7 @@ func TestSpecLints(t *testing.T) {
 		}
 	}
 	// Without std/lint, none of them run.
-	write(t, filepath.Join(dir, "index.heron"), strings.Replace(specIndex, "import(\"std/lint@1\")\n", "", 1))
+	write(t, filepath.Join(dir, "index.heron"), strings.Replace(specIndex, "\"std/lint@1\", ", "", 1))
 	if got, _ := lintDir(t, dir, lint.NewProseCache()); len(got) != 0 {
 		t.Fatalf("without std/lint: %+v", got)
 	}
@@ -364,7 +364,7 @@ func TestBuiltinStyles(t *testing.T) {
 // Two rules with one strength and one normalized text repeat; two with
 // opposite strengths conflict; a one-word difference is neither.
 func TestSpecRepeatsAndConflicts(t *testing.T) {
-	dir := valeRepo(t, `import("std/lint@1")
+	dir := valeRepo(t, `import("std/lint@1", "std/spec@3")
 
 area: feature {
   | An area.
@@ -406,7 +406,7 @@ area: feature {
 
 // @exit attaches to an error and is refused on another kind.
 func TestExitAttachesToErrors(t *testing.T) {
-	dir := valeRepo(t, `
+	dir := valeRepo(t, `import("std/spec@3")
 
 @exit(400)
 g: goal {{ Do it. }}
@@ -435,7 +435,7 @@ func nWords(n int) string { return strings.TrimSpace(strings.Repeat("word ", n))
 // however long, is no clause.
 func TestSpecLongClause(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@1", "std/lint@1")
+	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@2", "std/lint@1", "std/spec@3")
 
 a: section {
   long: rule {
@@ -473,7 +473,7 @@ a: section {
 // code span isn't one.
 func TestSpecChainedClause(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@1", "std/lint@1")
+	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@2", "std/lint@1", "std/spec@3")
 
 a: section {
   chained: rule {
@@ -508,7 +508,7 @@ a: section {
 // section's doesn't ask for this section's term.
 func TestSpecTermScope(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@1", "std/lint@1")
+	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@2", "std/lint@1", "std/spec@3")
 
 a: section {
   column: term {{ A vertical arrangement. }}

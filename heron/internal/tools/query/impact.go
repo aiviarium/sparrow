@@ -70,11 +70,11 @@ func (e *Engine) coveredBy(n *resolve.Node) []*resolve.Node {
 	}
 	e.walk(func(x *resolve.Node) bool {
 		k := project.KindPath(e.res.Checker, x)
-		if k == "spec.example" && x.Parent == n {
+		if k == "types.example" && x.Parent == n {
 			add(x)
 		}
 		switch {
-		case k == "spec.scenario", k == "spec.example", strings.Contains(strings.ToLower(e.kindName(x)), "test"):
+		case k == "spec.scenario", k == "types.example", strings.Contains(strings.ToLower(e.kindName(x)), "test"):
 			for _, t := range project.HardTargets(e.res.Checker, x) {
 				if t == n {
 					add(x)

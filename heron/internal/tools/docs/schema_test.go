@@ -70,7 +70,7 @@ func TestReferenceParts(t *testing.T) {
 	mustNotHave(t, "reference landing", main, `href="_schema.ui.panel.html"`)
 	// A gathering group names its pages; the Schema tile names the packages
 	// its page lists.
-	mustHave(t, "reference landing", main, `Types</span><span class="tile-text">Mode, Port, Server, Tls</span>`, `Schema</span><span class="tile-text">ui, std/core, std/spec, std/types, …</span>`)
+	mustHave(t, "reference landing", main, `Types</span><span class="tile-text">Mode, Port, Server, Tls</span>`, `Schema</span><span class="tile-text">ui, std/core, std/types, std/doc, …</span>`)
 	if i, j := strings.Index(main, `id="part-api"`), strings.Index(main, `id="part-schema"`); i < 0 || j < i {
 		t.Error("the landing page doesn't list the API before the Schema")
 	}
@@ -178,7 +178,7 @@ func TestKindPage(t *testing.T) {
 	rule := mainOf(f["_schema.spec.rule.html"])
 	mustHave(t, "rule", rule, `<dt>References</dt><dd><a class="ref" href="_schema.html#spec.motivation"><code>motivation</code></a>, <a class="ref" href="_schema.spec.actor.html"><code>actor</code></a>`)
 	cmd := mainOf(f["_schema.spec.command.html"])
-	mustHave(t, "command", cmd, `<dt>References</dt><dd><a class="ref" href="_schema.html#spec.touchable"><code>touchable</code></a></dd>`)
+	mustHave(t, "command", cmd, `<dt>References</dt><dd><a class="ref" href="_schema.html#types.touchable"><code>touchable</code></a></dd>`)
 }
 
 // Every example on a kind page checks clean in each form it shows, and
@@ -373,13 +373,12 @@ func TestBrandMarks(t *testing.T) {
 }
 
 // An overloaded kind has one page with each of its signatures; an error's
-// page lists the override annotations, qualified where their names alone
-// are shared, and its severity flags by their group; its example is the
-// new form and checks clean.
+// page lists the override annotations and its severity flags by their group;
+// its example is the new form and checks clean.
 func TestOverloadedKindPage(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	src := `import("std/schema@1", "std/types@1", "std/doc@1", "std/proto@1", "std/sparrow@1", "std/jsonrpc@1", "std/site@1")
+	src := `import("std/schema@1", "std/types@3", "std/doc@2", "std/proto@2", "std/sparrow@2", "std/jsonrpc@2", "std/site@2")
 
 site {
   schema = ["std/*"]
@@ -401,15 +400,12 @@ StoreError: error(400) {
 		`id="types.error.signature-1"`, `error(status: Int, id?: String, status_text?: String)`,
 		`id="types.error.signature-2"`, `error(extends: Ref(error), status?: Int, id?: String, status_text?: String)`,
 		`id="types.error.signature-2.title"`,
-		`<code>@exit</code>`, `<code>@proto.status</code>`, `<code>@sparrow.status</code>`, `<code>@code</code>`,
+		`<code>@exit</code>`,
 		`<code>&#34;severity&#34;</code>: <a class="ref" href="_schema.html#types.warning"><code>&lt;warning&gt;</code></a>`,
 		`id="types.error.example"`, `error_example</span><span class="tk-punct">:</span> <span class="tk-kw">error</span><span class="tk-punct">(</span><span class="tk-num">400</span>`,
 	)
 	if n := strings.Count(f["_schema.html"], `href="_schema.types.error.html"`); n == 0 {
 		t.Error("the landing page doesn't link error")
-	}
-	if p := mainOf(f["_schema.proto.status.html"]); !strings.Contains(p, `<h1 class="page-title">@proto.status</h1>`) && !strings.Contains(f["_schema.proto.status.html"], `@proto.status</h1>`) {
-		t.Error("proto's status page isn't titled @proto.status")
 	}
 }
 
@@ -422,7 +418,7 @@ func TestSchemaPackagesNamed(t *testing.T) {
 	t.Parallel()
 	groups := func(schema string) []string {
 		dir := t.TempDir()
-		src := `import("std/schema@1", "std/doc@1", "std/site@1", "std/types@1")
+		src := `import("std/schema@1", "std/doc@2", "std/site@2", "std/types@3")
 
 ui: package(version = "1.0") {
   /// A screen.
@@ -446,8 +442,8 @@ ui: package(version = "1.0") {
 	for _, c := range []struct{ schema, want string }{
 		{"", "ui@0"},
 		{"site {\n  reference = false\n  schema = [\"std/*\"]\n}\n", ""},
-		{"site {\n  schema = [\"std/doc\", \"std/ht*\"]\n}\n", "ui@0 std/doc@1 std/http@2"},
-		{"site {\n  schema = [\"std/types\", \"std/sparrow\"]\n}\n", "ui@0 std/types@1 std/sparrow@2"},
+		{"site {\n  schema = [\"std/doc\", \"std/ht*\"]\n}\n", "ui@0 std/doc@2 std/http@2"},
+		{"site {\n  schema = [\"std/types\", \"std/sparrow\"]\n}\n", "ui@0 std/types@3 std/sparrow@2"},
 	} {
 		if got := strings.Join(groups(c.schema), " "); got != c.want {
 			t.Errorf("%q: the reference lists %q, want %q", c.schema, got, c.want)

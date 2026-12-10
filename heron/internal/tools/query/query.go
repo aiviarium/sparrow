@@ -798,7 +798,7 @@ func nodeProse(n *resolve.Node) string {
 func isConditionKind(k string) bool {
 	switch k {
 	case "spec.must", "spec.should", "spec.may", "spec.must_not", "spec.should_not",
-		"spec.when", "spec.while", "spec.if", "spec.then", "spec.instead", "spec.example":
+		"spec.when", "spec.while", "spec.if", "spec.then", "spec.instead", "types.example":
 		return true
 	}
 	return false

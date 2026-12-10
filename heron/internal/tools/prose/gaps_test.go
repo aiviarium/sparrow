@@ -9,7 +9,7 @@ import (
 	"github.com/aiviarium/sparrow/heron/internal/core/lint"
 )
 
-const gapsIndex = `import("std/doc@1", "std/types@1", "std/lint@1")
+const gapsIndex = `import("std/doc@2", "std/spec@3", "std/types@3", "std/lint@1")
 
 customer: actor {{ Someone who paid. }}
 
@@ -103,7 +103,7 @@ func TestGapAndLayerLints(t *testing.T) {
 // rationale.
 func TestUnmotivated(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@1", "std/lint@1")
+	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@2", "std/lint@1", "std/spec@3")
 
 desk: part {{ The console. }}
 
@@ -153,7 +153,7 @@ joins: rule(desk, refunds) {
 // from being an orphan; a soft @see doesn't.
 func TestOrphanCountsHardReferences(t *testing.T) {
 	dir := t.TempDir()
-	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@1", "std/lint@1", "std/types@1")
+	write(t, filepath.Join(dir, "index.heron"), `import("std/doc@2", "std/lint@1", "std/spec@3", "std/types@3")
 
 desk: part {{ The support console. }}
 
@@ -167,15 +167,15 @@ goal_area: section {
   refund_cmd: command("refund", goal_area.late)
 }
 
-shop: api {
+shop: service {
   @touch(goal_area.late)
-  touched(): op(Int)
-  built(): op(Int, goal_area.late)
+  touched(): call(Int)
+  built(): call(Int, goal_area.late)
 }
 
-docs_api: api {
+docs_api: service {
   @see(goal_area.late)
-  seen(): op(Int)
+  seen(): call(Int)
 }
 `)
 	got, _ := lintDir(t, dir, lint.NewProseCache())
@@ -187,7 +187,7 @@ docs_api: api {
 	}
 	all := strings.Join(orphans, "\n")
 	if !strings.Contains(all, "seen()") {
-		t.Errorf("an op with only @see isn't an orphan:\n%s", all)
+		t.Errorf("a call with only @see isn't an orphan:\n%s", all)
 	}
 	for _, n := range []string{"refund_cmd", "touched()", "built()"} {
 		if strings.Contains(all, n) {

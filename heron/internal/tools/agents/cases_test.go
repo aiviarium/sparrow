@@ -52,7 +52,7 @@ func TestProjectionSetupOnly(t *testing.T) {
 // external one and one whose folder holds a hand-written file.
 var specFirst = projectCase{
 	name: "spec_first",
-	files: map[string]string{"index.heron": `import("std/doc@1", "std/agents@2", "std/impl@1", "std/process@1")
+	files: map[string]string{"index.heron": `import("std/doc@2", "std/agents@2", "std/impl@1", "std/process@1", "std/site@2", "std/spec@3")
 
 | Payments and refunds for a small shop.
 
@@ -211,7 +211,7 @@ func TestProjectionSpecFirst(t *testing.T) { goldenProjection(t, specFirst) }
 var splitTree = projectCase{
 	name: "split_tree",
 	files: map[string]string{
-		"spec/index.heron": `import("std/doc@1")
+		"spec/index.heron": `import("std/doc@2", "std/spec@3")
 
 @display("Shop")
 shop: package(version = "1.2.0", sealed = true) {
@@ -264,7 +264,7 @@ func TestProjectionSplitTree(t *testing.T) { goldenProjection(t, splitTree) }
 // project implements is in the root rules when that project is the root.
 var rootProject = projectCase{
 	name: "root_project",
-	files: map[string]string{"index.heron": `import("std/doc@1", "std/impl@1")
+	files: map[string]string{"index.heron": `import("std/doc@2", "std/impl@1", "std/spec@3")
 
 | A single program.
 

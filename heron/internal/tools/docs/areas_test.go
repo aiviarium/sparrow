@@ -70,7 +70,7 @@ func TestSiteAreas(t *testing.T) {
 
 // apiScopeTree has a folder that describes one API, its errors in a
 // section of their own, beside a section a reader reads through.
-const apiScopeTree = `import("std/doc@1", "std/types@1", "std/site@1")
+const apiScopeTree = `import("std/doc@2", "std/types@3", "std/site@2")
 
 include("./store_api/")
 
@@ -94,8 +94,8 @@ site {
 
 const apiScopeFolder = `| The store's API.
 
-store: api {
-  get(id: String): op(String) {{ Returns an item. }}
+store: service {
+  get(id: String): call(String) {{ Returns an item. }}
 }
 
 errors: section {
@@ -156,7 +156,7 @@ func TestAPIScopesAndNavIcons(t *testing.T) {
 
 // gapsTree has an intent gap, a goal nothing serves, and a feature with
 // two rules about a part, one an error carries out.
-const gapsTree = `import("std/doc@1", "std/types@1", "std/lint@1", "std/site@1")
+const gapsTree = `import("std/doc@2", "std/spec@3", "std/types@3", "std/lint@1", "std/site@2")
 
 writer: actor {{ Someone who keeps notes. }}
 
@@ -243,7 +243,7 @@ func TestGapsAndContractCoverage(t *testing.T) {
 // groupTree groups areas under entries of the top bar: Learn a tab of its
 // own, Docs a group of one area, Specification a group of two, one of
 // them an area of two nodes with its own title, icon and description.
-const groupTree = `import("std/doc@1", "std/site@1")
+const groupTree = `import("std/doc@2", "std/site@2")
 
 @icon("graduation-cap")
 learn: section {
@@ -382,7 +382,7 @@ func TestSiteUnclaimedSections(t *testing.T) {
 	})
 
 	t.Run("unclaimed subject section hidden in default lens warns once", func(t *testing.T) {
-		spec := `import("std/schema@1", "std/doc@1", "std/site@1")
+		spec := `import("std/schema@1", "std/doc@2", "std/site@2", "std/spec@3")
 
 acme: package(version = "1.0.0", sealed = true) {
   | Acme spec.
@@ -401,7 +401,7 @@ acme: package(version = "1.0.0", sealed = true) {
   }
 }
 `
-		docsIdx := `import("std/schema@1", "std/doc@1", "std/site@1", "../spec/")
+		docsIdx := `import("std/schema@1", "std/doc@2", "std/site@2", "../spec/")
 
 acme_docs: package(version = "1.0.0") {
   learn: section {

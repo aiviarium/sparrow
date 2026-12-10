@@ -142,7 +142,7 @@ func TestProjectionAsksOnlyTaken(t *testing.T) {
 // manyRules is a tree of n critical rules that no project implements.
 func manyRules(n int) map[string]string {
 	var b strings.Builder
-	b.WriteString("import(\"std/doc@1\", \"std/impl@1\")\n\n| A busy shop.\n\n")
+	b.WriteString("import(\"std/doc@2\", \"std/impl@1\", \"std/spec@3\")\n\n| A busy shop.\n\n")
 	for i := 0; i < n; i++ {
 		fmt.Fprintf(&b, "r%02d: rule<critical> {\n  must {{ keep invariant %02d }}\n}\n\n", i, i)
 	}
@@ -191,7 +191,7 @@ func TestRootRulesBudget(t *testing.T) {
 // Folder rules keep to the same length.
 func TestFolderRulesBudget(t *testing.T) {
 	var b strings.Builder
-	b.WriteString("import(\"std/doc@1\", \"std/impl@1\")\n\n")
+	b.WriteString("import(\"std/doc@2\", \"std/impl@1\", \"std/spec@3\")\n\n")
 	b.WriteString("big: feature {\n  | A big feature.\n\n")
 	for i := 0; i < 100; i++ {
 		fmt.Fprintf(&b, "  r%02d: rule<high> {\n    must {{ keep invariant %02d }}\n  }\n\n", i, i)
@@ -212,7 +212,7 @@ func TestFolderRulesBudget(t *testing.T) {
 
 // features are implicit skills' sources: a feature a project implements, and a
 // critical one.
-const featuresSrc = `import("std/doc@1", "std/impl@1", "std/agents@2")
+const featuresSrc = `import("std/doc@2", "std/impl@1", "std/agents@2", "std/spec@3")
 
 payments: feature {
   | Customers pay.
@@ -280,7 +280,7 @@ project(".") {}
 // and gives way to a skill node of its name.
 func TestImplicitSkillNames(t *testing.T) {
 	outer, inner, huge := strings.Repeat("o", 30), strings.Repeat("i", 30), strings.Repeat("x", 70)
-	src := fmt.Sprintf(`import("std/doc@1", "std/impl@1", "std/agents@2")
+	src := fmt.Sprintf(`import("std/doc@2", "std/impl@1", "std/agents@2", "std/spec@3")
 
 a_b: feature<high> {
   | Under one name.

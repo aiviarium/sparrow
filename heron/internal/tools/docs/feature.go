@@ -66,12 +66,12 @@ func (s *Site) featureRequirements(f *resolve.Node) []*resolve.Node {
 // covered reports whether a requirement is covered: an outcome scenario or
 // an example names it, or it holds an example.
 func (s *Site) covered(r *resolve.Node) bool {
-	if len(s.childrenOfKind(r, "spec.example")) > 0 {
+	if len(s.childrenOfKind(r, "types.example")) > 0 {
 		return true
 	}
 	for _, x := range s.specLinks()[r]["hard"] {
 		switch s.kindPath(x) {
-		case "spec.scenario", "spec.example":
+		case "spec.scenario", "types.example":
 			return true
 		}
 	}

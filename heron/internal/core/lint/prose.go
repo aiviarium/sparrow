@@ -30,7 +30,7 @@ func RunWith(r *registry.Registry, res *check.Result, cache *ProseCache) diag.Li
 	var out diag.List
 	res.Complete() // lints read the checker's facts about every node
 	for _, l := range r.Lints() {
-		l.Run(&Input{Tree: res.Tree, Checker: res.Checker, name: l.Name, out: &out})
+		l.Run(&Input{Tree: res.Tree, Checker: res.Checker, Diags: res.Diags, name: l.Name, out: &out})
 	}
 	if ps := r.ProseProviders(); len(ps) > 0 {
 		regions := prose.Project(res.Tree, res.Checker)

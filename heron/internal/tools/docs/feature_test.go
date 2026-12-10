@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const featureTree = `import("std/doc@1", "std/types@2", "std/http@2", "std/proto@2")
+const featureTree = `import("std/doc@2", "std/site@2", "std/spec@3", "std/types@3", "std/http@2", "std/proto@2")
 
 sell: goal {{ Customers buy what they want. }}
 

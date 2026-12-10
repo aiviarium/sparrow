@@ -6,7 +6,7 @@
 // on PATH.
 import("std/schema@1")
 
-impl: package(version = "1.0", requires = ["std/types@2", "std/doc@1"]) {
+impl: package(version = "1.0", requires = ["std/types@3", "std/doc@2"]) {
   /// One unit of the implementation, at a path from the repository root;
   /// the project at "." is the repository itself.
   project(path: String): kind(in = [block]) {

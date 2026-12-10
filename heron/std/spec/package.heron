@@ -2,14 +2,13 @@
 // the intent (why a product exists and for whom), the specification (what
 // must hold of it from outside, feature by feature, in its terms) and the
 // contract (the exact surface a consumer relies on), with the references
-// between them, lifecycles and planning (`question`). It's one of the
-// prelude packages: every tree sees it without an import, as it sees
-// std/core, std/types and std/doc, apart from the packages it's written
-// with. The kinds of other packages join its categories, so it never
-// names a package outside the prelude.
-import("std/schema@1", "std/types@2", "std/doc@1")
+// between them, lifecycles and planning (`question`). It isn't in the
+// prelude: a tree that writes its kinds imports it. It names no package
+// outside the prelude, and the kinds of other packages join its categories
+// by standing in std/types's `touchable` and `exemplified`.
+import("std/schema@1")
 
-spec: package(version = "2.0", requires = ["std/doc@1", "std/types@2"]) {
+spec: package(version = "3.0", requires = ["std/doc@2", "std/types@3"]) {
   // --- Intent ---
 
   /// Why a requirement exists: the goals and qualities it serves. A
@@ -64,12 +63,6 @@ spec: package(version = "2.0", requires = ["std/doc@1", "std/types@2"]) {
 
   // --- Specification ---
 
-  /// Kinds of other packages that a contract surface's hard references may
-  /// name, as this package's rule, use case, part, lifecycle
-  /// and transition. A kind with no `references` of its own takes them with
-  /// `@touch`, as a type does.
-  touchable: category
-
   /// A capability of the product, as its users see it: the goals and
   /// qualities it serves, the actors it's for and the assumptions it
   /// relies on as its references, its intent in prose, then what it leaves
@@ -100,7 +93,7 @@ spec: package(version = "2.0", requires = ["std/doc@1", "std/types@2"]) {
   /// features it belongs to beyond the one it stands in. It never
   /// references another rule; the terms it uses are linked in its prose.
   @icon("scale")
-  rule(refs<variadic>?: Ref(Any)): kind(in = [block, touchable, prioritized], layer = Layer.SPECIFICATION, references = [motivation, actor, part, assumption, feature]) {
+  rule(refs<variadic>?: Ref(Any)): kind(in = [block, types.touchable, prioritized], layer = Layer.SPECIFICATION, references = [motivation, actor, part, assumption, feature]) {
     accept(prose)
     accept(category = strength, max = 1)
     accept(kind = while)
@@ -115,7 +108,7 @@ spec: package(version = "2.0", requires = ["std/doc@1", "std/types@2"]) {
 
   /// A party inside the boundary that rules bind, named by its role as
   /// seen from outside. No architecture.
-  part: kind(in = [block, touchable], layer = Layer.SPECIFICATION) {
+  part: kind(in = [block, types.touchable], layer = Layer.SPECIFICATION) {
     accept(prose)
     accept(category = block)
   }
@@ -181,7 +174,7 @@ spec: package(version = "2.0", requires = ["std/doc@1", "std/types@2"]) {
   /// stimulus, environment, response and measure, referencing the quality
   /// it measures.
   @icon("list-checks")
-  scenario(refs<variadic>?: Ref(Any)): kind(in = [block, prioritized], layer = Layer.SPECIFICATION, references = [rule, usecase, quality]) {
+  scenario(refs<variadic>?: Ref(Any)): kind(in = [block, prioritized, types.exemplified], layer = Layer.SPECIFICATION, references = [rule, usecase, quality]) {
     stimulus?: Prose
     environment?: Prose
     response?: Prose
@@ -204,7 +197,7 @@ spec: package(version = "2.0", requires = ["std/doc@1", "std/types@2"]) {
   /// secondary actor, the goals and qualities it serves and the
   /// assumptions it relies on; it references at least one actor.
   @icon("route")
-  usecase(refs<variadic>?: Ref(Any)): kind(in = [block, touchable, prioritized], layer = Layer.SPECIFICATION, references = [motivation, actor, assumption]) {
+  usecase(refs<variadic>?: Ref(Any)): kind(in = [block, types.touchable, prioritized], layer = Layer.SPECIFICATION, references = [motivation, actor, assumption]) {
     accept(prose)
     accept(kind = success, max = 1)
     accept(kind = minimal, max = 1)
@@ -230,7 +223,7 @@ spec: package(version = "2.0", requires = ["std/doc@1", "std/types@2"]) {
 
   /// The lifecycle of an enum field.
   @icon("workflow")
-  states(field: Ref(Any)): kind(in = [block, touchable], layer = Layer.SPECIFICATION) {
+  states(field: Ref(Any)): kind(in = [block, types.touchable], layer = Layer.SPECIFICATION) {
     initial?: Any
     terminal?: List(Any)
     accept(prose)
@@ -239,7 +232,7 @@ spec: package(version = "2.0", requires = ["std/doc@1", "std/types@2"]) {
 
   /// One allowed change of a lifecycle.
   @icon("arrow-right-left")
-  transition(from: Any, to: Any): kind(in = [touchable], layer = Layer.SPECIFICATION) {
+  transition(from: Any, to: Any): kind(in = [types.touchable], layer = Layer.SPECIFICATION) {
     accept(prose)
     accept(kind = while)
     accept(kind = when, max = 1)
@@ -254,7 +247,7 @@ spec: package(version = "2.0", requires = ["std/doc@1", "std/types@2"]) {
   /// Hard references written as an annotation, beside or instead of the
   /// constructor's: on any node, they mean what the constructor's would,
   /// and coverage and gaps count them. A kind with no `references` of its
-  /// own takes the kinds in `touchable`, as a type does. A reference
+  /// own takes the kinds in `types.touchable`, as a type does. A reference
   /// is never in both the constructor and `@touch`.
   touch(targets<variadic>: Ref(Any)): annotation
 
@@ -269,17 +262,6 @@ spec: package(version = "2.0", requires = ["std/doc@1", "std/types@2"]) {
   /// derived from its status doesn't fit.
   exit(code: Int): annotation(on = [types.error])
 
-  /// A concrete case with exact inputs and outputs; its reference names the
-  /// outcome scenario it pins down. As a rule's child, a key or boundary
-  /// case of the rule; inside a call or a notification, it sets its
-  /// parameters as fields and, in a call, states the outcome as `returns`
-  /// or `throws`, or is only text, as in `example {{ … }}`.
-  example(refs<variadic>?: Ref(Any)): kind(in = [block], layer = Layer.CONTRACT, references = [scenario], fields_from = types.call) {
-    accept(prose)
-    accept(binding = returns, max = 1)
-    accept(binding = throws, max = 1)
-  }
-
   /// A command of a command-line tool, an entry of its surface, declared
   /// as a call is: its parameters are its inputs, each a positional
   /// argument unless `@option` makes it an option, optional with `?` or a
@@ -288,7 +270,7 @@ spec: package(version = "2.0", requires = ["std/doc@1", "std/types@2"]) {
   /// subcommands. Its references after its name are the rules and use
   /// case steps it carries out.
   @icon("terminal")
-  command(name: String, refs<variadic>?: Ref(Any)): kind(in = [block], layer = Layer.CONTRACT, references = [touchable]) {
+  command(name: String, refs<variadic>?: Ref(Any)): kind(in = [block], layer = Layer.CONTRACT, references = [types.touchable]) {
     accept(prose)
     accept(kind = example)
     accept(kind = command)
@@ -305,7 +287,7 @@ spec: package(version = "2.0", requires = ["std/doc@1", "std/types@2"]) {
   /// A view of an app or a site and its regions. `route` is where it's
   /// served; its references after the route are the rules and use case
   /// steps it carries out.
-  screen(route?: String, refs<variadic>?: Ref(Any)): kind(in = [block], layer = Layer.CONTRACT, references = [touchable]) {
+  screen(route?: String, refs<variadic>?: Ref(Any)): kind(in = [block], layer = Layer.CONTRACT, references = [types.touchable]) {
     accept(prose)
     accept(kind = region)
     accept(category = block)
@@ -313,7 +295,7 @@ spec: package(version = "2.0", requires = ["std/doc@1", "std/types@2"]) {
 
   /// One region of a screen and what it holds, nested as the layout nests;
   /// its references are the rules it carries out.
-  region(refs<variadic>?: Ref(Any)): kind(in = [block], layer = Layer.CONTRACT, references = [touchable]) {
+  region(refs<variadic>?: Ref(Any)): kind(in = [block], layer = Layer.CONTRACT, references = [types.touchable]) {
     accept(prose)
     accept(kind = region)
     accept(category = block)

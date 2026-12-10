@@ -15,7 +15,7 @@ import (
 	"github.com/aiviarium/sparrow/heron/internal/core/lint/prose/words"
 )
 
-const proseSrc = "import(\"std/doc@1\")\n" +
+const proseSrc = "import(\"std/doc@2\")\n" +
 	"let simply = \"x\"\n" +
 	"/// Simply documented, not `simply` in code.\n" +
 	"guide: section {\n" +
@@ -111,7 +111,7 @@ func applyFixes(src string, ds diag.List) string {
 }
 
 func TestProseAllow(t *testing.T) {
-	src := "import(\"std/doc@1\")\n" +
+	src := "import(\"std/doc@2\")\n" +
 		"@lint(allow = [\"Words.Flagged\"])\na: section {\n  | simply\n}\n" +
 		"@lint(allow = [\"Words\"])\nb: section {\n  | simply\n}\n" +
 		"c: section {\n  | simply\n}\n"

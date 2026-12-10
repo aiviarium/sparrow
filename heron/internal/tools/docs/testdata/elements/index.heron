@@ -1,6 +1,6 @@
 // A tree whose prose holds kind elements, in `|` lines and in a prose
 // file, for the element tests.
-import("std/site@1")
+import("std/site@2", "std/spec@3")
 
 include("./guide.heron.md")
 

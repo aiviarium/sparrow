@@ -1,4 +1,3 @@
-import("std/types@1")
 include("./model.heron", "./guide.heron.md")
 
 /// The guide to the store.

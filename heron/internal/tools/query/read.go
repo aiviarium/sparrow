@@ -65,7 +65,7 @@ func (e *Engine) checklist(n *resolve.Node) []string {
 			add(strings.TrimPrefix(k, "spec."), nodeProse(c))
 		case "spec.when", "spec.while", "spec.if", "spec.then", "spec.instead":
 			add(strings.TrimPrefix(k, "spec."), nodeProse(c))
-		case "spec.example":
+		case "types.example":
 			add("example", nodeProse(c))
 		}
 	}

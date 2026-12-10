@@ -5,7 +5,7 @@ import "testing"
 // A macro whose template inserts only whole arguments is a fragment in
 // all but name; one that builds a name from an argument stays a macro.
 func TestMacroAsFragment(t *testing.T) {
-	got := lintFiles(t, map[string]string{"index.heron": `import("std/schema@1")
+	got := lintFiles(t, map[string]string{"index.heron": `import("std/schema@1", "std/spec@3")
 
 builds(name: String): macro = (heron)"""
   list_${name}s(): call

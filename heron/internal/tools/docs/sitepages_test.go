@@ -12,7 +12,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
-const orgSite = `import("std/schema@1", "std/doc@1", "std/site@1")
+const orgSite = `import("std/schema@1", "std/doc@2", "std/site@2")
 
 @display("Acme")
 acme: package(version = "1.0") {
@@ -149,7 +149,7 @@ func TestMountErrors(t *testing.T) {
 }
 
 func TestHomeAndActionChecks(t *testing.T) {
-	src := `import("std/doc@1", "std/site@1")
+	src := `import("std/doc@2", "std/site@2")
 
 one: home {
   both: action {

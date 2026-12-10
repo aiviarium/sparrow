@@ -1,4 +1,4 @@
-import("std/agents@2", "std/impl@1", "std/process@1")
+import("std/agents@2", "std/impl@1", "std/process@1", "std/spec@3")
 
 library: feature {
   | Lend books to members and take them back.

@@ -9,7 +9,7 @@ import (
 
 // negotiationSrc has a route negotiated by Accept, one by Content-Type,
 // a result split into a header and the body, and calls without a result.
-const negotiationSrc = `import("std/types@2", "std/http@2", "std/json@1", "std/cbor@1")
+const negotiationSrc = `import("std/types@3", "std/http@2", "std/json@1", "std/cbor@1")
 
 @throws(ReportNotFound)
 reports: service {

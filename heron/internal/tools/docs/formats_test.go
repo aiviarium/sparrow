@@ -10,7 +10,7 @@ import (
 // statements and CDDL, and a call whose result a format writes links it.
 func TestFormatPage(t *testing.T) {
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@2", "std/apis@2", "std/cbor@1")
+	os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/types@3", "std/apis@2", "std/cbor@1")
 
 notes: service {
   export_all(): call(notes_archive.Archive)

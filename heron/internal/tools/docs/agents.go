@@ -466,7 +466,7 @@ func (e *agentExport) separate(ch, parent *resolve.Node) bool {
 		return true
 	case "types.error":
 		return e.s.kindPath(parent) != "spec.command"
-	case "spec.example":
+	case "types.example":
 		return !strengthHolder(e.s.kindPath(parent)) && e.s.kindPath(parent) != "spec.command"
 	}
 	return e.s.isTypeDecl(ch) && !e.s.isTypeDecl(parent)
@@ -865,7 +865,7 @@ func (e *agentExport) nodeText(n *resolve.Node) string {
 		body(e.api(n))
 	case s.isTypeDecl(n):
 		body(e.typeDecl(n))
-	case k == "spec.example":
+	case k == "types.example":
 		body(e.example(n))
 	default:
 		body(e.generic(n))
@@ -983,7 +983,7 @@ func (e *agentExport) requirement(n *resolve.Node) string {
 			ls = append(ls, strings.TrimPrefix(c, "spec.")+": "+s.inlineMD(ch))
 		}
 	}
-	for _, ex := range s.childrenOfKind(n, "spec.example") {
+	for _, ex := range s.childrenOfKind(n, "types.example") {
 		ls = append(ls, "example: "+s.inlineMD(ex))
 	}
 	if ap := s.childOfKind(n, "spec.applies"); ap != nil {
@@ -999,7 +999,7 @@ func (e *agentExport) requirement(n *resolve.Node) string {
 	}
 	for _, ch := range n.Children {
 		k := s.kindPath(ch)
-		if ch.Name != "" || k == "" || strengthKinds[k] || strings.HasPrefix(k, "spec.") {
+		if ch.Name != "" || k == "" || strengthKinds[k] || k == "types.example" || strings.HasPrefix(k, "spec.") {
 			continue
 		}
 		ls = append(ls, kindWords(s.Checker.KindOf(ch).Name)+": "+s.inlineMD(ch))
@@ -1244,7 +1244,7 @@ func (e *agentExport) command(n *resolve.Node) string {
 		code, _ := s.exitCode(x)
 		ls = append(ls, "exit "+code+": "+s.errorText(x, "title"))
 	}
-	for _, ex := range s.childrenOfKind(n, "spec.example") {
+	for _, ex := range s.childrenOfKind(n, "types.example") {
 		ls = append(ls, "example: "+s.inlineMD(ex))
 	}
 	if l := lines(ls...); l != "" {

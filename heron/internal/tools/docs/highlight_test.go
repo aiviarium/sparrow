@@ -44,7 +44,7 @@ var spanTag = regexp.MustCompile(`</?span[^>]*>`)
 // with Chroma's lexers, as spans of the theme's token classes, in a frame
 // captioned with the language.
 func TestFencedCodeOnPage(t *testing.T) {
-	const tree = "import(\"std/doc@1\")\n\nguide: section {\n" +
+	const tree = "import(\"std/doc@2\")\n\nguide: section {\n" +
 		"  | Start a server:\n" +
 		"  |\n" +
 		"  | ```go\n" +

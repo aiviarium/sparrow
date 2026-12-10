@@ -100,3 +100,51 @@ func TestFixCommandRewritesDirectives(t *testing.T) {
 		t.Errorf("heron check after the fix: exit %d\n%s", code, out.String())
 	}
 }
+
+// `heron fix` moves a tree written for the earlier standard packages to the
+// ones the binary contains: it rewrites the imports' majors, drops those the
+// prelude makes now, imports std/spec and std/site where the tree writes their
+// names, and writes the names that moved as they stand now.
+func TestFixCommandMovesTreeToCurrentPackages(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, src string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("index.heron", `import("std/doc@1", "std/lint@1", "std/site@2", "std/types@2")
+
+include("./rules.heron")
+
+guide: section {
+  | <toc depth="2" />
+}
+
+late: rule {
+  must {{ reject it }}
+  e: example {{ day 31 }}
+}
+
+pages: site.tabs {
+  one: site.tab("One")
+}
+`)
+	write("rules.heron", "early: rule {\n  must {{ accept it }}\n}\n")
+	r := registry.New()
+	Register(r)
+	var out, errb strings.Builder
+	env := &registry.Env{Dir: dir, Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb}
+	if code := langcli.Main(r, []string{"fix"}, env); code != 0 {
+		t.Fatalf("heron fix: exit %d\n%s%s", code, out.String(), errb.String())
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "index.heron"))
+	for _, want := range []string{`import("std/lint@1", "std/site@2", "std/spec@3")`, "e: example {{ day 31 }}", "pages: site.tabs {", `one: site.tab("One")`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("index.heron lacks %q:\n%s", want, b)
+		}
+	}
+	out.Reset()
+	if code := langcli.Main(r, []string{"check"}, env); code != 0 || out.Len() > 0 {
+		t.Errorf("heron check after the fix: exit %d\n%s", code, out.String())
+	}
+}

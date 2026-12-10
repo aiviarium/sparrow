@@ -29,7 +29,7 @@ func Register(r *registry.Registry) {
 		{Name: "repeated-import", Summary: "an import that an enclosing scope already makes", Run: wrap(repeatedImport)},
 		{Name: "rpc-code", Summary: "a JSON-RPC code in the reserved range", Run: wrap(rpcCodes)},
 		{Name: "redundant-code", Summary: "an override of an error's code that sets the code its status derives", Run: wrap(redundantCodes)},
-		{Name: "contract-migration", Summary: "std/types@1's api and op, and the annotations that bound them to transports, with a fix that moves them to service, call and binding kinds", Run: wrap(contractMigration)},
+		{Name: "package-migration", Summary: "a name of std/spec or std/site written without importing it, or a qualified name that moved between the standard packages, with a fix that imports or renames it", Run: wrap(packageMigration)},
 		{Name: "macro-as-fragment", Summary: "a macro whose template inserts only whole arguments, which a fragment says as tree", Run: wrap(macroAsFragment)},
 		{Name: "sparrow-release", Summary: "a Sparrow facet that moves ids its released version in sparrow.lock gives: a field dropped without a tombstone, methods reordered", Run: wrap(sparrowRelease)},
 		{Name: "check-target", Summary: "a check task that names no node", Run: wrap(checkTarget)},
@@ -335,7 +335,7 @@ func exampleParams(in *Input) {
 	c := in.Checker
 	eachNode(in, func(n *resolve.Node) {
 		k := c.KindOf(n)
-		if k == nil || !types.IsStd(k, "spec", "spec.example") {
+		if k == nil || !types.IsStd(k, "types", "types.example") {
 			return
 		}
 		if len(n.Children) == 0 {
@@ -343,7 +343,7 @@ func exampleParams(in *Input) {
 		}
 		var op *resolve.Node
 		for a := n.Parent; a != nil; a = a.Parent {
-			if ak := c.KindOf(a); ak != nil && (types.IsStd(ak, "types", "types.call") || types.IsStd(ak, "types", "types.notification") || types.IsStd(ak, "types", "types.op")) {
+			if ak := c.KindOf(a); ak != nil && (types.IsStd(ak, "types", "types.call") || types.IsStd(ak, "types", "types.notification")) {
 				op = a
 				break
 			}

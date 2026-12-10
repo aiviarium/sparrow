@@ -19,8 +19,10 @@ import (
 type Input struct {
 	Tree    *resolve.Tree
 	Checker *types.Checker
-	name    string
-	out     *diag.List
+	// Diags are what checking reported.
+	Diags diag.List
+	name  string
+	out   *diag.List
 }
 
 // Report adds a finding about a node, unless the node allows the lint.

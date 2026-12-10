@@ -6,8 +6,8 @@ import(
   "std/process@1",
   "std/json@1",
   "std/impl@1",
-  "std/site@1",
-  "std/lint@1",
+  "std/site@2",
+  "std/lint@1", "std/spec@3",
 )
 
 include(

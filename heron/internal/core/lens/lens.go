@@ -26,7 +26,7 @@ import (
 const (
 	KindLens   = "site.lens"
 	KindSite   = "site.config"
-	Annotation = "doc.lens"
+	Annotation = "site.lens"
 	// Authored is the category of the authored kinds.
 	Authored = "site.authored"
 	// KindHome and KindAction are std/site's home page and its buttons.
@@ -501,7 +501,7 @@ func (l *Lens) Mode(c *types.Checker, n *resolve.Node) Mode {
 // RuleExample reports whether a node is an example a rule holds, which
 // a lens leaves out with its rule.
 func RuleExample(c *types.Checker, n *resolve.Node) bool {
-	return n != nil && n.Parent != nil && project.KindPath(c, n) == "spec.example" && project.KindPath(c, n.Parent) == "spec.rule"
+	return n != nil && n.Parent != nil && project.KindPath(c, n) == "types.example" && project.KindPath(c, n.Parent) == "spec.rule"
 }
 
 // ownMode is how the lens renders a node by its marks and its kind.
@@ -865,7 +865,7 @@ func checkExamples(c *types.Checker, page *resolve.Node, check ExampleChecker, d
 	var walk func(n *resolve.Node)
 	walk = func(n *resolve.Node) {
 		for _, ch := range n.Children {
-			if project.KindPath(c, ch) == "spec.example" {
+			if project.KindPath(c, ch) == "types.example" {
 				for _, p := range ch.Prose {
 					for _, f := range Fences(p.N) {
 						if f.Lang != "heron" {

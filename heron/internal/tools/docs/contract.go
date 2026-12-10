@@ -223,7 +223,7 @@ func renderCommand(c *Ctx) error {
 		}
 		c.W(`</ul>`)
 	}
-	if exs := s.childrenOfKind(n, "spec.example"); len(exs) > 0 {
+	if exs := s.childrenOfKind(n, "types.example"); len(exs) > 0 {
 		c.Heading(c.Level+1, Anchor(n)+".examples", label("docs.label.examples"), "")
 		for _, e := range exs {
 			c.W(`<div class="example" id="`, attr(Anchor(e)), `">`, s.proseHTML(e), `</div>`)
@@ -256,7 +256,7 @@ func renderCommand(c *Ctx) error {
 			c.W(`</ul>`)
 		}
 	}
-	if err := c.otherChildren(n, "types.error", "spec.command", "spec.example"); err != nil {
+	if err := c.otherChildren(n, "types.error", "spec.command", "types.example"); err != nil {
 		return err
 	}
 	c.W(`</section>`)

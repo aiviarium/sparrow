@@ -8,7 +8,7 @@ import (
 	"github.com/aiviarium/sparrow/heron/internal/tools/lsp/lsptest"
 )
 
-const fragKit = `import("std/schema@1")
+const fragKit = `import("std/schema@1", "std/spec@3")
 
 kit: package(version = "1.0") {
   /// The ops every service shares.
@@ -24,7 +24,7 @@ kit: package(version = "1.0") {
 }
 `
 
-const fragIndex = `import("./kit/")
+const fragIndex = `import("std/spec@3", "./kit/")
 
 writer: actor {{ Writes. }}
 

@@ -144,7 +144,7 @@ func renderDiagnostic(c *Ctx) error {
 	if h := s.proseHTML(n) + c.derivedLists(n); h != "" {
 		c.W(`<div class="diag-doc">`, h, `</div>`)
 	}
-	if exs := s.childrenOfKind(n, "spec.example"); len(exs) == 1 {
+	if exs := s.childrenOfKind(n, "types.example"); len(exs) == 1 {
 		c.W(`<p class="rule-example">`, esc(label("docs.label.for_example")), `: `, s.inlineHTML(exs[0]), `</p>`)
 	} else if len(exs) > 1 {
 		c.W(`<div class="rule-example"><p>`, esc(label("docs.label.for_example")), `:</p><ul>`)

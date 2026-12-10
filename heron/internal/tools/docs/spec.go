@@ -315,7 +315,7 @@ func (s *Site) ruleClauses(n *resolve.Node) (conds, cons []clause) {
 			conds = append(conds, clause{label: sentenceCase(strings.TrimPrefix(k, "spec.")), html: s.inlineHTML(ch)})
 		case k == "spec.then", k == "spec.instead":
 			cons = append(cons, clause{label: sentenceCase(strings.TrimPrefix(k, "spec.")), html: s.inlineHTML(ch), cons: true})
-		case k == "spec.example":
+		case k == "types.example":
 			cons = append(cons, clause{id: Anchor(ch), label: label("docs.label.example"), html: s.inlineHTML(ch), cons: true})
 		case s.isConditionKind(ch):
 			// A condition another package adds, by its kind's display name.

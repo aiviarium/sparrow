@@ -78,7 +78,7 @@ func shapes(t *resolve.Tree, c *types.Checker, n *resolve.Node, ds *diag.List) {
 		UseCaseChecks(t, c, n, ds)
 	case Is(c, n, "types.error"):
 		placeholders(c, n, ds)
-	case Is(c, n, "spec.example"):
+	case Is(c, n, "types.example"):
 		for _, r := range nodeRefs(c, n) {
 			if r.Target != nil && Is(c, r.Target, "spec.scenario") && !isOutcome(c, r.Target) {
 				errAt(ds, r.Site, "reference", "%s is a quality scenario; an example pins down an outcome scenario", r.Target.Name)
@@ -106,13 +106,13 @@ func nodeRefs(c *types.Checker, n *resolve.Node) []Ref {
 	return out
 }
 
-// realizedNames is how a message names the kinds in spec.touchable.
+// realizedNames is how a message names the kinds in types.touchable.
 const realizedNames = "a rule, a use case or its step, a part, a lifecycle or a transition"
 
 // references checks a node's hard references, in its constructor and its
 // @touch: each names a kind its kind's `references` lists, or a kind that
 // extends one, and on a kind with no list, as a type, a kind in
-// spec.touchable. A term is vocabulary, which prose mentions and no
+// types.touchable. A term is vocabulary, which prose mentions and no
 // reference names, and no reference is listed twice.
 func references(c *types.Checker, n *resolve.Node, ds *diag.List) {
 	k := c.KindOf(n)
@@ -157,7 +157,7 @@ func references(c *types.Checker, n *resolve.Node, ds *diag.List) {
 		}
 		var names []string
 		for _, a := range allowed {
-			if c.IsCategory(a) && types.IsStd(a, "spec", "spec.touchable") {
+			if c.IsCategory(a) && types.IsStd(a, "types", "types.touchable") {
 				names = append(names, realizedNames)
 				continue
 			}
@@ -191,14 +191,14 @@ func allows(c *types.Checker, allowed []*resolve.Node, n *resolve.Node) bool {
 }
 
 // realized reports whether a node's kind, or a kind it extends, is in
-// spec.touchable, or the node is a step of a use case.
+// types.touchable, or the node is a step of a use case.
 func realized(c *types.Checker, n *resolve.Node) bool {
 	if StepTarget(n) {
 		return n.Parent != nil && Is(c, n.Parent, "spec.usecase")
 	}
 	for k, i := c.KindOf(n), 0; k != nil && i < 8; k, i = c.Extends(k), i+1 {
 		for _, cat := range c.Categories(k) {
-			if types.IsStd(cat, "spec", "spec.touchable") {
+			if types.IsStd(cat, "types", "types.touchable") {
 				return true
 			}
 		}

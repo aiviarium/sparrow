@@ -3,7 +3,7 @@
 // stages; CI providers and agents read the branches and retries.
 import("std/schema@1")
 
-ci: package(version = "1.0", requires = ["std/types@2"]) {
+ci: package(version = "1.0", requires = ["std/types@3"]) {
   /// The tree's CI settings: branch policies, retries, timeout, stages and
   /// where run records go.
   ci<export>: Ci

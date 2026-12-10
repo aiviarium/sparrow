@@ -316,7 +316,7 @@ func writeDiff(b *strings.Builder, scope Scope, below, above doc, level int) {
 			}
 			if above.examples && !below.examples {
 				for _, ex := range n.Children {
-					if project.KindPath(scope.Checker, ex) == "spec.example" {
+					if project.KindPath(scope.Checker, ex) == "types.example" {
 						extras = append(extras, "- `"+docs.StableID(n)+"` Example: "+oneLine(scope.Renderer.Prose(ex)))
 					}
 				}
@@ -397,7 +397,7 @@ func ruleEntry(scope Scope, n *resolve.Node, d doc) string {
 			out += "\n  Enforced by: " + runCommands(scope.Tree, scope.Checker, tasks)
 		}
 		for _, ex := range n.Children {
-			if project.KindPath(scope.Checker, ex) == "spec.example" {
+			if project.KindPath(scope.Checker, ex) == "types.example" {
 				out += "\n  Example: " + oneLine(scope.Renderer.Prose(ex))
 			}
 		}

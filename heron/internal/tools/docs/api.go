@@ -200,7 +200,7 @@ func (s *Site) readOp(op *resolve.Node) *opInfo {
 	}
 	// Examples.
 	for _, ch := range op.Children {
-		if s.kindPath(ch) != "spec.example" {
+		if s.kindPath(ch) != "types.example" {
 			continue
 		}
 		ex := opExample{node: ch, values: map[string]any{}}

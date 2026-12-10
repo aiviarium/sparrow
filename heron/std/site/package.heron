@@ -1,7 +1,8 @@
-// std/site: the site generator's configuration, page kinds and lenses. A tree enters it as `site { … }`.
-import("std/schema@1", "std/grammar@1")
+// std/site: the site generator's configuration, page kinds and lenses, and
+// the markup only a site renders. A tree enters it as `site { … }`.
+import("std/schema@1", "std/grammar@1", "std/spec@3")
 
-site: package(version = "1.0", requires = ["std/doc@1"]) {
+site: package(version = "2.0", requires = ["std/doc@2", "std/spec@3"]) {
   /// The site generator's configuration.
   config: kind {
     /// The theme package: `npm:<name>@<major>`, found in node_modules, a
@@ -136,11 +137,19 @@ site: package(version = "1.0", requires = ["std/doc@1"]) {
     description?: String
   }
 
+  /// One of the alternatives of `tabs`. A site's `tab` flag and this kind
+  /// are one name, each found where it's written, the kind first.
+  tab<overload>(title: String): kind {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
   /// Where an area is offered: as a tab in the top bar (the default), or
   /// in the area switcher at the top of the sidebar, which lists the
   /// switcher's areas with their icon and their description, or else the
   /// first sentence of their prose.
-  tab: flag(on = [area], group = "placement")
+  tab<overload>: flag(on = [area], group = "placement")
   menu: flag(on = [area], group = "placement")
 
   /// An entry of the top bar, among the tabs where the site block writes
@@ -173,7 +182,7 @@ site: package(version = "1.0", requires = ["std/doc@1"]) {
   /// one line and which it leaves out, which pages it puts first and
   /// where it's served. `@lens(…)` keeps a node or a prose block to some
   /// lenses; explore shows everything.
-  lens: kind {
+  lens<overload>: kind {
     /// The lens's name in the switcher.
     title: String
     /// The lens served at the site's root; one per site.
@@ -240,6 +249,57 @@ site: package(version = "1.0", requires = ["std/doc@1"]) {
     prefix = "agents"
   }
 
+  // --- Markup only a site renders, which std/doc@1 held ---
+
+  /// The title of a part of a page.
+  title: kind {
+    accept(prose)
+    accept(category = doc.inline)
+  }
+
+  /// Alternatives, such as one example per language.
+  tabs: kind(in = [doc.block]) {
+    accept(kind = tab)
+  }
+
+  /// A glossary built from terms in scope.
+  definitions(of?: Ref(Any)): kind(in = [doc.block])
+
+  /// A lifecycle, flow or dependency graph drawn from nodes.
+  diagram(of: Ref(Any)): kind(in = [doc.block])
+
+  /// A table of contents for the enclosing section.
+  toc(depth?: Int): kind(in = [doc.block])
+
+  /// Another node's text, by reference.
+  excerpt(of: Ref(Any)): kind(in = [doc.block])
+
+  /// Shows a block when its test holds, with an optional else.
+  if(test: Bool): kind(in = [doc.block, doc.inline]) {
+    accept(prose)
+    accept(kind = else, max = 1)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  else: kind {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// Repeats a block for each item, with index and last available inside.
+  for(each: List(Any), as?: String): kind(in = [doc.block, doc.inline]) {
+    accept(prose)
+    accept(category = doc.block)
+    accept(category = doc.inline)
+  }
+
+  /// Keeps a node or a prose block to some lenses of the docs: it shows
+  /// only in those, and explore shows everything. Each name is a lens the
+  /// tree declares or std/site ships.
+  lens<overload>(names<variadic>: Ref(Any)): annotation
+
   /// Pages written for a lens's readers rather than derived from the
   /// tree's structure. Each gets a page of its own; its examples are
   /// checked as the spec's are, its links resolve, and `${path.field}`
@@ -252,7 +312,7 @@ site: package(version = "1.0", requires = ["std/doc@1"]) {
   guide: kind(in = [authored, doc.block], heading = true) {
     accept(prose)
     accept(category = doc.block)
-    accept(kind = spec.example)
+    accept(kind = example)
   }
 
   /// A page that walks through one task in numbered steps.
@@ -261,14 +321,14 @@ site: package(version = "1.0", requires = ["std/doc@1"]) {
     accept(prose)
     accept(kind = step)
     accept(category = doc.block)
-    accept(kind = spec.example)
+    accept(kind = example)
   }
 
   /// One step of a how-to or a tutorial, numbered in the order written.
   step: kind(heading = true) {
     accept(prose)
     accept(category = doc.block)
-    accept(kind = spec.example)
+    accept(kind = example)
   }
 
   /// A page that explains an idea the reader needs before the reference
@@ -277,7 +337,7 @@ site: package(version = "1.0", requires = ["std/doc@1"]) {
   concept: kind(in = [authored, doc.block], heading = true) {
     accept(prose)
     accept(category = doc.block)
-    accept(kind = spec.example)
+    accept(kind = example)
   }
 
   /// A page that teaches by building something, in numbered steps.
@@ -286,7 +346,7 @@ site: package(version = "1.0", requires = ["std/doc@1"]) {
     accept(prose)
     accept(kind = step)
     accept(category = doc.block)
-    accept(kind = spec.example)
+    accept(kind = example)
   }
 
   /// The site's home page: its heading, tagline, prose, blocks and
@@ -297,7 +357,7 @@ site: package(version = "1.0", requires = ["std/doc@1"]) {
     accept(prose)
     accept(category = doc.block)
     accept(kind = action)
-    accept(kind = spec.example)
+    accept(kind = example)
   }
 
   /// A button on the home page, labelled with its display name, leading
@@ -312,7 +372,7 @@ site: package(version = "1.0", requires = ["std/doc@1"]) {
   page: kind(in = [authored, doc.block], heading = true) {
     accept(prose)
     accept(category = doc.block)
-    accept(kind = spec.example)
+    accept(kind = example)
   }
 
   /// A page published on a date, as "2026-11-29", by its authors.
@@ -322,7 +382,7 @@ site: package(version = "1.0", requires = ["std/doc@1"]) {
     authors?: List(String)
     accept(prose)
     accept(category = doc.block)
-    accept(kind = spec.example)
+    accept(kind = example)
   }
 
   /// A page that lists its articles, newest first, with a feed of them.

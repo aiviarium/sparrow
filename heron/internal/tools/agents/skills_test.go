@@ -117,7 +117,7 @@ func TestCollectExample(t *testing.T) {
 // feature checks it as a whole, and a task's run path is its path from the
 // root project when it stands there, else from the root.
 func TestChecksAndRunPaths(t *testing.T) {
-	tree, res := checked(t, writeTree(t, `import("std/doc@1", "std/agents@2", "std/impl@1")
+	tree, res := checked(t, writeTree(t, `import("std/doc@2", "std/agents@2", "std/impl@1", "std/spec@3")
 
 area: feature {
   | An area.
@@ -163,14 +163,16 @@ svc: project("./svc") {
 // A skill in an implementation tree reaches the spec it imports: a check
 // task there enforces an imported rule, which minimal guidance leaves out.
 func TestSplitTreeCheckEnforces(t *testing.T) {
-	tree, res := checked(t, writeSplit(t, `area: feature {
+	tree, res := checked(t, writeSplit(t, `import("std/spec@3")
+
+area: feature {
   | An area.
 
   r: rule {
     must {{ hold }}
   }
 }
-`, `import("std/doc@1", "std/agents@2", "./spec/")
+`, `import("std/doc@2", "std/agents@2", "./spec/")
 
 c: task<check>(area.r) do {
   log("checking")
@@ -198,7 +200,9 @@ s: skill(area) {
 // A check task in an imported tree marks nothing: check tasks point up from
 // the tree that declares them, never down from one it imports.
 func TestChecksPointUp(t *testing.T) {
-	tree, res := checked(t, writeSplit(t, `area: feature {
+	tree, res := checked(t, writeSplit(t, `import("std/spec@3")
+
+area: feature {
   | An area.
 
   r: rule {
@@ -209,7 +213,7 @@ func TestChecksPointUp(t *testing.T) {
 foreign: task<check>(area.r) do {
   log("foreign")
 }
-`, `import("std/doc@1", "std/agents@2", "./spec/")
+`, `import("std/doc@2", "std/agents@2", "./spec/")
 
 s: skill(area) {
   | Do the thing.
@@ -237,7 +241,7 @@ s: skill(area) {
 // A verify gate names its tasks positionally or as `tasks =`, and both
 // render the same heron run command.
 func TestVerifyNamedTasks(t *testing.T) {
-	tree, res := checked(t, writeTree(t, `import("std/doc@1", "std/agents@2")
+	tree, res := checked(t, writeTree(t, `import("std/doc@2", "std/agents@2")
 
 t: task do {
   log("x")
@@ -320,7 +324,7 @@ func TestRenderLevels(t *testing.T) {
 // The terms section holds each term the skill links anywhere it renders:
 // its purpose and references, not only its rules.
 func TestTermsFromPurposeAndReferences(t *testing.T) {
-	tree, res := checked(t, writeTree(t, `import("std/doc@1", "std/agents@2")
+	tree, res := checked(t, writeTree(t, `import("std/doc@2", "std/agents@2", "std/spec@3")
 
 purpose_term: term {{ The term the purpose links. }}
 
@@ -391,7 +395,7 @@ func TestConflicts(t *testing.T) {
 	if w := agents.ConflictWarnings(scope); len(w) != 0 {
 		t.Errorf("an unequal conflict warns: %v", w)
 	}
-	tree, res := checked(t, writeTree(t, `import("std/doc@1", "std/agents@1")
+	tree, res := checked(t, writeTree(t, `import("std/doc@2", "std/agents@2", "std/spec@3")
 
 area: feature {
   | An area.
@@ -436,7 +440,7 @@ func TestEffectiveLevel(t *testing.T) {
 // skill.
 func TestDescriptionLimits(t *testing.T) {
 	long := strings.Repeat("a", 490)
-	src := `import("std/doc@1", "std/agents@1")
+	src := `import("std/doc@2", "std/agents@2")
 
 one: skill {
   | ` + long + `
@@ -478,7 +482,7 @@ one: skill {
 	// Over the limit, generation exits 1 naming the skill. The check
 	// already reports it, so its tree is used despite the diagnostics.
 	tooLong := strings.Repeat("b", 1030)
-	p = writeTree(t, `import("std/doc@1", "std/agents@1")
+	p = writeTree(t, `import("std/doc@2", "std/agents@2")
 
 over: skill {
   | `+tooLong+`
@@ -553,7 +557,7 @@ func allFiles(t *testing.T, tree *resolve.Tree, res *check.Result, name, level s
 }
 
 // runTree is a tree with a workflow, its roles, a gate and a worktree step.
-const runTree = `import("std/doc@1", "std/agents@2")
+const runTree = `import("std/doc@2", "std/agents@2")
 
 checks: task do {
   log("checking")
@@ -648,7 +652,7 @@ func TestSkillsFromPackages(t *testing.T) {
 	if err := os.MkdirAll(pkg, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(pkg, "package.heron"), []byte(`import("std/doc@1", "std/agents@1", "std/schema@1")
+	if err := os.WriteFile(filepath.Join(pkg, "package.heron"), []byte(`import("std/doc@2", "std/agents@2", "std/schema@1")
 
 review: package(version = "1.2") {
   team_skill: skill {
@@ -659,7 +663,7 @@ review: package(version = "1.2") {
 `), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	src := `import("std/doc@1", "std/agents@1", "team/review@1")
+	src := `import("std/doc@2", "std/agents@2", "team/review@1")
 
 skills.{
   from = ["team/review@1"]
@@ -698,7 +702,7 @@ local: skill {
 	}
 
 	// The tree's own skill takes the package's name.
-	if err := os.WriteFile(p, []byte(`import("std/doc@1", "std/agents@1", "team/review@1")
+	if err := os.WriteFile(p, []byte(`import("std/doc@2", "std/agents@2", "team/review@1")
 
 skills.{
   from = ["team/review@1"]
@@ -725,7 +729,7 @@ team_skill: skill {
 // and two rules of one scope that generation drops one of.
 func TestSkillLints(t *testing.T) {
 	dir := t.TempDir()
-	src := `import("std/doc@1", "std/agents@2")
+	src := `import("std/doc@2", "std/agents@2", "std/spec@3")
 
 area: feature {
   | An area.
@@ -788,7 +792,7 @@ own_check: task<check>(one.own) do {
 func TestRunSkillClash(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "index.heron")
-	if err := os.WriteFile(p, []byte(`import("std/doc@1", "std/agents@1")
+	if err := os.WriteFile(p, []byte(`import("std/doc@2", "std/agents@2")
 
 run_wf: skill {
   | A skill that looks like a run skill.
@@ -825,7 +829,7 @@ wf: workflow {
 // References are laid out by priority, then tree order: a referenced
 // feature, section, use case or scenario of a higher priority comes first.
 func TestReferencesByPriority(t *testing.T) {
-	tree, res := checked(t, writeTree(t, `import("std/agents@1")
+	tree, res := checked(t, writeTree(t, `import("std/agents@2", "std/spec@3")
 
 someone: actor {{ Someone. }}
 

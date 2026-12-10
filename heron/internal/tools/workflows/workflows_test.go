@@ -60,7 +60,7 @@ func runTarget(t *testing.T, dir string, out *strings.Builder, pkgDirs ...string
 	return gen.Run(context.Background(), r, &gen.Input{Tree: res.Tree, Checker: res.Checker, Dir: dir, Stdout: out}, []string{"workflows"})
 }
 
-const planTree = `import("std/doc@1", "std/agents@2", "std/schema@1")
+const planTree = `import("std/doc@2", "std/agents@2", "std/schema@1")
 
 demo: package(version = "1.2")
 
@@ -143,7 +143,7 @@ func TestPlanGolden(t *testing.T) {
 
 // A tree without a workflow writes nothing and says so.
 func TestWorkflowsNone(t *testing.T) {
-	dir := write(t, map[string]string{"index.heron": "import(\"std/doc@1\")\n\narea: feature {\n  | An area.\n}\n"})
+	dir := write(t, map[string]string{"index.heron": "import(\"std/doc@2\", \"std/spec@3\")\n\narea: feature {\n  | An area.\n}\n"})
 	var out strings.Builder
 	res, err := runTarget(t, dir, &out)
 	if err != nil || len(res.Written) != 0 || !strings.Contains(out.String(), "no workflows in the tree") {
@@ -208,7 +208,7 @@ func TestForeignFile(t *testing.T) {
 
 // skills.workflows is the folder when no --out is given.
 func TestTreeOut(t *testing.T) {
-	dir := write(t, map[string]string{"index.heron": `import("std/doc@1", "std/agents@1")
+	dir := write(t, map[string]string{"index.heron": `import("std/doc@2", "std/agents@2")
 
 skills.{
   workflows = "plans"
@@ -237,7 +237,7 @@ wf: workflow {
 // and two workflows that become one name are an error naming both.
 func TestFromPackages(t *testing.T) {
 	dir := write(t, map[string]string{
-		"pkgs/team/review/package.heron": `import("std/doc@1", "std/agents@1", "std/schema@1")
+		"pkgs/team/review/package.heron": `import("std/doc@2", "std/agents@2", "std/schema@1")
 
 review: package(version = "1.2") {
   team_review: workflow {
@@ -252,7 +252,7 @@ review: package(version = "1.2") {
   }
 }
 `,
-		"index.heron": `import("std/doc@1", "std/agents@1", "team/review@1")
+		"index.heron": `import("std/doc@2", "std/agents@2", "team/review@1")
 
 skills.{
   from = ["team/review@1"]
@@ -294,7 +294,7 @@ local_review: workflow {
 	}
 
 	// A clash with the tree's own workflow.
-	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/doc@1", "std/agents@1", "team/review@1")
+	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(`import("std/doc@2", "std/agents@2", "team/review@1")
 
 skills.{
   from = ["team/review@1"]

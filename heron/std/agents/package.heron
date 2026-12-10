@@ -5,9 +5,9 @@
 // between them. `heron generate skills` writes a folder per skill at the
 // guidance level the tree, the skill or the command chooses, and a run skill
 // per workflow, and `heron generate workflows` writes the plans.
-import("std/schema@1")
+import("std/schema@1", "std/spec@3")
 
-agents: package(version = "2.0", requires = ["std/doc@1"]) {
+agents: package(version = "2.0", requires = ["std/doc@2", "std/spec@3"]) {
   /// The tree's skill settings: the default guidance level, the folders the
   /// generated skills and workflow plans are written in, and the packages
   /// whose skills and workflows are written too.

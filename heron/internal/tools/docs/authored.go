@@ -23,7 +23,7 @@ func addAuthoredRenderers() {
 	}
 	builtins["site.step"] = renderStep
 	builtins["site.blog"] = renderBlog
-	builtins["spec.example"] = renderExample
+	builtins["types.example"] = renderExample
 }
 
 func renderAuthored(c *Ctx) error {
@@ -163,7 +163,7 @@ func (s *Site) exampleLinks() map[*resolve.Node][]*resolve.Node {
 	}
 	s.linkedExamples = map[*resolve.Node][]*resolve.Node{}
 	s.walk(func(n *resolve.Node) {
-		if !s.own(n) || s.kindPath(n) != "spec.example" {
+		if !s.own(n) || s.kindPath(n) != "types.example" {
 			return
 		}
 		for _, t := range project.HardTargets(s.Checker, n) {

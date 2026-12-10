@@ -54,7 +54,7 @@ func wantNone(t *testing.T, res *check.Result, nots ...string) {
 	}
 }
 
-const head = `import("std/doc@1", "std/types@1", "std/grammar@1", "std/apis@1", "std/http@1")
+const head = `import("std/spec@3", "std/grammar@1", "std/apis@2", "std/http@2")
 
 self_service: goal {{ Customers fix a wrong charge themselves. }}
 
@@ -181,11 +181,11 @@ Refund: type {
   amount: Int
 }
 
-payments: api(r) {
-  create(amount: Int): op(Refund, r, refund.2)
-  ping(): op(r)
-  named(): op(returns = Refund, r)
-  wrong(): op(Refund, self_service)
+payments: service(r) {
+  create(amount: Int): call(Refund, r, refund.2)
+  ping(): call(r)
+  named(): call(returns = Refund, r)
+  wrong(): call(Refund, self_service)
 }
 
 c(amount: Int, @option quiet?: Bool): command("refund", r)
@@ -211,7 +211,7 @@ ex_case: scenario(r) {
   then {{ it's refunded }}
 }
 `)
-	wantAll(t, res, "reference: self_service is a goal, and a op references only a rule, a use case or its step, a part, a lifecycle or a transition")
+	wantAll(t, res, "reference: self_service is a goal, and a call references only a rule, a use case or its step, a part, a lifecycle or a transition")
 	wantNone(t, res, "type:", "too-many-arguments", "Refund is a", "r is a rule", "refund.2", "unresolved", "missing-argument")
 	c := res.Checker
 	for path, want := range map[string]int{"payments.create": 2, "payments.ping": 1, "payments.named": 1, "payments": 1, "c": 1, "s": 1, "s.list": 1, "bare": 1, "g": 1, "g.P": 1, "g.T": 1, "uc": 2, "ex_case": 1} {
@@ -231,7 +231,7 @@ ex_case: scenario(r) {
 }
 
 // @touch writes hard references as an annotation, on any kind: it takes
-// what the kind's constructor takes, a type's the kinds in spec.touchable,
+// what the kind's constructor takes, a type's the kinds in types.touchable,
 // and a reference written in both is listed twice. @see, the soft
 // reference, stands on any kind, names no term and points up as any
 // reference does.
@@ -292,13 +292,13 @@ e: error(422, id = "x") {
   title = "bad"
 }
 
-payments: api {
+payments: service {
   @touch(r)
-  pay(amount: Int): op(Refund)
+  pay(amount: Int): call(Refund)
   @touch(r)
-  again(amount: Int): op(Refund, r)
+  again(amount: Int): call(Refund, r)
   @see(self_service)
-  look(): op(Refund)
+  look(): call(Refund)
 }
 `)
 	wantAll(t, res,
@@ -332,7 +332,7 @@ payments: api {
 // A custom kind declares the kinds its references may name, or takes the
 // list of the kind it extends.
 func TestCustomReferenceKinds(t *testing.T) {
-	res := checkSrc(t, `import("std/schema@1", "std/doc@1")
+	res := checkSrc(t, `import("std/schema@1", "std/doc@2", "std/spec@3")
 
 desk: part {{ The support console. }}
 
@@ -554,7 +554,8 @@ plain: usecase(customer) {{
 // prioritized it is refused, and the dropped annotation @enforced is
 // unknown.
 func TestPriorityFlags(t *testing.T) {
-	res := checkSrc(t, `
+	res := checkSrc(t, `import("std/spec@3")
+
 g: goal<critical> {{ Do it. }}
 
 q: quality<high>(measure = "In a second.") {{ It's quick. }}
@@ -570,11 +571,13 @@ r: rule<high> {
 }
 `)
 	wantNone(t, res, "unknown flag", "unknown annotation")
-	res = checkSrc(t, `
+	res = checkSrc(t, `import("std/spec@3")
+
 a: actor<critical> {{ Not prioritized. }}
 `)
 	wantAll(t, res, "unknown flag critical for actor")
-	res = checkSrc(t, `
+	res = checkSrc(t, `import("std/spec@3")
+
 @enforced(by = "heron check")
 r: rule {
   must {{ do it }}
@@ -583,10 +586,9 @@ r: rule {
 	wantAll(t, res, "unknown annotation @enforced")
 }
 
-// A verify gate of std/agents 2.0 names at least one task, while a v1 gate
-// keeps its run string.
+// A verify gate of std/agents names at least one task.
 func TestVerifyChecks(t *testing.T) {
-	res := checkSrc(t, `import("std/doc@1", "std/agents@2")
+	res := checkSrc(t, `import("std/doc@2", "std/agents@2", "std/spec@3")
 
 r: rule {
   must {{ hold }}
@@ -604,7 +606,7 @@ s: skill(r) {
 }
 `)
 	wantAll(t, res, "verify: verify names no task; name the tasks that prove it")
-	res = checkSrc(t, `import("std/doc@1", "std/agents@2")
+	res = checkSrc(t, `import("std/doc@2", "std/agents@2")
 
 t: task do {
   log("x")
@@ -617,15 +619,6 @@ s: skill {
 }
 `)
 	wantNone(t, res, "verify names no task", "expected task")
-	res = checkSrc(t, `import("std/doc@1", "std/agents@1")
-
-s: skill {
-  | Do it.
-  when_it: trigger {{ doing it }}
-  v: verify(run = "make check") {{ the check passes }}
-}
-`)
-	wantNone(t, res, "verify names no task")
 }
 
 // A skill without a trigger, a name over 64 characters, a description
@@ -633,7 +626,7 @@ s: skill {
 // checker error.
 func TestSkillChecks(t *testing.T) {
 	longName := strings.Repeat("a", 61) + "_bc_d"
-	res := checkSrc(t, `import("std/doc@1", "std/agents@1")
+	res := checkSrc(t, `import("std/doc@2", "std/agents@2")
 
 no_trigger: skill {
   | Do the task.
@@ -673,7 +666,7 @@ other: section {
 // A workflow's roles, waits, cycles, inputs and emptiness each get their
 // check error, and a good one gets none.
 func TestWorkflowChecks(t *testing.T) {
-	res := checkSrc(t, `import("std/doc@1", "std/agents@1")
+	res := checkSrc(t, `import("std/doc@2", "std/agents@2", "std/spec@3")
 
 area: feature {{ An area. }}
 
@@ -710,7 +703,7 @@ good: workflow {
 `)
 	wantNone(t, res, "workflow-", "skills-from")
 
-	res = checkSrc(t, `import("std/doc@1", "std/agents@1")
+	res = checkSrc(t, `import("std/doc@2", "std/agents@2", "std/spec@3")
 
 not_role: feature {{ Not a role. }}
 not_skill: feature {{ Not a skill. }}

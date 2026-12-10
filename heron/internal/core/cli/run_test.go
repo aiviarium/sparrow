@@ -13,7 +13,7 @@ import (
 	"github.com/aiviarium/sparrow/heron/internal/core/records"
 )
 
-const tasksSrc = `import("std/types@1", "std/files@1", "std/process@1")
+const tasksSrc = `import("std/spec@3", "std/types@3", "std/files@1", "std/process@1")
 
 Color: enum {
   RED: Self
@@ -151,7 +151,7 @@ func TestRunCheckTask(t *testing.T) {
 // A task's positional arguments are node references; a return type is the
 // named argument returns.
 func TestTaskRefsAndReturns(t *testing.T) {
-	dir := repo(t, map[string]string{"index.heron": `import("std/types@1")
+	dir := repo(t, map[string]string{"index.heron": `import("std/spec@3", "std/types@3")
 
 r: rule {
   must {{ hold }}
@@ -174,7 +174,7 @@ by_return: task(returns = Int) do {
 		t.Fatalf("by_return: code %d, out %q, err %q", code, out, errs)
 	}
 
-	dir = repo(t, map[string]string{"index.heron": `import("std/types@1")
+	dir = repo(t, map[string]string{"index.heron": `import("std/types@3")
 
 bad: task(Int) do {
   return 2

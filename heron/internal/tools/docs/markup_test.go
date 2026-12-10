@@ -14,7 +14,7 @@ import (
 // renderer.
 func TestMarkupRenders(t *testing.T) {
 	dir := t.TempDir()
-	src := `import("std/doc@1")
+	src := `import("std/doc@2")
 
 limit = 30
 sym = "<b>$"
@@ -73,7 +73,7 @@ guide: section {
 // and renders as a reference with no page, since the site has none for it.
 func TestLinkToImportedDeclaration(t *testing.T) {
 	dir := t.TempDir()
-	src := "import(\"std/doc@1\")\n\nguide: section {\n  | Write a [rule](#spec.rule).\n}\n"
+	src := "import(\"std/doc@2\", \"std/spec@3\")\n\nguide: section {\n  | Write a [rule](#spec.rule).\n}\n"
 	if err := os.WriteFile(filepath.Join(dir, "index.heron"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestLinkToImportedDeclaration(t *testing.T) {
 // node it declares, as `guide { … }` adds to `<section id="guide">`.
 func TestElementProseWithBlock(t *testing.T) {
 	dir := writeFiles(t, map[string]string{
-		"index.heron": "import(\"std/schema@1\", \"std/doc@1\")\n\np: package(version = \"1.0\") {\n  include(\"./g.heron.md\")\n  g {\n    a: section {}\n  }\n}\n",
+		"index.heron": "import(\"std/schema@1\", \"std/doc@2\")\n\np: package(version = \"1.0\") {\n  include(\"./g.heron.md\")\n  g {\n    a: section {}\n  }\n}\n",
 		"g.heron.md":  "<section id=\"g\" @display=\"Authoring\">\nHow to write it: which kind says what.\n</section>\n",
 	})
 	s := site(t, filepath.Join(dir, "index.heron"))

@@ -9,7 +9,7 @@ import (
 	"github.com/aiviarium/sparrow/heron/internal/tools/lsp/lsptest"
 )
 
-const indexSrc = `import("std/schema@1", "std/types@1")
+const indexSrc = `import("std/schema@1", "std/spec@3")
 include("./model.heron")
 
 let greeting = "hi"
@@ -272,9 +272,9 @@ func TestCompletion(t *testing.T) {
 		t.Errorf("after a dot: %v", l.labels())
 	}
 	// Standard packages in an import string.
-	src = strings.Replace(indexSrc, `"std/types@1")`, `"std/types@1", "s")`, 1)
+	src = strings.Replace(indexSrc, `"std/spec@3")`, `"std/spec@3", "s")`, 1)
 	f.c.Replace(f.indexURI, src)
-	if l := complete(t, f.c, f.indexURI, lsptest.At(src, `"s")`, 0, 2), ""); !l.has("std/spec@2") {
+	if l := complete(t, f.c, f.indexURI, lsptest.At(src, `"s")`, 0, 2), ""); !l.has("std/spec@3") {
 		t.Errorf("in an import: %v", l.labels())
 	}
 	// Files beside the importing file in an include string.
@@ -341,7 +341,9 @@ func TestFormattingTokensSymbolsFolding(t *testing.T) {
 // Definition and hover on a short link's path answer for the node it
 // resolves to, by suffix too.
 func TestShortLinkDefinitionAndHover(t *testing.T) {
-	const src = `checkout: section {
+	const src = `import("std/spec@3")
+
+checkout: section {
   /// The sum of an order's lines.
   total: term {{ The sum of an order's lines. }}
 }
@@ -361,7 +363,7 @@ refunds: section {
 		if err := c.Call("textDocument/definition", pos(uri, at), &locs); err != nil {
 			t.Fatal(err)
 		}
-		if len(locs) != 1 || locs[0].Range.Start.Line != 2 {
+		if len(locs) != 1 || locs[0].Range.Start.Line != 4 {
 			t.Fatalf("definition of a short link at %+v: %+v", at, locs)
 		}
 		var h struct {
@@ -413,7 +415,9 @@ Refunds are asked for if the order is paid, and then in 2 days.
 // Definition and hover on a kind element's name answer for its kind, and
 // on a `<ref to="…">` target for the node it resolves to.
 func TestElementDefinitionAndHover(t *testing.T) {
-	const src = `checkout: section {
+	const src = `import("std/spec@3")
+
+checkout: section {
   /// The sum of an order's lines.
   total: term {{ The sum of an order's lines. }}
 }
@@ -432,7 +436,7 @@ refunds: section {
 	if err := c.Call("textDocument/definition", pos(uri, lsptest.At(src, `"total"`, 0, 2)), &locs); err != nil {
 		t.Fatal(err)
 	}
-	if len(locs) != 1 || locs[0].Range.Start.Line != 2 {
+	if len(locs) != 1 || locs[0].Range.Start.Line != 4 {
 		t.Fatalf("definition of a ref target: %+v", locs)
 	}
 	if err := c.Call("textDocument/definition", pos(uri, lsptest.At(src, "<warning>", 0, 2)), &locs); err != nil {
@@ -456,7 +460,7 @@ refunds: section {
 // a hover shows the icon's picture.
 func TestIconCompletionAndHover(t *testing.T) {
 	f := newFixture(t)
-	src := strings.Replace(indexSrc, `import("std/schema@1", "std/types@1")`, `import("std/schema@1", "std/types@1", "std/site@1")`, 1)
+	src := strings.Replace(indexSrc, `import("std/schema@1", "std/spec@3")`, `import("std/schema@1", "std/spec@3", "std/site@2")`, 1)
 	src = strings.Replace(src, "guide: section {", "@icon(\"book-o\")\nguide: section {", 1)
 	f.c.Replace(f.indexURI, src)
 	l := complete(t, f.c, f.indexURI, lsptest.At(src, `"book-o"`, 0, 7), "")
@@ -478,11 +482,11 @@ func TestIconCompletionAndHover(t *testing.T) {
 
 // In a rule's signature, completion offers the nodes of the kinds a rule's
 // references may name, features among them, in a command's the kinds in
-// spec.touchable, and in an op's first place types too; hover on a node
+// types.touchable, and in a call's first place types too; hover on a node
 // names each reference with what it means, and the feature it stands in.
 func TestReferenceCompletionAndHover(t *testing.T) {
 	dir := t.TempDir()
-	src := `import("std/types@1")
+	src := `import("std/spec@3")
 
 fast: goal {{ Refunds are quick. }}
 
@@ -504,9 +508,9 @@ Refund: type {
 
 c: command("refund", l)
 
-shop: api {
+shop: service {
   @see(fast)
-  refund(): op(R, late)
+  refund(): call(R, late)
 }
 
 safety: feature<security> {{ What keeps refunds safe. }}
@@ -531,9 +535,9 @@ customer: actor {{ Someone who paid. }}
 	if !l.has("late") || !l.has("other") || l.has("fast") || l.has("Refund") {
 		t.Errorf("in a command's references: %v", l.labels())
 	}
-	l = complete(t, c, uri, lsptest.At(src, "op(R", 0, 4), "")
+	l = complete(t, c, uri, lsptest.At(src, "call(R", 0, 6), "")
 	if !l.has("Refund") || !l.has("late") || l.has("fast") {
-		t.Errorf("in an op's first place: %v", l.labels())
+		t.Errorf("in a call's first place: %v", l.labels())
 	}
 	var h struct {
 		Contents struct{ Value string }
@@ -548,7 +552,7 @@ customer: actor {{ Someone who paid. }}
 		t.Fatal(err)
 	}
 	if !strings.Contains(h.Contents.Value, "references `late` (carries out), `fast` (see also)") {
-		t.Errorf("hover on an op:\n%s", h.Contents.Value)
+		t.Errorf("hover on a call:\n%s", h.Contents.Value)
 	}
 	// A rule in a feature names it, and the feature it joins.
 	if err := c.Call("textDocument/hover", pos(uri, lsptest.At(src, "in_refunds:", 0, 1)), &h); err != nil {
@@ -570,7 +574,7 @@ customer: actor {{ Someone who paid. }}
 // std/spec's motivation on a rule, never the kinds in it.
 func TestHoverReferenceCategories(t *testing.T) {
 	dir := t.TempDir()
-	src := `import("std/types@1", "std/schema@1")
+	src := `import("std/spec@3", "std/spec@3", "std/schema@1")
 
 /// Who a team rule is for.
 audience: category
@@ -658,7 +662,7 @@ func TestPreviewRequest(t *testing.T) {
 // its definition and references land on the invocation, in the file, and
 // it can't be renamed in place.
 func TestMacroProducedNodes(t *testing.T) {
-	src := `import("std/schema@1")
+	src := `import("std/schema@1", "std/spec@3")
 
 writer: actor {{ Writes the spec. }}
 
@@ -706,7 +710,7 @@ see: section {{ As [guide.one_behaviour] says. }}
 // are no errors, an edit to it reaches the invocation, its inserts lead
 // back to the macro's parameters, and the source string leads to it.
 func TestMacroTemplateFile(t *testing.T) {
-	src := `import("std/schema@1")
+	src := `import("std/schema@1", "std/site@2", "std/spec@3")
 
 writer: actor {{ Writes the spec. }}
 
@@ -795,7 +799,7 @@ func TestDirectiveHoverAndSignatureHelp(t *testing.T) {
 		}
 		ActiveParameter int
 	}
-	if err := f.c.Call("textDocument/signatureHelp", pos(f.indexURI, lsptest.At(indexSrc, `"std/types@1"`, 0, 1)), &sh); err != nil {
+	if err := f.c.Call("textDocument/signatureHelp", pos(f.indexURI, lsptest.At(indexSrc, `"std/spec@3"`, 0, 1)), &sh); err != nil {
 		t.Fatal(err)
 	}
 	if len(sh.Signatures) != 1 || !strings.HasPrefix(sh.Signatures[0].Label, "import(entries<variadic>: String, as?: Any)") || len(sh.Signatures[0].Parameters) != 2 {

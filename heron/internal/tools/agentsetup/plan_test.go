@@ -11,7 +11,7 @@ import (
 
 var updateGoldens = flag.Bool("update", false, "update the golden files")
 
-const planTree = `import("std/doc@1", "std/agents@1")
+const planTree = `import("std/doc@2", "std/agents@2", "std/spec@3")
 
 library: feature {
   | Lend books to members.
@@ -279,7 +279,7 @@ project(".") {
 // budget drops one.
 func TestRootRulesListEveryCommand(t *testing.T) {
 	var src strings.Builder
-	src.WriteString("import(\"std/doc@1\", \"std/impl@1\")\n\nproject(\".\") {\n")
+	src.WriteString("import(\"std/doc@2\", \"std/impl@1\")\n\nproject(\".\") {\n")
 	for i := 0; i < 12; i++ {
 		fmt.Fprintf(&src, "  c%02d: task<command> do {\n    log(\"x\")\n  }\n\n", i)
 	}

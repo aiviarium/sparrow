@@ -49,7 +49,7 @@ func wantDiagContaining(t *testing.T, res *check.Result, sub string) {
 	t.Errorf("no diagnostic containing %q in %v", sub, diagStrings(res))
 }
 
-const implKinds = `import("std/doc@1", "std/impl@1")
+const implKinds = `import("std/doc@2", "std/impl@1", "std/spec@3")
 
 refunds: feature {
   late: rule {
@@ -101,7 +101,7 @@ p: project(path = "p") {
 // Contract coverage counts the rules whose subject is a part or the
 // system, and those a contract entry implements or an error links.
 func TestContractCoverage(t *testing.T) {
-	src := `import("std/doc@1", "std/types@1")
+	src := `import("std/doc@2", "std/spec@3", "std/types@3")
 
 payments: part {{ Takes the buyer's money. }}
 

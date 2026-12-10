@@ -75,7 +75,9 @@ x: section {
 }
 
 func TestAnnotationPlacement(t *testing.T) {
-	wantOnly(t, lintFiles(t, map[string]string{"index.heron": `@exit(3)
+	wantOnly(t, lintFiles(t, map[string]string{"index.heron": `import("std/spec@3")
+
+@exit(3)
 NotFound: error(404) {
   title = "not found"
 }
@@ -99,7 +101,7 @@ a: service {
 }
 
 func TestTagKind(t *testing.T) {
-	wantOnly(t, lintFiles(t, map[string]string{"index.heron": `import("std/schema@1", "std/types@1")
+	wantOnly(t, lintFiles(t, map[string]string{"index.heron": `import("std/schema@1")
 listing: kind(modes = [structure]) {
   accept(prose)
 }
@@ -147,28 +149,28 @@ func TestPreludeImportFixes(t *testing.T) {
 	for _, tt := range []struct{ name, src, want string }{
 		{
 			"beside a later entry",
-			"import(\"std/doc@1\", \"std/site@1\")\ninclude(\"./a.heron\")\n",
-			"import(\"std/site@1\")\ninclude(\"./a.heron\")\n",
+			"import(\"std/doc@2\", \"std/site@2\")\ninclude(\"./a.heron\")\n",
+			"import(\"std/site@2\")\ninclude(\"./a.heron\")\n",
 		},
 		{
 			"the last entry",
-			"import(\"std/schema@1\", \"std/doc@1\")\ninclude(\"./a.heron\")\n",
+			"import(\"std/schema@1\", \"std/doc@2\")\ninclude(\"./a.heron\")\n",
 			"import(\"std/schema@1\")\ninclude(\"./a.heron\")\n",
 		},
 		{
 			"the only entry",
-			"import(\"std/doc@1\")\ninclude(\"./a.heron\")\n",
+			"import(\"std/doc@2\")\ninclude(\"./a.heron\")\n",
 			"include(\"./a.heron\")\n",
 		},
 		{
 			"two entries",
-			"import(\"std/doc@1\", \"std/types@2\")\ninclude(\"./a.heron\")\n",
+			"import(\"std/doc@2\", \"std/types@3\")\ninclude(\"./a.heron\")\n",
 			"include(\"./a.heron\")\n",
 		},
 		{
 			"an aliased entry is reported without a fix",
-			"import(\"std/doc@1\", as = staff)\ninclude(\"./a.heron\")\n",
-			"import(\"std/doc@1\", as = staff)\ninclude(\"./a.heron\")\n",
+			"import(\"std/doc@2\", as = staff)\ninclude(\"./a.heron\")\n",
+			"import(\"std/doc@2\", as = staff)\ninclude(\"./a.heron\")\n",
 		},
 	} {
 		files := map[string]string{
@@ -219,7 +221,7 @@ func TestPreludeImportFixes(t *testing.T) {
 // A check task names a node, and one inside a project names a node of the
 // subtrees that project implements.
 func TestCheckLints(t *testing.T) {
-	wantOnly(t, lintFiles(t, map[string]string{"index.heron": `import("std/impl@1")
+	wantOnly(t, lintFiles(t, map[string]string{"index.heron": `import("std/impl@1", "std/spec@3")
 
 area: feature {
   | An area.
@@ -259,20 +261,15 @@ func TestStdLintsClean(t *testing.T) {
 	r := registry.New()
 	Register(r)
 	res := resolve.New(resolve.NewLoader())
-	ents, _ := os.ReadDir(filepath.Join("..", "..", "..", "std"))
-	for _, e := range ents {
-		if !e.IsDir() {
+	for _, imp := range resolve.StdImports() {
+		p, _ := res.Package(imp)
+		if p == nil {
+			t.Errorf("%s doesn't resolve", imp)
 			continue
 		}
-		for _, major := range []string{"@1", "@2"} {
-			p, _ := res.Package("std/" + e.Name() + major)
-			if p == nil {
-				continue
-			}
-			c, _ := types.Check(p.Tree)
-			for _, d := range Run(r, &check.Result{Tree: p.Tree, Checker: c}) {
-				t.Errorf("std/%s%s: %s: %s", e.Name(), major, d.Code, d.Message)
-			}
+		c, _ := types.Check(p.Tree)
+		for _, d := range Run(r, &check.Result{Tree: p.Tree, Checker: c}) {
+			t.Errorf("%s: %s: %s", imp, d.Code, d.Message)
 		}
 	}
 }
@@ -282,7 +279,7 @@ func TestStdLintsClean(t *testing.T) {
 // that differs is kept.
 func TestRedundantCode(t *testing.T) {
 	dir := t.TempDir()
-	src := `import("std/proto@2", "std/jsonrpc@2")
+	src := `import("std/proto@2", "std/jsonrpc@2", "std/spec@3")
 x: service {
   a(): call
 }

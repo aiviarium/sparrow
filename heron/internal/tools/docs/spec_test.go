@@ -9,7 +9,7 @@ import (
 )
 
 // specSrc holds one of each kind std/spec gives a specification.
-const specSrc = `import("std/doc@1", "std/types@2", "std/http@2", "std/site@1")
+const specSrc = `import("std/doc@2", "std/spec@3", "std/types@3", "std/http@2", "std/site@2")
 
 Status: enum {
   OPEN: Self
@@ -119,7 +119,7 @@ func TestSpecKindsRender(t *testing.T) {
 
 // groupSrc has three rules of one part in a row, then a term and an example,
 // then a fourth rule: what a subject group gathers and what ends it.
-const groupSrc = `import("std/doc@1", "std/site@1")
+const groupSrc = `import("std/doc@2", "std/site@2", "std/spec@3")
 
 desk: part {{ The support desk. }}
 
@@ -253,7 +253,7 @@ func TestHiddenSubjectGroupIsHeadless(t *testing.T) {
 // never expanded into its kinds; a Ref type names the category as written.
 func TestReferenceCategoriesRender(t *testing.T) {
 	dir := t.TempDir()
-	src := `import("std/doc@1", "std/types@1", "std/schema@1", "std/site@1")
+	src := `import("std/doc@2", "std/spec@3", "std/types@3", "std/schema@1", "std/site@2")
 
 site {
   schema = ["std/spec"]

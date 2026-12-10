@@ -11,7 +11,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 )
 
-const iconTree = `import("std/doc@1", "std/site@1")
+const iconTree = `import("std/doc@2", "std/site@2", "std/spec@3")
 
 @icon("compass")
 area: section {
