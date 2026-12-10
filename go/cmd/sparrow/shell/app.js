@@ -1,20 +1,27 @@
-// The page: signs in, lists the hub's facets, opens a facet's view and draws
-// what view.js plans. It talks to the hub through the hosted HTTP bridge alone.
-import { describe, formInput, kind, members, openBody, plan, present, problemText, reloadable, request, shape, thenLink, title, viewsRoute, words } from './view.js'
+// The page: signs in, lists the hub's facets, opens a facet's view or its
+// explorer and draws what view.js plans. Where it is lives in the address's
+// fragment, so a link, a reload and back and forward all work. It talks to
+// the hub through the hosted HTTP bridge alone.
+import { checkForm, describe, explorer, formInput, groups, hashOf, kind, members, openBody, plan, present, problem, reloadable, request, routeOf, shape, thenLink, title, viewsRoute, words } from './view.js'
 
-const el = (tag, attrs = {}, ...kids) => {
+const kids = (list) => list.flat().filter((x) => x != null && x !== false) // `a && b` leaves out what isn't there
+const el = (tag, attrs = {}, ...rest) => {
   const e = document.createElement(tag)
   for (const [k, v] of Object.entries(attrs)) {
     if (k.startsWith('on')) e.addEventListener(k.slice(2), v)
     else if (v !== undefined) k in e ? (e[k] = v) : e.setAttribute(k, v)
   }
-  e.append(...kids.flat().filter((x) => x != null))
+  e.append(...kids(rest))
   return e
 }
-const main = document.getElementById('view')
+const put = (parent, ...rest) => parent.replaceChildren(...kids(rest))
+const $ = (id) => document.getElementById(id)
+const note = (text, cls = '') => el('p', { class: ('note ' + cls).trim() }, text)
+const live = () => el('span', { class: 'live' }, 'Live')
+const main = $('view')
 let token = ''
 let model = null
-let ctx = null // the open view: its listed facet, what aborts it, its forms and its shows
+let ctx = null // the open page: its facet, what aborts it, its forms and its shows
 
 class Problem extends Error {
   constructor(p) {
@@ -66,37 +73,115 @@ async function load() {
   model = describe(await res.json())
 }
 
-// -- Signing in and the facets.
+// -- Signing in and out.
+
+// The token lives as long as the tab does, so a reload stays signed in.
+function saved(t) {
+  try {
+    if (t === undefined) return sessionStorage.getItem('token') ?? ''
+    t ? sessionStorage.setItem('token', t) : sessionStorage.removeItem('token')
+  } catch { /* no storage: sign in again after a reload */ }
+  return ''
+}
 
 async function signIn(t) {
   token = t
   try {
     await load()
   } catch (e) {
-    main.replaceChildren(el('p', { class: 'error' }, e.message))
+    token = ''
+    saved('')
+    main.replaceChildren(el('p', { class: 'error', role: 'alert' }, e.problem?.code === 'unauthenticated' ? "The hub didn't accept the token." : `The hub can't be used: ${e.message}`))
     return
   }
-  document.getElementById('facets').replaceChildren(...Object.keys(model.facets).map((name) => el('button', { class: 'link', onclick: () => open(name) }, name)))
-  main.replaceChildren(el('p', { class: 'note' }, 'Choose a facet.'))
+  saved(t)
+  document.documentElement.dataset.signed = 'in'
+  $('hub').textContent = model.title ?? 'Sparrow hub'
+  render()
 }
 
-document.getElementById('login').addEventListener('submit', (e) => {
+function signOut() {
+  ctx?.abort.abort()
+  ctx = model = null
+  token = ''
+  saved('')
+  document.documentElement.dataset.signed = 'out'
+  main.replaceChildren(note("Signed out. Sign in with a token to list the hub's facets."))
+}
+
+// A token in the address's fragment signs in, and goes from the address and the history.
+function takeToken() {
+  const hash = location.hash.slice(1)
+  const found = /(^|&)token=([^&]*)/.exec(hash)
+  if (!found) return ''
+  const rest = hash.replace(found[0], '').replace(/^&/, '')
+  history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : ''))
+  return decodeURIComponent(found[2])
+}
+
+$('login').addEventListener('submit', (e) => {
   e.preventDefault()
-  signIn(document.getElementById('token').value.trim())
+  signIn($('token').value.trim())
+  $('token').value = ''
 })
-const fragment = /token=([^&]+)/.exec(location.hash)
-if (fragment) {
-  history.replaceState(null, '', location.pathname + location.search) // the token stays out of the history
-  signIn(decodeURIComponent(fragment[1]))
+$('signout').addEventListener('click', signOut)
+$('filter').addEventListener('input', () => model && drawNav(routeOf(location.hash)))
+addEventListener('hashchange', () => {
+  const t = takeToken()
+  if (t) signIn(t)
+  else if (model) render()
+})
+const start = takeToken() || saved()
+if (start) signIn(start)
+
+// -- The facets and where we are.
+
+const go = (route) => (hashOf(route) === location.hash ? render() : (location.hash = hashOf(route)))
+
+function render() {
+  const r = routeOf(location.hash)
+  drawNav(r)
+  if (r.facet) return openFacet(r)
+  ctx?.abort.abort()
+  ctx = null
+  main.replaceChildren(el('h1', {}, model.title ?? 'Sparrow hub'), note(`${Object.keys(model.facets).length} facets. Choose one from the list.`))
+}
+
+function drawNav(r) {
+  const shown = groups(model, $('filter').value)
+  put($('facets'),
+    shown.map((g) =>
+      el('section', {}, g.prefix && el('h2', {}, g.prefix), el('ul', {}, g.names.map((name) =>
+        el('li', {}, el('a', { href: hashOf({ facet: name }), 'aria-current': name === r.facet ? 'page' : undefined }, g.prefix ? name.slice(g.prefix.length + 1) : name)))))),
+    !shown.length && note('No facet matches.'))
+}
+
+// The page of a facet: where it is, its description, then its main or named view, or its explorer.
+function openFacet(r) {
+  ctx?.abort.abort()
+  const f = model.facets[r.facet]
+  if (!f) return main.replaceChildren(el('p', { class: 'error', role: 'alert' }, `The hub has no facet ${r.facet}.`))
+  const c = (ctx = { listed: r.facet, abort: new AbortController(), forms: [], shows: [], fold: r.api, h1: el('h1'), body: el('div') })
+  const tab = (label, route, on) => el('a', { href: hashOf(route), 'aria-current': on ? 'page' : undefined }, label)
+  const here = r.api ? 'API' : r.view && words(r.view)
+  put(main,
+    el('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, tab('Facets', {}), ' / ', here ? [tab(r.facet, { facet: r.facet }), ' / ', here] : r.facet),
+    c.h1,
+    !r.view && f.description && el('p', { class: 'doc' }, f.description),
+    el('nav', { class: 'tabs' }, tab('Views', { facet: r.facet }, !r.api), tab('API', { facet: r.facet, api: true }, r.api)),
+    c.body,
+  )
+  if (r.api) return paint(c, explorer(f))
+  const t = r.input && f.types[r.input.type]
+  return openView(c, r.view, t && { type: r.input.type, schema: t.schema, value: r.input.value })
 }
 
 // -- Opening a view (sparrow.views.serving.which_facet, rendering.changes).
 
-async function open(listed, name = '', input) {
-  ctx?.abort.abort()
-  const c = (ctx = { listed, abort: new AbortController(), forms: [], shows: [] })
-  main.replaceChildren(el('p', { class: 'note' }, 'Opening...'))
-  let route = viewsRoute(model, listed)
+async function openView(c, name, input) {
+  c.h1.textContent = c.listed
+  c.body.replaceChildren(note('Opening...', 'busy'))
+  let route = viewsRoute(model, c.listed)
   let said
   for (;;) {
     let first = true
@@ -104,11 +189,14 @@ async function open(listed, name = '', input) {
       if (!route.me) throw new Problem({ code: 'unimplemented', detail: 'the hub has no views facet' })
       for await (const v of await call(route.me, openBody(route, name, input), c.abort.signal)) {
         if (c !== ctx) return
-        if (!first) await load() // the new view reads the schema as it is now
+        if (!first) {
+          await load() // the new view reads the schema as it is now
+          drawNav(routeOf(location.hash))
+        }
         paint(c, v, input, said)
         first = false
       }
-      if (c === ctx) main.append(el('p', { class: 'note' }, 'The view ended. Choose it again to reopen it.'))
+      if (c === ctx) c.body.append(note('The view ended.'), el('button', { onclick: () => openView(c, name, input) }, 'Open it again'))
       return
     } catch (e) {
       if (c !== ctx || e.name === 'AbortError') return
@@ -117,24 +205,23 @@ async function open(listed, name = '', input) {
         said = "The facet's own views aren't available; this is the hub's view of it."
         continue
       }
-      main.append(failure(model.facets[listed], e))
+      c.body.replaceChildren(failure(model.facets[c.listed], e))
       return
     }
   }
 }
 
 function paint(c, v, input, said) {
-  const f = model.facets[c.listed]
   const kept = c.forms.map((x) => ({ id: x.id, values: x.read(), taken: false }))
   c.forms = []
   c.shows = []
-  const body = el('div')
-  main.replaceChildren(...[el('h1', {}, v.title ?? c.listed), said && el('p', { class: 'note' }, said), body].filter(Boolean))
+  c.h1.textContent = v.title ?? c.listed
+  put(c.body, said && note(said))
   if (input?.type !== v.input) {
-    body.append(el('p', { class: 'note' }, v.input === undefined ? 'The view takes no input, and the link built one.' : 'The view takes an input, and the link built none or another.'))
+    c.body.append(note(v.input === undefined ? 'The view takes no input, and the link built one.' : 'The view takes an input, and the link built none or another.'))
     return
   }
-  mount(plan(model, f, v.body, input ? { input } : {}), body, c, kept)
+  mount(plan(model, model.facets[c.listed], v.body, input ? { input } : {}), c.body, c, kept)
 }
 
 function mount(nodes, parent, c, kept) {
@@ -144,13 +231,13 @@ function mount(nodes, parent, c, kept) {
 function node(n, c, kept) {
   switch (n.t) {
     case 'text': return el('p', {}, n.text)
-    case 'note': return el('p', { class: 'note' }, n.text)
+    case 'note': return note(n.text)
     case 'group': {
-      const g = el('section', {}, n.title && el('h2', {}, n.title))
+      const g = c.fold ? el('details', {}, el('summary', {}, n.title)) : el('section', {}, n.title && el('h2', {}, n.title))
       mount(n.body, g, c, kept)
       return g
     }
-    case 'link': return el('p', {}, el('button', { class: 'link', onclick: () => open(c.listed, n.view, n.input) }, n.label))
+    case 'link': return el('p', {}, el('a', { href: hashOf({ facet: c.listed, view: n.view, input: n.input }) }, n.label))
     case 'show': return showNode(n, c, kept)
     default: return formNode(n, c, kept)
   }
@@ -159,137 +246,198 @@ function node(n, c, kept) {
 // -- Values and errors.
 
 function tree(t) {
+  const empty = (what) => el('span', { class: 'note' }, what)
   switch (t.k) {
     case 'text': return el('span', {}, t.v)
     case 'fields': return el('dl', {}, t.f.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, tree(v))]))
-    case 'list': return el('ul', {}, t.items.map((x) => el('li', {}, tree(x))))
-    case 'map': return el('dl', {}, t.entries.flatMap(([k, v]) => [el('dt', {}, tree(k)), el('dd', {}, tree(v))]))
-    case 'variant': return el('span', {}, el('b', {}, t.title + ': '), tree(t.v))
+    case 'list': return t.items.length ? el('ul', {}, t.items.map((x) => el('li', {}, tree(x)))) : empty('No items')
+    case 'table': return t.rows.length ? table(t.head, t.rows.map((cells) => ({ cells }))) : empty('No items')
+    case 'map': return t.entries.length ? el('dl', {}, t.entries.flatMap(([k, v]) => [el('dt', {}, tree(k)), el('dd', {}, tree(v))])) : empty('No entries')
+    case 'variant': return el('span', { class: 'variant' }, el('b', {}, t.title), tree(t.v))
   }
   return null
 }
 
-function blocks(box, list, c, kept) {
-  for (const b of list) {
+// A table: a row of cells (trees) for each item, and where an item has actions (nodes) a last column for them.
+function table(head, rows, c, kept) {
+  const acts = rows.some((r) => r.each?.length)
+  return el('table', {},
+    el('thead', {}, el('tr', {}, head.map((h) => el('th', { scope: 'col' }, h)), acts && el('th', { scope: 'col' }, 'Actions'))),
+    el('tbody', {}, rows.map((r) => el('tr', {}, r.cells.map((x) => el('td', {}, tree(x))), acts && el('td', { class: 'acts' }, (r.each ?? []).map((n) => node(n, c, kept)))))))
+}
+
+// What a display makes of a value, drawn into a box.
+function blocks(box, p, c, kept) {
+  if (!p.blocks.length) return box.append(note(p.list ? 'No items.' : 'Nothing to show.'))
+  if (p.head) return box.append(table(p.head, p.blocks, c, kept))
+  for (const b of p.blocks) {
     const it = el('div', { class: 'item' }, tree(b.tree))
     mount(b.each, it, c, kept)
     box.append(it)
   }
 }
 
-const failure = (f, e) => el('p', { class: 'error' }, e.problem ? problemText(f, e.problem) : e.message)
+function failure(f, e) {
+  if (!e.problem) return el('p', { class: 'error', role: 'alert' }, e.message)
+  const p = problem(model, f, e.problem)
+  return el('div', { class: 'error', role: 'alert' },
+    el('p', {}, el('b', {}, p.title), ' ', el('code', {}, [p.status, p.code].filter(Boolean).join(' '))),
+    p.detail && el('p', {}, p.detail),
+    p.details && el('div', {}, el('b', {}, p.details.title), tree(p.details.tree)))
+}
 
 // -- Shows.
 
 function showNode(n, c, kept) {
   const list = el('div')
-  const end = el('div')
+  const status = el('div', { class: 'status' })
   const run = async () => {
-    list.replaceChildren()
-    end.replaceChildren()
+    if (!list.hasChildNodes()) status.replaceChildren(note('Loading...', 'busy'))
     try {
-      if (!n.me) return blocks(list, present(model, n.f, n.schema, n.value, n.display, n.at), c, kept)
-      const out = await call(n.me, n.input, c.abort.signal)
-      if (!n.me.outStream) return blocks(list, present(model, n.f, n.schema, out, n.display, n.at), c, kept)
+      const out = n.me ? await call(n.me, n.input, c.abort.signal) : n.value
+      if (!n.me?.outStream) {
+        const next = el('div')
+        blocks(next, present(model, n.f, n.schema, out, n.display, n.at), c, kept)
+        list.replaceChildren(...next.childNodes)
+        return status.replaceChildren()
+      }
+      list.replaceChildren()
+      status.replaceChildren(live())
       for await (const x of out) {
         if (n.display?.latest) list.replaceChildren()
         blocks(list, present(model, n.f, n.schema, x, n.display, n.at), c, kept)
       }
-      end.append(el('p', { class: 'note' }, 'The stream ended.'))
+      status.replaceChildren(note('The stream ended.'))
     } catch (e) {
-      if (e.name !== 'AbortError') end.append(failure(n.f, e))
+      if (e.name !== 'AbortError') status.replaceChildren(failure(n.f, e))
     }
   }
   if (reloadable(n)) c.shows.push(run)
   run()
-  return el('div', {}, list, end)
+  return el('div', { class: 'show' }, status, list)
 }
 
 // -- Forms and actions (sparrow.views.rendering.calls).
 
+// A confirmation, in a dialog: whether the person agreed.
+function ask(question, label) {
+  const d = $('ask')
+  d.querySelector('p').textContent = question
+  d.querySelector('[value=ok]').textContent = label
+  d.returnValue = ''
+  return new Promise((done) => {
+    d.addEventListener('close', () => done(d.returnValue === 'ok'), { once: true })
+    d.showModal()
+  })
+}
+
 function formNode(n, c, kept) {
   const old = kept.find((x) => x.id === n.me.id && !x.taken)
   if (old) old.taken = true
-  const rows = n.entries.map((e) => ({ name: e.name, row: row(e.name ? title(e.schema, e.name) : n.me.title, entry(e.schema, old?.values[e.name], e.required), !e.required, old?.values[e.name] !== undefined) }))
+  const rows = n.entries.map((e) => {
+    const was = old?.values[e.name]
+    return { name: e.name, row: row(e.name ? title(e.schema, e.name) : n.me.title, helpOf(e.schema), entry(e.schema, was, e.required), e.required, was !== undefined) }
+  })
   const read = () => Object.fromEntries(rows.map((r) => [r.name, r.row.get()]))
   if (n.t === 'form') c.forms.push({ id: n.me.id, read })
-  const out = el('div')
+  const out = el('div', { class: 'out', 'aria-live': 'polite' })
   const button = el('button', { type: 'submit' }, n.label)
-  const box = el('form', {}, rows.map((r) => r.row.el), button, out)
+  const box = el('form', { novalidate: true, class: n.t }, rows.map((r) => r.row.el), button, out)
   box.addEventListener('submit', async (ev) => {
     ev.preventDefault()
-    if (n.confirm && !confirm(n.confirm)) return
-    button.disabled = true // one call for each press
-    out.replaceChildren()
+    const status = el('div', { class: 'status' }) // the stream's mark, or what went wrong
+    out.replaceChildren(status)
+    let entered
     try {
-      const result = await call(n.me, formInput(model, n, read()), c.abort.signal)
+      entered = read()
+    } catch (e) {
+      return out.append(el('p', { class: 'error', role: 'alert' }, e.message))
+    }
+    const bad = checkForm(model, n, entered)
+    if (bad.length) return out.append(el('ul', { class: 'error', role: 'alert' }, bad.map((b) => el('li', {}, [...b.at, b.msg].join(' ')))))
+    if (n.confirm && !(await ask(n.confirm, n.label))) return
+    button.disabled = true // one call for each press
+    box.setAttribute('aria-busy', 'true')
+    try {
+      const result = await call(n.me, formInput(model, n, entered), c.abort.signal)
       if (n.me.outStream) {
+        status.replaceChildren(live())
         for await (const x of result) blocks(out, present(model, n.f, n.me.output, x, n.result, n.at), c, kept)
-        out.append(el('p', { class: 'note' }, 'The stream ended.'))
+        status.replaceChildren(note('The stream ended.'))
       } else if (n.then) {
         const l = thenLink(model, n, result)
-        return l.t === 'link' ? open(c.listed, l.view, l.input) : out.append(el('p', { class: 'note' }, l.text))
+        return l.t === 'link' ? go({ facet: c.listed, view: l.view, input: l.input }) : out.append(note(l.text))
+      } else if (kind(shape(model, n.me.output)) === 'unit') {
+        out.append(el('p', { class: 'ok' }, 'Done.'))
       } else {
         blocks(out, present(model, n.f, n.me.output, result, n.result, n.at), c, kept)
       }
       await Promise.all(c.shows.map((run) => run())) // what the call changed
     } catch (e) {
-      if (e.name !== 'AbortError') out.append(failure(n.f, e))
+      if (e.name !== 'AbortError') status.replaceChildren(failure(n.f, e))
     } finally {
       button.disabled = false
+      box.removeAttribute('aria-busy')
     }
   })
   return box
 }
 
-// A labelled entry, with a way to leave it unset where it is optional.
-function row(label, e, optional, on) {
-  const wrap = optional ? el('fieldset', { class: 'bare', disabled: !on }, e.el) : e.el
-  const use = optional && el('input', { type: 'checkbox', checked: on, title: 'Set a value', onchange: (ev) => (wrap.disabled = !ev.target.checked) })
-  return { el: el('label', { class: 'row' }, el('span', {}, label), use || null, wrap), get: () => (!optional || use.checked ? e.get() : undefined) }
+const helpOf = (s) => s.description ?? shape(model, s).description
+let uid = 0
+
+// A labelled entry, with its help, a mark where it is required, and a way to leave it unset where it is optional.
+function row(label, help, e, required, on) {
+  const id = 'e' + ++uid
+  if (e.control) e.control.id = id
+  const wrap = required ? e.el : el('fieldset', { class: 'bare', disabled: !on }, e.el)
+  const use = !required && el('input', { type: 'checkbox', checked: on, 'aria-label': 'Set ' + label, onchange: (ev) => (wrap.disabled = !ev.target.checked) })
+  const text = el(e.control ? 'label' : 'span', { class: 'label', ...(e.control && { for: id }) }, label, required && el('b', { class: 'req', title: 'Required' }, '*'))
+  return { el: el('div', { class: 'row' }, el('div', { class: 'head' }, use, text), help && el('small', { class: 'help' }, help), wrap), get: () => (required || use.checked ? e.get() : undefined) }
 }
 
-const FORMATS = { email: 'email', uri: 'url', date: 'date', time: 'time', password: 'password' }
+const TYPES = { email: 'email', uri: 'url', date: 'date', password: 'password' }
+const HINTS = { time: '12:30:00Z', 'date-time': '2026-01-31T12:30:00Z' }
 
 // An entry that takes the values of a type, and returns them as JSON (undefined where unset).
 function entry(s, init, required = true) {
   const u = shape(model, s)
-  const k = kind(u)
-  const field = (node, get) => ({ el: node, get })
-  switch (k) {
+  const field = (node, get, control) => ({ el: node, get, control })
+  switch (kind(u)) {
     case 'unit': return field(el('span'), () => null)
     case 'bool': {
       const i = el('input', { type: 'checkbox', checked: !!init })
-      return field(i, () => i.checked)
+      return field(i, () => i.checked, i)
     }
     case 'enum': {
       const sel = el('select', {}, u.enum.map((v) => el('option', { value: v, selected: v === init }, words(v))))
-      return field(sel, () => sel.value)
+      return field(sel, () => sel.value, sel)
     }
     case 'number': {
-      const i = el('input', { type: 'number', step: u.type === 'integer' ? 1 : 'any', min: u.minimum, max: u.maximum, value: init ?? '', required })
-      return field(i, () => (i.value === '' ? undefined : Number(i.value)))
+      const i = el('input', { type: 'number', step: u.type === 'integer' ? 1 : 'any', min: u.minimum, max: u.maximum, value: init ?? '' })
+      return field(i, () => (i.value === '' ? undefined : Number(i.value)), i)
     }
     case 'text': case 'bytes': {
-      const i = el('input', { type: FORMATS[u.format] ?? 'text', minLength: u.minLength, maxLength: u.maxLength, pattern: u.pattern, value: init ?? '', required: required && u.minLength > 0 })
-      return field(i, () => (i.value === '' && !required ? undefined : i.value))
+      const i = el('input', { type: TYPES[u.format] ?? 'text', minLength: u.minLength, maxLength: u.maxLength, placeholder: HINTS[u.format] ?? (kind(u) === 'bytes' ? 'base64' : undefined), value: init ?? '' })
+      return field(i, () => (i.value === '' && !required ? undefined : i.value), i)
     }
     case 'struct': {
-      const rows = members(model, u).map(([name, , c]) => [name, row(title(c, name), entry(c, init?.[name], u.required.includes(name)), !u.required.includes(name), init?.[name] !== undefined)])
+      const rows = members(model, u).map(([name, , c]) => [name, row(title(c, name), helpOf(c), entry(c, init?.[name], u.required.includes(name)), u.required.includes(name), init?.[name] !== undefined)])
       return field(el('fieldset', {}, rows.map((r) => r[1].el)), () => Object.fromEntries(rows.map(([n, r]) => [n, r.get()]).filter((x) => x[1] !== undefined)))
     }
     case 'union': {
       const ms = members(model, u)
-      const sel = el('select', {}, ms.map(([n, , c]) => el('option', { value: n, selected: n in (init ?? {}) }, title(c, n))))
+      const sel = el('select', { 'aria-label': 'Variant' }, ms.map(([n, , c]) => el('option', { value: n, selected: n in (init ?? {}) }, title(c, n))))
       const holder = el('div')
       let sub
       const pick = () => {
-        sub = entry(ms.find((x) => x[0] === sel.value)[2], init?.[sel.value])
-        holder.replaceChildren(sub.el)
+        const [, , c] = ms.find((x) => x[0] === sel.value)
+        sub = entry(c, init?.[sel.value])
+        put(holder, helpOf(c) && el('small', { class: 'help' }, helpOf(c)), sub.el)
       }
       sel.addEventListener('change', () => { init = undefined; pick() })
       pick()
-      return field(el('div', {}, sel, holder), () => ({ [sel.value]: sub.get() }))
+      return field(el('div', { class: 'union' }, sel, holder), () => ({ [sel.value]: sub.get() }))
     }
     case 'list': {
       const m = many(init ?? [], (v) => entry(u.items, v), u.maxItems)
@@ -301,13 +449,19 @@ function entry(s, init, required = true) {
       const m = many(pair ? init ?? [] : Object.entries(init ?? {}), ([a, b] = []) => {
         const x = entry(ks, a)
         const y = entry(vs, b)
-        return field(el('span', {}, x.el, y.el), () => [x.get(), y.get()])
+        return field(el('span', { class: 'pair' }, x.el, y.el), () => [x.get(), y.get()])
       }, u.maxItems)
       return field(m.el, () => (pair ? m.get() : Object.fromEntries(m.get())))
     }
   }
   const t = el('textarea', { value: init === undefined ? '' : JSON.stringify(init), placeholder: 'JSON' })
-  return field(t, () => (t.value.trim() ? JSON.parse(t.value) : undefined))
+  return field(t, () => {
+    try {
+      return t.value.trim() ? JSON.parse(t.value) : undefined
+    } catch {
+      throw new Error('The JSON entered is not valid.')
+    }
+  }, t)
 }
 
 // Items to add and remove.

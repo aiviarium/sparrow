@@ -42,7 +42,7 @@ export function describe(doc) {
   const schemas = doc.components?.schemas ?? {}
   const facets = {}
   for (const t of doc.tags ?? []) {
-    facets[t.name] = { name: t.name, own: !!t['x-sparrow-own-views'], provider: t['x-sparrow-views-provider'], methods: {}, types: {} }
+    facets[t.name] = { name: t.name, description: t.description, own: !!t['x-sparrow-own-views'], provider: t['x-sparrow-views-provider'], methods: {}, types: {} }
   }
   for (const [key, schema] of Object.entries(schemas)) {
     const name = key.slice(0, key.lastIndexOf('.'))
@@ -60,13 +60,63 @@ export function describe(doc) {
       id, path,
       name: op.operationId.slice(f.name.length + 1),
       title: op.summary,
+      description: op.description,
       input: (body['application/x-ndjson'] ?? body['application/json'])?.schema ?? { type: 'null' },
       inStream: !!body['application/x-ndjson'],
       output: (ok['application/x-ndjson'] ?? ok['application/json'])?.schema ?? { type: 'null' },
       outStream: !!ok['application/x-ndjson'],
     }
   }
-  return { schemas, facets }
+  return { title: doc.info?.title, schemas, facets }
+}
+
+// -- Finding a facet and a view.
+
+/**
+ * The facets to list for a filter, in groups by the dotted prefix of their
+ * names (their name up to the last dot, none for a name without one): the
+ * group of no prefix first, then by prefix, each group's facets by name.
+ * A facet matches where its name or its description holds the filter.
+ */
+export function groups(m, filter = '') {
+  const q = filter.trim().toLowerCase()
+  const by = new Map()
+  for (const f of Object.values(m.facets)) {
+    if (q && !`${f.name}\n${f.description ?? ''}`.toLowerCase().includes(q)) continue
+    const prefix = f.name.slice(0, Math.max(f.name.lastIndexOf('.'), 0))
+    by.set(prefix, [...(by.get(prefix) ?? []), f.name])
+  }
+  const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+  return [...by].sort((a, b) => order(a[0], b[0])).map(([prefix, names]) => ({ prefix, names: names.sort(order) }))
+}
+
+/** What the fragment of an address names (sparrow.views.rendering.finding.address): the facet, the view, the view's input and whether the explorer is open. */
+export function routeOf(hash) {
+  const p = new URLSearchParams(hash.replace(/^#/, ''))
+  const route = { facet: p.get('facet') ?? '', view: p.get('view') ?? '', api: p.has('api') }
+  try {
+    const i = JSON.parse(p.get('input'))
+    if (Number.isInteger(i?.type)) route.input = { type: i.type, value: i.value }
+  } catch { /* no input, or none that reads */ }
+  return route
+}
+
+/** The fragment that names a route; routeOf reads it back. */
+export function hashOf({ facet, view, input, api }) {
+  const p = new URLSearchParams()
+  if (facet) p.set('facet', facet)
+  if (view) p.set('view', view)
+  if (input) p.set('input', JSON.stringify({ type: input.type, value: input.value }))
+  if (api) p.set('api', '')
+  return '#' + p
+}
+
+/** The explorer of a facet (sparrow.views.rendering.finding.explorer_view): a view with a group for each method, in MethodId order, holding its description and a form of its call. */
+export function explorer(f) {
+  const body = Object.values(f.methods).sort((a, b) => a.id - b.id).map((me) => ({
+    group: { title: me.title, body: [...(me.description ? [{ text: me.description }] : []), { form: { call: { method: me.id } } }] },
+  }))
+  return { body }
 }
 
 // -- Types, from JSON Schema.
@@ -300,11 +350,79 @@ export function thenLink(m, node, result) {
   return link(m, node.f, node.then, { item: { schema: node.me.output, value: result }, input: node.at.input })
 }
 
+// -- Constraints.
+
+// What each format of a string holds (sparrow.views.descriptions.constraint_formats); a password has no shape.
+const SHAPES = {
+  email: [/^[^\s@]+@[^\s@]+$/, 'an e-mail address'],
+  uri: [/^[a-z][a-z0-9+.-]*:\S*$/i, 'a URI'],
+  date: [/^\d{4}-\d{2}-\d{2}$/, 'a date, as 2026-01-31'],
+  time: [/^\d{2}:\d{2}:\d{2}(\.\d+)?(z|[+-]\d{2}:\d{2})$/i, 'a time, as 12:30:00Z'],
+}
+
+/**
+ * What a value breaks of the constraints of its type, as {at, msg} with the
+ * titles on the way to it (sparrow.views.descriptions.constraints_checked);
+ * none where it keeps them. The callee still decides on every input.
+ */
+export function check(m, s, v, at = [], required = true) {
+  const u = shape(m, s)
+  const k = kind(u)
+  if (v === undefined) return required && k !== 'unit' ? [{ at, msg: 'is required' }] : []
+  const out = []
+  const bad = (msg) => out.push({ at, msg })
+  const sub = (c, x, name, req = true) => out.push(...check(m, c, x, [...at, name], req))
+  if (k === 'number') {
+    if (typeof v !== 'number' || Number.isNaN(v)) bad('must be a number')
+    else if (u.type === 'integer' && !Number.isInteger(v)) bad('must be a whole number')
+    else if (Number(u.minimum) > v) bad(`must be at least ${u.minimum}`)
+    else if (Number(u.maximum) < v) bad(`must be at most ${u.maximum}`)
+  } else if (k === 'text') {
+    const n = [...v].length
+    if (u.minLength > n) bad(`must have at least ${u.minLength} characters`)
+    if (u.maxLength < n) bad(`must have at most ${u.maxLength} characters`)
+    const [re, what] = SHAPES[u.format] ?? []
+    if (re && !re.test(v)) bad(`must be ${what}`)
+    if (u.pattern && !matches(u.pattern, v)) bad(`must match ${u.pattern}`)
+  } else if (k === 'list' || k === 'map') {
+    const items = k === 'map' && !u.items ? Object.entries(v) : v
+    if (u.minItems > items.length) bad(`must have at least ${u.minItems} items`)
+    if (u.maxItems < items.length) bad(`must have at most ${u.maxItems} items`)
+    const [ks, vs] = k === 'list' ? [] : u.items ? u.items.prefixItems : [{ type: 'string' }, u.additionalProperties]
+    items.forEach((x, i) => (k === 'list' ? sub(u.items, x, '#' + (i + 1)) : (sub(ks, x[0], `#${i + 1} key`), sub(vs, x[1], `#${i + 1} value`))))
+  } else if (k === 'struct') {
+    for (const [name, , c] of members(m, u)) sub(c, v[name], title(c, name), u.required.includes(name))
+  } else if (k === 'union') {
+    const [name] = Object.keys(v)
+    const hit = members(m, u).find((x) => x[0] === name)
+    if (hit) sub(hit[2], v[name], title(hit[2], name))
+  }
+  return out
+}
+
+// A pattern is an I-Regexp the whole string matches; one this engine can't read is left to the callee.
+function matches(pattern, text) {
+  try { return new RegExp(`^(?:${pattern})$`, 'u').test(text) } catch { return true }
+}
+
+/** What the values entered in a form break, one {at, msg} each. */
+export function checkForm(m, node, entered) {
+  return node.entries.flatMap((e) => check(m, e.schema, entered[e.name], [e.name ? title(e.schema, e.name) : node.me.title], e.required))
+}
+
 // -- Values.
 
 const bytesLength = (b64) => Math.floor((b64.replace(/=+$/, '').length * 3) / 4)
 
-/** A value drawn by its type (sparrow.views.rendering.elements.draw_values), as a tree of text, fields, lists and maps. */
+// The columns of a table of structs: a field each, or the paths of a display.
+const columns = (m, item, paths) =>
+  (paths ?? members(m, item).map((x) => [x[1]])).flatMap((p) => {
+    const t = typeAt(m, item, p)
+    return t ? [{ path: p, schema: t.schema, title: title(t.schema, t.names.at(-1) ?? '') }] : []
+  })
+const cells = (m, f, item, cols, x) => cols.map((c) => draw(m, f, c.schema, valueAt(m, item, x, c.path)))
+
+/** A value drawn by its type (sparrow.views.rendering.elements.draw_values), as a tree of text, fields, lists, tables and maps. */
 export function draw(m, f, s, v) {
   const u = shape(m, s)
   const k = kind(u)
@@ -318,7 +436,12 @@ export function draw(m, f, s, v) {
       return { k: 'variant', title: hit ? title(hit[2], name) : name, v: draw(m, f, hit?.[2], v[name]) }
     }
     case 'enum': return { k: 'text', v: words(v) }
-    case 'list': return { k: 'list', items: v.map((x) => draw(m, f, u.items, x)) }
+    case 'list': {
+      const item = shape(m, u.items)
+      if (kind(item) !== 'struct') return { k: 'list', items: v.map((x) => draw(m, f, u.items, x)) }
+      const cols = columns(m, item)
+      return { k: 'table', head: cols.map((c) => c.title), rows: v.map((x) => cells(m, f, item, cols, x)) }
+    }
     case 'map': {
       const pairs = u.items ? v : Object.entries(v)
       const [ks, vs] = u.items ? u.items.prefixItems : [{ type: 'string' }, u.additionalProperties]
@@ -336,27 +459,37 @@ export function draw(m, f, s, v) {
 /**
  * What a display makes of one result, or of one item of a stream
  * (sparrow.views.rendering.elements.display_options): a block for each item
- * with its value drawn and the nodes of its `each`.
+ * with its value drawn and the nodes of its `each`. A list of structs is
+ * drawn as a table: `head` holds its column titles and each block its `cells`
+ * in place of its `tree`. `list` tells a list with no items from a part that
+ * is absent.
  */
 export function present(m, f, s, v, display = {}, at = {}) {
   const path = display.path ?? []
   const part = typeAt(m, s, path)
-  if (!part) return [{ tree: draw(m, f, undefined), each: [note(`the display's path [${path}] leads nowhere`)] }]
+  if (!part) return { blocks: [{ tree: draw(m, f, undefined), each: [note(`the display's path [${path}] leads nowhere`)] }] }
   const value = valueAt(m, s, v, path)
   const u = shape(m, part.schema)
-  const many = kind(u) === 'list'
-  const item = many ? u.items : part.schema
-  return (many ? (value ?? []) : value === undefined ? [] : [value]).map((x) => ({
-    tree: display.fields
-      ? { k: 'fields', f: display.fields.flatMap((p) => {
-        const t = typeAt(m, item, p)
-        const c = valueAt(m, item, x, p)
-        return t && c !== undefined ? [[title(t.schema, t.names.at(-1) ?? ''), draw(m, f, t.schema, c)]] : []
-      }) }
-      : draw(m, f, item, x),
+  const list = kind(u) === 'list'
+  const item = list ? u.items : part.schema
+  const struct = kind(shape(m, item)) === 'struct'
+  const cols = list && struct ? columns(m, shape(m, item), display.fields) : undefined
+  const blocks = (list ? (value ?? []) : value === undefined ? [] : [value]).map((x) => ({
+    ...(cols ? { cells: cells(m, f, shape(m, item), cols, x) } : { tree: display.fields ? fields(m, f, item, x, display.fields) : draw(m, f, item, x) }),
     each: display.each ? plan(m, f, display.each, { ...at, item: { schema: item, value: x } }) : [],
   }))
+  return { head: cols?.map((c) => c.title), blocks, list }
 }
+
+// The parts of an item a display names, in its order, those that are present.
+const fields = (m, f, item, x, paths) => ({
+  k: 'fields',
+  f: paths.flatMap((p) => {
+    const t = typeAt(m, item, p)
+    const c = valueAt(m, item, x, p)
+    return t && c !== undefined ? [[title(t.schema, t.names.at(-1) ?? ''), draw(m, f, t.schema, c)]] : []
+  }),
+})
 
 // -- Calls and errors.
 
@@ -366,10 +499,13 @@ export function request(m, me, input) {
   return { path: me.path, body: JSON.stringify(wrap) }
 }
 
-/** What a failed call says (sparrow.views.rendering.calls.call_errors): the status, the message and the details. */
-export function problemText(f, p) {
-  const t = f.types[p.details?.type]
-  return `${words(p.code ?? 'error')}: ${p.detail ?? ''}${t ? ` (${words(t.name)}: ${JSON.stringify(p.details.value)})` : ''}`.trim()
+/** What a failed call says (sparrow.views.rendering.calls.call_errors): its title, status, code and message, and its details drawn by their type. */
+export function problem(m, f, p) {
+  const t = f?.types[p.details?.type]
+  return {
+    title: words(p.code ?? 'error'), status: p.status, code: p.code, detail: p.detail ?? '',
+    details: t ? { title: words(t.name), tree: draw(m, f, t.schema, p.details.value) } : undefined,
+  }
 }
 
 /** Where a facet's views are opened (sparrow.views.serving.which_facet): the open method, the `facet` it is given, and the hub's own where the facet's fall back to it. */

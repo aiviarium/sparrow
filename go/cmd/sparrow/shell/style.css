@@ -1,0 +1,103 @@
+:root {
+  --bg: #fafafa; --panel: #fff; --text: #1d2125; --muted: #5d6670; --line: #d8dde3;
+  --accent: #1f5fbf; --accent-text: #fff; --error: #b3261e; --error-bg: #fdecea; --ok: #1b6e3c;
+  color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.45; color: var(--text); background: var(--bg);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #15181c; --panel: #1d2127; --text: #e4e7eb; --muted: #9aa4af; --line: #343b44; --accent: #6ea8fe; --accent-text: #0b1220; --error: #ff8a80; --error-bg: #3a1d1b; --ok: #6fd39a }
+}
+* { box-sizing: border-box }
+body { margin: 0; display: grid; grid-template: "head head" auto "side main" 1fr / 16rem minmax(0, 1fr); min-height: 100vh }
+a { color: var(--accent) }
+button, input, select, textarea { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: .3rem; padding: .25rem .5rem }
+button { cursor: pointer }
+button:hover:not(:disabled) { border-color: var(--accent) }
+button[type=submit], dialog button[value=ok] { background: var(--accent); border-color: var(--accent); color: var(--accent-text) }
+button:disabled { opacity: .6; cursor: default }
+input[type=checkbox] { padding: 0 }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+
+header { grid-area: head; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding: .5rem 1rem; border-bottom: 1px solid var(--line); background: var(--panel) }
+header h1 { font-size: 1.1rem; margin: 0; flex: 1 }
+header h1 a { color: inherit; text-decoration: none }
+[data-signed=in] #login, [data-signed=out] #who, [data-signed=out] #side { display: none }
+[data-signed=out] body { grid-template: "head" auto "main" 1fr / minmax(0, 1fr) }
+
+#side { grid-area: side; padding: 1rem; border-right: 1px solid var(--line); overflow-y: auto; max-height: calc(100vh - 3rem); position: sticky; top: 0; align-self: start }
+#side input { width: 100%; margin-bottom: .75rem }
+#side h2 { font-size: .75rem; text-transform: none; letter-spacing: .03em; color: var(--muted); margin: .75rem 0 .15rem; font-weight: 600; overflow-wrap: anywhere }
+#side ul { list-style: none; margin: 0; padding: 0 }
+#side li a { display: block; padding: .15rem .5rem; border-radius: .3rem; text-decoration: none; overflow-wrap: anywhere }
+#side li a:hover { background: var(--line) }
+#side a[aria-current] { background: var(--accent); color: var(--accent-text) }
+
+main { grid-area: main; padding: 1rem 1.5rem; max-width: 64rem; width: 100% }
+main h1 { margin: .25rem 0 .5rem; font-size: 1.6rem }
+main h2 { font-size: 1.1rem; margin: 1.25rem 0 .5rem }
+main p { white-space: pre-line; margin: .5rem 0 }
+.note { color: var(--muted) }
+.doc { color: var(--muted); max-width: 45rem }
+.ok { color: var(--ok) }
+.error { color: var(--error); background: var(--error-bg); border-radius: .3rem; padding: .25rem .75rem; margin: .5rem 0; list-style: none }
+.error p { margin: .25rem 0 }
+code { font-family: ui-monospace, monospace; font-size: .85em }
+.crumbs { color: var(--muted); font-size: .9rem }
+.tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--line); margin: .75rem 0 }
+.tabs a { padding: .3rem .8rem; text-decoration: none; border-bottom: 2px solid transparent; color: var(--muted) }
+.tabs a[aria-current] { color: var(--text); border-color: var(--accent) }
+
+.busy::before, [aria-busy=true] button[type=submit]::after { content: ""; display: inline-block; width: .8em; height: .8em; margin-right: .4em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: -.1em; animation: spin .8s linear infinite }
+[aria-busy=true] button[type=submit]::after { margin: 0 0 0 .4em }
+@keyframes spin { to { transform: rotate(1turn) } }
+@media (prefers-reduced-motion: reduce) { .busy::before, [aria-busy=true] button::after { animation: none } }
+.live { font-size: .75rem; font-weight: 600; color: var(--ok) }
+.live::before { content: ""; display: inline-block; width: .55em; height: .55em; margin-right: .35em; border-radius: 50%; background: var(--ok); animation: pulse 1.4s ease-in-out infinite }
+@keyframes pulse { 50% { opacity: .3 } }
+@media (prefers-reduced-motion: reduce) { .live::before { animation: none } }
+
+details { border: 1px solid var(--line); border-radius: .4rem; background: var(--panel); margin: .5rem 0 }
+summary { cursor: pointer; padding: .5rem .75rem; font-weight: 600 }
+details > :not(summary) { margin-left: .75rem; margin-right: .75rem }
+details > :last-child { margin-bottom: .75rem }
+section { margin: 1rem 0 }
+
+form { margin: .5rem 0 }
+form.action { margin: .25rem 0 }
+fieldset { margin: .25rem 0; border: 1px solid var(--line); border-radius: .3rem }
+fieldset.bare { border: 0; padding: 0; margin: 0 }
+.row { margin: .6rem 0 }
+.row .head { display: flex; gap: .5rem; align-items: center }
+.label { font-weight: 600 }
+.req { color: var(--error); margin-left: .2rem }
+.help { display: block; color: var(--muted); white-space: pre-line }
+.row input:not([type=checkbox]), .row select, .row textarea { width: 100%; max-width: 28rem; margin-top: .2rem }
+.row .pair { display: flex; gap: .5rem }
+.row fieldset .row { margin: .4rem 0 }
+.out { margin-top: .5rem }
+.item { margin: .4rem 0; padding: .25rem .5rem; border-left: 3px solid var(--line) }
+.item > button { margin-left: .5rem }
+.union > select { width: auto; max-width: 100% }
+
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .15rem 1rem; margin: .25rem 0 }
+dt { color: var(--muted) }
+dd { margin: 0; overflow-wrap: anywhere }
+dd dl, dd table, dd ul { margin-top: 0; padding-left: .75rem; border-left: 2px solid var(--line) }
+ul { padding-left: 1.2rem; margin: .25rem 0 }
+.variant { display: inline-flex; flex-wrap: wrap; gap: .1rem .5rem; align-items: baseline }
+table { border-collapse: collapse; margin: .5rem 0; max-width: 100%; display: block; overflow-x: auto }
+th, td { text-align: left; padding: .3rem .75rem; border-bottom: 1px solid var(--line); vertical-align: top }
+th { color: var(--muted); font-weight: 600; white-space: nowrap }
+td.acts form, td.acts p { display: inline-block; margin: 0 .5rem 0 0 }
+form.action button[type=submit] { background: var(--panel); border-color: var(--line); color: var(--text) }
+td dl, td table { margin: 0 }
+
+dialog { border: 1px solid var(--line); border-radius: .5rem; background: var(--panel); color: var(--text); max-width: 26rem; padding: 1rem 1.25rem }
+dialog::backdrop { background: rgb(0 0 0 / .45) }
+dialog .buttons { display: flex; gap: .5rem; justify-content: flex-end }
+
+@media (max-width: 40rem) {
+  body { grid-template: "head" auto "side" auto "main" 1fr / minmax(0, 1fr) }
+  #side { position: static; max-height: 14rem; border-right: 0; border-bottom: 1px solid var(--line) }
+  main { padding: 1rem }
+  dl { grid-template-columns: 1fr }
+}

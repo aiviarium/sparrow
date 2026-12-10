@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { describe, draw, formInput, openBody, plan, present, problemText, reloadable, request, thenLink, viewsRoute, words } from '../view.js'
+import { check, checkForm, describe, draw, explorer, formInput, groups, hashOf, openBody, plan, present, problem, reloadable, request, routeOf, thenLink, viewsRoute, words } from '../view.js'
 import { openapi } from './facet.mjs'
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -54,7 +54,7 @@ test('the parcels example: an authored view, each form a call on the facet', () 
   assert.deepEqual(request(parcels, find.me, formInput(parcels, find, { id: 'p_1042', tenant: undefined })), { path: '/sparrow/call/acme.parcels/getParcel', body: '{"id":"p_1042"}' })
   assert.equal(follow.me.name, 'watchParcel')
   // Find draws the fields the view names, in its order, under their titles; the destination is absent.
-  const [block] = present(parcels, f, find.me.output, { id: 'p_1', status: 'INTRANSIT', weight_grams: 1250, labels: {} }, find.result)
+  const [block] = present(parcels, f, find.me.output, { id: 'p_1', status: 'INTRANSIT', weight_grams: 1250, labels: {} }, find.result).blocks
   assert.deepEqual(block.tree.f.map((x) => x[0]), ['Id', 'Status', 'Weight grams'])
   assert.equal(block.tree.f[1][1].v, 'Intransit')
 })
@@ -117,26 +117,135 @@ test('values are drawn by their type', () => {
   assert.deepEqual(draw(parcels, f, f.methods[GET].output, { ...parcel, destination: undefined }).f.length, 4) // an absent optional is left out
 })
 
-test('a display shows a part, the items, and what to draw with each', () => {
+// The facet `acme.desk`: a list of rows, and the cancelling of one.
+const desk = () => {
   const m = describe(openapi([16, 'acme.desk', '1.0.0', [[0, 64, 'Row', [[0, 'id', 6, 0, {}], [1, 'note', 6, 1, {}]], 0, {}], [0, 65, 'Rows', [[0, 'rows', [0, 64], 0, {}]], 0, {}]],
     [[0, 'Desk', [[0, 'list', 0, 65, [], 1, {}], [1, 'cancel', 64, 0, [], 0, {}]], {}]], [], null, [], {}]))
-  const d = m.facets['acme.desk']
-  const view = { show: { call: { method: 0 }, display: { path: [0], fields: [[0]], each: [{ action: { call: { method: 1, set: [{ to: [0], from: { item: [0] } }] }, label: 'Cancel', confirm: 'Cancel this row?' } }] } } }
-  const [shown] = plan(m, d, [view])
-  const blocks = present(m, d, shown.schema, { rows: [{ id: 'a' }, { id: 'b', note: 'x' }] }, shown.display, shown.at)
-  assert.equal(blocks.length, 2)
-  assert.deepEqual(blocks[1].tree, { k: 'fields', f: [['Id', { k: 'text', v: 'b' }]] })
+  return [m, m.facets['acme.desk']]
+}
+const cancelEach = [{ action: { call: { method: 1, set: [{ to: [0], from: { item: [0] } }] }, label: 'Cancel', confirm: 'Cancel this row?' } }]
+
+test('a display shows a part, the items, and what to draw with each', () => {
+  const [m, d] = desk()
+  const [shown] = plan(m, d, [{ show: { call: { method: 0 }, display: { path: [0], fields: [[0]], each: cancelEach } } }])
+  const { head, blocks } = present(m, d, shown.schema, { rows: [{ id: 'a' }, { id: 'b', note: 'x' }] }, shown.display, shown.at)
+  assert.deepEqual(head, ['Id']) // the columns the display names
+  assert.deepEqual(blocks[1].cells, [{ k: 'text', v: 'b' }])
   const cancel = blocks[1].each[0]
   assert.deepEqual([cancel.t, cancel.confirm, request(m, cancel.me, formInput(m, cancel, {})).body], ['action', 'Cancel this row?', '{"id":"b"}'])
   const [latest] = plan(m, d, [{ show: { call: { method: 0 }, display: { path: [0, 5] } } }])
   assert.equal(latest.t, 'show') // a path that leads nowhere is drawn as a note
-  assert.equal(present(m, d, latest.schema, { rows: [] }, latest.display)[0].each[0].t, 'note')
+  assert.equal(present(m, d, latest.schema, { rows: [] }, latest.display).blocks[0].each[0].t, 'note')
+})
+
+test('a list of structs is a table of every field under its title, an absent one an empty cell', () => {
+  const [m, d] = desk()
+  const rows = [{ id: 'a' }, { id: 'b', note: 'x' }]
+  const t = draw(m, d, d.methods[0].output, { rows }).f[0][1]
+  assert.deepEqual(t, { k: 'table', head: ['Id', 'Note'], rows: [[{ k: 'text', v: 'a' }, { k: 'none' }], [{ k: 'text', v: 'b' }, { k: 'text', v: 'x' }]] })
+  const p = present(m, d, d.methods[0].output, { rows }, { path: [0] })
+  assert.deepEqual([p.head, p.blocks.map((b) => b.cells.length)], [['Id', 'Note'], [2, 2]])
+  assert.equal(present(m, d, d.methods[0].output, { rows }, { path: [0], fields: [[1], [0]] }).head.join(), 'Note,Id') // in the display's order
+  // A struct that isn't in a list is drawn as its fields.
+  assert.equal(present(m, d, d.methods[1].input, { id: 'a' }).head, undefined)
+})
+
+test('a display with nothing to show says what is missing', () => {
+  const [m, d] = desk()
+  const none = present(m, d, d.methods[0].output, { rows: [] }, { path: [0] })
+  assert.deepEqual([none.blocks.length, none.list], [0, true]) // a list with no items
+  const absent = present(m, d, d.methods[1].input, { id: 'a' }, { path: [1] }) // a note that isn't there
+  assert.deepEqual([absent.blocks.length, absent.list], [0, false])
 })
 
 test('an error draws its status, its message and its details by their type', () => {
   const p = { code: 'not_found', detail: 'No parcel has the id p_0000.', status: 404, details: { type: 75, value: { id: 'p_0000' } } }
-  assert.equal(problemText(f, p), 'Not found: No parcel has the id p_0000. (Parcel not found: {"id":"p_0000"})')
-  assert.equal(problemText(f, { code: 'unavailable', detail: 'sensor offline' }), 'Unavailable: sensor offline')
+  const e = problem(parcels, f, p)
+  assert.deepEqual([e.title, e.status, e.code, e.detail], ['Not found', 404, 'not_found', 'No parcel has the id p_0000.'])
+  assert.deepEqual([e.details.title, e.details.tree], ['Parcel not found', { k: 'fields', f: [['Id', { k: 'text', v: 'p_0000' }]] }])
+  const plain = problem(parcels, f, { code: 'unavailable', detail: 'sensor offline' })
+  assert.deepEqual([plain.title, plain.detail, plain.details], ['Unavailable', 'sensor offline', undefined])
+  assert.equal(problem(parcels, undefined, { code: 'error' }).detail, '') // a facet that has gone
+})
+
+// A facet as a document gives it, with the descriptions and constraints a bridge writes.
+const forms = {
+  info: { title: 'Hub' }, components: { schemas: {
+    'acme.forms.Item': { type: 'object', required: ['name', 'qty'], additionalProperties: false, 'x-sparrow-type': 64, 'x-sparrow-tags': { name: 0, qty: 1, mail: 2, tags: 3 },
+      properties: { name: { type: 'string', title: 'Item name', minLength: 2, pattern: '[a-z]+' }, qty: { type: 'integer', minimum: 1, maximum: 9 }, mail: { type: 'string', format: 'email' }, tags: { type: 'array', items: { type: 'string', maxLength: 3 }, maxItems: 2 } } },
+    'acme.forms.Order': { type: 'object', required: ['items'], additionalProperties: false, 'x-sparrow-type': 65, 'x-sparrow-tags': { items: 0, pay: 1 },
+      properties: { items: { type: 'array', items: { $ref: '#/components/schemas/acme.forms.Item' }, minItems: 1 }, pay: { oneOf: [{ type: 'object', properties: { card: { type: 'string', minLength: 4 } }, required: ['card'] }, { type: 'object', properties: { cash: { type: 'null' } }, required: ['cash'] }], 'x-sparrow-tags': { card: 0, cash: 1 } } } },
+  } },
+  tags: [{ name: 'acme.forms', description: 'Orders of items.' }],
+  paths: { '/sparrow/call/acme.forms/order': { post: { operationId: 'acme.forms/order', tags: ['acme.forms'], summary: 'Order', description: 'Places an order.', 'x-sparrow-method': 0,
+    requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/acme.forms.Order' } } } }, responses: { 200: {} } } } },
+}
+
+test('the document gives a facet its description, its methods theirs and the hub its title', () => {
+  const m = describe(forms)
+  assert.deepEqual([m.title, m.facets['acme.forms'].description, m.facets['acme.forms'].methods[0].description], ['Hub', 'Orders of items.', 'Places an order.'])
+})
+
+test('a value is checked against its constraints, and each failure says where', () => {
+  const m = describe(forms)
+  const order = m.facets['acme.forms'].methods[0]
+  const msgs = (v) => check(m, order.input, v).map((x) => [...x.at, x.msg].join(' '))
+  assert.deepEqual(msgs({ items: [{ name: 'ab', qty: 1 }], pay: { cash: null } }), [])
+  assert.deepEqual(msgs({}), ['Items is required']) // an optional union is left unset
+  assert.deepEqual(msgs({ items: [] }), ['Items must have at least 1 items'])
+  assert.deepEqual(msgs({ items: [{ name: 'A', qty: 0, mail: 'x', tags: ['abcd', 'b', 'c'] }] }), [
+    'Items #1 Item name must have at least 2 characters',
+    'Items #1 Item name must match [a-z]+',
+    'Items #1 Qty must be at least 1',
+    'Items #1 Mail must be an e-mail address',
+    'Items #1 Tags must have at most 2 items',
+    'Items #1 Tags #1 must have at most 3 characters',
+  ])
+  assert.deepEqual(msgs({ items: [{ name: 'ab' }] }), ['Items #1 Qty is required'])
+  assert.deepEqual(msgs({ items: [{ name: 'ab', qty: 2.5 }] }), ['Items #1 Qty must be a whole number'])
+  assert.deepEqual(msgs({ items: [{ name: 'ab', qty: 10 }], pay: { card: 'x' } }), ['Items #1 Qty must be at most 9', 'Pay Card must have at least 4 characters'])
+})
+
+test('a form checks what was entered, by entry', () => {
+  const m = describe(forms)
+  const node = plan(m, m.facets['acme.forms'], [{ form: { call: { method: 0 } } }])[0]
+  assert.deepEqual(node.entries.map((e) => [e.name, e.required]), [['items', true], ['pay', false]])
+  assert.deepEqual(checkForm(m, node, { items: [{ name: 'ab', qty: 1 }], pay: undefined }), [])
+  assert.deepEqual(checkForm(m, node, { items: undefined }).map((x) => [x.at, x.msg]), [[['Items'], 'is required']])
+})
+
+test('facets are listed in groups by their dotted prefix, as a filter leaves them', () => {
+  const facet = (name, description) => [name, { name, description }]
+  const m = { facets: Object.fromEntries([facet('sparrow.views'), facet('acme.parcels', 'Tracks parcels.'), facet('echo'), facet('office/acme.docs'), facet('acme.desk'), facet('sparrow.hub.admin')]) }
+  assert.deepEqual(groups(m).map((g) => [g.prefix, g.names]), [
+    ['', ['echo']], ['acme', ['acme.desk', 'acme.parcels']], ['office/acme', ['office/acme.docs']], ['sparrow', ['sparrow.views']], ['sparrow.hub', ['sparrow.hub.admin']],
+  ])
+  assert.deepEqual(groups(m, ' DESK ').map((g) => g.names), [['acme.desk']]) // by name, in any case
+  assert.deepEqual(groups(m, 'tracks').map((g) => g.names), [['acme.parcels']]) // or by description
+  assert.deepEqual(groups(m, 'nothing like it'), [])
+})
+
+test('the address names the facet, the view and its input, and reads back as it was written', () => {
+  const route = { facet: 'office/acme.docs', view: 'doc-1', input: { type: 77, value: { id: 'p 1&2' } }, api: false }
+  assert.deepEqual(routeOf(hashOf(route)), route)
+  assert.deepEqual(routeOf(hashOf({ facet: 'acme.parcels', api: true })), { facet: 'acme.parcels', view: '', api: true })
+  assert.equal(hashOf({}), '#')
+  // What an address can't say is no route: the token is read elsewhere, and an input that doesn't read is none.
+  assert.deepEqual(routeOf('#token=abc'), { facet: '', view: '', api: false })
+  assert.equal(routeOf('#facet=a&input=%7Bnot').input, undefined)
+  assert.equal(routeOf('#facet=a&input=%7B%22type%22%3A%22x%22%7D').input, undefined)
+})
+
+test('the explorer is a view of every method, which the renderer draws as any other', () => {
+  const view = explorer(f)
+  assert.deepEqual(view.body.map((g) => g.group.title), ['Get parcel', 'Create label', 'Watch parcel', 'Upload scans']) // in MethodId order
+  const nodes = plan(parcels, f, view.body)
+  assert.deepEqual(nodes.map((n) => n.body.map((x) => x.t)), [['form'], ['form'], ['form'], ['note']]) // a stream can't be a form, and says so
+  assert.equal(nodes[2].body[0].me.name, 'watchParcel')
+  const [m, d] = desk()
+  const withDoc = { ...d, methods: { 0: { ...d.methods[0], description: 'Lists the rows.' } } }
+  assert.deepEqual(explorer(withDoc).body[0].group.body.map((x) => Object.keys(x)[0]), ['text', 'form']) // the description first
+  assert.equal(plan(m, d, explorer(d).body).length, 2)
 })
 
 test('a facet opens its views where it, its provider or the hub serves them', () => {
