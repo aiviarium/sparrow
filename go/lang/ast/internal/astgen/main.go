@@ -298,8 +298,8 @@ func write(path string, src []byte) {
 
 func main() {
 	gram := flag.String("grammar", "lang/grammar/heron.ungram", "grammar description")
-	syn := flag.String("syntax", "internal/core/syntax/kinds_gen.go", "kind enum output")
-	ast := flag.String("ast", "internal/core/ast/nodes_gen.go", "typed views output")
+	syn := flag.String("syntax", "lang/syntax/kinds_gen.go", "kind enum output")
+	ast := flag.String("ast", "lang/ast/nodes_gen.go", "typed views output")
 	flag.Parse()
 	g, err := parse(*gram)
 	if err != nil {

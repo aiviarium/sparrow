@@ -4,7 +4,7 @@
 // keeps the copy; tools that want the fixtures as files, such as the
 // tree-sitter grammar's test, write one to a temporary folder.
 //
-//	go run ./internal/core/fixtures/extract [-root DIR] -out DIR
+//	go run ./lang/fixtures/extract [-root DIR] -out DIR
 package main
 
 import (
