@@ -1,4 +1,4 @@
-package setup
+package packages
 
 import (
 	"os"
@@ -21,7 +21,7 @@ func TestPackagePinsKeepGitAtV0(t *testing.T) {
 		{Name: g.Name, Major: 0, Version: "0.1.0", Git: g, Tree: &resolve.Tree{Entry: entry}},
 		{Name: "../local/", Major: 0, Tree: &resolve.Tree{Entry: entry}},
 	}}
-	pins := packagePins(tree)
+	pins := PackagePins(tree)
 	if len(pins) != 1 {
 		t.Fatalf("pins %v, want the git package alone", pins)
 	}

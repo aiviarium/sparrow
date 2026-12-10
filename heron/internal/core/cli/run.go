@@ -19,12 +19,12 @@ import (
 	"github.com/aiviarium/sparrow/heron/internal/core/diag"
 	"github.com/aiviarium/sparrow/heron/internal/core/eval"
 	"github.com/aiviarium/sparrow/heron/internal/core/eval/host"
+	"github.com/aiviarium/sparrow/heron/internal/core/packages"
 	"github.com/aiviarium/sparrow/heron/internal/core/permit"
 	"github.com/aiviarium/sparrow/heron/internal/core/project"
 	"github.com/aiviarium/sparrow/heron/internal/core/records"
 	"github.com/aiviarium/sparrow/heron/internal/core/registry"
 	"github.com/aiviarium/sparrow/heron/internal/core/resolve"
-	"github.com/aiviarium/sparrow/heron/internal/core/setup"
 	"github.com/aiviarium/sparrow/heron/internal/core/types"
 )
 
@@ -1061,7 +1061,7 @@ func installGitPackages(env *registry.Env, entry resolve.FileID, params []string
 			update = true
 		}
 	}
-	installed, err := setup.InstallFromLock(ctx, env.Dir, setup.ExecGit)
+	installed, err := packages.InstallFromLock(ctx, env.Dir, packages.ExecGit)
 	for _, name := range installed {
 		fmt.Fprintf(env.Stderr, "heron run: installed %s from heron.lock\n", name)
 	}
@@ -1069,7 +1069,7 @@ func installGitPackages(env *registry.Env, entry resolve.FileID, params []string
 		return err
 	}
 	t := check.NewSession().Resolver.Resolve(entry)
-	pinned, err := setup.PinGitImports(ctx, env.Dir, t.GitImports, update, setup.ExecGit)
+	pinned, err := packages.PinGitImports(ctx, env.Dir, t.GitImports, update, packages.ExecGit)
 	for _, name := range pinned {
 		fmt.Fprintf(env.Stderr, "heron run: pinned and installed %s\n", name)
 	}
