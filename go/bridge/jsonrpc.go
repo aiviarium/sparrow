@@ -136,12 +136,7 @@ func (m *RPCMethod) FromParams(params any) (any, error) {
 		}
 	case m.ByPosition:
 		l, ok := params.([]any)
-		var fields []*schema.Field
-		for i := range st.Fields {
-			if !st.Fields[i].Removed() {
-				fields = append(fields, &st.Fields[i])
-			}
-		}
+		fields := LiveFields(st)
 		if params != nil && !ok || len(l) > len(fields) {
 			return nil, &value.JSONError{Path: "$", Msg: "want an array of at most " + strconv.Itoa(len(fields)) + " params"}
 		}
@@ -157,6 +152,20 @@ func (m *RPCMethod) FromParams(params any) (any, error) {
 	}
 	return obj, nil
 }
+
+// LiveFields lists the fields of a struct that aren't removed, in tag order.
+func LiveFields(st *schema.TypeDef) []*schema.Field {
+	var out []*schema.Field
+	for i := range st.Fields {
+		if !st.Fields[i].Removed() {
+			out = append(out, &st.Fields[i])
+		}
+	}
+	return out
+}
+
+// IsList returns whether a type is a list, through aliases.
+func (f *Facet) IsList(t schema.TypeRef) bool { return resolve(f.idx, t).Kind == schema.RefList }
 
 // ValueOf returns the part of the input's JSON that params holds as a whole
 // or by its members: the input itself, or the value of Field.
@@ -174,7 +183,7 @@ func (m *RPCMethod) ValueOf(input any) any {
 func (f *Facet) whole(t schema.TypeRef, params any) any {
 	l, isArray := params.([]any)
 	switch {
-	case f.Struct(t) != nil || resolve(f.idx, t).Kind == schema.RefList:
+	case f.Struct(t) != nil || f.IsList(t):
 		return params
 	case isNamed(f.idx, t, schema.TypeUnit):
 		if o, ok := params.(map[string]any); isArray && len(l) == 0 || ok && len(o) == 0 {
