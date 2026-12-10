@@ -122,8 +122,14 @@ func TestNodeRunAndCall(t *testing.T) {
 	if got, err = call("cmd-tools", "count", "3"); err != nil || got != "1\n2\n3" {
 		t.Fatalf("count: %v %q", err, got)
 	}
-	if got, err = call("cmd-tools", "fail"); err == nil || !strings.Contains(got, "broken") {
-		t.Fatalf("fail: %v %s", err, got)
+	// A method with a unit input takes no input, or the empty object; anything else is said plainly.
+	for _, args := range [][]string{{"cmd-tools", "fail"}, {"cmd-tools", "fail", "{}"}, {"cmd-tools", "fail", "null"}} {
+		if got, err = call(args...); err == nil || !strings.Contains(got, "broken") {
+			t.Fatalf("%v: %v %s", args, err, got)
+		}
+	}
+	if got, err = call("cmd-tools", "fail", `{"a": 1}`); err == nil || !strings.Contains(got, "cmd-tools.fail takes no input") {
+		t.Fatalf("fail with input: %v %s", err, got)
 	}
 	// sparrow rpc serves the bridge's calls over standard input and output:
 	// a unary call answers, a server stream isn't carried, a failure is an error object.

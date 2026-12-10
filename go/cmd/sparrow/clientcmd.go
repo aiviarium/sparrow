@@ -520,6 +520,15 @@ func invoke(ctx context.Context, c *conn, facetName, method string, input any, i
 		return fmt.Errorf("%s.%s carries a byte stream, which the sparrow command does not handle", facetName, method)
 	}
 	var in any
+	if m.Input.Kind == schema.RefNamed && m.Input.ID == schema.TypeUnit {
+		// A unit input is no input: none, null or the empty object a form of no fields makes.
+		if obj, ok := input.(map[string]any); ok && len(obj) == 0 {
+			input = nil
+		}
+		if input != nil {
+			return &session.Error{Code: status.InvalidArgument, Message: facetName + "." + method + " takes no input"}
+		}
+	}
 	if !m.Input.IsStream() {
 		if in, err = value.FromJSON(f, m.Input, input); err != nil {
 			return &session.Error{Code: status.InvalidArgument, Message: err.Error()}
@@ -569,7 +578,7 @@ func invoke(ctx context.Context, c *conn, facetName, method string, input any, i
 }
 
 // callMain is "sparrow call FACET METHOD [INPUT]": INPUT is JSON (a bare
-// word is a string); for a stream input, standard input holds one JSON
+// word is a string; a method with a unit input takes none, or {}); for a stream input, standard input holds one JSON
 // value per line. Output is JSON, one line per stream item, printed as it
 // comes: -timeout bounds connecting, and a stream is followed until it ends
 // or is interrupted.
