@@ -307,7 +307,7 @@ function failure(f, e) {
 // The items of a stream drawn into a box as they arrive.
 const stream = (box, items, n, schema, display, c, kept) =>
   follow(box, items, display, (x) => keyed(model, schema, x, display), () => el('div'),
-    (into, x) => blocks(into, present(model, n.f, schema, x, display, n.at), c, kept))
+    (into, x) => blocks(into, present(model, n.f, schema, x, display, n.at), c, kept), () => note('Nothing to show.'))
 
 function showNode(n, c, kept) {
   const list = el('div')

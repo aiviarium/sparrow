@@ -178,18 +178,18 @@ class Node {
     this.item = item
   }
   append(...ns) { ns.forEach((n) => { n.parent = this; this.kids.push(n) }) }
-  replaceChildren() { this.kids = [] }
+  replaceChildren() { this.kids.forEach((n) => { n.parent = undefined }); this.kids = [] }
   replaceWith(n) { n.parent = this.parent; this.parent.kids[this.parent.kids.indexOf(this)] = n }
-  remove() { this.parent.kids.splice(this.parent.kids.indexOf(this), 1) }
+  remove() { this.parent?.kids.splice(this.parent.kids.indexOf(this), 1); this.parent = undefined }
 }
 async function* from(xs) { yield* xs }
 
 // The items a display of method 0 draws of a stream, in order, each as the items it was drawn from.
-async function drawn(m, t, display, items) {
+async function drawn(m, t, display, items, none) {
   const [n] = plan(m, t, [{ show: { call: { method: 0 }, display } }])
   assert.equal(n.t, 'show')
   const box = new Node()
-  await follow(box, from(items), n.display, (x) => keyed(m, n.schema, x, n.display), () => new Node(), (into, x) => into.append(new Node(x)))
+  await follow(box, from(items), n.display, (x) => keyed(m, n.schema, x, n.display), () => new Node(), (into, x) => into.append(new Node(x)), none)
   return box.kids.map((k) => (k.kids.length ? k.kids[0].item : k.item))
 }
 
@@ -209,6 +209,20 @@ test('a watch with a key draws an entry for each thing: a change replaces it, a 
     assert.deepEqual(await drawn(m, t, display, events.slice(0, 5)), [events[3]])
     assert.deepEqual(await drawn(m, t, display, events.slice(0, 2)), events.slice(0, 2))
   }
+})
+
+test('a watch with a key that holds no entry says so from the first item on, until an entry comes', async () => {
+  const [m, t] = things()
+  const none = () => new Node('nothing')
+  const nothing = (kept) => kept.length === 1 && kept[0] === 'nothing'
+  for (const display of [{ key: [0, 0], remove: [1] }, { key: [0, 0], remove: [1], latest: true }]) {
+    assert.deepEqual(await drawn(m, t, display, [], none), []) // no item yet: it is not known that there is nothing
+    assert.ok(nothing(await drawn(m, t, display, [events[2]], none))) // the marker alone: the things there are, none
+    assert.ok(nothing(await drawn(m, t, display, [events[0], { removed: 't1' }], none))) // the only entry was removed
+    assert.deepEqual(await drawn(m, t, display, [events[2], events[0]], none), [events[0]]) // an entry takes the note's place
+    assert.ok(nothing(await drawn(m, t, display, [events[2], events[0], { removed: 't1' }], none))) // and it returns
+  }
+  assert.deepEqual(await drawn(m, t, {}, [events[2]], none), [events[2]]) // a stream without a key leaves it to the item
 })
 
 test('a stream without a key draws every item, and with latest only the latest', async () => {

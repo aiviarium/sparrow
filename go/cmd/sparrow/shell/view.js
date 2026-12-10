@@ -545,28 +545,32 @@ export function keyed(m, s, x, display) {
  * With the display's `key` there is one entry for each key, replaced where it stands by
  * a later item of the key and dropped by a removal, and an item that is neither draws
  * nothing; with `latest` only the latest entry is kept. `decide` says what an item does
- * (`keyed`), `make` makes the node of an entry and `draw` draws an item into a node.
+ * (`keyed`), `make` makes the node of an entry, `draw` draws an item into a node and `none`
+ * makes the note that a keyed display holds no entry, which stands in the box from an item
+ * that leaves it with none until an entry comes.
  */
-export async function follow(box, items, display, decide, make, draw) {
+export async function follow(box, items, display, decide, make, draw, none) {
   const entries = new Map()
+  const empty = display?.key && none?.()
   for await (const x of items) {
     const k = display?.key ? decide(x) : {}
-    if (!k) continue
-    if (k.remove !== undefined) {
+    if (k?.remove !== undefined) {
       entries.get(k.remove)?.remove()
       entries.delete(k.remove)
-      continue
+    } else if (k) {
+      if (display?.latest) {
+        box.replaceChildren()
+        entries.clear()
+      }
+      const into = k.key === undefined ? box : make()
+      draw(into, x)
+      if (k.key !== undefined) {
+        const old = entries.get(k.key)
+        old ? old.replaceWith(into) : box.append(into)
+        entries.set(k.key, into)
+      }
     }
-    if (display?.latest) {
-      box.replaceChildren()
-      entries.clear()
-    }
-    const into = k.key === undefined ? box : make()
-    draw(into, x)
-    if (k.key === undefined) continue
-    const old = entries.get(k.key)
-    old ? old.replaceWith(into) : box.append(into)
-    entries.set(k.key, into)
+    if (empty) entries.size ? empty.remove() : box.append(empty)
   }
 }
 

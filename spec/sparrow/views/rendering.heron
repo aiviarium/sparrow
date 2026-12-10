@@ -73,8 +73,14 @@ rendering: section {
 
     keyless_items: rule(parts.renderer) {
       when {{ neither the `key` path nor the `remove` path of a display reaches a value in an item }}
-      must {{ draw nothing for it, not even a note that there is nothing to show }}
+      must {{ draw nothing for it, not even a note that there is nothing to show for it }}
       then {{ the marker that ends the things there are, as `synced`, draws no entry }}
+    }
+
+    keyed_empty: rule(parts.renderer) {
+      when {{ a display with a `key` shows a stream, an item has arrived and the display holds no entry }}
+      must {{ say that there is nothing to show, until an entry is drawn again, and before the first item say nothing of it }}
+      rationale {{ The marker that ends the things there are, or a removal of the last one, can leave a watch with no entry, and a display that then shows only that it is live leaves the person unsure whether something went wrong. }}
     }
 
     keyed_path: rule(parts.renderer) {
