@@ -158,6 +158,8 @@ func TestInterfaceDocumentsHeal(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitNode(t, f.h, "acme", true)
+	// The node counts as connected before its schema is taken in.
+	testutil.Eventually(t, 5*time.Second, func() bool { return len(quarantinedNames(f.h, "acme")) > 0 }, "acme.charts is not quarantined")
 	if q := f.h.Admin().NodeStates()["acme"].Quarantined; len(q) != 1 || q[0].Facet != "acme.charts" || !bytes.Equal(q[0].Implements, hash) {
 		t.Fatalf("quarantined %+v", q)
 	}
