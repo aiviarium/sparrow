@@ -119,6 +119,10 @@ http: section {
       must {{ answer `GET /sparrow/openapi.json` with an OpenAPI 3.1 document of every route it serves the caller, a tag for each facet, each operation's `operationId` the facet's listed name, a slash and the method's name, its summary the method's [title](#views.descriptions.title), its description its `sparrow.doc`, its examples its `sparrow.examples`, its error responses those of the errors it lists, and its schemas the [JSON Schema](#bridges.json.json_schema) of its types under `<facet>.<Type>`, the facet's `/` written `_` }}
     }
 
+    openapi_ids: rule(parts.hub) {
+      must {{ write in the document the ids a [view](#views.model) names a facet's parts by, so a renderer reads one without the facet's schema: `x-sparrow-method` on a method's default route, its MethodId; `x-sparrow-type` on each type's schema, its TypeId; on the schema of a struct or a union `x-sparrow-tags`, the tag of each field or variant under its name in the JSON form; and on a facet's tag `x-sparrow-own-views` as `true` for a facet that implements `sparrow.views`, or otherwise `x-sparrow-views-provider`, the text of its `sparrow.views` annotation where that names a [views provider](#views.serving.views_provider) }}
+    }
+
     openapi_private: rule(parts.hub) {
       must {{ serve the document `private` and `no-cache`, authenticated as a hosted call is }}
       then {{ the document follows the caller's schema as it changes }}
