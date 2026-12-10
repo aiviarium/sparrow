@@ -41,6 +41,7 @@ Config: type {
   grants?: List(Grant)
   /// Slice ID to slice.
   slices?: Map(String, Slice)
+  host?: Hosting
 }
 
 Grant: type {
@@ -67,6 +68,7 @@ Link: union {
   dial: Dial
   credential: String
   mount: Mount
+  bridge: Bridge
 }
 
 Mount: union {
@@ -186,7 +188,35 @@ SecretInUse: error(412) {
   title = "The applied or pending document still refers to this secret."
 }
 
-hub_admin_v1: sparrow.interface("sparrow.hub.admin", version = "1.3.0", case = camel) {
+Hosting: type {
+  protocols: List(Protocol)
+  anonymous_rate?: u64
+  trust_forwarded?: Bool
+}
+
+Protocol: enum {
+  http: Self
+  jsonrpc: Self
+  grpc: Self
+  grpc_web: Self
+  connect: Self
+}
+
+Bridge: type {
+  protocol: Protocol
+  at: Endpoint
+  facet: Bytes
+  secret?: String
+  header?: String
+  pin?: Bytes
+}
+
+Endpoint: union {
+  url: String
+  command: String
+}
+
+hub_admin_v1: sparrow.interface("sparrow.hub.admin", version = "1.4.0", case = camel) {
   service(admin, id = 0, name = "Admin") {
     get           = method<idempotent>(0)
     validate      = method<idempotent, unwrap>(1)
@@ -222,6 +252,10 @@ hub_admin_v1: sparrow.interface("sparrow.hub.admin", version = "1.3.0", case = c
   Mount           = union(84)
   MountKey        = struct(85)
   MountLogin      = struct(86)
+  Hosting         = struct(87)
+  Protocol        = enum(88, sigils = [74, 75, 76, 77, 78])
+  Bridge          = struct(89)
+  Endpoint        = union(90)
 
   // Core codes only: no error adds a type or a sigil, so the interface
   // stays exactly types 64 to 86.
@@ -234,6 +268,6 @@ hub_admin_v1: sparrow.interface("sparrow.hub.admin", version = "1.3.0", case = c
   code(SecretInUse, failed_precondition)
 }
 
-hub_admin: sparrow.facet("sparrow.hub.admin", version = "1.3.0", implements = hub_admin_v1) {
+hub_admin: sparrow.facet("sparrow.hub.admin", version = "1.4.0", implements = hub_admin_v1) {
   method_annotation("sparrow.level", "manage")
 }

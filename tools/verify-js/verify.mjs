@@ -1293,7 +1293,7 @@ function checkViews(v) {
       roundTrip(v, v.view, v.view_cbor);
       checkCanonical(v, v.view_cbor, 'view');
       expectOk(() => asView(v.view), v, 'a View');
-      check(eqTJ(jsonForm(types, 64, v.view), v.view_json), v, `JSON form ${JSON.stringify(jsonForm(types, 64, v.view))}`);
+      check(eqTJ(viewJSON(types, 64, v.view), v.view_json), v, `JSON form ${JSON.stringify(viewJSON(types, 64, v.view))}`);
       check(['use', 'manage'].includes(v.caller_level), v, 'caller level');
       break;
     case 'name_in_words':
@@ -1326,13 +1326,13 @@ const isPlainMap = (x) => x !== null && typeof x === 'object' && !Array.isArray(
 const isCount = (x) => Number.isInteger(x) && x >= 0;
 
 /** The JSON form of a value of a struct, union, alias, list or optional type, by the type map of an interface. */
-function jsonForm(types, ref, x) {
-  if (Array.isArray(ref)) return ref[0] === 0 ? x.map((e) => jsonForm(types, ref[1], e)) : x === null ? null : jsonForm(types, ref[1], x);
+function viewJSON(types, ref, x) {
+  if (Array.isArray(ref)) return ref[0] === 0 ? x.map((e) => viewJSON(types, ref[1], e)) : x === null ? null : viewJSON(types, ref[1], x);
   const t = types.get(ref);
   if (!t) return x; // a scalar
-  if (t[0] === 3) return jsonForm(types, t[3], x);
-  if (t[0] === 2) { const [, name, type] = t[3].find((m) => m[0] === x[0]); return { [name]: jsonForm(types, type, x[1]) }; }
-  return Object.fromEntries(t[3].filter((f) => x[f[0]] != null).map((f) => [f[1], jsonForm(types, f[2], x[f[0]])]));
+  if (t[0] === 3) return viewJSON(types, t[3], x);
+  if (t[0] === 2) { const [, name, type] = t[3].find((m) => m[0] === x[0]); return { [name]: viewJSON(types, type, x[1]) }; }
+  return Object.fromEntries(t[3].filter((f) => x[f[0]] != null).map((f) => [f[1], viewJSON(types, f[2], x[f[0]])]));
 }
 
 /** A name in words (sparrow.views.descriptions.name_in_words), by regular expressions. */
