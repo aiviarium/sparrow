@@ -20,6 +20,8 @@ reads "refund window" on the page; a bracket meant as text is written `\[optiona
 
 <example id="refunds_feature" @display="A feature with rules">
 ```heron
+import("std/spec@3")
+
 self_service: goal {{ Customers fix a wrong charge themselves. }}
 
 desk: part {{ The support console. }}

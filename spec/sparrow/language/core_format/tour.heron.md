@@ -18,7 +18,7 @@ Every construct of the core in one file, [the format tour](#language.core_format
 <example id="format_tour" @display="The tour file">
 ```heron
 title = "Format tour"
-import("acme/widgets@1")
+import("std/spec@3", "acme/widgets@1")
 
 let docs = "https://example.com/docs"
 

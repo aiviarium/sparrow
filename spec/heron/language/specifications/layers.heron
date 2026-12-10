@@ -219,7 +219,7 @@ layers: section {
   @display("A goal, a rule and the call that implements it")
   layers_example: example {
     | ```heron
-    | import("std/apis@2", "std/http@2")
+    | import("std/apis@2", "std/http@2", "std/spec@3")
     |
     | self_service: goal(measure = "Most refunds need no support ticket.") {{
     |   Customers fix a wrong charge themselves.

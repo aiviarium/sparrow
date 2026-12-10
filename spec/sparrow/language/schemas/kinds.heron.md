@@ -165,7 +165,7 @@ annotation. `args_from = scenario` makes `case(days_ago = 31)` check against
 ```heron
 import("std/schema@1")
 
-scenarios: package(version = "1.0", requires = ["std/doc@1", "std/types@2"]) {
+scenarios: package(version = "1.0", requires = ["std/doc@2", "std/types@3"]) {
   slow: flag(on = [case])
   skip: flag(on = [case])
   generate: flag(on = [verification])
@@ -204,7 +204,7 @@ scenarios: package(version = "1.0", requires = ["std/doc@1", "std/types@2"]) {
   judge(value: Any, rubric: Prose): func
 
   /// The spec nodes a scenario, review or example covers.
-  covers(targets<variadic>: Ref(Any)): annotation<repeatable>(on = [scenario, review, spec.example])
+  covers(targets<variadic>: Ref(Any)): annotation<repeatable>(on = [scenario, review, example])
 
   generated(by: String, reviewed_by?: String): annotation(on = [scenario, verification])
 

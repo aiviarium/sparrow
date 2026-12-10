@@ -139,7 +139,7 @@ diagnostics page, titled as the errors, the glossary and the [gaps page](#langua
 
 <example id="declared_areas" @display="Areas declared">
 ```heron
-import("std/site@1")
+import("std/site@2")
 
 @icon("graduation-cap")
 learn: section {
@@ -191,7 +191,7 @@ site {
 
 <example id="area_groups" @display="Area groups">
 ```heron
-import("std/site@1")
+import("std/site@2")
 
 @icon("graduation-cap")
 learn: section {

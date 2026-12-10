@@ -260,6 +260,8 @@ contract: section {
   @display("An error on two surfaces")
   contract_example: example {
     | ```heron
+    | import("std/spec@3")
+    |
     | desk: part {{ The support console. }}
     |
     | late_rejected: rule(desk) {

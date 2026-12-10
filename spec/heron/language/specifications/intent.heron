@@ -86,6 +86,8 @@ intent: section {
   @display("A product's intent")
   intent_example: example {
     | ```heron
+    | import("std/spec@3")
+    |
     | self_service: goal(measure = "Nine refunds in ten need no support ticket.") {{
     |   Customers fix a wrong charge themselves, as the support team asked.
     | }}

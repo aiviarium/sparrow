@@ -364,7 +364,7 @@ funcs_and_templates: section {
   @display("A fragment from a fragment file")
   fragment_file_example: example {
     | ```heron
-    | import("std/schema@1")
+    | import("std/schema@1", "std/spec@3")
     |
     | writer: actor {{ Writes the guide. }}
     |

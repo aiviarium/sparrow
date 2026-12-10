@@ -85,7 +85,7 @@ that names it.
 
 <example id="organization_site">
 ```heron
-import("std/schema@1", "std/site@1")
+import("std/schema@1", "std/site@2")
 
 @display("Acme")
 acme: package(version = "1.0") {

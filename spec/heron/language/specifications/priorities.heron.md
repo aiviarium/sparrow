@@ -48,6 +48,8 @@ leaves it out below the `max` [guidance level](#tools.agents.guidance_level), an
 
 <example id="priority_example" @display="Priorities and an enforced rule">
 ```heron
+import("std/spec@3")
+
 refunds: feature<high> {
   | Customers refund a captured payment themselves.
 

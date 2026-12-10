@@ -224,7 +224,7 @@ imports: section {
     @display("A sealed package")
     sealed_package_example: example {
       | ```heron
-      | import("std/schema@1")
+      | import("std/schema@1", "std/spec@3")
       |
       | shop: package(version = "0.2.0", sealed = true) {
       |   shopper: actor {{ Someone who buys from the shop. }}

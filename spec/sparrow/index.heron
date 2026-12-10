@@ -6,7 +6,7 @@ import(
   "std/http@2",
   "std/json@1",
   "std/sparrow@2",
-  "std/site@1",
+  "std/site@2", "std/spec@3",
 )
 
 // Ported from github.com/aiviarium/sparrow at commit

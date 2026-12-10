@@ -49,7 +49,7 @@ its paragraphs included.
 
 <example id="marked_prose_example" @display="A marked prose run">
 ```heron
-import("std/site@1")
+import("std/site@2")
 
 refunds: section {
   @lens(user)

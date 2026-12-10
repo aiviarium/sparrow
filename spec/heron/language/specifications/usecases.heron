@@ -158,6 +158,8 @@ usecases: section {
   @display("A use case in a Heron file")
   usecase_example: example {
     | ```heron
+    | import("std/spec@3")
+    |
     | self_service: goal {{ Customers fix a wrong charge themselves. }}
     |
     | customer: actor {{ Someone who paid with the shop. }}

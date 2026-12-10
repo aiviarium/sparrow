@@ -22,6 +22,7 @@ long_form: section {
   markup_prose_file: example {
     | ```heron.md
     | ~~~heron
+    | import("std/site@2", "std/spec@3")
     | ~~~
     |
     | # Refund guide {#refund_guide}
@@ -50,6 +51,8 @@ long_form: section {
   @display("The same page in structure")
   markup_page_structure: example {
     | ```heron
+    | import("std/site@2", "std/spec@3")
+    |
     | refund_guide: section {
     |   | How support issues a refund from the console. Every refund follows
     |   | the [refund window](#window).
@@ -78,6 +81,8 @@ long_form: section {
     | because fenced code is verbatim.
     |
     | ```heron
+    | import("std/site@2", "std/spec@3")
+    |
     | refund_guide: section {
     |   | How support issues a refund from the console. Every refund follows
     |   | the [refund window](#window).

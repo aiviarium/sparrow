@@ -28,13 +28,13 @@ the size each file is split at.
 
 <example id="own_agent_lens" @display="An agent lens of your own">
 ```heron
-import("std/site@1")
+import("std/site@2")
 
 agent: lens {
   title = "Agents"
   format = LensFormat.MARKDOWN
   marks = false
-  hide = [site.authored, spec.example]
+  hide = [site.authored, example]
   budget = 4000
   prefix = "agents"
 }

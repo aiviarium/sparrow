@@ -79,7 +79,7 @@ lenses: section {
     @display("Declaring a lens")
     declaring_a_lens: example {
       | ```heron
-      | import("std/site@1")
+      | import("std/site@2", "std/spec@3")
       |
       | /// For the support team: the commands they run and the errors customers meet.
       | support: lens {
@@ -183,7 +183,7 @@ lenses: section {
       @display("A rule's example")
       rule_example: example {
         | ```heron
-        | import("std/site@1")
+        | import("std/site@2", "std/spec@3")
         |
         | reader: actor {{ Someone who follows a link. }}
         |

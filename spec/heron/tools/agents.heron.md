@@ -490,6 +490,8 @@ reference files.
 The spec, in `spec/refunds.heron`:
 
 ```heron
+import("std/spec@3")
+
 refunds: feature {
   | Customers refund a captured payment themselves.
 

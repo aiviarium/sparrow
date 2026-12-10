@@ -1,5 +1,5 @@
 import(
-  "std/schema@1",
+  "std/schema@1", "std/spec@3",
 )
 
 authoring: package(version = "0.8.0", sealed = true) {

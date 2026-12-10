@@ -135,7 +135,7 @@ authored_pages: section {
   @display("A how-to")
   howto_example: example {
     | ```heron
-    | import("std/site@1")
+    | import("std/site@2", "std/spec@3")
     |
     | cli: section {
     |   check(@option verbose: Bool = false): command("acme check") {{ Checks the files of a folder. }}
