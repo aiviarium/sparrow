@@ -28,8 +28,8 @@ The spec has three layers:
   Connect and serves facets of servers that speak them. Sparrow defines no UI of its own.
 
 The [design note on the reference server](#sparrow.reference_server) describes how the Go
-hub is built; it is not part of the spec.
+hub is built. It isn't part of the spec.
 
-**Status: draft.** The spec is a working draft and will change, and so will the test vectors.
+**Status: draft.** The spec is a working draft that is changing, and so are the test vectors.
 This site follows commit `3028c7b` of the Sparrow repository.
 </concept>

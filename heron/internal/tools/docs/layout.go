@@ -131,14 +131,10 @@ func (s *Site) home(c *Ctx) error {
 		c.W(`<div class="lead prose">`, h, `</div>`)
 	}
 	// The package's goals open its home page, before the tiles.
-	d := c.at(n, c.Level)
-	for _, ch := range n.Children {
-		if s.isIntent(ch) && s.shown(ch) && s.pageOf[ch] == nil {
-			if err := d.Render(ch); err != nil {
-				return err
-			}
-		}
+	if err := s.homeIntent(c, n); err != nil {
+		return err
 	}
+	d := c.at(n, c.Level)
 	s.homeTiles(c)
 	// The nodes the root holds that have no page of their own still have
 	// their place here.
@@ -148,6 +144,20 @@ func (s *Site) home(c *Ctx) error {
 		}
 		if err := d.Render(ch); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// homeIntent renders the goals and other intent blocks of the home's node
+// that have no page of their own, so links to them resolve.
+func (s *Site) homeIntent(c *Ctx, n *resolve.Node) error {
+	d := c.at(n, c.Level)
+	for _, ch := range n.Children {
+		if s.isIntent(ch) && s.shown(ch) && s.pageOf[ch] == nil {
+			if err := d.Render(ch); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

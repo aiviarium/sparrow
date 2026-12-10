@@ -50,6 +50,6 @@ attribution trailers and no links to sessions.
 
 `.github/workflows/ci.yml` runs on every push to `main`, on dispatch and nightly. A push is checked
 in about 5 minutes: the lanes run side by side, and a new one fits that budget. Fuzzing, the Node 20
-run and the headless-browser test run nightly only. `pages.yml` builds the two docs sites on a
+run and the headless-browser test run nightly only. `pages.yml` builds the docs site on a
 push, and `release.yml` builds the binaries of a `v*` tag and attaches them, with `SHA256SUMS`, to a
 GitHub Release.

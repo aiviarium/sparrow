@@ -123,7 +123,7 @@ lane_shell() {
 lane_specs() {
   have vale && export HERON_REQUIRE_VALE=1 || echo "check: no Vale, so the prose lints are skipped"
   local t
-  for t in spec/sparrow docs/sparrow docs/heron . heron go/adminiface/heron; do
+  for t in spec/sparrow docs . heron go/adminiface/heron; do
     step "$t: check, lint"; heron check "$t"; heron lint "$t"
   done
   step "fmt --check"

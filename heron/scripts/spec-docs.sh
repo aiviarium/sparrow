@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Heron's own spec as its documentation site: `heron generate docs` on the
-# docs package (docs/heron, which imports spec/sparrow), written to
+# docs package (docs/, which imports spec/sparrow), written to
 # .spar/spec-docs/ here, then served with the URL printed.
 #
 #   scripts/spec-docs.sh                 generate and serve the static site
@@ -26,7 +26,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-spec=$root/../docs/heron
+spec=$root/../docs
 bin=$root/.spar/bin
 mkdir -p "$bin"
 go build -o "$bin/heron" ./cmd/heron

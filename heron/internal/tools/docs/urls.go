@@ -28,21 +28,47 @@ func (s *Site) cleanURLs() bool {
 	return u == URLsClean && s.Opts.Href == nil
 }
 
-// assignSlugs names each page's folder.
+// assignSlugs names each page's folder. Node pages claim their folders
+// first; a gathered page (a file name with a leading "_") whose first folder
+// a node page holds keeps the "_" of its file name, and so do the pages
+// gathered under the same first name, so the family stays together.
 func (s *Site) assignSlugs() {
 	s.slugs = map[string]string{}
 	if !s.cleanURLs() {
 		return
 	}
 	taken := map[string]bool{}
+	held := map[string]bool{} // the first folders of node pages
+	gathered := func(p *Page) bool { return strings.HasPrefix(p.File, "_") }
 	for _, p := range s.Pages {
-		slug := s.slugOf(p)
-		if taken[slug] {
-			slug = slugText(strings.TrimSuffix(p.File, ".html"))
+		if !gathered(p) {
+			slug := s.slugOf(p)
+			held[firstFolder(slug)] = true
+			if taken[slug] {
+				slug = slugText(strings.TrimSuffix(p.File, ".html"))
+			}
+			taken[slug] = true
+			s.slugs[p.File] = slug
 		}
-		taken[slug] = true
-		s.slugs[p.File] = slug
 	}
+	for _, p := range s.Pages {
+		if gathered(p) {
+			slug := s.slugOf(p)
+			if held[firstFolder(slug)] {
+				slug = "_" + slug
+			}
+			if taken[slug] {
+				slug = slugText(strings.TrimSuffix(p.File, ".html"))
+			}
+			taken[slug] = true
+			s.slugs[p.File] = slug
+		}
+	}
+}
+
+func firstFolder(slug string) string {
+	first, _, _ := strings.Cut(slug, "/")
+	return first
 }
 
 func (s *Site) slugOf(p *Page) string {

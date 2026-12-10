@@ -1,8 +1,0 @@
-include(
-  "./overview.spar.md",
-  "./getting_started.spar.md",
-  "./test_vectors.spar.md",
-)
-
-| Pages for people who build on Sparrow: what it is, how to run the Go reference
-| implementation, and how to check an implementation against the test vectors.

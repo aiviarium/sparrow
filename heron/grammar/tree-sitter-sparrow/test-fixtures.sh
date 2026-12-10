@@ -19,7 +19,7 @@ ts=("$root/../node_modules/.bin/tree-sitter")
 fx=$(mktemp -d); trap 'rm -rf "$fx"' EXIT
 (cd "$root/../go" && go run ./lang/fixtures/extract -out "$fx" >/dev/null)
 spec=$root/../spec/sparrow
-docs=$root/../docs/heron
+docs=$root/../docs
 
 files=()
 while IFS= read -r f; do files+=("$fx/$f"); done < <(

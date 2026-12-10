@@ -1,7 +1,7 @@
 # Heron
 
 The `heron` binary and its standard packages: the Go module `github.com/aiviarium/sparrow/heron`,
-which implements the `heron` section of the spec, `../spec/sparrow/heron`. Its docs are `../docs/heron`. The tests read both from
+which implements the `heron` section of the spec, `../spec/sparrow/heron`. Its docs are `../docs`. The tests read both from
 the checkout. The language core (the parser, checker, formatter, evaluator, resolver, the core
 standard packages and the `fmt` and `check` commands) is Sparrow's, in `../go/lang`; this module
 adds the specification model, lints, docs, tasks, setup and agent tooling, registered into it.

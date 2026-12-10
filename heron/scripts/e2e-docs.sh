@@ -81,10 +81,10 @@ if want suite; then
   checks+=("e2e.cjs $tmp/suite/.spar/docs")
 fi
 
-# Heron's own spec, with its docs package (docs/heron), as the language's
+# Heron's own spec, with its docs package (docs/), as the language's
 # documentation site.
 if want spec; then
-  spec=$root/../docs/heron
+  spec=$root/../docs
   mkdir -p "$tmp/spec"
   (cd "$tmp/spec" && "$tmp/heron" generate --entry "$spec" docs >/dev/null)
   test -f "$tmp/spec/.spar/docs/index.html"

@@ -11,7 +11,7 @@
 # Every way runs the same checks: a lane is a part of the check, never a
 # lighter version of it. The lanes share nothing they write, so they can run
 # at once; what they read is built first, once (the "needs" below). The spec
-# package and Heron's docs are the repository's spec/sparrow and docs/heron.
+# package and Heron's docs are the repository's spec/sparrow and docs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD

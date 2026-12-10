@@ -5,7 +5,7 @@
 import(
   "std/impl@1",
   "../spec/sparrow/",
-  "../docs/heron/",
+  "../docs/",
 )
 
 project(".") {

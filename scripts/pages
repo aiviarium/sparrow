@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Builds the two docs sites with this checkout's heron into OUT: Sparrow's at
-# the root and Heron's under heron/, as GitHub Pages serves them. The
-# pages workflow runs this on a push to main.
+# Builds the docs site with this checkout's heron into OUT, as GitHub Pages
+# serves it. The pages workflow runs this on a push to main.
 #
 #   scripts/pages OUT
 set -euo pipefail
@@ -15,13 +14,8 @@ mkdir -p "$root/.cache"
 work="$(mktemp -d "$root/.cache/pages.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 "$root/scripts/heron" version >/dev/null
-for site in sparrow heron; do
-  mkdir -p "$work/$site"
-  (cd "$work/$site" && "$root/.cache/bin/heron" generate --entry "$root/docs/$site" docs >/dev/null)
-  test -f "$work/$site/.spar/docs/index.html"
-done
-cp -r "$work/sparrow/.spar/docs/." "$out/"
-mkdir -p "$out/heron"
-cp -r "$work/heron/.spar/docs/." "$out/heron/"
+(cd "$work" && "$root/.cache/bin/heron" generate --entry "$root/docs" docs >/dev/null)
+test -f "$work/.spar/docs/index.html"
+cp -r "$work/.spar/docs/." "$out/"
 touch "$out/.nojekyll"
 echo "$out: $(find "$out" -name '*.html' | wc -l | tr -d ' ') pages"

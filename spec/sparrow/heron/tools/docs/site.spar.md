@@ -73,6 +73,11 @@ diagnostics page, titled as the errors, the glossary and the [gaps page](#heron.
 <must>write a gathered page by its name, as `features/index.html`, and by the whole path where two pages would share a folder</must>
 </rule>
 
+<rule id="clean_urls_gathered_clash" refs="system.docs_generator">
+<must>let the pages of the tree's nodes claim their folders first, and keep the `_` of its file name on a gathered page whose first folder a node's page holds, and on every page gathered under the same first name, so the family stays together</must>
+<example>a tree with a section `schema` and a Reference part for the schema writes the section at `schema/index.html` and the part at `_schema/index.html`, with its pages under `_schema/`, while `features/` and `glossary/` keep their plain names</example>
+</rule>
+
 <rule id="clean_urls_links" refs="system.docs_generator">
 <must>link each page by its folder with a trailing slash and no file name, relative to the page linking it</must>
 </rule>

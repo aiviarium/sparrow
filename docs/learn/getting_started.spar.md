@@ -38,8 +38,8 @@ The hub logs the certificate hash and its SPKI pin.
 
 <step id="register">
 Store the link credentials as secrets, start a node that waits to be dialed, and commit a
-[document](#sparrow.hub_admin.document) that registers both nodes. The hub never starts
-nodes: whatever runs them, here a shell, starts them and registers them with the hub.
+[document](#sparrow.hub_admin.document) that registers both nodes. The hub doesn't start nodes, so
+whatever runs them, here a shell, starts them and registers them with the hub.
 
 ```sh
 A="bin/sparrow admin -url https://127.0.0.1:4433/sparrow/wt -token change-me -cert-hash <hash>"

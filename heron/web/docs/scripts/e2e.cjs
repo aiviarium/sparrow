@@ -161,8 +161,9 @@ let url = (f) => "file://" + path.join(dir, f)
         }, i)
         if (!next) break
         const vtsBefore = await p.evaluate(() => window.__vts)
+        const from_ = p.url()
         await follow(p, "a[data-e2e=next]")
-        if (!p.url().split("#")[0].endsWith("/" + next.replace(/#.*/, ""))) fail.push(`${engine}: following the link to ${next} shows ${p.url()}`)
+        if (p.url().split("#")[0] !== new URL(next, from_).href.split("#")[0]) fail.push(`${engine}: following the link to ${next} shows ${p.url()}`)
         await p.waitForFunction(() => document.documentElement.dataset.islands === "ready")
         await p.waitForTimeout(300)
         const r = await p.evaluate(() => ({ inPlace: window.__doc === true, frames: window.__frames ?? [], vts: window.__vts, canVt: "startViewTransition" in document, bg: getComputedStyle(document.body).backgroundColor, x: document.querySelector(".sidebar") ? document.querySelector("main").getBoundingClientRect().left : null, page: document.body.dataset.page }))
@@ -239,7 +240,8 @@ let url = (f) => "file://" + path.join(dir, f)
     await p.waitForFunction(() => document.documentElement.dataset.islands === "ready")
     const ahead = await p.evaluate(() => [...document.querySelectorAll(".sidebar a[href]")].filter((a) => (a.checkVisibility ? a.checkVisibility() : a.offsetParent) && !a.getAttribute("aria-current") && !/^([a-z]+:|#)/.test(a.getAttribute("href")))[3]?.getAttribute("href"))
     if (ahead) {
-      const fetched = p.waitForRequest((r) => r.url().endsWith("/" + ahead), { timeout: 3000 }).then(() => true, () => false)
+      const aheadURL = new URL(ahead, p.url()).href
+      const fetched = p.waitForRequest((r) => r.url() === aheadURL, { timeout: 3000 }).then(() => true, () => false)
       await p.hover(`.sidebar a[href="${ahead}"]:visible >> nth=0`)
       if (!(await fetched)) fail.push(`prefetch: hovering the link to ${ahead} doesn't fetch it`)
     }

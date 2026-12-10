@@ -126,3 +126,56 @@ func TestCleanURLs(t *testing.T) {
 		t.Errorf("a clean page links a .html file")
 	}
 }
+
+// A gathered page whose first folder a node page holds keeps the "_" of its
+// file name, with the pages gathered under the same name; the others keep
+// their plain folders.
+func TestGatheredSlugsClash(t *testing.T) {
+	s := &Site{}
+	s.Config.URLs = URLsClean
+	for _, f := range []string{"_schema.html", "_schema.std.types.html", "_features.html", "schema.html", "schema.facet.html"} {
+		s.Pages = append(s.Pages, &Page{File: f})
+	}
+	s.assignSlugs()
+	for f, want := range map[string]string{
+		"schema.html":            "schema",
+		"schema.facet.html":      "schema/facet",
+		"_schema.html":           "_schema",
+		"_schema.std.types.html": "_schema/std/types",
+		"_features.html":         "features",
+	} {
+		if got := s.slugs[f]; got != want {
+			t.Errorf("%s: folder %q, want %q", f, got, want)
+		}
+	}
+}
+
+// A site with a home still shows the subject's goals after the hero, with
+// their anchors, so links to them resolve.
+func TestHomeShowsSubjectGoals(t *testing.T) {
+	dir := t.TempDir()
+	home := strings.Replace(subjectDocs, `  include("./learn.spar")`, `  include("./learn.spar")
+  front: home {
+    tagline = "Sell things"
+    | Welcome to the shop.
+  }`, 1)
+	for p, src := range map[string]string{
+		"spec/index.spar": subjectSpec,
+		"docs/index.spar": home,
+		"docs/learn.spar": subjectLearn,
+	} {
+		p = filepath.Join(dir, p)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, f := lensFiles(t, filepath.Join(dir, "docs/index.spar"))
+	h := f["index.html"]
+	mustHave(t, "home", h, "Welcome to the shop.", `id="shop.sell"`)
+	if strings.Index(h, "Welcome to the shop.") > strings.Index(h, `id="shop.sell"`) {
+		t.Errorf("the goals come before the hero")
+	}
+}

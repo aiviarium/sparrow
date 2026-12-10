@@ -1,4 +1,4 @@
-<tutorial id="getting_started" @display="Getting started">
+<tutorial id="first_spec" @display="Write your first spec">
 Install `heron`, write a first tree, check it and build its documentation site, in a few
 minutes and four steps.
 

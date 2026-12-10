@@ -63,20 +63,20 @@ heron generate docs  # the same site as files, in .spar/docs/
 ```
 
 [`examples/`](examples) has larger trees, such as `parcels`, one API served over HTTP, gRPC, Connect and Sparrow.
-`scripts/spec-docs.sh` serves Heron's own docs from `../docs/heron`.
+`scripts/spec-docs.sh` serves Heron's own docs from `../docs`.
 
 ## Documentation
 
-The documentation is at [aiviarium.github.io/sparrow/heron](https://aiviarium.github.io/sparrow/heron/),
-the site Heron builds from its own spec. Its sources are [`docs/heron`](../docs/heron) and
+The documentation is at [aiviarium.github.io/sparrow](https://aiviarium.github.io/sparrow/),
+the site Heron builds from the spec and the learn pages. Its sources are [`docs`](../docs) and
 [`spec/sparrow/heron`](../spec/sparrow/heron).
 
-- [Getting started](https://aiviarium.github.io/sparrow/heron/heron_docs.learn.getting_started.html)
+- [Write your first spec](https://aiviarium.github.io/sparrow/sparrow_docs.learn.first_spec.html)
   installs `heron` and builds a first tree and its site.
-- [How-to guides](https://aiviarium.github.io/sparrow/heron/heron_docs.learn.howtos.html) take one
+- [How-to guides](https://aiviarium.github.io/sparrow/sparrow_docs.learn.howtos.html) take one
   task each, from installing to giving agents the spec.
-- The [agent export](https://aiviarium.github.io/sparrow/heron/agents/INDEX.md) is the spec as
-  Markdown for coding agents, with [llms.txt](https://aiviarium.github.io/sparrow/heron/llms.txt).
+- The [agent export](https://aiviarium.github.io/sparrow/agents/INDEX.md) is the spec as
+  Markdown for coding agents, with [llms.txt](https://aiviarium.github.io/sparrow/llms.txt).
 
 ## Contributing
 

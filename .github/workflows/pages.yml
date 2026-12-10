@@ -1,6 +1,5 @@
-# The two docs sites, built with this checkout's heron: Sparrow's at the root
-# of https://aiviarium.github.io/sparrow/ and Heron's under /heron/. The
-# repository's Settings > Pages > Source must be "GitHub Actions".
+# The docs site, built with this checkout's heron, at
+# https://aiviarium.github.io/sparrow/. The repository's Settings > Pages > Source must be "GitHub Actions".
 name: pages
 
 on:

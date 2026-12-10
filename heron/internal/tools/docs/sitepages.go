@@ -112,6 +112,13 @@ func (s *Site) renderHomeKind(c *Ctx, hn *resolve.Node) error {
 			return err
 		}
 	}
+	// The subject's goals follow the hero: the home replaces its prose, not
+	// its goals.
+	if n := s.homeNode(); n != nil && n != hn {
+		if err := s.homeIntent(c, n); err != nil {
+			return err
+		}
+	}
 	if len(s.Opts.Mounts) > 0 {
 		c.W(`<section class="site-cards"><h2 class="site-cards-title">`, esc(label("docs.heading.sites")), `</h2><ul>`)
 		for _, m := range s.Opts.Mounts {

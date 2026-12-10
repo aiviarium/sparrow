@@ -1,6 +1,6 @@
 // Package fixtures reads the parser and checker fixtures from the example
 // nodes of the spec package (spec/sparrow: its language section and Heron's)
-// and the docs package (docs/heron), their only source: every fenced code
+// and the docs package (docs/), their only source: every fenced code
 // block in the `|` lines of a `name: example { … }` node is one fixture,
 // keyed by the node's path, so changing an example changes what the
 // implementation is tested against. A key of the spec package starts with
@@ -118,10 +118,10 @@ func SpecDir(root string) (string, error) {
 	return packageDir(filepath.Join(root, "..", "spec", "sparrow"), "spec")
 }
 
-// DocsDir is the folder of the docs package, docs/heron: the site's tree,
+// DocsDir is the folder of the docs package, docs/: the site's tree,
 // which imports the spec package.
 func DocsDir(root string) (string, error) {
-	return packageDir(filepath.Join(root, "..", "docs", "heron"), "docs")
+	return packageDir(filepath.Join(root, "..", "docs"), "docs")
 }
 
 func packageDir(d, what string) (string, error) {

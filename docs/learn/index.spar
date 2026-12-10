@@ -1,0 +1,19 @@
+include(
+  "./overview.spar.md",
+  "./getting_started.spar.md",
+  "./first_spec.spar.md",
+  "./test_vectors.spar.md",
+  "./howtos/",
+  "./concepts/",
+)
+
+@display("How-to guides")
+@icon("signpost")
+howtos {}
+
+@icon("lightbulb")
+concepts {}
+
+| Pages for people who build on Sparrow and write specs with Heron: what Sparrow is, how to run
+| the Go reference implementation, how to check an implementation against the test vectors, and
+| how to write, check and publish a tree of your own.

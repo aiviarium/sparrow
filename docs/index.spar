@@ -1,7 +1,7 @@
 import(
   "std/schema@1",
   "std/site@2",
-  "../../spec/sparrow/",
+  "../spec/sparrow/",
 )
 
 sparrow_docs: package(version = "2.0.0-draft") {
@@ -20,6 +20,9 @@ sparrow_docs: package(version = "2.0.0-draft") {
     @display("Get started")
     get_started: action { to = learn.getting_started }
 
+    @display("Write your first spec")
+    first_spec: action { to = learn.first_spec }
+
     @display("Read the spec")
     read_spec: action { to = sparrow.overview }
   }
@@ -27,7 +30,7 @@ sparrow_docs: package(version = "2.0.0-draft") {
   @icon("graduation-cap")
   learn {}
 
-  | The pages for people who use Sparrow, and the site that shows them beside the spec.
+  | The pages for people who use Sparrow and Heron, and the site that shows them beside the spec.
 }
 
 site {
@@ -36,6 +39,7 @@ site {
   url = "https://aiviarium.github.io/sparrow/"
   depth = 3
   theme = "./theme"
+  schema = ["std/*"]
   lenses = [user, contributor, explore]
   area(sparrow_docs.learn)
   group("Docs") {

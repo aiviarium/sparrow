@@ -68,7 +68,7 @@ category's name.
 <rule id="imported_schema_named" refs="system.docs_generator">
 <must>leave out of the [schema reference](#tools.docs.reference.schema_reference) every package the tree imports, the core included, but the one its `subject` names or an area is on, unless the [site block](#tools.docs.extending.site_block)'s `schema` names it</must>
 <then>a project that writes its spec with Heron's packages documents its own kinds alone, and a site whose subject is the language itself lists every standard package</then>
-<example>Sparrow's site imports `std/schema`, `std/doc` and `std/site` to write its spec and sets no `schema`, so its Reference has no `Schema` part; Heron's site sets `schema = ["std/*"]`</example>
+<example>a project site that writes its spec with `std/schema`, `std/doc` and `std/site` and sets no `schema` has no `Schema` part in its Reference; Sparrow's site sets `schema = ["std/*"]`</example>
 </rule>
 
 <rule id="imported_schema_named_path" refs="system.docs_generator">

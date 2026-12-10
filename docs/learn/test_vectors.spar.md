@@ -12,7 +12,7 @@ Pick the files for what your implementation covers:
 | File | Area |
 | --- | --- |
 | `encoding.json` | Integers, float widths, structs, sparse structs, enums, unions, `dynamic`, `symbol`, built-ins, map key order, the nesting limit, non-shortest encodings a receiver accepts, the integer bound |
-| `framing.json` | QUIC varints, the stream header byte, message-kind ranges, the unary call example, WebSocket |
+| `framing.json` | QUIC variable-length integers, the stream header byte, message-kind ranges, the unary call example, WebSocket |
 | `handshake.json` | `Hello`, `Welcome` with all four schema offers, `Ready`, `GoAway`, `params` defaults and minimums |
 | `calls.json` | Every call message and control message |
 | `credit.json` | Bytes each message counts against credit, and credit sequences |
@@ -29,12 +29,12 @@ Pick the files for what your implementation covers:
 </step>
 
 <step id="read_values">
-Every vector has a unique `name`, a `description`, the `spec` section it checks and a
+Each vector has a unique `name`, a `description`, the `spec` section it checks and a
 `type`. Binary values are lowercase hex. CBOR values are written as typed JSON: a byte
 string is `{"$bytes": "00ff"}`, a float always `{"$float": "1.5"}`, a tag
 `{"$tag": 1, "value": 1795737600}`, and a map with other than text keys
 `{"$map": [[key, value], ...]}` in canonical key order. Every CBOR item in the files uses
-Core Deterministic Encoding: for canonical data those bytes are the only valid ones, and for
+Core Deterministic encoding: for canonical data those bytes are the only valid ones, and for
 ordinary messages they are one valid encoding, so a decoder must also accept other key
 orders.
 </step>

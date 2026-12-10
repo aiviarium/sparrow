@@ -9,7 +9,7 @@ agent tooling, in the `heron` binary. Both live here. The repository is public a
 | Path | What it is |
 | --- | --- |
 | `spec/` | The spec, written in Sparrow: `sparrow/`, with the language in `language/` and Heron in `heron/`, whose `authoring/` package is the guide it follows |
-| `docs/` | The learn sites, `sparrow/` and `heron/`, built by `scripts/pages` |
+| `docs/` | The docs package: the learn pages and the theme of the one site `scripts/pages` builds |
 | `go/` | Sparrow's Go module: libraries, the hub, the `sparrow` CLI, and the Sparrow language core in `go/lang/` |
 | `signin/`, `upgrade/` | Go modules that servers embedding the hub share: sign-in, and self-upgrade |
 | `packages/` | `sparrow` and `client`, the TypeScript packages |
@@ -26,7 +26,7 @@ agent tooling, in the `heron` binary. Both live here. The repository is public a
 scripts/check            # every lane a push runs, as CI does
 scripts/check go ts      # only those lanes; scripts/check --list names them
 scripts/heron ARGS       # the heron of this checkout, built into .cache/bin
-scripts/pages OUT        # both docs sites
+scripts/pages OUT        # the docs site
 ```
 
 Heron's own lanes are `scripts/check heron-LANE`, which runs `heron/scripts/ci.sh LANE`. Before a

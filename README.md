@@ -15,9 +15,8 @@ tool adds specification kinds, builds docs from a spec and runs its tasks. Heron
 Sparrow's core: `heron/` may use `go/`, and `go/` never uses `heron/`. Heron has its own
 [README](heron/README.md).
 
-The docs are at [aiviarium.github.io/sparrow](https://aiviarium.github.io/sparrow/), and Heron's at
-[aiviarium.github.io/sparrow/heron](https://aiviarium.github.io/sparrow/heron/). Comments here cite the
-spec by node, such as `sparrow.rpc.call_lifetime`.
+The docs, for Sparrow and Heron, are at [aiviarium.github.io/sparrow](https://aiviarium.github.io/sparrow/).
+Comments here cite the spec by node, such as `sparrow.rpc.call_lifetime`.
 
 **Status: draft.** The spec is a working draft and will change; so will the vectors.
 
@@ -28,7 +27,7 @@ material and its notices are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NO
 
 ```
 spec/                      The spec, a Sparrow package: sparrow/, with the language and Heron as its sections
-docs/                      The learn sites built from them: sparrow/ and heron/
+docs/                      The docs site built from them: the learn pages and the theme
 go/                        Sparrow's Go module: libraries, the hub, the sparrow command and the Sparrow language core, go/lang (go/README.md)
 signin/, upgrade/          Go modules a server that embeds the hub shares: sign-in providers, self-upgrade
 packages/                  The TypeScript packages, in one Bun workspace with Heron's JS packages:
