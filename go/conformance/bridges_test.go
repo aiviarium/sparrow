@@ -18,7 +18,7 @@ import (
 )
 
 // bridges.json: the example facets, the JSON form of their values and the
-// HTTP mapping of their methods (sparrow.bridges).
+// HTTP and JSON-RPC mappings of their methods (sparrow.bridges).
 
 // normalized is a JSON value written as encoding/json writes it, numbers as
 // they are, so that two values of one JSON compare equal.
@@ -48,8 +48,11 @@ func bridgeFacet(t *testing.T, v vectors.Vector) *schema.Facet {
 
 // protocolJSON returns the JSON form of a facet for the protocol a vector names.
 func protocolJSON(f *schema.Facet, v vectors.Vector) *value.JSON {
-	if v.String("protocol") == "http" {
+	switch v.String("protocol") {
+	case "http":
 		return value.NewJSON(f, value.HTTPAnnotation)
+	case "jsonrpc":
+		return value.NewJSON(f, value.JSONRPCAnnotation)
 	}
 	return value.NewJSON(f, "")
 }
@@ -335,4 +338,158 @@ func TestHTTPStatuses(t *testing.T) {
 			}
 		}
 	}, "http_status")
+}
+
+// rpcMethod finds a method JSON-RPC carries by the Sparrow name.
+func rpcMethod(f *schema.Facet, name string) *bridge.RPCMethod {
+	for _, m := range bridge.For(f).RPC().Methods {
+		if m.Def.Name == name {
+			return m
+		}
+	}
+	return nil
+}
+
+func TestJSONRPCMethods(t *testing.T) {
+	each(t, "bridges.json", func(t *testing.T, v vectors.Vector) {
+		f := bridgeFacet(t, v)
+		bf := bridge.For(f)
+		var methods []struct {
+			Method, Shape string
+			Name          *string
+			Params        string
+		}
+		v.Into("methods", &methods)
+		if len(methods) != len(bf.Methods) {
+			t.Fatalf("%d methods, the facet has %d", len(methods), len(bf.Methods))
+		}
+		for _, w := range methods {
+			if m := bf.Lookup(w.Method); m == nil || shapeNames[m.Shape] != w.Shape {
+				t.Fatalf("%s: %v", w.Method, m)
+			}
+			m := rpcMethod(f, w.Method)
+			if w.Name == nil {
+				if m != nil {
+					t.Errorf("%s is carried as %s", w.Method, m.Name)
+				}
+				continue
+			}
+			if m == nil || m.Name != *w.Name || bf.RPC().Lookup(*w.Name) != m {
+				t.Errorf("%s: %v, want the name %s", w.Method, m, *w.Name)
+				continue
+			}
+			params := "by_name"
+			if m.ByPosition {
+				params = "by_position"
+			} else if m.Field != nil {
+				params = "field:" + m.Field.Name
+			}
+			if params != w.Params {
+				t.Errorf("%s: params %s, want %s", w.Method, params, w.Params)
+			}
+		}
+	}, "jsonrpc_methods")
+}
+
+func TestJSONRPCParams(t *testing.T) {
+	text := func(t *testing.T, s *string) any {
+		t.Helper()
+		if s == nil {
+			return nil
+		}
+		x, err := bridge.DecodeJSON([]byte(*s))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return x
+	}
+	each(t, "bridges.json", func(t *testing.T, v vectors.Vector) {
+		f := bridgeFacet(t, v)
+		var cases []struct {
+			Method string
+			Params *string
+			Input  json.RawMessage
+		}
+		v.Into("cases", &cases)
+		for _, w := range cases {
+			m := rpcMethod(f, w.Method)
+			in, err := m.FromParams(text(t, w.Params))
+			if err != nil {
+				t.Errorf("%s: %v", w.Method, err)
+				continue
+			}
+			if _, err := bridge.For(f).RPC().JSON.Read(m.Input, in); err != nil {
+				t.Errorf("%s: the input does not read: %v", w.Method, err)
+			}
+			if got, want := normalized(t, in), normalizedText(t, string(w.Input)); got != want {
+				t.Errorf("%s %v: input %s, want %s", w.Method, w.Params, got, want)
+			}
+		}
+	}, "jsonrpc_params")
+
+	each(t, "bridges.json", func(t *testing.T, v vectors.Vector) {
+		f := bridgeFacet(t, v)
+		var cases []struct {
+			Method string
+			Params *string
+		}
+		v.Into("cases", &cases)
+		for _, w := range cases {
+			if in, err := rpcMethod(f, w.Method).FromParams(text(t, w.Params)); err == nil {
+				t.Errorf("%s %s: read as %v", w.Method, *w.Params, in)
+			}
+		}
+	}, "jsonrpc_params_refused")
+}
+
+func TestJSONRPCErrors(t *testing.T) {
+	each(t, "bridges.json", func(t *testing.T, v vectors.Vector) {
+		var codes []struct {
+			Code    string
+			RPCCode int `json:"rpc_code"`
+		}
+		v.Into("codes", &codes)
+		for _, w := range codes {
+			c, ok := status.ByName(w.Code)
+			if got := (*bridge.Facet)(nil).RPCCode(c, 0); !ok || got != w.RPCCode {
+				t.Errorf("%s: %d, want %d", w.Code, got, w.RPCCode)
+			}
+		}
+	}, "jsonrpc_code_core")
+
+	each(t, "bridges.json", func(t *testing.T, v vectors.Vector) {
+		f := bridgeFacet(t, v)
+		var cases []struct {
+			Code        string
+			Details     *string
+			Message     string
+			DetailsJSON *string `json:"details_json"`
+			Error       json.RawMessage
+		}
+		v.Into("cases", &cases)
+		for _, w := range cases {
+			code, ok := status.ByName(w.Code)
+			if !ok {
+				for _, sg := range f.Sigils {
+					if sg.Name == w.Code {
+						code = status.Code(sg.ID)
+					}
+				}
+			}
+			var details any
+			var detailsType uint64
+			if w.Details != nil {
+				for _, td := range f.Types {
+					if td.Name == *w.Details {
+						detailsType = td.ID
+					}
+				}
+				details, _ = bridge.DecodeJSON([]byte(*w.DetailsJSON))
+			}
+			got := bridge.RPCError(bridge.For(f), code, w.Message, detailsType, details)
+			if g, want := normalized(t, got), normalizedText(t, string(w.Error)); g != want {
+				t.Errorf("%s: %s, want %s", w.Code, g, want)
+			}
+		}
+	}, "jsonrpc_error")
 }

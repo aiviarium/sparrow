@@ -6,10 +6,11 @@ import (
 	"github.com/fxamacker/cbor/v2"
 )
 
-// bridges.json: the JSON form of values (sparrow.bridges.json) and the HTTP
-// mapping of methods (sparrow.bridges.http), over two example facets: the
-// `acme.parcels` of sparrow.bridges.cases, and `acme.shapes`, which has a
-// value of every type and the routes that parcels doesn't.
+// bridges.json: the JSON form of values (sparrow.bridges.json), the HTTP
+// mapping of methods (sparrow.bridges.http) and the JSON-RPC mapping
+// (sparrow.bridges.jsonrpc), over two example facets: the `acme.parcels` of
+// sparrow.bridges.cases, and `acme.shapes`, which has a value of every type
+// and the routes and params that parcels doesn't.
 
 // Annotation values are CBOR items; the maps below are those of the
 // bridge_annotations format, with the members' camelCase names.
@@ -95,6 +96,7 @@ const (
 	shReplace
 	shDescribe
 	shDescribed
+	shSearch
 )
 
 const (
@@ -111,11 +113,11 @@ func shapesFacet() []any {
 	opt := func(tag int, name string, t any) []any { return field(tag, name, t, ffOptional, nil) }
 	types := list(
 		enumDef(shColor, "Color", list(sgRedColor, sgLightBlue), nil),
-		unionDef(shChoice, "Choice", list(variant(0, "text", tString, 0, nil), variant(1, "count", tUint, 0, ann{"sparrow.http": m{"name": "n"}})), nil),
+		unionDef(shChoice, "Choice", list(variant(0, "text", tString, 0, nil), variant(1, "count", tUint, 0, ann{"sparrow.http": m{"name": "n"}, "sparrow.jsonrpc": m{"name": "num"}})), nil),
 		aliasDef(shID, "Id", tString, nil),
 		structDef(shRecord, "Record", list(
 			req(0, "id", shID), req(1, "color", shColor), req(2, "choice", shChoice),
-			field(3, "total_count", tUint, 0, ann{"sparrow.http": m{"name": "totalCount"}}),
+			field(3, "total_count", tUint, 0, ann{"sparrow.http": m{"name": "totalCount"}, "sparrow.jsonrpc": m{"name": "total"}}),
 			opt(4, "note", tString), req(5, "tags", tList(tString)), req(6, "scores", tMap(tString, tUint)),
 			req(7, "grid", tMap(tUint, tString)), req(8, "blob", tBytes), req(9, "at", tTimestamp), req(10, "uid", tUUID),
 			req(11, "ratio", tFloat64), req(12, "small", tFloat32), req(13, "tag", tSymbol), req(14, "extra", tDynamic),
@@ -126,13 +128,22 @@ func shapesFacet() []any {
 		structDef(shReplace, "ReplaceRequest", list(req(0, "id", tString), req(1, "name", tString), req(2, "count", tUint)), 0, nil),
 		structDef(shDescribe, "DescribeRequest", list(req(0, "id", tString)), 0, nil),
 		structDef(shDescribed, "Described", list(req(0, "etag", tString), req(1, "summary", tString), req(2, "count", tUint)), 0, nil),
+		structDef(shSearch, "SearchRequest", list(opt(0, "filter", shFilter), opt(1, "page", tUint)), 0, nil),
 	)
+	// Placements of params: by position; the one field `filter` as the whole
+	// of params; bad ones, which count as absent (a placement that isn't one,
+	// a field the input lacks, a name JSON-RPC reserves); and a name only.
 	methods := list(
-		method(0, "find", shFilter, tList(shRecord), nil, fIdempotent, ann{"sparrow.http": m{"method": 0, "path": "/items"}}),
-		method(1, "remove", shRemove, tUnit, nil, 0, ann{"sparrow.http": m{"method": 4, "path": "/items/:id"}}),
-		method(2, "replace", shReplace, shRecord, nil, 0, ann{"sparrow.http": m{"method": 2, "path": "/items/:id"}}),
-		method(3, "store", tBytes, tString, nil, 0, ann{"sparrow.http": m{"method": 1, "path": "/items/raw", "accepts": list("application/octet-stream"), "status": 201}}),
-		method(4, "describe", shDescribe, shDescribed, nil, fIdempotent, ann{"sparrow.http": m{"method": 0, "path": "/items/:id/description", "out": m{"etag": "header:ETag"}}}),
+		method(0, "find", shFilter, tList(shRecord), nil, fIdempotent, ann{"sparrow.http": m{"method": 0, "path": "/items"},
+			"sparrow.jsonrpc": m{"name": "items.find", "params": "by_position"}}),
+		method(1, "remove", shRemove, tUnit, nil, 0, ann{"sparrow.http": m{"method": 4, "path": "/items/:id"}, "sparrow.jsonrpc": m{"name": "rpc.remove"}}),
+		method(2, "replace", shReplace, shRecord, nil, 0, ann{"sparrow.http": m{"method": 2, "path": "/items/:id"},
+			"sparrow.jsonrpc": m{"name": "items.replace", "params": "by_nothing"}}),
+		method(3, "store", tBytes, tString, nil, 0, ann{"sparrow.http": m{"method": 1, "path": "/items/raw", "accepts": list("application/octet-stream"), "status": 201},
+			"sparrow.jsonrpc": m{"name": "items.store"}}),
+		method(4, "describe", shDescribe, shDescribed, nil, fIdempotent, ann{"sparrow.http": m{"method": 0, "path": "/items/:id/description", "out": m{"etag": "header:ETag"}},
+			"sparrow.jsonrpc": m{"name": "items.describe", "params": "field:nope"}}),
+		method(5, "search", shSearch, tList(shRecord), nil, fIdempotent, ann{"sparrow.jsonrpc": m{"name": "items.search", "params": "field:filter"}}),
 	)
 	sigils := list(sigil(sgRedColor, "Color.red", 0, nil), sigil(sgLightBlue, "Color.light_blue", 0, nil), sigil(sgReady, "ready", 2, nil))
 	return facetDoc(2, "acme.shapes", "1.0.0", types, list(service(0, "items", methods, nil)), sigils, nil, nil, nil)
@@ -218,6 +229,11 @@ func jsonFormVectors() []any {
 			`{"id": "p1", "color": "red", "choice": {"count": 7}, "total_count": 3, "tags": ["a", "b"], "scores": {"x": 1}, "grid": [[1, "one"]], `+
 				`"blob": "AAEC/w==", "at": "2025-12-01T08:00:00Z", "uid": "123e4567-e89b-12d3-a456-426614174000", "ratio": 1.5, "small": 0.25, `+
 				`"tag": "ready", "extra": {"type": 3, "value": 5}, "flag": true, "maybe": null, "delta": -4}`),
+		formVector("union-jsonrpc", "Over JSON-RPC a variant is named by its sparrow.jsonrpc name: `num`, not HTTP's `n`.", "json_name", "shapes", shChoice, "jsonrpc", list(1, 7), `{"num": 7}`),
+		formVector("struct-jsonrpc", "Over JSON-RPC a field is named by its sparrow.jsonrpc name: `total`, not HTTP's `totalCount`.", "json_name", "shapes", shRecord, "jsonrpc", record,
+			`{"id": "p1", "color": "red", "choice": {"num": 7}, "total": 3, "tags": ["a", "b"], "scores": {"x": 1}, "grid": [[1, "one"]], `+
+				`"blob": "AAEC/w==", "at": "2025-12-01T08:00:00Z", "uid": "123e4567-e89b-12d3-a456-426614174000", "ratio": 1.5, "small": 0.25, `+
+				`"tag": "ready", "extra": {"type": 3, "value": 5}, "flag": true, "maybe": null, "delta": -4}`),
 		refusedVector("unknown-member", "A member the struct doesn't have is refused.", "shapes", shFilter, `{"owner": "a", "extra": 1}`, "$"),
 		refusedVector("missing-field", "A required field that is absent is refused.", "shapes", shFilter, `{"tags": ["a"]}`, "$"),
 		refusedVector("wrong-form", "A value of another form is refused, with the path to it.", "shapes", shRecord, withMember(recordJSON, `"totalCount": 3`, `"totalCount": "x"`), "$.totalCount"),
@@ -277,6 +293,7 @@ func httpRoutesVectors() []any {
 				route("replace", "unary", "POST /sparrow/call/acme.shapes/replace", "PUT /sparrow/http/acme.shapes/items/:id", 200),
 				route("store", "unary", "POST /sparrow/call/acme.shapes/store", "POST /sparrow/http/acme.shapes/items/raw", 201),
 				route("describe", "unary", "POST /sparrow/call/acme.shapes/describe", "GET /sparrow/http/acme.shapes/items/:id/description", 200),
+				route("search", "unary", "POST /sparrow/call/acme.shapes/search", "", 200),
 			)),
 	)
 }
@@ -375,12 +392,127 @@ func httpErrorVectors() []any {
 	)
 }
 
+// The JSON-RPC mapping (sparrow.bridges.jsonrpc).
+
+// rpcMethod is a method's row of a jsonrpc_methods vector: the name it has
+// over JSON-RPC, null where JSON-RPC doesn't carry it, and how its params
+// are placed.
+func rpcMethod(method, shape, name, params string) O {
+	var n any
+	if name != "" {
+		n = name
+	}
+	return o("method", method, "shape", shape, "name", n, "params", params)
+}
+
+func jsonrpcMethodsVectors() []any {
+	return list(
+		o("name", "bridges/jsonrpc/parcels/methods", "description", "The methods of acme.parcels that JSON-RPC carries, and their names: the `sparrow.jsonrpc` name, or the method's own. Streams aren't carried.",
+			"spec", "bridges.jsonrpc.host, bridges.annotations.carried_method", "type", "jsonrpc_methods", "facet", "bridges/parcels/facet", "methods", list(
+				rpcMethod("getParcel", "unary", "parcels.get", "by_name"),
+				rpcMethod("createLabel", "unary", "createLabel", "by_name"),
+				rpcMethod("watchParcel", "server_stream", "", "by_name"),
+				rpcMethod("uploadScans", "client_stream", "", "by_name"),
+				rpcMethod("navigate", "bidi_stream", "", "by_name"),
+				rpcMethod("labelImage", "unary", "labelImage", "by_name"),
+				rpcMethod("acknowledge", "notification", "acknowledge", "by_name"),
+			)),
+		o("name", "bridges/jsonrpc/shapes/methods", "description", "The names and params of acme.shapes: `find` by position, `search` with its field filter as the whole of params. A bad annotation counts as absent: a placement that isn't one (`replace`), a field the input lacks (`describe`), a name of JSON-RPC's own (`remove`).",
+			"spec", "bridges.jsonrpc.host.params_placement, bridges.annotations.malformed_annotations", "type", "jsonrpc_methods", "facet", "bridges/shapes/facet", "methods", list(
+				rpcMethod("find", "unary", "items.find", "by_position"),
+				rpcMethod("remove", "unary", "remove", "by_name"),
+				rpcMethod("replace", "unary", "replace", "by_name"),
+				rpcMethod("store", "unary", "items.store", "by_name"),
+				rpcMethod("describe", "unary", "describe", "by_name"),
+				rpcMethod("search", "unary", "items.search", "field:filter"),
+			)),
+	)
+}
+
+// rpcParams is a case of a jsonrpc_params vector: the JSON text of a
+// request's params, absent for null, and the JSON of the input it makes.
+func rpcParams(method string, params any, input any) O {
+	return o("method", method, "params", params, "input", input)
+}
+
+func jsonrpcParamsVectors() []any {
+	return list(
+		o("name", "bridges/jsonrpc/parcels/params", "description", "Params by name are an object of the input's fields.",
+			"spec", "bridges.jsonrpc.host.params_placement", "type", "jsonrpc_params", "facet", "bridges/parcels/facet", "cases", list(
+				rpcParams("getParcel", `{"id": "p_1042", "tenant": "acme"}`, m{"id": "p_1042", "tenant": "acme"}),
+				rpcParams("acknowledge", `{"id": "p_1042"}`, m{"id": "p_1042"}),
+			)),
+		o("name", "bridges/jsonrpc/shapes/params", "description", "Params by position are an array of the fields in tag order, trailing optional ones left out; `field:filter` makes params the value of that one field; an input that isn't a struct is the params itself or the one item of an array.",
+			"spec", "bridges.jsonrpc.host.params_placement", "type", "jsonrpc_params", "facet", "bridges/shapes/facet", "cases", list(
+				rpcParams("find", `["ada", ["a", "b"], 10]`, m{"owner": "ada", "tags": list("a", "b"), "limit": 10}),
+				rpcParams("find", `["ada"]`, m{"owner": "ada"}),
+				rpcParams("search", `{"owner": "ada"}`, m{"filter": m{"owner": "ada"}}),
+				rpcParams("search", nil, m{}),
+				rpcParams("store", `"AAEC/w=="`, "AAEC/w=="),
+				rpcParams("store", `["AAEC/w=="]`, "AAEC/w=="),
+				rpcParams("describe", `{"id": "i_1"}`, m{"id": "i_1"}),
+			)),
+		o("name", "bridges/jsonrpc/params-refused", "description", "Params of another structure than the placement reads are refused as invalid params.",
+			"spec", "bridges.jsonrpc.host.jsonrpc_not_carried", "type", "jsonrpc_params_refused", "facet", "bridges/shapes/facet", "cases", list(
+				o("method", "find", "params", `{"owner": "ada"}`),
+				o("method", "find", "params", `["ada", [], 1, "2025-12-01T08:00:00Z", "extra"]`),
+				o("method", "describe", "params", `["i_1"]`),
+				o("method", "describe", "params", `"i_1"`),
+			)),
+	)
+}
+
+// derivedRPC is the code a status derives, written out apart from the
+// implementation (sparrow.language.apis.jsonrpc.error_objects).
+func derivedRPC(status int) int {
+	switch {
+	case status >= 400 && status <= 499:
+		return -32000 - (status - 400)
+	case status == 501:
+		return -32601
+	}
+	return -32603
+}
+
+func jsonrpcErrorVectors() []any {
+	core := []any{}
+	for _, c := range coreStatuses {
+		code := derivedRPC(c.status)
+		if c.code == "unimplemented" {
+			code = -32601
+		}
+		core = append(core, o("code", c.code, "rpc_code", code))
+	}
+	ec := func(code, details, message string, detailsJSON, data any, rpc int) O {
+		var d any
+		if details != "" {
+			d = details
+		}
+		return o("code", code, "details", d, "message", message, "details_json", detailsJSON, "error", m{"code": rpc, "message": message, "data": data})
+	}
+	return list(
+		o("name", "bridges/jsonrpc/errors/core", "description", "The JSON-RPC code of each core code: its HTTP status derives it, -32000 less the part over 400 for a 4xx, -32601 for 501 and -32603 for any other; unimplemented is -32601.",
+			"spec", "bridges.errors.hosted_jsonrpc_code", "type", "jsonrpc_code_core", "codes", core),
+		o("name", "bridges/jsonrpc/errors/parcels", "description", "The error object of an error of acme.parcels: the code of its sigil's sparrow.jsonrpc, or of its details' struct, or else the derived one; as data the error's id, or else its status name, and its details' value.",
+			"spec", "bridges.errors.hosted_jsonrpc_code, bridges.jsonrpc.host.jsonrpc_error_objects", "type", "jsonrpc_error", "facet", "bridges/parcels/facet", "cases", list(
+				ec("not_found", "ParcelNotFound", "No parcel has the id p_0000.", `{"id": "p_0000"}`,
+					m{"id": "parcels.ParcelNotFound", "details": m{"id": "p_0000"}}, -32004),
+				ec("not_found", "", "Gone.", nil, m{"id": "not_found"}, -32004),
+				ec("invalid_argument", "ParcelNotFound", "Odd.", `{"id": "p_0000"}`, m{"id": "parcels.ParcelNotFound", "details": m{"id": "p_0000"}}, -32004),
+				ec("InvalidAddress", "", "That address can't be delivered to.", nil, m{"id": "InvalidAddress"}, -32010),
+				ec("cancelled", "", "Cancelled.", nil, m{"id": "cancelled"}, -32099),
+				ec("unavailable", "", "Try later.", nil, m{"id": "unavailable"}, -32603),
+				ec("unimplemented", "", "Not here.", nil, m{"id": "unimplemented"}, -32601),
+			)),
+	)
+}
+
 func bridgesVectors() O {
 	vs := list(
 		facetVector("bridges/parcels/facet", "The facet acme.parcels of sparrow.bridges.cases with the annotations its Heron bindings write: the base path /v1; getParcel at GET /parcels/:id with tenant in the header Tenant, named parcels.get over JSON-RPC and no_side_effects over gRPC; ParcelNotFound with the status 404; InvalidAddress, a sigil, with the status 422, the JSON-RPC code -32010 and the gRPC code INVALID_ARGUMENT.", parcelsFacet()),
 		facetVector("bridges/shapes/facet", "The facet acme.shapes: a struct with a field of every type of the JSON form, and routes that place the input in the path, the query, a header and the body.", shapesFacet()),
 	)
-	for _, g := range [][]any{jsonFormVectors(), httpRoutesVectors(), httpInputVectors(), httpOutputVectors(), httpErrorVectors()} {
+	for _, g := range [][]any{jsonFormVectors(), httpRoutesVectors(), httpInputVectors(), httpOutputVectors(), httpErrorVectors(), jsonrpcMethodsVectors(), jsonrpcParamsVectors(), jsonrpcErrorVectors()} {
 		vs = append(vs, g...)
 	}
 	return o("area", "bridges", "vectors", vs)

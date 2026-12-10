@@ -21,6 +21,7 @@ import { checkValue } from './lib/value.mjs';
 import { checkCompat } from './lib/compat.mjs';
 import { Refusal, canon, jsonForm, parseJSON, tree } from './lib/jsonform.mjs';
 import { coreStatus, httpInput, httpOutput, httpRoutes, httpStatus } from './lib/httpmap.mjs';
+import { jsonrpcCode, jsonrpcError, jsonrpcInput, jsonrpcMethods } from './lib/jsonrpcmap.mjs';
 import {
   compositePublicFromSeed, compositeRepresentative, compositeVerify, ed25519Sign, ed25519Verify, hasMLDSA,
   privateKeyFromSeed, publicKeyRaw, sha256,
@@ -981,6 +982,36 @@ function checkBridges(v) {
         const got = httpStatus(facet, c.code, c.details);
         checkEq(got.status, c.status, v, `${c.code}: status`);
         checkEq(got.name, c.name, v, `${c.code}: name`);
+      }
+      break;
+    case 'jsonrpc_methods':
+      check(eqTJ(jsonrpcMethods(facet), v.methods), v, `methods ${JSON.stringify(jsonrpcMethods(facet))}`);
+      break;
+    case 'jsonrpc_params': {
+      const f = jsonForm(facet, 'jsonrpc');
+      for (const c of v.cases) {
+        const got = jsonrpcInput(facet, f, c.method, c.params === null ? null : parseJSON(c.params));
+        sameTree(got, tree(c.input), `${c.method}: input`);
+        expectOk(() => f.read(f.unalias(facet[4].flatMap((s) => s[2]).find((m) => m[1] === c.method)[2]), got), v, `${c.method}: the input reads`);
+      }
+      break;
+    }
+    case 'jsonrpc_params_refused': {
+      const f = jsonForm(facet, 'jsonrpc');
+      for (const c of v.cases) {
+        let refused = false;
+        try { jsonrpcInput(facet, f, c.method, parseJSON(c.params)); } catch { refused = true; }
+        check(refused, v, `${c.method} ${c.params}: refused`);
+      }
+      break;
+    }
+    case 'jsonrpc_code_core':
+      for (const c of v.codes) checkEq(jsonrpcCode([0, '', '', [], [], [], null, null, {}], c.code, null), c.rpc_code, v, `code of ${c.code}`);
+      break;
+    case 'jsonrpc_error':
+      for (const c of v.cases) {
+        const got = jsonrpcError(facet, c.code, c.details, c.message, c.details_json === null ? null : parseJSON(c.details_json));
+        sameTree(got, tree(c.error), `${c.code}: error object`);
       }
       break;
     default: check(false, v, `unknown type ${v.type}`);

@@ -978,6 +978,9 @@
                 {
                   "sparrow.http": {
                     "name": "n"
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "num"
                   }
                 }
               ]
@@ -1025,6 +1028,9 @@
                 {
                   "sparrow.http": {
                     "name": "totalCount"
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "total"
                   }
                 }
               ],
@@ -1282,6 +1288,29 @@
             ],
             0,
             {}
+          ],
+          [
+            0,
+            73,
+            "SearchRequest",
+            [
+              [
+                0,
+                "filter",
+                68,
+                1,
+                {}
+              ],
+              [
+                1,
+                "page",
+                3,
+                1,
+                {}
+              ]
+            ],
+            0,
+            {}
           ]
         ],
         [
@@ -1303,6 +1332,10 @@
                   "sparrow.http": {
                     "path": "/items",
                     "method": 0
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "items.find",
+                    "params": "by_position"
                   }
                 }
               ],
@@ -1317,6 +1350,9 @@
                   "sparrow.http": {
                     "path": "/items/:id",
                     "method": 4
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "rpc.remove"
                   }
                 }
               ],
@@ -1331,6 +1367,10 @@
                   "sparrow.http": {
                     "path": "/items/:id",
                     "method": 2
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "items.replace",
+                    "params": "by_nothing"
                   }
                 }
               ],
@@ -1349,6 +1389,9 @@
                     "accepts": [
                       "application/octet-stream"
                     ]
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "items.store"
                   }
                 }
               ],
@@ -1366,6 +1409,27 @@
                     },
                     "path": "/items/:id/description",
                     "method": 0
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "items.describe",
+                    "params": "field:nope"
+                  }
+                }
+              ],
+              [
+                5,
+                "search",
+                73,
+                [
+                  0,
+                  67
+                ],
+                [],
+                1,
+                {
+                  "sparrow.jsonrpc": {
+                    "name": "items.search",
+                    "params": "field:filter"
                   }
                 }
               ]
@@ -1432,6 +1496,9 @@
                 {
                   "sparrow.http": {
                     "name": "n"
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "num"
                   }
                 }
               ]
@@ -1479,6 +1546,9 @@
                 {
                   "sparrow.http": {
                     "name": "totalCount"
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "total"
                   }
                 }
               ],
@@ -1736,6 +1806,29 @@
             ],
             0,
             {}
+          ],
+          [
+            0,
+            73,
+            "SearchRequest",
+            [
+              [
+                0,
+                "filter",
+                68,
+                1,
+                {}
+              ],
+              [
+                1,
+                "page",
+                3,
+                1,
+                {}
+              ]
+            ],
+            0,
+            {}
           ]
         ],
         [
@@ -1757,6 +1850,10 @@
                   "sparrow.http": {
                     "path": "/items",
                     "method": 0
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "items.find",
+                    "params": "by_position"
                   }
                 }
               ],
@@ -1771,6 +1868,9 @@
                   "sparrow.http": {
                     "path": "/items/:id",
                     "method": 4
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "rpc.remove"
                   }
                 }
               ],
@@ -1785,6 +1885,10 @@
                   "sparrow.http": {
                     "path": "/items/:id",
                     "method": 2
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "items.replace",
+                    "params": "by_nothing"
                   }
                 }
               ],
@@ -1803,6 +1907,9 @@
                     "accepts": [
                       "application/octet-stream"
                     ]
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "items.store"
                   }
                 }
               ],
@@ -1820,6 +1927,27 @@
                     },
                     "path": "/items/:id/description",
                     "method": 0
+                  },
+                  "sparrow.jsonrpc": {
+                    "name": "items.describe",
+                    "params": "field:nope"
+                  }
+                }
+              ],
+              [
+                5,
+                "search",
+                73,
+                [
+                  0,
+                  67
+                ],
+                [],
+                1,
+                {
+                  "sparrow.jsonrpc": {
+                    "name": "items.search",
+                    "params": "field:filter"
                   }
                 }
               ]
@@ -1851,10 +1979,10 @@
         [],
         {}
       ],
-      "canonical_cbor": "89026b61636d652e73686170657365312e302e30898501184065436f6c6f728218401841a0850218416643686f69636582850064746578740600a0850165636f756e740300a16c73706172726f772e68747470a1646e616d65616ea08503184262496406a086001843665265636f7264928500626964184200a0850165636f6c6f72184000a085026663686f696365184100a085036b746f74616c5f636f756e740300a16c73706172726f772e68747470a1646e616d656a746f74616c436f756e748504646e6f74650601a08505647461677382000600a085066673636f7265738301060300a0850764677269648301030600a0850864626c6f620700a085096261740800a0850a637569640900a0850b65726174696f0500a0850c65736d616c6c0400a0850d637461670b00a0850e6565787472610a00a0850f64666c61670100a08510656d6179626582020300a085116564656c74610200a000a0860018446646696c746572848500656f776e65720600a08501647461677382000601a08502656c696d69740301a085036573696e63650801a000a0860018456d52656d6f7665526571756573748285006269640600a0850165666f7263650101a000a0860018466e5265706c616365526571756573748385006269640600a08501646e616d650600a0850265636f756e740300a000a0860018476f4465736372696265526571756573748185006269640600a000a0860018486944657363726962656483850064657461670600a085016773756d6d6172790600a0850265636f756e740300a000a0818400656974656d738587006466696e641844820018438001a16c73706172726f772e68747470a26470617468662f6974656d73666d6574686f640087016672656d6f76651845008000a16c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64048702677265706c616365184618438000a16c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f640287036573746f726507068000a16c73706172726f772e68747470a464706174686a2f6974656d732f726177666d6574686f64016673746174757318c967616363657074738178186170706c69636174696f6e2f6f637465742d73747265616d8704686465736372696265184718488001a16c73706172726f772e68747470a3636f7574a164657461676b6865616465723a455461676470617468762f6974656d732f3a69642f6465736372697074696f6e666d6574686f6400a08384184069436f6c6f722e72656400a084184170436f6c6f722e6c696768745f626c756500a084184265726561647902a0f680a0",
-      "hash_input_diag": "[0, \"\", \"1.0.0\", [[1, 64, \"Color\", [64, 65], {}], [2, 65, \"Choice\", [[0, \"text\", 6, 0, {}], [1, \"count\", 3, 0, {\"sparrow.http\": {\"name\": \"n\"}}]], {}], [3, 66, \"Id\", 6, {}], [0, 67, \"Record\", [[0, \"id\", 66, 0, {}], [1, \"color\", 64, 0, {}], [2, \"choice\", 65, 0, {}], [3, \"total_count\", 3, 0, {\"sparrow.http\": {\"name\": \"totalCount\"}}], [4, \"note\", 6, 1, {}], [5, \"tags\", [0, 6], 0, {}], [6, \"scores\", [1, 6, 3], 0, {}], [7, \"grid\", [1, 3, 6], 0, {}], [8, \"blob\", 7, 0, {}], [9, \"at\", 8, 0, {}], [10, \"uid\", 9, 0, {}], [11, \"ratio\", 5, 0, {}], [12, \"small\", 4, 0, {}], [13, \"tag\", 11, 0, {}], [14, \"extra\", 10, 0, {}], [15, \"flag\", 1, 0, {}], [16, \"maybe\", [2, 3], 0, {}], [17, \"delta\", 2, 0, {}]], 0, {}], [0, 68, \"Filter\", [[0, \"owner\", 6, 0, {}], [1, \"tags\", [0, 6], 1, {}], [2, \"limit\", 3, 1, {}], [3, \"since\", 8, 1, {}]], 0, {}], [0, 69, \"RemoveRequest\", [[0, \"id\", 6, 0, {}], [1, \"force\", 1, 1, {}]], 0, {}], [0, 70, \"ReplaceRequest\", [[0, \"id\", 6, 0, {}], [1, \"name\", 6, 0, {}], [2, \"count\", 3, 0, {}]], 0, {}], [0, 71, \"DescribeRequest\", [[0, \"id\", 6, 0, {}]], 0, {}], [0, 72, \"Described\", [[0, \"etag\", 6, 0, {}], [1, \"summary\", 6, 0, {}], [2, \"count\", 3, 0, {}]], 0, {}]], [[0, \"items\", [[0, \"find\", 68, [0, 67], [], 1, {\"sparrow.http\": {\"path\": \"/items\", \"method\": 0}}], [1, \"remove\", 69, 0, [], 0, {\"sparrow.http\": {\"path\": \"/items/:id\", \"method\": 4}}], [2, \"replace\", 70, 67, [], 0, {\"sparrow.http\": {\"path\": \"/items/:id\", \"method\": 2}}], [3, \"store\", 7, 6, [], 0, {\"sparrow.http\": {\"path\": \"/items/raw\", \"method\": 1, \"status\": 201, \"accepts\": [\"application/octet-stream\"]}}], [4, \"describe\", 71, 72, [], 1, {\"sparrow.http\": {\"out\": {\"etag\": \"header:ETag\"}, \"path\": \"/items/:id/description\", \"method\": 0}}]], {}]], [[64, \"Color.red\", 0, {}], [65, \"Color.light_blue\", 0, {}], [66, \"ready\", 2, {}]], null, [], {}]",
-      "hash_input_cbor": "89006065312e302e30898501184065436f6c6f728218401841a0850218416643686f69636582850064746578740600a0850165636f756e740300a16c73706172726f772e68747470a1646e616d65616ea08503184262496406a086001843665265636f7264928500626964184200a0850165636f6c6f72184000a085026663686f696365184100a085036b746f74616c5f636f756e740300a16c73706172726f772e68747470a1646e616d656a746f74616c436f756e748504646e6f74650601a08505647461677382000600a085066673636f7265738301060300a0850764677269648301030600a0850864626c6f620700a085096261740800a0850a637569640900a0850b65726174696f0500a0850c65736d616c6c0400a0850d637461670b00a0850e6565787472610a00a0850f64666c61670100a08510656d6179626582020300a085116564656c74610200a000a0860018446646696c746572848500656f776e65720600a08501647461677382000601a08502656c696d69740301a085036573696e63650801a000a0860018456d52656d6f7665526571756573748285006269640600a0850165666f7263650101a000a0860018466e5265706c616365526571756573748385006269640600a08501646e616d650600a0850265636f756e740300a000a0860018476f4465736372696265526571756573748185006269640600a000a0860018486944657363726962656483850064657461670600a085016773756d6d6172790600a0850265636f756e740300a000a0818400656974656d738587006466696e641844820018438001a16c73706172726f772e68747470a26470617468662f6974656d73666d6574686f640087016672656d6f76651845008000a16c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64048702677265706c616365184618438000a16c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f640287036573746f726507068000a16c73706172726f772e68747470a464706174686a2f6974656d732f726177666d6574686f64016673746174757318c967616363657074738178186170706c69636174696f6e2f6f637465742d73747265616d8704686465736372696265184718488001a16c73706172726f772e68747470a3636f7574a164657461676b6865616465723a455461676470617468762f6974656d732f3a69642f6465736372697074696f6e666d6574686f6400a08384184069436f6c6f722e72656400a084184170436f6c6f722e6c696768745f626c756500a084184265726561647902a0f680a0",
-      "facet_hash": "0137d0dd8baff11fa79535a5d0ea475835b4ca9ae6c6b955067692115ab69201a4"
+      "canonical_cbor": "89026b61636d652e73686170657365312e302e308a8501184065436f6c6f728218401841a0850218416643686f69636582850064746578740600a0850165636f756e740300a26c73706172726f772e68747470a1646e616d65616e6f73706172726f772e6a736f6e727063a1646e616d65636e756da08503184262496406a086001843665265636f7264928500626964184200a0850165636f6c6f72184000a085026663686f696365184100a085036b746f74616c5f636f756e740300a26c73706172726f772e68747470a1646e616d656a746f74616c436f756e746f73706172726f772e6a736f6e727063a1646e616d6565746f74616c8504646e6f74650601a08505647461677382000600a085066673636f7265738301060300a0850764677269648301030600a0850864626c6f620700a085096261740800a0850a637569640900a0850b65726174696f0500a0850c65736d616c6c0400a0850d637461670b00a0850e6565787472610a00a0850f64666c61670100a08510656d6179626582020300a085116564656c74610200a000a0860018446646696c746572848500656f776e65720600a08501647461677382000601a08502656c696d69740301a085036573696e63650801a000a0860018456d52656d6f7665526571756573748285006269640600a0850165666f7263650101a000a0860018466e5265706c616365526571756573748385006269640600a08501646e616d650600a0850265636f756e740300a000a0860018476f4465736372696265526571756573748185006269640600a000a0860018486944657363726962656483850064657461670600a085016773756d6d6172790600a0850265636f756e740300a000a0860018496d536561726368526571756573748285006666696c746572184401a0850164706167650301a000a0818400656974656d738687006466696e641844820018438001a26c73706172726f772e68747470a26470617468662f6974656d73666d6574686f64006f73706172726f772e6a736f6e727063a2646e616d656a6974656d732e66696e6466706172616d736b62795f706f736974696f6e87016672656d6f76651845008000a26c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64046f73706172726f772e6a736f6e727063a1646e616d656a7270632e72656d6f76658702677265706c616365184618438000a26c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64026f73706172726f772e6a736f6e727063a2646e616d656d6974656d732e7265706c61636566706172616d736a62795f6e6f7468696e6787036573746f726507068000a26c73706172726f772e68747470a464706174686a2f6974656d732f726177666d6574686f64016673746174757318c967616363657074738178186170706c69636174696f6e2f6f637465742d73747265616d6f73706172726f772e6a736f6e727063a1646e616d656b6974656d732e73746f72658704686465736372696265184718488001a26c73706172726f772e68747470a3636f7574a164657461676b6865616465723a455461676470617468762f6974656d732f3a69642f6465736372697074696f6e666d6574686f64006f73706172726f772e6a736f6e727063a2646e616d656e6974656d732e646573637269626566706172616d736a6669656c643a6e6f70658705667365617263681849820018438001a16f73706172726f772e6a736f6e727063a2646e616d656c6974656d732e73656172636866706172616d736c6669656c643a66696c746572a08384184069436f6c6f722e72656400a084184170436f6c6f722e6c696768745f626c756500a084184265726561647902a0f680a0",
+      "hash_input_diag": "[0, \"\", \"1.0.0\", [[1, 64, \"Color\", [64, 65], {}], [2, 65, \"Choice\", [[0, \"text\", 6, 0, {}], [1, \"count\", 3, 0, {\"sparrow.http\": {\"name\": \"n\"}, \"sparrow.jsonrpc\": {\"name\": \"num\"}}]], {}], [3, 66, \"Id\", 6, {}], [0, 67, \"Record\", [[0, \"id\", 66, 0, {}], [1, \"color\", 64, 0, {}], [2, \"choice\", 65, 0, {}], [3, \"total_count\", 3, 0, {\"sparrow.http\": {\"name\": \"totalCount\"}, \"sparrow.jsonrpc\": {\"name\": \"total\"}}], [4, \"note\", 6, 1, {}], [5, \"tags\", [0, 6], 0, {}], [6, \"scores\", [1, 6, 3], 0, {}], [7, \"grid\", [1, 3, 6], 0, {}], [8, \"blob\", 7, 0, {}], [9, \"at\", 8, 0, {}], [10, \"uid\", 9, 0, {}], [11, \"ratio\", 5, 0, {}], [12, \"small\", 4, 0, {}], [13, \"tag\", 11, 0, {}], [14, \"extra\", 10, 0, {}], [15, \"flag\", 1, 0, {}], [16, \"maybe\", [2, 3], 0, {}], [17, \"delta\", 2, 0, {}]], 0, {}], [0, 68, \"Filter\", [[0, \"owner\", 6, 0, {}], [1, \"tags\", [0, 6], 1, {}], [2, \"limit\", 3, 1, {}], [3, \"since\", 8, 1, {}]], 0, {}], [0, 69, \"RemoveRequest\", [[0, \"id\", 6, 0, {}], [1, \"force\", 1, 1, {}]], 0, {}], [0, 70, \"ReplaceRequest\", [[0, \"id\", 6, 0, {}], [1, \"name\", 6, 0, {}], [2, \"count\", 3, 0, {}]], 0, {}], [0, 71, \"DescribeRequest\", [[0, \"id\", 6, 0, {}]], 0, {}], [0, 72, \"Described\", [[0, \"etag\", 6, 0, {}], [1, \"summary\", 6, 0, {}], [2, \"count\", 3, 0, {}]], 0, {}], [0, 73, \"SearchRequest\", [[0, \"filter\", 68, 1, {}], [1, \"page\", 3, 1, {}]], 0, {}]], [[0, \"items\", [[0, \"find\", 68, [0, 67], [], 1, {\"sparrow.http\": {\"path\": \"/items\", \"method\": 0}, \"sparrow.jsonrpc\": {\"name\": \"items.find\", \"params\": \"by_position\"}}], [1, \"remove\", 69, 0, [], 0, {\"sparrow.http\": {\"path\": \"/items/:id\", \"method\": 4}, \"sparrow.jsonrpc\": {\"name\": \"rpc.remove\"}}], [2, \"replace\", 70, 67, [], 0, {\"sparrow.http\": {\"path\": \"/items/:id\", \"method\": 2}, \"sparrow.jsonrpc\": {\"name\": \"items.replace\", \"params\": \"by_nothing\"}}], [3, \"store\", 7, 6, [], 0, {\"sparrow.http\": {\"path\": \"/items/raw\", \"method\": 1, \"status\": 201, \"accepts\": [\"application/octet-stream\"]}, \"sparrow.jsonrpc\": {\"name\": \"items.store\"}}], [4, \"describe\", 71, 72, [], 1, {\"sparrow.http\": {\"out\": {\"etag\": \"header:ETag\"}, \"path\": \"/items/:id/description\", \"method\": 0}, \"sparrow.jsonrpc\": {\"name\": \"items.describe\", \"params\": \"field:nope\"}}], [5, \"search\", 73, [0, 67], [], 1, {\"sparrow.jsonrpc\": {\"name\": \"items.search\", \"params\": \"field:filter\"}}]], {}]], [[64, \"Color.red\", 0, {}], [65, \"Color.light_blue\", 0, {}], [66, \"ready\", 2, {}]], null, [], {}]",
+      "hash_input_cbor": "89006065312e302e308a8501184065436f6c6f728218401841a0850218416643686f69636582850064746578740600a0850165636f756e740300a26c73706172726f772e68747470a1646e616d65616e6f73706172726f772e6a736f6e727063a1646e616d65636e756da08503184262496406a086001843665265636f7264928500626964184200a0850165636f6c6f72184000a085026663686f696365184100a085036b746f74616c5f636f756e740300a26c73706172726f772e68747470a1646e616d656a746f74616c436f756e746f73706172726f772e6a736f6e727063a1646e616d6565746f74616c8504646e6f74650601a08505647461677382000600a085066673636f7265738301060300a0850764677269648301030600a0850864626c6f620700a085096261740800a0850a637569640900a0850b65726174696f0500a0850c65736d616c6c0400a0850d637461670b00a0850e6565787472610a00a0850f64666c61670100a08510656d6179626582020300a085116564656c74610200a000a0860018446646696c746572848500656f776e65720600a08501647461677382000601a08502656c696d69740301a085036573696e63650801a000a0860018456d52656d6f7665526571756573748285006269640600a0850165666f7263650101a000a0860018466e5265706c616365526571756573748385006269640600a08501646e616d650600a0850265636f756e740300a000a0860018476f4465736372696265526571756573748185006269640600a000a0860018486944657363726962656483850064657461670600a085016773756d6d6172790600a0850265636f756e740300a000a0860018496d536561726368526571756573748285006666696c746572184401a0850164706167650301a000a0818400656974656d738687006466696e641844820018438001a26c73706172726f772e68747470a26470617468662f6974656d73666d6574686f64006f73706172726f772e6a736f6e727063a2646e616d656a6974656d732e66696e6466706172616d736b62795f706f736974696f6e87016672656d6f76651845008000a26c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64046f73706172726f772e6a736f6e727063a1646e616d656a7270632e72656d6f76658702677265706c616365184618438000a26c73706172726f772e68747470a264706174686a2f6974656d732f3a6964666d6574686f64026f73706172726f772e6a736f6e727063a2646e616d656d6974656d732e7265706c61636566706172616d736a62795f6e6f7468696e6787036573746f726507068000a26c73706172726f772e68747470a464706174686a2f6974656d732f726177666d6574686f64016673746174757318c967616363657074738178186170706c69636174696f6e2f6f637465742d73747265616d6f73706172726f772e6a736f6e727063a1646e616d656b6974656d732e73746f72658704686465736372696265184718488001a26c73706172726f772e68747470a3636f7574a164657461676b6865616465723a455461676470617468762f6974656d732f3a69642f6465736372697074696f6e666d6574686f64006f73706172726f772e6a736f6e727063a2646e616d656e6974656d732e646573637269626566706172616d736a6669656c643a6e6f70658705667365617263681849820018438001a16f73706172726f772e6a736f6e727063a2646e616d656c6974656d732e73656172636866706172616d736c6669656c643a66696c746572a08384184069436f6c6f722e72656400a084184170436f6c6f722e6c696768745f626c756500a084184265726561647902a0f680a0",
+      "facet_hash": "01c6041ecff7ddcc58e68283de4158fefc4f6a72df82ba5b975521eed044279a66"
     },
     {
       "name": "bridges/json/unit",
@@ -2379,6 +2507,84 @@
       "json": "{\"id\": \"p1\", \"color\": \"red\", \"choice\": {\"count\": 7}, \"total_count\": 3, \"tags\": [\"a\", \"b\"], \"scores\": {\"x\": 1}, \"grid\": [[1, \"one\"]], \"blob\": \"AAEC/w==\", \"at\": \"2025-12-01T08:00:00Z\", \"uid\": \"123e4567-e89b-12d3-a456-426614174000\", \"ratio\": 1.5, \"small\": 0.25, \"tag\": \"ready\", \"extra\": {\"type\": 3, \"value\": 5}, \"flag\": true, \"maybe\": null, \"delta\": -4}"
     },
     {
+      "name": "bridges/json/union-jsonrpc",
+      "description": "Over JSON-RPC a variant is named by its sparrow.jsonrpc name: `num`, not HTTP's `n`.",
+      "spec": "bridges.json.json_name",
+      "type": "json_form",
+      "facet": "bridges/shapes/facet",
+      "ref": 65,
+      "protocol": "jsonrpc",
+      "value": [
+        1,
+        7
+      ],
+      "cbor": "820107",
+      "json": "{\"num\": 7}"
+    },
+    {
+      "name": "bridges/json/struct-jsonrpc",
+      "description": "Over JSON-RPC a field is named by its sparrow.jsonrpc name: `total`, not HTTP's `totalCount`.",
+      "spec": "bridges.json.json_name",
+      "type": "json_form",
+      "facet": "bridges/shapes/facet",
+      "ref": 67,
+      "protocol": "jsonrpc",
+      "value": [
+        "p1",
+        64,
+        [
+          1,
+          7
+        ],
+        3,
+        null,
+        [
+          "a",
+          "b"
+        ],
+        {
+          "x": 1
+        },
+        {
+          "$map": [
+            [
+              1,
+              "one"
+            ]
+          ]
+        },
+        {
+          "$bytes": "000102ff"
+        },
+        {
+          "$tag": 1,
+          "value": 1764576000
+        },
+        {
+          "$tag": 37,
+          "value": {
+            "$bytes": "123e4567e89b12d3a456426614174000"
+          }
+        },
+        {
+          "$float": "1.5"
+        },
+        {
+          "$float": "0.25"
+        },
+        66,
+        [
+          3,
+          5
+        ],
+        true,
+        null,
+        -4
+      ],
+      "cbor": "92627031184082010703f68261616162a1617801a101636f6e6544000102ffc11a692d4b00d82550123e4567e89b12d3a456426614174000f93e00f934001842820305f5f623",
+      "json": "{\"id\": \"p1\", \"color\": \"red\", \"choice\": {\"num\": 7}, \"total\": 3, \"tags\": [\"a\", \"b\"], \"scores\": {\"x\": 1}, \"grid\": [[1, \"one\"]], \"blob\": \"AAEC/w==\", \"at\": \"2025-12-01T08:00:00Z\", \"uid\": \"123e4567-e89b-12d3-a456-426614174000\", \"ratio\": 1.5, \"small\": 0.25, \"tag\": \"ready\", \"extra\": {\"type\": 3, \"value\": 5}, \"flag\": true, \"maybe\": null, \"delta\": -4}"
+    },
+    {
       "name": "bridges/json/refused/unknown-member",
       "description": "A member the struct doesn't have is refused.",
       "spec": "bridges.json.json_reading",
@@ -2553,6 +2759,13 @@
           "shape": "unary",
           "default": "POST /sparrow/call/acme.shapes/describe",
           "route": "GET /sparrow/http/acme.shapes/items/:id/description",
+          "status": 200
+        },
+        {
+          "method": "search",
+          "shape": "unary",
+          "default": "POST /sparrow/call/acme.shapes/search",
+          "route": null,
           "status": 200
         }
       ]
@@ -2972,6 +3185,412 @@
           "details": null,
           "status": 422,
           "name": "InvalidAddress"
+        }
+      ]
+    },
+    {
+      "name": "bridges/jsonrpc/parcels/methods",
+      "description": "The methods of acme.parcels that JSON-RPC carries, and their names: the `sparrow.jsonrpc` name, or the method's own. Streams aren't carried.",
+      "spec": "bridges.jsonrpc.host, bridges.annotations.carried_method",
+      "type": "jsonrpc_methods",
+      "facet": "bridges/parcels/facet",
+      "methods": [
+        {
+          "method": "getParcel",
+          "shape": "unary",
+          "name": "parcels.get",
+          "params": "by_name"
+        },
+        {
+          "method": "createLabel",
+          "shape": "unary",
+          "name": "createLabel",
+          "params": "by_name"
+        },
+        {
+          "method": "watchParcel",
+          "shape": "server_stream",
+          "name": null,
+          "params": "by_name"
+        },
+        {
+          "method": "uploadScans",
+          "shape": "client_stream",
+          "name": null,
+          "params": "by_name"
+        },
+        {
+          "method": "navigate",
+          "shape": "bidi_stream",
+          "name": null,
+          "params": "by_name"
+        },
+        {
+          "method": "labelImage",
+          "shape": "unary",
+          "name": "labelImage",
+          "params": "by_name"
+        },
+        {
+          "method": "acknowledge",
+          "shape": "notification",
+          "name": "acknowledge",
+          "params": "by_name"
+        }
+      ]
+    },
+    {
+      "name": "bridges/jsonrpc/shapes/methods",
+      "description": "The names and params of acme.shapes: `find` by position, `search` with its field filter as the whole of params. A bad annotation counts as absent: a placement that isn't one (`replace`), a field the input lacks (`describe`), a name of JSON-RPC's own (`remove`).",
+      "spec": "bridges.jsonrpc.host.params_placement, bridges.annotations.malformed_annotations",
+      "type": "jsonrpc_methods",
+      "facet": "bridges/shapes/facet",
+      "methods": [
+        {
+          "method": "find",
+          "shape": "unary",
+          "name": "items.find",
+          "params": "by_position"
+        },
+        {
+          "method": "remove",
+          "shape": "unary",
+          "name": "remove",
+          "params": "by_name"
+        },
+        {
+          "method": "replace",
+          "shape": "unary",
+          "name": "replace",
+          "params": "by_name"
+        },
+        {
+          "method": "store",
+          "shape": "unary",
+          "name": "items.store",
+          "params": "by_name"
+        },
+        {
+          "method": "describe",
+          "shape": "unary",
+          "name": "describe",
+          "params": "by_name"
+        },
+        {
+          "method": "search",
+          "shape": "unary",
+          "name": "items.search",
+          "params": "field:filter"
+        }
+      ]
+    },
+    {
+      "name": "bridges/jsonrpc/parcels/params",
+      "description": "Params by name are an object of the input's fields.",
+      "spec": "bridges.jsonrpc.host.params_placement",
+      "type": "jsonrpc_params",
+      "facet": "bridges/parcels/facet",
+      "cases": [
+        {
+          "method": "getParcel",
+          "params": "{\"id\": \"p_1042\", \"tenant\": \"acme\"}",
+          "input": {
+            "id": "p_1042",
+            "tenant": "acme"
+          }
+        },
+        {
+          "method": "acknowledge",
+          "params": "{\"id\": \"p_1042\"}",
+          "input": {
+            "id": "p_1042"
+          }
+        }
+      ]
+    },
+    {
+      "name": "bridges/jsonrpc/shapes/params",
+      "description": "Params by position are an array of the fields in tag order, trailing optional ones left out; `field:filter` makes params the value of that one field; an input that isn't a struct is the params itself or the one item of an array.",
+      "spec": "bridges.jsonrpc.host.params_placement",
+      "type": "jsonrpc_params",
+      "facet": "bridges/shapes/facet",
+      "cases": [
+        {
+          "method": "find",
+          "params": "[\"ada\", [\"a\", \"b\"], 10]",
+          "input": {
+            "limit": 10,
+            "owner": "ada",
+            "tags": [
+              "a",
+              "b"
+            ]
+          }
+        },
+        {
+          "method": "find",
+          "params": "[\"ada\"]",
+          "input": {
+            "owner": "ada"
+          }
+        },
+        {
+          "method": "search",
+          "params": "{\"owner\": \"ada\"}",
+          "input": {
+            "filter": {
+              "owner": "ada"
+            }
+          }
+        },
+        {
+          "method": "search",
+          "params": null,
+          "input": {}
+        },
+        {
+          "method": "store",
+          "params": "\"AAEC/w==\"",
+          "input": "AAEC/w=="
+        },
+        {
+          "method": "store",
+          "params": "[\"AAEC/w==\"]",
+          "input": "AAEC/w=="
+        },
+        {
+          "method": "describe",
+          "params": "{\"id\": \"i_1\"}",
+          "input": {
+            "id": "i_1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "bridges/jsonrpc/params-refused",
+      "description": "Params of another structure than the placement reads are refused as invalid params.",
+      "spec": "bridges.jsonrpc.host.jsonrpc_not_carried",
+      "type": "jsonrpc_params_refused",
+      "facet": "bridges/shapes/facet",
+      "cases": [
+        {
+          "method": "find",
+          "params": "{\"owner\": \"ada\"}"
+        },
+        {
+          "method": "find",
+          "params": "[\"ada\", [], 1, \"2025-12-01T08:00:00Z\", \"extra\"]"
+        },
+        {
+          "method": "describe",
+          "params": "[\"i_1\"]"
+        },
+        {
+          "method": "describe",
+          "params": "\"i_1\""
+        }
+      ]
+    },
+    {
+      "name": "bridges/jsonrpc/errors/core",
+      "description": "The JSON-RPC code of each core code: its HTTP status derives it, -32000 less the part over 400 for a 4xx, -32601 for 501 and -32603 for any other; unimplemented is -32601.",
+      "spec": "bridges.errors.hosted_jsonrpc_code",
+      "type": "jsonrpc_code_core",
+      "codes": [
+        {
+          "code": "cancelled",
+          "rpc_code": -32099
+        },
+        {
+          "code": "unknown",
+          "rpc_code": -32603
+        },
+        {
+          "code": "internal",
+          "rpc_code": -32603
+        },
+        {
+          "code": "data_loss",
+          "rpc_code": -32603
+        },
+        {
+          "code": "invalid_argument",
+          "rpc_code": -32000
+        },
+        {
+          "code": "out_of_range",
+          "rpc_code": -32000
+        },
+        {
+          "code": "failed_precondition",
+          "rpc_code": -32000
+        },
+        {
+          "code": "deadline_exceeded",
+          "rpc_code": -32603
+        },
+        {
+          "code": "not_found",
+          "rpc_code": -32004
+        },
+        {
+          "code": "already_exists",
+          "rpc_code": -32009
+        },
+        {
+          "code": "aborted",
+          "rpc_code": -32009
+        },
+        {
+          "code": "permission_denied",
+          "rpc_code": -32003
+        },
+        {
+          "code": "resource_exhausted",
+          "rpc_code": -32029
+        },
+        {
+          "code": "unimplemented",
+          "rpc_code": -32601
+        },
+        {
+          "code": "unavailable",
+          "rpc_code": -32603
+        },
+        {
+          "code": "unauthenticated",
+          "rpc_code": -32001
+        },
+        {
+          "code": "protocol_error",
+          "rpc_code": -32000
+        },
+        {
+          "code": "schema_mismatch",
+          "rpc_code": -32000
+        },
+        {
+          "code": "unsupported_version",
+          "rpc_code": -32000
+        },
+        {
+          "code": "not_ready",
+          "rpc_code": -32603
+        },
+        {
+          "code": "going_away",
+          "rpc_code": -32603
+        },
+        {
+          "code": "message_too_large",
+          "rpc_code": -32013
+        }
+      ]
+    },
+    {
+      "name": "bridges/jsonrpc/errors/parcels",
+      "description": "The error object of an error of acme.parcels: the code of its sigil's sparrow.jsonrpc, or of its details' struct, or else the derived one; as data the error's id, or else its status name, and its details' value.",
+      "spec": "bridges.errors.hosted_jsonrpc_code, bridges.jsonrpc.host.jsonrpc_error_objects",
+      "type": "jsonrpc_error",
+      "facet": "bridges/parcels/facet",
+      "cases": [
+        {
+          "code": "not_found",
+          "details": "ParcelNotFound",
+          "message": "No parcel has the id p_0000.",
+          "details_json": "{\"id\": \"p_0000\"}",
+          "error": {
+            "code": -32004,
+            "data": {
+              "details": {
+                "id": "p_0000"
+              },
+              "id": "parcels.ParcelNotFound"
+            },
+            "message": "No parcel has the id p_0000."
+          }
+        },
+        {
+          "code": "not_found",
+          "details": null,
+          "message": "Gone.",
+          "details_json": null,
+          "error": {
+            "code": -32004,
+            "data": {
+              "id": "not_found"
+            },
+            "message": "Gone."
+          }
+        },
+        {
+          "code": "invalid_argument",
+          "details": "ParcelNotFound",
+          "message": "Odd.",
+          "details_json": "{\"id\": \"p_0000\"}",
+          "error": {
+            "code": -32004,
+            "data": {
+              "details": {
+                "id": "p_0000"
+              },
+              "id": "parcels.ParcelNotFound"
+            },
+            "message": "Odd."
+          }
+        },
+        {
+          "code": "InvalidAddress",
+          "details": null,
+          "message": "That address can't be delivered to.",
+          "details_json": null,
+          "error": {
+            "code": -32010,
+            "data": {
+              "id": "InvalidAddress"
+            },
+            "message": "That address can't be delivered to."
+          }
+        },
+        {
+          "code": "cancelled",
+          "details": null,
+          "message": "Cancelled.",
+          "details_json": null,
+          "error": {
+            "code": -32099,
+            "data": {
+              "id": "cancelled"
+            },
+            "message": "Cancelled."
+          }
+        },
+        {
+          "code": "unavailable",
+          "details": null,
+          "message": "Try later.",
+          "details_json": null,
+          "error": {
+            "code": -32603,
+            "data": {
+              "id": "unavailable"
+            },
+            "message": "Try later."
+          }
+        },
+        {
+          "code": "unimplemented",
+          "details": null,
+          "message": "Not here.",
+          "details_json": null,
+          "error": {
+            "code": -32601,
+            "data": {
+              "id": "unimplemented"
+            },
+            "message": "Not here."
+          }
         }
       ]
     }
