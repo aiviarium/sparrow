@@ -1001,6 +1001,7 @@ const dispatch = {
   'admin.json': checkAdmin,
   'directory.json': checkDirectory,
   'hubfacets.json': checkHubfacets,
+  'views.json': checkViews,
   'compat.json': (v) => checkCompat(v, { check, checkEq }),
   'bridges.json': checkBridges,
 };
@@ -1232,6 +1233,27 @@ const HUB_FACETS = {
     types: [[0, 64, 'NodeStatus', [[0, 'offline', [0, 3], 0, {}]], 0, {}]],
     service: [0, 'Nodes', [[0, 'watch', 0, [3, 64], [], 0x10, {}]], {}],
   },
+  // sparrow.views (spec/sparrow/views/contract.heron). Scalars: 0 unit, 1 bool, 2 int, 3 uint, 6 string, 10 dynamic.
+  'sparrow.views': {
+    types: [
+      [0, 64, 'View', [[0, 'title', 6, 1, {}], [1, 'input', 3, 1, {}], [2, 'body', [0, 65], 0, {}]], 0, {}],
+      [2, 65, 'Element', [[0, 'text', 6, 0, {}], [1, 'show', 71, 0, {}], [2, 'form', 73, 0, {}], [3, 'action', 73, 0, {}], [4, 'link', 74, 0, {}], [5, 'group', 75, 0, {}]], {}],
+      [0, 66, 'Call', [[0, 'method', 3, 0, {}], [1, 'set', [0, 67], 1, {}]], 0, {}],
+      [0, 67, 'Assign', [[0, 'to', 68, 0, {}], [1, 'from', 69, 0, {}]], 0, {}],
+      [3, 68, 'Path', [0, 3], {}],
+      [2, 69, 'Source', [[0, 'item', 68, 0, {}], [1, 'input', 68, 0, {}], [2, 'value', 70, 0, {}]], {}],
+      [2, 70, 'Literal', [[0, 'bool', 1, 0, {}], [1, 'int', 2, 0, {}], [2, 'text', 6, 0, {}]], {}],
+      [0, 71, 'Show', [[0, 'call', 66, 1, {}], [1, 'display', 72, 1, {}]], 0, {}],
+      [0, 72, 'Display', [[0, 'path', 68, 1, {}], [1, 'fields', [0, 68], 1, {}], [2, 'latest', 1, 1, {}], [3, 'each', [0, 65], 1, {}]], 0, {}],
+      [0, 73, 'Form', [[0, 'call', 66, 0, {}], [1, 'label', 6, 1, {}], [2, 'confirm', 6, 1, {}], [3, 'result', 72, 1, {}], [4, 'then', 74, 1, {}]], 0, {}],
+      [0, 74, 'ViewLink', [[0, 'view', 6, 0, {}], [1, 'label', 6, 1, {}], [2, 'input', 76, 1, {}]], 0, {}],
+      [0, 75, 'Group', [[0, 'title', 6, 1, {}], [1, 'body', [0, 65], 0, {}]], 0, {}],
+      [0, 76, 'ViewInput', [[0, 'type', 3, 0, {}], [1, 'set', [0, 67], 0, {}]], 0, {}],
+      [0, 77, 'OpenView', [[0, 'facet', 6, 1, {}], [1, 'view', 6, 1, {}], [2, 'input', 10, 1, {}]], 0, {}],
+    ],
+    // open takes an OpenView and returns a stream of View; flag 0x10 (output end) only.
+    service: [0, 'Views', [[0, 'open', 77, [3, 64], [], 0x10, {}]], {}],
+  },
 };
 
 function checkHubfacets(v) {
@@ -1253,6 +1275,111 @@ function checkHubfacets(v) {
     checkEq(v.input[P.version], '1.0.0', v, 'facet version');
   }
   if (v.name === 'hubfacets/nodes/interface') checkNodesConstant(v);
+}
+
+// views.json (spec/sparrow/views). The derived views are tested as values: the verifier checks that each
+// facet is valid, that its view is a View in canonical encoding and that its JSON form is the view's, and
+// leaves the derivation to the implementations. The descriptions it does check, by its own reading of the rules.
+function checkViews(v) {
+  const types = new Map(canonicalIface(byName.get('views/interface').input)[2].map((t) => [t[1], t]));
+  const asView = (x) => { checkValue(types, 64, x); return true; };
+  switch (v.type) {
+    case 'interface':
+    case 'facet':
+      checkHubfacets(v);
+      break;
+    case 'derived_view':
+      expectOk(() => validateFacet(v.facet), v, 'JS facet validation');
+      roundTrip(v, v.view, v.view_cbor);
+      checkCanonical(v, v.view_cbor, 'view');
+      expectOk(() => asView(v.view), v, 'a View');
+      check(eqTJ(jsonForm(types, 64, v.view), v.view_json), v, `JSON form ${JSON.stringify(jsonForm(types, 64, v.view))}`);
+      check(['use', 'manage'].includes(v.caller_level), v, 'caller level');
+      break;
+    case 'name_in_words':
+      for (const e of v.entries) checkEq(inWords(e.name), e.words, v, `${e.name} in words`);
+      break;
+    case 'title_table':
+      for (const e of v.entries) {
+        const t = e.annotation_cbor === null ? null : decodeTJ(unhex(e.annotation_cbor));
+        checkEq(typeof t === 'string' ? t : inWords(e.name), e.title, v, `${e.name} (${e.note}) title`);
+      }
+      break;
+    case 'constraints_table':
+      for (const e of v.entries) check(eqTJ(constraintsOf(decodeTJ(unhex(e.annotation_cbor))), e.constraints), v, `${e.note}`);
+      break;
+    case 'examples_table':
+      for (const e of v.entries) check(eqTJ(examplesOf(decodeTJ(unhex(e.annotation_cbor))), e.examples), v, `${e.note}`);
+      break;
+    case 'authored_views':
+      for (const e of v.entries) {
+        const a = decodeTJ(unhex(e.annotation_cbor));
+        const named = isPlainMap(a) && Object.entries(a).every(([n, x]) => /^([a-z0-9-]+(\.[a-z0-9-]+)*)?$/.test(n) && (() => { try { return asView(x); } catch { return false; } })());
+        check(eqTJ(named ? Object.keys(a).sort() : [], e.names), v, `${e.note}`);
+      }
+      break;
+    default: check(false, v, `unknown type ${v.type}`);
+  }
+}
+
+const isPlainMap = (x) => x !== null && typeof x === 'object' && !Array.isArray(x) && !Object.keys(x).some((k) => k.startsWith('$'));
+const isCount = (x) => Number.isInteger(x) && x >= 0;
+
+/** The JSON form of a value of a struct, union, alias, list or optional type, by the type map of an interface. */
+function jsonForm(types, ref, x) {
+  if (Array.isArray(ref)) return ref[0] === 0 ? x.map((e) => jsonForm(types, ref[1], e)) : x === null ? null : jsonForm(types, ref[1], x);
+  const t = types.get(ref);
+  if (!t) return x; // a scalar
+  if (t[0] === 3) return jsonForm(types, t[3], x);
+  if (t[0] === 2) { const [, name, type] = t[3].find((m) => m[0] === x[0]); return { [name]: jsonForm(types, type, x[1]) }; }
+  return Object.fromEntries(t[3].filter((f) => x[f[0]] != null).map((f) => [f[1], jsonForm(types, f[2], x[f[0]])]));
+}
+
+/** A name in words (sparrow.views.descriptions.name_in_words), by regular expressions. */
+function inWords(name) {
+  const w = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z])([A-Z][a-z])/g, '$1 $2')
+    .split(/[_.\- ]+/).filter(Boolean).map((s) => s.toLowerCase()).join(' ');
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
+
+/** sparrow.constraints as the vectors write it: bounds as text, or null where the annotation is malformed. */
+function constraintsOf(x) {
+  if (!isPlainMap(x)) return null;
+  const out = {};
+  for (const [k, e] of Object.entries(x)) {
+    if (k === 'min' || k === 'max') {
+      if (Number.isInteger(e)) out[k] = String(e);
+      else if (typeof e === 'string' && /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(e)) out[k] = e;
+      else return null;
+    } else if (['minLength', 'maxLength', 'minItems', 'maxItems'].includes(k)) {
+      if (!isCount(e)) return null;
+      out[k] = e;
+    } else if (k === 'pattern') {
+      if (typeof e !== 'string') return null;
+      out[k] = e;
+    } else if (k === 'format') {
+      if (!['email', 'uri', 'date', 'time', 'password'].includes(e)) return null;
+      out[k] = e;
+    }
+  }
+  return out;
+}
+
+/** sparrow.examples: a list of maps with text values, or null. */
+function examplesOf(x) {
+  if (!Array.isArray(x)) return null;
+  const out = [];
+  for (const e of x) {
+    if (!isPlainMap(e)) return null;
+    const m = {};
+    for (const k of ['name', 'input', 'output', 'error']) {
+      if (!(k in e)) continue;
+      if (typeof e[k] !== 'string') return null;
+      m[k] = e[k];
+    }
+    out.push(m);
+  }
+  return out;
 }
 
 // The client's NODES_INTERFACE_HASH (packages/client/src/nodes.ts) is the hash of this interface document.

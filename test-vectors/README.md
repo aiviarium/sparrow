@@ -19,6 +19,7 @@ by [`tools/verify-js`](../tools/verify-js) and by the Go library's conformance t
 | `bridges.json` | Two facets with their binding annotations (`acme.parcels`, `acme.shapes`); the JSON form of every type, written and read, and the JSON a reader refuses; the HTTP routes, the input a request makes, the response an output makes, and the HTTP status of every core code and of a facet's errors | bridges.json, bridges.http, bridges.errors, bridges.annotations, bridges.cases |
 | `directory.json` | The `sparrow.directory` v1 interface and its hash | directory.interface |
 | `hubfacets.json` | The `sparrow.interfaces` v1 and `sparrow.nodes` v1 interfaces, their hashes and facets | hub_facets |
+| `views.json` | The `sparrow.views` v1 interface, its hash and facet; the main views derived from facets (every canonical case, with the `acme.parcels` example), as a facet in and a view out, in its encoding and its JSON form; names in words, titles, constraints and examples; the views a facet authors | views |
 | `compat.json` | The release manifest (`release.json`: valid, unknown schema, missing fields, malformed values), the check of `requires` against `provides` (every kind and severity, caret ranges of major 0, the order of problems), the messages of the problems and of the protocol errors, `provides` read from the `sparrow.interfaces` annotation, and facets found by interface name and range | compat |
 | `scenarios/` | Behaviour scenarios: scripted message sequences between two peers with expected outcomes (format in [`scenarios/README.md`](scenarios/README.md)) | streams, session, schema, rpc |
 
@@ -101,6 +102,10 @@ must also accept other key orders.
 | `unimplemented` | a `request` naming a missing facet or method and the `error` answering it |
 | `reason_truncation` | `cases`: reason, limit and the truncated reason |
 | `forward`, `forward_notification`, `relay`, `message_with_principals`, `schema_view` | Hub messages on both hops; see each description |
+| `derived_view` (views) | `facet` (the definition of `acme.cases`, or of `acme.parcels`; its `sparrow.views` annotation names the views it authors), `caller_level` (`use` or `manage`: the caller's level on the facet), and the main view derived from them: `view` (the `View` value), `view_cbor` and `view_json` (its JSON form, as the Go library writes it) |
+| `name_in_words`, `title_table` | `entries`: a `name` and its `words`; or a `name`, the `annotation_cbor` of its `sparrow.title` (`null`: none) and the `title` shown |
+| `constraints_table`, `examples_table` | `entries`: the `annotation_cbor` of a `sparrow.constraints` or a `sparrow.examples` and what it holds (`constraints`, with bounds as text and counts as numbers, or `examples`), `null` where the annotation is malformed and so ignored |
+| `authored_views` | `entries`: the `annotation_cbor` of a facet's `sparrow.views` and the `names` of the views it authors, ascending; none where it is malformed |
 | `admin_value` (admin) | `interface`, `type_id`, `type_name`, `value`, `diag`, `cbor`: a value of an interface type, encoded as sparrow.encoding.values says |
 | `json_form` (bridges) | `facet` (vector name), `ref` (the type, a type-ref), `protocol` (`http`, `jsonrpc` or empty: the JSON names of its annotation, else the Sparrow names), `value` (typed JSON), `cbor`, `json` (the text the JSON form writes) and optional `reads`, other texts that read as the same value |
 | `json_refused` | `facet`, `ref`, `protocol`, a `json` text the JSON form refuses with `invalid_argument` and the `path` it names |

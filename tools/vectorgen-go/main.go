@@ -34,6 +34,7 @@ func main() {
 		{"hubfacets.json", hubfacetsVectors},
 		{"compat.json", compatVectors},
 		{"bridges.json", bridgesVectors},
+		{"views.json", viewsVectors},
 	}
 	must(os.MkdirAll(*out, 0o755))
 	for _, f := range files {

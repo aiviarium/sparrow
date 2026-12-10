@@ -22,6 +22,7 @@ Pick the files for what your implementation covers:
 | `admin.json` | The `sparrow.hub.admin` v1 interface and its hash, its values, and the validation of mounts, slices and slice documents |
 | `directory.json` | The `sparrow.directory` v1 interface and its hash |
 | `hubfacets.json` | The `sparrow.interfaces` and `sparrow.nodes` v1 interfaces and their hashes |
+| `views.json` | The `sparrow.views` v1 interface and its hash, the main views derived from facets, and names in words, titles, constraints and examples |
 | `compat.json` | Release manifests and their validity, the compatibility check's problems and messages, and facet matching by interface name and range |
 | `scenarios/` | Scripted message sequences between two peers with expected outcomes |
 </step>

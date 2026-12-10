@@ -12,6 +12,7 @@ import (
 	"github.com/aiviarium/sparrow/go/internal/vectors"
 	"github.com/aiviarium/sparrow/go/nodesiface"
 	"github.com/aiviarium/sparrow/go/schema"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
 // hubFacet is how the library builds the interface and the facet of one of
@@ -28,15 +29,24 @@ func hubFacetLib(t *testing.T, name string) hubFacet {
 		return hubFacet{interfacesiface.Interface, interfacesiface.InterfaceHash, interfacesiface.Facet}
 	case nodesiface.FacetName:
 		return hubFacet{nodesiface.Interface, nodesiface.InterfaceHash, nodesiface.Facet}
+	case viewsiface.FacetName:
+		return hubFacet{viewsiface.Interface, viewsiface.InterfaceHash, viewsiface.Facet}
 	}
 	t.Fatalf("no library definition of %q", name)
 	return hubFacet{}
 }
 
-// hubfacets.json: the interfaces of the hub's own facets, as the library
-// builds them.
+// eachHubFacet runs fn on the vectors of the hub's own facets: those of
+// hubfacets.json and of views.json.
+func eachHubFacet(t *testing.T, fn func(*testing.T, vectors.Vector), ty string) {
+	for _, file := range []string{"hubfacets.json", "views.json"} {
+		each(t, file, fn, ty)
+	}
+}
+
+// The interfaces of the hub's own facets, as the library builds them.
 func TestHubFacets(t *testing.T) {
-	each(t, "hubfacets.json", func(t *testing.T, v vectors.Vector) {
+	eachHubFacet(t, func(t *testing.T, v vectors.Vector) {
 		i := decodeInterfaceField(t, v, "input")
 		if err := i.Validate(); err != nil {
 			t.Fatal(err)
@@ -55,7 +65,7 @@ func TestHubFacets(t *testing.T) {
 		}
 	}, "interface")
 
-	each(t, "hubfacets.json", func(t *testing.T, v vectors.Vector) {
+	eachHubFacet(t, func(t *testing.T, v vectors.Vector) {
 		f := decodeFacetField(t, v, "input")
 		if err := f.Validate(); err != nil {
 			t.Fatal(err)

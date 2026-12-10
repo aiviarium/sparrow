@@ -45,22 +45,22 @@ func hubfacetVectors(key string, iface, facet []any, ifaceDesc, facetDesc, iface
 	fc := canonicalFacet(facet)
 	fhb := enc(facetHashInput(facet))
 	return []any{
-		o("name", "hubfacets/"+key+"/interface", "description", ifaceDesc,
+		o("name", key+"/interface", "description", ifaceDesc,
 			"spec", ifaceSpec, "type", "interface", "input", tj(iface), "canonical", tj(ic), "canonical_cbor", hx(enc(ic)),
 			"hash", hx(ifaceHash(iface)), "expected_valid", true),
-		o("name", "hubfacets/"+key+"/facet", "description", facetDesc,
+		o("name", key+"/facet", "description", facetDesc,
 			"spec", facetSpec, "type", "facet", "input", tj(facet), "canonical", tj(fc), "canonical_cbor", hx(enc(fc)),
 			"hash_input_diag", diag(fhb), "hash_input_cbor", hx(fhb), "facet_hash", hx(facetHash(facet)),
-			"interface", "hubfacets/"+key+"/interface", "expected_conforms", true),
+			"interface", key+"/interface", "expected_conforms", true),
 	}
 }
 
 func hubfacetsVectors() O {
-	vs := hubfacetVectors("interfaces", interfacesIface(), interfacesFacet(20),
+	vs := hubfacetVectors("hubfacets/interfaces", interfacesIface(), interfacesFacet(20),
 		"The canonical interface document of sparrow.interfaces v1: no types, no sigils, service 0 Interfaces with one method, 0 get, which takes an interface hash as bytes (7), returns the canonical encoding of an interface document as bytes (7) and is idempotent (flag 0x1). The document is named sparrow.interfaces, version \"1.0.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code (not_found).",
 		"A hub's sparrow.interfaces facet under facet ID 20 (the hub's choice): name sparrow.interfaces, version 1.0.0, the interface's service, and implements the interface hash. It implements hubfacets/interfaces/interface.",
 		"hub_facets.interfaces, schema.interfaces, schema.canonical_form", "hub_facets.interfaces.interfaces_facet, schema.interfaces")
-	vs = append(vs, hubfacetVectors("nodes", nodesIface(), nodesFacet(21),
+	vs = append(vs, hubfacetVectors("hubfacets/nodes", nodesIface(), nodesFacet(21),
 		"The canonical interface document of sparrow.nodes v1: type 64 NodeStatus, a struct with the one field 0 offline, a list of uint (flags 0), no sigils, service 0 Nodes with one method, 0 watch, which takes unit (0) and returns a stream of NodeStatus ([3, 64]); its flags are 0x10 (output end) and no other. The document is named sparrow.nodes, version \"1.0.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code.",
 		"A hub's sparrow.nodes facet under facet ID 21 (the hub's choice): name sparrow.nodes, version 1.0.0, the interface's type and service, and implements the interface hash. It implements hubfacets/nodes/interface.",
 		"hub_facets.nodes, schema.interfaces, schema.canonical_form", "hub_facets.nodes.nodes_facet, schema.interfaces")...)
