@@ -1,0 +1,331 @@
+package httphost
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/aiviarium/sparrow/go/bridge"
+	"github.com/aiviarium/sparrow/go/schema"
+	"github.com/aiviarium/sparrow/go/status"
+	"github.com/aiviarium/sparrow/go/value"
+)
+
+const jsonType = "application/json"
+
+// obj is a JSON object.
+type obj = map[string]any
+
+// openapi answers GET /sparrow/openapi.json: the document is built from the
+// caller's schema on every request, so it follows the schema as it changes
+// (sparrow.bridges.http.openapi).
+func (b *Handler) openapi(w http.ResponseWriter, r *http.Request, sc *schema.Schema) {
+	if r.Method != http.MethodGet {
+		fail(w, nil, &refusal{http: http.StatusMethodNotAllowed, code: status.Unimplemented, msg: "read the document with GET", allow: "GET"})
+		return
+	}
+	w.Header().Set("Cache-Control", "private, no-cache")
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(openAPI(sc, b.host.Anonymous()))
+}
+
+// openAPI describes every route the bridge serves for the facets of a
+// schema as an OpenAPI 3.1 document
+// (sparrow.bridges.http.openapi.openapi_document).
+func openAPI(sc *schema.Schema, anonymous bool) obj {
+	paths := obj{}
+	schemas := obj{"Problem": problemSchema}
+	tags := []any{}
+	for i := range sc.Facets {
+		d := newFacetDoc(&sc.Facets[i])
+		tag := obj{"name": d.f.Name}
+		if s := bridge.Text(d.f.Annotations, "sparrow.doc"); s != "" {
+			tag["description"] = s
+		}
+		tags = append(tags, tag)
+		for j := range d.f.Types {
+			td := &d.f.Types[j]
+			schemas[d.key(td.Name)] = d.jn.Definition(td, d.ref)
+		}
+		for _, m := range d.bf.Methods {
+			if m.Default == nil {
+				continue
+			}
+			d.add(paths, "/sparrow/call/"+d.f.Name+"/"+d.callName(m), "post", d.operation(m, m.Default, d.f.Name+"/"+m.Def.Name))
+			if m.Route != nil {
+				var p strings.Builder
+				for _, s := range m.Route.Segments {
+					p.WriteString("/" + s.Lit)
+					if s.Param != "" {
+						p.WriteString("{" + s.Param + "}")
+					}
+				}
+				d.add(paths, "/sparrow/http/"+d.f.Name+p.String(), strings.ToLower(m.Route.Verb), d.operation(m, m.Route, d.f.Name+"/"+m.Def.Name+"/http"))
+			}
+		}
+	}
+	security := []any{obj{"bearer": []any{}}}
+	if anonymous {
+		security = append(security, obj{})
+	}
+	title, version := sc.Name, sc.Version
+	if title == "" {
+		title = "Sparrow hub"
+	}
+	if version == "" {
+		version = "1"
+	}
+	return obj{
+		"openapi":    "3.1.0",
+		"info":       obj{"title": title, "version": version},
+		"security":   security,
+		"tags":       tags,
+		"paths":      paths,
+		"components": obj{"schemas": schemas, "securitySchemes": obj{"bearer": obj{"type": "http", "scheme": "bearer"}}},
+	}
+}
+
+// problemSchema is the application/problem+json of an error
+// (sparrow.bridges.http.host.problems).
+var problemSchema = obj{
+	"type": "object", "required": []any{"type", "status", "title", "detail", "code"},
+	"properties": obj{
+		"type": obj{"type": "string"}, "status": obj{"type": "integer"}, "title": obj{"type": "string"},
+		"detail": obj{"type": "string"}, "code": obj{"type": "string"},
+		"details": obj{"type": "object", "required": []any{"type", "value"},
+			"properties": obj{"type": obj{"type": "integer", "minimum": 0}, "value": obj{}}},
+	},
+}
+
+// facetDoc writes the parts of the document that belong to one facet.
+type facetDoc struct {
+	f  *schema.Facet
+	bf *bridge.Facet
+	jn *value.JSON
+}
+
+func newFacetDoc(f *schema.Facet) *facetDoc {
+	return &facetDoc{f, bridge.For(f), value.NewJSON(f, value.HTTPAnnotation)}
+}
+
+// key is a type's name among the document's schemas: `<facet>.<Type>`, the
+// facet's `/` written `_`.
+func (d *facetDoc) key(name string) string {
+	return strings.ReplaceAll(d.f.Name, "/", "_") + "." + name
+}
+
+func (d *facetDoc) ref(td *schema.TypeDef) string { return "#/components/schemas/" + d.key(td.Name) }
+
+// callName is the method's name on its default route.
+func (d *facetDoc) callName(m *bridge.Method) string {
+	if d.bf.Lookup(m.Def.Name) == m {
+		return m.Def.Name
+	}
+	return m.Service.Name + "." + m.Def.Name
+}
+
+// add puts an operation on a path; of methods that share a route, the one
+// with the lower MethodId, which comes first, keeps it.
+func (d *facetDoc) add(paths obj, path, verb string, op obj) {
+	item, _ := paths[path].(obj)
+	if item == nil {
+		item = obj{}
+		paths[path] = item
+	}
+	if _, taken := item[verb]; !taken {
+		item[verb] = op
+	}
+}
+
+// operation describes one route of a method.
+func (d *facetDoc) operation(m *bridge.Method, r *bridge.Route, id string) obj {
+	op := obj{"operationId": id, "tags": []any{d.f.Name}, "summary": bridge.Title(m.Def.Annotations, m.Def.Name)}
+	if s := bridge.Text(m.Def.Annotations, "sparrow.doc"); s != "" {
+		op["description"] = s
+	}
+	examples := d.examples(m, r)
+	var params []any
+	var inProps, outProps obj
+	if r.Struct != nil {
+		inProps, _ = d.jn.Definition(r.Struct, d.ref)["properties"].(obj)
+	}
+	for _, p := range r.Params {
+		in := [...]string{"path", "query", "header"}[p.Place]
+		params = append(params, obj{"name": p.Name, "in": in, "required": p.Place == bridge.InPath, "schema": inProps[p.Key]})
+	}
+	if params != nil {
+		op["parameters"] = params
+	}
+	content := obj{}
+	for _, media := range r.Accepts {
+		if body := d.requestBody(m, r, media, inProps); body != nil {
+			content[media] = body
+		}
+	}
+	if m.Default == r && m.Shape == bridge.ClientStream {
+		content["application/x-ndjson"] = obj{"schema": d.jn.Schema(m.Input, d.ref)}
+	}
+	if len(content) > 0 && r.Body != bridge.NoBody {
+		if c, ok := content[jsonType].(obj); ok && len(examples["input"]) > 0 {
+			c["examples"] = examples["input"]
+		}
+		op["requestBody"] = obj{"required": true, "content": content}
+	}
+
+	responses := obj{}
+	success := obj{"description": "Success"}
+	switch {
+	case m.Shape == bridge.Notification:
+		success["description"] = "Accepted"
+	case m.Shape == bridge.ServerStream:
+		item := d.jn.Schema(m.Output, d.ref)
+		success["description"] = "A stream of items: newline-delimited JSON, or server-sent events where Accept names them"
+		success["content"] = obj{"application/x-ndjson": obj{"schema": item}, "text/event-stream": obj{"schema": obj{"type": "string"}}}
+	case r.Out == bridge.WholeBody && m.Output.Kind == schema.RefNamed && m.Output.ID == schema.TypeUnit:
+	default:
+		if st := d.bf.Struct(m.Output); st != nil && r.Out != bridge.WholeBody {
+			outProps, _ = d.jn.Definition(st, d.ref)["properties"].(obj)
+		}
+		if s := d.responseBody(m, r, outProps); s != nil {
+			c := obj{"schema": s}
+			if len(examples["output"]) > 0 && m.Default == r {
+				c["examples"] = examples["output"]
+			}
+			success["content"] = obj{r.Produces: c}
+		}
+		if len(r.Headers) > 0 {
+			headers := obj{}
+			for _, h := range r.Headers {
+				headers[h.Name] = obj{"schema": outProps[h.Key]}
+			}
+			success["headers"] = headers
+		}
+	}
+	responses[strconv.Itoa(r.Success(m))] = success
+
+	problem := obj{"application/problem+json": obj{"schema": obj{"$ref": "#/components/schemas/Problem"}}}
+	byStatus := map[int][]string{}
+	for _, code := range m.Def.Errors {
+		st := d.bf.Status(status.Code(code), 0)
+		byStatus[st.HTTP] = append(byStatus[st.HTTP], st.Name)
+	}
+	for st, names := range byStatus {
+		if _, taken := responses[strconv.Itoa(st)]; !taken {
+			responses[strconv.Itoa(st)] = obj{"description": strings.Join(names, ", "), "content": problem}
+		}
+	}
+	responses["default"] = obj{"description": "An error", "content": problem}
+	op["responses"] = responses
+	return op
+}
+
+// requestBody is the schema of a request body of one media type, nil where
+// the route takes nothing there.
+func (d *facetDoc) requestBody(m *bridge.Method, r *bridge.Route, media string, props obj) obj {
+	if media != jsonType && !r.BytesIn {
+		return nil
+	}
+	if media != jsonType {
+		return obj{"schema": obj{"type": "string", "format": "binary"}}
+	}
+	switch r.Body {
+	case bridge.WholeBody:
+		if m.Shape == bridge.ClientStream {
+			return obj{"schema": obj{"type": "array", "items": d.jn.Schema(m.Input, d.ref)}}
+		}
+		return obj{"schema": d.jn.Schema(m.Input, d.ref)}
+	case bridge.FieldBody:
+		return obj{"schema": props[r.BodyKey]}
+	case bridge.ObjectBody:
+		keys := map[string]bool{}
+		for _, p := range r.Params {
+			keys[p.Key] = true
+		}
+		return obj{"schema": without(d.jn.Definition(r.Struct, d.ref), keys)}
+	}
+	return nil
+}
+
+// responseBody is the schema of a success's body, nil where it has none.
+func (d *facetDoc) responseBody(m *bridge.Method, r *bridge.Route, props obj) obj {
+	if r.RawOut() {
+		return obj{"type": "string", "format": "binary"}
+	}
+	switch r.Out {
+	case bridge.FieldBody:
+		s, _ := props[r.OutKey].(obj)
+		return s
+	case bridge.ObjectBody:
+		keys := map[string]bool{}
+		for _, h := range r.Headers {
+			keys[h.Key] = true
+		}
+		return without(d.jn.Definition(d.bf.Struct(m.Output), d.ref), keys)
+	}
+	return d.jn.Schema(m.Output, d.ref)
+}
+
+// without returns an object's schema without some properties.
+func without(def obj, keys map[string]bool) obj {
+	props, required := obj{}, []any{}
+	for k, v := range def["properties"].(obj) {
+		if !keys[k] {
+			props[k] = v
+		}
+	}
+	for _, k := range def["required"].([]any) {
+		if !keys[k.(string)] {
+			required = append(required, k)
+		}
+	}
+	out := obj{}
+	for k, v := range def {
+		out[k] = v
+	}
+	out["properties"], out["required"] = props, required
+	return out
+}
+
+// examples writes the `sparrow.examples` of a method as the OpenAPI examples
+// of its default route, whose body is the whole input and output: their
+// values, in Sparrow's names, are read and written again in the HTTP names.
+// An example that doesn't read is left out.
+func (d *facetDoc) examples(m *bridge.Method, r *bridge.Route) map[string]obj {
+	out := map[string]obj{"input": {}, "output": {}}
+	if m.Default != r {
+		return out
+	}
+	sparrow := value.NewJSON(d.f, "")
+	convert := func(t schema.TypeRef, stream bool, text string) (any, bool) {
+		if text == "" {
+			return nil, false
+		}
+		if stream {
+			t = schema.TypeRef{Kind: schema.RefList, Elem: &t}
+		}
+		j, err := decodeJSON([]byte(text))
+		if err != nil {
+			return nil, false
+		}
+		v, err := sparrow.Read(t, j)
+		if err != nil {
+			return nil, false
+		}
+		return d.jn.Write(t, v), true
+	}
+	for i, ex := range bridge.Examples(m.Def.Annotations) {
+		name := ex.Name
+		if name == "" {
+			name = fmt.Sprintf("example%d", i+1)
+		}
+		if v, ok := convert(m.Input, m.Shape == bridge.ClientStream, ex.Input); ok {
+			out["input"][name] = obj{"value": v}
+		}
+		if v, ok := convert(m.Output, m.Shape == bridge.ServerStream, ex.Output); ok {
+			out["output"][name] = obj{"value": v}
+		}
+	}
+	return out
+}

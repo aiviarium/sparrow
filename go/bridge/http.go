@@ -76,9 +76,9 @@ type Route struct {
 	Produces string
 	Accepts  []string
 	Params   []Param
-	// Struct is set where the input is a struct, which Input always gives
+	// Struct is the input's struct where it is one, which Input always gives
 	// as an object.
-	Struct  bool
+	Struct  *schema.TypeDef
 	Body    BodyKind
 	BodyKey string
 	// BytesIn and BytesOut are set where the body is a `bytes` value
@@ -214,7 +214,7 @@ func (r *Route) placeInput(idx map[uint64]*schema.TypeDef, m *Method, jn *value.
 		r.Body, r.BytesIn = WholeBody, isNamed(idx, m.Input, schema.TypeBytes)
 		return true
 	}
-	r.Struct = true
+	r.Struct = st
 	places := map[string]string{}
 	for _, e := range in {
 		if liveField(st, e[0]) == nil {
@@ -491,7 +491,7 @@ func (r *Route) Input(q *Request) (any, error) {
 	if r.Body == WholeBody {
 		return q.Body, nil
 	}
-	if !r.Struct {
+	if r.Struct == nil {
 		return nil, nil
 	}
 	obj := map[string]any{}

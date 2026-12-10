@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// The hub serves webDir at / and the gateway beside it.
+// The hub serves webDir at / and the hosted protocols beside it.
 func TestHubServesWebDir(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -20,7 +20,9 @@ func TestHubServesWebDir(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "app.js"), []byte("1"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cfg := &Config{WebSocket: "127.0.0.1:0", WebSocketPlain: true, DataDir: t.TempDir(), Anonymous: true, Enroll: true, WebDir: dir}
+	data := t.TempDir()
+	seedHosting(t, data, 60, false)
+	cfg := &Config{WebSocket: "127.0.0.1:0", WebSocketPlain: true, DataDir: data, Anonymous: true, Enroll: true, WebDir: dir}
 	cfg.Web.Enabled = true
 	cfg.Bootstrap = []BootstrapAdmin{{Principal: "user:admin", Credential: "adm"}}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -59,7 +61,7 @@ func TestHubServesWebDir(t *testing.T) {
 	}
 	r.Body.Close()
 	if r.StatusCode != http.StatusNotFound {
-		t.Fatalf("anonymous admin call through the gateway: %d", r.StatusCode)
+		t.Fatalf("anonymous admin call over HTTP: %d", r.StatusCode)
 	}
 	req, _ := http.NewRequest(http.MethodPost, a.Web+"/sparrow/call/sparrow.hub.enroll/list", nil)
 	req.Header.Set("Authorization", "Bearer adm")
@@ -69,6 +71,6 @@ func TestHubServesWebDir(t *testing.T) {
 	b, _ := io.ReadAll(r.Body)
 	r.Body.Close()
 	if r.StatusCode != 200 || strings.TrimSpace(string(b)) != "[]" {
-		t.Fatalf("enroll list through the gateway: %d %s", r.StatusCode, b)
+		t.Fatalf("enroll list over HTTP: %d %s", r.StatusCode, b)
 	}
 }

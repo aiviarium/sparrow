@@ -17,6 +17,7 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/client"
 	"github.com/aiviarium/sparrow/go/keyauth"
 	"github.com/aiviarium/sparrow/go/node"
@@ -70,6 +71,21 @@ func initLocal(dir string, port int) (string, error) {
 		"web":        true,
 		"bootstrap":  []map[string]any{{"principal": k.Principal()}},
 	})
+}
+
+// hostLocal applies the local hub's first administration document, which hosts
+// every protocol until its administrator changes it
+// (sparrow.reference_server.local_hub). A hub that has a document already
+// keeps it.
+func hostLocal(m *admin.Manager) error {
+	snap := m.Get()
+	if snap.Revision != 0 {
+		return nil
+	}
+	doc := snap.Config
+	doc.Host = &admin.Hosting{Protocols: []admin.Protocol{admin.HTTP, admin.JSONRPC, admin.GRPC, admin.GRPCWeb, admin.Connect}}
+	_, err := m.Commit(&admin.CommitRequest{Config: doc})
+	return err
 }
 
 // writeJSONFile writes v to path atomically, readable by its owner only.

@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"encoding/hex"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/internal/testutil"
 	"github.com/aiviarium/sparrow/go/keyauth"
 )
@@ -76,5 +79,45 @@ func TestLocalHubAnswersClientsWithNoHub(t *testing.T) {
 	}
 	if _, err := os.Stat(running); !os.IsNotExist(err) {
 		t.Fatalf("running.json is still there after a clean stop: %v", err)
+	}
+}
+
+// The local hub's first document hosts the bridges, and a hub that has a
+// document keeps it (sparrow.reference_server.local_hub).
+func TestLocalHubHostsFromItsFirstDocument(t *testing.T) {
+	t.Parallel()
+	status := func(data string) (call, openapi int) {
+		cfg := &Config{Listen: []ListenConfig{{Addr: "127.0.0.1:0"}}, Web: WebConfig{Enabled: true}, SelfSigned: true,
+			Anonymous: true, DataDir: data, hostAll: true, Bootstrap: []BootstrapAdmin{{Principal: "user:admin", Credential: "adm"}}}
+		a := runHub(t, cfg)
+		hash, _ := hex.DecodeString(a.CertHash)
+		c := &http.Client{Transport: &http.Transport{TLSClientConfig: clientTLS(hash)}}
+		r, err := c.Post(a.Web+"/sparrow/call/sparrow.nodes/watch", "application/json", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		o, err := c.Get(a.Web + "/sparrow/openapi.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		o.Body.Close()
+		return r.StatusCode, o.StatusCode
+	}
+	if call, openapi := status(t.TempDir()); call != 200 || openapi != 200 {
+		t.Fatalf("a first start: call %d, OpenAPI %d", call, openapi)
+	}
+	kept := t.TempDir()
+	seedHosting(t, kept, 60, false)
+	m := openManager(t, kept)
+	snap := m.Get()
+	doc := snap.Config
+	doc.Host = nil
+	if _, err := m.Commit(&admin.CommitRequest{Base: snap.Revision, Config: doc}); err != nil {
+		t.Fatal(err)
+	}
+	m.Stop()
+	if call, openapi := status(kept); call != 404 || openapi != 404 {
+		t.Fatalf("a start with a document that hosts nothing: call %d, OpenAPI %d", call, openapi)
 	}
 }

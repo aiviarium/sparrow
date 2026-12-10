@@ -210,9 +210,9 @@ through `sparrow.hub.admin`. The spec's sparrow.reference_server describes the d
 choices (grants, extensions, crash policy, persistence files).
 
 `listen` replaces `webtransport` and `websocket` with addresses that each serve WebSocket, the Web
-Profile and the gateway on TCP and WebTransport on UDP at one port, over TLS:
+Profile and the hosted protocols on TCP and WebTransport on UDP at one port, over TLS:
 `[{"addr": "127.0.0.1:7443", "host": "hub.example.test", "signIn": true, "proxyProtocol": true}]`.
-`signIn` makes every session and gateway call there bring a credential although `anonymous` is on.
+`signIn` makes every session and hosted call there bring a credential although `anonymous` is on.
 `proxyProtocol` takes a PROXY protocol version 2 header at the start of each TCP connection as
 its source, for the local end of a relay; it is off by default and allowed only on a loopback address,
 since only a program on the hub's machine may name a connection's source. UDP (WebTransport) takes no

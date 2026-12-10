@@ -255,9 +255,37 @@ func proxyTransport(src netip.AddrPort, hash []byte) *http.Transport {
 	}, hash)
 }
 
-// gatewayCall posts one anonymous gateway call and returns its status; the
+// openManager opens the administration state of a data directory, for a hub
+// that serves the Web Profile.
+func openManager(t *testing.T, dir string) *admin.Manager {
+	t.Helper()
+	st, err := admin.OpenStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := admin.NewManager(admin.Options{Store: st, Env: func() admin.ValidateEnv { return admin.ValidateEnv{Web: true} }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// seedHosting commits the first document of a data directory, which hosts
+// http with the anonymous rate and X-Forwarded-For setting given.
+func seedHosting(t *testing.T, dir string, rate uint64, forwarded bool) {
+	t.Helper()
+	m := openManager(t, dir)
+	defer m.Stop()
+	doc := admin.EmptyConfig()
+	doc.Host = &admin.Hosting{Protocols: []admin.Protocol{admin.HTTP}, AnonymousRate: &rate, TrustForwarded: &forwarded}
+	if _, err := m.Commit(&admin.CommitRequest{Config: doc}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// hostedCall posts one anonymous call and returns its status; the
 // body is closed at once, also for a stream that would not end.
-func gatewayCall(t *testing.T, c *http.Client, url string) int {
+func hostedCall(t *testing.T, c *http.Client, url string) int {
 	t.Helper()
 	resp, err := c.Post(url, "application/json", strings.NewReader(""))
 	if err != nil {
@@ -268,18 +296,19 @@ func gatewayCall(t *testing.T, c *http.Client, url string) int {
 }
 
 // A proxyProtocol listener takes a relayed client's address from the PROXY
-// header: the gateway rate limit and the session log both name it, and a
+// header: the anonymous rate limit and the session log both name it, and a
 // connection without a header is served as its socket peer
 // (sparrow.reference_server.listen_proxy_protocol, session_source).
 func TestProxyProtocolRelayed(t *testing.T) {
 	t.Parallel()
 	var buf syncBuffer
 	log := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	dir := t.TempDir()
+	seedHosting(t, dir, 2, false)
 	cfg := &Config{
 		Listen:     []ListenConfig{{Addr: "127.0.0.1:0", ProxyProtocol: true}},
 		Web:        WebConfig{Enabled: true},
-		Gateway:    GatewayConfig{AnonymousRate: 2},
-		SelfSigned: true, Anonymous: true, DataDir: t.TempDir(),
+		SelfSigned: true, Anonymous: true, DataDir: dir,
 		Bootstrap: []BootstrapAdmin{{Principal: "user:admin", Credential: "adm"}},
 	}
 	a := runHub(t, cfg, log)
@@ -287,15 +316,15 @@ func TestProxyProtocolRelayed(t *testing.T) {
 	const call = "/sparrow/call/sparrow.nodes/watch"
 	seven := &http.Client{Transport: proxyTransport(netip.MustParseAddrPort("203.0.113.7:4711"), hash)}
 	for i := 0; i < 2; i++ {
-		if s := gatewayCall(t, seven, a.Web+call); s != http.StatusOK {
+		if s := hostedCall(t, seven, a.Web+call); s != http.StatusOK {
 			t.Fatalf("anonymous call %d from 203.0.113.7: %d", i+1, s)
 		}
 	}
-	if s := gatewayCall(t, seven, a.Web+call); s != http.StatusTooManyRequests {
+	if s := hostedCall(t, seven, a.Web+call); s != http.StatusTooManyRequests {
 		t.Fatalf("the third anonymous call from 203.0.113.7: %d, want 429", s)
 	}
 	eight := &http.Client{Transport: proxyTransport(netip.MustParseAddrPort("203.0.113.8:4712"), hash)}
-	if s := gatewayCall(t, eight, a.Web+call); s != http.StatusOK {
+	if s := hostedCall(t, eight, a.Web+call); s != http.StatusOK {
 		t.Fatalf("an anonymous call from 203.0.113.8: %d, want 200: the limit must key on the relayed address", s)
 	}
 
@@ -463,15 +492,16 @@ func TestProxyHeaderWithoutSourceKeepsPeer(t *testing.T) {
 	}
 }
 
-// X-Forwarded-For is the gateway's source only when no PROXY header named
+// X-Forwarded-For is the source of a hosted call only when no PROXY header named
 // one (sparrow.reference_server.listen_proxy_protocol).
 func TestProxyHeaderBeatsForwardedFor(t *testing.T) {
 	t.Parallel()
+	dir := t.TempDir()
+	seedHosting(t, dir, 2, true)
 	cfg := &Config{
 		Listen:     []ListenConfig{{Addr: "127.0.0.1:0", ProxyProtocol: true}},
 		Web:        WebConfig{Enabled: true},
-		Gateway:    GatewayConfig{AnonymousRate: 2, TrustForwarded: true},
-		SelfSigned: true, Anonymous: true, DataDir: t.TempDir(),
+		SelfSigned: true, Anonymous: true, DataDir: dir,
 		Bootstrap: []BootstrapAdmin{{Principal: "user:admin", Credential: "adm"}},
 	}
 	a := runHub(t, cfg)

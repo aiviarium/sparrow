@@ -37,8 +37,9 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/bridge/host"
+	"github.com/aiviarium/sparrow/go/bridge/httphost"
 	"github.com/aiviarium/sparrow/go/client"
-	"github.com/aiviarium/sparrow/go/gateway"
 	"github.com/aiviarium/sparrow/go/hub"
 	"github.com/aiviarium/sparrow/go/keyauth"
 	"github.com/aiviarium/sparrow/go/names"
@@ -48,6 +49,9 @@ import (
 
 // Config is the static configuration file.
 type Config struct {
+	// hostAll is set for the local hub, whose first document hosts every
+	// protocol (sparrow.reference_server.local_hub).
+	hostAll bool
 	// SchemaName names the schema documents the hub sends.
 	SchemaName string `json:"schemaName"`
 	// WebTransport is the UDP address for HTTP/3 ("" disables it), served
@@ -58,11 +62,11 @@ type Config struct {
 	WebSocket      string `json:"websocket"`
 	WebSocketPlain bool   `json:"websocketPlain"`
 	// Listen are addresses that each serve WebSocket, the Web Profile and
-	// the gateway on TCP and WebTransport on UDP, at the same port and over
+	// the hosted protocols on TCP and WebTransport on UDP, at the same port and over
 	// TLS: the form for a hub on several networks, instead of webtransport
 	// and websocket.
 	Listen []ListenConfig `json:"listen"`
-	// SignInFrom are source addresses whose sessions and gateway calls
+	// SignInFrom are source addresses whose sessions and hosted calls
 	// always bring a credential although anonymous is on: relays that
 	// forward clients from a public address to a private listener.
 	SignInFrom []string `json:"signInFrom"`
@@ -108,16 +112,13 @@ type Config struct {
 	// Enroll publishes sparrow.hub.enroll, through which programs that
 	// signed in with a key ask to become nodes (turns on Keys).
 	Enroll bool `json:"enroll"`
-	// Anonymous accepts sessions and gateway calls without a credential, as
+	// Anonymous accepts sessions and hosted calls without a credential, as
 	// anon:public; grants to "*" include them.
 	Anonymous bool `json:"anonymous"`
 	// WebDir is a directory served at / when web is on: a client's web
 	// build, for people who open the hub in a browser.
 	// Sparrow has no client of its own; "" serves nothing there.
 	WebDir string `json:"webDir"`
-	// Gateway is the HTTP gateway at /sparrow/call/ (on when web is on,
-	// unless disabled).
-	Gateway GatewayConfig `json:"gateway"`
 	// ConnectTimeoutMs bounds how long a call waits for a node that is not
 	// connected (sparrow.hub.offline; default 10000).
 	ConnectTimeoutMs uint64 `json:"connectTimeoutMs"`
@@ -146,7 +147,7 @@ type ListenConfig struct {
 	// Host names the hub in this listener's URLs (default: its address,
 	// or the first of hosts for an unspecified one).
 	Host string `json:"host"`
-	// SignIn makes every session and gateway call here bring a credential
+	// SignIn makes every session and hosted call here bring a credential
 	// although anonymous is on.
 	SignIn bool `json:"signIn"`
 	// ProxyProtocol takes a PROXY protocol version 2 header at the start
@@ -204,17 +205,6 @@ type BootstrapAdmin struct {
 	Principal      string `json:"principal"`
 	Credential     string `json:"credential"`
 	CredentialFile string `json:"credentialFile"`
-}
-
-// GatewayConfig configures the HTTP gateway (package gateway).
-type GatewayConfig struct {
-	Disabled bool `json:"disabled"`
-	// AnonymousRate is the number of anonymous calls per minute one source
-	// may start (default 60).
-	AnonymousRate int `json:"anonymousRate"`
-	// TrustForwarded takes a call's source from X-Forwarded-For (set it
-	// behind a proxy).
-	TrustForwarded bool `json:"trustForwarded"`
 }
 
 // WebConfig configures the Web Profile (sparrow.web).
@@ -330,6 +320,7 @@ func hubMain(args []string) {
 		fmt.Fprintln(os.Stderr, "sparrow hub:", err)
 		os.Exit(2)
 	}
+	cfg.hostAll = running != ""
 	log := newLogger(cfg.Log)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -507,7 +498,7 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		}
 	}
 	ms := func(v uint64) time.Duration { return time.Duration(v) * time.Millisecond }
-	o := hub.Options{Store: store, SchemaName: c.SchemaName, Logger: log, ConnectTimeout: ms(c.ConnectTimeoutMs),
+	o := hub.Options{Store: store, SchemaName: c.SchemaName, Logger: log, Web: c.Web.Enabled, ConnectTimeout: ms(c.ConnectTimeoutMs),
 		RedialBackoff: ms(c.RedialBackoffMs), RedialBackoffMax: ms(c.RedialBackoffMaxMs), DialTimeout: ms(c.DialTimeoutMs)}
 	for _, b := range c.Bootstrap {
 		o.Bootstrap = append(o.Bootstrap, hub.Credential{Principal: b.Principal, Token: b.Credential})
@@ -560,8 +551,15 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		closeListeners()
 		return err
 	}
+	if c.hostAll {
+		if err := hostLocal(h.Admin()); err != nil {
+			h.Close(time.Second)
+			closeListeners()
+			return err
+		}
+	}
 	var webSrv *web.Server
-	var gw *gateway.Gateway
+	var bridge *httphost.Handler
 	if c.Web.Enabled {
 		so := web.ServerOptions{Tickets: tickets, Host: h, Logger: log, AllowedOrigins: c.AllowedOrigins,
 			Endpoints: web.Endpoints{WebTransport: addrs.WebTransport, WebSocket: addrs.WebSocket}}
@@ -624,19 +622,18 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			closeListeners()
 			return err
 		}
-		if !c.Gateway.Disabled {
-			// Bootstrap administrators may use the gateway with their
-			// credential, like a session.
-			boot := &web.StaticTokens{SessionLifetime: time.Hour}
-			for _, b := range c.Bootstrap {
-				if b.Credential != "" {
-					boot.Tokens = append(boot.Tokens, web.StaticToken{Token: b.Credential, Principal: b.Principal})
-				}
+		// Bootstrap administrators may call hosted protocols with their
+		// credential, like a session.
+		boot := &web.StaticTokens{SessionLifetime: time.Hour}
+		for _, b := range c.Bootstrap {
+			if b.Credential != "" {
+				boot.Tokens = append(boot.Tokens, web.StaticToken{Token: b.Credential, Principal: b.Principal})
 			}
-			gw = gateway.New(gateway.Options{Hub: h, Auth: append(web.MultiAuthenticator{boot}, auths...), Tickets: tickets, Anonymous: c.Anonymous,
-				AnonymousRate: c.Gateway.AnonymousRate, TrustForwarded: c.Gateway.TrustForwarded, Logger: log})
-			defer gw.Close()
 		}
+		hosted := host.New(host.Options{Hub: h, Auth: append(web.MultiAuthenticator{boot}, auths...), Tickets: tickets,
+			Anonymous: c.Anonymous, Logger: log})
+		defer hosted.Close()
+		bridge = httphost.New(hosted)
 	}
 	checkOrigin := originChecker(c.AllowedOrigins)
 	tlsConf := certs.config()
@@ -664,8 +661,8 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 					mux.Handle("/", staticDir(c.WebDir))
 				}
 			}
-			if gw != nil {
-				mux.Handle(gateway.Path, gw)
+			if bridge != nil {
+				bridge.Mount(mux)
 			}
 			handler := wrap(mux)
 			hs := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}

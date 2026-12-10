@@ -190,7 +190,7 @@ type Options struct {
 }
 
 // AnonymousPrincipal is the principal of a session without a credential
-// (Options.Anonymous) and of anonymous HTTP gateway calls.
+// (Options.Anonymous) and of anonymous hosted calls.
 const AnonymousPrincipal = "anon:public"
 
 // Hub is a running hub.

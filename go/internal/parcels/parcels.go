@@ -35,7 +35,7 @@ type m = map[string]any
 func Facet() *nd.Facet {
 	b := nd.NewFacet(Name, "1.0.0").Annotation("sparrow.http", Annotation(m{"basePath": "/v1"}))
 	address := b.Struct("Address", nd.Field("street", nd.String), nd.Field("city", nd.String))
-	state, _ := b.Enum("State", "in_transit", "delivered")
+	state, states := b.Enum("State", "in_transit", "delivered")
 	parcel := b.Struct("Parcel", nd.Field("id", nd.String), nd.Field("state", state),
 		nd.Field("weight_grams", nd.Uint), nd.OptionalField("address", address))
 	getRequest := b.Struct("GetParcelRequest", nd.Field("id", nd.String), nd.OptionalField("tenant", nd.String))
@@ -66,7 +66,7 @@ func Facet() *nd.Facet {
 			}
 			return nil, &session.Error{Code: status.NotFound, Message: "No parcel has the id " + id + ".", Details: details}
 		}
-		return value.Struct{0: id, 1: uint64(0), 2: uint64(1250), 3: value.Struct{0: "1 Main St", 1: "Springfield"}}, nil
+		return value.Struct{0: id, 1: states["in_transit"], 2: uint64(1250), 3: value.Struct{0: "1 Main St", 1: "Springfield"}}, nil
 	}, nd.Idempotent(),
 		nd.Annotate("sparrow.http", Annotation(m{"method": uint64(0), "path": "/parcels/:id", "in": m{"tenant": "header:Tenant"}})),
 		nd.Annotate("sparrow.jsonrpc", Annotation(m{"name": "parcels.get"})),

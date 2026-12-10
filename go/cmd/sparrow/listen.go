@@ -15,7 +15,7 @@ import (
 	"github.com/pires/go-proxyproto"
 )
 
-// listener is a TCP listener (WebSocket, the Web Profile, the gateway) and
+// listener is a TCP listener (WebSocket, the Web Profile, the hosted protocols) and
 // a UDP one (WebTransport); either may be nil in the webtransport and
 // websocket form.
 type listener struct {
@@ -179,7 +179,7 @@ func peerContext(ctx context.Context, c net.Conn) context.Context {
 }
 
 // proxiedSource marks the requests whose address a PROXY protocol header
-// named, so that the gateway's X-Forwarded-For does not replace it. A
+// named, so that X-Forwarded-For does not replace it. A
 // header naming the same address as the socket peer is indistinguishable
 // from none, and keeps X-Forwarded-For.
 func proxiedSource(next http.Handler) http.Handler {
@@ -191,7 +191,7 @@ func proxiedSource(next http.Handler) http.Handler {
 	})
 }
 
-// signInWrapper marks the requests whose sessions and gateway calls must
+// signInWrapper marks the requests whose sessions and hosted calls must
 // sign in (hub.SignInOnly): all of a sign-in listener's, and those from
 // one of from on any other.
 func signInWrapper(all bool, from []string) func(http.Handler) http.Handler {

@@ -50,6 +50,7 @@ type Facet struct {
 	Methods []*Method
 	Routed  []*Method
 
+	idx   map[uint64]*schema.TypeDef
 	names map[string]*Method
 	ext   sync.Map
 }
@@ -78,9 +79,12 @@ func (f *Facet) Ext(key any, mk func(*Facet) any) any {
 // service's name, a dot and its name (sparrow.bridges.http.host.default_route).
 func (f *Facet) Lookup(name string) *Method { return f.names[name] }
 
+// Struct returns the struct a type is, through aliases, or nil.
+func (f *Facet) Struct(t schema.TypeRef) *schema.TypeDef { return structOf(f.idx, t) }
+
 func build(def *schema.Facet) *Facet {
-	f := &Facet{Def: def, names: map[string]*Method{}}
 	idx := def.TypeIndex()
+	f := &Facet{Def: def, idx: idx, names: map[string]*Method{}}
 	if r, ok := Annotation(def.Annotations, "sparrow.http"); ok {
 		if p, _ := r.Text("basePath"); r.Valid() && (p == "" || p[0] == '/') {
 			f.BasePath = strings.TrimRight(p, "/")
