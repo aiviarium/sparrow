@@ -68,6 +68,10 @@ cd go && go build -o sparrow ./cmd/sparrow    # the sparrow command
 scripts/heron version    # the heron command of this checkout, built into .cache/bin
 ```
 
+The `sparrow` command also runs the language: `sparrow check`, `sparrow fmt`, `sparrow generate` and
+`sparrow install` work on any Heron tree, and `heron` runs the same four, with its own stages and
+targets added.
+
 The lanes are `go`, `signin`, `upgrade`, `vectors`, `ts`, `specs`, `lint` and one for each of Heron's
 (`heron-gotest`, `heron-docs`, ...). Fuzzing, the Node 20 run and the browser test run nightly. See
 [`.github/CONTRIBUTING.md`](.github/CONTRIBUTING.md), `go/README.md` for the fuzzers and the
