@@ -32,7 +32,15 @@ type m = map[string]any
 // Facet returns the example facet: `getParcel` at `GET /parcels/:id`, with
 // `tenant` in the header `Tenant`, `createLabel`, `watchParcel`,
 // `uploadScans`, `navigate`, a notification, and a method of raw bytes.
-func Facet() *nd.Facet {
+func Facet() *nd.Facet { return FacetWith(nil) }
+
+// SlowID is the parcel whose watch sends one event and then waits for the
+// call to end; FacetWith's callback is told when it has.
+const SlowID = "p_slow"
+
+// FacetWith is Facet, whose handler of `watchParcel` calls ended when a
+// watch of SlowID ends.
+func FacetWith(ended func()) *nd.Facet {
 	b := nd.NewFacet(Name, "1.0.0").Annotation("sparrow.http", Annotation(m{"basePath": "/v1"}))
 	address := b.Struct("Address", nd.Field("street", nd.String), nd.Field("city", nd.String))
 	state, states := b.Enum("State", "in_transit", "delivered")
@@ -84,6 +92,16 @@ func Facet() *nd.Facet {
 	}, nd.Errors(uint64(invalidAddress)),
 		nd.Annotate("sparrow.http", Annotation(m{"method": uint64(1), "path": "/parcels", "status": uint64(201)})))
 	svc.Method("watchParcel", watchRequest, nd.Stream(event), func(ctx context.Context, c *session.ServerCall) (any, error) {
+		if in, err := c.Input(); err == nil && in.(value.Struct)[0] == SlowID {
+			if err := c.Send(ctx, value.Struct{0: cbor.Unix(1764576000), 1: "picked up"}); err != nil {
+				return nil, err
+			}
+			<-ctx.Done()
+			if ended != nil {
+				ended()
+			}
+			return nil, ctx.Err()
+		}
 		for _, what := range []string{"picked up", "sorted", "out for delivery"} {
 			if err := c.Send(ctx, value.Struct{0: cbor.Unix(1764576000), 1: what}); err != nil {
 				return nil, err
@@ -102,7 +120,19 @@ func Facet() *nd.Facet {
 			n++
 		}
 	})
-	svc.Method("navigate", nd.Stream(waypoint), nd.Stream(waypoint), nil)
+	svc.Method("navigate", nd.Stream(waypoint), nd.Stream(waypoint), func(ctx context.Context, c *session.ServerCall) (any, error) {
+		for {
+			w, err := c.Recv(ctx)
+			if err == io.EOF {
+				return nil, nil
+			} else if err != nil {
+				return nil, err
+			}
+			if err := c.Send(ctx, w); err != nil {
+				return nil, err
+			}
+		}
+	})
 	svc.Method("labelImage", labelRef, nd.Bytes, func(ctx context.Context, c *session.ServerCall) (any, error) {
 		return []byte{0x89, 'P', 'N', 'G'}, nil
 	}, nd.Annotate("sparrow.http", Annotation(m{"method": uint64(0), "path": "/labels/:id/image", "produces": "image/png"})))

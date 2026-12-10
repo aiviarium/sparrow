@@ -38,6 +38,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/bridge/grpchost"
 	"github.com/aiviarium/sparrow/go/bridge/host"
 	"github.com/aiviarium/sparrow/go/bridge/httphost"
 	"github.com/aiviarium/sparrow/go/bridge/jsonrpchost"
@@ -641,7 +642,7 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 		hosted := host.New(host.Options{Hub: h, Auth: append(web.MultiAuthenticator{boot}, auths...), Tickets: tickets,
 			Anonymous: c.Anonymous, Logger: log})
 		defer hosted.Close()
-		bridges = append(bridges, httphost.New(hosted), jsonrpchost.New(hosted, checkOrigin))
+		bridges = append(bridges, httphost.New(hosted), jsonrpchost.New(hosted, checkOrigin), grpchost.New(hosted))
 	}
 	tlsConf := certs.config()
 	errc := make(chan error, 2*len(ls))

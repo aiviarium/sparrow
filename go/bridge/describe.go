@@ -34,6 +34,17 @@ func Title(a schema.Annotations, name string) string {
 // is "Get parcel" and "HTTPServer" "Http server"
 // (sparrow.views.descriptions.name_in_words).
 func NameInWords(name string) string {
+	words := nameWords(name)
+	if len(words) > 0 {
+		first := []rune(words[0])
+		first[0] = unicode.ToUpper(first[0])
+		words[0] = string(first)
+	}
+	return strings.Join(words, " ")
+}
+
+// nameWords splits a name into its lower-case words, as NameInWords does.
+func nameWords(name string) []string {
 	var words []string
 	var word []rune
 	flush := func() {
@@ -58,12 +69,7 @@ func NameInWords(name string) string {
 		word = append(word, r)
 	}
 	flush()
-	if len(words) > 0 {
-		first := []rune(words[0])
-		first[0] = unicode.ToUpper(first[0])
-		words[0] = string(first)
-	}
-	return strings.Join(words, " ")
+	return words
 }
 
 // Example is a call of a method as `sparrow.examples` lists it. Input and

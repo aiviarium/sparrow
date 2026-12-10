@@ -114,3 +114,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Go libraries of the gRPC, gRPC-Web and Connect bridges
+
+`go/bridge/grpchost` and the client bridges use three libraries as dependencies, unchanged, at the versions `go/go.mod` pins:
+
+- `connectrpc.com/connect` (connect-go), Copyright 2021-2026 The Connect Authors, and `connectrpc.com/grpcreflect`, Copyright 2022-2025 The Connect Authors, both under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Neither carries a `NOTICE` file.
+- `google.golang.org/protobuf` (protobuf-go), Copyright (c) 2018 The Go Authors, under the BSD 3-Clause License of its `LICENSE` file, with the additional patent grant of its `PATENTS` file.

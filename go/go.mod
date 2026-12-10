@@ -3,11 +3,14 @@ module github.com/aiviarium/sparrow/go
 go 1.27.0
 
 require (
+	connectrpc.com/connect v1.21.1
+	connectrpc.com/grpcreflect v1.3.1
 	github.com/coder/websocket v1.8.14
 	github.com/fxamacker/cbor/v2 v2.9.6
 	github.com/pires/go-proxyproto v0.16.0
 	github.com/quic-go/quic-go v0.59.0
 	github.com/quic-go/webtransport-go v0.10.0
+	google.golang.org/protobuf v1.36.12
 )
 
 require (
