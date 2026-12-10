@@ -81,6 +81,17 @@ type Credential struct {
 	Groups    []string
 }
 
+// BridgeOpener opens client bridges.
+type BridgeOpener interface {
+	// Command reports whether the static configuration names a bridge
+	// command.
+	Command(name string) bool
+	// Connect returns the hub's end of a session whose server is the
+	// bridge's facet, with secret as the credential the bridge presents,
+	// and what ends the bridge.
+	Connect(ctx context.Context, b *admin.Bridge, secret []byte) (transport.Conn, func(), error)
+}
+
 // Options configure a Hub. Everything not here arrives through
 // sparrow.hub.admin.
 type Options struct {
@@ -143,6 +154,11 @@ type Options struct {
 	// its upstream's /sparrow/connect. A document that names a source this
 	// returns false for is invalid. Nil means the hub has none.
 	CredentialSources func(name string) (client.TokenSource, bool)
+	// Bridges opens the client bridges of nodes whose link is `bridge`
+	// (sparrow.bridges.configuration.client_bridge), and knows the bridge
+	// commands of the hub's static configuration. Nil means the hub has
+	// none: a bridge node stays offline.
+	Bridges BridgeOpener
 	// AdminFacetID fixes the facet ID of sparrow.hub.admin (0 allocates
 	// one from the facet-ID table, normally 16).
 	AdminFacetID uint64

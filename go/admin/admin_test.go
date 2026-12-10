@@ -1157,26 +1157,26 @@ func TestHostingAndBridges(t *testing.T) {
 		{"hosting nothing needs no web profile", &Config{Nodes: map[string]*NodeConfig{}, Host: &Hosting{}}, func(e *ValidateEnv) { e.Web = false }, nil},
 		{"a protocol twice", &Config{Nodes: map[string]*NodeConfig{}, Host: &Hosting{Protocols: []Protocol{HTTP, GRPC, HTTP}}}, nil, []string{"host/protocols/2"}},
 		{"a protocol that doesn't exist", &Config{Nodes: map[string]*NodeConfig{}, Host: &Hosting{Protocols: []Protocol{79}}}, nil, []string{"host/protocols/0"}},
-		{"a good bridge is not supported yet", bridge(func(b *Bridge) { b.Secret = "depot-token"; b.Header = "X-Api-Key" }), nil, []string{"nodes/depot/link/bridge"}},
-		{"a url that is http", bridge(func(b *Bridge) { b.At.URL = ptr("http://depot.example.com/x") }), nil, []string{"nodes/depot/link/bridge/at/url", "nodes/depot/link/bridge"}},
-		{"wss for http", bridge(func(b *Bridge) { b.At.URL = ptr("wss://depot.example.com/x") }), nil, []string{"nodes/depot/link/bridge/at/url", "nodes/depot/link/bridge"}},
-		{"wss for jsonrpc", bridge(func(b *Bridge) { b.Protocol = JSONRPC; b.At.URL = ptr("wss://depot.example.com/x") }), nil, []string{"nodes/depot/link/bridge"}},
-		{"a command for http", bridge(func(b *Bridge) { b.At = Endpoint{Command: ptr("lsp-bridge")} }), nil, []string{"nodes/depot/link/bridge/at/command", "nodes/depot/link/bridge"}},
-		{"a command the hub lacks", bridge(func(b *Bridge) { b.Protocol = JSONRPC; b.At = Endpoint{Command: ptr("nope")} }), nil, []string{"nodes/depot/link/bridge/at/command", "nodes/depot/link/bridge"}},
+		{"a good bridge", bridge(func(b *Bridge) { b.Secret = "depot-token"; b.Header = "X-Api-Key" }), nil, nil},
+		{"a url that is http", bridge(func(b *Bridge) { b.At.URL = ptr("http://depot.example.com/x") }), nil, []string{"nodes/depot/link/bridge/at/url"}},
+		{"wss for http", bridge(func(b *Bridge) { b.At.URL = ptr("wss://depot.example.com/x") }), nil, []string{"nodes/depot/link/bridge/at/url"}},
+		{"wss for jsonrpc", bridge(func(b *Bridge) { b.Protocol = JSONRPC; b.At.URL = ptr("wss://depot.example.com/x") }), nil, nil},
+		{"a command for http", bridge(func(b *Bridge) { b.At = Endpoint{Command: ptr("lsp-bridge")} }), nil, []string{"nodes/depot/link/bridge/at/command"}},
+		{"a command the hub lacks", bridge(func(b *Bridge) { b.Protocol = JSONRPC; b.At = Endpoint{Command: ptr("nope")} }), nil, []string{"nodes/depot/link/bridge/at/command"}},
 		{"a command with a secret", bridge(func(b *Bridge) {
 			b.Protocol = JSONRPC
 			b.At = Endpoint{Command: ptr("lsp-bridge")}
 			b.Secret = "depot-token"
-		}), nil, []string{"nodes/depot/link/bridge/secret", "nodes/depot/link/bridge"}},
-		{"a secret that isn't stored", bridge(func(b *Bridge) { b.Secret = "missing" }), nil, []string{"nodes/depot/link/bridge/secret", "nodes/depot/link/bridge"}},
-		{"a pin of 31 bytes", bridge(func(b *Bridge) { b.Pin = pin[:31] }), nil, []string{"nodes/depot/link/bridge/pin", "nodes/depot/link/bridge"}},
-		{"a header that isn't a field name", bridge(func(b *Bridge) { b.Header = "X Key" }), nil, []string{"nodes/depot/link/bridge/header", "nodes/depot/link/bridge"}},
-		{"a facet that isn't one", bridge(func(b *Bridge) { b.Facet = []byte{0x01} }), nil, []string{"nodes/depot/link/bridge/facet", "nodes/depot/link/bridge"}},
+		}), nil, []string{"nodes/depot/link/bridge/secret"}},
+		{"a secret that isn't stored", bridge(func(b *Bridge) { b.Secret = "missing" }), nil, []string{"nodes/depot/link/bridge/secret"}},
+		{"a pin of 31 bytes", bridge(func(b *Bridge) { b.Pin = pin[:31] }), nil, []string{"nodes/depot/link/bridge/pin"}},
+		{"a header that isn't a field name", bridge(func(b *Bridge) { b.Header = "X Key" }), nil, []string{"nodes/depot/link/bridge/header"}},
+		{"a facet that isn't one", bridge(func(b *Bridge) { b.Facet = []byte{0x01} }), nil, []string{"nodes/depot/link/bridge/facet"}},
 		{"a bridge that is a peer", func() *Config {
 			c := bridge(func(*Bridge) {})
 			c.Nodes["depot"].Peer = ptr(true)
 			return c
-		}(), nil, []string{"nodes/depot/peer", "nodes/depot/link/bridge"}},
+		}(), nil, []string{"nodes/depot/peer"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			e := env

@@ -66,7 +66,11 @@ const (
 )
 
 // Header is an output field that travels in a header.
-type Header struct{ Key, Name string }
+type Header struct {
+	Key, Name string
+	// String is set where the text is a JSON string.
+	String bool
+}
 
 // Route is a method's route over HTTP.
 type Route struct {
@@ -312,10 +316,11 @@ func (r *Route) placeOutput(idx map[uint64]*schema.TypeDef, m *Method, jn *value
 		case e[1] == "body" && r.Out != FieldBody:
 			r.Out, r.OutKey, r.BytesOut = FieldBody, key, isNamed(idx, fd.Type, schema.TypeBytes)
 		case strings.HasPrefix(e[1], "header:") && validToken(e[1][7:]):
-			if _, list, ok := textual(idx, fd.Type); !ok || list {
+			str, list, ok := textual(idx, fd.Type)
+			if !ok || list {
 				return false
 			}
-			r.Headers = append(r.Headers, Header{Key: key, Name: e[1][7:]})
+			r.Headers = append(r.Headers, Header{Key: key, Name: e[1][7:], String: str})
 		default:
 			return false
 		}

@@ -34,6 +34,7 @@ type RPC struct {
 	// variants.
 	JSON  *value.JSON
 	names map[string]*RPCMethod
+	f     *Facet
 }
 
 // RPCMethod is a method JSON-RPC carries.
@@ -60,7 +61,7 @@ type rpcKey struct{}
 // RPC returns the JSON-RPC mapping of the facet, computed once.
 func (f *Facet) RPC() *RPC {
 	return f.Ext(rpcKey{}, func(f *Facet) any {
-		r := &RPC{JSON: value.NewJSON(f.Def, value.JSONRPCAnnotation), names: map[string]*RPCMethod{}}
+		r := &RPC{JSON: value.NewJSON(f.Def, value.JSONRPCAnnotation), names: map[string]*RPCMethod{}, f: f}
 		ms := append([]*Method(nil), f.Methods...)
 		sort.Slice(ms, func(i, j int) bool { return ms[i].Def.ID < ms[j].Def.ID })
 		for _, m := range ms {
@@ -245,4 +246,66 @@ func RPCError(f *Facet, code status.Code, message string, detailsType uint64, de
 		data["details"] = details
 	}
 	return map[string]any{"code": f.RPCCode(code, detailsType), "message": message, "data": data}
+}
+
+// ToParams places the JSON form of a call's input as the params of a
+// request, the inverse of FromParams: nil where there are none.
+func (m *RPCMethod) ToParams(input any) any {
+	st := m.f.Struct(m.Method.Input)
+	if st == nil {
+		switch {
+		case isNamed(m.f.idx, m.Method.Input, schema.TypeUnit):
+			return nil
+		case m.f.IsList(m.Method.Input):
+			return input
+		}
+		return []any{input}
+	}
+	obj, _ := input.(map[string]any)
+	switch {
+	case m.Field != nil:
+		v := obj[m.jn.FieldName(st, m.Field)]
+		if m.f.Struct(m.Field.Type) != nil || m.f.IsList(m.Field.Type) || v == nil {
+			return v
+		}
+		return []any{v}
+	case m.ByPosition:
+		fields := LiveFields(st)
+		out := make([]any, 0, len(fields))
+		for _, fd := range fields {
+			out = append(out, obj[m.jn.FieldName(st, fd)])
+		}
+		for len(out) > 0 && out[len(out)-1] == nil {
+			out = out[:len(out)-1]
+		}
+		return out
+	}
+	return obj
+}
+
+// Subscription is a server stream with a `unit` input whose items are the
+// notifications of a name that its server sends
+// (sparrow.bridges.jsonrpc.client.server_notifications).
+type Subscription struct {
+	*Method
+	Name string
+}
+
+// Subscriptions lists the notification streams of the facet by their
+// JSON-RPC names; JSON-RPC hosts don't carry them.
+func (r *RPC) Subscriptions() []Subscription {
+	var out []Subscription
+	for _, m := range r.f.Methods {
+		if rec, ok := Annotation(m.Def.Annotations, "sparrow.jsonrpc"); ok && m.Plain && m.Shape == ServerStream && isNamed(r.f.idx, m.Input, schema.TypeUnit) {
+			name, has := rec.Text("name")
+			on, _ := rec.Bool("notifications")
+			if !has {
+				name = m.Def.Name
+			}
+			if on && rec.Valid() && name != "" {
+				out = append(out, Subscription{m, name})
+			}
+		}
+	}
+	return out
 }

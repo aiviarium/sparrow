@@ -330,10 +330,16 @@ func (h *Hub) credentialSource(name string) bool {
 	return ok
 }
 
+// bridgeCommand reports whether the hub's static configuration has a bridge
+// command of that name (Options.Bridges).
+func (h *Hub) bridgeCommand(name string) bool {
+	return h.o.Bridges != nil && h.o.Bridges.Command(name)
+}
+
 // sliceEnv is the validation environment of a slice's document (h.commitMu
 // is held).
 func (h *Hub) sliceEnv(id string) admin.ValidateEnv {
-	env := admin.ValidateEnv{ForeignSecretValues: func() [][]byte { return h.foreignSecrets(id, true) }, CredentialSource: h.credentialSource}
+	env := admin.ValidateEnv{ForeignSecretValues: func() [][]byte { return h.foreignSecrets(id, true) }, CredentialSource: h.credentialSource, BridgeCommand: h.bridgeCommand}
 	se := &admin.SliceEnv{ID: id}
 	for _, d := range documentsOf(h.adm) {
 		if sl := d.Slices[id]; sl != nil {
@@ -349,6 +355,7 @@ func (h *Hub) sliceEnv(id string) admin.ValidateEnv {
 func (h *Hub) hubEnv() admin.ValidateEnv {
 	return admin.ValidateEnv{
 		CredentialSource: h.credentialSource,
+		BridgeCommand:    h.bridgeCommand,
 		Web:              h.o.Web,
 		SliceDocs: func(id string) []*admin.Config {
 			h.mu.Lock()

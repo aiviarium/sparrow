@@ -100,9 +100,14 @@ type node struct {
 // mount returns the node's mount link, or nil.
 func (n *node) mount() *admin.Mount { return n.cfg.Link.Mount }
 
-// imported reports whether the node's facets are another hub's, imported
-// over a peer link or a mount: they are listed as <id>/<name>.
-func (n *node) imported() bool { return n.cfg.IsPeer() || n.cfg.Link.Mount != nil }
+// client reports whether the hub is the client of the node's server: of
+// the upstream of a mount, or of the server a client bridge calls.
+func (n *node) client() bool { return n.cfg.Link.Mount != nil || n.cfg.Link.Bridge != nil }
+
+// imported reports whether the node's facets are another hub's, or a bridged
+// server's, imported over a peer link, a mount or a bridge: they are listed
+// as <id>/<name>.
+func (n *node) imported() bool { return n.cfg.IsPeer() || n.client() }
 
 func (n *node) credentialName() string {
 	if n.cfg == nil {
@@ -168,7 +173,7 @@ func (h *Hub) checkNodeFacetsLocked(n *node, sc *schema.Schema) ([]nodeFacet, []
 		return nil, nil, nil
 	}
 	peer := n.cfg.IsPeer()
-	mount := n.cfg.Link.Mount != nil
+	mount := n.client()
 	out := make([]nodeFacet, 0, len(sc.Facets))
 	var quarantined []admin.QuarantinedFacet
 	// The facets the check goes on with, and the documents their claims
@@ -358,7 +363,7 @@ func (h *Hub) attach(n *node, l *link) {
 	}
 	h.mu.Unlock()
 	n.switching.Unlock()
-	if n.imported() {
+	if n.imported() && n.cfg.Link.Bridge == nil {
 		h.startUpstreamWatch(n, l)
 	}
 	if old != nil && old != l {
@@ -792,7 +797,7 @@ func (n *node) begin() {
 	case !n.cfg.IsEnabled():
 		n.markGone()
 		n.setState(admin.Disabled, "")
-	case n.cfg.Link.Dial == nil && n.cfg.Link.Mount == nil:
+	case n.cfg.Link.Dial == nil && !n.client():
 		n.setState(admin.Offline, "")
 	default:
 		n.setState(admin.Offline, "")
@@ -908,7 +913,7 @@ func (n *node) redial() {
 	h := n.h
 	h.mu.Lock()
 	cfg := n.cfg
-	if h.nodes[n.id] != n || h.closed || (cfg.Link.Dial == nil && cfg.Link.Mount == nil) || !cfg.IsEnabled() || n.dl != nil {
+	if h.nodes[n.id] != n || h.closed || (cfg.Link.Dial == nil && cfg.Link.Mount == nil && cfg.Link.Bridge == nil) || !cfg.IsEnabled() || n.dl != nil {
 		h.mu.Unlock()
 		return
 	}
@@ -988,6 +993,9 @@ func (s *dialer) run(link admin.Link) {
 		if link.Mount != nil {
 			what, where = "a mount", mountTarget(link.Mount)
 			err = s.mountOnce(link.Mount)
+		} else if link.Bridge != nil {
+			what, where = "a bridge", bridgeTarget(link.Bridge)
+			err = s.bridgeOnce(link.Bridge)
 		} else {
 			where = link.Dial.URL
 			err = s.dialOnce(link.Dial)
@@ -1008,7 +1016,7 @@ func (s *dialer) run(link admin.Link) {
 		if n.waiting.Load() > 0 && wait > h.o.WaitingRedial {
 			wait = h.o.WaitingRedial
 		}
-		if !s.waitRedial(wait, link.Mount != nil) {
+		if !s.waitRedial(wait, link.Dial == nil) {
 			return
 		}
 	}

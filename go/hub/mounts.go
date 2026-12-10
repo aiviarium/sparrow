@@ -145,6 +145,62 @@ func (t *trackedSource) state() (forced bool, srcErr error) {
 	return t.forcedUse, t.srcErr
 }
 
+// bridgeTarget is where a client bridge calls, for the log.
+func bridgeTarget(b *admin.Bridge) string {
+	switch {
+	case b.At.URL != nil:
+		return *b.At.URL
+	case b.At.Command != nil:
+		return "command " + *b.At.Command
+	}
+	return ""
+}
+
+// bridgeOnce makes one attempt to keep a client bridge connected: the
+// in-process server of its facet is the node's upstream, a session the hub
+// opens as a client and keeps until it ends, as a mount's. The bridge opens
+// its connection to the other server first where it keeps one, so that it
+// fails while that can't be reached (sparrow.bridges.configuration.connected_bridges).
+func (s *dialer) bridgeOnce(b *admin.Bridge) error {
+	n := s.n
+	h := n.h
+	if h.o.Bridges == nil {
+		return errors.New("this hub has no client bridges")
+	}
+	var secret []byte
+	if b.Secret != "" {
+		var ok bool
+		if secret, ok = h.nodeSecret(n, b.Secret); !ok {
+			return fmt.Errorf("secret %q is missing", b.Secret)
+		}
+	}
+	dctx, cancel := context.WithTimeout(s.ctx, h.o.DialTimeout)
+	conn, closeFn, err := h.o.Bridges.Connect(dctx, b, secret)
+	cancel()
+	if err != nil {
+		return err
+	}
+	defer closeFn()
+	cfg := session.Config{}
+	h.sessionConfig(&cfg)
+	sess, err := session.NewClient(s.ctx, conn, cfg)
+	if err != nil {
+		return err
+	}
+	s.setSession(sess)
+	h.attach(n, &link{n: n, sess: sess, kind: linkMount, endpoint: bridgeTarget(b)})
+	select {
+	case <-sess.Done():
+	case <-s.ctx.Done():
+		sess.Close(endLinkCode(linkMount), "bridge link stopped by the hub")
+		select {
+		case <-sess.Done():
+		case <-time.After(h.o.ShutdownSessionWait):
+		}
+	}
+	return sess.Err()
+}
+
 // mountOnce makes one attempt to keep a mount connected, and returns when its
 // session ends or the attempt fails. A login mount whose token the upstream
 // refuses (401 at /sparrow/connect, or GoAway(unauthenticated)) is tried

@@ -395,7 +395,7 @@ func (h *Hub) forward(ctx context.Context, start time.Time, v *viewer, c *sessio
 	// call that carries one (sparrow.hub.federation), and an upstream acts for the mount's
 	// principal alone (mount_forwarding).
 	toHub := n.imported()
-	toMount := n.mount() != nil
+	toMount := n.client()
 	if !toHub {
 		key := make([]byte, 16)
 		_, _ = rand.Read(key)
@@ -572,7 +572,7 @@ func (h *Hub) forwardNotification(v *viewer, c *session.ServerCall, actors []Act
 	for _, k := range []uint64{wire.KeyDeadline, wire.KeyCredit, wire.KeyContext, wire.KeyPrincipal, wire.KeyGroups} {
 		md.Delete(wire.SigilKey(k))
 	}
-	if n.mount() == nil {
+	if !n.client() {
 		act := forwardActor(actors)
 		md.SetPrincipal(act.Principal)
 		if len(act.Groups) > 0 && !strings.HasPrefix(act.Principal, "node:") {

@@ -79,6 +79,16 @@ func (f *Facet) Ext(key any, mk func(*Facet) any) any {
 // service's name, a dot and its name (sparrow.bridges.http.host.default_route).
 func (f *Facet) Lookup(name string) *Method { return f.names[name] }
 
+// CallName is what the default route calls a method: its name, or its
+// service's name, a dot and its name where another service has a method of
+// that name.
+func (f *Facet) CallName(m *Method) string {
+	if f.names[m.Def.Name] == m {
+		return m.Def.Name
+	}
+	return m.Service.Name + "." + m.Def.Name
+}
+
 // Struct returns the struct a type is, through aliases, or nil.
 func (f *Facet) Struct(t schema.TypeRef) *schema.TypeDef { return structOf(f.idx, t) }
 

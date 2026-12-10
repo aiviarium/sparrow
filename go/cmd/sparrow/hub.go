@@ -38,6 +38,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/bridge/bridgeclient"
 	"github.com/aiviarium/sparrow/go/bridge/grpchost"
 	"github.com/aiviarium/sparrow/go/bridge/host"
 	"github.com/aiviarium/sparrow/go/bridge/httphost"
@@ -139,6 +140,11 @@ type Config struct {
 	// CredentialSources are the sources of the tokens that login mounts
 	// sign in with, by name.
 	CredentialSources map[string]CredentialSource `json:"credentialSources"`
+	// BridgeCommands are the programs, with their arguments and nothing
+	// secret in them, that JSON-RPC client bridges start and speak to over
+	// their standard input and output, by name
+	// (sparrow.bridges.configuration.bridge_commands).
+	BridgeCommands map[string][]string `json:"bridgeCommands"`
 	// Log is the level: debug, info, warn or error.
 	Log string `json:"log"`
 }
@@ -407,6 +413,11 @@ func LoadConfig(path string) (*Config, error) {
 			return nil, fmt.Errorf("credentialSources.%s: tokenFile is required", name)
 		}
 	}
+	for name, argv := range c.BridgeCommands {
+		if len(argv) == 0 || argv[0] == "" {
+			return nil, fmt.Errorf("bridgeCommands.%s: a program is required", name)
+		}
+	}
 	if len(c.Listen) > 0 && (c.WebTransport != "" || c.WebSocket != "") {
 		return nil, errors.New("listen replaces webtransport and websocket: use one form")
 	}
@@ -524,6 +535,7 @@ func Run(ctx context.Context, c *Config, log *slog.Logger, ready func(Addrs)) er
 			return cs, ok
 		}
 	}
+	o.Bridges = &bridgeclient.Bridges{Commands: c.BridgeCommands, Logger: log, Grace: time.Duration(c.ShutdownGraceMs) * time.Millisecond}
 	o.Keys = c.Keys || c.Enroll
 	o.ClassicalKeys = c.ClassicalKeys
 	o.Anonymous = c.Anonymous

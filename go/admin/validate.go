@@ -155,7 +155,6 @@ func Validate(c *Config, env ValidateEnv) []Problem {
 			if l.Bridge.Secret != "" {
 				named = append(named, linkSecret{id, l.Bridge.Secret, append(p, "secret"), false})
 			}
-			add("client bridges are not supported yet", p...)
 		default:
 			add(fmt.Sprintf("unknown link variant %d", l.UnknownTag), lp...)
 		}

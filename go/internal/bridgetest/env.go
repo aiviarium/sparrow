@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -29,8 +30,8 @@ import (
 )
 
 // Env is a hub with the parcels node, whose hosted protocols are served by
-// a test server. Alice, with the token "alice", may call the facet; Bob, with
-// "bob", may not.
+// a test server. Alice, with the token "alice" or "alice-1" to "alice-8", may
+// call the facet; Bob, with "bob", may not.
 type Env struct {
 	Hub *hub.Hub
 	// URL is the server's address, Client the client that trusts it, and Pin
@@ -83,7 +84,13 @@ func New(t *testing.T, protocols []admin.Protocol, anonymous bool, ended func())
 	}
 	t.Cleanup(n.Close)
 
-	auth := &web.StaticTokens{Tokens: []web.StaticToken{{Token: "alice", Principal: "user:alice"}, {Token: "bob", Principal: "user:bob"}}}
+	// Alice has a token for each bridge that signs in as her: a hub keeps the
+	// secrets of its links apart.
+	tokens := []web.StaticToken{{Token: "alice", Principal: "user:alice"}, {Token: "bob", Principal: "user:bob"}}
+	for i := 1; i <= 8; i++ {
+		tokens = append(tokens, web.StaticToken{Token: "alice-" + strconv.Itoa(i), Principal: "user:alice"})
+	}
+	auth := &web.StaticTokens{Tokens: tokens}
 	hosted := host.New(host.Options{Hub: h, Auth: auth, Tickets: tickets, Anonymous: anonymous})
 	t.Cleanup(hosted.Close)
 	mux := http.NewServeMux()
