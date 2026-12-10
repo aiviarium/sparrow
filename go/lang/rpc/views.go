@@ -127,7 +127,7 @@ func (m *Model) viewAssetsAnnotation(f *SparrowFacet, authored map[string]*views
 	return assets.Annotation, cbor.AppendBytes(nil, assets.Hash(manifest))
 }
 
-// assetFile is an asset as `heron generate sparrow` writes it: named by its
+// assetFile is an asset as `sparrow generate sparrow` writes it: named by its
 // hash in hex.
 func assetFile(b []byte) File {
 	return File{Path: "assets/" + hex.EncodeToString(assets.Hash(b)), Content: b}

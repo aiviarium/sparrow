@@ -462,6 +462,11 @@ sparrow: feature {
       must {{ write `sparrow.lock` beside the tree's entry file, with each facet's and [service interface](#language.apis.sparrow.interfaces.service_interface)'s name, version, hash, services, types and sigils as released, replacing an entry only when its version changes }}
     }
 
+    implementing_facet_unlocked: rule(system.generator) {
+      must_not {{ write an entry for a facet that implements an interface, and drop one an earlier lock holds }}
+      rationale {{ The facet's ids and releases are its interface's, so its entry would repeat the interface's shape in every tree that serves it. }}
+    }
+
     release_lint: rule(system.linter) {
       while {{ a facet has an entry in `sparrow.lock` of the same major version }}
       should {{ report a field the entry has that the facet dropped without a [tombstone](#language.apis.sparrow.tombstone), a method that moved or was dropped without `removed(…)`, and a type or sigil whose id changed, as moved released id }}

@@ -1,6 +1,6 @@
 package rpc
 
-// What `heron generate sparrow` writes, and the released versions it
+// What `sparrow generate sparrow` writes, and the released versions it
 // records. Each facet is written as its canonical CBOR, <facet>.sparrow,
 // beside a readable JSON form, <facet>.json, with the ids the order gave;
 // each interface as <interface>.interface.sparrow and .json; the schema of
@@ -24,6 +24,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -55,7 +56,7 @@ type LockedFacet struct {
 	Retired   []jsonRetired `json:"retired,omitempty"`
 }
 
-const lockComment = "Written by heron generate sparrow: each facet as released, which the checker compares the facet with. A facet's entry is kept while its version stays the same."
+const lockComment = "Written by sparrow generate sparrow: each facet as released, which the checker compares the facet with. A facet's entry is kept while its version stays the same."
 
 // facet returns a facet's entry, or nil.
 func (l *SparrowLock) facet(name string) *LockedFacet { return l.entry(name, false) }
@@ -359,6 +360,11 @@ func (m *Model) SparrowLockFor() ([]byte, error) {
 	any := false
 	for _, f := range append(append([]*SparrowFacet{}, m.Facets...), m.Interfaces...) {
 		if f.Def == nil && !(f.svcIface && f.IfaceDef != nil) {
+			continue
+		}
+		if f.Implements != nil && !f.svcIface {
+			// Its ids and releases are the interface's: no entry of its own.
+			l.Facets = slices.DeleteFunc(l.Facets, func(e *LockedFacet) bool { return e.Name == f.Name && !e.Interface })
 			continue
 		}
 		any = true

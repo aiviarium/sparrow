@@ -425,4 +425,10 @@ acme_things: sparrow.facet("acme.things", implements = things_v1) {
 	if got := ann(own.Def.Annotations, "sparrow.doc"); got != "Written in the body." {
 		t.Errorf("sparrow.doc is %v: what the body writes stands", got)
 	}
+
+	// Its ids and releases are its interface's, so sparrow.lock has no entry for it.
+	m, _ := build(t, map[string]string{"index.heron": fmt.Sprintf(tree, described, "")})
+	if lock, err := m.SparrowLockFor(); err != nil || lock != nil {
+		t.Errorf("sparrow.lock of a tree whose facet implements an interface: %s %v", lock, err)
+	}
 }

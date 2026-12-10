@@ -481,7 +481,7 @@ func TestSparrowRelease(t *testing.T) {
 	if err != nil || lock == nil {
 		t.Fatalf("lock: %v", err)
 	}
-	for _, want := range []string{`"//": "Written by heron generate sparrow`, `"name": "acme.notes"`, `"version": "1.0.0"`, `"hash": "` + m.Facets[0].HashHex() + `"`} {
+	for _, want := range []string{`"//": "Written by sparrow generate sparrow`, `"name": "acme.notes"`, `"version": "1.0.0"`, `"hash": "` + m.Facets[0].HashHex() + `"`} {
 		if !strings.Contains(string(lock), want) {
 			t.Errorf("missing %s in\n%s", want, lock)
 		}
