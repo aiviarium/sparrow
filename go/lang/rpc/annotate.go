@@ -67,8 +67,9 @@ func (f *SparrowFacet) own(t *SparrowType) bool {
 	return f.Implements == nil || f.Implements.typeNamed(t.Name) != t
 }
 
-// describe writes `@display` as sparrow.title, `@icon` as sparrow.icon and a
-// call's examples as sparrow.examples.
+// describe writes `@display` as sparrow.title, `@icon` as sparrow.icon, a
+// call's examples as sparrow.examples and the constraint annotations as
+// sparrow.constraints.
 func (m *Model) describe(f *SparrowFacet) {
 	text := func(a *schema.Annotations, n *resolve.Node, icon bool) {
 		if n == nil {
@@ -100,8 +101,20 @@ func (m *Model) describe(f *SparrowFacet) {
 			continue
 		}
 		text(&t.Annotations, t.Node, false)
-		for _, x := range t.Fields {
+		if t.Kind == schema.KindAlias {
+			m.constrain(&t.Annotations, nodeSites(t.Node), t.Name, t.Target)
+		}
+		var params []param
+		if t.Method != nil {
+			params, _ = m.r.opSignature(t.Method.Op)
+		}
+		for i, x := range t.Fields {
 			text(&x.Annotations, x.Node, false)
+			sites := nodeSites(x.Node)
+			if x.Node == nil && i < len(params) {
+				sites = paramSites(params[i])
+			}
+			m.constrain(&x.Annotations, sites, x.Name, x.Type)
 		}
 		for _, v := range t.Values {
 			text(&v.Annotations, v.Node, false)

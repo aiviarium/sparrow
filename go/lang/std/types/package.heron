@@ -159,6 +159,31 @@ types: package(version = "3.0") {
   info: flag(on = [error], group = "severity")
   hint: flag(on = [error], group = "severity")
 
+  /// The least a number member or alias holds, inclusive: an integer or a
+  /// decimal. A renderer checks a form by it, and a facet carries it as
+  /// `sparrow.constraints`.
+  min(n: Decimal): annotation(on = [member, param])
+
+  /// The greatest a number member or alias holds, inclusive.
+  max(n: Decimal): annotation(on = [member, param])
+
+  /// The fewest and the most Unicode scalar values a `String` holds, either
+  /// bound optional.
+  length(min?: Int, max?: Int): annotation(on = [member, param])
+
+  /// The fewest and the most items a `List` or `Set` holds, either bound
+  /// optional.
+  items(min?: Int, max?: Int): annotation(on = [member, param])
+
+  /// An I-Regexp (RFC 9485) that the whole text of a `String` matches.
+  pattern(re: String): annotation(on = [member, param])
+
+  /// What a `String` holds, as `@format(email)`.
+  format(f: Format): annotation(on = [member, param])
+
+  /// The formats of `@format`.
+  Format: enum("email", "uri", "date", "time", "password")
+
   /// A moment in time.
   Timestamp: type
 

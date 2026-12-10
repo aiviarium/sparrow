@@ -2,6 +2,7 @@ package value
 
 import (
 	"encoding/json"
+	"slices"
 
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/schema"
@@ -173,8 +174,8 @@ func constrain(out obj, a schema.Annotations) {
 				out[k] = s
 			}
 		case "format":
-			if n, ok := p.Value.(uint64); ok && n < uint64(len(constraintFormats)) {
-				out[k] = constraintFormats[n]
+			if f, ok := p.Value.(string); ok && slices.Contains(constraintFormats, f) {
+				out[k] = f
 			}
 		}
 	}

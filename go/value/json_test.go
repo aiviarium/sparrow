@@ -71,7 +71,7 @@ func parcelFacet(t *testing.T) *schema.Facet {
 		return schema.Annotations{"sparrow.http": b}
 	}
 	text := func(v string) cbor.Raw { b, _ := cbor.Encode(v); return b }
-	cons, _ := cbor.Encode(cbor.Map{{Key: "min", Value: "0.5"}, {Key: "maxLength", Value: uint64(8)}, {Key: "format", Value: uint64(0)}})
+	cons, _ := cbor.Encode(cbor.Map{{Key: "min", Value: "0.5"}, {Key: "maxLength", Value: uint64(8)}, {Key: "format", Value: "email"}})
 	f := &schema.Facet{Name: "acme.parcels", Version: "1.0.0",
 		Sigils: []schema.Sigil{{ID: 64, Name: "Status.in_transit"}, {ID: 65, Name: "Status.delivered"}},
 		Types: []schema.TypeDef{
