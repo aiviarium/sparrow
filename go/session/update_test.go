@@ -16,16 +16,20 @@ import (
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
-// streamForever sends an item every millisecond until cancelled.
-func streamForever(ctx context.Context, c *ServerCall) (any, error) {
-	for i := uint64(0); ; i++ {
-		if err := c.Send(ctx, i); err != nil {
-			return nil, err
-		}
-		select {
-		case <-ctx.Done():
-			return nil, context.Cause(ctx)
-		case <-time.After(time.Millisecond):
+// streamForever returns a handler that sends an item every millisecond until
+// cancelled, and counts the items it has sent in sent.
+func streamForever(sent *atomic.Int64) func(context.Context, *ServerCall) (any, error) {
+	return func(ctx context.Context, c *ServerCall) (any, error) {
+		for i := uint64(0); ; i++ {
+			if err := c.Send(ctx, i); err != nil {
+				return nil, err
+			}
+			sent.Add(1)
+			select {
+			case <-ctx.Done():
+				return nil, context.Cause(ctx)
+			case <-time.After(time.Millisecond):
+			}
 		}
 	}
 }
@@ -37,9 +41,9 @@ func TestSchemaUpdateAckGating(t *testing.T) {
 		f17 := testFacet(17, "other")
 		sc := testSchema("server", f16, f17)
 		m := NewMux()
-		for _, f := range []uint64{16, 17} {
-			m.HandleFunc(f, mWatch, streamForever)
-		}
+		var sent16, sent17 atomic.Int64 // items the handlers have sent
+		m.HandleFunc(16, mWatch, streamForever(&sent16))
+		m.HandleFunc(17, mWatch, streamForever(&sent17))
 		m.HandleFunc(16, 100, func(ctx context.Context, c *ServerCall) (any, error) { return c.Input() })
 		allow := make(chan struct{})
 		var hookCalls atomic.Int64
@@ -79,14 +83,15 @@ func TestSchemaUpdateAckGating(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// Facet 16 is held back from here on, except an item whose send had
+		// passed the gate before the update was made: the one call has at
+		// most one. What the client has received says nothing of that, since
+		// items on their way arrive when its goroutines run.
+		held := sent16.Load()
 		testutil.Eventually(t, 5*time.Second, func() bool { return hookCalls.Load() == 1 }, "update not received")
-		// Facet 17 keeps flowing; items of facet 16 already on their way
-		// when the update was sent arrive meanwhile.
-		a17 := n17.Load()
-		testutil.Eventually(t, 5*time.Second, func() bool { return n17.Load() >= a17+5 }, "facet 17 was held back too")
-		a16, a17 := n16.Load(), n17.Load()
-		testutil.Eventually(t, 5*time.Second, func() bool { return n17.Load() >= a17+20 }, "facet 17 was held back too")
-		if d := n16.Load() - a16; d > 0 {
+		s17 := sent17.Load()
+		testutil.Eventually(t, 5*time.Second, func() bool { return sent17.Load() >= s17+20 }, "facet 17 was held back too")
+		if d := sent16.Load() - held; d > 1 {
 			t.Fatalf("facet 16 sent %d items before the ack", d)
 		}
 		// The client already applied the delta and may call the new method.
