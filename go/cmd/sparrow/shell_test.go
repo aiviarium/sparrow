@@ -70,7 +70,7 @@ func TestHubServesTheShell(t *testing.T) {
 	a := runHub(t, cfg)
 	hash, _ := hex.DecodeString(a.CertHash)
 	c := &http.Client{Transport: &http.Transport{TLSClientConfig: clientTLS(hash)}}
-	for path, want := range map[string]string{"/": "text/html", "/style.css": "text/css", "/view.js": "text/javascript", "/app.js": "text/javascript"} {
+	for path, want := range map[string]string{"/": "text/html", "/style.css": "text/css", "/view.js": "text/javascript", "/signin.js": "text/javascript", "/app.js": "text/javascript"} {
 		r, err := c.Get(a.Web + path)
 		if err != nil {
 			t.Fatal(err)

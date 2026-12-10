@@ -6,14 +6,14 @@
 <link rel="stylesheet" href="style.css">
 <header>
   <h1><a href="#">Sparrow</a></h1>
-  <form id="login"><input id="token" type="password" placeholder="Token" autocomplete="off" aria-label="Token"> <button>Sign in</button></form>
+  <form id="login"><button id="oidc" type="button" hidden></button> <input id="token" type="password" placeholder="Token" autocomplete="off" aria-label="Token"> <button>Sign in</button></form>
   <div id="who">Signed in to <b id="hub"></b> <button id="signout" type="button">Sign out</button></div>
 </header>
 <nav id="side" aria-label="Facets">
   <input id="filter" type="search" placeholder="Filter facets" aria-label="Filter facets" autocomplete="off">
   <div id="facets"></div>
 </nav>
-<main id="view"><p class="note">Sign in with a token to list the hub's facets.</p></main>
+<main id="view"><p class="note">Sign in to list the hub's facets.</p></main>
 <dialog id="ask">
   <form method="dialog">
     <p></p>

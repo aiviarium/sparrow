@@ -111,7 +111,7 @@ reference_server: section {
     | - `anonymous`: sessions and hosted calls without a credential are `anon:public`; grants to `*` include them, except on a listener with `signIn` and from an address in `signInFrom` (relays that forward clients from a public address to a private listener), where every session and hosted call brings a credential.
     | - `listen` (instead of `webtransport` and `websocket`): a list of `{ "addr": "host:port", "host", "signIn", "proxyProtocol" }`; `proxyProtocol`, off by default and only on a loopback address, is for the local end of a relay (section 5b). Each address serves WebSocket, the Web Profile and the hosted protocols on TCP and WebTransport on UDP at the same port, over TLS; `host` names the hub in that listener's URLs. `-addr-file` then lists each listener's endpoints under `listeners`, and its top-level endpoints are the advertised ones: `publicUrl`'s, else the first listener's not on loopback, else the first.
     | - `tls.names`: further certificates, each `{ "name", "cert", "key" }` (`key` defaults to `tls.key`), served to clients that ask for that name. With `selfSigned`, `tls.key` (if set) is the self-signed certificate's key, made when missing, and `tls.cert` is served instead while it is a current certificate for that key. Certificate files are read again when they change; a missing or ended one gives way to the next (a name's, then `tls.cert`, then the self-signed one). Certificate hashes go into the `/connect` answer only while the self-signed certificate is served and there is no `publicUrl`.
-    | - `webDir` (with `web`): a directory served at `/`, such as a client's web build, so people can open the hub in a browser. With no `webDir` the hub serves its built-in shell there: a sign-in and a sign-out that keep the token no longer than the browser tab lives, the caller's facets grouped by the dotted prefix of their names and found by a filter, and a [renderer](#views.rendering) of their views and explorers that keeps its place in the address, static files that use the hub only through its hosted protocols. `index.html` is never cached, other files for five minutes.
+    | - `webDir` (with `web`): a directory served at `/`, such as a client's web build, so people can open the hub in a browser. With no `webDir` the hub serves its built-in shell there: a sign-in with a token or [the hub's issuer](#reference_server.shell_sign_in) and a sign-out, which keep the tokens no longer than the browser tab lives, the caller's facets grouped by the dotted prefix of their names and found by a filter, and a [renderer](#views.rendering) of their views and explorers that keeps its place in the address, static files that use the hub only through its hosted protocols. `index.html` is never cached, other files for five minutes.
     | - Hosted protocols (with `web`): HTTP, JSON-RPC, gRPC, gRPC-Web and Connect, as the [bridges](#bridges) specify, each on where the administration document's `host.protocols` lists it (package `bridge`).
     | - `bridgeCommands`: a map from a [bridge command](#bridges.configuration.bridge_command)'s name to its argument list, the program first, for JSON-RPC client bridges over standard input and output. A secret a command needs reaches it through its environment or a file, never its arguments.
     |
@@ -203,6 +203,30 @@ reference_server: section {
 
     advertised_endpoints: rule(parts.hub) {
       must {{ advertise the endpoints of `publicUrl` when it is set, else the first listener's that is not on loopback, else the first listener's }}
+    }
+  }
+
+  @display("5d. The shell's sign-in (implementation)")
+  shell_sign_in: section {
+    | The built-in shell signs a person in with a token they paste, or with the hub's issuer as
+    | any web client of an OpenID Connect provider does. The issuer must register the shell's
+    | address, with its path, as a redirect of the client `GET /sparrow/auth` names.
+
+    shell_issuer: rule(parts.renderer) {
+      must {{ offer, when `GET /sparrow/auth` names an issuer in `oidc`, a sign-in with it beside the token: the authorization code flow with PKCE of the method `S256` and the issuer's `scopes`, at the endpoints of its discovery document when that document's `issuer` is the one named, redirected back to the shell's own address, which then shows the facet and view it showed before }}
+    }
+
+    shell_return: rule(parts.renderer) {
+      must {{ trade a code for tokens at the issuer's token endpoint only when the redirect's `state` is the one its sign-in sent, take the code and the state out of the address, and say why when the issuer answers with an error }}
+    }
+
+    shell_renew: rule(parts.renderer) {
+      must {{ keep the tokens no longer than the browser tab lives, and when the hub refuses the access token, get a new one with the refresh token, once for all the calls refused, and repeat each call, signing out when that fails }}
+      rationale {{ the provider's access tokens last minutes and its refresh tokens are used once, so two renewals of one token would end the sign-in }}
+    }
+
+    shell_sign_out: rule(parts.renderer) {
+      must {{ forget the tokens at sign-out, and after a sign-in with the issuer end the issuer's session at its end session endpoint, returning to the shell }}
     }
   }
 

@@ -2,7 +2,9 @@ package signintest_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -562,5 +564,70 @@ func TestDeviceFlow(t *testing.T) {
 	}
 	if l, err := e.hubLogin(e.hubAuth(), tok); err != nil || !slices.Contains(l.Groups, names.IssuerGroup(issuerID, "member")) {
 		t.Fatalf("the device's login: %+v %v", l, err)
+	}
+}
+
+// A web client the hub serves signs in from its own origin: the issuer
+// takes the https redirect the embedder registered and refuses another,
+// and answers discovery and the token endpoint with CORS for the client's
+// origin (sparrow.sign_in.protocol.browser_clients).
+func TestBrowserClient(t *testing.T) {
+	const shell, origin = "https://hub.example.test/", "https://hub.example.test"
+	e := newEnvWith(t, func(o *signin.Options) { o.Redirects = []string{shell} })
+	in := e.invite(member)
+	b := e.browser()
+	if res, body := b.redeem(in.Link, "Bo Example", "the shell's secret"); res.StatusCode != 200 {
+		t.Fatalf("redeeming: %d %s", res.StatusCode, body)
+	}
+	b.c.CheckRedirect = func(r *http.Request, _ []*http.Request) error {
+		if r.URL.Hostname() != "example.com" {
+			return http.ErrUseLastResponse
+		}
+		return nil
+	}
+	const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+	sum := sha256.Sum256([]byte(verifier))
+	authorize := func(redirect string) *http.Response {
+		q := url.Values{"response_type": {"code"}, "client_id": {clientID}, "redirect_uri": {redirect}, "scope": {"openid offline_access"},
+			"state": {"s1"}, "code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}, "code_challenge_method": {"S256"}}
+		res, _ := b.get("/authorize?" + q.Encode())
+		return res
+	}
+	if res := authorize("https://other.example.test/"); res.StatusCode < 400 {
+		t.Fatalf("an unregistered redirect: %d %q", res.StatusCode, res.Header.Get("Location"))
+	}
+	res := authorize(shell)
+	back, err := url.Parse(res.Header.Get("Location"))
+	if err != nil || back.Scheme+"://"+back.Host+back.Path != shell || back.Query().Get("state") != "s1" || back.Query().Get("code") == "" {
+		t.Fatalf("the redirect to the shell: %d %q", res.StatusCode, res.Header.Get("Location"))
+	}
+
+	fromShell := func(method, path string, body io.Reader) *http.Response {
+		req, _ := http.NewRequestWithContext(e.ctx, method, e.base+path, body)
+		req.Header.Set("Origin", origin)
+		if body != nil {
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		res, err := e.http.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = res.Body.Close() })
+		if got := res.Header.Get("Access-Control-Allow-Origin"); got != origin {
+			t.Errorf("%s %s answers the shell's origin with %q", method, path, got)
+		}
+		return res
+	}
+	fromShell("GET", "/.well-known/openid-configuration", nil)
+	form := url.Values{"grant_type": {"authorization_code"}, "client_id": {clientID}, "redirect_uri": {shell}, "code": {back.Query().Get("code")}, "code_verifier": {verifier}}
+	var tok struct {
+		AccessToken  string `json:"access_token"`
+		RefreshToken string `json:"refresh_token"`
+	}
+	if res := fromShell("POST", "/oauth/token", strings.NewReader(form.Encode())); res.StatusCode != 200 || json.NewDecoder(res.Body).Decode(&tok) != nil || tok.RefreshToken == "" {
+		t.Fatalf("trading the code: %d %+v", res.StatusCode, tok)
+	}
+	if l, err := e.hubLogin(e.hubAuth(), tok.AccessToken); err != nil || l.Principal != e.iss.Principal(in.Account) {
+		t.Fatalf("the hub's login: %+v %v", l, err)
 	}
 }

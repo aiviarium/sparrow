@@ -89,6 +89,11 @@ protocol: section {
     device_polling: rule(parts.provider) {
       must {{ answer a device that polls more often than every 5 seconds with `slow_down`, as RFC 8628 states }}
     }
+
+    browser_clients: rule(parts.provider) {
+      must {{ answer the discovery, token, userinfo and revocation endpoints for a page of any origin, with the CORS headers that let it read the answer }}
+      then {{ a web client a hub serves at a registered redirect signs in from its own origin, trading its code and refreshing its tokens itself }}
+    }
   }
 
   @display("Tokens")

@@ -2,6 +2,7 @@
 // explorer and draws what view.js plans. Where it is lives in the address's
 // fragment, so a link, a reload and back and forward all work. It talks to
 // the hub through the hosted HTTP bridge alone.
+import { authorize, codeGrant, endSession, endpoints, refreshGrant, returned } from './signin.js'
 import { checkForm, describe, explorer, follow, formInput, groups, hashOf, keyed, kind, members, openBody, plan, present, problem, reloadable, request, routeOf, shape, thenLink, title, valueTitle, viewsRoute, words } from './view.js'
 
 const kids = (list) => list.flat().filter((x) => x != null && x !== false) // `a && b` leaves out what isn't there
@@ -17,6 +18,7 @@ const el = (tag, attrs = {}, ...rest) => {
 const put = (parent, ...rest) => parent.replaceChildren(...kids(rest))
 const $ = (id) => document.getElementById(id)
 const note = (text, cls = '') => el('p', { class: ('note ' + cls).trim() }, text)
+const failed = (text) => el('p', { class: 'error', role: 'alert' }, text)
 const live = () => el('span', { class: 'live' }, 'Live')
 // A facet's mark: a tile of the first letter of its icon's name, or of its title, in a colour the icon's name gives. The name is on it as data-icon, for a style that draws icons.
 const icon = (f) => {
@@ -40,7 +42,7 @@ class Problem extends Error {
 // -- Calls over the bridge.
 
 async function post(path, body, signal) {
-  const res = await fetch(path, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body, signal })
+  const res = await authorized(() => fetch(path, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body, signal }))
   if (!res.ok) throw new Problem(await res.json().catch(() => ({ code: res.status === 401 ? 'unauthenticated' : 'error', detail: res.statusText })))
   return res
 }
@@ -75,20 +77,71 @@ async function call(me, input, signal) {
 }
 
 async function load() {
-  const res = await fetch('/sparrow/openapi.json', { headers: { Authorization: 'Bearer ' + token } })
+  const res = await authorized(() => fetch('/sparrow/openapi.json', { headers: { Authorization: 'Bearer ' + token } }))
   if (!res.ok) throw new Problem({ code: res.status === 401 ? 'unauthenticated' : 'error', detail: res.statusText })
   model = describe(await res.json())
 }
 
 // -- Signing in and out.
 
-// The token lives as long as the tab does, so a reload stays signed in.
-function saved(t) {
+// What lives as long as the tab does, so a reload stays signed in: the
+// token, and after a sign-in with the issuer its refresh and ID tokens.
+function kept(key, v) {
   try {
-    if (t === undefined) return sessionStorage.getItem('token') ?? ''
-    t ? sessionStorage.setItem('token', t) : sessionStorage.removeItem('token')
+    if (v === undefined) return JSON.parse(sessionStorage.getItem(key))
+    v == null ? sessionStorage.removeItem(key) : sessionStorage.setItem(key, JSON.stringify(v))
   } catch { /* no storage: sign in again after a reload */ }
-  return ''
+  return null
+}
+
+// The hub's issuer, as /sparrow/auth names it, and its endpoints once read.
+let issuer = null
+let ep = null
+const here = () => location.origin + location.pathname
+
+async function issuerEndpoints() {
+  ep ??= endpoints(issuer, await (await fetch(issuer.issuer.replace(/\/$/, '') + '/.well-known/openid-configuration')).json())
+  return ep
+}
+
+// A sign-in with the issuer leaves for its page, keeping what the return needs.
+async function signInWithIssuer() {
+  try {
+    const { url, pending } = await authorize(issuer, await issuerEndpoints(), here(), location.hash)
+    kept('pending', pending)
+    location.assign(url)
+  } catch (e) {
+    main.replaceChildren(failed(`The issuer ${issuer.issuer} can't be reached: ${e.message}`))
+  }
+}
+
+// Tokens from the issuer's token endpoint: it returns the access token and
+// keeps the refresh and ID tokens.
+async function grant(form) {
+  const res = await fetch((await issuerEndpoints()).token_endpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form })
+  const t = await res.json().catch(() => ({}))
+  if (!res.ok || !t.access_token) throw new Error(t.error_description || t.error || res.statusText)
+  const s = kept('session') ?? {}
+  kept('session', { refresh: t.refresh_token ?? s.refresh, idToken: t.id_token ?? s.idToken })
+  return t.access_token
+}
+
+// A request the hub refuses for its token goes again with a new one. The
+// refresh token is used once, so one renewal serves every refused request.
+let renewing = null
+async function authorized(send) {
+  const used = token
+  const res = await send()
+  if (res.status !== 401) return res
+  return token !== used || (await renew()) ? send() : res
+}
+function renew() {
+  const refresh = kept('session')?.refresh
+  if (!refresh || !issuer) return Promise.resolve(false)
+  renewing ??= grant(refreshGrant(issuer, refresh))
+    .then((t) => { token = t; kept('token', t); return true }, () => { forget('Your sign-in ended. Sign in again.'); return false })
+    .finally(() => { renewing = null })
+  return renewing
 }
 
 async function signIn(t) {
@@ -96,24 +149,33 @@ async function signIn(t) {
   try {
     await load()
   } catch (e) {
-    token = ''
-    saved('')
-    main.replaceChildren(el('p', { class: 'error', role: 'alert' }, e.problem?.code === 'unauthenticated' ? "The hub didn't accept the token." : `The hub can't be used: ${e.message}`))
+    forget()
+    main.replaceChildren(failed(e.problem?.code === 'unauthenticated' ? "The hub didn't accept the token." : `The hub can't be used: ${e.message}`))
     return
   }
-  saved(t)
+  kept('token', token) // the one the hub took, which a renewal may have replaced
   document.documentElement.dataset.signed = 'in'
   $('hub').textContent = model.title ?? 'Sparrow hub'
   render()
 }
 
-function signOut() {
+// Signing out forgets the tokens. After a sign-in with the issuer it ends the
+// issuer's session too, which sends the person back here.
+async function signOut() {
+  const s = kept('session')
+  forget("Signed out. Sign in to list the hub's facets.")
+  const end = s && issuer && endSession(issuer, await issuerEndpoints().catch(() => ({})), s.idToken, here())
+  if (end) location.assign(end)
+}
+
+function forget(why) {
   ctx?.abort.abort()
   ctx = model = null
   token = ''
-  saved('')
+  kept('token', null)
+  kept('session', null)
   document.documentElement.dataset.signed = 'out'
-  main.replaceChildren(note("Signed out. Sign in with a token to list the hub's facets."))
+  if (why) main.replaceChildren(note(why))
 }
 
 // A token in the address's fragment signs in, and goes from the address and the history.
@@ -132,14 +194,35 @@ $('login').addEventListener('submit', (e) => {
   $('token').value = ''
 })
 $('signout').addEventListener('click', signOut)
+$('oidc').addEventListener('click', signInWithIssuer)
 $('filter').addEventListener('input', () => model && drawNav(routeOf(location.hash)))
 addEventListener('hashchange', () => {
   const t = takeToken()
   if (t) signIn(t)
   else if (model) render()
 })
-const start = takeToken() || saved()
-if (start) signIn(start)
+
+// The page starts: it offers the issuer's sign-in when the hub names one,
+// finishes a sign-in the issuer sends back, or signs in with a token.
+async function begin() {
+  issuer = (await fetch('/sparrow/auth').then((r) => (r.ok ? r.json() : null)).catch(() => null))?.oidc ?? null
+  if (issuer) Object.assign($('oidc'), { textContent: `Sign in with ${issuer.id}`, hidden: false })
+  const pending = kept('pending')
+  const back = returned(location.search, pending)
+  if (back) {
+    kept('pending', null)
+    history.replaceState(null, '', location.pathname + (pending?.place ?? ''))
+    if (back.error) return main.replaceChildren(failed(back.error))
+    try {
+      return signIn(await grant(codeGrant(issuer, here(), back.code, pending.verifier)))
+    } catch (e) {
+      return main.replaceChildren(failed(`The issuer gave no token: ${e.message}`))
+    }
+  }
+  const t = takeToken() || kept('token')
+  if (t) signIn(t)
+}
+begin()
 
 // -- The facets and where we are.
 
