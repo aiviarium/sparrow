@@ -70,6 +70,15 @@ func (w *statusWatch) next(want ...uint64) {
 	}
 }
 
+// nothingYet requires that no status has arrived, for one is sent only after
+// its delay, which the test has not let pass.
+func (w *statusWatch) nothingYet() {
+	w.t.Helper()
+	if len(w.ch) > 0 {
+		w.t.Fatalf("a status %v before its delay passed", <-w.ch)
+	}
+}
+
 // quiet requires that no status is pending.
 func (w *statusWatch) quiet() {
 	w.t.Helper()
@@ -95,6 +104,33 @@ func dropLink(h *Hub, id string) {
 func coalesceWait(t *testing.T, clk *testutil.FakeClock) {
 	t.Helper()
 	testutil.Eventually(t, 10*time.Second, func() bool { return clk.HasTimer(statusCoalesce) }, "no watch is waiting to send a status")
+}
+
+// relay moves a status over a hub whose clock is clk: it lets the delay of
+// the hub's watches pass, whenever one waits it out, until done holds. A
+// watch may be waiting out a delay that an earlier change began, or may begin
+// one only once the change reaches it, so a test that advances the clock once
+// can pass the delay before the status it waits for is there.
+func relay(t *testing.T, clk *testutil.FakeClock, done func() bool, msg string) {
+	t.Helper()
+	testutil.Eventually(t, 15*time.Second, func() bool {
+		if done() {
+			return true
+		}
+		if clk.HasTimer(statusCoalesce) {
+			clk.Advance(statusCoalesce)
+		}
+		return false
+	}, "%s", msg)
+}
+
+// upstreamOffline is how many facets of node id the hub at the other end of
+// its link reports offline, as h last heard.
+func upstreamOffline(h *Hub, id string) int {
+	n := nodeOf(h, id)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(n.upstreamOffline)
 }
 
 // TestNodeStatusLocalNode: a client without administration sees a node go
@@ -232,10 +268,9 @@ func TestNodeStatusPeer(t *testing.T) {
 	// The peer's node goes away: b's status, then a's.
 	acme.Close()
 	waitNode(t, b.h, "acme", false)
-	coalesceWait(t, bClk)
-	bClk.Advance(statusCoalesce)
-	coalesceWait(t, aClk)
-	aClk.Advance(statusCoalesce)
+	relay(t, bClk, func() bool { return upstreamOffline(a.h, "hub-b") > 0 }, "a did not hear that b's node is offline")
+	w.nothingYet()
+	relay(t, aClk, func() bool { return len(w.ch) > 0 }, "a sent no status")
 	w.next(id)
 
 	// And comes back.
@@ -243,18 +278,16 @@ func TestNodeStatusPeer(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitNode(t, b.h, "acme", true)
-	coalesceWait(t, bClk)
-	bClk.Advance(statusCoalesce)
-	coalesceWait(t, aClk)
-	aClk.Advance(statusCoalesce)
+	relay(t, bClk, func() bool { return upstreamOffline(a.h, "hub-b") == 0 }, "a did not hear that b's node is online")
+	w.nothingYet()
+	relay(t, aClk, func() bool { return len(w.ch) > 0 }, "a sent no status")
 	w.next()
 
 	// The link goes down: the imported facet is offline whatever the peer
 	// last said.
 	nodeOf(a.h, "hub-b").stopLink("test")
 	waitNode(t, a.h, "hub-b", false)
-	coalesceWait(t, aClk)
-	aClk.Advance(statusCoalesce)
+	relay(t, aClk, func() bool { return len(w.ch) > 0 }, "a sent no status")
 	w.next(id)
 	w.quiet()
 }

@@ -683,12 +683,7 @@ func TestMountUpstreamStatus(t *testing.T) {
 	// The upstream's node goes away: the upstream reports its facets
 	// offline, and so does the mounting hub.
 	dropLink(u.f.h, "acme")
-	testutil.Eventually(t, 15*time.Second, func() bool {
-		n := nodeOf(m.h, "office")
-		m.h.mu.Lock()
-		defer m.h.mu.Unlock()
-		return len(n.upstreamOffline) == 2
-	}, "the upstream's status did not arrive")
+	testutil.Eventually(t, 15*time.Second, func() bool { return upstreamOffline(m.h, "office") == 2 }, "the upstream's status did not arrive")
 	coalesceWait(t, clk)
 	clk.Advance(statusCoalesce)
 	w.next(min(notes, plain), max(notes, plain))
@@ -696,12 +691,7 @@ func TestMountUpstreamStatus(t *testing.T) {
 	if _, err := dialInNode(t, u.f, "websocket", "acme", "cred-acme", u.notesFacet(), u.acmeFacet()); err != nil {
 		t.Fatal(err)
 	}
-	testutil.Eventually(t, 15*time.Second, func() bool {
-		n := nodeOf(m.h, "office")
-		m.h.mu.Lock()
-		defer m.h.mu.Unlock()
-		return len(n.upstreamOffline) == 0
-	}, "the upstream's status did not return")
+	testutil.Eventually(t, 15*time.Second, func() bool { return upstreamOffline(m.h, "office") == 0 }, "the upstream's status did not return")
 	coalesceWait(t, clk)
 	clk.Advance(statusCoalesce)
 	w.next()
