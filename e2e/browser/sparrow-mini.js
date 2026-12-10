@@ -199,21 +199,24 @@ export async function session({ binding, url, certHash, ticket, facetName, metho
     if (offer[0] !== 2) throw new Error('expected a full schema offer, got ' + offer[0]);
     const hash = offer[1];
     const sc = offer[2];
-    const facet = sc[3].find((f) => f[1] === facetName);
-    if (!facet) throw new Error('facet ' + facetName + ' not in the schema');
+    const listed = sc[3].find((f) => f[1] === facetName);
+    if (!listed) throw new Error('facet ' + facetName + ' not in the schema');
+    // A facet reference, [id, name, same_as], stands for the definition of facet same_as
+    // (sparrow.schema.document.facet_reference): a hub sends one when two nodes' facets are alike.
+    const facet = listed.length === 3 ? sc[3].find((f) => f[0] === listed[2]) : listed;
     let methodId = null;
     for (const svc of facet[4]) for (const m of svc[2]) if (m[1] === methodName) methodId = m[0];
     if (methodId === null) throw new Error('method ' + methodName + ' not found');
     await lane.send([2, hash]);
     log.push('Ready');
-    await lane.send([16, 2, facet[0], methodId, {}, input]);
+    await lane.send([16, 2, listed[0], methodId, {}, input]);
     for (;;) {
       const m = await lane.recv();
       switch (m[0]) {
         case 3: await lane.send([4, m[1]]); log.push('SchemaAck'); break;       // SchemaUpdate
         case 7: await lane.send([8, m[1]]); break;                             // Ping
         case 6: case 24: case 22: break;                                       // AuthStatus, Credit, Headers
-        case 17: if (m[1] === 2) { log.push('Response'); return { ok: true, output: m[2], log, facetId: facet[0], methodId }; } break;
+        case 17: if (m[1] === 2) { log.push('Response'); return { ok: true, output: m[2], log, facetId: listed[0], methodId }; } break;
         case 20: return { ok: false, error: `Error ${m[2]}: ${m[3]}`, log };
         case 9: return { ok: false, error: `GoAway ${m[1]}: ${m[2]}`, log };
         default: log.push('kind ' + m[0]);
