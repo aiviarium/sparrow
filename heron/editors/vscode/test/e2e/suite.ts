@@ -268,7 +268,7 @@ it("a facet opens as one editor named after its view, opened again rather than t
     return b?.t === "collection" && b.status.state === "done" ? p : undefined;
   });
   const list = shown.body[0];
-  ok(shown.title === "Notes" && shown.subtitle === "Notes v1.0.0" && list.t === "collection" && list.entries.map((e) => e.title).join() === "Plan the week,Ideas", JSON.stringify(shown));
+  ok(shown.title === "Notes" && shown.subtitle === undefined && list.t === "collection" && list.entries.map((e) => e.title).join() === "Plan the week,Ideas", JSON.stringify(shown));
   await vscode.commands.executeCommand("workbench.action.closeAllEditors");
   await until("the editor to be forgotten", () => (api.hubs.views().length === 0 ? true : undefined));
 });

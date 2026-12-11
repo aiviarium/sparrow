@@ -18,21 +18,25 @@ root.append(top, body, foot);
 
 function header(p: Page) {
   const trail = attrs(h("nav", "crumbs"), { "aria-label": "Location" });
-  for (const c of p.crumbs ?? []) {
+  const crumbs = p.crumbs ?? [];
+  const current = crumbs.at(-1);
+  const sameTitle = current?.title === p.title;
+  const choose = (c: NonNullable<Page["crumbs"]>[number]) => {
+    const pick = plainButton("", "chevron-down", () => menu(pick, c.siblings.map((s) => ({
+      label: s.title, icon: s.icon, current: s.at === c.at, on: () => send({ t: "place", at: s.at }),
+    }))), "btn quiet icon-only", "Other places");
+    return pick;
+  };
+  for (const c of sameTitle ? crumbs.slice(0, -1) : crumbs) {
     if (trail.children.length) trail.append(icon("chevron-right"));
     trail.append(plainButton(c.title, c.icon, () => send({ t: "place", at: c.at }), "btn quiet"));
-    if (c.siblings.length) {
-      const pick = plainButton("", "chevron-down", () => menu(pick, c.siblings.map((s) => ({
-        label: s.title, icon: s.icon, current: s.at === c.at, on: () => send({ t: "place", at: s.at }),
-      }))), "btn quiet icon-only", "Other places");
-      trail.append(pick);
-    }
+    if (c.siblings.length) trail.append(choose(c));
   }
   const hd = p.heading;
   const meta = hd && h("div", "meta", hd.status && badge(hd.status), ...(hd.badges ?? []).map(badge), hd.person, hd.time && time(hd.time));
   const subtitle = hd?.subtitle ?? p.subtitle;
   const head = h("header", "heading", hd?.image ? picture(hd.image) : hd?.person ? avatar(hd.person) : p.icon && icon(p.icon),
-    h("div", "titles", h("h1", "title", p.title), subtitle && h("div", "subtitle", subtitle), meta),
+    h("div", "titles", h("h1", "title", p.title, sameTitle && !!current?.siblings.length && choose(current)), subtitle && h("div", "subtitle", subtitle), meta),
     commandBar(p.actions));
   top.replaceChildren(h("div", "", !!trail.children.length && trail, head, p.summary && h("p", "summary", p.summary), p.said && h("p", "said", p.said)));
 }

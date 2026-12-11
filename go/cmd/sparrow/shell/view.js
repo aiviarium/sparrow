@@ -574,8 +574,11 @@ function sourceAt(m, from, at) {
 // What a source gives the part of type `s` that it sets (assign_sources, assign_items, literal_conversion): {v}, {} where it reaches no value, or {error}. `current` is what the part holds, to which a value of the type of a list's items is added.
 function take(m, s, from, at, current) {
   if (from.value) {
-    const lit = literal(m, s, from.value)
-    return lit ? { v: lit.v } : { error: `the literal ${JSON.stringify(from.value)} doesn't read as the value it sets` }
+    const target = shape(m, s)
+    const adds = kind(target) === 'list'
+    const lit = literal(m, adds ? target.items : s, from.value)
+    if (!lit) return { error: `the literal ${JSON.stringify(from.value)} doesn't read as the value it sets` }
+    return { v: adds ? [...(current ?? []), lit.v] : lit.v }
   }
   const r = sourceAt(m, from, at)
   if (r.error) return r
@@ -1362,7 +1365,7 @@ function collection(m, f, x, at) {
   const layout = LAYOUTS.includes(x.layout) ? x.layout : 'list'
   const group = x.group ?? (layout === 'board' ? rolesOf(m, thing).status?.[0] : undefined)
   const gs = group && typeAt(m, thing, group).schema
-  const subject = s.me?.title?.replace(/^list /i, '')
+  const subject = s.me?.title?.replace(/^(list|watch|search)(?: +|$)/i, '') || f.title
   const hint = x.query && s.me ? hintOf(m, typeAt(m, s.me.input, x.query).schema) : undefined
   const add = x.add && element(m, f, { form: x.add }, at)
   return {

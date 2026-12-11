@@ -435,7 +435,7 @@ export class Session {
       title, ...(p?.icon ? { icon: codicon(p.icon) } : f?.icon ? { icon: codicon(f.icon) } : {}),
       ...(p?.summary ? { summary: p.summary } : {}),
       ...(head?.rec ? { heading: headingV(head.rec.heading) } : {}),
-      ...(head && f ? { subtitle: f.title } : f?.version ? { subtitle: `${f.title} v${f.version}` } : {}),
+      ...(head && f && f.title !== title ? { subtitle: f.title } : {}),
       ...(this.said ? { said: this.said } : {}), ...(this.crumbs?.length ? { crumbs: this.crumbs } : {}),
       actions: marks(actions), body, ...(p?.width ? { width: p.width } : {}), fill: !!p?.fill, overlays,
       ...(this.ended ? { ended: this.ended } : {}), ...(this.failed ? { failed: this.failed } : {}),

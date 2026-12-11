@@ -135,7 +135,7 @@ model: section {
     }
 
     assign_items: rule(parts.renderer) {
-      if {{ an `item`, `input` or `state` source reaches a value of the type of the items of the list or the set it sets, after aliases and optionals }}
+      if {{ an `item`, `input` or `state` source reaches a value of the type of the items of the list or the set it sets, after aliases and optionals, or a literal converts to that item type }}
       must {{ add that value to the list or the set, after the items the assignments before it added }}
       then {{ a form that adds the thing at hand to a list starts with it there, and a link opens a view with the keys of several values at hand }}
       example {{ `[{"to": [0], "from": {"item": [0]}}, {"to": [0], "from": {"input": []}}]` sets a `members: List(UserId)` to the item's key and then the view's input }}

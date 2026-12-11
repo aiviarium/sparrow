@@ -23,7 +23,7 @@ const only = <T extends Block["t"]>(b: Block | undefined, t: T) => {
 test("the main view of acme.notes: its collection lists the notes as entries, each with its commands, and the call is the shell's", async () => {
   const v = await openView(nm, "acme.notes", notes.main, { listNotes: () => [n7, n8] });
   assert.equal(v.page.title, "Notes");
-  assert.equal(v.page.subtitle, "Notes v1.0.0");
+  assert.equal(v.page.subtitle, undefined);
   const c = only(v.page.body[0], "collection");
   assert.equal(c.status.state, "done");
   assert.deepEqual(
@@ -248,7 +248,7 @@ test("a thing's view is titled by the thing, with the facet as the subtitle, and
   assert.deepEqual([v.session.page.title, v.session.page.subtitle], ["Plan the week", "Notes"]);
   assert.equal(v.sent.some((m) => m.t === "page" && m.page.title === "Plan the week"), true, "the page is sent again with the new title");
   const main = await openView(nm, "acme.notes", notes.main, { listNotes: () => [] }, {}, undefined, "");
-  assert.deepEqual([main.page.title, main.page.subtitle], ["Notes", "Notes v1.0.0"]);
+  assert.deepEqual([main.page.title, main.page.subtitle], ["Notes", undefined]);
   v.session.dispose();
   main.session.dispose();
 });

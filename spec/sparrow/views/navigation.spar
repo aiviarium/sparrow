@@ -172,7 +172,14 @@ navigation: section {
       `read`, with the first letter of the rest upper-cased, as `Notes` for `listNotes`.
     }}
 
+    client_services: rule(parts.hub) {
+      if {{ a facet implements `sparrow.files` or `sparrow.directory` and has no authored navigation, authored views or view provider }}
+      must {{ derive no navigation nodes for it }}
+      then {{ a workspace uses its files and a client can look up people without a second place for the underlying calls }}
+    }
+
     derived_nodes: rule(parts.hub) {
+      if {{ the facet implements neither `sparrow.files` nor `sparrow.directory`, or authors views of its own }}
       must {{ derive for a facet, in this order: a node `main`, of kind `area` where its [derived main view](#views.derived.main) has a collection of things and of kind `page` otherwise, titled with the facet's [title](#views.descriptions.title), with the facet's `sparrow.icon` as its `icon`, its `sparrow.category` as its `group`, the purpose `configure` where the facet's name starts with `sparrow.` and none otherwise, and an `open` that links to its main view, a `ViewLink` with nothing set; then, `in` it, for each collection of things of its derived main view in their order, a node with the collection's `id`, of kind `collection`, of purpose `browse`, titled with the [plain title](#views.navigation.derived.plain_title) of its lister, holding the collection; and then, `in` it, for each view it authors that takes no input, but its main view, by name in ascending order, a node with the `id` `view.` followed by the name, of kind `page`, whose `open` links to the view }}
       then {{ a facet of notes is a place with its notes under it, each note opening its view, and the hub's own facets stand with the places that set the system up }}
     }

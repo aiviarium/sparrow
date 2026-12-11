@@ -153,6 +153,13 @@ test('a value of the type of a list\'s items is added to the list it sets', () =
   assert.deepEqual(JSON.parse(request(t, add.me, formInput(t, add, { team: 'core' })).body), { members: ['user:ada', 'group:ops'], team: 'core' })
 })
 
+test('literal assignments append in order and check each item type', () => {
+  const grant = (...values) => plan(t, tf, [{ form: { call: { method: 0, set: values.map((value) => ({ to: [1], from: { value } })) } } }])[0]
+  const add = grant({ text: 'group:ops' }, { text: 'user:ada' })
+  assert.deepEqual(formInput(t, add, { team: 'core' }).members, ['group:ops', 'user:ada'])
+  assert.equal(grant({ int: 3 }).t, 'note')
+})
+
 test('a download whose result is a struct offers its file and draws the rest; one without the file says so', () => {
   const backup = tf.methods[2]
   assert.deepEqual([backup.download, backup.downloadField, fileName(backup)], ['application/zip', 'data', 'Backup team.zip'])

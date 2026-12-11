@@ -90,6 +90,10 @@ func ClientFacet(f *schema.Facet, views []string) bool {
 // (sparrow.views.navigation.derived.derived_nodes and own_derived_nodes).
 func DeriveNodes(nf NavFacet) []NavNode {
 	f := nf.Facet
+	// sparrow.views.navigation.derived.client_services
+	if (nf.Interface == "sparrow.files" || nf.Interface == "sparrow.directory") && len(nf.Views) == 0 && !OwnViews(f) {
+		return nil
+	}
 	name := f.Name[strings.LastIndex(f.Name, "/")+1:]
 	main := NavNode{ID: "main", Kind: NodePage, Title: facetTitle(f), Icon: IconName(f.Annotations),
 		Group: Category(f.Annotations), Open: &ViewLink{}}

@@ -13,6 +13,16 @@ func all(*schema.Method) bool { return true }
 // it, and a page for each view it authors that takes no input
 // (sparrow.views.navigation.derived.derived_nodes).
 func TestDeriveNodes(t *testing.T) {
+	for _, name := range []string{"sparrow.files", "sparrow.directory"} {
+		nf := NavFacet{Facet: machines(), Interface: name, Allowed: all}
+		if got := DeriveNodes(nf); len(got) != 0 {
+			t.Errorf("%s exposes client calls as places: %+v", name, got)
+		}
+		nf.Views = map[string]uint64{"": 0}
+		if len(DeriveNodes(nf)) == 0 {
+			t.Errorf("%s lost its authored view", name)
+		}
+	}
 	got := DeriveNodes(NavFacet{Facet: machines(), Views: map[string]uint64{"": 0, "board": 0, "machine": 64}, Allowed: all})
 	if len(got) != 3 {
 		t.Fatalf("%d nodes", len(got))
