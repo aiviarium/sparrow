@@ -372,7 +372,7 @@ details.section.emph-danger:not([open]) { padding-block: 0.3rem; }
 /* -- Values, content and records. */
 dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1.25rem; }
 dt { color: var(--muted); }
-dl.fields { grid-template-columns: minmax(8rem, 14rem) 1fr; }
+dl.fields { grid-template-columns: minmax(6rem, min(25%, 12rem)) minmax(0, 1fr); gap: 0.5rem 1rem; }
 ul.plain { display: grid; gap: 0.2rem; }
 .content { max-width: 80ch; line-height: 1.6; }
 .content.md > * + * { margin-top: 0.75rem; }
@@ -384,14 +384,15 @@ ul.plain { display: grid; gap: 0.2rem; }
 .content.md .code .copy { position: absolute; top: 0.4rem; right: 0.4rem; opacity: 0; }
 .content.md .code:hover .copy, .content.md .code .copy:focus-visible { opacity: 1; }
 pre.content { max-width: none; white-space: pre-wrap; }
-.stat { display: grid; align-content: start; gap: 0.2rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.stat { display: grid; align-content: start; gap: 0.2rem; padding: 0.625rem 0.75rem; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
 .stat .label { color: var(--muted); font-size: 0.82rem; font-weight: 550; }
-.stat .value { font-size: 1.75rem; line-height: 1.15; letter-spacing: -0.02em; font-weight: 650; font-variant-numeric: tabular-nums; }
+.stat .value { font-size: 1.45rem; line-height: 1.15; letter-spacing: -0.02em; font-weight: 650; font-variant-numeric: tabular-nums; }
 .grid > .metric, .grid > .metric > .box { display: grid; }
 .stat meter { width: 100%; height: 0.45rem; margin-top: 0.3rem; accent-color: var(--accent); }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.75rem; }
+.tiles { max-width: 42rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: 0.5rem; }
 .record { display: grid; gap: 1.25rem; }
-.record .heading { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
+.record > .box { display: grid; gap: 0.875rem; min-width: 0; }
+.record .heading { display: flex; gap: 0.625rem 1rem; align-items: flex-start; flex-wrap: wrap; }
 .record .heading .who { flex: 1; min-width: 12rem; display: grid; gap: 0.3rem; }
 .record .heading h2 { font-size: 1.35rem; letter-spacing: -0.02em; }
 .record .heading h2 a { color: inherit; }
@@ -465,11 +466,11 @@ button.title[aria-current=true], button.title[aria-pressed=true] { color: var(--
 .entries.log .entry { padding: 0.15rem 0.25rem; }
 .entries.log > li { border: 0; }
 .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(14rem, 1fr); gap: 0.75rem; overflow-x: auto; align-items: start; padding-bottom: 0.5rem; }
-.lane { background: var(--bg-side); border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem; display: grid; gap: 0.5rem; min-width: 0; }
+.lane { background: var(--bg-side); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem; display: grid; gap: 0.5rem; min-width: 0; }
 .lane h3 { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; padding: 0.15rem 0.2rem; }
 .count { color: var(--muted); font-weight: 500; font-size: 0.82rem; }
 .lane ul { display: grid; gap: 0.5rem; }
-.lane .card { border-radius: 10px; }
+.lane .card { border-radius: 6px; }
 .lane .card .entry { padding: 0.6rem 0.7rem; flex-wrap: wrap; }
 .group > header { display: flex; align-items: center; gap: 0.75rem; justify-content: space-between; padding: 0.5rem 0.25rem 0.25rem; }
 .group > header h3 { display: flex; gap: 0.5rem; align-items: center; font-size: 0.9rem; }
@@ -556,9 +557,6 @@ dialog.palette .panel { width: min(40rem, calc(100vw - 1.5rem)); padding: 0; ove
   .split > .pane:first-child:not(:last-child) { position: static; max-height: none; }
   .page { padding: 1rem 0.9rem 3rem; }
   .title-row h1 { font-size: 1.3rem; }
-  .cmds { width: 100%; }
-  dl.fields { grid-template-columns: 1fr; gap: 0.1rem; }
-  dl.fields dd { margin-bottom: 0.5rem; }
   dialog.modal .panel { width: calc(100vw - 1rem); }
   dialog.palette { margin-top: 4vh; }
   #crumbs li:not(:nth-last-child(2)):not(:only-child) { display: none; }
@@ -568,6 +566,8 @@ dialog.palette .panel { width: min(40rem, calc(100vw - 1.5rem)); padding: 0; ove
   .lane { scroll-snap-align: start; }
 }
 @media (max-width: 480px) {
+  dl.fields { grid-template-columns: 1fr; gap: 0.1rem; }
+  dl.fields dd { margin-bottom: 0.5rem; }
   .board { grid-auto-columns: 82%; }
   .tools .find { min-width: 100%; }
   .search-box { max-width: none; }

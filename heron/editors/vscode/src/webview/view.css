@@ -230,12 +230,17 @@ fieldset.group > * + *, .many .item + .item, .pair + .pair { margin-top: 8px; }
 @media (max-width: 720px) {
   .split { grid-template-columns: minmax(0, 1fr); }
   .grid[style] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
-  .grid[style]:has(> .metric) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 92px), 1fr)); gap: 6px; }
-  .grid .metric { padding: 8px; }
+  .grid[style]:has(> .metric) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 82px), 1fr)); gap: 6px; }
+  .grid .metric { padding: 6px 8px; }
+  .grid .metric .value { font-size: 1.35em; }
   dl.fields:has(> .field) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
 }
 @media (max-width: 460px) {
-  .top .heading > .acts { flex-basis: 100%; }
+  .top { margin-bottom: 12px; }
+  .top .heading { gap: 8px; }
+  .top .titles { flex-basis: 7em; }
+  .top .acts { margin-inline-start: 0; }
+  .top h1 { font-size: 1.4em; }
   .toolbar .search { max-width: none; }
   .stack.horizontal { flex-wrap: wrap; }
   .card, .form.inline { padding: 10px; }
