@@ -157,6 +157,7 @@ reference_server: section {
 
     listen_one_port: rule(parts.hub) {
       must {{ serve, at each address of `listen`, WebSocket, the Web Profile and the hosted protocols on TCP, and WebTransport on UDP, all at one port, also when the configured port is 0 }}
+      then {{ when the system picks a TCP port already in use on UDP, try another port a bounded number of times, and never substitute a different port for an explicit one }}
     }
 
     listen_host: rule(parts.hub) {

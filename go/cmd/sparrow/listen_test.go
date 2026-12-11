@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"log/slog"
 	"math/big"
 	"net"
@@ -19,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -586,5 +588,38 @@ func TestProxyProtocolTCPOnly(t *testing.T) {
 	}
 	if string(buf[:n]) != string(want) {
 		t.Fatalf("the UDP side took the header: read %q, want %q", buf[:n], want)
+	}
+}
+
+func TestAutomaticPortRetriesUDPConflict(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	conflict := func(network, addr string) (net.PacketConn, error) {
+		calls++
+		if calls == 1 {
+			return nil, &net.OpError{Op: "listen", Net: network, Err: syscall.EADDRINUSE}
+		}
+		return net.ListenPacket(network, addr)
+	}
+	ln, pc, err := listenBoth("127.0.0.1:0", conflict)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	defer pc.Close()
+	if calls < 2 || ln.Addr().String() != pc.LocalAddr().String() {
+		t.Fatalf("after %d attempts: %s and %s", calls, ln.Addr(), pc.LocalAddr())
+	}
+}
+
+func TestAutomaticPortStopsOnOtherErrors(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	_, _, err := listenBoth("127.0.0.1:0", func(string, string) (net.PacketConn, error) {
+		calls++
+		return nil, syscall.EACCES
+	})
+	if !errors.Is(err, syscall.EACCES) || calls != 1 {
+		t.Fatalf("%d attempts: %v", calls, err)
 	}
 }

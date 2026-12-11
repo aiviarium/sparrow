@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/aiviarium/sparrow/go/hub"
@@ -36,6 +37,28 @@ func (l listener) close() {
 	}
 }
 
+// listenBoth binds one port for both transports (sparrow.reference_server.listen_one_port).
+// TCP and UDP have independent port allocators. A TCP port chosen by
+// the kernel can already belong to an unrelated UDP socket.
+func listenBoth(addr string, packet func(string, string) (net.PacketConn, error)) (net.Listener, net.PacketConn, error) {
+	_, port, _ := net.SplitHostPort(addr)
+	const attempts = 8
+	for attempt := 1; ; attempt++ {
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			return nil, nil, err
+		}
+		pc, err := packet("udp", ln.Addr().String())
+		if err == nil {
+			return ln, pc, nil
+		}
+		ln.Close()
+		if port != "0" || attempt >= attempts || !errors.Is(err, syscall.EADDRINUSE) {
+			return nil, nil, err
+		}
+	}
+}
+
 // listen opens the listeners and fills in a's endpoints.
 func listen(c *Config, a *Addrs) ([]listener, error) {
 	if len(c.Listen) == 0 {
@@ -53,15 +76,8 @@ func listen(c *Config, a *Addrs) ([]listener, error) {
 		return nil, err
 	}
 	for _, lc := range c.Listen {
-		ln, err := net.Listen("tcp", lc.Addr)
+		ln, pc, err := listenBoth(lc.Addr, net.ListenPacket)
 		if err != nil {
-			return fail(err)
-		}
-		// WebTransport takes the same port, also when it is 0, so that a
-		// client that reached the hub at host:port can dial both.
-		pc, err := net.ListenPacket("udp", ln.Addr().String())
-		if err != nil {
-			ln.Close()
 			return fail(err)
 		}
 		if lc.ProxyProtocol {
