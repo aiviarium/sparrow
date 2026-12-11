@@ -9,6 +9,7 @@ import (
 	"html/template"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -231,6 +232,20 @@ func (p *pages) complete(ctx context.Context, req *authRequest, a Account, amr [
 	return op.AuthCallbackURL(p.i.provider)(op.ContextWithIssuer(ctx, p.i.o.Issuer), req.GetID()), nil
 }
 
+// allowRedirect lets a page's form lead to the client's redirect: browsers
+// hold the redirects that follow a form's submission to the form-action of
+// the page that holds it, and a sign-in ends at the client.
+func allowRedirect(w http.ResponseWriter, req *authRequest) {
+	if req == nil {
+		return
+	}
+	u, err := url.Parse(req.GetRedirectURI())
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return
+	}
+	w.Header().Set("Content-Security-Policy", strings.Replace(csp, "form-action 'self'", "form-action 'self' "+u.Scheme+"://"+u.Host, 1))
+}
+
 func (p *pages) request(ctx context.Context, id string) (*authRequest, error) {
 	rid, err := parseID(id)
 	if err != nil {
@@ -266,6 +281,7 @@ func (p *pages) signInForm(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	allowRedirect(w, req)
 	p.render(w, r, http.StatusOK, "signin", page{Title: "Sign in", RequestID: id, Passwords: p.i.o.Passwords})
 }
 
@@ -288,6 +304,7 @@ func (p *pages) signIn(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	allowRedirect(w, req)
 	if !p.i.o.Passwords {
 		pg.Error = "This server signs in with passkeys only."
 		p.render(w, r, http.StatusBadRequest, "signin", pg)

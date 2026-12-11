@@ -9,10 +9,19 @@ code_bridge: service {
   initialize(): call(CodeContext)
   /// A call of a method, answered with its result.
   call(request: CodeCall): call(Any)
-  /// A call whose result is a stream, answered with the id its items
-  /// arrive under.
+  /// A call of any other shape: a stream of items or of bytes either way,
+  /// answered with the id its output arrives under
+  /// ([channels](#views.code.channels)).
   stream(request: CodeCall): call(String)
-  /// Ends a stream early.
+  /// An item of the call's input stream.
+  send(event: StreamItem): notification
+  /// Bytes of one of the input's byte streams, answered once the call has
+  /// taken them.
+  write(event: StreamData): call
+  /// Ends the call's input: its item stream and each byte stream not yet
+  /// ended.
+  close(id: String): notification
+  /// Ends a call early, both ways, with no `end`.
   cancel(id: String): notification
   /// Opens a view in the client.
   open(request: OpenTarget): call
@@ -28,9 +37,11 @@ code_bridge: service {
 
 /// What the client tells running code ([the bridge](#views.code.bridge_section)).
 code_events: service {
-  /// An item of a stream.
+  /// An item of a call's output stream.
   item(event: StreamItem): notification
-  /// The end of a stream, with its error where it failed.
+  /// Bytes of one of the output's byte streams.
+  data(event: StreamData): notification
+  /// The end of a call, with its result, or its error where it failed.
   end(event: StreamEnd): notification
   /// The theme, when it changes.
   theme(theme: CodeTheme): notification
@@ -40,6 +51,9 @@ code_events: service {
 
 code_bridge_rpc: jsonrpc.binding(code_bridge, framing = post_message) {
   initialize = method("initialize")
+  send = notification("send", event = params())
+  write = method("write", event = params())
+  close = notification("close")
   cancel = notification("cancel")
   resize = notification("resize")
   get_state = method("getState")
@@ -52,6 +66,7 @@ code_bridge_rpc: jsonrpc.binding(code_bridge, framing = post_message) {
 
 code_events_rpc: jsonrpc.binding(code_events, framing = post_message) {
   item = notification("item", event = params())
+  data = notification("data", event = params())
   end = notification("end", event = params())
   theme = notification("theme", theme = params())
   context = notification("context", context = params())
@@ -107,9 +122,24 @@ StreamItem: type {
   value: Any
 }
 
+/// Bytes of a byte stream of a call.
+StreamData: type {
+  id: String
+  /// Which byte stream: the JSON pointer of its `ByteStream` in the input
+  /// or the output, as `/data`, and empty where the whole input or output
+  /// is bytes.
+  path: String
+  /// The bytes, as a `Uint8Array`.
+  bytes: Bytes
+  /// The stream's last bytes.
+  fin?: Bool
+}
+
 StreamEnd: type {
   id: String
-  /// The problem's title, where the stream failed.
+  /// The result, where the call's output is a single value.
+  value?: Any
+  /// The problem's title, where the call failed.
   error?: String
 }
 
@@ -134,6 +164,9 @@ code_bridge_facet: sparrow.facet("sparrow.code.bridge") {
     initialize = method()
     call = method()
     stream = method()
+    send = notification()
+    write = method()
+    close = notification()
     cancel = notification()
     open = method()
     notify = method()
@@ -146,6 +179,7 @@ code_bridge_facet: sparrow.facet("sparrow.code.bridge") {
 code_events_facet: sparrow.facet("sparrow.code.events") {
   service(code_events) {
     item = notification()
+    data = notification()
     end = notification()
     theme = notification()
     context = notification()

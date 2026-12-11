@@ -3,6 +3,8 @@
 // - Dial-in node "shell" is visible to both; both connect concurrently and call it.
 // - Dynamically register & dial in a second node "feat" via sparrow.hub.admin. alice (group:beta) receives the
 //   SchemaUpdate and calls it; bob (no grant on "feat") does not see it.
+// - alice opens a duplex call whose input holds a byte stream over her native session, as the code bridge does for
+//   code a view brings (sparrow.views.code.channel_session): bytes go in, and come back before the input ends.
 // - alice sees "feat" offline when its node dies and online when it dials in again (sparrow.nodes).
 // - Disabling "feat" via sparrow.hub.admin removes it from alice's schema.
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
@@ -12,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { createHubConnection } from '../src/index.js';
+import { createHubConnection, openChannel } from '../src/index.js';
 import { eventually } from './helpers.js';
 
 const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -154,6 +156,20 @@ describe.skipIf(skip)('E2E with sparrow hub, sparrow admin, and sparrow echo', (
     expect(await bob.session!.call('shell', 'echo', 'hello-bob')).toBe('hello-bob');
     expect(facetNames(alice)).toEqual(['shell']);
     expect(facetNames(bob)).toEqual(['shell']);
+
+    // A duplex call over alice's session, written in JSON with its input's byte stream at a pointer: the node
+    // answers the first bytes before the rest are sent, and the call ends once the input does.
+    const heard: number[] = [];
+    let ended!: (r?: { value?: unknown; error?: string }) => void;
+    const over = new Promise<{ value?: unknown; error?: string } | undefined>((done) => (ended = done));
+    const sink = { item() {}, data: (_path: string, bytes: Uint8Array) => void heard.push(...bytes), end: ended };
+    const tunnel = await openChannel(alice.session!, 'shell', 'tunnel', { port: 5900 }, sink, new AbortController().signal);
+    await tunnel.write('/data', new TextEncoder().encode('ping'), false);
+    await eventually(() => new TextDecoder().decode(new Uint8Array(heard)) === 'port 5900: ping', 'the first bytes come back', 15_000);
+    await tunnel.write('/data', new TextEncoder().encode(' pong'), true);
+    await tunnel.close();
+    expect(await over).toBeUndefined();
+    expect(new TextDecoder().decode(new Uint8Array(heard))).toBe('port 5900: ping pong');
 
     // 4. Dynamically install a new feature node "feat" via sparrow.hub.admin and dial it in.
     const doc2Path = join(workDir, 'doc2.json');

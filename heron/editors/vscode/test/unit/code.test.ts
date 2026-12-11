@@ -10,9 +10,10 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { CodeEntry, Model, ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { connect, socketOf } from "../../../../../packages/client/src/code";
 import { Code, type CodeEnv } from "../../src/hub/code";
 import { FrameServer } from "../../src/hub/frameserver";
-import { Hub } from "../../src/hub/hub";
+import { Hub, type Calls } from "../../src/hub/hub";
 import { Modules } from "../../src/hub/modules";
 import { fromWebview, type Block, type ToWebview } from "../../src/hub/protocol";
 import type { SessionEnv } from "../../src/hub/session";
@@ -209,6 +210,106 @@ test("a stream the frame asks for arrives item by item, and ends with its cancel
   assert.equal(feeds[2].signal.aborted, true, "closing the editor ends what the frame started");
 });
 
+// -- Calls of every shape (sparrow.views.code.channels), by a transport that carries them: a facet whose `connect` is a TCP connection as bytes both ways.
+
+/** A hub's document for a facet whose `connect` the tests call, listing the code it brings. */
+const portsDoc = (...code: CodeEntry[]) => ({
+  info: { title: "Hub" },
+  tags: [{ name: "acme.ports", "x-sparrow-title": "Ports", "x-sparrow-version": "1.0.0", "x-sparrow-code": code }],
+  components: { schemas: {} },
+  paths: { "/sparrow/call/acme.ports/connect": { post: { operationId: "acme.ports/connect", summary: "Connect", tags: ["acme.ports"], "x-sparrow-method": 0, responses: { 200: { content: { "application/json": { schema: {} } } } } } } },
+});
+const ports = modelOf(portsDoc());
+const drained = () => new Promise<void>((r) => setImmediate(r)); // what is queued has run
+
+/** The facet's side of `connect`: each call kept for the test to drive, and what the code did to its input recorded. */
+function tcp() {
+  const calls: { facet: string; method: string; input: unknown; sink: Parameters<NonNullable<Calls["stream"]>>[3]; signal: AbortSignal; got: unknown[][] }[] = [];
+  const stream: NonNullable<Calls["stream"]> = (facet, me, input, sink, signal) => {
+    const c = { facet, method: me.name, input, sink, signal, got: [] as unknown[][] };
+    calls.push(c);
+    return { send: (v) => void c.got.push(["send", v]), write: (path, bytes, fin) => void c.got.push(["write", path, [...bytes], fin]), close: () => void c.got.push(["close"]) };
+  };
+  return { calls, stream };
+}
+
+test("a frame's duplex bytes call reaches the facet in order, its output and its end come back as the frame reads them, and what it started ends with the editor", async () => {
+  const web = asset("<p>editor</p>", WEB, "editor").entry;
+  const v = await openView(withCode(ports, "acme.ports", web), "acme.ports", embedView, {}, {}, undefined, undefined, { frame: async () => frameAt, state: kept() });
+  const t = tcp();
+  v.calls.stream = t.stream;
+  const id = embed(v.page.body[0]).id;
+  const ask = async (n: number | undefined, method: string, params?: unknown) => (await v.session.receive({ t: "bridge", id, msg: rpc(n, method, params) }), said(v));
+  await ask(1, "initialize");
+  assert.equal((await ask(2, "stream", { method: "connect", input: { port: 5900 } }))[0].result, "1");
+  assert.deepEqual([t.calls[0].facet, t.calls[0].method, t.calls[0].input], ["acme.ports", "connect", { port: 5900 }]);
+  assert.deepEqual(await ask(10, "write", { id: "1", path: "/data", bytes: Uint8Array.of(1, 2) }), [{ jsonrpc: "2.0", id: 10, result: null }], "a write is answered once the call has taken it");
+  await ask(11, "write", { id: "1", path: "/data", bytes: "Aw==", fin: true });
+  await ask(undefined, "close", { id: "1" });
+  await drained();
+  assert.deepEqual(t.calls[0].got, [["write", "/data", [1, 2], false], ["write", "/data", [3], true], ["close"]]);
+  t.calls[0].sink.data("", Uint8Array.of(9), false);
+  t.calls[0].sink.data("", new Uint8Array(0), true);
+  t.calls[0].sink.end({ value: "closed" });
+  assert.deepEqual(said(v), [
+    { jsonrpc: "2.0", method: "data", params: { id: "1", path: "", bytes: Uint8Array.of(9) } },
+    { jsonrpc: "2.0", method: "data", params: { id: "1", path: "", bytes: new Uint8Array(0), fin: true } },
+    { jsonrpc: "2.0", method: "end", params: { id: "1", value: "closed" } },
+  ]);
+  const refused = (await ask(3, "stream", { method: "nope" }))[0].result;
+  await drained();
+  assert.deepEqual(said(v), [{ jsonrpc: "2.0", method: "end", params: { id: refused, error: "acme.ports has no method nope" } }], "a method the facet doesn't have ends the call, once its id is answered");
+  const second = (await ask(4, "stream", { method: "connect" }))[0].result;
+  assert.equal(t.calls[1].signal.aborted, false);
+  await ask(undefined, "cancel", { id: second });
+  assert.equal(t.calls[1].signal.aborted, true);
+  await ask(5, "stream", { method: "connect" });
+  v.session.dispose();
+  assert.equal(t.calls[2].signal.aborted, true, "closing the editor ends the calls its frame started");
+});
+
+test("an editor's library takes the bytes of a call as a WebSocket, as noVNC takes one: through the whole relay, in order, and until either side closes", async () => {
+  const web = asset("<p>editor</p>", WEB, "editor").entry;
+  const v = await openView(withCode(ports, "acme.ports", web), "acme.ports", embedView, {}, {}, undefined, undefined, { frame: async () => frameAt, state: kept() });
+  const t = tcp();
+  v.calls.stream = t.stream;
+  const id = embed(v.page.body[0]).id;
+  // The frame as the editor's code sees it: what it posts goes to the session, and what the session sends is told to it.
+  let listener: (e: { source: unknown; data: any }) => void = () => {};
+  const toFrame = () => said(v).forEach((data) => listener({ source: parent, data }));
+  const parent = { postMessage: (msg: unknown) => void v.session.receive({ t: "bridge", id, msg }).then(toFrame) };
+  const bridge = await connect({ parent, self: { addEventListener: (_, h) => void (listener = h) } });
+  const call = bridge.stream("connect", { port: 5900 });
+  const ws = socketOf(call, "/data", ""); // the input is {port, data: ByteStream}, the output Bytes
+  // What a client library does with a raw channel it is given.
+  assert.equal(ws.readyState, ws.OPEN);
+  ws.binaryType = "arraybuffer";
+  const got: number[][] = [];
+  let closed: unknown;
+  ws.onmessage = (e) => got.push([...new Uint8Array(e.data)]);
+  ws.onclose = (e) => (closed = [e.code, e.wasClean]);
+  const queue = new Uint8Array(16); // reused after each send
+  queue.set([1, 2, 3]);
+  ws.send(new Uint8Array(queue.buffer, 0, 3));
+  queue.set([4, 5]);
+  ws.send(new Uint8Array(queue.buffer, 0, 2));
+  await drained();
+  assert.deepEqual(t.calls[0].got, [["write", "/data", [1, 2, 3], false], ["write", "/data", [4, 5], false]]);
+  t.calls[0].sink.data("", Uint8Array.of(82, 70), false);
+  t.calls[0].sink.data("", Uint8Array.of(66), false);
+  toFrame();
+  assert.deepEqual(got, [[82, 70], [66]]);
+  ws.close();
+  await drained();
+  assert.deepEqual(t.calls[0].got.at(-1), ["close"]);
+  assert.equal(ws.readyState, ws.CLOSING);
+  t.calls[0].sink.end();
+  toFrame();
+  await drained();
+  assert.deepEqual([ws.readyState, closed], [ws.CLOSED, [1000, true]]);
+  v.session.dispose();
+});
+
 test("an embed draws what the view says in its place where its asset doesn't run: declined, not in the manifest, code off, or bytes that don't check", async () => {
   const web = asset("<p>editor</p>", WEB, "editor").entry;
   const cases: [string, Model, SessionEnv["embeds"]][] = [
@@ -279,6 +380,40 @@ test("a module runs once its hub lists its facet and it is approved, once for a 
     c.mine.setting = "never";
     await modules.sync([h]);
     assert.deepEqual(api.log.slice(6), ["activate 2", "dispose 2"], "never ends what runs");
+    modules.dispose();
+  } finally {
+    await hub.close();
+  }
+});
+
+test("a module makes a duplex bytes call: its writes reach the facet in order, the output comes to ondata, and it ends with the module", async () => {
+  const mod = asset(
+    `export async function activate(bridge, host) {
+       const call = bridge.stream("connect", { port: 5900 });
+       call.write("/data", new Uint8Array([1, 2]));
+       call.write("/data", new Uint8Array([3]), true);
+       call.ondata = (path, bytes, fin) => host.got.push([path, [...bytes], fin]);
+       call.done.then((r) => host.got.push(["done", r]));
+     }`,
+    MODULE, "tools", ["vscode"],
+  );
+  const doc = portsDoc(mod.entry);
+  const hub = await fakeHub({ openapi: doc, call: (r) => (r.path.startsWith("/sparrow/assets/") ? mod.bytes : undefined) });
+  try {
+    const t = tcp();
+    const h = new Hub(hub.url, secrets);
+    h.callsOf = (m) => ({ ...Hub.prototype.callsOf.call(h, m), stream: t.stream });
+    const api = { got: [] as unknown[] };
+    const modules = new Modules(new Code(choices("always").env), { host: fakeHost().host, vscode: api, theme: () => ({ kind: "dark", tokens: {} }) });
+    await modules.sync([h]);
+    await drained();
+    assert.deepEqual(t.calls[0].got, [["write", "/data", [1, 2], false], ["write", "/data", [3], true]]);
+    t.calls[0].sink.data("", Uint8Array.of(7), true);
+    t.calls[0].sink.end({ value: "ok" });
+    await drained();
+    assert.deepEqual(api.got, [["", [7], true], ["done", "ok"]]);
+    await modules.sync([h]);
+    await modules.sync([]);
     modules.dispose();
   } finally {
     await hub.close();

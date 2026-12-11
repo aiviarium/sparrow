@@ -305,6 +305,16 @@ describe('a refused claim', () => {
   });
 });
 
+describe('a first attempt that fails', () => {
+  it('is no failure of start() while reconnect is left at its default, which is on', async () => {
+    const { conn, srv } = setup({ reconnect: undefined });
+    srv.faults.refuseClaim = 403;
+    await conn.start();
+    expect(conn.state.status).toBe('disconnected');
+    await conn.stop();
+  });
+});
+
 describe('a link that drops', () => {
   it('moves to "disconnected" with the reason, reconnects and hands out the new session', async () => {
     const { conn, srv, clock } = setup();

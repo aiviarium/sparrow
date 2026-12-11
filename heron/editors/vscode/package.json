@@ -423,11 +423,14 @@
     "package": "node build.mjs && vsce package --no-dependencies --out heron.vsix"
   },
   "dependencies": {
-    "vscode-languageclient": "9.0.1"
+    "@aiviarium/sparrow-client": "workspace:*",
+    "vscode-languageclient": "9.0.1",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@types/node": "22.15.0",
     "@types/vscode": "1.91.0",
+    "@types/ws": "^8.18.2",
     "@vscode/codicons": "0.0.46-24",
     "@vscode/test-electron": "2.5.2",
     "@vscode/test-web": "0.0.81",

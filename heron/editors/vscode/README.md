@@ -73,9 +73,105 @@ and stays stopped until you run **Heron: Restart Language Server**.
   `Always`, which sets `sparrow.code.approve`). An editor runs in a sandboxed frame of the view's
   editor, in VS Code's theme, and makes its calls through the extension; a module runs in the
   extension host with the `vscode` API, so it can add commands, status bar items, editors and
-  anything else an extension can.
+  anything else an extension can. Both can call any facet the person can, with streams and
+  bytes ([below](#code-a-facet-brings)).
 - **VS Code for the Web.** The languages and grammars work in the browser; the commands that
   need the `heron` binary say they need the desktop editor, and the hub client is left out.
+
+## Code a facet brings
+
+A facet's `sparrow.web` asset is one HTML document that runs in a sandboxed frame of a view's
+editor (the view's `embed` names it); its `sparrow.module` asset is an ES module for VS Code
+(`meta.hosts` lists `vscode`) that exports `activate(bridge, vscode)` and returns what to
+dispose of. Both ask the extension for what they need through one bridge, and the extension
+makes the calls as the person who is signed in: code can call every method of every facet that
+person can call, and holds no credential. A call is `bridge.call(method, input, facet)`, with
+the facet's own as the default and `input` in the JSON form of the method's input; it answers
+the result. The other requests are `open({ facet, view, input })`, `notify({ text, tone })`,
+`getState()` and `setState(state)` (kept for the hub, the facet and the asset), `context()` for
+where the code runs and its theme, and `on('theme' | 'context', handler)`, which returns what
+to dispose of.
+
+**Calls of any other shape** are made with `bridge.stream(method, input, facet)`, which returns
+the call at once: a server stream, a client stream, a bidirectional one, an upload, a download,
+and a method whose input has a `sparrow.ByteStream` field (a TCP connection as bytes both
+ways, a terminal session).
+
+| On the call | |
+| --- | --- |
+| `for await (const item of call)` | The output's items. Leaving the loop cancels the call. |
+| `call.send(value)` | An item of the input stream. |
+| `call.write(path, bytes, fin?)` | Bytes of an input byte stream, found by the JSON pointer of its field in the input (`/data`), or `''` where the whole input is bytes; `fin` ends that stream. The bytes are copied. Returns a promise that settles once the call's credit has let them go, and rejects where the call is over. |
+| `call.close()` | Ends the input: its items, and each byte stream not yet ended. |
+| `call.ondata = (path, bytes, fin) => ...` | The output's bytes, at the pointer of their field, or `''` where the whole output is bytes. What came before it was set is handed to it at once. |
+| `call.done` | A promise of the end: the result where the output is a single value, else nothing, or the error the call failed with. |
+| `call.cancel()` | Ends the call both ways; `done` then settles without an error. |
+
+Bytes are `Uint8Array`s both ways. What the code writes is kept in order, and each write waits
+for the call's credit: code that writes faster than the facet reads is slowed, never cut off,
+and awaiting each write keeps it to one chunk ahead. A call the facet refuses, or that fails
+later, rejects `done` and the iteration with the problem's title. Every call ends when the
+editor, or the module, ends.
+
+The extension makes a `stream` over a Sparrow session of its own, signed in as the person with
+the access token of the login, as the hub's Web Profile connects one. It opens the session when
+the first call needs it, renews it with the login, and lets it go at sign-out; `call` and the
+rest stay on the hub's HTTP bridge. The input and output are in the JSON form of the method's
+types, with the names the HTTP bridge uses, and their byte streams go at the JSON pointer of
+their field. A method whose result holds byte streams inside it, as a field of a unary result,
+is refused with an error; the bytes of an output that is bytes (`call(Bytes)`) or a stream of
+items are carried. The hub needs its Web Profile on, as any Sparrow client of the web does.
+
+A terminal session, as a module adds it:
+
+```js
+export function activate(bridge, vscode) {
+  const open = vscode.commands.registerCommand('acme.shells.open', () => {
+    const out = new vscode.EventEmitter()
+    const text = new TextDecoder()
+    let call
+    vscode.window.createTerminal({
+      name: 'Shell',
+      pty: {
+        onDidWrite: out.event,
+        open() {
+          call = bridge.stream('shell', { command: 'sh' }, 'acme.shells') // shell(ShellOpen): call(Bytes), ShellOpen { command, data: sparrow.ByteStream }
+          call.ondata = (_path, bytes) => out.fire(text.decode(bytes, { stream: true }))
+          call.done.then(() => out.fire('\r\n[ended]\r\n'), (e) => out.fire(`\r\n${e.message}\r\n`))
+        },
+        handleInput: (data) => call.write('/data', new TextEncoder().encode(data)),
+        close: () => call?.cancel(),
+      },
+    }).show()
+  })
+  return { dispose: () => open.dispose() }
+}
+```
+
+A web asset reaches the bridge through JSON-RPC 2.0 over `postMessage`, which
+`@aiviarium/sparrow-client/code` speaks for it: bundle it into the document. `connect()` asks
+`initialize` and returns the same bridge a module gets, with `resize(height)` as well and the
+call object as above (`on('theme')` and `on('context')` tell VS Code's theme and the item at
+hand as they change). For a library that takes a `WebSocket`, `socketOf(call, input = '',
+output = input)` is a stand-in for one over a call's bytes: open as soon as it is made, `send`
+writing at the `input` pointer, the output at the `output` pointer arriving as `message`
+events (`ArrayBuffer`s, or `Blob`s until `binaryType` is set), and a `close` event when the call
+ends. noVNC takes it unmodified, to show a desktop:
+
+```js
+import { connect, socketOf } from '@aiviarium/sparrow-client/code'
+import RFB from '@novnc/novnc/lib/rfb' // MPL-2.0: bundled with the asset, with its notices
+
+const bridge = await connect()
+const call = bridge.stream('connect', { port: 5900 }) // connect(PortConnect): call(Bytes), PortConnect { port, data: sparrow.ByteStream }
+const rfb = new RFB(document.body, socketOf(call, '/data', ''))
+rfb.addEventListener('disconnect', () => call.cancel())
+```
+
+The bridge's messages are the services `code_bridge` and `code_events` of
+`spec/sparrow/views/bridge.spar`, and the rules the extension follows are
+`sparrow.views.code.bridge_section` and `sparrow.views.code.channels`. A webview passes the bytes
+as typed arrays, which VS Code moves between the extension and the webview as binary buffers.
 
 To read the whole docs site live, run `heron serve` in the tree's folder and open the
 address it prints; a reload shows your latest saved edits.

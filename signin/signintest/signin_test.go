@@ -464,6 +464,21 @@ func TestCookiesAndHeaders(t *testing.T) {
 	if s2 := cookie(res, "__Host-signin-session"); s2 == nil || s2.Value == s.Value {
 		t.Fatal("signing in kept the session id")
 	}
+	// A client's sign-in page lets its form lead on to the client's
+	// loopback redirect, which browsers hold to form-action.
+	pages := make(chan *http.Response, 1)
+	c := &client.OIDC{Issuer: e.base, ClientID: clientID, HTTP: e.http, Out: io.Discard,
+		OpenBrowser: func(u string) error {
+			go func() { res, _ := e.browser().get(u); pages <- res }()
+			return nil
+		}}
+	ctx, cancel := context.WithCancel(e.ctx)
+	go func() { _, _ = c.AuthCode(ctx) }()
+	res = <-pages
+	cancel()
+	if p := res.Header.Get("Content-Security-Policy"); !strings.Contains(p, "form-action 'self' http://127.0.0.1:") {
+		t.Fatalf("the sign-in page's policy: %q", p)
+	}
 }
 
 func cookie(res *http.Response, name string) *http.Cookie {

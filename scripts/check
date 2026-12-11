@@ -110,12 +110,14 @@ lane_vectors() {
 
 lane_ts() {
   js
+  step "the shell's generated module is current"; scripts/shell-native --check
   step "typecheck"; bun run typecheck
   step "test (the core's tests run the Go side too)"; bun run test
 }
 
 # The built-in shell (go/cmd/sparrow/shell) has no build and no dependency:
-# its logic is tested as messages, with Node alone.
+# its logic is tested as messages, with Node alone. Its one generated module,
+# native.js, is checked in the ts lane.
 lane_shell() {
   need node "nodejs.org, version 22 or later"
   step "node --test"; node --test 'go/cmd/sparrow/shell/test/*.test.mjs'

@@ -1,7 +1,8 @@
 // The page: signs in, lists the hub's facets, opens a facet's view or its
 // explorer and draws what view.js plans. Where it is lives in the address's
 // fragment, so a link, a reload and back and forward all work. It talks to
-// the hub through the hosted HTTP bridge alone.
+// the hub through the hosted HTTP bridge, and over the person's own Sparrow
+// session for the calls of code a view brings that the bridge can't carry.
 import { authorize, codeGrant, endSession, endpoints, refreshGrant, returned } from './signin.js'
 import { approval, bridge, matches, question } from './code.js'
 import { along, amount, checkForm, contentOf, controlOf, describe, emptyFilters, entriesOf, explorer, follow, formInput, groups, hashOf, inputOf, keep, keyed, kind, lanes, markdown, members, metricOf, nest, nextToken, openBody, planView, present, problem, recordOf, reloadable, request, routeOf, safeUrl, shape, startValues, thenLink, title, valueTitle, viewsRoute, when, words } from './view.js'
@@ -153,6 +154,24 @@ function renew() {
   return renewing
 }
 
+// The person's own Sparrow session, for the calls of code that the HTTP bridge
+// can't carry (sparrow.views.code.channel_session): its module is loaded and
+// the session connected when the first is made, as the Web Profile connects
+// one, with the token the shell holds and each new one a renewal brings. It
+// ends with the sign-in.
+let native = null
+function connection() {
+  native ??= import('./native.js').then(({ createHubConnection, openChannel }) => {
+    const hub = createHubConnection({
+      baseUrl: location.origin,
+      fetch: (url, init) => authorized(() => fetch(url, { ...init, headers: { ...init?.headers, Authorization: 'Bearer ' + token } })),
+    })
+    void hub.start()
+    return { hub, openChannel }
+  })
+  return native
+}
+
 async function signIn(t) {
   token = t
   try {
@@ -181,6 +200,8 @@ function forget(why) {
   ctx?.abort.abort()
   ctx = model = null
   token = ''
+  native?.then(({ hub }) => hub.stop())
+  native = null
   kept('token', null)
   kept('session', null)
   document.documentElement.dataset.signed = 'out'
@@ -829,6 +850,10 @@ function embedNode(n, c, kept) {
         const me = Object.values(model.facets[facet ?? c.listed]?.methods ?? {}).find((m) => m.name === method)
         if (!me) throw new Problem({ status: 404, code: 'not_found', detail: `no method ${method}` })
         return call(me, input, signal) // as the person's own calls are made (calls_as_the_person)
+      },
+      async stream(facet, method, input, sink, signal) {
+        const { hub, openChannel } = await connection()
+        return openChannel(await hub.waitReady({ signal }), facet ?? c.listed, method, input, sink, signal)
       },
       open: (t) => go({ facet: t.facet ?? c.listed, view: t.view, input: t.input === undefined ? undefined : { value: t.input } }),
       notify: (t) => toast(t.text, t.tone),

@@ -4,7 +4,7 @@
 // setting, the dialogs and the global state.
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { approval, matches, MODULE, question, type CodeHost } from "../../../../../go/cmd/sparrow/shell/code.js";
+import { approval, matches, MODULE, question, serverStream, type CodeHost } from "../../../../../go/cmd/sparrow/shell/code.js";
 import type { CodeEntry, Facet } from "../../../../../go/cmd/sparrow/shell/view.js";
 import type { Host } from "./commands";
 import type { Calls } from "./hub";
@@ -148,6 +148,14 @@ function optional(x: unknown, what: string): string | undefined {
 /** What the bridge asks of the client (sparrow.views.code.calls_as_the_person): its calls, views and notices, made as the person. */
 export function codeHost(d: Where): CodeHost {
   const key = JSON.stringify([d.hub, d.facet, d.asset]);
+  /** The calls of a method of a facet the hub lists, and the method. */
+  const find = async (facet: string | undefined, method: string) => {
+    const calls = await d.calls();
+    const name = facet ?? d.facet;
+    const me = Object.values(calls.model.facets[name]?.methods ?? {}).find((m) => m.name === method);
+    if (!me) throw new Problem({ status: 404, code: "not_found", detail: `${name} has no method ${method}` });
+    return { calls, me };
+  };
   return {
     context: () => ({
       host: "vscode", hub: d.hub, facet: d.facet,
@@ -155,11 +163,12 @@ export function codeHost(d: Where): CodeHost {
       theme: d.theme(),
     }),
     async call(facet, method, input, signal) {
-      const calls = await d.calls();
-      const name = facet ?? d.facet;
-      const me = Object.values(calls.model.facets[name]?.methods ?? {}).find((m) => m.name === method);
-      if (!me) throw new Problem({ status: 404, code: "not_found", detail: `${name} has no method ${method}` });
+      const { calls, me } = await find(facet, method);
       return calls.call(me, input, signal ?? d.signal);
+    },
+    async stream(facet, method, input, sink, signal) {
+      const { calls, me } = await find(facet, method);
+      return calls.stream ? calls.stream(facet ?? d.facet, me, input, sink, signal) : serverStream(() => calls.call(me, input, signal), sink, signal);
     },
     async open(t) {
       // The input is a value of the view's input type, which the resolver types.

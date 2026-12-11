@@ -73,11 +73,11 @@ export class Transport {
   ) {}
 
   /** One request, carrying the credential; sent again once with a new token after the hub refuses the first. */
-  private async send(path: string, init: RequestInit): Promise<Response> {
+  async send(url: string, init: RequestInit): Promise<Response> {
     const go = async (token: string | undefined) => {
       const headers = new Headers(init.headers);
       if (token) headers.set("Authorization", "Bearer " + token);
-      return this.fetchImpl(this.base + path, { ...init, headers });
+      return this.fetchImpl(url, { ...init, headers });
     };
     const used = await this.credentials.token();
     const res = await go(used);
@@ -87,14 +87,14 @@ export class Transport {
 
   /** The hub's OpenAPI document for the caller. */
   async openapi(signal?: AbortSignal): Promise<unknown> {
-    const res = await this.send("/sparrow/openapi.json", { signal });
+    const res = await this.send(this.base + "/sparrow/openapi.json", { signal });
     if (!res.ok) throw await problemOf(res);
     return res.json();
   }
 
   /** The bytes of an asset by its hash (sparrow.views.code), for the caller to check. */
   async asset(hash: string, signal?: AbortSignal): Promise<Uint8Array> {
-    const res = await this.send(`/sparrow/assets/${encodeURIComponent(hash)}`, { signal });
+    const res = await this.send(`${this.base}/sparrow/assets/${encodeURIComponent(hash)}`, { signal });
     if (!res.ok) throw await problemOf(res);
     return new Uint8Array(await res.arrayBuffer());
   }
@@ -106,7 +106,7 @@ export class Transport {
    */
   async call(model: Model, me: Method, input: unknown, signal?: AbortSignal): Promise<unknown> {
     const q = request(model, me, input);
-    const res = await this.send(q.path, { method: "POST", headers: { "Content-Type": "application/json" }, body: q.body, signal });
+    const res = await this.send(this.base + q.path, { method: "POST", headers: { "Content-Type": "application/json" }, body: q.body, signal });
     if (!res.ok) throw await problemOf(res);
     if (me.outStream) return res.body ? lines(res.body) : (async function* () {})();
     const text = await res.text();

@@ -31,6 +31,7 @@ export {
   type Method,
   type MethodOptions,
 } from './schema.js';
+export { JsonForm, type ByteStreams, type JsonProtocol } from './json.js';
 export { Codec, ValueError, uuidFromString, uuidToString, type DynamicValue, type UnionValue } from './value.js';
 export { sha256, sha256Async } from './sha256.js';
 export {

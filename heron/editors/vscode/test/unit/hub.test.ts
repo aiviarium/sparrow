@@ -132,6 +132,26 @@ test("signing in: the hub's discovery, PKCE with S256 and a loopback redirect, t
   }
 });
 
+test("a call of any shape connects the person's Sparrow session with the login's token, and signing out lets it go", async () => {
+  const hub = await fakeHub({ openapi: parcels, oidc: true });
+  try {
+    const h = new Hub(hub.url, secrets());
+    await h.signIn(async (url) => void (await fetch(url)));
+    const model = await h.model();
+    const me = Object.values(model.facets["acme.parcels"].methods)[0];
+    const gone = new AbortController();
+    const call = h.callsOf(model).stream!("acme.parcels", me, {}, { item() {}, data() {}, end() {} }, gone.signal);
+    // The fake hub has no Web Profile: the session never comes up, and the call is given up once the person ends it.
+    const connect = await hub.seen("/sparrow/connect");
+    gone.abort();
+    await assert.rejects(Promise.resolve(call), /gave up waiting for the hub/);
+    assert.deepEqual([connect.method, connect.headers.authorization], ["POST", "Bearer " + hub.access]);
+    await h.signOut();
+  } finally {
+    await hub.close();
+  }
+});
+
 test("signing in fails with the issuer's refusal, a wrong state, a cancel and a timeout, and keeps nothing", async () => {
   const hub = await fakeHub({ openapi: parcels, oidc: true });
   try {

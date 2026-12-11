@@ -32,6 +32,8 @@
 //	chat(stream string) -> stream string   echoes each message
 //	upload(bytes stream) -> uint           number of bytes received
 //	download(uint) -> bytes stream         n bytes
+//	tunnel({port: uint, data: bytes stream}) -> bytes stream
+//	                                       "port N: ", then the bytes it is sent, both ways
 //	whoami(unit) -> string                 the principal the hub named
 //	log(string)                            notification, written to stderr
 //	fail(string) -> unit                   fails with the error "echo_failed"
@@ -69,6 +71,7 @@ import (
 	"github.com/aiviarium/sparrow/go/transport"
 	"github.com/aiviarium/sparrow/go/transport/websocket"
 	"github.com/aiviarium/sparrow/go/transport/webtransport"
+	"github.com/aiviarium/sparrow/go/value"
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
@@ -375,6 +378,22 @@ func echoFacet(name string, n *node.Node, log *slog.Logger) *node.Facet {
 				return nil, err
 			}
 			left -= k
+		}
+		return nil, w.Close()
+	})
+	tunnel := b.Struct("Tunnel", node.Field("port", node.Uint), node.Field("data", node.ByteStream()))
+	svc.Method("tunnel", tunnel, node.ByteStream(), func(ctx context.Context, c *session.ServerCall) (any, error) {
+		in, err := c.Input()
+		if err != nil {
+			return nil, err
+		}
+		st := in.(value.Struct)
+		w := c.Writer(ctx, 0)
+		if _, err := fmt.Fprintf(w, "port %d: ", st[0]); err != nil {
+			return nil, err
+		}
+		if _, err := io.Copy(w, c.Reader(uint64(st[1].(value.Token)))); err != nil {
+			return nil, err
 		}
 		return nil, w.Close()
 	})

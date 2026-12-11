@@ -27,6 +27,8 @@ export interface FakeHub {
   url: string;
   issuer: string;
   requests: Req[];
+  /** Resolves with the first request for `path`, now or once it comes. */
+  seen(path: string): Promise<Req>;
   /** The access token the hub takes now. */
   access: string;
   /** Makes the identity provider refuse refresh tokens for good. */
@@ -45,8 +47,16 @@ export async function fakeHub(o: FakeHubOptions): Promise<FakeHub> {
   let n = 0;
   const codes = new Map<string, { challenge: string; redirect: string }>();
   const hub: FakeHub = {
-    url: "", issuer: "", requests: [], access: "", refuseRefresh: false,
+    url: "", issuer: "", requests: [], seen: (path) => new Promise((ok) => (waiting.push({ path, ok }), flush())), access: "", refuseRefresh: false,
     idp: { authorize: [], token: [], revoke: [] }, close: () => new Promise((ok) => (server.close(() => ok()), server.closeAllConnections())),
+  };
+  const waiting: { path: string; ok: (r: Req) => void }[] = [];
+  const flush = () => {
+    for (const w of waiting.splice(0)) {
+      const r = hub.requests.find((q) => q.path === w.path);
+      if (r) w.ok(r);
+      else waiting.push(w);
+    }
   };
   const tokens = () => ({ access_token: (hub.access = `access-${++n}`), refresh_token: `refresh-${n}`, token_type: "Bearer", expires_in: o.expiresIn ?? 3600 });
   const server: Server = createServer((req, res) => {
@@ -56,7 +66,7 @@ export async function fakeHub(o: FakeHubOptions): Promise<FakeHub> {
       const u = new URL(req.url ?? "/", hub.url);
       const body = Buffer.concat(chunks).toString();
       const r: Req = { method: req.method ?? "GET", path: u.pathname, headers: req.headers, body };
-      if (!u.pathname.startsWith("/idp/")) hub.requests.push(r);
+      if (!u.pathname.startsWith("/idp/")) hub.requests.push(r), flush();
       const form = new URLSearchParams(body);
       switch (u.pathname) {
         case "/sparrow/auth":

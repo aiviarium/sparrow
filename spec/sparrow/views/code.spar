@@ -129,9 +129,8 @@ code: section {
     | The bridge is JSON-RPC 2.0, one message to each `postMessage`, between a web asset's
     | window and its client, and the same calls as async methods of `bridge` for a module. The
     | code asks with `code_bridge`, and the client tells it things
-    | with `code_events`. JSON-RPC carries no streams, so `stream`
-    | answers an id, its items arrive as `item` notifications and its end as `end`, and the
-    | code ends it early with `cancel`.
+    | with `code_events`. Code calls any facet the person can call, with `call` for a single
+    | value each way and with `stream` for every other shape ([channels](#views.code.channels)).
 
     initialize_first: rule(parts.renderer) {
       must {{ answer a web asset's `initialize` with its context, and answer its other requests only after it }}
@@ -142,7 +141,44 @@ code: section {
     }
 
     module_bridge: rule(parts.renderer) {
-      must {{ give a module a `bridge` with an async method for each method of `code_bridge`, a `stream` that returns an async iterator of the items, and an `on(event, handler)` for each notification of `code_events` }}
+      must {{ give a module a `bridge` with an async method for each method of `code_bridge`, a `stream` that returns the call: an async iterator of its output items, with `send(value)`, `write(path, bytes)`, `close()` and `cancel()`, an `ondata(path, bytes, fin)` handler and `done`, a promise of its result, and an `on(event, handler)` for each notification of `code_events` }}
+    }
+
+    bytes_as_arrays: rule(parts.renderer) {
+      must {{ carry each `bytes` value on the bridge, in either direction, as a `Uint8Array`, and take the base64 text of its JSON form in its place }}
+    }
+  }
+
+  @display("Channels")
+  channels: section {
+    | JSON-RPC carries no streams, so `stream` makes a call of any shape and answers an id;
+    | everything after it travels as notifications under that id. A terminal is a call whose
+    | input and output are bytes; a desktop is a TCP connection carried the same way, for a
+    | client library that wants a `WebSocket` to be handed a stand-in for one.
+
+    channel_shapes: rule(parts.renderer) {
+      must {{ make a `stream` call in the method's own shape: send each `send` as an item of its input stream, each `write` as bytes of the input's byte stream at its `path`, and end its input at `close`; tell the code each output item with `item`, the output's bytes with `data`, and the end with `end`, which carries the result where the output is a single value }}
+    }
+
+    channel_input_streams: rule(parts.renderer) {
+      must {{ open each `ByteStream` of a `stream` call's input as a stream the code writes with `write` at the field's JSON pointer, whatever the input's JSON holds there, and the whole input that way where it is bytes }}
+    }
+
+    channel_session: rule(parts.renderer) {
+      must {{ make a `stream` call over a Sparrow session, as the [Web Profile](#web) connects one, signed in as the person, since the bridges to other protocols carry no byte streams and few shapes ([carried shapes](#bridges.annotations)) }}
+    }
+
+    channel_flow: rule(parts.renderer) {
+      must {{ answer a `write` once the call's credit has let its bytes go, keeping the order of the code's writes, and end every call of code when the code stops running }}
+      then {{ code that waits for its writes is slowed to the pace the facet reads at, and none is cut off }}
+    }
+
+    channel_errors: rule(parts.renderer) {
+      must {{ answer `stream` with the call's id once it is made, and end a call the facet refuses or that fails with `end` and the problem's title }}
+    }
+
+    channel_cancel: rule(parts.renderer) {
+      must {{ end a call at `cancel` without telling the code its `end` }}
     }
   }
 }

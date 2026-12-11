@@ -1,6 +1,9 @@
 // One hub the extension is a client of: its address, its login, its calls,
 // and the model of its OpenAPI document, read when it's first needed and
 // again on a refresh.
+import { createHubConnection, openChannel, type HubConnection, type HubConnectionOptions } from "@aiviarium/sparrow-client";
+import WebSocket from "ws";
+import type { Channel, ChannelSink } from "../../../../../go/cmd/sparrow/shell/code.js";
 import { describe, openBody, viewsRoute, type Facet, type Method, type Model, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { discover, HubLogin, pickIssuer, signIn, type Secrets } from "./auth";
 import { Problem, Transport, type Fetch } from "./transport";
@@ -12,6 +15,8 @@ export interface Calls {
   model: Model;
   /** The result of a call, or for a method that answers a stream an iterator of its items. */
   call(me: Method, input: unknown, signal: AbortSignal): Promise<unknown>;
+  /** A call of any shape, over a Sparrow session: the HTTP bridge, which `call` goes over, carries server streams alone. `facet` is the name the hub lists it under. */
+  stream?(facet: string, me: Method, input: unknown, sink: ChannelSink, signal: AbortSignal): Promise<Channel> | Channel;
 }
 
 /** A view the hub served, with the calls it was resolved for. */
@@ -35,6 +40,7 @@ export class Hub {
   readonly login: HubLogin;
   readonly transport: Transport;
   private loaded: Promise<Model> | undefined;
+  private native: HubConnection | undefined;
 
   constructor(
     readonly url: string,
@@ -55,8 +61,31 @@ export class Hub {
     this.loaded = undefined;
   }
 
+  /**
+   * The person's Sparrow session at the hub, as the Web Profile connects one (sparrow.views.code.channel_session):
+   * opened when a call of any shape first needs it, with the token of the login and a new one whenever the hub
+   * asks for it, and kept until the person signs in or out. The ext host's Node may have no WebSocket of its own.
+   */
+  private session(signal: AbortSignal) {
+    if (!this.native) {
+      this.native = createHubConnection({ baseUrl: this.url, fetch: (url, init) => this.transport.send(url, init as RequestInit), WebSocket: WebSocket as unknown as HubConnectionOptions["WebSocket"] });
+      void this.native.start();
+    }
+    return this.native.waitReady({ signal });
+  }
+
+  private async closeSession(): Promise<void> {
+    const c = this.native;
+    this.native = undefined;
+    await c?.stop();
+  }
+
   callsOf(model: Model): Calls {
-    return { model, call: (me, input, signal) => this.transport.call(model, me, input, signal) };
+    return {
+      model,
+      call: (me, input, signal) => this.transport.call(model, me, input, signal),
+      stream: async (facet, me, input, sink, signal) => openChannel(await this.session(signal), facet, me.name, input, sink, signal),
+    };
   }
 
   /**
@@ -99,11 +128,18 @@ export class Hub {
     const issuer = pickIssuer(await discover(this.f, this.url, signal));
     if (!issuer) throw new Error("This hub offers no sign-in.");
     await this.login.keep(await signIn(this.f, issuer, open, signal));
+    await this.closeSession();
     this.reload();
+  }
+
+  /** Lets go of the hub's session. */
+  close(): Promise<void> {
+    return this.closeSession();
   }
 
   async signOut(): Promise<void> {
     await this.login.signOut();
+    await this.closeSession();
     this.reload();
   }
 }
@@ -129,7 +165,11 @@ export class Hubs {
 
   /** Keeps the hubs of these addresses, and lets go of the others. */
   sync(urls: string[]): Hub[] {
-    for (const url of this.byUrl.keys()) if (!urls.includes(url)) this.byUrl.delete(url);
+    for (const [url, hub] of this.byUrl) {
+      if (urls.includes(url)) continue;
+      this.byUrl.delete(url);
+      hub.close().catch(() => undefined);
+    }
     return urls.map((u) => this.at(u));
   }
 }

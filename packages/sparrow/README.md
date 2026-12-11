@@ -256,6 +256,18 @@ optional fields, sorts map keys canonically and rejects unknown fields and missi
 Decoding skips elements and sparse tags it does not know. `new Codec(facet)` gives
 `encode(type, value)` / `decode(type, bytes)` by hand.
 
+### JSON form (sparrow.bridges.json)
+
+`new JsonForm(facet, protocol = '')` reads and writes values as the hub's HTTP and JSON-RPC bridges
+do, the same as `go/value`'s `NewJSON`: `read(type, json, streams?)` gives the value to encode,
+`write(type, value, streams?)` the JSON of a decoded one. `protocol` is `''`, `'http'` or
+`'jsonrpc'`, which picks the names of the `sparrow.http` or `sparrow.jsonrpc` annotations over the
+schema's own. 64-bit integers outside the safe range are decimal strings, `bytes` is base64,
+a timestamp is read as RFC 3339 and written as UTC, and a union is `{ variant, value }`. A byte
+stream inside a value is `null` in the JSON; `streams`, a `Map` of token to JSON pointer, is filled
+with where each one was read (the tokens the call then sends bytes on) and says where a written
+one goes. Errors are `ValueError`s whose `path` is the JSON path of the fault (`$.a.b`).
+
 ### CBOR and wire
 
 `cbor.encode(value)` / `cbor.decode(bytes, { maxDepth, extraTags, noFloats, requirePreferred })`
@@ -332,6 +344,7 @@ are cut to 1024 bytes.
 | `test/scenarios.test.ts` | All 14 behaviour scenarios of `test-vectors/scenarios`, run against a real server session by a scripted raw client (shared lane only, so `stream_idle` / `streams_open` do not apply). |
 | `test/session.test.ts`, `test/rawpeer.test.ts` | Sessions over the in-memory binding: the interop suite TS to TS, handshake failures, optimistic start, GoAway, limits, schema updates and rule 1 of sparrow.schema.canonical_form, byte streams beyond the credit window, credit 0, protocol violations by raw peers; timeouts (idle and Ping, unanswered Cancel, schema ack, deadlines, linger) on a fake clock (`test/helpers/clock.ts`). |
 | `test/value.test.ts` | Enum value names, duplicate sigil names and sigils listed by two enums (sparrow.schema.interfaces), the integer bounds of values (sparrow.encoding.allowed_cbor), timestamps (the rounding table shared with `go/cbor`). |
+| `test/json.test.ts` | The JSON form against the `json_form` and `json_refused` vectors of `test-vectors/bridges.json`, both ways, and the byte streams at their pointers. |
 | `test/pipe.test.ts`, `test/websocket.test.ts` | The bindings: in-process streams, a child process on its stdio, a `ws` server. |
 | `test/pipefaults.test.ts` | The pipe binding with writes cut into 1-7 bytes, stalls, the stream ending mid-message and at every point of the handshake, a child process killed in the middle of a call and of a download: calls end with `unavailable`, no session counts a call. |
 | `test/fuzz.test.ts` | Property tests of every decoder (CBOR, messages, framing, schemas, facets, interfaces, deltas, values, the handshake of both roles) on the vectors' bytes and seeded mutations: only the library's error types, round trips, nothing held beyond the input. `SPARROW_FUZZ_ITERS` (default 2000), `SPARROW_FUZZ_SEED`; crashers stay in `test/helpers/fuzz.ts`. |

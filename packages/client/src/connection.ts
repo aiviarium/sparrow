@@ -385,7 +385,7 @@ export class HubConnection {
         this.activeEndpoint = undefined;
         void sess.close(Status.internal, 'schema apply failed').catch(() => {});
       }
-      const fatal = initial && !this.opts.reconnect;
+      const fatal = initial && this.opts.reconnect === false;
       if (fatal) this.gaveUp = true;
       else this.scheduleReconnect();
       this.setConnState({
