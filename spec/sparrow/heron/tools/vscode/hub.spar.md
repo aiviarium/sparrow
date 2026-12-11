@@ -46,6 +46,10 @@ views, so the two draw one view each in their own way and make the same calls.
 <must>open a view, from a node, from an entry's `open` or from a link, in a webview editor named after the view's title, one for each facet, view and input, drawn with VS Code's theme colours, fonts and codicons only, and open the same editor again rather than a second one; a link presented as a `sheet` in an editor beside the one it's chosen from, and a node by its `opens`: in the preview editor for `tab`, a pinned one for `keep`, and in the group beside for `split`</must>
 </rule>
 
+<rule id="hub_keep" refs="system.editor_extension">
+<must>offer `Open in New Tab` on a place in the tree to keep that view in its own tab, keeping the existing editor when the view is already open</must>
+</rule>
+
 <rule id="hub_commands" refs="system.editor_extension">
 <must>offer an entry's commands as the tree item's inline buttons for its `primary` and `danger` ones that have no `menu`, and in its context menu for all of them, and a view's `actions` in the head of its editor, those with `menu` in its menu of more commands</must>
 </rule>
@@ -153,7 +157,7 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_open_workspace" refs="system.editor_extension">
-<must>offer `Open as Workspace` on a place that is a [workspace](#sparrow.views.navigation.workspace), and on a thing of a kind with nodes to browse under it, opening a window of its own whose workspace file holds the place in `sparrow.window` and, where its node or collection node names `files`, their folders, none where it names none</must>
+<must>offer `Open as Workspace` both beside the name and in the context menu of a place that is a [workspace](#sparrow.views.navigation.workspace), and on a thing of a kind with nodes to browse under it, opening a window of its own whose workspace file holds the place in `sparrow.window` and, where its node or collection node names `files`, their folders, none where it names none</must>
 <then>a project is a window of its own, with its places and, where it has them, its files</then>
 </rule>
 

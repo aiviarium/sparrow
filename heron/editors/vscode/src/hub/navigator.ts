@@ -393,9 +393,10 @@ export class Navigator {
   }
 
   /** Opens a place in an editor. */
-  async open(h: Here, state?: OpenTarget["state"]): Promise<void> {
+  async open(h: Here, state?: OpenTarget["state"], mode?: OpenTarget["opens"]): Promise<void> {
     const t = this.target(await this.snapshot(), h);
     if ("note" in t) throw new Error(t.note);
+    if (mode) t.opens = mode;
     await this.d.open(state ? { ...t, state } : t);
     this.d.opened?.(this.url, formatLocation({ places: h.steps, state }));
   }

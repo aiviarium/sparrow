@@ -278,6 +278,10 @@ function collectionPart(n, cx, ctx) {
     return el('ul', { class: 'entries ' + (n.layout === 'grid' ? 'grid' : 'list') }, es2.map((e) => el('li', {}, one(e, all, idx(e)))))
   }
 
+  const cell = (x) => x.k === 'table' && x.rows.length
+    ? el('details', { class: 'nested' }, el('summary', {}, x.rows.length === 1 ? '1 row' : x.rows.length + ' rows'), tree(x))
+    : tree(x)
+
   // A table, its columns sorted by the sorts the collection offers.
   const table = (es2, all) => {
     const idx = (e) => all.indexOf(e)
@@ -297,7 +301,7 @@ function collectionPart(n, cx, ctx) {
       el('thead', {}, el('tr', {}, selectable() && el('th', { scope: 'col', class: 'pick' }, el('span', { class: 'sr' }, 'Choose')), n.columns.map(th), hasActs && el('th', { scope: 'col' }, el('span', { class: 'sr' }, 'Actions')))),
       el('tbody', {}, es2.map((e) => el('tr', { class: isIn(e) ? 'chosen' : '', 'aria-selected': selectable() || n.select ? String(isIn(e)) : undefined },
         selectable() && el('td', { class: 'pick' }, check(e, all)),
-        e.cells.map((x, i) => el('td', {}, i ? tree(x) : el('div', { class: 'first' }, e.image && el('img', { class: 'thumb', src: e.image, alt: '', loading: 'lazy' }), titledCell(e, x, all))) ),
+        e.cells.map((x, i) => el('td', {}, i ? cell(x) : el('div', { class: 'first' }, e.image && el('img', { class: 'thumb', src: e.image, alt: '', loading: 'lazy' }), titledCell(e, x, all))) ),
         hasActs && el('td', { class: 'row-acts-cell' }, acts(e, idx(e))))))))
   }
   // The first cell of a table row is its title, which chooses or opens as the entry's does.

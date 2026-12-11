@@ -185,6 +185,11 @@
         "category": "Sparrow"
       },
       {
+        "command": "sparrow.place.keep",
+        "title": "Open in New Tab",
+        "category": "Sparrow"
+      },
+      {
         "command": "sparrow.entry.primary",
         "title": "Primary Action",
         "category": "Sparrow",
@@ -312,9 +317,19 @@
           "group": "0_open"
         },
         {
+          "command": "sparrow.place.keep",
+          "when": "view == sparrow.hubs && viewItem =~ /^place\\b/",
+          "group": "0_open@2"
+        },
+        {
           "command": "sparrow.copyLink",
           "when": "view == sparrow.hubs && viewItem =~ /^(facet|place)\\b/",
           "group": "2_share"
+        },
+        {
+          "command": "sparrow.openAsWorkspace",
+          "when": "view == sparrow.hubs && viewItem =~ /\\bworkspace\\b/",
+          "group": "inline@0"
         },
         {
           "command": "sparrow.openAsWorkspace",
@@ -379,6 +394,10 @@
         },
         {
           "command": "sparrow.place.open",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.place.keep",
           "when": "false"
         },
         {

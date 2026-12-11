@@ -132,6 +132,12 @@ function row(b: Collection, e: EntryV): HTMLElement {
     !!e.children?.length && h("ul", "entries nested", ...e.children.map((c) => row(b, c))));
 }
 
+function cell(value: Parameters<typeof tree>[0]) {
+  if (value.k !== "table" || !value.rows.length) return tree(value);
+  const count = value.rows.length;
+  return h("details", "nested", h("summary", "", count === 1 ? "1 row" : `${count} rows`), tree(value));
+}
+
 function table(b: Collection, items: EntryV[]) {
   const cmds = items.some((e) => e.actions.length);
   const s = b.sorts;
@@ -146,6 +152,6 @@ function table(b: Collection, items: EntryV[]) {
     h("thead", "", h("tr", "", b.choose !== "none" && h("th", "", "Select"), ...head, cmds && h("th", "", "Actions"))),
     h("tbody", "", ...items.map((e) => h("tr", e.chosen ? "chosen" : "",
       b.choose !== "none" && h("td", "", selector(b, e)),
-      ...(e.cells ?? []).map((c, i) => h("td", "", i === 0 && c.k !== "ref" ? title(b, e, tree(c)) : tree(c))),
+      ...(e.cells ?? []).map((c, i) => h("td", "", i === 0 && c.k !== "ref" ? title(b, e, tree(c)) : cell(c))),
       cmds && h("td", "acts-cell", commandBar(e.actions, true)))))));
 }

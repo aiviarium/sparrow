@@ -186,6 +186,10 @@ rendering: section {
       must {{ draw the columns of a collection drawn as a table as the parts its `columns` reach, or else as the thing's fields of a role other than `id`, `body`, `summary`, `media_type`, `parent` and `image`, in tag order, or else as every field }}
     }
 
+    nested_tables: rule(parts.renderer) {
+      should {{ show a table inside a collection cell as its row count until the person expands it, so the surrounding rows stay readable }}
+    }
+
     collection_layouts: rule(parts.renderer) {
       should {{ lay a collection out as its `layout` says, where it can: a `tree` under the entries its `parent` key names, a thing whose parent isn't there at the top; a `timeline` along the entries' times; a `board` in a column for each value of its `group`, in the order of the enum's values, each with the `group_actions`; and a `log` as lines, the latest last, kept in view as they come }}
     }

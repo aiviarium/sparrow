@@ -151,10 +151,10 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
   }
 
   /** Opens a place of the navigation in an editor, telling the person what stops it. */
-  async function openPlace(arg: unknown) {
+  async function openPlace(arg: unknown, mode?: "keep") {
     if (!isPlace(arg)) return;
     try {
-      await navigators.of(arg.hub).open(arg.here);
+      await navigators.of(arg.hub).open(arg.here, undefined, mode);
     } catch (e) {
       if (unauthenticated(e)) await offerSignIn(hubs.at(arg.hub), "Can't open the place");
       else void vscode.window.showErrorMessage(`Sparrow: can't open the place: ${e instanceof Error ? e.message : e}`);
@@ -214,7 +214,8 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
       listed();
     }),
     vscode.commands.registerCommand("sparrow.openView", openView),
-    vscode.commands.registerCommand("sparrow.place.open", openPlace),
+    vscode.commands.registerCommand("sparrow.place.open", (arg) => openPlace(arg)),
+    vscode.commands.registerCommand("sparrow.place.keep", (arg) => openPlace(arg, "keep")),
     vscode.commands.registerCommand("sparrow.entry.primary", (arg?: unknown) => entryCommand(arg, "Primary Action", intended("primary"))),
     vscode.commands.registerCommand("sparrow.entry.destructive", (arg?: unknown) => entryCommand(arg, "Destructive Action", intended("destructive"))),
     vscode.commands.registerCommand("sparrow.entry.actions", (arg?: unknown) => entryCommand(arg, "Actions")),

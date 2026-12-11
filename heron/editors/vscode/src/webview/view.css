@@ -166,6 +166,8 @@ dialog.page { width: 100%; max-width: 100%; background: var(--vscode-editor-back
 .groups > .group + .group, .record > * + * { margin-top: 16px; }
 .group > header { margin-bottom: 6px; }
 .table-wrap { overflow: auto; }
+tr:has(> td > .nested[open]) > td { vertical-align: top; }
+.nested > summary { cursor: pointer; color: var(--vscode-textLink-foreground); white-space: nowrap; }
 table { border-collapse: collapse; width: 100%; text-align: left; }
 th, td { padding: 6px 9px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: normal; }
 th { font-weight: 600; color: var(--muted); white-space: nowrap; background: var(--soft); }

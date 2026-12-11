@@ -47,7 +47,7 @@ test("the manifest: the Sparrow container and tree, the hub commands and setting
   const approve = manifest.contributes.configuration.flatMap((c: any) => Object.entries(c.properties)).find(([k]: [string]) => k === "sparrow.code.approve");
   assert.deepEqual([approve?.[1].enum, approve?.[1].default, approve?.[1].scope], [["ask", "always", "never"], "ask", "application"], "code runs after a question, unless the person chose otherwise for every hub");
   const sparrow = manifest.contributes.commands.filter((c: any) => c.category === "Sparrow").map((c: any) => c.title);
-  assert.deepEqual(sparrow, ["Add Hub…", "Remove Hub", "Sign In", "Sign Out", "Refresh", "Go to…", "Copy Link", "Open Link…", "Open Files in New Window", "Open as Workspace", "Switch Workspace…", "Add Facet Files to Workspace", "Open View", "Open", "Primary Action", "Destructive Action", "Actions…", "Add", "Show More", "Load More", "View Actions…"]);
+  assert.deepEqual(sparrow, ["Add Hub…", "Remove Hub", "Sign In", "Sign Out", "Refresh", "Go to…", "Copy Link", "Open Link…", "Open Files in New Window", "Open as Workspace", "Switch Workspace…", "Add Facet Files to Workspace", "Open View", "Open", "Open in New Tab", "Primary Action", "Destructive Action", "Actions…", "Add", "Show More", "Load More", "View Actions…"]);
   const palette = Object.fromEntries(manifest.contributes.menus.commandPalette.map((m: any) => [m.command, m.when]));
   for (const c of manifest.contributes.commands.filter((c: any) => c.category === "Sparrow")) assert.ok(palette[c.command], `${c.command} is hidden on the web or everywhere`);
 });

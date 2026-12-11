@@ -18,6 +18,8 @@ test("a workspace scopes the sidebar, passes its key to other facets and opens f
   const nav = tree.navs.of(hub.url);
   const s = await nav.snapshot();
   const at = '/acme.projects:projects@%22p_alpha%22';
+  await nav.open(alpha.here, undefined, "keep");
+  assert.equal(tree.opened.pop()?.opens, "keep");
   const scoped = await tree.roots({ hub: hub.url, at, title: "Alpha" });
   assert.deepEqual(scoped.map((n) => tree.item(n).label), ["Board", "Operate", "Settings"]);
   await nav.openAt(at + "/acme.builds:pipeline");
