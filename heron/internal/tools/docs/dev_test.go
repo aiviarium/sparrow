@@ -117,8 +117,15 @@ func TestDev(t *testing.T) {
 	}
 	first, _ := d.state()
 
+	// Stage edits outside the watched tree so each event represents a
+	// complete save, even when the watcher runs during the write.
+	staged := filepath.Join(t.TempDir(), "index.spar")
 	write := func(src string) {
-		if err := os.WriteFile(filepath.Join(dir, "index.spar"), []byte(src), 0o644); err != nil {
+		t.Helper()
+		if err := os.WriteFile(staged, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(staged, filepath.Join(dir, "index.spar")); err != nil {
 			t.Fatal(err)
 		}
 	}

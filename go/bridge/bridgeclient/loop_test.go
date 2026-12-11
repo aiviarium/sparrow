@@ -393,7 +393,11 @@ func TestNotCarried(t *testing.T) {
 	}, nil)
 	l := &loop{a: a, b: b}
 	_, viaHTTP := l.sides(t, "viahttp")
-	_, err := viaHTTP.bidi("navigate", value.Struct{0: int64(1), 1: int64(1)})
+	// The bridge can reject the call before the first send. Read its
+	// status on the receive half instead of racing it with an item.
+	cc := viaHTTP.open("navigate", nil)
+	_ = cc.CloseSend(nil)
+	_, err := cc.Recv(context.Background())
 	if session.Code(err) != status.Unimplemented {
 		t.Errorf("a bidi stream over HTTP: %v", err)
 	}
