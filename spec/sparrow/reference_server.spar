@@ -221,7 +221,7 @@ reference_server: section {
     }
 
     shell_renew: rule(parts.renderer) {
-      must {{ keep the tokens no longer than the browser tab lives, and when the hub refuses the access token, get a new one with the refresh token, once for all the calls refused, and repeat each call, signing out when that fails }}
+      must {{ keep the tokens no longer than the browser tab lives, and when the hub refuses the access token, get a new one with the refresh token, once for all the calls refused, and repeat each call, signing out when that fails, and open again with the renewed token a view's stream that the hub ends as `unauthenticated` once the token that opened it runs out, once between two items }}
       rationale {{ the provider's access tokens last minutes and its refresh tokens are used once, so two renewals of one token would end the sign-in }}
     }
 

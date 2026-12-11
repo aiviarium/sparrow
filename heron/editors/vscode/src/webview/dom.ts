@@ -201,12 +201,13 @@ export function table(head: string[], rows: { cells: Kid[]; more?: Kid[] }[]): H
 const withScope = (e: HTMLElement) => (e.setAttribute("scope", "col"), e);
 
 /** What a failed call says, with its code, details and a button to sign in where that helps. */
-export function problem(p: ProblemV, signIn: () => void): HTMLElement {
+export function problem(p: ProblemV, signIn: () => void, retry?: () => void): HTMLElement {
   return h(
     "div", "problem", h("p", "", icon("error"), " ", h("b", "", p.title), " ", h("code", "", [p.status, p.code].filter(Boolean).join(" "))),
     p.detail && h("p", "", p.detail),
     p.details && h("div", "", h("b", "", p.details.title), tree(p.details.tree)),
     p.signIn && Object.assign(h("button", "cmd intent-primary", icon("sign-in"), "Sign In"), { onclick: signIn }),
+    !p.signIn && retry && Object.assign(h("button", "cmd", icon("refresh"), "Try again"), { onclick: retry }),
   );
 }
 

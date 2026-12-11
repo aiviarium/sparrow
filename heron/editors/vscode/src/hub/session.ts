@@ -295,7 +295,7 @@ class ContentB extends Base {
     if (!this.n.me) {
       this.take(undefined, false);
       this.run.set(done);
-    } else void this.run.go(this.n.me, this.n.input, (v) => this.take(v, this.n.stream));
+    } else void this.run.go(this.n.me, this.n.input, (v) => this.take(v, this.n.stream), false, () => (this.body = undefined));
   }
   stop() {
     this.run.stop();
@@ -363,6 +363,11 @@ export class ShowState {
     this.items.clear();
   }
 
+  /** A stream opened again: with no key, what it drew is drawn anew by its first item, so no item shows twice. */
+  reopened() {
+    if (!this.display?.key) this.items.clear();
+  }
+
   /** What a result, or an item of a stream, adds. */
   add(x: unknown) {
     const { model } = this.calls;
@@ -400,7 +405,7 @@ class ShowB extends Base {
     this.state.add(v);
   };
   start() {
-    if (this.n.me) void this.run.go(this.n.me, this.n.input, this.take);
+    if (this.n.me) void this.run.go(this.n.me, this.n.input, this.take, false, () => this.state.reopened());
     else {
       this.take(this.n.value);
       this.run.set(done);

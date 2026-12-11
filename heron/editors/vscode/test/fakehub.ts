@@ -19,8 +19,8 @@ export interface FakeHubOptions {
   oidc?: boolean;
   /** Seconds the access tokens it issues last. */
   expiresIn?: number;
-  /** Answers a call: a JSON value, lines for a stream, or bytes as they are, such as an asset's; none is a 404. */
-  call?: (req: Req) => unknown | { lines: unknown[] } | Uint8Array | undefined;
+  /** Answers a call: a JSON value, lines for a stream (that `drop` cuts off without an end, as a connection that breaks does), or bytes as they are, such as an asset's; none is a 404. */
+  call?: (req: Req) => unknown | { lines: unknown[]; drop?: boolean } | Uint8Array | undefined;
 }
 
 export interface FakeHub {
@@ -107,8 +107,10 @@ export async function fakeHub(o: FakeHubOptions): Promise<FakeHub> {
         return void res.end(out);
       }
       if (typeof out === "object" && out !== null && "lines" in out) {
+        const { lines, drop } = out as { lines: unknown[]; drop?: boolean };
         res.writeHead(200, { "Content-Type": "application/x-ndjson" });
-        return void res.end((out as { lines: unknown[] }).lines.map((l) => JSON.stringify(l) + "\n").join(""));
+        const text = lines.map((l) => JSON.stringify(l) + "\n").join("");
+        return void (drop ? res.write(text, () => res.destroy()) : res.end(text));
       }
       json(res, 200, out);
     });

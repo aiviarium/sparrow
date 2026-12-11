@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { entriesOf, plan, when, type CollectionNode, type FormNode } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { entriesOf, plan, reopening, when, type CollectionNode, type FormNode, type Method } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { entryFields } from "../../src/hub/blocks";
 import { fromWebview, type Block } from "../../src/hub/protocol";
 import { Problem } from "../../src/hub/transport";
@@ -13,7 +13,7 @@ import { Hubs } from "../../src/hub/hub";
 import { itemOf, toneColors } from "../../src/hub/items";
 import { labelOf, Outline, plural } from "../../src/hub/outline";
 import { askFilters } from "../../src/hub/commands";
-import { CollectionFeed } from "../../src/hub/feed";
+import { CollectionFeed, Run } from "../../src/hub/feed";
 import { toned } from "../../src/webview/dom";
 import { fakeHub, withViews } from "../fakehub";
 import { fakeCalls, fakeHost, feed, hosts, modelOf, n7, n8, notes, openView, parcels, settle } from "../harness";
@@ -249,6 +249,72 @@ test("the tree: a hub, its facets, under a facet the collections of its main vie
   } finally {
     await hub.close();
   }
+});
+
+const unavailable = { error: { status: 503, code: "unavailable", detail: "session closed: idle" } };
+
+test("the tree keeps what it shows while the hub ends the view's stream for a reason that passes, and draws the next view of it", async () => {
+  let opens = 0;
+  let facet: unknown;
+  const told: unknown[] = [];
+  let toldOnce!: () => void;
+  const next = new Promise<void>((ok) => (toldOnce = ok));
+  const hub = await fakeHub({
+    openapi: withViews(notes.doc),
+    call: (r) => {
+      if (r.path.endsWith("/listNotes")) return [n7, n8];
+      if (!r.path.endsWith("/sparrow.views/open")) return undefined;
+      // The same view after each break, and a changed one the third time, which is the first the tree is told of.
+      return { lines: ++opens < 3 ? [notes.main, unavailable] : [{ ...notes.main, title: "Notes, changed" }] };
+    },
+  });
+  try {
+    const outline = new Outline(new Hubs(secrets(), fetch, [0, 0]), (n) => void (n !== undefined && n === facet && (told.push(n), toldOnce())));
+    const [h] = await outline.roots([hub.url]);
+    [facet] = await outline.children(h);
+    const [coll] = await outline.children(facet as never);
+    assert.equal(coll.kind, "collection");
+    assert.equal((await outline.children(coll)).length, 2);
+    await next;
+    assert.deepEqual([opens, told.length], [3, 1], "the views the hub said again were not drawn again");
+    assert.equal((await outline.children(facet as never))[0], coll, "the collection is the node it was, with what it read");
+    outline.dispose();
+  } finally {
+    await hub.close();
+  }
+});
+
+test("the tree says what's wrong where the view keeps ending, and offers to try again", async () => {
+  const hub = await fakeHub({ openapi: withViews(notes.doc), call: (r) => (r.path.endsWith("/sparrow.views/open") ? { lines: [unavailable] } : undefined) });
+  try {
+    const outline = new Outline(new Hubs(secrets(), fetch, [0]), () => undefined);
+    const [h] = await outline.roots([hub.url]);
+    const [facet] = await outline.children(h);
+    const [m] = await outline.children(facet);
+    assert.deepEqual(m.kind === "message" && [m.text, m.command?.command, m.command?.title], ["Can't open the view: session closed: idle", "sparrow.refresh", "Retry"]);
+    outline.dispose();
+  } finally {
+    await hub.close();
+  }
+});
+
+test("a stream collection without a key that opens again holds what the new stream says, and not the old with the new", async () => {
+  const [c] = plan(hm, hm.facets["acme.hosts"], hosts.main.body) as CollectionNode[];
+  const say = { hosts: [{ id: "h1", name: "alpha", state: "online" }, { id: "h2", name: "beta", state: "online" }] };
+  let n = 0;
+  const calls = { ...fakeCalls(hm, {}), call: async (_me: Method, _input: unknown, signal: AbortSignal) => reopening(async () => (async function* () { yield say; if (++n === 1) throw new Problem({ status: 503, code: "unavailable", detail: "session closed: idle" }); })(), { signal, waits: [0] }) };
+  const f = new CollectionFeed(calls, { ...c, stream: true, me: { ...c.me!, outStream: true }, key: undefined } as CollectionNode, () => undefined, { zone: "eu" });
+  await f.load();
+  assert.equal(f.status.state, "ended");
+  assert.deepEqual(f.entries.map((e) => e.title), ["alpha", "beta"], "each thing once");
+});
+
+test("the calls a view keeps running are made to go on across what passes, which a person's are not", async () => {
+  const asked: (boolean | undefined)[] = [];
+  const calls = { model: nm, call: async (_me: Method, _input: unknown, _signal: AbortSignal, reopen?: boolean) => (asked.push(reopen), (async function* () {})()) };
+  const me = Object.values(nm.facets["acme.notes"].methods)[0];
+  await new Run(calls, undefined, () => undefined).go({ ...me, outStream: true }, {}, () => undefined);
+  assert.deepEqual(asked, [true]);
 });
 
 test("the tree asks for a sign-in where the hub wants one, and says what's wrong where it can't be used", async () => {

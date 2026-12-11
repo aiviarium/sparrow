@@ -52,7 +52,7 @@ test('raw HTML stays text, and a script address is no link and no image', () => 
 
 test('view.d.ts declares every export of view.js', () => {
   const names = (file, re) => [...readFileSync(new URL(file, import.meta.url), 'utf8').matchAll(re)].map((m) => m[1])
-  const js = names('../view.js', /^export (?:async )?(?:function|const) (\w+)/gm)
+  const js = names('../view.js', /^export (?:async )?(?:function\*?|const) (\w+)/gm)
   const ts = names('../view.d.ts', /^export (?:function|const) (\w+)/gm)
   assert.deepEqual(js.sort(), ts.sort())
 })

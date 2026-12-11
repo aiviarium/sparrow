@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { discover, HubLogin, pickIssuer, signIn, type Login } from "../../src/hub/auth";
 import { Hub, readModel } from "../../src/hub/hub";
+import type { ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { hubUrl, readHubs, withHub, withoutHub } from "../../src/hub/hubs";
 import { codicon, iconTable } from "../../src/hub/icons";
 import { byTitle, facetId, itemOf } from "../../src/hub/items";
@@ -221,9 +222,70 @@ test("a view whose stream the hub ends once its token runs out opens again with 
     await assert.rejects(async () => {
       for await (const _ of h.views("acme.notes", "", undefined, new AbortController().signal)) views++;
     }, (e: unknown) => e instanceof Problem && e.problem.code === "unauthenticated");
-    assert.deepEqual([views, opens], [2, 3], "opened again after each view, not after a refusal with none between");
+    assert.deepEqual([views, opens], [1, 3], "opened again after an item, not after a refusal with none between, and the view it opened with again is drawn once");
     const auth = hub.requests.filter((r) => r.path.endsWith("/sparrow.views/open")).map((r) => r.headers.authorization);
     assert.equal(new Set(auth).size, 3, "each time with a renewed token");
+  } finally {
+    await hub.close();
+  }
+});
+
+/** The views the hub's `open` stream gives as each open of it is scripted, with the requests it saw. */
+async function reopened(opens: ((n: number) => { lines: unknown[]; drop?: boolean })) {
+  let n = 0;
+  const hub = await fakeHub({ openapi: withViews(notes.doc), call: (r) => (r.path.endsWith("/sparrow.views/open") ? opens(++n) : undefined) });
+  return { hub, opened: () => n };
+}
+
+const retitled = { ...notes.main, title: "Notes, changed" } as ViewJson;
+
+test("a view stream the hub ends as going_away or unavailable, or that breaks off, opens again and its reader sees the views alone, the one it had not twice", async () => {
+  const away = { error: { status: 503, code: "unavailable", detail: "session closed: idle" } };
+  const { hub, opened } = await reopened((n) => (n === 1 ? { lines: [notes.main, away] } : n === 2 ? { lines: [notes.main], drop: true } : n === 3 ? { lines: [notes.main, { error: { status: 503, code: "going_away", detail: "the hub is stopping" } }] } : { lines: [retitled] }));
+  try {
+    const h = new Hub(hub.url, secrets(), fetch, [0, 0, 0]);
+    const seen: ViewJson[] = [];
+    for await (const s of h.views("acme.notes", "", undefined, new AbortController().signal)) seen.push(s.view);
+    assert.deepEqual(seen.map((v) => v.title), [notes.main.title, "Notes, changed"]);
+    assert.equal(opened(), 4);
+    assert.ok(hub.requests.filter((r) => r.path === "/sparrow/openapi.json").length >= 2, "the schema is read again where the stream is open again, as it is for every new view");
+  } finally {
+    await hub.close();
+  }
+});
+
+test("a view stream the hub keeps ending is given up on after the waits, with the hub's error", async () => {
+  const { hub, opened } = await reopened(() => ({ lines: [{ error: { status: 503, code: "unavailable", detail: "session closed: idle" } }] }));
+  try {
+    const h = new Hub(hub.url, secrets(), fetch, [0, 0]);
+    await assert.rejects(async () => {
+      for await (const _ of h.views("acme.notes", "", undefined, new AbortController().signal));
+    }, (e: unknown) => e instanceof Problem && e.problem.code === "unavailable");
+    assert.equal(opened(), 3, "one try, and one after each wait");
+  } finally {
+    await hub.close();
+  }
+});
+
+test("the stream of a call a view keeps running opens again, and that of an action does not", async () => {
+  let watches = 0;
+  const hub = await fakeHub({
+    openapi: parcels,
+    call: (r) => (r.path.endsWith("/watchParcel") ? { lines: ++watches === 1 ? [{ id: "p_1042", status: "LABELLED" }, { error: { status: 503, code: "unavailable", detail: "session closed: idle" } }] : [{ id: "p_1042", status: "INTRANSIT" }] } : undefined),
+  });
+  try {
+    const h = new Hub(hub.url, secrets(), fetch, [0]);
+    const calls = h.callsOf(readModel(await h.transport.openapi()));
+    const watch = Object.values(calls.model.facets["acme.parcels"].methods).find((x) => x.name === "watchParcel")!;
+    const items = async (reopen: boolean) => {
+      const got: unknown[] = [];
+      for await (const x of (await calls.call(watch, { id: "p_1042" }, new AbortController().signal, reopen)) as AsyncIterable<unknown>) got.push(x);
+      return got;
+    };
+    await assert.rejects(items(false), (e: unknown) => e instanceof Problem && e.problem.code === "unavailable");
+    assert.equal(watches, 1, "a person's call is made once");
+    assert.deepEqual(await items(true), [{ id: "p_1042", status: "INTRANSIT" }]);
+    assert.equal(watches, 2);
   } finally {
     await hub.close();
   }

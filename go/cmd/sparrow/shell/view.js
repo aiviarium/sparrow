@@ -1591,6 +1591,7 @@ export function keyed(m, s, x, display) {
  */
 export async function follow(box, items, display, decide, make, draw, none) {
   const entries = new Map()
+  if (!display?.key) onReopen(items, () => box.replaceChildren()) // a stream that opens again says what there is anew
   const empty = display?.key && none?.()
   for await (const x of items) {
     const k = display?.key ? decide(x) : {}
@@ -1639,6 +1640,77 @@ export function problem(m, f, p) {
     details: t ? { title: words(t.name), tree: draw(m, f, t.schema, p.details.value) } : undefined,
   }
 }
+
+/** How long, in ms, a stream waits before each try to open again; a stream that fails once more after these are used, with no item between, gives up. */
+export const reopenWaits = [500, 1000, 2000, 4000, 8000, 16000]
+
+/** Whether a call's failure is one a later try may not meet (sparrow.views.rendering.calls.reopen): the hub going away or unavailable, a gateway answering for a hub that restarts, or a connection that dropped, which `fetch` reports as a TypeError. */
+export function passes(e) {
+  const p = e?.problem
+  return p ? p.code === 'going_away' || p.code === 'unavailable' || p.status === 502 || p.status === 503 || p.status === 504 : e instanceof TypeError
+}
+
+/**
+ * The items of a stream that `open` makes, opened again after a wait where it fails for a reason that `passes`
+ * (sparrow.views.rendering.calls.reopen), so that its reader sees the items alone and keeps what it drew. `again`
+ * may answer a failure by another way, such as a renewed token, and is asked once between two items; where it
+ * says so the stream opens again at once. A failure that doesn't pass, or one after the last of `waits` with no item
+ * between, goes to the reader, as does an abort of `signal`. A reader that adds items to what it holds says through
+ * `onReopen` what to drop when the first item of a stream that opened again arrives.
+ */
+export function reopening(open, { signal, again, waits = reopenWaits } = {}) {
+  let fresh
+  let reopened = false
+  const items = (async function* () {
+    let failed = 0
+    let answered = false
+    for (;;) {
+      try {
+        for await (const x of await open()) {
+          failed = 0
+          answered = false
+          if (reopened) {
+            reopened = false
+            fresh?.()
+          }
+          yield x
+        }
+        return
+      } catch (e) {
+        if (signal?.aborted) throw e
+        if (!answered && again && (await again(e))) {
+          answered = true
+          reopened = true
+          continue
+        }
+        if (!passes(e) || failed >= waits.length) throw e
+        reopened = true
+        await new Promise((done) => {
+          const stop = () => (clearTimeout(t), done())
+          const t = setTimeout(() => (signal?.removeEventListener('abort', stop), done()), waits[failed++])
+          signal?.addEventListener('abort', stop, { once: true })
+        })
+        if (signal?.aborted) throw e
+      }
+    }
+  })()
+  items.onReopen = (f) => (fresh = f)
+  return items
+}
+
+/**
+ * The `again` of `reopening` for a stream the hub ends as `unauthenticated` once the token that opened it runs out
+ * (sparrow.reference_server.shell_renew, sparrow.heron.tools.vscode.hub_tokens): it asks `renew(used)` for a token to
+ * open the stream with, `used` being what `used()` says the stream was opened with, and answers the failure where
+ * there is one. A stream opened with no token has none to renew.
+ */
+export const renewing = (used, renew) => async (e) => {
+  const was = used()
+  return (e?.problem?.code === 'unauthenticated' || e?.problem?.status === 401) && was !== undefined && !!(await renew(was))
+}
+
+/** Has `fresh` called before the first item of `items` that follows its opening again, where `items` can open again: a reader that adds each item to what it holds drops it there, so no entry shows twice. */
+export const onReopen = (items, fresh) => void items.onReopen?.(fresh)
 
 /** Where a facet's views are opened (sparrow.views.serving.which_facet): the open method, the `facet` it is given, and the hub's own where the facet's fall back to it. */
 export function viewsRoute(m, listed) {

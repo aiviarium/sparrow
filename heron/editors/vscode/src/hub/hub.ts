@@ -4,7 +4,7 @@
 import { createHubConnection, openChannel, type HubConnection, type HubConnectionOptions } from "@aiviarium/sparrow-client";
 import WebSocket from "ws";
 import type { Channel, ChannelSink } from "../../../../../go/cmd/sparrow/shell/code.js";
-import { describe, openBody, viewsRoute, type Facet, type Method, type Model, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { describe, openBody, renewing, reopening, viewsRoute, type Facet, type Method, type Model, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { discover, HubLogin, pickIssuer, signIn, type Secrets } from "./auth";
 import { Problem, Transport, type Fetch } from "./transport";
 
@@ -13,8 +13,8 @@ export type { Facet, Model };
 /** The calls a view makes, against the model they were resolved with. */
 export interface Calls {
   model: Model;
-  /** The result of a call, or for a method that answers a stream an iterator of its items. */
-  call(me: Method, input: unknown, signal: AbortSignal): Promise<unknown>;
+  /** The result of a call, or for a method that answers a stream an iterator of its items. With `reopen`, for a call a view keeps running, that stream goes on across what passes (hub_stream_reopen); a person's form or action isn't made again. */
+  call(me: Method, input: unknown, signal: AbortSignal, reopen?: boolean): Promise<unknown>;
   /** A call of any shape, over a Sparrow session: the HTTP bridge, which `call` goes over, carries server streams alone. `facet` is the name the hub lists it under. */
   /** A call of any shape over a Sparrow session, by the method's name as the session's schema resolves it: a method HTTP can't carry, as a bidirectional byte stream, is there too. */
   stream?(facet: string, method: string, input: unknown, sink: ChannelSink, signal: AbortSignal): Promise<Channel> | Channel;
@@ -47,6 +47,8 @@ export class Hub {
     readonly url: string,
     secrets: Secrets,
     private readonly f: Fetch = fetch,
+    /** The waits before a stream is opened again; the tests shorten them. */
+    private readonly waits?: number[],
   ) {
     this.login = new HubLogin(url, secrets, f);
     this.transport = new Transport(url, this.login, f);
@@ -81,10 +83,30 @@ export class Hub {
     await c?.stop();
   }
 
+  /**
+   * A stream of the hub that goes on across what passes (hub_stream_reopen): where the hub ends it as `going_away` or
+   * `unavailable`, or the connection drops, it opens again after a wait and its reader sees the items alone; and
+   * where the hub ends it as `unauthenticated` once the token that opened it runs out, it opens again with a renewed
+   * token, once between two items (hub_tokens).
+   */
+  private keepOpen<T>(open: () => Promise<unknown>, signal: AbortSignal): AsyncGenerator<T> {
+    let used: string | undefined;
+    return reopening<T>(
+      async () => {
+        used = await this.login.token();
+        return (await open()) as AsyncIterable<T>;
+      },
+      { signal, waits: this.waits, again: renewing(() => used, (was) => this.login.renew(was)) },
+    );
+  }
+
   callsOf(model: Model): Calls {
     return {
       model,
-      call: (me, input, signal) => this.transport.call(model, me, input, signal),
+      call: (me, input, signal, reopen) => {
+        const call = () => this.transport.call(model, me, input, signal);
+        return reopen && me.outStream ? Promise.resolve(this.keepOpen(call, signal)) : call();
+      },
       stream: async (facet, method, input, sink, signal) => openChannel(await this.session(signal), facet, method, input, sink, signal),
     };
   }
@@ -93,38 +115,35 @@ export class Hub {
    * The views of a facet as the hub serves them: the first, and each that
    * follows it while the stream stays open, read with the schema as it is by
    * then. It falls back to the hub's own view of the facet where the facet's
-   * own aren't available.
+   * own aren't available. A stream that ends for a reason that passes is open
+   * again (hub_stream_reopen), and a view it says again isn't served twice.
    */
   async *views(listed: string, name: string, input: { type?: number; value: unknown } | undefined, signal: AbortSignal): AsyncGenerator<Served> {
     let model = await this.model();
     let route = viewsRoute(model, listed);
     let said: string | undefined;
-    let renewed = false;
+    let shown: string | undefined;
     for (;;) {
-      let first = true;
-      const used = await this.login.token();
       try {
-        if (!route.me) throw new Problem({ code: "unimplemented", detail: "the hub has no views facet" });
-        const items = (await this.transport.call(model, route.me, openBody(route, name, input), signal)) as AsyncIterable<ViewJson>;
-        for await (const view of items) {
-          if (!first) {
+        const me = route.me;
+        if (!me) throw new Problem({ code: "unimplemented", detail: "the hub has no views facet" });
+        for await (const view of this.keepOpen<ViewJson>(() => this.transport.call(model, me, openBody(route, name, input), signal), signal)) {
+          if (shown !== undefined) {
             this.reload();
             model = await this.model();
           }
-          first = false;
-          renewed = false;
+          // A stream that opened again says the view it had: drawn again, it would start what the person sees over.
+          const now = JSON.stringify([view, model]);
+          if (now === shown) continue;
+          shown = now;
           yield { view, calls: this.callsOf(model), said };
         }
         return;
       } catch (e) {
-        // The hub ends a view's stream once the token that opened it runs out (hub_tokens): open it again, once per renewal.
-        if (!renewed && !signal.aborted && e instanceof Problem && e.problem.code === "unauthenticated" && used && (await this.login.renew(used))) {
-          renewed = true;
-          continue;
-        }
         if (route.fallback && e instanceof Problem && standIn.includes(e.problem.code ?? "")) {
           route = route.fallback;
           said = "The facet's own views aren't available; this is the hub's view of it.";
+          shown = undefined;
           continue;
         }
         throw e;
@@ -163,12 +182,13 @@ export class Hubs {
   constructor(
     private readonly secrets: Secrets,
     private readonly f: Fetch = fetch,
+    private readonly waits?: number[],
   ) {}
 
   /** The hub at an address. */
   at(url: string): Hub {
     let h = this.byUrl.get(url);
-    if (!h) this.byUrl.set(url, (h = new Hub(url, this.secrets, this.f)));
+    if (!h) this.byUrl.set(url, (h = new Hub(url, this.secrets, this.f, this.waits)));
     return h;
   }
 

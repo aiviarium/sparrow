@@ -100,6 +100,9 @@ class FacetState {
 
 const message = (id: string, text: string, icon: string, command?: { command: string; title: string; arguments: unknown[] }): TreeNode => ({ kind: "message", id, text, icon, command });
 
+/** What a failure of a stream or call offers: to sign in where the hub refused the caller, and else to try again, which reads it all again. */
+const answer = (hub: string, signedOut: boolean) => (signedOut ? { command: "sparrow.signIn", title: "Sign In", arguments: [hub] } : { command: "sparrow.refresh", title: "Retry", arguments: [] });
+
 /** A person's way of telling what went wrong: a failure as one line of text. */
 const why = (e: unknown) => (e instanceof Problem || e instanceof Error ? e.message : String(e));
 
@@ -169,8 +172,8 @@ export class Outline {
     const s = this.stateOf(hub, facet);
     await s.open();
     if (s.error !== undefined) {
-      const signIn = unauthenticated(s.error) ? { command: "sparrow.signIn", title: "Sign In", arguments: [hub] } : undefined;
-      return [message(`message:${hub}|${facet}|failed`, signIn ? "Sign in to see this facet" : `Can't open the view: ${why(s.error)}`, signIn ? "key" : "warning", signIn)];
+      const signIn = unauthenticated(s.error);
+      return [message(`message:${hub}|${facet}|failed`, signIn ? "Sign in to see this facet" : `Can't open the view: ${why(s.error)}`, signIn ? "key" : "warning", answer(hub, signIn))];
     }
     for (const c of s.collections) this.nodes.set(c.id, c);
     return s.collections.length ? s.collections : [message(`message:${hub}|${facet}|none`, "The main view holds no collections.", "info")];
@@ -189,8 +192,7 @@ export class Outline {
     switch (f.status.state) {
       case "error": {
         const p = f.status.error;
-        const signIn = p?.signIn ? { command: "sparrow.signIn", title: "Sign In", arguments: [c.hub] } : undefined;
-        return [message(c.id + "|failed", p ? `${p.title}: ${p.detail}` : "Failed", signIn ? "key" : "warning", signIn)];
+        return [message(c.id + "|failed", p ? `${p.title}: ${p.detail}` : "Failed", p?.signIn ? "key" : "warning", answer(c.hub, !!p?.signIn))];
       }
       case "loading": return [message(c.id + "|loading", "Loading…", "loading~spin")];
     }

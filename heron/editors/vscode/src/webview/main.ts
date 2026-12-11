@@ -38,7 +38,7 @@ function status(s: Status): Kid {
     case "loading": return h("p", "status", spinner(), " Loading…");
     case "live": return h("p", "status live", icon("broadcast"), " Live");
     case "ended": return h("p", "status", "The stream ended.");
-    case "error": return s.error && problem(s.error, () => send({ t: "signIn" }));
+    case "error": return s.error && problem(s.error, () => send({ t: "signIn" }), () => send({ t: "reopen" }));
   }
   return undefined;
 }

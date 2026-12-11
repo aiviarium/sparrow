@@ -546,3 +546,17 @@ export function problem(m: Model, f: Facet | undefined, p: { code?: string; stat
 export function viewsRoute(m: Model, listed: string): { me?: Method; own?: boolean; facet?: string; fallback?: { me?: Method; facet: string } }
 /** The body of an `open` call for a view; its input goes to a facet's own views alone. */
 export function openBody(route: { facet?: string; own?: boolean }, view: string, input?: { type?: number; value: any }): { facet?: string; view: string; input?: { type?: number; value: any } }
+
+/** How long, in ms, a stream waits before each try to open again. */
+export const reopenWaits: number[]
+/** Whether a call's failure is one a later try may not meet: the hub going away or unavailable, a gateway answering for a hub that restarts, or a connection that dropped. */
+export function passes(e: unknown): boolean
+/** The items of a stream that `open` makes, opened again after a wait where it fails for a reason that `passes`; `again` may answer a failure by another way, such as a renewed token, once between two items. */
+export function reopening<T>(
+  open: () => Promise<AsyncIterable<T>> | AsyncIterable<T>,
+  o?: { signal?: AbortSignal; again?: (e: unknown) => Promise<boolean> | boolean; waits?: number[] },
+): AsyncGenerator<T> & { onReopen(fresh: () => void): void }
+/** Has `fresh` called before the first item of `items` that follows its opening again, where `items` can open again. */
+export function onReopen(items: unknown, fresh: () => void): void
+/** The `again` of `reopening` for a stream the hub ends as `unauthenticated`: it asks `renew` for a token to open it with, the one `used()` says it was opened with, and answers the failure where there is one. */
+export function renewing(used: () => string | undefined, renew: (used: string) => Promise<boolean> | boolean): (e: unknown) => Promise<boolean>

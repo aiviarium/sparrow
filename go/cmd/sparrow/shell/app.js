@@ -5,7 +5,7 @@
 // session for the calls of code a view brings that the bridge can't carry.
 import { authorize, codeGrant, endSession, endpoints, refreshGrant, returned } from './signin.js'
 import { approval, bridge, matches, question } from './code.js'
-import { along, amount, checkForm, choicesOf, contentOf, controlOf, describe, downloaded, emptyFilters, entriesOf, explorer, fileName, follow, formInput, fromBase64, fromHex, groups, hashOf, inputOf, keep, keyed, kind, lanes, itemsOf, listed, lookupIn, lookupOf, markdown, members, methodNamed, metricOf, nest, nextToken, openBody, planView, present, problem, recordOf, reloadable, request, routeOf, safeUrl, shape, startValues, thenLink, title, toBase64, toHex, valueTitle, viewsRoute, when, words } from './view.js'
+import { along, amount, checkForm, choicesOf, contentOf, controlOf, describe, downloaded, emptyFilters, entriesOf, explorer, fileName, follow, formInput, fromBase64, fromHex, groups, hashOf, inputOf, keep, keyed, kind, lanes, itemsOf, listed, lookupIn, lookupOf, markdown, members, methodNamed, metricOf, nest, nextToken, onReopen, openBody, planView, present, problem, recordOf, reloadable, renewing, reopening, request, routeOf, safeUrl, shape, startValues, thenLink, title, toBase64, toHex, valueTitle, viewsRoute, when, words } from './view.js'
 
 const kids = (list) => list.flat().filter((x) => x != null && x !== false) // `a && b` leaves out what isn't there
 const el = (tag, attrs = {}, ...rest) => {
@@ -77,11 +77,16 @@ const item = (x) => {
   return x
 }
 
-// A call: the result, for a stream an iterator of its items, and for a download its bytes and their type.
-async function call(me, input, signal) {
+// A call: the result, for a stream an iterator of its items, and for a download its bytes and their type. The stream of a call that a view keeps running (`reopen`: its own, and those of its elements) opens again where it fails for a reason that passes (sparrow.views.rendering.calls.reopen); that of a person's form or action doesn't, for it would make the call again.
+async function call(me, input, signal, reopen = false) {
   const q = request(model, me, input)
-  const res = await post(q.path, q.body, signal, q.type)
-  if (me.outStream) return lines(res)
+  let used // the token the call was made with, which a stream the hub ends for its expiry names to renew
+  const open = async () => ((used = token || undefined), post(q.path, q.body, signal, q.type))
+  if (me.outStream) {
+    const again = renewing(() => used, async (was) => token !== was || (await renew())) // one renewal serves every call refused
+    return reopen ? reopening(async () => lines(await open()), { signal, again }) : lines(await open())
+  }
+  const res = await open()
   if (me.download) return downloaded(me, res.status, res.headers.get('Content-Type'), res.headers.get('Sparrow-Output'), new Uint8Array(await res.arrayBuffer()))
   const text = await res.text()
   return text ? JSON.parse(text) : null
@@ -103,7 +108,7 @@ function mainView(facet) {
       for (;;) {
         const ac = new AbortController()
         try {
-          for await (const v of await call(route.me, openBody(route, '', undefined), ac.signal)) return v
+          for await (const v of await call(route.me, openBody(route, '', undefined), ac.signal, true)) return v
           return undefined
         } catch (e) {
           if (!route.fallback) throw e
@@ -163,7 +168,7 @@ async function grant(form) {
 
 // A request the hub refuses for its token goes again with a new one. The
 // refresh token is used once, so one renewal serves every refused request.
-let renewing = null
+let renewal = null
 async function authorized(send) {
   const used = token
   const res = await send()
@@ -173,10 +178,10 @@ async function authorized(send) {
 function renew() {
   const refresh = kept('session')?.refresh
   if (!refresh || !issuer) return Promise.resolve(false)
-  renewing ??= grant(refreshGrant(issuer, refresh))
+  renewal ??= grant(refreshGrant(issuer, refresh))
     .then((t) => { token = t; kept('token', t); return true }, () => { forget('Your sign-in ended. Sign in again.'); return false })
-    .finally(() => { renewing = null })
-  return renewing
+    .finally(() => { renewal = null })
+  return renewal
 }
 
 // The person's own Sparrow session, for the calls of code that the HTTP bridge
@@ -339,17 +344,19 @@ async function openView(c, name, input) {
   let route = viewsRoute(model, c.listed)
   let said
   for (;;) {
-    let first = true
+    let drawn
     try {
       if (!route.me) throw new Problem({ code: 'unimplemented', detail: 'the hub has no views facet' })
-      for await (const v of await call(route.me, openBody(route, name, input), c.abort.signal)) {
+      for await (const v of await call(route.me, openBody(route, name, input), c.abort.signal, true)) {
         if (c !== ctx) return
-        if (!first) {
+        if (drawn !== undefined) {
           await load() // the new view reads the schema as it is now
           drawNav(routeOf(location.hash))
         }
+        const now = JSON.stringify([v, model])
+        if (now === drawn) continue // a stream that opened again says the view it had: drawn again, it would start over
+        drawn = now
         paint(c, v, input, said)
-        first = false
       }
       if (c === ctx) c.body.append(note('The view ended.'), el('button', { onclick: () => openView(c, name, input) }, 'Open it again'))
       return
@@ -360,7 +367,7 @@ async function openView(c, name, input) {
         said = "The facet's own views aren't available; this is the hub's view of it."
         continue
       }
-      c.body.replaceChildren(failure(model.facets[c.listed], e))
+      c.body.replaceChildren(failure(model.facets[c.listed], e, () => openView(c, name, input)))
       return
     }
   }
@@ -591,13 +598,15 @@ function blocks(box, p, c, kept) {
   }
 }
 
-function failure(f, e) {
-  if (!e.problem) return el('p', { class: 'error', role: 'alert' }, e.message)
+function failure(f, e, retry) {
+  const again = retry && el('button', { type: 'button', onclick: retry }, 'Try again')
+  if (!e.problem) return el('div', { class: 'error', role: 'alert' }, el('p', {}, e.message), again)
   const p = problem(model, f, e.problem)
   return el('div', { class: 'error', role: 'alert' },
     el('p', {}, el('b', {}, p.title), ' ', el('code', {}, [p.status, p.code].filter(Boolean).join(' '))),
     p.detail && el('p', {}, p.detail),
-    p.details && el('div', {}, el('b', {}, p.details.title), tree(p.details.tree)))
+    p.details && el('div', {}, el('b', {}, p.details.title), tree(p.details.tree)),
+    again)
 }
 
 // -- What a call answers.
@@ -609,7 +618,7 @@ function sourced(n, c, cls, one, many = async (box, items) => { for await (const
   const run = async () => {
     if (!box.hasChildNodes()) status.replaceChildren(note('Loading...', 'busy'))
     try {
-      const out = n.me ? await call(n.me, n.input, c.abort.signal) : n.value
+      const out = n.me ? await call(n.me, n.input, c.abort.signal, true) : n.value
       if (!n.me?.outStream) {
         const next = el('div')
         one(next, out)
@@ -621,7 +630,7 @@ function sourced(n, c, cls, one, many = async (box, items) => { for await (const
       await many(box, out)
       status.replaceChildren(note('The stream ended.'))
     } catch (e) {
-      if (e.name !== 'AbortError') status.replaceChildren(failure(n.f, e))
+      if (e.name !== 'AbortError') status.replaceChildren(failure(n.f, e, run))
     }
   }
   if (reloadable(n)) c.shows.push(run)
@@ -649,6 +658,7 @@ function contentNode(n, c, kept) {
   const draw = (box, b) => add(box, b ? [body(b), commandRow(b.actions, c, kept)] : note('Nothing to show.'))
   return sourced(n, c, 'content-box', (box, out) => draw(box, contentOf(model, n, out)), async (box, items) => {
     let text = ''
+    onReopen(items, () => (text = ''))
     for await (const x of items) {
       const b = contentOf(model, n, x)
       const more = b && 'text' in b
@@ -704,9 +714,10 @@ function recordNode(n, c, kept) {
 // The entries of a collection: from its call (a stream's as they come, to `each`) or from the item at hand; `more` is the token of the next page. `start` holds those of the pages before.
 async function entriesFrom(n, signal, { ask, start = [], each } = {}) {
   if (!n.me) return { entries: entriesOf(model, n) }
-  const out = await call(n.me, inputOf(model, n, ask), signal)
+  const out = await call(n.me, inputOf(model, n, ask), signal, true)
   if (!n.me.outStream) return { entries: keep(model, n, start, out), more: nextToken(model, n, out) }
   let entries = start
+  onReopen(out, () => { if (!n.key) entries = start }) // a stream that opens again says what there is anew
   for await (const x of out) each?.((entries = keep(model, n, entries, x)))
   return { entries }
 }
@@ -804,7 +815,7 @@ function collectionNode(n, c, kept) {
       draw()
       put(status, n.stream && note('The stream ended.'))
     } catch (e) {
-      if (mine === gen && e.name !== 'AbortError') status.replaceChildren(failure(n.f, e))
+      if (mine === gen && e.name !== 'AbortError') status.replaceChildren(failure(n.f, e, () => run(next)))
     } finally {
       more.disabled = false
     }

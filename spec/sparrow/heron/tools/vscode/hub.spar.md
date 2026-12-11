@@ -19,6 +19,11 @@ views, so the two draw one view each in their own way and make the same calls.
 <must>renew the access token with its refresh token once it has less than two minutes left, so the ticket the person's Sparrow session asks for at the hub's expiry warning carries the new one, send it as `Authorization: Bearer` on every call, open again with the renewed token a view whose stream the hub ends as `unauthenticated` once the token that opened it runs out, and on `Sparrow: Sign Out` revoke the refresh token where the provider offers revocation and forget both</must>
 </rule>
 
+<rule id="hub_stream_reopen" refs="system.editor_extension">
+<must>open again, as a renderer does where [a view's calls](#sparrow.views.rendering.calls) fail for a reason that passes, the stream of a view and those of its elements' calls, in the tree and in an editor, with its waits, keeping the tree's nodes and the editor's blocks as they are, and, where the failure stays, say so as a message of the tree with a `Retry` that reads it all again, and beside the block in an editor with a `Try again` that opens the view again</must>
+<then>a hub that restarts, or a session it ends for being idle, no longer shows "Can't open the view" in a tree the person left expanded</then>
+</rule>
+
 <rule id="hub_anonymous" refs="system.editor_extension">
 <must>call a hub that offers no sign-in, or one the person hasn't signed in to, without a credential, and offer `Sparrow: Sign In` where a call fails with `unauthenticated`</must>
 </rule>

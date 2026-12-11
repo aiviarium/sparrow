@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { callName, check, checkForm, describe, draw, effectOf, explorer, follow, formInput, groups, hashOf, keyed, methodNamed, openBody, plan, present, problem, reloadable, request, routeOf, rolesOf, shape, thenLink, valueTitle, viewsRoute, words } from '../view.js'
+import { callName, check, checkForm, describe, draw, effectOf, explorer, follow, formInput, groups, hashOf, keyed, methodNamed, openBody, passes, plan, present, problem, reloadable, renewing, reopening, request, routeOf, rolesOf, shape, thenLink, valueTitle, viewsRoute, words } from '../view.js'
 import { openapi } from './facet.mjs'
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -230,7 +230,7 @@ async function drawn(m, t, display, items, none) {
   const [n] = plan(m, t, [{ show: { call: { method: 0 }, display } }])
   assert.equal(n.t, 'show')
   const box = new Node()
-  await follow(box, from(items), n.display, (x) => keyed(m, n.schema, x, n.display), () => new Node(), (into, x) => into.append(new Node(x)), none)
+  await follow(box, Array.isArray(items) ? from(items) : items, n.display, (x) => keyed(m, n.schema, x, n.display), () => new Node(), (into, x) => into.append(new Node(x)), none)
   return box.kids.map((k) => (k.kids.length ? k.kids[0].item : k.item))
 }
 
@@ -270,6 +270,17 @@ test('a stream without a key draws every item, and with latest only the latest',
   const [m, t] = things()
   assert.deepEqual(await drawn(m, t, {}, events), events)
   assert.deepEqual(await drawn(m, t, { latest: true }, events), [events.at(-1)])
+})
+
+test('a stream that opens again draws what it says anew where its display has no key, so no item shows twice, and entry by entry where it has one', async () => {
+  const [m, t] = things()
+  // Two items, the connection drops, and the new stream says the same two again.
+  const dropped = () => {
+    let opens = 0
+    return reopening(async () => (async function* () { yield* events.slice(0, 2); if (++opens === 1) throw problemOf('unavailable', 503) })(), { waits: [0] })
+  }
+  assert.deepEqual(await drawn(m, t, {}, dropped()), events.slice(0, 2))
+  assert.deepEqual(await drawn(m, t, { key: [0, 0], remove: [1] }, dropped()), events.slice(0, 2))
 })
 
 for (const v of vectors.filter((x) => x.type === 'keyed_stream')) {
@@ -446,4 +457,115 @@ test('a facet opens its views where it, its provider or the hub serves them', ()
   const input = { type: 77, value: { id: 'p_1' } }
   assert.deepEqual(openBody(viewsRoute(m, 'acme.agent'), 'parcel', input), { facet: undefined, view: 'parcel', input: { type: 77, value: { id: 'p_1' } } })
   assert.deepEqual(openBody(viewsRoute(m, 'acme.plain'), '', input), { facet: 'acme.plain', view: '' })
+})
+
+// -- Streams that open again (sparrow.views.rendering.calls.reopen).
+
+const problemOf = (code, status) => Object.assign(new Error(code), { problem: { code, status } })
+const waits = [0, 0, 0]
+
+/** A stream made of `runs`: each open gives the items of the next, ending in its error where it has one. */
+function stream(...runs) {
+  let opened = 0
+  const open = async () => {
+    const run = runs[Math.min(opened++, runs.length - 1)]
+    if (run.refuse) throw run.refuse
+    return (async function* () {
+      yield* run.items ?? []
+      if (run.error) throw run.error
+    })()
+  }
+  return { open, opened: () => opened }
+}
+const read = async (it) => {
+  const got = []
+  for await (const x of it) got.push(x)
+  return got
+}
+
+test('a failure passes where the hub goes away or is unavailable, a gateway answers for it, or the connection drops', () => {
+  for (const e of [problemOf('going_away', 503), problemOf('unavailable', 503), problemOf('error', 502), problemOf('error', 504), new TypeError('terminated')]) assert.equal(passes(e), true, e.message)
+  for (const e of [problemOf('permission_denied', 403), problemOf('unauthenticated', 401), problemOf('error', 500), new SyntaxError('bad line'), new Error('nope'), undefined]) assert.equal(passes(e), false, String(e?.message))
+})
+
+test('a stream the hub ends as going_away opens again, and its reader sees the items of both and no end between them', async () => {
+  const s = stream({ items: [1, 2], error: problemOf('going_away', 503) }, { items: [3] })
+  assert.deepEqual(await read(reopening(s.open, { waits })), [1, 2, 3])
+  assert.equal(s.opened(), 2)
+})
+
+test('a stream opens again whether it fails to open or fails while open, and a dropped connection is one failure', async () => {
+  const s = stream({ refuse: problemOf('unavailable', 503) }, { items: ['a'], error: new TypeError('terminated') }, { items: ['b'] })
+  assert.deepEqual(await read(reopening(s.open, { waits })), ['a', 'b'])
+  assert.equal(s.opened(), 3)
+})
+
+test('a stream that keeps failing is given up after the last wait, with the failure; each item starts the waits over', async () => {
+  const down = problemOf('unavailable', 503)
+  const s = stream({ refuse: down })
+  await assert.rejects(read(reopening(s.open, { waits })), (e) => e === down)
+  assert.equal(s.opened(), waits.length + 1, 'one try, and one after each wait')
+  // One failure between two items, however long the stream has run, never uses the waits up.
+  const flaky = stream(...Array.from({ length: 10 }, (_, i) => ({ items: [i], error: problemOf('going_away', 503) })), { items: ['end'] })
+  assert.deepEqual(await read(reopening(flaky.open, { waits })), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 'end'])
+})
+
+test('a failure that does not pass goes to the reader at once, and so does a stream that ends without one', async () => {
+  const denied = problemOf('permission_denied', 403)
+  const s = stream({ items: [1], error: denied }, { items: [2] })
+  const got = []
+  await assert.rejects(async () => { for await (const x of reopening(s.open, { waits })) got.push(x) }, (e) => e === denied)
+  assert.deepEqual([got, s.opened()], [[1], 1])
+  const whole = stream({ items: [1, 2] }, { items: [3] })
+  assert.deepEqual(await read(reopening(whole.open, { waits })), [1, 2], 'a view the hub ends is ended')
+  assert.equal(whole.opened(), 1)
+})
+
+test('an answer to a failure, such as a renewed token, opens the stream at once, once between two items', async () => {
+  const stale = problemOf('unauthenticated', 401)
+  const asked = []
+  const again = async (e) => (asked.push(e), true)
+  const s = stream({ items: [1], error: stale }, { items: [2], error: stale }, { error: stale })
+  await assert.rejects(read(reopening(s.open, { waits, again })), (e) => e === stale)
+  assert.equal(asked.length, 2, 'one for each failure after an item, none for the one that follows a refused one')
+  assert.equal(s.opened(), 3)
+})
+
+test('a stream the hub ends as unauthenticated opens again with a renewed token, and only where it was opened with one that renewal can replace', async () => {
+  const stale = problemOf('unauthenticated', 401)
+  // Each open takes the token held then; a renewal answers for the token it was asked about, as a shell does.
+  const held = { token: 'token-1' }
+  const opened = []
+  const open = async () => {
+    opened.push(held.token)
+    return (async function* () {
+      yield `item-of-${held.token}`
+      if (held.token === 'token-1') throw stale
+    })()
+  }
+  let used
+  const renewed = []
+  const renew = async (was) => (renewed.push(was), (held.token = 'token-2'), true)
+  const items = reopening(async () => ((used = held.token), open()), { waits, again: renewing(() => used, renew) })
+  assert.deepEqual(await read(items), ['item-of-token-1', 'item-of-token-2'])
+  assert.deepEqual([renewed, opened], [['token-1'], ['token-1', 'token-2']], 'asked once, for the token that opened it')
+
+  // A renewal that fails, a stream opened with no token, and a failure of another kind go to the reader, with no renewal for the last two.
+  const refused = renewing(() => 'token-1', async () => false)
+  assert.equal(await refused(stale), false)
+  const never = async () => assert.fail('asked to renew')
+  assert.equal(await renewing(() => undefined, never)(stale), false)
+  assert.equal(await renewing(() => 'token-1', never)(problemOf('permission_denied', 403)), false)
+  assert.equal(await renewing(() => 'token-1', async () => true)(problemOf('error', 401)), true, 'a 401 is as unauthenticated as its code')
+})
+
+test('ending the stream ends the waits and the failure goes to the reader', async () => {
+  const down = problemOf('unavailable', 503)
+  const ac = new AbortController()
+  const s = stream({ refuse: down })
+  const got = read(reopening(s.open, { signal: ac.signal, waits: [60_000] }))
+  await new Promise((r) => setImmediate(r))
+  ac.abort()
+  await assert.rejects(got, (e) => e === down)
+  assert.equal(s.opened(), 1)
 })

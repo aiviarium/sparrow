@@ -1,7 +1,7 @@
 // The calls a view keeps running, the same for a tree and for a webview: a
 // result or the items of a stream read into what to show, with the state of
 // the call beside it.
-import { choicesOf, emptyFilters, entriesOf, inputOf, keep, lookupIn, nextToken, type CollectionNode, type Entry, type Facet, type Lookup, type LookupTarget, type Method, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { choicesOf, emptyFilters, entriesOf, inputOf, keep, lookupIn, nextToken, onReopen, type CollectionNode, type Entry, type Facet, type Lookup, type LookupTarget, type Method, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { problemV } from "./blocks";
 import type { Calls, Hub } from "./hub";
 import type { ChoiceV, Status } from "./protocol";
@@ -22,14 +22,19 @@ export class Run {
     this.changed();
   }
 
-  /** Makes the call; each result, or item of a stream, goes to `item`. It settles when the call has ended or was stopped. */
-  async go(me: Method, input: unknown, item: (x: unknown) => void, quiet = false): Promise<void> {
+  /**
+   * Makes the call, which a stream keeps open across what passes (hub_stream_reopen); each result, or item of a
+   * stream, goes to `item`. Where `item` adds to what it holds, `reopened` drops it as the first item of a stream
+   * that opened again arrives, so no entry shows twice. It settles when the call has ended or was stopped.
+   */
+  async go(me: Method, input: unknown, item: (x: unknown) => void, quiet = false, reopened?: () => void): Promise<void> {
     this.stop();
     const ac = (this.ac = new AbortController());
     if (!quiet) this.set({ state: "loading" });
     try {
-      const out = await this.calls.call(me, input, ac.signal);
+      const out = await this.calls.call(me, input, ac.signal, true);
       if (me.outStream) {
+        if (reopened) onReopen(out, reopened);
         this.set({ state: "live" });
         for await (const x of out as AsyncIterable<unknown>) {
           if (ac.signal.aborted) return;
@@ -132,6 +137,9 @@ export class CollectionFeed {
         }
       },
       !fresh,
+      () => {
+        if (!node.key) this.entries = [];
+      },
     );
   }
 }

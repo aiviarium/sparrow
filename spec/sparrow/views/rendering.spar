@@ -308,6 +308,12 @@ rendering: section {
       must {{ draw, where its element is, the status's [title](#views.descriptions.title), its sigil's for an error of the facet or the core code's name, with the code's name, the error's message, and its details by their type, drawn as any value is, when they are a `dynamic` value; and keep drawing the view's other elements, and making their calls, as before }}
       then {{ one machine that doesn't answer is a problem in its own place, and the rest of the view stays in use }}
     }
+
+    reopen: rule(parts.renderer) {
+      when {{ a stream that a view keeps running, its `open` call or the call of one of its elements, fails as `going_away` or `unavailable`, as the answer of a gateway for a hub that is away (`502`, `503` or `504`), or because its connection dropped }}
+      must {{ open it again with the same input, after a wait that doubles from half a second to sixteen seconds, and meanwhile draw what it drew and no error, draw the items of the new stream as those of one just opened, so that a display with no `key` drops what it drew, at the new stream's first item, and no entry shows twice, while a display with a `key` replaces each entry by the one of its key, and the rest of the view, as its scroll and what the person entered, stays as it is, and after the sixth wait without an item between them draw the failure as any failed call is drawn, with a way to try again; and not open again the stream of a `form` or `action` a person made, which would make its call again }}
+      then {{ a hub that restarts, a session it sweeps and a network that comes back leave the view as it was }}
+    }
   }
 
   @display("Changes")
@@ -321,8 +327,14 @@ rendering: section {
       must {{ carry what was entered in each form over to the first form of the new view that calls the same method and isn't taken yet, by the forms' order }}
     }
 
+    same_view: rule(parts.renderer) {
+      when {{ an `open` call yields the `View` that is drawn, with the facet's definition unchanged }}
+      must {{ leave the page, and the calls its elements keep open, as they are }}
+      then {{ a view that opens again after the hub restarts doesn't start over }}
+    }
+
     view_ended: rule(parts.renderer) {
-      when {{ an `open` call ends }}
+      when {{ an `open` call ends, other than as the calls' rule for streams that fail opens it again }}
       must {{ draw that the view ended and why, and open it again only when asked or on a new session }}
     }
 
