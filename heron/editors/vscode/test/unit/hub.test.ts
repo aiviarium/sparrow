@@ -13,7 +13,8 @@ import { codicon, iconTable } from "../../src/hub/icons";
 import { byTitle, facetId, itemOf } from "../../src/hub/items";
 import { viewPage, viewPolicy } from "../../src/hub/page";
 import { Problem, Transport } from "../../src/hub/transport";
-import { fakeHub } from "../fakehub";
+import { fakeHub, withViews } from "../fakehub";
+import { notes } from "../harness";
 
 const root = join(__dirname, "../..");
 const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
@@ -169,7 +170,7 @@ test("signing in fails with the issuer's refusal, a wrong state, a cancel and a 
 });
 
 test("tokens: renewed with the refresh token before they run out, once for a burst of calls, and ended where the provider refuses for good", async () => {
-  const hub = await fakeHub({ openapi: parcels, oidc: true, expiresIn: 30 }); // under the minute a token must have left
+  const hub = await fakeHub({ openapi: parcels, oidc: true, expiresIn: 90 }); // under the two minutes a token must have left
   try {
     const store = secrets();
     const h = new Hub(hub.url, store);
@@ -183,7 +184,7 @@ test("tokens: renewed with the refresh token before they run out, once for a bur
     assert.equal(hub.idp.token.at(-1)?.get("refresh_token"), `refresh-${first.split("-")[1]}`);
     assert.equal(tokens[0], hub.access, "the hub takes the new token");
     hub.refuseRefresh = true;
-    assert.equal(await login.token(), undefined, "30 s tokens are always due, and the refresh is refused");
+    assert.equal(await login.token(), undefined, "90 s tokens are always due, and the refresh is refused");
     assert.equal(store.m.size, 0, "a login the provider ended is forgotten");
   } finally {
     await hub.close();
@@ -201,6 +202,28 @@ test("a hub that refuses a token the clock still calls good gets one renewed tok
     assert.ok(m.facets["acme.parcels"]);
     const calls = hub.requests.filter((r) => r.path === "/sparrow/openapi.json").map((r) => r.headers.authorization);
     assert.deepEqual(calls, ["Bearer revoked-elsewhere", "Bearer " + hub.access]);
+  } finally {
+    await hub.close();
+  }
+});
+
+test("a view whose stream the hub ends once its token runs out opens again with a renewed one, once per renewal", async () => {
+  const ended = { error: { status: 401, code: "unauthenticated", detail: "the login session has ended" } };
+  let opens = 0;
+  const hub = await fakeHub({
+    openapi: withViews(notes.doc), oidc: true,
+    call: (r) => (r.path.endsWith("/sparrow.views/open") ? { lines: ++opens < 3 ? [notes.main, ended] : [ended] } : undefined),
+  });
+  try {
+    const h = new Hub(hub.url, secrets());
+    await h.signIn(async (u) => void (await fetch(u)));
+    let views = 0;
+    await assert.rejects(async () => {
+      for await (const _ of h.views("acme.notes", "", undefined, new AbortController().signal)) views++;
+    }, (e: unknown) => e instanceof Problem && e.problem.code === "unauthenticated");
+    assert.deepEqual([views, opens], [2, 3], "opened again after each view, not after a refusal with none between");
+    const auth = hub.requests.filter((r) => r.path.endsWith("/sparrow.views/open")).map((r) => r.headers.authorization);
+    assert.equal(new Set(auth).size, 3, "each time with a renewed token");
   } finally {
     await hub.close();
   }

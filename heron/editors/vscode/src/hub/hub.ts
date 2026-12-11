@@ -99,8 +99,10 @@ export class Hub {
     let model = await this.model();
     let route = viewsRoute(model, listed);
     let said: string | undefined;
+    let renewed = false;
     for (;;) {
       let first = true;
+      const used = await this.login.token();
       try {
         if (!route.me) throw new Problem({ code: "unimplemented", detail: "the hub has no views facet" });
         const items = (await this.transport.call(model, route.me, openBody(route, name, input), signal)) as AsyncIterable<ViewJson>;
@@ -110,10 +112,16 @@ export class Hub {
             model = await this.model();
           }
           first = false;
+          renewed = false;
           yield { view, calls: this.callsOf(model), said };
         }
         return;
       } catch (e) {
+        // The hub ends a view's stream once the token that opened it runs out (hub_tokens): open it again, once per renewal.
+        if (!renewed && !signal.aborted && e instanceof Problem && e.problem.code === "unauthenticated" && used && (await this.login.renew(used))) {
+          renewed = true;
+          continue;
+        }
         if (route.fallback && e instanceof Problem && standIn.includes(e.problem.code ?? "")) {
           route = route.fallback;
           said = "The facet's own views aren't available; this is the hub's view of it.";

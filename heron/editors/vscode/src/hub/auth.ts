@@ -236,11 +236,14 @@ export class HubLogin implements Credentials {
     await this.secrets.store(this.key(), JSON.stringify(l));
   }
 
-  /** The access token, renewed when it has less than a minute left; none where the person isn't signed in. */
+  /**
+   * The access token, renewed when it has less than two minutes left, so the ticket a session asks for at the hub's
+   * warning carries a new one and the session goes on; none where the person isn't signed in.
+   */
   async token(): Promise<string | undefined> {
     const l = await this.current();
     if (!l) return undefined;
-    if (l.expiry - this.now() > 60_000) return l.access;
+    if (l.expiry - this.now() > 120_000) return l.access;
     const n = await this.renew1(l);
     if (n) return n.access;
     return (await this.current()) && l.expiry > this.now() ? l.access : undefined; // a lost network leaves the token it has, a refusal doesn't

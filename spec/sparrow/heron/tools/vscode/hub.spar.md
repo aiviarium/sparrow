@@ -16,7 +16,7 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_tokens" refs="system.editor_extension">
-<must>renew the access token with its refresh token before it expires, send it as `Authorization: Bearer` on every call, and on `Sparrow: Sign Out` revoke the refresh token where the provider offers revocation and forget both</must>
+<must>renew the access token with its refresh token once it has less than two minutes left, so the ticket the person's Sparrow session asks for at the hub's expiry warning carries the new one, send it as `Authorization: Bearer` on every call, open again with the renewed token a view whose stream the hub ends as `unauthenticated` once the token that opened it runs out, and on `Sparrow: Sign Out` revoke the refresh token where the provider offers revocation and forget both</must>
 </rule>
 
 <rule id="hub_anonymous" refs="system.editor_extension">
