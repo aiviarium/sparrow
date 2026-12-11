@@ -202,11 +202,11 @@ it("the Sparrow tree lists a hub, its facets, the collections of a facet's main 
   const facets = await api.hubs.tree.getChildren(h);
   ok(facets.map((x) => treeItem(x).label).join() === "Notes,Views", `the facets: ${facets.map((x) => treeItem(x).label)}`);
   const f = treeItem(facets[0]);
-  ok(f.label === "Notes" && f.description === "v1.0.0" && icon(f) === "notebook", `the facet item: ${f.label} ${f.description} ${icon(f)}`);
+  ok(f.label === "Notes" && f.description === "v1.0.0" && icon(f) === "symbol-misc", `the facet item: ${f.label} ${f.description} ${icon(f)}`);
   ok((f.tooltip as vscode.MarkdownString).value.includes("Notes, written in Markdown."), "the tooltip holds its description");
   ok(f.command?.command === "sparrow.openView", "a click opens its view");
   const [c] = await api.hubs.tree.getChildren(facets[0]);
-  ok(c.kind === "collection" && treeItem(c).label === "List notes", `the collection: ${JSON.stringify(treeItem(c).label)}`);
+  ok(c.kind === "collection" && treeItem(c).label === "Notes", `the collection: ${JSON.stringify(treeItem(c).label)}`);
   const things = await api.hubs.tree.getChildren(c);
   const t = things.map(treeItem);
   ok(t.map((x) => x.label).join() === "Plan the week,Ideas", `the things: ${t.map((x) => x.label)}`);
