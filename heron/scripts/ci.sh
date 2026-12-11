@@ -259,9 +259,10 @@ lane_vscode() {
   step "VS Code for the Web end to end: @vscode/test-web in headless Chromium"
   npm run --silent test:web
 
-  step "VS Code extension: package heron.vsix"
+  step "VS Code extension: package heron.vsix, which keeps every file the manifest and the source name"
   npm run --silent package >/dev/null
   test -s heron.vsix
+  node check-package.mjs
 }
 
 # The docs end to end, in three lanes: the spec package's site, the
