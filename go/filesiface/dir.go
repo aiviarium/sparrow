@@ -201,6 +201,16 @@ func (d *Dir) Read(_ context.Context, p string, offset, length int64) (io.ReadCl
 		return nil, fail(p, err, false)
 	}
 	if offset > 0 {
+		// Some filesystems reject seeks past their maximum file size.
+		// A read beyond EOF is empty even for those offsets.
+		info, err := f.Stat()
+		if err != nil {
+			f.Close()
+			return nil, fail(p, err, false)
+		}
+		if offset >= info.Size() {
+			return readCloser{io.LimitReader(f, 0), f}, nil
+		}
 		if _, err := f.Seek(offset, io.SeekStart); err != nil {
 			f.Close()
 			return nil, fail(p, err, false)
