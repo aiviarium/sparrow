@@ -140,7 +140,7 @@ test("a call of any shape connects the person's Sparrow session with the login's
     const model = await h.model();
     const me = Object.values(model.facets["acme.parcels"].methods)[0];
     const gone = new AbortController();
-    const call = h.callsOf(model).stream!("acme.parcels", me, {}, { item() {}, data() {}, end() {} }, gone.signal);
+    const call = h.callsOf(model).stream!("acme.parcels", me.name, {}, { item() {}, data() {}, end() {} }, gone.signal);
     // The fake hub has no Web Profile: the session never comes up, and the call is given up once the person ends it.
     const connect = await hub.seen("/sparrow/connect");
     gone.abort();

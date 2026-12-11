@@ -57,6 +57,12 @@ describe('the byte streams of a call', () => {
     const absent: ByteStreams = new Map();
     expect(form.read(connect, { port: 1 }, absent)).toEqual({ port: 1, data: 1 }); // a field needs no JSON where it is a stream
     expect(() => form.read(connect, { port: 1 })).toThrow('a byte stream has no JSON form');
+    // An optional stream is opened too, absent or null: the code has no other way to ask for it.
+    const optionals: ByteStreams = new Map();
+    expect(form.read(bundle, { name: 'a', parts: [] }, optionals)).toEqual({ name: 'a', parts: [], cover: 1 });
+    expect(form.read(bundle, { name: 'a', parts: [], cover: null }, new Map())).toEqual({ name: 'a', parts: [], cover: 1 });
+    expect(optionals).toEqual(new Map([[1, '/cover']]));
+    expect(form.read(bundle, { name: 'a', parts: [] })).toEqual({ name: 'a', parts: [] }); // with no streams to open, absent stays absent
   });
 
   it('writes an output with the tokens it holds as null, and where their streams are', () => {

@@ -162,11 +162,11 @@ code: section {
     | client library that wants a `WebSocket` to be handed a stand-in for one.
 
     channel_shapes: rule(parts.renderer) {
-      must {{ make a `stream` call in the method's own shape: send each `send` as an item of its input stream, each `write` as bytes of the input's byte stream at its `path`, and end its input at `close`; tell the code each output item with `item`, the output's bytes with `data`, and the end with `end`, which carries the result where the output is a single value }}
+      must {{ make a `stream` call in the method's own shape: send each `send` as an item of its input stream, each `write` as bytes of the input's byte stream at its `path`, and end its input at `close`; tell the code each output item with `item`, the output's bytes with `data`, those of each `ByteStream` a result holds at its JSON pointer, kept until the result names it where they come first, and the end with `end`, once every such stream has ended, which carries the result where the output is a single value }}
     }
 
     channel_input_streams: rule(parts.renderer) {
-      must {{ open each `ByteStream` of a `stream` call's input as a stream the code writes with `write` at the field's JSON pointer, whatever the input's JSON holds there, and the whole input that way where it is bytes }}
+      must {{ open each `ByteStream` of a `stream` call's input, an optional one too, as a stream the code writes with `write` at the field's JSON pointer, whatever the input's JSON holds there, absent or null too, and the whole input that way where it is bytes }}
     }
 
     channel_session: rule(parts.renderer) {

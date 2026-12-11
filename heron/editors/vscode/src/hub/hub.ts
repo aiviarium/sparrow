@@ -4,7 +4,7 @@
 import { createHubConnection, openChannel, type HubConnection, type HubConnectionOptions } from "@aiviarium/sparrow-client";
 import WebSocket from "ws";
 import type { Channel, ChannelSink } from "../../../../../go/cmd/sparrow/shell/code.js";
-import { callName, describe, openBody, viewsRoute, type Facet, type Method, type Model, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { describe, openBody, viewsRoute, type Facet, type Method, type Model, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { discover, HubLogin, pickIssuer, signIn, type Secrets } from "./auth";
 import { Problem, Transport, type Fetch } from "./transport";
 
@@ -16,7 +16,8 @@ export interface Calls {
   /** The result of a call, or for a method that answers a stream an iterator of its items. */
   call(me: Method, input: unknown, signal: AbortSignal): Promise<unknown>;
   /** A call of any shape, over a Sparrow session: the HTTP bridge, which `call` goes over, carries server streams alone. `facet` is the name the hub lists it under. */
-  stream?(facet: string, me: Method, input: unknown, sink: ChannelSink, signal: AbortSignal): Promise<Channel> | Channel;
+  /** A call of any shape over a Sparrow session, by the method's name as the session's schema resolves it: a method HTTP can't carry, as a bidirectional byte stream, is there too. */
+  stream?(facet: string, method: string, input: unknown, sink: ChannelSink, signal: AbortSignal): Promise<Channel> | Channel;
 }
 
 /** A view the hub served, with the calls it was resolved for. */
@@ -84,7 +85,7 @@ export class Hub {
     return {
       model,
       call: (me, input, signal) => this.transport.call(model, me, input, signal),
-      stream: async (facet, me, input, sink, signal) => openChannel(await this.session(signal), facet, callName(me), input, sink, signal),
+      stream: async (facet, method, input, sink, signal) => openChannel(await this.session(signal), facet, method, input, sink, signal),
     };
   }
 

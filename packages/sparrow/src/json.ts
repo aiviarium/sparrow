@@ -216,12 +216,19 @@ export class JsonForm {
         for (const [k, e] of Object.entries(x)) {
           const f = fields.find((g) => this.name(d, g) === k);
           if (!f) refuse(path, `${d.name} has no member ${JSON.stringify(k)}`);
-          if (e === null && isOptional(f)) continue;
+          if (e === null && (isOptional(f) || (streams && this.streamOf(f.type)))) continue; // a stream is opened below
           put(out, f.name, this.rd(f.type, e, `${path}.${k}`, pointer(ptr, k), depth + 1, streams));
         }
         if (isSparse(d)) return out;
         for (const f of fields) {
-          if (Object.hasOwn(out, f.name) || isOptional(f) || this.nullable(f.type)) continue;
+          if (Object.hasOwn(out, f.name)) continue;
+          // A byte stream has no JSON form: where the caller opens streams, an optional one is opened as a required one is.
+          const s = streams && this.streamOf(f.type);
+          if (s) {
+            put(out, f.name, this.rd(s, undefined, `${path}.${this.name(d, f)}`, pointer(ptr, this.name(d, f)), depth + 1, streams));
+            continue;
+          }
+          if (isOptional(f) || this.nullable(f.type)) continue;
           const r = this.resolve(f.type);
           if (isByteStream(r)) put(out, f.name, this.rd(r, undefined, `${path}.${this.name(d, f)}`, pointer(ptr, this.name(d, f)), depth + 1, streams)); // whatever JSON holds there, nothing too
           else if (Array.isArray(r) && r[0] === 0) put(out, f.name, []);
@@ -231,6 +238,14 @@ export class JsonForm {
         return out;
       }
     }
+  }
+
+  /** The byte stream a field's type is, optional or not, or undefined. */
+  private streamOf(t: TypeRef): TypeRef | undefined {
+    const r = this.resolve(t);
+    if (isByteStream(r)) return r;
+    if (Array.isArray(r) && r[0] === 2) return this.streamOf(r[1]);
+    return undefined;
   }
 
   private readInt(x: unknown, signed: boolean, path: string): number | bigint {

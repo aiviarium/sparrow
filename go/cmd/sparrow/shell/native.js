@@ -2892,14 +2892,21 @@ class JsonForm {
           const f = fields.find((g) => this.name(d, g) === k);
           if (!f)
             refuse(path, `${d.name} has no member ${JSON.stringify(k)}`);
-          if (e === null && isOptional(f))
+          if (e === null && (isOptional(f) || streams && this.streamOf(f.type)))
             continue;
           put(out, f.name, this.rd(f.type, e, `${path}.${k}`, pointer(ptr, k), depth + 1, streams));
         }
         if (isSparse(d))
           return out;
         for (const f of fields) {
-          if (Object.hasOwn(out, f.name) || isOptional(f) || this.nullable(f.type))
+          if (Object.hasOwn(out, f.name))
+            continue;
+          const s = streams && this.streamOf(f.type);
+          if (s) {
+            put(out, f.name, this.rd(s, undefined, `${path}.${this.name(d, f)}`, pointer(ptr, this.name(d, f)), depth + 1, streams));
+            continue;
+          }
+          if (isOptional(f) || this.nullable(f.type))
             continue;
           const r = this.resolve(f.type);
           if (isByteStream(r))
@@ -2914,6 +2921,14 @@ class JsonForm {
         return out;
       }
     }
+  }
+  streamOf(t) {
+    const r = this.resolve(t);
+    if (isByteStream(r))
+      return r;
+    if (Array.isArray(r) && r[0] === 2)
+      return this.streamOf(r[1]);
+    return;
   }
   readInt(x, signed, path) {
     const what = signed ? "want an integer" : "want an unsigned integer";
@@ -7691,9 +7706,6 @@ function openChannel(session, facetName, method, input, sink, signal, protocol =
     throw new SparrowError(Status.not_found, `facet ${facet.name} has no method ${JSON.stringify(method)}`);
   const m = found.method;
   const form = formOf(facet, protocol);
-  if (!isByteStream(m.output) && !isStream(m.output) && reachesByteStream(m.output, typeIndex(facet.types))) {
-    throw new SparrowError(Status.unimplemented, `${facet.name}.${m.name} answers a value that holds byte streams, which a call of the code bridge doesn't carry`);
-  }
   const streams = new Map;
   let value;
   if (!isStream(m.input)) {
@@ -7748,7 +7760,18 @@ async function pump(call, form, m, sink, signal) {
       sink.end();
     } else {
       const result = await call.result();
-      sink.end(out === T.unit ? {} : { value: form.write(out, result) });
+      if (out === T.unit)
+        return sink.end({});
+      const streams = new Map;
+      const value = form.write(out, result, streams);
+      await Promise.all([...streams].map(async ([token, path]) => {
+        for await (const chunk of call.byteChunks(token))
+          sink.data(path, chunk);
+        sink.data(path, new Uint8Array(0), true);
+      }));
+      if (streams.size)
+        await call.trailers;
+      sink.end({ value });
     }
   } catch (e) {
     if (!signal.aborted)

@@ -167,8 +167,10 @@ export function codeHost(d: Where): CodeHost {
       return calls.call(me, input, signal ?? d.signal);
     },
     async stream(facet, method, input, sink, signal) {
-      const { calls, me } = await find(facet, method);
-      return calls.stream ? calls.stream(facet ?? d.facet, me, input, sink, signal) : serverStream(() => calls.call(me, input, signal), sink, signal);
+      const calls = await d.calls();
+      if (calls.stream) return calls.stream(facet ?? d.facet, method, input, sink, signal);
+      const { me } = await find(facet, method);
+      return serverStream(() => calls.call(me, input, signal), sink, signal);
     },
     async open(t) {
       // The input is a value of the view's input type, which the resolver types.

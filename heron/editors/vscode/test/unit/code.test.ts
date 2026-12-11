@@ -225,8 +225,9 @@ const drained = () => new Promise<void>((r) => setImmediate(r)); // what is queu
 /** The facet's side of `connect`: each call kept for the test to drive, and what the code did to its input recorded. */
 function tcp() {
   const calls: { facet: string; method: string; input: unknown; sink: Parameters<NonNullable<Calls["stream"]>>[3]; signal: AbortSignal; got: unknown[][] }[] = [];
-  const stream: NonNullable<Calls["stream"]> = (facet, me, input, sink, signal) => {
-    const c = { facet, method: me.name, input, sink, signal, got: [] as unknown[][] };
+  const stream: NonNullable<Calls["stream"]> = (facet, method, input, sink, signal) => {
+    if (method === "nope") throw new Error(`facet ${facet} has no method "nope"`); // as the session's schema refuses it
+    const c = { facet, method, input, sink, signal, got: [] as unknown[][] };
     calls.push(c);
     return { send: (v) => void c.got.push(["send", v]), write: (path, bytes, fin) => void c.got.push(["write", path, [...bytes], fin]), close: () => void c.got.push(["close"]) };
   };
@@ -258,11 +259,14 @@ test("a frame's duplex bytes call reaches the facet in order, its output and its
   ]);
   const refused = (await ask(3, "stream", { method: "nope" }))[0].result;
   await drained();
-  assert.deepEqual(said(v), [{ jsonrpc: "2.0", method: "end", params: { id: refused, error: "acme.ports has no method nope" } }], "a method the facet doesn't have ends the call, once its id is answered");
+  assert.deepEqual(said(v), [{ jsonrpc: "2.0", method: "end", params: { id: refused, error: 'facet acme.ports has no method "nope"' } }], "a method the facet doesn't have ends the call, once its id is answered");
   const second = (await ask(4, "stream", { method: "connect" }))[0].result;
   assert.equal(t.calls[1].signal.aborted, false);
   await ask(undefined, "cancel", { id: second });
   assert.equal(t.calls[1].signal.aborted, true);
+  // A method HTTP can't carry, as a bidirectional byte stream, isn't in the facet's HTTP description: the session resolves it.
+  await ask(6, "stream", { method: "Sessions.attach", input: { session: "a" } });
+  assert.deepEqual([t.calls[2].facet, t.calls[2].method], ["acme.ports", "Sessions.attach"]);
   await ask(5, "stream", { method: "connect" });
   v.session.dispose();
   assert.equal(t.calls[2].signal.aborted, true, "closing the editor ends the calls its frame started");

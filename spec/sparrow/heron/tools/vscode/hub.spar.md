@@ -66,6 +66,11 @@ views, so the two draw one view each in their own way and make the same calls.
 <then>a facet can add commands, status bar items, editors and anything else the `vscode` API offers</then>
 </rule>
 
+<rule id="hub_modules_at_start" refs="system.editor_extension">
+<must>start with every window once it has started, connect the hubs the person keeps and run their approved modules then, as again whenever the extension host starts over</must>
+<then>what a module adds, as a file system a workspace folder names, is there in a window that opens with it and after VS Code restarts its extension host, as it does when a window's first folder is added</then>
+</rule>
+
 <rule id="hub_live" refs="system.editor_extension">
 <must>keep the calls of an open view's streams open while it's shown, in the tree while its node is expanded, and close them when the editor closes or the node folds</must>
 </rule>

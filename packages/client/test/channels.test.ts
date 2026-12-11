@@ -39,7 +39,11 @@ async function pair() {
             for await (const v of items) n += Number(v);
             return n;
           },
-          fetch: () => ({ label: 'x', content: 1 }),
+          fetch: async (label: string, ctx: any) => {
+            // Its bytes go before the result that names their stream.
+            await ctx.sendBytes(1, new TextEncoder().encode('hi'), true);
+            return { label, content: 1 };
+          },
           refuse: () => {
             throw new Error('not now');
           },
@@ -104,10 +108,18 @@ describe('openChannel', () => {
     expect(() => openChannel(cli, 'acme.ports', 'nothing', {}, s, never())).toThrow('no method "nothing"');
     expect(() => openChannel(cli, 'acme.ports', 'refuse', null, s, never())).toThrow('ambiguous in facet acme.ports: Ports.refuse, Files.refuse');
     expect(() => openChannel(cli, 'acme.ports', 'connect', { port: 'x' }, s, never())).toThrow('$.port: want an unsigned integer');
-    expect(() => openChannel(cli, 'acme.ports', 'fetch', 'a', s, never())).toThrow('holds byte streams');
     openChannel(cli, 'acme.ports', 'Ports.refuse', null, s, never());
     await ended();
     expect(got.end?.error).toContain('not now');
+  });
+
+  it('carries a result that holds a byte stream: its bytes at their pointer, then the end with the rest', async () => {
+    const cli = await pair();
+    const { s, got, ended } = sink();
+    openChannel(cli, 'acme.ports', 'fetch', 'x', s, never());
+    await ended();
+    expect(got.data).toEqual([['/content', [104, 105], false], ['/content', [], true]]);
+    expect(got.end).toEqual({ value: { label: 'x', content: null } });
   });
 
   it('names a method as Service.method, or by a name no other service has (method_names)', async () => {

@@ -54,11 +54,6 @@ export function openChannel(session: Session, facetName: string, method: string,
   if (!found) throw new SparrowError(Status.not_found, `facet ${facet.name} has no method ${JSON.stringify(method)}`);
   const m = found.method;
   const form = formOf(facet, protocol);
-  // A result names its byte streams once it arrives, and their bytes may arrive before it: they can't be told apart as they come.
-  if (!schema.isByteStream(m.output) && !schema.isStream(m.output) && schema.reachesByteStream(m.output, schema.typeIndex(facet.types))) {
-    throw new SparrowError(Status.unimplemented, `${facet.name}.${m.name} answers a value that holds byte streams, which a call of the code bridge doesn't carry`);
-  }
-
   // The input: a value whose byte streams are tokens the code writes at their JSON pointers, a stream of items, or bytes.
   const streams: ByteStreams = new Map();
   let value: unknown;
@@ -111,7 +106,18 @@ async function pump(call: ClientCall, form: JsonForm, m: schema.Method, sink: Ch
       sink.end();
     } else {
       const result = await call.result();
-      sink.end(out === schema.T.unit ? {} : { value: form.write(out, result) });
+      if (out === schema.T.unit) return sink.end({});
+      // A result names its byte streams; the session keeps the bytes that came before it until they are read here.
+      const streams: ByteStreams = new Map();
+      const value = form.write(out, result, streams);
+      await Promise.all(
+        [...streams].map(async ([token, path]) => {
+          for await (const chunk of call.byteChunks(token)) sink.data(path, chunk);
+          sink.data(path, new Uint8Array(0), true);
+        }),
+      );
+      if (streams.size) await call.trailers;
+      sink.end({ value });
     }
   } catch (e) {
     if (!signal.aborted) sink.end({ error: (e as Error).message });
