@@ -1,0 +1,178 @@
+{
+  "//": "Written by sparrow generate sparrow: each facet as released, which the checker compares the facet with. A facet's entry is kept while its version stays the same.",
+  "facets": [
+    {
+      "name": "acme.sketch",
+      "version": "1.0.0",
+      "hash": "0196c9f61a62c6f221169951b670832963033963bae7cb58ac0633fbdccdae993d",
+      "services": [
+        {
+          "id": 0,
+          "name": "Sketch",
+          "methods": [
+            {
+              "id": 0,
+              "name": "listBoards",
+              "shape": "unary",
+              "input": "unit",
+              "output": "list<Board>",
+              "errors": [],
+              "flags": [
+                "idempotent"
+              ]
+            },
+            {
+              "id": 1,
+              "name": "getBoard",
+              "shape": "unary",
+              "input": "GetBoardInput",
+              "output": "Board",
+              "errors": [],
+              "flags": [
+                "idempotent"
+              ]
+            },
+            {
+              "id": 2,
+              "name": "createBoard",
+              "shape": "unary",
+              "input": "CreateBoardInput",
+              "output": "Board",
+              "errors": [],
+              "flags": []
+            },
+            {
+              "id": 3,
+              "name": "saveBoard",
+              "shape": "unary",
+              "input": "SaveBoardInput",
+              "output": "Board",
+              "errors": [],
+              "flags": []
+            },
+            {
+              "id": 4,
+              "name": "deleteBoard",
+              "shape": "unary",
+              "input": "DeleteBoardInput",
+              "output": "unit",
+              "errors": [],
+              "flags": []
+            }
+          ]
+        }
+      ],
+      "types": [
+        {
+          "id": 64,
+          "kind": "alias",
+          "name": "BoardId",
+          "target": "string"
+        },
+        {
+          "id": 65,
+          "kind": "struct",
+          "name": "Stroke",
+          "fields": [
+            {
+              "tag": 0,
+              "name": "color",
+              "type": "string"
+            },
+            {
+              "tag": 1,
+              "name": "width",
+              "type": "uint"
+            },
+            {
+              "tag": 2,
+              "name": "points",
+              "type": "list<int>"
+            }
+          ]
+        },
+        {
+          "id": 66,
+          "kind": "struct",
+          "name": "Board",
+          "fields": [
+            {
+              "tag": 0,
+              "name": "id",
+              "type": "BoardId"
+            },
+            {
+              "tag": 1,
+              "name": "title",
+              "type": "string"
+            },
+            {
+              "tag": 2,
+              "name": "strokes",
+              "type": "list<Stroke>"
+            },
+            {
+              "tag": 3,
+              "name": "updatedAt",
+              "type": "timestamp"
+            }
+          ]
+        },
+        {
+          "id": 67,
+          "kind": "struct",
+          "name": "GetBoardInput",
+          "fields": [
+            {
+              "tag": 0,
+              "name": "id",
+              "type": "BoardId"
+            }
+          ]
+        },
+        {
+          "id": 68,
+          "kind": "struct",
+          "name": "CreateBoardInput",
+          "fields": [
+            {
+              "tag": 0,
+              "name": "title",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "id": 69,
+          "kind": "struct",
+          "name": "SaveBoardInput",
+          "fields": [
+            {
+              "tag": 0,
+              "name": "id",
+              "type": "BoardId"
+            },
+            {
+              "tag": 1,
+              "name": "strokes",
+              "type": "list<Stroke>"
+            }
+          ]
+        },
+        {
+          "id": 70,
+          "kind": "struct",
+          "name": "DeleteBoardInput",
+          "fields": [
+            {
+              "tag": 0,
+              "name": "id",
+              "type": "BoardId"
+            }
+          ]
+        }
+      ],
+      "sigils": []
+    }
+  ]
+}

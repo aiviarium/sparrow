@@ -7,6 +7,8 @@ import { planView, type Node, type ViewNode } from "../../../../../go/cmd/sparro
 import { nonce } from "../core";
 import { problemV } from "./blocks";
 import type { CommandEnv, Host } from "./commands";
+import type { Code } from "./code";
+import type { FrameServer } from "./frameserver";
 import type { Hubs } from "./hub";
 import { viewPage } from "./page";
 import { fromWebview, type Page } from "./protocol";
@@ -17,7 +19,7 @@ export interface ViewKey {
   hub: string;
   facet: string;
   view: string;
-  input?: { type: number; value: unknown };
+  input?: { type?: number; value: unknown };
 }
 
 export const keyOf = (k: ViewKey): string => JSON.stringify([k.hub, k.facet, k.view, k.input ?? null]);
@@ -32,6 +34,10 @@ export interface OpenView {
 
 export interface PanelDeps {
   hubs: Hubs;
+  /** The code facets bring: whether it runs, and its checked bytes. */
+  code: Code;
+  /** Where the frames of embeds load from. */
+  frames: FrameServer;
   host: () => Host;
   /** A command of a view succeeded: what the tree and other views show of the facet may have changed. */
   changed(hub: string, facet: string): void;
@@ -63,6 +69,14 @@ class Editor implements OpenView, vscode.Disposable {
           shown();
         },
         changed,
+        // An embed's asset runs in a frame of this webview, loaded from the extension's storage of approved code.
+        embeds: {
+          frame: async (f, e) => {
+            const file = await deps.code.load(deps.hubs.at(hub), f, e);
+            return file && deps.frames.serve(file, e);
+          },
+          state: deps.code.state,
+        },
       },
       (m) => void panel.webview.postMessage(m),
       panel.title,
@@ -171,6 +185,7 @@ export class Panels implements vscode.Disposable {
         cspSource: web.cspSource,
         script: web.asWebviewUri(vscode.Uri.joinPath(dist, "webview.js")).toString(),
         font: web.asWebviewUri(vscode.Uri.joinPath(dist, "codicon.ttf")).toString(),
+        frames: await this.deps.frames.origin(),
         css: await this.css,
       },
       title,
@@ -208,8 +223,10 @@ export class Panels implements vscode.Disposable {
       for await (const s of hub.views(key.facet, key.view, key.input, signal)) {
         const f = s.calls.model.facets[key.facet];
         if (!f) throw new Error(`the hub has no facet ${key.facet}`);
-        const t = key.input && f.types[key.input.type];
-        const input = key.input && t ? { type: key.input.type, schema: t.schema, value: key.input.value } : undefined;
+        // An input without a type, as code opens a view with, goes on as it is: the resolver types it as the view's own.
+        const k = key.input;
+        const t = k?.type === undefined ? undefined : f.types[k.type];
+        const input = k && (k.type === undefined ? { value: k.value } : t && { type: k.type, schema: t.schema, value: k.value });
         e.session.show(s.calls, planView(s.calls.model, f, s.view, input), s.said);
       }
       if (!signal.aborted) e.session.end("The view ended.");

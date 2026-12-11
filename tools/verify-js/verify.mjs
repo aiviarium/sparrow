@@ -1306,13 +1306,13 @@ const HUB_FACETS = {
     types: [[0, 64, 'NodeStatus', [[0, 'offline', [0, 3], 0, {}]], 0, {}]],
     service: [0, 'Nodes', [[0, 'watch', 0, [3, 64], [], 0x10, {}]], {}],
   },
-  // sparrow.views 2 (spec/sparrow/views/contract.spar). Scalars: 0 unit, 1 bool, 2 int, 3 uint, 6 string, 10 dynamic.
+  // sparrow.views 2.1 (spec/sparrow/views/contract.spar). Scalars: 0 unit, 1 bool, 2 int, 3 uint, 6 string, 10 dynamic.
   // The four enums, Intent (79), Control (81), Layout (83) and Tone (91), have the sigils 64 to 90.
   'sparrow.views': {
-    version: '2.0.0',
+    version: '2.1.0',
     types: [
       [0, 64, 'View', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'input', 3, 1, {}], [4, 'actions', [0, 65], 1, {}], [5, 'body', [0, 65], 0, {}]], 0, {}],
-      [2, 65, 'Element', [[0, 'text', 6, 0, {}], [1, 'show', 71, 0, {}], [2, 'form', 73, 0, {}], [3, 'action', 78, 0, {}], [4, 'link', 74, 0, {}], [5, 'section', 75, 0, {}], [6, 'collection', 84, 0, {}], [7, 'record', 87, 0, {}], [8, 'content', 89, 0, {}], [9, 'metric', 90, 0, {}], [10, 'notice', 92, 0, {}], [11, 'tabs', 82, 0, {}]], {}],
+      [2, 65, 'Element', [[0, 'text', 6, 0, {}], [1, 'show', 71, 0, {}], [2, 'form', 73, 0, {}], [3, 'action', 78, 0, {}], [4, 'link', 74, 0, {}], [5, 'section', 75, 0, {}], [6, 'collection', 84, 0, {}], [7, 'record', 87, 0, {}], [8, 'content', 89, 0, {}], [9, 'metric', 90, 0, {}], [10, 'notice', 92, 0, {}], [11, 'tabs', 82, 0, {}], [12, 'embed', 93, 0, {}]], {}],
       [0, 66, 'Call', [[0, 'method', 3, 0, {}], [1, 'set', [0, 67], 1, {}]], 0, {}],
       [0, 67, 'Assign', [[0, 'to', 68, 0, {}], [1, 'from', 69, 0, {}]], 0, {}],
       [3, 68, 'Path', [0, 3], {}],
@@ -1340,6 +1340,7 @@ const HUB_FACETS = {
       [0, 90, 'Metric', [[0, 'call', 66, 1, {}], [1, 'path', 68, 1, {}], [2, 'label', 6, 1, {}], [3, 'of', 68, 1, {}]], 0, {}],
       [1, 91, 'Tone', [86, 87, 88, 89, 90], {}],
       [0, 92, 'Notice', [[0, 'tone', 91, 0, {}], [1, 'title', 6, 1, {}], [2, 'text', 6, 0, {}]], 0, {}],
+      [0, 93, 'Embed', [[0, 'web', 6, 0, {}], [1, 'height', 3, 1, {}], [2, 'fallback', [0, 65], 1, {}]], 0, {}],
     ],
     sigils: [
       [64, 'Intent.normal', 0, {}], [65, 'Intent.primary', 0, {}], [66, 'Intent.destructive', 0, {}], [67, 'Control.text', 0, {}], [68, 'Control.multiline', 0, {}], [69, 'Control.markdown', 0, {}], [70, 'Control.code', 0, {}], [71, 'Control.secret', 0, {}], [72, 'Control.choice', 0, {}], [73, 'Control.toggle', 0, {}], [74, 'Control.number', 0, {}], [75, 'Control.date', 0, {}], [76, 'Control.time', 0, {}], [77, 'Control.dateTime', 0, {}], [78, 'Control.file', 0, {}], [79, 'Layout.list', 0, {}], [80, 'Layout.table', 0, {}], [81, 'Layout.grid', 0, {}], [82, 'Layout.tree', 0, {}], [83, 'Layout.timeline', 0, {}], [84, 'Layout.board', 0, {}], [85, 'Layout.log', 0, {}], [86, 'Tone.neutral', 0, {}], [87, 'Tone.info', 0, {}], [88, 'Tone.positive', 0, {}], [89, 'Tone.caution', 0, {}], [90, 'Tone.critical', 0, {}]

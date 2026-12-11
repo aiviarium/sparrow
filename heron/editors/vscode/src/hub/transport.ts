@@ -92,6 +92,13 @@ export class Transport {
     return res.json();
   }
 
+  /** The bytes of an asset by its hash (sparrow.views.code), for the caller to check. */
+  async asset(hash: string, signal?: AbortSignal): Promise<Uint8Array> {
+    const res = await this.send(`/sparrow/assets/${encodeURIComponent(hash)}`, { signal });
+    if (!res.ok) throw await problemOf(res);
+    return new Uint8Array(await res.arrayBuffer());
+  }
+
   /**
    * A call of a method: its result, or for a method whose output is a stream
    * an iterator of its items that ends when the stream does, as `signal` may

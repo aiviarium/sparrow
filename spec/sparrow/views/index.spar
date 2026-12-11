@@ -4,6 +4,7 @@ include(
   "./serving.spar",
   "./derived.spar",
   "./rendering.spar",
+  "./code.spar",
 )
 
 @display("Drawn from descriptions")
@@ -34,17 +35,12 @@ no_layout: nongoal {{
 }}
 
 no_code: nongoal {{
-  Scripts, expressions, conditions or templates in a view. What a view can't say is a gap in
-  the description, filled by a new element in a later version or by a view a facet builds
-  itself.
+  Scripts, expressions, conditions or templates in a view. A view is a value; what it can't
+  say is a gap in the description, filled by a new element in a later version, or drawn by
+  [code](#views.code) the facet brings as an asset and the view names.
 }}
 
-no_ui_modules: nongoal {{
-  Code a facet ships to draw its own screens. A view is the whole of what a facet says about
-  how it's shown.
-}}
-
-| A [view](#views.model.view) is a typed Sparrow value, of the types of the `sparrow.views` v2
+| A [view](#views.model.view) is a typed Sparrow value, of the types of the `sparrow.views` v2.1
 | interface, that says what to show of one facet and which of its calls to make: collections
 | of the things the facet keeps, a thing's record, content, metrics, notices, forms over a
 | method's input, commands, links to other views, sections and tabs. Each element says what
@@ -55,7 +51,9 @@ no_ui_modules: nongoal {{
 | and style. It names the facet's
 | methods and fields by id rather than repeating them, so the facet's schema and its
 | [descriptions](#views.descriptions) give every label, choice and check. A
-| [renderer](#parts.renderer) draws it and makes the calls; nothing in a view runs.
+| [renderer](#parts.renderer) draws it and makes the calls; nothing in a view runs. Where a
+| facet wants a screen or a command of its own, a view's `embed` names a web asset and its
+| manifest a module, which a client runs once the person approves them ([code](#views.code)).
 |
 | Every facet has views. The hub serves them from its `sparrow.views` facet: a facet's
 | authored views travel in its definition, as its `sparrow.views` annotation or as the
@@ -68,4 +66,4 @@ no_ui_modules: nongoal {{
 | A static view is part of its facet's definition, or an [asset](#assets) the definition names
 | by hash, so it arrives, changes and leaves with the facet, under the facet's hash. A node
 | hands no file to its hub over its link: the hub gets a view asset where it gets every asset.
-| No facet brings code to its clients.
+| Code a facet brings is an asset too, named by hash, and runs only where a person approves it.

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/admin"
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/bridge/host"
 	"github.com/aiviarium/sparrow/go/bridge/httphost"
 	"github.com/aiviarium/sparrow/go/cbor"
@@ -552,6 +553,14 @@ func TestOpenAPIForRenderers(t *testing.T) {
 			return []string{"track", "summary", ""} // "track" is in the annotation too
 		}
 		return nil
+	}, func(f *schema.Facet) []viewsiface.Code {
+		if f.Name != "acme.plain" {
+			return nil
+		}
+		return []viewsiface.Code{
+			{Entry: assets.Entry{Hash: []byte{1, 0xfb}, Kind: viewsiface.WebKind, MediaType: viewsiface.WebMediaType, Size: 9, Name: "board"}},
+			{Entry: assets.Entry{Hash: []byte{1, 2}, Kind: viewsiface.ModuleKind, MediaType: viewsiface.ModuleMedia, Size: 4}, Hosts: []string{"vscode"}},
+		}
 	})
 	b, err := json.Marshal(doc)
 	if err != nil {
@@ -566,8 +575,11 @@ func TestOpenAPIForRenderers(t *testing.T) {
 		"x-sparrow-icon": "package", "x-sparrow-views": []any{"audit", "summary", "track"}}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("the tag of acme.crates is %v, want %v", got, want)
 	}
-	if got, want := tags["acme.plain"], map[string]any{"name": "acme.plain", "x-sparrow-version": "1.0.0", "x-sparrow-title": "acme.plain"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("the tag of a facet with no descriptions is %v, want %v", got, want)
+	if got, want := tags["acme.plain"], map[string]any{"name": "acme.plain", "x-sparrow-version": "1.0.0", "x-sparrow-title": "acme.plain", "x-sparrow-code": []any{
+		map[string]any{"kind": "sparrow.web", "name": "board", "hash": "Afs", "mediaType": "text/html", "size": 9.0},
+		map[string]any{"kind": "sparrow.module", "hash": "AQI", "mediaType": "text/javascript", "size": 4.0, "hosts": []any{"vscode"}},
+	}}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the tag of a facet with no descriptions and code is %v, want %v", got, want)
 	}
 	if got, want := tags["acme.own"], map[string]any{"name": "acme.own", "x-sparrow-version": "1.0.0", "x-sparrow-title": "acme.own", "x-sparrow-own-views": true}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("the tag of a facet that builds its own views is %v, want %v", got, want)
@@ -628,7 +640,7 @@ func TestOpenAPISemantics(t *testing.T) {
 		}
 	}
 	sc := (&schema.Schema{Format: schema.Format, Name: "hub", Annotations: schema.Annotations{}, Facets: []schema.Facet{f}}).Canonical()
-	b2, err := json.Marshal(httphost.OpenAPI(sc, false, nil))
+	b2, err := json.Marshal(httphost.OpenAPI(sc, false, nil, nil))
 	if err != nil {
 		t.Fatal(err)
 	}

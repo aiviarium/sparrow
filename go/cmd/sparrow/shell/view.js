@@ -62,7 +62,7 @@ export function describe(doc) {
   for (const t of doc.tags ?? []) {
     facets[t.name] = {
       name: t.name, description: t.description, version: t['x-sparrow-version'], title: t['x-sparrow-title'] ?? t.name, icon: t['x-sparrow-icon'],
-      own: !!t['x-sparrow-own-views'], provider: t['x-sparrow-views-provider'], views: t['x-sparrow-views'], methods: {}, types: {},
+      own: !!t['x-sparrow-own-views'], provider: t['x-sparrow-views-provider'], views: t['x-sparrow-views'], code: t['x-sparrow-code'] ?? [], methods: {}, types: {},
     }
   }
   for (const [key, schema] of Object.entries(schemas)) {
@@ -121,6 +121,7 @@ export function routeOf(hash) {
   try {
     const i = JSON.parse(p.get('input'))
     if (Number.isInteger(i?.type)) route.input = { type: i.type, value: i.value }
+    else if (i && 'value' in i) route.input = { value: i.value } // typed by the view it opens
   } catch { /* no input, or none that reads */ }
   return route
 }
@@ -505,6 +506,8 @@ export function plan(m, f, elements, at = {}) {
  */
 export function planView(m, f, v, input) {
   const out = { title: v.title ?? f.title, summary: v.summary, icon: v.icon ?? f.icon, actions: [], body: [] }
+  // An input without a type, as code opens a view with (sparrow.views.code), is the view's.
+  if (input && input.type === undefined && f.types[v.input]) input = { type: v.input, schema: f.types[v.input].schema, value: input.value }
   if (input?.type !== v.input) {
     out.body = [note(v.input === undefined ? 'The view takes no input, and the link built one.' : 'The view takes an input, and the link built none or another.')]
     return out
@@ -530,8 +533,16 @@ function element(m, f, el, at) {
     case 'record': return record(m, f, x, at)
     case 'content': return content(m, f, x, at)
     case 'metric': return metric(m, f, x, at)
+    case 'embed': return embed(m, f, x, at)
   }
   return undefined // a variant of a later version
+}
+
+// An embed: the web asset it names where the facet's manifest has it, and
+// what to draw instead wherever it doesn't run (sparrow.views.code).
+function embed(m, f, x, at) {
+  const asset = (f.code ?? []).find((e) => e.kind === 'sparrow.web' && e.name === x.web)
+  return { t: 'embed', web: x.web, asset, height: x.height, item: at.item?.value, input: at.input?.value, fallback: plan(m, f, x.fallback ?? [], at) }
 }
 
 const section = (m, f, x, at) => ({ t: 'section', title: x.title, summary: x.summary, icon: x.icon, collapsed: !!x.collapsed, body: plan(m, f, x.body, at) })

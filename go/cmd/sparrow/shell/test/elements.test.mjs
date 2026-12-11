@@ -402,3 +402,13 @@ test('a method has the effect its route says, or else the first word of its name
   assert.deepEqual(Object.values(notes.facets['acme.notes'].methods).map((x) => x.effect), ['read', 'read', 'create', 'update', 'run', 'delete'])
   assert.deepEqual(Object.values(tf.methods).map((x) => x.effect), ['read', 'read', 'read', 'run', 'delete', 'read', 'read', 'read'])
 })
+
+test('an embed plans with the web asset the manifest lists, or with none and its fallback to draw', () => {
+  const asset = { kind: 'sparrow.web', name: 'editor', hash: 'AQ', mediaType: 'text/html', size: 1 }
+  const withCode = { ...tf, code: [asset] }
+  const el = { embed: { web: 'editor', height: 240, fallback: [{ text: 'No editor.' }] } }
+  const [found] = plan(tm, withCode, [el])
+  assert.deepEqual([found.t, found.asset, found.height, found.fallback.map((n) => n.text)], ['embed', asset, 240, ['No editor.']])
+  assert.equal(plan(tm, tf, [el])[0].asset, undefined)
+  assert.equal(plan(tm, withCode, [{ embed: { web: 'other' } }])[0].asset, undefined)
+})

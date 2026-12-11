@@ -22,6 +22,9 @@ jsonrpc: package(version = "3.0", requires = ["std/types@3", "std/apis@3"]) {
     length_prefixed: Self
     /// One message per WebSocket frame.
     websocket: Self
+    /// One message per `postMessage`, between a window and a frame or a
+    /// webview.
+    post_message: Self
   }
 
   /// Binds a service's calls to JSON-RPC methods and its notifications to

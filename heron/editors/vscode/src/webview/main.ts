@@ -4,6 +4,7 @@
 import type { Block, CommandV, EntryV, FieldV, FromWebview, Page, ProblemV, ShowItemV, Status, ToWebview } from "../hub/protocol";
 import { badge, body, h, icon, link, md, picture, problem, spinner, table, time, to, tones, toneIcons, tree, type Kid } from "./dom";
 import { entries } from "./entry";
+import { embed, embedOf, resize, toFrame, watchTheme } from "./frames";
 
 declare function acquireVsCodeApi(): { postMessage(m: FromWebview): void };
 const host = acquireVsCodeApi();
@@ -236,6 +237,7 @@ function block(b: Block): HTMLElement {
     case "metric": return metric(b);
     case "show": return show(b);
     case "form": case "action": return form(b, readers.get(b.id)?.read() ?? {});
+    case "embed": return embed(b, render);
   }
 }
 
@@ -311,7 +313,13 @@ function replace(b: Block) {
 }
 
 window.addEventListener("message", (e: MessageEvent<ToWebview>) => {
+  // What an embed's code says goes to the host as it is; the host reads it as data.
+  const from = embedOf(e.source);
+  if (from !== undefined) return send({ t: "bridge", id: from, msg: e.data });
   if (e.data?.t === "page") page(e.data.page);
   else if (e.data?.t === "block") replace(e.data.block);
+  else if (e.data?.t === "frame") toFrame(e.data.id, e.data.msg);
+  else if (e.data?.t === "resize") resize(e.data.id, e.data.height);
 });
+watchTheme((theme) => send({ t: "theme", theme }));
 host.postMessage({ t: "ready" });

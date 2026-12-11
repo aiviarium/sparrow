@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aiviarium/sparrow/go/assets"
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/schema"
 )
@@ -56,6 +57,7 @@ func every() *View {
 			{Tag: ElementMetric, Metric: Metric{Call: &Call{Method: 5}, Path: []uint64{0}, Label: "Count", Of: []uint64{1}}},
 			{Tag: ElementNotice, Notice: Notice{Tone: ToneCaution, Title: "Careful", Text: "It *is*."}},
 			{Tag: ElementTabs, Tabs: []Section{{Title: "One", Body: []Element{}}, {Title: "Two", Body: []Element{}}}},
+			{Tag: ElementEmbed, Embed: Embed{Web: "board", Height: 480, Fallback: []Element{{Tag: ElementText, Text: "Open it in a client that runs code."}}}},
 		}}
 }
 
@@ -127,5 +129,27 @@ func TestAuthored(t *testing.T) {
 	}
 	if got := Authored(schema.Annotations{Annotation: ok}); string(got["parcel.detail"]) == "" {
 		t.Error("an authored view keeps its encoding")
+	}
+}
+
+// TestCodeAssets: a manifest's code assets are its web assets of the media
+// type and a name, the first of each name, and its modules with the hosts
+// their meta lists (sparrow.views.code).
+func TestCodeAssets(t *testing.T) {
+	meta := cbor.AppendText(cbor.AppendMapHead(nil, 2), "acme")
+	meta = cbor.AppendText(meta, "x")
+	meta = cbor.AppendText(meta, "hosts")
+	meta = cbor.AppendText(cbor.AppendArrayHead(meta, 1), "vscode")
+	web := func(name, media string) assets.Entry {
+		return assets.Entry{Hash: []byte{1}, Kind: WebKind, MediaType: media, Size: 1, Name: name}
+	}
+	m := &assets.Manifest{Assets: []assets.Entry{
+		web("board", WebMediaType), web("board", WebMediaType), web("", WebMediaType), web("plain", "text/plain"),
+		{Hash: []byte{1}, Kind: ModuleKind, MediaType: ModuleMedia, Size: 1, Meta: meta},
+		{Hash: []byte{1}, Kind: ModuleKind, MediaType: ModuleMedia, Size: 1},
+	}}
+	got := CodeAssets(m)
+	if len(got) != 3 || got[0].Name != "board" || got[1].Kind != ModuleKind || !slices.Equal(got[1].Hosts, []string{"vscode"}) || got[2].Hosts != nil {
+		t.Fatalf("CodeAssets = %+v", got)
 	}
 }

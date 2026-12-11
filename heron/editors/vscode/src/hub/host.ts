@@ -24,6 +24,7 @@ export function vscodeHost(d: HostDeps): Host {
       return p && { value: p.value };
     },
     info: (text) => void vscode.window.showInformationMessage(text),
+    warn: (text) => void vscode.window.showWarningMessage(text),
     fail(text, signInTo) {
       const signIn = "Sign In";
       void vscode.window.showErrorMessage(text, ...(signInTo ? [signIn] : [])).then((pressed) => {

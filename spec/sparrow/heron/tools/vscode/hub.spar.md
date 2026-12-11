@@ -48,8 +48,22 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_webview_csp" refs="system.editor_extension">
-<must>give each view's webview a content security policy of `default-src 'none'`, styles and its one script only by a nonce made afresh for each webview, images only from the extension's own files, `data:` and blobs the extension hands it, and no network, and make every call in the extension host, never in the webview</must>
-<then>a view, or a value it shows, can't run code or reach the network from the webview</then>
+<must>give each view's webview a content security policy of `default-src 'none'`, styles and its one script only by a nonce made afresh for each webview, images only from the extension's own files, `data:` and blobs the extension hands it, frames only from the loopback address on which the extension serves [approved code](#sparrow.views.code.approval), and no network, and make every call in the extension host, never in the webview</must>
+<then>a view, or a value it shows, can't run code or reach the network from the webview; only code the person approved runs, in a frame of its own</then>
+</rule>
+
+<rule id="hub_code_approval" refs="system.editor_extension">
+<must>ask before it runs a facet's [code](#sparrow.views.code) whose hash the person hasn't approved for that hub, with a modal message naming the facet, the asset and the hub, offering `Run` and `Always`, keep the hashes approved for each hub in the extension's global state, and follow the `sparrow.code.approve` setting: `ask`, the default, `always`, which `Always` sets, and `never`</must>
+</rule>
+
+<rule id="hub_embeds" refs="system.editor_extension">
+<must>draw an embed by keeping its web asset's checked bytes in the extension's global storage, under their hash, serving them by hash on `127.0.0.1` with `Content-Security-Policy: sandbox`, as a webview's frames load nothing of the webview's own, and loading them in a sandboxed frame of the view's webview, without `allow-same-origin`, and pass its [bridge](#sparrow.views.code.bridge) messages through the webview to the extension host, which answers them and makes their calls</must>
+<then>a facet's own editor runs in VS Code as in the hub's shell, and holds no token</then>
+</rule>
+
+<rule id="hub_modules" refs="system.editor_extension">
+<must>run a facet's module asset whose `meta.hosts` names `vscode` in the extension host, from its checked bytes in the global storage, once the hub's facets are listed and the module is approved, calling `activate(bridge, vscode)`, and dispose of it when the facet leaves the list, its hash changes or the hub is removed</must>
+<then>a facet can add commands, status bar items, editors and anything else the `vscode` API offers</then>
 </rule>
 
 <rule id="hub_live" refs="system.editor_extension">

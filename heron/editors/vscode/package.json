@@ -352,6 +352,22 @@
             "default": [],
             "scope": "application",
             "markdownDescription": "The Sparrow hubs the Sparrow side bar lists, by their web addresses, such as `https://hub.example.com`. `Sparrow: Add Hub…` adds one, `Sparrow: Remove Hub` removes one. Sign-ins are kept in the editor's secret storage, never in settings."
+          },
+          "sparrow.code.approve": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "always",
+              "never"
+            ],
+            "enumDescriptions": [
+              "Ask before running code a facet brings, once for each hub and build of it.",
+              "Run the code of every hub without asking.",
+              "Run no code. Views draw what they say to draw in its place."
+            ],
+            "default": "ask",
+            "scope": "application",
+            "markdownDescription": "Whether the code that a hub's facets bring, their own editors and commands, runs in the editor. `Always` beside a question sets it to `always`."
           }
         }
       }

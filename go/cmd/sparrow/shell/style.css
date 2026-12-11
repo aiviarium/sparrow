@@ -15,7 +15,7 @@ a:not([href]) { color: inherit }
 button, input, select, textarea { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: .3rem; padding: .25rem .5rem }
 button { cursor: pointer }
 button:hover:not(:disabled) { border-color: var(--accent) }
-button[type=submit], dialog button[value=ok] { background: var(--accent); border-color: var(--accent); color: var(--accent-text) }
+button[type=submit], dialog button[value=ok], dialog button[value=run] { background: var(--accent); border-color: var(--accent); color: var(--accent-text) }
 form.action button[type=submit] { background: var(--panel); border-color: var(--line); color: var(--text) }
 button.primary, form.action button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text) }
 button.destructive, form.action button.destructive, dialog button.destructive { background: var(--error-bg); border-color: var(--error); color: var(--error) }
@@ -205,3 +205,8 @@ dialog .buttons { display: flex; gap: .5rem; justify-content: flex-end }
   main { padding: 1rem }
   dl { grid-template-columns: 1fr }
 }
+
+/* Code a facet brings: a frame of the view's width, the whole view where it is the only element. */
+.embed iframe { display: block; width: 100%; border: 0 }
+.fills .embed iframe { height: calc(100vh - 14rem); min-height: 20rem }
+.toast { position: fixed; right: 1rem; bottom: 1rem; max-width: 24rem; z-index: 10; background: var(--panel); border: 1px solid var(--line) }

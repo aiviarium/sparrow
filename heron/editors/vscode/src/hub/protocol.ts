@@ -150,7 +150,9 @@ export type Block =
   | { t: "metric"; id: string; status: Status; label: string; text?: string; tone?: Tone; share?: number }
   | { t: "show"; id: string; status: Status; head?: string[]; items: ShowItemV[]; list: boolean }
   | ({ t: "form" } & FormV)
-  | ({ t: "action" } & FormV);
+  | ({ t: "action" } & FormV)
+  /** A web asset of the facet in a frame, once the person lets it run; else what the view says to draw in its place. */
+  | { t: "embed"; id: string; status: Status; title: string; src?: string; height?: number; fill: boolean; fallback: Block[] };
 
 /** A form or an action: a button that makes a call, and the entries that ask for its input. */
 export interface FormV {
@@ -178,8 +180,18 @@ export interface Page {
   failed?: ProblemV;
 }
 
-/** Host to webview. */
-export type ToWebview = { t: "page"; page: Page } | { t: "block"; block: Block };
+/** How VS Code looks, for the code an embed runs: its kind, and its colours and fonts as CSS values by the names of `sparrow.views.code`. */
+export interface ThemeV {
+  kind: "light" | "dark" | "contrast";
+  tokens: Record<string, string>;
+}
+
+/** Host to webview. A `frame` message goes on into the embed's frame; `resize` is the height its code asked for. */
+export type ToWebview =
+  | { t: "page"; page: Page }
+  | { t: "block"; block: Block }
+  | { t: "frame"; id: string; msg: unknown }
+  | { t: "resize"; id: string; height: number };
 
 /** Webview to host. */
 export type FromWebview =
@@ -194,9 +206,20 @@ export type FromWebview =
   | { t: "save"; id: string }
   | { t: "external"; url: string }
   | { t: "reopen" }
-  | { t: "signIn" };
+  | { t: "signIn" }
+  /** What the frame of an embed said, a JSON-RPC message of the code bridge. */
+  | { t: "bridge"; id: string; msg: unknown }
+  | { t: "theme"; theme: ThemeV };
 
 const str = (x: unknown): x is string => typeof x === "string";
+
+/** A theme as the host takes it: a known kind and the tokens that are text. */
+function themeOf(t: unknown): ThemeV | undefined {
+  if (typeof t !== "object" || t === null) return undefined;
+  const { kind, tokens } = t as Record<string, unknown>;
+  if ((kind !== "light" && kind !== "dark" && kind !== "contrast") || typeof tokens !== "object" || tokens === null) return undefined;
+  return { kind, tokens: Object.fromEntries(Object.entries(tokens).filter(([, v]) => str(v))) as Record<string, string> };
+}
 
 /** A message from a webview as the host takes it: one of its own kinds with the right parts, or none. */
 export function fromWebview(m: unknown): FromWebview | undefined {
@@ -217,6 +240,12 @@ export function fromWebview(m: unknown): FromWebview | undefined {
       return str(x.id) && typeof x.entered === "object" && x.entered !== null && !Array.isArray(x.entered) ? { t: "submit", id: x.id, entered: x.entered as Record<string, unknown> } : undefined;
     case "external":
       return str(x.url) ? { t: "external", url: x.url } : undefined;
+    case "bridge":
+      return str(x.id) && typeof x.msg === "object" && x.msg !== null ? { t: "bridge", id: x.id, msg: x.msg } : undefined;
+    case "theme": {
+      const theme = themeOf(x.theme);
+      return theme && { t: "theme", theme };
+    }
   }
   return undefined;
 }

@@ -1,14 +1,19 @@
 // The hub client of the desktop extension: the `sparrow.hubs` setting and its
 // commands, signing in, the Sparrow tree and the editors of views. The
 // browser build leaves it out (sparrow.heron.tools.vscode.hub_desktop_only).
+import { join } from "node:path";
 import * as vscode from "vscode";
+import { Code } from "./code";
 import { askFilters, intended, pickCommand, runCommand } from "./commands";
+import { FrameServer } from "./frameserver";
 import { Hub, Hubs, unauthenticated } from "./hub";
 import { vscodeHost } from "./host";
 import { hubUrl, hubUrlProblem, readHubs, withHub, withoutHub } from "./hubs";
 import type { CollectionItem, EntryItem } from "./items";
 import type { Node } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { Modules } from "./modules";
 import { Panels, type OpenView } from "./panels";
+import type { ThemeV } from "./protocol";
 import { HubTree } from "./tree";
 
 /** What the extension's tests reach of the hub client. */
@@ -23,16 +28,38 @@ export interface HubApi {
 const settings = () => vscode.workspace.getConfiguration("sparrow");
 const configured = () => readHubs(settings().get("hubs"));
 
+/** The kind of VS Code's theme, as code is told it. */
+const kindOf = (k: vscode.ColorThemeKind): ThemeV["kind"] => (k === vscode.ColorThemeKind.Light ? "light" : k === vscode.ColorThemeKind.Dark ? "dark" : "contrast");
+
 export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
   const hubs = new Hubs(ctx.secrets);
   const tree = new HubTree(hubs, configured);
+  // The code facets bring runs once the person approves it (sparrow.heron.tools.vscode.hub_code_approval): the answers are kept in the global state.
+  const code = new Code({
+    setting: () => settings().get<string>("code.approve") ?? "ask",
+    always: () => Promise.resolve(settings().update("code.approve", "always", vscode.ConfigurationTarget.Global)),
+    ask: async (text) => {
+      const [run, always] = ["Run", "Always"] as const;
+      const pressed = await vscode.window.showWarningMessage(text, { modal: true }, run, always);
+      return pressed === run || pressed === always ? pressed : undefined;
+    },
+    get: (key) => ctx.globalState.get(key),
+    set: (key, value) => Promise.resolve(ctx.globalState.update(key, value)),
+    dir: join(ctx.globalStorageUri.fsPath, "code"),
+  });
+  const frames = new FrameServer();
   const host = vscodeHost({
     panels: () => panels,
     open: (to) => panels.open(to).then(() => undefined),
     signIn: (hub) => Promise.resolve(vscode.commands.executeCommand("sparrow.signIn", hub)),
   });
+  const modules = new Modules(code, { host, vscode, theme: () => ({ kind: kindOf(vscode.window.activeColorTheme.kind), tokens: {} }) });
+  /** Lists the hubs' facets again, for the modules they bring. */
+  const listed = () => void modules.sync(hubs.sync(configured()));
   const panels = new Panels(ctx.extensionUri, {
     hubs,
+    code,
+    frames,
     host: () => host,
     changed: (hub, facet) => tree.outline.reload(hub, facet),
     signIn: async (hub) => void (await vscode.commands.executeCommand("sparrow.signIn", hub)),
@@ -88,6 +115,8 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     view,
     tree,
     panels,
+    modules,
+    frames,
     vscode.commands.registerCommand("sparrow.addHub", async () => {
       const text = await vscode.window.showInputBox({
         title: "Sparrow: Add Hub", prompt: "The hub's web address", placeHolder: "https://hub.example.com",
@@ -118,16 +147,19 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
         void vscode.window.showErrorMessage(`Sparrow: ${e instanceof Error ? e.message : e}`);
       }
       tree.refresh();
+      listed();
     }),
     vscode.commands.registerCommand("sparrow.signOut", async (arg?: unknown) => {
       const hub = await pick(arg, "Sign out of which hub?");
       if (!hub) return;
       await hub.signOut();
       tree.refresh();
+      listed();
     }),
     vscode.commands.registerCommand("sparrow.refresh", () => {
       for (const h of configured()) hubs.at(h).reload();
       tree.refresh();
+      listed();
     }),
     vscode.commands.registerCommand("sparrow.openView", openView),
     vscode.commands.registerCommand("sparrow.entry.open", async (arg?: unknown) => {
@@ -166,7 +198,10 @@ export function activateHubs(ctx: vscode.ExtensionContext): HubApi {
     view.onDidCollapseElement((e) => tree.outline.collapsed(e.element)),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("sparrow.hubs")) tree.refresh();
+      if (e.affectsConfiguration("sparrow.hubs") || e.affectsConfiguration("sparrow.code.approve")) listed();
     }),
+    vscode.window.onDidChangeActiveColorTheme(() => modules.theme()),
   );
+  listed();
   return { hubs: configured, hub: (url) => hubs.at(url), tree, views: () => panels.list(), onDidOpenView: panels.onDidOpen.event };
 }

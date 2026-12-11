@@ -57,6 +57,7 @@ lane_go() {
   step "sparrow.hub.admin from its Sparrow source"; adminiface/heron/generate.sh --check
   step "sparrow.views from the spec's contract"; viewsiface/heron/generate.sh --check
   step "sparrow.web.assets from the spec's contract"; assets/heron/generate.sh --check
+  step "the sketch example's facet from its Sparrow source"; examples/sketch/heron/generate.sh --check
   step go-check-sumtype; gopath=$(go env GOPATH); PATH="$PATH:$gopath/bin"; need go-check-sumtype "mise install"; go-check-sumtype ./...
   step "the language core's generated code is current"
   gen=$(mktemp -d "$root/.cache/gen.XXXXXX"); trap 'rm -rf "$gen"' EXIT
@@ -141,7 +142,7 @@ lane_lint() {
   step shellcheck
   if have shellcheck; then
     # Heron's other scripts, heron/scripts/*.sh, are not checked yet.
-    shellcheck -x scripts/* go/adminiface/heron/generate.sh go/viewsiface/heron/generate.sh go/assets/heron/generate.sh e2e/browser/run.sh heron/scripts/install.sh
+    shellcheck -x scripts/* go/adminiface/heron/generate.sh go/viewsiface/heron/generate.sh go/assets/heron/generate.sh go/examples/sketch/heron/generate.sh e2e/browser/run.sh heron/scripts/install.sh
   else echo "check: no shellcheck, skipped"; fi
   step actionlint
   if have actionlint; then actionlint; else echo "check: no actionlint, skipped"; fi

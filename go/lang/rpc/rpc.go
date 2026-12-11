@@ -249,7 +249,7 @@ type JSONAPI struct {
 	// API is the contract service it binds, Binding the binding.
 	API      *resolve.Node
 	Binding  *bind.Binding
-	Framing  string // http, content_length, length_prefixed or websocket
+	Framing  string // http, content_length, length_prefixed, websocket or post_message
 	Encoding string // json or cbor
 	Batch    bool
 	Servers  []string

@@ -42,6 +42,8 @@ test("the manifest: the Sparrow container and tree, the hub commands and setting
   assert.match(manifest.contributes.views.sparrow[0].when, /!isWeb/);
   const hubs = manifest.contributes.configuration.flatMap((c: any) => Object.entries(c.properties)).find(([k]: [string]) => k === "sparrow.hubs");
   assert.deepEqual(hubs?.[1].items, { type: "string" });
+  const approve = manifest.contributes.configuration.flatMap((c: any) => Object.entries(c.properties)).find(([k]: [string]) => k === "sparrow.code.approve");
+  assert.deepEqual([approve?.[1].enum, approve?.[1].default, approve?.[1].scope], [["ask", "always", "never"], "ask", "application"], "code runs after a question, unless the person chose otherwise for every hub");
   const sparrow = manifest.contributes.commands.filter((c: any) => c.category === "Sparrow").map((c: any) => c.title);
   assert.deepEqual(sparrow, ["Add Hub…", "Remove Hub", "Sign In", "Sign Out", "Refresh", "Open View", "Open", "Primary Action", "Destructive Action", "Actions…", "Add", "Search", "Set Filters", "Load More", "View Actions…"]);
   const palette = Object.fromEntries(manifest.contributes.menus.commandPalette.map((m: any) => [m.command, m.when]));
@@ -63,7 +65,7 @@ test("the tree: a hub, and its facets by title with version, icon and tooltip, f
   const m = readModel(parcels);
   m.facets["acme.parcels"].icon = "package";
   m.facets["acme.parcels"].description = "Parcels and their labels.";
-  const other = { name: "acme.admin", title: "Admin", version: "2.1.0", icon: "unheard-of", own: false, methods: {}, types: {} };
+  const other = { name: "acme.admin", title: "Admin", version: "2.1.0", icon: "unheard-of", own: false, code: [], methods: {}, types: {} };
   const [b, a] = byTitle([other, ...Object.values(m.facets)]);
   assert.equal(b.name, "acme.parcels", "acme.parcels comes before Admin");
   assert.deepEqual(itemOf({ kind: "facet", hub: "https://hub.example", facet: b }), {
@@ -78,15 +80,16 @@ test("the tree: a hub, and its facets by title with version, icon and tooltip, f
 });
 
 test("the webview: nothing by default, its style and script only by its own nonce, no network", () => {
-  const csp = viewPolicy("abc", "vscode-resource:");
+  const csp = viewPolicy("abc", "vscode-resource:", "http://127.0.0.1:4321");
   assert.match(csp, /^default-src 'none';/);
   assert.match(csp, /style-src 'nonce-abc'(;|$)/);
   assert.match(csp, /script-src 'nonce-abc'(;|$)/);
   assert.match(csp, /img-src vscode-resource: data: blob:(;|$)/);
   assert.match(csp, /font-src vscode-resource:(;|$)/);
-  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|https?:|connect-src|\*/);
+  assert.match(csp, /frame-src http:\/\/127\.0\.0\.1:4321$/, "frames only from where the extension serves the code it kept");
+  assert.doesNotMatch(csp.replace(/; frame-src .*$/, ""), /unsafe-inline|unsafe-eval|https?:|connect-src|\*/);
   const css = '@font-face { src: url("./codicon.ttf?x") format("truetype"); } .a { color: red } </style><script>x()</script>';
-  const page = viewPage("abc", { cspSource: "vscode-resource:", script: "vscode-resource:/main.js", font: "vscode-resource:/codicon.ttf", css }, 'The "<b>" view');
+  const page = viewPage("abc", { cspSource: "vscode-resource:", script: "vscode-resource:/main.js", font: "vscode-resource:/codicon.ttf", frames: "http://127.0.0.1:4321", css }, 'The "<b>" view');
   assert.match(page, /url\("vscode-resource:\/codicon\.ttf"\)/, "the font by the webview's address");
   assert.equal(page.match(/<\/style>/g)?.length, 1, "the stylesheet can't close its element");
   assert.equal(page.match(/<script nonce=/g)?.length, 1, "one script");

@@ -13,7 +13,9 @@ assets: feature(sparrow.self_describing, sparrow.compact, sparrow.browser_compat
   | browsers, Service Workers, CDNs and hubs may cache an asset forever. Nothing here is
   | particular to browsers: a kind names what an asset is for, hosts and hubs
   | serve every kind alike, and only the clients that know a kind use its assets. Sparrow
-  | defines one kind, `sparrow.view`, and none whose bytes a client runs.
+  | defines `sparrow.view`, a static view, and two kinds whose bytes a client runs once the
+  | person approves them: `sparrow.web`, a document a view embeds, and `sparrow.module`, code
+  | that runs in the client itself ([code](#views.code)).
 
   asset: term {{
     A file a facet brings for its clients, named by its hash: `0x01 || SHA-256` of its bytes,
@@ -41,12 +43,6 @@ assets: feature(sparrow.self_describing, sparrow.compact, sparrow.browser_compat
   no_nested_manifests: nongoal {{
     Manifests that list other manifests. One flat manifest for each facet covers what facets
     bring today.
-  }}
-
-  no_code_kinds: nongoal {{
-    A kind of Sparrow's own whose bytes a client runs. A facet reaches people through views
-    and bridges, which run nothing in a client; a component that wants such a kind defines it
-    itself, and the clients that know it use it.
   }}
 
   no_upload: nongoal {{

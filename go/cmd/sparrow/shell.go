@@ -11,7 +11,7 @@ import (
 // talks to the hub through the hosted HTTP bridge alone, as any other client
 // could.
 //
-//go:embed shell/index.html shell/style.css shell/view.js shell/signin.js shell/app.js
+//go:embed shell/index.html shell/style.css shell/view.js shell/signin.js shell/code.js shell/app.js
 var embedded embed.FS
 
 var shellFiles, _ = fs.Sub(embedded, "shell")

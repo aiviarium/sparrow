@@ -93,7 +93,8 @@
       "http": "one request per HTTP POST",
       "content_length": "Content-Length headers, as the language server protocol frames messages",
       "length_prefixed": "length-prefixed frames",
-      "websocket": "one message per WebSocket frame"
+      "websocket": "one message per WebSocket frame",
+      "post_message": "one message per postMessage call"
     },
     "heading": {
       "alternate_flows": "Alternate flows",

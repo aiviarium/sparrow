@@ -1,0 +1,81 @@
+// The sketch service: whiteboards a person draws on. Its facet acme.sketch
+// brings its own editor, a sparrow.web asset its board view embeds, and a
+// sparrow.module that adds a command to VS Code (sparrow.views.code).
+// `heron generate sparrow` writes it as ../acme.sketch.sparrow.
+import(
+  "std/apis@3",
+  "std/sparrow@3",
+)
+
+/// Whiteboards, each a list of strokes.
+@display("Sketches")
+sketch: service {
+  | Lists, draws on and removes boards. A board's key never changes.
+
+  /// Lists the boards.
+  list_boards(): call(List(Board))
+  get_board(id: BoardId): call(Board)
+  create_board(title: String): call(Board)
+  /// Keeps a board's strokes, all of them, as drawn.
+  save_board(id: BoardId, strokes: List(Stroke)): call(Board)
+  delete_board(id: BoardId): call
+}
+
+/// Which board, a key that never changes.
+BoardId = String
+
+/// One line drawn on a board.
+Stroke: type {
+  /// A CSS colour.
+  color: String
+  /// In CSS pixels.
+  width: u64
+  /// x and y of each point in turn, in CSS pixels.
+  points: List(Int)
+}
+
+/// A board as the service keeps it.
+Board: type {
+  id: BoardId
+  title: String
+  strokes: List(Stroke)
+  updated_at: Timestamp
+}
+
+/// Whiteboards a person draws on.
+@display("Sketches")
+acme_sketch: sparrow.facet("acme.sketch", version = "1.0.0", case = camel) {
+  service(sketch) {
+    list_boards = method<idempotent>()
+    get_board = method<idempotent>()
+    create_board = method()
+    save_board = method()
+    delete_board = method()
+  }
+
+  // The boards, each opening in the board view.
+  view("", {
+    body = [{collection = {
+      call = {method = list_boards},
+      item = {title = [title], time = [updated_at]},
+      open = {view = "board", input = {type = BoardId, set = [{to = [], from = {item = [id]}}]}},
+      actions = [{action = {call = {method = delete_board, set = [{to = [id], from = {item = [id]}}]}, intent = destructive}}],
+      add = {call = {method = create_board}, label = "New board"},
+      empty = "No boards yet.",
+    }}],
+  })
+
+  // A board opens in the facet's own editor; a client that runs no code
+  // shows its record.
+  view("board", {
+    input = BoardId,
+    body = [{embed = {web = "board", height = 520, fallback = [
+      {text = "Its strokes are drawn by the board's own editor."},
+      {record = {
+        call = {method = get_board, set = [{to = [id], from = {input = []}}]},
+        item = {title = [title], time = [updated_at]},
+        groups = [{fields = [[id], [updated_at]]}],
+      }},
+    ]}}],
+  })
+}

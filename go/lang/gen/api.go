@@ -77,7 +77,7 @@ func registerAPI(r *registry.Registry) {
 	// anonymous callers only as its hub's operator chooses, so the OpenAPI
 	// document asks for a bearer token alone.
 	add("openapi", func(in *Input) ([]registry.GeneratedFile, error) {
-		return facetDocuments(in, openAPIDir, func(sc *schema.Schema) map[string]any { return httphost.OpenAPI(sc, false, nil) })
+		return facetDocuments(in, openAPIDir, func(sc *schema.Schema) map[string]any { return httphost.OpenAPI(sc, false, nil, nil) })
 	})
 	add("openrpc", func(in *Input) ([]registry.GeneratedFile, error) {
 		return facetDocuments(in, openRPCDir, func(sc *schema.Schema) map[string]any { return jsonrpchost.OpenRPC(sc, sc.Name) })

@@ -2,6 +2,7 @@ package httphost
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -42,7 +43,11 @@ func (b *Handler) openapi(w http.ResponseWriter, r *http.Request, sc *schema.Sch
 		files, _ := b.host.ViewAssets(ctx, f)
 		return slices.Collect(maps.Keys(files))
 	}
-	_ = json.NewEncoder(w).Encode(OpenAPI(sc, b.host.Anonymous(), views))
+	code := func(f *schema.Facet) []viewsiface.Code {
+		c, _ := b.host.CodeAssets(ctx, f)
+		return c
+	}
+	_ = json.NewEncoder(w).Encode(OpenAPI(sc, b.host.Anonymous(), views, code))
 }
 
 // assetWait is how long a document waits for the manifests of view assets.
@@ -54,7 +59,7 @@ const assetWait = 5 * time.Second
 // anonymous callers in or not. assetViews gives the names of a facet's view
 // assets, and is nil where there are none to read, as for `sparrow generate
 // openapi`, which writes the same document for the facets of a tree.
-func OpenAPI(sc *schema.Schema, anonymous bool, assetViews func(*schema.Facet) []string) map[string]any {
+func OpenAPI(sc *schema.Schema, anonymous bool, assetViews func(*schema.Facet) []string, code func(*schema.Facet) []viewsiface.Code) map[string]any {
 	paths := obj{}
 	schemas := obj{"Problem": problemSchema}
 	tags := []any{}
@@ -79,6 +84,11 @@ func OpenAPI(sc *schema.Schema, anonymous bool, assetViews func(*schema.Facet) [
 			}
 			if names := viewNames(d.f, assetViews); len(names) > 0 {
 				tag["x-sparrow-views"] = names
+			}
+		}
+		if code != nil {
+			if c := codeEntries(code(d.f)); len(c) > 0 {
+				tag["x-sparrow-code"] = c
 			}
 		}
 		tags = append(tags, tag)
@@ -185,6 +195,23 @@ func viewNames(f *schema.Facet, assetViews func(*schema.Facet) []string) []any {
 		names = append(names, n)
 	}
 	return names
+}
+
+// codeEntries is the code assets of a facet as a renderer finds them, each
+// with its hash as base64url (sparrow.bridges.http.openapi.openapi_code).
+func codeEntries(cs []viewsiface.Code) []any {
+	out := []any{}
+	for _, c := range cs {
+		e := obj{"kind": c.Kind, "hash": base64.RawURLEncoding.EncodeToString(c.Hash), "mediaType": c.MediaType, "size": c.Size}
+		if c.Name != "" {
+			e["name"] = c.Name
+		}
+		if c.Hosts != nil {
+			e["hosts"] = c.Hosts
+		}
+		out = append(out, e)
+	}
+	return out
 }
 
 // key is a type's name among the document's schemas: `<facet>.<Type>`, the

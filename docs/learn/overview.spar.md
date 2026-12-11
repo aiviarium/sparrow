@@ -24,7 +24,8 @@ The spec has three layers:
 - **Companion**: [Sparrow Hub Administration](#sparrow.hub_admin), the interface through which
   a controller configures any hub.
 - **Reaching facets**: [views](#sparrow.views), descriptions a stock renderer draws a facet
-  from, and [bridges](#sparrow.bridges), through which a hub hosts HTTP, JSON-RPC, gRPC and
+  from, which may embed [code](#sparrow.views.code) the facet brings, its own editors and
+  commands, and [bridges](#sparrow.bridges), through which a hub hosts HTTP, JSON-RPC, gRPC and
   Connect and serves facets of servers that speak them. Sparrow defines no UI of its own.
 
 The [design note on the reference server](#sparrow.reference_server) describes how the Go

@@ -3,16 +3,18 @@
 // the blocks a webview draws (sparrow.heron.tools.vscode.hub_open, hub_live). The webview sends
 // what a person did; the host answers with calls and with new blocks. Nothing
 // here touches VS Code, so the tests compare the messages it sends.
+import { bridge, type Bridge } from "../../../../../go/cmd/sparrow/shell/code.js";
 import {
   checkForm, contentOf, keyed, lanes, markdown, metricOf, nest, along, present, recordOf, reloadable, words,
-  type At, type Body, type CollectionNode, type ContentNode, type DisplayJson, type Entry, type Facet, type FormNode, type MetricNode, type Node, type RecordNode, type Schema, type ShowNode, type ViewNode,
+  type At, type Body, type CodeEntry, type CollectionNode, type ContentNode, type DisplayJson, type EmbedNode, type Entry, type Facet, type FormNode, type MetricNode, type Node, type RecordNode, type Schema, type ShowNode, type ViewNode,
 } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { codeHost, type State } from "./code";
 import { bodyV, Commands, entryFields, entryV, fieldsV, headingV, problemV } from "./blocks";
 import { execute, runCommand, startOf, targetOf, type CommandEnv, type Host } from "./commands";
 import { CollectionFeed, optionsOf, Run } from "./feed";
 import type { Calls } from "./hub";
 import { codicon } from "./icons";
-import type { Block, EntryV, FromWebview, Outcome, Page, ProblemV, ShowItemV, Status, ToWebview } from "./protocol";
+import type { Block, EntryV, FromWebview, Outcome, Page, ProblemV, ShowItemV, Status, ThemeV, ToWebview } from "./protocol";
 
 export interface SessionEnv {
   hub: string;
@@ -26,6 +28,13 @@ export interface SessionEnv {
   retitle?(title: string): void;
   /** A command of the view succeeded, and so may have changed what other views and the tree show. */
   changed?(): void;
+  /** What the web assets of its embeds run with; without it they aren't run, and their fallbacks are drawn. */
+  embeds?: {
+    /** The address a web asset's frame loads from once the person lets it run; none where it doesn't run. */
+    frame(f: Facet, e: CodeEntry): Promise<string | undefined>;
+    /** What code keeps across runs. */
+    state: State;
+  };
 }
 
 /** A node drawn as a block, kept up to date by its calls. */
@@ -38,6 +47,8 @@ interface Binding {
   /** Reads again what a command that succeeded may have changed. */
   reload(): void;
   handle?(m: FromWebview): Promise<void> | void;
+  /** The theme changed. */
+  theme?(t: ThemeV): void;
 }
 
 interface Ctx {
@@ -45,6 +56,8 @@ interface Ctx {
   env: CommandEnv;
   bind(n: Node, id: string): Binding;
   changed(b: Binding): void;
+  /** What an embed reaches of the session: its environment, theme and webview, and the node that fills the view. */
+  embed: { env: SessionEnv; theme(): ThemeV; post(m: ToWebview): void; fill?: Node };
 }
 
 const done: Status = { state: "done" };
@@ -378,6 +391,84 @@ class ShowB extends Base {
   }
 }
 
+/** A web asset of the facet in a frame, with the bridge its code asks the host through, or what the view draws where it doesn't run (sparrow.views.code.running). */
+class EmbedB extends Base {
+  private status: Status = { state: "loading" };
+  private src?: string;
+  private height?: number;
+  private link?: Bridge;
+  private kids: Binding[];
+  private gone = new AbortController();
+
+  constructor(id: string, x: Ctx, private readonly n: EmbedNode) {
+    super(id, x);
+    this.height = n.height;
+    this.kids = n.fallback.map((c, i) => x.bind(c, `${id}.${i}`));
+  }
+  start() {
+    const { n, x } = this;
+    const f = x.calls.model.facets[x.env.facet];
+    const frame = x.embed.env.embeds?.frame;
+    if (!n.asset || !f || !frame) return this.settle();
+    frame(f, n.asset).then(
+      (src) => this.settle(src),
+      (e) => {
+        const p = problemV(x.calls.model, f, e);
+        x.env.host.fail(`${f.title}: can't run ${n.web}: ${p.detail || p.title}`, p.signIn ? x.env.hub : undefined);
+        this.settle();
+      },
+    );
+  }
+  private settle(src?: string) {
+    if (this.gone.signal.aborted) return;
+    this.src = src;
+    this.status = done;
+    if (!src) for (const k of this.kids) k.start();
+    this.changed();
+  }
+  stop() {
+    this.gone.abort();
+    this.link?.close();
+    for (const k of this.kids) k.stop();
+  }
+  reload() {
+    if (!this.src) for (const k of this.kids) k.reload();
+  }
+  block(): Block {
+    const { n, x } = this;
+    return {
+      t: "embed", id: this.id, status: this.status, title: n.web, ...(this.src ? { src: this.src } : {}), ...(this.height === undefined ? {} : { height: this.height }),
+      fill: x.embed.fill === n, fallback: this.src ? [] : this.kids.map((k) => k.block()),
+    };
+  }
+  /** A bridge for the frame as it is now, with its code's calls made as the person. */
+  private connect(): Bridge {
+    const { n, x, id } = this;
+    const { env } = x.embed;
+    this.link?.close();
+    return (this.link = bridge(
+      codeHost({
+        hub: x.env.hub, facet: x.env.facet, asset: n.web, view: env.view ?? "", input: n.input, item: n.item,
+        calls: () => x.calls, host: x.env.host, state: env.embeds!.state, theme: x.embed.theme, signal: this.gone.signal,
+        resize: (height) => {
+          this.height = height;
+          x.embed.post({ t: "resize", id, height });
+        },
+      }),
+      (msg) => x.embed.post({ t: "frame", id, msg }),
+    ));
+  }
+  handle(m: FromWebview) {
+    if (m.t !== "bridge" || !this.src) return;
+    // A frame that loads again asks `initialize` again: its bridge starts afresh.
+    if (!this.link || (m.msg as { method?: unknown }).method === "initialize") this.connect();
+    return this.link!.receive(m.msg);
+  }
+  theme(t: ThemeV) {
+    this.link?.event("theme", t);
+  }
+}
+
 class FormB extends Base {
   private status: Status = { state: "loading" };
   private initial: Record<string, unknown> = {};
@@ -486,6 +577,8 @@ export class Session {
   private ended?: string;
   private failed?: ProblemV;
   private pageCmds = new Commands("page!");
+  /** How VS Code looks, as its webview last said. */
+  private theme: ThemeV = { kind: "dark", tokens: {} };
   title: string;
 
   constructor(
@@ -520,6 +613,7 @@ export class Session {
     const ctx: Ctx = {
       calls, env,
       changed: (b) => this.touch(b),
+      embed: { env: this.env, theme: () => this.theme, post: (m) => this.out(m), fill: view.body.length === 1 ? view.body[0] : undefined },
       bind: (n, id) => {
         const b = this.make(ctx, n, id);
         this.registry.set(id, b);
@@ -542,6 +636,7 @@ export class Session {
       case "metric": return new MetricB(id, x, n);
       case "show": return new ShowB(id, x, n);
       case "form": case "action": return new FormB(id, x, n);
+      case "embed": return new EmbedB(id, x, n);
       default: return new Plain(id, x, n);
     }
   }
@@ -637,6 +732,11 @@ export class Session {
       return;
     }
     if (m.t === "external") return this.env.host.external(m.url);
+    if (m.t === "theme") {
+      this.theme = m.theme;
+      for (const b of this.registry.values()) b.theme?.(m.theme);
+      return;
+    }
     if ("id" in m) await this.registry.get(m.id)?.handle?.(m);
   }
 

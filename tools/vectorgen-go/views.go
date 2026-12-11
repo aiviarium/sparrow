@@ -45,6 +45,7 @@ const (
 	vMetric     = 90
 	vTone       = 91
 	vNotice     = 92
+	vEmbed      = 93
 )
 
 // viewsIface is the interface document the library generates from the
@@ -73,6 +74,7 @@ func viewsIface() []any {
 			variant(9, "metric", vMetric, 0, nil),
 			variant(10, "notice", vNotice, 0, nil),
 			variant(11, "tabs", vTabs, 0, nil),
+			variant(12, "embed", vEmbed, 0, nil),
 		), nil),
 		structDef(vCall, "Call", list(
 			field(0, "method", tUint, 0, nil),
@@ -222,6 +224,11 @@ func viewsIface() []any {
 			field(1, "title", tString, opt, nil),
 			field(2, "text", tString, 0, nil),
 		), 0, nil),
+		structDef(vEmbed, "Embed", list(
+			field(0, "web", tString, 0, nil),
+			field(1, "height", tUint, opt, nil),
+			field(2, "fallback", tList(vElement), opt, nil),
+		), 0, nil),
 	)
 	sigils := list(
 		sigil(64, "Intent.normal", 0, nil),
@@ -253,12 +260,12 @@ func viewsIface() []any {
 		sigil(90, "Tone.critical", 0, nil),
 	)
 	open := method(0, "open", vOpenView, tStream(vView), nil, fOutputEnd, nil)
-	return ifaceDoc("sparrow.views", "2.0.0", types, list(service(0, "Views", list(open), nil)), sigils)
+	return ifaceDoc("sparrow.views", "2.1.0", types, list(service(0, "Views", list(open), nil)), sigils)
 }
 
 func viewsFacet(id int) []any {
 	i := viewsIface()
-	return facetDoc(id, "sparrow.views", "2.0.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
+	return facetDoc(id, "sparrow.views", "2.1.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
 }
 
 // The elements of a view, as the values they encode to. A struct is an array
@@ -1089,8 +1096,8 @@ func watchedVectors() []any {
 
 func viewsVectors() O {
 	vs := hubfacetVectors("views", viewsIface(), viewsFacet(22),
-		"The canonical interface document of sparrow.views 2, which the library generates from the spec's contract: the types View (64) to Notice (92), the sigils 64 to 90 of the enums Intent, Control, Layout and Tone, and service 0 Views with one method, 0 open, which takes an OpenView and returns a stream of View ([3, 64]); its flags are 0x10 (output end) and no other. The document is named sparrow.views, version \"2.0.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code.",
-		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 2.0.0, the interface's types, service and sigils, and implements the interface hash. It implements views/interface.",
+		"The canonical interface document of sparrow.views 2.1, which the library generates from the spec's contract: the types View (64) to Embed (93), the sigils 64 to 90 of the enums Intent, Control, Layout and Tone, and service 0 Views with one method, 0 open, which takes an OpenView and returns a stream of View ([3, 64]); its flags are 0x10 (output end) and no other. The document is named sparrow.views, version \"2.1.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code.",
+		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 2.1.0, the interface's types, service and sigils, and implements the interface hash. It implements views/interface.",
 		"views.contract, schema.interfaces, schema.canonical_form", "views.serving.hub_facet.views_facet, schema.interfaces")
 	for _, c := range derivedCases() {
 		vs = append(vs, derivedVector(c.name, c.spec, c.desc, c.facet(), c.level, "", nil, vViewOf(c.want...)))

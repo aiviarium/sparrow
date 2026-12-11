@@ -322,6 +322,28 @@ func (b *FacetBuilder) Build() (*Facet, error) {
 	return &Facet{Def: *f, Interface: b.iface, handlers: h, fixedID: b.id != 0}, nil
 }
 
+// Defined is a facet of a definition written in the Sparrow language, as
+// `heron generate sparrow` writes it, served by the handlers Handle adds. The
+// node gives it its ID.
+func Defined(def *schema.Facet) *Facet {
+	d := def.Clone()
+	d.ID = 0
+	return &Facet{Def: *d, handlers: map[uint64]session.Handler{}}
+}
+
+// Handle serves the method of the definition of that name with h.
+func (f *Facet) Handle(method string, h session.HandlerFunc) error {
+	for _, s := range f.Def.Services {
+		for _, m := range s.Methods {
+			if m.Name == method {
+				f.handlers[m.ID] = h
+				return nil
+			}
+		}
+	}
+	return fmt.Errorf("node: facet %q has no method %q", f.Def.Name, method)
+}
+
 // MustBuild is Build that panics on error, for static definitions.
 func (b *FacetBuilder) MustBuild() *Facet {
 	f, err := b.Build()

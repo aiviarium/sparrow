@@ -1180,7 +1180,7 @@ func framed(j *rpc.JSONAPI, body string, server string) string {
 		return fmt.Sprintf("Content-Length: %d\r\n\r\n%s", len(body), body)
 	case "length_prefixed":
 		return fmt.Sprintf("[length %d]%s", len(body), body)
-	case "websocket":
+	case "websocket", "post_message":
 		return body
 	}
 	path := "/"

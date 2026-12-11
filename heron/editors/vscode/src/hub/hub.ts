@@ -65,7 +65,7 @@ export class Hub {
    * then. It falls back to the hub's own view of the facet where the facet's
    * own aren't available.
    */
-  async *views(listed: string, name: string, input: { type: number; value: unknown } | undefined, signal: AbortSignal): AsyncGenerator<Served> {
+  async *views(listed: string, name: string, input: { type?: number; value: unknown } | undefined, signal: AbortSignal): AsyncGenerator<Served> {
     let model = await this.model();
     let route = viewsRoute(model, listed);
     let said: string | undefined;

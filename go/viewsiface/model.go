@@ -22,6 +22,7 @@ const (
 	ElementMetric
 	ElementNotice
 	ElementTabs
+	ElementEmbed
 )
 
 const (
@@ -110,6 +111,31 @@ type Element struct {
 	Metric     Metric
 	Notice     Notice
 	Tabs       []Section
+	Embed      Embed
+}
+
+// Embed is a web asset of the facet, run where the element is drawn
+// (sparrow.views.code): Web is its name in the manifest, Height the CSS
+// pixels to start with, none when 0, and Fallback what to draw wherever it
+// doesn't run.
+type Embed struct {
+	Web      string
+	Height   uint64
+	Fallback []Element
+}
+
+func (e Embed) value() value.Struct {
+	s := value.Struct{0: e.Web, 2: elements(e.Fallback)}
+	if e.Height != 0 {
+		s[1] = e.Height
+	}
+	return s
+}
+
+func embedOf(s value.Struct) Embed {
+	e := Embed{Web: str(s, 0), Fallback: listOf(s[2], elementOf)}
+	e.Height, _ = s[1].(uint64)
+	return e
 }
 
 // Call is a call of a method of the facet, with the parts of its input the
@@ -426,6 +452,8 @@ func (e Element) value() value.Union {
 		u.Value = e.Notice.value()
 	case ElementTabs:
 		u.Value = value.Struct{0: list(e.Tabs, Section.value)}
+	case ElementEmbed:
+		u.Value = e.Embed.value()
 	}
 	return u
 }
@@ -464,6 +492,8 @@ func elementOf(x any) Element {
 		e.Notice = noticeOf(s)
 	case ElementTabs:
 		e.Tabs = listOf(s[0], func(x any) Section { return sectionOf(x.(value.Struct)) })
+	case ElementEmbed:
+		e.Embed = embedOf(s)
 	}
 	return e
 }

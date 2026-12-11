@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Board</title>
+<style>
+  :root { color-scheme: light dark; --bg: Canvas; --fg: CanvasText; --muted: GrayText; --accent: #3b82f6; --border: #8884; --font: system-ui, sans-serif; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.4 var(--font); }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  h1 { font-size: 14px; font-weight: 600; margin: 0 auto 0 0; }
+  .swatches { display: flex; gap: 6px; }
+  .swatch { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; }
+  .swatch[aria-pressed="true"] { border-color: var(--fg); }
+  button.tool { background: transparent; color: var(--fg); border: 1px solid var(--border); border-radius: 4px; padding: 3px 10px; font: inherit; cursor: pointer; }
+  button.tool:hover { border-color: var(--accent); }
+  input[type=range] { width: 80px; accent-color: var(--accent); }
+  #status { color: var(--muted); min-width: 64px; text-align: right; }
+  canvas { flex: 1; width: 100%; touch-action: none; cursor: crosshair; display: block; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Board</h1>
+  <div class="swatches" id="swatches"></div>
+  <label>Width <input id="width" type="range" min="1" max="24" value="4"></label>
+  <button class="tool" id="undo">Undo</button>
+  <button class="tool" id="clear">Clear</button>
+  <span id="status"></span>
+</header>
+<canvas id="board"></canvas>
+<script>
+// The board editor of acme.sketch: it draws a board's strokes and keeps them
+// with saveBoard, through the bridge of the client it runs in
+// (sparrow.views.code), JSON-RPC over postMessage.
+const rpc = (() => {
+  let next = 0
+  const pending = new Map()
+  const handlers = {}
+  addEventListener('message', (e) => {
+    const m = e.data
+    if (!m || m.jsonrpc !== '2.0') return
+    if (m.id !== undefined && pending.has(m.id)) {
+      const p = pending.get(m.id)
+      pending.delete(m.id)
+      m.error ? p.reject(new Error(m.error.message)) : p.resolve(m.result)
+    } else if (m.method) handlers[m.method]?.(m.params)
+  })
+  return {
+    ask: (method, params) => new Promise((resolve, reject) => {
+      const id = ++next
+      pending.set(id, { resolve, reject })
+      parent.postMessage({ jsonrpc: '2.0', id, method, params }, '*')
+    }),
+    tell: (method, params) => parent.postMessage({ jsonrpc: '2.0', method, params }, '*'),
+    on: (method, h) => (handlers[method] = h),
+  }
+})()
+
+const colors = ['#e5484d', '#f76b15', '#ffc53d', '#30a46c', '#0090ff', '#8e4ec6', 'currentColor']
+const canvas = document.getElementById('board')
+const g = canvas.getContext('2d')
+const status = document.getElementById('status')
+let board, strokes = [], color = colors[4], drawing = null, saving
+
+function theme(t) {
+  const s = document.documentElement.style
+  for (const [k, v] of Object.entries(t?.tokens ?? {})) s.setProperty('--' + ({ background: 'bg', foreground: 'fg' }[k] ?? k), v)
+  document.documentElement.style.colorScheme = t?.kind === 'light' ? 'light' : 'dark'
+  draw()
+}
+
+function ink(c) { return c === 'currentColor' ? getComputedStyle(document.body).color : c }
+
+function draw() {
+  const r = canvas.getBoundingClientRect()
+  const dpr = devicePixelRatio || 1
+  if (canvas.width !== Math.round(r.width * dpr) || canvas.height !== Math.round(r.height * dpr)) {
+    canvas.width = Math.round(r.width * dpr)
+    canvas.height = Math.round(r.height * dpr)
+  }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0)
+  g.clearRect(0, 0, r.width, r.height)
+  g.lineCap = g.lineJoin = 'round'
+  for (const s of drawing ? [...strokes, drawing] : strokes) {
+    g.strokeStyle = ink(s.color)
+    g.lineWidth = s.width
+    g.beginPath()
+    for (let i = 0; i < s.points.length; i += 2) (i ? g.lineTo : g.moveTo).call(g, s.points[i], s.points[i + 1])
+    if (s.points.length === 2) g.lineTo(s.points[0] + 0.1, s.points[1])
+    g.stroke()
+  }
+}
+
+function save() {
+  status.textContent = 'Saving…'
+  clearTimeout(saving)
+  saving = setTimeout(async () => {
+    try {
+      board = await rpc.ask('call', { method: 'saveBoard', input: { id: board.id, strokes } })
+      status.textContent = 'Saved'
+      rpc.ask('setState', { state: { color } })
+    } catch (e) {
+      status.textContent = e.message
+    }
+  }, 400)
+}
+
+const at = (e) => { const r = canvas.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)] }
+canvas.addEventListener('pointerdown', (e) => {
+  if (!board) return
+  canvas.setPointerCapture(e.pointerId)
+  drawing = { color, width: +document.getElementById('width').value, points: at(e) }
+  draw()
+})
+canvas.addEventListener('pointermove', (e) => {
+  if (!drawing) return
+  drawing.points.push(...at(e))
+  draw()
+})
+const end = () => {
+  if (!drawing) return
+  strokes.push(drawing)
+  drawing = null
+  draw()
+  save()
+}
+canvas.addEventListener('pointerup', end)
+canvas.addEventListener('pointercancel', end)
+document.getElementById('undo').onclick = () => { if (strokes.length) { strokes.pop(); draw(); save() } }
+document.getElementById('clear').onclick = () => { if (strokes.length) { strokes = []; draw(); save() } }
+
+const swatches = document.getElementById('swatches')
+for (const c of colors) {
+  const b = document.createElement('button')
+  b.className = 'swatch'
+  b.title = c === 'currentColor' ? 'Ink' : c
+  b.style.background = c
+  b.onclick = () => { color = c; for (const x of swatches.children) x.setAttribute('aria-pressed', x === b) }
+  b.setAttribute('aria-pressed', c === color)
+  swatches.append(b)
+}
+
+rpc.on('theme', theme)
+addEventListener('resize', draw)
+;(async () => {
+  const ctx = await rpc.ask('initialize')
+  theme(ctx.theme)
+  const kept = await rpc.ask('getState')
+  if (kept?.color && colors.includes(kept.color)) swatches.children[colors.indexOf(kept.color)].click()
+  try {
+    board = await rpc.ask('call', { method: 'getBoard', input: { id: ctx.input } })
+    strokes = board.strokes
+    document.getElementById('title').textContent = board.title
+    status.textContent = strokes.length ? '' : 'Draw anywhere'
+    draw()
+  } catch (e) {
+    status.textContent = e.message
+  }
+})()
+</script>
+</body>
+</html>

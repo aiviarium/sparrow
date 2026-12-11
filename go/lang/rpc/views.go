@@ -238,7 +238,7 @@ func (v *viewCompiler) body(e ast.Expr, item atHand) []viewsiface.Element {
 }
 
 // elementNames are the variants of Element, as the contract names them.
-var elementNames = []string{"text", "show", "form", "action", "link", "section", "collection", "record", "content", "metric", "notice", "tabs"}
+var elementNames = []string{"text", "show", "form", "action", "link", "section", "collection", "record", "content", "metric", "notice", "tabs", "embed"}
 
 // element compiles an Element: one variant, written as a map with its tag as
 // the one key.
@@ -283,6 +283,8 @@ func (v *viewCompiler) element(e ast.Expr, item atHand) viewsiface.Element {
 					out.Tabs = append(out.Tabs, v.section(s, item))
 				}
 			}
+		case "embed":
+			out.Embed = v.embed(x, item)
 		}
 		return out
 	}
@@ -296,6 +298,29 @@ func (v *viewCompiler) section(e ast.Expr, item atHand) viewsiface.Section {
 	v.texts(mm, map[string]*string{"title": &out.Title, "summary": &out.Summary, "icon": &out.Icon})
 	if mm["collapsed"] != nil {
 		out.Collapsed = v.boolean(mm["collapsed"], "collapsed")
+	}
+	return out
+}
+
+// embed compiles an Embed: the name of a web asset, the height to start
+// with and the elements drawn wherever it doesn't run.
+func (v *viewCompiler) embed(e ast.Expr, item atHand) viewsiface.Embed {
+	mm := v.members(e, "an embed", "web", "height", "fallback")
+	out := viewsiface.Embed{}
+	if mm["web"] == nil {
+		v.errorf(e, "an embed names its web asset")
+		return out
+	}
+	out.Web = v.text(mm["web"], "web")
+	if h := mm["height"]; h != nil {
+		n, err := strconv.ParseUint(strings.TrimSpace(h.Syntax().Text()), 10, 64)
+		if err != nil {
+			v.errorf(h, "height is written as a whole number of CSS pixels")
+		}
+		out.Height = n
+	}
+	if mm["fallback"] != nil {
+		out.Fallback = v.body(mm["fallback"], item)
 	}
 	return out
 }

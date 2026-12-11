@@ -2,6 +2,7 @@
 // for the language server's diagnostics, and checks hover, completion, the
 // preview following edits and the cursor, and a restart.
 import * as vscode from "vscode";
+import { createHash } from "node:crypto";
 import { readFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import type { HeronApi } from "../../src/extension";
@@ -287,6 +288,91 @@ it("a hub that wants a sign-in is signed in to, listed, and signed out of, as th
 it("Remove Hub takes it out of the setting", async () => {
   await vscode.commands.executeCommand("sparrow.removeHub", hub!.url);
   ok((hubs().get<string[]>("hubs") ?? []).length === 0, `sparrow.hubs: ${JSON.stringify(hubs().get("hubs"))}`);
+  await hub!.close();
+});
+
+// -- Code a facet brings: a module in the extension host, and an editor in a frame of the view.
+
+const stamp = Date.now(); // new bytes for each run, so an earlier run's approval doesn't stand for these
+function asset(kind: "sparrow.web" | "sparrow.module", name: string, source: string, hosts?: string[]) {
+  const bytes = Buffer.from(source);
+  const hash = Buffer.concat([Buffer.of(1), createHash("sha256").update(bytes).digest()]).toString("base64url");
+  return { bytes, entry: { kind, name, hash, mediaType: kind === "sparrow.web" ? "text/html" : "text/javascript", size: bytes.length, ...(hosts ? { hosts } : {}) } };
+}
+// The editor asks the host through the bridge: initialize, a call of the facet, a notice with what it got, and a view to open.
+const editor = asset("sparrow.web", "notes-editor", `<!doctype html><title>${stamp}</title><script>
+let n = 0; const waiting = {};
+const rpc = (method, params) => new Promise((ok, no) => { waiting[++n] = { ok, no }; parent.postMessage({ jsonrpc: "2.0", id: n, method, params }, "*"); });
+addEventListener("message", (e) => { const w = waiting[e.data.id]; if (w) { delete waiting[e.data.id]; e.data.error ? w.no(e.data.error) : w.ok(e.data.result); } });
+(async () => { const ctx = await rpc("initialize"); const notes = await rpc("call", { method: "listNotes" }); await rpc("notify", { text: "frame saw " + notes.length + " notes in " + ctx.facet }); await rpc("open", { view: "note", input: "n_7" }); })();
+</script>`);
+const tools = asset("sparrow.module", "tools", `export function activate(bridge, host) {
+  return host.commands.registerCommand("acme.notes.count", async () => (await bridge.call("listNotes")).length);
+}
+// ${stamp}`, ["vscode"]);
+const coded = JSON.parse(JSON.stringify(notes));
+coded.tags[0]["x-sparrow-code"] = [editor.entry, tools.entry];
+const embedMain = { body: [{ embed: { web: "notes-editor", height: 200, fallback: [{ text: "No editor." }] } }] };
+const assets = new Map([editor, tools].map((a) => [a.entry.hash, a.bytes]));
+const codedAnswers = (r: { path: string; body: string }) =>
+  r.path.startsWith("/sparrow/assets/") ? assets.get(r.path.slice("/sparrow/assets/".length))
+  : r.path.endsWith("/sparrow.views/open") ? { lines: [embedMain] }
+  : answers(r);
+const hasCommand = async (id: string) => (await vscode.commands.getCommands()).includes(id);
+
+/** Runs a step with the modal questions answered `Run`, and the information messages kept instead of shown. */
+async function answering<T>(step: (seen: { asked: unknown[][]; info: string[] }) => Promise<T>): Promise<T> {
+  const w = vscode.window as unknown as { showWarningMessage(...a: unknown[]): Promise<string | undefined>; showInformationMessage(...a: unknown[]): Promise<undefined> };
+  const [warn, info] = [w.showWarningMessage, w.showInformationMessage];
+  const seen = { asked: [] as unknown[][], info: [] as string[] };
+  w.showWarningMessage = async (...a) => (seen.asked.push(a), "Run");
+  w.showInformationMessage = async (text) => (seen.info.push(String(text)), undefined);
+  try {
+    return await step(seen);
+  } finally {
+    w.showWarningMessage = warn;
+    w.showInformationMessage = info;
+  }
+}
+
+it("a module a facet brings runs in the extension host once it's approved, and ends when its hub is removed", async () => {
+  await hubs().update("code.approve", undefined, vscode.ConfigurationTarget.Global);
+  hub = await fakeHub({ openapi: coded, call: codedAnswers });
+  await answering(async (seen) => {
+    await setHubs([hub!.url]);
+    await until("the module's command", async () => ((await hasCommand("acme.notes.count")) ? true : undefined));
+    const q = seen.asked[0] ?? [];
+    ok(seen.asked.length === 1 && q[0] === `Run the module tools that Notes brings, from ${hub!.url}?`, `asked: ${JSON.stringify(seen.asked)}`);
+    ok((q[1] as { modal: boolean }).modal && q[2] === "Run" && q[3] === "Always", `the question's buttons: ${JSON.stringify(q)}`);
+    ok((await vscode.commands.executeCommand("acme.notes.count")) === stored.length, "its bridge makes the facet's calls");
+    await setHubs([]);
+    await until("its command to go", async () => ((await hasCommand("acme.notes.count")) ? undefined : true));
+  });
+});
+
+it("a facet's own editor is drawn in a frame of its view, and the host makes its calls", async () => {
+  await answering(async (seen) => {
+    await setHubs([hub!.url]);
+    await until("the module again", () => hasCommand("acme.notes.count"));
+    seen.asked.length = 0; // the module is approved already: the editor is the question
+    const listed = () => hub!.requests.filter((r) => r.path.endsWith("/listNotes")).length;
+    const before = listed();
+    await vscode.commands.executeCommand("sparrow.openView", hub!.url, "acme.notes");
+    const shown = await until("the frame's address", () => {
+      const b = api.hubs.views()[0]?.page.body[0];
+      return b?.t === "embed" && b.src ? b : undefined;
+    });
+    ok(shown.src?.startsWith("http://127.0.0.1:") && shown.src.endsWith(`/${editor.entry.hash}.html`) && shown.height === 200 && shown.fill, `the embed: ${JSON.stringify(shown)}`);
+    await until("what the editor's code said", () => seen.info.find((t) => t.startsWith("frame saw")));
+    ok(seen.info.includes(`frame saw ${stored.length} notes in acme.notes`), `the editor's notice: ${seen.info}`);
+    ok(listed() > before, "the host called the facet for the frame");
+    const opened = await until("the view the editor opened", () => api.hubs.views().find((v) => v.key?.view === "note"));
+    ok(JSON.stringify(opened.key?.input) === '{"value":"n_7"}', `its input is the value alone: ${JSON.stringify(opened.key)}`);
+    ok(seen.asked.length === 1 && seen.asked[0][0] === `Run the editor notes-editor that Notes brings, from ${hub!.url}?`, `asked: ${JSON.stringify(seen.asked)}`);
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    await until("the editor to be forgotten", () => (api.hubs.views().length === 0 ? true : undefined));
+  });
+  await vscode.commands.executeCommand("sparrow.removeHub", hub!.url);
   await hub!.close();
 });
 

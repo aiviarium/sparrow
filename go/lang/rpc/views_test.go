@@ -443,12 +443,13 @@ acme_notes: sparrow.facet("acme.notes", case = camel) {
         }}],
       }},
       {content = {call = {method = get_note, set = [{to = [id], from = {input = []}}]}, path = [body], media_type = "text/markdown"}},
+      {embed = {web = "editor", height = 400, fallback = [{text = "Edit it in a client that runs code."}]}},
     ],
   })
 }
 `
 
-// A view of things compiles every element of the 2.0 model, with its calls, types
+// A view of things compiles every element of the 2.1 model, with its calls, types
 // and members by name.
 func TestAuthoredThingViews(t *testing.T) {
 	m, res := build(t, map[string]string{"index.spar": notesTree})
@@ -496,6 +497,7 @@ func TestAuthoredThingViews(t *testing.T) {
 					Load:    &getNote,
 					Initial: []viewsiface.Assign{fromItem([]uint64{1}, 1)}}}}}},
 			{Tag: viewsiface.ElementContent, Content: viewsiface.Content{Call: &getNote, Path: []uint64{2}, MediaType: "text/markdown"}},
+			{Tag: viewsiface.ElementEmbed, Embed: viewsiface.Embed{Web: "editor", Height: 400, Fallback: []viewsiface.Element{{Tag: viewsiface.ElementText, Text: "Edit it in a client that runs code."}}}},
 		}},
 	}
 	for n, w := range want {

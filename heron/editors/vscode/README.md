@@ -31,6 +31,7 @@ npm run package   # writes heron.vsix
 | ------------ | ------- | ---------------------------------------------------------------------------- |
 | `heron.path` | empty   | The `heron` binary to run for the language server and the commands; empty runs `heron` from `PATH`. Changing it restarts the server. |
 | `sparrow.hubs` | none  | The web addresses of the hubs the Sparrow side bar lists, in your user settings. `Sparrow: Add Hub…` and `Sparrow: Remove Hub` change it. |
+| `sparrow.code.approve` | `ask` | Whether to run the code facets bring: `ask` before each new build, `always`, or `never`. |
 
 When the binary can't be found, the extension says so with a button that opens the setting,
 and stays stopped until you run **Heron: Restart Language Server**.
@@ -67,6 +68,12 @@ and stays stopped until you run **Heron: Restart Language Server**.
   `sparrow login` does, with the hub's identity provider in your browser; the tokens stay in
   the editor's secret storage and are renewed before they run out, and **Sparrow: Sign Out**
   revokes the refresh token and forgets both. A hub that offers no sign-in is used without one.
+- **Code facets bring.** A facet can bring its own editor, which a view embeds, and a module
+  for VS Code. The extension asks before it runs either, for each hub and build (`Run`, or
+  `Always`, which sets `sparrow.code.approve`). An editor runs in a sandboxed frame of the view's
+  editor, in VS Code's theme, and makes its calls through the extension; a module runs in the
+  extension host with the `vscode` API, so it can add commands, status bar items, editors and
+  anything else an extension can.
 - **VS Code for the Web.** The languages and grammars work in the browser; the commands that
   need the `heron` binary say they need the desktop editor, and the hub client is left out.
 

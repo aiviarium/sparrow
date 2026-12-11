@@ -116,3 +116,8 @@ fieldset.bare { border: 0; padding: 0; }
 .subtitle { margin: -4px 0 8px; font-size: 0.85em; color: var(--vscode-descriptionForeground); }
 .line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .line .badge { margin: 0; }
+
+/* An embed: the asset's frame, as wide as the view's body. Alone in its view it is the editor, and nothing else is drawn. */
+.embed iframe { display: block; width: 100%; height: 300px; border: 0; }
+.view:has(> .embed.fill) > :not(.embed) { display: none; }
+.embed.fill iframe { position: fixed; inset: 0; height: 100% !important; }

@@ -100,3 +100,81 @@ func AssetViews(m *assets.Manifest) map[string]assets.Entry {
 	}
 	return out
 }
+
+// The kinds of code a facet brings (sparrow.views.code), with the media type
+// of each.
+const (
+	WebKind        = "sparrow.web"
+	WebMediaType   = "text/html"
+	ModuleKind     = "sparrow.module"
+	ModuleMedia    = "text/javascript"
+	codeHostsField = "hosts"
+)
+
+// Code is a code asset of a manifest: its entry, and for a module the hosts
+// its meta names.
+type Code struct {
+	assets.Entry
+	Hosts []string
+}
+
+// CodeAssets returns the code assets of a valid manifest in its order: each
+// sparrow.web entry of the media type and a view name, the first of each
+// name, and each sparrow.module entry of its media type, both at most
+// assets.MaxAsset.
+func CodeAssets(m *assets.Manifest) []Code {
+	var out []Code
+	named := map[string]bool{}
+	for _, e := range m.Assets {
+		if e.Size > assets.MaxAsset {
+			continue
+		}
+		switch {
+		case e.Kind == WebKind && e.MediaType == WebMediaType && ValidName(e.Name) && e.Name != "" && !named[e.Name]:
+			named[e.Name] = true
+			out = append(out, Code{Entry: e})
+		case e.Kind == ModuleKind && e.MediaType == ModuleMedia:
+			out = append(out, Code{Entry: e, Hosts: metaTexts(e.Meta, codeHostsField)})
+		}
+	}
+	return out
+}
+
+// metaTexts is the texts of a list in an entry's meta under key, none where
+// it isn't a list of texts.
+func metaTexts(meta []byte, key string) []string {
+	if meta == nil {
+		return nil
+	}
+	d := cbor.NewDecoder(meta)
+	n, err := d.MapHead()
+	if err != nil {
+		return nil
+	}
+	for range n {
+		k, err := d.Text()
+		if err != nil {
+			return nil
+		}
+		if k != key {
+			if d.Skip() != nil {
+				return nil
+			}
+			continue
+		}
+		c, err := d.ArrayHead()
+		if err != nil {
+			return nil
+		}
+		out := make([]string, 0, c)
+		for range c {
+			s, err := d.Text()
+			if err != nil {
+				return nil
+			}
+			out = append(out, s)
+		}
+		return out
+	}
+	return nil
+}

@@ -1,0 +1,153 @@
+import("std/jsonrpc@3")
+
+// The bridge between a client and the code it runs (views/code.spar): what the
+// code asks with code_bridge, and what the client tells it with code_events.
+
+/// What running code asks of the client it runs in ([the bridge](#views.code.bridge_section)).
+code_bridge: service {
+  /// The context it runs in, once, before anything else.
+  initialize(): call(CodeContext)
+  /// A call of a method, answered with its result.
+  call(request: CodeCall): call(Any)
+  /// A call whose result is a stream, answered with the id its items
+  /// arrive under.
+  stream(request: CodeCall): call(String)
+  /// Ends a stream early.
+  cancel(id: String): notification
+  /// Opens a view in the client.
+  open(request: OpenTarget): call
+  /// Tells the person something, in a tone.
+  notify(request: CodeNotice): call
+  /// The state it kept last, for this hub, facet and asset.
+  get_state(): call(Any)
+  /// Keeps a value for this hub, facet and asset, across reloads.
+  set_state(state: Any): call
+  /// The height it wants, in CSS pixels.
+  resize(height: u64): notification
+}
+
+/// What the client tells running code ([the bridge](#views.code.bridge_section)).
+code_events: service {
+  /// An item of a stream.
+  item(event: StreamItem): notification
+  /// The end of a stream, with its error where it failed.
+  end(event: StreamEnd): notification
+  /// The theme, when it changes.
+  theme(theme: CodeTheme): notification
+  /// The item at hand, when it changes.
+  context(context: CodeContext): notification
+}
+
+code_bridge_rpc: jsonrpc.binding(code_bridge, framing = post_message) {
+  initialize = method("initialize")
+  cancel = notification("cancel")
+  resize = notification("resize")
+  get_state = method("getState")
+  set_state = method("setState")
+  call = method("call", request = params())
+  stream = method("stream", request = params())
+  open = method("open", request = params())
+  notify = method("notify", request = params())
+}
+
+code_events_rpc: jsonrpc.binding(code_events, framing = post_message) {
+  item = notification("item", event = params())
+  end = notification("end", event = params())
+  theme = notification("theme", theme = params())
+  context = notification("context", context = params())
+}
+
+/// Where code runs.
+CodeContext: type {
+  /// The host it runs in, as `vscode` or `web`.
+  host: String
+  /// The hub's URL.
+  hub: String
+  /// The facet, by the name the hub lists it under.
+  facet: String
+  /// The view the embed is drawn in, by its name; empty for the main view
+  /// and left out for a module.
+  view?: String
+  /// The view's input.
+  input?: Any
+  /// The value at hand where the embed is drawn, as a thing a record shows.
+  item?: Any
+  theme: CodeTheme
+}
+
+/// A call by the method's name.
+CodeCall: type {
+  /// The facet, by the name the hub lists it under; the code's own when
+  /// left out.
+  facet?: String
+  /// The method's name in the facet's schema, as `listNotes`.
+  method: String
+  /// The method's input, in JSON form.
+  input?: Any
+}
+
+/// A view to open.
+OpenTarget: type {
+  /// The code's own facet when left out.
+  facet?: String
+  /// The main view when left out.
+  view?: String
+  /// The view's input, a value of the type the view takes, which the
+  /// client gives it.
+  input?: Any
+}
+
+CodeNotice: type {
+  text: String
+  tone?: Tone
+}
+
+StreamItem: type {
+  id: String
+  value: Any
+}
+
+StreamEnd: type {
+  id: String
+  /// The problem's title, where the stream failed.
+  error?: String
+}
+
+/// How the client looks, for code to look the same.
+CodeTheme: type {
+  kind: ThemeKind
+  /// CSS values by name: `background`, `foreground`, `muted`, `accent`,
+  /// `border`, `danger`, `warning`, `success`, `font` and `mono`, those
+  /// the client has.
+  tokens: Map(String, String)
+}
+
+ThemeKind: enum {
+  light: Self
+  dark: Self
+  contrast: Self
+}
+
+/// The bridge as Sparrow facets, so it is named as Sparrow's own.
+code_bridge_facet: sparrow.facet("sparrow.code.bridge") {
+  service(code_bridge) {
+    initialize = method()
+    call = method()
+    stream = method()
+    cancel = notification()
+    open = method()
+    notify = method()
+    get_state = method()
+    set_state = method()
+    resize = notification()
+  }
+}
+
+code_events_facet: sparrow.facet("sparrow.code.events") {
+  service(code_events) {
+    item = notification()
+    end = notification()
+    theme = notification()
+    context = notification()
+  }
+}

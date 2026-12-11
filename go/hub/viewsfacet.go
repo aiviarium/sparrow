@@ -172,6 +172,26 @@ func (h *Hub) answerView(ctx context.Context, def *schema.Facet, actors []Actor,
 // refuses a node's facet for) or a manifest that is not valid brings none;
 // a manifest the hub cannot get fails the call (unavailable_assets).
 func (h *Hub) ViewAssets(ctx context.Context, def *schema.Facet) (map[string]assets.Entry, error) {
+	m, err := h.manifest(ctx, def)
+	if m == nil {
+		return nil, err
+	}
+	return viewsiface.AssetViews(m), nil
+}
+
+// CodeAssets is the code assets of a facet's manifest (sparrow.views.code),
+// read as ViewAssets reads its views.
+func (h *Hub) CodeAssets(ctx context.Context, def *schema.Facet) ([]viewsiface.Code, error) {
+	m, err := h.manifest(ctx, def)
+	if m == nil {
+		return nil, err
+	}
+	return viewsiface.CodeAssets(m), nil
+}
+
+// manifest is a facet's valid manifest, nil where it brings none or one that
+// isn't valid, and an error where the hub cannot get it.
+func (h *Hub) manifest(ctx context.Context, def *schema.Facet) (*assets.Manifest, error) {
 	mh, ok, err := assets.ManifestHash(def)
 	if err != nil || !ok {
 		return nil, nil
@@ -183,7 +203,7 @@ func (h *Hub) ViewAssets(ctx context.Context, def *schema.Facet) (map[string]ass
 	case !valid:
 		return nil, nil
 	}
-	return viewsiface.AssetViews(m), nil
+	return m, nil
 }
 
 // viewAsset is the view a usable entry names: its bytes, checked against the

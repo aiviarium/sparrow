@@ -52,6 +52,8 @@ export interface Facet {
   provider?: string
   /** The names of its views other than the main view. */
   views?: string[]
+  /** The code assets of its manifest. */
+  code: CodeEntry[]
   methods: { [id: number]: Method }
   types: { [id: number]: { name: string; schema: Schema } }
 }
@@ -235,7 +237,30 @@ export interface MetricNode extends Source {
 
 export type Node =
   | NoteNode | TextNode | NoticeNode | SectionNode | TabsNode | LinkNode | ShowNode | FormNode
-  | CollectionNode | RecordNode | ContentNode | MetricNode
+  | CollectionNode | RecordNode | ContentNode | MetricNode | EmbedNode
+
+/** A code asset of a facet, as the tag's `x-sparrow-code` lists it (sparrow.views.code). */
+export interface CodeEntry {
+  kind: 'sparrow.web' | 'sparrow.module'
+  name?: string
+  /** 0x01 || SHA-256, base64url without padding. */
+  hash: string
+  mediaType: string
+  size: number
+  /** The hosts a module is written for, as `vscode` or `web`. */
+  hosts?: string[]
+}
+
+/** An embed: the web asset it names, where the manifest has it, and what to draw instead. */
+export interface EmbedNode {
+  t: 'embed'
+  web: string
+  asset?: CodeEntry
+  height?: number
+  item?: any
+  input?: any
+  fallback: Node[]
+}
 
 /** A view as what to draw. */
 export interface ViewNode { title: string; summary?: string; icon?: string; actions: Node[]; body: Node[] }
@@ -389,7 +414,7 @@ export function commands(m: Model, f: Facet, elements?: ElementJson[], at?: At):
 /** The elements of a view as nodes, notes where one doesn't resolve. */
 export function plan(m: Model, f: Facet, elements: ElementJson[], at?: At): Node[]
 /** A view as what to draw, for the input a link built. */
-export function planView(m: Model, f: Facet, v: ViewJson, input?: Typed & { type: number }): ViewNode
+export function planView(m: Model, f: Facet, v: ViewJson, input?: (Typed & { type: number }) | { type?: undefined; value: any }): ViewNode
 /** The control an entry asks with, by its type and description. */
 export function controlOf(m: Model, s: Schema): Control | undefined
 /** The values a form's entries start with, by entry name, from the item its `initial` reads. */
@@ -457,4 +482,4 @@ export function problem(m: Model, f: Facet | undefined, p: { code?: string; stat
 /** Where a facet's views are opened: the open method, the `facet` it is given, and the hub's own where the facet's fall back to it. */
 export function viewsRoute(m: Model, listed: string): { me?: Method; own?: boolean; facet?: string; fallback?: { me?: Method; facet: string } }
 /** The body of an `open` call for a view; its input goes to a facet's own views alone. */
-export function openBody(route: { facet?: string; own?: boolean }, view: string, input?: { type: number; value: any }): { facet?: string; view: string; input?: { type: number; value: any } }
+export function openBody(route: { facet?: string; own?: boolean }, view: string, input?: { type?: number; value: any }): { facet?: string; view: string; input?: { type?: number; value: any } }

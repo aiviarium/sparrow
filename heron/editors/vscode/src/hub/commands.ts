@@ -17,7 +17,8 @@ export interface Target {
   hub: string;
   facet: string;
   view: string;
-  input?: { type: number; value: unknown };
+  /** Typed where a link built it; code opens a view with the value alone, which is the view's own type. */
+  input?: { type?: number; value: unknown };
 }
 
 /** What the dialogs and the editors do for a command; VS Code's are in `host.ts`, the tests' record what they're asked. */
@@ -29,6 +30,7 @@ export interface Host {
   /** The value of the item picked; none where it was dismissed. */
   pick(o: { title: string; items: { label: string; description?: string; value: unknown }[] }): Promise<{ value: unknown } | undefined>;
   info(text: string): void;
+  warn(text: string): void;
   /** A failure; where a sign-in may help, `signInTo` is the hub's address. */
   fail(text: string, signInTo?: string): void;
   open(to: Target): Promise<void>;

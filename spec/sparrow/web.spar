@@ -4,7 +4,8 @@ web: feature(sparrow.browser_compatible) {
   | The web profile binds the core to browsers: users log in with normal HTTP authentication,
   | `/connect` trades that login for a short-lived ticket, and schemas and [assets](#assets)
   | are cacheable HTTP resources. A browser draws facets with a stock renderer from their
-  | [views](#views), and no facet ships code to it. Everything here is optional for
+  | [views](#views), and runs the [code](#views.code) a view embeds in a sandboxed frame once
+  | the person approves it. Everything here is optional for
   | non-browser uses of the core.
 
   @display("Connect endpoint")

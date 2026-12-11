@@ -1,0 +1,148 @@
+@display("Code")
+code: section {
+  | A view says what to show and which calls to make, and that is enough for most of what a
+  | facet keeps. Where a facet wants more, an editor of its own, a canvas, a game, a command in
+  | the client, it brings code as [assets](#assets) and its views name them. A view stays a
+  | value: an [embed](#views.code.embed_element) names a [web asset](#views.code.web_asset) by its
+  | name, and the client fetches and runs it. A [module asset](#views.code.module_asset) runs in
+  | the client itself, beside its renderer, with the client's own API.
+  |
+  | Both reach the facet through the [bridge](#views.code.bridge), a JSON-RPC service of the
+  | client: they ask it for calls, streams, views to open and things to tell the person, and
+  | it makes the calls as the person the view is drawn for. The code never holds a credential
+  | of the hub. A client runs code only once the person has [approved](#views.code.approval) it,
+  | for each hub and hash, or has chosen to run all code.
+
+  @display("Web asset")
+  web_asset: term {{
+    An asset of the kind `sparrow.web`: one HTML document, its `mediaType` `text/html`, with
+    its scripts and styles inline, that a client runs in a frame of its own. Its entry's `name`
+    is the one an embed names it by.
+  }}
+
+  @display("Module asset")
+  module_asset: term {{
+    An asset of the kind `sparrow.module`: one ES module, its `mediaType` `text/javascript`,
+    that exports `activate(bridge, host)` and runs in the client itself. Its entry's `meta`
+    holds `hosts`, the names of the clients it is written for, as `vscode`.
+  }}
+
+  @display("Embed")
+  embed_element: term {{
+    The `embed` element of a view: a [web asset](#views.code.web_asset) of the facet, named
+    by its `web`, run where the element is drawn, with the elements of its `fallback` drawn
+    instead wherever it does not run.
+  }}
+
+  @display("Bridge")
+  bridge: term {{
+    The service `code_bridge` a client offers the code it runs, and
+    `code_events`, what it tells that code: JSON-RPC 2.0 over
+    `postMessage` for a web asset, the same calls as methods of an object for a module.
+  }}
+
+  @display("Host")
+  host_name: term {{
+    The name of a client as modules name it: `vscode` for the editor extension, which runs
+    modules with the `vscode` API. The hub's shell runs no modules, and names itself `web` to
+    the code it embeds.
+  }}
+
+  @display("Bringing code")
+  assets: section {
+    web_assets: rule(parts.owner) {
+      must {{ bring a web asset as one HTML document with every script and style it needs inline, or fetched only from the asset endpoint by hash, and name it in its entry }}
+      then {{ a client that holds the document holds all of it, under its hash }}
+    }
+
+    module_assets: rule(parts.owner) {
+      must {{ bring a module asset as one ES module, bundled, that exports `activate(bridge, host)`, and list in its entry's `meta.hosts` the [hosts](#views.code.host_name) whose `host` it uses }}
+      rationale {{ `host` is each client's own API, so a module says which ones it knows. }}
+    }
+
+    embed_names: rule(parts.owner) {
+      must {{ name in an embed's `web` a web asset that the facet's own manifest lists }}
+    }
+  }
+
+  @display("Running code")
+  running: section {
+    | A web asset runs isolated from the client: in a browser a sandboxed `iframe` whose origin
+    | is opaque, in an editor a webview of its own. It talks to the client by `postMessage`
+    | alone. A module runs in the client, as the client's own code does, and gets the bridge as
+    | an object and the client's API as `host`.
+
+    draw_embed: rule(parts.renderer) {
+      must {{ draw an embed by fetching its web asset from the facet's manifest, checked as every asset is ([using assets](#assets.using)), running it once it is [approved](#views.code.approval), in a frame of its own with an origin that is not the client's, and giving it the [bridge](#views.code.bridge) }}
+    }
+
+    embed_fallback: rule(parts.renderer) {
+      if {{ it doesn't run web assets, the facet's manifest names no such asset, or the person declines it }}
+      must {{ draw the embed's `fallback` in its place, and nothing where it has none }}
+      then {{ a view with an embed is drawn by every renderer, as a renderer that doesn't know the element skips it }}
+    }
+
+    embed_size: rule(parts.renderer) {
+      must {{ give an embed the width of the view's body, and the height its `height` gives in CSS pixels, then the one the code asks for with `resize`, or the whole view where the embed is its only element }}
+      then {{ a view of one embed is an editor of the facet's own }}
+    }
+
+    run_modules: rule(parts.renderer) {
+      when {{ it lists a facet whose manifest has a module asset whose `meta.hosts` names it }}
+      must {{ run the module once it is approved, calling its `activate` with the bridge and its own API as `host`, the `vscode` namespace in the editor extension, and call the `dispose` of what `activate` returns when the facet leaves, its module changes or the person removes the hub }}
+    }
+
+    other_modules: rule(parts.renderer) {
+      must {{ ignore a module asset whose `meta.hosts` doesn't name it }}
+    }
+
+    calls_as_the_person: rule(parts.renderer) {
+      must {{ make the calls the bridge asks for as it makes a view's, with the person's credentials, and hand code neither those credentials nor the client's storage }}
+      then {{ code does what the person may do on the hub, and what it asks shows in the hub's audit as theirs }}
+    }
+
+    theme: rule(parts.renderer) {
+      must {{ tell running code its theme on `initialize` and with `theme` whenever it changes: whether it is light, dark or high contrast, and the colours and fonts it draws with, as CSS values }}
+      then {{ a web asset can look like the client it runs in }}
+    }
+  }
+
+  @display("Approval")
+  approval: section {
+    | A person decides which code runs. A client asks before it runs a code asset it hasn't
+    | run, and offers to run every hub's code without asking; a person who runs no code still
+    | sees every view, with its fallbacks.
+
+    ask_first: rule(parts.renderer) {
+      if {{ the person hasn't approved an asset's hash for the hub it comes from }}
+      must {{ ask before it runs it, naming the facet, the asset and the hub, and remember the answer for that hub and hash }}
+      then {{ a new build of a facet's code is asked about again }}
+    }
+
+    approve_setting: rule(parts.renderer) {
+      must {{ offer a setting of `ask`, the default, `always`, which runs code without asking, and `never`, which runs none, and offer `always` beside each question }}
+    }
+  }
+
+  @display("The bridge")
+  bridge_section: section {
+    | The bridge is JSON-RPC 2.0, one message to each `postMessage`, between a web asset's
+    | window and its client, and the same calls as async methods of `bridge` for a module. The
+    | code asks with `code_bridge`, and the client tells it things
+    | with `code_events`. JSON-RPC carries no streams, so `stream`
+    | answers an id, its items arrive as `item` notifications and its end as `end`, and the
+    | code ends it early with `cancel`.
+
+    initialize_first: rule(parts.renderer) {
+      must {{ answer a web asset's `initialize` with its context, and answer its other requests only after it }}
+    }
+
+    bridge_errors: rule(parts.renderer) {
+      must {{ answer a call that fails with the JSON-RPC error its status gives ([JSON-RPC](#language.apis.jsonrpc)), with the problem's title as its `message` }}
+    }
+
+    module_bridge: rule(parts.renderer) {
+      must {{ give a module a `bridge` with an async method for each method of `code_bridge`, a `stream` that returns an async iterator of the items, and an `on(event, handler)` for each notification of `code_events` }}
+    }
+  }
+}

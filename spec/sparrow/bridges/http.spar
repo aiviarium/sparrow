@@ -133,6 +133,11 @@ http: section {
       then {{ a renderer links a facet's views by name without opening its main view, and a facet that builds its own views, which the hub can't name, has no list }}
     }
 
+    openapi_code: rule(parts.hub) {
+      must {{ write on the tag of a facet whose manifest it can get, and that lists [code](#views.code), `x-sparrow-code`, its entries of the kind `sparrow.web` with the media type `text/html` and a view's name, the first of each name, and of the kind `sparrow.module` with the media type `text/javascript`, in the manifest's order, each as `kind`, `name` where it has one, `hash` as base64url without padding, `mediaType`, `size`, and for a module `hosts`, the texts of its `meta.hosts` }}
+      then {{ a renderer finds the code a view embeds and the modules for it, and fetches and checks their bytes by hash, without reading the manifest }}
+    }
+
     openapi_idempotent: rule(parts.hub) {
       must {{ write `x-sparrow-idempotent` as `true` on the default route of a method that is idempotent, flag 0x1 }}
       then {{ a renderer treats a method as a [derived view](#views.derived) does without reading its definition }}

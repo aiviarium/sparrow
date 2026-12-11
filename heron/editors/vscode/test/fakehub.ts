@@ -19,8 +19,8 @@ export interface FakeHubOptions {
   oidc?: boolean;
   /** Seconds the access tokens it issues last. */
   expiresIn?: number;
-  /** Answers a call: a JSON value, or lines for a stream; none is a 404. */
-  call?: (req: Req) => unknown | { lines: unknown[] } | undefined;
+  /** Answers a call: a JSON value, lines for a stream, or bytes as they are, such as an asset's; none is a 404. */
+  call?: (req: Req) => unknown | { lines: unknown[] } | Uint8Array | undefined;
 }
 
 export interface FakeHub {
@@ -92,6 +92,10 @@ export async function fakeHub(o: FakeHubOptions): Promise<FakeHub> {
       if (u.pathname === "/sparrow/openapi.json") return json(res, 200, o.openapi);
       const out = o.call?.(r);
       if (out === undefined) return json(res, 404, { status: 404, title: "Not Found", detail: "no such call", code: "not_found" }, "application/problem+json");
+      if (out instanceof Uint8Array) {
+        res.writeHead(200, { "Content-Type": "application/octet-stream" });
+        return void res.end(out);
+      }
       if (typeof out === "object" && out !== null && "lines" in out) {
         res.writeHead(200, { "Content-Type": "application/x-ndjson" });
         return void res.end((out as { lines: unknown[] }).lines.map((l) => JSON.stringify(l) + "\n").join(""));

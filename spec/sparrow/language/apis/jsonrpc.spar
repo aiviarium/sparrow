@@ -35,7 +35,8 @@ jsonrpc: feature {
     sent with POST to the [server URL](#language.apis.rpc.server_url) and answered in the response;
     `content_length`, the language server protocol's `Content-Length` header and a blank
     line before each message; `length_prefixed`, a 4-byte big-endian length before each;
-    and `websocket`, one message per frame.
+    `websocket`, one message per frame; and `post_message`, one message per `postMessage`
+    between a window and a frame or a webview.
   }}
 
   @display("JSON-RPC code")

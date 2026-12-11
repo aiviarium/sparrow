@@ -27,6 +27,7 @@ import (
 	"github.com/aiviarium/sparrow/go/session"
 	"github.com/aiviarium/sparrow/go/status"
 	"github.com/aiviarium/sparrow/go/transport/mem"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 	"github.com/aiviarium/sparrow/go/web"
 	"github.com/aiviarium/sparrow/go/wire"
 )
@@ -107,6 +108,12 @@ func (h *Host) Anonymous() bool { return h.o.Anonymous }
 // facet reads them.
 func (h *Host) ViewAssets(ctx context.Context, f *schema.Facet) (map[string]assets.Entry, error) {
 	return h.o.Hub.ViewAssets(ctx, f)
+}
+
+// CodeAssets is the code assets of a facet, which renderers run
+// (sparrow.views.code).
+func (h *Host) CodeAssets(ctx context.Context, f *schema.Facet) ([]viewsiface.Code, error) {
+	return h.o.Hub.CodeAssets(ctx, f)
 }
 
 const idle = 2 * time.Minute

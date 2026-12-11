@@ -3,6 +3,7 @@
 // fragment, so a link, a reload and back and forward all work. It talks to
 // the hub through the hosted HTTP bridge alone.
 import { authorize, codeGrant, endSession, endpoints, refreshGrant, returned } from './signin.js'
+import { approval, bridge, matches, question } from './code.js'
 import { along, amount, checkForm, contentOf, controlOf, describe, emptyFilters, entriesOf, explorer, follow, formInput, groups, hashOf, inputOf, keep, keyed, kind, lanes, markdown, members, metricOf, nest, nextToken, openBody, planView, present, problem, recordOf, reloadable, request, routeOf, safeUrl, shape, startValues, thenLink, title, valueTitle, viewsRoute, when, words } from './view.js'
 
 const kids = (list) => list.flat().filter((x) => x != null && x !== false) // `a && b` leaves out what isn't there
@@ -262,7 +263,8 @@ function openFacet(r) {
   ctx?.abort.abort()
   const f = model.facets[r.facet]
   if (!f) return main.replaceChildren(el('p', { class: 'error', role: 'alert' }, `The hub has no facet ${r.facet}.`))
-  const c = (ctx = { listed: r.facet, abort: new AbortController(), forms: [], shows: [], fold: r.api, h1: el('h1'), acts: el('div', { class: 'acts', role: 'group', 'aria-label': 'Actions' }), doc: el('div'), body: el('div') })
+  const c = (ctx = { listed: r.facet, abort: new AbortController(), forms: [], shows: [], closers: [], fold: r.api, h1: el('h1'), acts: el('div', { class: 'acts', role: 'group', 'aria-label': 'Actions' }), doc: el('div'), body: el('div') })
+  c.abort.signal.addEventListener('abort', () => closeEmbeds(c))
   const tab = (label, route, on) => el('a', { href: hashOf(route), 'aria-current': on ? 'page' : undefined }, label)
   const here = r.api ? 'API' : r.view && words(r.view)
   put(main,
@@ -277,7 +279,7 @@ function openFacet(r) {
   heading(c, f.title)
   if (r.api) return paint(c, explorer(model, f))
   const t = r.input && f.types[r.input.type]
-  return openView(c, r.view, t && { type: r.input.type, schema: t.schema, value: r.input.value })
+  return openView(c, r.view, r.input?.type === undefined ? r.input : t && { type: r.input.type, schema: t.schema, value: r.input.value })
 }
 
 // The page's heading: the facet's mark, the view's title and the facet's version.
@@ -286,6 +288,7 @@ const heading = (c, text) => put(c.h1, icon(model.facets[c.listed]), el('span', 
 // -- Opening a view (sparrow.views.serving.which_facet, rendering.changes).
 
 async function openView(c, name, input) {
+  c.view = name
   c.body.replaceChildren(note('Opening...', 'busy'))
   let route = viewsRoute(model, c.listed)
   let said
@@ -321,7 +324,10 @@ function paint(c, v, input, said) {
   const kept = c.forms.map((x) => ({ id: x.id, values: x.read(), taken: false }))
   c.forms = []
   c.shows = []
+  closeEmbeds(c)
   const p = planView(model, model.facets[c.listed], v, input)
+  c.fills = p.body.length === 1 && p.body[0].t === 'embed' // a view of one embed is the facet's own editor (sparrow.views.code.embed_size)
+  c.body.classList.toggle('fills', c.fills)
   heading(c, p.title)
   put(c.doc, p.summary && el('p', { class: 'doc' }, p.summary))
   put(c.acts, p.actions.map((n) => command(n, c, kept)))
@@ -363,6 +369,7 @@ function node(n, c, kept) {
     case 'record': return recordNode(n, c, kept)
     case 'content': return contentNode(n, c, kept)
     case 'metric': return metricNode(n, c, kept)
+    case 'embed': return embedNode(n, c, kept)
   }
   return note(`The shell doesn't draw a ${n.t}.`)
 }
@@ -747,6 +754,103 @@ function collectionNode(n, c, kept) {
     filtered,
     (search || n.add) && el('div', { class: 'tools' }, search, n.add && (n.add.t === 'note' ? note(n.add.text) : command(n.add, c, kept))),
     status, list, more)
+}
+
+// -- Code assets (sparrow.views.code).
+
+const APPROVE = 'sparrow.code.approve'
+const APPROVED = 'sparrow.code.approved'
+const stored = (key, or) => { try { return JSON.parse(localStorage.getItem(key)) ?? or } catch { return or } }
+const closeEmbeds = (c) => c.closers.splice(0).forEach((close) => close())
+
+// Whether to run an asset: by the setting and the hashes approved for this hub, else the person's answer (approval.ask_first, approve_setting).
+let asking = Promise.resolve()
+const approved = (f, e) => (asking = asking.then(async () => {
+  const all = stored(APPROVED, {})
+  const mine = all[location.origin] ?? []
+  const how = approval(localStorage.getItem(APPROVE) ?? 'ask', mine, e)
+  if (how !== 'ask') return how === 'yes'
+  const d = $('approve')
+  d.querySelector('p').textContent = question(f, e, location.origin)
+  d.returnValue = ''
+  const answer = await new Promise((done) => {
+    d.addEventListener('close', () => done(d.returnValue), { once: true })
+    d.showModal()
+  })
+  if (answer === 'always') localStorage.setItem(APPROVE, 'always')
+  if (answer === 'run') localStorage.setItem(APPROVED, JSON.stringify({ ...all, [location.origin]: [...mine, e.hash] }))
+  return answer === 'run' || answer === 'always'
+}))
+
+// The asset's bytes, as the hub lists them (using assets).
+async function fetchAsset(e) {
+  const res = await authorized(() => fetch('/sparrow/assets/' + e.hash, { headers: { Authorization: 'Bearer ' + token } }))
+  if (!res.ok) throw new Error(res.statusText || `the hub answered ${res.status}`)
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  if (!(await matches(e, bytes))) throw new Error('its bytes are not the ones listed')
+  return new TextDecoder().decode(bytes)
+}
+
+const dark = matchMedia('(prefers-color-scheme: dark)')
+const more = matchMedia('(prefers-contrast: more)')
+function theme() {
+  const s = getComputedStyle(document.documentElement)
+  const v = (name) => s.getPropertyValue(name).trim()
+  return {
+    kind: more.matches ? 'contrast' : dark.matches ? 'dark' : 'light',
+    tokens: { background: v('--bg'), foreground: v('--text'), muted: v('--muted'), accent: v('--accent'), border: v('--line'), danger: v('--error'), warning: v('--warn'), success: v('--ok'), font: s.fontFamily, mono: 'ui-monospace, monospace' },
+  }
+}
+
+function toast(text, tone) {
+  const t = el('div', { class: 'toast notice tone-' + (NAMES[tone] ? tone : 'info'), role: tone === 'critical' ? 'alert' : 'status' }, el('p', {}, text))
+  document.body.append(t)
+  setTimeout(() => t.remove(), 6000)
+}
+
+// An embed: its web asset in a frame of its own, once approved; its fallback otherwise (draw_embed, embed_fallback, embed_size).
+function embedNode(n, c, kept) {
+  const box = el('div', { class: 'embed' })
+  const f = model.facets[c.listed]
+  const fallback = (why) => put(box, why && note(why), mount(n.fallback, el('div'), c, kept))
+  const state = `sparrow.code.state:${location.origin}:${c.listed}:${n.asset?.name ?? ''}`
+  let closed = false
+  c.closers.push(() => { closed = true })
+  ;(async () => {
+    if (!n.asset || !(await approved(f, n.asset))) return fallback()
+    let html
+    try { html = await fetchAsset(n.asset) } catch (e) { return fallback(`The code ${n.web} could not be run: ${e.message}`) }
+    if (closed) return
+    const frame = el('iframe', { sandbox: 'allow-scripts allow-forms allow-popups allow-modals', srcdoc: html, title: n.web })
+    if (!c.fills) frame.style.height = (n.height ?? 300) + 'px'
+    const host = {
+      context: () => ({ host: 'web', hub: location.origin, facet: c.listed, view: c.view ?? '', input: n.input, item: n.item, theme: theme() }),
+      call(facet, method, input, signal) {
+        const me = Object.values(model.facets[facet ?? c.listed]?.methods ?? {}).find((m) => m.name === method)
+        if (!me) throw new Problem({ status: 404, code: 'not_found', detail: `no method ${method}` })
+        return call(me, input, signal) // as the person's own calls are made (calls_as_the_person)
+      },
+      open: (t) => go({ facet: t.facet ?? c.listed, view: t.view, input: t.input === undefined ? undefined : { value: t.input } }),
+      notify: (t) => toast(t.text, t.tone),
+      getState: () => stored(state, null),
+      setState: (v) => localStorage.setItem(state, JSON.stringify(v)),
+      resize: (h) => { if (!c.fills) frame.style.height = h + 'px' },
+    }
+    const b = bridge(host, (m) => frame.contentWindow?.postMessage(m, '*'))
+    const onMessage = (ev) => ev.source === frame.contentWindow && b.receive(ev.data)
+    const onTheme = () => b.event('theme', theme())
+    addEventListener('message', onMessage)
+    dark.addEventListener('change', onTheme)
+    more.addEventListener('change', onTheme)
+    c.closers.push(() => {
+      removeEventListener('message', onMessage)
+      dark.removeEventListener('change', onTheme)
+      more.removeEventListener('change', onTheme)
+      b.close()
+    })
+    put(box, frame)
+  })()
+  return box
 }
 
 // -- Forms and actions (sparrow.views.rendering.calls).

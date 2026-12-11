@@ -7,7 +7,7 @@ import { describe, planView, type Facet, type Method, type Model, type ViewJson 
 import type { CommandEnv, Host, Target } from "../src/hub/commands";
 import type { Calls } from "../src/hub/hub";
 import type { Block, Page, ToWebview } from "../src/hub/protocol";
-import { Session } from "../src/hub/session";
+import { Session, type SessionEnv } from "../src/hub/session";
 import { Problem } from "../src/hub/transport";
 
 // The tests are bundled into out/unit, two folders below the extension.
@@ -94,7 +94,7 @@ export function feed<T>(signal?: AbortSignal) {
 /** Dialogs that answer as scripted, and say what they were asked. */
 export function fakeHost(say: { confirm?: boolean; input?: string; pick?: number } = {}) {
   const seen = {
-    confirmed: [] as string[], inputs: [] as unknown[], picks: [] as unknown[], infos: [] as string[], fails: [] as string[],
+    confirmed: [] as string[], inputs: [] as unknown[], picks: [] as unknown[], infos: [] as string[], warns: [] as string[], fails: [] as string[],
     opened: [] as Target[], forms: [] as { label: string; entered?: unknown; run?: boolean }[], shown: [] as { label: string; result: unknown }[],
     saved: [] as string[], external: [] as string[],
   };
@@ -103,6 +103,7 @@ export function fakeHost(say: { confirm?: boolean; input?: string; pick?: number
     async input(o) { seen.inputs.push(o); return say.input; },
     async pick(o) { seen.picks.push(o); const i = o.items[say.pick ?? 0]; return i && { value: i.value }; },
     info: (t) => void seen.infos.push(t),
+    warn: (t) => void seen.warns.push(t),
     fail: (t) => void seen.fails.push(t),
     async open(to) { seen.opened.push(to); },
     async form(_env: CommandEnv, node, o) { seen.forms.push({ label: node.label, ...o }); },
@@ -116,12 +117,12 @@ export function fakeHost(say: { confirm?: boolean; input?: string; pick?: number
 export const settle = (ms = 5) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** A view opened in a session with the calls and dialogs of a test, and every message it sends. */
-export async function openView(model: Model, facet: string, view: ViewJson, answers: Record<string, Answer>, say: Parameters<typeof fakeHost>[0] = {}, input?: { type: number; schema: any; value: unknown }, name?: string) {
+export async function openView(model: Model, facet: string, view: ViewJson, answers: Record<string, Answer>, say: Parameters<typeof fakeHost>[0] = {}, input?: { type: number; schema: any; value: unknown }, name?: string, embeds?: SessionEnv["embeds"]) {
   const calls = fakeCalls(model, answers);
   const { host, seen } = fakeHost(say);
   const sent: ToWebview[] = [];
   const f: Facet = model.facets[facet];
-  const session = new Session({ hub: "https://hub.example", facet, host, view: name, delay: 0 }, (m) => sent.push(m), f.title);
+  const session = new Session({ hub: "https://hub.example", facet, host, view: name, delay: 0, embeds }, (m) => sent.push(m), f.title);
   session.show(calls, planView(model, f, view, input));
   await settle();
   await session.receive({ t: "ready" });

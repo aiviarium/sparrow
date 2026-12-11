@@ -48,6 +48,8 @@ Element: union {
   notice: Notice
   /// Sections of which one is shown at a time.
   tabs: Tabs
+  /// Code the facet brings, run where the element is drawn.
+  embed: Embed
 }
 
 /// A call of a method of the facet, with the parts of its input the view
@@ -242,6 +244,19 @@ Section: type {
   /// Whether it starts folded away, where a renderer can fold it.
   collapsed?: Bool
   body: List(Element)
+}
+
+/// A web asset of the facet, run in a frame of its own where the element is
+/// drawn ([code](#views.code)).
+Embed: type {
+  /// The asset's name in the facet's manifest, an asset of the kind
+  /// `sparrow.web`.
+  web: String
+  /// The height to start with, in CSS pixels; the whole view where the
+  /// embed is its only element.
+  height?: u64
+  /// What to draw wherever the asset doesn't run.
+  fallback?: List(Element)
 }
 
 /// Sections of which one is shown at a time, the first at the start.
@@ -450,7 +465,7 @@ OwnViews: error(412) {
   title = "The facet implements sparrow.views: open its views on it."
 }
 
-views_v2: sparrow.interface("sparrow.views", version = "2.0.0", case = camel) {
+views_v2: sparrow.interface("sparrow.views", version = "2.1.0", case = camel) {
   service(sparrow_views, id = 0, name = "Views") {
     open = method<unwrap>(0)
   }
@@ -484,6 +499,7 @@ views_v2: sparrow.interface("sparrow.views", version = "2.0.0", case = camel) {
   Metric     = struct(90)
   Tone       = enum(91, sigils = [86, 87, 88, 89, 90])
   Notice     = struct(92)
+  Embed      = struct(93)
 }
 
 /// The shapes of the description annotations ([descriptions](#views.descriptions)).
