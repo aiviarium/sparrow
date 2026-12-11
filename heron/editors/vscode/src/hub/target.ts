@@ -29,6 +29,11 @@ export interface OpenTarget {
   state?: Record<string, unknown>;
 }
 
+/** Keep the area visible even when the initial page title already matches the view. */
+export function editorTitle(area: string | undefined, title: string): string {
+  return area && title !== area ? `${area} · ${title}` : title;
+}
+
 /** One place of a trail, with its siblings to switch to. */
 export interface Crumb {
   title: string;

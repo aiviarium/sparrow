@@ -15,7 +15,7 @@ import type { Hubs } from "./hub";
 import { viewPage } from "./page";
 import { fromWebview, type Page } from "./protocol";
 import { Session, type Memo } from "./session";
-import type { OpenTarget, Trails } from "./target";
+import { editorTitle, type OpenTarget, type Trails } from "./target";
 
 /** What identifies a view's editor: the hub, the facet, the view's name and its input. */
 export interface ViewKey {
@@ -105,7 +105,7 @@ class Editor implements OpenView, vscode.Disposable {
       {
         hub: to.hub, facet: to.facet, view: to.built ? undefined : to.view, host: deps.host(), delay: this.delay,
         retitle: (t) => {
-          panel.title = to.area && t !== to.area ? `${to.area} · ${t}` : t;
+          panel.title = editorTitle(to.area, t);
           this.focus(this);
         },
         changed: () => this.changed(this),
@@ -138,7 +138,7 @@ class Editor implements OpenView, vscode.Disposable {
     this.session.dispose();
     this.target = to;
     this.id = id;
-    this.panel.title = to.title ?? to.facet;
+    this.panel.title = editorTitle(to.area, to.title ?? to.facet);
     this.session = this.make();
     void this.receive({ t: "ready" });
     this.start();
@@ -334,12 +334,11 @@ export class Panels implements vscode.Disposable {
       this.editors.delete(preview.id);
       this.editors.set(id, preview);
       preview.retarget({ ...to, title }, id);
-      preview.panel.title = title;
       preview.reveal();
       this.onDidOpen.fire(preview);
       return preview;
     }
-    const panel = await this.panel(title, to.opens === "split" ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active);
+    const panel = await this.panel(editorTitle(to.area, title), to.opens === "split" ? vscode.ViewColumn.Beside : vscode.ViewColumn.Active);
     const e = this.editor(panel, { ...to, title }, id, true);
     e.transient = to.opens === "tab";
     e.start();

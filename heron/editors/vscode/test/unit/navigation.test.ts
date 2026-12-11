@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { rootsOf } from "../../src/hub/navigator";
+import { editorTitle } from "../../src/hub/target";
 import { child, treeOf } from "../navtree";
 import { projectsHub } from "../projects";
+
+test("home editors distinguish areas even when the view keeps its initial title", () => {
+  assert.equal(editorTitle("East", "Overview"), "East · Overview");
+  assert.equal(editorTitle("West", "West"), "West");
+  assert.equal(editorTitle(undefined, "Overview"), "Overview");
+});
 
 test("a workspace scopes the sidebar, passes its key to other facets and opens folders from its whole entry", async (t) => {
   const hub = await projectsHub();
