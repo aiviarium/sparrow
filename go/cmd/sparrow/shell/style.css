@@ -165,7 +165,8 @@ html[data-signed=in] #gate, html[data-signed=out] #app { display: none; }
 
 /* -- Pages. */
 .page { padding: 1.5rem clamp(1rem, 3vw, 2.5rem) 3rem; max-width: 100rem; margin: 0 auto; display: grid; gap: 1.25rem; align-content: start; }
-.page.embedded { padding: 0; }
+.page.embedded { padding: 0; width: 100%; margin: 0; }
+.page.embedded > .page-head:has(> .cmds:empty) { display: none; }
 .page.fills { height: 100%; padding-bottom: 0; grid-template-rows: auto 1fr; }
 .page-head { display: grid; gap: 0.35rem; }
 .title-row { display: flex; align-items: center; gap: 0.75rem 1rem; flex-wrap: wrap; justify-content: space-between; }
@@ -183,6 +184,7 @@ html[data-signed=in] #gate, html[data-signed=out] #app { display: none; }
 .flow > * { flex: 1 1 100%; min-width: 0; }
 .flow > .metric { flex: 1 1 11rem; max-width: 22rem; }
 .page-empty, .empty { display: grid; justify-items: center; gap: 0.6rem; padding: 3rem 1rem; color: var(--muted); text-align: center; }
+.card .empty { padding: 1.5rem 1rem; }
 .empty .icon { width: 2rem; height: 2rem; color: var(--line-strong); }
 .page-empty h1 { color: var(--text); font-size: 1.25rem; }
 .said { color: var(--muted); }
@@ -435,7 +437,7 @@ pre.content { max-width: none; white-space: pre-wrap; }
 .entry { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.65rem 0.5rem; border-radius: 8px; position: relative; min-width: 0; }
 .entries.list .entry:hover, .entries.tree .entry:hover { background: var(--hover); }
 .entry.chosen { background: var(--accent-weak); box-shadow: inset 3px 0 0 var(--accent); }
-.entry .main { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
+.entry .main { flex: 1; min-width: 0; overflow-wrap: anywhere; display: grid; gap: 0.15rem; }
 .entry .line { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .entry .title, table.data .title { font-weight: 600; color: var(--text); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; font: inherit; font-weight: 600; }
 a.title:hover, button.title:hover { color: var(--accent-ink); text-decoration: none; }

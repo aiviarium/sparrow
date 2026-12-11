@@ -346,6 +346,8 @@ function linkPart(n, cx, ctx) {
   const inline = n.present === 'inline' && !ctx.command
   if (inline) {
     const p = new Page({ facet: n.facet ?? cx.facet, embedded: true })
+    // Inline links contribute their body and commands without another page heading (link_presented).
+    p.head.replaceChildren(p.cmds)
     p.open({ facet: n.facet ?? cx.facet, view: n.view, input: n.input })
     return { el: p.el, dispose: () => p.dispose() }
   }
