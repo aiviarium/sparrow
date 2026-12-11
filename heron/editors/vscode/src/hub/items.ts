@@ -32,6 +32,8 @@ export interface EntryItem {
 export type TreeNode =
   | { kind: "hub"; url: string; state: "anonymous" | "signed in" }
   | { kind: "facet"; hub: string; facet: Facet }
+  /** The facets of an interface that several implement, as one facet for each machine (facets_by_interface). */
+  | { kind: "iface"; hub: string; name: string; facets: Facet[] }
   | CollectionItem
   | EntryItem
   | { kind: "more"; collection: CollectionItem }
@@ -85,10 +87,15 @@ export function itemOf(n: TreeNode): ItemInfo {
         collapsible: "collapsed", contextValue: "facet", command: { command: "sparrow.openView", title: "Open", arguments: [n.hub, f.name] },
       };
     }
+    case "iface":
+      return {
+        id: `iface:${n.hub}|${n.name}`, label: n.name, description: String(n.facets.length), tooltip: `**${n.name}**, ${n.facets.length} facets`,
+        icon: "symbol-interface", collapsible: "collapsed", contextValue: "interface",
+      };
     case "collection": {
       const feed = n.feed;
       const q = feed?.query && `“${feed.query}”`;
-      const count = feed && feed.status.state !== "loading" && feed.status.state !== "error" ? String(feed.entries.length) + (feed.next ? "+" : "") : undefined;
+      const count = feed && feed.status.state !== "loading" && feed.status.state !== "error" ? String(feed.entries.length) + (feed.next !== undefined ? "+" : "") : undefined;
       return {
         id: n.id, label: n.label, description: [q, count].filter(Boolean).join(" ") || undefined, icon: n.node.layout === "tree" ? "list-tree" : "list-flat",
         collapsible: "collapsed", contextValue: ["collection", n.node.query && "query", n.node.filters.length && "filters", n.node.add?.t === "form" || n.node.add?.t === "action" ? "add" : ""].filter(Boolean).join(" "),

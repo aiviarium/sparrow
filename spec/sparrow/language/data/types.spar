@@ -198,7 +198,8 @@ types: section {
     | | `@length(min, max)` | `String`                | its length in Unicode scalar values, either bound optional |
     | | `@items(min, max)`  | a `List` or `Set`       | its number of items, either bound optional                 |
     | | `@pattern(re)`      | `String`                | an I-Regexp (RFC 9485) the whole text matches              |
-    | | `@format(f)`        | `String`                | `email`, `uri`, `date`, `time`, `password`, `multiline` or `host` |
+    | | `@format(f)`        | `String`                | `email`, `uri`, `date`, `time`, `password`, `multiline`, `host` or `hex` |
+    | | `@format(f)`        | `Bytes`                 | `password`, `multiline` or `hex`: how a person reads and types them |
 
     @display("Constraint annotation")
     constraint_annotation: term {{
@@ -229,14 +230,16 @@ types: section {
     | | `@role(r)`       | a record's member or an alias            | what part it plays in its record, as `@role(title)`          | `sparrow.role`       |
     | | `@tone(t)`       | an enum's value or a union's variant     | how the value is meant, as `@tone(critical)`                 | `sparrow.tone`       |
     | | `@unit(u)`       | a number member or alias                 | its UCUM unit, as `@unit("By")`                              | `sparrow.unit`       |
-    | | `@media_type(t)` | a `String` or `Bytes` member or alias    | what its content is, as `@media_type("text/markdown")`       | `sparrow.media_type` |
+    | | `@media_type(t)` | a `String` or `Bytes` member or alias, or a call whose output is a byte stream | what its content is, as `@media_type("text/markdown")` | `sparrow.media_type` |
     | | `@effect(e)`     | a call of a service                      | what it does to the things it reaches, as `@effect(delete)`  | `sparrow.effect`     |
+    | | `@ref(facet, view)` | a key member or alias: a `String`, an integer or a `Uuid` | the facet that keeps the thing it names and the view of one, as `@ref(facet = "acme.jobs", view = "job")` | `sparrow.ref` |
     |
     | `r`, `t` and `e` are the names of the `Role`, `Tone` and `Effect` values of the
-    | [description annotations](#description_annotations).
+    | [description annotations](#description_annotations), and `@ref` is carried as a
+    | [`Ref`](#description_annotations.Ref).
 
     meaning_checked: rule(system.checker) {
-      if {{ a meaning annotation names a value its enum doesn't have, `@unit` is on a member that isn't a number, `@media_type` holds no media type of the form `type/subtype`, or `@role` gives a role a type it [can't play](#sparrow.views.descriptions.roles) }}
+      if {{ a meaning annotation names a value its enum doesn't have, `@unit` is on a member that isn't a number, `@media_type` holds no media type of the form `type/subtype`, `@role` gives a role a type it [can't play](#sparrow.views.descriptions.roles), or `@ref` is on a member that is no `String`, integer or `Uuid`, or names a facet or a view by text outside the grammar of their names }}
       must {{ report misplaced meaning at the annotation }}
       example {{ `@role(created) name: String` reports "@role(created) is the role of a timestamp, and name is a string" }}
     }

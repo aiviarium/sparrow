@@ -147,13 +147,13 @@ func findDefault(f *schema.Facet, bf *bridge.Facet, method string, r *http.Reque
 	if r.Method != http.MethodPost {
 		return nil, &refusal{http: http.StatusMethodNotAllowed, code: status.Unimplemented, msg: "call a method with POST", allow: "POST"}
 	}
-	if ct := r.Header.Get("Content-Type"); ct != "" {
+	m := bf.Lookup(method)
+	if ct := r.Header.Get("Content-Type"); ct != "" && (m == nil || m.Upload == nil) {
 		t, _, _ := mime.ParseMediaType(ct)
 		if t != "application/json" && t != "application/x-ndjson" && t != "text/plain" {
 			return nil, &refusal{http: http.StatusUnsupportedMediaType, code: status.InvalidArgument, msg: "send application/json, not " + ct}
 		}
 	}
-	m := bf.Lookup(method)
 	switch {
 	case m == nil:
 		return nil, refuse(status.NotFound, "%s has no method %q", f.Name, method)
@@ -175,6 +175,15 @@ func facet(sc *schema.Schema, name string) *schema.Facet {
 // call reads the input, makes the call and answers it.
 func (b *Handler) call(w http.ResponseWriter, r *http.Request, s *session.Session, t *target) {
 	jn := value.NewJSON(t.f, value.HTTPAnnotation)
+	if t.m.Upload != nil {
+		in, err := uploadInput(t, jn, r.URL.Query().Get("input"))
+		if err != nil {
+			fail(w, t, err)
+			return
+		}
+		bytesCall(w, r, s, t, jn, in)
+		return
+	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, host.MaxBody))
 	if err != nil {
 		var tooBig *http.MaxBytesError
@@ -187,6 +196,10 @@ func (b *Handler) call(w http.ResponseWriter, r *http.Request, s *session.Sessio
 	in, items, err := input(t, jn, r, body)
 	if err != nil {
 		fail(w, t, err)
+		return
+	}
+	if t.m.Download {
+		bytesCall(w, r, s, t, jn, in)
 		return
 	}
 	ctx := r.Context()
@@ -236,6 +249,116 @@ func (b *Handler) call(w http.ResponseWriter, r *http.Request, s *session.Sessio
 		return
 	}
 	answer(w, t, jn.Write(m.Output, out))
+}
+
+// bytesCall makes the call of a byte method (sparrow.bridges.http.host.byte_routes):
+// an upload's byte stream is the request body and the rest of its input the
+// query parameter input, and a download's bytes are the response body, each
+// as it arrives, with no limit of time but the request's own.
+func bytesCall(w http.ResponseWriter, r *http.Request, s *session.Session, t *target, jn *value.JSON, in any) {
+	m := t.m
+	ctx := r.Context()
+	cc, err := s.Call(ctx, t.f.ID, m.Def.ID, in, nil)
+	if err != nil {
+		fail(w, t, err)
+		return
+	}
+	defer func() {
+		if !cc.Done() {
+			_ = cc.Cancel(status.Cancelled)
+		}
+	}()
+	if m.Upload != nil {
+		tok := uint64(0)
+		if len(m.Upload) > 0 {
+			tok = uploadToken
+		}
+		up := cc.Writer(ctx, tok)
+		if _, err := io.Copy(up, r.Body); err != nil {
+			fail(w, t, refuse(status.Cancelled, "the upload broke off: %v", err))
+			return
+		}
+		if err := up.Close(); err != nil {
+			fail(w, t, err)
+			return
+		}
+	}
+	if !m.Download {
+		out, err := cc.Response(ctx)
+		if err != nil {
+			fail(w, t, err)
+			return
+		}
+		answer(w, t, jn.Write(m.Output, out))
+		return
+	}
+	// The response begins with the first bytes or the end, so an error before
+	// them is an answer of its own; one after them cuts the body short.
+	down := cc.Reader(0)
+	buf := make([]byte, 32<<10)
+	n, err := down.ReadContext(ctx, buf)
+	if err != nil && err != io.EOF {
+		fail(w, t, err)
+		return
+	}
+	w.Header().Set("Content-Type", downloadType(m))
+	w.WriteHeader(http.StatusOK)
+	for n > 0 {
+		if _, werr := w.Write(buf[:n]); werr != nil || err != nil {
+			return
+		}
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush()
+		}
+		n, err = down.ReadContext(ctx, buf)
+		if err != nil && err != io.EOF {
+			panic(http.ErrAbortHandler) // the stream failed: the client sees the body cut short
+		}
+	}
+}
+
+// uploadToken is the byte token of an upload's field, the one token its call
+// opens (sparrow.rpc.byte_streams.referenced_bytes).
+const uploadToken = 1
+
+// uploadInput is the input of an upload: none for one that is the byte
+// stream itself; else the query parameter input, the JSON form of the input
+// without the byte stream's field, with that field the call's byte token.
+func uploadInput(t *target, jn *value.JSON, q string) (any, error) {
+	m := t.m
+	if len(m.Upload) == 0 {
+		return nil, nil
+	}
+	if q == "" {
+		q = "{}"
+	}
+	var j any
+	if err := json.Unmarshal([]byte(q), &j); err != nil {
+		return nil, refuse(status.InvalidArgument, "the query parameter input is no JSON: %v", err)
+	}
+	st := t.bf.Struct(m.Def.Input)
+	obj, ok := j.(map[string]any)
+	if !ok {
+		return nil, refuse(status.InvalidArgument, "the query parameter input is a JSON object of the input's fields but the byte stream")
+	}
+	in := value.Struct{}
+	for i := range st.Fields {
+		fd := &st.Fields[i]
+		if fd.Removed() || fd.Tag == m.Upload[0] {
+			continue
+		}
+		x, has := obj[jn.FieldName(st, fd)]
+		if !has {
+			continue // the call's own check refuses a required field left out
+		}
+		v, err := jn.Read(fd.Type, x)
+		if err != nil {
+			return nil, refuse(status.InvalidArgument, "%s: %v", fd.Name, err)
+		}
+		in[fd.Tag] = v
+	}
+	in[m.Upload[0]] = value.Token(uploadToken)
+	return in, nil
 }
 
 // input assembles the call's input from the request

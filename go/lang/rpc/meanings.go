@@ -1,10 +1,11 @@
 package rpc
 
 // The meaning annotations of std/types (@role, @tone, @unit, @media_type,
-// @effect) on a member, an alias, an enum value, a union's variant or a call,
-// written as the annotations `sparrow.role`, `sparrow.tone`, `sparrow.unit`,
-// `sparrow.media_type` and `sparrow.effect` that the views' descriptions read
-// (sparrow.language.data.types.meanings, sparrow.views.descriptions).
+// @effect, @ref) on a member, an alias, an enum value, a union's variant or a
+// call, written as the annotations `sparrow.role`, `sparrow.tone`,
+// `sparrow.unit`, `sparrow.media_type`, `sparrow.effect` and `sparrow.ref`
+// that the views' descriptions read (sparrow.language.data.types.meanings,
+// sparrow.views.descriptions).
 
 import (
 	"regexp"
@@ -15,6 +16,7 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/project"
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/go/lang/syntax"
+	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/viewsiface"
 )
@@ -27,6 +29,7 @@ var meanings = map[string]struct{ param, key string }{
 	"unit":       {"u", viewsiface.AnnotationUnit},
 	"media_type": {"t", viewsiface.AnnotationMediaType},
 	"effect":     {"e", viewsiface.AnnotationEffect},
+	"ref":        {"facet", viewsiface.AnnotationRef},
 }
 
 var mediaType = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*/[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*$`)
@@ -50,6 +53,10 @@ func (m *Model) mean(a *schema.Annotations, sites []resolve.Site, subject string
 		}
 		bad := func(format string, args ...any) {
 			m.errorf(s, "meaning", strings.TrimSpace(s.N.Text())+" "+format, args...)
+		}
+		if name == "ref" {
+			m.ref(a, an, subject, t, bad)
+			continue
 		}
 		e := project.NamedArg(an.Args(), x.param)
 		if args := project.ArgExprs(an.Args()); e == nil && len(args) > 0 {
@@ -95,6 +102,33 @@ func (m *Model) mean(a *schema.Annotations, sites []resolve.Site, subject string
 			}
 		}
 		put(a, x.key, v)
+	}
+}
+
+// ref writes @ref(facet, view) as sparrow.ref, and reports it on a member
+// that is no key, or a facet or a view named outside their grammars.
+func (m *Model) ref(a *schema.Annotations, an ast.Annotation, subject string, t SparrowRef, bad func(string, ...any)) {
+	text := func(i int, n string) string {
+		e := project.NamedArg(an.Args(), n)
+		if args := project.ArgExprs(an.Args()); e == nil && i < len(args) {
+			e = args[i]
+		}
+		if e == nil {
+			return ""
+		}
+		s, _ := resolve.StringValue(e.Syntax())
+		return s
+	}
+	facet, view := text(0, "facet"), text(1, "view")
+	switch kind := roleKind(t); {
+	case kind != "string" && kind != "integer" && kind != "uuid":
+		bad("is on a key, a String, an integer or a Uuid, and %s is %s", subject, article(t))
+	case !names.IsNodeID(facet):
+		bad("names no facet: %q isn't a facet's name as its node publishes it", facet)
+	case !viewsiface.ValidName(view):
+		bad("names no view: %q isn't a view's name", view)
+	default:
+		put(a, viewsiface.AnnotationRef, map[string]any{"facet": facet, "view": view})
 	}
 }
 

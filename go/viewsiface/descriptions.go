@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/aiviarium/sparrow/go/cbor"
+	"github.com/aiviarium/sparrow/go/names"
 	"github.com/aiviarium/sparrow/go/schema"
 )
 
@@ -27,6 +28,7 @@ const (
 	AnnotationUnit        = "sparrow.unit"
 	AnnotationMediaType   = "sparrow.media_type"
 	AnnotationEffect      = "sparrow.effect"
+	AnnotationRef         = "sparrow.ref"
 )
 
 // NameInWords splits a name into words (sparrow.views.descriptions.name_in_words):
@@ -166,7 +168,7 @@ type Constraints struct {
 	Pattern   *string `json:"pattern,omitempty"`
 	MinItems  *uint64 `json:"minItems,omitempty"`
 	MaxItems  *uint64 `json:"maxItems,omitempty"`
-	Format    *string `json:"format,omitempty"` // email, uri, date, time, password, multiline or host
+	Format    *string `json:"format,omitempty"` // email, uri, date, time, password, multiline, host or hex
 }
 
 // ConstraintsOf reads sparrow.constraints of a field or an alias; nil when it
@@ -214,7 +216,73 @@ var errMalformed = errors.New("viewsiface: malformed description")
 
 // Formats are the formats a constraint may give a string
 // (sparrow.views.descriptions.constraints).
-var Formats = map[string]bool{"email": true, "uri": true, "date": true, "time": true, "password": true, "multiline": true, "host": true}
+var Formats = map[string]bool{"email": true, "uri": true, "date": true, "time": true, "password": true, "multiline": true, "host": true, "hex": true}
+
+// BytesFormats are the formats that say how a person reads and types bytes
+// (sparrow.views.descriptions.constraints.constraint_formats).
+var BytesFormats = map[string]bool{"password": true, "multiline": true, "hex": true}
+
+// Ref is the thing of another facet a key names, as `sparrow.ref` gives it
+// (sparrow.views.descriptions.references): the facet that keeps it, by its
+// name as the view's own facet is named, and the name of its view of one.
+type Ref struct {
+	Facet string `json:"facet"`
+	View  string `json:"view"`
+}
+
+// FieldRef is the sparrow.ref of a field, or else of the alias it is of,
+// through optionals and aliases (sparrow.views.descriptions.references.reference).
+func FieldRef(types map[uint64]*schema.TypeDef, f *schema.Field) *Ref {
+	if r := RefOf(f.Annotations); r != nil {
+		return r
+	}
+	t := f.Type
+	for i := 0; i < 64; i++ {
+		if t.Kind == schema.RefOptional {
+			t = *t.Elem
+			continue
+		}
+		td := types[t.ID]
+		if t.Kind != schema.RefNamed || td == nil || td.Kind != schema.KindAlias {
+			return nil
+		}
+		if r := RefOf(td.Annotations); r != nil {
+			return r
+		}
+		t = td.Target
+	}
+	return nil
+}
+
+// RefOf reads sparrow.ref of a field or an alias; nil when it is absent or
+// malformed, or names a facet or a view outside their grammars
+// (sparrow.views.descriptions.references.ref_types).
+func RefOf(ann schema.Annotations) *Ref {
+	raw, ok := ann[AnnotationRef]
+	if !ok {
+		return nil
+	}
+	d := cbor.NewDecoder(raw)
+	var r Ref
+	n := 0
+	err := readMap(d, func(key string) (err error) {
+		switch key {
+		case "facet":
+			r.Facet, err = d.Text()
+			n++
+		case "view":
+			r.View, err = d.Text()
+			n++
+		default:
+			err = d.Skip()
+		}
+		return err
+	})
+	if err != nil || !d.Done() || n != 2 || !names.IsNodeID(r.Facet) || !ValidName(r.View) {
+		return nil
+	}
+	return &r
+}
 
 func count(d *cbor.Decoder) (*uint64, error) {
 	n, err := d.Uint()

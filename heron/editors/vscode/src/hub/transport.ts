@@ -102,13 +102,14 @@ export class Transport {
   /**
    * A call of a method: its result, or for a method whose output is a stream
    * an iterator of its items that ends when the stream does, as `signal` may
-   * end it.
+   * end it; for a download, its bytes and their type (a `Download`).
    */
   async call(model: Model, me: Method, input: unknown, signal?: AbortSignal): Promise<unknown> {
     const q = request(model, me, input);
-    const res = await this.send(this.base + q.path, { method: "POST", headers: { "Content-Type": "application/json" }, body: q.body, signal });
+    const res = await this.send(this.base + q.path, { method: "POST", headers: { "Content-Type": q.type }, body: q.body as BodyInit, signal });
     if (!res.ok) throw await problemOf(res);
     if (me.outStream) return res.body ? lines(res.body) : (async function* () {})();
+    if (me.download) return { type: res.headers.get("Content-Type") ?? me.download, bytes: new Uint8Array(await res.arrayBuffer()) };
     const text = await res.text();
     return text ? JSON.parse(text) : null;
   }

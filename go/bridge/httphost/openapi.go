@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/aiviarium/sparrow/go/bridge"
+	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/schema"
 	"github.com/aiviarium/sparrow/go/status"
 	"github.com/aiviarium/sparrow/go/value"
@@ -63,6 +64,7 @@ func OpenAPI(sc *schema.Schema, anonymous bool, assetViews func(*schema.Facet) [
 	paths := obj{}
 	schemas := obj{"Problem": problemSchema}
 	tags := []any{}
+	ifaces := interfaceNames(sc.Annotations["sparrow.interfaces"])
 	for i := range sc.Facets {
 		d := newFacetDoc(&sc.Facets[i])
 		tag := obj{"name": d.f.Name}
@@ -75,6 +77,9 @@ func OpenAPI(sc *schema.Schema, anonymous bool, assetViews func(*schema.Facet) [
 		tag["x-sparrow-title"] = d.title()
 		if s := bridge.Text(d.f.Annotations, "sparrow.icon"); s != "" {
 			tag["x-sparrow-icon"] = s
+		}
+		if s := ifaces[string(d.f.Implements)]; s != "" {
+			tag["x-sparrow-interface"] = s
 		}
 		if viewsiface.Implements(d.f) {
 			tag["x-sparrow-own-views"] = true
@@ -254,6 +259,14 @@ func (d *facetDoc) definition(td *schema.TypeDef) obj {
 	return out
 }
 
+// ref writes a reference to another facet's thing as x-sparrow-ref
+// (sparrow.views.descriptions.references.hub_refs).
+func ref(to obj, r *viewsiface.Ref) {
+	if r != nil {
+		to["x-sparrow-ref"] = obj{"facet": r.Facet, "view": r.View}
+	}
+}
+
 // semantics writes the roles, units, tones and icons of a type's schema
 // (sparrow.bridges.http.openapi.openapi_semantics): a struct's fields their
 // roles and units, a union's variants their units, and an enum's values and a
@@ -279,6 +292,7 @@ func (d *facetDoc) semantics(td *schema.TypeDef, out obj) {
 	switch td.Kind {
 	case schema.KindAlias:
 		unit(out, td.Annotations)
+		ref(out, viewsiface.RefOf(td.Annotations))
 	case schema.KindEnum:
 		for _, id := range td.Values {
 			if sg := d.f.Sigil(id); sg != nil {
@@ -295,6 +309,7 @@ func (d *facetDoc) semantics(td *schema.TypeDef, out obj) {
 				if r := roles[fd.Tag]; r != "" {
 					p["x-sparrow-role"] = string(r)
 				}
+				ref(p, viewsiface.FieldRef(d.types, fd))
 			}
 		}
 	case schema.KindUnion:
@@ -354,14 +369,26 @@ func (d *facetDoc) operation(m *bridge.Method, r *bridge.Route, id string) obj {
 		in := [...]string{"path", "query", "header"}[p.Place]
 		params = append(params, obj{"name": p.Name, "in": in, "required": p.Place == bridge.InPath, "schema": inProps[p.Key]})
 	}
+	content := obj{}
+	if m.Upload != nil { // sparrow.bridges.http.openapi.openapi_bytes
+		content["application/octet-stream"] = obj{}
+		op["x-sparrow-upload"] = ""
+		if st := d.bf.Struct(m.Def.Input); st != nil && len(m.Upload) == 1 {
+			op["x-sparrow-upload"] = d.jn.FieldName(st, st.Field(m.Upload[0]))
+			op["x-sparrow-input"] = d.jn.Schema(m.Def.Input, d.ref)
+		}
+		if rest := d.uploadRest(m); rest != nil {
+			params = append(params, obj{"name": "input", "in": "query", "required": false, "content": obj{jsonType: obj{"schema": rest}}})
+		}
+	} else {
+		for _, media := range r.Accepts {
+			if body := d.requestBody(m, r, media, inProps); body != nil {
+				content[media] = body
+			}
+		}
+	}
 	if params != nil {
 		op["parameters"] = params
-	}
-	content := obj{}
-	for _, media := range r.Accepts {
-		if body := d.requestBody(m, r, media, inProps); body != nil {
-			content[media] = body
-		}
 	}
 	if m.Default == r && m.Shape == bridge.ClientStream {
 		content["application/x-ndjson"] = obj{"schema": d.jn.Schema(m.Input, d.ref)}
@@ -382,6 +409,8 @@ func (d *facetDoc) operation(m *bridge.Method, r *bridge.Route, id string) obj {
 		item := d.jn.Schema(m.Output, d.ref)
 		success["description"] = "A stream of items: newline-delimited JSON, or server-sent events where Accept names them"
 		success["content"] = obj{"application/x-ndjson": obj{"schema": item}, "text/event-stream": obj{"schema": obj{"type": "string"}}}
+	case m.Download:
+		success["content"] = obj{downloadType(m): obj{}}
 	case r.Out == bridge.WholeBody && m.Output.Kind == schema.RefNamed && m.Output.ID == schema.TypeUnit:
 	default:
 		if st := d.bf.Struct(m.Output); st != nil && r.Out != bridge.WholeBody {
@@ -418,6 +447,46 @@ func (d *facetDoc) operation(m *bridge.Method, r *bridge.Route, id string) obj {
 	responses["default"] = obj{"description": "An error", "content": problem}
 	op["responses"] = responses
 	return op
+}
+
+// uploadRest is the schema of an upload's input without its byte stream,
+// which the query parameter input carries, or nil where there is none.
+func (d *facetDoc) uploadRest(m *bridge.Method) obj {
+	st := d.bf.Struct(m.Def.Input)
+	if st == nil || len(m.Upload) == 0 {
+		return nil
+	}
+	def := d.jn.Definition(st, d.ref)
+	props, _ := def["properties"].(obj)
+	name := d.jn.FieldName(st, st.Field(m.Upload[0]))
+	if len(props) <= 1 {
+		return nil
+	}
+	rest := obj{}
+	for k, v := range def {
+		rest[k] = v
+	}
+	p := obj{}
+	for k, v := range props {
+		if k != name {
+			p[k] = v
+		}
+	}
+	rest["properties"] = p
+	if req, ok := def["required"].([]any); ok {
+		rest["required"] = slices.DeleteFunc(slices.Clone(req), func(x any) bool { return x == name })
+	}
+	return rest
+}
+
+// downloadType is the media type of a download's bytes: its method's
+// sparrow.media_type, or else application/octet-stream
+// (sparrow.bridges.http.host.byte_routes).
+func downloadType(m *bridge.Method) string {
+	if s := viewsiface.MediaType(m.Def.Annotations); s != "" {
+		return s
+	}
+	return "application/octet-stream"
 }
 
 // requestBody is the schema of a request body of one media type, nil where
@@ -510,6 +579,36 @@ func (d *facetDoc) examples(m *bridge.Method, r *bridge.Route) map[string]obj {
 		if v, ok := convert(m.Output, m.Shape == bridge.ServerStream, ex.Output); ok {
 			out["output"][name] = obj{"value": v}
 		}
+	}
+	return out
+}
+
+// interfaceNames reads a schema's sparrow.interfaces, a map from an interface
+// hash to its [name, version], as the name of each by its hash; none where it
+// is malformed.
+func interfaceNames(raw cbor.Raw) map[string]string {
+	out := map[string]string{}
+	if raw == nil {
+		return out
+	}
+	d := cbor.NewDecoder(raw)
+	n, err := d.MapHead()
+	for i := 0; err == nil && i < n; i++ {
+		var h []byte
+		var name string
+		if h, err = d.Bytes(); err != nil {
+			break
+		}
+		if _, err = d.ArrayHead(); err != nil {
+			break
+		}
+		if name, err = d.Text(); err == nil {
+			err = d.Skip()
+		}
+		out[string(h)] = name
+	}
+	if err != nil {
+		return map[string]string{}
 	}
 	return out
 }

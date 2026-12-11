@@ -79,7 +79,7 @@ test('the parcels example: an authored view, each form a call on the facet', () 
   assert.equal(find.label, 'Find')
   assert.deepEqual(find.entries.map((e) => [e.name, e.required]), [['id', true], ['tenant', false]])
   // The person enters an id and presses: getParcel with {"id": "p_1042"}.
-  assert.deepEqual(request(parcels, find.me, formInput(parcels, find, { id: 'p_1042', tenant: undefined })), { path: '/sparrow/call/acme.parcels/getParcel', body: '{"id":"p_1042"}' })
+  assert.deepEqual(request(parcels, find.me, formInput(parcels, find, { id: 'p_1042', tenant: undefined })), { path: '/sparrow/call/acme.parcels/getParcel', body: '{"id":"p_1042"}', type: 'application/json' })
   assert.equal(follow.me.name, 'watchParcel')
   // Find draws the fields the view names, in its order, under their titles; the destination is absent.
   const [block] = present(parcels, f, find.me.output, { id: 'p_1', status: 'INTRANSIT', weight_grams: 1250, labels: {} }, find.result).blocks
@@ -353,16 +353,29 @@ test('a form checks what was entered, by entry', () => {
   assert.deepEqual(checkForm(m, node, { items: undefined }).map((x) => [x.at, x.msg]), [[['Items'], 'is required']])
 })
 
-test('facets are listed in groups by their dotted prefix, as a filter leaves them', () => {
+test('facets are listed in groups by their dotted prefix, as a filter leaves them, and the hub\'s views facet is not one to open', () => {
   const facet = (name, description, title = name) => [name, { name, description, title }]
   const m = { facets: Object.fromEntries([facet('sparrow.views'), facet('acme.parcels', 'Tracks parcels.'), facet('echo'), facet('office/acme.docs'), facet('acme.desk', undefined, 'Front desk'), facet('sparrow.hub.admin')]) }
   assert.deepEqual(groups(m).map((g) => [g.prefix, g.names]), [
-    ['', ['echo']], ['acme', ['acme.desk', 'acme.parcels']], ['office/acme', ['office/acme.docs']], ['sparrow', ['sparrow.views']], ['sparrow.hub', ['sparrow.hub.admin']],
+    ['', ['echo']], ['acme', ['acme.desk', 'acme.parcels']], ['office/acme', ['office/acme.docs']], ['sparrow.hub', ['sparrow.hub.admin']],
   ])
   assert.deepEqual(groups(m, ' DESK ').map((g) => g.names), [['acme.desk']]) // by name, in any case
   assert.deepEqual(groups(m, 'front').map((g) => g.names), [['acme.desk']]) // by title
   assert.deepEqual(groups(m, 'tracks').map((g) => g.names), [['acme.parcels']]) // or by description
   assert.deepEqual(groups(m, 'nothing like it'), [])
+})
+
+test('facets of one interface are listed together, each by its title, where two or more are listed', () => {
+  const facet = (name, iface, title = name) => [name, { name, title, iface }]
+  const m = { facets: Object.fromEntries([
+    facet('n1/acme.machine', 'acme.machine', 'north-1'), facet('n2/acme.machine', 'acme.machine', 'east-2'), facet('acme.jobs', 'acme.jobs'),
+    facet('acme.views', 'sparrow.views'), facet('other.views', 'sparrow.views'),
+  ]) }
+  assert.deepEqual(groups(m).map((g) => [g.iface ?? g.prefix, g.names]), [
+    ['acme', ['acme.jobs', 'acme.views']], ['acme.machine', ['n2/acme.machine', 'n1/acme.machine']], ['other', ['other.views']],
+  ]) // by title within; one of a kind, or of Sparrow's own, by prefix
+  assert.equal(groups(m)[1].iface, 'acme.machine')
+  assert.deepEqual(groups(m, 'east').map((g) => g.names), [['n2/acme.machine']])
 })
 
 test('the address names the facet, the view and its input, and reads back as it was written', () => {
@@ -396,7 +409,8 @@ test('the explorer gives each method the element a derived view gives it', () =>
     const mine = Object.fromEntries(explorer(m, fc).body.map((g) => [g.section.body.at(-1)[Object.keys(g.section.body.at(-1))[0]].call.method, g.section.body.at(-1)]))
     for (const e of nodes(v.view_json.body).filter((x) => x.show || x.form || x.action)) {
       const want = e.show ?? e.form ?? e.action
-      assert.deepEqual(mine[want.call.method], e, v.name)
+      const { then: _, ...plain } = want // a form that opens a thing by its key opens it; the explorer's shows the result
+      assert.deepEqual(mine[want.call.method], { [Object.keys(e)[0]]: plain }, v.name)
     }
   }
 })

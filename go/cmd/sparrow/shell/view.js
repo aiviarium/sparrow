@@ -63,6 +63,7 @@ export function describe(doc) {
     facets[t.name] = {
       name: t.name, description: t.description, version: t['x-sparrow-version'], title: t['x-sparrow-title'] ?? t.name, icon: t['x-sparrow-icon'],
       own: !!t['x-sparrow-own-views'], provider: t['x-sparrow-views-provider'], views: t['x-sparrow-views'], code: t['x-sparrow-code'] ?? [], methods: {}, types: {},
+      ...(t['x-sparrow-interface'] ? { iface: t['x-sparrow-interface'] } : {}),
     }
   }
   for (const [key, schema] of Object.entries(schemas)) {
@@ -78,14 +79,18 @@ export function describe(doc) {
     const ok = Object.entries(op.responses ?? {}).find(([code]) => code.startsWith('2'))?.[1].content ?? {}
     const id = op['x-sparrow-method']
     const name = op.operationId.slice(f.name.length + 1)
+    // A byte method (sparrow.bridges.http.openapi.openapi_bytes): a download's bytes are of the type its answer names; an upload's input is its x-sparrow-input, the field x-sparrow-upload names a byte stream.
+    const download = ok['application/json'] || ok['application/x-ndjson'] ? undefined : Object.keys(ok)[0]
+    const upload = op['x-sparrow-upload']
     f.methods[id] = {
+      ...(download ? { download } : {}), ...(upload === undefined ? {} : { upload }),
       id, path, name,
       title: op.summary,
       description: op.description,
       idempotent: !!op['x-sparrow-idempotent'],
       effect: op['x-sparrow-effect'] ?? effectOf(name),
       icon: op['x-sparrow-icon'],
-      input: (body['application/x-ndjson'] ?? body['application/json'])?.schema ?? { type: 'null' },
+      input: upload === '' ? { ...BYTES } : upload !== undefined ? op['x-sparrow-input'] : (body['application/x-ndjson'] ?? body['application/json'])?.schema ?? { type: 'null' },
       inStream: !!body['application/x-ndjson'],
       output: (ok['application/x-ndjson'] ?? ok['application/json'])?.schema ?? { type: 'null' },
       outStream: !!ok['application/x-ndjson'],
@@ -96,22 +101,38 @@ export function describe(doc) {
 
 // -- Finding a facet and a view.
 
+/** The facets a person can open: all the document lists but the hub's own `sparrow.views`, through which views are opened (views_facet_unlisted). */
+export const listed = (m) => Object.values(m.facets).filter((f) => f.name !== 'sparrow.views')
+
+/** The interfaces two or more listed facets implement, other than Sparrow's own, each with the names of those facets (facets_by_interface). */
+export function interfaces(m) {
+  const by = new Map()
+  for (const f of listed(m)) if (f.iface && !f.iface.startsWith('sparrow.')) by.set(f.iface, [...(by.get(f.iface) ?? []), f.name])
+  return new Map([...by].filter(([, names]) => names.length > 1))
+}
+
 /**
- * The facets to list for a filter, in groups by the dotted prefix of their
- * names (their name up to the last dot, none for a name without one): the
- * group of no prefix first, then by prefix, each group's facets by name.
- * A facet matches where its name, title or description holds the filter.
+ * The facets to list for a filter, in groups: those of an interface that
+ * several implement under its name (`iface`), each by its title, and the
+ * others by the dotted prefix of their names (their name up to the last dot,
+ * none for a name without one), each by name. The group of no prefix comes
+ * first, then the others by their prefix or interface. A facet matches where
+ * its name, title or description holds the filter, or its interface's name.
  */
 export function groups(m, filter = '') {
   const q = filter.trim().toLowerCase()
+  const ifaces = interfaces(m)
   const by = new Map()
-  for (const f of Object.values(m.facets)) {
-    if (q && !`${f.name}\n${f.title}\n${f.description ?? ''}`.toLowerCase().includes(q)) continue
-    const prefix = f.name.slice(0, Math.max(f.name.lastIndexOf('.'), 0))
-    by.set(prefix, [...(by.get(prefix) ?? []), f.name])
+  for (const f of listed(m)) {
+    if (q && !`${f.name}\n${f.title}\n${f.description ?? ''}\n${f.iface ?? ''}`.toLowerCase().includes(q)) continue
+    const key = ifaces.has(f.iface) ? 'i:' + f.iface : 'p:' + f.name.slice(0, Math.max(f.name.lastIndexOf('.'), 0))
+    by.set(key, [...(by.get(key) ?? []), f.name])
   }
   const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
-  return [...by].sort((a, b) => order(a[0], b[0])).map(([prefix, names]) => ({ prefix, names: names.sort(order) }))
+  const title = (n) => m.facets[n].title
+  return [...by].sort((a, b) => order(a[0].slice(2), b[0].slice(2)) || order(a[0], b[0])).map(([key, names]) => key.startsWith('i:')
+    ? { iface: key.slice(2), names: names.sort((a, b) => order(title(a), title(b)) || order(a, b)) }
+    : { prefix: key.slice(2), names: names.sort(order) })
 }
 
 /** What the fragment of an address names (sparrow.views.rendering.finding.address): the facet, the view, the view's input and whether the explorer is open. */
@@ -148,7 +169,7 @@ export function explorer(m, f) {
     const call = { call: { method: me.id } }
     const k = kind(shape(m, me.input))
     const nothing = !me.inStream && (k === 'unit' || (k === 'struct' && !shape(m, me.input).required?.length))
-    const element = me.idempotent && nothing ? { show: call } : k === 'unit' ? { action: call } : { form: call }
+    const element = me.idempotent && me.effect === 'read' && !me.download && nothing ? { show: call } : k === 'unit' ? { action: call } : { form: call }
     return { section: { title: me.title, body: [...(me.description ? [{ text: me.description }] : []), element] } }
   })
   return { body }
@@ -270,7 +291,7 @@ function canPlay(m, role, u) {
   const k = kind(u)
   switch (role) {
     case 'id': case 'parent': return k === 'text' || (k === 'number' && u.type === 'integer')
-    case 'title': case 'subtitle': case 'summary': case 'body': case 'media_type': case 'url': return k === 'text'
+    case 'title': case 'subtitle': case 'summary': case 'body': case 'media_type': case 'url': case 'facet': return k === 'text'
     case 'created': case 'updated': case 'time': return k === 'text' && u.format === 'date-time'
     case 'progress': return k === 'number'
     case 'tag': { const x = k === 'list' ? shape(m, u.items) : u; return ['text', 'enum'].includes(kind(x)) }
@@ -295,6 +316,39 @@ export function rolesOf(m, thing) {
     if (r) (out[r] ??= []).push([tag])
   }
   return out
+}
+
+// -- References to other facets (sparrow.views.descriptions.references).
+
+/** The facet a name in a view or a description names, as the caller's schema lists it (named_facet): the name with the `<link-id>/` steps of the view's own facet before it; none where the schema lists no such facet. */
+export function namedFacet(m, f, name) {
+  if (typeof name !== 'string' || !name) return undefined
+  const full = f.name.slice(0, f.name.lastIndexOf('/') + 1) + name
+  return m.facets[full] ? full : undefined
+}
+
+/** The `x-sparrow-ref` of a field's schema, else of the aliases it is, through optionals, where its type can be a key (ref_types); none otherwise. */
+export function refOf(m, s) {
+  let r
+  for (let x = s; x && !r;) {
+    r = x['x-sparrow-ref']
+    const any = x.anyOf
+    x = x.$ref ? m.schemas[x.$ref.split('/').pop()] : any?.length === 2 && any.some((y) => y.type === 'null') ? any.find((y) => y.type !== 'null') : undefined
+  }
+  const u = shape(m, s)
+  return r && typeof r.facet === 'string' && typeof r.view === 'string' && (kind(u) === 'text' || u.type === 'integer') ? r : undefined
+}
+
+/** The way a value leads to another facet, where it does: a reference to its view of the thing (ref_drawn), or a facet's name of role `facet` to its main view (facet_drawn), as a link; none where the caller's schema lists no such facet. */
+export function linkOf(m, f, s, v) {
+  if (!f || v === undefined || v === null) return undefined
+  if (roleOf(m, s) === 'facet') {
+    const to = namedFacet(m, f, v)
+    return to && { t: 'link', facet: to, view: '', label: m.facets[to].title }
+  }
+  const r = refOf(m, s)
+  const to = r && namedFacet(m, f, r.facet)
+  return to && { t: 'link', ...(to === f.name ? {} : { facet: to }), view: r.view, label: format(m, s, v), input: { value: v } }
 }
 
 const TONES = ['neutral', 'info', 'positive', 'caution', 'critical']
@@ -382,6 +436,39 @@ export function safeUrl(u, image = false) {
 }
 
 const bytesLength = (b64) => Math.floor((b64.replace(/=+$/, '').length * 3) / 4)
+
+/** The schema of `bytes`, which a byte stream is asked and sent as. */
+const BYTES = { type: 'string', contentEncoding: 'base64' }
+
+/** Bytes from base64, and base64 from bytes. */
+export const fromBase64 = (b64) => Uint8Array.from(atob(b64 ?? ''), (c) => c.charCodeAt(0))
+export function toBase64(bytes) {
+  let s = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(s)
+}
+/** Bytes as hexadecimal digits, and back; undefined for text that isn't an even run of them. */
+export const toHex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+export function fromHex(text) {
+  const t = text.replace(/\s+/g, '')
+  if (t.length % 2 || /[^0-9a-f]/i.test(t)) return undefined
+  return Uint8Array.from(t.match(/../g) ?? [], (x) => parseInt(x, 16))
+}
+const utf8 = (bytes) => { try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes) } catch { return undefined } }
+
+/** Bytes drawn (draw_bytes): of a media type other than text, as content of it; else as their text where they are text, or as hexadecimal digits; with their length. */
+function bytesTree(u, v) {
+  const type = u.contentMediaType
+  if (type && !type.toLowerCase().startsWith('text/')) return { k: 'content', c: bodyOf(type, v, true) }
+  const b = fromBase64(v)
+  const text = u.format === 'hex' ? undefined : utf8(b)
+  return text === undefined ? { k: 'bytes', v: toHex(b), hex: true, size: b.length } : { k: 'bytes', v: text, size: b.length }
+}
+
+const EXTENSIONS = { 'application/json': '.json', 'application/pdf': '.pdf', 'application/zip': '.zip', 'application/gzip': '.gz', 'application/x-tar': '.tar', 'text/csv': '.csv', 'text/plain': '.txt', 'text/markdown': '.md', 'text/html': '.html', 'image/png': '.png', 'image/jpeg': '.jpg', 'image/svg+xml': '.svg', 'application/x-ndjson': '.ndjson', 'application/yaml': '.yaml' }
+
+/** The name a download is saved under (downloads): the method's title and the extension of its media type. */
+export const fileName = (me, type = me.download) => me.title + (EXTENSIONS[(type ?? '').split(';')[0].trim().toLowerCase()] ?? '')
 
 // The image a value is: the bytes of an image type, or a URL of one.
 function imageOf(m, s, v) {
@@ -496,7 +583,13 @@ export function commands(m, f, elements = [], at = {}) {
 
 /** The elements of a view as what to draw, one node each, and notes where one doesn't resolve. */
 export function plan(m, f, elements, at = {}) {
-  return elements.map((el) => element(m, f, el, at)).filter(Boolean)
+  return elements.map((el) => {
+    try {
+      return element(m, f, el, at)
+    } catch (e) { // an element this renderer can't read stays in its place, and the others stand (call_errors)
+      return note(`an element can't be drawn: ${e.message}`)
+    }
+  }).filter(Boolean)
 }
 
 /**
@@ -545,10 +638,28 @@ function embed(m, f, x, at) {
   return { t: 'embed', web: x.web, asset, height: x.height, item: at.item?.value, input: at.input?.value, fallback: plan(m, f, x.fallback ?? [], at) }
 }
 
+// A link to another facet's view (other_facet_input): its input, where it has one, is one value of a built-in type, which the opened view's own input types.
+function otherLink(m, f, x, at, out) {
+  if (!x.input) return out
+  const [a, ...more] = x.input.set ?? []
+  if (x.input.type !== undefined || more.length || !a || a.to.length) return note(`the link ${out.label} to another facet sets its input other than from one value`)
+  const src = a.from.value ? undefined : at[a.from.item ? 'item' : 'input']
+  const v = a.from.value ? Object.values(a.from.value)[0] : src && valueAt(m, src.schema, src.value, a.from.item ?? a.from.input)
+  if (v === undefined || (v !== null && typeof v === 'object')) return note(`the link ${out.label} to another facet has no key at hand`)
+  return { ...out, input: { value: v } }
+}
+
 const section = (m, f, x, at) => ({ t: 'section', title: x.title, summary: x.summary, icon: x.icon, collapsed: !!x.collapsed, body: plan(m, f, x.body, at) })
 
 function link(m, f, x, at) {
   const out = { t: 'link', view: x.view, label: x.label ?? (x.view ? words(x.view) : 'Main view'), icon: x.icon }
+  if (x.facet) {
+    const name = x.facet.value ? x.facet.value.text : (x.facet.item || x.facet.input) && at[x.facet.item ? 'item' : 'input'] && valueAt(m, at[x.facet.item ? 'item' : 'input'].schema, at[x.facet.item ? 'item' : 'input'].value, x.facet.item ?? x.facet.input)
+    if (typeof name !== 'string') return note(`the link ${out.label} names its facet with no text`)
+    const to = namedFacet(m, f, name)
+    if (!to) return { t: 'text', text: x.label ?? name } // no way past what the caller may see (unlisted_facet)
+    if (to !== f.name) return otherLink(m, f, x, at, { ...out, facet: to })
+  }
   if (x.input) {
     const type = f.types[x.input.type]
     if (!type) return note(`the link ${out.label} names a type the facet doesn't have`)
@@ -581,7 +692,15 @@ export function controlOf(m, s) {
     case 'bool': return 'toggle'
     case 'number': return 'number'
     case 'enum': return 'choice'
-    case 'bytes': return 'file'
+    case 'bytes': {
+      const t = u.contentMediaType?.split(';')[0].trim().toLowerCase()
+      if (u.format === 'password') return 'secret'
+      if (u.format === 'multiline') return 'multiline'
+      if (u.format === 'hex') return 'hex'
+      if (t === 'text/markdown') return 'markdown'
+      if (t === 'text/plain') return 'text'
+      return t?.startsWith('text/') ? 'code' : 'file'
+    }
     case 'text': {
       if (u.format === 'password') return 'secret'
       if (u.format === 'multiline') return 'multiline'
@@ -594,8 +713,9 @@ export function controlOf(m, s) {
 }
 
 // A control the view names, where the entry's type can take it.
-const FITS = { toggle: 'bool', number: 'number', choice: 'enum', file: 'bytes' }
-const fits = (control, k) => (FITS[control] ?? 'text') === k
+const FITS = { toggle: 'bool', number: 'number', choice: 'enum', file: 'bytes', hex: 'bytes' }
+const ASK_BYTES = ['file', 'hex', 'text', 'multiline', 'markdown', 'code', 'secret'] // bytes_controls
+const fits = (control, k) => (k === 'bytes' ? ASK_BYTES.includes(control) : (FITS[control] ?? 'text') === k)
 
 const helpOf = (m, s) => s.description ?? shape(m, s).description
 const requiredAt = (m, s, path) => {
@@ -623,14 +743,55 @@ function asker(m, f, me, at, filter = false) {
     if (!hit) return undefined
     const options = ff.options && collection(m, f, ff.options, at)
     const name = hit.names.join('.')
-    const k = kind(shape(m, hit.schema))
+    // An upload's byte stream is asked as a file (uploads).
+    const schema = me.upload !== undefined && me.upload !== '' && path.length === 1 && name === me.upload ? { ...BYTES, description: hit.schema.description } : hit.schema
+    const k = kind(shape(m, schema))
+    const lookup = !options && !ff.options && lookupOf(m, f, schema)
     return {
-      name, path, schema: hit.schema, required: requiredAt(m, me.input, path),
+      name, path, schema, required: requiredAt(m, me.input, path),
       label: ff.label ?? (name ? title(hit.schema, hit.names.at(-1)) : (filter && typeTitle(hit.schema)) || me.title), help: ff.help ?? helpOf(m, hit.schema),
-      control: options ? 'choice' : ff.control && fits(ff.control, k) ? ff.control : controlOf(m, hit.schema), options,
+      control: options ? 'choice' : ff.control && fits(ff.control, k) ? ff.control : controlOf(m, schema), options,
+      ...(lookup ? { lookup } : {}), ...(filter && requiredAt(m, me.input, path) && !['list', 'map'].includes(k) ? { head: true } : {}),
     }
   }
 }
+
+// -- Keys to choose (sparrow.views.rendering.calls.key_options).
+
+// Where the things an entry of a key chooses among are: for a reference, the facet it names and the view that shows one; for a thing's key type, the facet's own things keyed by that alias.
+function lookupOf(m, f, s) {
+  const k = kind(shape(m, s))
+  if (k !== 'text' && k !== 'number') return undefined
+  const r = refOf(m, s)
+  const to = r && namedFacet(m, f, r.facet)
+  if (to) return { facet: to, view: r.view }
+  const alias = typeOfAlias(m, s)
+  return alias !== undefined && Object.values(f.types).some((t) => keyAlias(m, t.schema) === alias) ? { facet: f.name, alias } : undefined
+}
+
+// The alias a thing's one key field is, where it is one.
+const keyAlias = (m, thing) => {
+  const [id, ...more] = rolesOf(m, thing).id ?? []
+  return id && !more.length ? typeOfAlias(m, typeAt(m, thing, id).schema) : undefined
+}
+
+/**
+ * The collection of a facet's main view whose things an entry's `lookup`
+ * offers (key_options): the first whose `open` links to the reference's view,
+ * or whose things are keyed by the alias; none where there is none or its
+ * call needs a filter, which no one has set.
+ */
+export function lookupIn(m, lookup, main) {
+  const f = m.facets[lookup.facet]
+  if (!f || !main) return undefined
+  const all = (ns) => ns.flatMap((n) => (n.t === 'collection' ? [n] : n.t === 'section' ? all(n.body) : n.t === 'tabs' ? n.tabs.flatMap((t) => all(t.body)) : []))
+  const fits = (n) => (lookup.view !== undefined ? n.open?.view === lookup.view && !n.open.facet : keyAlias(m, n.thing) === lookup.alias)
+  const hit = all(planView(m, f, main).body).find(fits)
+  return hit && !emptyFilters(hit).length ? hit : undefined
+}
+
+/** The things to choose among, from a result of a lookup's collection: each by its title, with its key. */
+export const choicesOf = (entries) => entries.filter((e) => e.id !== undefined).map((e) => ({ title: e.title, value: e.id }))
 
 function form(t, m, f, x, at) {
   const c = resolveCall(m, f, x.call, at)
@@ -643,7 +804,7 @@ function form(t, m, f, x, at) {
   const on = intent === 'destructive' && !x.confirm && at.item ? thingTitle(m, at.item) : undefined
   const out = { t, me, f, at, label, icon: x.icon ?? me.icon, intent, confirm: x.confirm ?? (intent === 'destructive' ? `${label}${on ? ': ' + on : ''}?` : undefined), result: x.result, then: x.then, base: c.input, entries: [] }
   if (t === 'action') return out
-  if (me.inStream || reachesDynamic(m, me.input)) return note(`${me.title} can't be drawn as a form: its input reaches a stream or a dynamic value`)
+  if (me.inStream || (me.upload === undefined && reachesDynamic(m, me.input))) return note(`${me.title} can't be drawn as a form: its input reaches a stream or a dynamic value`)
   const u = shape(m, me.input)
   const set = x.call.set ?? []
   const entry = asker(m, f, me, at)
@@ -830,17 +991,17 @@ export function inputOf(m, node, { query, token, filters = {} } = {}) {
   let input = node.input
   for (const e of node.filters) if (filters[e.name] !== undefined) input = setAt(m, node.me.input, input, e.path, filters[e.name])
   if (query && node.query) input = setAt(m, node.me.input, input, node.query, query)
-  if (token && node.page) input = setAt(m, node.me.input, input, node.page.token, token)
+  if (token !== undefined && node.page) input = setAt(m, node.me.input, input, node.page.token, token)
   return input
 }
 
-/** The required filters of a collection that have no value yet, as the entries a person is to set (collection_filters); the collection makes no call while there are any. */
+/** The required filters of a collection that have no value yet, as the entries a person is to set (collection_filters); the collection makes no call while there are any. Those of them that are `head` are asked in a form at the collection's head, whose button lists. */
 export const emptyFilters = (node, filters = {}) => node.filters.filter((e) => e.required && (filters[e.name] === undefined || filters[e.name] === ''))
 
 /** The token of the next page a result holds, or none (collection_pages). */
 export function nextToken(m, node, result) {
   const t = node.page && valueAt(m, node.schema, result, node.page.next)
-  return typeof t === 'string' && t ? t : undefined
+  return t === null || t === '' ? undefined : t
 }
 
 /** Entries as a tree (the `tree` layout): {entry, children}, a thing whose parent isn't there at the top. */
@@ -905,6 +1066,8 @@ function fieldOf(m, node, thing, path) {
   if (role === 'url' && safeUrl(value)) return { ...base, kind: 'url', href: safeUrl(value) }
   if (role === 'image' && imageOf(m, s, value)) return { ...base, kind: 'image', src: imageOf(m, s, value) }
   if (role === 'id') return { ...base, kind: 'id', text: format(m, s, value) }
+  const to = linkOf(m, node.f, s, value)
+  if (to) return { ...base, kind: 'ref', text: to.label, link: to }
   const alias = typeOfAlias(m, s)
   const view = alias !== undefined && thingView(m, node.f, alias)
   if (view) return { ...base, kind: 'ref', text: format(m, s, value), link: { t: 'link', view, label: format(m, s, value), input: { type: alias, schema: node.f.types[alias].schema, value } } }
@@ -1169,6 +1332,7 @@ const SHAPES = {
   uri: [/^[a-z][a-z0-9+.-]*:\S*$/i, 'a URI'],
   date: [/^\d{4}-\d{2}-\d{2}$/, 'a date, as 2026-01-31'],
   time: [/^\d{2}:\d{2}:\d{2}(\.\d+)?(z|[+-]\d{2}:\d{2})$/i, 'a time, as 12:30:00Z'],
+  hex: [/^[0-9a-f]*$/i, 'hexadecimal digits'],
 }
 
 /**
@@ -1241,6 +1405,8 @@ export function draw(m, f, s, v) {
   const u = shape(m, s)
   const k = kind(u)
   if (v === null || v === undefined || k === 'unit') return { k: 'none' }
+  const to = linkOf(m, f, s, v)
+  if (to) return { k: 'ref', v: to.label, to: { facet: to.facet ?? f.name, view: to.view, ...(to.input ? { input: to.input } : {}) } }
   switch (k) {
     case 'struct': return { k: 'fields', f: members(m, u).filter(([name]) => v[name] != null).map(([name, tag, c]) => [title(c, name), roleOf(m, c) === 'body' && typeof v[name] === 'string' ? bodyField(m, u, v, tag, name) : draw(m, f, c, v[name])]) }
     case 'union': {
@@ -1260,7 +1426,7 @@ export function draw(m, f, s, v) {
       const [ks, vs] = u.items ? u.items.prefixItems : [{ type: 'string' }, u.additionalProperties]
       return { k: 'map', entries: pairs.map(([a, b]) => [draw(m, f, ks, a), draw(m, f, vs, b)]) }
     }
-    case 'bytes': return { k: 'text', v: `${bytesLength(v)} bytes` }
+    case 'bytes': return bytesTree(u, v)
     case 'number': return { k: 'text', v: amount(u['x-sparrow-unit'], v) }
     case 'dynamic': {
       const t = f.types[v.type]
@@ -1374,10 +1540,19 @@ export async function follow(box, items, display, decide, make, draw, none) {
 
 // -- Calls and errors.
 
-/** The request of a call: a POST to the method's route with its input as JSON. */
+/**
+ * The request of a call: a POST to the method's route with its input as JSON;
+ * for an upload, its byte stream's bytes (base64 in the input) as the body and
+ * the rest of its input as the query parameter `input` (byte_routes).
+ */
 export function request(m, me, input) {
+  if (me.upload !== undefined) {
+    if (me.upload === '') return { path: me.path, body: fromBase64(input), type: 'application/octet-stream' }
+    const { [me.upload]: data, ...rest } = input ?? {}
+    return { path: me.path + (Object.keys(rest).length ? '?input=' + encodeURIComponent(JSON.stringify(rest)) : ''), body: fromBase64(data), type: 'application/octet-stream' }
+  }
   const wrap = input ?? (kind(shape(m, me.input)) === 'struct' ? {} : null)
-  return { path: me.path, body: JSON.stringify(wrap) }
+  return { path: me.path, body: JSON.stringify(wrap), type: 'application/json' }
 }
 
 /** What a failed call says (sparrow.views.rendering.calls.call_errors): its title, status, code and message, and its details drawn by their type. */

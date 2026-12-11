@@ -60,6 +60,7 @@ func viewsIface() []any {
 			field(3, "input", tUint, opt, nil),
 			field(4, "actions", tList(vElement), opt, nil),
 			field(5, "body", tList(vElement), 0, nil),
+			field(6, "rest", tString, opt, nil),
 		), 0, nil),
 		unionDef(vElement, "Element", list(
 			variant(0, "text", tString, 0, nil),
@@ -124,6 +125,7 @@ func viewsIface() []any {
 			field(1, "label", tString, opt, nil),
 			field(2, "icon", tString, opt, nil),
 			field(3, "input", vViewInput, opt, nil),
+			field(4, "facet", vSource, opt, nil),
 		), 0, nil),
 		structDef(vSection, "Section", list(
 			field(0, "title", tString, opt, nil),
@@ -133,7 +135,7 @@ func viewsIface() []any {
 			field(4, "body", tList(vElement), 0, nil),
 		), 0, nil),
 		structDef(vViewInput, "ViewInput", list(
-			field(0, "type", tUint, 0, nil),
+			field(0, "type", tUint, opt, nil),
 			field(1, "set", tList(vAssign), 0, nil),
 		), 0, nil),
 		structDef(vOpenView, "OpenView", list(
@@ -158,7 +160,7 @@ func viewsIface() []any {
 			field(3, "control", vControl, opt, nil),
 			field(4, "options", vCollection, opt, nil),
 		), 0, nil),
-		enumDef(vControl, "Control", list(67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78), nil),
+		enumDef(vControl, "Control", list(67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 91), nil),
 		structDef(vTabs, "Tabs", list(
 			field(0, "tabs", tList(vSection), 0, nil),
 		), 0, nil),
@@ -258,14 +260,15 @@ func viewsIface() []any {
 		sigil(88, "Tone.positive", 0, nil),
 		sigil(89, "Tone.caution", 0, nil),
 		sigil(90, "Tone.critical", 0, nil),
+		sigil(91, "Control.hex", 0, nil),
 	)
 	open := method(0, "open", vOpenView, tStream(vView), nil, fOutputEnd, nil)
-	return ifaceDoc("sparrow.views", "2.1.0", types, list(service(0, "Views", list(open), nil)), sigils)
+	return ifaceDoc("sparrow.views", "2.2.0", types, list(service(0, "Views", list(open), nil)), sigils)
 }
 
 func viewsFacet(id int) []any {
 	i := viewsIface()
-	return facetDoc(id, "sparrow.views", "2.1.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
+	return facetDoc(id, "sparrow.views", "2.2.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
 }
 
 // The elements of a view, as the values they encode to. A struct is an array
@@ -330,15 +333,18 @@ func jsonForm(facet []any, typ uint64, x []any) any {
 
 // The types the cases of views.derived.cases share, by their IDs.
 const (
-	cSummary  = 64 + iota // struct { count: uint }
-	cFilter               // struct { limit?, query? }: every field optional
-	cLookup               // struct { id }: a required field
-	cRetired              // struct { old: dynamic, removed; note? }: a tombstone and an optional field
-	cNothing              // alias of unit
-	cNarrow               // alias of Filter
-	cAnything             // alias of dynamic
-	cBag                  // struct { data: map<string, Anything> }
-	cNullable             // struct { note: optional string }: a required field that may be null
+	cSummary    = 64 + iota // struct { count: uint }
+	cFilter                 // struct { limit?, query? }: every field optional
+	cLookup                 // struct { id }: a required field
+	cRetired                // struct { old: dynamic, removed; note? }: a tombstone and an optional field
+	cNothing                // alias of unit
+	cNarrow                 // alias of Filter
+	cAnything               // alias of dynamic
+	cBag                    // struct { data: map<string, Anything> }
+	cNullable               // struct { note: optional string }: a required field that may be null
+	cUpload                 // struct { name, data: [4] }: an upload
+	cTwoStreams             // struct { a: [4], b: [4] }
+	cKinds                  // struct { kinds: list<string> }: a required list
 )
 
 func caseType(id int) []any {
@@ -362,6 +368,12 @@ func caseType(id int) []any {
 		return structDef(id, "Bag", list(field(0, "data", tMap(tString, cAnything), 0, nil)), 0, nil)
 	case cNullable:
 		return structDef(id, "Nullable", list(field(0, "note", tOpt(tString), 0, nil)), 0, nil)
+	case cUpload:
+		return structDef(id, "Upload", list(field(0, "name", tString, 0, nil), field(1, "data", tByteStream(), 0, nil)), 0, nil)
+	case cTwoStreams:
+		return structDef(id, "TwoStreams", list(field(0, "a", tByteStream(), 0, nil), field(1, "b", tByteStream(), 0, nil)), 0, nil)
+	case cKinds:
+		return structDef(id, "Kinds", list(field(0, "kinds", tList(tString), 0, nil)), 0, nil)
 	}
 	panic("case type")
 }
@@ -378,6 +390,7 @@ func facetOf(types []any, ann ann, services ...any) []any {
 // elements the method leads to in the main view of a caller with level.
 type viewCase struct {
 	name, spec, desc string
+	method           string // the method's name, get when empty
 	types            []int
 	flags            int
 	in, out          any
@@ -391,7 +404,11 @@ func (c viewCase) facet() []any {
 	for _, id := range c.types {
 		types = append(types, caseType(id))
 	}
-	return facetOf(types, nil, service(0, "Cases", list(method(0, "run", c.in, c.out, nil, c.flags, c.ann)), nil))
+	name := c.method
+	if name == "" {
+		name = "get"
+	}
+	return facetOf(types, nil, service(0, "Cases", list(method(0, name, c.in, c.out, nil, c.flags, c.ann)), nil))
 }
 
 func derivedCases() []viewCase {
@@ -436,10 +453,20 @@ func derivedCases() []viewCase {
 			types: []int{cLookup}, flags: fNotification, in: cLookup, out: tUnit, want: form},
 		{name: "input-stream", spec: layout, desc: "A method whose input is a stream is not drawn: the main view has no element for it.",
 			types: []int{cSummary}, flags: fInputEnd, in: tStream(cSummary), out: tUnit, want: nil},
-		{name: "input-byte-stream", spec: layout, desc: "A method whose input is a byte stream is not drawn.",
-			flags: fInputEnd, in: tByteStream(), out: tUnit, want: nil},
-		{name: "output-byte-stream", spec: layout, desc: "A method whose output is a byte stream is not drawn.",
-			flags: fOutputEnd, in: tUnit, out: tByteStream(), want: nil},
+		{name: "input-byte-stream", spec: forms, desc: "A method whose input is a byte stream is an upload: a form, whose one entry is the file.",
+			flags: fInputEnd, in: tByteStream(), out: tUnit, want: form},
+		{name: "output-byte-stream", spec: actions, desc: "A method whose output is a byte stream is a download: with input unit, an action whose bytes the renderer offers to save.",
+			flags: fOutputEnd, in: tUnit, out: tByteStream(), want: action},
+		{name: "idempotent-download", spec: shown, desc: "An idempotent read whose output is a byte stream is a download, never shown when the view opens: with input unit, an action.",
+			flags: fIdempotent | fOutputEnd, in: tUnit, out: tByteStream(), want: action},
+		{name: "upload-field", spec: forms, desc: "A method whose input has one field that is a byte stream, beside fields a form fills, is an upload: a form.",
+			types: []int{cUpload, cSummary}, flags: fInputEnd, in: cUpload, out: cSummary, want: form},
+		{name: "two-byte-streams", spec: layout, desc: "A method whose input has two byte streams is not drawn.",
+			types: []int{cTwoStreams}, flags: fInputEnd, in: cTwoStreams, out: tUnit, want: nil},
+		{name: "idempotent-update", spec: shown, desc: "An idempotent method of another effect than read is no show, so it is called only when a person asks: with input unit, an action.",
+			types: []int{cSummary}, method: "updateAll", flags: fIdempotent, in: tUnit, out: cSummary, want: action},
+		{name: "idempotent-required-list", spec: shown, desc: "A required list is nothing to fill, which the JSON form reads as empty when it is left unset: an idempotent read whose input has only one is a show.",
+			types: []int{cKinds, cSummary}, flags: fIdempotent, in: cKinds, out: cSummary, want: show},
 		{name: "input-dynamic", spec: layout, desc: "A method whose input is dynamic is not drawn.",
 			flags: fIdempotent, in: tDynamic, out: tUnit, want: nil},
 		{name: "input-reaching-dynamic", spec: layout, desc: "A method whose input reaches dynamic through a struct, a map and an alias is not drawn.",
@@ -477,7 +504,7 @@ func layoutVectors() []any {
 		one    = "views.derived.main.one_service"
 	)
 	summary, lookup := caseType(cSummary), caseType(cLookup)
-	peek := func(id int) []any { return method(id, "peek", tUnit, cSummary, nil, fIdempotent, nil) }
+	peek := func(id int) []any { return method(id, "getSummary", tUnit, cSummary, nil, fIdempotent, nil) }
 	setup := vViewOf(vText("Set up"))
 	authored := func(names ...string) ann {
 		m := map[string]any{}
@@ -775,6 +802,56 @@ func thingsShelves() []any {
 	))
 }
 
+// thingsBlobs is a facet with a thing it can get but not list, which it
+// makes from a file and whose bytes it gives.
+func thingsBlobs() []any {
+	const (
+		blobID = 64 + iota
+		blobInfo
+		getBlob
+		createBlob
+	)
+	return thingsFacet("acme.blobs", list(
+		aliasDef(blobID, "BlobId", tString, nil),
+		structDef(blobInfo, "BlobInfo", list(field(0, "id", blobID, 0, nil), field(1, "name", tString, 0, nil), field(2, "size", tUint, 0, nil)), 0, nil),
+		structDef(getBlob, "GetBlob", list(field(0, "id", blobID, 0, nil)), 0, nil),
+		structDef(createBlob, "CreateBlob", list(field(0, "name", tString, 0, nil), field(1, "data", tByteStream(), 0, nil)), 0, nil),
+	), list(
+		method(0, "getBlob", getBlob, blobInfo, nil, fIdempotent, nil),
+		method(1, "createBlob", createBlob, blobInfo, nil, fInputEnd, nil),
+		method(2, "readBlob", getBlob, tByteStream(), nil, fIdempotent|fOutputEnd, nil),
+		method(3, "deleteBlob", getBlob, tUnit, nil, 0, nil),
+	))
+}
+
+// thingsJobs is a facet whose lister pages by a cursor of bytes and requires
+// a list.
+func thingsJobs() []any {
+	opt := ffOptional
+	const (
+		jobID = 64 + iota
+		cursor
+		state
+		job
+		listJobs
+		jobPage
+	)
+	const (
+		running = 64 + iota // JobState.running
+		done                // JobState.done
+	)
+	return thingsFacet("acme.jobs", list(
+		aliasDef(jobID, "JobId", tString, nil),
+		aliasDef(cursor, "Cursor", tBytes, nil),
+		enumDef(state, "JobState", list(running, done), nil),
+		structDef(job, "Job", list(field(0, "id", jobID, 0, nil), field(1, "name", tString, 0, nil), field(2, "state", state, 0, nil)), 0, nil),
+		structDef(listJobs, "ListJobs", list(field(0, "after", cursor, opt, nil), field(1, "states", tList(state), 0, nil)), 0, nil),
+		structDef(jobPage, "JobPage", list(field(0, "jobs", tList(job), 0, nil), field(1, "next", cursor, opt, nil)), 0, nil),
+	), list(
+		method(0, "listJobs", listJobs, jobPage, nil, fIdempotent, nil),
+	), sigil(running, "JobState.running", 0, nil), sigil(done, "JobState.done", 0, nil))
+}
+
 // thingVectors are the cases of the things of views.derived: facet in, the
 // views out. The expected values are written from the rules, by hand.
 func thingVectors() []any {
@@ -784,6 +861,7 @@ func thingVectors() []any {
 		layout     = "views.derived.main.thing_layout"
 		pages      = "views.derived.main.thing_pages"
 		filters    = "views.derived.main.thing_filters"
+		openByKey  = "views.derived.main.open_by_key"
 		thing      = "views.derived.thing.thing_view"
 		names      = "views.derived.thing.thing_view_names"
 
@@ -815,7 +893,11 @@ func thingVectors() []any {
 
 	papersMain := vViewOf(vCollectionOf(map[int]any{0: vCallOf(0), 12: vPathOf(2), 13: list(
 		sv(map[int]any{0: vPathOf(0)}), sv(map[int]any{0: vPathOf(1)}))}))
-	shelvesMain := vViewOf(vFormOf(0))
+	shelvesMain := vViewOf(vCollectionOf(map[int]any{0: vCallOf(0), 13: list(sv(map[int]any{0: vPathOf(0)}))}))
+	blobsMain := vViewOf([]any{2, sv(map[int]any{0: vCallOf(0), 6: opens("blob-info", 64)})}, vFormOf(1))
+	blobsInfo := []any{nil, nil, nil, 64, nil, list([]any{7, sv(map[int]any{0: onInput(0), 4: list(
+		vActionOf2(onInput(2)), []any{3, sv(map[int]any{0: onInput(3), 6: []any{""}})})})})}
+	jobsMain := vViewOf(vCollectionOf(map[int]any{0: vCallOf(0), 1: vPathOf(0), 13: list(sv(map[int]any{0: vPathOf(1)})), 14: []any{vPathOf(0), vPathOf(1)}}))
 	wholeInput := vCallOf(2, vAssignOf(vPathOf(), vFromInput()))
 	filesMain := vViewOf(vCollectionOf(map[int]any{0: vCallOf(0), 9: opens("file", 64), 13: list(sv(map[int]any{0: vPathOf()}))}))
 	filesFile := []any{nil, nil, nil, 64, nil, list(
@@ -840,8 +922,14 @@ func thingVectors() []any {
 			thingsFiles(), "use", "", []string{"file"}, filesMain),
 		derivedVector("files-file", thing, "A lister whose whole input is this thing's key is a collection in the thing's view, its whole input set from the view's input; a method whose input holds the key once required and once optional names this thing by the required one, so it is a command of the record, a form of effect update that loads the thing.",
 			thingsFiles(), "use", "file", []string{"file"}, filesFile),
-		derivedVector("shelves-main", derivedLayout, "A lister with a required field that is a struct, which is no filter field, has something to fill still: it makes no collection and is drawn as a form.",
+		derivedVector("shelves-main", filters, "A required field of a lister's input is a filter field whatever its type, even a struct, asked at the head of the collection before its first call.",
 			thingsShelves(), "use", "", nil, shelvesMain),
+		derivedVector("blobs-main", openByKey, "A thing that has a view of its own and that no method lists is opened by its key: a form of its getter, whose then opens the thing's view with the result's id; the maker, which takes the bytes of a file and has no collection to stand by, is a form, an upload.",
+			thingsBlobs(), "use", "", []string{"blob-info"}, blobsMain),
+		derivedVector("blobs-blob-info", thing, "The thing's view: the record of its getter, a method whose output is a byte stream, a download, as an action on it, and the delete as an action that leaves for the main view.",
+			thingsBlobs(), "use", "blob-info", []string{"blob-info"}, blobsInfo),
+		derivedVector("jobs-main", pages, "A lister pages by an optional after in its input and an optional next in its output of one type, here an alias of bytes; a required list is a filter field, which a person may leave empty, and the cursor is none.",
+			thingsJobs(), "use", "", nil, jobsMain),
 		derivedVector("events-main", collection, "A lister that streams a union of the thing, its key and a marker is a collection whose path is the thing's variant and whose remove is the key's variant.",
 			events, "use", "", nil, eventsMain),
 		derivedVector("tickets-main", pages, "A lister with a query, page tokens and a list in a struct: path is the field of the list, query is the input's field, page has the tags of the two tokens; a thing with a field of role parent is a tree; the maker is the add, the delete method an action of every entry; the thing has no getter, so it has no view and its entries open none; the update method, which no entry holds, is drawn as any other method.",
@@ -909,7 +997,7 @@ func descriptionVectors() []any {
 	cons := func(note string, annotation any, want any) O {
 		return o("annotation_cbor", hx(enc(annotation)), "constraints", want, "note", note)
 	}
-	constraints := o("name", "views/descriptions/constraints", "description", "The constraints of a field or an alias. A bound is an integer or decimal text and is read as text; a count is an unsigned integer; format is one of email, uri, date, time, password, multiline and host. An annotation that doesn't have this shape is ignored, as the null of these entries.",
+	constraints := o("name", "views/descriptions/constraints", "description", "The constraints of a field or an alias. A bound is an integer or decimal text and is read as text; a count is an unsigned integer; format is one of email, uri, date, time, password, multiline, host and hex. An annotation that doesn't have this shape is ignored, as the null of these entries.",
 		"spec", "views.descriptions.malformed_descriptions", "type", "constraints_table", "entries", []any{
 			cons("integer bounds", map[string]any{"min": 0, "max": 100}, o("min", "0", "max", "100")),
 			cons("decimal text bounds", map[string]any{"min": "-0.5", "max": "2.5"}, o("min", "-0.5", "max", "2.5")),
@@ -919,6 +1007,7 @@ func descriptionVectors() []any {
 			cons("none", map[string]any{}, o()),
 			cons("a format that is multiline", map[string]any{"format": "multiline"}, o("format", "multiline")),
 			cons("a format that is host", map[string]any{"format": "host"}, o("format", "host")),
+			cons("a format that is hex", map[string]any{"format": "hex"}, o("format", "hex")),
 			cons("a format that is none of these", map[string]any{"format": "iban"}, nil),
 			cons("a count that is negative", map[string]any{"minLength": -1}, nil),
 			cons("a count that is text", map[string]any{"maxItems": "3"}, nil),
@@ -945,7 +1034,22 @@ func descriptionVectors() []any {
 			ex("an entry that is no map", []any{"labelled"}, nil),
 			ex("not a list", map[string]any{"name": "labelled"}, nil),
 		})
-	return []any{words, titles, constraints, examples, roleVectors(), effectVectors(), meaningVectors()}
+	ref := func(note string, annotation any, want any) O {
+		return o("annotation_cbor", hx(enc(annotation)), "ref", want, "note", note)
+	}
+	refs := o("name", "views/descriptions/refs", "description", "The sparrow.ref of a field or an alias: a map whose facet is a facet's name as its node publishes it and whose view is a view's name, the empty one the main view's. An annotation that doesn't have this shape is ignored, as the null of these entries.",
+		"spec", "views.descriptions.references.ref_types", "type", "ref_table", "entries", []any{
+			ref("a job's view", map[string]any{"facet": "acme.jobs", "view": "job"}, o("facet", "acme.jobs", "view", "job")),
+			ref("the main view", map[string]any{"facet": "acme.jobs", "view": ""}, o("facet", "acme.jobs", "view", "")),
+			ref("no view", map[string]any{"facet": "acme.jobs"}, nil),
+			ref("no facet", map[string]any{"view": "job"}, nil),
+			ref("a listed name, with its link", map[string]any{"facet": "office/acme.jobs", "view": "job"}, nil),
+			ref("a facet's name outside the grammar", map[string]any{"facet": "Acme.Jobs", "view": "job"}, nil),
+			ref("a view's name outside the grammar", map[string]any{"facet": "acme.jobs", "view": "Job"}, nil),
+			ref("a view that is no text", map[string]any{"facet": "acme.jobs", "view": 7}, nil),
+			ref("not a map", "acme.jobs", nil),
+		})
+	return []any{words, titles, constraints, examples, refs, roleVectors(), effectVectors(), meaningVectors()}
 }
 
 // roleVectors is the table of views.descriptions.roles: the role each field of
@@ -983,9 +1087,9 @@ func roleVectors() O {
 			one("image", "string", "image"), one("avatar", "string", "image"), one("picture", "string", "image"), one("thumbnail", "string", "image"),
 			one("url", "string", "url"), one("href", "string", "url"), one("link", "string", "url"), one("webUrl", "string", "url"),
 			one("tags", "tags", "tag"), one("labels", "tags", "tag"),
-			one("parent", "string", "parent"), one("parentId", "string", "parent"),
+			one("parent", "string", "parent"), one("parentId", "string", "parent"), one("facet", "string", "facet"),
 			one("identifier", "string", nil), one("time", "timestamp", nil), one("subtitle", "string", nil),
-			one("id", "bool", nil), one("name", "uint", nil), one("created", "string", nil), one("progress", "string", nil), one("tags", "uint", nil), one("url", "uint", nil),
+			one("id", "bool", nil), one("name", "uint", nil), one("created", "string", nil), one("progress", "string", nil), one("tags", "uint", nil), one("url", "uint", nil), one("facet", "uint", nil),
 			row("a sparrow.role beats the name, and takes the role from a field named for it", []f{{"id", "string", ""}, {"heading", "string", "title"}, {"name", "string", ""}},
 				"id", "title", nil),
 			row("of several fields named for one role, the first in tag order takes it", []f{{"id", "string", ""}, {"name", "string", ""}, {"title", "string", ""}, {"label", "string", ""}},
@@ -1096,8 +1200,8 @@ func watchedVectors() []any {
 
 func viewsVectors() O {
 	vs := hubfacetVectors("views", viewsIface(), viewsFacet(22),
-		"The canonical interface document of sparrow.views 2.1, which the library generates from the spec's contract: the types View (64) to Embed (93), the sigils 64 to 90 of the enums Intent, Control, Layout and Tone, and service 0 Views with one method, 0 open, which takes an OpenView and returns a stream of View ([3, 64]); its flags are 0x10 (output end) and no other. The document is named sparrow.views, version \"2.1.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code.",
-		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 2.1.0, the interface's types, service and sigils, and implements the interface hash. It implements views/interface.",
+		"The canonical interface document of sparrow.views 2.2, which the library generates from the spec's contract: the types View (64) to Embed (93), the sigils 64 to 91 of the enums Intent, Control, Layout and Tone, Control's last value, hex, being 91, and service 0 Views with one method, 0 open, which takes an OpenView and returns a stream of View ([3, 64]); its flags are 0x10 (output end) and no other. The document is named sparrow.views, version \"2.2.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code.",
+		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 2.2.0, the interface's types, service and sigils, and implements the interface hash. It implements views/interface.",
 		"views.contract, schema.interfaces, schema.canonical_form", "views.serving.hub_facet.views_facet, schema.interfaces")
 	for _, c := range derivedCases() {
 		vs = append(vs, derivedVector(c.name, c.spec, c.desc, c.facet(), c.level, "", nil, vViewOf(c.want...)))

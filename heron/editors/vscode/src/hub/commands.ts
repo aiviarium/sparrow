@@ -4,10 +4,10 @@
 // text or choice entry, and a form of more is drawn in a webview. The calls it
 // makes are the resolver's, so they are those of the hub's shell.
 import {
-  checkForm, emptyFilters, formInput, kind, shape, startValues, thenLink, valueTitle,
-  type CollectionNode, type FormEntry, type FormNode, type LinkNode, type Node,
+  checkForm, emptyFilters, fileName, formInput, kind, shape, startValues, thenLink, valueTitle,
+  type CollectionNode, type Download, type FormEntry, type FormNode, type LinkNode, type Node, type ViewJson,
 } from "../../../../../go/cmd/sparrow/shell/view.js";
-import { optionsOf } from "./feed";
+import { Lookups, optionsOf } from "./feed";
 import type { Calls } from "./hub";
 import { problemV } from "./blocks";
 import type { ProblemV } from "./protocol";
@@ -52,10 +52,14 @@ export interface CommandEnv {
   host: Host;
   /** The command succeeded; what it changed may be read again. */
   changed(): void;
+  /** The main view of a facet of the hub, where an entry of a key finds the things it offers (key_options). */
+  main?(facet: string): Promise<ViewJson | undefined>;
 }
 
+/** The view a link opens: of its own facet, or of the other it names. */
 export const targetOf = (env: Pick<CommandEnv, "hub" | "facet">, l: LinkNode): Target => ({
-  hub: env.hub, facet: env.facet, view: l.view, ...(l.input ? { input: { type: l.input.type, value: l.input.value } } : {}),
+  hub: env.hub, facet: l.facet ?? env.facet, view: l.view,
+  ...(l.input ? { input: l.input.type === undefined ? { value: l.input.value } : { type: l.input.type, value: l.input.value } } : {}),
 });
 
 /** What a call made for a form did. */
@@ -63,13 +67,19 @@ export type Executed =
   | { kind: "stream"; items: AsyncIterable<unknown> }
   | { kind: "then"; link: ReturnType<typeof thenLink> }
   | { kind: "done" }
-  | { kind: "result"; result: unknown };
+  | { kind: "result"; result: unknown }
+  /** A download's bytes, to save under `name` (downloads). */
+  | { kind: "download"; name: string; data: Uint8Array };
 
 /** Makes a form's call with the values entered. */
 export async function execute(calls: Calls, node: FormNode, entered: Record<string, unknown>, signal: AbortSignal): Promise<Executed> {
   const { model } = calls;
   const out = await calls.call(node.me, formInput(model, node, entered), signal);
   if (node.me.outStream) return { kind: "stream", items: out as AsyncIterable<unknown> };
+  if (node.me.download) {
+    const d = out as Download;
+    return { kind: "download", name: fileName(node.me, d.type), data: d.bytes };
+  }
   if (node.then) return { kind: "then", link: thenLink(model, node, out) };
   if (kind(shape(model, node.me.output)) === "unit") return { kind: "done" };
   return { kind: "result", result: out };
@@ -88,12 +98,16 @@ const failure = (env: CommandEnv, e: unknown) => {
 };
 
 /** The one entry of a form that an input box or a quick pick can ask for, with the things it chooses among where it has them. */
-async function simple(env: CommandEnv, node: FormNode): Promise<{ entry: FormEntry; choices?: { title: string; value: unknown }[] } | undefined> {
+async function simple(env: CommandEnv, node: FormNode): Promise<{ entry: FormEntry; choices?: { title: string; value: unknown }[]; typed?: boolean } | undefined> {
   if (node.entries.length !== 1) return undefined;
   const [entry] = node.entries;
   if (entry.options?.t === "collection") {
     const choices = await optionsOf(env.calls, entry.options as CollectionNode);
     if (choices) return { entry, choices };
+  }
+  if (entry.lookup) {
+    const got = await new Lookups(env.calls, env.main).choices(entry.lookup);
+    if (got?.options.length) return { entry, choices: got.options, typed: true };
   }
   const k = kind(shape(env.calls.model, entry.schema));
   return k === "text" || k === "enum" ? { entry } : undefined;
@@ -111,7 +125,7 @@ export async function runCommand(env: CommandEnv, node: Node): Promise<void> {
     let entered: Record<string, unknown> = {};
     if (one) {
       const start = (await startOf(env.calls, node, none))[one.entry.name];
-      const got = await ask(env, node.label, one.entry, one.choices, start);
+      const got = await ask(env, node.label, one.entry, one.choices, start, one.typed);
       if (got === undefined) return;
       entered = { [one.entry.name]: got.value };
     }
@@ -126,23 +140,25 @@ export async function runCommand(env: CommandEnv, node: Node): Promise<void> {
       case "then": return done.link.t === "link" ? host.open(targetOf(env, done.link)) : host.info(done.link.text);
       case "done": return host.info(`${node.label}: done.`);
       case "result": return host.show(env, node, done.result);
+      case "download": return host.save({ name: done.name, data: done.data });
     }
   } catch (e) {
     failure(env, e);
   }
 }
 
-/** Asks for one entry's value: none where the person gave up, `{value}` otherwise (the value undefined where an optional entry was left empty). */
-async function ask(env: CommandEnv, title: string, e: FormEntry, choices: { title: string; value: unknown }[] | undefined, start: unknown): Promise<{ value: unknown } | undefined> {
+/** Asks for one entry's value: none where the person gave up, `{value}` otherwise (the value undefined where an optional entry was left empty). Where `typed`, a key may be typed rather than picked. */
+async function ask(env: CommandEnv, title: string, e: FormEntry, choices: { title: string; value: unknown }[] | undefined, start: unknown, typed = false): Promise<{ value: unknown } | undefined> {
   const m = env.calls.model;
   const u = shape(m, e.schema);
+  const other = {}; // the item that asks for a key instead
   const items =
-    choices?.map((c) => ({ label: c.title, value: c.value })) ??
+    choices?.map((c) => ({ label: c.title, ...(typed ? { description: String(c.value) } : {}), value: c.value as unknown })).concat(typed ? [{ label: "Enter a key…", value: other }] : []) ??
     (kind(u) === "enum" ? (u.enum as string[]).map((v) => ({ label: valueTitle(u, v), value: v })) : undefined);
   const bool = kind(u) === "bool" && !items ? [{ label: "Yes", value: true }, { label: "No", value: false }] : undefined;
   if (items ?? bool) {
     const picked = await env.host.pick({ title: `${title}: ${e.label}`, items: e.required ? (items ?? bool)! : [{ label: "(none)", value: undefined }, ...(items ?? bool)!] });
-    return picked;
+    if (picked?.value !== other) return picked;
   }
   const text = await env.host.input({
     title, prompt: [e.label, e.help].filter(Boolean).join(": "), value: typeof start === "string" ? start : undefined, secret: e.control === "secret",

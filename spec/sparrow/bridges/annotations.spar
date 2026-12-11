@@ -40,7 +40,7 @@ annotations: section {
   | | server stream  | yes                     | no       | yes  | yes                                 | yes                 |
   | | client stream  | on the default route    | no       | yes  | no                                  | yes                 |
   | | bidi stream    | no                      | no       | yes  | no                                  | yes                 |
-  | | a byte stream  | no                      | no       | no   | no                                  | no                  |
+  | | a byte stream  | a [byte method](#bridges.http.host.byte_method), on the default route | no | no | no      | no                  |
 
   carried_shapes: rule(parts.hub) {
     must {{ carry a method over a protocol only where the table carries its shape, and answer a call of any other method of a facet the caller sees with `unimplemented` in that protocol's form }}

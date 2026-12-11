@@ -1,9 +1,9 @@
 // The tree's children, with no VS Code in it: the hubs, their facets, and under
 // a facet the collections of its main view with their things, read while
 // their nodes are expanded and let go when they fold (sparrow.heron.tools.vscode.hub_tree, hub_live).
-import { along, nest, planView, shape, words, type CollectionNode, type Model, type Node as ViewNodeKind } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { along, interfaces, listed, nest, planView, shape, words, type CollectionNode, type Model, type Node as ViewNodeKind } from "../../../../../go/cmd/sparrow/shell/view.js";
 import type { CommandEnv, Host } from "./commands";
-import { CollectionFeed } from "./feed";
+import { CollectionFeed, mainView } from "./feed";
 import { unauthenticated, type Calls, type Hub, type Hubs } from "./hub";
 import { byTitle, facetId, type CollectionItem, type EntryItem, type TreeNode } from "./items";
 import { Problem } from "./transport";
@@ -128,6 +128,7 @@ export class Outline {
   async children(n: TreeNode): Promise<TreeNode[]> {
     switch (n.kind) {
       case "hub": return this.facetNodes(this.hubs.at(n.url));
+      case "iface": return byTitle(n.facets).map((facet) => this.keep(facetId(n.hub, facet.name), () => ({ kind: "facet", hub: n.hub, facet }) as TreeNode));
       case "facet": return this.collectionNodes(n.hub, n.facet.name);
       case "collection": return this.entryNodes(n);
       case "entry": return n.children;
@@ -138,9 +139,15 @@ export class Outline {
   private async facetNodes(hub: Hub): Promise<TreeNode[]> {
     try {
       const m = await hub.model();
-      const facets = byTitle(Object.values(m.facets));
-      return facets.length
-        ? facets.map((facet) => this.keep(facetId(hub.url, facet.name), () => ({ kind: "facet", hub: hub.url, facet }) as TreeNode))
+      // The facets a person opens, those of an interface several implement under one node of it (views_facet_unlisted, facets_by_interface).
+      const ifaces = interfaces(m);
+      const grouped = new Set([...ifaces.values()].flat());
+      const nodes: { label: string; node: TreeNode }[] = [
+        ...[...ifaces].map(([name, names]) => ({ label: name, node: { kind: "iface", hub: hub.url, name, facets: names.map((x) => m.facets[x]) } as TreeNode })),
+        ...listed(m).filter((f) => !grouped.has(f.name)).map((facet) => ({ label: facet.title, node: this.keep(facetId(hub.url, facet.name), () => ({ kind: "facet", hub: hub.url, facet }) as TreeNode) })),
+      ];
+      return nodes.length
+        ? nodes.sort((a, b) => a.label.localeCompare(b.label)).map((x) => x.node)
         : [message(`message:${hub.url}|none`, "The hub lists no facets.", "info")];
     } catch (e) {
       if (unauthenticated(e)) return [message(`message:${hub.url}|signin`, "Sign in to list the facets", "key", { command: "sparrow.signIn", title: "Sign In", arguments: [hub.url] })];
@@ -193,13 +200,13 @@ export class Outline {
             return nest(f.entries).map(rec);
           })()
         : (c.node.layout === "timeline" ? along(f.entries) : f.entries).map((e, i) => entry(e, i));
-    return f.next ? [...items, { kind: "more", collection: c }] : items;
+    return f.next !== undefined ? [...items, { kind: "more", collection: c }] : items;
   }
 
   /** The command environment of a collection's things. */
   envOf(c: CollectionItem, host: Host, changed: (hub: string, facet: string) => void): CommandEnv | undefined {
     const calls = this.facets.get(facetId(c.hub, c.facet))?.calls;
-    return calls && { hub: c.hub, facet: c.facet, calls, host, changed: () => changed(c.hub, c.facet) };
+    return calls && { hub: c.hub, facet: c.facet, calls, host, changed: () => changed(c.hub, c.facet), main: (f) => mainView(this.hubs.at(c.hub), f) };
   }
 
   /** A collection's filters set to what a person chose, kept while the session lasts; it reads again. */

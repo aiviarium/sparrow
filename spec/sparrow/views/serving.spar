@@ -13,15 +13,15 @@ serving: section {
   |   [authored views](#views.serving.authored_views), and a
   |   [derived](#views.derived) main view where it authors none.
   |
-  | The interface has one type for each part of the model, 64 to 92, a sigil for each value of
-  | its enums, 64 to 90, and one
+  | The interface has one type for each part of the model, 64 to 93, a sigil for each value of
+  | its enums, 64 to 91, and one
   | service, 0 `Views`, whose one method, 0 `open`, takes an [`OpenView`](#OpenView) and
   | returns `[3, View]`, so it sets flag 0x10. The [`sparrow_views`](#sparrow_views)
   | service states it as a contract, and [`views_v2`](#views_v2), its
   | `sparrow.interface` binding, gives every id.
 
   interface_document: rule {
-    must {{ name the interface document `sparrow.views` with version `2.1.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
+    must {{ name the interface document `sparrow.views` with version `2.2.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
   }
 
   published_vectors: rule {
@@ -90,7 +90,7 @@ serving: section {
   @display("The hub's views facet")
   hub_facet: section {
     views_facet: rule(parts.hub) {
-      must {{ publish a facet named `sparrow.views`, version `2.1.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)), and count `use` for every principal on it }}
+      must {{ publish a facet named `sparrow.views`, version `2.2.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)), and count `use` for every principal on it }}
     }
 
     other_servers: rule(parts.server) {
@@ -108,7 +108,7 @@ serving: section {
     }
 
     which_view: rule(parts.hub) {
-      must {{ answer `open` with the facet's authored view of that name, or, for the main view of a facet that authors none or for a [thing's view](#views.derived.thing) it doesn't author, the view it [derives](#views.derived) for the caller, and fail it with `Error(not_found)` for any other name }}
+      must {{ answer `open` with the facet's authored view of that name, [served for the caller](#views.serving.authored_served), or, for the main view of a facet that authors none or for a [thing's view](#views.derived.thing) it doesn't author, the view it [derives](#views.derived) for the caller, and fail it with `Error(not_found)` for any other name }}
     }
 
     no_input: rule(parts.hub) {
@@ -117,7 +117,7 @@ serving: section {
     }
 
     changed_views: rule(parts.hub) {
-      must {{ send the view again, whole, whenever it would change: when the facet's definition in the caller's schema is replaced, or, for a derived view, when the caller's effective level on the facet changes, and end the call with `Error(not_found)` once the facet leaves the caller's schema }}
+      must {{ send the view again, whole, whenever it would change: when the facet's definition in the caller's schema is replaced, or when the caller's effective level on the facet changes, and end the call with `Error(not_found)` once the facet leaves the caller's schema }}
     }
 
     after_ack: rule(parts.hub) {
@@ -127,6 +127,41 @@ serving: section {
 
     coalesced_views: rule(parts.hub) {
       may {{ skip a view that a newer one replaces before it is sent }}
+    }
+  }
+
+  @display("Authored views served")
+  authored_served: section {
+    | An authored view is written once for every caller, and the hub serves it to each as a
+    | derived view is: without the commands the caller may not use, paging where its calls
+    | page, and, where it asks for them in `rest`, with what the derived main view has for the
+    | methods it leaves out, so a view written for a few commands never hides the others.
+
+    @display("Named method")
+    named_method: term {{
+      A method an authored view names: one whose MethodId is the `method` of a `Call` anywhere
+      in the view, a `load` and the calls of a form field's `options` among them.
+    }}
+
+    allowed_elements: rule(parts.hub) {
+      must {{ serve an authored view with every element left out whose `call`, or a form's `load`, names a method the caller isn't [allowed](#hub.authorization.allowed) to call, wherever the element stands; a collection's `add` and a form field's `options` that would be left out so; a `section`, a tab and a `tabs` that held elements and hold none after; and every element of a variant it doesn't know, whose calls it can't tell }}
+      then {{ a caller sees the commands of a view that it may use, as in a derived one, and an element that names a method the facet doesn't have is left for the renderer to [note](#views.model.references) }}
+    }
+
+    authored_pages: rule(parts.hub) {
+      must {{ give each `collection` of an authored view that has a `call` and a `path` and no `page` the `page` of its method's [paging fields](#views.derived.paging_fields), where it has them and the path is one step, the field the paging fields stand beside }}
+    }
+
+    rest_appended: rule(parts.hub) {
+      when {{ an authored view has a `rest` that isn't empty }}
+      must {{ append to its `body` a `section` titled with it, `collapsed`, holding the `body` of the [derived main view](#views.derived.main), with no links, of a caller that may call only those of the methods the caller may call that the view [names](#views.serving.authored_served.named_method) nowhere, and append none where that body is empty }}
+      then {{ every method a person may call is reached: a lister in a collection, a maker whose lister the view names as a form of its own, and a thing's commands in the thing's view, which a form opens by its key }}
+      example {{ a facet's main view authors a collection of machines and their commands; with `rest: "More"`, its methods to make one and to probe a host are forms in a folded section "More" }}
+    }
+
+    rest_elsewhere: rule(parts.renderer) {
+      must {{ ignore a view's `rest` }}
+      then {{ only the hub's views facet completes a view, and a facet that builds its own views completes them itself }}
     }
   }
 
@@ -174,8 +209,8 @@ serving: section {
     }
 
     direct_fetch: rule(parts.renderer) {
-      may {{ fetch a view asset by its hash from the [asset endpoint](#assets.endpoint) instead of opening it on the hub's views facet, check its bytes ([using assets](#assets.using)), settle names as the hub does and keep the view for as long as it likes }}
-      then {{ a view asset never changes, so every cache keeps it }}
+      may {{ fetch a view asset by its hash from the [asset endpoint](#assets.endpoint) instead of opening it on the hub's views facet, check its bytes ([using assets](#assets.using)), settle names as the hub does and keep the view for as long as it likes, where the view has no `rest` }}
+      then {{ a view asset never changes, so every cache keeps it, and a command the caller may not use, which only the hub leaves out, fails when it's pressed }}
     }
   }
 
@@ -190,7 +225,12 @@ serving: section {
     }
 
     own_input: rule(parts.renderer) {
-      must {{ send the input a link built as `input` when it opens a view on a facet that implements `sparrow.views`, a `dynamic` value of the link's `input.type`, which is a type of the facet it opens the view on, and send none to the hub's views facet }}
+      must {{ send the input a link built as `input` when it opens a view on a facet that implements `sparrow.views`, a `dynamic` value of the link's `input.type`, which is a type of the facet it opens the view on, or, for a link to another facet's view, of the built-in type the value has after aliases, and send none to the hub's views facet }}
+    }
+
+    own_input_types: rule(parts.node) {
+      must {{ read an `input` of a built-in type as a value of the view's input type where that is an alias of it }}
+      then {{ a view of another facet opens one of this facet's views with a key }}
     }
 
     approval: scenario(views.serving.own_views.own_open) {

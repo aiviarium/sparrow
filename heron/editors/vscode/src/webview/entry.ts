@@ -1,6 +1,7 @@
 // The entries of a form: how each asks for its value, by the `Spec` the host
 // worked out from the schema, and the JSON it gives back (undefined where unset).
-import type { EntryFieldV, Spec } from "../hub/protocol";
+import { fromBase64, fromHex, toBase64, toHex } from "../../../../../go/cmd/sparrow/shell/view.js";
+import type { ChoiceV, EntryFieldV, Spec } from "../hub/protocol";
 import { h, type Kid } from "./dom";
 
 export interface Field {
@@ -31,6 +32,40 @@ export function field(spec: Spec, init: unknown, required = true): Field {
       const i = input("checkbox");
       i.checked = !!init;
       return { el: i, get: () => i.checked, control: i };
+    }
+    case "bytes": {
+      // Bytes as hexadecimal digits or as the UTF-8 of text, or a file the person picks instead (bytes_controls).
+      const holder = h("span", "bytes-entry");
+      let cur: Field;
+      const start = typeof init === "string" ? init : undefined;
+      const pick = (asFile: boolean) => {
+        if (asFile) cur = field({ k: "file" }, start, required);
+        else if (spec.control === "hex") {
+          const i = input("text", { placeholder: "Hexadecimal digits" });
+          i.value = start === undefined ? "" : toHex(fromBase64(start));
+          cur = {
+            el: i, control: i,
+            get: () => {
+              if (!i.value.trim()) return required ? "" : undefined;
+              const b = fromHex(i.value);
+              if (!b) throw new Error("Enter hexadecimal digits, two for each byte.");
+              return toBase64(b);
+            },
+          };
+        } else {
+          const t = field({ k: "input", control: spec.control }, start === undefined ? undefined : new TextDecoder().decode(fromBase64(start)), required);
+          cur = { el: t.el, control: t.control, get: () => {
+            const v = t.get();
+            return v === undefined ? undefined : toBase64(new TextEncoder().encode(String(v)));
+          } };
+        }
+        const other = h("button", "cmd", "Use a file") as HTMLButtonElement;
+        other.type = "button";
+        other.addEventListener("click", () => pick(true));
+        holder.replaceChildren(cur.el, ...(asFile ? [] : [other]));
+      };
+      pick(false);
+      return { el: holder, get: () => cur.get() };
     }
     case "file": {
       const i = input("file");
@@ -170,11 +205,48 @@ export function row(label: string, help: string | undefined, f: Field, required:
   return { el: h("div", "row", h("div", "head", use, text), help && h("small", "help", help), box), get: () => (required || use?.checked ? f.get() : undefined) };
 }
 
-/** The entries of a form; `was` holds what was entered before, by entry name. */
-export function entries(list: EntryFieldV[], was: Record<string, unknown>, title: string): { els: Kid[]; read(): Record<string, unknown> } {
+/** What a page does for an entry of a key: asks the host for its things, and is told them by `fill`. */
+export interface Lookup {
+  ask(entry: string, text: string): void;
+  /** Where the things the host tells go, by entry name. */
+  fills: Map<string, (options: ChoiceV[], search: boolean) => void>;
+}
+
+/** A key, typed, or picked among the things the host tells once the person turns to it, and again as they type where that narrows them (key_options). */
+function lookupField(spec: Spec, init: unknown, required: boolean, name: string, look: Lookup): Field {
+  const number = spec.k === "input" && spec.control === "number";
+  const list = h("datalist");
+  list.id = "k" + ++uid;
+  const i = input(number ? "number" : "text", { autocomplete: "off", list: list.id });
+  i.value = init === undefined ? "" : String(init);
+  let asked = false;
+  let search = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  look.fills.set(name, (options, narrows) => {
+    search = narrows;
+    list.replaceChildren(...options.map((o) => {
+      const op = h("option", "", o.title) as HTMLOptionElement;
+      op.value = String(o.value);
+      return op;
+    }));
+  });
+  i.addEventListener("focus", () => {
+    if (!asked) look.ask(name, "");
+    asked = true;
+  });
+  i.addEventListener("input", () => {
+    clearTimeout(timer);
+    if (search) timer = setTimeout(() => look.ask(name, i.value.trim()), 250);
+  });
+  return { el: h("span", "", i, list), control: i, get: () => (i.value === "" ? (required && !number ? "" : undefined) : number ? Number(i.value) : i.value) };
+}
+
+/** The entries of a form; `was` holds what was entered before, by entry name, and `look` asks for the things an entry of a key may be. */
+export function entries(list: EntryFieldV[], was: Record<string, unknown>, title: string, look?: Lookup): { els: Kid[]; read(): Record<string, unknown> } {
   const rows = list.map((e) => {
     const init = was[e.name] ?? e.initial;
-    return { name: e.name, row: row(e.name ? e.label : e.label || title, e.help, field(e.spec, init, e.required), e.required, init !== undefined) };
+    const f = e.lookup && look ? lookupField(e.spec, init, e.required, e.name, look) : field(e.spec, init, e.required);
+    return { name: e.name, row: row(e.name ? e.label : e.label || title, e.help, f, e.required, init !== undefined) };
   });
   return { els: rows.map((r) => r.row.el), read: () => Object.fromEntries(rows.map((r) => [r.name, r.row.get()])) };
 }

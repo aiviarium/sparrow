@@ -39,9 +39,14 @@ Done: type {}
   @media_type("text/markdown") text: String
   @role(status) level: Level
   age: Seconds
+  @ref(facet = "acme.users", view = "user") owner: String
+  job: JobId
 }
 
 @role(parent) @unit("s") Seconds = Int
+
+@ref(facet = "acme.jobs", view = "job")
+JobId = Uuid
 `
 
 // The meaning annotations are written as the annotations the descriptions read,
@@ -109,6 +114,13 @@ func TestMeaningsAreWritten(t *testing.T) {
 	if v := outcome.Fields[0]; viewsiface.ToneName(v.Annotations) != "caution" || viewsiface.Icon(v.Annotations) != "triangle-alert" {
 		t.Errorf("the variant warned: %v", v.Annotations)
 	}
+	// A key of another facet's thing carries its reference, on a field or its alias.
+	if got := viewsiface.RefOf(field("owner").Annotations); got == nil || *got != (viewsiface.Ref{Facet: "acme.users", View: "user"}) {
+		t.Errorf("the ref of owner: %+v", got)
+	}
+	if got := viewsiface.RefOf(idx[sparrowType(t, m.Facets[0], "JobId").ID].Annotations); got == nil || got.Facet != "acme.jobs" {
+		t.Errorf("the ref of JobId: %+v", got)
+	}
 	// An alias carries its role, which a field of it takes.
 	if got := viewsiface.Unit(idx[sparrowType(t, m.Facets[0], "Seconds").ID].Annotations); got != "s" {
 		t.Errorf("unit of Seconds: %q", got)
@@ -119,14 +131,17 @@ func TestMeaningsAreWritten(t *testing.T) {
 // (sparrow.language.data.types.meanings.meaning_checked).
 func TestMisplacedMeanings(t *testing.T) {
 	for member, want := range map[string]string{
-		"@role(created) name: String":         "@role(created) is the role of a timestamp, and name is a string",
-		"@role(id) flag: Bool":                "@role(id) is the role of a string, an integer or a uuid, and flag is a bool",
-		"@role(ruler) name: String":           "ruler",
-		"@unit(\"By\") name: String":          "@unit(\"By\") is the unit of a number, and name is a string",
-		"@media_type(\"markdown\") a: String": "@media_type(\"markdown\") holds no media type of the form type/subtype",
-		"@role(tag) tags: List(String)":       "",
-		"@role(progress) done: Int":           "",
-		"@media_type(\"image/png\") a: Bytes": "",
+		"@role(created) name: String":                               "@role(created) is the role of a timestamp, and name is a string",
+		"@role(id) flag: Bool":                                      "@role(id) is the role of a string, an integer or a uuid, and flag is a bool",
+		"@role(ruler) name: String":                                 "ruler",
+		"@unit(\"By\") name: String":                                "@unit(\"By\") is the unit of a number, and name is a string",
+		"@media_type(\"markdown\") a: String":                       "@media_type(\"markdown\") holds no media type of the form type/subtype",
+		"@role(tag) tags: List(String)":                             "",
+		"@role(progress) done: Int":                                 "",
+		"@media_type(\"image/png\") a: Bytes":                       "",
+		"@ref(facet = \"acme.jobs\", view = \"job\") at: Timestamp": "is on a key, a String, an integer or a Uuid, and at is a timestamp",
+		"@ref(facet = \"Acme\", view = \"job\") a: String":          "names no facet",
+		"@ref(facet = \"acme.jobs\", view = \"Job\") a: String":     "names no view",
 	} {
 		src := shead + "x: service {\n  a(t: T): call\n}\nT: type {\n  " + member + "\n}\n"
 		_, res := build(t, map[string]string{"index.spar": src})

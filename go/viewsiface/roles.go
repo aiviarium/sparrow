@@ -19,11 +19,12 @@ const (
 	RoleCreated Role = "created"
 	RoleTime    Role = "time"
 	RoleParent  Role = "parent"
+	RoleFacet   Role = "facet"
 )
 
 // AllRoles are all the roles.
 var AllRoles = []Role{RoleID, RoleTitle, "subtitle", "summary", RoleBody, "media_type", "status", "progress", RoleCreated, "updated", RoleTime,
-	"person", "image", "url", "tag", RoleParent}
+	"person", "image", "url", "tag", RoleParent, RoleFacet}
 
 // roleNames is the table of the roles a field takes by its name in words,
 // without case, where it has none of its own.
@@ -42,6 +43,7 @@ var roleNames = map[string]Role{
 	"url": "url", "href": "url", "link": "url", "web url": "url",
 	"tags": "tag", "labels": "tag",
 	"parent": RoleParent, "parent id": RoleParent,
+	"facet": RoleFacet,
 }
 
 // roleKinds is what each role that can't be played by every type can be
@@ -54,7 +56,7 @@ var roleKinds = func() map[Role][]string {
 		"progress": {"integer", "float"},
 		"tag":      {"string", "enum", "list:string", "list:enum"},
 	}
-	for _, r := range []Role{RoleTitle, "subtitle", "summary", RoleBody, "media_type", "url"} {
+	for _, r := range []Role{RoleTitle, "subtitle", "summary", RoleBody, "media_type", "url", RoleFacet} {
 		m[r] = []string{"string"}
 	}
 	return m

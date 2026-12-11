@@ -6,6 +6,7 @@ import * as vscode from "vscode";
 import { planView, type Node, type ViewNode } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { nonce } from "../core";
 import { problemV } from "./blocks";
+import { mainView } from "./feed";
 import type { CommandEnv, Host } from "./commands";
 import type { Code } from "./code";
 import type { FrameServer } from "./frameserver";
@@ -77,6 +78,7 @@ class Editor implements OpenView, vscode.Disposable {
           },
           state: deps.code.state,
         },
+        main: (f) => mainView(deps.hubs.at(hub), f),
       },
       (m) => void panel.webview.postMessage(m),
       panel.title,

@@ -21,8 +21,8 @@ export const icon = (name: string): HTMLElement => {
 
 export const spinner = () => icon("loading codicon-modifier-spin");
 
-/** What the page asks of the host; set by the script. */
-export const to: { open(url: string): void } = { open: () => undefined };
+/** What the page asks of the host; set by the script: to open a link outside the editor, and a view a reference leads to. */
+export const to: { open(url: string): void; goto(t: Extract<Tree, { k: "ref" }>["to"]): void } = { open: () => undefined, goto: () => undefined };
 
 /** A link the host opens outside the editor. */
 export function link(href: string, ...kids: Kid[]): HTMLElement {
@@ -174,6 +174,18 @@ export function tree(t: Tree): HTMLElement {
     case "list": return t.items.length ? h("ul", "values", ...t.items.map((x) => h("li", "", tree(x)))) : h("span", "note", "No items");
     case "table": return t.rows.length ? table(t.head, t.rows.map((r) => ({ cells: r.map(tree) }))) : h("span", "note", "No items");
     case "map": return t.entries.length ? h("dl", "fields", ...t.entries.flatMap(([k, v]) => [h("dt", "", tree(k)), h("dd", "", tree(v))])) : h("span", "note", "No entries");
+    case "ref": {
+      const a = h("a", "ref", t.v) as HTMLAnchorElement;
+      a.href = "#";
+      a.addEventListener("click", (ev) => (ev.preventDefault(), to.goto(t.to)));
+      return a;
+    }
+    case "bytes": {
+      const copy = h("button", "cmd copy", icon("copy"), "Copy") as HTMLButtonElement;
+      copy.type = "button";
+      copy.addEventListener("click", () => void navigator.clipboard?.writeText(t.v));
+      return h("span", "bytes", h(t.v.includes("\n") ? "pre" : "code", "", t.v), " ", h("small", "note", size(t.size)), " ", copy);
+    }
   }
 }
 

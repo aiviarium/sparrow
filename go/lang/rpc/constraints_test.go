@@ -101,7 +101,8 @@ func TestMisplacedConstraints(t *testing.T) {
 		"@length(min = 5, max = 2) title: String": "@length has a minimum above its maximum",
 		"@min(5) @max(2) count: Int":              "@min is above @max on count",
 		"@pattern(\"(\") title: String":           "@pattern holds no I-Regexp",
-		"@format(phone) title: String":            "@format is email, uri, date, time, password, multiline or host",
+		"@format(phone) title: String":            "@format is email, uri, date, time, password, multiline, host or hex",
+		"@format(email) data: Bytes":              "@format on Bytes is password, multiline or hex",
 	} {
 		src := shead + "x: service {\n  a(t: T): call\n}\nT: type {\n  " + member + "\n}\n"
 		_, res := build(t, map[string]string{"index.spar": src})

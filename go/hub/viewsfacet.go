@@ -122,21 +122,11 @@ func (v *viewer) facetNamed(name string) (def *schema.Facet, pending bool) {
 }
 
 // answerView answers which_view: the authored view of that name, from the
-// annotation or else from the view assets (one_namespace), or the derived
+// annotation or else from the view assets (one_namespace), served for what
+// the acting principals may call, or the derived
 // main view of a facet, or the derived view of one of its things that it
 // doesn't author, built for what the acting principals may call.
 func (h *Hub) answerView(ctx context.Context, def *schema.Facet, actors []Actor, name string) (cbor.Raw, error) {
-	authored := viewsiface.Authored(def.Annotations)
-	if raw, ok := authored[name]; ok {
-		return raw, nil
-	}
-	files, err := h.ViewAssets(ctx, def)
-	if err != nil {
-		return nil, err
-	}
-	if e, ok := files[name]; ok {
-		return h.viewAsset(ctx, def, e)
-	}
 	h.mu.Lock()
 	lf, _ := h.facetLocked(def.ID)
 	pol := h.decide
@@ -151,6 +141,28 @@ func (h *Hub) answerView(ctx context.Context, def *schema.Facet, actors []Actor,
 			}
 		}
 		return true
+	}
+	// An authored view is served for the caller (authored_served).
+	served := func(raw cbor.Raw, err error) (cbor.Raw, error) {
+		if err != nil {
+			return nil, err
+		}
+		v, err := viewsiface.Decode(raw)
+		if err != nil {
+			return nil, viewsErr(status.Internal, "the view %q of %s is not a View: %v", name, def.Name, err)
+		}
+		return viewsiface.Encode(viewsiface.Served(def, v, allowed))
+	}
+	authored := viewsiface.Authored(def.Annotations)
+	if raw, ok := authored[name]; ok {
+		return served(raw, nil)
+	}
+	files, err := h.ViewAssets(ctx, def)
+	if err != nil {
+		return nil, err
+	}
+	if e, ok := files[name]; ok {
+		return served(h.viewAsset(ctx, def, e))
 	}
 	if name != "" {
 		v := viewsiface.DeriveThing(def, name, allowed)

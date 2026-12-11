@@ -24,7 +24,7 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_tree" refs="system.editor_extension">
-<must>show in a `Sparrow` view container of the activity bar a tree of the hubs, each holding its facets from the hub's OpenAPI document by their titles, with their versions as the description and an icon for their `sparrow.icon`, and under each facet the collections of its main view, each holding its things</must>
+<must>show in a `Sparrow` view container of the activity bar a tree of the hubs, each holding its facets from the hub's OpenAPI document by their titles, with their versions as the description and an icon for their `sparrow.icon`, the facets of one interface under a node of it as the [list of facets](#sparrow.views.rendering.finding) has them and without the hub's `sparrow.views`, and under each facet the collections of its main view, each holding its things</must>
 </rule>
 
 <rule id="hub_entries" refs="system.editor_extension">

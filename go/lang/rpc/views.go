@@ -199,14 +199,15 @@ func (v *viewCompiler) text(e ast.Expr, what string) string {
 	return s
 }
 
-// view compiles a View: its title, summary, icon, input, actions and body.
+// view compiles a View: its title, summary, icon, input, actions, body and
+// the title of the section of the rest.
 func (v *viewCompiler) view(e ast.Expr) *viewsiface.View {
-	mm := v.members(e, "a view", "title", "summary", "icon", "input", "actions", "body")
+	mm := v.members(e, "a view", "title", "summary", "icon", "input", "actions", "body", "rest")
 	if mm == nil {
 		return nil
 	}
 	out := &viewsiface.View{}
-	v.texts(mm, map[string]*string{"title": &out.Title, "summary": &out.Summary, "icon": &out.Icon})
+	v.texts(mm, map[string]*string{"title": &out.Title, "summary": &out.Summary, "icon": &out.Icon, "rest": &out.Rest})
 	if e := mm["input"]; e != nil {
 		if t := v.typeNamed(e); t != nil {
 			out.Input, v.input = t.ID, at(SparrowRef{Kind: schema.RefNamed, Type: t})
@@ -397,7 +398,16 @@ func (v *viewCompiler) action(e ast.Expr, item atHand, what string, extra ...str
 }
 
 // controls are the values of Control, as the contract names them.
-var controls = []string{"text", "multiline", "markdown", "code", "secret", "choice", "toggle", "number", "date", "time", "date_time", "file"}
+var controls = []string{"text", "multiline", "markdown", "code", "secret", "choice", "toggle", "number", "date", "time", "date_time", "file", "hex"}
+
+// control is the value of the control at i among controls: hex, added in
+// 2.2, has the sigil after the other enums'.
+func control(i int) viewsiface.Control {
+	if controls[i] == "hex" {
+		return viewsiface.ControlHex
+	}
+	return viewsiface.ControlText + viewsiface.Control(i)
+}
 
 // form compiles a Form: an action whose input a person fills in, the entries
 // of its fields, and what an edit starts from.
@@ -420,7 +430,7 @@ func (v *viewCompiler) form(e ast.Expr, item atHand) viewsiface.Form {
 			}
 			v.texts(fm, map[string]*string{"label": &f.Label, "help": &f.Help})
 			if fm["control"] != nil {
-				f.Control = viewsiface.ControlText + viewsiface.Control(v.name(fm["control"], "a control", controls...))
+				f.Control = control(v.name(fm["control"], "a control", controls...))
 			}
 			if fm["options"] != nil {
 				c := v.collection(fm["options"], atHand{})
@@ -438,9 +448,11 @@ func (v *viewCompiler) form(e ast.Expr, item atHand) viewsiface.Form {
 	return out
 }
 
-// link compiles a ViewLink.
+// link compiles a ViewLink: to a view of the facet, or, with a facet, of
+// another, whose input is set whole from one value of a built-in type, since
+// its types are the other facet's (sparrow.views.model.view_inputs).
 func (v *viewCompiler) link(e ast.Expr, item atHand) viewsiface.ViewLink {
-	mm := v.members(e, "a link", "view", "label", "icon", "input")
+	mm := v.members(e, "a link", "view", "label", "icon", "input", "facet")
 	var out viewsiface.ViewLink
 	if mm["view"] != nil {
 		out.View = v.text(mm["view"], "view")
@@ -449,18 +461,84 @@ func (v *viewCompiler) link(e ast.Expr, item atHand) viewsiface.ViewLink {
 		}
 	}
 	v.texts(mm, map[string]*string{"label": &out.Label, "icon": &out.Icon})
+	other := mm["facet"] != nil
+	if other {
+		out.Facet = v.facetSource(mm["facet"], item)
+	}
 	if in := mm["input"]; in != nil {
 		im := v.members(in, "a link's input", "type", "set")
 		out.Input = &viewsiface.ViewInput{}
 		var typ atHand
-		if im["type"] == nil {
+		switch {
+		case other && im["type"] != nil:
+			v.errorf(im["type"], "a link to another facet's view leaves the input's type out: the view it opens has its own")
+		case other:
+		case im["type"] == nil:
 			v.errorf(in, "a link's input has a type")
-		} else if t := v.typeNamed(im["type"]); t != nil {
-			out.Input.Type, typ = t.ID, at(SparrowRef{Kind: schema.RefNamed, Type: t})
+		default:
+			if t := v.typeNamed(im["type"]); t != nil {
+				out.Input.Type, typ = t.ID, at(SparrowRef{Kind: schema.RefNamed, Type: t})
+			}
 		}
 		out.Input.Set = v.set(im["set"], typ, item)
+		if other && !v.failed && (len(out.Input.Set) != 1 || len(out.Input.Set[0].To) != 0 || !v.builtin(out.Input.Set[0].From, item)) {
+			v.errorf(in, "a link to another facet's view sets its whole input from one value of a built-in type, as a key: set [{to: [], from: …}]")
+		}
 	}
 	return out
+}
+
+// facetSource compiles a link's facet: a facet's name as text, or a source
+// that reaches a String.
+func (v *viewCompiler) facetSource(e ast.Expr, item atHand) *viewsiface.Source {
+	if _, ok := e.(ast.MapExpr); !ok {
+		name := v.text(e, "facet")
+		if !names.IsNodeID(name) {
+			v.errorf(e, "%s isn't a facet's name as its node publishes it", strconv.Quote(name))
+		}
+		return &viewsiface.Source{Tag: viewsiface.SourceValue, Value: viewsiface.Literal{Tag: viewsiface.LiteralText, Text: name}}
+	}
+	s := v.source(e, item)
+	if r := v.sourceType(s, item); s.Tag != viewsiface.SourceValue && (!r.set || plain(r.ref).Kind != schema.RefNamed || plain(r.ref).Type != nil || plain(r.ref).Builtin != schema.TypeString) {
+		v.errorf(e, "a link's facet is a String: the facet's name")
+	}
+	return &s
+}
+
+// builtin reports whether a source reaches a value of a built-in type, after
+// aliases and optionals.
+func (v *viewCompiler) builtin(s viewsiface.Source, item atHand) bool {
+	if s.Tag == viewsiface.SourceValue {
+		return true
+	}
+	r := v.sourceType(s, item)
+	return r.set && plain(r.ref).Kind == schema.RefNamed && plain(r.ref).Type == nil
+}
+
+// sourceType is the type of the value an item or input source reaches.
+func (v *viewCompiler) sourceType(s viewsiface.Source, item atHand) atHand {
+	from := item
+	if s.Tag == viewsiface.SourceInput {
+		from = v.input
+	}
+	cur := from
+	for _, tag := range s.Path {
+		t := through(cur.ref)
+		if !cur.set || t == nil {
+			return atHand{}
+		}
+		var next *SparrowField
+		for _, x := range t.Fields {
+			if x.Tag == tag && !x.Removed {
+				next = x
+			}
+		}
+		if next == nil {
+			return atHand{}
+		}
+		cur = at(next.Type)
+	}
+	return cur
 }
 
 // display compiles a Display of a value of type shown. Over a stream, its

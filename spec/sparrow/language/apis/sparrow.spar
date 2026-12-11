@@ -225,7 +225,7 @@ sparrow: feature {
     | carries neither, so its hash moves only with its wire shapes.
 
     description_annotations: rule {
-      must {{ annotate each facet, service, method, type, field, variant and sigil of a facet with `@display` `sparrow.title` with its text, each facet, service and method with `@icon` `sparrow.icon` with its icon's name, each field or alias with [constraint annotations](#language.data.types.constraints) `sparrow.constraints` with their bounds, each field, alias, variant, enum value and method with its [meaning annotations](#language.data.types.meanings) `sparrow.role`, `sparrow.tone`, `sparrow.unit`, `sparrow.media_type` and `sparrow.effect`, each type, variant and enum value with `@icon` `sparrow.icon`, a default facet taking its service's }}
+      must {{ annotate each facet, service, method, type, field, variant and sigil of a facet with `@display` `sparrow.title` with its text, each facet, service and method with `@icon` `sparrow.icon` with its icon's name, each field or alias with [constraint annotations](#language.data.types.constraints) `sparrow.constraints` with their bounds, each field, alias, variant, enum value and method with its [meaning annotations](#language.data.types.meanings) `sparrow.role`, `sparrow.tone`, `sparrow.unit`, `sparrow.media_type`, `sparrow.effect` and `sparrow.ref`, each type, variant and enum value with `@icon` `sparrow.icon`, a default facet taking its service's }}
       example {{ `@display("Parcel id")` on `id` gives the field `"sparrow.title": "Parcel id"` }}
     }
 

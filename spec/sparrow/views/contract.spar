@@ -20,6 +20,10 @@ View: type {
   actions?: List(Element)
   /// What the view shows, in order.
   body: List(Element)
+  /// The title of a section the hub's views facet appends to `body`, holding
+  /// what a derived main view has for the methods this view names nowhere;
+  /// none appended when left out.
+  rest?: String
 }
 
 /// One part of a view. Renderers skip variants they don't know.
@@ -32,7 +36,7 @@ Element: union {
   form: Form
   /// A button that makes a call whose input the view sets.
   action: Action
-  /// A way to another view of the same facet.
+  /// A way to another view, of this facet or another.
   link: ViewLink
   /// Elements that belong together, under a title.
   section: Section
@@ -212,9 +216,11 @@ Control: enum {
   date_time: Self
   /// The bytes of a file the person picks.
   file: Self
+  /// Bytes, typed as hexadecimal digits.
+  hex: Self
 }
 
-/// A way to another view of the same facet.
+/// A way to another view, of this facet or another.
 ViewLink: type {
   /// The view's name; the facet's main view when empty.
   view: String
@@ -224,12 +230,18 @@ ViewLink: type {
   icon?: String
   /// The opened view's input; none when left out.
   input?: ViewInput
+  /// The facet whose view it opens, by its name as the view's own facet is
+  /// named, a text written in the view or at hand; the view's own facet when
+  /// left out.
+  facet?: Source
 }
 
 /// The input a link opens a view with.
 ViewInput: type {
-  /// Its TypeId, the `input` of the view the link opens.
-  type: u64
+  /// Its TypeId, the `input` of the view the link opens, a type of the
+  /// view's own facet; left out for another facet's view, whose `input`
+  /// types it.
+  type?: u64
   /// Its parts, set from values at hand.
   set: List(Assign)
 }
@@ -357,7 +369,8 @@ Item: type {
 
 /// The parts of a call's input and result that turn its pages.
 Paging: type {
-  /// The part of the input that takes the token of the page to get.
+  /// The part of the input that takes the token of the page to get, of
+  /// whatever type the result's `next` is.
   token: Path
   /// The part of the result that holds the next page's token, absent or
   /// empty on the last.
@@ -465,7 +478,7 @@ OwnViews: error(412) {
   title = "The facet implements sparrow.views: open its views on it."
 }
 
-views_v2: sparrow.interface("sparrow.views", version = "2.1.0", case = camel) {
+views_v2: sparrow.interface("sparrow.views", version = "2.2.0", case = camel) {
   service(sparrow_views, id = 0, name = "Views") {
     open = method<unwrap>(0)
   }
@@ -487,7 +500,7 @@ views_v2: sparrow.interface("sparrow.views", version = "2.1.0", case = camel) {
   Action     = struct(78)
   Intent     = enum(79, sigils = [64, 65, 66])
   FormField  = struct(80)
-  Control    = enum(81, sigils = [67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78])
+  Control    = enum(81, sigils = [67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 91])
   Tabs       = struct(82)
   Layout     = enum(83, sigils = [79, 80, 81, 82, 83, 84, 85])
   Collection = struct(84)
@@ -503,7 +516,7 @@ views_v2: sparrow.interface("sparrow.views", version = "2.1.0", case = camel) {
 }
 
 /// The shapes of the description annotations ([descriptions](#views.descriptions)).
-description_annotations: format(cbor.codec, Example, Constraints, Role, Effect, Tone) {
+description_annotations: format(cbor.codec, Example, Constraints, Role, Effect, Tone, Ref) {
   cbor.keys(camel)
 
   /// A call of a method, as `sparrow.examples` lists it.
@@ -543,6 +556,8 @@ description_annotations: format(cbor.codec, Example, Constraints, Role, Effect, 
     multiline: Self
     /// A host name or an IP address.
     host: Self
+    /// Bytes written as hexadecimal digits, as a hash or a key.
+    hex: Self
   }
 
   /// What part a field plays in the thing it's a field of, as
@@ -580,6 +595,8 @@ description_annotations: format(cbor.codec, Example, Constraints, Role, Effect, 
     tag: Self
     /// The key of the thing it stands under.
     parent: Self
+    /// The name of a facet, as the view's own facet is named.
+    facet: Self
   }
 
   /// What a call does to the things it reaches, as `sparrow.effect` gives it
@@ -604,5 +621,16 @@ description_annotations: format(cbor.codec, Example, Constraints, Role, Effect, 
     positive: Self
     caution: Self
     critical: Self
+  }
+
+  /// What another facet keeps that a key names, as `sparrow.ref` gives it
+  /// ([references](#views.descriptions.references)).
+  Ref: type {
+    /// The facet that keeps the thing, by its name as the view's own facet
+    /// is named.
+    facet: String
+    /// The name of its view that shows one such thing, with its key as the
+    /// input.
+    view: String
   }
 }

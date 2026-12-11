@@ -67,6 +67,10 @@ const (
 	ControlFile
 )
 
+// ControlHex is the value Control gained in 2.2, after the sigils of the
+// enums before it.
+const ControlHex Control = 91
+
 const (
 	LayoutList Layout = 79 + iota
 	LayoutTable
@@ -93,6 +97,10 @@ type View struct {
 	Input   uint64 // the TypeId of the view's input; none when 0
 	Actions []Element
 	Body    []Element
+	// Rest is the title of the section the hub's views facet appends with what
+	// a derived main view has for the methods the view names nowhere
+	// (sparrow.views.serving.authored_served.rest_appended); none when empty.
+	Rest string
 }
 
 // Element is one part of a view: Tag names the variant, and the field of the
@@ -212,15 +220,18 @@ type FormField struct {
 	Options *Collection
 }
 
-// ViewLink is a way to another view of the same facet.
+// ViewLink is a way to another view, of the view's own facet or, where
+// Facet gives one, of another.
 type ViewLink struct {
 	View  string // the facet's main view when empty
 	Label string
 	Icon  string
 	Input *ViewInput
+	Facet *Source // the view's own facet when nil
 }
 
-// ViewInput is the input a link opens a view with.
+// ViewInput is the input a link opens a view with: Type is its TypeId, none
+// when 0, as for another facet's view.
 type ViewInput struct {
 	Type uint64
 	Set  []Assign
@@ -412,7 +423,7 @@ func str(s value.Struct, tag uint64) string {
 }
 
 func (v *View) value() value.Struct {
-	s := value.Struct{0: text(v.Title), 1: text(v.Summary), 2: text(v.Icon), 4: elements(v.Actions), 5: list(v.Body, Element.value)}
+	s := value.Struct{0: text(v.Title), 1: text(v.Summary), 2: text(v.Icon), 4: elements(v.Actions), 5: list(v.Body, Element.value), 6: text(v.Rest)}
 	if v.Input != 0 {
 		s[3] = v.Input
 	}
@@ -420,7 +431,7 @@ func (v *View) value() value.Struct {
 }
 
 func viewOf(s value.Struct) *View {
-	v := &View{Title: str(s, 0), Summary: str(s, 1), Icon: str(s, 2), Actions: listOf(s[4], elementOf), Body: listOf(s[5], elementOf)}
+	v := &View{Title: str(s, 0), Summary: str(s, 1), Icon: str(s, 2), Actions: listOf(s[4], elementOf), Body: listOf(s[5], elementOf), Rest: str(s, 6)}
 	v.Input, _ = s[3].(uint64)
 	return v
 }
@@ -640,7 +651,14 @@ func formFieldOf(s value.Struct) FormField {
 func (l ViewLink) value() value.Struct {
 	s := value.Struct{0: l.View, 1: text(l.Label), 2: text(l.Icon)}
 	if l.Input != nil {
-		s[3] = value.Struct{0: l.Input.Type, 1: list(l.Input.Set, Assign.value)}
+		in := value.Struct{1: list(l.Input.Set, Assign.value)}
+		if l.Input.Type != 0 {
+			in[0] = l.Input.Type
+		}
+		s[3] = in
+	}
+	if l.Facet != nil {
+		s[4] = l.Facet.value()
 	}
 	return s
 }
@@ -648,7 +666,12 @@ func (l ViewLink) value() value.Struct {
 func linkOf(s value.Struct) ViewLink {
 	l := ViewLink{View: s[0].(string), Label: str(s, 1), Icon: str(s, 2)}
 	if in, ok := s[3].(value.Struct); ok {
-		l.Input = &ViewInput{Type: in[0].(uint64), Set: listOf(in[1], assignOf)}
+		l.Input = &ViewInput{Set: listOf(in[1], assignOf)}
+		l.Input.Type, _ = in[0].(uint64)
+	}
+	if s[4] != nil {
+		f := sourceOf(s[4])
+		l.Facet = &f
 	}
 	return l
 }

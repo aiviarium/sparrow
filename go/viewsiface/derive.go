@@ -45,6 +45,12 @@ func Derive(f *schema.Facet, authored []string, allowed func(*schema.Method) boo
 			}
 		}
 	}
+	for _, t := range d.things { // sparrow.views.derived.main.open_by_key
+		if t.view != "" && !d.listed(t) {
+			v.Body = append(v.Body, Element{Tag: ElementForm, Form: Form{Action: Action{Call: Call{Method: t.getter.ID},
+				Then: &ViewLink{View: t.view, Input: &ViewInput{Type: t.alias, Set: []Assign{{To: []uint64{}, From: Source{Tag: SourceItem, Path: []uint64{t.id}}}}}}}}})
+		}
+	}
 	var sections []Section
 	for _, s := range slices.SortedFunc(slices.Values(f.Services), func(a, b schema.Service) int { return cmpID(a.ID, b.ID) }) {
 		g := Section{Title: Title(s.Annotations, s.Name), Body: []Element{}}
@@ -229,25 +235,67 @@ func thingViewName(typeName string) string {
 }
 
 // drawn is sparrow.views.derived.drawn_method: a method the caller may call,
-// whose input is no stream and reaches neither [4] nor dynamic, and whose
-// output reaches no [4].
+// whose input is no stream, reaches no dynamic and reaches [4] only as an
+// upload's does, and whose output is [4] or reaches none.
 func (d *deriver) drawn(m *schema.Method) bool {
-	return d.allowed(m) && !m.Input.IsStream() &&
-		!reaches(d.types, m.Input, true, map[uint64]bool{}) && !reaches(d.types, m.Output, false, map[uint64]bool{})
+	_, ok := Upload(d.types, m.Input)
+	return d.allowed(m) && !m.Input.IsStream() && ok && !reaches(d.types, m.Input, isDynamic, map[uint64]bool{}) &&
+		(IsDownload(d.types, m) || !reaches(d.types, m.Output, isBytes, map[uint64]bool{}))
 }
 
-// reaches reports whether a [4], or with dynamic a `dynamic`, is reachable from r.
-func reaches(types map[uint64]*schema.TypeDef, r schema.TypeRef, dynamic bool, seen map[uint64]bool) bool {
-	switch r.Kind {
-	case schema.RefByteStream:
-		return true
-	case schema.RefMap:
-		return reaches(types, *r.Key, dynamic, seen) || reaches(types, *r.Elem, dynamic, seen)
-	case schema.RefList, schema.RefOptional, schema.RefStream:
-		return reaches(types, *r.Elem, dynamic, seen)
+func isBytes(r schema.TypeRef) bool   { return r.Kind == schema.RefByteStream }
+func isDynamic(r schema.TypeRef) bool { return r.Kind == schema.RefNamed && r.ID == schema.TypeDynamic }
+
+// IsDownload reports whether a method's output is a byte stream, after
+// aliases (sparrow.views.derived.download).
+func IsDownload(types map[uint64]*schema.TypeDef, m *schema.Method) bool {
+	return resolve(types, m.Output).Kind == schema.RefByteStream
+}
+
+// Upload reads an input as sparrow.views.derived.upload: the path of its byte
+// stream, the empty path for an input that is one and nil for an input that
+// reaches none, and whether it is either. Through aliases and optionals.
+func Upload(types map[uint64]*schema.TypeDef, in schema.TypeRef) ([]uint64, bool) {
+	if isBytes(resolve(types, in)) {
+		return []uint64{}, true
 	}
-	if dynamic && r.ID == schema.TypeDynamic {
+	t := structOf(types, in)
+	if t == nil {
+		return nil, !reaches(types, in, isBytes, map[uint64]bool{})
+	}
+	var path []uint64
+	for _, f := range t.Fields {
+		switch r := f.Type; {
+		case f.Removed() || !reaches(types, r, isBytes, map[uint64]bool{}):
+		case path == nil && isBytes(resolve(types, plain(r))):
+			path = []uint64{f.Tag}
+		default:
+			return nil, false
+		}
+	}
+	return path, true
+}
+
+// plain is a reference without its optionals.
+func plain(r schema.TypeRef) schema.TypeRef {
+	for r.Kind == schema.RefOptional {
+		r = *r.Elem
+	}
+	return r
+}
+
+// reaches reports whether a reference that is reaches r.
+func reaches(types map[uint64]*schema.TypeDef, r schema.TypeRef, is func(schema.TypeRef) bool, seen map[uint64]bool) bool {
+	if is(r) {
 		return true
+	}
+	switch r.Kind {
+	case schema.RefMap:
+		return reaches(types, *r.Key, is, seen) || reaches(types, *r.Elem, is, seen)
+	case schema.RefList, schema.RefOptional, schema.RefStream:
+		return reaches(types, *r.Elem, is, seen)
+	case schema.RefByteStream:
+		return false
 	}
 	t := types[r.ID]
 	if t == nil || seen[r.ID] {
@@ -257,12 +305,12 @@ func reaches(types map[uint64]*schema.TypeDef, r schema.TypeRef, dynamic bool, s
 	switch t.Kind {
 	case schema.KindStruct, schema.KindUnion:
 		for i := range t.Fields {
-			if !t.Fields[i].Removed() && reaches(types, t.Fields[i].Type, dynamic, seen) {
+			if !t.Fields[i].Removed() && reaches(types, t.Fields[i].Type, is, seen) {
 				return true
 			}
 		}
 	case schema.KindAlias:
-		return reaches(types, t.Target, dynamic, seen)
+		return reaches(types, t.Target, is, seen)
 	}
 	return false
 }
@@ -295,24 +343,32 @@ func isUnit(types map[uint64]*schema.TypeDef, r schema.TypeRef) bool {
 }
 
 // nothingToFill is sparrow.views.derived.nothing_to_fill: `unit`, or a struct
-// whose fields are all optional or tombstones, after aliases.
+// whose fields are all optional, tombstones, lists or maps, after aliases.
 func nothingToFill(types map[uint64]*schema.TypeDef, r schema.TypeRef) bool {
 	if isUnit(types, r) {
 		return true
 	}
 	t := structOf(types, r)
-	return t != nil && fillsOnly(t, nil)
+	return t != nil && fillsOnly(types, t, nil)
 }
 
 // fillsOnly reports whether every field of t but the one with the tag skip, if
-// any, is optional or a tombstone.
-func fillsOnly(t *schema.TypeDef, skip []uint64) bool {
+// any, is optional, a tombstone, a list or a map, which the JSON form reads as
+// empty when it's left unset.
+func fillsOnly(types map[uint64]*schema.TypeDef, t *schema.TypeDef, skip []uint64) bool {
 	for _, f := range t.Fields {
-		if !f.Removed() && !f.Optional() && (len(skip) == 0 || f.Tag != skip[0]) {
+		if !f.Removed() && !f.Optional() && !isCollection(types, f.Type) && (len(skip) == 0 || f.Tag != skip[0]) {
 			return false
 		}
 	}
 	return true
+}
+
+// isCollection reports whether a value of r is a list or a map, after
+// aliases.
+func isCollection(types map[uint64]*schema.TypeDef, r schema.TypeRef) bool {
+	k := resolve(types, r).Kind
+	return k == schema.RefList || k == schema.RefMap
 }
 
 // keyedInput is sparrow.views.derived.keyed_input of the key type k: the
@@ -337,7 +393,7 @@ func (d *deriver) keyedInput(in schema.TypeRef, k uint64, only bool) ([]uint64, 
 			part = []uint64{f.Tag}
 		}
 	}
-	return part, part != nil && (!only || fillsOnly(t, part))
+	return part, part != nil && (!only || fillsOnly(d.types, t, part))
 }
 
 func isRead(m *schema.Method) bool {
@@ -349,7 +405,7 @@ func (d *deriver) listing(t *thing, m *schema.Method) (listing, bool) {
 	is := func(r schema.TypeRef) bool { return d.types[resolve(d.types, r).ID] == t.def }
 	out := resolve(d.types, m.Output)
 	switch {
-	case !isRead(m):
+	case !isRead(m) || reaches(d.types, m.Input, isBytes, map[uint64]bool{}):
 	case out.Kind == schema.RefList && is(*out.Elem), out.Kind == schema.RefStream && is(*out.Elem):
 		return listing{m: m}, true
 	case out.Kind == schema.RefNamed && d.types[out.ID] != nil && d.types[out.ID].Kind == schema.KindStruct && !d.isThing(d.types[out.ID]):
@@ -385,6 +441,11 @@ func (d *deriver) listing(t *thing, m *schema.Method) (listing, bool) {
 		return listing{m: m, path: thingTag, remove: keyTag}, thingTag != nil
 	}
 	return listing{}, false
+}
+
+// listed reports whether a drawn method lists t, whatever its input.
+func (d *deriver) listed(t *thing) bool {
+	return slices.ContainsFunc(d.methods, func(m *schema.Method) bool { _, ok := d.listing(t, m); return ok })
 }
 
 func (d *deriver) isThing(td *schema.TypeDef) bool {
@@ -518,12 +579,36 @@ func (d *deriver) collection(t *thing, l listing, set []Assign) Collection {
 	c.Layout = d.layout(t)
 	c.Query = d.field(l.m.Input, true, "query", "search", "filter", "q")
 	c.Filters = d.filters(l.m.Input, set)
-	if token := d.field(l.m.Input, true, "page token"); token != nil && l.path != nil {
-		if next := d.field(l.m.Output, false, "next page token"); next != nil {
-			c.Page = &Paging{Token: token, Next: next}
-		}
+	if l.path != nil {
+		c.Page = d.paging(l.m)
 	}
 	return c
+}
+
+// paging is sparrow.views.derived.paging_fields of m as a Paging, or nil.
+func (d *deriver) paging(m *schema.Method) *Paging {
+	if token := d.field(m.Input, true, "page token"); token != nil {
+		if next := d.field(m.Output, false, "next page token"); next != nil {
+			return &Paging{Token: token, Next: next}
+		}
+	}
+	after, next := d.member(m.Input, "after"), d.member(m.Output, "next")
+	if after == nil || next == nil || !after.Optional() || !next.Optional() || !plain(after.Type).Equal(plain(next.Type)) {
+		return nil
+	}
+	return &Paging{Token: []uint64{after.Tag}, Next: []uint64{next.Tag}}
+}
+
+// member is the field of a struct whose name in words is name, or nil.
+func (d *deriver) member(r schema.TypeRef, name string) *schema.Field {
+	if t := structOf(d.types, r); t != nil {
+		for i := range t.Fields {
+			if f := &t.Fields[i]; !f.Removed() && strings.ToLower(NameInWords(f.Name)) == name {
+				return f
+			}
+		}
+	}
+	return nil
 }
 
 // fillsOnlyFilters is nothing_to_fill but for filter fields, and the field at
@@ -546,24 +631,30 @@ func (d *deriver) fillsOnlyFilters(in schema.TypeRef, skip []uint64) bool {
 	return true
 }
 
-// filterFields are the paths of the filter fields of an input
-// (sparrow.views.derived.filter_field), in ascending field ID order.
+// filterFields are the paths of the filter fields of a lister's input
+// (sparrow.views.derived.filter_field), in ascending field ID order: the
+// fields a person can type or choose, and the required ones whatever their
+// type, but the search field, the paging fields and the key of a thing with
+// a view.
 func (d *deriver) filterFields(in schema.TypeRef) [][]uint64 {
 	t := structOf(d.types, in)
 	if t == nil {
-		if d.typed(in) && !d.keysViewed(in) {
+		if !isUnit(d.types, in) && !d.keysViewed(in) {
 			return [][]uint64{{}}
 		}
 		return nil
 	}
 	query, token := d.field(in, true, "query", "search", "filter", "q"), d.field(in, true, "page token")
+	if after := d.member(in, "after"); after != nil && after.Optional() {
+		token = append(token, after.Tag)
+	}
 	var out [][]uint64
 	for _, f := range t.Fields {
 		p := []uint64{f.Tag}
-		if f.Removed() || slices.Equal(p, query) || slices.Equal(p, token) || d.keysViewed(f.Type) {
+		if f.Removed() || slices.Equal(p, query) || slices.Contains(token, f.Tag) || d.keysViewed(f.Type) {
 			continue
 		}
-		if d.typed(f.Type) {
+		if d.typed(f.Type) || !f.Optional() {
 			out = append(out, p)
 		}
 	}
@@ -577,11 +668,10 @@ func (d *deriver) keysViewed(r schema.TypeRef) bool {
 	return r.Kind == schema.RefNamed && slices.ContainsFunc(d.things, func(t *thing) bool { return t.view != "" && t.alias == r.ID })
 }
 
-// typed reports whether a value of r is one a person can type or choose: a
-// filter field's type.
+// typed reports whether a value of r is one a person can type or choose, or
+// a list of one: an optional filter field's type.
 func (d *deriver) typed(r schema.TypeRef) bool {
-	k := kindOf(d.types, r)
-	return k != "" && !strings.HasPrefix(k, "list:") || d.isBool(r)
+	return kindOf(d.types, r) != "" || d.isBool(r)
 }
 
 // isBool reports whether r is a Bool, through optionals and aliases.
@@ -692,13 +782,14 @@ func (d *deriver) sameField(thing *schema.TypeDef, x schema.Field) *schema.Field
 	return nil
 }
 
-// element is the element of a drawn method: a show of an idempotent one with
-// nothing to fill (shown_on_open), an action of another with a unit input
-// (derived_actions), and a form of every other (derived_forms).
+// element is the element of a drawn method: a show of an idempotent one of
+// effect read, no download, with nothing to fill (shown_on_open), an action
+// of another with a unit input (derived_actions), and a form of every other
+// (derived_forms).
 func (d *deriver) element(m *schema.Method) Element {
 	call := Call{Method: m.ID}
 	switch {
-	case m.Flags&schema.MethodIdempotent != 0 && nothingToFill(d.types, m.Input):
+	case isRead(m) && !IsDownload(d.types, m) && nothingToFill(d.types, m.Input):
 		return Element{Tag: ElementShow, Show: Show{Call: &call}}
 	case isUnit(d.types, m.Input):
 		return Element{Tag: ElementAction, Action: Action{Call: call}}

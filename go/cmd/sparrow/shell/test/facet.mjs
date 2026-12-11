@@ -50,7 +50,7 @@ export function openapi(facet, thingViews = []) {
     if (k === 0) return { type: 'array', items: schema(a) }
     if (k === 1) return { type: 'object', additionalProperties: schema(b) }
     if (k === 2) return { anyOf: [schema(a), { type: 'null' }] }
-    return k === 3 ? schema(a) : null
+    return k === 3 ? schema(a) : k === 4 ? {} : null
   }
   const schemas = {}
   for (const [kind, id, tname, a] of types) {
@@ -58,12 +58,14 @@ export function openapi(facet, thingViews = []) {
     const tags = Object.fromEntries(live.map((f) => [f[1], f[0]]))
     const member = (f) => schema(f[2])
     schemas[`${name}.${tname}`] = {
-      0: () => ({ type: 'object', additionalProperties: false, properties: Object.fromEntries(live.map((f) => [f[1], member(f)])), required: live.filter((f) => !(f[3] & OPTIONAL)).map((f) => f[1]), 'x-sparrow-tags': tags }),
+      0: () => ({ type: 'object', additionalProperties: false, properties: Object.fromEntries(live.map((f) => [f[1], member(f)])), required: live.filter((f) => !(f[3] & OPTIONAL) && !(Array.isArray(f[2]) && f[2][0] <= 1)).map((f) => f[1]), 'x-sparrow-tags': tags }),
       1: () => ({ type: 'string', enum: a.map((v) => sigil.get(v).replace(`${tname}.`, '')) }),
       2: () => ({ oneOf: live.map((f) => ({ type: 'object', additionalProperties: false, properties: { [f[1]]: member(f) }, required: [f[1]] })), 'x-sparrow-tags': tags }),
       3: () => schema(a),
     }[kind]()
     schemas[`${name}.${tname}`]['x-sparrow-type'] = id
+    const ref = kind === 3 && types.find((t) => t[1] === id)[4]?.['sparrow.ref']
+    if (ref) schemas[`${name}.${tname}`]['x-sparrow-ref'] = ref
   }
   for (const [kind, , tname, a] of types) {
     if (kind !== 0) continue
@@ -71,20 +73,25 @@ export function openapi(facet, thingViews = []) {
     const props = schemas[`${name}.${tname}`].properties
     const roles = rolesIn(schemas, live.map((f) => ({ name: f[1], schema: props[f[1]], role: f[4]?.['sparrow.role'] })))
     live.forEach((f, i) => roles[i] && (props[f[1]] = { ...props[f[1]], 'x-sparrow-role': roles[i] }))
+    live.forEach((f) => f[4]?.['sparrow.ref'] && (props[f[1]] = { ...props[f[1]], 'x-sparrow-ref': f[4]['sparrow.ref'] }))
   }
   const paths = {}
   for (const [, , methods] of services) {
     for (const [id, mname, input, output, , flags, mann] of methods) {
-      if (Array.isArray(input) && input[0] === 4 || Array.isArray(output) && output[0] === 4) continue // a byte stream has no route
-      const body = Array.isArray(input) && input[0] === 3
+      // A byte method (sparrow.bridges.http.openapi.openapi_bytes): an upload's byte stream, the input or its one field, and a download's.
+      const bytes = (r) => Array.isArray(r) && r[0] === 4
+      const field = typeof input === 'number' && named.get(input)?.[0] === 0 && named.get(input)[3].find((f) => bytes(f[2]) && !(f[3] & REMOVED))
+      const upload = bytes(input) ? '' : field ? field[1] : undefined
+      const body = upload !== undefined ? { 'application/octet-stream': {} } : Array.isArray(input) && input[0] === 3
         ? { 'application/json': { schema: { type: 'array', items: schema(input[1]) } }, 'application/x-ndjson': { schema: schema(input[1]) } }
         : { 'application/json': { schema: schema(input) } }
       const out = schema(output)
       const streamed = Array.isArray(output) && output[0] === 3
       paths[`/sparrow/call/${name}/${mname}`] = { post: {
         operationId: `${name}/${mname}`, tags: [name], summary: words(mname), 'x-sparrow-method': id, 'x-sparrow-idempotent': flags & 1 ? true : undefined, 'x-sparrow-effect': effect(mname, mann),
+        ...(upload === undefined ? {} : { 'x-sparrow-upload': upload, ...(field ? { 'x-sparrow-input': schema(input) } : {}) }),
         requestBody: { required: true, content: body },
-        responses: { 200: { content: output === 0 ? undefined : streamed ? { 'application/x-ndjson': { schema: out } } : { 'application/json': { schema: out } } } },
+        responses: { 200: { content: output === 0 ? undefined : bytes(output) ? { [mann?.['sparrow.media_type'] ?? 'application/octet-stream']: {} } : streamed ? { 'application/x-ndjson': { schema: out } } : { 'application/json': { schema: out } } } },
       } }
     }
   }

@@ -41,6 +41,7 @@ acme_things: sparrow.facet("acme.things", case = camel) {
 
   view("", {
     body = [{link = {view = "thing", label = "A thing", input = {type = Thing, set = [{to = [id], from = {value = {text = "t_1"}}}]}}}],
+    rest = "More",
   })
 
   view("thing", {
@@ -53,6 +54,7 @@ acme_things: sparrow.facet("acme.things", case = camel) {
         {action = {call = {method = rename, set = [{to = [id], from = {item = [id]}}, {to = [name], from = {value = {text = "x"}}}]}, label = "Reset", confirm = "Sure?"}},
       ]}}},
       {form = {call = {method = rename}, then = {view = "thing", input = {type = Thing, set = [{to = [id], from = {item = [id]}}]}}}},
+      {action = {call = {method = rename}, then = {facet = "acme.jobs", view = "job", input = {set = [{to = [], from = {item = [id]}}]}}}},
       {section = {title = "More", body = [{link = {view = ""}}]}},
     ],
   })
@@ -81,9 +83,10 @@ func TestAuthoredViews(t *testing.T) {
 	text := func(s string) viewsiface.Source {
 		return viewsiface.Source{Tag: viewsiface.SourceValue, Value: viewsiface.Literal{Tag: viewsiface.LiteralText, Text: s}}
 	}
+	jobs := text("acme.jobs")
 	rename2 := viewsiface.Call{Method: rename, Set: []viewsiface.Assign{{To: []uint64{id}, From: item(id)}, {To: []uint64{name}, From: text("x")}}}
 	want := map[string]*viewsiface.View{
-		"": {Body: []viewsiface.Element{{Tag: viewsiface.ElementLink, Link: viewsiface.ViewLink{View: "thing", Label: "A thing",
+		"": {Rest: "More", Body: []viewsiface.Element{{Tag: viewsiface.ElementLink, Link: viewsiface.ViewLink{View: "thing", Label: "A thing",
 			Input: &viewsiface.ViewInput{Type: thing, Set: []viewsiface.Assign{{To: []uint64{id}, From: text("t_1")}}}}}}},
 		"thing": {Title: "Thing", Input: thing, Body: []viewsiface.Element{
 			{Tag: viewsiface.ElementText, Text: "A thing."},
@@ -96,6 +99,8 @@ func TestAuthoredViews(t *testing.T) {
 					{Tag: viewsiface.ElementAction, Action: viewsiface.Action{Call: rename2, Label: "Reset", Confirm: "Sure?"}}}}}},
 			{Tag: viewsiface.ElementForm, Form: viewsiface.Form{Action: viewsiface.Action{Call: viewsiface.Call{Method: rename},
 				Then: &viewsiface.ViewLink{View: "thing", Input: &viewsiface.ViewInput{Type: thing, Set: []viewsiface.Assign{{To: []uint64{id}, From: item(id)}}}}}}},
+			{Tag: viewsiface.ElementAction, Action: viewsiface.Action{Call: viewsiface.Call{Method: rename},
+				Then: &viewsiface.ViewLink{View: "job", Facet: &jobs, Input: &viewsiface.ViewInput{Set: []viewsiface.Assign{{To: []uint64{}, From: item(id)}}}}}},
 			{Tag: viewsiface.ElementSection, Section: viewsiface.Section{Title: "More", Body: []viewsiface.Element{{Tag: viewsiface.ElementLink}}}},
 		}},
 	}
@@ -238,19 +243,24 @@ acme_things: sparrow.facet("acme.things") {
 `
 	}
 	for stmts, want := range map[string]string{
-		`view("a", {body = [{show = {call = {method = fetch}}}]})`:                                                    "acme.things has no call fetch",
-		`view("a", {input = Gadget, body = []})`:                                                                      "acme.things has no type Gadget",
-		`view("a", {body = [{show = {call = {method = get, set = [{to = [key], from = {value = {text = "x"}}}]}}}]})`: "GetInput has no member key",
-		`view("a", {body = [{show = {call = {method = list}, display = {fields = [[id], [nope]]}}}]})`:                "Thing has no member nope",
-		`view("a", {body = [{action = {call = {method = get, set = [{to = [id], from = {item = [id]}}]}}}]})`:         "the item at hand has no member id: there is no value to follow it from",
-		`view("a", {body = [{action = {call = {method = get, set = [{to = [id], from = {input = [id]}}]}}}]})`:        "the view's input has no member id",
-		`view("a", {body = [{show = {call = {method = list}, display = {fields = [[parent], [parent, parent]]}}}]})`:  "", // optionals and the type's own members are followed
-		`view("a", {body = [{shows = {}}]})`:                                                                          "an element has no member shows",
-		`view("A b", {body = []})`:                                                                                    `"A b" isn't a view name`,
-		"view(\"a\", {body = []})\n  view(\"a\", {body = []})":                                                        `acme.things has a view named "a" already`,
-		"view(\"a\", {body = []})\n  views_from(\"acme.things.views\")":                                               `acme.things has view("a", …) already`,
-		"views_from(\"acme.things.views\")\n  view(\"a\", {body = []})":                                               `acme.things has views_from("acme.things.views") already`,
-		"views_from(\"a\")\n  views_from(\"b\")":                                                                      `acme.things has views_from("a") already`,
+		`view("a", {body = [{show = {call = {method = fetch}}}]})`:                                                                               "acme.things has no call fetch",
+		`view("a", {input = Gadget, body = []})`:                                                                                                 "acme.things has no type Gadget",
+		`view("a", {body = [{show = {call = {method = get, set = [{to = [key], from = {value = {text = "x"}}}]}}}]})`:                            "GetInput has no member key",
+		`view("a", {body = [{show = {call = {method = list}, display = {fields = [[id], [nope]]}}}]})`:                                           "Thing has no member nope",
+		`view("a", {body = [{action = {call = {method = get, set = [{to = [id], from = {item = [id]}}]}}}]})`:                                    "the item at hand has no member id: there is no value to follow it from",
+		`view("a", {body = [{action = {call = {method = get, set = [{to = [id], from = {input = [id]}}]}}}]})`:                                   "the view's input has no member id",
+		`view("a", {body = [{show = {call = {method = list}, display = {fields = [[parent], [parent, parent]]}}}]})`:                             "", // optionals and the type's own members are followed
+		`view("a", {body = [{shows = {}}]})`:                                                                                                     "an element has no member shows",
+		`view("A b", {body = []})`:                                                                                                               `"A b" isn't a view name`,
+		"view(\"a\", {body = []})\n  view(\"a\", {body = []})":                                                                                   `acme.things has a view named "a" already`,
+		"view(\"a\", {body = []})\n  views_from(\"acme.things.views\")":                                                                          `acme.things has view("a", …) already`,
+		"views_from(\"acme.things.views\")\n  view(\"a\", {body = []})":                                                                          `acme.things has views_from("acme.things.views") already`,
+		"views_from(\"a\")\n  views_from(\"b\")":                                                                                                 `acme.things has views_from("a") already`,
+		`view("a", {body = [{link = {facet = "acme.jobs", view = "job", input = {type = Thing, set = []}}}]})`:                                   "leaves the input's type out",
+		`view("a", {input = Thing, body = [{link = {facet = "acme.jobs", input = {set = [{to = [], from = {input = []}}]}}}]})`:                  "sets its whole input from one value of a built-in type",
+		`view("a", {body = [{link = {facet = "Acme"}}]})`:                                                                                        "isn't a facet's name",
+		`view("a", {input = Thing, body = [{link = {facet = {input = [parent]}}}]})`:                                                             "a link's facet is a String",
+		`view("a", {input = Thing, body = [{link = {facet = {input = [id]}, view = "x", input = {set = [{to = [], from = {input = [id]}}]}}}]})`: "",
 	} {
 		_, res := build(t, map[string]string{"index.spar": facet(stmts)})
 		got := diags(res)

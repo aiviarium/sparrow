@@ -82,7 +82,9 @@ const help = (m: Model, s: Schema): string | undefined => s.description ?? shape
 const num = (x: unknown): number | undefined => (x === undefined || Number.isNaN(Number(x)) ? undefined : Number(x));
 const deepest = 5; // a type that holds itself, drawn this deep, is asked for as JSON below
 const textControls: string[] = ["multiline", "markdown", "code", "secret", "date", "time", "date_time"];
+const bytesControls: string[] = ["hex", "text", "multiline", "markdown", "code", "secret"];
 type TextControl = Extract<Spec, { k: "input" }>["control"];
+type BytesControl = Extract<Spec, { k: "bytes" }>["control"];
 
 /** How an entry of a type asks: by its `control` where the view names one, else by the type and its description. */
 export function specOf(m: Model, s: Schema, control?: Control, depth = 0): Spec {
@@ -92,7 +94,10 @@ export function specOf(m: Model, s: Schema, control?: Control, depth = 0): Spec 
   switch (kind(u)) {
     case "unit": return { k: "unit" };
     case "bool": return { k: "toggle" };
-    case "bytes": return { k: "file" };
+    case "bytes": {
+      const c = control ?? controlOf(m, s);
+      return c && bytesControls.includes(c) ? { k: "bytes", control: c as BytesControl } : { k: "file" };
+    }
     case "enum": return { k: "choice", options: u.enum.map((v: string) => ({ title: valueTitle(u, v), value: v })) };
     case "number": return { k: "input", control: "number", integer: u.type === "integer", min: num(u.minimum), max: num(u.maximum) };
     case "text": {
@@ -116,8 +121,9 @@ export function specOf(m: Model, s: Schema, control?: Control, depth = 0): Spec 
 export function entryFields(m: Model, node: Pick<FormNode, "entries">, start: Record<string, unknown> = {}, choices: Record<string, { title: string; value: unknown }[]> = {}): EntryFieldV[] {
   return node.entries.map((e: FormEntry) => ({
     name: e.name, label: e.label, help: e.help, required: e.required,
-    spec: choices[e.name] ? { k: "choice", options: choices[e.name] } : specOf(m, e.schema, e.control),
+    spec: choices[e.name] ? { k: "choice", options: choices[e.name] } : specOf(m, e.schema, e.lookup ? undefined : e.control),
     ...(start[e.name] === undefined ? {} : { initial: start[e.name] }),
+    ...(e.lookup && !choices[e.name] ? { lookup: true } : {}), ...(e.head ? { head: true } : {}),
   }));
 }
 

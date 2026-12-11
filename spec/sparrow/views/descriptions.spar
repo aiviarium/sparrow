@@ -15,8 +15,9 @@ descriptions: section {
   | | `sparrow.role`        | a field or an alias                                            | a [`Role`](#description_annotations.Role)'s name, as text   |
   | | `sparrow.tone`        | an enum value's sigil or a union's variant                     | a [`Tone`](#description_annotations.Tone)'s name, as text   |
   | | `sparrow.unit`        | a field or an alias of a number                                | a UCUM unit, as text                      |
-  | | `sparrow.media_type`  | a field or an alias of a `String` or `bytes`                   | a media type, as text                     |
+  | | `sparrow.media_type`  | a field or an alias of a `String` or `bytes`, or a method whose output is a byte stream | a media type, as text |
   | | `sparrow.effect`      | a method                                                       | an [`Effect`](#description_annotations.Effect)'s name, as text |
+  | | `sparrow.ref`         | a field or an alias                                            | a [`Ref`](#description_annotations.Ref)   |
   |
   | The [`description_annotations`](#description_annotations) format states the shapes.
   | A facet holds no float anywhere ([live updates](#schema.canonical_form.live_updates)), so
@@ -44,7 +45,7 @@ descriptions: section {
   }
 
   descriptions_are_text: rule(parts.owner) {
-    must {{ write `sparrow.title`, `sparrow.doc`, `sparrow.icon`, `sparrow.role`, `sparrow.tone`, `sparrow.unit`, `sparrow.media_type` and `sparrow.effect` as text strings, `sparrow.examples` as a list of `Example` maps and `sparrow.constraints` as a `Constraints` map, in the shapes the `description_annotations` format gives }}
+    must {{ write `sparrow.title`, `sparrow.doc`, `sparrow.icon`, `sparrow.role`, `sparrow.tone`, `sparrow.unit`, `sparrow.media_type` and `sparrow.effect` as text strings, `sparrow.examples` as a list of `Example` maps, `sparrow.constraints` as a `Constraints` map and `sparrow.ref` as a `Ref` map, in the shapes the `description_annotations` format gives }}
   }
 
   malformed_descriptions: rule(parts.renderer) {
@@ -66,7 +67,7 @@ descriptions: section {
     }
 
     constraint_formats: rule(parts.renderer) {
-      must {{ read `format` as what a string holds: `email` an e-mail address, `uri` a URI, `date` an RFC 3339 full date, `time` an RFC 3339 full time, `password` a secret that is never shown as it's typed, `multiline` text of several lines, and `host` a host name or an IP address }}
+      must {{ read `format` as what a string holds: `email` an e-mail address, `uri` a URI, `date` an RFC 3339 full date, `time` an RFC 3339 full time, `password` a secret that is never shown as it's typed, `multiline` text of several lines, `host` a host name or an IP address, and `hex` hexadecimal digits; and on `bytes`, `password` a secret, `multiline` text of several lines and `hex` bytes a person reads and types as hexadecimal digits }}
     }
 
     constraints_checked: rule(parts.renderer) {
@@ -106,6 +107,7 @@ descriptions: section {
     | | `url`        | `url`, `href`, `link`, `web url`                                |
     | | `tag`        | `tags`, `labels`                                                |
     | | `parent`     | `parent`, `parent id`                                           |
+    | | `facet`      | `facet`                                                         |
 
     @display("Role")
     role: term {{
@@ -134,12 +136,60 @@ descriptions: section {
     }
 
     role_types: rule(parts.renderer) {
-      must {{ ignore a role on a field of a type it can't play: `id` and `parent` on a type other than a `String`, an integer, a `uuid` or an alias of one; `title`, `subtitle`, `summary`, `body`, `media_type` and `url` on a type other than a `String`; `created`, `updated` and `time` on a type other than a `timestamp`; `progress` on a type other than a number; and `tag` on a type other than a `String`, an enum, or a list or set of either }}
+      must {{ ignore a role on a field of a type it can't play: `id` and `parent` on a type other than a `String`, an integer, a `uuid` or an alias of one; `title`, `subtitle`, `summary`, `body`, `media_type`, `url` and `facet` on a type other than a `String`; `created`, `updated` and `time` on a type other than a `timestamp`; `progress` on a type other than a number; and `tag` on a type other than a `String`, an enum, or a list or set of either }}
     }
 
     hub_roles: rule(parts.hub) {
       must {{ write a field's [role](#views.descriptions.roles.role), whether from its annotations or its name, where a bridge's document describes the field ([OpenAPI](#bridges.http.openapi)) }}
       then {{ a renderer that reads the document draws by roles without the table }}
+    }
+  }
+
+  @display("References")
+  references: section {
+    | A thing of one facet often names a thing another facet keeps: a job a command started, the
+    | machine a service runs on, the facet a record stands for. A key with `sparrow.ref` says
+    | which facet keeps the thing it names, and which view of that facet shows one, so a
+    | renderer draws the key as a way there and offers that facet's things where a person
+    | enters one. A `String` of role `facet` names a facet itself. Either is only drawn so for a
+    | facet the caller's schema lists, which is the facet the caller may see.
+    |
+    | ```sparrow
+    | @ref(facet = "acme.jobs", view = "job")
+    | JobId = Uuid
+    | ```
+
+    @display("Named facet")
+    named_facet: term {{
+      The facet a name in a view or a description names, as `acme.jobs`: the one the caller's
+      schema lists under that name with the `<link-id>/` steps that stand before the name of
+      the view's own facet before it too, everything up to its last `/`, so that the facets
+      one node publishes find each other wherever a hub lists them.
+    }}
+
+    @display("Reference")
+    reference: term {{
+      A value of a field or an alias with `sparrow.ref`, the field's taking precedence over
+      its alias's: the key of a thing the [named facet](#views.descriptions.references.named_facet)
+      of its `facet` keeps, which that facet's view of the name `view` shows with the key as
+      its input.
+    }}
+
+    ref_types: rule(parts.renderer) {
+      must {{ ignore a `sparrow.ref` on a field or an alias of a type other than a `String`, an integer, a `uuid` or an alias of one, or whose `facet` or `view` isn't a facet's name or a [view name](#views.model.view_name) }}
+    }
+
+    ref_drawn: rule(parts.renderer) {
+      must {{ draw a [reference](#views.descriptions.references.reference) wherever it draws the value, in a record, a table, an entry or a result, as a way to open its view of its named facet with the value as the view's whole input, and as the value alone where the caller's schema lists no such facet }}
+      then {{ a command that answers a job's key leads to the job, in the facet that keeps jobs }}
+    }
+
+    facet_drawn: rule(parts.renderer) {
+      must {{ draw a `String` of role `facet` as a way to open the main view of its [named facet](#views.descriptions.references.named_facet), titled with that facet's [title](#views.descriptions.title), and as the text alone where the caller's schema lists no such facet }}
+    }
+
+    hub_refs: rule(parts.hub) {
+      must {{ write a field's or an alias's `sparrow.ref` where a bridge's document describes it ([OpenAPI](#bridges.http.openapi)) }}
     }
   }
 
@@ -178,7 +228,8 @@ descriptions: section {
   media_types: section {
     | A `String` or `bytes` field's `sparrow.media_type` says what its content is, as
     | `text/markdown`, `text/html`, `application/json` or `image/png`. A thing whose content
-    | can be of any type carries the type beside it, in a field of role `media_type`.
+    | can be of any type carries the type beside it, in a field of role `media_type`. A method
+    | whose output is a byte stream says what the bytes are in its own `sparrow.media_type`.
 
     content_by_media_type: rule(parts.renderer) {
       must {{ draw a body by its media type: `text/markdown` as CommonMark, `text/plain` and any `text/*` it doesn't know as text that keeps its lines, `text/html` only with its scripts, styles, frames and forms removed, an `image/*` it can show as the image, and any other as its size and a way to save it }}

@@ -5,7 +5,7 @@
 // session for the calls of code a view brings that the bridge can't carry.
 import { authorize, codeGrant, endSession, endpoints, refreshGrant, returned } from './signin.js'
 import { approval, bridge, matches, question } from './code.js'
-import { along, amount, checkForm, contentOf, controlOf, describe, emptyFilters, entriesOf, explorer, follow, formInput, groups, hashOf, inputOf, keep, keyed, kind, lanes, markdown, members, metricOf, nest, nextToken, openBody, planView, present, problem, recordOf, reloadable, request, routeOf, safeUrl, shape, startValues, thenLink, title, valueTitle, viewsRoute, when, words } from './view.js'
+import { along, amount, checkForm, choicesOf, contentOf, controlOf, describe, emptyFilters, entriesOf, explorer, fileName, follow, formInput, fromBase64, fromHex, groups, hashOf, inputOf, keep, keyed, kind, lanes, listed, lookupIn, markdown, members, metricOf, nest, nextToken, openBody, planView, present, problem, recordOf, reloadable, request, routeOf, safeUrl, shape, startValues, thenLink, title, toBase64, toHex, valueTitle, viewsRoute, when, words } from './view.js'
 
 const kids = (list) => list.flat().filter((x) => x != null && x !== false) // `a && b` leaves out what isn't there
 const el = (tag, attrs = {}, ...rest) => {
@@ -51,8 +51,8 @@ class Problem extends Error {
 
 // -- Calls over the bridge.
 
-async function post(path, body, signal) {
-  const res = await authorized(() => fetch(path, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body, signal }))
+async function post(path, body, signal, type = 'application/json') {
+  const res = await authorized(() => fetch(path, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': type }, body, signal }))
   if (!res.ok) throw new Problem(await res.json().catch(() => ({ code: res.status === 401 ? 'unauthenticated' : 'error', detail: res.statusText })))
   return res
 }
@@ -77,11 +77,12 @@ const item = (x) => {
   return x
 }
 
-// A call: the result, or for a stream an iterator of its items.
+// A call: the result, for a stream an iterator of its items, and for a download its bytes and their type.
 async function call(me, input, signal) {
   const q = request(model, me, input)
-  const res = await post(q.path, q.body, signal)
+  const res = await post(q.path, q.body, signal, q.type)
   if (me.outStream) return lines(res)
+  if (me.download) return { type: res.headers.get('Content-Type') ?? me.download, bytes: new Uint8Array(await res.arrayBuffer()) }
   const text = await res.text()
   return text ? JSON.parse(text) : null
 }
@@ -90,6 +91,30 @@ async function load() {
   const res = await authorized(() => fetch('/sparrow/openapi.json', { headers: { Authorization: 'Bearer ' + token } }))
   if (!res.ok) throw new Problem({ code: res.status === 401 ? 'unauthenticated' : 'error', detail: res.statusText })
   model = describe(await res.json())
+  mains.clear()
+}
+
+// The main view of a facet, as it is first served, once for each schema: where an entry finds the things it offers (key_options).
+const mains = new Map()
+function mainView(facet) {
+  if (!mains.has(facet)) {
+    mains.set(facet, (async () => {
+      let route = viewsRoute(model, facet)
+      for (;;) {
+        const ac = new AbortController()
+        try {
+          for await (const v of await call(route.me, openBody(route, '', undefined), ac.signal)) return v
+          return undefined
+        } catch (e) {
+          if (!route.fallback) throw e
+          route = route.fallback
+        } finally {
+          ac.abort()
+        }
+      }
+    })().catch(() => undefined))
+  }
+  return mains.get(facet)
 }
 
 // -- Signing in and out.
@@ -264,14 +289,14 @@ function render() {
   if (r.facet) return openFacet(r)
   ctx?.abort.abort()
   ctx = null
-  main.replaceChildren(el('h1', {}, model.title ?? 'Sparrow hub'), note(`${Object.keys(model.facets).length} facets. Choose one from the list.`))
+  main.replaceChildren(el('h1', {}, model.title ?? 'Sparrow hub'), note(`${listed(model).length} facets. Choose one from the list.`))
 }
 
 function drawNav(r) {
   const shown = groups(model, $('filter').value)
   put($('facets'),
     shown.map((g) =>
-      el('section', {}, g.prefix && el('h2', {}, g.prefix), el('ul', {}, g.names.map((name) => {
+      el('section', { class: g.iface ? 'iface' : undefined }, (g.iface ?? g.prefix) && el('h2', {}, g.iface ?? g.prefix), el('ul', {}, g.names.map((name) => {
         const f = model.facets[name]
         return el('li', {}, el('a', { href: hashOf({ facet: name }), title: name, 'aria-current': name === r.facet ? 'page' : undefined },
           icon(f), el('span', { class: 'name' }, f.title === name && g.prefix ? name.slice(g.prefix.length + 1) : f.title), version(f)))
@@ -371,7 +396,19 @@ function mount(nodes, parent, c, kept) {
   return parent
 }
 
+// A node drawn; one that can't be stays a note in its place, so the rest of the view stands (call_errors).
 function node(n, c, kept) {
+  try {
+    return drawNode(n, c, kept)
+  } catch (e) {
+    return failed(`This can't be drawn: ${e.message}`)
+  }
+}
+
+// Where a link leads: a view of its facet, or of the view's own.
+const href = (l, c) => hashOf({ facet: l.facet ?? c.listed, view: l.view, input: l.input })
+
+function drawNode(n, c, kept) {
   switch (n.t) {
     case 'text': return el('p', {}, n.text)
     case 'note': return note(n.text)
@@ -383,7 +420,7 @@ function node(n, c, kept) {
       return g
     }
     case 'tabs': return tabsNode(n, c, kept)
-    case 'link': return el('p', { class: 'link' }, el('a', { href: hashOf({ facet: c.listed, view: n.view, input: n.input }), 'data-icon': n.icon }, n.label))
+    case 'link': return el('p', { class: 'link' }, el('a', { href: href(n, c), 'data-icon': n.icon }, n.label))
     case 'show': return showNode(n, c, kept)
     case 'form': case 'action': return formNode(n, c, kept)
     case 'collection': return collectionNode(n, c, kept)
@@ -455,6 +492,9 @@ function tree(t) {
     case 'table': return t.rows.length ? table(t.head, t.rows.map((cells) => ({ cells }))) : empty('No items')
     case 'map': return t.entries.length ? el('dl', {}, t.entries.flatMap(([k, v]) => [el('dt', {}, tree(k)), el('dd', {}, tree(v))])) : empty('No entries')
     case 'variant': return el('span', { class: 'variant' }, t.tone ? chip({ text: t.title, tone: t.tone }) : el('b', {}, t.title), tree(t.v))
+    case 'ref': return el('a', { href: hashOf(t.to), class: 'ref' }, t.v)
+    case 'bytes': return el('span', { class: 'bytes' }, el(t.v.includes('\n') ? 'pre' : 'code', {}, t.v), ' ', el('small', { class: 'sub' }, amount('By', t.size)), ' ',
+      el('button', { type: 'button', class: 'copy', onclick: () => navigator.clipboard?.writeText(t.v) }, 'Copy'))
   }
   return null
 }
@@ -472,9 +512,9 @@ function body(b) {
   return el('p', { class: 'content' }, `${b.type}, ${amount('By', b.size)} `, el('button', { type: 'button', onclick: () => save(b) }, 'Save'))
 }
 
-function save(b) {
-  const data = b.bytes ? Uint8Array.from(atob(b.data), (ch) => ch.charCodeAt(0)) : b.data
-  const a = el('a', { href: URL.createObjectURL(new Blob([data], { type: b.type })), download: 'content' })
+function save(b, name = 'content') {
+  const data = b.bytes ? (typeof b.data === 'string' ? fromBase64(b.data) : b.data) : b.data
+  const a = el('a', { href: URL.createObjectURL(new Blob([data], { type: b.type })), download: name })
   a.click()
   URL.revokeObjectURL(a.href)
 }
@@ -627,7 +667,7 @@ function recordNode(n, c, kept) {
       case 'url': return el('a', { href: f.href, target: '_blank', rel: 'noopener noreferrer' }, f.value)
       case 'image': return el('img', { class: 'thumb', src: f.src, alt: f.label, loading: 'lazy' })
       case 'id': return el('code', {}, f.text)
-      case 'ref': return el('a', { href: hashOf({ facet: c.listed, view: f.link.view, input: f.link.input }) }, f.text)
+      case 'ref': return el('a', { href: href(f.link, c) }, f.text)
       case 'badge': return chip(f.badge)
       default: return tree(f.tree)
     }
@@ -673,7 +713,7 @@ async function entriesFrom(n, signal, { ask, start = [], each } = {}) {
 
 // An entry: its image, its title (a link where it opens a view), its badges, subtitle, summary, time and person, and its commands.
 function entryNode(e, n, c, kept, time = true) {
-  const open = e.open?.t === 'link' && hashOf({ facet: c.listed, view: e.open.view, input: e.open.input })
+  const open = e.open?.t === 'link' && href(e.open, c)
   const title = el('span', { class: 'title' }, e.title)
   return el('div', { class: 'entry' },
     e.image && el('img', { class: 'thumb', src: e.image, alt: '', loading: 'lazy' }),
@@ -691,7 +731,7 @@ function layout(n, es, c, kept) {
   const one = (e, time) => entryNode(e, n, c, kept, time)
   const branch = (nodes) => el('ul', { class: 'entries tree' }, nodes.map((x) => el('li', {}, one(x.entry), x.children.length > 0 && branch(x.children))))
   if (n.layout === 'table' && n.columns.length) {
-    const opens = (e, x) => (e.open?.t === 'link' ? el('a', { href: hashOf({ facet: c.listed, view: e.open.view, input: e.open.input }) }, x) : x)
+    const opens = (e, x) => (e.open?.t === 'link' ? el('a', { href: href(e.open, c) }, x) : x)
     const acts = es.some((e) => e.actions.length)
     return el('table', { class: 'entries' },
       el('thead', {}, el('tr', {}, n.columns.map((col) => el('th', { scope: 'col' }, col.title)), acts && el('th', { scope: 'col' }, 'Actions'))),
@@ -720,11 +760,14 @@ function collectionNode(n, c, kept) {
   const draw = () => {
     const log = n.layout === 'log' && list.scrollHeight - list.scrollTop - list.clientHeight < 40 // a log follows its end where it is read
     put(list, layout(n, es, c, kept))
-    more.hidden = !token
+    more.hidden = token === undefined
     if (log) list.scrollTop = list.scrollHeight
   }
-  const rows = n.filters.map((e) => [e.name, row(e.label, e.help, entry(e.schema, undefined, e.required, e), e.required, false)])
-  const read = () => Object.fromEntries(rows.map(([name, r]) => [name, r.get()]))
+  // The values of its filters stay while the facet's page is open (filters_kept).
+  const keptAs = JSON.stringify([n.me?.id, n.path, n.filters.map((e) => e.name)])
+  const was = (c.filtered ??= new Map()).get(keptAs) ?? {}
+  const rows = n.filters.map((e) => [e, row(e.label, e.help, entry(e.schema, was[e.name], e.required, e), e.required, was[e.name] !== undefined)])
+  const read = () => Object.fromEntries(rows.map(([e, r]) => [e.name, r.get()]))
   const run = async (next) => {
     const mine = ++gen
     let filters
@@ -733,6 +776,7 @@ function collectionNode(n, c, kept) {
     } catch (e) {
       return status.replaceChildren(el('p', { class: 'error', role: 'alert' }, e.message))
     }
+    c.filtered.set(keptAs, filters)
     const empty = emptyFilters(n, filters)
     if (empty.length) {
       es = []
@@ -746,7 +790,7 @@ function collectionNode(n, c, kept) {
     else if (!list.hasChildNodes()) status.replaceChildren(note('Loading...', 'busy'))
     try {
       const r = await entriesFrom(n, c.abort.signal, {
-        ask: { query, token: next, filters }, start: next ? es : [],
+        ask: { query, token: next, filters }, start: next !== undefined ? es : [],
         each: (x) => {
           if (mine !== gen) return
           es = x
@@ -767,12 +811,17 @@ function collectionNode(n, c, kept) {
   }
   const search = n.query && n.me && el('input', { type: 'search', class: 'search', placeholder: 'Search', 'aria-label': 'Search', autocomplete: 'off',
     oninput: (ev) => { clearTimeout(timer); timer = setTimeout(() => { query = ev.target.value.trim(); run() }, 250) } })
-  const filtered = rows.length > 0 && el('div', { class: 'filters' }, rows.map(([, r]) => r.el))
+  // The required filters are a form at its head, which lists when it is sent; the others list as they change (collection_filters).
+  const heads = rows.filter(([e]) => e.head)
+  const head = heads.length > 0 && el('form', { class: 'filters head', 'aria-label': 'List', onsubmit: (ev) => { ev.preventDefault(); run() } },
+    heads.map(([, r]) => r.el), el('button', { type: 'submit', class: 'primary' }, 'List'))
+  const live = rows.filter(([e]) => !e.head)
+  const filtered = live.length > 0 && el('div', { class: 'filters' }, live.map(([, r]) => r.el))
   if (filtered) for (const type of ['input', 'change']) filtered.addEventListener(type, () => { clearTimeout(timer); timer = setTimeout(() => run(), 250) })
   if (reloadable(n)) c.shows.push(() => run())
   run()
   return el('div', { class: 'collection', 'data-layout': n.layout },
-    filtered,
+    head, filtered,
     (search || n.add) && el('div', { class: 'tools' }, search, n.add && (n.add.t === 'note' ? note(n.add.text) : command(n.add, c, kept))),
     status, list, more)
 }
@@ -948,9 +997,13 @@ function formNode(n, c, kept) {
         status.replaceChildren(live())
         await stream(list, result, n, n.me.output, n.result, c, kept)
         status.replaceChildren(note('The stream ended.'))
+      } else if (n.me.download) { // offered to save, with no result drawn and no view opened (downloads)
+        const name = fileName(n.me, result.type)
+        save({ type: result.type, bytes: true, data: result.bytes }, name)
+        out.append(el('p', { class: 'ok' }, `Saved ${name}, ${amount('By', result.bytes.length)}.`))
       } else if (n.then) {
         const l = thenLink(model, n, result)
-        return l.t === 'link' ? go({ facet: c.listed, view: l.view, input: l.input }) : out.append(note(l.text))
+        return l.t === 'link' ? go({ facet: l.facet ?? c.listed, view: l.view, input: l.input }) : out.append(note(l.text))
       } else if (kind(shape(model, n.me.output)) === 'unit') {
         out.append(el('p', { class: 'ok' }, 'Done.'))
       } else {
@@ -987,6 +1040,7 @@ const field = (node, get, control) => ({ el: node, get, control })
 function entry(s, init, required = true, how = {}) {
   const u = shape(model, s)
   if (how.options?.t === 'collection') return choice(how.options, init)
+  if (how.lookup) return lookup(u, how.lookup, init, required)
   switch (kind(u)) {
     case 'unit': return field(el('span'), () => null)
     case 'bool': {
@@ -1002,7 +1056,7 @@ function entry(s, init, required = true, how = {}) {
       return field(i, () => (i.value === '' ? undefined : Number(i.value)), i)
     }
     case 'text': return text(u, how.control ?? controlOf(model, s), init, required)
-    case 'bytes': return file(init)
+    case 'bytes': return bytes(u, how.control ?? controlOf(model, s), init, required)
     case 'struct': {
       const rows = members(model, u).map(([name, , c]) => [name, row(title(c, name), helpOf(c), entry(c, init?.[name], u.required.includes(name)), u.required.includes(name), init?.[name] !== undefined)])
       return field(el('fieldset', {}, rows.map((r) => r[1].el)), () => Object.fromEntries(rows.map(([n, r]) => [n, r.get()]).filter((x) => x[1] !== undefined)))
@@ -1091,6 +1145,59 @@ function file(init) {
     if (reading) throw new Error('The file is still being read.')
     return data
   }, i)
+}
+
+// Bytes, asked as a file, as hexadecimal digits or as text, sent as their UTF-8; a person may choose a file for any of them (bytes_controls).
+function bytes(u, control, init, required) {
+  const holder = el('span', { class: 'bytes-entry' })
+  let cur
+  const decode = (b64) => new TextDecoder().decode(fromBase64(b64))
+  const pick = (how) => {
+    if (how === 'file') cur = file(init)
+    else if (how === 'hex') {
+      const i = el('input', { type: 'text', class: 'hex', spellcheck: false, placeholder: 'Hexadecimal digits', value: init === undefined ? '' : toHex(fromBase64(init)) })
+      cur = field(i, () => {
+        if (!i.value.trim()) return required ? '' : undefined
+        const b = fromHex(i.value)
+        if (!b) throw new Error('Enter hexadecimal digits, two for each byte.')
+        return toBase64(b)
+      }, i)
+    } else {
+      const t = text({}, how, init === undefined ? undefined : decode(init), required)
+      cur = field(t.el, () => {
+        const v = t.get()
+        return v === undefined ? undefined : toBase64(new TextEncoder().encode(v))
+      }, t.control)
+    }
+    put(holder, cur.el, how !== 'file' && el('button', { type: 'button', class: 'link', onclick: () => pick('file') }, 'Use a file'))
+  }
+  pick(control ?? 'file')
+  return field(holder, () => cur.get(), holder.querySelector('input, textarea') ?? undefined)
+}
+
+// A key, typed, or picked among the things of the facet that keeps them, which are read when the person turns to the entry and, where their collection has a search, again as the person types (key_options).
+function lookup(u, how, init, required) {
+  const id = 'k' + ++uid
+  const list = el('datalist', { id })
+  const number = kind(u) === 'number'
+  const i = el('input', { type: number ? 'number' : 'text', autocomplete: 'off', value: init ?? '' })
+  i.setAttribute('list', id)
+  let found
+  let timer
+  const load = async (query) => {
+    found ??= mainView(how.facet).then((v) => lookupIn(model, how, v))
+    const c = await found
+    if (!c) return
+    const { entries } = await entriesFrom(c, ctx?.abort.signal, { ask: { query } })
+    list.replaceChildren(...choicesOf(entries).map((x) => el('option', { value: String(x.value) }, x.title)))
+  }
+  let first
+  i.addEventListener('focus', () => { first ??= load().catch(() => {}) })
+  i.addEventListener('input', () => {
+    clearTimeout(timer)
+    timer = setTimeout(async () => { if ((await found)?.query) load(i.value.trim()).catch(() => {}) }, 250)
+  })
+  return field(el('span', {}, i, list), () => (i.value === '' ? (required && !number ? '' : undefined) : number ? Number(i.value) : i.value), i)
 }
 
 // One of the things of a collection, by its title; the entry takes the thing's key.

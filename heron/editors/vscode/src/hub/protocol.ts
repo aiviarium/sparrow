@@ -102,6 +102,8 @@ export type Spec =
   | { k: "input"; control: "text" | "multiline" | "markdown" | "code" | "secret" | "number" | "date" | "time" | "date_time"; integer?: boolean; min?: number; max?: number; placeholder?: string }
   | { k: "toggle" }
   | { k: "file" }
+  /** Bytes asked as text, as hexadecimal digits or as text of a control, sent as base64; a person may pick a file instead. */
+  | { k: "bytes"; control: "hex" | "text" | "multiline" | "markdown" | "code" | "secret" }
   | { k: "choice"; options: { title: string; value: unknown }[] }
   | { k: "struct"; fields: { name: string; label: string; help?: string; required: boolean; spec: Spec }[] }
   | { k: "union"; variants: { name: string; label: string; help?: string; spec: Spec }[] }
@@ -117,6 +119,16 @@ export interface EntryFieldV {
   required: boolean;
   spec: Spec;
   initial?: unknown;
+  /** A key: the webview asks the host for the things it may be, with `lookup`, when the person turns to it, and as they type where `search`. */
+  lookup?: boolean;
+  /** A required filter, asked in a form at the head of its collection that lists when it's sent. */
+  head?: boolean;
+}
+
+/** A thing an entry of a key may be: its title, and its key. */
+export interface ChoiceV {
+  title: string;
+  value: unknown;
 }
 
 /** What a form or action says after it was pressed. */
@@ -191,7 +203,9 @@ export type ToWebview =
   | { t: "page"; page: Page }
   | { t: "block"; block: Block }
   | { t: "frame"; id: string; msg: unknown }
-  | { t: "resize"; id: string; height: number };
+  | { t: "resize"; id: string; height: number }
+  /** The things an entry of a key may be; `search` where asking again with what the person types narrows them. */
+  | { t: "options"; id: string; entry: string; options: ChoiceV[]; search: boolean };
 
 /** Webview to host. */
 export type FromWebview =
@@ -203,6 +217,10 @@ export type FromWebview =
   | { t: "more"; id: string }
   | { t: "open"; id: string; key: string }
   | { t: "toggle"; id: string }
+  /** The person turned to an entry of a key, or typed in one. */
+  | { t: "lookup"; id: string; entry: string; text: string }
+  /** The person opened a reference: a view of a facet, with its input. */
+  | { t: "goto"; facet: string; view: string; input?: { value: unknown } }
   | { t: "save"; id: string }
   | { t: "external"; url: string }
   | { t: "reopen" }
@@ -240,6 +258,13 @@ export function fromWebview(m: unknown): FromWebview | undefined {
       return str(x.id) && typeof x.entered === "object" && x.entered !== null && !Array.isArray(x.entered) ? { t: "submit", id: x.id, entered: x.entered as Record<string, unknown> } : undefined;
     case "external":
       return str(x.url) ? { t: "external", url: x.url } : undefined;
+    case "lookup":
+      return str(x.id) && str(x.entry) && str(x.text) ? { t: "lookup", id: x.id, entry: x.entry, text: x.text } : undefined;
+    case "goto": {
+      const input = x.input as { value?: unknown } | undefined;
+      if (!str(x.facet) || !str(x.view) || (input !== undefined && (typeof input !== "object" || input === null || !("value" in input)))) return undefined;
+      return { t: "goto", facet: x.facet, view: x.view, ...(input ? { input: { value: input.value } } : {}) };
+    }
     case "bridge":
       return str(x.id) && typeof x.msg === "object" && x.msg !== null ? { t: "bridge", id: x.id, msg: x.msg } : undefined;
     case "theme": {

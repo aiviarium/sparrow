@@ -3,13 +3,22 @@
 // given; the host holds the hub's credentials and the calls.
 import type { Block, CommandV, EntryV, FieldV, FromWebview, Page, ProblemV, ShowItemV, Status, ToWebview } from "../hub/protocol";
 import { badge, body, h, icon, link, md, picture, problem, spinner, table, time, to, tones, toneIcons, tree, type Kid } from "./dom";
-import { entries } from "./entry";
+import { entries, type Lookup } from "./entry";
 import { embed, embedOf, resize, toFrame, watchTheme } from "./frames";
 
 declare function acquireVsCodeApi(): { postMessage(m: FromWebview): void };
 const host = acquireVsCodeApi();
 const send = (m: FromWebview) => host.postMessage(m);
 to.open = (url) => send({ t: "external", url });
+to.goto = (t) => send({ t: "goto", facet: t.facet, view: t.view, ...(t.input ? { input: t.input } : {}) });
+
+/** The entries of keys of each block, which the host's `options` fill. */
+const lookups = new Map<string, Lookup>();
+const lookupOf = (id: string): Lookup => {
+  const l: Lookup = { ask: (entry, text) => send({ t: "lookup", id, entry, text }), fills: new Map() };
+  lookups.set(id, l);
+  return l;
+};
 
 /** What was entered in the forms that are drawn, by block, to draw them again with it. */
 const readers = new Map<string, { method: number; read: () => Record<string, unknown> }>();
@@ -79,17 +88,30 @@ function collection(b: Extract<Block, { t: "collection" }>): HTMLElement {
     box.append(h("div", "toolbar", icon("search"), s, b.add && command(b.add)));
   } else if (b.add) box.append(h("div", "toolbar", command(b.add)));
   if (b.filters) {
-    const e = entries(b.filters, {}, "");
+    // The required filters are a form at the head, which lists when it's sent; the others list as they change (collection_filters).
+    const look = lookupOf(b.id);
+    const heads = entries(b.filters.filter((x) => x.head), {}, "", look);
+    const rest = entries(b.filters.filter((x) => !x.head), {}, "", look);
     const ask = () => {
       try {
-        send({ t: "filter", id: b.id, values: e.read() });
+        send({ t: "filter", id: b.id, values: { ...heads.read(), ...rest.read() } });
       } catch (err) {
         box.querySelector(".filters")?.append(h("p", "problem", err instanceof Error ? err.message : String(err)));
       }
     };
-    const f = h("div", "filters", ...e.els);
-    f.addEventListener("change", ask);
-    box.append(f);
+    if (heads.els.length) {
+      const go = h("button", "cmd intent-primary", icon("list-flat"), "List") as HTMLButtonElement;
+      go.type = "submit";
+      const f = h("form", "filters head", ...heads.els, go) as HTMLFormElement;
+      f.noValidate = true;
+      f.addEventListener("submit", (ev) => (ev.preventDefault(), ask()));
+      box.append(f);
+    }
+    if (rest.els.length) {
+      const f = h("div", "filters", ...rest.els);
+      f.addEventListener("change", ask);
+      box.append(f);
+    }
   }
   const state = status(b.status);
   if (state) box.append(state);
@@ -176,7 +198,7 @@ function show(b: Extract<Block, { t: "show" }>): HTMLElement {
 // -- Forms and actions.
 
 function form(b: Extract<Block, { t: "form" | "action" }>, was: Record<string, unknown>): HTMLElement {
-  const e = entries(b.entries, was, b.command.label);
+  const e = entries(b.entries, was, b.command.label, lookupOf(b.id));
   readers.set(b.id, { method: b.method, read: e.read });
   const running = b.out?.kind === "running" || b.status.state === "loading";
   const go = h("button", `cmd intent-${b.command.intent}`, icon(b.command.icon), b.command.label) as HTMLButtonElement;
@@ -213,7 +235,12 @@ function outcome(b: Extract<Block, { t: "form" | "action" }>): Kid[] {
 // -- Blocks and the page.
 
 function render(b: Block): HTMLElement {
-  const e = block(b);
+  let e: HTMLElement;
+  try {
+    e = block(b);
+  } catch (err) { // a block that can't be drawn is a note in its place, and the rest of the view stands
+    e = note(`This can't be drawn: ${err instanceof Error ? err.message : String(err)}`);
+  }
   e.setAttribute("data-block", b.id);
   return e;
 }
@@ -320,6 +347,7 @@ window.addEventListener("message", (e: MessageEvent<ToWebview>) => {
   else if (e.data?.t === "block") replace(e.data.block);
   else if (e.data?.t === "frame") toFrame(e.data.id, e.data.msg);
   else if (e.data?.t === "resize") resize(e.data.id, e.data.height);
+  else if (e.data?.t === "options") lookups.get(e.data.id)?.fills.get(e.data.entry)?.(e.data.options, e.data.search);
 });
 watchTheme((theme) => send({ t: "theme", theme }));
 host.postMessage({ t: "ready" });

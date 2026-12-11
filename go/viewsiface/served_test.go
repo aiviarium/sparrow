@@ -1,0 +1,98 @@
+package viewsiface
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/aiviarium/sparrow/go/schema"
+)
+
+// machines is a facet acme.machines that lists machines a page at a time by a
+// cursor of bytes, makes, gets and deletes one, the delete for managers only,
+// and probes a host.
+func machines() *schema.Facet {
+	named, opt := schema.Named, schema.FieldOptional
+	field := func(tag uint64, name string, t schema.TypeRef, flags uint64) schema.Field {
+		return schema.Field{Tag: tag, Name: name, Type: t, Flags: flags}
+	}
+	strct := func(id uint64, name string, fs ...schema.Field) schema.TypeDef {
+		return schema.TypeDef{Kind: schema.KindStruct, ID: id, Name: name, Fields: fs}
+	}
+	const (
+		machineID = 64 + iota
+		machine
+		cursor
+		list
+		page
+		key
+		create
+	)
+	return &schema.Facet{Name: "acme.machines", Version: "1.0.0",
+		Types: []schema.TypeDef{
+			{Kind: schema.KindAlias, ID: machineID, Name: "MachineId", Target: named(schema.TypeString)},
+			strct(machine, "Machine", field(0, "id", named(machineID), 0), field(1, "name", named(schema.TypeString), 0)),
+			{Kind: schema.KindAlias, ID: cursor, Name: "Cursor", Target: named(schema.TypeBytes)},
+			strct(list, "ListMachines", field(0, "after", named(cursor), opt)),
+			strct(page, "MachinePage", field(0, "machines", schema.List(named(machine)), 0), field(1, "next", named(cursor), opt)),
+			strct(key, "MachineKey", field(0, "id", named(machineID), 0)),
+			strct(create, "CreateMachine", field(0, "name", named(schema.TypeString), 0)),
+		},
+		Services: []schema.Service{{ID: 0, Name: "Machines", Methods: []schema.Method{
+			{ID: 0, Name: "listMachines", Input: named(list), Output: named(page), Flags: schema.MethodIdempotent},
+			{ID: 1, Name: "getMachine", Input: named(key), Output: named(machine), Flags: schema.MethodIdempotent},
+			{ID: 2, Name: "createMachine", Input: named(create), Output: named(machine)},
+			{ID: 3, Name: "deleteMachine", Input: named(key), Output: named(schema.TypeUnit), Annotations: schema.Annotations{"sparrow.level": []byte{0x66, 'm', 'a', 'n', 'a', 'g', 'e'}}},
+			{ID: 4, Name: "probeHost", Input: named(create), Output: named(schema.TypeUnit)},
+		}}},
+	}
+}
+
+func useOnly(m *schema.Method) bool { return m.Annotations["sparrow.level"] == nil }
+
+// An authored view is served for the caller as a derived one is: without the
+// commands it may not use, paging where its call pages, and with the rest of
+// the facet's methods, which it names nowhere, in a section of its own
+// (sparrow.views.serving.authored_served).
+func TestServed(t *testing.T) {
+	item := Source{Tag: SourceItem, Path: []uint64{0}}
+	del := Element{Tag: ElementAction, Action: Action{Call: Call{Method: 3, Set: []Assign{{To: []uint64{0}, From: item}}}}}
+	authored := func() *View {
+		return &View{Title: "Machines", Rest: "More",
+			Actions: []Element{del},
+			Body: []Element{
+				{Tag: ElementCollection, Collection: Collection{Call: &Call{Method: 0}, Path: []uint64{0}, Actions: []Element{del}}},
+				{Tag: ElementSection, Section: Section{Title: "Danger", Body: []Element{del}}},
+				{Tag: 99}, // a variant of a later version
+			}}
+	}
+	got := Served(machines(), authored(), useOnly)
+	opens := &ViewLink{View: "machine", Input: &ViewInput{Type: 64, Set: []Assign{{To: []uint64{}, From: item}}}}
+	want := &View{Title: "Machines", Rest: "More", Actions: []Element{},
+		Body: []Element{
+			{Tag: ElementCollection, Collection: Collection{Call: &Call{Method: 0}, Path: []uint64{0}, Actions: []Element{},
+				Page: &Paging{Token: []uint64{0}, Next: []uint64{1}}}},
+			// The rest: the getter opens a machine by its key, as no method the
+			// view leaves lists one, and the maker and the probe are forms.
+			{Tag: ElementSection, Section: Section{Title: "More", Collapsed: true, Body: []Element{
+				{Tag: ElementForm, Form: Form{Action: Action{Call: Call{Method: 1}, Then: opens}}},
+				{Tag: ElementForm, Form: Form{Action: Action{Call: Call{Method: 2}}}},
+				{Tag: ElementForm, Form: Form{Action: Action{Call: Call{Method: 4}}}},
+			}}},
+		}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("served\n%+v\nwant\n%+v", got, want)
+	}
+	if _, err := Encode(got); err != nil {
+		t.Fatal(err)
+	}
+
+	// A manager keeps the delete, and the rest holds what the view names
+	// nowhere only: no section where that is nothing.
+	v := authored()
+	v.Body = append(v.Body, Element{Tag: ElementForm, Form: Form{Action: Action{Call: Call{Method: 2}},
+		Load: &Call{Method: 1}}}, Element{Tag: ElementAction, Action: Action{Call: Call{Method: 4}}})
+	got = Served(machines(), v, func(*schema.Method) bool { return true })
+	if n := len(got.Body); n != 4 || got.Body[1].Tag != ElementSection || len(got.Actions) != 1 || len(got.Body[0].Collection.Actions) != 1 {
+		t.Fatalf("served to a manager: %+v", got)
+	}
+}

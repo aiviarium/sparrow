@@ -6,12 +6,12 @@
 import { bridge, type Bridge } from "../../../../../go/cmd/sparrow/shell/code.js";
 import {
   checkForm, contentOf, keyed, lanes, markdown, metricOf, nest, along, present, recordOf, reloadable, words,
-  type At, type Body, type CodeEntry, type CollectionNode, type ContentNode, type DisplayJson, type EmbedNode, type Entry, type Facet, type FormNode, type MetricNode, type Node, type RecordNode, type Schema, type ShowNode, type ViewNode,
+  type At, type Body, type CodeEntry, type CollectionNode, type ContentNode, type DisplayJson, type EmbedNode, type Entry, type Facet, type FormEntry, type FormNode, type MetricNode, type Node, type RecordNode, type Schema, type ShowNode, type ViewJson, type ViewNode,
 } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { codeHost, type State } from "./code";
 import { bodyV, Commands, entryFields, entryV, fieldsV, headingV, problemV } from "./blocks";
 import { execute, runCommand, startOf, targetOf, type CommandEnv, type Host } from "./commands";
-import { CollectionFeed, optionsOf, Run } from "./feed";
+import { CollectionFeed, Lookups, optionsOf, Run } from "./feed";
 import type { Calls } from "./hub";
 import { codicon } from "./icons";
 import type { Block, EntryV, FromWebview, Outcome, Page, ProblemV, ShowItemV, Status, ThemeV, ToWebview } from "./protocol";
@@ -35,6 +35,8 @@ export interface SessionEnv {
     /** What code keeps across runs. */
     state: State;
   };
+  /** The main view of a facet of the hub, where an entry of a key finds the things it offers (key_options). */
+  main?(facet: string): Promise<ViewJson | undefined>;
 }
 
 /** A node drawn as a block, kept up to date by its calls. */
@@ -56,11 +58,30 @@ interface Ctx {
   env: CommandEnv;
   bind(n: Node, id: string): Binding;
   changed(b: Binding): void;
+  /** The values of the collections' filters, kept while the view is open (filters_kept). */
+  kept: Map<string, Record<string, unknown>>;
+  lookups: Lookups;
   /** What an embed reaches of the session: its environment, theme and webview, and the node that fills the view. */
   embed: { env: SessionEnv; theme(): ThemeV; post(m: ToWebview): void; fill?: Node };
 }
 
 const done: Status = { state: "done" };
+
+/** A binding's block; one that can't be drawn is a note in its place, and the rest of the view stands (call_errors). */
+function blockOf(b: Binding): Block {
+  try {
+    return b.block();
+  } catch (e) {
+    return { t: "note", id: b.id, text: `This can't be drawn: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+/** Answers an entry of a key with the things it may be (key_options). */
+async function answerLookup(x: Ctx, id: string, entries: FormEntry[], m: Extract<FromWebview, { t: "lookup" }>) {
+  const e = entries.find((y) => y.name === m.entry && y.lookup);
+  const got = e?.lookup && (await x.lookups.choices(e.lookup, m.text));
+  if (got) x.embed.post({ t: "options", id, entry: m.entry, options: got.options, search: got.search });
+}
 
 abstract class Base implements Binding {
   cmds: Commands;
@@ -107,7 +128,7 @@ class Section extends Base {
   }
   block(): Block {
     const n = this.n;
-    return { t: "section", id: this.id, title: n.title, summary: n.summary, icon: n.icon && codicon(n.icon), collapsed: n.collapsed, body: this.kids.map((k) => k.block()) };
+    return { t: "section", id: this.id, title: n.title, summary: n.summary, icon: n.icon && codicon(n.icon), collapsed: n.collapsed, body: this.kids.map(blockOf) };
   }
   // A folded section makes its calls when it's opened.
   start() {
@@ -134,7 +155,7 @@ class Tabs extends Base {
     this.tabs = n.tabs.map((t, i) => t.body.map((c, j) => x.bind(c, `${id}.${i}.${j}`)));
   }
   block(): Block {
-    return { t: "tabs", id: this.id, tabs: this.n.tabs.map((t, i) => ({ title: t.title, icon: t.icon && codicon(t.icon), body: this.tabs[i].map((k) => k.block()) })) };
+    return { t: "tabs", id: this.id, tabs: this.n.tabs.map((t, i) => ({ title: t.title, icon: t.icon && codicon(t.icon), body: this.tabs[i].map(blockOf) })) };
   }
   start() {
     for (const k of this.tabs.flat()) k.start();
@@ -150,9 +171,11 @@ class Tabs extends Base {
 class Collection extends Base {
   readonly feed: CollectionFeed;
   private choices: Record<string, { title: string; value: unknown }[]> = {};
+  private readonly keptAs: string;
   constructor(id: string, x: Ctx, private readonly n: CollectionNode) {
     super(id, x);
-    this.feed = new CollectionFeed(x.calls, n, this.changed);
+    this.keptAs = JSON.stringify([n.me?.id, n.path, n.filters.map((e) => e.name)]);
+    this.feed = new CollectionFeed(x.calls, n, this.changed, x.kept.get(this.keptAs) ?? {});
   }
   async start() {
     for (const e of this.n.filters) if (e.options?.t === "collection") {
@@ -186,13 +209,16 @@ class Collection extends Base {
     return {
       t: "collection", id: this.id, status: feed.status, layout: n.layout, columns: n.columns.map((k) => k.title), entries, ...(groups ? { lanes: groups } : {}),
       empty: feed.missing.length ? `Set ${feed.missing.map((e) => e.label).join(", ")} to list.` : (n.empty ?? "Nothing here yet."),
-      ...(n.filters.length ? { filters: entryFields(this.x.calls.model, { entries: n.filters }, feed.filters, this.choices) } : {}), ...(n.query ? { search: feed.query ?? "" } : {}), more: !!feed.next,
+      ...(n.filters.length ? { filters: entryFields(this.x.calls.model, { entries: n.filters }, feed.filters, this.choices) } : {}), ...(n.query ? { search: feed.query ?? "" } : {}), more: feed.next !== undefined,
       ...(n.add?.t === "form" || n.add?.t === "action" ? { add: c.add(n.add) } : {}),
     };
   }
   async handle(m: FromWebview) {
     if (m.t === "search") await this.feed.search(m.text);
-    else if (m.t === "filter") await this.feed.filter(m.values);
+    else if (m.t === "filter") {
+      this.x.kept.set(this.keptAs, m.values);
+      await this.feed.filter(m.values);
+    } else if (m.t === "lookup") await answerLookup(this.x, this.id, this.n.filters, m);
     else if (m.t === "more") await this.feed.more();
     else if (m.t === "open") {
       const link = this.feed.entries.find((e) => e.key === m.key)?.open;
@@ -245,7 +271,7 @@ class RecordB extends Base {
     const r = this.rec;
     return {
       t: "record", id: this.id, status: this.run.status, ...(r ? { heading: headingV(r.heading) } : {}),
-      groups: (r?.groups ?? []).map((g) => ({ title: g.title, fields: fieldsV(g, c, (n) => this.subs.get(n)!.block()) })),
+      groups: (r?.groups ?? []).map((g) => ({ title: g.title, fields: fieldsV(g, c, (n) => blockOf(this.subs.get(n)!)) })),
       actions: c.all(r?.actions ?? []),
     };
   }
@@ -508,6 +534,7 @@ class FormB extends Base {
   }
   async handle(m: FromWebview) {
     if (m.t === "submit") await this.submit(m.entered);
+    else if (m.t === "lookup") await answerLookup(this.x, this.id, this.n.entries, m);
   }
   private async submit(entered: Record<string, unknown>) {
     const { n } = this;
@@ -546,6 +573,10 @@ class FormB extends Base {
         case "done":
           this.outcome = { kind: "done", text: "Done." };
           break;
+        case "download":
+          await env.host.save({ name: out.name, data: out.data });
+          this.outcome = { kind: "done", text: `Saved ${out.name}.` };
+          break;
         case "result": {
           const s = (this.result = { show: show(), status: done });
           s.show.add(out.result);
@@ -577,6 +608,7 @@ export class Session {
   private ended?: string;
   private failed?: ProblemV;
   private pageCmds = new Commands("page!");
+  private kept = new Map<string, Record<string, unknown>>();
   /** How VS Code looks, as its webview last said. */
   private theme: ThemeV = { kind: "dark", tokens: {} };
   title: string;
@@ -597,6 +629,7 @@ export class Session {
         this.reload();
         this.env.changed?.();
       },
+      ...(this.env.main ? { main: (f: string) => this.env.main!(f) } : {}),
     };
   }
 
@@ -611,7 +644,7 @@ export class Session {
     this.env.retitle?.(view.title);
     const env = this.command();
     const ctx: Ctx = {
-      calls, env,
+      calls, env, kept: this.kept, lookups: new Lookups(calls, env.main && ((f) => env.main!(f))),
       changed: (b) => this.touch(b),
       embed: { env: this.env, theme: () => this.theme, post: (m) => this.out(m), fill: view.body.length === 1 ? view.body[0] : undefined },
       bind: (n, id) => {
@@ -691,7 +724,7 @@ export class Session {
       ...(this.thing && f ? { subtitle: [f.title, f.version && "v" + f.version].filter(Boolean).join(" ") } : f?.version ? { version: f.version } : {}),
       ...(this.said ? { said: this.said } : {}),
       actions: this.pageCmds.all(v?.actions ?? []),
-      body: v ? this.roots.map((b) => b.block()) : [{ t: "note", id: "opening", text: "Opening…" }],
+      body: v ? this.roots.map(blockOf) : [{ t: "note", id: "opening", text: "Opening…" }],
       ...(this.ended ? { ended: this.ended } : {}), ...(this.failed ? { failed: this.failed } : {}),
     };
   }
@@ -714,7 +747,7 @@ export class Session {
       this.dirty.clear();
       return this.send(); // the page's heading changed, so the page goes again
     }
-    for (const b of this.dirty) if (this.registry.get(b.id) === b) this.out({ t: "block", block: b.block() });
+    for (const b of this.dirty) if (this.registry.get(b.id) === b) this.out({ t: "block", block: blockOf(b) });
     this.dirty.clear();
   }
 
@@ -732,6 +765,7 @@ export class Session {
       return;
     }
     if (m.t === "external") return this.env.host.external(m.url);
+    if (m.t === "goto") return this.env.host.open({ hub: this.env.hub, facet: m.facet, view: m.view, ...(m.input ? { input: m.input } : {}) });
     if (m.t === "theme") {
       this.theme = m.theme;
       for (const b of this.registry.values()) b.theme?.(m.theme);

@@ -138,7 +138,7 @@ func annotationOf(key string, hex *string) schema.Annotations {
 	return ann
 }
 
-// views.descriptions: names in words, titles, constraints and examples.
+// views.descriptions: names in words, titles, constraints, examples and references.
 func TestViewDescriptions(t *testing.T) {
 	each(t, "views.json", func(t *testing.T, v vectors.Vector) {
 		var rows []struct{ Name, Words string }
@@ -192,6 +192,20 @@ func TestViewDescriptions(t *testing.T) {
 			})
 		}
 	}, "examples_table")
+
+	each(t, "views.json", func(t *testing.T, v vectors.Vector) {
+		var rows []struct {
+			Annotation string          `json:"annotation_cbor"`
+			Ref        json.RawMessage `json:"ref"`
+			Note       string          `json:"note"`
+		}
+		v.Into("entries", &rows)
+		for _, r := range rows {
+			t.Run(r.Note, func(t *testing.T) {
+				sameJSON(t, viewsiface.RefOf(annotationOf(viewsiface.AnnotationRef, &r.Annotation)), r.Ref)
+			})
+		}
+	}, "ref_table")
 }
 
 // views.serving.annotation: the views a facet authors.

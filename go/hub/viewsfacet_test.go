@@ -174,6 +174,29 @@ func TestViewsDerivedAndLevel(t *testing.T) {
 	w.wantView(body(show(0), form(viewsiface.ElementForm, 1), form(viewsiface.ElementAction, 2), form(viewsiface.ElementAction, 3)))
 }
 
+// sparrow.views.serving.authored_served: an authored view is served for the
+// caller, without the command for managers until its level rises, and with
+// the methods it names nowhere in its rest.
+func TestViewsAuthoredServed(t *testing.T) {
+	t.Parallel()
+	main, err := viewsiface.AuthoredAnnotation(map[string]*viewsiface.View{
+		"": {Rest: "More", Body: []viewsiface.Element{form(viewsiface.ElementAction, 3), show(0)}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := viewsHub(t, casesFacet("1.0.0", func(b *nd.FacetBuilder) { b.Annotation(viewsiface.Annotation, main) }))
+	cli := f.client("websocket", aliceToken)
+	waitFacet(t, cli, "acme.cases")
+	rest := viewsiface.Element{Tag: viewsiface.ElementSection, Section: viewsiface.Section{Title: "More", Collapsed: true,
+		Body: []viewsiface.Element{form(viewsiface.ElementForm, 1), form(viewsiface.ElementAction, 2)}}}
+	w := openView(t, cli, "acme.cases", "")
+	w.wantView(&viewsiface.View{Rest: "More", Body: []viewsiface.Element{show(0), rest}})
+	f.commit(&admin.Config{Nodes: map[string]*admin.NodeConfig{"acme": dialInConfig("acme-1")},
+		Grants: policy(grant("user:alice", "acme", "use"), grant("user:alice", "acme.*", "manage"))})
+	w.wantView(&viewsiface.View{Rest: "More", Body: []viewsiface.Element{form(viewsiface.ElementAction, 3), show(0), rest}})
+}
+
 // sparrow.views.serving.hub_facet.which_view, annotation.provider_not_served
 // and malformed_annotation: authored views by name, a derived main view with
 // links to them, and no authored views for a facet that names a provider or

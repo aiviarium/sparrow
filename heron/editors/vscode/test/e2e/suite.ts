@@ -201,7 +201,7 @@ it("the Sparrow tree lists a hub, its facets, the collections of a facet's main 
   const hi = treeItem(h);
   ok(hi.label === hub.url.replace("http://", "") && hi.collapsibleState === vscode.TreeItemCollapsibleState.Collapsed, `the hub item: ${hi.label}`);
   const facets = await api.hubs.tree.getChildren(h);
-  ok(facets.map((x) => treeItem(x).label).join() === "Notes,Views", `the facets: ${facets.map((x) => treeItem(x).label)}`);
+  ok(facets.map((x) => treeItem(x).label).join() === "Notes", `the facets: ${facets.map((x) => treeItem(x).label)}`);
   const f = treeItem(facets[0]);
   ok(f.label === "Notes" && f.description === "v1.0.0" && icon(f) === "symbol-misc", `the facet item: ${f.label} ${f.description} ${icon(f)}`);
   ok((f.tooltip as vscode.MarkdownString).value.includes("Notes, written in Markdown."), "the tooltip holds its description");
@@ -278,7 +278,7 @@ it("a hub that wants a sign-in is signed in to, listed, and signed out of, as th
   [h] = await api.hubs.tree.getChildren();
   ok(h.kind === "hub" && h.state === "signed in" && treeItem(h).contextValue === "hub.signedIn", "the hub is signed in");
   const facets = await api.hubs.tree.getChildren(h);
-  ok(facets.length === 2 && facets[0].kind === "facet", "its facets are listed");
+  ok(facets.length === 1 && facets[0].kind === "facet", "its facets are listed, without the views facet");
   await vscode.commands.executeCommand("sparrow.signOut", hub.url);
   ok(hub.idp.revoke.length === 1, "the refresh token was revoked");
   [h] = await api.hubs.tree.getChildren();

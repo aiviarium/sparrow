@@ -22,7 +22,12 @@ rendering: section {
     }
 
     draw_values: rule(parts.renderer) {
-      must {{ draw a value by its type: a struct as its fields in tag order, each under its [title](#views.descriptions.title), leaving out tombstones and absent optional fields, and its field of [role](#views.descriptions.roles.role) `body` as [content](#views.rendering.content) of the media type its field of role `media_type` gives; a list of structs as a table with a row for each item and a column for each of the struct's fields in tag order, under its title, with an empty cell for an absent optional field; any other list, a set of items or a stream as its items in order; a map as its entries; a union as its variant's title and value; an enum value as its title, in its [tone](#views.descriptions.tones); `unit` as nothing; `bytes` as their length; a `dynamic` value by the type it names; and every other built-in type as its text, a number with its [unit](#views.descriptions.units) }}
+      must {{ draw a value by its type: a struct as its fields in tag order, each under its [title](#views.descriptions.title), leaving out tombstones and absent optional fields, and its field of [role](#views.descriptions.roles.role) `body` as [content](#views.rendering.content) of the media type its field of role `media_type` gives; a list of structs as a table with a row for each item and a column for each of the struct's fields in tag order, under its title, with an empty cell for an absent optional field; any other list, a set of items or a stream as its items in order; a map as its entries; a union as its variant's title and value; an enum value as its title, in its [tone](#views.descriptions.tones); `unit` as nothing; `bytes` by their media type, as the rule below says; a `dynamic` value by the type it names; a [reference](#views.descriptions.references.reference) and a `String` of role `facet` as the ways to other facets [they are](#views.descriptions.references); and every other built-in type as its text, a number with its [unit](#views.descriptions.units) }}
+    }
+
+    draw_bytes: rule(parts.renderer) {
+      must {{ draw `bytes` of a media type other than `text/*`, by their field's or alias's `sparrow.media_type`, as [content](#views.descriptions.media_types) of it; other `bytes` as their text where their media type is `text/*` or they are valid UTF-8, and otherwise as hexadecimal digits; each with their length and a way to copy them }}
+      then {{ a hash, a key or a command's output is read where it stands }}
     }
 
     nothing_to_show: rule(parts.renderer) {
@@ -95,11 +100,16 @@ rendering: section {
     }
 
     collection_filters: rule(parts.renderer) {
-      must {{ draw a collection's `filters` above its entries, each asked as a form's entry is, and make its call again with their values set at their paths, after the other parts its `set` fills, whenever one changes; make no call while a filter that fills a required part of the input is empty, and say instead what to set }}
+      must {{ draw a collection's `filters` above its entries, each asked as a form's entry is, and make its call again with their values set at their paths, after the other parts its `set` fills, whenever one changes; and draw the filters that fill a required part of the input other than a list or a map as a form at the head of the collection, whose button makes the call, making no call before the person fills and sends it and saying until then what to set }}
+      then {{ a collection scoped by a required value is filled once, by a form at its head, and a list a person leaves empty is sent as empty }}
+    }
+
+    filters_kept: rule(parts.renderer) {
+      should {{ keep the values of a collection's filters while its view is open, and with the view's [address](#views.rendering.finding) }}
     }
 
     collection_pages: rule(parts.renderer) {
-      must {{ draw, for a collection with a `page` whose result holds a token at `next`, a way to ask for more, which makes the call again with that token at `token` and adds the things of the result after those drawn }}
+      must {{ draw, for a collection with a `page` whose result holds a token at `next`, absent, empty or not, a way to ask for more, which makes the call again with that value at `token`, whatever its type, and adds the things of the result after those drawn }}
     }
   }
 
@@ -229,7 +239,11 @@ rendering: section {
     }
 
     form_controls: rule(parts.renderer) {
-      must {{ ask for an entry as its `control` says, or else by its type and description: a `secret` for a `password` format, `multiline` for a `multiline` format, `markdown` for a `String` of media type `text/markdown`, `code` for another `text/*` media type but `text/plain`, `choice` for an enum, `toggle` for a `Bool`, `number` for a number, `date`, `time` and `date_time` for those formats and a `timestamp`, `file` for `bytes`, and `text` for any other `String` }}
+      must {{ ask for an entry as its `control` says, or else by its type and description: a `secret` for a `password` format, `multiline` for a `multiline` format, `markdown` for a `String` or `bytes` of media type `text/markdown`, `code` for another `text/*` media type but `text/plain`, `hex` for `bytes` of a `hex` format, `text` for other `bytes` of a `text/*` media type, `choice` for an enum, `toggle` for a `Bool`, `number` for a number, `date`, `time` and `date_time` for those formats and a `timestamp`, `file` for other `bytes` and for a byte stream, and `text` for any other `String` }}
+    }
+
+    bytes_controls: rule(parts.renderer) {
+      must {{ fill `bytes` asked as `text`, `multiline`, `markdown`, `code` or `secret` with the UTF-8 of the text, as `hex` with the bytes its hexadecimal digits write, refusing other text, and as `file` with the bytes of the file the person picks, and let a person choose `file` for any `bytes` entry }}
     }
 
     form_options: rule(parts.renderer) {
@@ -237,7 +251,8 @@ rendering: section {
     }
 
     key_options: rule(parts.renderer) {
-      should {{ offer, for an entry without `options` whose type is a thing's [key type](#views.descriptions.roles.key_type), the things of a collection of that thing the facet's main view holds as its choices, while letting the person type a key }}
+      must {{ offer, for an entry without `options` whose type is a thing's [key type](#views.descriptions.roles.key_type), the things of the first collection of that thing the facet's main view holds, and for an entry of a [reference](#views.descriptions.references.reference), the things of the first collection of the main view of its named facet whose `open` links to its `view`, as its choices, each by its entry's title and taking its key, while letting the person type a key; read those things no sooner than the person turns to the entry, and, where that collection has a `query`, again with what the person types as its query; and offer none where that collection's call needs a filter the person hasn't set }}
+      then {{ a person picks a host, a user or a group by name where a form asks for its key, in the facet that keeps them }}
     }
 
     form_initial: rule(parts.renderer) {
@@ -246,7 +261,7 @@ rendering: section {
     }
 
     entries_by_type: rule(parts.renderer) {
-      must {{ let each entry take exactly the values of its type: a choice of values for an enum, a choice of variant and then its value for a union, items to add and remove for a list, keys and values for a map, an entry for each field of a struct, and a way to leave an optional field unset; and refuse to draw a form whose input reaches `dynamic`, `[4]` or a stream, drawing a note instead }}
+      must {{ let each entry take exactly the values of its type: a choice of values for an enum, a choice of variant and then its value for a union, items to add and remove for a list, keys and values for a map, an entry for each field of a struct, and a way to leave an optional field unset; and refuse to draw a form whose input is a stream or reaches `dynamic`, or reaches `[4]` other than as an [upload](#views.derived.upload)'s does, drawing a note instead }}
     }
 
     entry_help: rule(parts.renderer) {
@@ -273,12 +288,23 @@ rendering: section {
 
     form_results: rule(parts.renderer) {
       when {{ the call of a `form` or `action` succeeds }}
-      must {{ open the view its `then` links to with the result as the [item at hand](#views.model.item_at_hand), or, without `then`, draw the result as its `result` says, that it succeeded for a `unit` result, and each item as it arrives for a stream }}
+      must {{ open the view its `then` links to, of its facet or another, with the call's result as the [item at hand](#views.model.item_at_hand) its input is set from, or, without `then`, draw the result as its `result` says, that it succeeded for a `unit` result, and each item as it arrives for a stream }}
+      then {{ a command that starts work opens the work's view where the facet that keeps it shows it }}
+    }
+
+    downloads: rule(parts.renderer) {
+      when {{ the call of a `form` or `action` whose method's output is a byte stream succeeds }}
+      must {{ offer its bytes to the person to save as a file, named with the method's [title](#views.descriptions.title) and the file name extension of the method's `sparrow.media_type`, or else as `application/octet-stream`, and draw no `result` and open no `then` }}
+    }
+
+    uploads: rule(parts.renderer) {
+      must {{ draw the byte stream of a `form`'s method's input, the whole input or its one field, as a `file` entry, and send the bytes of the file the person picks as that stream when it makes the call: over Sparrow as a byte token, and over the [HTTP bridge](#bridges.http.host) as its default route takes them }}
     }
 
     call_errors: rule(parts.renderer) {
       when {{ a call a view binds fails }}
-      must {{ draw, where its element is, the status's [title](#views.descriptions.title), its sigil's for an error of the facet or the core code's name, with the code's name, the error's message, and its details by their type, drawn as any value is, when they are a `dynamic` value }}
+      must {{ draw, where its element is, the status's [title](#views.descriptions.title), its sigil's for an error of the facet or the core code's name, with the code's name, the error's message, and its details by their type, drawn as any value is, when they are a `dynamic` value; and keep drawing the view's other elements, and making their calls, as before }}
+      then {{ one machine that doesn't answer is a problem in its own place, and the rest of the view stays in use }}
     }
   }
 
@@ -307,7 +333,8 @@ rendering: section {
   @display("Finding a view")
   finding: section {
     | A renderer that lists the facets of a system also lets a person find a view again and
-    | try every method of a facet.
+    | try every method of a facet. A system with many facets of one interface, as one facet for
+    | each machine it runs, lists them together, each by its own title.
 
     address: rule(parts.renderer) {
       should {{ keep the facet, the view and the view's input it draws in the address it is opened at, so that opening the address again, going back and going forward, and sending the address to someone with access, show the same view with the same input }}
@@ -317,13 +344,23 @@ rendering: section {
       should {{ list the facets a person can open by their [titles](#views.descriptions.title), each with its `sparrow.icon` where it has one and its version, and let a person narrow the list by name, title and description }}
     }
 
+    views_facet_unlisted: rule(parts.renderer) {
+      must {{ leave the hub's `sparrow.views` facet out of a list of facets to open }}
+      then {{ the facet views are opened through is no facet a person opens, and none of its views fails for want of the facet it names }}
+    }
+
+    facets_by_interface: rule(parts.renderer) {
+      must {{ list the facets that implement one interface, where two or more of those listed do and the interface is none of Sparrow's own, whose names start with `sparrow.`, under one entry named with the interface's name, as the schema's `sparrow.interfaces` or the [OpenAPI](#bridges.http.openapi) document's `x-sparrow-interface` gives it, with each facet under it by its own title and icon }}
+      then {{ a facet for each of many machines is found under its interface, by the machine's name }}
+    }
+
     view_list: rule(parts.renderer) {
       should {{ list the views a facet authors by their names, as links that open them beside its main view, wherever the renderer knows the names }}
       then {{ a renderer that reads an [HTTP bridge's document](#bridges.http.openapi) knows them for every facet the hub's views facet serves, and none for a facet that builds its own }}
     }
 
     explorer_view: rule(parts.renderer) {
-      may {{ offer for a facet an explorer drawn as any view is: a `View` without `title` and `input` whose `body` holds, for each method of the facet the caller may call, in ascending MethodId order, a `section` titled with the method's [title](#views.descriptions.title), holding the method's description as a `text`, where it has one, and then the element a [derived view](#views.derived) has for the method: a `show` for an idempotent method with [nothing to fill](#views.derived.nothing_to_fill), an `action` for another whose input is `unit`, and a `form` for every other }}
+      may {{ offer for a facet an explorer drawn as any view is: a `View` without `title` and `input` whose `body` holds, for each method of the facet the caller may call, in ascending MethodId order, a `section` titled with the method's [title](#views.descriptions.title), holding the method's description as a `text`, where it has one, and then the element a [derived view](#views.derived) has for the method: a `show` for an idempotent method of effect `read` with [nothing to fill](#views.derived.nothing_to_fill) that is no [download](#views.derived.download), an `action` for another whose input is `unit`, and a `form` for every other }}
       then {{ a method whose input can't be drawn as a form is a note in its section, and the calls of a section's `show` elements are made when the section is drawn, which may be when a person opens it }}
     }
   }
@@ -356,6 +393,17 @@ rendering: section {
     | | the main view            | presses `Delete note` on `n_7`, then agrees  | `deleteNote` with `{"id": "n_7"}`, then `listNotes` with `{}`          |
     | | the view `note`, `n_7`   | opens it                                     | `getNote` with `{"id": "n_7"}`                                         |
     | | the view `note`, `n_7`   | chooses `Update note`, changes the title, presses | `getNote` with `{"id": "n_7"}`, then `updateNote` with the id, the new title and the body `getNote` gave |
+    |
+    | And for views of their own:
+    |
+    | | View                                                                                         | The person                    | Calls                                                                          |
+    | | -------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------ |
+    | | an `action` of `startJob`, whose `then` opens the view `job` of `acme.jobs` with the result's `id` | presses                 | `startJob`, then the `open` of the view `job` of `acme.jobs` with the job's id |
+    | | a `record` of a thing whose `owner` is a `UserId` with `sparrow.ref` `acme.users`, `user`      | opens the owner `u_3`         | the `open` of the view `user` of `acme.users` with the input `"u_3"`           |
+    | | a `form` of `grant(user: UserId)`, that `UserId` with that `sparrow.ref`                      | turns to its user entry       | the `open` of the main view of `acme.users`, then its collection's call        |
+    | | a `collection` whose lister requires `space: String`                                         | opens it, then sets `s_1`, presses | none, then the lister with `{"space": "s_1"}`                           |
+    | | an `action` of `exportNotes`, whose output is `[4]`                                          | presses                       | `exportNotes`, its bytes offered to save                                       |
+    | | a `form` of `importNotes(file: [4], folder: String)`                                         | picks a file, sets `inbox`, presses | `importNotes` with `{"folder": "inbox"}` and the file's bytes as `file`  |
 
     published_cases: rule {
       must {{ publish, as a reference implementation, test vectors for renderers, covering at least the [canonical cases](#views.rendering.cases) }}

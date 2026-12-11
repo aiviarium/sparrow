@@ -132,10 +132,6 @@ func (m *Model) constrain(a *schema.Annotations, sites []resolve.Site, subject s
 			}
 			c["pattern"] = p
 		case "format":
-			if kind != "string" {
-				bad("bounds a String, and %s is %s", subject, article(t))
-				continue
-			}
 			f := ""
 			switch e := arg(0, "f").(type) {
 			case ast.PathExpr:
@@ -143,8 +139,15 @@ func (m *Model) constrain(a *schema.Annotations, sites []resolve.Site, subject s
 			default:
 				f, _ = resolve.StringValue(e.Syntax())
 			}
-			if !viewsiface.Formats[f] {
-				bad("is email, uri, date, time, password, multiline or host, not %s", f)
+			switch {
+			case kind == "bytes" && !viewsiface.BytesFormats[f]:
+				bad("on Bytes is password, multiline or hex, not %s", f)
+				continue
+			case kind != "string" && kind != "bytes":
+				bad("bounds a String or Bytes, and %s is %s", subject, article(t))
+				continue
+			case !viewsiface.Formats[f]:
+				bad("is email, uri, date, time, password, multiline, host or hex, not %s", f)
 				continue
 			}
 			c["format"] = f
@@ -158,8 +161,8 @@ func (m *Model) constrain(a *schema.Annotations, sites []resolve.Site, subject s
 	}
 }
 
-// bounded says what a type holds for the constraints: "number", "string" or
-// "list", through optionals and aliases, or "".
+// bounded says what a type holds for the constraints: "number", "string",
+// "bytes" or "list", through optionals and aliases, or "".
 func bounded(t SparrowRef) string {
 	for i := 0; i < 8; i++ {
 		switch {
@@ -179,6 +182,8 @@ func bounded(t SparrowRef) string {
 				return "number"
 			case schema.TypeString:
 				return "string"
+			case schema.TypeBytes:
+				return "bytes"
 			}
 			return ""
 		}

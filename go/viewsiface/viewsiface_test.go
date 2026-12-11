@@ -35,7 +35,8 @@ func every() *View {
 		Columns: [][]uint64{{1}, {2}}, Layout: LayoutTable, Parent: []uint64{4}, Group: []uint64{5}, Open: &link, Query: []uint64{0}, Page: &Paging{Token: []uint64{1}, Next: []uint64{2}}, Empty: "None",
 		Actions: []Element{{Tag: ElementAction, Action: Action{Call: Call{Method: 1}, Intent: IntentDestructive, Icon: "trash"}}},
 		Add:     &Form{Action: Action{Call: Call{Method: 2}}, Fields: []FormField{{Path: []uint64{0}, Label: "Name", Help: "Its name", Control: ControlMultiline}}}}
-	return &View{Title: "Parcels", Summary: "All of them", Icon: "package", Input: 6,
+	jobs := Source{Tag: SourceValue, Value: Literal{Tag: LiteralText, Text: "acme.jobs"}}
+	return &View{Title: "Parcels", Summary: "All of them", Icon: "package", Input: 6, Rest: "More",
 		Actions: []Element{{Tag: ElementLink, Link: ViewLink{View: "new"}}},
 		Body: []Element{
 			{Tag: ElementText, Text: ""},
@@ -49,6 +50,8 @@ func every() *View {
 			}}, Result: &Display{}, Then: &link, Intent: IntentPrimary},
 				Fields: []FormField{{Path: []uint64{3}, Options: &things}}, Load: &Call{Method: 1}, Initial: []Assign{{To: []uint64{1}, From: Source{Tag: SourceItem, Path: []uint64{1}}}}}},
 			{Tag: ElementLink, Link: ViewLink{}},
+			{Tag: ElementLink, Link: ViewLink{View: "job", Facet: &jobs, Input: &ViewInput{Set: []Assign{{To: []uint64{}, From: Source{Tag: SourceInput, Path: []uint64{0}}}}}}},
+			{Tag: ElementForm, Form: Form{Action: Action{Call: Call{Method: 6}}, Fields: []FormField{{Path: []uint64{0}, Control: ControlHex}}}},
 			{Tag: ElementSection, Section: Section{Title: "More", Summary: "Others", Icon: "plus", Collapsed: true, Body: []Element{{Tag: ElementText, Text: "x"}}}},
 			{Tag: ElementCollection, Collection: things},
 			{Tag: ElementRecord, Record: Record{Call: &Call{Method: 1}, Path: []uint64{0}, Item: &Item{Title: []uint64{0}}, Groups: []FieldGroup{{Title: "More", Fields: [][]uint64{{1}, {2}}}},
@@ -76,7 +79,7 @@ func TestViewRoundTrip(t *testing.T) {
 			t.Errorf("element %d: decoded\n%+v\nwant\n%+v", i, got.Body[i], want.Body[i])
 		}
 	}
-	if !reflect.DeepEqual(got.Actions, want.Actions) || got.Title != want.Title || got.Summary != want.Summary || got.Icon != want.Icon || got.Input != want.Input {
+	if !reflect.DeepEqual(got.Actions, want.Actions) || got.Title != want.Title || got.Summary != want.Summary || got.Icon != want.Icon || got.Input != want.Input || got.Rest != want.Rest {
 		t.Fatalf("decoded\n%+v\nwant\n%+v", got, want)
 	}
 	if again, _ := Encode(got); string(again) != string(raw) {

@@ -12,24 +12,50 @@ derived: section {
   @display("Drawn method")
   drawn_method: term {{
     A method a derived view has an element for: one the caller is [allowed](#hub.authorization.allowed)
-    to call, whose input is no stream and reaches neither `[4]` nor `dynamic`, and whose
-    output reaches no `[4]`.
+    to call, whose input is no stream, reaches no `dynamic`, and reaches `[4]` only as an
+    [upload](#views.derived.upload)'s does, and whose output is `[4]` itself or reaches none.
+  }}
+
+  @display("Download")
+  download: term {{
+    A [drawn method](#views.derived.drawn_method) whose output is a byte stream, `[4]`: bytes
+    a person saves as a file.
+  }}
+
+  @display("Upload")
+  upload: term {{
+    A [drawn method](#views.derived.drawn_method) whose input is a byte stream, or a struct with
+    exactly one top-level field, required or optional, that is one, beside fields that reach
+    none, after aliases: the bytes of a file a person picks, sent as that stream.
   }}
 
   @display("Nothing to fill")
   nothing_to_fill: term {{
-    An input that is `unit`, or a struct whose fields are all optional or
-    [tombstones](#schema.types.tombstone), after aliases.
+    An input that is `unit`, or a struct whose fields are all optional,
+    [tombstones](#schema.types.tombstone), lists or maps, after aliases: the
+    [JSON form](#bridges.json.json_absent_collection) reads a list or a map left unset as
+    empty.
+  }}
+
+  @display("Paging fields")
+  paging_fields: term {{
+    The parts of a method's input and output that turn its pages: an optional `String` field
+    of the input named `page token` in words and a field of the output named
+    `next page token`, as AIP-158 names them; or else an optional field of the input named
+    `after` and an optional field of the output named `next`, of one type after optionals and
+    whatever it is, a cursor. Each is a top-level field of a struct, after aliases.
   }}
 
   @display("Filter field")
   filter_field: term {{
-    A top-level field of a lister's input, other than its search and page token fields and the
-    key part of a [keyed input](#views.derived.keyed_input) whose thing has a [view of its own](#views.derived.thing),
-    whose type after aliases is a `String`, a number, a `Bool`, a `timestamp`, a `uuid` or an
-    enum: a value a person can type or choose. An input that is such a value itself, rather
-    than a struct, is one filter field, with the empty path. A lister keyed by such a thing is drawn in that
-    thing's view instead.
+    A top-level field of a lister's input, other than its search field, its
+    [paging fields](#views.derived.paging_fields) and the key part of a
+    [keyed input](#views.derived.keyed_input) whose thing has a [view of its own](#views.derived.thing),
+    that is a value a person can type or choose, a `String`, a number, a `Bool`, a `timestamp`,
+    a `uuid`, an enum or a list of one, after aliases and optionals; or that is required,
+    whatever its type. An input that isn't a struct is one filter field, with the empty path,
+    unless it is such a key part. A lister keyed by such a thing is drawn in that thing's view
+    instead.
   }}
 
   @display("Keyed input")
@@ -43,7 +69,7 @@ derived: section {
   @display("Lister")
   lister: term {{
     A [drawn method](#views.derived.drawn_method) of [effect](#views.descriptions.effects.effect)
-    `read`, idempotent, flag 0x1, whose output is a list or set of a [thing](#views.descriptions.roles.thing),
+    `read`, idempotent, flag 0x1, whose input reaches no byte stream, and whose output is a list or set of a [thing](#views.descriptions.roles.thing),
     a struct with exactly one field that is one, a stream of the thing, or a stream of a union
     with exactly one variant of the thing and at most one other variant of its key type. A
     thing's lister in a view is its first such method whose output is a stream, else its first,
@@ -79,7 +105,7 @@ derived: section {
   @display("Main view")
   main: section {
     derived_layout: rule(parts.hub) {
-      must {{ derive a facet's main view as a `View` without `title` and `input`, whose `body` holds first a `link` to each other view the facet authors, by name in ascending order, with no `label` and no `input`; then a `collection` for each thing with a lister whose input has [nothing to fill](#views.derived.nothing_to_fill) but [filter fields](#views.derived.filter_field), in ascending TypeId order of the things; and then, for each service in ascending ID order that has a drawn method these leave out, a `section` titled with the service's [title](#views.descriptions.title) holding the element of each such method in ascending MethodId order }}
+      must {{ derive a facet's main view as a `View` without `title` and `input`, whose `body` holds first a `link` to each other view the facet authors, by name in ascending order, with no `label` and no `input`; then a `collection` for each thing with a lister whose input has [nothing to fill](#views.derived.nothing_to_fill) but [filter fields](#views.derived.filter_field), in ascending TypeId order of the things; then a form to open one by its key, as below, for each thing that has a view of its own and no lister, in ascending TypeId order; and then, for each service in ascending ID order that has a drawn method these leave out, a `section` titled with the service's [title](#views.descriptions.title) holding the element of each such method in ascending MethodId order }}
     }
 
     one_service: rule(parts.hub) {
@@ -109,7 +135,8 @@ derived: section {
     }
 
     thing_pages: rule(parts.hub) {
-      must {{ give a thing's collection a `page` where its lister's input has an optional `String` field named `page token` in words and its output a field named `next page token`, as AIP-158 names them, with `token` and `next` the tags of the two }}
+      must {{ give a thing's collection a `page` where its things are a field of its lister's output and the lister has [paging fields](#views.derived.paging_fields), with `token` and `next` the tags of the two }}
+      then {{ a facet pages by an opaque cursor of any type, as `bytes`, as well as by page tokens }}
     }
 
     thing_commands: rule(parts.hub) {
@@ -117,16 +144,23 @@ derived: section {
     }
 
     shown_on_open: rule(parts.hub) {
-      must {{ derive a `show` whose `call` names the method, with no `set` and no `display`, for any other drawn method that is idempotent and whose input has nothing to fill }}
-      then {{ a server stream among them is a live list as soon as the view opens }}
+      must {{ derive a `show` whose `call` names the method, with no `set` and no `display`, for any other drawn method that is idempotent, of effect `read`, no [download](#views.derived.download), and whose input has nothing to fill }}
+      then {{ a server stream among them is a live list as soon as the view opens, and a call that changes something is made only when a person asks }}
     }
 
     derived_actions: rule(parts.hub) {
       must {{ derive an `action` whose `call` names the method, with nothing else set, for any other drawn method whose input is `unit` }}
+      then {{ a download with nothing to fill is one button, whose bytes the renderer [offers to save](#views.rendering.calls) }}
     }
 
     derived_forms: rule(parts.hub) {
       must {{ derive a `form` whose `call` names the method, with nothing else set, for every other drawn method }}
+      then {{ an [upload](#views.derived.upload) is a form whose byte stream is a file entry ([calls](#views.rendering.calls)) }}
+    }
+
+    open_by_key: rule(parts.hub) {
+      must {{ derive, to open one by its key, for a thing that has a [view of its own](#views.derived.thing) and that no drawn method lists, a `form` whose `call` names its getter with no `set`, and whose `then` links to the thing's view with its key set from the result's field of role `id`, as an entry's `open` does }}
+      then {{ a thing a facet can get but not list is reached from the main view, its key asked with the choices a key entry offers ([calls](#views.rendering.calls)) }}
     }
   }
 
@@ -158,8 +192,8 @@ derived: section {
   @display("Canonical cases")
   cases: section {
     | The published test vectors cover these cases at least. Each is one facet `acme.cases`
-    | with one service and the method given, for a caller with `use` on it unless the case
-    | says otherwise.
+    | with one service and the method given, named `get`, so of effect `read` unless the case
+    | says otherwise, for a caller with `use` on it unless the case says otherwise.
     |
     | | Method                                                          | Element                             |
     | | --------------------------------------------------------------- | ----------------------------------- |
@@ -173,7 +207,12 @@ derived: section {
     | | idempotent, input `unit`, output `[3, T]`                        | `show` of the call, a live list     |
     | | not idempotent, input `unit`, output `[3, T]`                    | `action`                            |
     | | input `[3, T]`                                                  | none                                |
-    | | output `[4]`                                                    | none                                |
+    | | idempotent, input `unit`, output `[4]`                          | `action`, a download                |
+    | | input a struct with a required field and a field `[4]`          | `form`, an upload                   |
+    | | input `[4]`                                                     | `form`, an upload                   |
+    | | input a struct with two fields `[4]`                            | none                                |
+    | | idempotent, effect `update`, input `unit`                       | `action`                            |
+    | | idempotent, input a struct with a required list                 | `show` of the call                  |
     | | input reaching `dynamic`                                        | none                                |
     | | annotated `"sparrow.level": "manage"`, caller with `use`        | none                                |
     | | annotated `"sparrow.level": "manage"`, caller with `manage`     | `form` or `show`, as without it     |

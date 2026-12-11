@@ -40,7 +40,7 @@ no_code: nongoal {{
   [code](#views.code) the facet brings as an asset and the view names.
 }}
 
-| A [view](#views.model.view) is a typed Sparrow value, of the types of the `sparrow.views` v2.1
+| A [view](#views.model.view) is a typed Sparrow value, of the types of the `sparrow.views` v2.2
 | interface, that says what to show of one facet and which of its calls to make: collections
 | of the things the facet keeps, a thing's record, content, metrics, notices, forms over a
 | method's input, commands, links to other views, sections and tabs. Each element says what
@@ -50,7 +50,9 @@ no_code: nongoal {{
 | call means, so a web page, an editor, a terminal and an agent each draw it in their own way
 | and style. It names the facet's
 | methods and fields by id rather than repeating them, so the facet's schema and its
-| [descriptions](#views.descriptions) give every label, choice and check. A
+| [descriptions](#views.descriptions) give every label, choice and check. A link may lead to
+| another facet's view, and a key that names another facet's thing
+| [leads there](#views.descriptions.references), so a system of many facets is used as one. A
 | [renderer](#parts.renderer) draws it and makes the calls; nothing in a view runs. Where a
 | facet wants a screen or a command of its own, a view's `embed` names a web asset and its
 | manifest a module, which a client runs once the person approves them ([code](#views.code)).

@@ -4,7 +4,9 @@ model: section {
   | one facet, the facet it was opened for, and every id in it is of that facet: a `method` is
   | a MethodId, `input` a TypeId, and each step of a [path](#views.model.path) a field's or
   | variant's tag. So a view needs no copy of the schema, and a renderer reads it against the
-  | facet's definition in its current schema.
+  | facet's definition in its current schema. A [link](#views.model.view_inputs) may open a
+  | view of another facet, which it names; it makes none of that facet's calls and names none
+  | of its ids, and the view it opens is that facet's.
   |
   | A JSON form of a view, as the [HTTP bridge](#bridges.http) carries it, for a facet whose
   | method 0 lists parcels and whose method 1 cancels one:
@@ -115,13 +117,40 @@ model: section {
     | A view that takes an input, as a parcel's view takes the parcel's id, says its type in
     | `input`. A `ViewLink` names the same type in its `input` and fills it as a call's `set`
     | fills a method's input, so a renderer has the input before it opens the view.
+    |
+    | A link with a `facet` opens a view of that facet, as a job's view of the facet that keeps
+    | jobs, from an action that started the job. Its ids are another facet's, which the view
+    | doesn't know, so it sets the opened view's whole input from one value, a key, and leaves
+    | `input.type` out: the opened view's own `input` types it.
+    |
+    | ```json
+    | {"action": {"call": {"method": 4, "set": [{"to": [0], "from": {"item": [0]}}]},
+    |   "then": {"facet": {"value": {"text": "acme.jobs"}}, "view": "job",
+    |            "input": {"set": [{"to": [], "from": {"item": [0]}}]}}}}
+    | ```
 
     link_builds_input: rule(parts.renderer) {
-      must {{ build the input a `ViewLink` opens a view with from its `input.set`, as it fills a call's input, starting from an empty value of the type `input.type` }}
+      must {{ build the input a `ViewLink` opens a view with from its `input.set`, as it fills a call's input, starting from an empty value of the type `input.type`, or, for another facet's view, of the `input` type of the view it opened }}
+    }
+
+    link_facet: rule(parts.renderer) {
+      must {{ open a link's view on the [named facet](#views.descriptions.references.named_facet) of the text its `facet` source gives, as a `Literal`'s `text` or a `String` at hand, by the rules for [which facet serves it](#views.serving), and on the view's own facet where `facet` is left out or names that facet }}
+    }
+
+    other_facet_input: rule(parts.renderer) {
+      if {{ a link to another facet's view has an `input.type`, or an `input.set` other than one `Assign` whose `to` is empty and whose source reaches a value of a built-in type after aliases and optionals, or a `facet` source that reaches no `String` }}
+      must {{ count the link as unresolved }}
+      then {{ the input crosses from one facet to another as a value both read alike, a key }}
+    }
+
+    unlisted_facet: rule(parts.renderer) {
+      if {{ the caller's schema lists no facet of the name a link's `facet` gives }}
+      must {{ draw the link's label, or else the name, with no way to open it }}
+      then {{ a link never leads past what the caller may see }}
     }
 
     input_types_match: rule(parts.renderer) {
-      if {{ the view a link opened takes no input or another type than the link built, or the link built none and the view takes one }}
+      if {{ the view a link opened takes no input or another type than the link built, after aliases and optionals for another facet's view, or the link built none and the view takes one }}
       must {{ draw a note saying so in place of the view }}
     }
 

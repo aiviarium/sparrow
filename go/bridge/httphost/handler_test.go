@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -45,6 +46,28 @@ func sensor() *nd.Facet {
 		return nil, &session.Error{Code: status.Unavailable, Message: "sensor offline"}
 	})
 	svc.Method("broken", nd.Unit, nd.Stream(reading), func(ctx context.Context, c *session.ServerCall) (any, error) {
+		return nil, &session.Error{Code: status.NotReady, Message: "warming up"}
+	})
+	// Byte methods: an upload with a name beside its bytes, a download and
+	// one whose download fails before its first byte.
+	snapshot := b.Struct("Snapshot", nd.Field("name", nd.String), nd.Field("data", nd.ByteStream()))
+	svc.Method("saveSnapshot", snapshot, nd.String, func(ctx context.Context, c *session.ServerCall) (any, error) {
+		in, err := c.Input()
+		if err != nil {
+			return nil, err
+		}
+		st := in.(value.Struct)
+		data, err := io.ReadAll(c.Reader(uint64(st[1].(value.Token))))
+		return fmt.Sprintf("%s:%s", st[0], data), err
+	})
+	svc.Method("exportReadings", nd.Uint, nd.ByteStream(), func(ctx context.Context, c *session.ServerCall) (any, error) {
+		in, err := c.Input()
+		if err != nil {
+			return nil, err
+		}
+		return nil, c.Writer(ctx, 0).WriteAll([]byte(strings.Repeat("r", int(in.(uint64)))))
+	}, nd.Annotate(viewsiface.AnnotationMediaType, cbor.AppendText(nil, "text/csv")))
+	svc.Method("exportBroken", nd.Unit, nd.ByteStream(), func(ctx context.Context, c *session.ServerCall) (any, error) {
 		return nil, &session.Error{Code: status.NotReady, Message: "warming up"}
 	})
 	return b.MustBuild()
@@ -280,6 +303,38 @@ func TestStreamErrors(t *testing.T) {
 	problemOf(t, resp, body, 503, "not_ready")
 }
 
+// Byte methods on their default routes (sparrow.bridges.http.host.byte_routes).
+func TestByteRoutes(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, hosting(60, false))
+	const call = "/sparrow/call/acme.sensor/"
+	octets := map[string]string{"Content-Type": "application/octet-stream"}
+	resp, body := e.do(t, "POST", call+"saveSnapshot?input=%7B%22name%22%3A%22north%22%7D", "alice", octets, "0123")
+	if resp.StatusCode != 200 || strings.TrimSpace(body) != `"north:0123"` {
+		t.Fatalf("upload: %d %q", resp.StatusCode, body)
+	}
+	resp, body = e.do(t, "POST", call+"saveSnapshot?input=%7B", "alice", octets, "0123")
+	problemOf(t, resp, body, 400, "invalid_argument")
+	resp, body = e.do(t, "POST", call+"exportReadings", "alice", nil, "5")
+	if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "text/csv" || body != "rrrrr" {
+		t.Fatalf("download: %d %s %q", resp.StatusCode, resp.Header.Get("Content-Type"), body)
+	}
+	resp, body = e.do(t, "POST", call+"exportBroken", "alice", nil, "")
+	problemOf(t, resp, body, 503, "not_ready")
+	// The document says how (sparrow.bridges.http.openapi.openapi_bytes).
+	_, body = e.do(t, "GET", "/sparrow/openapi.json", "alice", nil, "")
+	paths := jsonOf(t, body).(map[string]any)["paths"].(map[string]any)
+	up := paths[call+"saveSnapshot"].(map[string]any)["post"].(map[string]any)
+	if up["x-sparrow-upload"] != "data" || up["x-sparrow-input"].(map[string]any)["$ref"] != "#/components/schemas/acme.sensor.Snapshot" ||
+		up["requestBody"].(map[string]any)["content"].(map[string]any)["application/octet-stream"] == nil {
+		t.Fatalf("upload %v", up)
+	}
+	down := paths[call+"exportReadings"].(map[string]any)["post"].(map[string]any)
+	if down["responses"].(map[string]any)["200"].(map[string]any)["content"].(map[string]any)["text/csv"] == nil {
+		t.Fatalf("download %v", down)
+	}
+}
+
 func TestRefusals(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, hosting(60, false))
@@ -438,7 +493,8 @@ func TestOpenAPI(t *testing.T) {
 	}
 	want := []string{"acme.parcels/getParcel", "acme.parcels/getParcel/http", "acme.parcels/createLabel", "acme.parcels/createLabel/http",
 		"acme.parcels/watchParcel", "acme.parcels/watchParcel/http", "acme.parcels/uploadScans", "acme.parcels/labelImage",
-		"acme.parcels/labelImage/http", "acme.parcels/acknowledge", "acme.sensor/readings", "acme.sensor/broken"}
+		"acme.parcels/labelImage/http", "acme.parcels/acknowledge", "acme.sensor/readings", "acme.sensor/broken",
+		"acme.sensor/saveSnapshot", "acme.sensor/exportReadings", "acme.sensor/exportBroken"}
 	if len(ids) != len(want) {
 		t.Fatalf("operations %v, want %v", ids, want)
 	}
@@ -538,6 +594,7 @@ func TestOpenAPIForRenderers(t *testing.T) {
 	}
 	sc := (&schema.Schema{Format: schema.Format, Name: "hub", Annotations: schema.Annotations{}, Facets: []schema.Facet{
 		build(crates, func(f *schema.Facet) {
+			f.Implements = []byte{9, 9}
 			for i := range f.Sigils {
 				if f.Sigils[i].ID == sigils["on_the_way"] {
 					f.Sigils[i].Annotations["sparrow.title"] = text("On the way")
@@ -547,6 +604,8 @@ func TestOpenAPIForRenderers(t *testing.T) {
 		build(plain, nil),
 		build(own, func(f *schema.Facet) { f.Implements = viewsiface.InterfaceHash() }),
 	}}).Canonical()
+	ifaces := cbor.AppendBytes(cbor.AppendMapHead(nil, 1), []byte{9, 9})
+	sc.Annotations["sparrow.interfaces"] = cbor.AppendText(cbor.AppendText(cbor.AppendArrayHead(ifaces, 2), "acme.crate"), "1.0.0")
 
 	doc := httphost.OpenAPI(sc, false, func(f *schema.Facet) []string {
 		if f.Name == "acme.crates" {
@@ -572,7 +631,7 @@ func TestOpenAPIForRenderers(t *testing.T) {
 		tags[tag.(map[string]any)["name"].(string)] = tag.(map[string]any)
 	}
 	if got, want := tags["acme.crates"], map[string]any{"name": "acme.crates", "x-sparrow-version": "2.1.0", "x-sparrow-title": "Crates",
-		"x-sparrow-icon": "package", "x-sparrow-views": []any{"audit", "summary", "track"}}; !reflect.DeepEqual(got, want) {
+		"x-sparrow-icon": "package", "x-sparrow-views": []any{"audit", "summary", "track"}, "x-sparrow-interface": "acme.crate"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("the tag of acme.crates is %v, want %v", got, want)
 	}
 	if got, want := tags["acme.plain"], map[string]any{"name": "acme.plain", "x-sparrow-version": "1.0.0", "x-sparrow-title": "acme.plain", "x-sparrow-code": []any{
@@ -611,7 +670,8 @@ func TestOpenAPISemantics(t *testing.T) {
 	b := nd.NewFacet("acme.notes", "1.0.0")
 	noteID := b.Alias("NoteId", nd.String)
 	state, sigils := b.Enum("NoteState", "open", "failed")
-	note := b.Struct("Note", nd.Field("id", noteID), nd.Field("title", nd.String), nd.Field("size", nd.Int), nd.Field("state", state))
+	userID := b.Alias("UserId", nd.String)
+	note := b.Struct("Note", nd.Field("id", noteID), nd.Field("title", nd.String), nd.Field("size", nd.Int), nd.Field("state", state), nd.Field("owner", userID))
 	svc := b.Service("notes")
 	svc.Method("listNotes", nd.Unit, nd.List(note), nil, nd.Idempotent())
 	svc.Method("getNote", b.Struct("GetNote", nd.Field("id", noteID)), note, nil, nd.Idempotent())
@@ -625,6 +685,9 @@ func TestOpenAPISemantics(t *testing.T) {
 	}
 	for i := range f.Types {
 		td := &f.Types[i]
+		if td.Name == "UserId" {
+			td.Annotations[viewsiface.AnnotationRef], _ = cbor.Encode(map[string]any{"facet": "acme.users", "view": "user"})
+		}
 		if td.Name == "Note" {
 			td.Annotations["sparrow.icon"] = text("notebook")
 			for j := range td.Fields {
@@ -658,6 +721,13 @@ func TestOpenAPISemantics(t *testing.T) {
 	}
 	if props["size"].(map[string]any)["x-sparrow-unit"] != "By" || props["size"].(map[string]any)["x-sparrow-role"] != nil {
 		t.Errorf("size is %v", props["size"])
+	}
+	ref := map[string]any{"facet": "acme.users", "view": "user"}
+	if got := props["owner"].(map[string]any)["x-sparrow-ref"]; !reflect.DeepEqual(got, ref) {
+		t.Errorf("the ref of owner is %v", got)
+	}
+	if got := schemas["acme.notes.UserId"].(map[string]any)["x-sparrow-ref"]; !reflect.DeepEqual(got, ref) {
+		t.Errorf("the ref of UserId is %v", got)
 	}
 	if n["x-sparrow-icon"] != "notebook" {
 		t.Errorf("the icon of Note is %v", n["x-sparrow-icon"])

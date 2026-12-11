@@ -178,11 +178,12 @@ types: package(version = "3.0") {
   /// An I-Regexp (RFC 9485) that the whole text of a `String` matches.
   pattern(re: String): annotation(on = [member, param])
 
-  /// What a `String` holds, as `@format(email)`.
+  /// What a `String` holds, as `@format(email)`, or how a person reads and
+  /// types `Bytes`, as `@format(hex)`.
   format(f: Format): annotation(on = [member, param])
 
   /// The formats of `@format`.
-  Format: enum("email", "uri", "date", "time", "password", "multiline", "host")
+  Format: enum("email", "uri", "date", "time", "password", "multiline", "host", "hex")
 
   /// What part a member plays in its record, as `@role(title)`: a renderer
   /// draws a thing's entry and heading by it. A facet carries it as
@@ -190,7 +191,7 @@ types: package(version = "3.0") {
   role(r: Role): annotation(on = [member, param, type])
 
   /// The roles of `@role`.
-  Role: enum("id", "title", "subtitle", "summary", "body", "media_type", "status", "progress", "created", "updated", "time", "person", "image", "url", "tag", "parent")
+  Role: enum("id", "title", "subtitle", "summary", "body", "media_type", "status", "progress", "created", "updated", "time", "person", "image", "url", "tag", "parent", "facet")
 
   /// How the value of an enum or the variant of a union is meant, as
   /// `@tone(critical)`: a renderer draws it in the colours of its tone. A
@@ -204,10 +205,10 @@ types: package(version = "3.0") {
   /// carries it as `sparrow.unit`.
   unit(u: String): annotation(on = [member, param, type])
 
-  /// What the content of a `String` or `Bytes` member or alias is, as
-  /// `@media_type("text/markdown")`. A facet carries it as
-  /// `sparrow.media_type`.
-  media_type(t: String): annotation(on = [member, param, type])
+  /// What the content of a `String` or `Bytes` member or alias is, or of the
+  /// byte stream a call answers, as `@media_type("text/markdown")`. A facet
+  /// carries it as `sparrow.media_type`.
+  media_type(t: String): annotation(on = [member, param, type, call])
 
   /// What a call does to the things it reaches, as `@effect(delete)`. A
   /// facet carries it as `sparrow.effect`.
@@ -215,6 +216,13 @@ types: package(version = "3.0") {
 
   /// The effects of `@effect`.
   Effect: enum("read", "create", "update", "delete", "run")
+
+  /// The thing of another facet a key names, as
+  /// `@ref(facet = "acme.jobs", view = "job")`: the facet that keeps it and
+  /// the name of its view of one. A renderer draws the key as a way to that
+  /// view, and offers that facet's things where a person enters one. A facet
+  /// carries it as `sparrow.ref`.
+  ref(facet: String, view: String): annotation(on = [member, param, type])
 
   /// A moment in time.
   Timestamp: type

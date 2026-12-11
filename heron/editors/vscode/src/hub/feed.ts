@@ -1,10 +1,10 @@
 // The calls a view keeps running, the same for a tree and for a webview: a
 // result or the items of a stream read into what to show, with the state of
 // the call beside it.
-import { emptyFilters, entriesOf, inputOf, keep, nextToken, type CollectionNode, type Entry, type Facet, type Method } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { choicesOf, emptyFilters, entriesOf, inputOf, keep, lookupIn, nextToken, type CollectionNode, type Entry, type Facet, type Lookup, type Method, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { problemV } from "./blocks";
-import type { Calls } from "./hub";
-import type { Status } from "./protocol";
+import type { Calls, Hub } from "./hub";
+import type { ChoiceV, Status } from "./protocol";
 
 /** One call at a time, made again on request, whose state is `status`. */
 export class Run {
@@ -57,8 +57,8 @@ export class Run {
 export class CollectionFeed {
   entries: Entry[] = [];
   query?: string;
-  /** The token of the next page, where there is one. */
-  next?: string;
+  /** The token of the next page, of whatever type, where there is one. */
+  next?: unknown;
   private readonly run: Run;
 
   constructor(
@@ -87,7 +87,7 @@ export class CollectionFeed {
 
   /** The next page, where the last result named one. */
   more(): Promise<void> {
-    return this.next ? this.read(this.next, false) : Promise.resolve();
+    return this.next !== undefined ? this.read(this.next, false) : Promise.resolve();
   }
 
   search(text: string): Promise<void> {
@@ -104,7 +104,7 @@ export class CollectionFeed {
     this.run.stop();
   }
 
-  private async read(token: string | undefined, fresh: boolean): Promise<void> {
+  private async read(token: unknown, fresh: boolean): Promise<void> {
     const { model } = this.calls;
     const node = this.node;
     if (!node.me) {
@@ -127,7 +127,7 @@ export class CollectionFeed {
         if (node.stream) this.entries = keep(model, node, this.entries, x);
         else {
           const got = entriesOf(model, node, x);
-          this.entries = token ? [...this.entries, ...got] : got;
+          this.entries = token !== undefined ? [...this.entries, ...got] : got;
           this.next = nextToken(model, node, x);
         }
       },
@@ -143,4 +143,41 @@ export async function optionsOf(calls: Calls, node: CollectionNode): Promise<{ t
   await feed.load();
   if (feed.status.state !== "done") return undefined;
   return feed.entries.flatMap((e) => (e.id === undefined ? [] : [{ title: e.title, value: e.id }]));
+}
+
+/** The main view of a facet as the hub first serves it, the stream it came on let go; none where it can't be had. */
+export async function mainView(hub: Pick<Hub, "views">, facet: string): Promise<ViewJson | undefined> {
+  const ac = new AbortController();
+  try {
+    for await (const s of hub.views(facet, "", undefined, ac.signal)) return s.view;
+  } catch {
+    /* no view, no choices */
+  } finally {
+    ac.abort();
+  }
+  return undefined;
+}
+
+/** Where an entry of a key finds its things: the collection of the main view of the facet that keeps them (key_options), found once. */
+export class Lookups {
+  private found = new Map<string, Promise<CollectionNode | undefined>>();
+  constructor(
+    private readonly calls: Calls,
+    private readonly main: ((facet: string) => Promise<ViewJson | undefined>) | undefined,
+  ) {}
+
+  /** The things an entry's lookup offers, narrowed by `query` where its collection has a search; none where there are none to offer. */
+  async choices(lookup: Lookup, query = ""): Promise<{ options: ChoiceV[]; search: boolean } | undefined> {
+    const main = this.main;
+    if (!main) return undefined;
+    const key = JSON.stringify(lookup);
+    let at = this.found.get(key);
+    if (!at) this.found.set(key, (at = main(lookup.facet).then((v) => lookupIn(this.calls.model, lookup, v))));
+    const c = await at;
+    if (!c || c.stream) return undefined;
+    const feed = new CollectionFeed(this.calls, c, () => {});
+    if (c.query && query.trim()) feed.query = query.trim();
+    await feed.load();
+    return feed.status.state === "done" ? { options: choicesOf(feed.entries), search: !!c.query } : undefined;
+  }
 }

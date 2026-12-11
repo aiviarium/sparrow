@@ -83,7 +83,20 @@ http: section {
     }
 
     content_types: rule(parts.hub) {
-      must {{ refuse on a default route a method other than `POST` with `405` and `Allow: POST`, and a request whose content type is neither absent nor `application/json`, `application/x-ndjson` or `text/plain` with `415` }}
+      must {{ refuse on a default route a method other than `POST` with `405` and `Allow: POST`, and a request whose content type is neither absent nor `application/json`, `application/x-ndjson` or `text/plain` with `415`, but for an upload's body, whatever its content type }}
+    }
+
+    @display("Byte method")
+    byte_method: term {{
+      A unary method, neither a notification nor a stream of items, that is a download, an
+      upload or both: a download's output is a byte stream, `[4]`, and an upload's input is a
+      byte stream, or a struct with exactly one top-level field, required or optional, that is
+      one, after aliases; and no other part of its input or output reaches a byte stream.
+    }}
+
+    byte_routes: rule(parts.hub) {
+      must {{ serve a [byte method](#bridges.http.host.byte_method) on its default route alone: for an upload, read the byte stream from the request body as it arrives and the rest of the input from the query parameter `input`, the JSON form of the input without the byte stream's field, `{}` where it's left out, and nothing else for an input that is the byte stream itself; for a download that is no upload, read its input from the body as any default route does; for a download, answer with the bytes as the body, as they arrive, under the method's `sparrow.media_type` or else `application/octet-stream`, and end the response early where the stream fails after the response has begun }}
+      then {{ a person downloads and uploads files through the bridge, as a [view](#views.rendering.calls) offers them }}
     }
 
     unknown_routes: rule(parts.hub) {
@@ -109,7 +122,7 @@ http: section {
     }
 
     request_limits: rule(parts.hub) {
-      must {{ refuse a request body over 1 MiB with `message_too_large`, and end a call whose output isn't a stream after 60 s or the deadline its protocol gives, whichever is sooner }}
+      must {{ refuse a request body over 1 MiB with `message_too_large`, other than the bytes of an upload, and end a call whose output isn't a stream and that is no [byte method](#bridges.http.host.byte_method) after 60 s or the deadline its protocol gives, whichever is sooner }}
     }
   }
 
@@ -124,8 +137,8 @@ http: section {
     }
 
     openapi_facet: rule(parts.hub) {
-      must {{ write on a facet's tag its version as `x-sparrow-version`, its [title](#views.descriptions.title) as `x-sparrow-title`, and, where it has one, its `sparrow.icon` as `x-sparrow-icon` }}
-      then {{ a renderer lists facets by title and icon, with their versions, without reading their schemas }}
+      must {{ write on a facet's tag its version as `x-sparrow-version`, its [title](#views.descriptions.title) as `x-sparrow-title`, where it has one, its `sparrow.icon` as `x-sparrow-icon`, and where it implements an interface the schema's `sparrow.interfaces` names, that interface's name as `x-sparrow-interface` }}
+      then {{ a renderer lists facets by title and icon, with their versions, and the facets of one interface together ([finding a view](#views.rendering.finding)), without reading their schemas }}
     }
 
     openapi_view_names: rule(parts.hub) {
@@ -149,8 +162,13 @@ http: section {
     }
 
     openapi_semantics: rule(parts.hub) {
-      must {{ write on the schema of each field of a struct that has a [role](#views.descriptions.roles.role) `x-sparrow-role`, its role's name, whether it comes from an annotation or from the field's name; on a number's schema its `sparrow.unit` as `x-sparrow-unit`, and on a `bytes` field's its `sparrow.media_type` as `contentMediaType`; on the schema of an enum `x-sparrow-tones` and `x-sparrow-icons`, the `sparrow.tone` and the `sparrow.icon` of each value that has one under its name in the JSON form, and on a union's the same of its variants; on a type's schema its `sparrow.icon` as `x-sparrow-icon`; and on a method's default route its [effect](#views.descriptions.effects.effect) as `x-sparrow-effect` and its `sparrow.icon` as `x-sparrow-icon` }}
+      must {{ write on the schema of each field of a struct that has a [role](#views.descriptions.roles.role) `x-sparrow-role`, its role's name, whether it comes from an annotation or from the field's name; on a number's schema its `sparrow.unit` as `x-sparrow-unit`, and on a `bytes` field's its `sparrow.media_type` as `contentMediaType`; on the schema of an enum `x-sparrow-tones` and `x-sparrow-icons`, the `sparrow.tone` and the `sparrow.icon` of each value that has one under its name in the JSON form, and on a union's the same of its variants; on a type's schema its `sparrow.icon` as `x-sparrow-icon`; on the schema of a field or an alias its `sparrow.ref`, the field's or else its alias's, as `x-sparrow-ref`, an object of its `facet` and `view`; and on a method's default route its [effect](#views.descriptions.effects.effect) as `x-sparrow-effect` and its `sparrow.icon` as `x-sparrow-icon` }}
       then {{ a renderer that reads the document draws by roles, tones, units, media types and effects without the facet's schema }}
+    }
+
+    openapi_bytes: rule(parts.hub) {
+      must {{ describe the default route of a [byte method](#bridges.http.host.byte_method) as it's served: an upload's request body as `application/octet-stream`, its other fields as the query parameter `input` of the content `application/json`, where it has others, the schema of its whole input as the operation's `x-sparrow-input` and the name of its byte stream's field as `x-sparrow-upload`, empty for an input that is the byte stream itself; and a download's success response as the method's `sparrow.media_type` or else `application/octet-stream`, with an empty schema }}
+      then {{ a renderer draws an upload's form from the input the method declares, the byte stream's field as a file }}
     }
 
     openapi_private: rule(parts.hub) {
