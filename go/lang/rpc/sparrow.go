@@ -96,6 +96,9 @@ type SparrowFacet struct {
 	Assets     []File
 	// svcIface marks a service interface: no annotations, ids from the lock.
 	svcIface bool
+	// described marks an interface whose definitions a facet that
+	// implements it has described.
+	described bool
 }
 
 // HashHex is the facet or interface hash in lower-case hex.
@@ -1651,6 +1654,7 @@ func (m *Model) assembleSparrow(f *SparrowFacet) {
 		}
 	}
 	if f.Implements != nil {
+		f.describeInherited(b)
 		// The interface's services, with every method annotation the
 		// facet gives.
 		var taken []*SparrowService
@@ -1713,6 +1717,58 @@ func (m *Model) assembleSparrow(f *SparrowFacet) {
 	f.Def = def
 	f.Retired = def.Retired
 	m.flagsFrom(f, def.Services)
+}
+
+// describeInherited gives the facet's copies of its interface's definitions
+// the descriptions the tree writes them: the doc comments as the facet's doc
+// key says, and what describe wrote. The interface has none of them.
+func (f *SparrowFacet) describeInherited(b *builder) {
+	copyTo := func(a *schema.Annotations, doc string, from schema.Annotations) {
+		if len(from) == 0 && (doc == "" || f.DocKey == "") {
+			return
+		}
+		if *a == nil {
+			*a = schema.Annotations{}
+		}
+		f.doc(*a, doc)
+		maps.Copy(*a, from)
+	}
+	for _, t := range f.Implements.Types {
+		def := b.typeByID(t.ID)
+		if def == nil {
+			continue
+		}
+		copyTo(&def.Annotations, t.Doc, t.Annotations)
+		for _, x := range t.Fields {
+			for i := range def.Fields {
+				if def.Fields[i].Tag == x.Tag {
+					copyTo(&def.Fields[i].Annotations, x.Doc, x.Annotations)
+				}
+			}
+		}
+	}
+	for _, s := range f.Implements.Sigils {
+		a := b.SigilAnnotations(s.ID)
+		doc := ""
+		if s.Node != nil {
+			doc = DocOf(s.Node)
+		}
+		copyTo(&a, doc, s.Annotations)
+	}
+	for _, isvc := range f.Implements.Services {
+		sb := b.LookupService(isvc.Name)
+		if sb == nil {
+			continue
+		}
+		copyTo(&sb.svc.Annotations, isvc.Doc, isvc.Annotations)
+		for _, bm := range sb.Methods() {
+			for _, me := range isvc.Methods {
+				if me.ID == bm.ID {
+					copyTo(&bm.Annotations, DocOf(me.Op), me.Annotations)
+				}
+			}
+		}
+	}
 }
 
 // reported reports whether reading the facet reported an error, so it

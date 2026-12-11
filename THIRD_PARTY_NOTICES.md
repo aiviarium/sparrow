@@ -131,3 +131,7 @@ SOFTWARE.
 - `github.com/santhosh-tekuri/jsonschema`, `google.golang.org/grpc` (Copyright 2014 gRPC authors) and `github.com/bufbuild/protocompile` (Copyright 2020-2024 Buf Technologies, Inc.), all under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). grpc-go's `NOTICE.txt` only repeats the licence.
 
 `go/bridge/oracle/testdata` holds two JSON files as published, without changes: the OpenRPC meta-schema (`@open-rpc/meta-schema` 1.14.9, the OpenRPC authors) and the JSON Schema meta-schema it refers to (`@json-schema-tools/meta-schema` 1.8.3, the json-schema-tools authors), both under the Apache License, Version 2.0. The tests load them as they are, apart from a `$schema` line that the validator can't resolve offline.
+
+## Codicons
+
+The VS Code extension in `heron/editors/vscode` ships `codicon.ttf` from `@vscode/codicons` (https://github.com/microsoft/vscode-codicons), the icon font VS Code draws its own icons with, for the webviews of the views it opens. Codicons are Copyright (c) Microsoft Corporation, under the Creative Commons Attribution 4.0 International license (https://creativecommons.org/licenses/by/4.0/legalcode); the package's `LICENSE` holds the text. The font is not changed.

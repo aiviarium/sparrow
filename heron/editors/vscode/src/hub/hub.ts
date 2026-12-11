@@ -1,0 +1,135 @@
+// One hub the extension is a client of: its address, its login, its calls,
+// and the model of its OpenAPI document, read when it's first needed and
+// again on a refresh.
+import { describe, openBody, viewsRoute, type Facet, type Method, type Model, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { discover, HubLogin, pickIssuer, signIn, type Secrets } from "./auth";
+import { Problem, Transport, type Fetch } from "./transport";
+
+export type { Facet, Model };
+
+/** The calls a view makes, against the model they were resolved with. */
+export interface Calls {
+  model: Model;
+  /** The result of a call, or for a method that answers a stream an iterator of its items. */
+  call(me: Method, input: unknown, signal: AbortSignal): Promise<unknown>;
+}
+
+/** A view the hub served, with the calls it was resolved for. */
+export interface Served {
+  view: ViewJson;
+  calls: Calls;
+  /** Said above the view, where the hub's own view of a facet stands in for the facet's. */
+  said?: string;
+}
+
+/** The refusals after which the hub's own view of a facet is asked for instead. */
+const standIn = ["permission_denied", "not_found", "unimplemented"];
+
+/** What a hub's OpenAPI document says of its facets. */
+export const readModel = (doc: unknown): Model => describe(doc);
+
+/** How long the hub has to answer for its OpenAPI document. */
+const loadTimeout = 15_000;
+
+export class Hub {
+  readonly login: HubLogin;
+  readonly transport: Transport;
+  private loaded: Promise<Model> | undefined;
+
+  constructor(
+    readonly url: string,
+    secrets: Secrets,
+    private readonly f: Fetch = fetch,
+  ) {
+    this.login = new HubLogin(url, secrets, f);
+    this.transport = new Transport(url, this.login, f);
+  }
+
+  /** The hub's facets for the caller, read once until `reload`. A failure is kept as well, so a refresh asks again. */
+  model(): Promise<Model> {
+    this.loaded ??= this.transport.openapi(AbortSignal.timeout(loadTimeout)).then(readModel);
+    return this.loaded;
+  }
+
+  reload(): void {
+    this.loaded = undefined;
+  }
+
+  callsOf(model: Model): Calls {
+    return { model, call: (me, input, signal) => this.transport.call(model, me, input, signal) };
+  }
+
+  /**
+   * The views of a facet as the hub serves them: the first, and each that
+   * follows it while the stream stays open, read with the schema as it is by
+   * then. It falls back to the hub's own view of the facet where the facet's
+   * own aren't available.
+   */
+  async *views(listed: string, name: string, input: { type: number; value: unknown } | undefined, signal: AbortSignal): AsyncGenerator<Served> {
+    let model = await this.model();
+    let route = viewsRoute(model, listed);
+    let said: string | undefined;
+    for (;;) {
+      let first = true;
+      try {
+        if (!route.me) throw new Problem({ code: "unimplemented", detail: "the hub has no views facet" });
+        const items = (await this.transport.call(model, route.me, openBody(route, name, input), signal)) as AsyncIterable<ViewJson>;
+        for await (const view of items) {
+          if (!first) {
+            this.reload();
+            model = await this.model();
+          }
+          first = false;
+          yield { view, calls: this.callsOf(model), said };
+        }
+        return;
+      } catch (e) {
+        if (route.fallback && e instanceof Problem && standIn.includes(e.problem.code ?? "")) {
+          route = route.fallback;
+          said = "The facet's own views aren't available; this is the hub's view of it.";
+          continue;
+        }
+        throw e;
+      }
+    }
+  }
+
+  /** Signs in at the hub's issuer, with `open` showing the person its page. */
+  async signIn(open: (url: string) => PromiseLike<unknown>, signal?: AbortSignal): Promise<void> {
+    const issuer = pickIssuer(await discover(this.f, this.url, signal));
+    if (!issuer) throw new Error("This hub offers no sign-in.");
+    await this.login.keep(await signIn(this.f, issuer, open, signal));
+    this.reload();
+  }
+
+  async signOut(): Promise<void> {
+    await this.login.signOut();
+    this.reload();
+  }
+}
+
+/** Whether a failure is the hub's refusal of the caller, which `Sparrow: Sign In` answers. */
+export const unauthenticated = (e: unknown): boolean => e instanceof Problem && (e.problem.code === "unauthenticated" || e.problem.status === 401);
+
+/** The hubs of the `sparrow.hubs` setting, each made once. */
+export class Hubs {
+  private byUrl = new Map<string, Hub>();
+
+  constructor(
+    private readonly secrets: Secrets,
+    private readonly f: Fetch = fetch,
+  ) {}
+
+  /** The hub at an address. */
+  at(url: string): Hub {
+    let h = this.byUrl.get(url);
+    if (!h) this.byUrl.set(url, (h = new Hub(url, this.secrets, this.f)));
+    return h;
+  }
+
+  /** Keeps the hubs of these addresses, and lets go of the others. */
+  sync(urls: string[]): Hub[] {
+    for (const url of this.byUrl.keys()) if (!urls.includes(url)) this.byUrl.delete(url);
+    return urls.map((u) => this.at(u));
+  }
+}

@@ -1306,12 +1306,13 @@ const HUB_FACETS = {
     types: [[0, 64, 'NodeStatus', [[0, 'offline', [0, 3], 0, {}]], 0, {}]],
     service: [0, 'Nodes', [[0, 'watch', 0, [3, 64], [], 0x10, {}]], {}],
   },
-  // sparrow.views (spec/sparrow/views/contract.spar). Scalars: 0 unit, 1 bool, 2 int, 3 uint, 6 string, 10 dynamic.
+  // sparrow.views 2 (spec/sparrow/views/contract.spar). Scalars: 0 unit, 1 bool, 2 int, 3 uint, 6 string, 10 dynamic.
+  // The four enums, Intent (79), Control (81), Layout (83) and Tone (91), have the sigils 64 to 90.
   'sparrow.views': {
-    version: '1.1.0',
+    version: '2.0.0',
     types: [
-      [0, 64, 'View', [[0, 'title', 6, 1, {}], [1, 'input', 3, 1, {}], [2, 'body', [0, 65], 0, {}]], 0, {}],
-      [2, 65, 'Element', [[0, 'text', 6, 0, {}], [1, 'show', 71, 0, {}], [2, 'form', 73, 0, {}], [3, 'action', 73, 0, {}], [4, 'link', 74, 0, {}], [5, 'group', 75, 0, {}]], {}],
+      [0, 64, 'View', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'input', 3, 1, {}], [4, 'actions', [0, 65], 1, {}], [5, 'body', [0, 65], 0, {}]], 0, {}],
+      [2, 65, 'Element', [[0, 'text', 6, 0, {}], [1, 'show', 71, 0, {}], [2, 'form', 73, 0, {}], [3, 'action', 78, 0, {}], [4, 'link', 74, 0, {}], [5, 'section', 75, 0, {}], [6, 'collection', 84, 0, {}], [7, 'record', 87, 0, {}], [8, 'content', 89, 0, {}], [9, 'metric', 90, 0, {}], [10, 'notice', 92, 0, {}], [11, 'tabs', 82, 0, {}]], {}],
       [0, 66, 'Call', [[0, 'method', 3, 0, {}], [1, 'set', [0, 67], 1, {}]], 0, {}],
       [0, 67, 'Assign', [[0, 'to', 68, 0, {}], [1, 'from', 69, 0, {}]], 0, {}],
       [3, 68, 'Path', [0, 3], {}],
@@ -1319,11 +1320,29 @@ const HUB_FACETS = {
       [2, 70, 'Literal', [[0, 'bool', 1, 0, {}], [1, 'int', 2, 0, {}], [2, 'text', 6, 0, {}]], {}],
       [0, 71, 'Show', [[0, 'call', 66, 1, {}], [1, 'display', 72, 1, {}]], 0, {}],
       [0, 72, 'Display', [[0, 'path', 68, 1, {}], [1, 'fields', [0, 68], 1, {}], [2, 'latest', 1, 1, {}], [3, 'each', [0, 65], 1, {}], [4, 'key', 68, 1, {}], [5, 'remove', 68, 1, {}]], 0, {}],
-      [0, 73, 'Form', [[0, 'call', 66, 0, {}], [1, 'label', 6, 1, {}], [2, 'confirm', 6, 1, {}], [3, 'result', 72, 1, {}], [4, 'then', 74, 1, {}]], 0, {}],
-      [0, 74, 'ViewLink', [[0, 'view', 6, 0, {}], [1, 'label', 6, 1, {}], [2, 'input', 76, 1, {}]], 0, {}],
-      [0, 75, 'Group', [[0, 'title', 6, 1, {}], [1, 'body', [0, 65], 0, {}]], 0, {}],
+      [0, 73, 'Form', [[0, 'call', 66, 0, {}], [1, 'label', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'intent', 79, 1, {}], [4, 'confirm', 6, 1, {}], [5, 'result', 72, 1, {}], [6, 'then', 74, 1, {}], [7, 'fields', [0, 80], 1, {}], [8, 'load', 66, 1, {}], [9, 'initial', [0, 67], 1, {}]], 0, {}],
+      [0, 74, 'ViewLink', [[0, 'view', 6, 0, {}], [1, 'label', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'input', 76, 1, {}]], 0, {}],
+      [0, 75, 'Section', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'collapsed', 1, 1, {}], [4, 'body', [0, 65], 0, {}]], 0, {}],
       [0, 76, 'ViewInput', [[0, 'type', 3, 0, {}], [1, 'set', [0, 67], 0, {}]], 0, {}],
       [0, 77, 'OpenView', [[0, 'facet', 6, 1, {}], [1, 'view', 6, 1, {}], [2, 'input', 10, 1, {}]], 0, {}],
+      [0, 78, 'Action', [[0, 'call', 66, 0, {}], [1, 'label', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'intent', 79, 1, {}], [4, 'confirm', 6, 1, {}], [5, 'result', 72, 1, {}], [6, 'then', 74, 1, {}]], 0, {}],
+      [1, 79, 'Intent', [64, 65, 66], {}],
+      [0, 80, 'FormField', [[0, 'path', 68, 0, {}], [1, 'label', 6, 1, {}], [2, 'help', 6, 1, {}], [3, 'control', 81, 1, {}], [4, 'options', 84, 1, {}]], 0, {}],
+      [1, 81, 'Control', [67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78], {}],
+      [0, 82, 'Tabs', [[0, 'tabs', [0, 75], 0, {}]], 0, {}],
+      [1, 83, 'Layout', [79, 80, 81, 82, 83, 84, 85], {}],
+      [0, 84, 'Collection', [[0, 'call', 66, 1, {}], [1, 'path', 68, 1, {}], [2, 'key', 68, 1, {}], [3, 'remove', 68, 1, {}], [4, 'item', 85, 1, {}], [5, 'columns', [0, 68], 1, {}], [6, 'layout', 83, 1, {}], [7, 'parent', 68, 1, {}], [8, 'group', 68, 1, {}], [9, 'open', 74, 1, {}], [10, 'actions', [0, 65], 1, {}], [11, 'add', 73, 1, {}], [12, 'query', 68, 1, {}], [13, 'filters', [0, 80], 1, {}], [14, 'page', 86, 1, {}], [15, 'empty', 6, 1, {}]], 0, {}],
+      [0, 85, 'Item', [[0, 'title', 68, 1, {}], [1, 'subtitle', 68, 1, {}], [2, 'summary', 68, 1, {}], [3, 'status', 68, 1, {}], [4, 'time', 68, 1, {}], [5, 'person', 68, 1, {}], [6, 'image', 68, 1, {}], [7, 'badges', [0, 68], 1, {}]], 0, {}],
+      [0, 86, 'Paging', [[0, 'token', 68, 0, {}], [1, 'next', 68, 0, {}]], 0, {}],
+      [0, 87, 'Record', [[0, 'call', 66, 1, {}], [1, 'path', 68, 1, {}], [2, 'item', 85, 1, {}], [3, 'groups', [0, 88], 1, {}], [4, 'actions', [0, 65], 1, {}]], 0, {}],
+      [0, 88, 'FieldGroup', [[0, 'title', 6, 1, {}], [1, 'fields', [0, 68], 0, {}]], 0, {}],
+      [0, 89, 'Content', [[0, 'call', 66, 1, {}], [1, 'path', 68, 1, {}], [2, 'mediaType', 6, 1, {}], [3, 'actions', [0, 65], 1, {}]], 0, {}],
+      [0, 90, 'Metric', [[0, 'call', 66, 1, {}], [1, 'path', 68, 1, {}], [2, 'label', 6, 1, {}], [3, 'of', 68, 1, {}]], 0, {}],
+      [1, 91, 'Tone', [86, 87, 88, 89, 90], {}],
+      [0, 92, 'Notice', [[0, 'tone', 91, 0, {}], [1, 'title', 6, 1, {}], [2, 'text', 6, 0, {}]], 0, {}],
+    ],
+    sigils: [
+      [64, 'Intent.normal', 0, {}], [65, 'Intent.primary', 0, {}], [66, 'Intent.destructive', 0, {}], [67, 'Control.text', 0, {}], [68, 'Control.multiline', 0, {}], [69, 'Control.markdown', 0, {}], [70, 'Control.code', 0, {}], [71, 'Control.secret', 0, {}], [72, 'Control.choice', 0, {}], [73, 'Control.toggle', 0, {}], [74, 'Control.number', 0, {}], [75, 'Control.date', 0, {}], [76, 'Control.time', 0, {}], [77, 'Control.dateTime', 0, {}], [78, 'Control.file', 0, {}], [79, 'Layout.list', 0, {}], [80, 'Layout.table', 0, {}], [81, 'Layout.grid', 0, {}], [82, 'Layout.tree', 0, {}], [83, 'Layout.timeline', 0, {}], [84, 'Layout.board', 0, {}], [85, 'Layout.log', 0, {}], [86, 'Tone.neutral', 0, {}], [87, 'Tone.info', 0, {}], [88, 'Tone.positive', 0, {}], [89, 'Tone.caution', 0, {}], [90, 'Tone.critical', 0, {}]
     ],
     // open takes an OpenView and returns a stream of View; flag 0x10 (output end) only.
     service: [0, 'Views', [[0, 'open', 77, [3, 64], [], 0x10, {}]], {}],
@@ -1339,7 +1358,7 @@ function checkHubfacets(v) {
   checkEq(iface[1], want.version, v, 'interface version');
   const c = canonicalIface(iface);
   check(eqTJ(c[2], want.types), v, 'types');
-  check(eqTJ(c[4], []), v, 'no sigils');
+  check(eqTJ(c[4], want.sigils ?? []), v, want.sigils ? 'the sigils of its enums' : 'no sigils');
   checkEq(c[3].length, 1, v, 'one service');
   check(eqTJ(c[3][0], want.service), v, `service 0 ${want.service[1]} and its methods, with no errors and no annotations`);
   if (v.type === 'facet') {
@@ -1354,7 +1373,12 @@ function checkHubfacets(v) {
 // views.json (spec/sparrow/views). The derived views are tested as values: the verifier checks that each
 // facet is valid, that its view is a View in canonical encoding and that its JSON form is the view's, and
 // leaves the derivation to the implementations. The descriptions it does check, by its own reading of the rules.
-const viewTypes = () => new Map(canonicalIface(byName.get('views/interface').input)[2].map((t) => [t[1], t]));
+const viewTypes = () => {
+  const i = canonicalIface(byName.get('views/interface').input);
+  const types = new Map(i[2].map((t) => [t[1], t]));
+  types.sigils = new Map(i[4].map((g) => [g[0], g[1]])); // an enum's values are named by their sigils
+  return types;
+};
 
 function checkViews(v) {
   const types = viewTypes();
@@ -1371,6 +1395,35 @@ function checkViews(v) {
       expectOk(() => asView(v.view), v, 'a View');
       check(eqTJ(viewJSON(types, 64, v.view), v.view_json), v, `JSON form ${JSON.stringify(viewJSON(types, 64, v.view))}`);
       check(['use', 'manage'].includes(v.caller_level), v, 'caller level');
+      checkEq(typeof v.view_name, 'string', v, 'view name');
+      check(v.thing_views.every((n, i) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(n) && (i === 0 || v.thing_views[i - 1] < n)), v, 'the names of the things\' views, in ascending order');
+      check(v.view_name === '' || v.thing_views.includes(v.view_name), v, 'a thing view is one of those the facet has');
+      break;
+    case 'no_derived_view':
+      check(['use', 'manage'].includes(v.caller_level), v, 'caller level');
+      for (const c of v.cases) {
+        expectOk(() => validateFacet(c.facet), v, 'JS facet validation');
+        check(c.view_names.length > 0, v, 'names');
+      }
+      break;
+    case 'role_table':
+      for (const e of v.entries) {
+        const got = rolesOf(e.fields.map((f) => [f.name, f.type, f.annotation]));
+        check(eqTJ(got, e.roles), v, `${e.note}: ${JSON.stringify(got)}`);
+      }
+      break;
+    case 'effect_table':
+      for (const e of v.entries) {
+        const a = e.annotation_cbor === null ? null : decodeTJ(unhex(e.annotation_cbor));
+        checkEq(effectOf(e.name, a), e.effect, v, `${e.name} (${JSON.stringify(a)})`);
+      }
+      break;
+    case 'meaning_table':
+      for (const e of v.entries) {
+        const a = decodeTJ(unhex(e.annotation_cbor));
+        const want = typeof a === 'string' && (e.key !== 'sparrow.tone' || TONES.includes(a)) ? a : null;
+        checkEq(want, e.value, v, `${e.note}`);
+      }
       break;
     case 'name_in_words':
       for (const e of v.entries) checkEq(inWords(e.name), e.words, v, `${e.name} in words`);
@@ -1549,6 +1602,7 @@ function viewJSON(types, ref, x) {
   const t = types.get(ref);
   if (!t) return x; // a scalar
   if (t[0] === 3) return viewJSON(types, t[3], x);
+  if (t[0] === 1) return types.sigils.get(x).slice(t[2].length + 1); // an enum's value is named after the enum's name and a dot
   if (t[0] === 2) { const [, name, type] = t[3].find((m) => m[0] === x[0]); return { [name]: viewJSON(types, type, x[1]) }; }
   return Object.fromEntries(t[3].filter((f) => x[f[0]] != null).map((f) => [f[1], viewJSON(types, f[2], x[f[0]])]));
 }
@@ -1576,11 +1630,56 @@ function constraintsOf(x) {
       if (typeof e !== 'string') return null;
       out[k] = e;
     } else if (k === 'format') {
-      if (!['email', 'uri', 'date', 'time', 'password'].includes(e)) return null;
+      if (!['email', 'uri', 'date', 'time', 'password', 'multiline', 'host'].includes(e)) return null;
       out[k] = e;
     }
   }
   return out;
+}
+
+const TONES = ['neutral', 'info', 'positive', 'caution', 'critical'];
+
+// The roles a field takes by its name in words (sparrow.views.descriptions.roles), and the kinds of value a role
+// can be played by; a role not listed in ROLE_KINDS is played by any.
+const ROLE_NAMES = {
+  id: ['id'], title: ['name', 'title', 'display name', 'label'], summary: ['summary', 'description', 'preview'],
+  body: ['body', 'content', 'text'], media_type: ['media type', 'content type', 'mime type'], status: ['status', 'state', 'phase'],
+  progress: ['progress'], created: ['created', 'created at'], updated: ['updated', 'updated at', 'modified at', 'last seen at'],
+  person: ['author', 'owner', 'created by', 'by'], image: ['image', 'avatar', 'picture', 'thumbnail'], url: ['url', 'href', 'link', 'web url'],
+  tag: ['tags', 'labels'], parent: ['parent', 'parent id'],
+};
+const ROLE_KINDS = {
+  id: ['string', 'integer', 'uuid'], parent: ['string', 'integer', 'uuid'], title: ['string'], subtitle: ['string'], summary: ['string'],
+  body: ['string'], media_type: ['string'], url: ['string'], created: ['timestamp'], updated: ['timestamp'], time: ['timestamp'],
+  progress: ['integer', 'float'], tag: ['string', 'enum', 'list:string', 'list:enum'],
+};
+const ALL_ROLES = new Set([...Object.keys(ROLE_NAMES), 'subtitle', 'time']);
+const FIELD_KINDS = { string: 'string', uint: 'integer', timestamp: 'timestamp', bool: 'bool', tags: 'list:string' };
+
+/** The role of each field of a struct, given as [name, type, annotated role], by the rules of the roles section. */
+function rolesOf(fields) {
+  const plays = (role, type) => !(role in ROLE_KINDS) || ROLE_KINDS[role].includes(FIELD_KINDS[type]);
+  const roles = fields.map(([, type, ann]) => (typeof ann === 'string' && ALL_ROLES.has(ann) && plays(ann, type) ? ann : null));
+  const had = new Set(roles.filter(Boolean));
+  fields.forEach(([name, type], i) => {
+    if (roles[i] !== null) return;
+    const words = inWords(name).toLowerCase();
+    const role = Object.keys(ROLE_NAMES).find((r) => ROLE_NAMES[r].includes(words));
+    if (role && !had.has(role) && plays(role, type)) { roles[i] = role; had.add(role); }
+  });
+  return roles;
+}
+
+/** The effect of a method (sparrow.views.descriptions.effects.effect): its annotation, else by its name's first word. */
+function effectOf(name, ann) {
+  const effects = ['read', 'create', 'update', 'delete', 'run'];
+  if (typeof ann === 'string' && effects.includes(ann)) return ann;
+  const first = inWords(name).split(' ')[0].toLowerCase();
+  const by = {
+    read: ['get', 'list', 'watch', 'read', 'search', 'find', 'show'], create: ['create', 'add', 'new', 'make', 'post', 'invite'],
+    update: ['update', 'set', 'edit', 'rename', 'move', 'change', 'describe'], delete: ['delete', 'remove', 'destroy', 'revoke', 'purge', 'drop'],
+  };
+  return Object.keys(by).find((e) => by[e].includes(first)) ?? 'run';
 }
 
 /** sparrow.examples: a list of maps with text values, or null. */

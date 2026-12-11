@@ -13,14 +13,15 @@ serving: section {
   |   [authored views](#views.serving.authored_views), and a
   |   [derived](#views.derived) main view where it authors none.
   |
-  | The interface has one type for each element of the model, 64 to 77, no sigils, and one
+  | The interface has one type for each part of the model, 64 to 92, a sigil for each value of
+  | its enums, 64 to 90, and one
   | service, 0 `Views`, whose one method, 0 `open`, takes an [`OpenView`](#OpenView) and
   | returns `[3, View]`, so it sets flag 0x10. The [`sparrow_views`](#sparrow_views)
-  | service states it as a contract, and [`views_v1`](#views_v1), its
+  | service states it as a contract, and [`views_v2`](#views_v2), its
   | `sparrow.interface` binding, gives every id.
 
   interface_document: rule {
-    must {{ name the interface document `sparrow.views` with version `1.1.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
+    must {{ name the interface document `sparrow.views` with version `2.0.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
   }
 
   published_vectors: rule {
@@ -32,7 +33,7 @@ serving: section {
     The views a facet brings with its definition, by [view name](#views.model.view_name): those
     its `sparrow.views` annotation holds, a map from name to a view, and those of its [view
     assets](#views.serving.view_assets). Each is written in the Sparrow encoding of the `View`
-    type of `sparrow.views` v1, compiled with the facet from the source its author wrote.
+    type of `sparrow.views` v2, compiled with the facet from the source its author wrote.
   }}
 
   @display("Views provider")
@@ -89,7 +90,7 @@ serving: section {
   @display("The hub's views facet")
   hub_facet: section {
     views_facet: rule(parts.hub) {
-      must {{ publish a facet named `sparrow.views`, version `1.1.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)), and count `use` for every principal on it }}
+      must {{ publish a facet named `sparrow.views`, version `2.0.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)), and count `use` for every principal on it }}
     }
 
     other_servers: rule(parts.server) {
@@ -107,7 +108,7 @@ serving: section {
     }
 
     which_view: rule(parts.hub) {
-      must {{ answer `open` with the facet's authored view of that name, or, for the main view of a facet that authors none, the view it [derives](#views.derived) for the caller, and fail it with `Error(not_found)` for any other name }}
+      must {{ answer `open` with the facet's authored view of that name, or, for the main view of a facet that authors none or for a [thing's view](#views.derived.thing) it doesn't author, the view it [derives](#views.derived) for the caller, and fail it with `Error(not_found)` for any other name }}
     }
 
     no_input: rule(parts.hub) {

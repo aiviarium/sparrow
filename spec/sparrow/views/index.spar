@@ -21,6 +21,13 @@ live_views: goal(measure = "A view a facet changes, by a new definition or a new
   are now.
 }}
 
+@display("Drawn in each host's way")
+host_style: goal(measure = "One view, with no hint for any renderer, is drawn by the web shell as a page and by the editor extension in its side bar, tabs and dialogs, and both make the same calls.") {{
+  A renderer that knows nothing of a facet but its schema and its views draws it as a person
+  of that host expects: a list where a list belongs, a thing's page with its state and its
+  commands, a destructive command as a warning, in the host's own widgets and theme.
+}}
+
 no_layout: nongoal {{
   Layout, styling, themes and widgets. A view says what is shown and which calls it makes; each
   renderer decides how it looks.
@@ -37,9 +44,15 @@ no_ui_modules: nongoal {{
   how it's shown.
 }}
 
-| A [view](#views.model.view) is a typed Sparrow value, of the types of the `sparrow.views` v1
-| interface, that says what to show of one facet and which of its calls to make: text, values,
-| forms over a method's input, buttons, links to other views and groups. It names the facet's
+| A [view](#views.model.view) is a typed Sparrow value, of the types of the `sparrow.views` v2
+| interface, that says what to show of one facet and which of its calls to make: collections
+| of the things the facet keeps, a thing's record, content, metrics, notices, forms over a
+| method's input, commands, links to other views, sections and tabs. Each element says what
+| it's for, as semantic markup does, never how it looks, and the
+| [roles](#views.descriptions.roles), [tones](#views.descriptions.tones) and
+| [effects](#views.descriptions.effects) a facet's definitions carry say what each value and
+| call means, so a web page, an editor, a terminal and an agent each draw it in their own way
+| and style. It names the facet's
 | methods and fields by id rather than repeating them, so the facet's schema and its
 | [descriptions](#views.descriptions) give every label, choice and check. A
 | [renderer](#parts.renderer) draws it and makes the calls; nothing in a view runs.

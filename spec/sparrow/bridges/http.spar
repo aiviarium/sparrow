@@ -129,7 +129,7 @@ http: section {
     }
 
     openapi_view_names: rule(parts.hub) {
-      must {{ write on the tag of a facet that doesn't implement `sparrow.views` `x-sparrow-views`, the names of the views its [authored views](#views.serving.authored_views) hold, other than the main view, in ascending order and counted as the hub's views facet does ([view assets](#views.serving.view_assets)): those of its annotation and those of the usable `sparrow.view` entries of its manifest, or of its annotation alone where the hub can't get the manifest or the document is generated from a tree }}
+      must {{ write on the tag of a facet that doesn't implement `sparrow.views` `x-sparrow-views`, the names of the views its [authored views](#views.serving.authored_views) hold and of the [things' views](#views.derived.thing) the hub derives for it, other than the main view, in ascending order and counted as the hub's views facet does ([view assets](#views.serving.view_assets)): those of its annotation and those of the usable `sparrow.view` entries of its manifest, or of its annotation alone where the hub can't get the manifest or the document is generated from a tree }}
       then {{ a renderer links a facet's views by name without opening its main view, and a facet that builds its own views, which the hub can't name, has no list }}
     }
 
@@ -141,6 +141,11 @@ http: section {
     openapi_enum_titles: rule(parts.hub) {
       must {{ write on the schema of an enum `x-sparrow-titles`, the `sparrow.title` of each value that has one under its name in the JSON form, and leave it out where none has }}
       then {{ a renderer shows a value's [title](#views.descriptions.title): its entry there, or else its name in words }}
+    }
+
+    openapi_semantics: rule(parts.hub) {
+      must {{ write on the schema of each field of a struct that has a [role](#views.descriptions.roles.role) `x-sparrow-role`, its role's name, whether it comes from an annotation or from the field's name; on a number's schema its `sparrow.unit` as `x-sparrow-unit`, and on a `bytes` field's its `sparrow.media_type` as `contentMediaType`; on the schema of an enum `x-sparrow-tones` and `x-sparrow-icons`, the `sparrow.tone` and the `sparrow.icon` of each value that has one under its name in the JSON form, and on a union's the same of its variants; on a type's schema its `sparrow.icon` as `x-sparrow-icon`; and on a method's default route its [effect](#views.descriptions.effects.effect) as `x-sparrow-effect` and its `sparrow.icon` as `x-sparrow-icon` }}
+      then {{ a renderer that reads the document draws by roles, tones, units, media types and effects without the facet's schema }}
     }
 
     openapi_private: rule(parts.hub) {

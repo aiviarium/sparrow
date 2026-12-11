@@ -1,9 +1,11 @@
 // Builds the extension: the TextMate grammars copied from
-// grammar/textmate, where internal/tools/textmate publishes them, and two
-// esbuild bundles, dist/extension.js for the desktop and dist/web.js for
-// the browser. With --tests it also bundles the tests into out/.
+// grammar/textmate, where internal/tools/textmate publishes them, and the
+// esbuild bundles: dist/extension.js for the desktop, dist/web.js for the
+// browser, and the script, stylesheet and codicon font of a view's webview,
+// dist/webview.js, dist/webview.css and dist/codicon.ttf. With --tests it
+// also bundles the tests into out/.
 import { build } from "esbuild";
-import { copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -14,6 +16,12 @@ mkdirSync(join(here, "syntaxes"), { recursive: true });
 for (const name of ["sparrow.tmLanguage.json", "sparrow-md.tmLanguage.json"]) {
   copyFileSync(join(grammars, name), join(here, "syntaxes", name));
 }
+
+// The webview wears VS Code's theme and its codicons: the stylesheet is the codicons' and the view's own.
+const codicons = join(here, "../../../node_modules/@vscode/codicons/dist");
+mkdirSync(join(here, "dist"), { recursive: true });
+copyFileSync(join(codicons, "codicon.ttf"), join(here, "dist/codicon.ttf"));
+writeFileSync(join(here, "dist/webview.css"), readFileSync(join(codicons, "codicon.css"), "utf8") + readFileSync(join(here, "src/webview/view.css"), "utf8"));
 
 const common = { bundle: true, sourcemap: false, logLevel: "warning", target: "es2022" };
 await build({
@@ -32,6 +40,15 @@ await build({
   platform: "browser",
   format: "cjs",
   external: ["vscode"],
+  minify: true,
+});
+
+await build({
+  ...common,
+  entryPoints: [join(here, "src/webview/main.ts")],
+  outfile: join(here, "dist/webview.js"),
+  platform: "browser",
+  format: "iife",
   minify: true,
 });
 

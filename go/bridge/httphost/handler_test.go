@@ -583,3 +583,82 @@ func TestOpenAPIForRenderers(t *testing.T) {
 		t.Fatalf("the titles of State are %v, want %v", got, want)
 	}
 }
+
+// The document carries the meanings a renderer draws by, and the views the
+// hub derives for a facet's things
+// (sparrow.bridges.http.openapi.openapi_semantics and openapi_view_names).
+func TestOpenAPISemantics(t *testing.T) {
+	t.Parallel()
+	text := func(s string) []byte {
+		b, err := cbor.Encode(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	b := nd.NewFacet("acme.notes", "1.0.0")
+	noteID := b.Alias("NoteId", nd.String)
+	state, sigils := b.Enum("NoteState", "open", "failed")
+	note := b.Struct("Note", nd.Field("id", noteID), nd.Field("title", nd.String), nd.Field("size", nd.Int), nd.Field("state", state))
+	svc := b.Service("notes")
+	svc.Method("listNotes", nd.Unit, nd.List(note), nil, nd.Idempotent())
+	svc.Method("getNote", b.Struct("GetNote", nd.Field("id", noteID)), note, nil, nd.Idempotent())
+	svc.Method("deleteNote", b.Struct("DeleteNote", nd.Field("id", noteID)), nd.Unit, nil)
+	f := b.MustBuild().Def
+	for i := range f.Sigils {
+		if f.Sigils[i].ID == sigils["failed"] {
+			f.Sigils[i].Annotations["sparrow.tone"] = text("critical")
+			f.Sigils[i].Annotations["sparrow.icon"] = text("circle-alert")
+		}
+	}
+	for i := range f.Types {
+		td := &f.Types[i]
+		if td.Name == "Note" {
+			td.Annotations["sparrow.icon"] = text("notebook")
+			for j := range td.Fields {
+				if td.Fields[j].Name == "size" {
+					td.Fields[j].Annotations["sparrow.unit"] = text("By")
+				}
+			}
+		}
+	}
+	for i := range f.Services[0].Methods {
+		if m := &f.Services[0].Methods[i]; m.Name == "getNote" {
+			m.Annotations["sparrow.icon"] = text("file")
+		}
+	}
+	sc := (&schema.Schema{Format: schema.Format, Name: "hub", Annotations: schema.Annotations{}, Facets: []schema.Facet{f}}).Canonical()
+	b2, err := json.Marshal(httphost.OpenAPI(sc, false, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := jsonOf(t, string(b2)).(map[string]any)
+	if got := doc["tags"].([]any)[0].(map[string]any)["x-sparrow-views"]; !reflect.DeepEqual(got, []any{"note"}) {
+		t.Errorf("the views of acme.notes are %v, want [note]", got)
+	}
+	schemas := doc["components"].(map[string]any)["schemas"].(map[string]any)
+	n := schemas["acme.notes.Note"].(map[string]any)
+	props := n["properties"].(map[string]any)
+	for name, want := range map[string]string{"id": "id", "title": "title"} {
+		if got := props[name].(map[string]any)["x-sparrow-role"]; got != want {
+			t.Errorf("the role of %s is %v, want %s", name, got, want)
+		}
+	}
+	if props["size"].(map[string]any)["x-sparrow-unit"] != "By" || props["size"].(map[string]any)["x-sparrow-role"] != nil {
+		t.Errorf("size is %v", props["size"])
+	}
+	if n["x-sparrow-icon"] != "notebook" {
+		t.Errorf("the icon of Note is %v", n["x-sparrow-icon"])
+	}
+	st := schemas["acme.notes.NoteState"].(map[string]any)
+	if !reflect.DeepEqual(st["x-sparrow-tones"], map[string]any{"failed": "critical"}) || !reflect.DeepEqual(st["x-sparrow-icons"], map[string]any{"failed": "circle-alert"}) {
+		t.Errorf("NoteState is %v", st)
+	}
+	paths := doc["paths"].(map[string]any)
+	for path, want := range map[string][2]any{"listNotes": {"read", nil}, "getNote": {"read", "file"}, "deleteNote": {"delete", nil}} {
+		op := paths["/sparrow/call/acme.notes/"+path].(map[string]any)["post"].(map[string]any)
+		if op["x-sparrow-effect"] != want[0] || op["x-sparrow-icon"] != want[1] {
+			t.Errorf("%s: effect %v and icon %v, want %v", path, op["x-sparrow-effect"], op["x-sparrow-icon"], want)
+		}
+	}
+}

@@ -5,6 +5,7 @@ include(
   "./commands.spar.md",
   "./package.spar.md",
   "./fixing.spar.md",
+  "./hub.spar.md",
   "./errors.spar",
 )
 

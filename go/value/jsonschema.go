@@ -2,7 +2,6 @@ package value
 
 import (
 	"encoding/json"
-	"slices"
 
 	"github.com/aiviarium/sparrow/go/cbor"
 	"github.com/aiviarium/sparrow/go/schema"
@@ -85,6 +84,7 @@ func (s schemer) definition(td *schema.TypeDef) obj {
 			out = t
 		}
 		constrain(out, td.Annotations)
+		mediaType(out, td.Annotations)
 	case schema.KindEnum:
 		names := []any{}
 		for _, id := range td.Values {
@@ -131,6 +131,7 @@ func (s schemer) member(fd *schema.Field) obj {
 	}
 	describe(out, fd.Annotations)
 	constrain(out, fd.Annotations)
+	mediaType(out, fd.Annotations)
 	if fd.Flags&schema.FieldDeprecated != 0 {
 		out["deprecated"] = true
 	}
@@ -138,8 +139,9 @@ func (s schemer) member(fd *schema.Field) obj {
 }
 
 // describe writes sparrow.title and sparrow.doc as title and description
-// (sparrow.bridges.json.json_schema.schema_descriptions). A description that
-// isn't text is ignored.
+// (sparrow.bridges.json.json_schema.schema_descriptions), and a string's
+// sparrow.media_type as contentMediaType. A description that isn't text is
+// ignored.
 func describe(out obj, a schema.Annotations) {
 	for key, name := range map[string]string{"sparrow.title": "title", "sparrow.doc": "description"} {
 		if raw, ok := a[key]; ok {
@@ -152,7 +154,20 @@ func describe(out obj, a schema.Annotations) {
 	}
 }
 
-var constraintFormats = []string{"email", "uri", "date", "time", "password"}
+// constraintFormats are the formats a constraint may name, by the name JSON
+// Schema gives them.
+// mediaType writes sparrow.media_type as contentMediaType.
+func mediaType(out obj, a schema.Annotations) {
+	if raw, ok := a["sparrow.media_type"]; ok {
+		if v, err := cbor.Decode(raw, cbor.Options{}); err == nil {
+			if s, ok := v.(string); ok {
+				out["contentMediaType"] = s
+			}
+		}
+	}
+}
+
+var constraintFormats = map[string]string{"email": "email", "uri": "uri", "date": "date", "time": "time", "password": "password", "multiline": "multiline", "host": "hostname"}
 
 // constrain writes sparrow.constraints as JSON Schema keywords. A bound
 // that isn't of its shape is ignored.
@@ -174,8 +189,8 @@ func constrain(out obj, a schema.Annotations) {
 				out[k] = s
 			}
 		case "format":
-			if f, ok := p.Value.(string); ok && slices.Contains(constraintFormats, f) {
-				out[k] = f
+			if f, ok := p.Value.(string); ok && constraintFormats[f] != "" {
+				out[k] = constraintFormats[f]
 			}
 		}
 	}

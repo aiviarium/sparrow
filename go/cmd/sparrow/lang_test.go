@@ -104,6 +104,16 @@ func parcelsDir(t *testing.T) string {
 	return langTree(t, files)
 }
 
+// notesDir is a tree with the notes example, whose views the hub derives.
+func notesDir(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "heron", "examples", "notes", "index.spar"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return langTree(t, map[string]string{"index.spar": string(b)})
+}
+
 func TestLangGenerateSparrow(t *testing.T) {
 	t.Parallel()
 	dir := parcelsDir(t)

@@ -53,7 +53,7 @@ acme_things: sparrow.facet("acme.things", case = camel) {
         {action = {call = {method = rename, set = [{to = [id], from = {item = [id]}}, {to = [name], from = {value = {text = "x"}}}]}, label = "Reset", confirm = "Sure?"}},
       ]}}},
       {form = {call = {method = rename}, then = {view = "thing", input = {type = Thing, set = [{to = [id], from = {item = [id]}}]}}}},
-      {group = {title = "More", body = [{link = {view = ""}}]}},
+      {section = {title = "More", body = [{link = {view = ""}}]}},
     ],
   })
 }
@@ -93,10 +93,10 @@ func TestAuthoredViews(t *testing.T) {
 			{Tag: viewsiface.ElementShow, Show: viewsiface.Show{
 				Call: &viewsiface.Call{Method: list},
 				Display: &viewsiface.Display{Each: []viewsiface.Element{
-					{Tag: viewsiface.ElementAction, Form: viewsiface.Form{Call: rename2, Label: "Reset", Confirm: "Sure?"}}}}}},
-			{Tag: viewsiface.ElementForm, Form: viewsiface.Form{Call: viewsiface.Call{Method: rename},
-				Then: &viewsiface.ViewLink{View: "thing", Input: &viewsiface.ViewInput{Type: thing, Set: []viewsiface.Assign{{To: []uint64{id}, From: item(id)}}}}}},
-			{Tag: viewsiface.ElementGroup, Group: viewsiface.Group{Title: "More", Body: []viewsiface.Element{{Tag: viewsiface.ElementLink}}}},
+					{Tag: viewsiface.ElementAction, Action: viewsiface.Action{Call: rename2, Label: "Reset", Confirm: "Sure?"}}}}}},
+			{Tag: viewsiface.ElementForm, Form: viewsiface.Form{Action: viewsiface.Action{Call: viewsiface.Call{Method: rename},
+				Then: &viewsiface.ViewLink{View: "thing", Input: &viewsiface.ViewInput{Type: thing, Set: []viewsiface.Assign{{To: []uint64{id}, From: item(id)}}}}}}},
+			{Tag: viewsiface.ElementSection, Section: viewsiface.Section{Title: "More", Body: []viewsiface.Element{{Tag: viewsiface.ElementLink}}}},
 		}},
 	}
 	for n, w := range want {
@@ -310,7 +310,7 @@ func watchView(display string) string { return strings.Replace(watchTree, "DISPL
 func TestWatchDisplay(t *testing.T) {
 	forget := func(m *rpc.Model) viewsiface.Element {
 		call := viewsiface.Call{Method: sparrowMethod(t, m, "forget").ID, Set: []viewsiface.Assign{{To: []uint64{0}, From: viewsiface.Source{Tag: viewsiface.SourceItem, Path: []uint64{0, 0}}}}}
-		return viewsiface.Element{Tag: viewsiface.ElementAction, Form: viewsiface.Form{Call: call, Label: "Forget"}}
+		return viewsiface.Element{Tag: viewsiface.ElementAction, Action: viewsiface.Action{Call: call, Label: "Forget"}}
 	}
 	for display, want := range map[string]func(m *rpc.Model) *viewsiface.Display{
 		// An event is the item: its variants are followed by name.
@@ -355,5 +355,182 @@ func TestWatchDisplayDiagnostics(t *testing.T) {
 	_, res := build(t, map[string]string{"index.spar": src})
 	if got := diags(res); !strings.Contains(got, "key and remove are for the items of a stream") {
 		t.Errorf("a key on a unary call: %s", got)
+	}
+}
+
+// The facet of the things views: a thing with a key, its list, its page and
+// its commands.
+const notesTree = shead + `
+notes: service {
+  list_notes(query?: String, page_token?: String): call(NotePage)
+  get_note(id: NoteId): call(Note)
+  update_note(id: NoteId, title?: String): call(Note)
+  delete_note(id: NoteId): call
+  stats(): call(Stats)
+}
+
+NoteId = String
+
+NoteState: enum {
+  draft: Self
+  published: Self
+}
+
+Note: type {
+  id: NoteId
+  title: String
+  body: String
+  state: NoteState
+  updated_at: Timestamp
+}
+
+NotePage: type {
+  notes: List(Note)
+  next_page_token?: String
+}
+
+Stats: type {
+  count: Int
+  limit: Int
+}
+
+acme_notes: sparrow.facet("acme.notes", case = camel) {
+  service(notes) {
+    list_notes = method<idempotent>()
+    get_note = method<idempotent>()
+    update_note = method()
+    delete_note = method()
+    stats = method<idempotent>()
+  }
+
+  view("", {
+    title = "Notes",
+    summary = "All notes.",
+    icon = "notebook",
+    actions = [{link = {view = "help", icon = "circle-help"}}],
+    body = [
+      {collection = {
+        call = {method = list_notes},
+        path = [notes],
+        item = {title = [title], status = [state], time = [updated_at], badges = [[state]]},
+        columns = [[title], [state]],
+        layout = table,
+        open = {view = "note", input = {type = NoteId, set = [{to = [], from = {item = [id]}}]}},
+        actions = [{action = {call = {method = delete_note, set = [{to = [id], from = {item = [id]}}]}, intent = destructive, icon = "trash"}}],
+        add = {call = {method = update_note}, label = "New"},
+        query = [query],
+        page = {token = [page_token], next = [next_page_token]},
+        empty = "No notes yet.",
+      }},
+      {metric = {call = {method = stats}, path = [count], of = [limit], label = "Used"}},
+      {notice = {tone = caution, title = "Careful", text = "Notes are public."}},
+      {tabs = {tabs = [{title = "A", body = [{text = "a"}]}, {title = "B", summary = "More", collapsed = true, body = []}]}},
+    ],
+  })
+
+  view("note", {
+    input = NoteId,
+    body = [
+      {record = {
+        call = {method = get_note, set = [{to = [id], from = {input = []}}]},
+        groups = [{title = "Facts", fields = [[state], [updated_at]]}],
+        actions = [{form = {
+          call = {method = update_note, set = [{to = [id], from = {input = []}}]},
+          load = {method = get_note, set = [{to = [id], from = {input = []}}]},
+          initial = [{to = [title], from = {item = [title]}}],
+          fields = [{path = [title], label = "Title", help = "Its title", control = multiline}],
+          intent = primary,
+        }}],
+      }},
+      {content = {call = {method = get_note, set = [{to = [id], from = {input = []}}]}, path = [body], media_type = "text/markdown"}},
+    ],
+  })
+}
+`
+
+// A view of things compiles every element of the 2.0 model, with its calls, types
+// and members by name.
+func TestAuthoredThingViews(t *testing.T) {
+	m, res := build(t, map[string]string{"index.spar": notesTree})
+	if res.Diags.HasErrors() {
+		t.Fatal(diags(res))
+	}
+	f := m.Facets[0]
+	views := viewsiface.Authored(f.Def.Annotations)
+	id := sparrowType(t, f, "NoteId").ID
+	list, get, update, del, stats := sparrowMethod(t, m, "listNotes").ID, sparrowMethod(t, m, "getNote").ID, sparrowMethod(t, m, "updateNote").ID,
+		sparrowMethod(t, m, "deleteNote").ID, sparrowMethod(t, m, "stats").ID
+	// The tags of Note: id, title, body, state, updatedAt.
+	fromItem := func(to []uint64, path ...uint64) viewsiface.Assign {
+		return viewsiface.Assign{To: to, From: viewsiface.Source{Tag: viewsiface.SourceItem, Path: path}}
+	}
+	fromInput := func(to ...uint64) viewsiface.Assign {
+		return viewsiface.Assign{To: to, From: viewsiface.Source{Tag: viewsiface.SourceInput, Path: []uint64{}}}
+	}
+	getNote := viewsiface.Call{Method: get, Set: []viewsiface.Assign{fromInput(0)}}
+	want := map[string]*viewsiface.View{
+		"": {Title: "Notes", Summary: "All notes.", Icon: "notebook",
+			Actions: []viewsiface.Element{{Tag: viewsiface.ElementLink, Link: viewsiface.ViewLink{View: "help", Icon: "circle-help"}}},
+			Body: []viewsiface.Element{
+				{Tag: viewsiface.ElementCollection, Collection: viewsiface.Collection{
+					Call: &viewsiface.Call{Method: list}, Path: []uint64{0},
+					Item:    &viewsiface.Item{Title: []uint64{1}, Status: []uint64{3}, Time: []uint64{4}, Badges: [][]uint64{{3}}},
+					Columns: [][]uint64{{1}, {3}}, Layout: viewsiface.LayoutTable,
+					Open: &viewsiface.ViewLink{View: "note", Input: &viewsiface.ViewInput{Type: id, Set: []viewsiface.Assign{fromItem([]uint64{}, 0)}}},
+					Actions: []viewsiface.Element{{Tag: viewsiface.ElementAction, Action: viewsiface.Action{
+						Call: viewsiface.Call{Method: del, Set: []viewsiface.Assign{fromItem([]uint64{0}, 0)}}, Icon: "trash", Intent: viewsiface.IntentDestructive}}},
+					Add:   &viewsiface.Form{Action: viewsiface.Action{Call: viewsiface.Call{Method: update}, Label: "New"}},
+					Query: []uint64{0}, Page: &viewsiface.Paging{Token: []uint64{1}, Next: []uint64{1}}, Empty: "No notes yet."}},
+				{Tag: viewsiface.ElementMetric, Metric: viewsiface.Metric{Call: &viewsiface.Call{Method: stats}, Path: []uint64{0}, Of: []uint64{1}, Label: "Used"}},
+				{Tag: viewsiface.ElementNotice, Notice: viewsiface.Notice{Tone: viewsiface.ToneCaution, Title: "Careful", Text: "Notes are public."}},
+				{Tag: viewsiface.ElementTabs, Tabs: []viewsiface.Section{
+					{Title: "A", Body: []viewsiface.Element{{Tag: viewsiface.ElementText, Text: "a"}}},
+					{Title: "B", Summary: "More", Collapsed: true, Body: []viewsiface.Element{}}}},
+			}},
+		"note": {Input: id, Body: []viewsiface.Element{
+			{Tag: viewsiface.ElementRecord, Record: viewsiface.Record{Call: &getNote,
+				Groups: []viewsiface.FieldGroup{{Title: "Facts", Fields: [][]uint64{{3}, {4}}}},
+				Actions: []viewsiface.Element{{Tag: viewsiface.ElementForm, Form: viewsiface.Form{
+					Action:  viewsiface.Action{Call: viewsiface.Call{Method: update, Set: []viewsiface.Assign{fromInput(0)}}, Intent: viewsiface.IntentPrimary},
+					Fields:  []viewsiface.FormField{{Path: []uint64{1}, Label: "Title", Help: "Its title", Control: viewsiface.ControlMultiline}},
+					Load:    &getNote,
+					Initial: []viewsiface.Assign{fromItem([]uint64{1}, 1)}}}}}},
+			{Tag: viewsiface.ElementContent, Content: viewsiface.Content{Call: &getNote, Path: []uint64{2}, MediaType: "text/markdown"}},
+		}},
+	}
+	for n, w := range want {
+		got, err := viewsiface.Decode(views[n])
+		if err != nil || !reflect.DeepEqual(got, w) {
+			t.Errorf("view %q (%v):\ngot  %+v\nwant %+v", n, err, got, w)
+		}
+	}
+}
+
+// What a view of things names wrongly is reported at its place.
+func TestThingViewDiagnostics(t *testing.T) {
+	for stmt, want := range map[string]string{
+		`{action = {call = {method = delete_note}, intent = loud}}`:                                                       "an intent is one of normal, primary, destructive",
+		`{notice = {text = "x"}}`:                                                                                         "a notice has a tone and a text",
+		`{notice = {tone = fine, text = "x"}}`:                                                                            "a tone is one of neutral, info, positive, caution, critical",
+		`{collection = {call = {method = list_notes}, layout = fancy}}`:                                                   "a layout is one of list, table, grid, tree, timeline, board, log",
+		`{collection = {}}`:                                                                                               "a collection with no call draws the item at hand, and this place has none",
+		`{collection = {call = {method = list_notes}, path = [notes], item = {title = [nope]}}}`:                          "Note has no member nope",
+		`{collection = {call = {method = list_notes}, remove = [notes]}}`:                                                 "remove is for the items of a stream",
+		`{collection = {call = {method = list_notes}, query = [nope]}}`:                                                   "ListNotesInput has no member nope",
+		`{collection = {call = {method = list_notes}, page = {token = [page_token]}}}`:                                    "a page has a token and a next",
+		`{form = {call = {method = update_note}, fields = [{label = "x"}]}}`:                                              "a field has a path",
+		`{form = {call = {method = update_note}, fields = [{path = [title], control = knob}]}}`:                           "a control is one of text, multiline",
+		`{form = {call = {method = update_note}, load = {method = get_note, set = [{to = [id], from = {item = [id]}}]}}}`: "the item at hand has no member id: there is no value to follow it from",
+		`{record = {}}`:                      "a record with no call draws the item at hand, and this place has none",
+		`{tabs = {}}`:                        "tabs has a list of sections",
+		`{group = {title = "x", body = []}}`: "an element has no member group",
+		`{content = {call = {method = stats}, path = [nope]}}`: "Stats has no member nope",
+	} {
+		src := strings.Replace(notesTree, `view("", {`, "view(\"\", {body = [STMT]})\n  view(\"other\", {", 1)
+		src = strings.Replace(src, "STMT", stmt, 1)
+		_, res := build(t, map[string]string{"index.spar": src})
+		if got := diags(res); !strings.Contains(got, want) {
+			t.Errorf("%s:\ngot  %q\nwant %q", stmt, got, want)
+		}
 	}
 }

@@ -85,6 +85,9 @@ NotFound: error(404) {
 @exit(3)
 overview: section
 
+@media_type("text/markdown")
+Markdown = String
+
 a: service {
   get_one(id: String): call(NotFound)
   @exit(1)

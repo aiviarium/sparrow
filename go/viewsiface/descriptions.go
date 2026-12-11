@@ -3,6 +3,7 @@ package viewsiface
 import (
 	"errors"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -21,6 +22,11 @@ const (
 	AnnotationIcon        = "sparrow.icon"
 	AnnotationExamples    = "sparrow.examples"
 	AnnotationConstraints = "sparrow.constraints"
+	AnnotationRole        = "sparrow.role"
+	AnnotationTone        = "sparrow.tone"
+	AnnotationUnit        = "sparrow.unit"
+	AnnotationMediaType   = "sparrow.media_type"
+	AnnotationEffect      = "sparrow.effect"
 )
 
 // NameInWords splits a name into words (sparrow.views.descriptions.name_in_words):
@@ -78,6 +84,25 @@ func Doc(ann schema.Annotations) string { return textOf(ann, AnnotationDoc) }
 
 // Icon is the name of a Lucide icon, or "".
 func Icon(ann schema.Annotations) string { return textOf(ann, AnnotationIcon) }
+
+// Unit is the UCUM unit of a number, or "".
+func Unit(ann schema.Annotations) string { return textOf(ann, AnnotationUnit) }
+
+// MediaType is the media type of a text or bytes, or "".
+func MediaType(ann schema.Annotations) string { return textOf(ann, AnnotationMediaType) }
+
+// ToneName is the name of the tone of an enum value or a variant, one of
+// neutral, info, positive, caution and critical, or "" where there is none
+// (sparrow.views.descriptions.tones: without one it's neutral).
+func ToneName(ann schema.Annotations) string {
+	if t := textOf(ann, AnnotationTone); slices.Contains(ToneNames, t) {
+		return t
+	}
+	return ""
+}
+
+// ToneNames are the tones.
+var ToneNames = []string{"neutral", "info", "positive", "caution", "critical"}
 
 func textOf(ann schema.Annotations, key string) string {
 	d := cbor.NewDecoder(ann[key])
@@ -141,7 +166,7 @@ type Constraints struct {
 	Pattern   *string `json:"pattern,omitempty"`
 	MinItems  *uint64 `json:"minItems,omitempty"`
 	MaxItems  *uint64 `json:"maxItems,omitempty"`
-	Format    *string `json:"format,omitempty"` // email, uri, date, time or password
+	Format    *string `json:"format,omitempty"` // email, uri, date, time, password, multiline or host
 }
 
 // ConstraintsOf reads sparrow.constraints of a field or an alias; nil when it
@@ -171,7 +196,7 @@ func ConstraintsOf(ann schema.Annotations) *Constraints {
 			c.Pattern, err = word(d)
 		case "format":
 			c.Format, err = word(d)
-			if err == nil && !formats[*c.Format] {
+			if err == nil && !Formats[*c.Format] {
 				err = errMalformed
 			}
 		default:
@@ -185,10 +210,11 @@ func ConstraintsOf(ann schema.Annotations) *Constraints {
 	return &c
 }
 
-var (
-	errMalformed = errors.New("viewsiface: malformed description")
-	formats      = map[string]bool{"email": true, "uri": true, "date": true, "time": true, "password": true}
-)
+var errMalformed = errors.New("viewsiface: malformed description")
+
+// Formats are the formats a constraint may give a string
+// (sparrow.views.descriptions.constraints).
+var Formats = map[string]bool{"email": true, "uri": true, "date": true, "time": true, "password": true, "multiline": true, "host": true}
 
 func count(d *cbor.Decoder) (*uint64, error) {
 	n, err := d.Uint()

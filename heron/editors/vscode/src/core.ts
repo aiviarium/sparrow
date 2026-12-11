@@ -1,5 +1,6 @@
 // What the extension decides without VS Code: which command to start, the
 // arguments of each `heron` command, and the preview's page and policy.
+import { randomBytes } from "node:crypto";
 import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, isAbsolute, join } from "node:path";
 
@@ -63,27 +64,27 @@ export function notFoundMessage(cmd: string): string {
 }
 
 /** A nonce for one webview: 32 random characters. */
-export function nonce(random: () => number = Math.random): string {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  let s = "";
-  for (let i = 0; i < 32; i++) s += chars.charAt(Math.floor(random() * chars.length));
-  return s;
+export function nonce(): string {
+  return randomBytes(24).toString("base64url");
 }
 
 /**
- * The preview's content security policy: nothing by default, its style
- * and its one script only by the nonce, images only from the extension's
- * own files and data: URLs, and no network.
+ * A webview's content security policy: nothing by default, its style and its
+ * one script only by the nonce, images and fonts only from the extension's
+ * own files and the sources listed, and no network.
  */
-export function previewPolicy(n: string, cspSource: string): string {
+export function webviewPolicy(n: string, cspSource: string, images: string[] = [], fonts: string[] = []): string {
   return [
     "default-src 'none'",
     `style-src 'nonce-${n}'`,
     `script-src 'nonce-${n}'`,
-    `img-src ${cspSource} data:`,
-    `font-src ${cspSource} data:`,
+    `img-src ${[cspSource, ...images].join(" ")}`,
+    `font-src ${[cspSource, ...fonts].join(" ")}`,
   ].join("; ");
 }
+
+/** The preview's content security policy: the webview's, with images and fonts from data: URLs too. */
+export const previewPolicy = (n: string, cspSource: string): string => webviewPolicy(n, cspSource, ["data:"], ["data:"]);
 
 /** The preview's script: it shows each page it's sent, keeps the last page under an error, and leaves links inert. */
 const previewScript = `

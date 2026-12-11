@@ -229,6 +229,20 @@ func names(ns []*resolve.Node) string {
 	return strings.Join(out, ", ")
 }
 
+// aliasFits reports whether an alias, as `Markdown = String`, which has no
+// kind of its own, may take an annotation that attaches to types.type.
+func aliasFits(n *resolve.Node, on []*resolve.Node) bool {
+	if n.Shape != resolve.ShapeSet || n.Value == nil {
+		return false
+	}
+	for _, t := range on {
+		if t.Path() == "types.type" && t.Decl.File != nil && t.Decl.File.ID.IsStd() {
+			return true
+		}
+	}
+	return false
+}
+
 func annotationPlacement(in *Input) {
 	c := in.Checker
 	eachNode(in, func(n *resolve.Node) {
@@ -246,6 +260,9 @@ func annotationPlacement(in *Input) {
 			}
 			on := c.On(d)
 			if len(on) == 0 {
+				continue
+			}
+			if k == nil && aliasFits(n, on) {
 				continue
 			}
 			if k == nil || !c.Fits(k, on) {

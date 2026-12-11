@@ -61,27 +61,14 @@ func (m *Model) annotate(f *SparrowFacet) {
 	}
 }
 
-// own reports whether a type is the facet's to annotate: one an interface
-// it implements defines keeps what the interface gave it.
-func (f *SparrowFacet) own(t *SparrowType) bool {
-	return f.Implements == nil || f.Implements.typeNamed(t.Name) != t
-}
-
 // describe writes `@display` as sparrow.title, `@icon` as sparrow.icon, a
-// call's examples as sparrow.examples and the constraint annotations as
-// sparrow.constraints, and a facet block's doc comment as the facet's own doc.
+// call's examples as sparrow.examples, the constraint annotations as
+// sparrow.constraints, the meaning annotations as sparrow.role, sparrow.tone,
+// sparrow.unit, sparrow.media_type and sparrow.effect, and a facet block's doc
+// comment as the facet's own doc. A facet that implements an interface has
+// the descriptions of the interface's definitions too, which the interface
+// has none of (sparrow.language.apis.sparrow.service_interfaces).
 func (m *Model) describe(f *SparrowFacet) {
-	text := func(a *schema.Annotations, n *resolve.Node, icon bool) {
-		if n == nil {
-			return
-		}
-		if s, ok := project.AnnotationString(n, "display"); ok && s != "" {
-			put(a, "sparrow.title", s)
-		}
-		if s, ok := project.AnnotationString(n, "icon"); ok && s != "" && icon {
-			put(a, "sparrow.icon", s)
-		}
-	}
 	n := f.node
 	if f.Service != nil {
 		n = f.Service
@@ -92,42 +79,70 @@ func (m *Model) describe(f *SparrowFacet) {
 			put(&f.Annotations, f.DocKey, unescapeDoc(doc))
 		}
 	}
-	text(&f.Annotations, n, true)
-	for _, svc := range f.Services {
-		text(&svc.Annotations, svc.API, true)
+	titled(&f.Annotations, n, true)
+	m.describeDefs(f, f.Services, f.Types, f.Sigils)
+	// The interface's definitions are the facets' to describe, as they are
+	// shared: the first facet reads them, for all, and the interface as
+	// built keeps its hash.
+	if i := f.Implements; i != nil && !i.described {
+		i.described = true
+		m.describeDefs(f, i.Services, i.Types, i.Sigils)
+	}
+}
+
+// titled writes the node's `@display` as sparrow.title and its `@icon` as
+// sparrow.icon, where an icon is meant.
+func titled(a *schema.Annotations, n *resolve.Node, icon bool) {
+	if n == nil {
+		return
+	}
+	if s, ok := project.AnnotationString(n, "display"); ok && s != "" {
+		put(a, "sparrow.title", s)
+	}
+	if s, ok := project.AnnotationString(n, "icon"); ok && s != "" && icon {
+		put(a, "sparrow.icon", s)
+	}
+}
+
+// describeDefs writes the descriptions of services, types and sigils the
+// facet reads.
+func (m *Model) describeDefs(f *SparrowFacet, svcs []*SparrowService, types []*SparrowType, sigils []*SparrowSigil) {
+	for _, svc := range svcs {
+		titled(&svc.Annotations, svc.API, true)
 		for _, me := range svc.Methods {
-			text(&me.Annotations, me.Op, true)
+			titled(&me.Annotations, me.Op, true)
+			m.mean(&me.Annotations, nodeSites(me.Op), me.Name, SparrowRef{})
 			if ex := m.examples(f, me); len(ex) > 0 {
 				put(&me.Annotations, "sparrow.examples", ex)
 			}
 		}
 	}
-	for _, t := range f.Types {
-		if !f.own(t) {
-			continue
-		}
-		text(&t.Annotations, t.Node, false)
+	for _, t := range types {
+		titled(&t.Annotations, t.Node, true)
 		if t.Kind == schema.KindAlias {
 			m.constrain(&t.Annotations, nodeSites(t.Node), t.Name, t.Target)
+			m.mean(&t.Annotations, nodeSites(t.Node), t.Name, t.Target)
 		}
 		var params []param
 		if t.Method != nil {
 			params, _ = m.r.opSignature(t.Method.Op)
 		}
 		for i, x := range t.Fields {
-			text(&x.Annotations, x.Node, false)
+			titled(&x.Annotations, x.Node, t.Kind == schema.KindUnion) // a union's variant has an icon, a field has none
 			sites := nodeSites(x.Node)
 			if x.Node == nil && i < len(params) {
 				sites = paramSites(params[i])
 			}
 			m.constrain(&x.Annotations, sites, x.Name, x.Type)
+			m.mean(&x.Annotations, sites, x.Name, x.Type)
 		}
 		for _, v := range t.Values {
-			text(&v.Annotations, v.Node, false)
+			titled(&v.Annotations, v.Node, true)
+			m.mean(&v.Annotations, nodeSites(v.Node), v.Name, SparrowRef{})
 		}
 	}
-	for _, s := range f.Sigils {
-		text(&s.Annotations, s.Error, false)
+	for _, s := range sigils {
+		titled(&s.Annotations, s.Error, false)
 	}
 }
 
@@ -364,9 +379,6 @@ func (m *Model) bridgeJSONRPC(f *SparrowFacet, svc *SparrowService, b *bind.Bind
 func (m *Model) jsonKeys(f *SparrowFacet, key string, b *bind.Binding) {
 	names := jsonnames.Read(b.Stmts)
 	for _, t := range f.Types {
-		if !f.own(t) {
-			continue
-		}
 		var params []param
 		if t.Method != nil {
 			params, _ = m.r.opSignature(t.Method.Op)
@@ -451,7 +463,7 @@ func (m *Model) bridgeProto(f *SparrowFacet, svc *SparrowService, b *bind.Bindin
 	}
 	pkg := m.Packages[ps.Package]
 	for _, t := range f.Types {
-		if pkg == nil || t.Node == nil || !f.own(t) {
+		if pkg == nil || t.Node == nil {
 			continue
 		}
 		for _, msg := range pkg.Messages {

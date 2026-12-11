@@ -3,7 +3,7 @@
 // fragment, so a link, a reload and back and forward all work. It talks to
 // the hub through the hosted HTTP bridge alone.
 import { authorize, codeGrant, endSession, endpoints, refreshGrant, returned } from './signin.js'
-import { checkForm, describe, explorer, follow, formInput, groups, hashOf, keyed, kind, members, openBody, plan, present, problem, reloadable, request, routeOf, shape, thenLink, title, valueTitle, viewsRoute, words } from './view.js'
+import { along, amount, checkForm, contentOf, controlOf, describe, emptyFilters, entriesOf, explorer, follow, formInput, groups, hashOf, inputOf, keep, keyed, kind, lanes, markdown, members, metricOf, nest, nextToken, openBody, planView, present, problem, recordOf, reloadable, request, routeOf, safeUrl, shape, startValues, thenLink, title, valueTitle, viewsRoute, when, words } from './view.js'
 
 const kids = (list) => list.flat().filter((x) => x != null && x !== false) // `a && b` leaves out what isn't there
 const el = (tag, attrs = {}, ...rest) => {
@@ -16,6 +16,7 @@ const el = (tag, attrs = {}, ...rest) => {
   return e
 }
 const put = (parent, ...rest) => parent.replaceChildren(...kids(rest))
+const add = (parent, ...rest) => parent.append(...kids(rest))
 const $ = (id) => document.getElementById(id)
 const note = (text, cls = '') => el('p', { class: ('note ' + cls).trim() }, text)
 const failed = (text) => el('p', { class: 'error', role: 'alert' }, text)
@@ -27,10 +28,17 @@ const icon = (f) => {
   return el('span', { class: 'icon', 'data-icon': f.icon, title: f.icon, 'aria-hidden': 'true', style: `--hue:${hue}` }, [...name][0].toUpperCase())
 }
 const version = (f) => f.version && el('small', { class: 'ver' }, 'v' + f.version)
+// A value as a badge: its text always shows, the tone only adds to it. A timestamp: relative or local, with the full time as its title.
+const chip = (b) => el('span', { class: 'badge tone-' + b.tone, 'data-icon': b.icon }, b.text)
+const stamp = (v) => {
+  const w = when(v)
+  return el('time', { datetime: v, title: w.full }, w.text)
+}
 const main = $('view')
 let token = ''
 let model = null
 let ctx = null // the open page: its facet, what aborts it, its forms and its shows
+let uid = 0
 
 class Problem extends Error {
   constructor(p) {
@@ -254,12 +262,13 @@ function openFacet(r) {
   ctx?.abort.abort()
   const f = model.facets[r.facet]
   if (!f) return main.replaceChildren(el('p', { class: 'error', role: 'alert' }, `The hub has no facet ${r.facet}.`))
-  const c = (ctx = { listed: r.facet, abort: new AbortController(), forms: [], shows: [], fold: r.api, h1: el('h1'), body: el('div') })
+  const c = (ctx = { listed: r.facet, abort: new AbortController(), forms: [], shows: [], fold: r.api, h1: el('h1'), acts: el('div', { class: 'acts', role: 'group', 'aria-label': 'Actions' }), doc: el('div'), body: el('div') })
   const tab = (label, route, on) => el('a', { href: hashOf(route), 'aria-current': on ? 'page' : undefined }, label)
   const here = r.api ? 'API' : r.view && words(r.view)
   put(main,
     el('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, tab('Facets', {}), ' / ', here ? [tab(r.facet, { facet: r.facet }), ' / ', here] : r.facet),
-    c.h1,
+    el('div', { class: 'bar' }, c.h1, c.acts),
+    c.doc,
     !r.view && f.description && el('p', { class: 'doc' }, f.description),
     el('nav', { class: 'tabs' }, tab('Main view', { facet: r.facet }, !r.api && !r.view),
       (f.views ?? []).map((v) => tab(words(v), { facet: r.facet, view: v }, !r.api && r.view === v)), tab('API', { facet: r.facet, api: true }, r.api)),
@@ -312,17 +321,26 @@ function paint(c, v, input, said) {
   const kept = c.forms.map((x) => ({ id: x.id, values: x.read(), taken: false }))
   c.forms = []
   c.shows = []
-  heading(c, v.title ?? model.facets[c.listed].title)
+  const p = planView(model, model.facets[c.listed], v, input)
+  heading(c, p.title)
+  put(c.doc, p.summary && el('p', { class: 'doc' }, p.summary))
+  put(c.acts, p.actions.map((n) => command(n, c, kept)))
   put(c.body, said && note(said))
-  if (input?.type !== v.input) {
-    c.body.append(note(v.input === undefined ? 'The view takes no input, and the link built one.' : 'The view takes an input, and the link built none or another.'))
-    return
-  }
-  mount(plan(model, model.facets[c.listed], v.body, input ? { input } : {}), c.body, c, kept)
+  mount(p.body, c.body, c, kept)
 }
 
+// Nodes into a parent; metrics that follow one another make one row.
 function mount(nodes, parent, c, kept) {
-  for (const n of nodes) parent.append(node(n, c, kept))
+  let row
+  for (const n of nodes) {
+    if (n.t !== 'metric') {
+      row = null
+      parent.append(node(n, c, kept))
+      continue
+    }
+    if (!row) parent.append((row = el('div', { class: 'metrics', role: 'group', 'aria-label': 'Metrics' })))
+    row.append(node(n, c, kept))
+  }
   return parent
 }
 
@@ -330,16 +348,70 @@ function node(n, c, kept) {
   switch (n.t) {
     case 'text': return el('p', {}, n.text)
     case 'note': return note(n.text)
-    case 'group': {
-      if (!c.fold) return mount(n.body, el('section', {}, n.title && el('h2', {}, n.title)), c, kept)
-      const g = el('details', {}, el('summary', {}, n.title)) // drawn, and its calls made, when it is opened
+    case 'notice': return noticeNode(n)
+    case 'section': {
+      if (!n.collapsed && !c.fold) return mount(n.body, el('section', { 'data-icon': n.icon }, n.title && el('h2', {}, n.title), n.summary && el('p', { class: 'doc' }, n.summary)), c, kept)
+      const g = el('details', { 'data-icon': n.icon }, el('summary', {}, n.title ?? 'Details', n.summary && el('small', { class: 'sub' }, n.summary))) // drawn, and its calls made, when it is opened
       g.addEventListener('toggle', () => mount(n.body, g, c, kept), { once: true })
       return g
     }
-    case 'link': return el('p', {}, el('a', { href: hashOf({ facet: c.listed, view: n.view, input: n.input }) }, n.label))
+    case 'tabs': return tabsNode(n, c, kept)
+    case 'link': return el('p', { class: 'link' }, el('a', { href: hashOf({ facet: c.listed, view: n.view, input: n.input }), 'data-icon': n.icon }, n.label))
     case 'show': return showNode(n, c, kept)
-    default: return formNode(n, c, kept)
+    case 'form': case 'action': return formNode(n, c, kept)
+    case 'collection': return collectionNode(n, c, kept)
+    case 'record': return recordNode(n, c, kept)
+    case 'content': return contentNode(n, c, kept)
+    case 'metric': return metricNode(n, c, kept)
   }
+  return note(`The shell doesn't draw a ${n.t}.`)
+}
+
+// A command of an entry, a record or the view: a button or a link as it is, a form opened where it stands.
+function command(n, c, kept) {
+  if (n.t !== 'form' || !n.entries.length) return node(n, c, kept)
+  const d = el('details', { class: 'command' }, el('summary', {}, n.label))
+  d.addEventListener('toggle', () => d.append(formNode(n, c, kept)), { once: true })
+  return d
+}
+const commandRow = (nodes, c, kept) => nodes.length > 0 && el('div', { class: 'acts' }, nodes.map((n) => command(n, c, kept)))
+
+const NAMES = { info: 'Note', positive: 'Success', caution: 'Warning', critical: 'Error' } // a tone is said in words, never by its colour alone
+function noticeNode(n) {
+  return el('div', { class: 'notice tone-' + n.tone, role: n.tone === 'critical' ? 'alert' : 'status' },
+    el('p', {}, NAMES[n.tone] && el('span', { class: 'kind' }, NAMES[n.tone]), n.title && el('b', {}, n.title)), n.text && el('p', {}, n.text))
+}
+
+// Tabs that follow the pattern: arrows, Home and End move between them, and a panel is drawn when it is first shown.
+function tabsNode(n, c, kept) {
+  const id = 't' + ++uid
+  const tabs = n.tabs.map((t, i) => ({
+    t, mounted: false,
+    tab: el('button', { type: 'button', role: 'tab', id: `${id}-${i}`, 'aria-controls': `${id}-p${i}`, onclick: () => pick(i), onkeydown: (ev) => keys(ev, i) }, t.title ?? `Tab ${i + 1}`),
+    panel: el('div', { role: 'tabpanel', id: `${id}-p${i}`, 'aria-labelledby': `${id}-${i}`, tabindex: 0, hidden: true }),
+  }))
+  const pick = (i, focus) => {
+    tabs.forEach((x, j) => {
+      x.tab.setAttribute('aria-selected', String(j === i))
+      x.tab.tabIndex = j === i ? 0 : -1
+      x.panel.hidden = j !== i
+    })
+    const x = tabs[i]
+    if (!x.mounted) {
+      x.mounted = true
+      put(x.panel, x.t.summary && el('p', { class: 'doc' }, x.t.summary))
+      mount(x.t.body, x.panel, c, kept)
+    }
+    if (focus) x.tab.focus()
+  }
+  const keys = (ev, i) => {
+    const to = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[ev.key]
+    if (to === undefined) return
+    ev.preventDefault()
+    pick(to, true)
+  }
+  pick(0)
+  return el('div', { class: 'tabset' }, el('div', { role: 'tablist' }, tabs.map((x) => x.tab)), tabs.map((x) => x.panel))
 }
 
 // -- Values and errors.
@@ -347,14 +419,89 @@ function node(n, c, kept) {
 function tree(t) {
   const empty = (what) => el('span', { class: 'note' }, what)
   switch (t.k) {
-    case 'text': return el('span', {}, t.v)
+    case 'text': return t.tone ? chip({ text: t.v, tone: t.tone }) : el('span', {}, t.v)
+    case 'time': return stamp(t.v)
+    case 'content': return body(t.c)
     case 'fields': return el('dl', {}, t.f.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, tree(v))]))
     case 'list': return t.items.length ? el('ul', {}, t.items.map((x) => el('li', {}, tree(x)))) : empty('No items')
     case 'table': return t.rows.length ? table(t.head, t.rows.map((cells) => ({ cells }))) : empty('No items')
     case 'map': return t.entries.length ? el('dl', {}, t.entries.flatMap(([k, v]) => [el('dt', {}, tree(k)), el('dd', {}, tree(v))])) : empty('No entries')
-    case 'variant': return el('span', { class: 'variant' }, el('b', {}, t.title), tree(t.v))
+    case 'variant': return el('span', { class: 'variant' }, t.tone ? chip({ text: t.title, tone: t.tone }) : el('b', {}, t.title), tree(t.v))
   }
   return null
+}
+
+// -- Content by media type (sparrow.views.descriptions.media_types).
+
+// A body: CommonMark as its blocks, HTML with its scripts, styles, frames and forms removed, text with its lines, an image, and any other as its size and a way to save it.
+function body(b) {
+  switch (b.kind) {
+    case 'markdown': return el('div', { class: 'content md' }, b.text ? markdown(b.text).map(block) : null)
+    case 'html': return el('div', { class: 'content html' }, clean(b.text))
+    case 'text': return el('pre', { class: 'content' }, b.text)
+    case 'image': return el('img', { class: 'content', src: b.src, alt: 'Image', loading: 'lazy' })
+  }
+  return el('p', { class: 'content' }, `${b.type}, ${amount('By', b.size)} `, el('button', { type: 'button', onclick: () => save(b) }, 'Save'))
+}
+
+function save(b) {
+  const data = b.bytes ? Uint8Array.from(atob(b.data), (ch) => ch.charCodeAt(0)) : b.data
+  const a = el('a', { href: URL.createObjectURL(new Blob([data], { type: b.type })), download: 'content' })
+  a.click()
+  URL.revokeObjectURL(a.href)
+}
+
+const inline = (cs) => cs.map((x) => {
+  switch (x.t) {
+    case 'text': return x.text
+    case 'em': case 'strong': case 'del': return el(x.t, {}, inline(x.c))
+    case 'code': return el('code', {}, x.text)
+    case 'br': return el('br')
+    case 'a': return el('a', { href: x.href, title: x.title, target: '_blank', rel: 'noopener noreferrer' }, inline(x.c)) // links open outside the shell
+    case 'img': return el('img', { src: x.src, alt: x.alt, title: x.title, loading: 'lazy' })
+  }
+  return null
+})
+
+function block(b) {
+  switch (b.t) {
+    case 'p': return el('p', {}, inline(b.c))
+    case 'h': return el('h' + Math.min(b.level + 2, 6), {}, inline(b.c)) // below the page's own headings
+    case 'ul': case 'ol': return el(b.t, { start: b.t === 'ol' ? b.start : undefined, class: b.tight ? 'tight' : undefined }, b.items.map((it) => el('li', {}, it.map(block))))
+    case 'quote': return el('blockquote', {}, b.c.map(block))
+    case 'code': return el('pre', {}, el('code', { 'data-lang': b.lang }, b.text))
+    case 'hr': return el('hr')
+  }
+  return null
+}
+
+// HTML kept by an allowlist: these elements stay, the rest leave their text behind, and the ones that act or load are dropped whole. Only the attributes below stay, links and images only if safe.
+const KEEP = new Set('a abbr b blockquote br caption code dd del details div dl dt em figcaption figure h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p pre s small span strong sub summary sup table tbody td tfoot th thead time tr u ul'.split(' '))
+const DROP = new Set('applet audio base canvas embed form frame frameset head iframe input link math meta noscript object script select style svg template textarea title video button'.split(' '))
+function clean(html) {
+  const out = document.createDocumentFragment()
+  const walk = (from, to) => {
+    for (const n of from.childNodes) {
+      if (n.nodeType === Node.TEXT_NODE) to.append(n.data)
+      else if (n.nodeType === Node.ELEMENT_NODE && !DROP.has(n.localName)) {
+        if (!KEEP.has(n.localName)) {
+          walk(n, to)
+          continue
+        }
+        const attr = (k) => n.getAttribute(k) ?? undefined
+        const a = { title: attr('title') }
+        if (n.localName === 'a') Object.assign(a, { href: safeUrl(attr('href') ?? ''), target: '_blank', rel: 'noopener noreferrer' })
+        if (n.localName === 'img') Object.assign(a, { src: safeUrl(attr('src') ?? '', true), alt: attr('alt') ?? '' })
+        if (n.localName === 'td' || n.localName === 'th') Object.assign(a, { colspan: attr('colspan'), rowspan: attr('rowspan') })
+        if (n.localName === 'img' && !a.src) continue
+        const e = el(n.localName, a)
+        walk(n, e)
+        to.append(e)
+      }
+    }
+  }
+  walk(new DOMParser().parseFromString(html, 'text/html').body, out)
+  return out
 }
 
 // A table: a row of cells (trees) for each item, and where an item has actions (nodes) a last column for them.
@@ -385,29 +532,25 @@ function failure(f, e) {
     p.details && el('div', {}, el('b', {}, p.details.title), tree(p.details.tree)))
 }
 
-// -- Shows.
+// -- What a call answers.
 
-// The items of a stream drawn into a box as they arrive.
-const stream = (box, items, n, schema, display, c, kept) =>
-  follow(box, items, display, (x) => keyed(model, schema, x, display), () => el('div'),
-    (into, x) => blocks(into, present(model, n.f, schema, x, display, n.at), c, kept), () => note('Nothing to show.'))
-
-function showNode(n, c, kept) {
-  const list = el('div')
+// A node that shows what its call answers, or its item at hand: `one` draws a result into a box, `many` the items of a stream (the latest wins, by default). The call is made again when a form of the view succeeds.
+function sourced(n, c, cls, one, many = async (box, items) => { for await (const x of items) { const next = el('div'); one(next, x); box.replaceChildren(...next.childNodes) } }) {
+  const box = el('div')
   const status = el('div', { class: 'status' })
   const run = async () => {
-    if (!list.hasChildNodes()) status.replaceChildren(note('Loading...', 'busy'))
+    if (!box.hasChildNodes()) status.replaceChildren(note('Loading...', 'busy'))
     try {
       const out = n.me ? await call(n.me, n.input, c.abort.signal) : n.value
       if (!n.me?.outStream) {
         const next = el('div')
-        blocks(next, present(model, n.f, n.schema, out, n.display, n.at), c, kept)
-        list.replaceChildren(...next.childNodes)
+        one(next, out)
+        box.replaceChildren(...next.childNodes)
         return status.replaceChildren()
       }
-      list.replaceChildren()
+      box.replaceChildren()
       status.replaceChildren(live())
-      await stream(list, out, n, n.schema, n.display, c, kept)
+      await many(box, out)
       status.replaceChildren(note('The stream ended.'))
     } catch (e) {
       if (e.name !== 'AbortError') status.replaceChildren(failure(n.f, e))
@@ -415,35 +558,244 @@ function showNode(n, c, kept) {
   }
   if (reloadable(n)) c.shows.push(run)
   run()
-  return el('div', { class: 'show' }, status, list)
+  return el('div', { class: cls }, status, box)
+}
+
+// The items of a stream drawn into a box as they arrive.
+const stream = (box, items, n, schema, display, c, kept) =>
+  follow(box, items, display, (x) => keyed(model, schema, x, display), () => el('div'),
+    (into, x) => blocks(into, present(model, n.f, schema, x, display, n.at), c, kept), () => note('Nothing to show.'))
+
+const showNode = (n, c, kept) =>
+  sourced(n, c, 'show', (box, out) => blocks(box, present(model, n.f, n.schema, out, n.display, n.at), c, kept), (box, items) => stream(box, items, n, n.schema, n.display, c, kept))
+
+const metricNode = (n, c) =>
+  sourced(n, c, 'metric-box', (box, out) => {
+    const v = metricOf(model, n, out)
+    box.append(v ? el('div', { class: 'metric' }, el('span', { class: 'label' }, v.label), el('strong', { class: v.tone && 'tone-' + v.tone, title: v.tone }, v.text),
+      v.share !== undefined && el('meter', { min: 0, max: 1, value: v.share, 'aria-label': v.label })) : note('No ' + n.label.toLowerCase() + '.'))
+  })
+
+// A content: its body by media type, and its commands. The items of a stream add to the text.
+function contentNode(n, c, kept) {
+  const draw = (box, b) => add(box, b ? [body(b), commandRow(b.actions, c, kept)] : note('Nothing to show.'))
+  return sourced(n, c, 'content-box', (box, out) => draw(box, contentOf(model, n, out)), async (box, items) => {
+    let text = ''
+    for await (const x of items) {
+      const b = contentOf(model, n, x)
+      const more = b && 'text' in b
+      if (more) text += b.text
+      const next = el('div')
+      draw(next, more ? { ...b, text } : b)
+      box.replaceChildren(...next.childNodes)
+    }
+  })
+}
+
+// A record: its heading, its fields in groups, each by what it is for, and its commands.
+function recordNode(n, c, kept) {
+  const value = (f) => {
+    switch (f.kind) {
+      case 'url': return el('a', { href: f.href, target: '_blank', rel: 'noopener noreferrer' }, f.value)
+      case 'image': return el('img', { class: 'thumb', src: f.src, alt: f.label, loading: 'lazy' })
+      case 'id': return el('code', {}, f.text)
+      case 'ref': return el('a', { href: hashOf({ facet: c.listed, view: f.link.view, input: f.link.input }) }, f.text)
+      case 'badge': return chip(f.badge)
+      default: return tree(f.tree)
+    }
+  }
+  const fields = (fs) => {
+    const out = []
+    let dl
+    for (const f of fs) {
+      if (f.node) {
+        dl = null
+        out.push(el('section', { class: 'wide' }, el('h4', {}, f.label), node(f.node, c, kept)))
+      } else {
+        if (!dl) out.push((dl = el('dl')))
+        dl.append(el('dt', {}, f.label), el('dd', {}, value(f)))
+      }
+    }
+    return out
+  }
+  return sourced(n, c, 'record', (box, out) => {
+    const r = recordOf(model, n, out)
+    if (!r) return box.append(note('Nothing to show.'))
+    const h = r.heading
+    add(box,
+      el('div', { class: 'heading' }, h.image && el('img', { class: 'thumb', src: h.image, alt: '', loading: 'lazy' }),
+        el('div', {}, el('h2', {}, h.title ?? ''), h.subtitle && el('p', { class: 'sub' }, h.subtitle),
+          el('div', { class: 'meta' }, h.status && chip(h.status), (h.badges ?? []).map(chip), h.person && el('span', {}, h.person), h.time && stamp(h.time)))),
+      ...r.groups.map((g) => el('section', {}, g.title && el('h3', { class: 'group' }, g.title), fields(g.fields))),
+      commandRow(r.actions, c, kept))
+  })
+}
+
+// -- Collections.
+
+// The entries of a collection: from its call (a stream's as they come, to `each`) or from the item at hand; `more` is the token of the next page. `start` holds those of the pages before.
+async function entriesFrom(n, signal, { ask, start = [], each } = {}) {
+  if (!n.me) return { entries: entriesOf(model, n) }
+  const out = await call(n.me, inputOf(model, n, ask), signal)
+  if (!n.me.outStream) return { entries: keep(model, n, start, out), more: nextToken(model, n, out) }
+  let entries = start
+  for await (const x of out) each?.((entries = keep(model, n, entries, x)))
+  return { entries }
+}
+
+// An entry: its image, its title (a link where it opens a view), its badges, subtitle, summary, time and person, and its commands.
+function entryNode(e, n, c, kept, time = true) {
+  const open = e.open?.t === 'link' && hashOf({ facet: c.listed, view: e.open.view, input: e.open.input })
+  const title = el('span', { class: 'title' }, e.title)
+  return el('div', { class: 'entry' },
+    e.image && el('img', { class: 'thumb', src: e.image, alt: '', loading: 'lazy' }),
+    el('div', { class: 'main' },
+      el('div', { class: 'line' }, open ? el('a', { href: open }, title) : title, e.status && chip(e.status), (e.badges ?? []).map(chip), e.subtitle && el('span', { class: 'sub' }, e.subtitle)),
+      e.summary && el('p', { class: 'summary' }, e.summary),
+      (e.person || (time && e.time)) && el('div', { class: 'meta' }, e.person && el('span', {}, e.person), time && e.time && stamp(e.time)),
+      e.open?.t === 'note' && note(e.open.text)),
+    commandRow(e.actions, c, kept))
+}
+
+// The entries in the layout of the collection; one without columns can't be a table, and a layout it doesn't know is a list.
+function layout(n, es, c, kept) {
+  if (!es.length) return note(n.empty ?? 'Nothing here yet.')
+  const one = (e, time) => entryNode(e, n, c, kept, time)
+  const branch = (nodes) => el('ul', { class: 'entries tree' }, nodes.map((x) => el('li', {}, one(x.entry), x.children.length > 0 && branch(x.children))))
+  if (n.layout === 'table' && n.columns.length) {
+    const opens = (e, x) => (e.open?.t === 'link' ? el('a', { href: hashOf({ facet: c.listed, view: e.open.view, input: e.open.input }) }, x) : x)
+    const acts = es.some((e) => e.actions.length)
+    return el('table', { class: 'entries' },
+      el('thead', {}, el('tr', {}, n.columns.map((col) => el('th', { scope: 'col' }, col.title)), acts && el('th', { scope: 'col' }, 'Actions'))),
+      el('tbody', {}, es.map((e) => el('tr', {}, e.cells.map((x, i) => el('td', {}, i ? tree(x) : opens(e, tree(x)))), acts && el('td', { class: 'acts' }, e.actions.map((a) => command(a, c, kept)))))))
+  }
+  switch (n.layout) {
+    case 'tree': return branch(nest(es))
+    case 'timeline': return el('ol', { class: 'entries timeline' }, along(es).map((e) => el('li', {}, e.time ? stamp(e.time) : el('span', { class: 'note' }, 'No time'), one(e, false))))
+    case 'board': return el('div', { class: 'board' }, lanes(n, es).map((l) => el('section', { class: 'lane', 'aria-label': l.text ?? 'Other' }, el('h3', {}, l.text ? chip(l) : 'Other'), el('ul', {}, l.entries.map((e) => el('li', { class: 'card' }, one({ ...e, status: e.status?.text === e.group?.text ? undefined : e.status })))))))
+    case 'log': return el('ol', { class: 'entries log' }, es.map((e) => el('li', {}, one(e))))
+  }
+  return el('ul', { class: 'entries ' + (n.layout === 'grid' ? 'grid' : 'list') }, es.map((e) => el('li', {}, one(e))))
+}
+
+// A collection: its entries in its layout, a search box, its filters (it makes no call while a required one is empty), a way to add one and to get more of them.
+function collectionNode(n, c, kept) {
+  let es = []
+  let token
+  let query = ''
+  let gen = 0
+  let timer
+  let frame = false
+  const list = el('div', { class: 'list-box' })
+  const status = el('div', { class: 'status', 'aria-live': 'polite' })
+  const more = el('button', { type: 'button', class: 'more', hidden: true, onclick: () => run(token) }, 'More')
+  const draw = () => {
+    const log = n.layout === 'log' && list.scrollHeight - list.scrollTop - list.clientHeight < 40 // a log follows its end where it is read
+    put(list, layout(n, es, c, kept))
+    more.hidden = !token
+    if (log) list.scrollTop = list.scrollHeight
+  }
+  const rows = n.filters.map((e) => [e.name, row(e.label, e.help, entry(e.schema, undefined, e.required, e), e.required, false)])
+  const read = () => Object.fromEntries(rows.map(([name, r]) => [name, r.get()]))
+  const run = async (next) => {
+    const mine = ++gen
+    let filters
+    try {
+      filters = read()
+    } catch (e) {
+      return status.replaceChildren(el('p', { class: 'error', role: 'alert' }, e.message))
+    }
+    const empty = emptyFilters(n, filters)
+    if (empty.length) {
+      es = []
+      token = undefined
+      put(list)
+      more.hidden = true
+      return status.replaceChildren(note('Set ' + empty.map((e) => e.label).join(', ') + ' to list.'))
+    }
+    more.disabled = true
+    if (n.stream) status.replaceChildren(live())
+    else if (!list.hasChildNodes()) status.replaceChildren(note('Loading...', 'busy'))
+    try {
+      const r = await entriesFrom(n, c.abort.signal, {
+        ask: { query, token: next, filters }, start: next ? es : [],
+        each: (x) => {
+          if (mine !== gen) return
+          es = x
+          if (!frame) requestAnimationFrame(() => { frame = false; draw() }) // a stream draws once for the items that come together
+          frame = true
+        },
+      })
+      if (mine !== gen) return
+      es = r.entries
+      token = r.more
+      draw()
+      put(status, n.stream && note('The stream ended.'))
+    } catch (e) {
+      if (mine === gen && e.name !== 'AbortError') status.replaceChildren(failure(n.f, e))
+    } finally {
+      more.disabled = false
+    }
+  }
+  const search = n.query && n.me && el('input', { type: 'search', class: 'search', placeholder: 'Search', 'aria-label': 'Search', autocomplete: 'off',
+    oninput: (ev) => { clearTimeout(timer); timer = setTimeout(() => { query = ev.target.value.trim(); run() }, 250) } })
+  const filtered = rows.length > 0 && el('div', { class: 'filters' }, rows.map(([, r]) => r.el))
+  if (filtered) for (const type of ['input', 'change']) filtered.addEventListener(type, () => { clearTimeout(timer); timer = setTimeout(() => run(), 250) })
+  if (reloadable(n)) c.shows.push(() => run())
+  run()
+  return el('div', { class: 'collection', 'data-layout': n.layout },
+    filtered,
+    (search || n.add) && el('div', { class: 'tools' }, search, n.add && (n.add.t === 'note' ? note(n.add.text) : command(n.add, c, kept))),
+    status, list, more)
 }
 
 // -- Forms and actions (sparrow.views.rendering.calls).
 
-// A confirmation, in a dialog: whether the person agreed.
-function ask(question, label) {
+// A confirmation, in a dialog: whether the person agreed. A destructive one starts on Cancel.
+function ask(question, label, destructive) {
   const d = $('ask')
   d.querySelector('p').textContent = question
-  d.querySelector('[value=ok]').textContent = label
+  const ok = d.querySelector('[value=ok]')
+  ok.textContent = label
+  ok.className = destructive ? 'destructive' : ''
   d.returnValue = ''
   return new Promise((done) => {
     d.addEventListener('close', () => done(d.returnValue === 'ok'), { once: true })
     d.showModal()
+    if (destructive) d.querySelector('[value=cancel]').focus()
   })
 }
 
 function formNode(n, c, kept) {
-  const old = kept.find((x) => x.id === n.me.id && !x.taken)
+  const mine = n.t === 'form' && !n.at.item // a form of an entry or a record is drawn again at each reload, and is not carried over
+  const old = mine ? kept.find((x) => x.id === n.me.id && !x.taken) : undefined
   if (old) old.taken = true
-  const rows = n.entries.map((e) => {
-    const was = old?.values[e.name]
-    return { name: e.name, row: row(e.name ? title(e.schema, e.name) : n.me.title, helpOf(e.schema), entry(e.schema, was, e.required), e.required, was !== undefined) }
-  })
+  let rows = []
+  const fields = el('div', { class: 'fields' })
+  const build = (start) => {
+    rows = n.entries.map((e) => {
+      const was = old?.values[e.name] ?? start[e.name]
+      return { name: e.name, row: row(e.label, e.help, entry(e.schema, was, e.required, e), e.required, was !== undefined) }
+    })
+    fields.replaceChildren(...rows.map((r) => r.row.el))
+  }
   const read = () => Object.fromEntries(rows.map((r) => [r.name, r.row.get()]))
-  if (n.t === 'form') c.forms.push({ id: n.me.id, read })
+  if (mine) c.forms.push({ id: n.me.id, read })
   const out = el('div', { class: 'out', 'aria-live': 'polite' })
-  const button = el('button', { type: 'submit' }, n.label)
-  const box = el('form', { novalidate: true, class: n.t }, rows.map((r) => r.row.el), button, out)
+  const button = el('button', { type: 'submit', class: n.intent, 'data-icon': n.icon }, n.label)
+  const box = el('form', { novalidate: true, class: n.t, 'aria-label': n.label }, fields, button, out)
+  if (n.load) {
+    fields.append(note('Loading...', 'busy'))
+    button.disabled = true // what it starts with comes first
+    call(n.load.me, n.load.input, c.abort.signal).then((r) => {
+      build(startValues(model, n, { schema: n.load.me.output, value: r }))
+      button.disabled = false
+    }, (e) => {
+      if (e.name !== 'AbortError') put(fields, failure(n.f, e))
+    })
+  } else {
+    build(n.start ?? {})
+  }
   box.addEventListener('submit', async (ev) => {
     ev.preventDefault()
     const status = el('div', { class: 'status' }) // the stream's mark, or what went wrong
@@ -456,7 +808,7 @@ function formNode(n, c, kept) {
     }
     const bad = checkForm(model, n, entered)
     if (bad.length) return out.append(el('ul', { class: 'error', role: 'alert' }, bad.map((b) => el('li', {}, [...b.at, b.msg].join(' ')))))
-    if (n.confirm && !(await ask(n.confirm, n.label))) return
+    if (n.confirm && !(await ask(n.confirm, n.label, n.intent === 'destructive'))) return
     button.disabled = true // one call for each press
     box.setAttribute('aria-busy', 'true')
     try {
@@ -487,7 +839,6 @@ function formNode(n, c, kept) {
 }
 
 const helpOf = (s) => s.description ?? shape(model, s).description
-let uid = 0
 
 // A labelled entry, with its help, a mark where it is required, and a way to leave it unset where it is optional.
 function row(label, help, e, required, on) {
@@ -499,13 +850,14 @@ function row(label, help, e, required, on) {
   return { el: el('div', { class: 'row' }, el('div', { class: 'head' }, use, text), help && el('small', { class: 'help' }, help), wrap), get: () => (required || use.checked ? e.get() : undefined) }
 }
 
-const TYPES = { email: 'email', uri: 'url', date: 'date', password: 'password' }
+const TYPES = { email: 'email', uri: 'url' }
 const HINTS = { time: '12:30:00Z', 'date-time': '2026-01-31T12:30:00Z' }
+const field = (node, get, control) => ({ el: node, get, control })
 
-// An entry that takes the values of a type, and returns them as JSON (undefined where unset).
-function entry(s, init, required = true) {
+// An entry that takes the values of a type, and returns them as JSON (undefined where unset). `how` is the form's entry: its control, and the options of a choice.
+function entry(s, init, required = true, how = {}) {
   const u = shape(model, s)
-  const field = (node, get, control) => ({ el: node, get, control })
+  if (how.options?.t === 'collection') return choice(how.options, init)
   switch (kind(u)) {
     case 'unit': return field(el('span'), () => null)
     case 'bool': {
@@ -520,10 +872,8 @@ function entry(s, init, required = true) {
       const i = el('input', { type: 'number', step: u.type === 'integer' ? 1 : 'any', min: u.minimum, max: u.maximum, value: init ?? '' })
       return field(i, () => (i.value === '' ? undefined : Number(i.value)), i)
     }
-    case 'text': case 'bytes': {
-      const i = el('input', { type: TYPES[u.format] ?? 'text', minLength: u.minLength, maxLength: u.maxLength, placeholder: HINTS[u.format] ?? (kind(u) === 'bytes' ? 'base64' : undefined), value: init ?? '' })
-      return field(i, () => (i.value === '' && !required ? undefined : i.value), i)
-    }
+    case 'text': return text(u, how.control ?? controlOf(model, s), init, required)
+    case 'bytes': return file(init)
     case 'struct': {
       const rows = members(model, u).map(([name, , c]) => [name, row(title(c, name), helpOf(c), entry(c, init?.[name], u.required.includes(name)), u.required.includes(name), init?.[name] !== undefined)])
       return field(el('fieldset', {}, rows.map((r) => r[1].el)), () => Object.fromEntries(rows.map(([n, r]) => [n, r.get()]).filter((x) => x[1] !== undefined)))
@@ -565,6 +915,64 @@ function entry(s, init, required = true) {
       throw new Error('The JSON entered is not valid.')
     }
   }, t)
+}
+
+// Text by its control: a line, lines, Markdown, code, a secret, a date, a time of day or a moment (which is asked in the person's zone and sent as UTC).
+function text(u, control, init, required) {
+  const unset = (v) => (v === '' && !required ? undefined : v)
+  const lens = { minLength: u.minLength, maxLength: u.maxLength }
+  if (['multiline', 'markdown', 'code'].includes(control)) {
+    const t = el('textarea', { ...lens, rows: control === 'multiline' ? 4 : 8, class: control, spellcheck: control !== 'code', placeholder: control === 'markdown' ? 'Markdown' : undefined, value: init ?? '' })
+    return field(t, () => unset(t.value), t)
+  }
+  if (control === 'date') {
+    const i = el('input', { type: 'date', value: init ?? '' })
+    return field(i, () => unset(i.value), i)
+  }
+  if (control === 'time') {
+    const zone = /(z|[+-]\d\d:\d\d)$/i.exec(init ?? '')?.[0] ?? 'Z'
+    const i = el('input', { type: 'time', step: 1, title: 'Time zone ' + zone, value: init?.slice(0, 8) ?? '' })
+    return field(i, () => (i.value ? (i.value.length === 5 ? i.value + ':00' : i.value) + zone : unset('')), i)
+  }
+  if (control === 'date_time') {
+    const d = new Date(init ?? NaN)
+    const i = el('input', { type: 'datetime-local', step: 1, value: Number.isNaN(+d) ? '' : new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 19) })
+    return field(i, () => (i.value ? new Date(i.value).toISOString() : unset('')), i)
+  }
+  const secret = control === 'secret'
+  const i = el('input', { ...lens, type: secret ? 'password' : TYPES[u.format] ?? 'text', autocomplete: secret ? 'new-password' : undefined, placeholder: HINTS[u.format], value: secret ? '' : init ?? '' })
+  return field(i, () => unset(i.value), i)
+}
+
+// A file: its bytes as base64, read when it is chosen; one that is set stays unless another is chosen.
+function file(init) {
+  let data = init
+  let reading = false
+  const i = el('input', { type: 'file' })
+  i.addEventListener('change', () => {
+    const f = i.files[0]
+    data = f ? undefined : init
+    if (!f) return
+    reading = true
+    const r = new FileReader()
+    r.onloadend = () => { reading = false; data = r.result?.slice(r.result.indexOf(',') + 1) }
+    r.readAsDataURL(f)
+  })
+  return field(el('span', {}, i, init !== undefined && el('small', { class: 'help' }, 'One is set. Choose another to replace it.')), () => {
+    if (reading) throw new Error('The file is still being read.')
+    return data
+  }, i)
+}
+
+// One of the things of a collection, by its title; the entry takes the thing's key.
+function choice(n, init) {
+  const none = (text) => el('option', { value: '' }, text)
+  const sel = el('select', {}, none('Loading...'))
+  const want = init === undefined ? '' : JSON.stringify(init)
+  entriesFrom(n, ctx?.abort.signal).then(({ entries }) => {
+    sel.replaceChildren(none('Choose...'), ...entries.filter((e) => e.key !== undefined).map((e) => el('option', { value: e.key, selected: e.key === want }, e.title)))
+  }, (e) => { if (e.name !== 'AbortError') sel.replaceChildren(none("The options can't be loaded: " + (e.problem?.detail ?? e.message))) })
+  return field(sel, () => (sel.value === '' ? undefined : JSON.parse(sel.value)), sel)
 }
 
 // Items to add and remove.

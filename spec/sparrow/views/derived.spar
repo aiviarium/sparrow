@@ -1,8 +1,13 @@
 @display("Derived views")
 derived: section {
   | A facet that authors no main view gets one the hub derives from its schema for each
-  | caller, so every facet can be used from a renderer the moment it's listed. The rules are
-  | exact, so a derived view is tested as a value: a facet in, a view out.
+  | caller, so every facet can be used from a renderer the moment it's listed. The hub reads
+  | the [things](#views.descriptions.roles.thing) a facet keeps from the roles of its fields, and
+  | what its methods do from their [effects](#views.descriptions.effects.effect): a method that
+  | lists things becomes a collection, one that gets a thing a view of its own, and those
+  | that make, change and remove one the commands beside them. What's left is drawn method by
+  | method. The rules are exact, so a derived view is tested as a value: a facet in, a view
+  | out.
 
   @display("Drawn method")
   drawn_method: term {{
@@ -17,26 +22,137 @@ derived: section {
     [tombstones](#schema.types.tombstone), after aliases.
   }}
 
-  derived_layout: rule(parts.hub) {
-    must {{ derive a facet's main view as a `View` without `title` and `input`, whose `body` holds first a `link` to each other view the facet authors, by name in ascending order, with no `label` and no `input`, and then, for each service in ascending ID order that has a [drawn method](#views.derived.drawn_method), a `group` titled with the service's [title](#views.descriptions.title) holding the element of each drawn method in ascending MethodId order }}
+  @display("Filter field")
+  filter_field: term {{
+    A top-level field of a lister's input, other than its search and page token fields and the
+    key part of a [keyed input](#views.derived.keyed_input) whose thing has a [view of its own](#views.derived.thing),
+    whose type after aliases is a `String`, a number, a `Bool`, a `timestamp`, a `uuid` or an
+    enum: a value a person can type or choose. An input that is such a value itself, rather
+    than a struct, is one filter field, with the empty path. A lister keyed by such a thing is drawn in that
+    thing's view instead.
+  }}
+
+  @display("Keyed input")
+  keyed_input: term {{
+    The input of a method that names one thing of a kind whose [key type](#views.descriptions.roles.key_type)
+    is an alias: that alias itself, or a struct with exactly one required field of it at the
+    top level, beside any optional ones, which name other things of the kind. The required
+    field, or the whole input, is its key part.
+  }}
+
+  @display("Lister")
+  lister: term {{
+    A [drawn method](#views.derived.drawn_method) of [effect](#views.descriptions.effects.effect)
+    `read`, idempotent, flag 0x1, whose output is a list or set of a [thing](#views.descriptions.roles.thing),
+    a struct with exactly one field that is one, a stream of the thing, or a stream of a union
+    with exactly one variant of the thing and at most one other variant of its key type. A
+    thing's lister in a view is its first such method whose output is a stream, else its first,
+    in ascending MethodId order.
+  }}
+
+  @display("Getter")
+  getter: term {{
+    A drawn method of effect `read`, idempotent, whose input is a [keyed input](#views.derived.keyed_input)
+    with nothing else to fill, and whose output is a thing of that key: the thing's first such
+    method, in ascending MethodId order.
+  }}
+
+  @display("Maker")
+  maker: term {{
+    A drawn method of effect `create` whose output is a thing, the thing's key type, or a struct
+    with exactly one field of either: the thing's first such method.
+  }}
+
+  @display("Thing method")
+  thing_method: term {{
+    A drawn method, other than a thing's lister, getter or maker and the listers of the
+    collections in the thing's [view](#views.derived.thing), whose input is a
+    [keyed input](#views.derived.keyed_input) of the thing's key type.
+  }}
+
+  @display("Thing view name")
+  thing_view_name: term {{
+    The name of the view the hub derives for a thing: the thing's type name in words, in
+    lower case, its words joined by `-`, as `document-info` for `DocumentInfo`.
+  }}
+
+  @display("Main view")
+  main: section {
+    derived_layout: rule(parts.hub) {
+      must {{ derive a facet's main view as a `View` without `title` and `input`, whose `body` holds first a `link` to each other view the facet authors, by name in ascending order, with no `label` and no `input`; then a `collection` for each thing with a lister whose input has [nothing to fill](#views.derived.nothing_to_fill) but [filter fields](#views.derived.filter_field), in ascending TypeId order of the things; and then, for each service in ascending ID order that has a drawn method these leave out, a `section` titled with the service's [title](#views.descriptions.title) holding the element of each such method in ascending MethodId order }}
+    }
+
+    one_service: rule(parts.hub) {
+      while {{ a facet has exactly one service with a drawn method the collections leave out }}
+      must {{ put the elements of its methods in the view's `body` itself, after the collections, with no `section` }}
+    }
+
+    left_out: rule(parts.hub) {
+      must {{ leave out of the sections the lister, the maker and the thing methods of effect `delete` or `run` of each thing that has a collection, and the getter and every other thing method of each thing that has a [view of its own](#views.derived.thing) }}
+    }
+
+    thing_collection: rule(parts.hub) {
+      must {{ derive for a thing a `collection` whose `call` names its lister with no `set`; whose `path` reaches the list, or for a stream of a union the thing's variant, and is left out where the output is the list or the stream of things itself; whose `remove` is the tag of the key type's variant of such a union, where it has one; with `item`, `columns`, `key`, `parent` and `group` left out; whose `open` links to the [thing's view](#views.derived.thing) with its key set from the item's field of role `id`, where the thing has one; whose `actions` hold an element for each thing method of effect `delete` or `run`; and whose `add` is a form of its maker, where it has one }}
+    }
+
+    thing_layout: rule(parts.hub) {
+      must {{ give a thing's collection the layout `tree` where the thing has a field of role `parent`, `timeline` where it has a field of role `body` and one of role `created` or `time` and none of role `title`, and none otherwise }}
+    }
+
+    thing_query: rule(parts.hub) {
+      must {{ give a thing's collection the `query` of its lister's optional `String` field named `query`, `search`, `filter` or `q` in words, where it has one }}
+    }
+
+    thing_filters: rule(parts.hub) {
+      must {{ give a thing's collection a `filters` entry for each [filter field](#views.derived.filter_field) of its lister's input that `set` doesn't fill, in ascending field ID order, with only its `path` set, and no `filters` where there is none }}
+      then {{ a lister scoped by what a person names, as the documents of one entity, is still a collection, with its scope asked above the entries }}
+    }
+
+    thing_pages: rule(parts.hub) {
+      must {{ give a thing's collection a `page` where its lister's input has an optional `String` field named `page token` in words and its output a field named `next page token`, as AIP-158 names them, with `token` and `next` the tags of the two }}
+    }
+
+    thing_commands: rule(parts.hub) {
+      must {{ derive for a thing method an `action` whose `call` sets its key part, on an entry of a collection from the item's field of role `id` and on the record of a thing's view from the view's input, where its input has no field but the key part, and a `form` with the same `call` otherwise, each with nothing else set }}
+    }
+
+    shown_on_open: rule(parts.hub) {
+      must {{ derive a `show` whose `call` names the method, with no `set` and no `display`, for any other drawn method that is idempotent and whose input has nothing to fill }}
+      then {{ a server stream among them is a live list as soon as the view opens }}
+    }
+
+    derived_actions: rule(parts.hub) {
+      must {{ derive an `action` whose `call` names the method, with nothing else set, for any other drawn method whose input is `unit` }}
+    }
+
+    derived_forms: rule(parts.hub) {
+      must {{ derive a `form` whose `call` names the method, with nothing else set, for every other drawn method }}
+    }
   }
 
-  one_service: rule(parts.hub) {
-    while {{ a facet has exactly one service with a drawn method }}
-    must {{ put the elements of its drawn methods in the view's `body` itself, after the links, with no `group` }}
-  }
+  @display("A thing's view")
+  thing: section {
+    | A thing that has a getter and whose key type is an alias of the facet gets a view of its
+    | own, which its collection's entries open: the thing, what can be done with it, and the
+    | things that stand under it.
 
-  shown_on_open: rule(parts.hub) {
-    must {{ derive a `show` whose `call` names the method, with no `set` and no `display`, for a drawn method that is idempotent, flag 0x1, and whose input has [nothing to fill](#views.derived.nothing_to_fill) }}
-    then {{ a server stream among them is a live list as soon as the view opens }}
-  }
+    thing_view: rule(parts.hub) {
+      must {{ serve for such a thing, under its [thing view name](#views.derived.thing_view_name) unless the facet authors a view of that name, a derived `View` without `title` whose `input` is its key type, whose `body` holds a `record` of its getter, with the key part set from the view's input, and then a `collection` in a `section` titled with the lister's [title](#views.descriptions.title) for each other thing with a lister whose input is a keyed input of this thing's key type with nothing else to fill but filter fields, its key part set from the view's input, as a thing's collection is derived otherwise }}
+      example {{ a facet whose `Document` has the key type `DocumentId`, and whose `listPages(document: DocumentId)` lists `Page`s, shows a document's pages in the view `document` }}
+    }
 
-  derived_actions: rule(parts.hub) {
-    must {{ derive an `action` whose `call` names the method, with nothing else set, for every other drawn method whose input is `unit` }}
-  }
+    record_commands: rule(parts.hub) {
+      must {{ give the record of a thing's view `actions` that hold an element for each of its thing methods, as on an entry, where a form of effect `update` has a `load` of the getter with the key part set from the view's input, and `initial` values set from the item at hand for each top-level field of the method's input other than the key part whose name and type a field of the thing has }}
+    }
 
-  derived_forms: rule(parts.hub) {
-    must {{ derive a `form` whose `call` names the method, with nothing else set, for every other drawn method }}
+    delete_returns: rule(parts.hub) {
+      must {{ give an `action` of effect `delete` in a thing's view a `then` that links to the facet's main view }}
+      then {{ a thing that is gone leaves no view open on it }}
+    }
+
+    thing_view_names: rule(parts.hub) {
+      must {{ list, among a facet's views, the views the hub derives for its things, wherever the authored views are listed by name ([OpenAPI](#bridges.http.openapi)) }}
+    }
   }
 
   @display("Canonical cases")
@@ -74,9 +190,44 @@ derived: section {
     |
     | `getParcel` and `createLabel` take a required field, `watchParcel` is not idempotent and
     | takes one, and `uploadScans` and `navigate` take streams, so they aren't drawn.
+    |
+    | Things are covered by a facet `acme.notes` with one service. Its `Note` has the fields
+    | `id: NoteId`, `title: String`, `body: String`, `state: NoteState` and
+    | `updatedAt: Timestamp`, as 0 to 4, `NoteId` being an alias, the type 64, and `NoteState` an enum. Its
+    | methods, as 0 to 5, are `listNotes(query?: String)` returning `List(Note)`, idempotent,
+    | `getNote(id: NoteId)` returning `Note`, idempotent, `createNote(title: String, body: String)`
+    | returning `Note`, `updateNote(id: NoteId, title?: String, body?: String)` returning
+    | `Note`, `archiveNote(id: NoteId)` and `deleteNote(id: NoteId)`. Its main view and its view
+    | `note` are:
+    |
+    | ```json
+    | {"body": [
+    |   {"collection": {"call": {"method": 0}, "query": [0],
+    |     "open": {"view": "note", "input": {"type": 64, "set": [{"to": [], "from": {"item": [0]}}]}},
+    |     "actions": [
+    |       {"action": {"call": {"method": 4, "set": [{"to": [0], "from": {"item": [0]}}]}}},
+    |       {"action": {"call": {"method": 5, "set": [{"to": [0], "from": {"item": [0]}}]}}}
+    |     ],
+    |     "add": {"call": {"method": 2}}}}
+    | ]}
+    | ```
+    |
+    | ```json
+    | {"input": 64, "body": [
+    |   {"record": {"call": {"method": 1, "set": [{"to": [0], "from": {"input": []}}]},
+    |     "actions": [
+    |       {"form": {"call": {"method": 3, "set": [{"to": [0], "from": {"input": []}}]},
+    |         "load": {"method": 1, "set": [{"to": [0], "from": {"input": []}}]},
+    |         "initial": [{"to": [1], "from": {"item": [1]}}, {"to": [2], "from": {"item": [2]}}]}},
+    |       {"action": {"call": {"method": 4, "set": [{"to": [0], "from": {"input": []}}]}}},
+    |       {"action": {"call": {"method": 5, "set": [{"to": [0], "from": {"input": []}}]},
+    |         "then": {"view": ""}}}
+    |     ]}}
+    | ]}
+    | ```
 
     published_cases: rule {
-      must {{ publish, as a reference implementation, test vectors of facets and the main views derived from them, covering at least the [canonical cases](#views.derived.cases) }}
+      must {{ publish, as a reference implementation, test vectors of facets and the views derived from them, covering at least the [canonical cases](#views.derived.cases) }}
     }
   }
 }

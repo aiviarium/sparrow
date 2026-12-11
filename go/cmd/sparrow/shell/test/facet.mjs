@@ -1,7 +1,33 @@
 // The OpenAPI document the hub would serve for a facet of the test vectors,
 // which give a facet in the encoding of the Sparrow schema: the same ids,
-// tags and JSON Schema as the bridge writes (sparrow.bridges.http.openapi).
-import { words } from '../view.js'
+// tags and JSON Schema as the bridge writes (sparrow.bridges.http.openapi),
+// and what it writes of meaning: the roles of fields (by their annotation or
+// their name), the effects of methods and the names of the facet's views. The
+// tables of names are the vectors' (`role_table` and `effect_table`).
+import { readFileSync } from 'node:fs'
+import { roleOf, words } from '../view.js'
+
+const entries = (type) => JSON.parse(readFileSync(new URL('../../../../../test-vectors/views.json', import.meta.url), 'utf8')).vectors.find((v) => v.type === type).entries
+const key = (name) => words(name).toLowerCase()
+const ROLES = Object.fromEntries(entries('role_table').filter((e) => e.fields.length === 1 && !e.fields[0].annotation && e.roles[0]).map((e) => [key(e.fields[0].name), e.roles[0]]))
+const EFFECTS = Object.fromEntries(entries('effect_table').filter((e) => e.annotation_cbor === null && e.effect !== 'run').map((e) => [key(e.name).split(' ')[0], e.effect]))
+const EFFECT_NAMES = ['read', 'create', 'update', 'delete', 'run']
+
+// The effect of a method: its sparrow.effect where that is one of the five, else by the first word of its name.
+const effect = (name, annotations = {}) => (EFFECT_NAMES.includes(annotations['sparrow.effect']) ? annotations['sparrow.effect'] : EFFECTS[key(name).split(' ')[0]] ?? 'run')
+
+// The role of each live field of a struct, in tag order (sparrow.views.descriptions.roles.role): its sparrow.role where its type can play it,
+// else the role its name gives where no other field has that role already; none where the type can't play it.
+function rolesIn(schemas, fields) {
+  const plays = (f, role) => roleOf({ schemas }, { ...f.schema, 'x-sparrow-role': role }) === role
+  const roles = fields.map((f) => (f.role && plays(f, f.role) ? f.role : undefined))
+  fields.forEach((f, i) => {
+    const role = ROLES[key(f.name)]
+    if (roles[i] || !role || roles.includes(role) || !plays(f, role)) return
+    roles[i] = role
+  })
+  return roles
+}
 
 const builtin = [
   { type: 'null' }, { type: 'boolean' }, { type: 'integer' }, { type: 'integer', minimum: 0 }, { type: 'number' }, { type: 'number' },
@@ -12,8 +38,9 @@ const builtin = [
 const OPTIONAL = 1
 const REMOVED = 4
 
-export function openapi(facet) {
-  const [, name, version, types, services, sigils] = facet
+/** The document for a facet of the vectors; `thingViews` are the names of the views the hub derives for its things (the vector's `thing_views`). */
+export function openapi(facet, thingViews = []) {
+  const [, name, version, types, services, sigils, , , annotations = {}] = facet
   const named = new Map(types.map((t) => [t[1], t]))
   const sigil = new Map(sigils.map((s) => [s[0], s[1]]))
   const ref = (id) => ({ $ref: `#/components/schemas/${name}.${named.get(id)[2]}` })
@@ -38,9 +65,16 @@ export function openapi(facet) {
     }[kind]()
     schemas[`${name}.${tname}`]['x-sparrow-type'] = id
   }
+  for (const [kind, , tname, a] of types) {
+    if (kind !== 0) continue
+    const live = a.filter((f) => !(f[3] & REMOVED))
+    const props = schemas[`${name}.${tname}`].properties
+    const roles = rolesIn(schemas, live.map((f) => ({ name: f[1], schema: props[f[1]], role: f[4]?.['sparrow.role'] })))
+    live.forEach((f, i) => roles[i] && (props[f[1]] = { ...props[f[1]], 'x-sparrow-role': roles[i] }))
+  }
   const paths = {}
   for (const [, , methods] of services) {
-    for (const [id, mname, input, output, , flags] of methods) {
+    for (const [id, mname, input, output, , flags, mann] of methods) {
       if (Array.isArray(input) && input[0] === 4 || Array.isArray(output) && output[0] === 4) continue // a byte stream has no route
       const body = Array.isArray(input) && input[0] === 3
         ? { 'application/json': { schema: { type: 'array', items: schema(input[1]) } }, 'application/x-ndjson': { schema: schema(input[1]) } }
@@ -48,11 +82,13 @@ export function openapi(facet) {
       const out = schema(output)
       const streamed = Array.isArray(output) && output[0] === 3
       paths[`/sparrow/call/${name}/${mname}`] = { post: {
-        operationId: `${name}/${mname}`, tags: [name], summary: words(mname), 'x-sparrow-method': id, 'x-sparrow-idempotent': flags & 1 ? true : undefined,
+        operationId: `${name}/${mname}`, tags: [name], summary: words(mname), 'x-sparrow-method': id, 'x-sparrow-idempotent': flags & 1 ? true : undefined, 'x-sparrow-effect': effect(mname, mann),
         requestBody: { required: true, content: body },
         responses: { 200: { content: output === 0 ? undefined : streamed ? { 'application/x-ndjson': { schema: out } } : { 'application/json': { schema: out } } } },
       } }
     }
   }
-  return { openapi: '3.1.0', tags: [{ name, 'x-sparrow-version': version, 'x-sparrow-title': name }], paths, components: { schemas } }
+  // The views it names: those it authors and those the hub derives for its things.
+  const views = [...new Set([...Object.keys(annotations['sparrow.views'] ?? {}), ...thingViews])].sort()
+  return { openapi: '3.1.0', tags: [{ name, 'x-sparrow-version': version, 'x-sparrow-title': name, 'x-sparrow-views': views.length ? views : undefined }], paths, components: { schemas } }
 }

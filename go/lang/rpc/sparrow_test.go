@@ -87,9 +87,35 @@ func adminHashes(t *testing.T) (iface, facet string) {
 	return iface, facet
 }
 
+// withoutDocs is the facet without the doc comments it carries as
+// sparrow.doc, which the pinned facet leaves out.
+func withoutDocs(t *testing.T, f *schema.Facet) *schema.Facet {
+	t.Helper()
+	c := f.Clone()
+	drop := func(a schema.Annotations) { delete(a, "sparrow.doc") }
+	drop(c.Annotations)
+	for i := range c.Types {
+		drop(c.Types[i].Annotations)
+		for j := range c.Types[i].Fields {
+			drop(c.Types[i].Fields[j].Annotations)
+		}
+	}
+	for i := range c.Sigils {
+		drop(c.Sigils[i].Annotations)
+	}
+	for i := range c.Services {
+		drop(c.Services[i].Annotations)
+		for j := range c.Services[i].Methods {
+			drop(c.Services[i].Methods[j].Annotations)
+		}
+	}
+	return c
+}
+
 // The design doc's sparrow.hub.admin example, written as it stands: the
 // contract, the interface with every id, and the facet that implements it.
-// Its interface hash and facet hash are the pinned vectors'.
+// Its interface hash is the pinned vector's, and its facet hash too without
+// the docs the facet carries for what the interface defines.
 func TestSparrowHubAdmin(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("testdata", "hub_admin", "index.spar"))
 	if err != nil {
@@ -107,8 +133,13 @@ func TestSparrowHubAdmin(t *testing.T) {
 	if in.IfaceDef == nil || in.HashHex() != wantIface {
 		t.Errorf("interface hash %s, want %s", in.HashHex(), wantIface)
 	}
-	if f.Def == nil || f.HashHex() != wantFacet {
-		t.Errorf("facet hash %s, want %s", f.HashHex(), wantFacet)
+	if f.Def == nil {
+		t.Fatalf("no facet: %s", diags(res))
+	}
+	if h, err := withoutDocs(t, f.Def).Hash(); err != nil || hex.EncodeToString(h) != wantFacet {
+		t.Errorf("facet hash without its docs %x (%v), want %s", h, err, wantFacet)
+	} else if bytes.Equal(h, f.Hash) {
+		t.Error("the facet carries no docs of what its interface defines")
 	}
 	if f.Implements != in || m.SparrowInterfaceByName("sparrow.hub.admin") != in || m.SparrowFacetByName("sparrow.hub.admin") != f {
 		t.Error("lookups")

@@ -56,7 +56,7 @@ test("bundles: one for the desktop and one for the browser, and no publish step"
   for (const [name, script] of Object.entries<string>(manifest.scripts)) {
     assert.doesNotMatch(script, /vsce publish|ovsx publish/, name);
   }
-  const ids = manifest.contributes.commands.map((c: any) => `${c.category}: ${c.title}`);
+  const ids = manifest.contributes.commands.filter((c: any) => c.category === "Heron").map((c: any) => `${c.category}: ${c.title}`);
   assert.deepEqual(ids, ["Heron: Check", "Heron: Lint", "Heron: Generate Docs", "Heron: Generate…", "Heron: Open Preview to the Side", "Heron: Restart Language Server"]);
 });
 

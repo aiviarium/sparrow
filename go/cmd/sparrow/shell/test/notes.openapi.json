@@ -1,0 +1,510 @@
+{
+  "components": {
+    "schemas": {
+      "Problem": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "details": {
+            "properties": {
+              "type": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "value": {}
+            },
+            "required": [
+              "type",
+              "value"
+            ],
+            "type": "object"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "status",
+          "title",
+          "detail",
+          "code"
+        ],
+        "type": "object"
+      },
+      "acme.notes.ArchiveNoteInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.notes.NoteId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 72
+      },
+      "acme.notes.CreateNoteInput": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/acme.notes.Markdown",
+            "x-sparrow-role": "body"
+          },
+          "title": {
+            "type": "string",
+            "x-sparrow-role": "title"
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "body": 1,
+          "title": 0
+        },
+        "x-sparrow-type": 70
+      },
+      "acme.notes.DeleteNoteInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.notes.NoteId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 73
+      },
+      "acme.notes.GetNoteInput": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/acme.notes.NoteId",
+            "x-sparrow-role": "id"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "id": 0
+        },
+        "x-sparrow-type": 69
+      },
+      "acme.notes.ListNotesInput": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object",
+        "x-sparrow-tags": {
+          "query": 0
+        },
+        "x-sparrow-type": 68
+      },
+      "acme.notes.Markdown": {
+        "contentMediaType": "text/markdown",
+        "description": "Text in CommonMark.",
+        "type": "string",
+        "x-sparrow-type": 65
+      },
+      "acme.notes.Note": {
+        "additionalProperties": false,
+        "description": "A note as the service keeps it.",
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/acme.notes.Markdown",
+            "x-sparrow-role": "body"
+          },
+          "id": {
+            "$ref": "#/components/schemas/acme.notes.NoteId",
+            "x-sparrow-role": "id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/acme.notes.NoteState",
+            "x-sparrow-role": "status"
+          },
+          "title": {
+            "type": "string",
+            "x-sparrow-role": "title"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "x-sparrow-role": "updated"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "body",
+          "state",
+          "updatedAt"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "body": 2,
+          "id": 0,
+          "state": 3,
+          "title": 1,
+          "updatedAt": 4
+        },
+        "x-sparrow-type": 67
+      },
+      "acme.notes.NoteId": {
+        "description": "Which note, a key that never changes.",
+        "type": "string",
+        "x-sparrow-type": 64
+      },
+      "acme.notes.NoteState": {
+        "description": "Where a note stands.",
+        "enum": [
+          "draft",
+          "published",
+          "archived"
+        ],
+        "type": "string",
+        "x-sparrow-tones": {
+          "archived": "caution",
+          "draft": "info",
+          "published": "positive"
+        },
+        "x-sparrow-type": 66
+      },
+      "acme.notes.UpdateNoteInput": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "$ref": "#/components/schemas/acme.notes.Markdown",
+            "x-sparrow-role": "body"
+          },
+          "id": {
+            "$ref": "#/components/schemas/acme.notes.NoteId",
+            "x-sparrow-role": "id"
+          },
+          "title": {
+            "type": "string",
+            "x-sparrow-role": "title"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object",
+        "x-sparrow-tags": {
+          "body": 2,
+          "id": 0,
+          "title": 1
+        },
+        "x-sparrow-type": 71
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "acme.notes",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/sparrow/call/acme.notes/archiveNote": {
+      "post": {
+        "operationId": "acme.notes/archiveNote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.notes.ArchiveNoteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Archive note",
+        "tags": [
+          "acme.notes"
+        ],
+        "x-sparrow-effect": "run",
+        "x-sparrow-method": 4
+      }
+    },
+    "/sparrow/call/acme.notes/createNote": {
+      "post": {
+        "operationId": "acme.notes/createNote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.notes.CreateNoteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.notes.Note"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Create note",
+        "tags": [
+          "acme.notes"
+        ],
+        "x-sparrow-effect": "create",
+        "x-sparrow-method": 2
+      }
+    },
+    "/sparrow/call/acme.notes/deleteNote": {
+      "post": {
+        "operationId": "acme.notes/deleteNote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.notes.DeleteNoteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Delete note",
+        "tags": [
+          "acme.notes"
+        ],
+        "x-sparrow-effect": "delete",
+        "x-sparrow-method": 5
+      }
+    },
+    "/sparrow/call/acme.notes/getNote": {
+      "post": {
+        "operationId": "acme.notes/getNote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.notes.GetNoteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.notes.Note"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Get note",
+        "tags": [
+          "acme.notes"
+        ],
+        "x-sparrow-effect": "read",
+        "x-sparrow-idempotent": true,
+        "x-sparrow-method": 1
+      }
+    },
+    "/sparrow/call/acme.notes/listNotes": {
+      "post": {
+        "description": "Lists the notes, those that mention the query where one is given.",
+        "operationId": "acme.notes/listNotes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.notes.ListNotesInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/acme.notes.Note"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "List notes",
+        "tags": [
+          "acme.notes"
+        ],
+        "x-sparrow-effect": "read",
+        "x-sparrow-idempotent": true,
+        "x-sparrow-method": 0
+      }
+    },
+    "/sparrow/call/acme.notes/updateNote": {
+      "post": {
+        "operationId": "acme.notes/updateNote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/acme.notes.UpdateNoteInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/acme.notes.Note"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An error"
+          }
+        },
+        "summary": "Update note",
+        "tags": [
+          "acme.notes"
+        ],
+        "x-sparrow-effect": "update",
+        "x-sparrow-method": 3
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "tags": [
+    {
+      "description": "Notes kept for people.",
+      "name": "acme.notes",
+      "x-sparrow-title": "Notes",
+      "x-sparrow-version": "1.0.0",
+      "x-sparrow-views": [
+        "note"
+      ]
+    }
+  ]
+}

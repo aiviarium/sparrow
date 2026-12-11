@@ -6,4 +6,7 @@
 !language-configuration.json
 !dist/extension.js
 !dist/web.js
+!dist/webview.js
+!dist/webview.css
+!dist/codicon.ttf
 !syntaxes/*.tmLanguage.json

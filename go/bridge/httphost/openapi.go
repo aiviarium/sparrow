@@ -95,6 +95,10 @@ func OpenAPI(sc *schema.Schema, anonymous bool, assetViews func(*schema.Facet) [
 			if m.Def.Flags&schema.MethodIdempotent != 0 {
 				op["x-sparrow-idempotent"] = true
 			}
+			op["x-sparrow-effect"] = string(viewsiface.EffectOf(m.Def))
+			if s := viewsiface.Icon(m.Def.Annotations); s != "" {
+				op["x-sparrow-icon"] = s
+			}
 			d.add(paths, "/sparrow/call/"+d.f.Name+"/"+d.callName(m), "post", op)
 			if m.Route != nil {
 				var p strings.Builder
@@ -137,13 +141,14 @@ var problemSchema = obj{
 
 // facetDoc writes the parts of the document that belong to one facet.
 type facetDoc struct {
-	f  *schema.Facet
-	bf *bridge.Facet
-	jn *value.JSON
+	f     *schema.Facet
+	bf    *bridge.Facet
+	jn    *value.JSON
+	types map[uint64]*schema.TypeDef
 }
 
 func newFacetDoc(f *schema.Facet) *facetDoc {
-	return &facetDoc{f, bridge.For(f), value.NewJSON(f, value.HTTPAnnotation)}
+	return &facetDoc{f, bridge.For(f), value.NewJSON(f, value.HTTPAnnotation), f.TypeIndex()}
 }
 
 // title is the facet's title: its `sparrow.title`, or else its listed name
@@ -157,8 +162,8 @@ func (d *facetDoc) title() string {
 
 // viewNames is the names of the views the hub's views facet serves for a
 // facet other than its main view, from its annotation and its view assets
-// in one namespace, in ascending order
-// (sparrow.bridges.http.openapi.openapi_view_names).
+// in one namespace and those it derives for the facet's things, in ascending
+// order (sparrow.bridges.http.openapi.openapi_view_names).
 func viewNames(f *schema.Facet, assetViews func(*schema.Facet) []string) []any {
 	seen := map[string]bool{}
 	for n := range viewsiface.Authored(f.Annotations) {
@@ -168,6 +173,11 @@ func viewNames(f *schema.Facet, assetViews func(*schema.Facet) []string) []any {
 		for _, n := range assetViews(f) {
 			seen[n] = true
 		}
+	}
+	// The document is of the routes the caller is served, so every method
+	// in it is one the derived views may draw.
+	for _, n := range viewsiface.ThingViews(f, func(*schema.Method) bool { return true }) {
+		seen[n] = true
 	}
 	delete(seen, "")
 	names := []any{}
@@ -185,11 +195,13 @@ func (d *facetDoc) ref(td *schema.TypeDef) string { return "#/components/schemas
 
 // definition is the JSON Schema of a type with the ids a view names it by:
 // its TypeId, and for a struct or a union the tag of each field or variant
-// under its JSON name (sparrow.bridges.http.openapi.openapi_ids), and for an
-// enum the titles of its values (openapi_enum_titles).
+// under its JSON name (sparrow.bridges.http.openapi.openapi_ids), for an
+// enum the titles of its values (openapi_enum_titles), and what a renderer
+// draws it by (openapi_semantics).
 func (d *facetDoc) definition(td *schema.TypeDef) obj {
 	out := d.jn.Definition(td, d.ref)
 	out["x-sparrow-type"] = td.ID
+	d.semantics(td, out)
 	if td.Kind == schema.KindEnum {
 		titles := obj{}
 		for _, id := range td.Values {
@@ -213,6 +225,69 @@ func (d *facetDoc) definition(td *schema.TypeDef) obj {
 		out["x-sparrow-tags"] = tags
 	}
 	return out
+}
+
+// semantics writes the roles, units, tones and icons of a type's schema
+// (sparrow.bridges.http.openapi.openapi_semantics): a struct's fields their
+// roles and units, a union's variants their units, and an enum's values and a
+// union's variants their tones and icons, under their names in the JSON form.
+func (d *facetDoc) semantics(td *schema.TypeDef, out obj) {
+	if s := viewsiface.Icon(td.Annotations); s != "" {
+		out["x-sparrow-icon"] = s
+	}
+	unit := func(to obj, a schema.Annotations) {
+		if s := viewsiface.Unit(a); s != "" {
+			to["x-sparrow-unit"] = s
+		}
+	}
+	tones, icons := obj{}, obj{}
+	meaning := func(name string, a schema.Annotations) {
+		if s := viewsiface.ToneName(a); s != "" {
+			tones[name] = s
+		}
+		if s := viewsiface.Icon(a); s != "" {
+			icons[name] = s
+		}
+	}
+	switch td.Kind {
+	case schema.KindAlias:
+		unit(out, td.Annotations)
+	case schema.KindEnum:
+		for _, id := range td.Values {
+			if sg := d.f.Sigil(id); sg != nil {
+				meaning(value.EnumName(td, sg), sg.Annotations)
+			}
+		}
+	case schema.KindStruct:
+		roles := viewsiface.Roles(d.types, td)
+		props := out["properties"].(obj)
+		for i := range td.Fields {
+			if fd := &td.Fields[i]; !fd.Removed() {
+				p := props[d.jn.FieldName(td, fd)].(obj)
+				unit(p, fd.Annotations)
+				if r := roles[fd.Tag]; r != "" {
+					p["x-sparrow-role"] = string(r)
+				}
+			}
+		}
+	case schema.KindUnion:
+		variants := out["oneOf"].([]any)
+		k := 0
+		for i := range td.Fields {
+			if fd := &td.Fields[i]; !fd.Removed() {
+				n := d.jn.FieldName(td, fd)
+				unit(variants[k].(obj)["properties"].(obj)[n].(obj), fd.Annotations)
+				meaning(n, fd.Annotations)
+				k++
+			}
+		}
+	}
+	if len(tones) > 0 {
+		out["x-sparrow-tones"] = tones
+	}
+	if len(icons) > 0 {
+		out["x-sparrow-icons"] = icons
+	}
 }
 
 // callName is the method's name on its default route.

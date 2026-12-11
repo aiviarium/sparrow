@@ -2,9 +2,12 @@
 // for the language server's diagnostics, and checks hover, completion, the
 // preview following edits and the cursor, and a restart.
 import * as vscode from "vscode";
-import { unlinkSync } from "node:fs";
+import { readFileSync, unlinkSync } from "node:fs";
+import { join } from "node:path";
 import type { HeronApi } from "../../src/extension";
+import type { TreeNode } from "../../src/hub/items";
 import type { PreviewState } from "../../src/preview";
+import { fakeHub, withViews, type FakeHub } from "../fakehub";
 
 const tests: [string, () => Promise<void>][] = [];
 const it = (name: string, f: () => Promise<void>) => tests.push([name, f]);
@@ -147,6 +150,144 @@ it("Restart Language Server starts a new client", async () => {
     const c = api.client();
     return c && c !== before && c.isRunning();
   });
+});
+
+// -- The hub client: a hub of the suite's own, in the extension host.
+
+const shell = join(__dirname, "../../../../../go/cmd/sparrow/shell/test");
+const fixture = (name: string) => JSON.parse(readFileSync(join(shell, name), "utf8"));
+const notes = withViews(fixture("notes.openapi.json"));
+notes.tags[0].description = "Notes, written in Markdown.";
+const main = fixture("notes.main.json");
+const note = (id: string, title: string, state: string) => ({ id, title, body: "", state, updatedAt: "2026-01-02T03:04:05Z" });
+let stored = [note("n_7", "Plan the week", "published"), note("n_8", "Ideas", "draft")];
+const answers = (r: { path: string; body: string }) =>
+  r.path.endsWith("/sparrow.views/open") ? { lines: [main] }
+  : r.path.endsWith("/listNotes") ? stored
+  : r.path.endsWith("/deleteNote") ? ((stored = stored.filter((n) => n.id !== JSON.parse(r.body).id)), null)
+  : undefined;
+
+const hubs = () => vscode.workspace.getConfiguration("sparrow");
+const setHubs = (urls: string[]) => hubs().update("hubs", urls, vscode.ConfigurationTarget.Global);
+const treeItem = (n: TreeNode) => api.hubs.tree.getTreeItem(n);
+const icon = (t: vscode.TreeItem) => (t.iconPath as vscode.ThemeIcon).id;
+
+it("Add Hub asks for an address and keeps it in the sparrow.hubs setting, once", async () => {
+  await setHubs([]);
+  const w = vscode.window as unknown as { showInputBox(o: vscode.InputBoxOptions): Promise<string | undefined> };
+  const original = w.showInputBox;
+  w.showInputBox = async (o) => {
+    ok(o.validateInput?.("nope") && !o.validateInput("https://hub.example.com/"), "the box checks the address");
+    return " https://hub.example.com/ ";
+  };
+  try {
+    await vscode.commands.executeCommand("sparrow.addHub");
+    await vscode.commands.executeCommand("sparrow.addHub");
+  } finally {
+    w.showInputBox = original;
+  }
+  ok(JSON.stringify(hubs().get("hubs")) === JSON.stringify(["https://hub.example.com"]), `sparrow.hubs: ${JSON.stringify(hubs().get("hubs"))}`);
+  await setHubs([]);
+});
+
+let hub: FakeHub | undefined;
+it("the Sparrow tree lists a hub, its facets, the collections of a facet's main view and their things", async () => {
+  hub = await fakeHub({ openapi: notes, call: answers });
+  await setHubs([hub.url]);
+  await vscode.commands.executeCommand("sparrow.hubs.focus");
+  const [h] = await api.hubs.tree.getChildren();
+  ok(h && h.kind === "hub" && h.state === "anonymous", `the hub node: ${JSON.stringify(h)}`);
+  const hi = treeItem(h);
+  ok(hi.label === hub.url.replace("http://", "") && hi.collapsibleState === vscode.TreeItemCollapsibleState.Collapsed, `the hub item: ${hi.label}`);
+  const facets = await api.hubs.tree.getChildren(h);
+  ok(facets.map((x) => treeItem(x).label).join() === "Notes,Views", `the facets: ${facets.map((x) => treeItem(x).label)}`);
+  const f = treeItem(facets[0]);
+  ok(f.label === "Notes" && f.description === "v1.0.0" && icon(f) === "notebook", `the facet item: ${f.label} ${f.description} ${icon(f)}`);
+  ok((f.tooltip as vscode.MarkdownString).value.includes("Notes, written in Markdown."), "the tooltip holds its description");
+  ok(f.command?.command === "sparrow.openView", "a click opens its view");
+  const [c] = await api.hubs.tree.getChildren(facets[0]);
+  ok(c.kind === "collection" && treeItem(c).label === "List notes", `the collection: ${JSON.stringify(treeItem(c).label)}`);
+  const things = await api.hubs.tree.getChildren(c);
+  const t = things.map(treeItem);
+  ok(t.map((x) => x.label).join() === "Plan the week,Ideas", `the things: ${t.map((x) => x.label)}`);
+  ok(String(t[0].description).startsWith("Published \u00b7 "), `the description: ${t[0].description}`);
+  const color = (t[0].iconPath as vscode.ThemeIcon).color as unknown as { id: string };
+  ok(color.id === "testing.iconPassed", "a positive status colours the icon");
+  ok((t[0].tooltip === undefined) && t[0].command?.command === "sparrow.entry.open", "a click opens the thing's view");
+});
+
+it("a delete in the tree asks in a modal, is called as the view says, and the list is read again", async () => {
+  const [h] = await api.hubs.tree.getChildren();
+  const [facet] = await api.hubs.tree.getChildren(h);
+  const [c] = await api.hubs.tree.getChildren(facet);
+  const [first] = await api.hubs.tree.getChildren(c);
+  const w = vscode.window as unknown as { showWarningMessage(...a: unknown[]): Promise<string | undefined> };
+  const original = w.showWarningMessage;
+  const asked: unknown[][] = [];
+  w.showWarningMessage = async (...a) => (asked.push(a), a[2] as string);
+  try {
+    await vscode.commands.executeCommand("sparrow.entry.destructive", first);
+  } finally {
+    w.showWarningMessage = original;
+  }
+  ok(asked.length === 1 && (asked[0][1] as { modal: boolean }).modal && asked[0][2] === "Delete note", `asked: ${JSON.stringify(asked)}`);
+  const called = hub!.requests.filter((r) => r.path.endsWith("/deleteNote"));
+  ok(called.length === 1 && called[0].body === '{"id":"n_7"}', `delete: ${called.map((r) => r.body)}`);
+  const left = await until("the list read again", async () => {
+    const l = await api.hubs.tree.getChildren(c);
+    return l.length === 1 ? l : undefined;
+  });
+  ok(treeItem(left[0]).label === "Ideas", "the note is gone from the tree");
+});
+
+it("a facet opens as one editor named after its view, opened again rather than twice, and draws the collection", async () => {
+  const open = () => vscode.commands.executeCommand("sparrow.openView", hub!.url, "acme.notes");
+  const opened = new Promise((r) => api.hubs.onDidOpenView(r));
+  await open();
+  await opened;
+  await open();
+  ok(api.hubs.views().length === 1, `${api.hubs.views().length} editors`);
+  const tabs = await until("its tab", () => {
+    const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => t.input instanceof vscode.TabInputWebview && t.input.viewType.endsWith("sparrow.view"));
+    return t.length ? t : undefined;
+  });
+  ok(tabs.length === 1 && tabs[0].label === "Notes", `tabs: ${tabs.map((t) => t.label)}`);
+  const shown = await until("the collection in the editor", () => {
+    const p = api.hubs.views()[0].page;
+    const b = p.body[0];
+    return b?.t === "collection" && b.status.state === "done" ? p : undefined;
+  });
+  const list = shown.body[0];
+  ok(shown.title === "Notes" && shown.version === "1.0.0" && list.t === "collection" && list.entries.map((e) => e.title).join() === "Ideas", JSON.stringify(shown));
+  await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+  await until("the editor to be forgotten", () => (api.hubs.views().length === 0 ? true : undefined));
+});
+
+it("a hub that wants a sign-in is signed in to, listed, and signed out of, as the person's own", async () => {
+  await hub!.close();
+  hub = await fakeHub({ openapi: notes, oidc: true, call: answers });
+  await setHubs([hub.url]);
+  api.hubs.tree.refresh();
+  let [h] = await api.hubs.tree.getChildren();
+  const [msg] = await api.hubs.tree.getChildren(h);
+  ok(msg.kind === "message" && msg.command?.command === "sparrow.signIn", `an offer to sign in: ${JSON.stringify(msg)}`);
+  ok(treeItem(h).contextValue === "hub.signedOut", "the hub's menu offers Sign In");
+  await api.hubs.hub(hub.url).signIn(async (u) => void (await fetch(u)));
+  api.hubs.tree.refresh();
+  [h] = await api.hubs.tree.getChildren();
+  ok(h.kind === "hub" && h.state === "signed in" && treeItem(h).contextValue === "hub.signedIn", "the hub is signed in");
+  const facets = await api.hubs.tree.getChildren(h);
+  ok(facets.length === 2 && facets[0].kind === "facet", "its facets are listed");
+  await vscode.commands.executeCommand("sparrow.signOut", hub.url);
+  ok(hub.idp.revoke.length === 1, "the refresh token was revoked");
+  [h] = await api.hubs.tree.getChildren();
+  ok(h.kind === "hub" && h.state === "anonymous", "the hub is signed out");
+});
+
+it("Remove Hub takes it out of the setting", async () => {
+  await vscode.commands.executeCommand("sparrow.removeHub", hub!.url);
+  ok((hubs().get<string[]>("hubs") ?? []).length === 0, `sparrow.hubs: ${JSON.stringify(hubs().get("hubs"))}`);
+  await hub!.close();
 });
 
 export async function run(): Promise<void> {

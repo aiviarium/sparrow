@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { check, checkForm, describe, draw, explorer, follow, formInput, groups, hashOf, keyed, openBody, plan, present, problem, reloadable, request, routeOf, thenLink, valueTitle, viewsRoute, words } from '../view.js'
+import { check, checkForm, describe, draw, effectOf, explorer, follow, formInput, groups, hashOf, keyed, openBody, plan, present, problem, reloadable, request, routeOf, rolesOf, shape, thenLink, valueTitle, viewsRoute, words } from '../view.js'
 import { openapi } from './facet.mjs'
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -14,6 +14,8 @@ const parcels = describe(json('./parcels.openapi.json'))
 const track = json('./parcels.track.json')
 const f = parcels.facets['acme.parcels']
 const GET = 0, CREATE = 1, WATCH = 2, UPLOAD = 3 // MethodIds
+const ELEMENTS = ['text', 'show', 'form', 'action', 'link', 'section', 'collection', 'record', 'content', 'metric', 'notice', 'tabs']
+const known = (el) => ELEMENTS.includes(Object.keys(el)[0])
 
 const form = (call, rest = {}) => ({ form: { call, ...rest } })
 const planOne = (el, at) => plan(parcels, f, [el], at)[0]
@@ -33,16 +35,42 @@ test('the document says each method and type by id', () => {
 
 for (const v of vectors.filter((x) => x.type === 'derived_view')) {
   test(`the derived view ${v.name} resolves, an element for a node`, () => {
-    const m = describe(openapi(v.facet))
+    const m = describe(openapi(v.facet, v.thing_views))
     const fc = m.facets[v.facet[1]]
-    const count = (els) => els.reduce((n, el) => n + 1 + (el.group ? count(el.group.body) : 0), 0)
-    const nodes = plan(m, fc, v.view_json.body)
+    // A thing's view takes its key: here one of its type.
+    const type = v.view_json.input
+    const input = type === undefined ? {} : { input: { type, schema: fc.types[type].schema, value: { string: 'k', integer: 1 }[shape(m, fc.types[type].schema).type] } }
+    // An element of a variant this renderer doesn't know is skipped, so it isn't counted.
+    const count = (els) => els.reduce((n, el) => n + (known(el) ? 1 + (el.section ? count(el.section.body) : 0) : 0), 0)
+    const nodes = plan(m, fc, v.view_json.body, input)
     const flat = (ns) => ns.flatMap((n) => [n, ...(n.body ? flat(n.body) : [])])
     assert.equal(flat(nodes).length, count(v.view_json.body))
     assert.deepEqual(flat(nodes).filter((n) => n.t === 'note'), [])
     for (const n of flat(nodes).filter((x) => x.me)) assert.equal(typeof request(m, n.me, undefined).path, 'string')
   })
 }
+
+// What the hub writes into its document of a facet (sparrow.bridges.http.openapi) is what the vectors give: a field's role by its annotation or its name, a method's effect.
+test('the document gives each field the role of the vector, and the renderer reads it back', () => {
+  const types = { string: 6, uint: 3, timestamp: 8, bool: 1, tags: [0, 6] }
+  for (const e of vectors.find((v) => v.type === 'role_table').entries) {
+    const fields = e.fields.map((x, i) => [i, x.name, types[x.type], 0, x.annotation ? { 'sparrow.role': x.annotation } : {}])
+    const m = describe(openapi([16, 'acme.t', '1.0.0', [[0, 64, 'Thing', fields, 0, {}]], [], [], null, [], {}]))
+    const by = rolesOf(m, m.facets['acme.t'].types[64].schema)
+    const got = e.fields.map((_, i) => Object.entries(by).find(([, paths]) => paths.some(([tag]) => tag === i))?.[0] ?? null)
+    assert.deepEqual(got, e.roles, e.note)
+  }
+})
+
+test('the document gives each method the effect of the vector, which the renderer also finds by the name', () => {
+  const text = (hex) => (hex && /^6[0-7]/.test(hex) ? Buffer.from(hex.slice(2), 'hex').toString() : undefined) // a CBOR text of up to 23 bytes
+  for (const e of vectors.find((v) => v.type === 'effect_table').entries) {
+    const ann = text(e.annotation_cbor)
+    const f = [16, 'acme.t', '1.0.0', [], [[0, 'Svc', [[0, e.name, 0, 0, [], 0, ann ? { 'sparrow.effect': ann } : {}]], {}]], [], null, [], {}]
+    assert.equal(describe(openapi(f)).facets['acme.t'].methods[0].effect, e.effect, e.name)
+    if (e.annotation_cbor === null) assert.equal(effectOf(e.name), e.effect, e.name)
+  }
+})
 
 test('the parcels example: an authored view, each form a call on the facet', () => {
   const nodes = plan(parcels, f, track.body)
@@ -350,22 +378,22 @@ test('the address names the facet, the view and its input, and reads back as it 
 
 test('the explorer is a view of every method, which the renderer draws as any other', () => {
   const view = explorer(parcels, f)
-  assert.deepEqual(view.body.map((g) => g.group.title), ['Get parcel', 'Create label', 'Watch parcel', 'Upload scans']) // in MethodId order
+  assert.deepEqual(view.body.map((g) => g.section.title), ['Get parcel', 'Create label', 'Watch parcel', 'Upload scans']) // in MethodId order
   const nodes = plan(parcels, f, view.body)
   assert.deepEqual(nodes.map((n) => n.body.map((x) => x.t)), [['form'], ['form'], ['form'], ['note']]) // a stream can't be a form, and says so
   assert.equal(nodes[2].body[0].me.name, 'watchParcel')
   const [m, d] = desk()
   const withDoc = { ...d, methods: { 0: { ...d.methods[0], description: 'Lists the rows.' } } }
-  assert.deepEqual(explorer(m, withDoc).body[0].group.body.map((x) => Object.keys(x)[0]), ['text', 'show']) // the description first
+  assert.deepEqual(explorer(m, withDoc).body[0].section.body.map((x) => Object.keys(x)[0]), ['text', 'show']) // the description first
 })
 
 // What the document can't tell, an optional field from a required one that may be null, is a form where the derived view has a show.
 test('the explorer gives each method the element a derived view gives it', () => {
-  const nodes = (els) => els.flatMap((e) => (e.group ? nodes(e.group.body) : [e]))
+  const nodes = (els) => els.flatMap((e) => (e.section ? nodes(e.section.body) : [e]))
   for (const v of vectors.filter((x) => x.type === 'derived_view' && x.name !== 'views/derived/idempotent-required-nullable')) {
-    const m = describe(openapi(v.facet))
+    const m = describe(openapi(v.facet, v.thing_views))
     const fc = m.facets[v.facet[1]]
-    const mine = Object.fromEntries(explorer(m, fc).body.map((g) => [g.group.body.at(-1)[Object.keys(g.group.body.at(-1))[0]].call.method, g.group.body.at(-1)]))
+    const mine = Object.fromEntries(explorer(m, fc).body.map((g) => [g.section.body.at(-1)[Object.keys(g.section.body.at(-1))[0]].call.method, g.section.body.at(-1)]))
     for (const e of nodes(v.view_json.body).filter((x) => x.show || x.form || x.action)) {
       const want = e.show ?? e.form ?? e.action
       assert.deepEqual(mine[want.call.method], e, v.name)

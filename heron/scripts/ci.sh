@@ -206,8 +206,8 @@ lane_tree() {
   "$heron" fmt --check index.spar std examples internal/tools/server/api web/samples/docs-site ../go/lang/std ../go/lang/fixtures
 
   step "the repository's tree (the spec package and the root project) and examples/ check and lint clean"
-  "$heron" check . examples/petstore examples/parcels examples/suite web/samples/docs-site
-  "$heron" lint . examples/petstore examples/parcels examples/suite web/samples/docs-site
+  "$heron" check . examples/petstore examples/parcels examples/notes examples/suite web/samples/docs-site
+  "$heron" lint . examples/petstore examples/parcels examples/notes examples/suite web/samples/docs-site
 }
 
 lane_e2e() {
@@ -225,22 +225,33 @@ lane_e2e() {
 }
 
 lane_vscode() {
-  local x=()
-  if [ -z "${DISPLAY:-}" ]; then
-    command -v xvfb-run >/dev/null || { echo "the VS Code tests need a display: install xvfb-run, or set DISPLAY"; return 1; }
+  # The end-to-end suite starts a real VS Code, whose window must never open on a developer's desktop: it runs under
+  # xvfb-run wherever that is installed, even when DISPLAY is set, and is skipped where it isn't. Only CI, which sets
+  # CI, may use the display it has.
+  local x=() e2e=1
+  if command -v xvfb-run >/dev/null; then
     x=(xvfb-run -a)
+  elif [ -z "${CI:-}" ]; then
+    e2e=0
+  elif [ -z "${DISPLAY:-}" ]; then
+    echo "the VS Code tests need a display: install xvfb-run, or set DISPLAY"
+    return 1
   fi
   cd editors/vscode
-  step "VS Code extension: typecheck and unit tests (the manifest, the grammars, the commands, the preview's policy)"
+  step "VS Code extension: typecheck and unit tests (the manifest, the grammars, the commands, the hub client, the preview's policy)"
   npx --no-install tsc -p . --noEmit
   npm test --silent
 
-  step "VS Code extension end to end: a real VS Code (@vscode/test-electron) against heron lsp on the sample tree"
-  # VS Code logs a great deal; the suite's lines say what ran, the log the rest.
-  local st=0
-  HERON_BIN=$bin/heron "${x[@]}" npm run --silent test:e2e >"$tmp/vscode-e2e.log" 2>&1 || st=$?
-  grep -E '^(ok|FAIL) ' "$tmp/vscode-e2e.log" || true
-  if [ $st != 0 ]; then tail -40 "$tmp/vscode-e2e.log"; return 1; fi
+  if [ $e2e = 1 ]; then
+    step "VS Code extension end to end: a real VS Code (@vscode/test-electron) against heron lsp on the sample tree and a hub of the test's own"
+    # VS Code logs a great deal; the suite's lines say what ran, the log the rest.
+    local st=0
+    HERON_BIN=$bin/heron "${x[@]}" npm run --silent test:e2e >"$tmp/vscode-e2e.log" 2>&1 || st=$?
+    grep -E '^(ok|FAIL) ' "$tmp/vscode-e2e.log" || true
+    if [ $st != 0 ]; then tail -40 "$tmp/vscode-e2e.log"; return 1; fi
+  else
+    echo "skipping the VS Code end-to-end suite: xvfb-run isn't installed, and it would open a window on this desktop"
+  fi
 
   step "VS Code for the Web: Chromium for @vscode/test-web"
   if [ -n "${CI:-}" ]; then npx --no-install playwright install --with-deps chromium; fi

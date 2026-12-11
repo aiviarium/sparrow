@@ -198,7 +198,7 @@ types: section {
     | | `@length(min, max)` | `String`                | its length in Unicode scalar values, either bound optional |
     | | `@items(min, max)`  | a `List` or `Set`       | its number of items, either bound optional                 |
     | | `@pattern(re)`      | `String`                | an I-Regexp (RFC 9485) the whole text matches              |
-    | | `@format(f)`        | `String`                | `email`, `uri`, `date`, `time` or `password`               |
+    | | `@format(f)`        | `String`                | `email`, `uri`, `date`, `time`, `password`, `multiline` or `host` |
 
     @display("Constraint annotation")
     constraint_annotation: term {{
@@ -218,6 +218,30 @@ types: section {
     }
   }
 
+  @display("Meanings")
+  meanings: section {
+    | `std/types@3` also declares annotations that say what a value means, so a renderer
+    | draws it as a person expects ([descriptions](#sparrow.views.descriptions)). A facet
+    | carries each as the description annotation of the same name.
+    |
+    | | Annotation       | On                                       | Says                                                         | Carried as           |
+    | | ---------------- | ---------------------------------------- | ------------------------------------------------------------ | -------------------- |
+    | | `@role(r)`       | a record's member or an alias            | what part it plays in its record, as `@role(title)`          | `sparrow.role`       |
+    | | `@tone(t)`       | an enum's value or a union's variant     | how the value is meant, as `@tone(critical)`                 | `sparrow.tone`       |
+    | | `@unit(u)`       | a number member or alias                 | its UCUM unit, as `@unit("By")`                              | `sparrow.unit`       |
+    | | `@media_type(t)` | a `String` or `Bytes` member or alias    | what its content is, as `@media_type("text/markdown")`       | `sparrow.media_type` |
+    | | `@effect(e)`     | a call of a service                      | what it does to the things it reaches, as `@effect(delete)`  | `sparrow.effect`     |
+    |
+    | `r`, `t` and `e` are the names of the `Role`, `Tone` and `Effect` values of the
+    | [description annotations](#description_annotations).
+
+    meaning_checked: rule(system.checker) {
+      if {{ a meaning annotation names a value its enum doesn't have, `@unit` is on a member that isn't a number, `@media_type` holds no media type of the form `type/subtype`, or `@role` gives a role a type it [can't play](#sparrow.views.descriptions.roles) }}
+      must {{ report misplaced meaning at the annotation }}
+      example {{ `@role(created) name: String` reports "@role(created) is the role of a timestamp, and name is a string" }}
+    }
+  }
+
   errors: section {
     @display("Misplaced constraint")
     misplaced_constraint: error(422, id = "constraint") {
@@ -225,6 +249,14 @@ types: section {
       annotation: String
       reason: String
       | Reported as [language.data.types.constraints.constraint_types] says.
+    }
+
+    @display("Misplaced meaning")
+    misplaced_meaning: error(422, id = "meaning") {
+      title = "{annotation} {reason}"
+      annotation: String
+      reason: String
+      | Reported as [language.data.types.meanings.meaning_checked] says.
     }
 
     @display("Value outside its constraints")

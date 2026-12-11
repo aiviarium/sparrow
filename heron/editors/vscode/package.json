@@ -1,7 +1,7 @@
 {
   "name": "heron",
-  "displayName": "Heron",
-  "description": "The Sparrow language in VS Code, through Heron: the language server, highlighting and a live docs preview.",
+  "displayName": "Sparrow and Heron",
+  "description": "The Sparrow language in VS Code, through Heron: the language server, highlighting and a live docs preview; and a client of Sparrow hubs that draws the views of their facets.",
   "version": "0.1.0",
   "publisher": "aiviarium",
   "icon": "images/icon.png",
@@ -96,6 +96,92 @@
         "command": "heron.restartServer",
         "title": "Restart Language Server",
         "category": "Heron"
+      },
+      {
+        "command": "sparrow.addHub",
+        "title": "Add Hub…",
+        "category": "Sparrow",
+        "icon": "$(add)"
+      },
+      {
+        "command": "sparrow.removeHub",
+        "title": "Remove Hub",
+        "category": "Sparrow"
+      },
+      {
+        "command": "sparrow.signIn",
+        "title": "Sign In",
+        "category": "Sparrow",
+        "icon": "$(sign-in)"
+      },
+      {
+        "command": "sparrow.signOut",
+        "title": "Sign Out",
+        "category": "Sparrow",
+        "icon": "$(sign-out)"
+      },
+      {
+        "command": "sparrow.refresh",
+        "title": "Refresh",
+        "category": "Sparrow",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "sparrow.openView",
+        "title": "Open View",
+        "category": "Sparrow"
+      },
+      {
+        "command": "sparrow.entry.open",
+        "title": "Open",
+        "category": "Sparrow"
+      },
+      {
+        "command": "sparrow.entry.primary",
+        "title": "Primary Action",
+        "category": "Sparrow",
+        "icon": "$(play)"
+      },
+      {
+        "command": "sparrow.entry.destructive",
+        "title": "Destructive Action",
+        "category": "Sparrow",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "sparrow.entry.actions",
+        "title": "Actions…",
+        "category": "Sparrow",
+        "icon": "$(ellipsis)"
+      },
+      {
+        "command": "sparrow.collection.add",
+        "title": "Add",
+        "category": "Sparrow",
+        "icon": "$(add)"
+      },
+      {
+        "command": "sparrow.collection.search",
+        "title": "Search",
+        "category": "Sparrow",
+        "icon": "$(search)"
+      },
+      {
+        "command": "sparrow.collection.filter",
+        "title": "Set Filters",
+        "category": "Sparrow",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "sparrow.collection.more",
+        "title": "Load More",
+        "category": "Sparrow"
+      },
+      {
+        "command": "sparrow.viewActions",
+        "title": "View Actions…",
+        "category": "Sparrow",
+        "icon": "$(ellipsis)"
       }
     ],
     "menus": {
@@ -104,20 +190,172 @@
           "command": "heron.openPreviewToSide",
           "when": "editorLangId == sparrow || editorLangId == sparrow-md",
           "group": "navigation"
+        },
+        {
+          "command": "sparrow.viewActions",
+          "when": "activeWebviewPanelId == sparrow.view && sparrow.view.actions",
+          "group": "navigation"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "sparrow.addHub",
+          "when": "view == sparrow.hubs",
+          "group": "navigation@1"
+        },
+        {
+          "command": "sparrow.refresh",
+          "when": "view == sparrow.hubs",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "sparrow.signIn",
+          "when": "view == sparrow.hubs && viewItem == hub.signedOut",
+          "group": "inline"
+        },
+        {
+          "command": "sparrow.signIn",
+          "when": "view == sparrow.hubs && viewItem == hub.signedOut",
+          "group": "1_account"
+        },
+        {
+          "command": "sparrow.signOut",
+          "when": "view == sparrow.hubs && viewItem == hub.signedIn",
+          "group": "1_account"
+        },
+        {
+          "command": "sparrow.removeHub",
+          "when": "view == sparrow.hubs && viewItem =~ /^hub\\./",
+          "group": "9_remove"
+        },
+        {
+          "command": "sparrow.entry.primary",
+          "when": "view == sparrow.hubs && viewItem =~ /\\bprimary\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "sparrow.entry.destructive",
+          "when": "view == sparrow.hubs && viewItem =~ /\\bdestructive\\b/",
+          "group": "inline@2"
+        },
+        {
+          "command": "sparrow.collection.add",
+          "when": "view == sparrow.hubs && viewItem =~ /\\badd\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "sparrow.collection.search",
+          "when": "view == sparrow.hubs && viewItem =~ /\\bquery\\b/",
+          "group": "inline@2"
+        },
+        {
+          "command": "sparrow.collection.filter",
+          "when": "view == sparrow.hubs && viewItem =~ /\\bfilters\\b/",
+          "group": "inline@3"
+        },
+        {
+          "command": "sparrow.entry.open",
+          "when": "view == sparrow.hubs && viewItem =~ /\\bopen\\b/",
+          "group": "0_open"
+        },
+        {
+          "command": "sparrow.entry.actions",
+          "when": "view == sparrow.hubs && viewItem =~ /\\bactions\\b/",
+          "group": "1_actions"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "sparrow.openView",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.addHub",
+          "when": "!isWeb"
+        },
+        {
+          "command": "sparrow.removeHub",
+          "when": "!isWeb"
+        },
+        {
+          "command": "sparrow.signIn",
+          "when": "!isWeb"
+        },
+        {
+          "command": "sparrow.signOut",
+          "when": "!isWeb"
+        },
+        {
+          "command": "sparrow.refresh",
+          "when": "!isWeb"
+        },
+        {
+          "command": "sparrow.entry.open",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.entry.primary",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.entry.destructive",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.entry.actions",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.collection.add",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.collection.search",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.collection.filter",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.collection.more",
+          "when": "false"
+        },
+        {
+          "command": "sparrow.viewActions",
+          "when": "activeWebviewPanelId == sparrow.view && sparrow.view.actions"
         }
       ]
     },
-    "configuration": {
-      "title": "Heron",
-      "properties": {
-        "heron.path": {
-          "type": "string",
-          "default": "",
-          "scope": "machine-overridable",
-          "markdownDescription": "The `heron` binary the extension runs, for the language server and the commands. Empty runs `heron` from `PATH`."
+    "configuration": [
+      {
+        "title": "Heron",
+        "properties": {
+          "heron.path": {
+            "type": "string",
+            "default": "",
+            "scope": "machine-overridable",
+            "markdownDescription": "The `heron` binary the extension runs, for the language server and the commands. Empty runs `heron` from `PATH`."
+          }
+        }
+      },
+      {
+        "title": "Sparrow",
+        "properties": {
+          "sparrow.hubs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "scope": "application",
+            "markdownDescription": "The Sparrow hubs the Sparrow side bar lists, by their web addresses, such as `https://hub.example.com`. `Sparrow: Add Hub…` adds one, `Sparrow: Remove Hub` removes one. Sign-ins are kept in the editor's secret storage, never in settings."
+          }
         }
       }
-    },
+    ],
     "taskDefinitions": [
       {
         "type": "heron",
@@ -133,6 +371,30 @@
             "description": "The heron command's arguments."
           }
         }
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "sparrow",
+          "title": "Sparrow",
+          "icon": "images/sparrow.svg"
+        }
+      ]
+    },
+    "views": {
+      "sparrow": [
+        {
+          "id": "sparrow.hubs",
+          "name": "Hubs",
+          "when": "!isWeb"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "sparrow.hubs",
+        "contents": "No hubs yet.\n[Add Hub…](command:sparrow.addHub)"
       }
     ]
   },
@@ -150,6 +412,7 @@
   "devDependencies": {
     "@types/node": "22.15.0",
     "@types/vscode": "1.91.0",
+    "@vscode/codicons": "0.0.46-24",
     "@vscode/test-electron": "2.5.2",
     "@vscode/test-web": "0.0.81",
     "@vscode/vsce": "3.6.2",

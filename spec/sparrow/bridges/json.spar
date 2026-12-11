@@ -62,7 +62,7 @@ json: section {
     }
 
     schema_descriptions: rule(parts.hub) {
-      must {{ write each definition's `sparrow.title` as `title`, its `sparrow.doc` as `description`, a deprecated field as `"deprecated": true`, and its `sparrow.constraints` as `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems` and `format`, a decimal-text bound as a number }}
+      must {{ write each definition's `sparrow.title` as `title`, its `sparrow.doc` as `description`, a deprecated field as `"deprecated": true`, its `sparrow.constraints` as `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems` and `format`, a decimal-text bound as a number and the format `host` as `hostname`, and a `String` field's or alias's `sparrow.media_type` as `contentMediaType` }}
     }
   }
 }

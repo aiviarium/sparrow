@@ -1,0 +1,75 @@
+{
+  "body": [
+    {
+      "collection": {
+        "actions": [
+          {
+            "action": {
+              "call": {
+                "method": 4,
+                "set": [
+                  {
+                    "from": {
+                      "item": [
+                        0
+                      ]
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 5,
+                "set": [
+                  {
+                    "from": {
+                      "item": [
+                        0
+                      ]
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "add": {
+          "call": {
+            "method": 2
+          }
+        },
+        "call": {
+          "method": 0
+        },
+        "open": {
+          "input": {
+            "set": [
+              {
+                "from": {
+                  "item": [
+                    0
+                  ]
+                },
+                "to": []
+              }
+            ],
+            "type": 64
+          },
+          "view": "note"
+        },
+        "query": [
+          0
+        ]
+      }
+    }
+  ]
+}

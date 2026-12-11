@@ -22,6 +22,8 @@ Note: type {
   id: String
   @min(0) @max(100.5) score: Int
   @format(email) owner: String
+  @format(host) server: String
+  @format(multiline) notes: String
   slug: Slug
 }
 
@@ -64,6 +66,8 @@ func TestConstraintsReachTheJSONSchema(t *testing.T) {
 		{prop("CreateNoteInput", "tags"), `{"items":{"type":"string"},"maxItems":3,"type":"array"}`},
 		{prop("Note", "score"), `{"maximum":100.5,"minimum":0,"type":"integer"}`},
 		{prop("Note", "owner"), `{"format":"email","type":"string"}`},
+		{prop("Note", "server"), `{"format":"hostname","type":"string"}`},
+		{prop("Note", "notes"), `{"format":"multiline","type":"string"}`},
 		{schemaOf("Slug"), `{"pattern":"[a-z]+","type":"string"}`},
 	} {
 		got, _ := json.Marshal(tc.got)
@@ -97,7 +101,7 @@ func TestMisplacedConstraints(t *testing.T) {
 		"@length(min = 5, max = 2) title: String": "@length has a minimum above its maximum",
 		"@min(5) @max(2) count: Int":              "@min is above @max on count",
 		"@pattern(\"(\") title: String":           "@pattern holds no I-Regexp",
-		"@format(phone) title: String":            "@format is email, uri, date, time or password",
+		"@format(phone) title: String":            "@format is email, uri, date, time, password, multiline or host",
 	} {
 		src := shead + "x: service {\n  a(t: T): call\n}\nT: type {\n  " + member + "\n}\n"
 		_, res := build(t, map[string]string{"index.spar": src})

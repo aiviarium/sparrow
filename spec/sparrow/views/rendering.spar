@@ -12,12 +12,17 @@ rendering: section {
 
   @display("Elements")
   elements: section {
+    | Every element says what it's for, and a renderer chooses how it looks: a web page may draw
+    | a collection as a table, an editor as a tree in its side bar, a terminal as lines and an
+    | agent as a list it reads. What the rules require is what is shown and which calls are
+    | made; layout, widgets and style are the renderer's.
+
     draw_elements: rule(parts.renderer) {
-      must {{ draw a view's title, its [title](#views.descriptions.title) or the facet's where it has none, and its elements in order: `text` as text, `group` as its title and its elements together, `link` as a way to open the view it names, `show`, `form` and `action` as the rules below say }}
+      must {{ draw a view's title, its [title](#views.descriptions.title) or the facet's where it has none, its `summary`, its `actions` as the view's commands, and its elements in order: `text` as CommonMark, `section` as its title and its elements together, `tabs` as its sections of which one is shown at a time, `link` as a way to open the view it names, `notice` as its title and text in its tone, and the others as the rules below say }}
     }
 
     draw_values: rule(parts.renderer) {
-      must {{ draw a value by its type: a struct as its fields in tag order, each under its [title](#views.descriptions.title), leaving out tombstones and absent optional fields; a list of structs as a table with a row for each item and a column for each of the struct's fields in tag order, under its title, with an empty cell for an absent optional field; any other list, a set of items or a stream as its items in order; a map as its entries; a union as its variant's title and value; an enum value as its title; `unit` as nothing; `bytes` as their length; a `dynamic` value by the type it names; and every other built-in type as its text }}
+      must {{ draw a value by its type: a struct as its fields in tag order, each under its [title](#views.descriptions.title), leaving out tombstones and absent optional fields, and its field of [role](#views.descriptions.roles.role) `body` as [content](#views.rendering.content) of the media type its field of role `media_type` gives; a list of structs as a table with a row for each item and a column for each of the struct's fields in tag order, under its title, with an empty cell for an absent optional field; any other list, a set of items or a stream as its items in order; a map as its entries; a union as its variant's title and value; an enum value as its title, in its [tone](#views.descriptions.tones); `unit` as nothing; `bytes` as their length; a `dynamic` value by the type it names; and every other built-in type as its text, a number with its [unit](#views.descriptions.units) }}
     }
 
     nothing_to_show: rule(parts.renderer) {
@@ -30,8 +35,108 @@ rendering: section {
       then {{ where the part is a list of structs, the table of its items has a column for each of the `fields`, or for every field without them, and the elements of an item's `each` stand in the row of the item }}
     }
 
+    commands: rule(parts.renderer) {
+      must {{ draw the `action`, `form` and `link` elements of a view's, an entry's, a record's or a content's `actions` as commands of what they stand on, in order, a `form` among them as a command that asks for its entries once it's chosen, and any other element there not at all }}
+    }
+
+    intents: rule(parts.renderer) {
+      should {{ set a `primary` command apart from the others beside it, and draw a `destructive` one as a warning }}
+    }
+
     may_ignore: rule(parts.renderer) {
-      may {{ ignore `sparrow.icon`, `sparrow.doc` and `sparrow.examples`, draw CommonMark as plain text, and choose every layout, widget and style }}
+      may {{ ignore `sparrow.icon`, `sparrow.doc`, `sparrow.examples`, icons, summaries, layouts and tones, fold a section that starts `collapsed` or not, draw CommonMark as plain text, and choose every layout, widget and style }}
+    }
+  }
+
+  @display("Collections")
+  collections: section {
+    @display("Entry of a thing")
+    thing_entry: term {{
+      What a collection draws for one thing: its title, subtitle, summary, status, time,
+      person, image and badges, each the part its `item` path reaches, or, for a part `item`
+      leaves out, the field of the thing's role of that name, the time being of role
+      `updated`, else `created`, else `time`, and the badges of role `tag`.
+    }}
+
+    collection_things: rule(parts.renderer) {
+      must {{ read a collection's things from the value its `call` gives, or from the item at hand: the part its `path` reaches, each item of it where that is a list or a set, and for a stream the part `path` reaches of each item }}
+    }
+
+    collection_entries: rule(parts.renderer) {
+      must {{ draw a collection as an [entry](#views.rendering.collections.thing_entry) for each thing, in the order they came, with its `actions` as the entry's commands, and opening an entry open the view its `open` links to with the thing as the item at hand }}
+    }
+
+    entry_title: rule(parts.renderer) {
+      must {{ title an entry whose thing has no title with its key, and a thing that has neither with its position }}
+    }
+
+    collection_keys: rule(parts.renderer) {
+      must {{ keep the entries of a collection that a stream fills by their key, the part its `key` reaches of the thing or else its field of role `id`, as a display with a `key` keeps them ([watched streams](#views.rendering.watched)), and drop the entry whose key the `remove` path of an item reaches }}
+    }
+
+    collection_columns: rule(parts.renderer) {
+      must {{ draw the columns of a collection drawn as a table as the parts its `columns` reach, or else as the thing's fields of a role other than `id`, `body`, `summary`, `media_type`, `parent` and `image`, in tag order, or else as every field }}
+    }
+
+    collection_layouts: rule(parts.renderer) {
+      should {{ lay a collection out as its `layout` says, where it can: a `tree` under the entries its `parent` key names, a thing whose parent isn't there at the top; a `timeline` along the entries' times; a `board` in a column for each value of its `group`, in the order of the enum's values; and a `log` as lines, the latest last, kept in view as they come }}
+    }
+
+    collection_empty: rule(parts.renderer) {
+      must {{ say, for a collection with no things, its `empty`, or that there is nothing yet }}
+    }
+
+    collection_add: rule(parts.renderer) {
+      must {{ draw a collection's `add` as a command of the collection, and make its calls again once that form's call succeeds }}
+    }
+
+    collection_query: rule(parts.renderer) {
+      must {{ draw a search box for a collection with a `query`, and make its call again with the typed text set at that path, after the other parts its `set` fills }}
+    }
+
+    collection_filters: rule(parts.renderer) {
+      must {{ draw a collection's `filters` above its entries, each asked as a form's entry is, and make its call again with their values set at their paths, after the other parts its `set` fills, whenever one changes; make no call while a filter that fills a required part of the input is empty, and say instead what to set }}
+    }
+
+    collection_pages: rule(parts.renderer) {
+      must {{ draw, for a collection with a `page` whose result holds a token at `next`, a way to ask for more, which makes the call again with that token at `token` and adds the things of the result after those drawn }}
+    }
+  }
+
+  @display("Records")
+  records: section {
+    record_value: rule(parts.renderer) {
+      must {{ draw a record of the part its `path` reaches of the value its `call` gives, or of the item at hand, as a heading of its title, subtitle, status, time, person, image and badges, read as for an [entry](#views.rendering.collections.thing_entry), then its `groups`, each under its title, as the fields it lists, each under its field's title, and its `actions` as its commands with the thing as the item at hand }}
+    }
+
+    record_fields: rule(parts.renderer) {
+      must {{ draw, for a record without `groups`, every field the heading doesn't show, in tag order, the field of role `body` as content and a field whose value is a list of things as a collection }}
+    }
+
+    field_kinds: rule(parts.renderer) {
+      should {{ draw a field of role `url` as a link opened outside the renderer, of role `image` as the image, of role `id` as text that's easy to copy, and a field of a thing's [key type](#views.descriptions.roles.key_type) as a way to open that thing, where a view of it is known }}
+    }
+  }
+
+  @display("Content")
+  content: section {
+    content_body: rule(parts.renderer) {
+      must {{ draw a content's body, the part its `path` reaches of the value its `call` gives or of the item at hand, by its media type ([media types](#views.descriptions.media_types)), and its `actions` as its commands with that value as the item at hand }}
+    }
+
+    content_stream: rule(parts.renderer) {
+      must {{ draw a content whose call answers a stream of text or bytes as each item added after those before, as it arrives }}
+    }
+  }
+
+  @display("Metrics")
+  metrics: section {
+    metric_value: rule(parts.renderer) {
+      must {{ draw a metric as the value its `path` reaches, by its type and unit, under its `label` or its field's title, and, with an `of`, as a share of the number that reaches }}
+    }
+
+    metrics_together: rule(parts.renderer) {
+      should {{ draw metrics that stand next to each other in one row, where there's room }}
     }
   }
 
@@ -108,7 +213,7 @@ rendering: section {
   @display("Calls")
   calls: section {
     show_calls: rule(parts.renderer) {
-      must {{ make the call of a `show` when it draws the element, with the input its `set` fills, and draw the result, or for a stream each item as it arrives, then that the stream ended and the error it ended with, if any }}
+      must {{ make the call of a `show`, `collection`, `record`, `content` or `metric` when it draws the element, with the input its `set` fills, and draw the result, or for a stream each item as it arrives, then that the stream ended and the error it ended with, if any }}
     }
 
     stream_live: rule(parts.renderer) {
@@ -116,11 +221,28 @@ rendering: section {
     }
 
     reload_shows: rule(parts.renderer) {
-      must {{ make the calls of a view's `show` elements whose output isn't a stream again after a call of a `form` or `action` of the view succeeds, and when the view is redrawn from a new `View` }}
+      must {{ make the calls of a view's `show`, `collection`, `record`, `content` and `metric` elements whose output isn't a stream again after a call of a `form` or `action` of the view succeeds, and when the view is redrawn from a new `View` }}
     }
 
     form_fields: rule(parts.renderer) {
-      must {{ draw a `form` as an entry for each top-level field of the method's input that no `set` path starts with, or one entry for a whole input that isn't a struct and that no empty `to` sets, and a button labelled with its `label` or the method's [title](#views.descriptions.title) }}
+      must {{ draw a `form` as an entry for each of its `fields`, or without them for each top-level field of the method's input that no `set` path starts with, or one entry for a whole input that isn't a struct and that no empty `to` sets, and a button labelled with its `label` or the method's [title](#views.descriptions.title) }}
+    }
+
+    form_controls: rule(parts.renderer) {
+      must {{ ask for an entry as its `control` says, or else by its type and description: a `secret` for a `password` format, `multiline` for a `multiline` format, `markdown` for a `String` of media type `text/markdown`, `code` for another `text/*` media type but `text/plain`, `choice` for an enum, `toggle` for a `Bool`, `number` for a number, `date`, `time` and `date_time` for those formats and a `timestamp`, `file` for `bytes`, and `text` for any other `String` }}
+    }
+
+    form_options: rule(parts.renderer) {
+      must {{ draw an entry with `options` as a choice among the things its collection gives, each by its [entry](#views.rendering.collections.thing_entry)'s title, and set the entry to the chosen thing's key }}
+    }
+
+    key_options: rule(parts.renderer) {
+      should {{ offer, for an entry without `options` whose type is a thing's [key type](#views.descriptions.roles.key_type), the things of a collection of that thing the facet's main view holds as its choices, while letting the person type a key }}
+    }
+
+    form_initial: rule(parts.renderer) {
+      must {{ make a form's `load` call when the form is drawn, with the input its `set` fills, and start the entries with the values its `initial` sets from the result as the item at hand, or from the item at hand where there is no `load` }}
+      then {{ an edit form starts from the thing as it is, and the call sends what the person changed with what they kept }}
     }
 
     entries_by_type: rule(parts.renderer) {
@@ -132,7 +254,7 @@ rendering: section {
     }
 
     action_button: rule(parts.renderer) {
-      must {{ draw an `action` as only its button, labelled as a form's is, and make its call with only what its `set` fills }}
+      must {{ draw an `action` as only its button, labelled as a form's is, with its `icon` or its method's, and make its call with only what its `set` fills }}
     }
 
     confirm_first: rule(parts.renderer) {
@@ -201,8 +323,8 @@ rendering: section {
     }
 
     explorer_view: rule(parts.renderer) {
-      may {{ offer for a facet an explorer drawn as any view is: a `View` without `title` and `input` whose `body` holds, for each method of the facet the caller may call, in ascending MethodId order, a `group` titled with the method's [title](#views.descriptions.title), holding the method's description as a `text`, where it has one, and then the element a [derived view](#views.derived) has for the method: a `show` for an idempotent method with [nothing to fill](#views.derived.nothing_to_fill), an `action` for another whose input is `unit`, and a `form` for every other }}
-      then {{ a method whose input can't be drawn as a form is a note in its group, and the calls of a group's `show` elements are made when the group is drawn, which may be when a person opens it }}
+      may {{ offer for a facet an explorer drawn as any view is: a `View` without `title` and `input` whose `body` holds, for each method of the facet the caller may call, in ascending MethodId order, a `section` titled with the method's [title](#views.descriptions.title), holding the method's description as a `text`, where it has one, and then the element a [derived view](#views.derived) has for the method: a `show` for an idempotent method with [nothing to fill](#views.derived.nothing_to_fill), an `action` for another whose input is `unit`, and a `form` for every other }}
+      then {{ a method whose input can't be drawn as a form is a note in its section, and the calls of a section's `show` elements are made when the section is drawn, which may be when a person opens it }}
     }
   }
 
@@ -222,6 +344,18 @@ rendering: section {
     | | a `form` of `createLabel` whose `then` links to `parcel` with the result's id          | fills it in, presses     | `createLabel`, then the `open` of the view `parcel` |
     | | a `form` of method 9, which the facet doesn't have                                     | opens it                | none, and a note in its place                       |
     | | a `form` of `uploadScans`                                                              | opens it                | none, and a note in its place                       |
+    |
+    | And for the facet `acme.notes` of the [derived cases](#views.derived.cases), with its
+    | derived views:
+    |
+    | | View                     | The person                                   | Calls                                                                  |
+    | | ------------------------ | -------------------------------------------- | ---------------------------------------------------------------------- |
+    | | the main view            | opens it                                     | `listNotes` with `{}`                                                  |
+    | | the main view            | types `plan` in the search box               | `listNotes` with `{"query": "plan"}`                                   |
+    | | the main view            | opens the entry of the note `n_7`            | the `open` of the view `note` with the input `"n_7"`                   |
+    | | the main view            | presses `Delete note` on `n_7`, then agrees  | `deleteNote` with `{"id": "n_7"}`, then `listNotes` with `{}`          |
+    | | the view `note`, `n_7`   | opens it                                     | `getNote` with `{"id": "n_7"}`                                         |
+    | | the view `note`, `n_7`   | chooses `Update note`, changes the title, presses | `getNote` with `{"id": "n_7"}`, then `updateNote` with the id, the new title and the body `getNote` gave |
 
     published_cases: rule {
       must {{ publish, as a reference implementation, test vectors for renderers, covering at least the [canonical cases](#views.rendering.cases) }}

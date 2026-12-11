@@ -16,7 +16,7 @@ import (
 	"github.com/aiviarium/sparrow/go/wire"
 )
 
-// The hub's views facet (sparrow.views.serving.hub_facet): sparrow.views v1,
+// The hub's views facet (sparrow.views.serving.hub_facet): sparrow.views 2,
 // open to every principal by the fixed grant. open streams the view of a
 // facet the caller's schema lists: the facet's authored view of that name, from
 // its annotation or its view assets, or for its main view the one derived for
@@ -29,7 +29,7 @@ func viewsErr(code status.Code, format string, args ...any) error {
 	return &session.Error{Code: code, Message: fmt.Sprintf(format, args...)}
 }
 
-// serveViews serves sparrow.views v1 to v. Every principal may call it (the
+// serveViews serves sparrow.views 2 to v. Every principal may call it (the
 // fixed grant), so it checks nothing; the view it derives is for the acting
 // principals of the call.
 func (h *Hub) serveViews(ctx context.Context, v *viewer, c *session.ServerCall, actors []Actor) {
@@ -123,8 +123,8 @@ func (v *viewer) facetNamed(name string) (def *schema.Facet, pending bool) {
 
 // answerView answers which_view: the authored view of that name, from the
 // annotation or else from the view assets (one_namespace), or the derived
-// main view of a facet that authors none, built for what the acting
-// principals may call.
+// main view of a facet, or the derived view of one of its things that it
+// doesn't author, built for what the acting principals may call.
 func (h *Hub) answerView(ctx context.Context, def *schema.Facet, actors []Actor, name string) (cbor.Raw, error) {
 	authored := viewsiface.Authored(def.Annotations)
 	if raw, ok := authored[name]; ok {
@@ -136,9 +136,6 @@ func (h *Hub) answerView(ctx context.Context, def *schema.Facet, actors []Actor,
 	}
 	if e, ok := files[name]; ok {
 		return h.viewAsset(ctx, def, e)
-	}
-	if name != "" {
-		return nil, viewsErr(status.NotFound, "%s authors no view %q", def.Name, name)
 	}
 	h.mu.Lock()
 	lf, _ := h.facetLocked(def.ID)
@@ -154,6 +151,13 @@ func (h *Hub) answerView(ctx context.Context, def *schema.Facet, actors []Actor,
 			}
 		}
 		return true
+	}
+	if name != "" {
+		v := viewsiface.DeriveThing(def, name, allowed)
+		if v == nil {
+			return nil, viewsErr(status.NotFound, "%s has no view %q", def.Name, name)
+		}
+		return viewsiface.Encode(v)
 	}
 	names := map[string]cbor.Raw{}
 	maps.Copy(names, authored)

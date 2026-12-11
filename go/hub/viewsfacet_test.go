@@ -108,7 +108,11 @@ func show(m uint64) viewsiface.Element {
 }
 
 func form(tag, m uint64) viewsiface.Element {
-	return viewsiface.Element{Tag: tag, Form: viewsiface.Form{Call: viewsiface.Call{Method: m}}}
+	a := viewsiface.Action{Call: viewsiface.Call{Method: m}}
+	if tag == viewsiface.ElementForm {
+		return viewsiface.Element{Tag: tag, Form: viewsiface.Form{Action: a}}
+	}
+	return viewsiface.Element{Tag: tag, Action: a}
 }
 
 func text(s string) viewsiface.Element {
@@ -263,13 +267,40 @@ func TestViewsFollowTheSchema(t *testing.T) {
 	<-held
 	testutil.Never(t, 100*time.Millisecond, func() bool { return len(w.views) > 0 }, "a view of a definition the caller has not acknowledged")
 	close(release)
-	group := func(title string, els ...viewsiface.Element) viewsiface.Element {
-		return viewsiface.Element{Tag: viewsiface.ElementGroup, Group: viewsiface.Group{Title: title, Body: els}}
+	section := func(title string, els ...viewsiface.Element) viewsiface.Element {
+		return viewsiface.Element{Tag: viewsiface.ElementSection, Section: viewsiface.Section{Title: title, Body: els}}
 	}
-	w.wantView(body(group("Cases", show(0), form(viewsiface.ElementForm, 1), form(viewsiface.ElementAction, 2)), group("More", form(viewsiface.ElementAction, 4))))
+	w.wantView(body(section("Cases", show(0), form(viewsiface.ElementForm, 1), form(viewsiface.ElementAction, 2)), section("More", form(viewsiface.ElementAction, 4))))
 
 	if err := n.Remove(tctx(t), "acme.cases"); err != nil {
 		t.Fatal(err)
 	}
 	w.wantEnd(status.NotFound)
+}
+
+// sparrow.views.serving.hub_facet.which_view and sparrow.views.derived.thing:
+// a facet with a thing has its view by name, derived for the caller, and any
+// other name is not found.
+func TestViewsDerivedThing(t *testing.T) {
+	t.Parallel()
+	noop := func(context.Context, *session.ServerCall) (any, error) { return nil, nil }
+	b := nd.NewFacet("acme.notes", "1.0.0")
+	noteID := b.Alias("NoteId", nd.String)
+	note := b.Struct("Note", nd.Field("id", noteID), nd.Field("title", nd.String))
+	svc := b.Service("Notes")
+	svc.Method("listNotes", nd.Unit, nd.List(note), noop, nd.Idempotent())
+	svc.Method("getNote", b.Struct("GetNote", nd.Field("id", noteID)), note, noop, nd.Idempotent())
+	f, _ := viewsHub(t, b.MustBuild())
+	cli := f.client("websocket", aliceToken)
+	waitFacet(t, cli, "acme.notes")
+
+	got := openView(t, cli, "acme.notes", "note").next()
+	if got.Input != noteID.ID || len(got.Body) != 1 || got.Body[0].Tag != viewsiface.ElementRecord {
+		t.Fatalf("the note view is %+v", got)
+	}
+	main := openView(t, cli, "acme.notes", "").next()
+	if len(main.Body) != 1 || main.Body[0].Tag != viewsiface.ElementCollection || main.Body[0].Collection.Open == nil || main.Body[0].Collection.Open.View != "note" {
+		t.Fatalf("the main view is %+v", main)
+	}
+	openView(t, cli, "acme.notes", "other").wantEnd(status.NotFound)
 }

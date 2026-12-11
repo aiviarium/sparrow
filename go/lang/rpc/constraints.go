@@ -16,13 +16,10 @@ import (
 	"github.com/aiviarium/sparrow/go/lang/resolve"
 	"github.com/aiviarium/sparrow/go/lang/syntax"
 	"github.com/aiviarium/sparrow/go/schema"
+	"github.com/aiviarium/sparrow/go/viewsiface"
 )
 
 var constraintNames = map[string]bool{"min": true, "max": true, "length": true, "items": true, "pattern": true, "format": true}
-
-// formatNames are the values of the enum Format of std/types, which the
-// annotation `sparrow.constraints` writes as their names.
-var formatNames = map[string]bool{"email": true, "uri": true, "date": true, "time": true, "password": true}
 
 // nodeSites are the annotations written on a node, in reading order.
 func nodeSites(n *resolve.Node) []resolve.Site {
@@ -146,8 +143,8 @@ func (m *Model) constrain(a *schema.Annotations, sites []resolve.Site, subject s
 			default:
 				f, _ = resolve.StringValue(e.Syntax())
 			}
-			if !formatNames[f] {
-				bad("is email, uri, date, time or password, not %s", f)
+			if !viewsiface.Formats[f] {
+				bad("is email, uri, date, time, password, multiline or host, not %s", f)
 				continue
 			}
 			c["format"] = f

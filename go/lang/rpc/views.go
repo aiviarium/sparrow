@@ -199,23 +199,31 @@ func (v *viewCompiler) text(e ast.Expr, what string) string {
 	return s
 }
 
-// view compiles a View: its title, its input and its body.
+// view compiles a View: its title, summary, icon, input, actions and body.
 func (v *viewCompiler) view(e ast.Expr) *viewsiface.View {
-	mm := v.members(e, "a view", "title", "input", "body")
+	mm := v.members(e, "a view", "title", "summary", "icon", "input", "actions", "body")
 	if mm == nil {
 		return nil
 	}
 	out := &viewsiface.View{}
-	if e := mm["title"]; e != nil {
-		out.Title = v.text(e, "title")
-	}
+	v.texts(mm, map[string]*string{"title": &out.Title, "summary": &out.Summary, "icon": &out.Icon})
 	if e := mm["input"]; e != nil {
 		if t := v.typeNamed(e); t != nil {
 			out.Input, v.input = t.ID, at(SparrowRef{Kind: schema.RefNamed, Type: t})
 		}
 	}
+	out.Actions = v.body(mm["actions"], atHand{})
 	out.Body = v.body(mm["body"], atHand{})
 	return out
+}
+
+// texts reads the members of mm that are text into the strings dst names.
+func (v *viewCompiler) texts(mm map[string]ast.Expr, dst map[string]*string) {
+	for k, p := range dst {
+		if mm[k] != nil {
+			*p = v.text(mm[k], k)
+		}
+	}
 }
 
 func (v *viewCompiler) body(e ast.Expr, item atHand) []viewsiface.Element {
@@ -229,38 +237,92 @@ func (v *viewCompiler) body(e ast.Expr, item atHand) []viewsiface.Element {
 	return out
 }
 
+// elementNames are the variants of Element, as the contract names them.
+var elementNames = []string{"text", "show", "form", "action", "link", "section", "collection", "record", "content", "metric", "notice", "tabs"}
+
 // element compiles an Element: one variant, written as a map with its tag as
 // the one key.
 func (v *viewCompiler) element(e ast.Expr, item atHand) viewsiface.Element {
-	mm := v.members(e, "an element", "text", "show", "form", "action", "link", "group")
+	mm := v.members(e, "an element", elementNames...)
 	if len(mm) != 1 {
 		if mm != nil {
-			v.errorf(e, "an element is one of text, show, form, action, link and group")
+			v.errorf(e, "an element is one of %s", strings.Join(elementNames, ", "))
 		}
 		return viewsiface.Element{}
 	}
 	for tag, x := range mm {
+		out := viewsiface.Element{Tag: uint64(slices.Index(elementNames, tag))}
 		switch tag {
 		case "text":
-			return viewsiface.Element{Tag: viewsiface.ElementText, Text: v.text(x, "text")}
+			out.Text = v.text(x, "text")
 		case "show":
-			return viewsiface.Element{Tag: viewsiface.ElementShow, Show: v.show(x, item)}
+			out.Show = v.show(x, item)
 		case "form":
-			return viewsiface.Element{Tag: viewsiface.ElementForm, Form: v.form(x, item)}
+			out.Form = v.form(x, item)
 		case "action":
-			return viewsiface.Element{Tag: viewsiface.ElementAction, Form: v.form(x, item)}
+			out.Action, _, _ = v.action(x, item, "an action")
 		case "link":
-			return viewsiface.Element{Tag: viewsiface.ElementLink, Link: v.link(x, item)}
-		case "group":
-			g := v.members(x, "a group", "title", "body")
-			out := viewsiface.Group{Body: v.body(g["body"], item)}
-			if g["title"] != nil {
-				out.Title = v.text(g["title"], "title")
+			out.Link = v.link(x, item)
+		case "section":
+			out.Section = v.section(x, item)
+		case "collection":
+			out.Collection = v.collection(x, item)
+		case "record":
+			out.Record = v.record(x, item)
+		case "content":
+			out.Content = v.content(x, item)
+		case "metric":
+			out.Metric = v.metric(x, item)
+		case "notice":
+			out.Notice = v.notice(x)
+		case "tabs":
+			if t := v.members(x, "tabs", "tabs")["tabs"]; t == nil {
+				v.errorf(x, "tabs has a list of sections")
+			} else {
+				for _, s := range v.list(t, "tabs") {
+					out.Tabs = append(out.Tabs, v.section(s, item))
+				}
 			}
-			return viewsiface.Element{Tag: viewsiface.ElementGroup, Group: out}
 		}
+		return out
 	}
 	return viewsiface.Element{}
+}
+
+// section compiles a Section.
+func (v *viewCompiler) section(e ast.Expr, item atHand) viewsiface.Section {
+	mm := v.members(e, "a section", "title", "summary", "icon", "collapsed", "body")
+	out := viewsiface.Section{Body: v.body(mm["body"], item)}
+	v.texts(mm, map[string]*string{"title": &out.Title, "summary": &out.Summary, "icon": &out.Icon})
+	if mm["collapsed"] != nil {
+		out.Collapsed = v.boolean(mm["collapsed"], "collapsed")
+	}
+	return out
+}
+
+// notice compiles a Notice.
+func (v *viewCompiler) notice(e ast.Expr) viewsiface.Notice {
+	mm := v.members(e, "a notice", "tone", "title", "text")
+	out := viewsiface.Notice{}
+	if mm["tone"] == nil || mm["text"] == nil {
+		v.errorf(e, "a notice has a tone and a text")
+		return out
+	}
+	out.Tone = viewsiface.ToneNeutral + viewsiface.Tone(v.name(mm["tone"], "a tone", "neutral", "info", "positive", "caution", "critical"))
+	v.texts(mm, map[string]*string{"title": &out.Title, "text": &out.Text})
+	return out
+}
+
+// name reads an enum's value, written as its name, and returns its position
+// among names, or 0 where it is none.
+func (v *viewCompiler) name(e ast.Expr, what string, names ...string) int {
+	if pe, ok := e.(ast.PathExpr); ok {
+		if i := slices.Index(names, resolve.PathText(pe.Path().N)); i >= 0 {
+			return i
+		}
+	}
+	v.errorf(e, "%s is one of %s", what, strings.Join(names, ", "))
+	return 0
 }
 
 // show compiles a Show: a call whose result is shown, or the item at hand.
@@ -281,23 +343,23 @@ func (v *viewCompiler) show(e ast.Expr, item atHand) viewsiface.Show {
 	return out
 }
 
-// form compiles a Form, the value of a form or an action.
-func (v *viewCompiler) form(e ast.Expr, item atHand) viewsiface.Form {
-	mm := v.members(e, "a form", "call", "label", "confirm", "result", "then")
-	var out viewsiface.Form
+// action compiles an Action, the value of an action, or the part of a form
+// that is one, with the members extra a form adds. It returns what it read
+// for the form to go on with, and the method.
+func (v *viewCompiler) action(e ast.Expr, item atHand, what string, extra ...string) (viewsiface.Action, map[string]ast.Expr, *SparrowMethod) {
+	mm := v.members(e, what, append([]string{"call", "label", "icon", "intent", "confirm", "result", "then"}, extra...)...)
+	var out viewsiface.Action
 	var res atHand
+	var me *SparrowMethod
 	if mm["call"] == nil {
-		v.errorf(e, "a form has a call")
+		v.errorf(e, "%s has a call", what)
 	} else {
-		var me *SparrowMethod
 		out.Call, me = v.call(mm["call"], item)
 		res = result(me)
 	}
-	if mm["label"] != nil {
-		out.Label = v.text(mm["label"], "label")
-	}
-	if mm["confirm"] != nil {
-		out.Confirm = v.text(mm["confirm"], "confirm")
+	v.texts(mm, map[string]*string{"label": &out.Label, "icon": &out.Icon, "confirm": &out.Confirm})
+	if mm["intent"] != nil {
+		out.Intent = viewsiface.IntentNormal + viewsiface.Intent(v.name(mm["intent"], "an intent", "normal", "primary", "destructive"))
 	}
 	if mm["result"] != nil {
 		out.Result = v.display(mm["result"], res)
@@ -306,12 +368,54 @@ func (v *viewCompiler) form(e ast.Expr, item atHand) viewsiface.Form {
 		l := v.link(mm["then"], res)
 		out.Then = &l
 	}
+	return out, mm, me
+}
+
+// controls are the values of Control, as the contract names them.
+var controls = []string{"text", "multiline", "markdown", "code", "secret", "choice", "toggle", "number", "date", "time", "date_time", "file"}
+
+// form compiles a Form: an action whose input a person fills in, the entries
+// of its fields, and what an edit starts from.
+func (v *viewCompiler) form(e ast.Expr, item atHand) viewsiface.Form {
+	a, mm, me := v.action(e, item, "a form", "fields", "load", "initial")
+	out := viewsiface.Form{Action: a}
+	input := atHand{}
+	if me != nil {
+		input = at(me.Input)
+	}
+	if mm["fields"] != nil {
+		out.Fields = []viewsiface.FormField{}
+		for _, x := range v.list(mm["fields"], "fields") {
+			fm := v.members(x, "a field", "path", "label", "help", "control", "options")
+			var f viewsiface.FormField
+			if fm["path"] == nil {
+				v.errorf(x, "a field has a path")
+			} else {
+				f.Path, _ = v.path(fm["path"], input, "the input")
+			}
+			v.texts(fm, map[string]*string{"label": &f.Label, "help": &f.Help})
+			if fm["control"] != nil {
+				f.Control = viewsiface.ControlText + viewsiface.Control(v.name(fm["control"], "a control", controls...))
+			}
+			if fm["options"] != nil {
+				c := v.collection(fm["options"], atHand{})
+				f.Options = &c
+			}
+			out.Fields = append(out.Fields, f)
+		}
+	}
+	loaded := item
+	if mm["load"] != nil {
+		c, lm := v.call(mm["load"], atHand{})
+		out.Load, loaded = &c, result(lm)
+	}
+	out.Initial = v.set(mm["initial"], input, loaded)
 	return out
 }
 
 // link compiles a ViewLink.
 func (v *viewCompiler) link(e ast.Expr, item atHand) viewsiface.ViewLink {
-	mm := v.members(e, "a link", "view", "label", "input")
+	mm := v.members(e, "a link", "view", "label", "icon", "input")
 	var out viewsiface.ViewLink
 	if mm["view"] != nil {
 		out.View = v.text(mm["view"], "view")
@@ -319,9 +423,7 @@ func (v *viewCompiler) link(e ast.Expr, item atHand) viewsiface.ViewLink {
 			v.errorf(mm["view"], "%s isn't a view name", strconv.Quote(out.View))
 		}
 	}
-	if mm["label"] != nil {
-		out.Label = v.text(mm["label"], "label")
-	}
+	v.texts(mm, map[string]*string{"label": &out.Label, "icon": &out.Icon})
 	if in := mm["input"]; in != nil {
 		im := v.members(in, "a link's input", "type", "set")
 		out.Input = &viewsiface.ViewInput{}
@@ -342,10 +444,7 @@ func (v *viewCompiler) link(e ast.Expr, item atHand) viewsiface.ViewLink {
 func (v *viewCompiler) display(e ast.Expr, shown atHand) *viewsiface.Display {
 	mm := v.members(e, "a display", "path", "fields", "latest", "each", "key", "remove")
 	out := &viewsiface.Display{}
-	stream := shown.set && shown.ref.Kind == schema.RefStream
-	if stream {
-		shown = at(*shown.ref.Elem)
-	}
+	shown, stream := items(shown)
 	whole := shown
 	if mm["path"] != nil {
 		out.Path, shown = v.path(mm["path"], shown, "the value shown")
@@ -388,6 +487,197 @@ func (v *viewCompiler) keys(e ast.Expr, mm map[string]ast.Expr, out *viewsiface.
 	case key.set && remove.set && plain(key.ref).String() != plain(remove.ref).String():
 		v.errorf(mm["remove"], "remove reaches a %s, and key a %s: both are the key of an entry", plain(remove.ref), plain(key.ref))
 	}
+}
+
+// items is the item of a stream, which its elements' paths start at, and
+// whether it was one; any other value is its own.
+func items(a atHand) (atHand, bool) {
+	if a.set && a.ref.Kind == schema.RefStream {
+		return at(*a.ref.Elem), true
+	}
+	return a, false
+}
+
+// layouts are the values of Layout, as the contract names them.
+var layouts = []string{"list", "table", "grid", "tree", "timeline", "board", "log"}
+
+// shown reads the value an element draws: the result of its call, or the item
+// at hand, and the method.
+func (v *viewCompiler) shown(e ast.Expr, mm map[string]ast.Expr, item atHand, what string) (*viewsiface.Call, atHand, *SparrowMethod) {
+	if mm["call"] == nil {
+		if !item.set {
+			v.errorf(e, "%s with no call draws the item at hand, and this place has none", what)
+		}
+		return nil, item, nil
+	}
+	c, me := v.call(mm["call"], item)
+	return &c, result(me), me
+}
+
+// paths reads a list of paths from a value.
+func (v *viewCompiler) paths(e ast.Expr, from atHand, what string) [][]uint64 {
+	out := [][]uint64{}
+	for _, x := range v.list(e, what) {
+		p, _ := v.path(x, from, "the thing")
+		out = append(out, p)
+	}
+	return out
+}
+
+// pathsOf reads the members of mm that are paths from a value into dst.
+func (v *viewCompiler) pathsOf(mm map[string]ast.Expr, from atHand, dst map[string]*[]uint64) {
+	for k, p := range dst {
+		if mm[k] != nil {
+			*p, _ = v.path(mm[k], from, "the thing")
+		}
+	}
+}
+
+// item compiles an Item: the parts of a thing, each a path into it.
+func (v *viewCompiler) item(e ast.Expr, thing atHand) *viewsiface.Item {
+	mm := v.members(e, "an item", "title", "subtitle", "summary", "status", "time", "person", "image", "badges")
+	out := &viewsiface.Item{}
+	v.pathsOf(mm, thing, map[string]*[]uint64{"title": &out.Title, "subtitle": &out.Subtitle, "summary": &out.Summary, "status": &out.Status,
+		"time": &out.Time, "person": &out.Person, "image": &out.Image})
+	if mm["badges"] != nil {
+		out.Badges = v.paths(mm["badges"], thing, "badges")
+	}
+	return out
+}
+
+// collection compiles a Collection. Its paths start at the thing, except the
+// key and the remove of a stream, which start at each item
+// (sparrow.views.contract), and the query and the page, which start at the
+// call's input and result.
+func (v *viewCompiler) collection(e ast.Expr, item atHand) viewsiface.Collection {
+	mm := v.members(e, "a collection", "call", "path", "key", "remove", "item", "columns", "layout", "parent", "group", "open", "actions", "add", "query", "page", "empty")
+	var out viewsiface.Collection
+	var value atHand
+	var me *SparrowMethod
+	out.Call, value, me = v.shown(e, mm, item, "a collection")
+	value, stream := items(value)
+	whole := value
+	if mm["path"] != nil {
+		out.Path, value = v.path(mm["path"], value, "the value shown")
+	}
+	thing := value
+	if value.set {
+		thing = at(elemOf(value.ref))
+	}
+	from := thing
+	if stream {
+		from = whole
+	}
+	var key, remove atHand
+	if mm["key"] != nil {
+		out.Key, key = v.path(mm["key"], from, "each item")
+	}
+	if mm["remove"] != nil {
+		out.Remove, remove = v.path(mm["remove"], whole, "each item")
+	}
+	switch {
+	case mm["remove"] != nil && !stream:
+		v.errorf(mm["remove"], "remove is for the items of a stream, and this collection shows another value")
+	case key.set && remove.set && plain(key.ref).String() != plain(remove.ref).String():
+		v.errorf(mm["remove"], "remove reaches a %s, and key a %s: both are the key of an entry", plain(remove.ref), plain(key.ref))
+	}
+	if mm["item"] != nil {
+		out.Item = v.item(mm["item"], thing)
+	}
+	if mm["columns"] != nil {
+		out.Columns = v.paths(mm["columns"], thing, "columns")
+	}
+	if mm["layout"] != nil {
+		out.Layout = viewsiface.LayoutList + viewsiface.Layout(v.name(mm["layout"], "a layout", layouts...))
+	}
+	v.pathsOf(mm, thing, map[string]*[]uint64{"parent": &out.Parent, "group": &out.Group})
+	if mm["open"] != nil {
+		l := v.link(mm["open"], thing)
+		out.Open = &l
+	}
+	out.Actions = v.body(mm["actions"], thing)
+	if mm["add"] != nil {
+		f := v.form(mm["add"], atHand{})
+		out.Add = &f
+	}
+	var in, res atHand
+	if me != nil {
+		in, res = at(me.Input), at(me.Output)
+	}
+	if mm["query"] != nil {
+		out.Query, _ = v.path(mm["query"], in, "the call's input")
+	}
+	if mm["page"] != nil {
+		pm := v.members(mm["page"], "a page", "token", "next")
+		if pm["token"] == nil || pm["next"] == nil {
+			v.errorf(mm["page"], "a page has a token and a next")
+		} else {
+			out.Page = &viewsiface.Paging{}
+			out.Page.Token, _ = v.path(pm["token"], in, "the call's input")
+			out.Page.Next, _ = v.path(pm["next"], res, "the call's result")
+		}
+	}
+	if mm["empty"] != nil {
+		out.Empty = v.text(mm["empty"], "empty")
+	}
+	return out
+}
+
+// record compiles a Record: the thing a call gives, or the item at hand.
+func (v *viewCompiler) record(e ast.Expr, item atHand) viewsiface.Record {
+	mm := v.members(e, "a record", "call", "path", "item", "groups", "actions")
+	var out viewsiface.Record
+	var thing atHand
+	out.Call, thing, _ = v.shown(e, mm, item, "a record")
+	if mm["path"] != nil {
+		out.Path, thing = v.path(mm["path"], thing, "the value shown")
+	}
+	if mm["item"] != nil {
+		out.Item = v.item(mm["item"], thing)
+	}
+	if mm["groups"] != nil {
+		out.Groups = []viewsiface.FieldGroup{}
+		for _, x := range v.list(mm["groups"], "groups") {
+			gm := v.members(x, "a group of fields", "title", "fields")
+			var g viewsiface.FieldGroup
+			v.texts(gm, map[string]*string{"title": &g.Title})
+			if gm["fields"] == nil {
+				v.errorf(x, "a group of fields has fields")
+			} else {
+				g.Fields = v.paths(gm["fields"], thing, "fields")
+			}
+			out.Groups = append(out.Groups, g)
+		}
+	}
+	out.Actions = v.body(mm["actions"], thing)
+	return out
+}
+
+// content compiles a Content: a body of text or bytes.
+func (v *viewCompiler) content(e ast.Expr, item atHand) viewsiface.Content {
+	mm := v.members(e, "a content", "call", "path", "media_type", "actions")
+	var out viewsiface.Content
+	var value atHand
+	out.Call, value, _ = v.shown(e, mm, item, "a content")
+	if mm["path"] != nil {
+		each, _ := items(value)
+		out.Path, _ = v.path(mm["path"], each, "the value shown")
+	}
+	v.texts(mm, map[string]*string{"media_type": &out.MediaType})
+	out.Actions = v.body(mm["actions"], value)
+	return out
+}
+
+// metric compiles a Metric: one value drawn large.
+func (v *viewCompiler) metric(e ast.Expr, item atHand) viewsiface.Metric {
+	mm := v.members(e, "a metric", "call", "path", "label", "of")
+	var out viewsiface.Metric
+	var value atHand
+	out.Call, value, _ = v.shown(e, mm, item, "a metric")
+	each, _ := items(value)
+	v.pathsOf(mm, each, map[string]*[]uint64{"path": &out.Path, "of": &out.Of})
+	v.texts(mm, map[string]*string{"label": &out.Label})
+	return out
 }
 
 // call compiles a Call and finds its method.

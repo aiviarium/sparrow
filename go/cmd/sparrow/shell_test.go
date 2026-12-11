@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,41 +17,70 @@ import (
 )
 
 // The shell's own tests (shell/test, run with `scripts/check shell`) read what
-// the language writes for the parcels example: the OpenAPI document, which
-// carries the ids a view names, and the view `track` the example authors, in
-// its JSON form. Regenerate them with UPDATE_SHELL_FIXTURES=1.
+// the language writes for the examples: the OpenAPI document of each, which
+// carries the ids a view names, the view `track` the parcels example authors,
+// and the views the hub derives for the notes example, its main view and the
+// view of a note, all in their JSON form. Regenerate them with
+// UPDATE_SHELL_FIXTURES=1.
 func TestShellFixtures(t *testing.T) {
 	t.Parallel()
-	dir := parcelsDir(t)
-	if out, errOut, code := langRun(t, dir, "generate", "openapi", "sparrow"); code != 0 {
-		t.Fatalf("generate: exit %d\n%s\n%s", code, out, errOut)
-	}
-	openapi, err := os.ReadFile(filepath.Join(dir, ".spar", "openapi", "acme.parcels.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc, err := os.ReadFile(filepath.Join(dir, ".spar", "sparrow", "acme.parcels.sparrow"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	f, err := schema.DecodeFacet(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
 	views := viewsiface.Facet(schema.FirstFreeFacetID)
 	codec, err := value.New(views)
 	if err != nil {
 		t.Fatal(err)
 	}
-	view, err := codec.Decode(schema.Named(viewsiface.TypeView), viewsiface.Authored(f.Annotations)["track"])
-	if err != nil {
-		t.Fatal(err)
+	// generate writes the OpenAPI document and the facet of the example in dir.
+	generate := func(dir, name string) (openapi []byte, f *schema.Facet) {
+		t.Helper()
+		if out, errOut, code := langRun(t, dir, "generate", "openapi", "sparrow"); code != 0 {
+			t.Fatalf("generate: exit %d\n%s\n%s", code, out, errOut)
+		}
+		openapi, err := os.ReadFile(filepath.Join(dir, ".spar", "openapi", name+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := os.ReadFile(filepath.Join(dir, ".spar", "sparrow", name+".sparrow"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f, err = schema.DecodeFacet(doc); err != nil {
+			t.Fatal(err)
+		}
+		return openapi, f
 	}
-	track, err := json.MarshalIndent(value.ToJSON(views, schema.Named(viewsiface.TypeView), view), "", "  ")
-	if err != nil {
-		t.Fatal(err)
+	// viewJSON is a view in its JSON form, from its encoding.
+	viewJSON := func(raw []byte) []byte {
+		t.Helper()
+		view, err := codec.Decode(schema.Named(viewsiface.TypeView), raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, err := json.MarshalIndent(value.ToJSON(views, schema.Named(viewsiface.TypeView), view), "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return append(b, '\n')
 	}
-	for name, got := range map[string][]byte{"parcels.openapi.json": openapi, "parcels.track.json": append(track, '\n')} {
+	derived := func(v *viewsiface.View) []byte {
+		t.Helper()
+		raw, err := viewsiface.Encode(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return viewJSON(raw)
+	}
+	all := func(*schema.Method) bool { return true }
+
+	parcels, parcelsFacet := generate(parcelsDir(t), "acme.parcels")
+	notes, notesFacet := generate(notesDir(t), "acme.notes")
+	if got := viewsiface.ThingViews(notesFacet, all); !slices.Equal(got, []string{"note"}) {
+		t.Fatalf("the views of the things of acme.notes are %q", got)
+	}
+	main, note := viewsiface.Derive(notesFacet, nil, all), viewsiface.DeriveThing(notesFacet, "note", all)
+	for name, got := range map[string][]byte{
+		"parcels.openapi.json": parcels, "parcels.track.json": viewJSON(viewsiface.Authored(parcelsFacet.Annotations)["track"]),
+		"notes.openapi.json": notes, "notes.main.json": derived(main), "notes.note.json": derived(note),
+	} {
 		path := filepath.Join("shell", "test", name)
 		if os.Getenv("UPDATE_SHELL_FIXTURES") != "" {
 			if err := os.WriteFile(path, got, 0o644); err != nil {

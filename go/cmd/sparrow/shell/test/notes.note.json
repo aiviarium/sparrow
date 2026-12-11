@@ -1,0 +1,113 @@
+{
+  "body": [
+    {
+      "record": {
+        "actions": [
+          {
+            "form": {
+              "call": {
+                "method": 3,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "initial": [
+                {
+                  "from": {
+                    "item": [
+                      1
+                    ]
+                  },
+                  "to": [
+                    1
+                  ]
+                },
+                {
+                  "from": {
+                    "item": [
+                      2
+                    ]
+                  },
+                  "to": [
+                    2
+                  ]
+                }
+              ],
+              "load": {
+                "method": 1,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 4,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "action": {
+              "call": {
+                "method": 5,
+                "set": [
+                  {
+                    "from": {
+                      "input": []
+                    },
+                    "to": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "then": {
+                "view": ""
+              }
+            }
+          }
+        ],
+        "call": {
+          "method": 1,
+          "set": [
+            {
+              "from": {
+                "input": []
+              },
+              "to": [
+                0
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "input": 64
+}

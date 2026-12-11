@@ -182,7 +182,39 @@ types: package(version = "3.0") {
   format(f: Format): annotation(on = [member, param])
 
   /// The formats of `@format`.
-  Format: enum("email", "uri", "date", "time", "password")
+  Format: enum("email", "uri", "date", "time", "password", "multiline", "host")
+
+  /// What part a member plays in its record, as `@role(title)`: a renderer
+  /// draws a thing's entry and heading by it. A facet carries it as
+  /// `sparrow.role`.
+  role(r: Role): annotation(on = [member, param, type])
+
+  /// The roles of `@role`.
+  Role: enum("id", "title", "subtitle", "summary", "body", "media_type", "status", "progress", "created", "updated", "time", "person", "image", "url", "tag", "parent")
+
+  /// How the value of an enum or the variant of a union is meant, as
+  /// `@tone(critical)`: a renderer draws it in the colours of its tone. A
+  /// facet carries it as `sparrow.tone`.
+  tone(t: Tone): annotation(on = [variant])
+
+  /// The tones of `@tone`.
+  Tone: enum("neutral", "info", "positive", "caution", "critical")
+
+  /// The UCUM unit of a number member or alias, as `@unit("By")`. A facet
+  /// carries it as `sparrow.unit`.
+  unit(u: String): annotation(on = [member, param, type])
+
+  /// What the content of a `String` or `Bytes` member or alias is, as
+  /// `@media_type("text/markdown")`. A facet carries it as
+  /// `sparrow.media_type`.
+  media_type(t: String): annotation(on = [member, param, type])
+
+  /// What a call does to the things it reaches, as `@effect(delete)`. A
+  /// facet carries it as `sparrow.effect`.
+  effect(e: Effect): annotation(on = [call])
+
+  /// The effects of `@effect`.
+  Effect: enum("read", "create", "update", "delete", "run")
 
   /// A moment in time.
   Timestamp: type

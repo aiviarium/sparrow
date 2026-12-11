@@ -22,30 +22,41 @@ func TestFacetImplementsInterface(t *testing.T) {
 	if !Implements(f) || Implements(&schema.Facet{}) {
 		t.Fatal("Implements")
 	}
-	// A facet that claims 1.0.0 (the hash its vectors gave) still serves its own views.
-	if !Implements(&schema.Facet{Implements: []byte(hash10)}) {
-		t.Fatal("Implements misses sparrow.views 1.0.0")
-	}
 }
 
 // every is a view with every element, source and literal the model has.
 func every() *View {
 	item := Display{Path: []uint64{0}, Fields: [][]uint64{{0}, {1, 2}}, Latest: true, Key: []uint64{0, 1}, Remove: []uint64{2}, Each: []Element{
-		{Tag: ElementAction, Form: Form{Call: Call{Method: 1, Set: []Assign{{To: []uint64{0}, From: Source{Tag: SourceItem, Path: []uint64{0}}}}}, Label: "Cancel", Confirm: "Sure?"}},
+		{Tag: ElementAction, Action: Action{Call: Call{Method: 1, Set: []Assign{{To: []uint64{0}, From: Source{Tag: SourceItem, Path: []uint64{0}}}}}, Label: "Cancel", Confirm: "Sure?"}},
 	}}
-	return &View{Title: "Parcels", Input: 6, Body: []Element{
-		{Tag: ElementText, Text: ""},
-		{Tag: ElementShow, Show: Show{Call: &Call{Method: 0}, Display: &item}},
-		{Tag: ElementShow, Show: Show{Display: &Display{Path: []uint64{}, Key: []uint64{}}}},
-		{Tag: ElementForm, Form: Form{Call: Call{Method: 2, Set: []Assign{
-			{To: []uint64{}, From: Source{Tag: SourceInput, Path: []uint64{}}},
-			{To: []uint64{1}, From: Source{Tag: SourceValue, Value: Literal{Tag: LiteralBool, Bool: true}}},
-			{To: []uint64{2}, From: Source{Tag: SourceValue, Value: Literal{Tag: LiteralInt, Int: -3}}},
-			{To: []uint64{3}, From: Source{Tag: SourceValue, Value: Literal{Tag: LiteralText, Text: "IN_TRANSIT"}}},
-		}}, Result: &Display{}, Then: &ViewLink{View: "parcel", Label: "Open", Input: &ViewInput{Type: 6, Set: []Assign{{To: []uint64{}, From: Source{Tag: SourceItem, Path: []uint64{0}}}}}}}},
-		{Tag: ElementLink, Link: ViewLink{}},
-		{Tag: ElementGroup, Group: Group{Title: "More", Body: []Element{{Tag: ElementText, Text: "x"}}}},
-	}}
+	link := ViewLink{View: "parcel", Label: "Open", Icon: "package", Input: &ViewInput{Type: 6, Set: []Assign{{To: []uint64{}, From: Source{Tag: SourceItem, Path: []uint64{0}}}}}}
+	things := Collection{Call: &Call{Method: 0}, Path: []uint64{0}, Key: []uint64{0, 1}, Remove: []uint64{1}, Item: &Item{Title: []uint64{1}, Badges: [][]uint64{{2}, {3}}},
+		Columns: [][]uint64{{1}, {2}}, Layout: LayoutTable, Parent: []uint64{4}, Group: []uint64{5}, Open: &link, Query: []uint64{0}, Page: &Paging{Token: []uint64{1}, Next: []uint64{2}}, Empty: "None",
+		Actions: []Element{{Tag: ElementAction, Action: Action{Call: Call{Method: 1}, Intent: IntentDestructive, Icon: "trash"}}},
+		Add:     &Form{Action: Action{Call: Call{Method: 2}}, Fields: []FormField{{Path: []uint64{0}, Label: "Name", Help: "Its name", Control: ControlMultiline}}}}
+	return &View{Title: "Parcels", Summary: "All of them", Icon: "package", Input: 6,
+		Actions: []Element{{Tag: ElementLink, Link: ViewLink{View: "new"}}},
+		Body: []Element{
+			{Tag: ElementText, Text: ""},
+			{Tag: ElementShow, Show: Show{Call: &Call{Method: 0}, Display: &item}},
+			{Tag: ElementShow, Show: Show{Display: &Display{Path: []uint64{}, Key: []uint64{}}}},
+			{Tag: ElementForm, Form: Form{Action: Action{Call: Call{Method: 2, Set: []Assign{
+				{To: []uint64{}, From: Source{Tag: SourceInput, Path: []uint64{}}},
+				{To: []uint64{1}, From: Source{Tag: SourceValue, Value: Literal{Tag: LiteralBool, Bool: true}}},
+				{To: []uint64{2}, From: Source{Tag: SourceValue, Value: Literal{Tag: LiteralInt, Int: -3}}},
+				{To: []uint64{3}, From: Source{Tag: SourceValue, Value: Literal{Tag: LiteralText, Text: "IN_TRANSIT"}}},
+			}}, Result: &Display{}, Then: &link, Intent: IntentPrimary},
+				Fields: []FormField{{Path: []uint64{3}, Options: &things}}, Load: &Call{Method: 1}, Initial: []Assign{{To: []uint64{1}, From: Source{Tag: SourceItem, Path: []uint64{1}}}}}},
+			{Tag: ElementLink, Link: ViewLink{}},
+			{Tag: ElementSection, Section: Section{Title: "More", Summary: "Others", Icon: "plus", Collapsed: true, Body: []Element{{Tag: ElementText, Text: "x"}}}},
+			{Tag: ElementCollection, Collection: things},
+			{Tag: ElementRecord, Record: Record{Call: &Call{Method: 1}, Path: []uint64{0}, Item: &Item{Title: []uint64{0}}, Groups: []FieldGroup{{Title: "More", Fields: [][]uint64{{1}, {2}}}},
+				Actions: []Element{{Tag: ElementAction, Action: Action{Call: Call{Method: 3}}}}}},
+			{Tag: ElementContent, Content: Content{Call: &Call{Method: 4}, Path: []uint64{1}, MediaType: "text/markdown", Actions: []Element{{Tag: ElementLink, Link: ViewLink{View: "x"}}}}},
+			{Tag: ElementMetric, Metric: Metric{Call: &Call{Method: 5}, Path: []uint64{0}, Label: "Count", Of: []uint64{1}}},
+			{Tag: ElementNotice, Notice: Notice{Tone: ToneCaution, Title: "Careful", Text: "It *is*."}},
+			{Tag: ElementTabs, Tabs: []Section{{Title: "One", Body: []Element{}}, {Title: "Two", Body: []Element{}}}},
+		}}
 }
 
 func TestViewRoundTrip(t *testing.T) {
@@ -57,8 +68,14 @@ func TestViewRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got, every()) {
-		t.Fatalf("decoded\n%+v\nwant\n%+v", got, every())
+	want := every()
+	for i := range want.Body {
+		if !reflect.DeepEqual(got.Body[i], want.Body[i]) {
+			t.Errorf("element %d: decoded\n%+v\nwant\n%+v", i, got.Body[i], want.Body[i])
+		}
+	}
+	if !reflect.DeepEqual(got.Actions, want.Actions) || got.Title != want.Title || got.Summary != want.Summary || got.Icon != want.Icon || got.Input != want.Input {
+		t.Fatalf("decoded\n%+v\nwant\n%+v", got, want)
 	}
 	if again, _ := Encode(got); string(again) != string(raw) {
 		t.Fatal("the encoding is not stable")
@@ -68,9 +85,9 @@ func TestViewRoundTrip(t *testing.T) {
 // A renderer skips an element it doesn't know (sparrow.views.model.references.unknown_elements):
 // it decodes with its tag, and it can't be encoded.
 func TestUnknownElement(t *testing.T) {
-	raw := []byte{0x83, 0xf6, 0xf6, 0x81, 0x82, 0x09, 0x61, 'x'} // [null, null, [[9, "x"]]]
+	raw := []byte{0x86, 0xf6, 0xf6, 0xf6, 0xf6, 0xf6, 0x81, 0x82, 0x18, 0x63, 0x61, 'x'} // [null, null, null, null, null, [[99, "x"]]]
 	v, err := Decode(raw)
-	if err != nil || len(v.Body) != 1 || v.Body[0].Tag != 9 {
+	if err != nil || len(v.Body) != 1 || v.Body[0].Tag != 99 {
 		t.Fatalf("%+v %v", v, err)
 	}
 	if _, err := Encode(v); err == nil {

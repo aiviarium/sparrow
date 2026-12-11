@@ -1,0 +1,63 @@
+// The notes service: the facet of the derived views' canonical case. It keeps
+// one kind of thing, a note with a key, and the standard methods of resource
+// APIs on it, and writes no view, so the hub derives its main view, a
+// collection of notes, and the view `note` that an entry of the collection
+// opens. `heron generate sparrow` writes it as the facet `acme.notes`.
+import(
+  "std/apis@3",
+  "std/sparrow@3",
+)
+
+/// Notes kept for people, each with a title and a body.
+@display("Notes")
+notes: service {
+  | Lists, finds, writes and removes notes. A note's key never changes, and
+  | its state says whether it's a draft, published or put away.
+
+  /// Lists the notes, those that mention the query where one is given.
+  list_notes(query?: String): call(List(Note))
+  get_note(id: NoteId): call(Note)
+  create_note(title: String, body: Markdown): call(Note)
+  update_note(id: NoteId, title?: String, body?: Markdown): call(Note)
+  archive_note(id: NoteId): call
+  delete_note(id: NoteId): call
+}
+
+/// Which note, a key that never changes.
+NoteId = String
+
+/// Text in CommonMark.
+@media_type("text/markdown")
+Markdown = String
+
+/// Where a note stands.
+NoteState: enum {
+  @tone(info)
+  draft: Self
+  @tone(positive)
+  published: Self
+  @tone(caution)
+  archived: Self
+}
+
+/// A note as the service keeps it.
+Note: type {
+  id: NoteId
+  title: String
+  body: Markdown
+  state: NoteState
+  updated_at: Timestamp
+}
+
+/// Notes kept for people.
+@display("Notes")
+acme_notes: sparrow.facet("acme.notes", version = "1.0.0", case = camel) {
+  service(notes) {
+    list_notes = method<idempotent>()
+    get_note = method<idempotent>()
+    create_note = method()
+    update_note = method()
+    archive_note = method()
+    delete_note = method()
+  }
+}

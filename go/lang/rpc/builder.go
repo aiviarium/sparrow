@@ -175,6 +175,16 @@ func (b *builder) Symbol(name string) *schema.Sigil {
 	return b.addSigil(b.assign(schema.SpaceSigil), name, schema.SigilSymbol)
 }
 
+// typeByID is the type with the id, or nil.
+func (b *builder) typeByID(id uint64) *schema.TypeDef {
+	for _, t := range b.types {
+		if t.ID == id {
+			return t
+		}
+	}
+	return nil
+}
+
 // SigilAnnotations are the annotations of the sigil with the id, or a
 // throwaway map when there's none.
 func (b *builder) SigilAnnotations(id uint64) schema.Annotations {

@@ -20,7 +20,7 @@ below); and the Web Profile server (section "Web Profile" below).
 | `interfacesiface` | The `sparrow.interfaces` v1 interface, which serves interface documents by their hash: `Interface()`, `Facet(id)`, `InterfaceHash()`. |
 | `nodesiface` | The `sparrow.nodes` v1 interface, which tells a session which of its facets are offline: `Interface()`, `Facet(id)`, `InterfaceHash()`, `EncodeNodeStatus`, `DecodeNodeStatus`. |
 | `lang` | The Sparrow language core: the parser, checker, formatter, evaluator, resolver and the core standard packages (`lang/std`), the facet and protocol projections (`lang/rpc`) and their generators (`lang/gen`), git packages (`lang/packages`), and the `check`, `fmt`, `generate` and `install` commands (`lang/cli`, `lang/gen`). Other tools register what they add: check stages, standard-package sources, commands and setup steps. Nothing here imports `heron/`; a test fails if it does, and the core's tests read the spec and Heron's `std/spec` from the checkout. |
-| `viewsiface` | The `sparrow.views` v1 interface (sparrow.views): `Interface()`, `Facet(id)`, `InterfaceHash()`; the view model and its `Encode` and `Decode`; `Derive`, the main view of a facet; the descriptions (`Title`, `NameInWords`, `ConstraintsOf`, `Examples`) and `Authored`. |
+| `viewsiface` | The `sparrow.views` 2 interface (sparrow.views): `Interface()`, `Facet(id)`, `InterfaceHash()`; the view model and its `Encode` and `Decode`; `Derive` and `DeriveThing`, the main view of a facet and the view of one of its things, and `ThingViews`; the descriptions (`Title`, `NameInWords`, `ConstraintsOf`, `Examples`, `Unit`, `MediaType`, `ToneName`), the `Roles` of a struct's fields, the `EffectOf` a method, and `Authored`. |
 | `adminiface` | The `sparrow.hub.admin` v1 interface (sparrow.hub_admin): `Interface()`, `Facet(id)`, `InterfaceHash()`, type, method and sigil IDs. |
 | `session`, `transport/...`, `node`, `sparrow echo` | See `session/README.md`. The bindings are `transport/webtransport`, `transport/websocket`, `transport/pipe` (sparrow.streams.pipe: a process the program starts, or its own standard input and output; the hub does not use it) and `transport/mem` (tests). `sparrow echo` dials in to a hub (`-hub`) or waits to be dialed (`-listen`). |
 | `admin` | `sparrow.hub.admin` v1: the document (CBOR and JSON forms), validation, revisions, confirmation and rollback, stored secrets, watch, persistence in a data directory, the facet handler and a client. One `Manager` serves the hub's document and each slice's, which share a lock (`Options.Lock`), and take what depends on the other documents from `Options.Env`. Revision and node states are the sigils `RevisionState.*` and `NodeState.*`; their `String` methods, and the JSON output of `sparrow admin`, give the value name alone (`pending`, `connected`, ...). |
@@ -274,9 +274,10 @@ Choices worth knowing (details in sparrow.reference_server):
   offline when its node has no routed session; a facet imported from a peer also when the link is down
   or when the peer reports it offline through its own `sparrow.nodes`, which the hub watches over every
   peer link and mount (restarting with a backoff of 1 s to 30 s). A status change never changes a schema.
-- Views: every hub publishes `sparrow.views` v1 (`viewsiface`) to every principal. `open` names a facet of the
+- Views: every hub publishes `sparrow.views` 2 (`viewsiface`) to every principal. `open` names a facet of the
   caller's schema and streams the facet's authored view of that name (its `sparrow.views` annotation) or, for
-  the main view of a facet that authors none, the view the hub derives for the caller (`viewsiface.Derive`),
+  the main view of a facet that authors none and the view of each of its things (a collection of the things
+  it lists, a record of one), the view the hub derives for the caller (`viewsiface.Derive` and `DeriveThing`),
   and sends it again, whole, when the facet's definition is replaced (once the caller has acknowledged it) or
   the caller's level on it changes, and ends with `not_found` when the facet leaves the schema.
 - Mounts: a node whose link is `mount` is dialed as a client of another hub, its upstream, which the hub

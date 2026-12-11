@@ -1,6 +1,8 @@
-// The Heron extension in a browser, as VS Code for the Web runs it: the
+// The extension in a browser, as VS Code for the Web runs it: the
 // languages and grammars come from package.json; the commands that need
-// the `heron` binary say they need the desktop editor.
+// the `heron` binary say they need the desktop editor. The client of Sparrow
+// hubs is left out: its calls would depend on each hub's CORS policy, and its
+// view and commands are hidden here by `isWeb` in the manifest.
 import * as vscode from "vscode";
 
 const needsDesktop = ["heron.check", "heron.lint", "heron.generateDocs", "heron.generate", "heron.openPreviewToSide", "heron.restartServer"];

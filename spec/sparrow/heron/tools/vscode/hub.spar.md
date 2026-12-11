@@ -1,0 +1,66 @@
+# The hub client {#hub}
+
+The extension is also a [renderer](#sparrow.parts.renderer) of a hub's facets: it signs in to
+a hub, lists the facets the person may open, and draws their [views](#sparrow.views) in VS
+Code's own widgets and theme, as VS Code draws its own lists, pages and dialogs. It knows
+nothing of any facet but its schema and its views, and makes every call through the hub's
+[HTTP bridge](#sparrow.bridges.http), as the hub's own shell does, with the same resolver of
+views, so the two draw one view each in their own way and make the same calls.
+
+<rule id="hubs_setting" refs="system.editor_extension">
+<must>keep the hubs a person has added as the URLs of the `sparrow.hubs` setting, add one on `Sparrow: Add Hub…`, which asks for its URL, and remove one on `Sparrow: Remove Hub`</must>
+</rule>
+
+<rule id="hub_sign_in" refs="system.editor_extension">
+<must>sign in to a hub on `Sparrow: Sign In` as `sparrow login` does: read the hub's `/sparrow/auth` discovery, make an OIDC authorization code request with PKCE (S256) for the client the hub names, with a loopback redirect on `127.0.0.1` (RFC 8252), opened with `vscode.env.openExternal`, and keep the tokens in the extension's secret storage, never in settings, logs or files</must>
+</rule>
+
+<rule id="hub_tokens" refs="system.editor_extension">
+<must>renew the access token with its refresh token before it expires, send it as `Authorization: Bearer` on every call, and on `Sparrow: Sign Out` revoke the refresh token where the provider offers revocation and forget both</must>
+</rule>
+
+<rule id="hub_anonymous" refs="system.editor_extension">
+<must>call a hub that offers no sign-in, or one the person hasn't signed in to, without a credential, and offer `Sparrow: Sign In` where a call fails with `unauthenticated`</must>
+</rule>
+
+<rule id="hub_tree" refs="system.editor_extension">
+<must>show in a `Sparrow` view container of the activity bar a tree of the hubs, each holding its facets from the hub's OpenAPI document by their titles, with their versions as the description and an icon for their `sparrow.icon`, and under each facet the collections of its main view, each holding its things</must>
+</rule>
+
+<rule id="hub_entries" refs="system.editor_extension">
+<must>draw a thing's [entry](#sparrow.views.rendering.collections.thing_entry) as a tree item labelled with its title, described by its subtitle, or else its status and time, with its summary as the tooltip, its status's tone as the colour of its icon, and the things under it in a `tree` layout as its children</must>
+</rule>
+
+<rule id="hub_open" refs="system.editor_extension">
+<must>open a view, from a facet, from an entry's `open` or from a link, in a webview editor named after the view's title, one for each facet, view and input, drawn with VS Code's theme colours, fonts and codicons only, and open the same editor again rather than a second one</must>
+</rule>
+
+<rule id="hub_commands" refs="system.editor_extension">
+<must>offer an entry's commands as the tree item's inline buttons for its `primary` and `destructive` ones and in its context menu for all of them, and a view's `actions` as the buttons of its editor's title</must>
+</rule>
+
+<rule id="hub_native_dialogs" refs="system.editor_extension">
+<must>ask a command's `confirm`, and before a `destructive` one without it, with a modal warning message, ask for a form of one `text` or `choice` entry with an input box or a quick pick, and draw any other form in a webview</must>
+</rule>
+
+<rule id="hub_icons" refs="system.editor_extension">
+<must>draw a Lucide icon a facet names as the codicon a table in the extension gives for it, and as `symbol-misc` where the table has none</must>
+</rule>
+
+<rule id="hub_webview_csp" refs="system.editor_extension">
+<must>give each view's webview a content security policy of `default-src 'none'`, styles and its one script only by a nonce made afresh for each webview, images only from the extension's own files, `data:` and blobs the extension hands it, and no network, and make every call in the extension host, never in the webview</must>
+<then>a view, or a value it shows, can't run code or reach the network from the webview</then>
+</rule>
+
+<rule id="hub_live" refs="system.editor_extension">
+<must>keep the calls of an open view's streams open while it's shown, in the tree while its node is expanded, and close them when the editor closes or the node folds</must>
+</rule>
+
+<rule id="hub_desktop_only" refs="system.editor_extension">
+<must>offer the hub client in the desktop extension host only, and leave it out of the web build</must>
+<then>a call never depends on a hub's CORS policy</then>
+</rule>
+
+<rule id="hub_tested_as_messages" refs="system.editor_extension">
+<must>test the hub client by the tree items, commands, webview messages and calls it makes from given schemas, views and results, with no screenshots</must>
+</rule>

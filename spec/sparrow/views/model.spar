@@ -48,9 +48,13 @@ model: section {
   @display("Item at hand")
   item_at_hand: term {{
     The value an element is drawn for: each item of the list or stream a `Display` shows, or
-    the value itself when it's neither, for the elements of its `each`; the result of a
-    `Form`'s call for its `result` and its `then`. An element of a view's `body`, or of a
-    group in it, has none.
+    the value itself when it's neither, for the elements of its `each`; each thing of a
+    `Collection` for its `open` and its `actions`; the thing of a `Record` for its `actions`;
+    the value a `Content`'s call gives for its `actions`; the result of a `Form`'s or an
+    `Action`'s call for its `result` and its `then`; and the result of a `Form`'s `load` for
+    its `initial`. An element that has no call and stands where there is an item at hand, as
+    a `Record` in a collection's `actions` or a `Show` in a display's `each`, is drawn of it.
+    An element of a view's `body`, or of a section in it, has none.
   }}
 
   @display("References")

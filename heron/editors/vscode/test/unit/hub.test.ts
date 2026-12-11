@@ -1,0 +1,215 @@
+// The hub client's parts that need no VS Code, against a hub and its
+// identity provider that the test runs: the hubs setting, signing in and
+// out, tokens renewed, calls over the HTTP bridge, the tree's items and the
+// page of a view.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { discover, HubLogin, pickIssuer, signIn, type Login } from "../../src/hub/auth";
+import { Hub, readModel } from "../../src/hub/hub";
+import { hubUrl, readHubs, withHub, withoutHub } from "../../src/hub/hubs";
+import { codicon, iconTable } from "../../src/hub/icons";
+import { byTitle, facetId, itemOf } from "../../src/hub/items";
+import { viewPage, viewPolicy } from "../../src/hub/page";
+import { Problem, Transport } from "../../src/hub/transport";
+import { fakeHub } from "../fakehub";
+
+const root = join(__dirname, "../..");
+const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+const parcels = JSON.parse(readFileSync(join(root, "../../../go/cmd/sparrow/shell/test/parcels.openapi.json"), "utf8"));
+
+const secrets = () => {
+  const m = new Map<string, string>();
+  return { get: async (k: string) => m.get(k), store: async (k: string, v: string) => void m.set(k, v), delete: async (k: string) => void m.delete(k), m };
+};
+
+test("the hubs setting: web addresses, each once, as sparrow login names them", () => {
+  assert.equal(hubUrl(" https://hub.example.com/ "), "https://hub.example.com");
+  assert.equal(hubUrl("http://127.0.0.1:8080/base//"), "http://127.0.0.1:8080/base");
+  for (const bad of ["", "hub.example.com", "ftp://hub.example.com", "https://hub.example.com/sparrow/ws"]) assert.equal(hubUrl(bad), undefined, bad);
+  assert.deepEqual(readHubs(["https://a.example", 7, "nope", "https://a.example/", "https://b.example"]), ["https://a.example", "https://b.example"]);
+  assert.deepEqual(readHubs(undefined), []);
+  assert.deepEqual(withHub(["https://a.example"], "https://a.example"), ["https://a.example"]);
+  assert.deepEqual(withoutHub(withHub([], "https://a.example"), "https://a.example"), []);
+});
+
+test("the manifest: the Sparrow container and tree, the hub commands and setting, none of them on the web", () => {
+  assert.equal(manifest.name, "heron");
+  assert.equal(manifest.displayName, "Sparrow and Heron");
+  assert.deepEqual(manifest.contributes.viewsContainers.activitybar.map((c: any) => c.id), ["sparrow"]);
+  assert.equal(manifest.contributes.views.sparrow[0].id, "sparrow.hubs");
+  assert.match(manifest.contributes.views.sparrow[0].when, /!isWeb/);
+  const hubs = manifest.contributes.configuration.flatMap((c: any) => Object.entries(c.properties)).find(([k]: [string]) => k === "sparrow.hubs");
+  assert.deepEqual(hubs?.[1].items, { type: "string" });
+  const sparrow = manifest.contributes.commands.filter((c: any) => c.category === "Sparrow").map((c: any) => c.title);
+  assert.deepEqual(sparrow, ["Add Hub…", "Remove Hub", "Sign In", "Sign Out", "Refresh", "Open View", "Open", "Primary Action", "Destructive Action", "Actions…", "Add", "Search", "Set Filters", "Load More", "View Actions…"]);
+  const palette = Object.fromEntries(manifest.contributes.menus.commandPalette.map((m: any) => [m.command, m.when]));
+  for (const c of manifest.contributes.commands.filter((c: any) => c.category === "Sparrow")) assert.ok(palette[c.command], `${c.command} is hidden on the web or everywhere`);
+});
+
+test("icons: each Lucide name maps to a codicon the font has, and the rest to symbol-misc", () => {
+  const css = readFileSync(join(root, "../../../node_modules/@vscode/codicons/dist/codicon.css"), "utf8");
+  const has = (n: string) => new RegExp(`\\.codicon-${n}::?before`).test(css);
+  for (const [lucide, name] of Object.entries(iconTable)) assert.ok(has(name), `${lucide} is ${name}, which the codicon font lacks`);
+  assert.ok(has("symbol-misc"));
+  assert.equal(codicon("package"), "package");
+  assert.equal(codicon("trash-2"), "trash");
+  assert.equal(codicon("no-such-icon"), "symbol-misc");
+  assert.equal(codicon(undefined), "symbol-misc");
+});
+
+test("the tree: a hub, and its facets by title with version, icon and tooltip, from the hub's OpenAPI document", () => {
+  const m = readModel(parcels);
+  m.facets["acme.parcels"].icon = "package";
+  m.facets["acme.parcels"].description = "Parcels and their labels.";
+  const other = { name: "acme.admin", title: "Admin", version: "2.1.0", icon: "unheard-of", own: false, methods: {}, types: {} };
+  const [b, a] = byTitle([other, ...Object.values(m.facets)]);
+  assert.equal(b.name, "acme.parcels", "acme.parcels comes before Admin");
+  assert.deepEqual(itemOf({ kind: "facet", hub: "https://hub.example", facet: b }), {
+    id: facetId("https://hub.example", "acme.parcels"), label: "acme.parcels", description: "v1.0.0",
+    tooltip: "**acme.parcels** `acme.parcels`\n\nParcels and their labels.", icon: "package", collapsible: "collapsed", contextValue: "facet",
+    command: { command: "sparrow.openView", title: "Open", arguments: ["https://hub.example", "acme.parcels"] },
+  });
+  const i = itemOf({ kind: "facet", hub: "https://hub.example", facet: a });
+  assert.equal(i.icon, "symbol-misc");
+  assert.equal(i.description, "v2.1.0");
+  assert.deepEqual([itemOf({ kind: "hub", url: "https://hub.example", state: "anonymous" }).contextValue, itemOf({ kind: "hub", url: "https://hub.example", state: "signed in" }).contextValue], ["hub.signedOut", "hub.signedIn"]);
+});
+
+test("the webview: nothing by default, its style and script only by its own nonce, no network", () => {
+  const csp = viewPolicy("abc", "vscode-resource:");
+  assert.match(csp, /^default-src 'none';/);
+  assert.match(csp, /style-src 'nonce-abc'(;|$)/);
+  assert.match(csp, /script-src 'nonce-abc'(;|$)/);
+  assert.match(csp, /img-src vscode-resource: data: blob:(;|$)/);
+  assert.match(csp, /font-src vscode-resource:(;|$)/);
+  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|https?:|connect-src|\*/);
+  const css = '@font-face { src: url("./codicon.ttf?x") format("truetype"); } .a { color: red } </style><script>x()</script>';
+  const page = viewPage("abc", { cspSource: "vscode-resource:", script: "vscode-resource:/main.js", font: "vscode-resource:/codicon.ttf", css }, 'The "<b>" view');
+  assert.match(page, /url\("vscode-resource:\/codicon\.ttf"\)/, "the font by the webview's address");
+  assert.equal(page.match(/<\/style>/g)?.length, 1, "the stylesheet can't close its element");
+  assert.equal(page.match(/<script nonce=/g)?.length, 1, "one script");
+  assert.match(page, /<script nonce="abc" src="vscode-resource:\/main\.js"><\/script>/);
+  assert.match(page, /<title>The &quot;&lt;b&gt;&quot; view<\/title>/);
+});
+
+test("signing in: the hub's discovery, PKCE with S256 and a loopback redirect, tokens kept in secret storage, never in the open", async () => {
+  const hub = await fakeHub({ openapi: parcels, oidc: true });
+  try {
+    const store = secrets();
+    const h = new Hub(hub.url, store);
+    assert.equal(pickIssuer(await discover(fetch, hub.url), "other"), undefined);
+    await assert.rejects(h.model(), (e: unknown) => e instanceof Problem && e.problem.code === "unauthenticated", "the hub wants a sign-in");
+    // The person's browser follows the issuer's redirect back to the extension's loopback address.
+    const visit = async (url: string) => void (await fetch(url));
+    await h.signIn(visit);
+    const [a] = hub.idp.authorize;
+    assert.equal(a.get("response_type"), "code");
+    assert.equal(a.get("client_id"), "sparrow-vscode");
+    assert.equal(a.get("code_challenge_method"), "S256");
+    assert.match(a.get("redirect_uri") ?? "", /^http:\/\/127\.0\.0\.1:\d+\/callback$/);
+    assert.equal(a.get("scope"), "openid offline_access");
+    const [t] = hub.idp.token;
+    assert.equal(t.get("grant_type"), "authorization_code");
+    assert.equal(t.get("redirect_uri"), a.get("redirect_uri"));
+    assert.ok(t.get("code_verifier"), "the verifier goes to the token endpoint alone");
+    assert.ok(![...a.values()].includes(t.get("code_verifier")!), "and never to the sign-in page");
+    const kept = JSON.parse(store.m.get("sparrow.login:" + hub.url)!) as Login;
+    assert.equal(kept.access, hub.access);
+    assert.equal(Object.keys(await h.model().then((m) => m.facets)).join(), "acme.parcels", "calls carry the token");
+    assert.equal(hub.requests.at(-1)?.headers.authorization, "Bearer " + hub.access);
+    // Signing out revokes the refresh token and forgets both.
+    await h.signOut();
+    assert.deepEqual(hub.idp.revoke.map((f) => [f.get("token"), f.get("token_type_hint")]), [[kept.refresh, "refresh_token"]]);
+    assert.equal(store.m.size, 0);
+    await assert.rejects(h.model(), (e: unknown) => e instanceof Problem && e.problem.code === "unauthenticated");
+  } finally {
+    await hub.close();
+  }
+});
+
+test("signing in fails with the issuer's refusal, a wrong state, a cancel and a timeout, and keeps nothing", async () => {
+  const hub = await fakeHub({ openapi: parcels, oidc: true });
+  try {
+    const issuer = pickIssuer(await discover(fetch, hub.url))!;
+    const redirect = (u: string) => new URL(u).searchParams.get("redirect_uri")!;
+    await assert.rejects(signIn(fetch, issuer, async (u) => void (await fetch(`${redirect(u)}?error=access_denied&error_description=no+thanks`))), /refused the sign-in: no thanks/);
+    await assert.rejects(signIn(fetch, issuer, async (u) => void (await fetch(`${redirect(u)}?code=x&state=forged`))), /wrong state/);
+    const abort = new AbortController();
+    await assert.rejects(signIn(fetch, issuer, async () => abort.abort(), abort.signal), /cancelled/);
+    await assert.rejects(signIn(fetch, issuer, async () => undefined, undefined, 20), /in time/);
+    assert.equal(hub.idp.token.length, 0);
+  } finally {
+    await hub.close();
+  }
+});
+
+test("tokens: renewed with the refresh token before they run out, once for a burst of calls, and ended where the provider refuses for good", async () => {
+  const hub = await fakeHub({ openapi: parcels, oidc: true, expiresIn: 30 }); // under the minute a token must have left
+  try {
+    const store = secrets();
+    const h = new Hub(hub.url, store);
+    await h.signIn(async (u) => void (await fetch(u)));
+    const first = hub.access;
+    const login = new HubLogin(hub.url, store, fetch);
+    const tokens = await Promise.all([login.token(), login.token(), login.token()]);
+    assert.deepEqual(new Set(tokens).size, 1, "one renewal serves them all");
+    assert.notEqual(tokens[0], first);
+    assert.equal(hub.idp.token.filter((f) => f.get("grant_type") === "refresh_token").length, 1);
+    assert.equal(hub.idp.token.at(-1)?.get("refresh_token"), `refresh-${first.split("-")[1]}`);
+    assert.equal(tokens[0], hub.access, "the hub takes the new token");
+    hub.refuseRefresh = true;
+    assert.equal(await login.token(), undefined, "30 s tokens are always due, and the refresh is refused");
+    assert.equal(store.m.size, 0, "a login the provider ended is forgotten");
+  } finally {
+    await hub.close();
+  }
+});
+
+test("a hub that refuses a token the clock still calls good gets one renewed token, and one retry", async () => {
+  const hub = await fakeHub({ openapi: parcels, oidc: true });
+  try {
+    const store = secrets();
+    const h = new Hub(hub.url, store);
+    await h.signIn(async (u) => void (await fetch(u)));
+    await h.login.keep({ ...JSON.parse(store.m.get("sparrow.login:" + hub.url)!), access: "revoked-elsewhere" });
+    const m = await h.model();
+    assert.ok(m.facets["acme.parcels"]);
+    const calls = hub.requests.filter((r) => r.path === "/sparrow/openapi.json").map((r) => r.headers.authorization);
+    assert.deepEqual(calls, ["Bearer revoked-elsewhere", "Bearer " + hub.access]);
+  } finally {
+    await hub.close();
+  }
+});
+
+test("calls over the bridge: the method's route with its input as JSON, a result, a stream as it arrives, and a problem with its code", async () => {
+  const hub = await fakeHub({
+    openapi: parcels,
+    call: (r) => {
+      if (r.path.endsWith("/getParcel")) return JSON.parse(r.body).id === "p_1042" ? { id: "p_1042", status: "INTRANSIT" } : undefined;
+      if (r.path.endsWith("/watchParcel")) return { lines: [{ id: "p_1042", status: "LABELLED" }, { id: "p_1042", status: "INTRANSIT" }, { error: { status: 500, code: "internal", detail: "the watch broke" } }] };
+      return undefined;
+    },
+  });
+  try {
+    const h = new Hub(hub.url, secrets());
+    const m = readModel(await h.transport.openapi());
+    const method = (name: string) => Object.values(m.facets["acme.parcels"].methods).find((x) => x.name === name)!;
+    const get = method("getParcel");
+    assert.deepEqual(await h.transport.call(m, get, { id: "p_1042" }), { id: "p_1042", status: "INTRANSIT" });
+    const got = hub.requests.at(-1)!;
+    assert.deepEqual([got.method, got.path, got.headers["content-type"], got.headers.authorization], ["POST", get.path, "application/json", undefined]);
+    assert.deepEqual(JSON.parse(got.body), { id: "p_1042" });
+    await assert.rejects(h.transport.call(m, get, { id: "p_0000" }), (e: unknown) => e instanceof Problem && e.problem.code === "not_found" && e.message === "no such call");
+    const seen: unknown[] = [];
+    const watch = (await h.transport.call(m, method("watchParcel"), { id: "p_1042" })) as AsyncIterable<unknown>;
+    await assert.rejects(async () => { for await (const x of watch) seen.push(x); }, (e: unknown) => e instanceof Problem && e.problem.code === "internal");
+    assert.deepEqual(seen, [{ id: "p_1042", status: "LABELLED" }, { id: "p_1042", status: "INTRANSIT" }], "each item before the error");
+    const abort = new AbortController();
+    abort.abort();
+    await assert.rejects(new Transport(hub.url, h.login).call(m, get, { id: "p_1042" }, abort.signal), { name: "AbortError" });
+  } finally {
+    await hub.close();
+  }
+});

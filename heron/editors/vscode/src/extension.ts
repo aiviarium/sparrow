@@ -1,8 +1,10 @@
-// The Heron extension on the desktop: the language client over `heron lsp`,
-// the live preview and the commands that run `heron` in a task.
+// The extension on the desktop: the language client over `heron lsp`, the live
+// preview, the commands that run `heron` in a task, and the client of Sparrow
+// hubs.
 import * as vscode from "vscode";
 import { LanguageClient, type LanguageClientOptions, type ServerOptions } from "vscode-languageclient/node";
 import { cliCommands, generateArgs, generateTargets, heronCommand, notFoundMessage, resolveCommand, serverArgs } from "./core";
+import { activateHubs, type HubApi } from "./hub/index";
 import { Preview, type PreviewState } from "./preview";
 
 let client: LanguageClient | undefined;
@@ -13,6 +15,7 @@ export interface HeronApi {
   client(): LanguageClient | undefined;
   preview(): PreviewState | undefined;
   onPreview: vscode.Event<PreviewState>;
+  hubs: HubApi;
 }
 
 function folder(): vscode.WorkspaceFolder | undefined {
@@ -110,11 +113,13 @@ export async function activate(ctx: vscode.ExtensionContext): Promise<HeronApi> 
       if (e.affectsConfiguration("heron.path")) void restart();
     }),
   );
+  const hubs = activateHubs(ctx);
   await start(out);
   return {
     client: () => client,
     preview: () => preview?.state,
     onPreview: preview.onShown.event,
+    hubs,
   };
 }
 

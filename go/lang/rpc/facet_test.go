@@ -432,3 +432,148 @@ acme_things: sparrow.facet("acme.things", implements = things_v1) {
 		t.Errorf("sparrow.lock of a tree whose facet implements an interface: %s %v", lock, err)
 	}
 }
+
+// A facet that implements an interface carries the descriptions of every type,
+// field, variant and value of the tree, which the interface, whose hash is the
+// contract, does not: titles, docs, constraints and the meanings.
+// (sparrow.language.apis.sparrow.descriptions.description_annotations and
+// service_interfaces.)
+func TestImplementingFacetCarriesDescriptions(t *testing.T) {
+	const tree = `import("std/types@3", "std/sparrow@3")
+
+things: service {
+  /// Finds a thing.
+  @display("Find")
+  get(id: ThingId): call(Thing)
+}
+
+ThingId = String
+
+/// Whether a thing is there.
+ThingState: enum {
+  /// Not there yet.
+  @tone(info)
+  @display("Waiting")
+  pending: Self
+  @tone(critical)
+  gone: Self
+}
+
+/// A thing.
+@icon("box")
+Thing: type {
+  /// Its key.
+  id: ThingId
+  /// What it's called.
+  @length(max = 40)
+  name: String
+  @unit("By") size: Int
+  state: ThingState
+}
+
+things_v1: sparrow.interface("acme.things", version = "1.0.0", case = camel) {
+  service(things, id = 0, name = "Things") {
+    get = method<idempotent>(0)
+  }
+  ThingId = alias(64)
+  Thing = struct(65)
+  ThingState = enum(66, sigils = [64, 65])
+}
+
+acme_things: sparrow.facet("acme.things", implements = things_v1) {
+}
+
+acme_things_too: sparrow.facet("acme.things-too", implements = things_v1, doc_key = "doc") {
+}
+`
+	m, res := build(t, map[string]string{"index.spar": tree})
+	if res.Diags.HasErrors() {
+		t.Fatal(diags(res))
+	}
+	iface, f := m.SparrowInterfaceByName("acme.things"), m.SparrowFacetByName("acme.things")
+	typ := func(td []schema.TypeDef, name string) *schema.TypeDef {
+		t.Helper()
+		for i := range td {
+			if td[i].Name == name {
+				return &td[i]
+			}
+		}
+		t.Fatalf("no type %s", name)
+		return nil
+	}
+	state, thing := typ(f.Def.Types, "ThingState"), typ(f.Def.Types, "Thing")
+	sigils := map[string]schema.Annotations{}
+	for _, s := range f.Def.Sigils {
+		sigils[s.Name] = s.Annotations
+	}
+	want := map[string]any{"info": ann(sigils["ThingState.pending"], "sparrow.tone"), "critical": ann(sigils["ThingState.gone"], "sparrow.tone"),
+		"Waiting": ann(sigils["ThingState.pending"], "sparrow.title"), "Not there yet.": ann(sigils["ThingState.pending"], "sparrow.doc"),
+		"Whether a thing is there.": ann(state.Annotations, "sparrow.doc"), "A thing.": ann(thing.Annotations, "sparrow.doc"),
+		"box": ann(thing.Annotations, "sparrow.icon"), "Its key.": ann(thing.Fields[0].Annotations, "sparrow.doc"),
+		"By":   ann(thing.Fields[2].Annotations, "sparrow.unit"),
+		"Find": ann(f.Def.Services[0].Methods[0].Annotations, "sparrow.title"), "Finds a thing.": ann(f.Def.Services[0].Methods[0].Annotations, "sparrow.doc")}
+	for w, got := range want {
+		if got != w {
+			t.Errorf("the facet carries %v, want %q", got, w)
+		}
+	}
+	if ann(thing.Fields[1].Annotations, "sparrow.constraints") == nil {
+		t.Error("the facet carries no constraints of a field")
+	}
+
+	// The interface keeps no description, and its hash is as it was without any.
+	for _, td := range iface.IfaceDef.Types {
+		for k := range td.Annotations {
+			t.Errorf("the interface's type %s carries %s", td.Name, k)
+		}
+		for _, x := range td.Fields {
+			for k := range x.Annotations {
+				t.Errorf("the interface's field %s.%s carries %s", td.Name, x.Name, k)
+			}
+		}
+	}
+	for _, s := range iface.IfaceDef.Sigils {
+		for k := range s.Annotations {
+			t.Errorf("the interface's sigil %s carries %s", s.Name, k)
+		}
+	}
+	for _, svc := range iface.IfaceDef.Services {
+		for _, me := range svc.Methods {
+			for k := range me.Annotations {
+				t.Errorf("the interface's method %s carries %s", me.Name, k)
+			}
+		}
+	}
+	// A second facet of the interface carries them as well, under its doc key.
+	if too := m.SparrowFacetByName("acme.things-too"); too == nil || too.Def == nil {
+		t.Error("the second facet isn't built")
+	} else {
+		sig := map[string]schema.Annotations{}
+		for _, s := range too.Def.Sigils {
+			sig[s.Name] = s.Annotations
+		}
+		if got := ann(sig["ThingState.pending"], "sparrow.tone"); got != "info" {
+			t.Errorf("the second facet carries the tone %v", got)
+		}
+		if got := ann(sig["ThingState.pending"], "doc"); got != "Not there yet." {
+			t.Errorf("the second facet carries the doc %v under its own key", got)
+		}
+		if got := ann(sig["ThingState.pending"], "sparrow.doc"); got != nil {
+			t.Errorf("the second facet carries the doc %v under the first's key", got)
+		}
+	}
+	if err := f.Def.Validate(); err != nil {
+		t.Error(err)
+	}
+	if !bytes.Equal(f.Def.Implements, iface.Hash) {
+		t.Error("the facet doesn't list its interface's hash")
+	}
+	// The same tree without a facet carries the same interface.
+	m2, res := build(t, map[string]string{"index.spar": strings.Replace(tree, "@tone(info)", "", 1)})
+	if res.Diags.HasErrors() {
+		t.Fatal(diags(res))
+	}
+	if !bytes.Equal(m2.SparrowInterfaceByName("acme.things").Hash, iface.Hash) {
+		t.Error("a tone moved the interface's hash")
+	}
+}
