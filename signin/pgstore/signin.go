@@ -96,14 +96,26 @@ func (s Storage) AccountByLogin(ctx context.Context, login string) (signin.Accou
 }
 
 // CreateInvite keeps an invite. An invite makes its account, inactive,
-// with its user record; a reset ends the account's sessions and
-// refresh tokens. A reset or credential link drops the account's earlier
+// with its user record, unless it names an account that was never set
+// up, whose earlier invite it replaces; a reset ends the account's
+// sessions and refresh tokens. A reset or credential link drops the account's earlier
 // ones of its kind.
 func (s Storage) CreateInvite(ctx context.Context, n signin.NewInvite) (signin.Account, error) {
 	var out signin.Account
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		id := n.Account
-		if n.Kind == signin.KindInvite {
+		if n.Kind == signin.KindInvite && id != [16]byte{} {
+			// The invite of an account that was never set up replaces its earlier one.
+			if _, err := s.account(ctx, tx, id); err != nil {
+				return err
+			}
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM `+s.tbl("invites")+` WHERE account = $1 AND first_admin)`, id).Scan(&n.First); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `DELETE FROM `+s.tbl("invites")+` WHERE account = $1 AND kind = $2`, id, string(n.Kind)); err != nil {
+				return err
+			}
+		} else if n.Kind == signin.KindInvite {
 			if n.First {
 				if err := s.endFirstAdministrator(ctx, tx, n.Role); err != nil {
 					return err

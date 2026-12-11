@@ -95,6 +95,11 @@ accounts: section {
       must {{ reset an account's sign-in by ending its sessions and refresh tokens and making an invite that lasts 24 hours and replaces every credential of the account when it is redeemed }}
     }
 
+    reset_unset: rule(parts.provider) {
+      when {{ an account is reset that was invited and never set up, with no login yet }}
+      must {{ make an invite for that account instead, which the person redeems with a name and a credential as with any invite and which activates the account, replacing the account's earlier invite }}
+    }
+
     first_administrator: rule(parts.provider) {
       when {{ the embedder asks for it while no account of the administering role is active }}
       must {{ make an invite that makes an account of the administering role, and hand the link to the embedder alone }}

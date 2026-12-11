@@ -534,6 +534,29 @@ func TestInvites(t *testing.T) {
 	}
 }
 
+// Resetting an account that was invited and never set up makes an invite
+// for it, which sets it up.
+func TestResetBeforeSetUp(t *testing.T) {
+	e := newEnv(t)
+	first := e.invite(member)
+	reset, err := e.iss.Reset(e.ctx, first.Account.ID, "local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reset.Account.ID != first.Account.ID || !reset.Expires.Equal(e.clock.Now().Add(signin.InviteLifetime)) {
+		t.Fatalf("the reset: %+v", reset)
+	}
+	if res, _ := e.browser().redeem(first.Link, "Gus Example", "an earlier secret"); res.StatusCode != 404 {
+		t.Fatalf("the earlier invite: %d", res.StatusCode)
+	}
+	if res, body := e.browser().redeem(reset.Link, "Gus Example", "gus example secret"); res.StatusCode != 200 {
+		t.Fatalf("redeeming the new link: %d %s", res.StatusCode, body)
+	}
+	if res, _ := signInPost(e.browser(), "gus example", "gus example secret"); res.StatusCode != 200 {
+		t.Fatal("signing in after the reset failed")
+	}
+}
+
 // A device signs in with a code a signed-in person confirms; polling
 // faster than the interval answers slow_down.
 func TestDeviceFlow(t *testing.T) {

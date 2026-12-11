@@ -225,8 +225,20 @@ func (i *Issuer) Invite(ctx context.Context, in Invitation) (Invited, error) {
 }
 
 // Reset ends an account's sessions and refresh tokens and makes a link
-// that replaces its credentials.
+// that replaces its credentials. An account that was never set up, with
+// no login yet, gets an invite instead, which replaces its earlier one
+// (sign_in.accounts.invites.reset_unset).
 func (i *Issuer) Reset(ctx context.Context, account [16]byte, by string) (Invited, error) {
+	a, err := i.store.Account(ctx, account)
+	if errors.Is(err, ErrNotFound) {
+		return Invited{}, ErrNotFound
+	}
+	if err != nil {
+		return Invited{}, err
+	}
+	if !a.Active && a.Login == "" {
+		return i.invite(ctx, NewInvite{Kind: KindInvite, Account: account, By: by}, InviteLifetime)
+	}
 	return i.invite(ctx, NewInvite{Kind: KindReset, Account: account, By: by}, ResetLifetime)
 }
 

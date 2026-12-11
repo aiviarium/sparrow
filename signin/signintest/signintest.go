@@ -37,6 +37,7 @@ func Run(t *testing.T, backing Backing) {
 	t.Run("node.accounts.passkeys", func(t *testing.T) { t.Parallel(); passkeys(t, backing(t)()) })
 	t.Run("sign_in.accounts.roles.last_administrator", func(t *testing.T) { t.Parallel(); declaredRoles(t, backing(t)()) })
 	t.Run("sign_in.accounts.invites.first_administrator", func(t *testing.T) { t.Parallel(); firstAdministrator(t, backing(t)()) })
+	t.Run("sign_in.accounts.invites.reset_unset", func(t *testing.T) { t.Parallel(); inviteAgain(t, backing(t)()) })
 	t.Run("sign_in.accounts.life.import_keeps_subject", func(t *testing.T) { t.Parallel(); importAccount(t, backing(t)()) })
 	t.Run("sign_in.accounts.life.unique_logins", func(t *testing.T) { t.Parallel(); uniqueSubjects(t, backing(t)()) })
 	t.Run("storage.conformance.restart_checks", func(t *testing.T) { t.Parallel(); restart(t, backing(t)) })
@@ -146,6 +147,31 @@ func invites(t *testing.T, s signin.Storage) {
 	must(t, err)
 	_, _, err = s.Redeem(c, hash("bob"), now, signin.Redemption{Name: "Bob", Login: "ada", PasswordHash: "pw"})
 	is(t, err, signin.ErrTaken, "a taken login")
+}
+
+// inviteAgain sets an account that was never set up up again with a new
+// invite, which replaces the earlier one and activates the account
+// (sign_in.accounts.invites.reset_unset).
+func inviteAgain(t *testing.T, s signin.Storage) {
+	c := ctx(t)
+	now := time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
+	a, err := s.CreateInvite(c, signin.NewInvite{Kind: signin.KindInvite, Name: "Ada", Email: "ada@example.test", Role: member,
+		Principal: func(id [16]byte) string { return "user:ada" }, Hash: hash("first"), By: "user:root", Expires: now.Add(time.Hour)})
+	must(t, err)
+	again, err := s.CreateInvite(c, signin.NewInvite{Kind: signin.KindInvite, Account: a.ID, Hash: hash("second"), By: "user:root", Expires: now.Add(time.Hour)})
+	must(t, err)
+	if again.ID != a.ID || again.Active || again.Name != "Ada" || again.Role != member {
+		t.Fatalf("the account invited again: %+v", again)
+	}
+	_, _, err = s.Invite(c, hash("first"), now)
+	is(t, err, signin.ErrNotFound, "the earlier invite")
+	kind, got, err := s.Redeem(c, hash("second"), now, signin.Redemption{Name: "Ada Lovelace", Login: "ada", PasswordHash: "pw"})
+	must(t, err)
+	if kind != signin.KindInvite || got.ID != a.ID || !got.Active || got.Login != "ada" {
+		t.Fatalf("the redeemed account: %v %+v", kind, got)
+	}
+	_, err = s.CreateInvite(c, signin.NewInvite{Kind: signin.KindInvite, Account: ids.New(), Hash: hash("none"), By: "user:root", Expires: now.Add(time.Hour)})
+	is(t, err, signin.ErrNotFound, "inviting an unknown account")
 }
 
 // reset replaces an account's credentials and ends its sessions

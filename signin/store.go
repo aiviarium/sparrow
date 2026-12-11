@@ -70,7 +70,8 @@ var ErrSubjectTaken = fmt.Errorf("the subject is taken: %w", ErrTaken)
 // NewInvite is an invite to make.
 type NewInvite struct {
 	Kind InviteKind
-	// Account is the account a reset is for; an invite makes a new one.
+	// Account is the account a reset is for, or that an invite sets up
+	// again; an invite without one makes a new account.
 	Account   [16]byte
 	Name      string
 	Email     string
@@ -163,7 +164,8 @@ type Storage interface {
 	// address, with its password hash ("" without one).
 	AccountByLogin(ctx context.Context, login string) (Account, string, error)
 	// CreateInvite keeps an invite. An invite makes its account, inactive,
-	// with its user record; a reset ends the account's sessions and
+	// with its user record, unless it names an account that was never set
+	// up, whose earlier invite it replaces; a reset ends the account's sessions and
 	// refresh tokens. A reset or credential link drops the account's
 	// earlier ones of its kind.
 	CreateInvite(ctx context.Context, n NewInvite) (Account, error)
