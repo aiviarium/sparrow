@@ -2,8 +2,9 @@
 // (sparrow.bridges.http.calls): each call goes over an in-process client
 // session with the hub, signed in as the login of the request's bearer
 // credential or as hub.AnonymousPrincipal, so the hub's grants decide
-// exactly as for any other client. Sessions are kept for reuse while they
-// are used.
+// exactly as for any other client. Sessions are kept for reuse, and closed
+// after two minutes in which no call used them
+// (sparrow.bridges.http.calls.session_reuse).
 //
 // What a hub hosts is its document's `host` (sparrow.bridges.configuration):
 // Hosts asks it on every request, so a revision turns a protocol on or off
@@ -62,7 +63,10 @@ type Host struct {
 }
 
 type pooled struct {
-	s       *session.Session
+	s *session.Session
+	// users counts the calls open on s, and lastUse is when the last of them
+	// ended, or when s opened.
+	users   int
 	lastUse time.Time
 }
 
@@ -77,7 +81,7 @@ func New(o Options) *Host {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
 	h := &Host{o: o, pool: map[string]*pooled{}, rates: map[string]*bucket{}, stop: make(chan struct{})}
-	go h.sweep()
+	go h.sweepLoop()
 	return h
 }
 
@@ -118,7 +122,7 @@ func (h *Host) CodeAssets(ctx context.Context, f *schema.Facet) ([]viewsiface.Co
 
 const idle = 2 * time.Minute
 
-func (h *Host) sweep() {
+func (h *Host) sweepLoop() {
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()
 	for {
@@ -126,45 +130,53 @@ func (h *Host) sweep() {
 		case <-h.stop:
 			return
 		case now := <-t.C:
-			h.mu.Lock()
-			for k, p := range h.pool {
-				if now.Sub(p.lastUse) > idle {
-					p.s.Close(status.GoingAway, "idle")
-					delete(h.pool, k)
-				}
-			}
-			for k, b := range h.rates {
-				if now.Sub(b.at) > 10*time.Minute {
-					delete(h.rates, k)
-				}
-			}
-			h.mu.Unlock()
+			h.sweep(now)
+		}
+	}
+}
+
+// sweep closes the sessions that have had no call for the idle time, and
+// forgets the sources that have called no more
+// (sparrow.bridges.http.calls.session_reuse).
+func (h *Host) sweep(now time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for k, p := range h.pool {
+		if p.users == 0 && now.Sub(p.lastUse) > idle {
+			p.s.Close(status.GoingAway, "idle")
+			delete(h.pool, k)
+		}
+	}
+	for k, b := range h.rates {
+		if now.Sub(b.at) > 10*time.Minute {
+			delete(h.rates, k)
 		}
 	}
 }
 
 // Session admits a request and returns the session to call over: the
 // caller's login by the bearer credential, or else the anonymous one
-// (sparrow.bridges.http.calls.sign_in, anonymous_rate). A refusal is an
-// *session.Error, with the header that goes with it set on w.
-func (h *Host) Session(ctx context.Context, w http.ResponseWriter, r *http.Request) (*session.Session, error) {
+// (sparrow.bridges.http.calls.sign_in, anonymous_rate). The session stays
+// open until release is called, which the request does as it ends. A refusal
+// is an *session.Error, with the header that goes with it set on w.
+func (h *Host) Session(ctx context.Context, w http.ResponseWriter, r *http.Request) (*session.Session, func(), error) {
 	var login *web.Login
 	if h.o.Auth != nil && r.Header.Get("Authorization") != "" {
 		l, err := h.o.Auth.Authenticate(r)
 		if err != nil {
 			w.Header().Set("WWW-Authenticate", "Bearer")
-			return nil, &session.Error{Code: status.Unauthenticated, Message: err.Error()}
+			return nil, nil, &session.Error{Code: status.Unauthenticated, Message: err.Error()}
 		}
 		login = l
 	}
 	if login == nil {
 		if !h.o.Anonymous || hub.SignInRequired(r.Context()) {
 			w.Header().Set("WWW-Authenticate", "Bearer")
-			return nil, &session.Error{Code: status.Unauthenticated, Message: "this hub needs a bearer token"}
+			return nil, nil, &session.Error{Code: status.Unauthenticated, Message: "this hub needs a bearer token"}
 		}
 		if !h.allow(h.source(r), time.Now()) {
 			w.Header().Set("Retry-After", "1")
-			return nil, &session.Error{Code: status.ResourceExhausted,
+			return nil, nil, &session.Error{Code: status.ResourceExhausted,
 				Message: "too many anonymous calls from this source; slow down or sign in"}
 		}
 	}
@@ -214,30 +226,50 @@ func poolKey(l *web.Login) string {
 	return l.Principal + "\x00" + strings.Join(l.Groups, ",") + "\x00" + l.Session
 }
 
-// session returns a pooled session for the caller, or opens one.
-func (h *Host) session(ctx context.Context, l *web.Login) (*session.Session, error) {
-	key := poolKey(l)
-	now := time.Now()
-	h.mu.Lock()
-	if p := h.pool[key]; p != nil {
-		select {
-		case <-p.s.Done():
-			delete(h.pool, key)
-		default:
-			p.lastUse = now
-			h.mu.Unlock()
-			return p.s, nil
-		}
+// lease puts one more call on the live pooled session of a key, if there is
+// one. h.mu is held.
+func (h *Host) lease(key string) *pooled {
+	p := h.pool[key]
+	if p == nil {
+		return nil
 	}
+	select {
+	case <-p.s.Done():
+		delete(h.pool, key)
+		return nil
+	default:
+		p.users++
+		return p
+	}
+}
+
+// release ends the call that lease or session put on p, once.
+func (h *Host) release(p *pooled) func() {
+	return sync.OnceFunc(func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		p.users--
+		p.lastUse = time.Now()
+	})
+}
+
+// session returns a pooled session for the caller, or opens one.
+func (h *Host) session(ctx context.Context, l *web.Login) (*session.Session, func(), error) {
+	key := poolKey(l)
+	h.mu.Lock()
+	p := h.lease(key)
 	h.mu.Unlock()
+	if p != nil {
+		return p.s, h.release(p), nil
+	}
 	var auth *wire.Auth
 	if l != nil {
 		if h.o.Tickets == nil {
-			return nil, &session.Error{Code: status.Internal, Message: "the hub has no ticket key"}
+			return nil, nil, &session.Error{Code: status.Internal, Message: "the hub has no ticket key"}
 		}
 		tk, _, err := h.o.Tickets.Issue(l)
 		if err != nil {
-			return nil, &session.Error{Code: status.Unauthenticated, Message: err.Error()}
+			return nil, nil, &session.Error{Code: status.Unauthenticated, Message: err.Error()}
 		}
 		auth = &wire.Auth{Scheme: "bearer", Credentials: cbor.AppendText(nil, tk)}
 	}
@@ -246,13 +278,17 @@ func (h *Host) session(ctx context.Context, l *web.Login) (*session.Session, err
 	s, err := session.NewClient(ctx, cc, session.Config{Auth: auth, Logger: h.o.Logger})
 	if err != nil {
 		_ = cc.Close(status.GoingAway, "")
-		return nil, err
+		return nil, nil, err
 	}
 	h.mu.Lock()
-	if old := h.pool[key]; old != nil {
-		old.s.Close(status.GoingAway, "replaced")
+	defer h.mu.Unlock()
+	// A request of the same caller that came first keeps its session, which
+	// calls may be open on.
+	if p = h.lease(key); p != nil {
+		s.Close(status.GoingAway, "duplicate")
+		return p.s, h.release(p), nil
 	}
-	h.pool[key] = &pooled{s: s, lastUse: now}
-	h.mu.Unlock()
-	return s, nil
+	p = &pooled{s: s, users: 1}
+	h.pool[key] = p
+	return s, h.release(p), nil
 }

@@ -117,6 +117,10 @@ http: section {
       must {{ run a hosted call as the login of the `Authorization: Bearer` credential it carries, by the Web Profile's authentication, or, without one, as `anon:public` where anonymous calls are allowed and the listener doesn't require sign-in, and refuse it otherwise, and a credential that doesn't authenticate, with `unauthenticated` and `WWW-Authenticate: Bearer` }}
     }
 
+    session_reuse: rule(parts.hub) {
+      must {{ keep one session for the calls of a caller, those that start together included, and close it with `going_away` once it has had no call for two minutes, counting from when its last call, stream or socket ended, so that a session with a call open, however quiet the call, is never closed for being idle }}
+    }
+
     anonymous_rate: rule(parts.hub) {
       must {{ limit the anonymous calls one source starts over all hosted protocols to the document's `host.anonymousRate` a minute, 60 when it's left out, refusing the rest with `resource_exhausted` and `Retry-After: 1`, and take the source from the first entry of `X-Forwarded-For` only with `host.trustForwarded` and where no PROXY protocol header named it }}
     }

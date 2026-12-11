@@ -126,8 +126,12 @@ func (e *Env) Listed(t *testing.T) {
 	testutil.Eventually(t, 10*time.Second, func() bool {
 		r := httptest.NewRequest("POST", "/", nil)
 		r.Header.Set("Authorization", "Bearer alice")
-		s, err := e.Host.Session(context.Background(), httptest.NewRecorder(), r)
-		if err != nil || s.PeerSchema() == nil {
+		s, release, err := e.Host.Session(context.Background(), httptest.NewRecorder(), r)
+		if err != nil {
+			return false
+		}
+		defer release()
+		if s.PeerSchema() == nil {
 			return false
 		}
 		for _, f := range s.PeerSchema().Schema().Facets {

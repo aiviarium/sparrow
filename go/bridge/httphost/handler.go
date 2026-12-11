@@ -62,12 +62,13 @@ func (b *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), host.Timeout)
-	s, err := b.host.Session(ctx, w, r)
+	s, release, err := b.host.Session(ctx, w, r)
 	cancel()
 	if err != nil {
 		fail(w, nil, err)
 		return
 	}
+	defer release()
 	st := s.PeerSchema()
 	if st == nil {
 		fail(w, nil, refuse(status.Unavailable, "the hub sent no schema"))

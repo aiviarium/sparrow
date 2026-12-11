@@ -242,10 +242,11 @@ func (l *loop) sides(t *testing.T, node string) (direct, bridged side) {
 	t.Helper()
 	req := httptest.NewRequest("POST", "/", nil)
 	req.Header.Set("Authorization", "Bearer alice")
-	as, err := l.a.Host.Session(context.Background(), httptest.NewRecorder(), req)
+	as, release, err := l.a.Host.Session(context.Background(), httptest.NewRecorder(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(release)
 	direct = side{t, as, facetOf(t, as, parcels.Name)}
 	testutil.Eventually(t, 10*time.Second, func() bool {
 		cc, sc := mem.Pipe(mem.Options{})
