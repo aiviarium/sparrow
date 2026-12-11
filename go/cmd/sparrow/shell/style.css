@@ -464,7 +464,7 @@ button.title[aria-current=true], button.title[aria-pressed=true] { color: var(--
 .list-box:has(.log) { max-height: 32rem; overflow: auto; background: var(--hover); border-radius: var(--radius); padding: 0.5rem; }
 .entries.log .entry { padding: 0.15rem 0.25rem; }
 .entries.log > li { border: 0; }
-.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(16rem, 1fr); gap: 0.75rem; overflow-x: auto; align-items: start; padding-bottom: 0.5rem; }
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(14rem, 1fr); gap: 0.75rem; overflow-x: auto; align-items: start; padding-bottom: 0.5rem; }
 .lane { background: var(--bg-side); border: 1px solid var(--line); border-radius: 12px; padding: 0.6rem; display: grid; gap: 0.5rem; min-width: 0; }
 .lane h3 { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; padding: 0.15rem 0.2rem; }
 .count { color: var(--muted); font-weight: 500; font-size: 0.82rem; }
@@ -561,7 +561,6 @@ dialog.palette .panel { width: min(40rem, calc(100vw - 1.5rem)); padding: 0; ove
   dl.fields dd { margin-bottom: 0.5rem; }
   dialog.modal .panel { width: calc(100vw - 1rem); }
   dialog.palette { margin-top: 4vh; }
-  .board { grid-auto-columns: 82%; }
   #crumbs li:not(:nth-last-child(2)):not(:only-child) { display: none; }
   #crumbs li + li::before { display: none; }
   .lane .row-acts, .entries.grid .row-acts { position: static; box-shadow: none; background: transparent; }
@@ -569,6 +568,7 @@ dialog.palette .panel { width: min(40rem, calc(100vw - 1.5rem)); padding: 0; ove
   .lane { scroll-snap-align: start; }
 }
 @media (max-width: 480px) {
+  .board { grid-auto-columns: 82%; }
   .tools .find { min-width: 100%; }
   .search-box { max-width: none; }
   .entry { flex-wrap: wrap; }
