@@ -40,7 +40,7 @@ no_code: nongoal {{
   [code](#views.code) the facet brings as an asset and the view names.
 }}
 
-| A [view](#views.model.view) is a typed Sparrow value, of the types of the `sparrow.views` v2.2
+| A [view](#views.model.view) is a typed Sparrow value, of the types of the `sparrow.views` v2.3
 | interface, that says what to show of one facet and which of its calls to make: collections
 | of the things the facet keeps, a thing's record, content, metrics, notices, forms over a
 | method's input, commands, links to other views, sections and tabs. Each element says what

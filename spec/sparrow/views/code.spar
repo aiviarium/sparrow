@@ -136,6 +136,11 @@ code: section {
       must {{ answer a web asset's `initialize` with its context, and answer its other requests only after it }}
     }
 
+    method_names: rule(parts.renderer) {
+      must {{ find the method a `call` or `stream` names in the facet's schema: `Service.method`, the method of that name in the service of that name, or else a bare name that exactly one method of the facet has; and refuse a bare name that several services' methods have with `invalid_argument`, naming each as `Service.method`, and a name that matches none with `not_found` }}
+      then {{ code names a method the same way in every client, and a facet of several services is called as one of one }}
+    }
+
     bridge_errors: rule(parts.renderer) {
       must {{ answer a call that fails with the JSON-RPC error its status gives ([JSON-RPC](#language.apis.jsonrpc)), with the problem's title as its `message` }}
     }

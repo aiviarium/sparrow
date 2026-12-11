@@ -1,9 +1,9 @@
-// Views across facets, and bytes, as messages (sparrow.views 2.2): links and
+// Views across facets, and bytes, as messages (sparrow.views 2.3): links and
 // references to another facet's views, the keys a form offers from the facet
 // that keeps them, uploads and downloads, and how bytes are drawn and asked.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { choicesOf, controlOf, describe, draw, entriesOf, explorer, fileName, formInput, fromHex, lookupIn, namedFacet, nextToken, plan, request, thenLink, toBase64 } from '../view.js'
+import { choicesOf, controlOf, describe, downloaded, draw, entriesOf, explorer, fileName, formInput, fromHex, itemsOf, listed, lookupIn, lookupOf, members as members_, namedFacet, nextToken, plan, request, thenLink, toBase64 } from '../view.js'
 import { openapi } from './facet.mjs'
 
 const merge = (...docs) => ({
@@ -56,18 +56,20 @@ test('a command that starts a job opens the job where the facet that keeps jobs 
   assert.equal(plan(m, mf, [{ link: { view: 'job', facet: { value: { text: 'acme.jobs' } }, label: 'Jobs' } }])[0].facet, 'acme.jobs')
 })
 
+// The main view of acme.jobs: its jobs, each opening the job's view.
+const jobsMain = { body: [{ text: 'Jobs' }, { section: { body: [{ collection: { call: { method: 0 }, path: [0], open: { view: 'job', input: { type: 64, set: [{ to: [], from: { item: [0] } }] } } } }] } }] }
+
 test('an entry of a key offers the things of the facet that keeps them, read from its main view', () => {
   const [grant] = plan(m, mf, [{ form: { call: { method: 4 } } }])
-  assert.deepEqual(grant.entries[0].lookup, { facet: 'acme.jobs', view: 'job' })
-  const main = { body: [{ text: 'Jobs' }, { section: { body: [{ collection: { call: { method: 0 }, path: [0], open: { view: 'job', input: { type: 64, set: [{ to: [], from: { item: [0] } }] } } } }] } }] }
-  const c = lookupIn(m, grant.entries[0].lookup, main)
+  assert.deepEqual(grant.entries[0].lookup, { targets: [{ facet: 'acme.jobs', view: 'job' }] })
+  const c = lookupIn(m, grant.entries[0].lookup.targets[0], jobsMain)
   assert.equal(c.me.name, 'listJobs')
   assert.deepEqual(choicesOf(entriesOf(m, c, { jobs: [{ id: 'j_1', name: 'Backup' }, { id: 'j_2', name: 'Sync' }] })), [{ title: 'Backup', value: 'j_1' }, { title: 'Sync', value: 'j_2' }])
-  assert.equal(lookupIn(m, { facet: 'acme.jobs', view: 'other' }, main), undefined)
+  assert.equal(lookupIn(m, { facet: 'acme.jobs', view: 'other' }, jobsMain), undefined)
   // A thing of the facet itself, by its key type, from the facet's own main view.
   const [get] = plan(m, m.facets['acme.jobs'], [{ form: { call: { method: 1 } } }])
-  assert.deepEqual(get.entries[0].lookup, { facet: 'acme.jobs', alias: 64 })
-  assert.equal(lookupIn(m, get.entries[0].lookup, main).me.name, 'listJobs')
+  assert.deepEqual(get.entries[0].lookup, { targets: [{ facet: 'acme.jobs', alias: 64 }] })
+  assert.equal(lookupIn(m, get.entries[0].lookup.targets[0], jobsMain).me.name, 'listJobs')
 })
 
 test('a required filter is asked at the head of its collection, and a page token may be of any type', () => {
@@ -101,4 +103,68 @@ test('bytes are drawn as their text, as hexadecimal digits or as content of thei
 test('an element that can\'t be read is a note in its place, and the others stand', () => {
   const nodes = plan(m, mf, [{ collection: { call: { method: 5 }, filters: 5 } }, { show: { call: { method: 0 } } }])
   assert.deepEqual(nodes.map((n) => n.t), ['note', 'show'])
+})
+
+// acme.teams names people and groups of two other facets: a Member by the prefix of its key, a Principal by its variant;
+// it adds members, grants, and backs a team up as a file with its name beside.
+const keeper = (id, name, thing, list) => openapi([id, name, '1.0.0', [[0, 64, thing, [[0, 'id', 6, 0, {}], [1, 'name', 6, 0, {}]], 0, {}], [0, 65, list, [[0, 'items', [0, 64], 0, {}]], 0, {}]],
+  [[0, list, [[0, 'list' + list, 0, 65, [], 1, {}]], {}]], [], null, [], {}])
+const users = keeper(17, 'acme.users', 'User', 'Users')
+const groups = keeper(18, 'acme.groups', 'Group', 'Groups')
+const [userRef, groupRef] = [{ facet: 'acme.users', view: 'user', prefix: 'user:' }, { facet: 'acme.groups', view: 'group', prefix: 'group:' }]
+const teams = openapi([19, 'acme.teams', '1.0.0', [
+  [3, 64, 'Member', 6, { 'sparrow.ref': [userRef, groupRef] }],
+  [2, 65, 'Principal', [[0, 'user', 6, 0, { 'sparrow.ref': { facet: 'acme.users', view: 'user' } }], [1, 'group', 6, 0, { 'sparrow.ref': { facet: 'acme.groups', view: 'group' } }]], {}],
+  [0, 66, 'AddMembers', [[0, 'team', 6, 0, {}], [1, 'members', [0, 64], 0, {}]], 0, {}],
+  [0, 67, 'Grant', [[0, 'who', 65, 0, {}]], 0, {}],
+  [0, 68, 'Backup', [[0, 'name', 6, 0, {}], [1, 'data', [4], 0, {}]], 0, {}],
+], [[0, 'Teams', [
+  [0, 'addMembers', 66, 0, [], 0, {}], [1, 'grant', 67, 0, [], 0, {}], [2, 'backupTeam', 0, 68, [], 1, { 'sparrow.media_type': 'application/zip' }],
+], {}]], [], null, [], {}])
+const t = describe(merge(teams, users, groups))
+const tf = t.facets['acme.teams']
+const mainOf = (view) => ({ body: [{ collection: { call: { method: 0 }, path: [0], open: { view, input: { type: 64, set: [{ to: [], from: { item: [0] } }] } } } }] })
+
+test('a key of one of several facets leads to the facet its prefix names, and a union to the facet of its variant', () => {
+  const member = tf.types[64].schema
+  assert.deepEqual([draw(t, tf, member, 'user:ada').to, draw(t, tf, member, 'group:ops').to],
+    [{ facet: 'acme.users', view: 'user', input: { value: 'user:ada' } }, { facet: 'acme.groups', view: 'group', input: { value: 'group:ops' } }])
+  assert.deepEqual(draw(t, tf, tf.types[65].schema, { group: 'g_1' }).v.to, { facet: 'acme.groups', view: 'group', input: { value: 'g_1' } })
+})
+
+test('an entry of a list of keys of several facets offers the things of each, by their prefix, with the facet beside them', () => {
+  const [add] = plan(t, tf, [{ form: { call: { method: 0 } } }])
+  const members = add.entries.find((e) => e.name === 'members')
+  const item = lookupOf(t, tf, itemsOf(t, members.schema))
+  assert.deepEqual(item, { targets: [{ facet: 'acme.users', view: 'user', prefix: 'user:', title: 'acme.users' }, { facet: 'acme.groups', view: 'group', prefix: 'group:', title: 'acme.groups' }] })
+  const [u] = item.targets
+  const c = lookupIn(t, u, mainOf('user'))
+  assert.equal(c.me.name, 'listUsers')
+  assert.deepEqual(choicesOf(entriesOf(t, c, { items: [{ id: 'user:ada', name: 'Ada' }, { id: 'bot:7', name: 'Bot' }] }), u), [{ title: 'Ada (acme.users)', value: 'user:ada' }])
+  // A variant of a union keyed by its own facet: the entry of the variant offers that facet's things.
+  const [grant] = plan(t, tf, [{ form: { call: { method: 1 } } }])
+  const who = grant.entries[0].schema
+  assert.deepEqual(members_(t, who).map(([n, , s]) => [n, lookupOf(t, tf, s)]), [['user', { targets: [{ facet: 'acme.users', view: 'user' }] }], ['group', { targets: [{ facet: 'acme.groups', view: 'group' }] }]])
+})
+
+test('a value of the type of a list\'s items is added to the list it sets', () => {
+  const at = { item: { schema: tf.types[64].schema, value: 'user:ada' }, input: { schema: { $ref: '#/components/schemas/acme.teams.Member' }, value: 'group:ops' } }
+  const [add] = plan(t, tf, [{ form: { call: { method: 0, set: [{ to: [1], from: { item: [] } }, { to: [1], from: { input: [] } }] } } }], at)
+  assert.deepEqual(JSON.parse(request(t, add.me, formInput(t, add, { team: 'core' })).body), { members: ['user:ada', 'group:ops'], team: 'core' })
+})
+
+test('a download whose result is a struct offers its file and draws the rest; one without the file says so', () => {
+  const backup = tf.methods[2]
+  assert.deepEqual([backup.download, backup.downloadField, fileName(backup)], ['application/zip', 'data', 'Backup team.zip'])
+  assert.deepEqual(explorer(t, tf).body.flatMap((e) => e.section?.body ?? [e]).find((e) => e.action?.call.method === 2), { action: { call: { method: 2 } } })
+  const got = downloaded(backup, 200, 'application/zip', '{"name":"core"}', Uint8Array.of(1))
+  assert.deepEqual(got, { type: 'application/zip', bytes: Uint8Array.of(1), rest: { name: 'core' } })
+  assert.deepEqual(downloaded(backup, 204, null, '{"name":"core"}', new Uint8Array(0)), { type: 'application/zip', rest: { name: 'core' } })
+  assert.deepEqual(downloaded(m.facets['acme.machine'].methods[3], 200, 'text/csv', null, Uint8Array.of(2)), { type: 'text/csv', bytes: Uint8Array.of(2) })
+})
+
+test('a facet a client works through is not one to open', () => {
+  const doc = merge(users, groups)
+  doc.tags[1]['x-sparrow-unlisted'] = true
+  assert.deepEqual(listed(describe(doc)).map((f) => f.name), ['acme.users'])
 })

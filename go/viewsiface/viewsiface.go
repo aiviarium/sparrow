@@ -22,7 +22,7 @@ import (
 // FacetName is the interface's and the facet's name; Version their version.
 const (
 	FacetName = "sparrow.views"
-	Version   = "2.2.0"
+	Version   = "2.3.0"
 )
 
 // TypeIds of the interface's types that callers name (sparrow.views.serving).
@@ -53,7 +53,7 @@ var decoded = sync.OnceValue(func() *schema.Interface {
 	return i
 })
 
-// Interface returns the interface document sparrow.views 2.2.0, written in
+// Interface returns the interface document sparrow.views 2.3.0, written in
 // Sparrow in spec/sparrow/views/contract.spar. It carries no annotations.
 func Interface() *schema.Interface { return decoded().Clone() }
 

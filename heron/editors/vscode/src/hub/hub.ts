@@ -4,7 +4,7 @@
 import { createHubConnection, openChannel, type HubConnection, type HubConnectionOptions } from "@aiviarium/sparrow-client";
 import WebSocket from "ws";
 import type { Channel, ChannelSink } from "../../../../../go/cmd/sparrow/shell/code.js";
-import { describe, openBody, viewsRoute, type Facet, type Method, type Model, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { callName, describe, openBody, viewsRoute, type Facet, type Method, type Model, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { discover, HubLogin, pickIssuer, signIn, type Secrets } from "./auth";
 import { Problem, Transport, type Fetch } from "./transport";
 
@@ -84,7 +84,7 @@ export class Hub {
     return {
       model,
       call: (me, input, signal) => this.transport.call(model, me, input, signal),
-      stream: async (facet, me, input, sink, signal) => openChannel(await this.session(signal), facet, me.name, input, sink, signal),
+      stream: async (facet, me, input, sink, signal) => openChannel(await this.session(signal), facet, callName(me), input, sink, signal),
     };
   }
 

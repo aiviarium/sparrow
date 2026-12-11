@@ -3,7 +3,7 @@
 // newline-delimited JSON, and the hub's OpenAPI document
 // (sparrow.bridges.http). It runs in the extension host, so a call never
 // depends on the hub's CORS policy.
-import { request, type Method, type Model } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { downloaded, request, type Method, type Model } from "../../../../../go/cmd/sparrow/shell/view.js";
 
 /** An error the hub answered, as `application/problem+json`. */
 export interface ProblemBody {
@@ -109,7 +109,7 @@ export class Transport {
     const res = await this.send(this.base + q.path, { method: "POST", headers: { "Content-Type": q.type }, body: q.body as BodyInit, signal });
     if (!res.ok) throw await problemOf(res);
     if (me.outStream) return res.body ? lines(res.body) : (async function* () {})();
-    if (me.download) return { type: res.headers.get("Content-Type") ?? me.download, bytes: new Uint8Array(await res.arrayBuffer()) };
+    if (me.download) return downloaded(me, res.status, res.headers.get("Content-Type"), res.headers.get("Sparrow-Output"), new Uint8Array(await res.arrayBuffer()));
     const text = await res.text();
     return text ? JSON.parse(text) : null;
   }

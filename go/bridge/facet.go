@@ -32,11 +32,10 @@ type Method struct {
 	// output; no protocol carries such a method but HTTP a byte method.
 	Plain bool
 	// Download and Upload make it a byte method
-	// (sparrow.bridges.http.host.byte_method): its output is a byte stream,
-	// and Upload is the path of the byte stream in its input, the empty path
-	// for an input that is one, and nil for none.
-	Download bool
-	Upload   []uint64
+	// (sparrow.bridges.http.host.byte_method): each is the path of the byte
+	// stream in its output or its input, the empty path for one that is a
+	// byte stream, and nil for none.
+	Download, Upload []uint64
 	// Default is the default HTTP route, `POST /sparrow/call/<facet>/<method>`
 	// (sparrow.bridges.http.host.default_route), nil where HTTP doesn't
 	// carry the method. Route is the route its `sparrow.http` annotation
@@ -154,9 +153,9 @@ func newMethod(idx map[uint64]*schema.TypeDef, s *schema.Service, d *schema.Meth
 		m.Output = *d.Output.Elem
 	}
 	if !m.Plain && m.Shape == Unary {
-		up, ok := viewsiface.Upload(idx, d.Input)
-		down := viewsiface.IsDownload(idx, d)
-		if ok && (down || !schema.ReachesByteStream(d.Output, idx)) && (down || up != nil) {
+		up, upOK := viewsiface.Upload(idx, d.Input)
+		down, downOK := viewsiface.Download(idx, d.Output)
+		if upOK && downOK && (down != nil || up != nil) {
 			m.Download, m.Upload = down, up
 		}
 	}
@@ -165,7 +164,7 @@ func newMethod(idx map[uint64]*schema.TypeDef, s *schema.Service, d *schema.Meth
 
 // Bytes reports whether the method is a byte method, which HTTP carries on
 // its default route alone.
-func (m *Method) Bytes() bool { return m.Download || m.Upload != nil }
+func (m *Method) Bytes() bool { return m.Download != nil || m.Upload != nil }
 
 // Carried reports whether HTTP carries the method: any shape but a bidi
 // stream, with no byte stream in its types unless it is a byte method.

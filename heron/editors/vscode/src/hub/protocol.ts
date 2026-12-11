@@ -99,12 +99,14 @@ export type FieldV = { label: string } & (
 
 /** How a form entry asks for its value. */
 export type Spec =
-  | { k: "input"; control: "text" | "multiline" | "markdown" | "code" | "secret" | "number" | "date" | "time" | "date_time"; integer?: boolean; min?: number; max?: number; placeholder?: string }
+  /** `lookup` is the key a webview asks for the things an entry of a key may be with (`lookup`), when the person turns to it, and as they type where `search`. */
+  | { k: "input"; control: "text" | "multiline" | "markdown" | "code" | "secret" | "number" | "date" | "time" | "date_time"; integer?: boolean; min?: number; max?: number; placeholder?: string; lookup?: string }
   | { k: "toggle" }
   | { k: "file" }
   /** Bytes asked as text, as hexadecimal digits or as text of a control, sent as base64; a person may pick a file instead. */
   | { k: "bytes"; control: "hex" | "text" | "multiline" | "markdown" | "code" | "secret" }
-  | { k: "choice"; options: { title: string; value: unknown }[] }
+  /** One of the options, or for `many` several of them, in their order. */
+  | { k: "choice"; options: { title: string; value: unknown }[]; many?: boolean }
   | { k: "struct"; fields: { name: string; label: string; help?: string; required: boolean; spec: Spec }[] }
   | { k: "union"; variants: { name: string; label: string; help?: string; spec: Spec }[] }
   | { k: "list"; item: Spec; max?: number }
@@ -119,8 +121,6 @@ export interface EntryFieldV {
   required: boolean;
   spec: Spec;
   initial?: unknown;
-  /** A key: the webview asks the host for the things it may be, with `lookup`, when the person turns to it, and as they type where `search`. */
-  lookup?: boolean;
   /** A required filter, asked in a form at the head of its collection that lists when it's sent. */
   head?: boolean;
 }

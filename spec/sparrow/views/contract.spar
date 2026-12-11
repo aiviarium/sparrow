@@ -186,7 +186,7 @@ FormField: type {
   /// How it asks; from the field's type and description when left out.
   control?: Control
   /// The things to choose its value from: the entry takes the key of the one
-  /// chosen.
+  /// chosen, or for a list or a set the keys of those chosen.
   options?: Collection
 }
 
@@ -478,7 +478,7 @@ OwnViews: error(412) {
   title = "The facet implements sparrow.views: open its views on it."
 }
 
-views_v2: sparrow.interface("sparrow.views", version = "2.2.0", case = camel) {
+views_v2: sparrow.interface("sparrow.views", version = "2.3.0", case = camel) {
   service(sparrow_views, id = 0, name = "Views") {
     open = method<unwrap>(0)
   }
@@ -623,8 +623,8 @@ description_annotations: format(cbor.codec, Example, Constraints, Role, Effect, 
     critical: Self
   }
 
-  /// What another facet keeps that a key names, as `sparrow.ref` gives it
-  /// ([references](#views.descriptions.references)).
+  /// What another facet keeps that a key names, as `sparrow.ref` gives it,
+  /// alone or in a list of them ([references](#views.descriptions.references)).
   Ref: type {
     /// The facet that keeps the thing, by its name as the view's own facet
     /// is named.
@@ -632,5 +632,8 @@ description_annotations: format(cbor.codec, Example, Constraints, Role, Effect, 
     /// The name of its view that shows one such thing, with its key as the
     /// input.
     view: String
+    /// For a `String` that names a thing of one of several facets: how the
+    /// keys of this facet's things start, as `user:`.
+    prefix?: String
   }
 }

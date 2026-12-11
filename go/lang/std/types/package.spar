@@ -220,9 +220,12 @@ types: package(version = "3.0") {
   /// The thing of another facet a key names, as
   /// `@ref(facet = "acme.jobs", view = "job")`: the facet that keeps it and
   /// the name of its view of one. A renderer draws the key as a way to that
-  /// view, and offers that facet's things where a person enters one. A facet
-  /// carries it as `sparrow.ref`.
-  ref(facet: String, view: String): annotation(on = [member, param, type])
+  /// view, and offers that facet's things where a person enters one. On a
+  /// list, it names the thing of each item. A `String` that names a thing of
+  /// one of several facets has one for each, with the `prefix` their keys
+  /// start with, as `@ref(facet = "acme.users", view = "user", prefix = "user:")`.
+  /// A facet carries it as `sparrow.ref`, several as a list.
+  ref(facet: String, view: String, prefix?: String): annotation<repeatable>(on = [member, param, type])
 
   /// A moment in time.
   Timestamp: type

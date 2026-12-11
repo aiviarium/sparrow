@@ -68,8 +68,8 @@ export type Executed =
   | { kind: "then"; link: ReturnType<typeof thenLink> }
   | { kind: "done" }
   | { kind: "result"; result: unknown }
-  /** A download's bytes, to save under `name` (downloads). */
-  | { kind: "download"; name: string; data: Uint8Array };
+  /** A download's bytes, to save under `name`, none where it gave none, and the rest of a result that is a struct (downloads). */
+  | { kind: "download"; name: string; data?: Uint8Array; rest?: unknown };
 
 /** Makes a form's call with the values entered. */
 export async function execute(calls: Calls, node: FormNode, entered: Record<string, unknown>, signal: AbortSignal): Promise<Executed> {
@@ -78,7 +78,7 @@ export async function execute(calls: Calls, node: FormNode, entered: Record<stri
   if (node.me.outStream) return { kind: "stream", items: out as AsyncIterable<unknown> };
   if (node.me.download) {
     const d = out as Download;
-    return { kind: "download", name: fileName(node.me, d.type), data: d.bytes };
+    return { kind: "download", name: fileName(node.me, d.type), ...(d.bytes ? { data: d.bytes } : {}), ...(d.rest === undefined ? {} : { rest: d.rest }) };
   }
   if (node.then) return { kind: "then", link: thenLink(model, node, out) };
   if (kind(shape(model, node.me.output)) === "unit") return { kind: "done" };
@@ -140,7 +140,9 @@ export async function runCommand(env: CommandEnv, node: Node): Promise<void> {
       case "then": return done.link.t === "link" ? host.open(targetOf(env, done.link)) : host.info(done.link.text);
       case "done": return host.info(`${node.label}: done.`);
       case "result": return host.show(env, node, done.result);
-      case "download": return host.save({ name: done.name, data: done.data });
+      case "download":
+        if (done.data) await host.save({ name: done.name, data: done.data });
+        return done.rest === undefined ? (done.data ? undefined : host.info(`${node.label}: it gave no file.`)) : host.show(env, node, done.rest);
     }
   } catch (e) {
     failure(env, e);

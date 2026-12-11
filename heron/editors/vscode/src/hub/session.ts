@@ -6,10 +6,10 @@
 import { bridge, type Bridge } from "../../../../../go/cmd/sparrow/shell/code.js";
 import {
   checkForm, contentOf, keyed, lanes, markdown, metricOf, nest, along, present, recordOf, reloadable, words,
-  type At, type Body, type CodeEntry, type CollectionNode, type ContentNode, type DisplayJson, type EmbedNode, type Entry, type Facet, type FormEntry, type FormNode, type MetricNode, type Node, type RecordNode, type Schema, type ShowNode, type ViewJson, type ViewNode,
+  type At, type Body, type CodeEntry, type CollectionNode, type ContentNode, type DisplayJson, type EmbedNode, type Entry, type Facet, type FormEntry, type FormNode, type MetricNode, type Model, type Node, type RecordNode, type Schema, type ShowNode, type ViewJson, type ViewNode,
 } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { codeHost, type State } from "./code";
-import { bodyV, Commands, entryFields, entryV, fieldsV, headingV, problemV } from "./blocks";
+import { bodyV, Commands, entryFields, entryV, fieldsV, headingV, lookupAt, problemV } from "./blocks";
 import { execute, runCommand, startOf, targetOf, type CommandEnv, type Host } from "./commands";
 import { CollectionFeed, Lookups, optionsOf, Run } from "./feed";
 import type { Calls } from "./hub";
@@ -76,10 +76,10 @@ function blockOf(b: Binding): Block {
   }
 }
 
-/** Answers an entry of a key with the things it may be (key_options). */
-async function answerLookup(x: Ctx, id: string, entries: FormEntry[], m: Extract<FromWebview, { t: "lookup" }>) {
-  const e = entries.find((y) => y.name === m.entry && y.lookup);
-  const got = e?.lookup && (await x.lookups.choices(e.lookup, m.text));
+/** Answers an entry of a key, by the key it asks with, with the things it may be (key_options). */
+async function answerLookup(x: Ctx, id: string, model: Model, f: Facet | undefined, entries: FormEntry[], m: Extract<FromWebview, { t: "lookup" }>) {
+  const look = lookupAt(model, f, entries, m.entry);
+  const got = look && (await x.lookups.choices(look, m.text));
   if (got) x.embed.post({ t: "options", id, entry: m.entry, options: got.options, search: got.search });
 }
 
@@ -209,7 +209,7 @@ class Collection extends Base {
     return {
       t: "collection", id: this.id, status: feed.status, layout: n.layout, columns: n.columns.map((k) => k.title), entries, ...(groups ? { lanes: groups } : {}),
       empty: feed.missing.length ? `Set ${feed.missing.map((e) => e.label).join(", ")} to list.` : (n.empty ?? "Nothing here yet."),
-      ...(n.filters.length ? { filters: entryFields(this.x.calls.model, { entries: n.filters }, feed.filters, this.choices) } : {}), ...(n.query ? { search: feed.query ?? "" } : {}), more: feed.next !== undefined,
+      ...(n.filters.length ? { filters: entryFields(this.x.calls.model, { entries: n.filters, f: n.f }, feed.filters, this.choices) } : {}), ...(n.query ? { search: feed.query ?? "" } : {}), more: feed.next !== undefined,
       ...(n.add?.t === "form" || n.add?.t === "action" ? { add: c.add(n.add) } : {}),
     };
   }
@@ -218,7 +218,7 @@ class Collection extends Base {
     else if (m.t === "filter") {
       this.x.kept.set(this.keptAs, m.values);
       await this.feed.filter(m.values);
-    } else if (m.t === "lookup") await answerLookup(this.x, this.id, this.n.filters, m);
+    } else if (m.t === "lookup") await answerLookup(this.x, this.id, this.x.calls.model, this.n.f, this.n.filters, m);
     else if (m.t === "more") await this.feed.more();
     else if (m.t === "open") {
       const link = this.feed.entries.find((e) => e.key === m.key)?.open;
@@ -534,7 +534,7 @@ class FormB extends Base {
   }
   async handle(m: FromWebview) {
     if (m.t === "submit") await this.submit(m.entered);
-    else if (m.t === "lookup") await answerLookup(this.x, this.id, this.n.entries, m);
+    else if (m.t === "lookup") await answerLookup(this.x, this.id, this.x.calls.model, this.n.f, this.n.entries, m);
   }
   private async submit(entered: Record<string, unknown>) {
     const { n } = this;
@@ -574,8 +574,9 @@ class FormB extends Base {
           this.outcome = { kind: "done", text: "Done." };
           break;
         case "download":
-          await env.host.save({ name: out.name, data: out.data });
-          this.outcome = { kind: "done", text: `Saved ${out.name}.` };
+          if (out.data) await env.host.save({ name: out.name, data: out.data });
+          this.outcome = { kind: "done", text: out.data ? `Saved ${out.name}.` : "It gave no file." };
+          if (out.rest !== undefined) (this.result = { show: show(), status: done }).show.add(out.rest);
           break;
         case "result": {
           const s = (this.result = { show: show(), status: done });

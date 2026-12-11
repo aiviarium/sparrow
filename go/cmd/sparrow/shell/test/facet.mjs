@@ -56,7 +56,7 @@ export function openapi(facet, thingViews = []) {
   for (const [kind, id, tname, a] of types) {
     const live = kind === 0 || kind === 2 ? a.filter((f) => !(f[3] & REMOVED)) : []
     const tags = Object.fromEntries(live.map((f) => [f[1], f[0]]))
-    const member = (f) => schema(f[2])
+    const member = (f) => (kind === 2 && f[4]?.['sparrow.ref'] ? { ...schema(f[2]), 'x-sparrow-ref': f[4]['sparrow.ref'] } : schema(f[2]))
     schemas[`${name}.${tname}`] = {
       0: () => ({ type: 'object', additionalProperties: false, properties: Object.fromEntries(live.map((f) => [f[1], member(f)])), required: live.filter((f) => !(f[3] & OPTIONAL) && !(Array.isArray(f[2]) && f[2][0] <= 1)).map((f) => f[1]), 'x-sparrow-tags': tags }),
       1: () => ({ type: 'string', enum: a.map((v) => sigil.get(v).replace(`${tname}.`, '')) }),
@@ -76,22 +76,29 @@ export function openapi(facet, thingViews = []) {
     live.forEach((f) => f[4]?.['sparrow.ref'] && (props[f[1]] = { ...props[f[1]], 'x-sparrow-ref': f[4]['sparrow.ref'] }))
   }
   const paths = {}
-  for (const [, , methods] of services) {
+  // A method's default route names it alone, or with its service where another service has a method of its name.
+  const bare = services.flatMap((sv) => sv[2].map((x) => x[1]))
+  for (const [, service, methods] of services) {
     for (const [id, mname, input, output, , flags, mann] of methods) {
       // A byte method (sparrow.bridges.http.openapi.openapi_bytes): an upload's byte stream, the input or its one field, and a download's.
       const bytes = (r) => Array.isArray(r) && r[0] === 4
       const field = typeof input === 'number' && named.get(input)?.[0] === 0 && named.get(input)[3].find((f) => bytes(f[2]) && !(f[3] & REMOVED))
       const upload = bytes(input) ? '' : field ? field[1] : undefined
+      const outField = typeof output === 'number' && named.get(output)?.[0] === 0 && named.get(output)[3].find((f) => bytes(f[2]) && !(f[3] & REMOVED))
+      const download = bytes(output) ? '' : outField ? outField[1] : undefined
+      const media = { [mann?.['sparrow.media_type'] ?? 'application/octet-stream']: {} }
       const body = upload !== undefined ? { 'application/octet-stream': {} } : Array.isArray(input) && input[0] === 3
         ? { 'application/json': { schema: { type: 'array', items: schema(input[1]) } }, 'application/x-ndjson': { schema: schema(input[1]) } }
         : { 'application/json': { schema: schema(input) } }
       const out = schema(output)
       const streamed = Array.isArray(output) && output[0] === 3
-      paths[`/sparrow/call/${name}/${mname}`] = { post: {
-        operationId: `${name}/${mname}`, tags: [name], summary: words(mname), 'x-sparrow-method': id, 'x-sparrow-idempotent': flags & 1 ? true : undefined, 'x-sparrow-effect': effect(mname, mann),
+      const call = `${bare.filter((n) => n === mname).length > 1 ? service + '.' : ''}${mname}`
+      paths[`/sparrow/call/${name}/${call}`] = { post: {
+        operationId: `${name}/${call}`, tags: [name], summary: words(mname), 'x-sparrow-method': id, 'x-sparrow-service': service, 'x-sparrow-idempotent': flags & 1 ? true : undefined, 'x-sparrow-effect': effect(mname, mann),
         ...(upload === undefined ? {} : { 'x-sparrow-upload': upload, ...(field ? { 'x-sparrow-input': schema(input) } : {}) }),
+        ...(download === undefined ? {} : { 'x-sparrow-download': download, ...(outField ? { 'x-sparrow-output': schema(output) } : {}) }),
         requestBody: { required: true, content: body },
-        responses: { 200: { content: output === 0 ? undefined : bytes(output) ? { [mann?.['sparrow.media_type'] ?? 'application/octet-stream']: {} } : streamed ? { 'application/x-ndjson': { schema: out } } : { 'application/json': { schema: out } } } },
+        responses: { 200: { content: output === 0 ? undefined : download !== undefined ? media : streamed ? { 'application/x-ndjson': { schema: out } } : { 'application/json': { schema: out } } } },
       } }
     }
   }

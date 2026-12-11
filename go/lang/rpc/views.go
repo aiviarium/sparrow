@@ -419,25 +419,7 @@ func (v *viewCompiler) form(e ast.Expr, item atHand) viewsiface.Form {
 		input = at(me.Input)
 	}
 	if mm["fields"] != nil {
-		out.Fields = []viewsiface.FormField{}
-		for _, x := range v.list(mm["fields"], "fields") {
-			fm := v.members(x, "a field", "path", "label", "help", "control", "options")
-			var f viewsiface.FormField
-			if fm["path"] == nil {
-				v.errorf(x, "a field has a path")
-			} else {
-				f.Path, _ = v.path(fm["path"], input, "the input")
-			}
-			v.texts(fm, map[string]*string{"label": &f.Label, "help": &f.Help})
-			if fm["control"] != nil {
-				f.Control = control(v.name(fm["control"], "a control", controls...))
-			}
-			if fm["options"] != nil {
-				c := v.collection(fm["options"], atHand{})
-				f.Options = &c
-			}
-			out.Fields = append(out.Fields, f)
-		}
+		out.Fields = v.fields(mm["fields"], input, "fields")
 	}
 	loaded := item
 	if mm["load"] != nil {
@@ -445,6 +427,31 @@ func (v *viewCompiler) form(e ast.Expr, item atHand) viewsiface.Form {
 		out.Load, loaded = &c, result(lm)
 	}
 	out.Initial = v.set(mm["initial"], input, loaded)
+	return out
+}
+
+// fields compiles the entries of a form, or the filters of a collection, each
+// a part of the call's input, of type input.
+func (v *viewCompiler) fields(e ast.Expr, input atHand, what string) []viewsiface.FormField {
+	out := []viewsiface.FormField{}
+	for _, x := range v.list(e, what) {
+		fm := v.members(x, "a field", "path", "label", "help", "control", "options")
+		var f viewsiface.FormField
+		if fm["path"] == nil {
+			v.errorf(x, "a field has a path")
+		} else {
+			f.Path, _ = v.path(fm["path"], input, "the input")
+		}
+		v.texts(fm, map[string]*string{"label": &f.Label, "help": &f.Help})
+		if fm["control"] != nil {
+			f.Control = control(v.name(fm["control"], "a control", controls...))
+		}
+		if fm["options"] != nil {
+			c := v.collection(fm["options"], atHand{})
+			f.Options = &c
+		}
+		out = append(out, f)
+	}
 	return out
 }
 
@@ -650,10 +657,10 @@ func (v *viewCompiler) item(e ast.Expr, thing atHand) *viewsiface.Item {
 
 // collection compiles a Collection. Its paths start at the thing, except the
 // key and the remove of a stream, which start at each item
-// (sparrow.views.contract), and the query and the page, which start at the
-// call's input and result.
+// (sparrow.views.contract), and the query, the filters and the page, which
+// start at the call's input and result.
 func (v *viewCompiler) collection(e ast.Expr, item atHand) viewsiface.Collection {
-	mm := v.members(e, "a collection", "call", "path", "key", "remove", "item", "columns", "layout", "parent", "group", "open", "actions", "add", "query", "page", "empty")
+	mm := v.members(e, "a collection", "call", "path", "key", "remove", "item", "columns", "layout", "parent", "group", "open", "actions", "add", "query", "filters", "page", "empty")
 	var out viewsiface.Collection
 	var value atHand
 	var me *SparrowMethod
@@ -709,6 +716,12 @@ func (v *viewCompiler) collection(e ast.Expr, item atHand) viewsiface.Collection
 	}
 	if mm["query"] != nil {
 		out.Query, _ = v.path(mm["query"], in, "the call's input")
+	}
+	if mm["filters"] != nil {
+		if me == nil && out.Call == nil {
+			v.errorf(mm["filters"], "a collection with filters has a call, whose input they set")
+		}
+		out.Filters = v.fields(mm["filters"], in, "filters")
 	}
 	if mm["page"] != nil {
 		pm := v.members(mm["page"], "a page", "token", "next")

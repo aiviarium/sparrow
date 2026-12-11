@@ -1306,10 +1306,10 @@ const HUB_FACETS = {
     types: [[0, 64, 'NodeStatus', [[0, 'offline', [0, 3], 0, {}]], 0, {}]],
     service: [0, 'Nodes', [[0, 'watch', 0, [3, 64], [], 0x10, {}]], {}],
   },
-  // sparrow.views 2.2 (spec/sparrow/views/contract.spar). Scalars: 0 unit, 1 bool, 2 int, 3 uint, 6 string, 10 dynamic.
+  // sparrow.views 2.3 (spec/sparrow/views/contract.spar). Scalars: 0 unit, 1 bool, 2 int, 3 uint, 6 string, 10 dynamic.
   // The four enums, Intent (79), Control (81), Layout (83) and Tone (91), have the sigils 64 to 91, Control.hex last.
   'sparrow.views': {
-    version: '2.2.0',
+    version: '2.3.0',
     types: [
       [0, 64, 'View', [[0, 'title', 6, 1, {}], [1, 'summary', 6, 1, {}], [2, 'icon', 6, 1, {}], [3, 'input', 3, 1, {}], [4, 'actions', [0, 65], 1, {}], [5, 'body', [0, 65], 0, {}], [6, 'rest', 6, 1, {}]], 0, {}],
       [2, 65, 'Element', [[0, 'text', 6, 0, {}], [1, 'show', 71, 0, {}], [2, 'form', 73, 0, {}], [3, 'action', 78, 0, {}], [4, 'link', 74, 0, {}], [5, 'section', 75, 0, {}], [6, 'collection', 84, 0, {}], [7, 'record', 87, 0, {}], [8, 'content', 89, 0, {}], [9, 'metric', 90, 0, {}], [10, 'notice', 92, 0, {}], [11, 'tabs', 82, 0, {}], [12, 'embed', 93, 0, {}]], {}],
@@ -1439,7 +1439,7 @@ function checkViews(v) {
       for (const e of v.entries) check(eqTJ(constraintsOf(decodeTJ(unhex(e.annotation_cbor))), e.constraints), v, `${e.note}`);
       break;
     case 'ref_table':
-      for (const e of v.entries) check(eqTJ(refOf(decodeTJ(unhex(e.annotation_cbor))), e.ref), v, `${e.note}`);
+      for (const e of v.entries) check(eqTJ(refsOf(decodeTJ(unhex(e.annotation_cbor))), e.refs), v, `${e.note}`);
       break;
     case 'examples_table':
       for (const e of v.entries) check(eqTJ(examplesOf(decodeTJ(unhex(e.annotation_cbor))), e.examples), v, `${e.note}`);
@@ -1618,11 +1618,17 @@ function inWords(name) {
   return w.charAt(0).toUpperCase() + w.slice(1);
 }
 
-/** sparrow.ref (sparrow.views.descriptions.references): a facet's published name and a view's name, or null. */
-function refOf(x) {
-  const ok = isPlainMap(x) && typeof x.facet === 'string' && /^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(x.facet) &&
-    typeof x.view === 'string' && /^([a-z0-9-]+(\.[a-z0-9-]+)*)?$/.test(x.view);
-  return ok ? { facet: x.facet, view: x.view } : null;
+/** sparrow.ref (sparrow.views.descriptions.references): one ref or a list of them, each a facet's published name, a view's name and a prefix where it has one, every one but the last of a list with a prefix; or null. */
+function refsOf(x) {
+  const one = (r) => {
+    const ok = isPlainMap(r) && typeof r.facet === 'string' && /^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(r.facet) &&
+      typeof r.view === 'string' && /^([a-z0-9-]+(\.[a-z0-9-]+)*)?$/.test(r.view) && (r.prefix === undefined || typeof r.prefix === 'string');
+    return ok ? (r.prefix ? { facet: r.facet, view: r.view, prefix: r.prefix } : { facet: r.facet, view: r.view }) : null;
+  };
+  const list = Array.isArray(x) ? x : [x];
+  const refs = list.map(one);
+  const ok = refs.length > 0 && refs.every((r, i) => r && (!Array.isArray(x) || i === refs.length - 1 || r.prefix));
+  return ok ? refs : null;
 }
 
 /** sparrow.constraints as the vectors write it: bounds as text, or null where the annotation is malformed. */

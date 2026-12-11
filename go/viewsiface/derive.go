@@ -236,26 +236,41 @@ func thingViewName(typeName string) string {
 
 // drawn is sparrow.views.derived.drawn_method: a method the caller may call,
 // whose input is no stream, reaches no dynamic and reaches [4] only as an
-// upload's does, and whose output is [4] or reaches none.
+// upload's does, and whose output reaches [4] only as a download's does.
 func (d *deriver) drawn(m *schema.Method) bool {
-	_, ok := Upload(d.types, m.Input)
-	return d.allowed(m) && !m.Input.IsStream() && ok && !reaches(d.types, m.Input, isDynamic, map[uint64]bool{}) &&
-		(IsDownload(d.types, m) || !reaches(d.types, m.Output, isBytes, map[uint64]bool{}))
+	_, up := Upload(d.types, m.Input)
+	_, down := Download(d.types, m.Output)
+	return d.allowed(m) && !m.Input.IsStream() && up && down && !reaches(d.types, m.Input, isDynamic, map[uint64]bool{})
 }
 
 func isBytes(r schema.TypeRef) bool   { return r.Kind == schema.RefByteStream }
 func isDynamic(r schema.TypeRef) bool { return r.Kind == schema.RefNamed && r.ID == schema.TypeDynamic }
 
-// IsDownload reports whether a method's output is a byte stream, after
-// aliases (sparrow.views.derived.download).
+// IsDownload reports whether a method is a download
+// (sparrow.views.derived.download).
 func IsDownload(types map[uint64]*schema.TypeDef, m *schema.Method) bool {
-	return resolve(types, m.Output).Kind == schema.RefByteStream
+	p, _ := Download(types, m.Output)
+	return p != nil
 }
 
 // Upload reads an input as sparrow.views.derived.upload: the path of its byte
 // stream, the empty path for an input that is one and nil for an input that
 // reaches none, and whether it is either. Through aliases and optionals.
 func Upload(types map[uint64]*schema.TypeDef, in schema.TypeRef) ([]uint64, bool) {
+	return byteStream(types, in)
+}
+
+// Download reads an output as sparrow.views.derived.download, as Upload reads
+// an input.
+func Download(types map[uint64]*schema.TypeDef, out schema.TypeRef) ([]uint64, bool) {
+	return byteStream(types, out)
+}
+
+// byteStream is the path of the byte stream of a value that is one, or a
+// struct with exactly one top-level field that is one beside fields that
+// reach none: empty for the value itself, nil for a value that reaches none;
+// and whether it is either.
+func byteStream(types map[uint64]*schema.TypeDef, in schema.TypeRef) ([]uint64, bool) {
 	if isBytes(resolve(types, in)) {
 		return []uint64{}, true
 	}
@@ -586,17 +601,31 @@ func (d *deriver) collection(t *thing, l listing, set []Assign) Collection {
 }
 
 // paging is sparrow.views.derived.paging_fields of m as a Paging, or nil.
-func (d *deriver) paging(m *schema.Method) *Paging {
+func (d *deriver) paging(m *schema.Method) *Paging { return d.pagingIn(m, nil) }
+
+// pagingIn is paging with the output's field in the struct the path at
+// reaches from the output, its fields step by step, and nil where it reaches
+// none (sparrow.views.serving.authored_served.authored_pages).
+func (d *deriver) pagingIn(m *schema.Method, at []uint64) *Paging {
+	out := m.Output
+	for _, tag := range at {
+		t := structOf(d.types, out)
+		if t == nil || t.Field(tag) == nil {
+			return nil
+		}
+		out = t.Field(tag).Type
+	}
+	in := func(next []uint64) []uint64 { return append(slices.Clone(at), next...) }
 	if token := d.field(m.Input, true, "page token"); token != nil {
-		if next := d.field(m.Output, false, "next page token"); next != nil {
-			return &Paging{Token: token, Next: next}
+		if next := d.field(out, false, "next page token"); next != nil {
+			return &Paging{Token: token, Next: in(next)}
 		}
 	}
-	after, next := d.member(m.Input, "after"), d.member(m.Output, "next")
+	after, next := d.member(m.Input, "after"), d.member(out, "next")
 	if after == nil || next == nil || !after.Optional() || !next.Optional() || !plain(after.Type).Equal(plain(next.Type)) {
 		return nil
 	}
-	return &Paging{Token: []uint64{after.Tag}, Next: []uint64{next.Tag}}
+	return &Paging{Token: []uint64{after.Tag}, Next: in([]uint64{next.Tag})}
 }
 
 // member is the field of a struct whose name in words is name, or nil.

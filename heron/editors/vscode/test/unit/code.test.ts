@@ -281,8 +281,12 @@ test("an editor's library takes the bytes of a call as a WebSocket, as noVNC tak
   const bridge = await connect({ parent, self: { addEventListener: (_, h) => void (listener = h) } });
   const call = bridge.stream("connect", { port: 5900 });
   const ws = socketOf(call, "/data", ""); // the input is {port, data: ByteStream}, the output Bytes
-  // What a client library does with a raw channel it is given.
-  assert.equal(ws.readyState, ws.OPEN);
+  // What a client library does with a raw channel it is given: it connects, as a WebSocket does, and opens once.
+  assert.equal(ws.readyState, ws.CONNECTING);
+  let opened = 0;
+  ws.onopen = () => opened++;
+  await Promise.resolve();
+  assert.deepEqual([ws.readyState, opened], [ws.OPEN, 1]);
   ws.binaryType = "arraybuffer";
   const got: number[][] = [];
   let closed: unknown;

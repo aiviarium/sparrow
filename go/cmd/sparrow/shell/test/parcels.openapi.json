@@ -498,7 +498,8 @@
         ],
         "x-sparrow-effect": "create",
         "x-sparrow-idempotent": true,
-        "x-sparrow-method": 1
+        "x-sparrow-method": 1,
+        "x-sparrow-service": "Parcels"
       }
     },
     "/sparrow/call/acme.parcels/getParcel": {
@@ -572,7 +573,8 @@
         ],
         "x-sparrow-effect": "read",
         "x-sparrow-idempotent": true,
-        "x-sparrow-method": 0
+        "x-sparrow-method": 0,
+        "x-sparrow-service": "Parcels"
       }
     },
     "/sparrow/call/acme.parcels/uploadScans": {
@@ -630,7 +632,8 @@
           "acme.parcels"
         ],
         "x-sparrow-effect": "run",
-        "x-sparrow-method": 3
+        "x-sparrow-method": 3,
+        "x-sparrow-service": "Parcels"
       }
     },
     "/sparrow/call/acme.parcels/watchParcel": {
@@ -685,7 +688,8 @@
           "acme.parcels"
         ],
         "x-sparrow-effect": "read",
-        "x-sparrow-method": 2
+        "x-sparrow-method": 2,
+        "x-sparrow-service": "Parcels"
       }
     },
     "/sparrow/http/acme.parcels/v1/parcels": {

@@ -63,7 +63,7 @@ export function describe(doc) {
     facets[t.name] = {
       name: t.name, description: t.description, version: t['x-sparrow-version'], title: t['x-sparrow-title'] ?? t.name, icon: t['x-sparrow-icon'],
       own: !!t['x-sparrow-own-views'], provider: t['x-sparrow-views-provider'], views: t['x-sparrow-views'], code: t['x-sparrow-code'] ?? [], methods: {}, types: {},
-      ...(t['x-sparrow-interface'] ? { iface: t['x-sparrow-interface'] } : {}),
+      ...(t['x-sparrow-interface'] ? { iface: t['x-sparrow-interface'] } : {}), ...(t['x-sparrow-unlisted'] ? { unlisted: true } : {}),
     }
   }
   for (const [key, schema] of Object.entries(schemas)) {
@@ -78,13 +78,16 @@ export function describe(doc) {
     const body = op.requestBody?.content ?? {}
     const ok = Object.entries(op.responses ?? {}).find(([code]) => code.startsWith('2'))?.[1].content ?? {}
     const id = op['x-sparrow-method']
-    const name = op.operationId.slice(f.name.length + 1)
-    // A byte method (sparrow.bridges.http.openapi.openapi_bytes): a download's bytes are of the type its answer names; an upload's input is its x-sparrow-input, the field x-sparrow-upload names a byte stream.
+    // The method's name, after its service's where another service has a method of that name (sparrow.bridges.http.openapi.openapi_document).
+    const call = op.operationId.slice(f.name.length + 1)
+    const name = op['x-sparrow-service'] && call.startsWith(op['x-sparrow-service'] + '.') ? call.slice(op['x-sparrow-service'].length + 1) : call
+    // A byte method (sparrow.bridges.http.openapi.openapi_bytes): a download's bytes are of the type its answer names, and its output, where it is a struct, its x-sparrow-output, the field x-sparrow-download names a byte stream; an upload's input is its x-sparrow-input, the field x-sparrow-upload names a byte stream.
     const download = ok['application/json'] || ok['application/x-ndjson'] ? undefined : Object.keys(ok)[0]
+    const field = download && op['x-sparrow-download']
     const upload = op['x-sparrow-upload']
     f.methods[id] = {
-      ...(download ? { download } : {}), ...(upload === undefined ? {} : { upload }),
-      id, path, name,
+      ...(download ? { download } : {}), ...(field ? { downloadField: field } : {}), ...(upload === undefined ? {} : { upload }),
+      id, path, name, service: op['x-sparrow-service'],
       title: op.summary,
       description: op.description,
       idempotent: !!op['x-sparrow-idempotent'],
@@ -92,23 +95,48 @@ export function describe(doc) {
       icon: op['x-sparrow-icon'],
       input: upload === '' ? { ...BYTES } : upload !== undefined ? op['x-sparrow-input'] : (body['application/x-ndjson'] ?? body['application/json'])?.schema ?? { type: 'null' },
       inStream: !!body['application/x-ndjson'],
-      output: (ok['application/x-ndjson'] ?? ok['application/json'])?.schema ?? { type: 'null' },
+      output: (field ? op['x-sparrow-output'] : (ok['application/x-ndjson'] ?? ok['application/json'])?.schema) ?? { type: 'null' },
       outStream: !!ok['application/x-ndjson'],
     }
   }
   return { title: doc.info?.title, schemas, facets }
 }
 
+/**
+ * The method a code bridge's call names (sparrow.views.code.bridge_section.method_names):
+ * `Service.method`, or a bare name that one method of the facet has, as {me};
+ * else the problem, as {code, detail}.
+ */
+export function methodNamed(f, name) {
+  const all = Object.values(f?.methods ?? {})
+  const me = all.find((x) => `${x.service}.${x.name}` === name)
+  if (me) return { me }
+  const bare = all.filter((x) => x.name === name)
+  if (bare.length === 1) return { me: bare[0] }
+  return bare.length
+    ? { code: 'invalid_argument', detail: `method name ${JSON.stringify(name)} is ambiguous in facet ${f.name}: ${bare.map((x) => `${x.service}.${x.name}`).join(', ')}` }
+    : { code: 'not_found', detail: `${f?.name ?? 'the facet'} has no method ${name}` }
+}
+
+/** A method's name as a call by name gives it: `Service.method`, which no other method shares. */
+export const callName = (me) => (me.service ? `${me.service}.${me.name}` : me.name)
+
 // -- Finding a facet and a view.
 
-/** The facets a person can open: all the document lists but the hub's own `sparrow.views`, through which views are opened (views_facet_unlisted). */
-export const listed = (m) => Object.values(m.facets).filter((f) => f.name !== 'sparrow.views')
+/** The facets a person can open: all the document lists but the hub's own `sparrow.views`, through which views are opened, and the others it marks as facets a client works through (views_facet_unlisted). */
+export const listed = (m) => Object.values(m.facets).filter((f) => f.name !== 'sparrow.views' && !f.unlisted)
 
 /** The interfaces two or more listed facets implement, other than Sparrow's own, each with the names of those facets (facets_by_interface). */
 export function interfaces(m) {
   const by = new Map()
   for (const f of listed(m)) if (f.iface && !f.iface.startsWith('sparrow.')) by.set(f.iface, [...(by.get(f.iface) ?? []), f.name])
   return new Map([...by].filter(([, names]) => names.length > 1))
+}
+
+/** What the group of an interface is named (facets_by_interface): the title every one of its facets that has one of its own shares, or else the interface's name. */
+export function ifaceTitle(m, iface, names) {
+  const own = new Set(names.map((n) => m.facets[n]).filter((f) => f && f.title !== f.name).map((f) => f.title))
+  return own.size === 1 ? [...own][0] : iface
 }
 
 /**
@@ -131,7 +159,7 @@ export function groups(m, filter = '') {
   const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
   const title = (n) => m.facets[n].title
   return [...by].sort((a, b) => order(a[0].slice(2), b[0].slice(2)) || order(a[0], b[0])).map(([key, names]) => key.startsWith('i:')
-    ? { iface: key.slice(2), names: names.sort((a, b) => order(title(a), title(b)) || order(a, b)) }
+    ? { iface: key.slice(2), title: ifaceTitle(m, key.slice(2), ifaces.get(key.slice(2))), count: ifaces.get(key.slice(2)).length, names: names.sort((a, b) => order(title(a), title(b)) || order(a, b)) }
     : { prefix: key.slice(2), names: names.sort(order) })
 }
 
@@ -327,16 +355,33 @@ export function namedFacet(m, f, name) {
   return m.facets[full] ? full : undefined
 }
 
-/** The `x-sparrow-ref` of a field's schema, else of the aliases it is, through optionals, where its type can be a key (ref_types); none otherwise. */
-export function refOf(m, s) {
+// The x-sparrow-ref of a schema, else of the aliases it is, through optionals, as a list: one ref, or several, each but the last with its prefix (ref_types).
+function ownRefs(m, s) {
   let r
   for (let x = s; x && !r;) {
     r = x['x-sparrow-ref']
     const any = x.anyOf
     x = x.$ref ? m.schemas[x.$ref.split('/').pop()] : any?.length === 2 && any.some((y) => y.type === 'null') ? any.find((y) => y.type !== 'null') : undefined
   }
+  const rs = r === undefined ? [] : Array.isArray(r) ? r : [r]
+  const ok = (x, i) => typeof x?.facet === 'string' && typeof x.view === 'string' && (x.prefix === undefined || typeof x.prefix === 'string') && (i === rs.length - 1 || !!x.prefix)
+  return rs.every(ok) ? rs : []
+}
+
+/** The refs of a field's schema, else of the aliases it is, through optionals, where its type can be a key (ref_types): one, or several, each but the last with the prefix its keys start with; none otherwise. */
+export function refsOf(m, s) {
   const u = shape(m, s)
-  return r && typeof r.facet === 'string' && typeof r.view === 'string' && (kind(u) === 'text' || u.type === 'integer') ? r : undefined
+  return kind(u) === 'text' || u.type === 'integer' ? ownRefs(m, s) : []
+}
+
+/** The ref a value of several takes: the first whose prefix it starts with (reference). */
+export const refFor = (refs, v) => refs.find((r) => !r.prefix || String(v).startsWith(r.prefix))
+
+/** The schema of a list's items, with the refs the list itself has, which apply to each item (reference). */
+export function itemsOf(m, s) {
+  const u = shape(m, s)
+  const rs = ownRefs(m, s)
+  return rs.length && !ownRefs(m, u.items).length ? { ...u.items, 'x-sparrow-ref': rs } : u.items
 }
 
 /** The way a value leads to another facet, where it does: a reference to its view of the thing (ref_drawn), or a facet's name of role `facet` to its main view (facet_drawn), as a link; none where the caller's schema lists no such facet. */
@@ -346,7 +391,7 @@ export function linkOf(m, f, s, v) {
     const to = namedFacet(m, f, v)
     return to && { t: 'link', facet: to, view: '', label: m.facets[to].title }
   }
-  const r = refOf(m, s)
+  const r = refFor(refsOf(m, s), v)
   const to = r && namedFacet(m, f, r.facet)
   return to && { t: 'link', ...(to === f.name ? {} : { facet: to }), view: r.view, label: format(m, s, v), input: { value: v } }
 }
@@ -400,6 +445,16 @@ export function amount(unit, n) {
   return unit.startsWith('{') ? `${n} ${unit.slice(1, -1)}` : `${n} ${unit}`
 }
 
+/** The sparrow.unit of a number's schema: the field's own, which an optional one's wrapper carries, else its aliases' (unit_drawn). */
+export function unitOf(m, s) {
+  for (let x = s; x;) {
+    if (x['x-sparrow-unit'] !== undefined) return x['x-sparrow-unit']
+    const any = x.anyOf
+    x = x.$ref ? m.schemas[x.$ref.split('/').pop()] : any?.length === 2 && any.some((y) => y.type === 'null') ? any.find((y) => y.type !== 'null') : undefined
+  }
+  return undefined
+}
+
 /** A timestamp for a person (sparrow.views.descriptions.units.timestamps_drawn): the time from now within a week of it, else the time in their zone; `full` is the time in full. */
 export function when(v, now = Date.now(), locale) {
   const t = Date.parse(v)
@@ -418,7 +473,7 @@ export function format(m, s, v, now) {
   const u = shape(m, s)
   switch (kind(u)) {
     case 'enum': return valueTitle(u, v)
-    case 'number': return amount(u['x-sparrow-unit'], v)
+    case 'number': return amount(unitOf(m, s), v)
     case 'bytes': return `${bytesLength(v)} bytes`
     case 'text': return u.format === 'date-time' ? when(v, now).text : String(v)
     case 'union': return badge(m, s, v).text
@@ -466,6 +521,15 @@ function bytesTree(u, v) {
 }
 
 const EXTENSIONS = { 'application/json': '.json', 'application/pdf': '.pdf', 'application/zip': '.zip', 'application/gzip': '.gz', 'application/x-tar': '.tar', 'text/csv': '.csv', 'text/plain': '.txt', 'text/markdown': '.md', 'text/html': '.html', 'image/png': '.png', 'image/jpeg': '.jpg', 'image/svg+xml': '.svg', 'application/x-ndjson': '.ndjson', 'application/yaml': '.yaml' }
+
+/**
+ * A download's answer (downloads), from the HTTP response: its bytes and
+ * their media type, none where the response is 204, and for an output that
+ * is a struct the rest of it, which the header Sparrow-Output carries.
+ */
+export function downloaded(me, status, type, rest, bytes) {
+  return { type: type || me.download, ...(status === 204 ? {} : { bytes }), ...(me.downloadField ? { rest: rest ? JSON.parse(rest) : {} } : {}) }
+}
 
 /** The name a download is saved under (downloads): the method's title and the extension of its media type. */
 export const fileName = (me, type = me.download) => me.title + (EXTENSIONS[(type ?? '').split(';')[0].trim().toLowerCase()] ?? '')
@@ -527,9 +591,12 @@ function fill(m, s, set = [], at) {
       if (!src) return { error: from.item ? 'an item source has no item at hand' : 'an input source is in a view without an input' }
       const t = typeAt(m, src.schema, path)
       if (!t) return { error: `[${path}] leads nowhere from where it starts` }
-      if (sig(m, t.schema) !== sig(m, target.schema)) return { error: `[${path}] is of another type than [${to}]` }
+      // A value of the type of a list's items is added to it (assign_items).
+      const adds = kind(shape(m, target.schema)) === 'list' && sig(m, t.schema) === sig(m, shape(m, target.schema).items)
+      if (!adds && sig(m, t.schema) !== sig(m, target.schema)) return { error: `[${path}] is of another type than [${to}]` }
       v = valueAt(m, src.schema, src.value, path)
       if (v === undefined) continue
+      if (adds) v = [...(valueAt(m, s, input, to) ?? []), v]
     }
     input = setAt(m, s, input, to, v)
   }
@@ -758,15 +825,22 @@ function asker(m, f, me, at, filter = false) {
 
 // -- Keys to choose (sparrow.views.rendering.calls.key_options).
 
-// Where the things an entry of a key chooses among are: for a reference, the facet it names and the view that shows one; for a thing's key type, the facet's own things keyed by that alias.
-function lookupOf(m, f, s) {
+/**
+ * Where the things an entry of a key chooses among are (key_options), as
+ * {targets}: for a reference, each facet it names, with the view that shows
+ * one and the prefix of its keys, and the facet's title where there are
+ * several; for a thing's key type, the facet's own things keyed by that
+ * alias. None where the type is no key or the caller's schema lists none.
+ */
+export function lookupOf(m, f, s) {
   const k = kind(shape(m, s))
   if (k !== 'text' && k !== 'number') return undefined
-  const r = refOf(m, s)
-  const to = r && namedFacet(m, f, r.facet)
-  if (to) return { facet: to, view: r.view }
+  const rs = refsOf(m, s).map((r) => ({ r, to: namedFacet(m, f, r.facet) })).filter((x) => x.to)
+  if (rs.length) {
+    return { targets: rs.map(({ r, to }) => ({ facet: to, view: r.view, ...(r.prefix ? { prefix: r.prefix } : {}), ...(rs.length > 1 ? { title: m.facets[to].title } : {}) })) }
+  }
   const alias = typeOfAlias(m, s)
-  return alias !== undefined && Object.values(f.types).some((t) => keyAlias(m, t.schema) === alias) ? { facet: f.name, alias } : undefined
+  return alias !== undefined && Object.values(f.types).some((t) => keyAlias(m, t.schema) === alias) ? { targets: [{ facet: f.name, alias }] } : undefined
 }
 
 // The alias a thing's one key field is, where it is one.
@@ -776,22 +850,24 @@ const keyAlias = (m, thing) => {
 }
 
 /**
- * The collection of a facet's main view whose things an entry's `lookup`
- * offers (key_options): the first whose `open` links to the reference's view,
- * or whose things are keyed by the alias; none where there is none or its
- * call needs a filter, which no one has set.
+ * The collection of a facet's main view whose things a target of an entry's
+ * `lookup` offers (key_options): the first whose `open` links to the
+ * reference's view, or whose things are keyed by the alias; none where there
+ * is none or its call needs a filter, which no one has set.
  */
-export function lookupIn(m, lookup, main) {
-  const f = m.facets[lookup.facet]
+export function lookupIn(m, target, main) {
+  const f = m.facets[target.facet]
   if (!f || !main) return undefined
   const all = (ns) => ns.flatMap((n) => (n.t === 'collection' ? [n] : n.t === 'section' ? all(n.body) : n.t === 'tabs' ? n.tabs.flatMap((t) => all(t.body)) : []))
-  const fits = (n) => (lookup.view !== undefined ? n.open?.view === lookup.view && !n.open.facet : keyAlias(m, n.thing) === lookup.alias)
+  const fits = (n) => (target.view !== undefined ? n.open?.view === target.view && !n.open.facet : keyAlias(m, n.thing) === target.alias)
   const hit = all(planView(m, f, main).body).find(fits)
   return hit && !emptyFilters(hit).length ? hit : undefined
 }
 
-/** The things to choose among, from a result of a lookup's collection: each by its title, with its key. */
-export const choicesOf = (entries) => entries.filter((e) => e.id !== undefined).map((e) => ({ title: e.title, value: e.id }))
+/** The things to choose among, from a result of a lookup's collection: each by its title, with its key; for a target of a lookup, those whose keys start with its prefix, with its facet's title beside them where it has one. */
+export const choicesOf = (entries, target = {}) => entries
+  .filter((e) => e.id !== undefined && (!target.prefix || String(e.id).startsWith(target.prefix)))
+  .map((e) => ({ title: target.title ? `${e.title} (${target.title})` : e.title, value: e.id }))
 
 function form(t, m, f, x, at) {
   const c = resolveCall(m, f, x.call, at)
@@ -1417,7 +1493,7 @@ export function draw(m, f, s, v) {
     case 'enum': return compact({ k: 'text', v: valueTitle(u, v), tone: toneOf(m, s, v) })
     case 'list': {
       const item = shape(m, u.items)
-      if (kind(item) !== 'struct') return { k: 'list', items: v.map((x) => draw(m, f, u.items, x)) }
+      if (kind(item) !== 'struct') return { k: 'list', items: v.map((x) => draw(m, f, itemsOf(m, s), x)) }
       const cols = columns(m, item)
       return { k: 'table', head: cols.map((c) => c.title), rows: v.map((x) => cells(m, f, item, cols, x)) }
     }
@@ -1427,7 +1503,7 @@ export function draw(m, f, s, v) {
       return { k: 'map', entries: pairs.map(([a, b]) => [draw(m, f, ks, a), draw(m, f, vs, b)]) }
     }
     case 'bytes': return bytesTree(u, v)
-    case 'number': return { k: 'text', v: amount(u['x-sparrow-unit'], v) }
+    case 'number': return { k: 'text', v: amount(unitOf(m, s), v) }
     case 'dynamic': {
       const t = f.types[v.type]
       return t ? { k: 'variant', title: words(t.name), v: draw(m, f, t.schema, v.value) } : { k: 'text', v: JSON.stringify(v.value) }

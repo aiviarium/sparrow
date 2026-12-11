@@ -40,6 +40,8 @@ var mediaType = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9!#$&^_.+-]*/[A-Za-z0-9
 // play (sparrow.language.data.types.meanings.meaning_checked). A value its
 // enum doesn't have is reported as the argument of the annotation.
 func (m *Model) mean(a *schema.Annotations, sites []resolve.Site, subject string, t SparrowRef) {
+	var refs []map[string]any
+	defer func() { m.putRefs(a, refs) }()
 	for _, s := range sites {
 		if s.N == nil || s.N.Kind != syntax.Annotation {
 			continue
@@ -55,7 +57,13 @@ func (m *Model) mean(a *schema.Annotations, sites []resolve.Site, subject string
 			m.errorf(s, "meaning", strings.TrimSpace(s.N.Text())+" "+format, args...)
 		}
 		if name == "ref" {
-			m.ref(a, an, subject, t, bad)
+			if r := m.ref(an, subject, t, bad); r != nil {
+				if n := len(refs); n > 0 && refs[n-1]["prefix"] == nil {
+					bad("follows a @ref with no prefix: each but the last of several has the prefix its values start with")
+					continue
+				}
+				refs = append(refs, r)
+			}
 			continue
 		}
 		e := project.NamedArg(an.Args(), x.param)
@@ -105,30 +113,63 @@ func (m *Model) mean(a *schema.Annotations, sites []resolve.Site, subject string
 	}
 }
 
-// ref writes @ref(facet, view) as sparrow.ref, and reports it on a member
-// that is no key, or a facet or a view named outside their grammars.
-func (m *Model) ref(a *schema.Annotations, an ast.Annotation, subject string, t SparrowRef, bad func(string, ...any)) {
-	text := func(i int, n string) string {
+// ref reads @ref(facet, view, prefix), and reports it on a member that is no
+// key or list of keys, a prefix on what is no String, or a facet or a view
+// named outside their grammars.
+func (m *Model) ref(an ast.Annotation, subject string, t SparrowRef, bad func(string, ...any)) map[string]any {
+	text := func(i int, n string) (string, bool) {
 		e := project.NamedArg(an.Args(), n)
 		if args := project.ArgExprs(an.Args()); e == nil && i < len(args) {
 			e = args[i]
 		}
 		if e == nil {
-			return ""
+			return "", false
 		}
 		s, _ := resolve.StringValue(e.Syntax())
-		return s
+		return s, true
 	}
-	facet, view := text(0, "facet"), text(1, "view")
-	switch kind := roleKind(t); {
+	facet, _ := text(0, "facet")
+	view, _ := text(1, "view")
+	prefix, hasPrefix := text(2, "prefix")
+	kind := strings.TrimPrefix(roleKind(t), "list:")
+	switch {
 	case kind != "string" && kind != "integer" && kind != "uuid":
-		bad("is on a key, a String, an integer or a Uuid, and %s is %s", subject, article(t))
+		bad("is on a key, a String, an integer or a Uuid, or a list of one, and %s is %s", subject, article(t))
+	case hasPrefix && kind != "string":
+		bad("has a prefix, which is for a String, and %s is %s", subject, article(t))
+	case hasPrefix && prefix == "":
+		bad("has an empty prefix: leave it out for a ref that takes every value")
 	case !names.IsNodeID(facet):
 		bad("names no facet: %q isn't a facet's name as its node publishes it", facet)
 	case !viewsiface.ValidName(view):
 		bad("names no view: %q isn't a view's name", view)
 	default:
-		put(a, viewsiface.AnnotationRef, map[string]any{"facet": facet, "view": view})
+		r := map[string]any{"facet": facet, "view": view}
+		if hasPrefix {
+			r["prefix"] = prefix
+		}
+		return r
+	}
+	return nil
+}
+
+func anys[T any](xs []T) []any {
+	out := make([]any, len(xs))
+	for i, x := range xs {
+		out[i] = x
+	}
+	return out
+}
+
+// putRefs writes the refs of a definition as sparrow.ref: one as a Ref, and
+// several as a list of them, in the order they are written.
+func (m *Model) putRefs(a *schema.Annotations, refs []map[string]any) {
+	switch len(refs) {
+	case 0:
+	case 1:
+		put(a, viewsiface.AnnotationRef, refs[0])
+	default:
+		put(a, viewsiface.AnnotationRef, anys(refs))
 	}
 }
 

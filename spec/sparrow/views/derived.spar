@@ -13,13 +13,16 @@ derived: section {
   drawn_method: term {{
     A method a derived view has an element for: one the caller is [allowed](#hub.authorization.allowed)
     to call, whose input is no stream, reaches no `dynamic`, and reaches `[4]` only as an
-    [upload](#views.derived.upload)'s does, and whose output is `[4]` itself or reaches none.
+    [upload](#views.derived.upload)'s does, and whose output reaches `[4]` only as a
+    [download](#views.derived.download)'s does.
   }}
 
   @display("Download")
   download: term {{
-    A [drawn method](#views.derived.drawn_method) whose output is a byte stream, `[4]`: bytes
-    a person saves as a file.
+    A [drawn method](#views.derived.drawn_method) whose output is a byte stream, `[4]`, or a
+    struct with exactly one top-level field, required or optional, that is one, beside fields
+    that reach none, after aliases: bytes a person saves as a file, and for a struct what the
+    result says of them beside.
   }}
 
   @display("Upload")
@@ -43,7 +46,9 @@ derived: section {
     of the input named `page token` in words and a field of the output named
     `next page token`, as AIP-158 names them; or else an optional field of the input named
     `after` and an optional field of the output named `next`, of one type after optionals and
-    whatever it is, a cursor. Each is a top-level field of a struct, after aliases.
+    whatever it is, a cursor. The input's is a top-level field of a struct, after aliases, and
+    the output's a field of the struct that holds the list of things: the output itself for a
+    [lister](#views.derived.lister).
   }}
 
   @display("Filter field")
@@ -208,6 +213,8 @@ derived: section {
     | | not idempotent, input `unit`, output `[3, T]`                    | `action`                            |
     | | input `[3, T]`                                                  | none                                |
     | | idempotent, input `unit`, output `[4]`                          | `action`, a download                |
+    | | idempotent, input `unit`, output a struct with a field `[4]` and a `String` | `action`, a download    |
+    | | idempotent, input `unit`, output a struct with two fields `[4]` | none                                |
     | | input a struct with a required field and a field `[4]`          | `form`, an upload                   |
     | | input `[4]`                                                     | `form`, an upload                   |
     | | input a struct with two fields `[4]`                            | none                                |

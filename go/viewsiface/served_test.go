@@ -96,3 +96,22 @@ func TestServed(t *testing.T) {
 		t.Fatalf("served to a manager: %+v", got)
 	}
 }
+
+// A collection whose list is in a struct of its own pages as one whose list
+// is at the top (sparrow.views.serving.authored_served.authored_pages).
+func TestServedNestedPage(t *testing.T) {
+	f := machines()
+	const found = 99
+	f.Types = append(f.Types, schema.TypeDef{Kind: schema.KindStruct, ID: found, Name: "Found", Fields: []schema.Field{
+		{Tag: 0, Name: "total", Type: schema.Named(schema.TypeUint)},
+		{Tag: 1, Name: "page", Type: schema.Named(68)},
+	}})
+	f.Services[0].Methods[0].Output = schema.Named(found)
+	v := &View{Title: "Machines", Body: []Element{
+		{Tag: ElementCollection, Collection: Collection{Call: &Call{Method: 0}, Path: []uint64{1, 0}}},
+	}}
+	got := Served(f, v, useOnly).Body[0].Collection.Page
+	if want := (&Paging{Token: []uint64{0}, Next: []uint64{1, 1}}); !reflect.DeepEqual(got, want) {
+		t.Fatalf("page %+v, want %+v", got, want)
+	}
+}

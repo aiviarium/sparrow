@@ -1021,19 +1021,19 @@ function findMethod(f, id) {
   return;
 }
 function findMethodByName(f, name) {
-  let found;
+  const bare = [];
   for (const s of f.services) {
     for (const m of s.methods) {
       if (`${s.name}.${m.name}` === name)
         return { method: m, service: s };
-      if (m.name === name) {
-        if (found)
-          throw new Error(`schema: method name ${JSON.stringify(name)} is ambiguous in facet ${f.name}`);
-        found = { method: m, service: s };
-      }
+      if (m.name === name)
+        bare.push({ method: m, service: s });
     }
   }
-  return found;
+  if (bare.length > 1) {
+    throw new Error(`method name ${JSON.stringify(name)} is ambiguous in facet ${f.name}: ${bare.map((x) => `${x.service.name}.${x.method.name}`).join(", ")}`);
+  }
+  return bare[0];
 }
 function typeIndex(types) {
   return new Map(types.map((t) => [t.id, t]));
@@ -7681,9 +7681,14 @@ function openChannel(session, facetName, method, input, sink, signal, protocol =
   const facet = session.peerFacet(facetName);
   if (!facet)
     throw new SparrowError(Status.unimplemented, `the hub has no facet ${JSON.stringify(facetName)}`);
-  const found = findMethodByName(facet, method);
+  let found;
+  try {
+    found = findMethodByName(facet, method);
+  } catch (e) {
+    throw invalid(e.message);
+  }
   if (!found)
-    throw new SparrowError(Status.unimplemented, `facet ${facet.name} has no method ${JSON.stringify(method)}`);
+    throw new SparrowError(Status.not_found, `facet ${facet.name} has no method ${JSON.stringify(method)}`);
   const m = found.method;
   const form = formOf(facet, protocol);
   if (!isByteStream(m.output) && !isStream(m.output) && reachesByteStream(m.output, typeIndex(facet.types))) {

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { check, checkForm, describe, draw, effectOf, explorer, follow, formInput, groups, hashOf, keyed, openBody, plan, present, problem, reloadable, request, routeOf, rolesOf, shape, thenLink, valueTitle, viewsRoute, words } from '../view.js'
+import { callName, check, checkForm, describe, draw, effectOf, explorer, follow, formInput, groups, hashOf, keyed, methodNamed, openBody, plan, present, problem, reloadable, request, routeOf, rolesOf, shape, thenLink, valueTitle, viewsRoute, words } from '../view.js'
 import { openapi } from './facet.mjs'
 
 const json = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
@@ -70,6 +70,19 @@ test('the document gives each method the effect of the vector, which the rendere
     assert.equal(describe(openapi(f)).facets['acme.t'].methods[0].effect, e.effect, e.name)
     if (e.annotation_cbor === null) assert.equal(effectOf(e.name), e.effect, e.name)
   }
+})
+
+test('code names a method as Service.method, or by a name no other service has (method_names)', () => {
+  const m = describe(openapi([0, 'acme.ports', '1.0.0', [], [
+    [0, 'Ports', [[0, 'connect', 0, 0, [], 0, {}], [1, 'list', 0, 0, [], 0, {}]], {}],
+    [1, 'Files', [[2, 'list', 0, 0, [], 0, {}]], {}],
+  ], []]))
+  const p = m.facets['acme.ports']
+  const named = (name) => { const r = methodNamed(p, name); return r.me ? r.me.id : [r.code, r.detail] }
+  assert.deepEqual([named('connect'), named('Ports.connect'), named('Files.list'), named('Ports.list')], [0, 0, 2, 1])
+  assert.deepEqual(named('list'), ['invalid_argument', 'method name "list" is ambiguous in facet acme.ports: Ports.list, Files.list'])
+  assert.deepEqual(named('nope'), ['not_found', 'acme.ports has no method nope'])
+  assert.equal(callName(p.methods[2]), 'Files.list')
 })
 
 test('the parcels example: an authored view, each form a call on the facet', () => {
@@ -376,6 +389,11 @@ test('facets of one interface are listed together, each by its title, where two 
   ]) // by title within; one of a kind, or of Sparrow's own, by prefix
   assert.equal(groups(m)[1].iface, 'acme.machine')
   assert.deepEqual(groups(m, 'east').map((g) => g.names), [['n2/acme.machine']])
+  // The group is named by the title its facets share, with how many it holds; else by the interface's name.
+  assert.deepEqual([groups(m)[1].title, groups(m, 'east')[0].count], ['acme.machine', 2])
+  const hosts = (...titles) => ({ facets: Object.fromEntries(titles.map((t, i) => facet(`n${i}/acme.host`, 'acme.host', t))) })
+  assert.deepEqual(groups(hosts('Host', 'Host', undefined)).map((g) => [g.title, g.count]), [['Host', 3]])
+  assert.deepEqual(groups(hosts(undefined, undefined)).map((g) => g.title), ['acme.host'])
 })
 
 test('the address names the facet, the view and its input, and reads back as it was written', () => {

@@ -1,7 +1,7 @@
 // The tree's children, with no VS Code in it: the hubs, their facets, and under
 // a facet the collections of its main view with their things, read while
 // their nodes are expanded and let go when they fold (sparrow.heron.tools.vscode.hub_tree, hub_live).
-import { along, interfaces, listed, nest, planView, shape, words, type CollectionNode, type Model, type Node as ViewNodeKind } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { along, ifaceTitle, interfaces, listed, nest, planView, shape, words, type CollectionNode, type Model, type Node as ViewNodeKind } from "../../../../../go/cmd/sparrow/shell/view.js";
 import type { CommandEnv, Host } from "./commands";
 import { CollectionFeed, mainView } from "./feed";
 import { unauthenticated, type Calls, type Hub, type Hubs } from "./hub";
@@ -143,7 +143,10 @@ export class Outline {
       const ifaces = interfaces(m);
       const grouped = new Set([...ifaces.values()].flat());
       const nodes: { label: string; node: TreeNode }[] = [
-        ...[...ifaces].map(([name, names]) => ({ label: name, node: { kind: "iface", hub: hub.url, name, facets: names.map((x) => m.facets[x]) } as TreeNode })),
+        ...[...ifaces].map(([name, names]) => {
+          const title = ifaceTitle(m, name, names);
+          return { label: title, node: { kind: "iface", hub: hub.url, name, title, facets: names.map((x) => m.facets[x]) } as TreeNode };
+        }),
         ...listed(m).filter((f) => !grouped.has(f.name)).map((facet) => ({ label: facet.title, node: this.keep(facetId(hub.url, facet.name), () => ({ kind: "facet", hub: hub.url, facet }) as TreeNode) })),
       ];
       return nodes.length

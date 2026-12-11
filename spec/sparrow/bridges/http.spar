@@ -89,14 +89,14 @@ http: section {
     @display("Byte method")
     byte_method: term {{
       A unary method, neither a notification nor a stream of items, that is a download, an
-      upload or both: a download's output is a byte stream, `[4]`, and an upload's input is a
-      byte stream, or a struct with exactly one top-level field, required or optional, that is
-      one, after aliases; and no other part of its input or output reaches a byte stream.
+      upload or both: a download's output and an upload's input is a byte stream, `[4]`, or a
+      struct with exactly one top-level field, required or optional, that is one, after
+      aliases; and no other part of its input or output reaches a byte stream.
     }}
 
     byte_routes: rule(parts.hub) {
-      must {{ serve a [byte method](#bridges.http.host.byte_method) on its default route alone: for an upload, read the byte stream from the request body as it arrives and the rest of the input from the query parameter `input`, the JSON form of the input without the byte stream's field, `{}` where it's left out, and nothing else for an input that is the byte stream itself; for a download that is no upload, read its input from the body as any default route does; for a download, answer with the bytes as the body, as they arrive, under the method's `sparrow.media_type` or else `application/octet-stream`, and end the response early where the stream fails after the response has begun }}
-      then {{ a person downloads and uploads files through the bridge, as a [view](#views.rendering.calls) offers them }}
+      must {{ serve a [byte method](#bridges.http.host.byte_method) on its default route alone: for an upload, read the byte stream from the request body as it arrives and the rest of the input from the query parameter `input`, the JSON form of the input without the byte stream's field, `{}` where it's left out, and nothing else for an input that is the byte stream itself; for a download that is no upload, read its input from the body as any default route does; for a download, answer with the bytes as the body, as they arrive, under the method's `sparrow.media_type` or else `application/octet-stream`, and end the response early where the stream fails after the response has begun; and for a download whose output is a struct, answer the rest of the output, the JSON form of the output without the byte stream's field, as the header `Sparrow-Output`, written with every character beyond ASCII escaped as JSON escapes it, with no body and `204` where that field is absent }}
+      then {{ a person downloads and uploads files through the bridge, as a [view](#views.rendering.calls) offers them, with what the result says of them beside }}
     }
 
     unknown_routes: rule(parts.hub) {
@@ -129,16 +129,16 @@ http: section {
   @display("OpenAPI")
   openapi: section {
     openapi_document: rule(parts.hub) {
-      must {{ answer `GET /sparrow/openapi.json` with an OpenAPI 3.1 document of every route it serves the caller, a tag for each facet, each operation's `operationId` the facet's listed name, a slash and the method's name, its summary the method's [title](#views.descriptions.title), its description its `sparrow.doc`, its examples its `sparrow.examples`, its error responses those of the errors it lists, and its schemas the [JSON Schema](#bridges.json.json_schema) of its types under `<facet>.<Type>`, the facet's `/` written `_` }}
+      must {{ answer `GET /sparrow/openapi.json` with an OpenAPI 3.1 document of every route it serves the caller, a tag for each facet, each operation's `operationId` the facet's listed name, a slash and the method's name as its default route names it, its own name or, where another service of the facet has a method of that name, its service's name, a dot and its name, so that no two operations share one, with `/http` after it for the route of its `sparrow.http` annotation, its summary the method's [title](#views.descriptions.title), its description its `sparrow.doc`, its examples its `sparrow.examples`, its error responses those of the errors it lists, and its schemas the [JSON Schema](#bridges.json.json_schema) of its types under `<facet>.<Type>`, the facet's `/` written `_` }}
     }
 
     openapi_ids: rule(parts.hub) {
-      must {{ write in the document the ids a [view](#views.model) names a facet's parts by, so a renderer reads one without the facet's schema: `x-sparrow-method` on a method's default route, its MethodId; `x-sparrow-type` on each type's schema, its TypeId; on the schema of a struct or a union `x-sparrow-tags`, the tag of each field or variant under its name in the JSON form; and on a facet's tag `x-sparrow-own-views` as `true` for a facet that implements `sparrow.views`, or otherwise `x-sparrow-views-provider`, the text of its `sparrow.views` annotation where that names a [views provider](#views.serving.views_provider) }}
+      must {{ write in the document the ids a [view](#views.model) names a facet's parts by, so a renderer reads one without the facet's schema: `x-sparrow-method` on a method's default route, its MethodId, and `x-sparrow-service` beside it, the name of its service; `x-sparrow-type` on each type's schema, its TypeId; on the schema of a struct or a union `x-sparrow-tags`, the tag of each field or variant under its name in the JSON form; and on a facet's tag `x-sparrow-own-views` as `true` for a facet that implements `sparrow.views`, or otherwise `x-sparrow-views-provider`, the text of its `sparrow.views` annotation where that names a [views provider](#views.serving.views_provider) }}
     }
 
     openapi_facet: rule(parts.hub) {
-      must {{ write on a facet's tag its version as `x-sparrow-version`, its [title](#views.descriptions.title) as `x-sparrow-title`, where it has one, its `sparrow.icon` as `x-sparrow-icon`, and where it implements an interface the schema's `sparrow.interfaces` names, that interface's name as `x-sparrow-interface` }}
-      then {{ a renderer lists facets by title and icon, with their versions, and the facets of one interface together ([finding a view](#views.rendering.finding)), without reading their schemas }}
+      must {{ write on a facet's tag its version as `x-sparrow-version`, its [title](#views.descriptions.title) as `x-sparrow-title`, where it has one, its `sparrow.icon` as `x-sparrow-icon`, where it implements an interface the schema's `sparrow.interfaces` names, that interface's name as `x-sparrow-interface`, and where it is a [facet a client works through](#views.rendering.finding.client_facet), `x-sparrow-unlisted` as `true` }}
+      then {{ a renderer lists facets by title and icon, with their versions, and the facets of one interface together ([finding a view](#views.rendering.finding)), and leaves out those a person doesn't open, without reading their schemas }}
     }
 
     openapi_view_names: rule(parts.hub) {
@@ -162,13 +162,13 @@ http: section {
     }
 
     openapi_semantics: rule(parts.hub) {
-      must {{ write on the schema of each field of a struct that has a [role](#views.descriptions.roles.role) `x-sparrow-role`, its role's name, whether it comes from an annotation or from the field's name; on a number's schema its `sparrow.unit` as `x-sparrow-unit`, and on a `bytes` field's its `sparrow.media_type` as `contentMediaType`; on the schema of an enum `x-sparrow-tones` and `x-sparrow-icons`, the `sparrow.tone` and the `sparrow.icon` of each value that has one under its name in the JSON form, and on a union's the same of its variants; on a type's schema its `sparrow.icon` as `x-sparrow-icon`; on the schema of a field or an alias its `sparrow.ref`, the field's or else its alias's, as `x-sparrow-ref`, an object of its `facet` and `view`; and on a method's default route its [effect](#views.descriptions.effects.effect) as `x-sparrow-effect` and its `sparrow.icon` as `x-sparrow-icon` }}
+      must {{ write on the schema of each field of a struct that has a [role](#views.descriptions.roles.role) `x-sparrow-role`, its role's name, whether it comes from an annotation or from the field's name; on a number's schema its `sparrow.unit` as `x-sparrow-unit`, and on a `bytes` field's its `sparrow.media_type` as `contentMediaType`; on the schema of an enum `x-sparrow-tones` and `x-sparrow-icons`, the `sparrow.tone` and the `sparrow.icon` of each value that has one under its name in the JSON form, and on a union's the same of its variants; on a type's schema its `sparrow.icon` as `x-sparrow-icon`; on the schema of a field, a union's variant or an alias its `sparrow.ref`, the field's or the variant's or else its alias's, as `x-sparrow-ref`, an object of its `facet`, `view` and `prefix` where it has one, or an array of them for a list of refs; and on a method's default route its [effect](#views.descriptions.effects.effect) as `x-sparrow-effect` and its `sparrow.icon` as `x-sparrow-icon` }}
       then {{ a renderer that reads the document draws by roles, tones, units, media types and effects without the facet's schema }}
     }
 
     openapi_bytes: rule(parts.hub) {
-      must {{ describe the default route of a [byte method](#bridges.http.host.byte_method) as it's served: an upload's request body as `application/octet-stream`, its other fields as the query parameter `input` of the content `application/json`, where it has others, the schema of its whole input as the operation's `x-sparrow-input` and the name of its byte stream's field as `x-sparrow-upload`, empty for an input that is the byte stream itself; and a download's success response as the method's `sparrow.media_type` or else `application/octet-stream`, with an empty schema }}
-      then {{ a renderer draws an upload's form from the input the method declares, the byte stream's field as a file }}
+      must {{ describe the default route of a [byte method](#bridges.http.host.byte_method) as it's served: an upload's request body as `application/octet-stream`, its other fields as the query parameter `input` of the content `application/json`, where it has others, the schema of its whole input as the operation's `x-sparrow-input` and the name of its byte stream's field as `x-sparrow-upload`, empty for an input that is the byte stream itself; and a download's success response as the method's `sparrow.media_type` or else `application/octet-stream`, with an empty schema, the name of its byte stream's field as the operation's `x-sparrow-download`, empty for an output that is the byte stream itself, and for one that is a struct, the schema of its whole output as `x-sparrow-output` and the header `Sparrow-Output` of the content `application/json` with the schema of the output without the byte stream's field }}
+      then {{ a renderer draws an upload's form from the input the method declares, the byte stream's field as a file, and a download's result from the output it declares }}
     }
 
     openapi_private: rule(parts.hub) {

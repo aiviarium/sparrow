@@ -17,7 +17,7 @@ descriptions: section {
   | | `sparrow.unit`        | a field or an alias of a number                                | a UCUM unit, as text                      |
   | | `sparrow.media_type`  | a field or an alias of a `String` or `bytes`, or a method whose output is a byte stream | a media type, as text |
   | | `sparrow.effect`      | a method                                                       | an [`Effect`](#description_annotations.Effect)'s name, as text |
-  | | `sparrow.ref`         | a field or an alias                                            | a [`Ref`](#description_annotations.Ref)   |
+  | | `sparrow.ref`         | a field, a union's variant or an alias                         | a [`Ref`](#description_annotations.Ref), or a list of them |
   |
   | The [`description_annotations`](#description_annotations) format states the shapes.
   | A facet holds no float anywhere ([live updates](#schema.canonical_form.live_updates)), so
@@ -45,7 +45,7 @@ descriptions: section {
   }
 
   descriptions_are_text: rule(parts.owner) {
-    must {{ write `sparrow.title`, `sparrow.doc`, `sparrow.icon`, `sparrow.role`, `sparrow.tone`, `sparrow.unit`, `sparrow.media_type` and `sparrow.effect` as text strings, `sparrow.examples` as a list of `Example` maps, `sparrow.constraints` as a `Constraints` map and `sparrow.ref` as a `Ref` map, in the shapes the `description_annotations` format gives }}
+    must {{ write `sparrow.title`, `sparrow.doc`, `sparrow.icon`, `sparrow.role`, `sparrow.tone`, `sparrow.unit`, `sparrow.media_type` and `sparrow.effect` as text strings, `sparrow.examples` as a list of `Example` maps, `sparrow.constraints` as a `Constraints` map and `sparrow.ref` as a `Ref` map or a list of them, in the shapes the `description_annotations` format gives }}
   }
 
   malformed_descriptions: rule(parts.renderer) {
@@ -158,6 +158,23 @@ descriptions: section {
     | @ref(facet = "acme.jobs", view = "job")
     | JobId = Uuid
     | ```
+    |
+    | A value that may name a thing of one of several facets, as a grant's principal names a
+    | user or a group, is written one of two ways. A union has a variant for each facet, each a
+    | reference of its own, so the variant says which facet keeps the thing. A `String` that
+    | says it by how it starts, as `user:ada` and `group:ops`, has a list of refs, each with the
+    | `prefix` its values start with; the whole value is the key either way.
+    |
+    | ```sparrow
+    | Principal: union {
+    |   user: UserId
+    |   group: GroupId
+    | }
+    |
+    | @ref(facet = "acme.users", view = "user", prefix = "user:")
+    | @ref(facet = "acme.groups", view = "group", prefix = "group:")
+    | Member = String
+    | ```
 
     @display("Named facet")
     named_facet: term {{
@@ -169,19 +186,21 @@ descriptions: section {
 
     @display("Reference")
     reference: term {{
-      A value of a field or an alias with `sparrow.ref`, the field's taking precedence over
-      its alias's: the key of a thing the [named facet](#views.descriptions.references.named_facet)
-      of its `facet` keeps, which that facet's view of the name `view` shows with the key as
-      its input.
+      A value of a field, a union's variant or an alias with `sparrow.ref`, the field's or the
+      variant's taking precedence over its alias's, or an item of a list or a set of one: the
+      key of a thing the [named facet](#views.descriptions.references.named_facet) of the
+      `facet` of its ref keeps, which that facet's view of the name `view` shows with the key as
+      its input. Of a list of refs, its ref is the first whose `prefix` the value starts with,
+      and a value that starts with none is no reference.
     }}
 
     ref_types: rule(parts.renderer) {
-      must {{ ignore a `sparrow.ref` on a field or an alias of a type other than a `String`, an integer, a `uuid` or an alias of one, or whose `facet` or `view` isn't a facet's name or a [view name](#views.model.view_name) }}
+      must {{ ignore a `sparrow.ref` on a field, a variant or an alias of a type other than a `String`, an integer, a `uuid`, an alias of one, or a list or a set of one; one whose ref, or any of whose list of refs, has a `facet` or a `view` that isn't a facet's name or a [view name](#views.model.view_name); and a list of refs that is empty, in which a ref other than the last has no `prefix`, or in which one has a `prefix` and the type isn't a `String` }}
     }
 
     ref_drawn: rule(parts.renderer) {
       must {{ draw a [reference](#views.descriptions.references.reference) wherever it draws the value, in a record, a table, an entry or a result, as a way to open its view of its named facet with the value as the view's whole input, and as the value alone where the caller's schema lists no such facet }}
-      then {{ a command that answers a job's key leads to the job, in the facet that keeps jobs }}
+      then {{ a command that answers a job's key leads to the job, in the facet that keeps jobs, and a grant's principal to the user or the group it names }}
     }
 
     facet_drawn: rule(parts.renderer) {
@@ -189,7 +208,7 @@ descriptions: section {
     }
 
     hub_refs: rule(parts.hub) {
-      must {{ write a field's or an alias's `sparrow.ref` where a bridge's document describes it ([OpenAPI](#bridges.http.openapi)) }}
+      must {{ write the `sparrow.ref` of a field, a variant or an alias where a bridge's document describes it ([OpenAPI](#bridges.http.openapi)) }}
     }
   }
 

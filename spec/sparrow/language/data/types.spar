@@ -232,14 +232,15 @@ types: section {
     | | `@unit(u)`       | a number member or alias                 | its UCUM unit, as `@unit("By")`                              | `sparrow.unit`       |
     | | `@media_type(t)` | a `String` or `Bytes` member or alias, or a call whose output is a byte stream | what its content is, as `@media_type("text/markdown")` | `sparrow.media_type` |
     | | `@effect(e)`     | a call of a service                      | what it does to the things it reaches, as `@effect(delete)`  | `sparrow.effect`     |
-    | | `@ref(facet, view)` | a key member or alias: a `String`, an integer or a `Uuid` | the facet that keeps the thing it names and the view of one, as `@ref(facet = "acme.jobs", view = "job")` | `sparrow.ref` |
+    | | `@ref(facet, view, prefix)` | a key member, variant or alias: a `String`, an integer or a `Uuid`, or a list of one | the facet that keeps the thing it names and the view of one, as `@ref(facet = "acme.jobs", view = "job")`; several, each with the `prefix` its values start with, for a `String` that names a thing of one of several facets | `sparrow.ref` |
     |
     | `r`, `t` and `e` are the names of the `Role`, `Tone` and `Effect` values of the
     | [description annotations](#description_annotations), and `@ref` is carried as a
-    | [`Ref`](#description_annotations.Ref).
+    | [`Ref`](#description_annotations.Ref), or several, in the order they are written, as a
+    | list of them.
 
     meaning_checked: rule(system.checker) {
-      if {{ a meaning annotation names a value its enum doesn't have, `@unit` is on a member that isn't a number, `@media_type` holds no media type of the form `type/subtype`, `@role` gives a role a type it [can't play](#sparrow.views.descriptions.roles), or `@ref` is on a member that is no `String`, integer or `Uuid`, or names a facet or a view by text outside the grammar of their names }}
+      if {{ a meaning annotation names a value its enum doesn't have, `@unit` is on a member that isn't a number, `@media_type` holds no media type of the form `type/subtype`, `@role` gives a role a type it [can't play](#sparrow.views.descriptions.roles), or `@ref` is on a member that is no `String`, integer or `Uuid` or list of one, names a facet or a view by text outside the grammar of their names, has a `prefix` on what is no `String`, or is one of several `@ref` on a definition, other than the last, with no `prefix` }}
       must {{ report misplaced meaning at the annotation }}
       example {{ `@role(created) name: String` reports "@role(created) is the role of a timestamp, and name is a string" }}
     }

@@ -197,8 +197,9 @@ type Listener = (e: any) => void;
 /**
  * What a library that wants a WebSocket gets for the bytes of a call: `send` writes them, `message` events
  * carry what comes back as `ArrayBuffer`s (or `Blob`s, by `binaryType`), and the socket closes when the call
- * ends, with code 1000 or, where it failed, 1006 and its error. It is open as soon as it is made: the call's
- * input waits for the facet. `close()` ends the call's input and the socket closes once the facet has ended
+ * ends, with code 1000 or, where it failed, 1006 and its error. Like a WebSocket, it is `CONNECTING` when it is
+ * made and `OPEN` from a microtask later, when its `open` event comes; it takes `send` and `close` while it
+ * connects too, since the call's input waits for the facet anyway. `close()` ends the call's input and the socket closes once the facet has ended
  * its output; `call.cancel()` hangs up at once.
  */
 export class CodeSocket extends EventTarget {
@@ -216,7 +217,7 @@ export class CodeSocket extends EventTarget {
   onmessage: Listener | null = null;
   onclose: Listener | null = null;
   onerror: Listener | null = null;
-  private state = states.OPEN;
+  private state = states.CONNECTING;
 
   constructor(
     private readonly call: CodeCall,
@@ -237,7 +238,11 @@ export class CodeSocket extends EventTarget {
         this.closed(1006, e.message, false);
       },
     );
-    queueMicrotask(() => this.state === states.OPEN && this.dispatchEvent(new Event('open')));
+    queueMicrotask(() => {
+      if (this.state !== states.CONNECTING) return; // closed meanwhile
+      this.state = states.OPEN;
+      this.dispatchEvent(new Event('open'));
+    });
   }
 
   get readyState(): number {
@@ -246,13 +251,13 @@ export class CodeSocket extends EventTarget {
 
   /** Writes what a WebSocket takes: text, an `ArrayBuffer` or a typed array. Once the socket is closing, it drops what it is given. */
   send(data: string | ArrayBuffer | ArrayBufferView): void {
-    if (this.state !== states.OPEN) return;
+    if (this.state > states.OPEN) return;
     const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
     this.call.write(this.input, bytes).catch(() => {}); // a call that is over closes the socket
   }
 
   close(): void {
-    if (this.state !== states.OPEN) return;
+    if (this.state > states.OPEN) return;
     this.state = states.CLOSING;
     this.call.close();
   }

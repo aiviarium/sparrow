@@ -201,21 +201,22 @@ export function findMethod(f: Facet, id: number): { method: Method; service: Ser
 }
 
 /**
- * Finds a method by name: "method" or "Service.method". Throws if a bare
- * name is ambiguous.
+ * Finds a method by name: "Service.method", or a bare "method" that exactly
+ * one service of the facet has (sparrow.views.code.bridge_section.method_names).
+ * Throws if a bare name is ambiguous, naming each method it could be.
  */
 export function findMethodByName(f: Facet, name: string): { method: Method; service: Service } | undefined {
-  let found: { method: Method; service: Service } | undefined;
+  const bare: { method: Method; service: Service }[] = [];
   for (const s of f.services) {
     for (const m of s.methods) {
       if (`${s.name}.${m.name}` === name) return { method: m, service: s };
-      if (m.name === name) {
-        if (found) throw new Error(`schema: method name ${JSON.stringify(name)} is ambiguous in facet ${f.name}`);
-        found = { method: m, service: s };
-      }
+      if (m.name === name) bare.push({ method: m, service: s });
     }
   }
-  return found;
+  if (bare.length > 1) {
+    throw new Error(`method name ${JSON.stringify(name)} is ambiguous in facet ${f.name}: ${bare.map((x) => `${x.service.name}.${x.method.name}`).join(', ')}`);
+  }
+  return bare[0];
 }
 
 export function findType(f: { types: TypeDef[] }, id: number): TypeDef | undefined {

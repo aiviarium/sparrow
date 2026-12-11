@@ -263,12 +263,12 @@ func viewsIface() []any {
 		sigil(91, "Control.hex", 0, nil),
 	)
 	open := method(0, "open", vOpenView, tStream(vView), nil, fOutputEnd, nil)
-	return ifaceDoc("sparrow.views", "2.2.0", types, list(service(0, "Views", list(open), nil)), sigils)
+	return ifaceDoc("sparrow.views", "2.3.0", types, list(service(0, "Views", list(open), nil)), sigils)
 }
 
 func viewsFacet(id int) []any {
 	i := viewsIface()
-	return facetDoc(id, "sparrow.views", "2.2.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
+	return facetDoc(id, "sparrow.views", "2.3.0", i[2].([]any), i[3].([]any), i[4].([]any), ifaceHash(i), nil, nil)
 }
 
 // The elements of a view, as the values they encode to. A struct is an array
@@ -463,6 +463,10 @@ func derivedCases() []viewCase {
 			types: []int{cUpload, cSummary}, flags: fInputEnd, in: cUpload, out: cSummary, want: form},
 		{name: "two-byte-streams", spec: layout, desc: "A method whose input has two byte streams is not drawn.",
 			types: []int{cTwoStreams}, flags: fInputEnd, in: cTwoStreams, out: tUnit, want: nil},
+		{name: "download-field", spec: shown, desc: "An idempotent read whose output has one field that is a byte stream, beside fields that reach none, is a download, never shown when the view opens: with input unit, an action.",
+			types: []int{cUpload}, flags: fIdempotent | fOutputEnd, in: tUnit, out: cUpload, want: action},
+		{name: "two-byte-streams-out", spec: layout, desc: "A method whose output has two byte streams is not drawn.",
+			types: []int{cTwoStreams}, flags: fOutputEnd, in: tUnit, out: cTwoStreams, want: nil},
 		{name: "idempotent-update", spec: shown, desc: "An idempotent method of another effect than read is no show, so it is called only when a person asks: with input unit, an action.",
 			types: []int{cSummary}, method: "updateAll", flags: fIdempotent, in: tUnit, out: cSummary, want: action},
 		{name: "idempotent-required-list", spec: shown, desc: "A required list is nothing to fill, which the JSON form reads as empty when it is left unset: an idempotent read whose input has only one is a show.",
@@ -1034,20 +1038,33 @@ func descriptionVectors() []any {
 			ex("an entry that is no map", []any{"labelled"}, nil),
 			ex("not a list", map[string]any{"name": "labelled"}, nil),
 		})
-	ref := func(note string, annotation any, want any) O {
-		return o("annotation_cbor", hx(enc(annotation)), "ref", want, "note", note)
+	ref := func(note string, annotation any, want ...any) O {
+		var w any
+		if want != nil {
+			w = want
+		}
+		return o("annotation_cbor", hx(enc(annotation)), "refs", w, "note", note)
 	}
-	refs := o("name", "views/descriptions/refs", "description", "The sparrow.ref of a field or an alias: a map whose facet is a facet's name as its node publishes it and whose view is a view's name, the empty one the main view's. An annotation that doesn't have this shape is ignored, as the null of these entries.",
+	job := map[string]any{"facet": "acme.jobs", "view": "job"}
+	user := map[string]any{"facet": "acme.users", "view": "user", "prefix": "user:"}
+	group := map[string]any{"facet": "acme.groups", "view": "group", "prefix": "group:"}
+	refs := o("name", "views/descriptions/refs", "description", "The sparrow.ref of a field, a variant or an alias, as a list of refs: a map whose facet is a facet's name as its node publishes it, whose view is a view's name, the empty one the main view's, and whose prefix, where it has one, is text; or a list of such maps, each but the last with a prefix. An annotation that doesn't have this shape is ignored, as the null of these entries.",
 		"spec", "views.descriptions.references.ref_types", "type", "ref_table", "entries", []any{
-			ref("a job's view", map[string]any{"facet": "acme.jobs", "view": "job"}, o("facet", "acme.jobs", "view", "job")),
+			ref("a job's view", job, o("facet", "acme.jobs", "view", "job")),
 			ref("the main view", map[string]any{"facet": "acme.jobs", "view": ""}, o("facet", "acme.jobs", "view", "")),
-			ref("no view", map[string]any{"facet": "acme.jobs"}, nil),
-			ref("no facet", map[string]any{"view": "job"}, nil),
-			ref("a listed name, with its link", map[string]any{"facet": "office/acme.jobs", "view": "job"}, nil),
-			ref("a facet's name outside the grammar", map[string]any{"facet": "Acme.Jobs", "view": "job"}, nil),
-			ref("a view's name outside the grammar", map[string]any{"facet": "acme.jobs", "view": "Job"}, nil),
-			ref("a view that is no text", map[string]any{"facet": "acme.jobs", "view": 7}, nil),
-			ref("not a map", "acme.jobs", nil),
+			ref("a prefix", user, o("facet", "acme.users", "view", "user", "prefix", "user:")),
+			ref("several, each with a prefix", []any{user, group}, o("facet", "acme.users", "view", "user", "prefix", "user:"), o("facet", "acme.groups", "view", "group", "prefix", "group:")),
+			ref("several, the last with none", []any{user, job}, o("facet", "acme.users", "view", "user", "prefix", "user:"), o("facet", "acme.jobs", "view", "job")),
+			ref("several, one but the last with none", []any{job, user}),
+			ref("an empty list", []any{}),
+			ref("a prefix that is no text", map[string]any{"facet": "acme.users", "view": "user", "prefix": 7}),
+			ref("no view", map[string]any{"facet": "acme.jobs"}),
+			ref("no facet", map[string]any{"view": "job"}),
+			ref("a listed name, with its link", map[string]any{"facet": "office/acme.jobs", "view": "job"}),
+			ref("a facet's name outside the grammar", map[string]any{"facet": "Acme.Jobs", "view": "job"}),
+			ref("a view's name outside the grammar", map[string]any{"facet": "acme.jobs", "view": "Job"}),
+			ref("a view that is no text", map[string]any{"facet": "acme.jobs", "view": 7}),
+			ref("not a map", "acme.jobs"),
 		})
 	return []any{words, titles, constraints, examples, refs, roleVectors(), effectVectors(), meaningVectors()}
 }
@@ -1200,8 +1217,8 @@ func watchedVectors() []any {
 
 func viewsVectors() O {
 	vs := hubfacetVectors("views", viewsIface(), viewsFacet(22),
-		"The canonical interface document of sparrow.views 2.2, which the library generates from the spec's contract: the types View (64) to Embed (93), the sigils 64 to 91 of the enums Intent, Control, Layout and Tone, Control's last value, hex, being 91, and service 0 Views with one method, 0 open, which takes an OpenView and returns a stream of View ([3, 64]); its flags are 0x10 (output end) and no other. The document is named sparrow.views, version \"2.2.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code.",
-		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 2.2.0, the interface's types, service and sigils, and implements the interface hash. It implements views/interface.",
+		"The canonical interface document of sparrow.views 2.3, which the library generates from the spec's contract: the types View (64) to Embed (93), the sigils 64 to 91 of the enums Intent, Control, Layout and Tone, Control's last value, hex, being 91, and service 0 Views with one method, 0 open, which takes an OpenView and returns a stream of View ([3, 64]); its flags are 0x10 (output end) and no other. The document is named sparrow.views, version \"2.3.0\", carries no annotations, and its method lists no errors, since every error it uses is a core code.",
+		"A hub's sparrow.views facet under facet ID 22 (the hub's choice): name sparrow.views, version 2.3.0, the interface's types, service and sigils, and implements the interface hash. It implements views/interface.",
 		"views.contract, schema.interfaces, schema.canonical_form", "views.serving.hub_facet.views_facet, schema.interfaces")
 	for _, c := range derivedCases() {
 		vs = append(vs, derivedVector(c.name, c.spec, c.desc, c.facet(), c.level, "", nil, vViewOf(c.want...)))

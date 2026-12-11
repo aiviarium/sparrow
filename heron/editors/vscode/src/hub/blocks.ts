@@ -2,8 +2,8 @@
 // read become the plain blocks of protocol.ts. Nothing here makes a call or
 // touches VS Code, so the tests compare these blocks for given views and results.
 import {
-  controlOf, kind, markdown, members, problem, shape, title, valueTitle, when,
-  type Badge, type Body, type Control, type Entry, type Facet, type FormEntry, type FormNode, type LinkNode, type Model, type Node, type RecordView, type Schema,
+  controlOf, itemsOf, kind, lookupOf, markdown, members, problem, shape, title, valueTitle, when,
+  type Badge, type Body, type Control, type Entry, type Facet, type FormEntry, type FormNode, type LinkNode, type Lookup, type Model, type Node, type RecordView, type Schema,
 } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { codicon, commandIcon } from "./icons";
 import type { BadgeV, Block, BodyV, CommandV, EntryFieldV, EntryV, FieldV, HeadingV, ProblemV, Spec } from "./protocol";
@@ -86,11 +86,18 @@ const bytesControls: string[] = ["hex", "text", "multiline", "markdown", "code",
 type TextControl = Extract<Spec, { k: "input" }>["control"];
 type BytesControl = Extract<Spec, { k: "bytes" }>["control"];
 
-/** How an entry of a type asks: by its `control` where the view names one, else by the type and its description. */
-export function specOf(m: Model, s: Schema, control?: Control, depth = 0): Spec {
+/**
+ * How an entry of a type asks: by its `control` where the view names one, else by the type and its description.
+ * `look` gives the key an entry of a key at `at`, the steps to it from the entry, asks for its things with
+ * (key_options): `/` and a member's name for a field or a variant, `/*` for a list's item, `/*k` and `/*v` for a
+ * map's key and value.
+ */
+export function specOf(m: Model, s: Schema, control?: Control, depth = 0, look?: (s: Schema, at: string) => string | undefined, at = ""): Spec {
   const u = shape(m, s);
   if (depth > deepest) return { k: "json" };
-  const sub = (c: Schema) => specOf(m, c, undefined, depth + 1);
+  const sub = (c: Schema, step: string) => specOf(m, c, undefined, depth + 1, look, at + step);
+  const key = look?.(s, at);
+  if (key !== undefined && (kind(u) === "text" || kind(u) === "number")) return { k: "input", control: kind(u) === "number" ? "number" : "text", ...(u.type === "integer" ? { integer: true } : {}), lookup: key };
   switch (kind(u)) {
     case "unit": return { k: "unit" };
     case "bool": return { k: "toggle" };
@@ -105,25 +112,46 @@ export function specOf(m: Model, s: Schema, control?: Control, depth = 0): Spec 
       return { k: "input", control: c && textControls.includes(c) ? (c as TextControl) : "text" };
     }
     case "struct":
-      return { k: "struct", fields: members(m, u).map(([name, , c]) => ({ name, label: title(c, name), help: help(m, c), required: u.required.includes(name), spec: sub(c) })) };
-    case "union": return { k: "union", variants: members(m, u).map(([name, , c]) => ({ name, label: title(c, name), help: help(m, c), spec: sub(c) })) };
-    case "list": return { k: "list", item: sub(u.items), max: u.maxItems };
+      return { k: "struct", fields: members(m, u).map(([name, , c]) => ({ name, label: title(c, name), help: help(m, c), required: u.required.includes(name), spec: sub(c, "/" + name) })) };
+    case "union": return { k: "union", variants: members(m, u).map(([name, , c]) => ({ name, label: title(c, name), help: help(m, c), spec: sub(c, "/" + name) })) };
+    case "list": return { k: "list", item: sub(itemsOf(m, s), "/*"), max: u.maxItems };
     case "map": {
       const pairs = !!u.items;
       const [ks, vs] = pairs ? u.items.prefixItems : [{ type: "string" }, u.additionalProperties];
-      return { k: "map", key: sub(ks), value: sub(vs), pairs, max: u.maxItems };
+      return { k: "map", key: sub(ks, "/*k"), value: sub(vs, "/*v"), pairs, max: u.maxItems };
     }
   }
   return { k: "json" };
 }
 
-/** The entries of a form: how each asks and what it starts with; `choices` hold the things a view's `options` give, by entry name. */
-export function entryFields(m: Model, node: Pick<FormNode, "entries">, start: Record<string, unknown> = {}, choices: Record<string, { title: string; value: unknown }[]> = {}): EntryFieldV[] {
-  return node.entries.map((e: FormEntry) => ({
-    name: e.name, label: e.label, help: e.help, required: e.required,
-    spec: choices[e.name] ? { k: "choice", options: choices[e.name] } : specOf(m, e.schema, e.lookup ? undefined : e.control),
-    ...(start[e.name] === undefined ? {} : { initial: start[e.name] }),
-    ...(e.lookup && !choices[e.name] ? { lookup: true } : {}), ...(e.head ? { head: true } : {}),
-  }));
+/** The entries of a form: how each asks and what it starts with; `choices` hold the things a view's `options` give, by entry name, several for a list (form_options). */
+export function entryFields(m: Model, node: Pick<FormNode, "entries" | "f">, start: Record<string, unknown> = {}, choices: Record<string, { title: string; value: unknown }[]> = {}): EntryFieldV[] {
+  return node.entries.map((e: FormEntry) => {
+    // The key an entry of a key inside it asks with: its own name, and the steps from it (key_options).
+    const look = (s: Schema, at: string) => (at ? (node.f && lookupOf(m, node.f, s) ? e.name + at : undefined) : e.lookup ? e.name : undefined);
+    const spec: Spec = choices[e.name]
+      ? { k: "choice", options: choices[e.name], ...(kind(shape(m, e.schema)) === "list" ? { many: true } : {}) }
+      : specOf(m, e.schema, e.control, 0, look);
+    return {
+      name: e.name, label: e.label, help: e.help, required: e.required, spec,
+      ...(start[e.name] === undefined ? {} : { initial: start[e.name] }), ...(e.head ? { head: true } : {}),
+    };
+  });
+}
+
+/** The lookup of the entry of a key a form's key names: an entry's own, or that of the part the steps after its name reach (specOf). */
+export function lookupAt(m: Model, f: Facet | undefined, entries: FormEntry[], key: string): Lookup | undefined {
+  const cut = key.indexOf("/");
+  const e = entries.find((y) => y.name === (cut < 0 ? key : key.slice(0, cut)));
+  if (!e || cut < 0) return e?.lookup;
+  let s: Schema | undefined = e.schema;
+  for (const step of key.slice(cut + 1).split("/")) {
+    if (!s) return undefined;
+    const u = shape(m, s);
+    if (step === "*") s = kind(u) === "list" ? itemsOf(m, s) : undefined;
+    else if (step === "*k" || step === "*v") s = kind(u) !== "map" ? undefined : u.items ? u.items.prefixItems[step === "*k" ? 0 : 1] : step === "*k" ? { type: "string" } : u.additionalProperties;
+    else s = members(m, u).find(([name]) => name === step)?.[2];
+  }
+  return s && f ? lookupOf(m, f, s) : undefined;
 }
 

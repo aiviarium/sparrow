@@ -224,16 +224,19 @@ var BytesFormats = map[string]bool{"password": true, "multiline": true, "hex": t
 
 // Ref is the thing of another facet a key names, as `sparrow.ref` gives it
 // (sparrow.views.descriptions.references): the facet that keeps it, by its
-// name as the view's own facet is named, and the name of its view of one.
+// name as the view's own facet is named, the name of its view of one and,
+// for one of several, how its keys start.
 type Ref struct {
-	Facet string `json:"facet"`
-	View  string `json:"view"`
+	Facet  string `json:"facet"`
+	View   string `json:"view"`
+	Prefix string `json:"prefix,omitempty"`
 }
 
-// FieldRef is the sparrow.ref of a field, or else of the alias it is of,
-// through optionals and aliases (sparrow.views.descriptions.references.reference).
-func FieldRef(types map[uint64]*schema.TypeDef, f *schema.Field) *Ref {
-	if r := RefOf(f.Annotations); r != nil {
+// FieldRefs is the sparrow.ref of a field or a variant, or else of the alias
+// it is of, through optionals and aliases
+// (sparrow.views.descriptions.references.reference).
+func FieldRefs(types map[uint64]*schema.TypeDef, f *schema.Field) []Ref {
+	if r := RefsOf(f.Annotations); r != nil {
 		return r
 	}
 	t := f.Type
@@ -246,7 +249,7 @@ func FieldRef(types map[uint64]*schema.TypeDef, f *schema.Field) *Ref {
 		if t.Kind != schema.RefNamed || td == nil || td.Kind != schema.KindAlias {
 			return nil
 		}
-		if r := RefOf(td.Annotations); r != nil {
+		if r := RefsOf(td.Annotations); r != nil {
 			return r
 		}
 		t = td.Target
@@ -254,15 +257,38 @@ func FieldRef(types map[uint64]*schema.TypeDef, f *schema.Field) *Ref {
 	return nil
 }
 
-// RefOf reads sparrow.ref of a field or an alias; nil when it is absent or
-// malformed, or names a facet or a view outside their grammars
+// RefsOf reads sparrow.ref of a field, a variant or an alias: one Ref, or a
+// list of them in which every one but the last has a prefix; nil where it is
+// absent or malformed, or names a facet or a view outside their grammars
 // (sparrow.views.descriptions.references.ref_types).
-func RefOf(ann schema.Annotations) *Ref {
+func RefsOf(ann schema.Annotations) []Ref {
 	raw, ok := ann[AnnotationRef]
 	if !ok {
 		return nil
 	}
 	d := cbor.NewDecoder(raw)
+	n, list := 1, false
+	if m, err := d.PeekMajor(); err == nil && m == cbor.MajorArray {
+		list = true
+		if n, err = d.ArrayHead(); err != nil || n == 0 {
+			return nil
+		}
+	}
+	out := make([]Ref, 0, n)
+	for i := 0; i < n; i++ {
+		r, ok := readRef(d)
+		if !ok || list && i < n-1 && r.Prefix == "" {
+			return nil
+		}
+		out = append(out, r)
+	}
+	if !d.Done() {
+		return nil
+	}
+	return out
+}
+
+func readRef(d *cbor.Decoder) (Ref, bool) {
 	var r Ref
 	n := 0
 	err := readMap(d, func(key string) (err error) {
@@ -273,15 +299,14 @@ func RefOf(ann schema.Annotations) *Ref {
 		case "view":
 			r.View, err = d.Text()
 			n++
+		case "prefix":
+			r.Prefix, err = d.Text()
 		default:
 			err = d.Skip()
 		}
 		return err
 	})
-	if err != nil || !d.Done() || n != 2 || !names.IsNodeID(r.Facet) || !ValidName(r.View) {
-		return nil
-	}
-	return &r
+	return r, err == nil && n == 2 && names.IsNodeID(r.Facet) && ValidName(r.View)
 }
 
 func count(d *cbor.Decoder) (*uint64, error) {

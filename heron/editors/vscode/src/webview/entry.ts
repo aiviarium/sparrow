@@ -24,8 +24,10 @@ function input(type: string, attrs: Record<string, string | number | undefined> 
 
 const placeholders: Record<string, string> = { time: "12:30:00Z", date_time: "2026-01-31T12:30:00Z" };
 
-/** An entry for the values of a spec, starting with `init`. */
-export function field(spec: Spec, init: unknown, required = true): Field {
+/** An entry for the values of a spec, starting with `init`; `look` asks for the things an entry of a key inside it may be. */
+export function field(spec: Spec, init: unknown, required = true, look?: Lookup): Field {
+  if (spec.k === "input" && spec.lookup && look) return lookupField(spec, init, required, spec.lookup, look);
+  const sub = (x: Spec, v: unknown, req = true) => field(x, v, req, look);
   switch (spec.k) {
     case "unit": return { el: h("span"), get: () => null };
     case "toggle": {
@@ -80,13 +82,17 @@ export function field(spec: Spec, init: unknown, required = true): Field {
       return { el: i, get: () => data, control: i };
     }
     case "choice": {
+      // Of a list, several, whose values it takes in the order the options came (form_options).
       const s = h("select") as HTMLSelectElement;
+      s.multiple = !!spec.many;
+      const was = spec.many && Array.isArray(init) ? init : [init];
       spec.options.forEach((o, n) => {
         const op = h("option", "", o.title) as HTMLOptionElement;
         op.value = String(n);
-        op.selected = same(o.value, init);
+        op.selected = was.some((x) => same(o.value, x));
         s.append(op);
       });
+      if (spec.many) return { el: s, get: () => Array.from(s.selectedOptions, (o) => spec.options[Number(o.value)].value), control: s };
       return { el: s, get: () => spec.options[Number(s.value)]?.value, control: s };
     }
     case "input": {
@@ -105,7 +111,7 @@ export function field(spec: Spec, init: unknown, required = true): Field {
       return { el: i, get: () => (i.value === "" && !required ? undefined : i.value), control: i };
     }
     case "struct": {
-      const rows = spec.fields.map((f) => ({ name: f.name, row: row(f.label, f.help, field(f.spec, (init as Record<string, unknown> | undefined)?.[f.name], f.required), f.required, (init as Record<string, unknown> | undefined)?.[f.name] !== undefined) }));
+      const rows = spec.fields.map((f) => ({ name: f.name, row: row(f.label, f.help, sub(f.spec, (init as Record<string, unknown> | undefined)?.[f.name], f.required), f.required, (init as Record<string, unknown> | undefined)?.[f.name] !== undefined) }));
       return {
         el: h("fieldset", "group", ...rows.map((r) => r.row.el)),
         get: () => Object.fromEntries(rows.map((r) => [r.name, r.row.get()]).filter((x) => x[1] !== undefined)),
@@ -122,27 +128,27 @@ export function field(spec: Spec, init: unknown, required = true): Field {
         sel.append(op);
       });
       const holder = h("div", "variant");
-      let sub: Field | undefined;
+      let got: Field | undefined;
       const pick = (start: unknown) => {
         const v = spec.variants.find((x) => x.name === sel.value);
         if (!v) return;
-        sub = field(v.spec, start);
-        holder.replaceChildren(...[v.help && h("small", "help", v.help), sub.el].filter((k): k is HTMLElement => !!k));
+        got = sub(v.spec, start);
+        holder.replaceChildren(...[v.help && h("small", "help", v.help), got.el].filter((k): k is HTMLElement => !!k));
       };
       sel.addEventListener("change", () => pick(undefined));
       pick(was[sel.value]);
-      return { el: h("div", "union", sel, holder), get: () => (sub ? { [sel.value]: sub.get() } : undefined) };
+      return { el: h("div", "union", sel, holder), get: () => (got ? { [sel.value]: got.get() } : undefined) };
     }
     case "list": {
-      const m = many(Array.isArray(init) ? init : [], (v) => field(spec.item, v), spec.max);
+      const m = many(Array.isArray(init) ? init : [], (v) => sub(spec.item, v), spec.max);
       return { el: m.el, get: m.get };
     }
     case "map": {
       const pairs = spec.pairs;
       const start = pairs ? (Array.isArray(init) ? init : []) : Object.entries((init && typeof init === "object" ? init : {}) as object);
       const m = many(start, (p: [unknown, unknown] = [undefined, undefined]) => {
-        const k = field(spec.key, p[0]);
-        const v = field(spec.value, p[1]);
+        const k = sub(spec.key, p[0]);
+        const v = sub(spec.value, p[1]);
         return { el: h("span", "pair", k.el, v.el), get: () => [k.get(), v.get()] };
       }, spec.max);
       return { el: m.el, get: () => (pairs ? m.get() : Object.fromEntries(m.get() as [string, unknown][])) };
@@ -208,7 +214,7 @@ export function row(label: string, help: string | undefined, f: Field, required:
 /** What a page does for an entry of a key: asks the host for its things, and is told them by `fill`. */
 export interface Lookup {
   ask(entry: string, text: string): void;
-  /** Where the things the host tells go, by entry name. */
+  /** Where the things the host tells go, by the entry's lookup key: every entry of that key, as the items of a list. */
   fills: Map<string, (options: ChoiceV[], search: boolean) => void>;
 }
 
@@ -222,7 +228,9 @@ function lookupField(spec: Spec, init: unknown, required: boolean, name: string,
   let asked = false;
   let search = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const before = look.fills.get(name);
   look.fills.set(name, (options, narrows) => {
+    before?.(options, narrows);
     search = narrows;
     list.replaceChildren(...options.map((o) => {
       const op = h("option", "", o.title) as HTMLOptionElement;
@@ -245,7 +253,7 @@ function lookupField(spec: Spec, init: unknown, required: boolean, name: string,
 export function entries(list: EntryFieldV[], was: Record<string, unknown>, title: string, look?: Lookup): { els: Kid[]; read(): Record<string, unknown> } {
   const rows = list.map((e) => {
     const init = was[e.name] ?? e.initial;
-    const f = e.lookup && look ? lookupField(e.spec, init, e.required, e.name, look) : field(e.spec, init, e.required);
+    const f = field(e.spec, init, e.required, look);
     return { name: e.name, row: row(e.name ? e.label : e.label || title, e.help, f, e.required, init !== undefined) };
   });
   return { els: rows.map((r) => r.row.el), read: () => Object.fromEntries(rows.map((r) => [r.name, r.row.get()])) };

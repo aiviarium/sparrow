@@ -29,6 +29,8 @@ export interface Method {
   /** The route of its default call: a POST with the input as JSON. */
   path: string
   name: string
+  /** The name of its service. */
+  service?: string
   title: string
   description?: string
   idempotent: boolean
@@ -40,12 +42,14 @@ export interface Method {
   outStream: boolean
   /** A download: the media type of the bytes it answers, which the transport gives as `Download`. */
   download?: string
+  /** A download whose output is a struct: the name of its field that is the bytes; the rest of the output the transport gives as the `Download`'s `rest`. */
+  downloadField?: string
   /** An upload: the name of the field of its input that is a byte stream, empty where the input is one; that field's value is the bytes, base64. */
   upload?: string
 }
 
 /** The answer of a download: its bytes and their media type. */
-export interface Download { type: string; bytes: Uint8Array }
+export interface Download { type: string; bytes?: Uint8Array; rest?: any }
 
 export interface Facet {
   name: string
@@ -61,6 +65,8 @@ export interface Facet {
   views?: string[]
   /** The name of the interface it implements, where the document names one. */
   iface?: string
+  /** A facet a client works through, which a list of facets leaves out. */
+  unlisted?: boolean
   /** The code assets of its manifest. */
   code: CodeEntry[]
   methods: { [id: number]: Method }
@@ -125,7 +131,12 @@ export interface TabsNode { t: 'tabs'; tabs: SectionNode[] }
 /** A way to another view, of the same facet or of `facet`, a listed name; `input` is what the view takes, typed by it where it has no `type`. */
 export interface LinkNode { t: 'link'; facet?: string; view: string; label: string; icon?: string; input?: { type?: number; schema?: Schema; value: any } }
 /** Where the things an entry of a key chooses among are: a facet, and the view a reference names or the alias that keys the things. */
-export interface Lookup { facet: string; view?: string; alias?: number }
+/** One place an entry of a key finds things: a facet's view of a reference, with the prefix of its keys and the facet's title where there are several, or the facet's own things of a key alias. */
+export interface LookupTarget { facet: string; view?: string; alias?: number; prefix?: string; title?: string }
+/** Where an entry of a key finds the things it chooses among (key_options). */
+export interface Lookup { targets: LookupTarget[] }
+/** A reference to another facet's view of a thing, with the prefix its keys start with where there are several. */
+export interface Ref { facet: string; view: string; prefix?: string }
 /** A value as it is: of a call, or of the item at hand (`value`, with no `me`). */
 export interface ShowNode { t: 'show'; me?: Method; input?: any; value?: any; schema: Schema; display?: DisplayJson; f: Facet; at: At }
 
@@ -381,11 +392,16 @@ export function effectOf(name: string): Effect
 /** What the document says of each facet the caller sees: its methods by MethodId, its types by TypeId. */
 export function describe(doc: any): Model
 /** The facets a person can open: all but the hub's own `sparrow.views`. */
+export function methodNamed(f: Facet | undefined, name: string): { me: Method; code?: undefined; detail?: undefined } | { me?: undefined; code: 'invalid_argument' | 'not_found'; detail: string }
+export function callName(me: Method): string
+
 export function listed(m: Pick<Model, 'facets'>): Facet[]
 /** The interfaces two or more listed facets implement, other than Sparrow's own, with those facets' names. */
 export function interfaces(m: Pick<Model, 'facets'>): Map<string, string[]>
 /** The facets to list for a filter, in groups: by interface where several implement one, else by the dotted prefix of their names. */
-export function groups(m: Pick<Model, 'facets'>, filter?: string): ({ prefix: string; iface?: undefined; names: string[] } | { iface: string; prefix?: undefined; names: string[] })[]
+export function ifaceTitle(m: Pick<Model, 'facets'>, iface: string, names: string[]): string
+
+export function groups(m: Pick<Model, 'facets'>, filter?: string): ({ prefix: string; iface?: undefined; names: string[] } | { iface: string; title: string; count: number; prefix?: undefined; names: string[] })[]
 /** What the fragment of an address names: the facet, the view, the view's input and whether the explorer is open. */
 export function routeOf(hash: string): { facet: string; view: string; api: boolean; input?: { type?: number; value: any } }
 /** The fragment that names a route; routeOf reads it back. */
@@ -418,7 +434,9 @@ export function rolesOf(m: Model, thing: Schema): { [role in Role]?: Path[] }
 /** The facet a name names, with the `<link-id>/` steps of the view's own facet; none where the caller's schema lists none. */
 export function namedFacet(m: Model, f: Facet, name: any): string | undefined
 /** The `x-sparrow-ref` of a field's schema or its aliases, where its type can be a key. */
-export function refOf(m: Model, s: Schema): { facet: string; view: string } | undefined
+export function refsOf(m: Model, s: Schema): Ref[]
+export function refFor(refs: Ref[], v: any): Ref | undefined
+export function itemsOf(m: Model, s: Schema): Schema
 /** The way a value leads to another facet's view, where it does: a reference, or a facet's name of role `facet`. */
 export function linkOf(m: Model, f: Facet | undefined, s: Schema | undefined, v: any): LinkNode | undefined
 /** The tone of a value of an enum or a union, where the type gives it one. */
@@ -427,6 +445,7 @@ export function toneOf(m: Model, s: Schema, v: any): Tone | undefined
 export function badge(m: Model, s: Schema, v: any): Badge
 /** A number with its unit: bytes, durations, shares and counts. */
 export function amount(unit: string | undefined, n: number): string
+export function unitOf(m: Model, s: Schema): string | undefined
 /** A timestamp for a person: the time from now within a week of it, else the time in their zone; `full` is the time in full. */
 export function when(v: string, now?: number, locale?: string): { text: string; full: string }
 /** A value as one line of text, by its type. */
@@ -441,6 +460,7 @@ export function toHex(bytes: Uint8Array): string
 export function fromHex(text: string): Uint8Array | undefined
 /** The name a download is saved under: the method's title and the extension of its media type. */
 export function fileName(me: Method, type?: string): string
+export function downloaded(me: Method, status: number, type: string | null | undefined, rest: string | null | undefined, bytes: Uint8Array): Download
 /** A body of a media type, ready to draw; HTML is for the renderer to sanitize. */
 export function bodyOf(mediaType: string, v: string, bytes?: boolean): Body
 /** A text of CommonMark as blocks of plain data, with no raw HTML and only safe links. */
@@ -454,10 +474,12 @@ export function plan(m: Model, f: Facet, elements: ElementJson[], at?: At): Node
 export function planView(m: Model, f: Facet, v: ViewJson, input?: (Typed & { type: number }) | { type?: undefined; value: any }): ViewNode
 /** The control an entry asks with, by its type and description. */
 export function controlOf(m: Model, s: Schema): Control | undefined
-/** The collection of a facet's main view whose things an entry's lookup offers; none where there is none, or its call needs a filter. */
-export function lookupIn(m: Model, lookup: Lookup, main: ViewJson | undefined): CollectionNode | undefined
+/** Where an entry of a type finds the things it chooses among, where the type is a key. */
+export function lookupOf(m: Model, f: Facet, s: Schema): Lookup | undefined
+/** The collection of a facet's main view whose things a target of an entry's lookup offers; none where there is none, or its call needs a filter. */
+export function lookupIn(m: Model, target: LookupTarget, main: ViewJson | undefined): CollectionNode | undefined
 /** The things to choose among, from entries: each by its title, with its key. */
-export function choicesOf(entries: Entry[]): { title: string; value: any }[]
+export function choicesOf(entries: Entry[], target?: LookupTarget): { title: string; value: any }[]
 /** The values a form's entries start with, by entry name, from the item its `initial` reads. */
 export function startValues(m: Model, node: FormNode, item?: Typed): { [name: string]: any }
 /** The input a form's call is made with, from what was entered by entry name. */

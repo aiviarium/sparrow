@@ -1,7 +1,7 @@
 // The calls a view keeps running, the same for a tree and for a webview: a
 // result or the items of a stream read into what to show, with the state of
 // the call beside it.
-import { choicesOf, emptyFilters, entriesOf, inputOf, keep, lookupIn, nextToken, type CollectionNode, type Entry, type Facet, type Lookup, type Method, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { choicesOf, emptyFilters, entriesOf, inputOf, keep, lookupIn, nextToken, type CollectionNode, type Entry, type Facet, type Lookup, type LookupTarget, type Method, type ViewJson } from "../../../../../go/cmd/sparrow/shell/view.js";
 import { problemV } from "./blocks";
 import type { Calls, Hub } from "./hub";
 import type { ChoiceV, Status } from "./protocol";
@@ -166,18 +166,23 @@ export class Lookups {
     private readonly main: ((facet: string) => Promise<ViewJson | undefined>) | undefined,
   ) {}
 
-  /** The things an entry's lookup offers, narrowed by `query` where its collection has a search; none where there are none to offer. */
+  /** The things an entry's lookup offers, from each of its targets, narrowed by `query` where a collection has a search; none where there are none to offer. */
   async choices(lookup: Lookup, query = ""): Promise<{ options: ChoiceV[]; search: boolean } | undefined> {
+    const got = (await Promise.all(lookup.targets.map((t) => this.of(t, query)))).filter((x) => x !== undefined);
+    return got.length ? { options: got.flatMap((x) => x.options), search: got.some((x) => x.search) } : undefined;
+  }
+
+  private async of(target: LookupTarget, query: string): Promise<{ options: ChoiceV[]; search: boolean } | undefined> {
     const main = this.main;
     if (!main) return undefined;
-    const key = JSON.stringify(lookup);
+    const key = JSON.stringify(target);
     let at = this.found.get(key);
-    if (!at) this.found.set(key, (at = main(lookup.facet).then((v) => lookupIn(this.calls.model, lookup, v))));
+    if (!at) this.found.set(key, (at = main(target.facet).then((v) => lookupIn(this.calls.model, target, v))));
     const c = await at;
     if (!c || c.stream) return undefined;
     const feed = new CollectionFeed(this.calls, c, () => {});
     if (c.query && query.trim()) feed.query = query.trim();
     await feed.load();
-    return feed.status.state === "done" ? { options: choicesOf(feed.entries), search: !!c.query } : undefined;
+    return feed.status.state === "done" ? { options: choicesOf(feed.entries, target), search: !!c.query } : undefined;
   }
 }

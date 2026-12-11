@@ -247,12 +247,13 @@ rendering: section {
     }
 
     form_options: rule(parts.renderer) {
-      must {{ draw an entry with `options` as a choice among the things its collection gives, each by its [entry](#views.rendering.collections.thing_entry)'s title, and set the entry to the chosen thing's key }}
+      must {{ draw an entry with `options` as a choice among the things its collection gives, each by its [entry](#views.rendering.collections.thing_entry)'s title, and set the entry to the chosen thing's key; and an entry with `options` of a list or a set as a choice of several of them, set to their keys in the order the things came }}
+      then {{ a form that adds members to a group lists the people to choose, and sends the keys of those chosen }}
     }
 
     key_options: rule(parts.renderer) {
-      must {{ offer, for an entry without `options` whose type is a thing's [key type](#views.descriptions.roles.key_type), the things of the first collection of that thing the facet's main view holds, and for an entry of a [reference](#views.descriptions.references.reference), the things of the first collection of the main view of its named facet whose `open` links to its `view`, as its choices, each by its entry's title and taking its key, while letting the person type a key; read those things no sooner than the person turns to the entry, and, where that collection has a `query`, again with what the person types as its query; and offer none where that collection's call needs a filter the person hasn't set }}
-      then {{ a person picks a host, a user or a group by name where a form asks for its key, in the facet that keeps them }}
+      must {{ offer, for an entry without `options`, and for each entry within it, an item of a list or a set, a key or a value of a map, a field of a struct and the value of a union's variant, whose type is a thing's [key type](#views.descriptions.roles.key_type), the things of the first collection of that thing the facet's main view holds, and for one whose values are [references](#views.descriptions.references.reference), for each of its refs, the things of the first collection of the main view of the ref's named facet whose `open` links to its `view`, whose keys start with its `prefix`, as its choices, each by its entry's title, with its facet's [title](#views.descriptions.title) beside it where there are several refs, and taking its key, while letting the person type a key; read those things no sooner than the person turns to the entry, and, where that collection has a `query`, again with what the person types as its query; and offer none of a collection whose call needs a filter the person hasn't set }}
+      then {{ a person picks a host, a user or a group by name where a form asks for its key, in the facet that keeps them, for one value as for each of a list, and for a principal among the users and the groups at once }}
     }
 
     form_initial: rule(parts.renderer) {
@@ -293,8 +294,9 @@ rendering: section {
     }
 
     downloads: rule(parts.renderer) {
-      when {{ the call of a `form` or `action` whose method's output is a byte stream succeeds }}
-      must {{ offer its bytes to the person to save as a file, named with the method's [title](#views.descriptions.title) and the file name extension of the method's `sparrow.media_type`, or else as `application/octet-stream`, and draw no `result` and open no `then` }}
+      when {{ the call of a `form` or `action` whose method is a [download](#views.derived.download) succeeds }}
+      must {{ offer its bytes to the person to save as a file, named with the method's [title](#views.descriptions.title) and the file name extension of the method's `sparrow.media_type`, or else as `application/octet-stream`, or say that it gave none where its result's byte stream field is absent; draw, for a result that is a struct, its other fields as its `result` says, the result the item at hand; and open no `then` }}
+      then {{ a backup is saved with its details shown beside it, and a file read with what the facet says of the file }}
     }
 
     uploads: rule(parts.renderer) {
@@ -344,13 +346,22 @@ rendering: section {
       should {{ list the facets a person can open by their [titles](#views.descriptions.title), each with its `sparrow.icon` where it has one and its version, and let a person narrow the list by name, title and description }}
     }
 
+    @display("Facet a client works through")
+    client_facet: term {{
+      One of the hub's own facets that every session may call to work, `sparrow.views`,
+      `sparrow.interfaces` and `sparrow.nodes`; or any facet that neither brings an
+      [authored view](#views.serving.authored_views) nor builds its own, and whose derived main
+      view, for a caller who may call every method it has, has nothing in its `body`: a facet
+      a client calls to do its work, with no view of its own for a person to open.
+    }}
+
     views_facet_unlisted: rule(parts.renderer) {
-      must {{ leave the hub's `sparrow.views` facet out of a list of facets to open }}
-      then {{ the facet views are opened through is no facet a person opens, and none of its views fails for want of the facet it names }}
+      must {{ leave the hub's `sparrow.views` facet, and every other [facet a client works through](#views.rendering.finding.client_facet), as far as the renderer can tell, out of a list of facets to open, while still opening one at the address it is opened at }}
+      then {{ the facets views are opened through and that clients use to work are no facets a person opens, and none of their views fails for want of the facet it names }}
     }
 
     facets_by_interface: rule(parts.renderer) {
-      must {{ list the facets that implement one interface, where two or more of those listed do and the interface is none of Sparrow's own, whose names start with `sparrow.`, under one entry named with the interface's name, as the schema's `sparrow.interfaces` or the [OpenAPI](#bridges.http.openapi) document's `x-sparrow-interface` gives it, with each facet under it by its own title and icon }}
+      must {{ list the facets that implement one interface, where two or more of those listed do and the interface is none of Sparrow's own, whose names start with `sparrow.`, under one entry named with the interface's title, the [title](#views.descriptions.title) that every one of those facets with a `sparrow.title` of its own has, where there is such a title, or else with the interface's name, as the schema's `sparrow.interfaces` or the [OpenAPI](#bridges.http.openapi) document's `x-sparrow-interface` gives it, with the number of those facets beside it and each facet under it by its own title and icon }}
       then {{ a facet for each of many machines is found under its interface, by the machine's name }}
     }
 
@@ -404,6 +415,11 @@ rendering: section {
     | | a `collection` whose lister requires `space: String`                                         | opens it, then sets `s_1`, presses | none, then the lister with `{"space": "s_1"}`                           |
     | | an `action` of `exportNotes`, whose output is `[4]`                                          | presses                       | `exportNotes`, its bytes offered to save                                       |
     | | a `form` of `importNotes(file: [4], folder: String)`                                         | picks a file, sets `inbox`, presses | `importNotes` with `{"folder": "inbox"}` and the file's bytes as `file`  |
+    | | an `action` of `backup`, whose output is `Backup { name: String, data: [4] }`                | presses                       | `backup`, its bytes offered to save and its `name` shown                       |
+    | | a `form` of `addMembers(group: GroupId, members: List(UserId))`, `members` with `options` of a users collection | chooses `u_1` and `u_2`, presses | `addMembers` with the group and `{"members": ["u_1", "u_2"]}`         |
+    | | an `action` on an entry of a user, of `addMembers` with `set` `[1]` from the item's `[0]`     | presses                       | `addMembers` with `{"members": ["u_1"]}` and the group                         |
+    | | a `form` of `grant(principal: Member)`, `Member` with the refs to `acme.users` by `user:` and `acme.groups` by `group:` | turns to its entry | the `open` of the main views of both, then their collections' calls  |
+    | | a `form` of `addMembers`, without `options`, `UserId` with the `sparrow.ref` of `acme.users` | adds an item, turns to it     | the `open` of the main view of `acme.users`, then its collection's call         |
 
     published_cases: rule {
       must {{ publish, as a reference implementation, test vectors for renderers, covering at least the [canonical cases](#views.rendering.cases) }}

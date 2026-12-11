@@ -327,6 +327,9 @@ test('numbers are drawn with their units, and a time within a week as the time f
   assert.equal(when('2026-05-01T12:00:00Z', now, 'en').text, when('2026-05-01T12:00:00Z', now, 'en').full) // older than a week: the time itself
   assert.deepEqual(draw(tm, tf, stamp, '2026-06-10T09:00:00Z'), { k: 'time', v: '2026-06-10T09:00:00Z' })
   assert.equal(draw(tm, tf, { type: 'integer', 'x-sparrow-unit': 'By' }, 2048).v, '2 kB')
+  // An optional field's unit is on the schema that wraps its type, as the hub writes it.
+  const optional = (unit) => ({ anyOf: [{ type: 'number' }, { type: 'null' }], 'x-sparrow-unit': unit })
+  assert.deepEqual([[optional('By'), 99304964096], [optional('1'), 0.25], [optional('ms'), 98754310]].map(([s, v]) => draw(tm, tf, s, v).v), ['99.3 GB', '25%', '1.1 d'])
 })
 
 test('an entry asks as its control says, or else by its type and description', () => {

@@ -45,8 +45,13 @@ const invalid = (message: string) => new SparrowError(Status.invalid_argument, m
 export function openChannel(session: Session, facetName: string, method: string, input: unknown, sink: ChannelSink, signal: AbortSignal, protocol: JsonProtocol = 'http'): Channel {
   const facet = session.peerFacet(facetName);
   if (!facet) throw new SparrowError(Status.unimplemented, `the hub has no facet ${JSON.stringify(facetName)}`);
-  const found = schema.findMethodByName(facet, method);
-  if (!found) throw new SparrowError(Status.unimplemented, `facet ${facet.name} has no method ${JSON.stringify(method)}`);
+  let found;
+  try {
+    found = schema.findMethodByName(facet, method);
+  } catch (e) {
+    throw invalid((e as Error).message);
+  }
+  if (!found) throw new SparrowError(Status.not_found, `facet ${facet.name} has no method ${JSON.stringify(method)}`);
   const m = found.method;
   const form = formOf(facet, protocol);
   // A result names its byte streams once it arrives, and their bytes may arrive before it: they can't be told apart as they come.

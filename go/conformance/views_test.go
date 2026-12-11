@@ -196,13 +196,13 @@ func TestViewDescriptions(t *testing.T) {
 	each(t, "views.json", func(t *testing.T, v vectors.Vector) {
 		var rows []struct {
 			Annotation string          `json:"annotation_cbor"`
-			Ref        json.RawMessage `json:"ref"`
+			Refs       json.RawMessage `json:"refs"`
 			Note       string          `json:"note"`
 		}
 		v.Into("entries", &rows)
 		for _, r := range rows {
 			t.Run(r.Note, func(t *testing.T) {
-				sameJSON(t, viewsiface.RefOf(annotationOf(viewsiface.AnnotationRef, &r.Annotation)), r.Ref)
+				sameJSON(t, viewsiface.RefsOf(annotationOf(viewsiface.AnnotationRef, &r.Annotation)), r.Refs)
 			})
 		}
 	}, "ref_table")

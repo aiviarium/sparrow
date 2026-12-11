@@ -95,7 +95,9 @@ CodeCall: type {
   /// The facet, by the name the hub lists it under; the code's own when
   /// left out.
   facet?: String
-  /// The method's name in the facet's schema, as `listNotes`.
+  /// The method's name: its service's name, a dot and its own, as
+  /// `Notes.listNotes`, or its own alone, as `listNotes`, where no other
+  /// service of the facet has a method of that name.
   method: String
   /// The method's input, in JSON form.
   input?: Any

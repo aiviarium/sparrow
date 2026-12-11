@@ -33,7 +33,8 @@ export type TreeNode =
   | { kind: "hub"; url: string; state: "anonymous" | "signed in" }
   | { kind: "facet"; hub: string; facet: Facet }
   /** The facets of an interface that several implement, as one facet for each machine (facets_by_interface). */
-  | { kind: "iface"; hub: string; name: string; facets: Facet[] }
+  /** The facets of an interface several implement, under the interface's title (facets_by_interface). */
+  | { kind: "iface"; hub: string; name: string; title: string; facets: Facet[] }
   | CollectionItem
   | EntryItem
   | { kind: "more"; collection: CollectionItem }
@@ -89,7 +90,7 @@ export function itemOf(n: TreeNode): ItemInfo {
     }
     case "iface":
       return {
-        id: `iface:${n.hub}|${n.name}`, label: n.name, description: String(n.facets.length), tooltip: `**${n.name}**, ${n.facets.length} facets`,
+        id: `iface:${n.hub}|${n.name}`, label: n.title, description: String(n.facets.length), tooltip: `**${n.title}**, ${n.facets.length} facets implementing ${n.name}`,
         icon: "symbol-interface", collapsible: "collapsed", contextValue: "interface",
       };
     case "collection": {

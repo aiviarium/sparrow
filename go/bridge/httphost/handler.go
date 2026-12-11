@@ -22,6 +22,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/aiviarium/sparrow/go/admin"
 	"github.com/aiviarium/sparrow/go/bridge"
@@ -198,7 +200,7 @@ func (b *Handler) call(w http.ResponseWriter, r *http.Request, s *session.Sessio
 		fail(w, t, err)
 		return
 	}
-	if t.m.Download {
+	if t.m.Download != nil {
 		bytesCall(w, r, s, t, jn, in)
 		return
 	}
@@ -283,7 +285,7 @@ func bytesCall(w http.ResponseWriter, r *http.Request, s *session.Session, t *ta
 			return
 		}
 	}
-	if !m.Download {
+	if m.Download == nil {
 		out, err := cc.Response(ctx)
 		if err != nil {
 			fail(w, t, err)
@@ -292,9 +294,28 @@ func bytesCall(w http.ResponseWriter, r *http.Request, s *session.Session, t *ta
 		answer(w, t, jn.Write(m.Output, out))
 		return
 	}
+	tok := uint64(0)
+	if len(m.Download) > 0 {
+		out, err := cc.Response(ctx)
+		if err != nil {
+			fail(w, t, err)
+			return
+		}
+		st := t.bf.Struct(m.Def.Output)
+		rest, _ := jn.Write(m.Output, out).(map[string]any)
+		delete(rest, jn.FieldName(st, st.Field(m.Download[0])))
+		w.Header().Set("Sparrow-Output", asciiJSON(rest))
+		o, _ := out.(value.Struct)
+		b, ok := o[m.Download[0]].(value.Token)
+		if !ok {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		tok = uint64(b)
+	}
 	// The response begins with the first bytes or the end, so an error before
 	// them is an answer of its own; one after them cuts the body short.
-	down := cc.Reader(0)
+	down := cc.Reader(tok)
 	buf := make([]byte, 32<<10)
 	n, err := down.ReadContext(ctx, buf)
 	if err != nil && err != io.EOF {
@@ -315,6 +336,23 @@ func bytesCall(w http.ResponseWriter, r *http.Request, s *session.Session, t *ta
 			panic(http.ErrAbortHandler) // the stream failed: the client sees the body cut short
 		}
 	}
+}
+
+// asciiJSON is v in JSON with every character beyond ASCII escaped, as a
+// header carries it (sparrow.bridges.http.host.byte_routes).
+func asciiJSON(v any) string {
+	raw, _ := json.Marshal(v)
+	var b strings.Builder
+	for _, c := range string(raw) {
+		if c < utf8.RuneSelf {
+			b.WriteRune(c)
+			continue
+		}
+		for _, u := range utf16.Encode([]rune{c}) {
+			fmt.Fprintf(&b, `\u%04x`, u)
+		}
+	}
+	return b.String()
 }
 
 // uploadToken is the byte token of an upload's field, the one token its call

@@ -372,7 +372,7 @@ func TestWatchDisplayDiagnostics(t *testing.T) {
 // its commands.
 const notesTree = shead + `
 notes: service {
-  list_notes(query?: String, page_token?: String): call(NotePage)
+  list_notes(query?: String, page_token?: String, state?: NoteState): call(NotePage)
   get_note(id: NoteId): call(Note)
   update_note(id: NoteId, title?: String): call(Note)
   delete_note(id: NoteId): call
@@ -429,6 +429,7 @@ acme_notes: sparrow.facet("acme.notes", case = camel) {
         actions = [{action = {call = {method = delete_note, set = [{to = [id], from = {item = [id]}}]}, intent = destructive, icon = "trash"}}],
         add = {call = {method = update_note}, label = "New"},
         query = [query],
+        filters = [{path = [state], label = "State"}],
         page = {token = [page_token], next = [next_page_token]},
         empty = "No notes yet.",
       }},
@@ -491,7 +492,7 @@ func TestAuthoredThingViews(t *testing.T) {
 					Actions: []viewsiface.Element{{Tag: viewsiface.ElementAction, Action: viewsiface.Action{
 						Call: viewsiface.Call{Method: del, Set: []viewsiface.Assign{fromItem([]uint64{0}, 0)}}, Icon: "trash", Intent: viewsiface.IntentDestructive}}},
 					Add:   &viewsiface.Form{Action: viewsiface.Action{Call: viewsiface.Call{Method: update}, Label: "New"}},
-					Query: []uint64{0}, Page: &viewsiface.Paging{Token: []uint64{1}, Next: []uint64{1}}, Empty: "No notes yet."}},
+					Query: []uint64{0}, Filters: []viewsiface.FormField{{Path: []uint64{2}, Label: "State"}}, Page: &viewsiface.Paging{Token: []uint64{1}, Next: []uint64{1}}, Empty: "No notes yet."}},
 				{Tag: viewsiface.ElementMetric, Metric: viewsiface.Metric{Call: &viewsiface.Call{Method: stats}, Path: []uint64{0}, Of: []uint64{1}, Label: "Used"}},
 				{Tag: viewsiface.ElementNotice, Notice: viewsiface.Notice{Tone: viewsiface.ToneCaution, Title: "Careful", Text: "Notes are public."}},
 				{Tag: viewsiface.ElementTabs, Tabs: []viewsiface.Section{
@@ -530,6 +531,7 @@ func TestThingViewDiagnostics(t *testing.T) {
 		`{collection = {call = {method = list_notes}, remove = [notes]}}`:                                                 "remove is for the items of a stream",
 		`{collection = {call = {method = list_notes}, query = [nope]}}`:                                                   "ListNotesInput has no member nope",
 		`{collection = {call = {method = list_notes}, page = {token = [page_token]}}}`:                                    "a page has a token and a next",
+		`{collection = {call = {method = list_notes}, filters = [{path = [nope]}]}}`:                                      "ListNotesInput has no member nope",
 		`{form = {call = {method = update_note}, fields = [{label = "x"}]}}`:                                              "a field has a path",
 		`{form = {call = {method = update_note}, fields = [{path = [title], control = knob}]}}`:                           "a control is one of text, multiline",
 		`{form = {call = {method = update_note}, load = {method = get_note, set = [{to = [id], from = {item = [id]}}]}}}`: "the item at hand has no member id: there is no value to follow it from",

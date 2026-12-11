@@ -91,6 +91,9 @@ func OpenAPI(sc *schema.Schema, anonymous bool, assetViews func(*schema.Facet) [
 				tag["x-sparrow-views"] = names
 			}
 		}
+		if unlisted(d.f, assetViews) {
+			tag["x-sparrow-unlisted"] = true
+		}
 		if code != nil {
 			if c := codeEntries(code(d.f)); len(c) > 0 {
 				tag["x-sparrow-code"] = c
@@ -105,8 +108,9 @@ func OpenAPI(sc *schema.Schema, anonymous bool, assetViews func(*schema.Facet) [
 			if m.Default == nil {
 				continue
 			}
-			op := d.operation(m, m.Default, d.f.Name+"/"+m.Def.Name)
+			op := d.operation(m, m.Default, d.f.Name+"/"+d.callName(m))
 			op["x-sparrow-method"] = m.Def.ID
+			op["x-sparrow-service"] = m.Service.Name
 			if m.Def.Flags&schema.MethodIdempotent != 0 {
 				op["x-sparrow-idempotent"] = true
 			}
@@ -123,7 +127,7 @@ func OpenAPI(sc *schema.Schema, anonymous bool, assetViews func(*schema.Facet) [
 						p.WriteString("{" + s.Param + "}")
 					}
 				}
-				d.add(paths, "/sparrow/http/"+d.f.Name+p.String(), strings.ToLower(m.Route.Verb), d.operation(m, m.Route, d.f.Name+"/"+m.Def.Name+"/http"))
+				d.add(paths, "/sparrow/http/"+d.f.Name+p.String(), strings.ToLower(m.Route.Verb), d.operation(m, m.Route, d.f.Name+"/"+d.callName(m)+"/http"))
 			}
 		}
 	}
@@ -173,6 +177,20 @@ func (d *facetDoc) title() string {
 		return s
 	}
 	return d.f.Name
+}
+
+// unlisted reports whether a renderer leaves a facet out of the facets to
+// open: a facet a client works through
+// (sparrow.views.rendering.finding.client_facet).
+func unlisted(f *schema.Facet, assetViews func(*schema.Facet) []string) bool {
+	switch f.Name {
+	case "sparrow.views", "sparrow.interfaces", "sparrow.nodes":
+		return true
+	}
+	if viewsiface.Implements(f) || len(viewsiface.Authored(f.Annotations)) > 0 || bridge.Text(f.Annotations, viewsiface.Annotation) != "" || assetViews != nil && len(assetViews(f)) > 0 {
+		return false
+	}
+	return len(viewsiface.Derive(f, nil, func(*schema.Method) bool { return true }).Body) == 0
 }
 
 // viewNames is the names of the views the hub's views facet serves for a
@@ -259,11 +277,24 @@ func (d *facetDoc) definition(td *schema.TypeDef) obj {
 	return out
 }
 
-// ref writes a reference to another facet's thing as x-sparrow-ref
+// ref writes a reference to another facet's thing as x-sparrow-ref: an
+// object, or an array of them for several refs
 // (sparrow.views.descriptions.references.hub_refs).
-func ref(to obj, r *viewsiface.Ref) {
-	if r != nil {
-		to["x-sparrow-ref"] = obj{"facet": r.Facet, "view": r.View}
+func ref(to obj, rs []viewsiface.Ref) {
+	out := []any{}
+	for _, r := range rs {
+		x := obj{"facet": r.Facet, "view": r.View}
+		if r.Prefix != "" {
+			x["prefix"] = r.Prefix
+		}
+		out = append(out, x)
+	}
+	switch len(out) {
+	case 0:
+	case 1:
+		to["x-sparrow-ref"] = out[0]
+	default:
+		to["x-sparrow-ref"] = out
 	}
 }
 
@@ -292,7 +323,7 @@ func (d *facetDoc) semantics(td *schema.TypeDef, out obj) {
 	switch td.Kind {
 	case schema.KindAlias:
 		unit(out, td.Annotations)
-		ref(out, viewsiface.RefOf(td.Annotations))
+		ref(out, viewsiface.RefsOf(td.Annotations))
 	case schema.KindEnum:
 		for _, id := range td.Values {
 			if sg := d.f.Sigil(id); sg != nil {
@@ -309,7 +340,7 @@ func (d *facetDoc) semantics(td *schema.TypeDef, out obj) {
 				if r := roles[fd.Tag]; r != "" {
 					p["x-sparrow-role"] = string(r)
 				}
-				ref(p, viewsiface.FieldRef(d.types, fd))
+				ref(p, viewsiface.FieldRefs(d.types, fd))
 			}
 		}
 	case schema.KindUnion:
@@ -318,7 +349,9 @@ func (d *facetDoc) semantics(td *schema.TypeDef, out obj) {
 		for i := range td.Fields {
 			if fd := &td.Fields[i]; !fd.Removed() {
 				n := d.jn.FieldName(td, fd)
-				unit(variants[k].(obj)["properties"].(obj)[n].(obj), fd.Annotations)
+				p := variants[k].(obj)["properties"].(obj)[n].(obj)
+				unit(p, fd.Annotations)
+				ref(p, viewsiface.FieldRefs(d.types, fd))
 				meaning(n, fd.Annotations)
 				k++
 			}
@@ -409,8 +442,14 @@ func (d *facetDoc) operation(m *bridge.Method, r *bridge.Route, id string) obj {
 		item := d.jn.Schema(m.Output, d.ref)
 		success["description"] = "A stream of items: newline-delimited JSON, or server-sent events where Accept names them"
 		success["content"] = obj{"application/x-ndjson": obj{"schema": item}, "text/event-stream": obj{"schema": obj{"type": "string"}}}
-	case m.Download:
+	case m.Download != nil: // sparrow.bridges.http.openapi.openapi_bytes
 		success["content"] = obj{downloadType(m): obj{}}
+		op["x-sparrow-download"] = ""
+		if st := d.bf.Struct(m.Def.Output); st != nil && len(m.Download) == 1 {
+			op["x-sparrow-download"] = d.jn.FieldName(st, st.Field(m.Download[0]))
+			op["x-sparrow-output"] = d.jn.Schema(m.Def.Output, d.ref)
+			success["headers"] = obj{"Sparrow-Output": obj{"content": obj{jsonType: obj{"schema": d.without(m.Def.Output, m.Download)}}}}
+		}
 	case r.Out == bridge.WholeBody && m.Output.Kind == schema.RefNamed && m.Output.ID == schema.TypeUnit:
 	default:
 		if st := d.bf.Struct(m.Output); st != nil && r.Out != bridge.WholeBody {
@@ -452,16 +491,23 @@ func (d *facetDoc) operation(m *bridge.Method, r *bridge.Route, id string) obj {
 // uploadRest is the schema of an upload's input without its byte stream,
 // which the query parameter input carries, or nil where there is none.
 func (d *facetDoc) uploadRest(m *bridge.Method) obj {
-	st := d.bf.Struct(m.Def.Input)
-	if st == nil || len(m.Upload) == 0 {
+	rest := d.without(m.Def.Input, m.Upload)
+	if p, _ := rest["properties"].(obj); len(p) == 0 {
+		return nil
+	}
+	return rest
+}
+
+// without is the schema of a struct without the field of a byte method's
+// path, nil for the empty path.
+func (d *facetDoc) without(t schema.TypeRef, path []uint64) obj {
+	st := d.bf.Struct(t)
+	if st == nil || len(path) == 0 {
 		return nil
 	}
 	def := d.jn.Definition(st, d.ref)
 	props, _ := def["properties"].(obj)
-	name := d.jn.FieldName(st, st.Field(m.Upload[0]))
-	if len(props) <= 1 {
-		return nil
-	}
+	name := d.jn.FieldName(st, st.Field(path[0]))
 	rest := obj{}
 	for k, v := range def {
 		rest[k] = v

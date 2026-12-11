@@ -14,6 +14,9 @@ ports.method('chat', stream(T.string), stream(T.string));
 ports.method('sum', stream(T.uint), T.uint);
 ports.method('fetch', T.string, parcel);
 ports.method('refuse', T.unit, T.unit);
+const files = b.service('Files'); // a second service, with a method of a name Ports has too
+files.method('read', T.unit, T.string);
+files.method('refuse', T.unit, T.unit);
 
 async function pair() {
   const [a, c] = memPair();
@@ -40,6 +43,7 @@ async function pair() {
           refuse: () => {
             throw new Error('not now');
           },
+          read: () => 'read',
         },
       },
     }),
@@ -98,11 +102,22 @@ describe('openChannel', () => {
     const { s, got, ended } = sink();
     expect(() => openChannel(cli, 'acme.nothing', 'connect', {}, s, never())).toThrow('no facet "acme.nothing"');
     expect(() => openChannel(cli, 'acme.ports', 'nothing', {}, s, never())).toThrow('no method "nothing"');
+    expect(() => openChannel(cli, 'acme.ports', 'refuse', null, s, never())).toThrow('ambiguous in facet acme.ports: Ports.refuse, Files.refuse');
     expect(() => openChannel(cli, 'acme.ports', 'connect', { port: 'x' }, s, never())).toThrow('$.port: want an unsigned integer');
     expect(() => openChannel(cli, 'acme.ports', 'fetch', 'a', s, never())).toThrow('holds byte streams');
-    openChannel(cli, 'acme.ports', 'refuse', null, s, never());
+    openChannel(cli, 'acme.ports', 'Ports.refuse', null, s, never());
     await ended();
     expect(got.end?.error).toContain('not now');
+  });
+
+  it('names a method as Service.method, or by a name no other service has (method_names)', async () => {
+    const cli = await pair();
+    for (const name of ['Files.read', 'read']) {
+      const { s, got, ended } = sink();
+      openChannel(cli, 'acme.ports', name, null, s, never());
+      await ended();
+      expect(got.end).toEqual({ value: 'read' });
+    }
   });
 
   it('ends the call at its signal, with no end for the code that cancelled, and fails a write waiting for it', async () => {

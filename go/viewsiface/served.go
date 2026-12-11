@@ -136,9 +136,9 @@ func (s *server) collection(c *Collection) *Collection {
 	for i := range c.Filters {
 		c.Filters[i].Options = s.collection(c.Filters[i].Options)
 	}
-	if c.Page == nil && c.Call != nil && len(c.Path) == 1 {
+	if c.Page == nil && c.Call != nil && len(c.Path) > 0 {
 		if m := s.methods[c.Call.Method]; m != nil {
-			c.Page = s.d.paging(m)
+			c.Page = s.d.pagingIn(m, c.Path[:len(c.Path)-1])
 		}
 	}
 	return c

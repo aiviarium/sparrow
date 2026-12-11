@@ -97,12 +97,13 @@ describe('connect', () => {
   });
 });
 
-/** A raw channel taken as noVNC takes one: it must have its members, is given its handlers, and is used while it reads open. */
+/** A raw channel taken as noVNC takes one: it must have its members, is given its handlers, and counts as opened where it reads open as it is attached and again at each open event, so a channel opens once only where it reads connecting until its open event. */
 function attach(raw: any) {
   const members = [...Object.keys(raw), ...Object.getOwnPropertyNames(Object.getPrototypeOf(raw))];
   for (const p of ['send', 'close', 'binaryType', 'onerror', 'onmessage', 'onopen', 'protocol', 'readyState']) expect(members, p).toContain(p);
   raw.binaryType = 'arraybuffer';
   const seen = { open: 0, messages: [] as number[][], closed: undefined as any, errors: 0 };
+  if (raw.readyState === raw.OPEN) seen.open++;
   raw.onopen = () => seen.open++;
   raw.onmessage = (e: { data: ArrayBuffer }) => seen.messages.push([...new Uint8Array(e.data)]);
   raw.onclose = (e: any) => (seen.closed = { code: e.code, reason: e.reason, wasClean: e.wasClean });
@@ -121,11 +122,13 @@ function stub() {
 }
 
 describe('socketOf', () => {
-  it('is open as it is made, and carries bytes both ways as a raw channel does', async () => {
+  it('connects as it is made, opens once a microtask later, and carries bytes both ways as a raw channel does', async () => {
     const s = stub();
     const ws = socketOf(s.call, '/data', '');
     const seen = attach(ws);
-    expect([ws.readyState, ws.CONNECTING, ws.OPEN, ws.CLOSING, ws.CLOSED, ws.protocol]).toEqual([1, 0, 1, 2, 3, '']);
+    expect([ws.readyState, ws.CONNECTING, ws.OPEN, ws.CLOSING, ws.CLOSED, ws.protocol]).toEqual([0, 0, 1, 2, 3, '']);
+    await Promise.resolve();
+    expect([ws.readyState, seen.open]).toEqual([1, 1]);
     s.out('', 1, 2);
     s.out('/other', 9);
     s.out('', 3);

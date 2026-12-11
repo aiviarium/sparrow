@@ -5,7 +5,7 @@
 // session for the calls of code a view brings that the bridge can't carry.
 import { authorize, codeGrant, endSession, endpoints, refreshGrant, returned } from './signin.js'
 import { approval, bridge, matches, question } from './code.js'
-import { along, amount, checkForm, choicesOf, contentOf, controlOf, describe, emptyFilters, entriesOf, explorer, fileName, follow, formInput, fromBase64, fromHex, groups, hashOf, inputOf, keep, keyed, kind, lanes, listed, lookupIn, markdown, members, metricOf, nest, nextToken, openBody, planView, present, problem, recordOf, reloadable, request, routeOf, safeUrl, shape, startValues, thenLink, title, toBase64, toHex, valueTitle, viewsRoute, when, words } from './view.js'
+import { along, amount, checkForm, choicesOf, contentOf, controlOf, describe, downloaded, emptyFilters, entriesOf, explorer, fileName, follow, formInput, fromBase64, fromHex, groups, hashOf, inputOf, keep, keyed, kind, lanes, itemsOf, listed, lookupIn, lookupOf, markdown, members, methodNamed, metricOf, nest, nextToken, openBody, planView, present, problem, recordOf, reloadable, request, routeOf, safeUrl, shape, startValues, thenLink, title, toBase64, toHex, valueTitle, viewsRoute, when, words } from './view.js'
 
 const kids = (list) => list.flat().filter((x) => x != null && x !== false) // `a && b` leaves out what isn't there
 const el = (tag, attrs = {}, ...rest) => {
@@ -82,7 +82,7 @@ async function call(me, input, signal) {
   const q = request(model, me, input)
   const res = await post(q.path, q.body, signal, q.type)
   if (me.outStream) return lines(res)
-  if (me.download) return { type: res.headers.get('Content-Type') ?? me.download, bytes: new Uint8Array(await res.arrayBuffer()) }
+  if (me.download) return downloaded(me, res.status, res.headers.get('Content-Type'), res.headers.get('Sparrow-Output'), new Uint8Array(await res.arrayBuffer()))
   const text = await res.text()
   return text ? JSON.parse(text) : null
 }
@@ -296,7 +296,7 @@ function drawNav(r) {
   const shown = groups(model, $('filter').value)
   put($('facets'),
     shown.map((g) =>
-      el('section', { class: g.iface ? 'iface' : undefined }, (g.iface ?? g.prefix) && el('h2', {}, g.iface ?? g.prefix), el('ul', {}, g.names.map((name) => {
+      el('section', { class: g.iface ? 'iface' : undefined }, g.iface ? el('h2', { title: g.iface }, g.title, ' ', el('small', {}, String(g.count))) : g.prefix && el('h2', {}, g.prefix), el('ul', {}, g.names.map((name) => {
         const f = model.facets[name]
         return el('li', {}, el('a', { href: hashOf({ facet: name }), title: name, 'aria-current': name === r.facet ? 'page' : undefined },
           icon(f), el('span', { class: 'name' }, f.title === name && g.prefix ? name.slice(g.prefix.length + 1) : f.title), version(f)))
@@ -766,7 +766,7 @@ function collectionNode(n, c, kept) {
   // The values of its filters stay while the facet's page is open (filters_kept).
   const keptAs = JSON.stringify([n.me?.id, n.path, n.filters.map((e) => e.name)])
   const was = (c.filtered ??= new Map()).get(keptAs) ?? {}
-  const rows = n.filters.map((e) => [e, row(e.label, e.help, entry(e.schema, was[e.name], e.required, e), e.required, was[e.name] !== undefined)])
+  const rows = n.filters.map((e) => [e, row(e.label, e.help, entry(e.schema, was[e.name], e.required, { ...e, f: n.f }), e.required, was[e.name] !== undefined)])
   const read = () => Object.fromEntries(rows.map(([e, r]) => [e.name, r.get()]))
   const run = async (next) => {
     const mine = ++gen
@@ -896,8 +896,8 @@ function embedNode(n, c, kept) {
     const host = {
       context: () => ({ host: 'web', hub: location.origin, facet: c.listed, view: c.view ?? '', input: n.input, item: n.item, theme: theme() }),
       call(facet, method, input, signal) {
-        const me = Object.values(model.facets[facet ?? c.listed]?.methods ?? {}).find((m) => m.name === method)
-        if (!me) throw new Problem({ status: 404, code: 'not_found', detail: `no method ${method}` })
+        const { me, code, detail } = methodNamed(model.facets[facet ?? c.listed], method)
+        if (!me) throw new Problem({ status: code === 'not_found' ? 404 : 400, code, detail })
         return call(me, input, signal) // as the person's own calls are made (calls_as_the_person)
       },
       async stream(facet, method, input, sink, signal) {
@@ -953,7 +953,7 @@ function formNode(n, c, kept) {
   const build = (start) => {
     rows = n.entries.map((e) => {
       const was = old?.values[e.name] ?? start[e.name]
-      return { name: e.name, row: row(e.label, e.help, entry(e.schema, was, e.required, e), e.required, was !== undefined) }
+      return { name: e.name, row: row(e.label, e.help, entry(e.schema, was, e.required, { ...e, f: n.f }), e.required, was !== undefined) }
     })
     fields.replaceChildren(...rows.map((r) => r.row.el))
   }
@@ -997,10 +997,11 @@ function formNode(n, c, kept) {
         status.replaceChildren(live())
         await stream(list, result, n, n.me.output, n.result, c, kept)
         status.replaceChildren(note('The stream ended.'))
-      } else if (n.me.download) { // offered to save, with no result drawn and no view opened (downloads)
+      } else if (n.me.download) { // offered to save, with the rest of a struct drawn and no view opened (downloads)
         const name = fileName(n.me, result.type)
-        save({ type: result.type, bytes: true, data: result.bytes }, name)
-        out.append(el('p', { class: 'ok' }, `Saved ${name}, ${amount('By', result.bytes.length)}.`))
+        if (result.bytes) save({ type: result.type, bytes: true, data: result.bytes }, name)
+        out.append(el('p', { class: 'ok' }, result.bytes ? `Saved ${name}, ${amount('By', result.bytes.length)}.` : 'It gave no file.'))
+        if (result.rest !== undefined) blocks(out, present(model, n.f, n.me.output, result.rest, n.result, n.at), c, kept)
       } else if (n.then) {
         const l = thenLink(model, n, result)
         return l.t === 'link' ? go({ facet: l.facet ?? c.listed, view: l.view, input: l.input }) : out.append(note(l.text))
@@ -1036,11 +1037,13 @@ const TYPES = { email: 'email', uri: 'url' }
 const HINTS = { time: '12:30:00Z', 'date-time': '2026-01-31T12:30:00Z' }
 const field = (node, get, control) => ({ el: node, get, control })
 
-// An entry that takes the values of a type, and returns them as JSON (undefined where unset). `how` is the form's entry: its control, and the options of a choice.
+// An entry that takes the values of a type, and returns them as JSON (undefined where unset). `how` is the form's entry: its control, the options of a choice, and the facet `f` whose keys an entry inside it may offer (key_options).
 function entry(s, init, required = true, how = {}) {
   const u = shape(model, s)
-  if (how.options?.t === 'collection') return choice(how.options, init)
-  if (how.lookup) return lookup(u, how.lookup, init, required)
+  if (how.options?.t === 'collection') return choice(how.options, init, kind(u) === 'list')
+  const look = how.lookup ?? (how.f && lookupOf(model, how.f, s))
+  if (look) return lookup(u, look, init, required)
+  const inner = { f: how.f }
   switch (kind(u)) {
     case 'unit': return field(el('span'), () => null)
     case 'bool': {
@@ -1058,7 +1061,7 @@ function entry(s, init, required = true, how = {}) {
     case 'text': return text(u, how.control ?? controlOf(model, s), init, required)
     case 'bytes': return bytes(u, how.control ?? controlOf(model, s), init, required)
     case 'struct': {
-      const rows = members(model, u).map(([name, , c]) => [name, row(title(c, name), helpOf(c), entry(c, init?.[name], u.required.includes(name)), u.required.includes(name), init?.[name] !== undefined)])
+      const rows = members(model, u).map(([name, , c]) => [name, row(title(c, name), helpOf(c), entry(c, init?.[name], u.required.includes(name), inner), u.required.includes(name), init?.[name] !== undefined)])
       return field(el('fieldset', {}, rows.map((r) => r[1].el)), () => Object.fromEntries(rows.map(([n, r]) => [n, r.get()]).filter((x) => x[1] !== undefined)))
     }
     case 'union': {
@@ -1068,7 +1071,7 @@ function entry(s, init, required = true, how = {}) {
       let sub
       const pick = () => {
         const [, , c] = ms.find((x) => x[0] === sel.value)
-        sub = entry(c, init?.[sel.value])
+        sub = entry(c, init?.[sel.value], true, inner)
         put(holder, helpOf(c) && el('small', { class: 'help' }, helpOf(c)), sub.el)
       }
       sel.addEventListener('change', () => { init = undefined; pick() })
@@ -1076,15 +1079,15 @@ function entry(s, init, required = true, how = {}) {
       return field(el('div', { class: 'union' }, sel, holder), () => ({ [sel.value]: sub.get() }))
     }
     case 'list': {
-      const m = many(init ?? [], (v) => entry(u.items, v), u.maxItems)
+      const m = many(init ?? [], (v) => entry(itemsOf(model, s), v, true, inner), u.maxItems)
       return field(m.el, m.get)
     }
     case 'map': {
       const pair = !!u.items
       const [ks, vs] = pair ? u.items.prefixItems : [{ type: 'string' }, u.additionalProperties]
       const m = many(pair ? init ?? [] : Object.entries(init ?? {}), ([a, b] = []) => {
-        const x = entry(ks, a)
-        const y = entry(vs, b)
+        const x = entry(ks, a, true, inner)
+        const y = entry(vs, b, true, inner)
         return field(el('span', { class: 'pair' }, x.el, y.el), () => [x.get(), y.get()])
       }, u.maxItems)
       return field(m.el, () => (pair ? m.get() : Object.fromEntries(m.get())))
@@ -1185,29 +1188,29 @@ function lookup(u, how, init, required) {
   let found
   let timer
   const load = async (query) => {
-    found ??= mainView(how.facet).then((v) => lookupIn(model, how, v))
-    const c = await found
-    if (!c) return
-    const { entries } = await entriesFrom(c, ctx?.abort.signal, { ask: { query } })
-    list.replaceChildren(...choicesOf(entries).map((x) => el('option', { value: String(x.value) }, x.title)))
+    found ??= Promise.all(how.targets.map((t) => mainView(t.facet).then((v) => lookupIn(model, t, v))))
+    const cs = await found
+    const each = await Promise.all(cs.map(async (c, i) => (c ? choicesOf((await entriesFrom(c, ctx?.abort.signal, { ask: { query } })).entries, how.targets[i]) : [])))
+    list.replaceChildren(...each.flat().map((x) => el('option', { value: String(x.value) }, x.title)))
   }
   let first
   i.addEventListener('focus', () => { first ??= load().catch(() => {}) })
   i.addEventListener('input', () => {
     clearTimeout(timer)
-    timer = setTimeout(async () => { if ((await found)?.query) load(i.value.trim()).catch(() => {}) }, 250)
+    timer = setTimeout(async () => { if ((await found)?.some((c) => c?.query)) load(i.value.trim()).catch(() => {}) }, 250)
   })
   return field(el('span', {}, i, list), () => (i.value === '' ? (required && !number ? '' : undefined) : number ? Number(i.value) : i.value), i)
 }
 
-// One of the things of a collection, by its title; the entry takes the thing's key.
-function choice(n, init) {
+// One of the things of a collection, by its title; the entry takes the thing's key. For a list, several, whose keys it takes in the order the things came (form_options).
+function choice(n, init, several = false) {
   const none = (text) => el('option', { value: '' }, text)
-  const sel = el('select', {}, none('Loading...'))
-  const want = init === undefined ? '' : JSON.stringify(init)
+  const sel = el('select', { multiple: several }, several ? [] : none('Loading...'))
+  const want = new Set((several ? init ?? [] : init === undefined ? [] : [init]).map((x) => JSON.stringify(x)))
   entriesFrom(n, ctx?.abort.signal).then(({ entries }) => {
-    sel.replaceChildren(none('Choose...'), ...entries.filter((e) => e.key !== undefined).map((e) => el('option', { value: e.key, selected: e.key === want }, e.title)))
+    sel.replaceChildren(...(several ? [] : [none('Choose...')]), ...entries.filter((e) => e.key !== undefined).map((e) => el('option', { value: e.key, selected: want.has(e.key) }, e.title)))
   }, (e) => { if (e.name !== 'AbortError') sel.replaceChildren(none("The options can't be loaded: " + (e.problem?.detail ?? e.message))) })
+  if (several) return field(sel, () => [...sel.selectedOptions].map((o) => JSON.parse(o.value)), sel)
   return field(sel, () => (sel.value === '' ? undefined : JSON.parse(sel.value)), sel)
 }
 

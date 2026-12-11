@@ -5,7 +5,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { approval, matches, MODULE, question, serverStream, type CodeHost } from "../../../../../go/cmd/sparrow/shell/code.js";
-import type { CodeEntry, Facet } from "../../../../../go/cmd/sparrow/shell/view.js";
+import { methodNamed, type CodeEntry, type Facet } from "../../../../../go/cmd/sparrow/shell/view.js";
 import type { Host } from "./commands";
 import type { Calls } from "./hub";
 import type { ThemeV } from "./protocol";
@@ -152,8 +152,8 @@ export function codeHost(d: Where): CodeHost {
   const find = async (facet: string | undefined, method: string) => {
     const calls = await d.calls();
     const name = facet ?? d.facet;
-    const me = Object.values(calls.model.facets[name]?.methods ?? {}).find((m) => m.name === method);
-    if (!me) throw new Problem({ status: 404, code: "not_found", detail: `${name} has no method ${method}` });
+    const { me, code, detail } = methodNamed(calls.model.facets[name], method);
+    if (!me) throw new Problem({ status: code === "not_found" ? 404 : 400, code, detail });
     return { calls, me };
   };
   return {

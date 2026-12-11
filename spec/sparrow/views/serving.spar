@@ -21,7 +21,7 @@ serving: section {
   | `sparrow.interface` binding, gives every id.
 
   interface_document: rule {
-    must {{ name the interface document `sparrow.views` with version `2.2.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
+    must {{ name the interface document `sparrow.views` with version `2.3.0`, carrying no annotations, with methods that list no errors, since every error they use is a core code }}
   }
 
   published_vectors: rule {
@@ -90,7 +90,7 @@ serving: section {
   @display("The hub's views facet")
   hub_facet: section {
     views_facet: rule(parts.hub) {
-      must {{ publish a facet named `sparrow.views`, version `2.2.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)), and count `use` for every principal on it }}
+      must {{ publish a facet named `sparrow.views`, version `2.3.0`, that implements the interface, with a facet ID of its choice that stays stable ([composition](#hub.composition)), and count `use` for every principal on it }}
     }
 
     other_servers: rule(parts.server) {
@@ -149,7 +149,8 @@ serving: section {
     }
 
     authored_pages: rule(parts.hub) {
-      must {{ give each `collection` of an authored view that has a `call` and a `path` and no `page` the `page` of its method's [paging fields](#views.derived.paging_fields), where it has them and the path is one step, the field the paging fields stand beside }}
+      must {{ give each `collection` of an authored view that has a `call` and a `path` and no `page` a `page` where its method has [paging fields](#views.derived.paging_fields) whose output field stands beside the list the path reaches, in the struct its steps but the last reach from the output, however deep: its `token` the input's paging field and its `next` the path to the output's }}
+      then {{ a result that holds its page in a struct of its own, as `{page: {items, next}}`, pages as one that holds it at the top }}
     }
 
     rest_appended: rule(parts.hub) {
