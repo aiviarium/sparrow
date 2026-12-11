@@ -55,10 +55,16 @@ export function plainTitle(me) {
   return rest.length && effectOf(first) === 'read' ? rest.join(' ').replace(/^./u, (c) => c.toUpperCase()) : me.title
 }
 
-/** What names the view a node's `open` links to, in `m.viewTitles`, where a renderer keeps the titles of views it has read; none where it opens no view of the hub's. */
-export const viewKey = (n) => (n.open && !n.open.url ? `${n.open.facet ?? n.facet}:${n.open.view ?? ''}` : undefined)
+/** The key for looking up a node title from its view (node_titles). */
+export function viewKey(n) {
+  if (!n.open || n.open.url) return undefined
+  const facet = n.open.facet ?? n.facet
+  // Different instances often share the same home view title (node_titles).
+  if (n.kind === 'area' && facet === n.facet && !n.open.view) return undefined
+  return `${facet}:${n.open.view ?? ''}`
+}
 
-/** The title of a node (node_titles): its own, else the title of the view its `open` links to (in `m.viewTitles`, once read), its collection's lister's, or its facet's. */
+/** The title of a node (node_titles): its own, the facet's for its area, else the title of the view its `open` links to (in `m.viewTitles`, once read), its collection's lister's, or its facet's. */
 export function titleOf(m, n) {
   const f = m.facets[n.facet]
   const lister = n.collection?.call && f?.methods[n.collection.call.method]

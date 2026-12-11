@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { describe, request } from '../view.js'
 import {
-  badgeCall, badgeOf, children, formatLocation, grouped, index, isThingLink, isWorkspace, kindOfNode, opens, parseLocation, place, plainTitle, rank, scope, titleOf, walk,
+  badgeCall, badgeOf, children, formatLocation, grouped, index, isThingLink, isWorkspace, kindOfNode, opens, parseLocation, place, plainTitle, rank, scope, titleOf, viewKey, walk,
 } from '../nav.js'
 import { openapi } from './facet.mjs'
 
@@ -150,4 +150,14 @@ test('the palette finds a place by its title, its keywords and its facet\'s titl
   assert.deepEqual(rank(entries, 'stgs').map((e) => e.label), ['Settings']) // its letters in order
   assert.deepEqual(rank(entries, 'zzz'), [])
   assert.equal(rank(entries, '').length, 4) // no query: all, as listed
+})
+
+test('areas with the same home view title keep their facet names even when the view is unavailable', () => {
+  const m = { facets: { east: { title: 'East' }, west: { title: 'West' } }, viewTitles: new Map([['east:', 'Overview']]) }
+  const area = { kind: 'area', facet: 'east', open: {} }
+  assert.equal(viewKey(area), undefined)
+  assert.equal(titleOf(m, area), 'East')
+  assert.equal(titleOf(m, { ...area, facet: 'west' }), 'West')
+  assert.equal(titleOf(m, { ...area, title: 'Custom' }), 'Custom')
+  assert.equal(titleOf(m, { ...area, kind: 'page' }), 'Overview')
 })

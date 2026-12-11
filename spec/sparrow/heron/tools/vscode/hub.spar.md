@@ -43,7 +43,7 @@ views, so the two draw one view each in their own way and make the same calls.
 </rule>
 
 <rule id="hub_open" refs="system.editor_extension">
-<must>open a view, from a node, from an entry's `open` or from a link, in a webview editor named after the view's title, one for each facet, view and input, drawn with VS Code's theme colours, fonts and codicons only, and open the same editor again rather than a second one; a link presented as a `sheet` in an editor beside the one it's chosen from, and a node by its `opens`: in the preview editor for `tab`, a pinned one for `keep`, and in the group beside for `split`</must>
+<must>open a view, from a node, from an entry's `open` or from a link, in a webview editor named after the view's title, including the area name in the editor title for its home view, one for each facet, view and input, drawn with VS Code's theme colours, fonts and codicons only, and open the same editor again rather than a second one; a link presented as a `sheet` in an editor beside the one it's chosen from, and a node by its `opens`: in the preview editor for `tab`, a pinned one for `keep`, and in the group beside for `split`</must>
 </rule>
 
 <rule id="hub_keep" refs="system.editor_extension">

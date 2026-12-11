@@ -105,7 +105,7 @@ class Editor implements OpenView, vscode.Disposable {
       {
         hub: to.hub, facet: to.facet, view: to.built ? undefined : to.view, host: deps.host(), delay: this.delay,
         retitle: (t) => {
-          panel.title = t;
+          panel.title = to.area && t !== to.area ? `${to.area} · ${t}` : t;
           this.focus(this);
         },
         changed: () => this.changed(this),

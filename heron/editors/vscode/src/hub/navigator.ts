@@ -379,7 +379,11 @@ export class Navigator {
   target(s: Snapshot, h: Here): OpenTarget | { note: string } {
     const o = opens(s.m, s.nav, h.node, h.thing ? { thing: h.thing.thing.value, held: h.held } : { held: h.held });
     if (o.note !== undefined) return { note: o.note };
+    const parent = h.node.in;
+    const area = h.node.kind === "area" ? h.node : h.node.purpose === "home" && parent
+      ? s.nav.byKey.get(`${parent.facet ?? h.node.facet}:${parent.node}`) : undefined;
     const base = {
+      ...(area?.kind === "area" ? { area: titleOf(s.m, area) } : {}),
       hub: this.url,
       places: h.steps,
       title: h.thing?.title ?? titleOf(s.m, h.node),

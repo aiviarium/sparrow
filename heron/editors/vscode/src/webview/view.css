@@ -57,7 +57,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
 button:disabled { opacity: .55; cursor: default; }
 .btn, .menu .item, .fold, .tab { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 4px 10px; line-height: 1.4; border-radius: 3px; }
-.btn { min-height: 28px; border: 1px solid var(--vscode-button-border, transparent); color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); }
+.btn { min-height: 28px; border: 1px solid var(--vscode-contrastBorder, transparent); color: var(--vscode-button-secondaryForeground); background: var(--vscode-button-secondaryBackground); }
 .btn:not(:disabled):hover { background: var(--vscode-button-secondaryHoverBackground); }
 .btn.primary { color: var(--vscode-button-foreground); background: var(--vscode-button-background); }
 .btn.primary:not(:disabled):hover { background: var(--vscode-button-hoverBackground); }
@@ -65,7 +65,7 @@ button:disabled { opacity: .55; cursor: default; }
 .btn.icon-only { padding: 3px; min-width: 25px; min-height: 25px; }
 .btn:is(.icon-only,.quiet):not(:disabled):hover, .tab:hover, .fold:hover { background: var(--vscode-toolbar-hoverBackground); }
 .btn.danger, .menu .danger, .invalid { color: var(--vscode-errorForeground); }
-.btn.danger:not(.icon-only) { background: transparent; border-color: currentColor; }
+.btn.danger:not(.icon-only) { background: color-mix(in srgb, currentColor 9%, transparent); }
 .acts { gap: 4px; }
 .menu { position: fixed; z-index: 20; max-width: calc(100vw - 8px); max-height: min(65vh, 360px); overflow: auto; padding: 4px; border: 1px solid var(--vscode-menu-border, var(--line)); border-radius: 5px; background: var(--vscode-menu-background, var(--vscode-editorWidget-background)); color: var(--vscode-menu-foreground); box-shadow: 0 4px 14px var(--vscode-widget-shadow); }
 .menu .item { display: flex; width: 100%; justify-content: flex-start; text-align: left; }
@@ -95,7 +95,10 @@ button:disabled { opacity: .55; cursor: default; }
 .card.opens:hover { border-color: var(--accent); }
 .card .title, .card h3 a { color: inherit; }
 .section + .section { border-top: 1px solid var(--line); padding-top: 16px; }
-.fold { text-align: start; padding: 3px; }
+.fold { text-align: start; padding: 3px; max-width: 100%; justify-content: flex-start; }
+.fold > .titles { flex: 0 1 auto; }
+.fold > .codicon, .btn > .codicon { flex: none; }
+h1.title { display: flex; align-items: center; gap: 5px; }
 .section.folds:not(.open) header { margin: 0; }
 .tablist { display: flex; border-bottom: 1px solid var(--line); gap: 4px; overflow: auto; margin-bottom: 14px; }
 .tab { flex: none; padding: 7px 10px; border-radius: 0; border-bottom: 2px solid transparent; color: var(--muted); }
@@ -181,9 +184,19 @@ th .btn { padding: 0; color: inherit; }
 .tile:not(.tone-neutral) .value { color: var(--tone); }
 .meter { height: 4px; margin-top: 6px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .meter span { display: block; height: 100%; background: var(--accent); }
-dl.fields { display: grid; grid-template-columns: minmax(min-content, 28%) 1fr; gap: 6px 16px; }
+dl.fields { display: grid; grid-template-columns: minmax(0, 28%) minmax(0, 1fr); gap: 6px 12px; }
+.card { container-type: inline-size; }
+dl.fields dl.fields { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+dl.fields dl.fields dd + dt { margin-top: 4px; }
 dl.fields:has(> .field) { grid-template-columns: repeat(var(--cols, auto-fill), minmax(min(100%, 180px), 1fr)); gap: 14px 20px; }
 dd { margin: 0; }
+@container (max-width: 30rem) {
+  .card dl.fields:has(> .field) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 9px; }
+}
+@container (max-width: 17rem) {
+  dl.fields { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  dl.fields dd + dt { margin-top: 4px; }
+}
 .embed iframe { display: block; width: 100%; height: 300px; border: 0; }
 .embed.fill iframe { position: fixed; inset: 0; height: 100% !important; background: var(--vscode-editor-background); }
 

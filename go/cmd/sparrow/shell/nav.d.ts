@@ -88,7 +88,7 @@ export const nodeKey: (facet: string, id: string) => string
 export function index(nodes: NavNodeJson[]): Navigation
 /** What a lister is named in navigation. */
 export function plainTitle(me: { title: string }): string
-/** What names the view a node's `open` links to, in `Model.viewTitles`; none where it opens no view of the hub's. */
+/** The key for looking up a node title from its view. An area with its own facet's main view uses the facet title. */
 export const viewKey: (n: NavNodeJson) => string | undefined
 /** The title of a node: its own, else the title of the view its `open` links to (in `Model.viewTitles`, once read), its collection's lister's, or its facet's. */
 export function titleOf(m: Model, n: NavNodeJson): string

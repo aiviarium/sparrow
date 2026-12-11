@@ -21,6 +21,8 @@ export interface OpenTarget {
   places?: Step[];
   /** The title to show until the view has one of its own, such as the thing's. */
   title?: string;
+  /** The area owning a home view, to distinguish editors of different instances. */
+  area?: string;
   /** How it opens among the editors: in the tab the next place replaces, in one of its own, or in the group beside. */
   opens?: OpenMode;
   /** The values of the view's state to start from, as a location's text holds them. */

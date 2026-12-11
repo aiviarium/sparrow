@@ -84,7 +84,7 @@ export function collectionPart(b: Collection): Omit<Part, "t" | "json"> {
     const list = (items: EntryV[]): HTMLElement => x.layout === "table" ? table(x, items) :
       h("ul", "entries", ...items.map((e) => row(x, e)));
     const groups = x.lanes ?? x.groups;
-    const content = groups
+    const content = groups?.length
       ? h("div", x.lanes ? "lanes" : "groups", ...groups.map((g) =>
         h("section", `${x.lanes ? "lane" : "group"} tone-${g.tone ?? "neutral"}`,
           h("header", "", h("h3", "", "icon" in g && typeof g.icon === "string" && icon(g.icon), g.title), h("span", "count", String(g.entries.length)), commandBar(g.actions, true)),

@@ -227,7 +227,7 @@ navigation: section {
     }
 
     node_titles: rule(parts.renderer) {
-      must {{ title a node with its `title`, or else the title of the view its `open` links to, of its collection's lister, or of its facet; and a thing by the title of its [entry](#views.rendering.collections.thing_entry) }}
+      must {{ title a node with its `title`, or else for an area opening its own facet's main view use the facet's title so that instances stay distinct. Otherwise use the title of the view its `open` links to, of its collection's lister, or of its facet; and a thing by the title of its [entry](#views.rendering.collections.thing_entry) }}
     }
 
     purposes: rule(parts.renderer) {
